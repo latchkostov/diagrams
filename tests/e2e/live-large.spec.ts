@@ -24,17 +24,33 @@ async function openLive(page: Page, n: number) {
   return { d, elements: d.nodes.length + d.edges.length };
 }
 
-/** The fades in effect: the transition durations on an edge's parts, and on a node's wrapper (React Flow's). */
-async function fades(page: Page, edgeId: string, nodeId: string) {
-  const edge = await page
-    .getByTestId(`edge-${edgeId}`)
-    .evaluate((g) => [...new Set([...g.querySelectorAll("*")].map((el) => getComputedStyle(el).transitionDuration))]);
-  const node = await page.getByTestId(`node-${nodeId}`).evaluate((el) => {
-    const wrapper = el.closest("[data-id]");
-    if (!wrapper) throw new Error("no node wrapper");
-    return getComputedStyle(wrapper).transitionDuration;
-  });
-  return { edge: edge.sort(), node };
+/** Read both durations in one browser turn. An idle camera can still be showing compact edges. */
+function readFades({ edgeId, nodeId, naturalZoom }: { edgeId: string; nodeId: string; naturalZoom?: number }) {
+  const root = document.querySelector<HTMLElement>('[data-testid="canvas-wrap"]');
+  if (!root) return null;
+  if (naturalZoom !== undefined) {
+    const scale = Number(root.style.getPropertyValue("--rf-zoom-exact"));
+    if (
+      !(Math.abs(scale - naturalZoom) < 0.005) ||
+      root.dataset.cameraState !== "idle" ||
+      root.hasAttribute("data-viewport-moving") ||
+      root.hasAttribute("data-low-zoom") ||
+      root.dataset.chipsPending !== "false"
+    )
+      return null;
+  }
+  const edge = root.querySelector(`[data-testid="edge-${edgeId}"]`);
+  const node = root.querySelector(`[data-testid="node-${nodeId}"]`);
+  const wrapper = node?.closest(`[data-testid="rf__node-${nodeId}"]`);
+  if (!edge || !wrapper || (naturalZoom !== undefined && edge.hasAttribute("data-chip-group"))) return null;
+  const durations = [...edge.querySelectorAll("*")].map((el) => getComputedStyle(el).transitionDuration);
+  return { edge: [...new Set(durations)].sort(), node: getComputedStyle(wrapper).transitionDuration };
+}
+
+async function fades(page: Page, edgeId: string, nodeId: string, naturalZoom?: number) {
+  // Wait only for the drawing. Compare the first ready sample once, including incorrect durations.
+  const sample = await page.waitForFunction(readFades, { edgeId, nodeId, naturalZoom });
+  return sample.jsonValue();
 }
 
 test.describe("live view on large diagrams", () => {
@@ -225,10 +241,38 @@ test.describe("live view on large diagrams", () => {
     await zoomIdentity(page, 0.8);
     expect(elements).toBeLessThan(LARGE_LIVE_ELEMENTS);
     await expect(page.getByTestId("rf__wrapper")).not.toHaveAttribute("data-live-large", /.*/);
-    expect(await fades(page, d.edges[0].id, d.nodes[0].id)).toEqual({
+    expect(await fades(page, d.edges[0].id, d.nodes[0].id, 0.8)).toEqual({
       edge: ["0.35s, 0.35s", "0s"],
       node: "0.35s, 0.35s",
     });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("the fade check rejects compact edges while zoom settles", async ({ page, consoleErrors }) => {
+    await page.clock.install();
+    const { d } = await openLive(page, 100);
+    const ids = { edgeId: d.edges[0].id, nodeId: d.nodes[0].id, naturalZoom: 0.8 };
+    const root = page.getByTestId("canvas-wrap");
+    const edge = page.getByTestId(`edge-${ids.edgeId}`);
+    await zoomIdentity(page, 0.4);
+    await expect(root).toHaveAttribute("data-low-zoom", "mid");
+    await expect(root).toHaveAttribute("data-chips-pending", "false");
+    await expect(edge).toHaveAttribute("data-chip-group", /.+/);
+    await pauseClock(page);
+    await zoomIdentity(page, ids.naturalZoom);
+    // The transform is already at 80%, but the 40% drawing can report the very same fades.
+    await expect(edge).toHaveAttribute("data-chip-group", /.+/);
+    expect(await page.evaluate(readFades, ids)).toBeNull();
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(16);
+          return page.evaluate(readFades, ids);
+        },
+        { intervals: [0] },
+      )
+      .not.toBeNull();
+    await expect(edge).not.toHaveAttribute("data-chip-group");
     expect(consoleErrors).toEqual([]);
   });
 

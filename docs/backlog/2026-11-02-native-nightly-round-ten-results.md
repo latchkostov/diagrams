@@ -102,6 +102,26 @@ The broad replay, Live/capture and planner groups recur from rounds eight/nine. 
 cases and changed failure sites above are observations, not established regressions or measured
 flake rates. No timeout, tolerance, work budget, assertion, skip or quarantine changes are made.
 
+## December 12 follow-up on Live drawing readiness
+
+With the page clock paused, zooming from 40% to 80% left the compact drawing
+at 40% while the camera reported idle and the transform had reached 80%.
+The compact edge and card reported exactly the expected fade durations. The
+small-diagram check now reads both durations together on the first settled
+full-size drawing. A controlled regression rejects the intermediate drawing.
+The original Windows timeout occurred earlier, during zoom acquisition, and
+remains unclassified.
+
+If the initial particle check fails, the Playwright report now includes
+`live-particle-readiness` with the first and last samples. Holding the main
+renderer download produced missing counters. Releasing it while paused produced
+a published zero and two frames. In two runs holding worker acknowledgements
+after startup, the simulation clock advanced while the published frame count
+stayed at four and the particle count stayed at zero. After release, both runs
+passed the original threshold of more than 40 particles. These probes distinguish
+possible failure states. The historical failure preceded slow motion, and its
+cause remains open.
+
 ## Rejected speculative repairs
 
 The canvas naming failure is corrected in the recipe driver: Chromium direct insertion on a

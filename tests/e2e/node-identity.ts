@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, fitDiagram, viewportTransform, waitForCameraIdle } from "./fixtures";
+import { expect, fitDiagram, test, viewportTransform, waitForCameraIdle } from "./fixtures";
 
 export async function zoomIdentity(page: Page, target = 0.24) {
   await waitForCameraIdle(page);
@@ -19,6 +19,23 @@ export async function zoomIdentity(page: Page, target = 0.24) {
   await waitForCameraIdle(page);
 }
 
+/** A missing publication and a published zero used to look identical in a failed poll. */
+function particleSample(canvas: Element) {
+  const root = document.querySelector<HTMLElement>('[data-testid="canvas-wrap"]');
+  return {
+    particles: canvas.getAttribute("data-particles"),
+    frames: canvas.getAttribute("data-frames"),
+    renderer: canvas.getAttribute("data-renderer"),
+    simulationMs: canvas.getAttribute("data-sim-time"),
+    playback: document.querySelector('[data-testid="live-play"]')?.getAttribute("data-state"),
+    camera: root?.dataset.cameraState,
+    moving: root?.hasAttribute("data-viewport-moving"),
+    scale: root?.style.getPropertyValue("--rf-zoom-exact"),
+    chips: root?.getAttribute("data-low-zoom"),
+    chipsPending: root?.dataset.chipsPending,
+  };
+}
+
 /**
  * Live draws its particles at 60% zoom and above; below it the calm chip view stops the particle canvas on
  * purpose (lowzoom-chips.spec.ts). A fitted Live view of a wide example can open below 60%, so this zooms in
@@ -28,9 +45,26 @@ export async function expectLiveParticles(page: Page, min: number, timeout = 10_
   await waitForCameraIdle(page);
   const zoom = Number((await viewportTransform(page)).match(/scale\(([^)]+)\)/)?.[1]);
   if (zoom < 0.6) await zoomIdentity(page, 0.8);
-  await expect
-    .poll(async () => Number(await page.getByTestId("live-canvas").getAttribute("data-particles")), { timeout })
-    .toBeGreaterThan(min);
+  let first: ReturnType<typeof particleSample> | undefined;
+  let last: ReturnType<typeof particleSample> | undefined;
+  try {
+    await expect
+      .poll(
+        async () => {
+          last = await page.getByTestId("live-canvas").evaluate(particleSample);
+          first ??= last;
+          return Number(last.particles);
+        },
+        { timeout },
+      )
+      .toBeGreaterThan(min);
+  } catch (error) {
+    await test.info().attach("live-particle-readiness", {
+      body: JSON.stringify({ min, zoom, first, last }, null, 2),
+      contentType: "application/json",
+    });
+    throw error;
+  }
   if (zoom < 0.6) await fitDiagram(page);
   await waitForCameraIdle(page);
 }
