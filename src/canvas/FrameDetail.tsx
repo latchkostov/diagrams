@@ -310,10 +310,14 @@ const FrameDecoration = memo(
         const cropped = view === "focus" || view === "follow";
         const dock = !!root.closest(".canvas-column")?.parentElement?.querySelector('[data-testid="inspector"]');
         const rtl = getComputedStyle(root).direction === "rtl";
-        const padding = cropped
-          ? innerFrame(frameBox.width, frameBox.height, view, dock, rtl, phone)
-          : { x: 0, y: 0, width: frameBox.width, height: frameBox.height };
-        const inner = { ...padding, x: padding.x + frameBox.x, y: padding.y + frameBox.y };
+        const insetFrame = (phoneMargins: boolean) => {
+          if (!cropped) return frameBox;
+          const padding = innerFrame(frameBox.width, frameBox.height, view, dock, rtl, phoneMargins);
+          return { ...padding, x: padding.x + frameBox.x, y: padding.y + frameBox.y };
+        };
+        const inner = insetFrame(phone);
+        // Phone cards and pins can approach the sides. Call pills keep the full 28px inset.
+        const pillFrame = phone && cropped ? insetFrame(false) : inner;
         const pinHeight = phone ? 44 : 28;
         const reserved = pinRow(inner, pinHeight);
         const selected = new Set(s.nodes.filter((n) => n.selected && n.type !== "boundary").map((n) => n.id));
@@ -978,19 +982,22 @@ const FrameDecoration = memo(
             );
             const b = pillBoxes.get(pill)!;
             const path = lanes.get(edge.id);
-            let placed = cropped && ends.pill && path?.length ? placeFrameLabel(b, path, inner, blockers) : b;
+            let placed = cropped && ends.pill && path?.length ? placeFrameLabel(b, path, pillFrame, blockers) : b;
             if (phone && cropped && ends.pill) {
               const subject = cards.get(states.get(edge.source) === "in" ? edge.source : edge.target);
               if (subject) {
                 const card = cardBoxes.get(states.get(edge.source) === "in" ? edge.source : edge.target)!;
+                // Leave room for fractional zoom rounding without rejecting an exact fit.
+                const room = pillFrame.width - b.width;
+                const guard = Math.min(0.5, Math.max(0, room / 2));
                 placed = {
                   ...b,
-                  x: Math.max(inner.x, Math.min(card.x, inner.x + inner.width - b.width)),
+                  x: Math.max(pillFrame.x + guard, Math.min(card.x, pillFrame.x + room - guard)),
                   y: card.y - b.height - 18,
                 };
               }
             }
-            const hidden = far || (cropped && (!ends.pill || !placed || !contains(inner, placed)));
+            const hidden = far || (cropped && (!ends.pill || !placed || !contains(pillFrame, placed)));
             setHidden(pill, hidden);
             if (!hidden && placed) {
               if (cropped) pill.style.translate = `${(placed.x - b.x) / zoom}px ${(placed.y - b.y) / zoom}px`;
