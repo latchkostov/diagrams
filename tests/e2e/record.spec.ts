@@ -1,5 +1,7 @@
 import { test, expect, expectNoErrors, gotoLive, pauseClock } from "./fixtures";
 import type { Page } from "@playwright/test";
+import { openSurface, surfaceContract } from "./lazy-surface-helpers";
+import { chunk, holdChunk } from "./chunk";
 import { recordFor } from "./recording-clock";
 
 // Record video: the live view's "⋯ › Record video…" and canvas right-click. Real share prompts can't
@@ -22,7 +24,8 @@ interface StubOptions {
 async function stubCapture(page: Page, opts: StubOptions = {}) {
   await page.addInitScript((o: StubOptions) => {
     const w = window as unknown as Record<string, unknown> & { __rec: Record<string, unknown> };
-    w.__rec = { requests: 0, stopped: 0, created: 0, starts: 0, revoked: [] };
+    const tracks: MediaStreamTrack[] = [];
+    w.__rec = { requests: 0, stopped: 0, created: 0, starts: 0, revoked: [], tracks };
     const revoke = URL.revokeObjectURL.bind(URL);
     URL.revokeObjectURL = (url) => {
       (w.__rec.revoked as string[]).push(url);
@@ -40,12 +43,13 @@ async function stubCapture(page: Page, opts: StubOptions = {}) {
         ctx.fillRect(0, 0, 320, 180);
       };
       draw();
-      if (!o.realRecorder) setInterval(draw, 33);
+      let timer = o.realRecorder ? undefined : window.setInterval(draw, 33);
       // Native encoding does not use Playwright's clock. Explicit frames let the
       // real-codec test observe encoded output before it stops the capture.
       const stream = c.captureStream(o.realRecorder ? 0 : 30);
       // Behave like a captured tab that can be framed to an element.
       const track = stream.getVideoTracks()[0] as MediaStreamTrack & { restrictTo?: (t: unknown) => Promise<void> };
+      tracks.push(track);
       if (o.realRecorder)
         w.__rec.captureFrame = () => {
           draw();
@@ -54,17 +58,23 @@ async function stubCapture(page: Page, opts: StubOptions = {}) {
       const stop = track.stop.bind(track);
       track.stop = () => {
         w.__rec.stopped = (w.__rec.stopped as number) + 1;
+        if (timer !== undefined) {
+          window.clearInterval(timer);
+          timer = undefined;
+        }
         stop();
       };
       w.__rec.endTrack = () => track.dispatchEvent(new Event("ended"));
       w.__rec.failTrack = () => track.dispatchEvent(new Event("error"));
       track.restrictTo = async (target) => {
         if (o.frame === "fail") throw new Error("Crop failed");
-        if (o.frame === "pending") w.__rec.framing = true;
-        if (o.frame === "pending")
+        if (o.frame === "pending" && tracks.length === 1) {
+          w.__rec.framing = true;
           await new Promise<void>((resolve) => {
             w.__rec.resolveFrame = resolve;
           });
+          w.__rec.framing = false;
+        }
         w.__rec.framedTo = (target as { el: Element }).el.getAttribute("data-testid");
       };
       return stream;
@@ -136,6 +146,16 @@ async function stubCapture(page: Page, opts: StubOptions = {}) {
 const rec = (page: Page, key: string) =>
   page.evaluate((k) => (window as never as { __rec: Record<string, unknown> }).__rec[k], key);
 
+async function expectReleased(page: Page, expected: { requests: number; created: number; starts: number }) {
+  const actual = await page.evaluate(() => {
+    const { requests, created, starts, stopped, tracks } = (
+      window as never as { __rec: Record<string, unknown> & { tracks: MediaStreamTrack[] } }
+    ).__rec;
+    return { requests, created, starts, stopped, states: tracks.map((track) => track.readyState) };
+  });
+  expect(actual).toEqual({ ...expected, stopped: expected.requests, states: Array(expected.requests).fill("ended") });
+}
+
 async function openRecord(page: Page) {
   await page.getByTestId("live-more").click();
   await page.getByTestId("live-record").click();
@@ -158,10 +178,40 @@ test.describe("record video", () => {
     await expect(page.getByTestId("record-setup")).toHaveCount(0);
     await page.evaluate(() => (window as never as { __rec: { grant: () => void } }).__rec.grant());
     await expect.poll(() => rec(page, "stopped")).toBe(1);
-    expect(await rec(page, "created")).toBe(0);
+    await expectReleased(page, { requests: 1, created: 0, starts: 0 });
     expect(await rec(page, "framedTo")).toBeUndefined();
     await expect(page).not.toHaveURL(/present=1/);
     expectNoErrors(consoleErrors);
+  });
+
+  test("cancellation while narration loads releases capture once and skips framing", async ({
+    page,
+    consoleErrors,
+  }) => {
+    await stubCapture(page);
+    const [id, name, source] = surfaceContract("live.note");
+    const held = await holdChunk(page, chunk(name, `src/${source}.tsx`));
+    try {
+      await openSurface(page, id);
+      await expect.poll(held.requested).toBe(true);
+      await openRecord(page);
+      await page.getByTestId("record-opt-from-start").uncheck();
+      await page.getByTestId("record-start").click();
+      const pending = () => page.evaluate(() => window.__lazySurfaces?.pendingOutputs());
+      await expect.poll(pending).toBeGreaterThan(0);
+      await page.keyboard.press("Escape");
+      await expectReleased(page, { requests: 1, created: 0, starts: 0 });
+      held.release();
+      await expect.poll(pending).toBe(0);
+      await expect(page.getByTestId("live-note-text")).toBeVisible();
+      await expectReleased(page, { requests: 1, created: 0, starts: 0 });
+      expect(await rec(page, "framedTo")).toBeUndefined();
+      await expect(page.getByTestId("record-countdown")).toHaveCount(0);
+      await expect(page).not.toHaveURL(/present=1/);
+      expectNoErrors(consoleErrors);
+    } finally {
+      held.release();
+    }
   });
 
   test("cancellation during asynchronous framing cannot create a recorder", async ({ page, consoleErrors }) => {
@@ -171,10 +221,11 @@ test.describe("record video", () => {
     await page.getByTestId("record-start").click();
     await expect.poll(() => rec(page, "framing")).toBeTruthy();
     await page.keyboard.press("Escape");
+    await expectReleased(page, { requests: 1, created: 0, starts: 0 });
     await page.evaluate(() => (window as never as { __rec: { resolveFrame: () => void } }).__rec.resolveFrame());
     await expect.poll(() => rec(page, "framedTo")).toBe("app");
-    expect(await rec(page, "created")).toBe(0);
-    expect(await rec(page, "stopped")).toBeGreaterThan(0);
+    // Releasing the stale continuation must not stop the same track a second time.
+    await expectReleased(page, { requests: 1, created: 0, starts: 0 });
     await expect(page.getByTestId("record-countdown")).toHaveCount(0);
     await expect(page).not.toHaveURL(/present=1/);
     expectNoErrors(consoleErrors);
@@ -191,15 +242,44 @@ test.describe("record video", () => {
       await expect(page.getByTestId("record-error")).toContainText(/Recording failed/);
       await expect(page.getByTestId("record-indicator")).toHaveCount(0);
       await expect(page).not.toHaveURL(/present=1/);
-      await expect.poll(() => rec(page, "stopped")).toBeGreaterThan(0);
+      await expectReleased(page, { requests: 1, created: 1, starts: 1 });
       await expect(page.getByTestId("record-start")).toBeEnabled();
       await page.getByTestId("record-start").click();
       await expect(page.getByTestId("record-countdown")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("live-controls")).toBeVisible();
+      await expectReleased(page, { requests: 2, created: 2, starts: 1 });
       expectNoErrors(consoleErrors);
     });
   }
+
+  test("a cancelled frame result cannot change the crop warning on the next recording", async ({
+    page,
+    consoleErrors,
+  }) => {
+    await stubCapture(page, { frame: "pending" });
+    await gotoLive(page, `./?view=canvas&example=${KAFKA}&live=1&traffic=0`);
+    await openRecord(page);
+    await page.getByTestId("record-start").click();
+    await expect.poll(() => rec(page, "framing")).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("live-controls")).toBeVisible();
+
+    await page.clock.install();
+    await openRecord(page);
+    await recordFor(page, 1);
+    expect(await rec(page, "framedTo")).toBe("app");
+    expect(await rec(page, "starts")).toBe(1);
+    // Finish the first take's cancelled restriction while the second take is recording.
+    await page.evaluate(() => (window as never as { __rec: { resolveFrame: () => void } }).__rec.resolveFrame());
+    await expect.poll(() => rec(page, "framing")).toBe(false);
+    await page.getByTestId("record-stop").click();
+    await page.clock.fastForward(100);
+    await expect(page.getByTestId("record-review")).toBeVisible();
+    await expect(page.getByTestId("record-uncropped")).toHaveCount(0);
+    await expectReleased(page, { requests: 2, created: 1, starts: 1 });
+    expectNoErrors(consoleErrors);
+  });
 
   test("failed cropping discloses whole-surface capture before countdown, with Cancel or Continue", async ({
     page,
@@ -220,6 +300,24 @@ test.describe("record video", () => {
     await page.getByTestId("record-scope-continue").click();
     await expect(page.getByTestId("record-countdown")).toBeVisible();
     await page.keyboard.press("Escape");
+    await expectReleased(page, { requests: 2, created: 1, starts: 0 });
+
+    // A completed take really does need the warning when the whole surface was captured.
+    await page.clock.install();
+    await openRecord(page);
+    await pauseClock(page);
+    await page.getByTestId("record-start").click();
+    await page.getByTestId("record-scope-continue").click();
+    await expect
+      .poll(async () => {
+        await page.clock.fastForward(1000);
+        return rec(page, "starts");
+      })
+      .toBe(1);
+    await page.getByTestId("record-stop").click();
+    await page.clock.fastForward(100);
+    await expect(page.getByTestId("record-uncropped")).toBeVisible();
+    await expectReleased(page, { requests: 3, created: 2, starts: 1 });
     expectNoErrors(consoleErrors);
   });
 

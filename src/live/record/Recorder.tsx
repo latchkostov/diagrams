@@ -16,7 +16,6 @@ import {
   isCapturing,
   recordingFilename,
   unsupportedReason,
-  type CropMode,
   type RecordEvent,
   type RecordResult,
   type RecordState,
@@ -75,7 +74,6 @@ export function Recorder({
 }: RecorderProps) {
   const [scopeConfirmation, setScopeConfirmation] = useState<(() => void) | null>(null);
   const stoppedDuration = useRef(0);
-  const crop = useRef<CropMode>("none");
   const framed = useRef<{ target: Element | null; presented: boolean }>({ target: null, presented: false });
   const options = useRef<Options>({ fromStart: false, present: false });
   /** This take plays the simulation from the start (auto-stop, notes hold then continue). */
@@ -181,6 +179,7 @@ export function Recorder({
             stopStream(media);
             return;
           }
+          // From here on the session owns the stream. Invalidating this token also stops its tracks.
           stream.current = media;
           const track = media.getVideoTracks()[0];
           const failure = () =>
@@ -203,18 +202,12 @@ export function Recorder({
           }
           const surfaces = ensureLazySurfacesLoaded();
           if (surfaces) await surfaces;
-          if (!valid(token)) {
-            stopStream(media);
-            return;
-          }
+          if (!valid(token)) return;
           const el = target();
           el?.setAttribute(RECORDING_ATTR, "");
           framed.current = { target: el, presented: opts.present && setPresentation(true) };
-          crop.current = await frameTo(media, el, () => valid(token));
-          if (!valid(token)) {
-            stopStream(media);
-            return;
-          }
+          const crop = await frameTo(media, el, () => valid(token));
+          if (!valid(token)) return;
           if (media.getVideoTracks()[0]?.readyState !== "live") {
             failure();
             return;
@@ -253,7 +246,7 @@ export function Recorder({
                       kind.ext,
                     ),
                     durationMs,
-                    crop: crop.current,
+                    crop,
                   };
                   cancel();
                   dispatch({ type: "finished", result });
@@ -274,7 +267,7 @@ export function Recorder({
               fail(token, captureErrorMessage(err));
             }
           };
-          if (crop.current === "none") setScopeConfirmation(() => ready);
+          if (crop === "none") setScopeConfirmation(() => ready);
           else ready();
         })
         .catch((err: unknown) => fail(token, captureErrorMessage(err)));

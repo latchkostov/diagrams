@@ -1,44 +1,29 @@
+import type { Page } from "@playwright/test";
 import { expect, waitForCameraIdle, pauseClock } from "./fixtures";
 import { captureTest as test } from "./capture-browser";
 import { openSurface, surfaceContract } from "./lazy-surface-helpers";
 import { chunk, holdChunk } from "./chunk";
 import { installCaptureReady } from "./capture-ready";
+import { activeEncodedChunks, observeRecording } from "./recording-observer";
 
-declare global {
-  interface Window {
-    __heldSurfaceCapture: MediaStream;
-    __heldSurfaceRecorder: MediaRecorder;
-    __heldSurfaceEncodedChunks: number;
-  }
-}
-
-// Observe at construction: the indicator precedes the real encoder's start,
-// and an event subscription installed afterwards can miss its first data chunk.
-function observeRecording() {
-  const NativeRecorder = MediaRecorder;
-  window.MediaRecorder = class extends NativeRecorder {
-    constructor(stream: MediaStream, options?: MediaRecorderOptions) {
-      super(stream, options);
-      window.__heldSurfaceRecorder = this;
-      window.__heldSurfaceEncodedChunks = 0;
-      this.addEventListener("dataavailable", (event) => {
-        if (event.data.size) window.__heldSurfaceEncodedChunks++;
-      });
-    }
-  };
+// The indicator precedes the encoder by two frames. Advance only to native start,
+// then let the encoder deliver data without advancing the paused page clock.
+async function waitForPausedClockRecording(page: Page) {
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(16);
+        return page.evaluate(() => window.__tabRecording().state);
+      },
+      { intervals: [0] },
+    )
+    .toBe("recording");
+  await expect.poll(() => page.evaluate(activeEncodedChunks)).toBeGreaterThan(0);
 }
 
 test("recording waits before countdown and captures the released narration", async ({ page }) => {
   await page.addInitScript(installCaptureReady);
   await page.addInitScript(observeRecording);
-  await page.addInitScript(() => {
-    const capture = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getDisplayMedia = async (options) => {
-      const stream = await capture(options);
-      window.__heldSurfaceCapture = stream;
-      return stream;
-    };
-  });
   const [id, name, source] = surfaceContract("live.note");
   const held = await holdChunk(page, chunk(name, `src/${source}.tsx`));
   try {
@@ -79,19 +64,7 @@ test("recording waits before countdown and captures the released narration", asy
       await page.clock.runFor(1000);
     }
     await expect(page.getByTestId("record-indicator")).toBeVisible();
-    // The indicator precedes the encoder's start by two frames. Captured tab frames can
-    // already contain the narration during that gap; stopping then cancels the take.
-    await expect
-      .poll(
-        async () => {
-          await page.clock.runFor(16);
-          return page.evaluate(() => window.__heldSurfaceRecorder.state);
-        },
-        { intervals: [0] },
-      )
-      .toBe("recording");
-    // Subscribe at construction so a busy worker cannot miss the first nonempty chunk.
-    await expect.poll(() => page.evaluate(() => window.__heldSurfaceEncodedChunks)).toBeGreaterThan(0);
+    await waitForPausedClockRecording(page);
     await page.clock.runFor(1000);
     await waitForCameraIdle(page);
     const sample = await page.getByTestId("live-note-text").boundingBox();
@@ -102,7 +75,7 @@ test("recording waits before countdown and captures the released narration", asy
       async ({ sample, pane }) => {
         const video = document.createElement("video");
         video.muted = true;
-        video.srcObject = window.__heldSurfaceCapture;
+        video.srcObject = window.__tabRecording().stream;
         await video.play();
         const canvas = document.createElement("canvas");
         const read = () => {
@@ -195,18 +168,7 @@ test("Live and recording start while discovery remains held", async ({ page }) =
     await expect(page.getByTestId("record-indicator")).toBeVisible();
     expect(await page.evaluate(() => window.__lazySurfaces?.states()["examples.discovery"]?.state)).toBe("loading");
     await expect(page.getByTestId("start-card")).toHaveCount(0);
-    // Keep the clock paused at the indicator so Stop cannot accidentally outrun
-    // the encoder's two-frame startup. Require actual encoded data before saving.
-    await expect
-      .poll(
-        async () => {
-          await page.clock.runFor(16);
-          return page.evaluate(() => window.__heldSurfaceRecorder.state);
-        },
-        { intervals: [0] },
-      )
-      .toBe("recording");
-    await expect.poll(() => page.evaluate(() => window.__heldSurfaceEncodedChunks)).toBeGreaterThan(0);
+    await waitForPausedClockRecording(page);
     await page.getByTestId("record-stop").click();
     await page.clock.resume();
     await expect(page.getByTestId("record-download")).toBeVisible();
