@@ -4,6 +4,7 @@ import {
   gotoCanvas,
   pauseClock,
   STORAGE_KEYS,
+  viewportTransform,
   waitForCameraIdle,
   waitForInteractionIdle,
 } from "./fixtures";
@@ -13,10 +14,10 @@ import { zoomIdentity } from "./node-identity";
 import { keyboardSelectionFixture } from "../../src/lab/keyboardSelectionFixture";
 import type { Page } from "@playwright/test";
 
-async function fixture(page: Page) {
+async function fixture(page: Page, diagram = keyboardSelectionFixture) {
   await page.addInitScript(({ key, diagram }) => localStorage.setItem(key, JSON.stringify(diagram)), {
     key: STORAGE_KEYS.autosavePrefix + "kafka-order-pipeline",
-    diagram: keyboardSelectionFixture,
+    diagram,
   });
   await gotoCanvas(page, "kafka-order-pipeline");
 }
@@ -59,17 +60,7 @@ test("going to a card from low zoom keeps the command palette's 90% destination"
   await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-detail-view", "custom");
 });
 
-test("a keyboard selection during Shift+0 keeps the requested 100% zoom", async ({ page }) => {
-  await page.clock.install();
-  await fixture(page);
-  await node(page, "orders");
-  await zoomIdentity(page, 0.35);
-  await expect(selected(page, "orders")).toBeFocused();
-  await pauseClock(page);
-  await page.keyboard.press("Shift+Digit0");
-  // Navigate before the first zoom frame. A late reveal can pan but must preserve the destination zoom.
-  // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
-  await page.keyboard.press("Control+Alt+ArrowRight");
+async function finishCamera(page: Page) {
   await expect
     .poll(
       async () => {
@@ -81,11 +72,84 @@ test("a keyboard selection during Shift+0 keeps the requested 100% zoom", async 
     .toBe("idle");
   await page.clock.runFor(32);
   await waitForCameraIdle(page);
+}
+
+test("a keyboard selection during Shift+0 keeps the requested 100% zoom", async ({ page }) => {
+  await page.clock.install();
+  await fixture(page);
+  await node(page, "orders");
+  await zoomIdentity(page, 0.35);
+  await expect(selected(page, "orders")).toBeFocused();
+  await pauseClock(page);
+  await page.keyboard.press("Shift+Digit0");
+  // Navigate before the first zoom frame. A late reveal can pan but must preserve the destination zoom.
+  // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+  await page.keyboard.press("Control+Alt+ArrowRight");
+  await finishCamera(page);
   await expect(selected(page, "worker")).toBeInViewport();
   await expect(selected(page, "worker")).toBeFocused();
   await expect(selected(page, "worker")).toHaveClass(/\bselected\b/);
   await expect(page.getByTestId("zoom-100")).toHaveText("100%");
   await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-detail-view", "custom");
+});
+
+for (const action of ["zoom in", "pan"] as const) {
+  test(`keyboard navigation preserves the requested zoom after a manual ${action}`, async ({ page }) => {
+    await page.clock.install();
+    await fixture(page);
+    await node(page, "orders");
+    await zoomIdentity(page, 0.35);
+    await expect(selected(page, "orders")).toBeFocused();
+    await pauseClock(page);
+    // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+    await page.keyboard.press("Control+Alt+ArrowRight");
+    await expect(selected(page, "worker")).toHaveClass(/\bselected\b/);
+    const before = await viewportTransform(page);
+    // Move after selection but before the camera can measure its destination.
+    if (action === "zoom in") await page.getByTestId("zoom-in-button").click();
+    else await page.getByTestId("canvas-pane").dispatchEvent("wheel", { deltaX: 70, bubbles: true });
+    await finishCamera(page);
+    expect(await viewportTransform(page)).not.toBe(before);
+    await expect(selected(page, "worker")).toBeInViewport();
+    await expect(selected(page, "worker")).toHaveClass(/\bselected\b/);
+    if (action === "pan") await expect(selected(page, "worker")).toBeFocused();
+    else await expect(page.getByTestId("zoom-in-button")).toBeFocused();
+    await expect(page.getByTestId("zoom-100")).toHaveText(action === "pan" ? "35%" : "42%");
+    await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-detail-view", "custom");
+  });
+}
+
+test("Shift+2 keeps the whole wide selection in view when a keyboard extension is still pending", async ({ page }) => {
+  await page.clock.install();
+  const diagram = structuredClone(keyboardSelectionFixture);
+  diagram.nodes = diagram.nodes.filter((n) => n.id !== "audit");
+  diagram.groups = [];
+  diagram.annotations = [];
+  const worker = diagram.nodes.find((n) => n.id === "worker");
+  if (!worker) throw new Error("Missing worker");
+  worker.x = 3200;
+  await fixture(page, diagram);
+  await node(page, "orders");
+  await zoomIdentity(page, 0.35);
+  await pauseClock(page);
+  // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+  await page.keyboard.press("Control+Alt+Shift+ArrowRight");
+  await expect(selected(page, "worker")).toHaveClass(/\bselected\b/);
+  await page.keyboard.press("Shift+Digit2");
+  await finishCamera(page);
+  await expect(selected(page, "worker")).toBeFocused();
+  const pane = await page.getByTestId("canvas-wrap").boundingBox();
+  if (!pane) throw new Error("Missing canvas");
+  for (const id of ["orders", "worker"]) {
+    const card = selected(page, id);
+    await expect(card).toHaveClass(/\bselected\b/);
+    await expect(card).toBeVisible();
+    const box = await card.boundingBox();
+    if (!box) throw new Error("Missing selection");
+    expect(box.x).toBeGreaterThanOrEqual(pane.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(pane.x + pane.width);
+  }
+  await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-detail-view", "focus");
 });
 
 // At 100% the view pans to the destination; below 60% automatic Focus frames the destination itself.

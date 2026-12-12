@@ -419,6 +419,21 @@ describe("interaction controller: keyboard navigation", () => {
     expect(h.focused).toEqual(["edge:e1"]);
   });
 
+  it.each(["node", "edge"] as const)("a later press supersedes deferred %s focus", (kind) => {
+    const h = harness();
+    h.env.nodes.set("a", { drawn: true });
+    h.env.edges.add("a");
+    h.controller.dispatch({ type: "selection.changed", cause: "keyboard", target: { kind, id: "a" } });
+    expect(h.controller.pendingTarget()).toEqual({ kind, id: "a" });
+    h.controller.input("press");
+    const button = h.el("zoom-in-button");
+    h.env.active = button;
+    h.frame();
+    expect(h.env.active).toBe(button);
+    expect(h.focused).toEqual([]);
+    expect(h.controller.phase).toBe("idle");
+  });
+
   it("a node removed before its frame never takes focus", () => {
     const h = harness();
     h.env.nodes.set("a", { drawn: true });

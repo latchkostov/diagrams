@@ -16,7 +16,7 @@ import type {
 
 /** What a fit covers and how it keeps clear of the chrome (see useOverlayFit's fitAvoiding). */
 export interface FitRequest {
-  workbench?: "focus" | "zone";
+  workbench?: "focus" | "selection" | "zone";
   zone?: string;
   only?: ReadonlySet<string>;
   onlyEdges?: ReadonlySet<string>;
@@ -192,6 +192,9 @@ export function createCameraController(
   let refinement = false;
   let waiters = 0;
   let pointerHeld = false;
+  /** U1 replaces automatic Focus, including work still waiting for selection measurements. */
+  let manualMoves = 0;
+  let lastViewChange = 0;
   let settle: (() => void) | null = null;
   let lastSample: string | null = null;
   let live = false;
@@ -395,7 +398,7 @@ export function createCameraController(
         // so a pending Inspector reveal can't overwrite it at the old zoom.
         return fit(
           {
-            ...(port.focusTarget ? { workbench: "focus" as const } : {}),
+            ...(port.focusTarget ? { workbench: "selection" as const } : {}),
             only: e.nodes,
             onlyEdges: e.edges,
             maxZoom: 1.25,
@@ -459,9 +462,21 @@ export function createCameraController(
   }
 
   function dispatch(event: CameraEvent) {
+    if (
+      event.type === "user.moved" ||
+      event.type === "zoom.step" ||
+      event.type === "zoom100" ||
+      event.type === "zoomToSelection"
+    )
+      manualMoves++;
+    if (event.type === "fit" || event.type === "view.requested" || event.type === "mode.changed")
+      lastViewChange = ++manualMoves;
     // Judge readability at the same destination used to compute the reveal.
     if (event.type === "selection.changed") event = { ...event, zoom: base().zoom };
-    if (event.type === "reveal.requested") event = { ...event, zoom: base().zoom, keyboard: !pointerHeld };
+    if (event.type === "reveal.requested") {
+      // A late selection can still pan for visibility. Only a fresh one may request automatic Focus.
+      event = { ...event, zoom: base().zoom, keyboard: !pointerHeld && event.keyboard !== false };
+    }
     // Live claims the view for its narration directly: decide with the owner as it is now.
     policy = { ...policy, owner: ownership.owner };
     const decision = decide(policy, event);
@@ -654,7 +669,11 @@ export function createCameraController(
       };
     },
     /** Waits (on frames) until the selection is measured, then runs `then`: the work that follows a selection. */
-    whenSelectionMeasured(then: () => void, cancelled?: () => void) {
+    whenSelectionMeasured(
+      then: (reveal: (cause: RevealCause, scope?: RevealScope) => void) => void,
+      cancelled?: () => void,
+    ) {
+      const requestedAtMove = manualMoves;
       waiters++;
       publish();
       let cancel: (() => void) | null = null;
@@ -672,7 +691,11 @@ export function createCameraController(
         if (!port.selectionMeasured()) return void (cancel = scheduler.frame(step));
         measuring.delete(stop);
         waiters--;
-        then();
+        then((cause, scope) => {
+          // An explicit fit or view change replaces the old destination as well as its zoom.
+          if (requestedAtMove < lastViewChange && (cause === "navigation" || cause === "edge-navigation")) return;
+          dispatch({ type: "reveal.requested", cause, scope, keyboard: requestedAtMove === manualMoves });
+        });
         publish();
       };
       cancel = scheduler.frame(step);

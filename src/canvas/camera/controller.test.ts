@@ -692,7 +692,7 @@ describe("camera controller", () => {
       h.port.fitTarget = () => ({ x: 5, y: 5, zoom: 0.9 });
       h.env.covered = true;
       h.env.measured = false;
-      h.camera.whenSelectionMeasured(() => h.camera.dispatch({ type: "reveal.requested", cause }));
+      h.camera.whenSelectionMeasured((reveal) => reveal(cause));
       h.tick();
       h.camera.dispatch({ type: "zoom100" });
       h.env.measured = true;
@@ -705,6 +705,124 @@ describe("camera controller", () => {
       expect(h.camera.phase).toBe("idle");
     },
   );
+
+  it.each([
+    { move: "zoom.step", cause: "navigation", zoom: 0.45, covered: true },
+    { move: "user.moved", cause: "navigation", zoom: 0.54, covered: false },
+    { move: "user.moved", cause: "edge-navigation", zoom: 0.45, covered: true },
+    { move: "zoomToSelection", cause: "navigation", zoom: 0.54, covered: true },
+  ] as const)(
+    "a late measured $cause respects $move at $zoom (covered: $covered)",
+    async ({ move, cause, zoom, covered }) => {
+      const h = harness();
+      h.view.current.zoom = 0.54;
+      h.env.covered = covered;
+      h.env.measured = false;
+      h.camera.input();
+      const target = { kind: "node", id: "b", frame: ["b"] } as const;
+      h.camera.whenSelectionMeasured((reveal) =>
+        reveal(cause, {
+          kind: "selection",
+          withEdges: false,
+          roomBelow: 0,
+          ...(move === "zoomToSelection" ? { target } : {}),
+        }),
+      );
+      h.camera.dispatch({ type: "selection.changed", cause: "selection" });
+      h.tick();
+      expect(h.camera.phase).toBe("pending");
+
+      h.camera.input();
+      if (move === "zoom.step") h.camera.dispatch({ type: move, direction: -1 });
+      else if (move === "zoomToSelection") {
+        // Shift+2 frames the whole selection. Automatic Focus would frame only the extend destination.
+        h.port.focusTarget = () => null;
+        h.port.fitTarget = ({ only }) => ({ x: 16, y: 0, zoom: only?.size === 2 ? zoom : 0.8 });
+        h.camera.dispatch({ type: move, nodes: new Set(["a", "b"]) });
+      } else {
+        h.camera.userMoved();
+        h.view.current = { x: 16, y: 0, zoom };
+      }
+
+      h.env.measured = true;
+      h.tick();
+      await h.refine();
+      await h.finish();
+      const priority = move === "zoomToSelection";
+      const x = move === "zoom.step" ? 0 : 16;
+      const commands = priority ? ["zoomToSelection"] : move === "zoom.step" ? ["zoomStep", "reveal"] : ["reveal"];
+      expect(h.journal.map((e) => e.command)).toEqual(commands);
+      expect(h.view.current.zoom).toBeCloseTo(zoom);
+      expect(h.view.current.x).toBe(covered && !priority ? x - 40 : x);
+      expect(h.camera.state.view).toBe(priority ? "focus" : "custom");
+      expect(h.camera.phase).toBe("idle");
+    },
+  );
+
+  it("the next input ends Shift+2 priority, but only the fresh selection can Focus on the same frame", async () => {
+    const h = harness();
+    const navigate = () => h.camera.whenSelectionMeasured((reveal) => reveal("navigation"));
+    h.env.measured = false;
+    navigate();
+    h.port.fitTarget = () => ({ x: 0, y: 0, zoom: 0.4 });
+    h.camera.dispatch({ type: "zoomToSelection" });
+    await h.refine();
+    await h.finish();
+    h.camera.input();
+    navigate();
+    h.env.measured = true;
+    h.tick();
+    expect(h.journal.map((e) => e.command)).toEqual(["zoomToSelection", "reveal", "focusSelection"]);
+  });
+
+  it.each([
+    { type: "fit", reason: "command" },
+    { type: "view.requested", view: "focus", zone: "group:a" },
+    { type: "view.requested", view: "overview" },
+    { type: "mode.changed", mode: "live", live: true },
+  ] as const)("a new $type retires a keyboard reveal waiting for measurements", async (event) => {
+    const h = harness();
+    h.env.covered = true;
+    h.env.measured = false;
+    h.port.fitTarget = () => ({ x: 100, y: 10, zoom: 0.4 });
+    h.camera.whenSelectionMeasured((reveal) => reveal("navigation"));
+    h.camera.dispatch(event);
+    const commands = h.journal.slice();
+    expect(commands.length).toBeGreaterThan(0);
+    h.env.measured = true;
+    h.tick();
+    await h.refine();
+    await h.finish();
+    expect(h.journal).toEqual(commands);
+    expect(h.view.current).toEqual({ x: 100, y: 10, zoom: 0.4 });
+  });
+
+  it("an unrelated key while measuring does not cancel keyboard Focus", () => {
+    const h = harness();
+    h.view.current.zoom = 0.45;
+    h.camera.whenSelectionMeasured((reveal) => reveal("navigation"));
+    h.camera.input();
+    h.tick();
+    expect(h.journal.at(-1)?.command).toBe("focusSelection");
+  });
+
+  it("direct node focus during a late callback still follows the pointer guard", () => {
+    const h = harness();
+    h.view.current.zoom = 0.45;
+    const focus = () =>
+      h.camera.dispatch({
+        type: "reveal.requested",
+        cause: "focus",
+        scope: { kind: "focus", id: "a", target: {} as HTMLElement },
+      });
+    h.camera.whenSelectionMeasured(focus);
+    h.camera.input("press");
+    h.camera.userMoved();
+    focus();
+    h.camera.input("release");
+    h.tick();
+    expect(h.journal.map((e) => e.command)).toEqual(["reveal", "focusSelection"]);
+  });
 
   it("a new Edit selection during Shift+0 does not trigger automatic Focus", async () => {
     const h = harness();

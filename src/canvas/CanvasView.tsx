@@ -1664,6 +1664,8 @@ function CanvasInner({
                 ref={wrapper}
                 style={diagramColor ? ({ "--diagram-color": diagramColor } as CSSProperties) : undefined}
                 onFocusCapture={(e) => {
+                  // Selection delivers its own reveal. Its deferred focus must not stop a newer fit.
+                  if (interaction.focusing?.revealed && interaction.focusing.target.kind === "node") return;
                   if (e.target instanceof Element && e.target.closest('[data-testid^="rf__node-"]')) interruptFit();
                 }}
                 onPointerDownCapture={(e) => {

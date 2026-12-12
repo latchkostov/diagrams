@@ -418,6 +418,34 @@ it("Focus includes neighbours' labels, or centres the selection at its floor", (
   expect(spread.zoom).toBe(0.9);
   expect(spread.x + 90 * spread.zoom).toBe(588);
 });
+it("Zoom to Selection fits distant selected cards while ordinary Focus keeps its readable floor", () => {
+  vi.mocked(selectRoutes).mockReturnValue(new Map());
+  const s = workbenchState(3200);
+  const routing = { style: "straight", direction: "LR" } as const;
+  const both = new Set(["a", "b"]);
+  const view = focusSelectionViewport(workbenchRoot, s, routing, both, "selection")!;
+  expect(view.zoom).toBeLessThan(0.6);
+  expect(view.x).toBeGreaterThanOrEqual(32);
+  expect(view.x + 3380 * view.zoom).toBeLessThanOrEqual(1144);
+  expect(focusSelectionViewport(workbenchRoot, s, routing, both)!.zoom).toBe(0.9);
+  expect(focusSelectionViewport(workbenchRoot, s, routing, new Set(["a"]), "selection")!.zoom).toBe(0.9);
+});
+it("Zoom to Selection can fit a single oversized boundary", () => {
+  vi.mocked(selectRoutes).mockReturnValue(new Map());
+  const s = workbenchState();
+  const a = s.nodeLookup.get("a")!;
+  a.measured.width = 3000;
+  const view = focusSelectionViewport(
+    workbenchRoot,
+    s,
+    { style: "straight", direction: "LR" },
+    new Set(["a"]),
+    "selection",
+  )!;
+  expect(view.x).toBeGreaterThanOrEqual(32);
+  expect(view.x + 3000 * view.zoom).toBeLessThanOrEqual(1144);
+});
+
 it("Focus leaves the topmost card's decoration inside the clipping frame", () => {
   vi.mocked(selectRoutes).mockReturnValue(new Map());
   const state = workbenchState();
