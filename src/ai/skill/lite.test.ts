@@ -19,7 +19,7 @@ describe("script-free directory channel", () => {
       expect(() => liteRegion(invalid, name)).toThrow(`Expected one ordered lite:${name} region`);
   });
 
-  it("is exactly the generated knowledge, with only directory-approved files", () => {
+  it("ships only generated text files, with no bundled icon or fonts", () => {
     const root = process.cwd();
     const expected = generateLiteFiles(root);
     const files: string[] = [];
@@ -39,13 +39,13 @@ describe("script-free directory channel", () => {
     expect(files.sort()).toEqual(Object.keys(expected).sort());
     expect(files.length).toBeLessThanOrEqual(512);
     for (const file of files) {
-      expect(file).toMatch(/\.(md|txt|json|yaml|yml|png|jpg|jpeg|gif|webp|ico)$/);
+      expect(file).toMatch(/\.(md|json)$/);
       expect(path.basename(file)).not.toMatch(
         /^(package\.json|pnpm-workspace\.yaml|.*lock.*|\.npmrc|\.yarnrc.*|bower\.json|deno\.jsonc?|bunfig\.toml|composer\.json)$/i,
       );
       const data = readFileSync(path.join(root, LITE_DIR, file));
       expect(data.subarray(0, 2).toString(), file).not.toBe("#!");
-      if (/\.(md|txt|json|yaml|yml)$/.test(file)) expect(data.length, file).toBeLessThanOrEqual(262_144);
+      expect(data.length, file).toBeLessThanOrEqual(262_144);
       expect(data.equals(Buffer.from(expected[file])), `${file}: run pnpm regen`).toBe(true);
       if (file.endsWith(".md"))
         for (const [, href] of data.toString("utf8").matchAll(/\]\(([^)#:]+)(?:#[^)]*)?\)/g))
@@ -54,7 +54,9 @@ describe("script-free directory channel", () => {
     const skill = readFileSync(path.join(root, LITE_DIR, "SKILL.md"), "utf8");
     expect(skill).not.toMatch(/scripts\/|node /);
     expect(skill).toContain("/plugin install livediagrams-full@livediagrams");
-    expect(JSON.parse(String(expected[".claude-plugin/plugin.json"]))).toMatchObject({
+    const manifest = JSON.parse(expected[".claude-plugin/plugin.json"]);
+    expect(manifest).not.toHaveProperty("icon");
+    expect(manifest).toMatchObject({
       name: "livediagrams",
       displayName: "Live Diagrams",
       version: "1.1.0",
