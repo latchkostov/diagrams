@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiagramAnnotation } from "../model/types";
-import { ActionRegistry, builtinSections, copyMenu, type ActionContext, type MenuNode } from "./actions";
+import { ActionRegistry, builtinSections, copyMenu, menuDiagram, type ActionContext, type MenuNode } from "./actions";
 import type { EditorApi } from "./types";
 
 // Keep the real logger: incomplete fixtures must fail instead of hiding broken menu predicates.
@@ -87,6 +87,40 @@ it("keeps every caching-capable stencil's menus within twelve actions, including
 });
 
 describe("action registry", () => {
+  it("only shares read-only projections while building rows, including for retained child callbacks", () => {
+    const registry = new ActionRegistry(builtinSections);
+    const context = ctx("canvas");
+    const read = vi.spyOn(context.editor, "getDiagram");
+    registry.register([{ id: "plain", targets: ["canvas"], section: "edit", label: "Plain" }]);
+    registry.build(context);
+    expect(read).not.toHaveBeenCalled();
+    const chosen = vi.fn();
+    registry.register([
+      {
+        id: "document",
+        targets: ["canvas"],
+        section: "edit",
+        label: (c) => menuDiagram(c).title,
+        children: (c) => [
+          {
+            type: "item",
+            id: "pick",
+            label: menuDiagram(c).title,
+            run: () => chosen(menuDiagram(c).title),
+          },
+        ],
+      },
+    ]);
+    const parent = registry.build(context).find((item) => item.type === "item" && item.id === "document");
+    const child = parent?.type === "item" && parent.children?.[0];
+    if (!child || child.type !== "item") throw new Error("Missing child action");
+    expect(child.label).toBe("Test");
+    expect(read).toHaveBeenCalledOnce();
+    read.mockReturnValue({ format: "diagrams/v1", title: "Replacement", nodes: [], edges: [] });
+    child.run!();
+    expect(chosen).toHaveBeenCalledWith("Replacement");
+  });
+
   it("builds per target, ordered by section with separators", () => {
     const r = new ActionRegistry(builtinSections);
     r.register([

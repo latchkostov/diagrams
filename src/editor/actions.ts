@@ -56,6 +56,19 @@ export interface ActionContext {
   focusPlaced?: (id: string) => void;
 }
 
+// Only opt-in, read-only projections share work. Commands keep the original editor API.
+const projections = new WeakMap<ActionContext, Map<(ctx: ActionContext) => unknown, unknown>>();
+export function menuProjection<T>(read: (ctx: ActionContext) => T) {
+  return (ctx: ActionContext): T => {
+    const cache = projections.get(ctx);
+    if (!cache) return read(ctx);
+    if (!cache.has(read)) cache.set(read, read(ctx));
+    return cache.get(read) as T;
+  };
+}
+
+export const menuDiagram = menuProjection((ctx) => ctx.editor.getDiagram?.());
+
 /** A rendered menu row. Submenu children are plain data so they can be built per open. */
 export type MenuNode = MenuItem | { type: "separator" } | { type: "header"; label: string };
 
@@ -223,8 +236,17 @@ export class ActionRegistry {
 
   /** Menu rows for a context: visible actions grouped by section, separators between sections. */
   build(ctx: ActionContext): MenuNode[] {
-    // Per-opening identity lets action projections share a snapshot without retaining stale diagrams.
-    ctx = { ...ctx };
+    const opening = { ...ctx };
+    projections.set(opening, new Map());
+    try {
+      return this.buildItems(opening);
+    } finally {
+      // Menu callbacks can retain the context. Release the snapshot before any command runs.
+      projections.delete(opening);
+    }
+  }
+
+  private buildItems(ctx: ActionContext): MenuNode[] {
     const bySection = new Map<string, { action: Action; seq: number }[]>();
     for (const e of this.actions.values()) {
       const a = e.action;
