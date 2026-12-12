@@ -3,7 +3,7 @@ import { relationLabel } from "../i18n/chrome";
 import type { IconName } from "../components/Icon";
 import type { DiagramEdge, EdgeRelation } from "../model/types";
 import { DEPENDENCY_RELATIONS, RELATION_META, relationOf, type DependencyRelation } from "../model/relations";
-import type { Action, ActionContext, MenuNode } from "./actions";
+import { menuDiagram, type Action, type ActionContext, type MenuNode } from "./actions";
 import type { EditorApi } from "./types";
 
 // Relationship ▸ (right-click an edge or a selection, the inspector, Ctrl+K): one concept with eight
@@ -83,7 +83,7 @@ function targetEdges(ctx: ActionContext): string[] {
 
 export function relationMenu(ctx: ActionContext): MenuNode[] {
   const ids = targetEdges(ctx);
-  const byId = new Map(ctx.editor.getDiagram().edges.map((e) => [e.id, e]));
+  const byId = new Map(menuDiagram(ctx).edges.map((e) => [e.id, e]));
   const current = new Set(ids.map((id) => choiceOf(byId.get(id))));
   return RELATION_CHOICES.flatMap((c): MenuNode[] => [
     ...(GROUP_STARTS.has(c.id) ? [{ type: "separator" } as const] : []),

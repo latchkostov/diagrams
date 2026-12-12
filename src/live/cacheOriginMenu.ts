@@ -1,3 +1,4 @@
+import { menuDiagram } from "../editor/actions";
 import { installCacheOriginMenu } from "../editor/cacheOriginBridge";
 import { effectiveCachePolicy } from "../editor/cachePolicy";
 import { coalesceRule } from "../sim/cachePresets";
@@ -5,7 +6,7 @@ import { t } from "../i18n";
 
 installCacheOriginMenu((ctx) => {
   if (ctx.mode !== "live" || !ctx.edgeId) return [];
-  const effective = effectiveCachePolicy(ctx.editor, ctx.edgeId);
+  const effective = effectiveCachePolicy(ctx.editor, ctx.edgeId, undefined, menuDiagram(ctx));
   if (!effective?.editable) return [];
   if (effective.storing.length !== 1)
     return [

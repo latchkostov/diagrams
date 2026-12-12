@@ -1,6 +1,6 @@
 import type { DiagramFile } from "../model/types";
 import { t } from "../i18n";
-import type { Action, ActionContext } from "./actions";
+import { menuDiagram, menuProjection, type Action, type ActionContext } from "./actions";
 
 // A registry build gets a fresh context; all rows share its lazily read snapshot.
 interface Snapshot {
@@ -8,19 +8,14 @@ interface Snapshot {
   eligible: DiagramFile["nodes"];
   counts: Map<string, number>;
 }
-const snapshots = new WeakMap<ActionContext, Snapshot>();
-function snapshot(ctx: ActionContext): Snapshot {
-  const cached = snapshots.get(ctx);
-  if (cached) return cached;
-  const d: DiagramFile = ctx.editor.getDiagram();
+const snapshot = menuProjection((ctx): Snapshot => {
+  const d = menuDiagram(ctx);
   const selected = new Set(ctx.selection.nodeIds);
   const eligible = d.nodes.filter((n) => selected.has(n.id));
   const counts = new Map<string, number>();
   for (const n of d.nodes) if (n.group) counts.set(n.group, (counts.get(n.group) ?? 0) + 1);
-  const value = { groups: d.groups ?? [], eligible, counts };
-  snapshots.set(ctx, value);
-  return value;
-}
+  return { groups: d.groups ?? [], eligible, counts };
+});
 const eligible = (ctx: ActionContext) => snapshot(ctx).eligible;
 
 export const boundaryMenu = {

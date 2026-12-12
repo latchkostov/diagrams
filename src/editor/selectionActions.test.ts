@@ -110,3 +110,51 @@ it("the empty canvas right-click keeps its row budget: Select is in Ctrl+K and t
   expect(ids({ target: "canvas", surface: "palette", editor, selection })).toContain("selection.select");
   expect(ids({ target: "selection", surface: "inspector", editor, selection })).toContain("selection.select");
 });
+
+it("reads the document once per menu opening and rechecks it when a command runs", async () => {
+  await surfaceCatalogs(["selection"]);
+  await import("../live/cacheOriginMenu");
+  const editor = editorHarness({
+    format: "diagrams/v1",
+    title: "Menu reads",
+    planning: { revision: "p3-w3" },
+    nodes: Array.from({ length: 3 }, (_, i) => ({
+      id: "n" + i,
+      label: "Node " + i,
+      stencil: "generic.service",
+      x: i * 300,
+      y: 0,
+    })),
+    edges: [{ id: "e", from: "n0", to: "n1", kind: "sync" }],
+  }).api;
+  const read = vi.spyOn(editor, "getDiagram");
+  const registry = new ActionRegistry(builtinSections);
+  registry.register(builtinActions());
+  const selection = { nodeIds: ["n0", "n1", "n2"], edgeIds: ["e"], groupIds: [] };
+  const context: ActionContext = { target: "selection", editor, selection };
+  for (const overrides of [
+    { target: "node", nodeId: "n0" },
+    { target: "edge", edgeId: "e" },
+    { target: "edge", edgeId: "e", mode: "live" },
+    { surface: "palette" },
+    { surface: "inspector" },
+  ] as const) {
+    read.mockClear();
+    registry.build({ ...context, ...overrides });
+    expect.soft(read, JSON.stringify(overrides)).toHaveBeenCalledTimes(1);
+  }
+  read.mockClear();
+  const menu = registry.build(context);
+  expect.soft(read, "selection menu").toHaveBeenCalledTimes(1);
+  expect(row(menu, "selection.tidy")).toBeDefined();
+  const change = row(row(menu, "edge.relationship").children!, "relation:message");
+  read.mockReturnValue({ format: "diagrams/v1", title: "Empty", nodes: [], edges: [] });
+  const update = vi.spyOn(editor, "updateEdges");
+  read.mockClear();
+  change.run!();
+  expect(read).toHaveBeenCalledOnce();
+  expect(update).not.toHaveBeenCalled();
+  const reopened = registry.build(context);
+  expect(reopened.some((item) => item.type === "item" && item.id === "selection.tidy")).toBe(false);
+  expect.soft(read).toHaveBeenCalledTimes(2);
+});
