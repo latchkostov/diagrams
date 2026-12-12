@@ -657,7 +657,8 @@ export class LiveFollower {
       this.publish({ phase: "host-dropped" });
       return 0;
     }
-    if (!this.applyDue()) return 0;
+    // Slow motion owns the speed and declines seeks. Keep due commands queued until it releases the run.
+    if (this.c.isHeld || !this.applyDue()) return 0;
     return this.clock.pace(proposedMs, { tick: this.c.tick, speed: this.c.getState().speed });
   }
 
@@ -1075,7 +1076,7 @@ export class LiveFollower {
   private restorePlayback(): void {
     const b = this.beacon;
     const c = this.c;
-    if (!b || (!b.playing && c.tick < b.tick)) return;
+    if (!b || c.isHeld || (!b.playing && c.tick < b.tick)) return;
     const want = b.playing || b.on;
     const state = c.getState();
     try {

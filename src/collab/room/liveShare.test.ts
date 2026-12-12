@@ -893,6 +893,28 @@ describe("Watch together: catching up", () => {
     driver.dispose();
   });
 
+  it("keeps a guest's slow-motion speed and applies a pending rewind on release", () => {
+    const { host, driver, w } = hostAndGuest(long, 520);
+    host.setSpeed(2);
+    framesUntil(host, [w], () => w.controller.settings.speed === 2);
+    const heldAt = tickOf(w.controller);
+    w.controller.hold(true);
+    w.controller.as("sync", () => w.controller.setSpeed(1));
+    host.setPlaying(false);
+    host.seek(4_000);
+    frame(host, [w]);
+    expect(tickOf(w.controller)).toBe(heldAt);
+    expect(w.controller.settings.speed).toBe(1);
+    w.controller.hold(false);
+    w.controller.as("sync", () => w.controller.setSpeed(2));
+    frame(host, [w]);
+    expect(tickOf(w.controller)).toBe(400);
+    expect(w.controller.isPlaying).toBe(false);
+    expect(digestOf(w.controller)).toBe(digestOf(host));
+    w.follower.dispose();
+    driver.dispose();
+  });
+
   it("corrects Play when the host finishes and rewinds before the next clock", () => {
     const { host, driver, w } = hostAndGuest(short, 250);
     host.advance(1_000);
