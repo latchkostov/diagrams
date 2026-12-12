@@ -35,3 +35,28 @@ preserving their assertions and coverage. Keep real background-check readiness,
 viewport/focus checks, persistence limits and locale checks. Do not increase time
 limits or replace readiness with fixed sleeps. Recheck with declared shared-budget
 workers and CPUs; the cache-aside PR also records balanced six-worker/six-CPU runs.
+
+## December 12 follow-up
+
+The segmented-label tests now open one fixture per test. Each width and
+language still exercises the request and service together, the diagram and
+note together, the traffic mix and the firewall. Each case keeps the real
+background checks and selection settling. The request and service screenshots
+keep their names.
+
+The canvas menu tests group text, notes and zones together and split the
+five shapes across two more cases. Each group opens the original pipeline
+and adds and deletes several items, waiting for the Inspector to collapse
+and the view to settle between additions. Both shape groups exercise ID reuse.
+
+The long text test still checks inline growth, Inspector truncation, autosave
+and reload on the same note in the original diagram. Its historical timeout
+remains open. No deadlines, retries or assertions changed.
+
+Two production Chromium runs of the same three specs on Linux used six
+workers and three CPUs, starting from `b415054d` with this test split.
+All 142 cases passed in each run, with no retries or skips. The slowest
+segmented-label cases took 10.411 s and 10.403 s. The slowest menu cases
+took 10.601 s and 12.602 s. The unchanged long text case took 27.087 s
+and 26.193 s against its 30 s limit. These two runs leave little margin
+for that case and do not establish the cause of the earlier timeouts.
