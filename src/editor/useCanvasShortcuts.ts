@@ -17,7 +17,8 @@ const inOverlay = (t: EventTarget | null) => t instanceof Element && !!t.closest
 const hasTextSelection = () => !!window.getSelection()?.toString();
 
 export { inCanvas } from "./canvasKeyTarget";
-import { inCanvas, onCanvasItem } from "./canvasKeyTarget";
+import { inCanvas } from "./canvasKeyTarget";
+import { handleCanvasTab } from "./canvasTab";
 const SELECTION_SHORTCUTS = new Set([
   "delete",
   "copy",
@@ -81,25 +82,7 @@ export function useCanvasShortcuts(
         e.preventDefault();
         e.stopPropagation();
       };
-      if (id === "select-next" || id === "select-prev") {
-        if (!optsRef.current.enabled && !optsRef.current.live) return;
-        // Tab steps between nodes only from a node, an edge or the canvas; elsewhere it's the page's.
-        const nav = optsRef.current.onNavigate;
-        if (!nav || !onCanvasItem(e.target)) return;
-        // Enter an annotation's link surface before stepping to the next canvas item.
-        // This runs in window capture, before any link's own keyboard handler.
-        const node = (e.target as Element).closest<HTMLElement>(".react-flow__node");
-        const links = Array.from(node?.querySelectorAll<HTMLAnchorElement>("[data-caption-root] a[href]") ?? []);
-        const current = links.indexOf(e.target as HTMLAnchorElement);
-        const backwards = id === "select-prev";
-        const next =
-          current >= 0 ? (links[current + (backwards ? -1 : 1)] ?? (backwards ? node : null)) : !backwards && links[0];
-        if (next) {
-          handled();
-          next.focus();
-        } else if (nav(backwards ? "prev" : "next", e.target)) handled();
-        return;
-      }
+      if (id === "select-next" || id === "select-prev") return handleCanvasTab(e, id, optsRef.current);
       if (!optsRef.current.enabled) return;
       if (SELECTION_SHORTCUTS.has(id) && !inCanvas(e.target)) return;
       const sel = editor.getSelection();
