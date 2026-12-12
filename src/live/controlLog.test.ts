@@ -473,6 +473,34 @@ describe("the control log", () => {
     expect(tickTime(c.tick)).toBe(500);
   });
 
+  it("keeps the current traffic switch when redirecting during an older traffic interval", () => {
+    vi.useFakeTimers();
+    const jump = (redirect: boolean) => {
+      const c = new LiveController(diagram);
+      c.selectSimulation(steady);
+      c.advanceTo(300);
+      c.setTraffic(true);
+      c.advanceTo(800);
+      c.setTraffic(false);
+      c.advanceTo(900);
+      c.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+      if (redirect) {
+        c.seek(90_000);
+        for (let i = 0; i < 60 && !c.settings.traffic; i++) vi.advanceTimersToNextTimer();
+        expect(c.settings.traffic).toBe(true);
+        expect(c.busy).toBe(true);
+      }
+      c.seek(2_000);
+      vi.runAllTimers();
+      return c;
+    };
+    const direct = jump(false);
+    const redirected = jump(true);
+    expect(direct.settings.traffic).toBe(false);
+    expect(redirected.settings.traffic).toBe(direct.settings.traffic);
+    expect(digestOf(redirected)).toBe(digestOf(direct));
+  });
+
   it("keeps tweaks queued across repeated scrub destinations", () => {
     vi.useFakeTimers();
     const c = new LiveController(diagram);

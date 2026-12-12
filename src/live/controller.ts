@@ -1080,9 +1080,13 @@ export class LiveController {
     const rebuild = this.#replayTimer !== undefined;
     const fromTick = this.busy ? this.#opTick : undefined;
     const restored = this.#replaySeek?.restored;
+    const redirecting = this.#replayTarget !== null;
     this.#cancelReplay(fromTick === undefined ? "cancel" : "redirect");
     let replayFrom: ReplayStart | undefined;
     if (rebuild || target < this.snapshot().time - 1) {
+      // During a sliced replay #traffic follows the old switches. A host rewinding again
+      // carries the choice at the start of this rebuild, independent of which slice ran last.
+      if (redirecting && this.#origin !== "remote") this.#traffic = this.#runOrigin.initialTraffic;
       const rootId = this.engine.tracer.followed(),
         pending = this.engine.tracer.pending();
       const intent: TraceIntent =
