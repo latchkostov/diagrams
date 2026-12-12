@@ -1,4 +1,4 @@
-import { memo, useEffect, type RefObject } from "react";
+import { memo, useEffect, useEffectEvent, useRef, type RefObject } from "react";
 import { useStoreApi } from "@xyflow/react";
 import type { DiagramFlowEdge, FlowNode } from "./types";
 import { iconDetail, titleText } from "./identity";
@@ -22,10 +22,21 @@ export const IdentityDetail = memo(function IdentityDetail({
   const store = useStoreApi<FlowNode, DiagramFlowEdge>();
   const camera = useCameraController();
   const { style, direction, captions, hideDependencies } = useRoutingOptions();
+  const surface = useRef<ReturnType<typeof mountChips> | undefined>(undefined);
+  const currentStyle = useEffectEvent(() => style);
   useEffect(() => {
     const root = host.current;
-    if (root && chips) return mountChips(root, store, camera, { style, direction, captions, hideDependencies });
-  }, [host, chips, store, camera, style, direction, captions, hideDependencies]);
+    if (!root || !chips) return;
+    const mounted = mountChips(root, store, camera, { style: currentStyle(), direction, captions, hideDependencies });
+    surface.current = mounted;
+    return () => {
+      surface.current = undefined;
+      mounted.dispose();
+    };
+  }, [host, chips, store, camera, direction, captions, hideDependencies]);
+  useEffect(() => {
+    surface.current?.setStyle(style);
+  }, [style]);
   useEffect(() => {
     const root = host.current;
     if (!root) return;

@@ -1,7 +1,7 @@
 import recommendations from "../../src/examples/recommendations-feature-store.json" with { type: "json" };
 import commerce from "../../src/examples/black-friday-commerce.json" with { type: "json" };
 import delivery from "../../src/examples/delivery-dispatch.json" with { type: "json" };
-import { test, expect, gotoCanvas, gotoLive, waitForCameraIdle, pauseClock } from "./fixtures";
+import { test, expect, gotoCanvas, gotoLive, openViewMenu, waitForCameraIdle, pauseClock } from "./fixtures";
 import { zoomIdentity } from "./node-identity";
 import type { Page } from "@playwright/test";
 
@@ -108,6 +108,56 @@ for (const platform of [undefined, "MacIntel"])
     }
     expect(Number(await root.getAttribute("data-chip-fits"))).toBe(settled);
   });
+
+test("edge style changes reroute low-zoom connections without remounting visible or offscreen chips", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoCanvas(page, "black-friday-commerce");
+  await zoomIdentity(page, 0.4);
+  const root = page.getByTestId("canvas-wrap");
+  const settledPaths = async () => {
+    await expect(root).toHaveAttribute("data-low-zoom", "mid");
+    await expect(root).toHaveAttribute("data-chips-pending", "false");
+    return root.evaluate(
+      (canvas, ids) =>
+        ids.map((id) => {
+          const stroke = canvas.querySelector(`[data-testid="connection-stroke-${id}"]`);
+          const path = stroke?.getAttribute("d");
+          // Shared lane segments can sit between the visible stroke and React Flow's hit target.
+          const hit = stroke?.parentElement?.querySelector(".react-flow__edge-interaction");
+          if (!path || hit?.getAttribute("d") !== path) throw new Error(`Missing or mismatched path for ${id}`);
+          return path;
+        }),
+      commerce.edges.map(({ id }) => id),
+    );
+  };
+  const original = await settledPaths();
+  expect(original.some((path) => path.includes("Q"))).toBe(true);
+  const titles = await root.evaluateHandle((canvas) => [...canvas.querySelectorAll('[data-testid="card-title"]')]);
+  expect(await titles.evaluate((els) => els.length)).toBe(commerce.nodes.length);
+  const visible = await root.evaluate((canvas, els) => {
+    const pane = canvas.getBoundingClientRect();
+    return els.filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.right > pane.left && r.left < pane.right && r.bottom > pane.top && r.top < pane.bottom;
+    }).length;
+  }, titles);
+  expect(visible).toBeGreaterThan(0);
+  expect(visible).toBeLessThan(commerce.nodes.length);
+
+  for (const style of ["straight", "smoothstep"]) {
+    await openViewMenu(page);
+    await page.getByTestId(`view-edge-${style}`).click();
+    const paths = await settledPaths();
+    if (style === "straight") expect(paths.some((path) => path.includes("Q"))).toBe(false);
+    else expect(paths).toEqual(original);
+    const removed = await titles.evaluate((els) =>
+      els.filter((el) => !el.isConnected).map((el) => el.getAttribute("data-label")),
+    );
+    expect(removed, style).toEqual([]);
+  }
+});
 
 test("low zoom removes most card and edge drawing elements", async ({ page }) => {
   await gotoCanvas(page, "black-friday-commerce");
