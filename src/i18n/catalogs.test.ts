@@ -389,7 +389,7 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
 
   it("keeps cache and Checks words compact without changing their translations", () => {
     const numbered = numberedKeys([]);
-    for (const key of [
+    const keys = [
       "cache.rulesHint",
       "cache.dormant",
       "cache.noOrigin",
@@ -398,16 +398,21 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
       "resilienceChecks.backoffName",
       "workspaceChecks.incompleteTitle",
       "workspaceChecks.targetIncomplete",
-    ] as const) {
+    ] as const;
+    for (const key of keys) {
       const id = ids.indexOf(key);
       expect(rewriteCalls(`${uses}${call("t", key)};`, numbered, fail)).toContain(
         `t(${id},${JSON.stringify(en[key])})`,
       );
-      for (const code of catalogLocales()) {
-        const source = compileCatalog(code, numbered);
-        const translated = readCatalog(code)[key];
-        if (translated !== undefined) expect(source).toContain(`${id}:${JSON.stringify(translated)}`);
-        expect(source).not.toContain(`${JSON.stringify(en[key])}:`);
+    }
+    for (const code of catalogLocales()) {
+      const source = compileCatalog(code, numbered);
+      const translations = readCatalog(code);
+      for (const key of keys) {
+        const translated = translations[key];
+        if (translated !== undefined)
+          expect(source, `${code} ${key}`).toContain(`${ids.indexOf(key)}:${JSON.stringify(translated)}`);
+        expect(source, `${code} ${key}`).not.toContain(`${JSON.stringify(en[key])}:`);
       }
     }
   });
