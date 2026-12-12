@@ -9,13 +9,16 @@ import type { EditorApi } from "../editor/types";
 import type { CheckRequest, CheckResponse } from "../checks/worker";
 import type { CacheTable } from "../model/caching";
 import { analyzePlanningCapacity } from "../sim/capacityPlanning";
-import { LiveController } from "../live/controller";
+import { LiveController, type LiveState } from "../live/controller";
 import type { LiveUi } from "../live/context";
 import { planningHost } from "../live/planningHost";
 import { setLocale } from "../i18n/load";
 import { catalogs } from "virtual:i18n/catalogs";
 import type { Catalog } from "../i18n";
 import { toFlow } from "../canvas/convert";
+import { parseNative } from "../interop/native";
+import { useSelectedCache } from "./selectedCache";
+import type { PlanningReader } from "./selectedCacheInput";
 import "../sim/cache/cacheRuntime";
 
 beforeEach(() => {
@@ -27,12 +30,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function harness(initiallyOpen = true) {
-  const d = cacheFixture();
+function harness(
+  initiallyOpen = true,
+  { size = 300, replaceReader = false, metadata = false, forkOnEdit = false } = {},
+) {
+  let d = cacheFixture();
   d.nodes[1].props!.cache = {
     rules: [{ id: "pages", match: { types: ["Readers"] }, policy: { ttlMs: 1000, keys: 20, popularity: "even" } }],
   };
-  for (let i = 0; i < 300; i++) d.nodes.push({ ...d.nodes[2], id: `unrelated-${i}` });
+  for (let i = 0; i < size; i++) d.nodes.push({ ...d.nodes[2], id: `unrelated-${i}` });
+  if (metadata) {
+    d.nodes[2].props = { ...d.nodes[2].props, metadata: { cache: { rules: [null] } } };
+    const imported = parseNative(JSON.stringify(d));
+    if (!imported.ok) throw new Error(imported.error);
+    d = imported.diagram;
+  }
   const requests: CheckRequest[] = [];
   const workers: FakeWorker[] = [];
   class FakeWorker {
@@ -50,14 +62,21 @@ function harness(initiallyOpen = true) {
   const version = { identity: {}, revision: 0 };
   const source = toFlow(d);
   const read = Object.assign(
-    vi.fn(() => structuredClone(d)),
+    vi.fn((diagram = d) => structuredClone(diagram)),
     { inputs: () => source },
   );
+  let reader: PlanningReader = read;
+  if (replaceReader) {
+    const diagram = structuredClone(d),
+      inputs = toFlow(diagram);
+    reader = Object.assign(() => read(diagram), { inputs: () => inputs });
+  }
   const getDiagram = vi.fn(() => structuredClone(d));
   const editor = {
     getDiagram,
     getDocumentVersion: () => version,
     setNodeProps: (_id: string, props: Record<string, unknown>) => {
+      if (forkOnEdit && version.revision === 0) version.identity = {};
       d.nodes[1].props = { ...d.nodes[1].props, ...props };
       source.nodes = source.nodes.map((n) =>
         n.id === "cache" && n.type === "diagram" ? { ...n, data: { ...n.data, props: d.nodes[1].props } } : n,
@@ -76,7 +95,7 @@ function harness(initiallyOpen = true) {
           nodeId="cache"
           props={d.nodes[1].props!}
           counts={{ nodes: d.nodes.length, edges: d.edges.length }}
-          readDiagram={read}
+          readDiagram={reader}
           initiallyOpen={initiallyOpen}
         />,
       ),
@@ -96,6 +115,11 @@ function harness(initiallyOpen = true) {
     const table = structuredClone(d.nodes[1].props!.cache as CacheTable);
     change(table);
     editor.setNodeProps("cache", { cache: table });
+    if (replaceReader) {
+      const diagram = structuredClone(d),
+        inputs = toFlow(diagram);
+      reader = Object.assign(() => read(diagram), { inputs: () => inputs });
+    }
     await render();
   };
   return {
@@ -144,6 +168,7 @@ it("shows selected-cache Expected above the synchronous ceiling and discards old
     expect(h.expected().textContent).toBe("Calculating Expected…");
     await h.flush();
     await h.answer(1);
+    await h.flush();
     expect(h.expected().textContent).toContain("Expected:");
     expect(h.expected().textContent).toContain("200");
     expect(h.expected().textContent).toContain("Origin");
@@ -162,12 +187,13 @@ it("shows selected-cache Expected above the synchronous ceiling and discards old
   }
 });
 
-it("takes zero snapshots/posts/worker starts for ten name characters and one for ten quick TTL edits", async () => {
-  const h = harness();
+it("takes zero snapshots/posts/worker starts for ten name characters and one final-TTL request with replaced readers", async () => {
+  const h = harness(true, { replaceReader: true, forkOnEdit: true });
   try {
     await h.render();
     await h.flush();
     await h.answer();
+    await h.flush();
     const name = h.element<HTMLInputElement>("cache-rule-pages-label");
     name.focus();
     const before = h.expected().textContent;
@@ -203,7 +229,18 @@ it("takes zero snapshots/posts/worker starts for ten name characters and one for
     expect({ names, beforeFlush, ttls }).toEqual({ names: [0, 0, 0], beforeFlush: [0, 0, 0], ttls: [1, 1, 1] });
     expect(afterNames).toBe(before);
     expect(changes).toEqual([]);
+    const request = h.requests[0];
+    if (!("diagram" in request)) throw new Error("Expected cache request");
+    expect((request.diagram.nodes[1].props!.cache as CacheTable).rules[0].policy.ttlMs).toBe(2900);
     await h.answer();
+    await h.flush();
+    const final = configuredPlanning({ ...h.d, nodes: h.d.nodes.slice(0, 3) })!;
+    const expected = final.analysis.cacheDemand!.cache.pages;
+    expect(h.expected().textContent).toContain(`${Math.round(expected.hitRatio * 100)}%`);
+    expect(h.expected().textContent).toContain("200 requests/s");
+    expect(h.expected().textContent).toContain(
+      `${Math.round(expected.rate * (expected.fetchShare ?? 1 - expected.hitRatio))}/s`,
+    );
     expect(document.activeElement).toBe(name);
   } finally {
     await h.dispose();
@@ -273,6 +310,7 @@ it("finishes pending when the worker reports unavailable or fails", async () => 
     await h.render();
     await h.flush();
     await act(() => h.workers[0].onmessage!({ data: { id: 0, cacheExpected: undefined } }));
+    await h.flush();
     expect(h.expected().textContent).toContain("aren't available");
     expect(h.expected().getAttribute("aria-busy")).toBe("false");
     await h.edit((table) => {
@@ -280,9 +318,107 @@ it("finishes pending when the worker reports unavailable or fails", async () => 
     });
     await h.flush();
     await act(() => h.workers[1].onerror!());
+    await h.flush();
     expect(h.expected().textContent).toContain("aren't available");
     expect(h.expected().getAttribute("aria-busy")).toBe("false");
   } finally {
     await h.dispose();
+  }
+});
+
+it("renders imported opaque nested cache metadata above the synchronous ceiling", async () => {
+  const h = harness(true, { metadata: true });
+  try {
+    expect(h.d.nodes.length).toBeGreaterThan(256);
+    await h.render();
+    await h.flush();
+    await h.answer();
+    expect(h.expected().textContent).toContain("Expected:");
+    expect(h.d.nodes[2].props!.metadata).toEqual({ cache: { rules: [null] } });
+  } finally {
+    await h.dispose();
+  }
+});
+
+it.each([false, true])(
+  "walks unchanged Live configuration zero times closed and at most once open: %s",
+  async (open) => {
+    const h = harness(open);
+    const controller = new LiveController(h.d);
+    const unpublish = planningHost.publish({ controller, slowmo: { active: false } } as LiveUi);
+    let walks = 0;
+    Object.defineProperty(controller.getState().configuration.origin, "metadata", {
+      enumerable: true,
+      get: () => {
+        walks++;
+        return { probe: true };
+      },
+    });
+    try {
+      await h.render();
+      for (let i = 0; i < 20; i++) await act(() => controller.publish());
+      expect(walks).toBe(open ? 1 : 0);
+    } finally {
+      await h.dispose();
+      unpublish();
+      controller.dispose();
+    }
+  },
+);
+
+it("keeps small-diagram Expected immediate and announces once after ten TTL edits", async () => {
+  const h = harness(true, { size: 0 });
+  try {
+    await h.render();
+    await h.flush();
+    const before = h.expected().textContent;
+    const announced: string[] = [];
+    const observer = new MutationObserver(() => {
+      if (h.expected().getAttribute("aria-busy") === "false") announced.push(h.expected().textContent!);
+    });
+    observer.observe(h.expected(), { attributes: true, childList: true, characterData: true, subtree: true });
+    for (let i = 0; i < 10; i++) {
+      await h.edit((table) => {
+        table.rules[0].policy.ttlMs = 2000 + i * 100;
+      });
+      expect(h.expected().textContent).toContain("Expected:");
+      expect(h.expected().getAttribute("aria-busy")).toBe("true");
+    }
+    expect(h.expected().textContent).not.toBe(before);
+    expect(announced).toEqual([]);
+    await h.flush();
+    expect(announced).toEqual([h.expected().textContent]);
+    expect(h.requests).toHaveLength(0);
+    observer.disconnect();
+  } finally {
+    await h.dispose();
+  }
+});
+
+it("does not inspect Live inputs when synchronous analysis already supplies Expected", async () => {
+  const host = document.createElement("div"),
+    root = createRoot(host);
+  const read = vi.fn(() => cacheFixture());
+  const configuration = { origin: {} };
+  let walks = 0;
+  Object.defineProperty(configuration.origin, "metadata", {
+    enumerable: true,
+    get: () => {
+      walks++;
+      return {};
+    },
+  });
+  const state = { configuration, snapshot: { nodes: {} } } as unknown as LiveState;
+  const version = { identity: {}, revision: 0 };
+  function Synchronous() {
+    useSelectedCache(false, read, version, "cache", state);
+    return null;
+  }
+  try {
+    for (let i = 0; i < 20; i++) await act(() => root.render(<Synchronous />));
+    expect(walks).toBe(0);
+    expect(read).not.toHaveBeenCalled();
+  } finally {
+    await act(() => root.unmount());
   }
 });

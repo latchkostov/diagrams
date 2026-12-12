@@ -4,6 +4,16 @@ import { cacheFixture, largeCacheFixture } from "../lab/cacheFixture";
 import { toFlow } from "../canvas/convert";
 import type { CacheTable } from "../model/caching";
 
+it("treats nested cache metadata as opaque and tolerates invalid node cache tables", () => {
+  const d = cacheFixture();
+  d.nodes[2].props!.metadata = { cache: { rules: [null, { label: "Opaque" }] } };
+  const key = selectedCacheInput(d);
+  (d.nodes[2].props!.metadata as { cache: { rules: unknown[] } }).cache.rules[1] = { label: "Changed" };
+  expect(selectedCacheInput(d)).not.toBe(key);
+  d.nodes[2].props!.cache = { rules: [null] };
+  expect(() => selectedCacheInput(d)).not.toThrow();
+});
+
 it("never re-reads or serializes unchanged graph records while a cache rule is named", () => {
   const d = largeCacheFixture();
   d.nodes[1].props!.cache = { rules: [{ id: "pages", match: { types: ["Readers"] }, policy: { ttlMs: 1000 } }] };

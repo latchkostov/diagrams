@@ -1,5 +1,5 @@
 import type { DiagramFile } from "../model/types";
-import type { CacheTable } from "../model/caching";
+import { checkCache, type CacheTable } from "../model/caching";
 import { simulationProjection, type SimulationContent } from "../sim/simulationContent";
 import type { FlowNode, DiagramFlowEdge } from "../canvas/types";
 
@@ -70,14 +70,20 @@ export function selectedCacheInput(source: SimulationContent | CanvasInputs): st
           edges: source.edges.map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data })),
         }
       : source;
-  return selectedCacheValues(simulationProjection(d));
+  return JSON.stringify(
+    simulationProjection({ ...d, nodes: d.nodes.map((n) => ({ ...n, props: selectedCacheProps(n.props) })) }),
+  );
 }
 
-export function selectedCacheValues(input: unknown): string {
-  return JSON.stringify(input, function (key, value: unknown) {
-    if (key !== "cache" || !value || typeof value !== "object" || !Array.isArray((value as CacheTable).rules))
-      return value;
-    const table = value as CacheTable;
-    return { ...table, rules: table.rules.map(({ label: _name, ...input }) => input) };
-  });
+/** Only the validated cache table at node.props.cache has display-only rule names. Imported
+ * extension properties (including nested properties named cache) remain opaque JSON. */
+export function selectedCacheProps(props: Record<string, unknown> | undefined) {
+  if (!props?.cache) return props;
+  try {
+    checkCache(props.cache);
+  } catch {
+    return props;
+  }
+  const table = props.cache as CacheTable;
+  return { ...props, cache: { ...table, rules: table.rules.map(({ label: _name, ...input }) => input) } };
 }

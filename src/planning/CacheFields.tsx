@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import type { EditorApi } from "../editor/types";
 import { nodeCachePolicy } from "../editor/cachePolicy";
 import type { DiagramFile } from "../model/types";
@@ -24,6 +24,29 @@ const noSubscribe = () => () => {};
 const noState = () => null;
 const presets = [10_000, 60_000, 300_000, 3_600_000];
 let cacheEdit = 0;
+
+/** Keep the visible estimate immediate, but release the atomic announcement only after a burst. */
+function CacheExpected({ testId, pending, children }: { testId: string; pending: boolean; children: string }) {
+  const [announced, setAnnounced] = useState("");
+  useEffect(() => {
+    if (pending) return;
+    const timer = setTimeout(() => setAnnounced(children), 150);
+    return () => clearTimeout(timer);
+  }, [children, pending]);
+  return (
+    <p
+      data-testid={testId}
+      className="insp-note"
+      dir="auto"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      aria-busy={pending || announced !== children}
+    >
+      {children}
+    </p>
+  );
+}
 
 function StaleWindow({
   id,
@@ -477,15 +500,7 @@ export function CacheFields({
                   policy={rule.policy}
                   set={(policy, field) => update(rule, { policy }, field)}
                 />
-                <p
-                  data-testid={`cache-rule-${rule.id}-expected`}
-                  className="insp-note"
-                  dir="auto"
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  aria-busy={pending}
-                >
+                <CacheExpected testId={`cache-rule-${rule.id}-expected`} pending={pending}>
                   {pending
                     ? t("cache.analysisPending")
                     : !configured && !selected
@@ -509,7 +524,7 @@ export function CacheFields({
                               origin: isolate(origin || t("cache.origin")),
                             })
                         : t("cache.noTraffic")}
-                </p>
+                </CacheExpected>
                 <ReadoutDisclosure title={t("cache.ruleActions")} testId={`cache-rule-${rule.id}-actions`}>
                   <div className="cache-rule-actions">
                     <button
