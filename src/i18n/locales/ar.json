@@ -3241,5 +3241,7 @@
   "tutorials.caching.replayHint": "اختر المحاكاة. [Tab] لإعادة التشغيل، و[Space] لتفعيلها بالبذرة نفسها.",
   "tutorials.cacheLatency.restartTitle": "أعد التشغيل دون تخزين",
   "tutorials.cacheLatency.restartGoal": "أعد التشغيل بالبذرة نفسها لإزالة الطلبات السابقة من نافذة زمن الانتقال. أبق Don't store.",
-  "tutorials.cdnCache.offloadHint": "الإصابة تجيب عند الطرف. قارن الإكمالات مع Product API؛ إعادة الاستخدام تخفف عمل المصدر."
+  "tutorials.cdnCache.offloadHint": "الإصابة تجيب عند الطرف. قارن الإكمالات مع Product API؛ إعادة الاستخدام تخفف عمل المصدر.",
+  "viewerForge.invalidFile": "هذا الملف ليس ملف ⁦Live Diagrams⁩ صالحًا. احفظ مخططًا عبر ملف ▸ حفظ ملف المخطط ثم اختره مجددًا.",
+  "viewerForge.invalidFilename": "اختر ملف مخطط (⁦.json⁩) محفوظًا من ⁦Live Diagrams⁩."
 }

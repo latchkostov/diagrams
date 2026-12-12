@@ -3243,6 +3243,8 @@
     "cache.deployKeep": "0b253b2c",
     "cache.keepExpired": "d9ed1adc",
     "cache.missingPurgeRule": "d1e942d5",
-    "tutorials.cdnCache.guidance": "32215de6"
+    "tutorials.cdnCache.guidance": "32215de6",
+    "viewerForge.invalidFile": "0bd37249",
+    "viewerForge.invalidFilename": "d15c740a"
   }
 }

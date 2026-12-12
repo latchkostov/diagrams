@@ -1,7 +1,7 @@
 {
   "ar": {
     "messages": 5141,
-    "fallback": 1850,
+    "fallback": 1848,
     "areas": {
       "admission": "121edeb22016",
       "ai": "ff5a7a5d025f",
@@ -79,7 +79,7 @@
       "trouble": "9f8dcfa8ac2a",
       "tutorials": "344a97f469f0",
       "view": "c4fc417ad54a",
-      "viewerForge": "4d3bcbf516ea",
+      "viewerForge": "d8e40bd2ff14",
       "waitChecks": "60157056f935",
       "workbench": "67ef6687c346",
       "workspaceChecks": "80f3c1aab4cb",
@@ -619,7 +619,7 @@
       "trouble": "8fd79596b605",
       "tutorials": "d58f32eb0a65",
       "view": "9a1eebb66b6e",
-      "viewerForge": "9f91d360961f",
+      "viewerForge": "988d0e3a596f",
       "waitChecks": "04abb63af9c0",
       "workbench": "1ce3b32df6bf",
       "workspaceChecks": "c2725d284b6c",
