@@ -1,3 +1,4 @@
+import { elementReads } from "./elementReads";
 import { editMessageProps } from "../model/messageRules";
 import { DOCUMENTATION_LIMITS, validDocumentation } from "../model/documentation";
 import { revisionAtLeast } from "../model/revisions";
@@ -959,10 +960,7 @@ export function createEditor(
       flushSync(() => deps().history.replace(toFlow(checked.diagram), opts?.merge, toFlow(before), opts?.resetHistory));
       return diff;
     },
-    getNode: (id) => diagram().nodes.find((n) => n.id === id),
-    getEdge: (id) => diagram().edges.find((e) => e.id === id),
-    getGroup: (id) => diagram().groups?.find((g) => g.id === id),
-    getAnnotation: (id) => diagram().annotations?.find((a) => a.id === id),
+    ...elementReads(() => committed),
     getSelection: () => {
       const ns = currentNodes();
       return {
