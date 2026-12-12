@@ -1008,7 +1008,8 @@ test.describe("annotations", () => {
     await expect.poll(top).toBe("node-service");
     expectNoErrors(consoleErrors);
   });
-  test("adds text, a note, a zone and each shape from the canvas menu", async ({ page, consoleErrors }) => {
+
+  test("adds text, a note and a zone from the canvas menu", async ({ page, consoleErrors }) => {
     await gotoCanvas(page, SLUG);
     await settle(page);
 
@@ -1033,26 +1034,37 @@ test.describe("annotations", () => {
       await expect(page.getByTestId("inspector")).toHaveAttribute("data-collapsed", "1");
       await settle(page);
     }
-
-    for (const shape of ["rect", "rounded", "ellipse", "diamond", "cylinder"] as const) {
-      await openCanvasMenu(page);
-      await menuItem(page, "canvas.annotate").click();
-      await menuItem(page, "annotate:shape").click();
-      await menuItem(page, `annotate:shape:${shape}`).click();
-      await expect(annotation(page, "shape-1")).toHaveAttribute("data-shape", shape);
-      // Selected, no editor; the inspector shows the shape.
-      await expect(page.getByTestId("annotation-editor")).toHaveCount(0);
-      await expect(page.getByTestId("inspector-title")).toHaveText("Shape");
-      await expect(page.getByTestId(`inspector-shape-${shape}`)).toHaveAttribute("aria-checked", "true");
-      await annotation(page, "shape-1").click();
-      await page.keyboard.press("Delete");
-      await expect(annotation(page, "shape-1")).toHaveCount(0);
-      // With nothing selected the inspector folds and the view refits: wait, or the refit closes the next menu.
-      await expect(page.getByTestId("inspector")).toHaveAttribute("data-collapsed", "1");
-      await settle(page);
-    }
     expectNoErrors(consoleErrors);
   });
+
+  // Reopen the menu after refit and reuse shape-1 within each group.
+  for (const shapes of [
+    ["rect", "rounded"],
+    ["ellipse", "diamond", "cylinder"],
+  ] as const) {
+    test(`adds shapes from the canvas menu (${shapes.join(", ")})`, async ({ page, consoleErrors }) => {
+      await gotoCanvas(page, SLUG);
+      await settle(page);
+      for (const shape of shapes) {
+        await openCanvasMenu(page);
+        await menuItem(page, "canvas.annotate").click();
+        await menuItem(page, "annotate:shape").click();
+        await menuItem(page, `annotate:shape:${shape}`).click();
+        await expect(annotation(page, "shape-1")).toHaveAttribute("data-shape", shape);
+        // Selected, no editor; the inspector shows the shape.
+        await expect(page.getByTestId("annotation-editor")).toHaveCount(0);
+        await expect(page.getByTestId("inspector-title")).toHaveText("Shape");
+        await expect(page.getByTestId(`inspector-shape-${shape}`)).toHaveAttribute("aria-checked", "true");
+        await annotation(page, "shape-1").click();
+        await page.keyboard.press("Delete");
+        await expect(annotation(page, "shape-1")).toHaveCount(0);
+        // With nothing selected the inspector folds and the view refits: wait, or the refit closes the next menu.
+        await expect(page.getByTestId("inspector")).toHaveAttribute("data-collapsed", "1");
+        await settle(page);
+      }
+      expectNoErrors(consoleErrors);
+    });
+  }
 
   test("adds from the stencil rail's Annotate group and edits in the inspector", async ({ page, consoleErrors }) => {
     await gotoCanvas(page, SLUG);

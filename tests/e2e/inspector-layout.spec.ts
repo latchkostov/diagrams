@@ -192,7 +192,9 @@ for (const width of [1280, 1440]) {
       await page.getByTestId("autoscaling-metric").selectOption("busyThreads");
       // This compact unit selector shares its input rather than occupying a ledger row.
       await expectCompleteSegments(page, "autoscaling-busy-unit", true, false);
+    });
 
+    test(`segmented labels remain complete at ${width}px in ${locale} (diagram and annotation)`, async ({ page }) => {
       // The diagram and annotation choices share the same value-column treatment.
       await open(page, "", width, "light", locale);
       await expectCompleteSegments(page, "inspector-field-direction");
@@ -200,11 +202,15 @@ for (const width of [1280, 1440]) {
       await page.getByTestId("palette-annotate-note").click();
       await page.keyboard.press("Escape");
       await expectCompleteSegments(page, "inspector-field-text-size");
+    });
 
+    test(`segmented labels remain complete at ${width}px in ${locale} (traffic mix)`, async ({ page }) => {
       await open(page, "node-source", width, "light", locale, undefined, true);
       await page.getByTestId("inspector-section-node-simulation").click();
       await expectCompleteSegments(page, "mix-mode");
+    });
 
+    test(`segmented labels remain complete at ${width}px in ${locale} (firewall)`, async ({ page }) => {
       await open(page, "edge-call", width, "light", locale, undefined, false, true);
       await expectCompleteSegments(page, "inspector-field-rule");
       expect(await page.getByTestId("inspector-body").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
