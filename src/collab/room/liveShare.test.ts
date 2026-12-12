@@ -752,6 +752,7 @@ describe("Watch together: the host's ops through the controller", () => {
     vi.advanceTimersByTime(1);
     expect(w.follower.phase).toBe("following");
     expect(w.controller.getState().playing).toBe(expected);
+    expect(w.controller.settings.speed).toBe(host.settings.speed);
 
     if (!expected) host.setPlaying(true);
     framesUntil(host, [w], () => tickOf(host) >= 107);
@@ -867,6 +868,41 @@ describe("Watch together: catching up", () => {
     for (let i = 0; i < 80; i++) frame(host, [w]);
     expect(tickOf(w.controller)).toBe(tickOf(host));
     expect(w.controller.isPlaying).toBe(false);
+    expect(digestOf(w.controller)).toBe(digestOf(host));
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps a speed change cut by a rewind for both current and late guests", () => {
+    const { room, host, driver, w } = hostAndGuest(long, 520);
+    host.setSpeed(2);
+    host.seek(4_000);
+    frame(host, [w]);
+    expect.soft(w.controller.settings.speed).toBe(2);
+    const late = watcher(room, "late");
+    framesUntil(host, [w, late], () => late.follower.phase === "following", 80);
+    expect.soft(late.controller.settings.speed).toBe(2);
+    for (let i = 0; i < 150; i++) frame(host, [w, late]);
+    host.setPlaying(false);
+    for (let i = 0; i < 80; i++) frame(host, [w, late]);
+    for (const guest of [w, late]) {
+      expect(tickOf(guest.controller)).toBe(tickOf(host));
+      expect(digestOf(guest.controller)).toBe(digestOf(host));
+      guest.follower.dispose();
+    }
+    driver.dispose();
+  });
+
+  it("corrects Play when the host finishes and rewinds before the next clock", () => {
+    const { host, driver, w } = hostAndGuest(short, 250);
+    host.advance(1_000);
+    expect(host.runNow?.done).toBe(true);
+    expect(host.isPlaying).toBe(false);
+    host.seek(1_000);
+    for (let i = 0; i < 80; i++) frame(host, [w]);
+    expect(w.follower.phase).toBe("following");
+    expect(w.controller.isPlaying).toBe(false);
+    expect(tickOf(w.controller)).toBe(tickOf(host));
     expect(digestOf(w.controller)).toBe(digestOf(host));
     w.follower.dispose();
     driver.dispose();
