@@ -892,6 +892,51 @@ describe("Watch together: traffic across rewinds", () => {
     driver.dispose();
   });
 
+  it.each([3_000, 5_000, 7_000])("keeps guests in sync on a seek during a pending rate change to %i ms", (target) => {
+    const { room, host, driver, w } = hostAndGuest(steady, 500);
+    host.setPlaying(false);
+    framesUntil(host, [w], () => w.controller.tick === host.tick && !w.controller.isPlaying);
+    host.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+    host.seek(target);
+    const joining = watcher(room, "joining");
+    const guests = [w, joining];
+    for (let i = 0; i < 100; i++) frame(host, guests);
+    expect(host.busy).toBe(false);
+    expect(host.tick).toBe(target / 10);
+    for (const guest of guests) {
+      expect(guest.follower.phase).toBe("following");
+      expect(guest.controller.tick).toBe(host.tick);
+      expect(digestOf(guest.controller)).toBe(digestOf(host));
+    }
+    joining.follower.dispose();
+    checkTraffic(room, host, w);
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 1_100);
+    sameAfterPause(host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("shares a redirected scrub that restores a checkpoint but lands past the original tick", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 300);
+    host.setTraffic(true);
+    framesUntil(host, [w], () => host.tick >= 800);
+    host.setTraffic(false);
+    framesUntil(host, [w], () => host.tick >= 900);
+    host.setPlaying(false);
+    host.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+    host.seek(90_000);
+    framesUntil(host, [w], () => host.snapshot().time > 10_000);
+    expect(host.tick).toBe(900);
+    host.seek(9_500);
+    framesUntil(host, [w], () => !host.busy);
+    expect(host.tick).toBe(950);
+    expect(host.verificationContext().controls).toContainEqual({ time: 5_000, op: { kind: "traffic", on: false } });
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
   it("drops the synthetic switch after a later rates rebuild replaces it", () => {
     const { room, host, driver, w } = hostAndGuest(steady, 800);
     host.setTraffic(true);
