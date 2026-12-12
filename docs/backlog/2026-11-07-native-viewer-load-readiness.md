@@ -32,10 +32,10 @@ add retries or replace readiness with fixed waits.
 
 ## Delayed measurement regression
 
-The Forge keyboard case in `viewer-bundle.spec.ts` now holds actual ResizeObserver
+A second Forge keyboard case in `viewer-bundle.spec.ts` holds real ResizeObserver
 deliveries. It checks that node A is mounted but hidden while its wrapper measurement
-is pending. Releasing only the node measurements makes the card visible while fit
-still waits for the viewport. Releasing the rest must settle fit and allow the same
+is pending. Releasing only the node measurements makes the card visible while the fit
+gate still waits for its own measurements. Releasing the rest must settle fit and allow the same
 keyboard zoom, pan and fit checks as the normal load.
 
 This reproduces the intermediate state and checks recovery. The cause of the

@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, pauseClock, E2E_TARGET, waitForStableViewport, waitForCameraIdle } from "./fixtures";
+import { animationFrames, expect, pauseClock, E2E_TARGET, waitForStableViewport, waitForCameraIdle } from "./fixtures";
 import { captureTest as test } from "./capture-browser";
 import { recordFor } from "./recording-clock";
 import { E2E_PROFILES } from "../../scripts/e2e-profiles.mjs";
@@ -437,9 +437,11 @@ test("keyboard zoom, pan and fit under Forge CSP after delayed node measurements
   await expect(node).toBeHidden();
   await expect(canvas).toHaveAttribute("data-fit-pending", "true");
 
-  // React Flow can draw the card before the camera has a measured viewport.
+  // React Flow can draw the card before the fit gate receives its own measurements.
   await page.evaluate(() => window.dispatchEvent(new Event("release-node-measurements")));
   await expect(node).toBeVisible();
+  // Give the two-sample fit check time to run while other measurements are held.
+  await animationFrames(page, 4);
   await expect(canvas).toHaveAttribute("data-fit-pending", "true");
   await page.evaluate(() => window.dispatchEvent(new Event("release-resize-observers")));
   await expect(canvas).toHaveAttribute("data-fit-pending", "false");
