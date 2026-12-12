@@ -369,7 +369,7 @@ test("collaboration: navigation cancels pending admission", async ({
       return knock;
     });
 
-    // Normal document navigation must cancel the initiating editor's work; the runner has not received Exit.
+    // Normal document navigation cancels pending room admission; the runner has not received Exit.
     await openExample(guest, "retry-storm");
     await expect(guest.getByTestId("node-shop")).toBeVisible();
     await expect(guest.getByTestId("example-picker")).toHaveAttribute("data-diagram-slug", "retry-storm");

@@ -101,15 +101,22 @@ export const observationPorts: {
 export const sameObservationSource = (a: ObservationSource, b: ObservationSource) =>
   a.documentId === b.documentId && a.identity === b.identity;
 
-const pending = new Set<{ source: ObservationSource; controller: AbortController }>();
+const pending = new Set<{
+  source: ObservationSource;
+  controller: AbortController;
+  cancelOnNavigation: boolean;
+}>();
 // Diagnostics must distinguish a cancellation request from the operation's eventual finally block.
 const settling = import.meta.env.DEV || import.meta.env.VITE_E2E === "1" ? new Set<object>() : undefined;
 export const unsettledObservedWork = () => settling?.size ?? 0;
 
-/** A file operation belongs to the document that started it, including while its lazy writer loads. */
-export function beginObservedWork(source: ObservationSource | undefined) {
+/** Work belongs to its initiating document. Only admission opts into cancellation on navigation. */
+export function beginObservedWork(
+  source: ObservationSource | undefined,
+  options: { cancelOnNavigation?: boolean } = {},
+) {
   const controller = new AbortController();
-  const job = source && { source, controller };
+  const job = source && { source, controller, cancelOnNavigation: options.cancelOnNavigation === true };
   if (job) pending.add(job);
   const ticket = {};
   settling?.add(ticket);
@@ -131,10 +138,10 @@ export function cancelObservedWork(source: ObservationSource) {
   }
 }
 
-/** Navigation can replace a document while its canvas is unmounted (for example, pending room admission). */
-export function cancelObservedWorkOutside(documentId: string | undefined) {
+/** Cancel opted-in admission even while the initiating canvas is unmounted. Ordinary jobs keep running. */
+export function cancelNavigationWorkOutside(documentId: string | undefined) {
   for (const job of pending) {
-    if (job.source.documentId === documentId) continue;
+    if (!job.cancelOnNavigation || job.source.documentId === documentId) continue;
     pending.delete(job);
     job.controller.abort();
   }

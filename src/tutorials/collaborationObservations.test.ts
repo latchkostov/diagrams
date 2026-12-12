@@ -7,7 +7,7 @@ import { MemoryNetwork } from "../collab/transport/memory";
 import { newRoom } from "../collab/keys";
 import { formatRoomLink } from "../collab/link";
 import type { CollabTransport } from "../collab/transport/types";
-import { cancelObservedWork, observationPorts } from "../lib/observations";
+import { cancelNavigationWorkOutside, cancelObservedWork, observationPorts } from "../lib/observations";
 
 const context = vi.hoisted(() => ({ current: { documentId: "first", identity: {} } }));
 vi.mock("../palette/observationSource", () => ({ currentObservationSource: () => context.current }));
@@ -90,7 +90,7 @@ it("cancelling a superseded join cannot cancel the new document's join", async (
   }
 });
 
-it("cancels a join that has a transport but still waits for its peer's document", async () => {
+it("navigation cancels a join that has a transport but still waits for its peer's document", async () => {
   const net = new MemoryNetwork();
   const room = new RoomLifecycle({
     transport: () => net.connect(),
@@ -113,7 +113,9 @@ it("cancels a join that has a transport but still waits for its peer's document"
     const waiting = await room.accept();
     expect(waiting?.ready).toBe(false);
     expect(room.getSnapshot().open).toBeDefined();
-    cancelObservedWork(context.current);
+    cancelNavigationWorkOutside(context.current.documentId);
+    expect(room.getSnapshot().open).toBeDefined();
+    cancelNavigationWorkOutside("another-document");
     await vi.waitFor(() => expect(room.getSnapshot().open).toBeUndefined());
   } finally {
     await room.leave();

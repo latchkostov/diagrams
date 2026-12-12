@@ -381,7 +381,7 @@ export class RoomLifecycle {
   }
 
   private async open(o: OpenRequest): Promise<OpenRoom | undefined> {
-    const work = beginObservedWork(currentObservationSource());
+    const work = beginObservedWork(currentObservationSource(), { cancelOnNavigation: true });
     this.observationSource = undefined;
     const attempt = this.attempt + 1;
     const cancel = () => {
