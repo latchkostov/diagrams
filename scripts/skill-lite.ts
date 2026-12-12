@@ -22,7 +22,7 @@ export function liteRegion(source: string, name: string): string {
   return source.slice(start + begin.length, stop).trim() + "\n";
 }
 
-export function generateLiteFiles(root: string): Record<string, string | Buffer> {
+export function generateLiteFiles(root: string): Record<string, string> {
   const read = (name: string) => readFileSync(path.join(root, SKILL_DIR, name), "utf8").replace(/\r\n/g, "\n");
   const full = read("SKILL.md");
   const plan = liteRegion(full, "plan");
@@ -62,6 +62,8 @@ For one-step offline HTML export, exact layout and validation, install the full 
 
 ${rules}`;
   const manifest = JSON.parse(read(".claude-plugin/plugin.json")) as Record<string, unknown>;
+  // Keep the directory bundle text-only. The listing icon belongs in the portal.
+  delete manifest.icon;
   Object.assign(manifest, {
     name: "livediagrams",
     displayName: "Live Diagrams",
@@ -109,7 +111,6 @@ it cannot be recovered. Public links are for requested public content only; anyo
 `;
   return {
     ".claude-plugin/plugin.json": JSON.stringify(manifest, null, 2) + "\n",
-    ".claude-plugin/icon.png": readFileSync(path.join(root, SKILL_DIR, ".claude-plugin/icon.png")),
     "SKILL.md": skill.replace(/\bnode /g, "component "),
     "README.md": `# Live Diagrams\n\n${LITE_DESCRIPTION}\n\nThis script-free directory plugin writes diagram files and checks them by hand against the shared format and stencil references. The app lays out missing positions when you open the file. No account, API key or upload is required.\n\n## Install and use\n\nInstall from the Claude directory, or use \`/plugin marketplace add latchkostov/diagrams\` then \`/plugin install livediagrams@livediagrams\`. Ask for an event pipeline with a worker outage and recovery as an editable diagram file.\n\n## Privacy and outputs\n\nOpen the file at livediagrams.dev with File > Open…; the browser reads it without uploading it. Use the app's Export menu for offline HTML or images and File > Share… for requested links. Anyone with a diagram file can read and edit it. Internal diagrams are marked Private; never include secrets, credentials or personal data. Files remain in your environment until you delete them. The agent platform handles conversations and files under its own policies. No connectors, hooks, telemetry or background services are supplied. This plugin is not intended for people under 18.\n\n## Two channels and releases\n\nOur marketplace recommends \`livediagrams-full\`, which adds one-step offline HTML export, exact layout and validation. The ZIP at https://www.livediagrams.dev/skill/ contains that full skill. Both channels share the same knowledge sources; \`pnpm regen\` or \`pnpm skill:release\` regenerates this entire folder. Never edit it by hand.\n\nReport issues at https://github.com/latchkostov/diagrams/issues, without credentials or sensitive diagrams. Licensed under MIT; see [LICENSE.md](LICENSE.md).\n`,
     "reference/format.md": format,

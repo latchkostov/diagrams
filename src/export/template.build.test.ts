@@ -52,8 +52,32 @@ describe("interactive viewer template", () => {
       ".cm-layer{",
       ".cm-item{",
       ".insp-paired",
+      // File import, storage and link authoring have no entry point in a read-only file.
+      ".ix-drop",
+      ".ix-shared",
+      ".ix-save-status",
+      ".ix-storage-",
+      ".ix-password",
+      ".ix-strength",
+      ".ix-embed-locked",
+      ".ix-report",
+      ".ix-mono",
+      ".ix-code",
+      ".ix-paste",
+      ".ix-meta-row",
+      ".ix-warn-text",
+      ".ix-callout",
+      ".ix-privacy-list",
+      ".ix-badge",
+      ".ix-options",
+      ".ix-seg",
+      ".ix-select",
+      ".ix-preview",
+      ".ix-page",
     ])
       expect(style, selector).not.toContain(selector);
+    for (const selector of [".ix-toast", ".ix-menu", ".ix-dialog", ".ix-input", ".ix-error", ".ix-embed", ".ix-muted"])
+      expect(style, selector).toContain(selector);
   });
   it("allows its one inline script and one inline style by hash, and nothing else", () => {
     const scripts = blocks(template, "script");
@@ -83,6 +107,14 @@ describe("interactive viewer template", () => {
   it("leaves the editing-only panels out (stubs in their place)", () => {
     const real = (path: string) => modules.some((id) => id.endsWith(path));
     expect(EDITOR_ONLY.filter((p) => real(p.path)).map((p) => p.name)).toEqual([]);
+    expect(real("/src/interop/ui/toast.ts")).toBe(false);
+    expect(real("/src/interop/ui/ToastMount.tsx")).toBe(false);
+    for (const path of [
+      "/src/export/viewer/toast.ts",
+      "/src/interop/ui/toastRuntime.ts",
+      "/src/interop/ui/Toaster.tsx",
+    ])
+      expect(real(path), path).toBe(true);
     expect(real("/src/canvas/edges/EdgeRouteHandles.tsx")).toBe(false);
     expect(real("/src/canvas/edges/segments.ts")).toBe(false);
     expect(real("/src/editor/routeCarry.ts")).toBe(false);

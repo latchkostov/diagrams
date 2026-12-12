@@ -53,7 +53,6 @@ skills/livediagrams-full/scripts/lib/viewer-font-1.woff2 linguist-generated=true
 skills/livediagrams-full/scripts/lib/viewer.json linguist-generated=true -diff
 
 skills/livediagrams/.claude-plugin/plugin.json linguist-generated=true
-skills/livediagrams/.claude-plugin/icon.png linguist-generated=true
 skills/livediagrams/SKILL.md linguist-generated=true
 skills/livediagrams/README.md linguist-generated=true
 skills/livediagrams/reference/format.md linguist-generated=true

@@ -28,15 +28,16 @@ In <https://claude.ai/directory/manage>, choose **Submit new → Plugin bundle**
 The name and short description come from
 [`plugin.json`](../../skills/livediagrams/.claude-plugin/plugin.json); the listing's detailed
 description comes from the [plugin README](../../skills/livediagrams/README.md). The licence is
-copied into the plugin folder. The 512 × 512 PNG listing icon is rendered from the site's existing
-favicon. Check the icon in the portal before first submission: the CLI warns that later repository
-icon changes do not replace the directory's initially saved icon.
+copied into the plugin folder. Keep the directory bundle text-only. The CLI's `ICON_MISSING`
+warning is expected. Check the listing icon in the portal. The
+[full plugin's 512 × 512 PNG](../../skills/livediagrams-full/.claude-plugin/icon.png) is available
+separately if needed.
 
 ## Two channels
 
 The existing directory submission keeps its path **`skills/livediagrams`** and plugin name
 **`livediagrams`**. This is the lite channel: Markdown knowledge, the format spec JSON, listing
-metadata, a PNG icon and `LICENSE.md`. It supplies no executable code or package-manager configuration.
+metadata and `LICENSE.md`. It supplies no images, fonts, executable code or package-manager configuration.
 The agent writes a `.diagram.json` file and checks it by hand against the references and spec.
 Positions are optional; Live Diagrams lays out missing positions when the file is opened.
 
