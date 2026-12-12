@@ -1,10 +1,3 @@
-## Boundary membership indexing — R-6ab02df389
-
-Replace repeated sibling-array copies in FrameDetail and zoneViewport with append-only arrays
-owned by the new index, and avoid building the FrameDetail index without zone traversal. This
-needs a shared implementation decision and operation-count regression coverage; it is more than
-a one-line fix and is deferred from the final P1 fix round.
-
 ## Presentation route parity — R-8a51f62eae
 
 Share displaced Focus/Follow pin routes with the visible stroke, broad hit target and selection
