@@ -722,6 +722,42 @@ describe("Watch together: the host's ops through the controller", () => {
     driver.dispose();
   });
 
+  it.each([
+    { command: "Play", expected: true },
+    { command: "Pause", expected: false },
+    { command: "Speed", expected: false },
+  ])("respects the latest play setting when $command arrives between selection slices", ({ command, expected }) => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setPlaying(true);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    let cost = 0;
+    const w = watcher(room, "guest", { ...timers, now: () => Date.now() + cost });
+    framesUntil(host, [w], () => w.follower.phase === "following");
+    const apply = w.controller.applyRemote.bind(w.controller);
+    w.controller.applyRemote = (entry) => {
+      apply(entry);
+      if (entry.op.kind === "select") cost += CATCH_UP_SLICE_MS;
+    };
+
+    // A new selection replaces the old run before the guest can apply its pending pause.
+    if (command !== "Pause") host.setPlaying(false);
+    host.selectSimulation(null);
+    expect(w.follower.phase).toBe("catching-up");
+    if (command === "Speed") host.setSpeed(2);
+    else host.setPlaying(expected);
+    vi.advanceTimersByTime(1);
+    expect(w.follower.phase).toBe("following");
+    expect(w.controller.getState().playing).toBe(expected);
+
+    if (!expected) host.setPlaying(true);
+    framesUntil(host, [w], () => tickOf(host) >= 107);
+    sameAfterPause(host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
   it("restores the host's paused state after catching up (a simulation selected while paused)", () => {
     const { host, driver, w } = hostAndGuest();
     host.setPlaying(false);
