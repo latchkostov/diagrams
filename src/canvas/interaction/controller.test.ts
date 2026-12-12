@@ -560,6 +560,61 @@ describe("interaction controller: Inspector fields", () => {
     expect(h.controller.state.pending).toBeNull();
   });
 
+  it("the toast returning focus without new input preserves the Inspector Retry", () => {
+    const h = harness();
+    h.env.panel.open = true;
+    const field = "cache-add-rule";
+    h.controller.input("press");
+    h.controller.dispatch({ type: "panel.field", panel: "inspector", field });
+    h.env.active = h.el("input:file-button");
+    h.controller.focusArrived(h.env.active);
+    h.env.panel.fields.add(field);
+    h.commit();
+    expect(h.focused).toEqual([field]);
+  });
+
+  it.each(["key", "press"] as const)("a %s moving focus to the resizer retires the parked Inspector Retry", (input) => {
+    const h = harness();
+    h.env.panel.open = true;
+    const field = "inspector-field-label";
+    const done = vi.fn();
+    h.controller.dispatch({ type: "panel.field", panel: "inspector", field }, done);
+    expect(h.controller.state.pending?.target).toEqual({ kind: "panelField", panel: "inspector", field });
+    h.controller.input(input);
+    const resizer = h.el("input:inspector-resize");
+    h.env.active = resizer;
+    h.controller.focusArrived(resizer);
+    expect(h.controller.state.pending).toBeNull();
+    h.env.panel.fields.add(field);
+    h.commit();
+    h.frame();
+    expect(h.env.active).toBe(resizer);
+    expect(h.focused).toEqual([]);
+    expect(done).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it("a parked Inspector Retry survives canvas focus and its own synchronous focusin", () => {
+    const h = harness();
+    h.env.panel.open = true;
+    const field = "input:label";
+    const done = vi.fn();
+    const focus = h.port.focus;
+    h.port.focus = (el) => {
+      const focused = focus(el);
+      if (focused) h.controller.focusArrived(el);
+      return focused;
+    };
+    h.controller.dispatch({ type: "panel.field", panel: "inspector", field }, done);
+    h.controller.input("key");
+    h.env.active = h.canvas;
+    h.controller.focusArrived(h.canvas);
+    h.env.panel.fields.add(field);
+    h.commit();
+    expect(h.focused).toEqual([field]);
+    expect(done).toHaveBeenCalledExactlyOnceWith(true);
+    expect(h.controller.state.pending).toBeNull();
+  });
+
   it("a request taken elsewhere (claim) never takes focus; each request runs once", () => {
     const h = harness();
     h.env.inspector.fields.set("label", undefined);
@@ -1093,6 +1148,18 @@ describe("interaction controller: live view", () => {
     expect(h.controller.phase).toBe("idle");
     h.frame();
     expect(h.focused).toEqual([]);
+    h.env.panel.fields.add("rate");
+    h.commit();
+    expect(h.focused).toEqual(["rate"]);
+  });
+
+  it("focus outside the canvas leaves a Live panel's parked field request intact", () => {
+    const h = harness();
+    h.env.panel.open = true;
+    h.controller.dispatch({ type: "panel.field", panel: "capacity-panel", field: "rate" });
+    h.controller.input("key");
+    h.env.active = h.el("input:search");
+    h.controller.focusArrived(h.env.active);
     h.env.panel.fields.add("rate");
     h.commit();
     expect(h.focused).toEqual(["rate"]);

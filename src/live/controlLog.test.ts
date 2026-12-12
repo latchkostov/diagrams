@@ -423,6 +423,163 @@ describe("the control log", () => {
     expect(c.getState().tweaks.size).toBe(0);
   });
 
+  it.each([0, 3_000, 5_000, 7_000])("a seek to %i ms during debounce uses the new rate from tick zero", (target) => {
+    vi.useFakeTimers();
+    const inputs = { ...emptyInputs(), rates: { shopper: 450 } };
+    const c = new LiveController(diagram);
+    c.selectSimulation(steady);
+    c.step(5_000);
+    c.setInputs(inputs);
+    vi.advanceTimersByTime(249);
+    c.seek(target);
+    vi.runAllTimers();
+
+    const expected = controller();
+    expected.setInputs(inputs);
+    expected.seek(target);
+    expect(c.busy).toBe(false);
+    expect(c.settings.inputs).toEqual(inputs);
+    expect(c.verificationContext().origin.simulation.traffic[0].shape).toMatchObject({ ratePerSec: 450 });
+    expect(tickTime(c.tick)).toBe(target);
+    expect(c.controlLog().at(-1)).toMatchObject({ tick: c.tick, op: { kind: "seek", targetMs: target } });
+    expect(c.controlLog().every((e) => e.tick <= c.tick)).toBe(true);
+    expect(digestOf(c)).toBe(digestOf(expected));
+    // At zero the two engines still look identical. Check the next ticks too.
+    c.step(500);
+    expected.step(500);
+    expect(digestOf(c)).toBe(digestOf(expected));
+  });
+
+  it.each(["before", "during"])("starts a fresh free-play log for an invalid base during a scrub (%s)", (when) => {
+    vi.useFakeTimers();
+    const c = new LiveController(diagram);
+    c.selectSimulation(steady);
+    c.step(5_000);
+    const previous = c.runId;
+    c.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+    if (when === "during") c.seek(60_000);
+    c.setBase({
+      ...steady,
+      timeline: [{ atMs: 500, action: { do: "fault", fault: { kind: "boundary", boundary: "", down: true } } }],
+    });
+    if (when === "before") c.seek(60_000);
+    vi.runAllTimers();
+    expect(c.busy).toBe(false);
+    expect(c.settings.simulation).toBeNull();
+    expect(c.tick).toBe(0);
+    expect(c.runId).toBe(previous + 1);
+    expect(c.controlLog()).toEqual([]);
+    c.step(500);
+    expect(tickTime(c.tick)).toBe(500);
+  });
+
+  it("keeps the current traffic switch when redirecting during an older traffic interval", () => {
+    vi.useFakeTimers();
+    const jump = (redirect: boolean) => {
+      const c = new LiveController(diagram);
+      c.selectSimulation(steady);
+      c.advanceTo(300);
+      c.setTraffic(true);
+      c.advanceTo(800);
+      c.setTraffic(false);
+      c.advanceTo(900);
+      c.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+      if (redirect) {
+        c.seek(90_000);
+        for (let i = 0; i < 60 && !c.settings.traffic; i++) vi.advanceTimersToNextTimer();
+        expect(c.settings.traffic).toBe(true);
+        expect(c.busy).toBe(true);
+      }
+      c.seek(2_000);
+      vi.runAllTimers();
+      return c;
+    };
+    const direct = jump(false);
+    const redirected = jump(true);
+    expect(direct.settings.traffic).toBe(false);
+    expect(redirected.settings.traffic).toBe(direct.settings.traffic);
+    expect(digestOf(redirected)).toBe(digestOf(direct));
+  });
+
+  it("keeps tweaks queued across repeated scrub destinations", () => {
+    vi.useFakeTimers();
+    const c = new LiveController(diagram);
+    c.selectSimulation(steady);
+    c.step(5_000);
+    c.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+    c.seek(40_000);
+    c.setTraffic(true);
+    c.seek(10_000);
+    vi.runAllTimers();
+    expect(c.settings.traffic).toBe(true);
+    expect(c.controlLog().slice(-2)).toMatchObject([
+      { tick: 1_000, op: { kind: "seek" } },
+      { tick: 1_000, op: { kind: "traffic", on: true } },
+    ]);
+  });
+
+  it("redirects a long rate rebuild in slices, keeping only tweaks on the chosen branch", () => {
+    vi.useFakeTimers();
+    const inputs = { ...emptyInputs(), rates: { shopper: 450 } };
+    const c = new LiveController(diagram);
+    c.selectSimulation(steady);
+    c.step(10_000);
+    c.inject("gateway", 200);
+    c.step(40_000);
+    c.setNodeStatus("payments", "down");
+    const generation = c.getState().generation;
+    c.setInputs(inputs);
+    c.hold(true);
+    c.seek(0);
+    expect(c.tick).toBe(5_000);
+    expect(c.busy).toBe(true);
+    c.hold(false);
+
+    const visits: number[] = [];
+    c.subscribe(() => visits.push(c.snapshot().time));
+    const seeks: string[] = [];
+    c.onOp((e, origin) => {
+      if (e.op.kind === "seek") seeks.push(`${origin}:${e.tick}`);
+    });
+    c.seek(90_000);
+    expect(c.busy).toBe(true);
+    expect(c.snapshot().time).toBeLessThanOrEqual(2_000);
+    // Redirect after the first injection has replayed. It must not be applied a second time.
+    for (let i = 0; i < 120 && c.snapshot().time <= 10_000; i++) vi.advanceTimersToNextTimer();
+    expect(c.snapshot().time).toBeGreaterThan(10_000);
+    // A guest joining mid-seek can reach both Inputs and Play before the seek arrives.
+    expect(c.tick).toBe(5_000);
+    c.setPlaying(true);
+    expect(c.controlLog().at(-1)).toMatchObject({ tick: 5_000, op: { kind: "play" } });
+    c.applyRemote({ tick: 3_000, op: { kind: "seek", targetMs: 30_000 } });
+    expect(c.busy).toBe(true);
+    c.inject("gateway", 100);
+    vi.runAllTimers();
+
+    expect(c.busy).toBe(false);
+    expect(c.getState().generation).toBe(generation + 1);
+    expect(seeks).toEqual(["remote:3000"]);
+    expect(c.controlLog().slice(-2)).toMatchObject([
+      { tick: 3_000, op: { kind: "seek" } },
+      { tick: 3_000, op: { kind: "inject" } },
+    ]);
+    expect(c.controlLog().some((e) => e.op.kind === "status")).toBe(false);
+    expect(visits.at(-1)).toBe(30_000);
+    for (const [i, time] of visits.entries()) {
+      const delta = time - (visits[i - 1] ?? 0);
+      expect(delta).toBeGreaterThanOrEqual(0);
+      expect(delta).toBeLessThanOrEqual(2_000);
+    }
+
+    const expected = controller();
+    expected.setInputs(inputs);
+    expected.step(10_000);
+    expected.inject("gateway", 200);
+    expected.step(20_000);
+    expected.inject("gateway", 100);
+    expect(digestOf(c)).toBe(digestOf(expected));
+  });
+
   it("a rate change replays the run to the same moment with the earlier tweak on its tick", () => {
     vi.useFakeTimers();
     // An entry rate: the run can't take it as a patch, so it's rebuilt and replayed to the same moment.

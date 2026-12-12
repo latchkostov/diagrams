@@ -1650,26 +1650,49 @@ test.describe("attach to a dot", () => {
     await undoUntil(page, (s) => !s.edges[0]?.sourceSide && !s.edges[0]?.targetSide, 1);
   });
 
-  test("the side dot's hit area keeps preview and committed side consistent beside the plus", async ({ page }) => {
-    await open(page);
-    await page.getByTestId("node-db").click();
-    await waitForSelectionSettled(page);
-    await fitDiagram(page);
-    await waitForCameraIdle(page);
-    const chip = page.getByTestId("grow-chip-db");
-    await page.getByTestId("zoom-out-button").click();
-    await waitForStableViewport(page);
-    const side = await chip.getAttribute("data-side");
-    expect(side).not.toBe("corner");
-    await drag(page, page.getByTestId("handle-api-bottom"), chip);
-    const dot = page.getByTestId(`handle-db-${side}`);
-    await expect(dot).toHaveClass(/is-connect-port/);
-    await page.mouse.up();
-    const d = await savedWhen(page, (s) => s.edges.length === 1);
-    expect(d.edges[0].sourceSide).toBe("bottom");
-    expect(d.edges[0].targetSide).toBe(side);
-    await undoUntil(page, (s) => s.edges.length === 0, 1);
-  });
+  for (const fractional of [false, true]) {
+    test(
+      "the side dot's hit area keeps preview and committed side consistent beside the plus" +
+        (fractional ? " at fractional zoom" : ""),
+      async ({ page }) => {
+        await open(page);
+        await page.getByTestId("node-db").click();
+        await waitForSelectionSettled(page);
+        if (fractional) {
+          // Fitting the 720 px row in 890 px, then zooming out once, gives 93.75%.
+          // The 26 px centre offset fits the 26.25 px snap radius by only a quarter pixel.
+          const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+          const wrap = page.getByTestId("canvas-wrap");
+          const pane = await box(wrap);
+          await page.setViewportSize({ ...viewport, width: Math.round(viewport.width + 890 - pane.width) });
+          await expect.poll(async () => (await box(wrap)).width).toBe(890);
+          await waitForCameraIdle(page);
+          await waitForStableViewport(page);
+        }
+        await fitDiagram(page);
+        await waitForCameraIdle(page);
+        const chip = page.getByTestId("grow-chip-db");
+        await page.getByTestId("zoom-out-button").click();
+        await waitForCameraIdle(page);
+        await waitForStableViewport(page);
+        const side = await chip.getAttribute("data-side");
+        expect(side).not.toBe("corner");
+        const dot = page.getByTestId(`handle-db-${side}`);
+        if (fractional) {
+          const { zoom } = await flowState(page);
+          expect(zoom).toBeCloseTo(0.9375, 4);
+          expect(apart(centre(await box(chip)), centre(await box(dot)))).toBeCloseTo(26, 1);
+        }
+        await drag(page, page.getByTestId("handle-api-bottom"), chip);
+        await expect(dot).toHaveClass(/is-connect-port/);
+        await page.mouse.up();
+        const d = await savedWhen(page, (s) => s.edges.length === 1);
+        expect(d.edges[0].sourceSide).toBe("bottom");
+        expect(d.edges[0].targetSide).toBe(side);
+        await undoUntil(page, (s) => s.edges.length === 0, 1);
+      },
+    );
+  }
 
   for (const node of ["db", "billing"] as const) {
     test(`reconnect onto ${node}'s left dot keeps meaning and undoes once`, async ({ page }) => {

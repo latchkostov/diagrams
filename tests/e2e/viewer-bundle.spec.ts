@@ -1,12 +1,13 @@
 import { readViewer } from "../../skills/livediagrams-full/scripts/lib/viewer.mjs";
 import { openLiveNodeDetails } from "./fixtures";
-import type { Page } from "@playwright/test";
+import { holdResizeObservers } from "../parity/browser/holdReadiness";
+import type { Locator, Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, pauseClock, E2E_TARGET, waitForStableViewport, waitForCameraIdle } from "./fixtures";
+import { animationFrames, expect, pauseClock, E2E_TARGET, waitForStableViewport, waitForCameraIdle } from "./fixtures";
 import { captureTest as test } from "./capture-browser";
 import { recordFor } from "./recording-clock";
 import { E2E_PROFILES } from "../../scripts/e2e-profiles.mjs";
@@ -161,7 +162,15 @@ for (const viewer of ["bundle", "skill", "Interactive HTML"] as const) {
       }
       document.dispatchEvent(new Event("visibilitychange"));
     });
+    await expect(page.getByTestId("live-sim-picker")).toHaveValue("busy");
+    await expect(page.getByTestId("live-speed")).toHaveValue("1");
+    await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "playing");
+    await expect(page.getByTestId("live-clock")).toHaveAttribute("data-ms", "0");
     await advanceSetupClock(page, 1500);
+    // The fleet samples at one second. Distinguish a missed clock advance from a missed scale-up.
+    await expect
+      .poll(async () => Number(await page.getByTestId("live-clock").getAttribute("data-ms")))
+      .toBeGreaterThanOrEqual(1000);
     await expect.poll(async () => Number(await badge.getAttribute("data-desired"))).toBeGreaterThan(1);
     await expect.poll(async () => Number(await badge.getAttribute("data-starting"))).toBeGreaterThan(0);
     await advanceSetupClock(page, 1500);
@@ -407,6 +416,41 @@ test("keyboard zoom, pan and fit work under Forge CSP with named buttons and laz
   await expect(page.getByTestId("viewer-zoom-in")).toHaveAccessibleName("Zoom in");
   await expect(page.getByTestId("viewer-zoom-out")).toHaveAccessibleName("Zoom out");
   await expect(page.getByTestId("viewer-fit")).toHaveAccessibleName("Fit view");
+  await expectKeyboardZoomPanAndFit(page, node);
+  await expect.poll(() => icons.length).toBe(1);
+  expect(icons[0]).toMatch(/\/assets\/client-browser-[a-f0-9]+\.svg$/);
+  expect(violations).toEqual([]);
+});
+
+test("keyboard zoom, pan and fit under Forge CSP after delayed node measurements", async ({ page }) => {
+  await page.addInitScript(holdResizeObservers, true);
+  await openViewer(page);
+  await page.evaluate((d) => window.liveDiagramsViewer.load(d), textFieldsFixture);
+  const node = page.getByTestId("node-a");
+  const canvas = page.getByTestId("canvas-wrap");
+  await expect(node).toBeAttached();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { heldNodeMeasurement(id: string): boolean }).heldNodeMeasurement("a")),
+    )
+    .toBe(true);
+  await expect(node).toBeHidden();
+  await expect(canvas).toHaveAttribute("data-fit-pending", "true");
+
+  // React Flow can draw the card before the fit gate receives its own measurements.
+  await page.evaluate(() => window.dispatchEvent(new Event("release-node-measurements")));
+  await expect(node).toBeVisible();
+  // Give the two-sample fit check time to run while other measurements are held.
+  await animationFrames(page, 4);
+  await expect(canvas).toHaveAttribute("data-fit-pending", "true");
+  await page.evaluate(() => window.dispatchEvent(new Event("release-resize-observers")));
+  await expect(canvas).toHaveAttribute("data-fit-pending", "false");
+  await waitForCameraIdle(page);
+  await waitForStableViewport(page);
+  await expectKeyboardZoomPanAndFit(page, node);
+});
+
+async function expectKeyboardZoomPanAndFit(page: Page, node: Locator) {
   const bounds = () =>
     node.evaluate((el) => {
       const { x, width } = el.getBoundingClientRect();
@@ -425,10 +469,7 @@ test("keyboard zoom, pan and fit work under Forge CSP with named buttons and laz
   await waitForCameraIdle(page);
   await expect.poll(async () => (await bounds()).width / box.width).toBeCloseTo(1, 1);
   await expect.poll(async () => (await bounds()).x).toBeCloseTo(box.x, 0);
-  await expect.poll(() => icons.length).toBe(1);
-  expect(icons[0]).toMatch(/\/assets\/client-browser-[a-f0-9]+\.svg$/);
-  expect(violations).toEqual([]);
-});
+}
 
 for (const saved of [false, true]) {
   test(`host play starts from a static load: ${saved ? "saved simulation" : "free play"}`, async ({ page }) => {

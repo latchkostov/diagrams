@@ -1,4 +1,12 @@
-import { test, expect, gotoCanvas, STORAGE_KEYS, waitForCameraIdle, waitForInteractionIdle } from "./fixtures";
+import {
+  test,
+  expect,
+  gotoCanvas,
+  pauseClock,
+  STORAGE_KEYS,
+  waitForCameraIdle,
+  waitForInteractionIdle,
+} from "./fixtures";
 import { command, focus, node, activate } from "./keyboard-tutorial-driver";
 import { chooseNativeSelect } from "./native-select";
 import { zoomIdentity } from "./node-identity";
@@ -41,6 +49,44 @@ for (const step of ["next", "prev"] as const)
     await expect(selected(page, "orders")).not.toHaveClass(/\bselected\b/);
     await expect(page.getByTestId("canvas-announce")).toContainText("Worker added. 1 selected.");
   });
+
+test("going to a card from low zoom keeps the command palette's 90% destination", async ({ page }) => {
+  await fixture(page);
+  await zoomIdentity(page, 0.35);
+  await node(page, "orders");
+  await expect(selected(page, "orders")).toBeInViewport();
+  await expect(page.getByTestId("zoom-100")).toHaveText("90%");
+  await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-detail-view", "custom");
+});
+
+test("a keyboard selection during Shift+0 keeps the requested 100% zoom", async ({ page }) => {
+  await page.clock.install();
+  await fixture(page);
+  await node(page, "orders");
+  await zoomIdentity(page, 0.35);
+  await expect(selected(page, "orders")).toBeFocused();
+  await pauseClock(page);
+  await page.keyboard.press("Shift+Digit0");
+  // Navigate before the first zoom frame. A late reveal can pan but must preserve the destination zoom.
+  // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+  await page.keyboard.press("Control+Alt+ArrowRight");
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(32);
+        return page.getByTestId("canvas-wrap").getAttribute("data-camera-state");
+      },
+      { intervals: [0] },
+    )
+    .toBe("idle");
+  await page.clock.runFor(32);
+  await waitForCameraIdle(page);
+  await expect(selected(page, "worker")).toBeInViewport();
+  await expect(selected(page, "worker")).toBeFocused();
+  await expect(selected(page, "worker")).toHaveClass(/\bselected\b/);
+  await expect(page.getByTestId("zoom-100")).toHaveText("100%");
+  await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-detail-view", "custom");
+});
 
 // At 100% the view pans to the destination; below 60% automatic Focus frames the destination itself.
 for (const zoom of [1, 0.55]) {
