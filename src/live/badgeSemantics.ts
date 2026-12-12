@@ -6,6 +6,7 @@ import { currentHealth } from "./healthWindow";
 import { formatCount, formatRate } from "./format";
 import { latencyLabel } from "./latencyFormat";
 import { cacheReadout } from "./cacheReadout";
+import { BROKERS } from "./badgeMemo";
 
 const families = new WeakMap<DiagramFile, Map<string, string>>();
 const hidden = new WeakMap<HTMLElement, Map<Element, string | null>>();
@@ -17,10 +18,11 @@ const written = new WeakMap<
 /** Virtual-cursor reading does not focus or pan. Refresh semantics even while visual ink waits.
  * This runs once per publication, without React renders or geometry/style reads. */
 export function refresh(
-  root: HTMLElement | null,
+  badges: Iterable<HTMLElement>,
   state: LiveState,
   visible: ReadonlySet<string> | null,
   diagram: DiagramFile,
+  dirty?: ReadonlySet<HTMLElement>,
 ) {
   let kinds = families.get(diagram);
   if (!kinds) {
@@ -29,17 +31,12 @@ export function refresh(
     );
     families.set(diagram, kinds);
   }
-  for (const badge of root?.querySelectorAll<HTMLElement>('[data-testid^="node-badge-"]') ?? []) {
+  for (const badge of badges) {
     const id = badge.dataset.testid!.slice("node-badge-".length);
     const s = state.snapshot.nodes[id];
-    let readout = badge.querySelector<HTMLElement>("[data-badge-semantics-text]");
-    if (
-      !s ||
-      !visible ||
-      visible.has(id) ||
-      ["queue", "topic", "stream"].includes(s.role) ||
-      badge.classList.contains("is-hovered")
-    ) {
+    const previous = written.get(badge);
+    let readout = previous?.readout.parentElement === badge ? previous.readout : null;
+    if (!s || !visible || visible.has(id) || BROKERS.has(s.role) || badge.classList.contains("is-hovered")) {
       for (const [element, original] of hidden.get(badge) ?? []) {
         if (original === null) element.removeAttribute("aria-hidden");
         else element.setAttribute("aria-hidden", original);
@@ -49,6 +46,7 @@ export function refresh(
       readout?.remove();
       continue;
     }
+    const inspect = !readout || !dirty || dirty.has(badge);
     if (!readout) {
       readout = document.createElement("span");
       readout.className = "sr-only";
@@ -59,18 +57,21 @@ export function refresh(
       readout.append(meter);
       badge.append(readout);
     }
-    let originals = hidden.get(badge);
-    if (!originals) hidden.set(badge, (originals = new Map()));
-    for (const child of originals.keys()) if (child.parentElement !== badge) originals.delete(child);
-    for (const child of badge.children) {
-      if (child === readout || originals.has(child)) continue;
-      originals.set(child, child.getAttribute("aria-hidden"));
-      if (child.getAttribute("aria-hidden") !== "true") child.setAttribute("aria-hidden", "true");
+    let fault = previous?.fault;
+    let capacity = previous?.capacity;
+    if (inspect) {
+      let originals = hidden.get(badge);
+      if (!originals) hidden.set(badge, (originals = new Map()));
+      for (const child of originals.keys()) if (child.parentElement !== badge) originals.delete(child);
+      for (const child of badge.children) {
+        if (child === readout || originals.has(child)) continue;
+        originals.set(child, child.getAttribute("aria-hidden"));
+        if (child.getAttribute("aria-hidden") !== "true") child.setAttribute("aria-hidden", "true");
+      }
+      fault = badge.querySelector('[data-testid^="node-fault-"]')?.textContent;
+      capacity = badge.querySelector('[data-testid^="capacity-label-"]')?.getAttribute("aria-label");
     }
-    const fault = badge.querySelector('[data-testid^="node-fault-"]')?.textContent;
-    const capacity = badge.querySelector('[data-testid^="capacity-label-"]')?.getAttribute("aria-label");
     const locale = getLocale();
-    const previous = written.get(badge);
     // Store/DOM notifications can follow the same publication. Pan frames also reuse it.
     if (
       previous?.state === state &&
