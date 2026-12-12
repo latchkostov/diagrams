@@ -16,7 +16,16 @@ import { brokerAssignments } from "../sim/brokerAssignments";
 import { resolveMultiplier } from "../sim/units";
 import type { BrokerSpec } from "../model/brokers";
 import { t, useLocale } from "../i18n";
-import { memo, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import { useNodes, useStore, useStoreApi } from "@xyflow/react";
 import type { viewportParts } from "../canvas/viewportParts";
 import type { DiagramFile } from "../model/types";
@@ -74,7 +83,8 @@ export function NodeBadges({
   capacity?: CapacityView | null;
 }) {
   const ui = useLive();
-  useLocale();
+  const locale = useLocale();
+  const layer = useRef<HTMLDivElement>(null);
   const faults = state.snapshot.faults;
   const labels = nodeFaultLabels(faults);
   const nodes = useNodes<FlowNode>();
@@ -118,7 +128,7 @@ export function NodeBadges({
       .then(({ watchBadgeViewport }) => {
         if (mounted) {
           dispose = watchBadgeViewport(
-            store.getState().domNode,
+            layer.current,
             (query) => {
               setInViewport(() => query);
             },
@@ -132,7 +142,7 @@ export function NodeBadges({
       mounted = false;
       dispose?.();
     };
-  }, [store, ui.controller]);
+  }, [store, ui.controller, locale]);
   const visible = useStore(
     (s) => inViewport?.(s as unknown as Parameters<ReturnType<typeof viewportParts>>[0]),
     sameParts,
@@ -169,6 +179,7 @@ export function NodeBadges({
   }
   return (
     <div
+      ref={layer}
       className={`lv-badges${presenting ? " is-presenting" : ""}`}
       style={{ "--inv": inv.toFixed(3) } as CSSProperties}
     >

@@ -2,6 +2,25 @@ import { test } from "node:test";
 import { equal, match, throws } from "node:assert/strict";
 import { compareSurvey } from "./survey2-compare.mjs";
 
+const live = (factor) =>
+  [500, 1500].flatMap((size) =>
+    ["idle-live", "pan-live", "pan-paused"].flatMap((action, i) =>
+      [3, 1, 2].map((n) => ({
+        metric: `${action}-${size}`,
+        data: { taskMsPerStep: (i + 1) * n * factor, wall: 1 },
+      })),
+    ),
+  );
+test("reports Live gesture task time independently of bulk operations", () => {
+  const report = compareSurvey(live(10), live(8));
+  match(report, /Pan while running \| 1500 \| 40 \(20–60\) \| 32 \(16–48\) \| -20.0%/);
+  equal(report.split("-20.0%").length - 1, 6);
+  const combined = [...live(1), ...rows([1, 2, 3])];
+  equal(compareSurvey(combined, combined).split("0.0%").length - 1, 10);
+  throws(() => compareSurvey(live(1), live(1).slice(1)), /idle-live-500/);
+  throws(() => compareSurvey(live(1), rows([1, 2, 3])), /layout-500/);
+});
+
 const rows = (values) =>
   [500, 1500].flatMap((size) =>
     ["layout", "paste50"].flatMap((metric) =>

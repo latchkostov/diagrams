@@ -29,6 +29,12 @@ Timings are report-only; a failed benchmark suite or gate still fails the job. A
 benchmarks fails rather than producing a useful comparison. `gates` only runs gating scenarios;
 choose a pattern that includes them.
 
+For a Live overview comparison, use `survey2 live pipeline@(500|1500)|live gates pipeline@1500`
+in `full` mode. The survey reports median main-thread milliseconds per step and the range across
+three samples, separately for idle playback, running pans and paused pans. The comparison requires
+both sizes. To reproduce it from the extracted artifact, run
+`node scripts/perf/survey2-compare.mjs base/survey2/samples.jsonl head/survey2/samples.jsonl`.
+
 With the GitHub CLI (run after the workflow is available on the repository's default branch):
 
 ```sh

@@ -7,12 +7,12 @@ import type { SimSnapshot } from "../sim/types";
 import { currentHealth } from "./healthWindow";
 import { heatOf } from "./format";
 import { snapshotContinuity } from "./snapshotContinuity";
+import { DECORATED, DecorationTargets } from "./decorationTargets";
 import { loadOnce } from "../lib/lazyLoad";
 
 /** Optional calm-view summaries (a failed download retries on the next active decoration). */
 let chipInk: typeof import("./chipInk") | undefined;
 export const loadChipInk = loadOnce(async () => (chipInk = await import("./chipInk")));
-const DECORATED = ".react-flow__node-diagram[data-id], .grp[data-caption-root], .react-flow__edge[data-id]";
 
 export interface DecorationInput {
   zones?: ReadonlyMap<string, readonly string[]>;
@@ -58,6 +58,7 @@ export interface DecorationStats {
 
 export class Decorator {
   #root: HTMLElement;
+  #targets?: DecorationTargets;
 
   #delivered = new Map<string, number>();
   #rates = new Map<string, number>();
@@ -80,15 +81,9 @@ export class Decorator {
     if (chips && !chipInk) loadChipInk().catch(Boolean);
     if (!chips && this.#chips) chipInk?.clear(root);
     this.#chips = chips;
-    // One membership read before any decoration writes; never three whole-canvas selector walks.
-    const nodes: HTMLElement[] = [],
-      boundaries: HTMLElement[] = [],
-      edges: HTMLElement[] = [];
-    for (const el of root.querySelectorAll<HTMLElement>(DECORATED)) {
-      if (el.dataset.captionRoot) boundaries.push(el);
-      else if (el.classList.contains("react-flow__node-diagram")) nodes.push(el);
-      else edges.push(el);
-    }
+    const targets = (this.#targets ??= new DecorationTargets(root));
+    targets.sync();
+    const { nodes, boundaries, edges } = targets;
     const stats = this.stats;
     stats.applies++;
     // A seek in either direction or a rebuilt/replayed run starts a new presentation interval.
@@ -142,7 +137,7 @@ export class Decorator {
       setAttr(el, "data-live-dim", dim ? "1" : null);
     }
 
-    if (chips) chipInk?.decorate(nodes, root, edges, input, this.#rates);
+    if (chips) chipInk?.decorate(targets, input, this.#rates);
 
     for (const el of edges) {
       const id = el.dataset.id!;
@@ -179,6 +174,8 @@ export class Decorator {
 
   /** Remove every live attribute (leaving live mode). */
   clear(): void {
+    this.#targets?.disconnect();
+    this.#targets = undefined;
     const root = this.#root;
     for (const a of ["data-live", "data-live-spotlight", "data-live-still", "data-live-large"]) root.removeAttribute(a);
     for (const el of root.querySelectorAll(DECORATED)) {

@@ -16,6 +16,7 @@ import {
   visibleCanvas,
   oneHop,
   placeFrameLabel,
+  frameLabelTranslation,
   pinRow,
   routeToPin,
   placeTextFloor,
@@ -947,11 +948,8 @@ const FrameDecoration = memo(
             if (label.style.height !== ink.height) label.style.height = ink.height;
             if (label.style.lineHeight !== ink.lineHeight) label.style.lineHeight = ink.lineHeight;
             const translate =
-              !hidden &&
-              placed &&
-              (cropped || floorPlacement || baselinePlacement) &&
-              (Math.abs(placed.x - b.x) > 0.01 || Math.abs(placed.y - b.y) > 0.01)
-                ? `${(placed.x - b.x) / zoom}px ${(placed.y - b.y) / zoom}px`
+              !hidden && placed && (cropped || floorPlacement || baselinePlacement)
+                ? frameLabelTranslation(placed.x - b.x, placed.y - b.y, zoom)
                 : "";
             if (label.style.translate !== translate)
               if (translate) label.style.translate = translate;

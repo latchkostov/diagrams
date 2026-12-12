@@ -131,6 +131,8 @@ test.describe("imports: docker-compose", () => {
     await page.getByTestId("toast-import-details").click();
     const report = page.getByTestId("import-report");
     await expect(report).toBeVisible();
+    // The editor loads the report styles with the dialog. Long rows must still wrap.
+    await expect(page.getByTestId("import-report-guess-0")).toHaveCSS("flex-wrap", "wrap");
     await expect(page.getByTestId("import-report-summary")).toHaveText(
       "Drew 15 nodes, 17 connections and 2 boundaries.",
     );

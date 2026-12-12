@@ -6,8 +6,46 @@ import console from "node:console";
 
 /** Raw same-job survey observations: no calibration or selection of individual fast samples. */
 export function compareSurvey(base, head) {
+  // A Live-only run has gesture samples, not layout wall times. Require complete
+  // groups on both revisions even when only one side recorded a given metric.
+  const has = (pattern) => [base, head].some((rows) => rows.some((row) => !row.traced && pattern.test(row.metric)));
+  const live = has(/^(?:idle-live|pan-live|pan-paused)-/);
+  const reports = [];
+  if (!live || has(/^(?:layout|paste50)-/))
+    reports.push(
+      report(
+        base,
+        head,
+        "Bulk geometry",
+        "Raw action wall time in ms: median (observed range). Layout includes its one-second quiet observation.",
+        "wall",
+        [
+          ["layout", "Auto-layout"],
+          ["paste50", "Paste 50"],
+        ],
+      ),
+    );
+  if (live)
+    reports.push(
+      report(
+        base,
+        head,
+        "Live",
+        "Main-thread time in ms per step, median (observed range). Each sample covers 20 frames at rest or 20 pan moves.",
+        "taskMsPerStep",
+        [
+          ["idle-live", "Running at rest"],
+          ["pan-live", "Pan while running"],
+          ["pan-paused", "Pan while paused"],
+        ],
+      ),
+    );
+  return reports.join("\n");
+}
+
+function report(base, head, title, description, field, actions) {
   const sample = (rows, metric) => {
-    const values = rows.filter((row) => !row.traced && row.metric === metric).map((row) => row.data.wall);
+    const values = rows.filter((row) => !row.traced && row.metric === metric).map((row) => row.data[field]);
     if (values.length < 3 || values.some((value) => !Number.isFinite(value) || value <= 0))
       throw new Error(`${metric}: need at least three finite positive unprofiled observations per revision`);
     values.sort((a, b) => a - b);
@@ -21,18 +59,15 @@ export function compareSurvey(base, head) {
   };
   const fmt = (s) => `${s.median.toFixed(0)} (${s.min.toFixed(0)}–${s.max.toFixed(0)})`;
   const lines = [
-    "## Bulk geometry survey comparison",
+    `## ${title} survey comparison`,
     "",
-    "Raw action wall time in ms: median (observed range). Layout includes its one-second quiet observation.",
+    description,
     "",
     "| Action | Parts | Base | Head | Change | Samples base/head |",
     "| --- | ---: | ---: | ---: | ---: | ---: |",
   ];
   for (const size of [500, 1500])
-    for (const [metric, label] of [
-      ["layout", "Auto-layout"],
-      ["paste50", "Paste 50"],
-    ]) {
+    for (const [metric, label] of actions) {
       const b = sample(base, `${metric}-${size}`),
         h = sample(head, `${metric}-${size}`);
       const change = (h.median / b.median - 1) * 100;

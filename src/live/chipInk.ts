@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { currentHealth } from "./healthWindow";
+import type { DecorationTargets } from "./decorationTargets";
 import type { DecorationInput } from "./decorations";
 
 const PILLS = ".chip-trouble";
@@ -13,7 +14,7 @@ export function clear(root: ParentNode) {
 }
 
 /** Screen-only summaries load on Live intent, independently of the simulation runtime. */
-export function rollup(pills: HTMLElement[], trouble: ReadonlyMap<string, number[]>) {
+export function rollup(pills: Iterable<HTMLElement>, trouble: ReadonlyMap<string, number[]>) {
   for (const pill of pills) {
     const [failing, stressed] = trouble.get(pill.dataset.testid?.slice("zone-trouble-".length) ?? "") ?? [0, 0];
     const text =
@@ -34,9 +35,7 @@ export function rateLevel(rate: number) {
 }
 
 export function decorate(
-  nodes: HTMLElement[],
-  root: ParentNode,
-  edges: HTMLElement[],
+  { nodes, edges, pills, sections }: DecorationTargets,
   { snapshot, health, zones }: DecorationInput,
   rates: ReadonlyMap<string, number>,
 ) {
@@ -65,13 +64,13 @@ export function decorate(
         trouble.set(zone, counts);
       }
   }
-  rollup([...root.querySelectorAll<HTMLElement>(PILLS)], trouble);
+  rollup(pills, trouble);
   const rate = (id: string) => (rates.get(id) ?? 0) * (snapshot.scale ?? 1);
   for (const el of edges) {
     attr(el, "data-live-rate", String(rateLevel(rate(el.dataset.id!))));
-    for (const section of el.querySelectorAll("[data-chip-members]")) {
-      const members: string[] = JSON.parse(section.getAttribute("data-chip-members")!);
-      attr(section, "data-live-rate", String(rateLevel(members.reduce((sum, id) => sum + rate(id), 0))));
-    }
+  }
+  for (const section of sections) {
+    const members: string[] = JSON.parse(section.getAttribute("data-chip-members")!);
+    attr(section, "data-live-rate", String(rateLevel(members.reduce((sum, id) => sum + rate(id), 0))));
   }
 }

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import type { NodeSimState, SimSnapshot } from "../sim/types";
 import { Decorator, EDGE_HOLD, LARGE_LIVE_ELEMENTS } from "./decorations";
@@ -6,53 +7,18 @@ import retryStorm from "../examples/retry-storm.json";
 import type { DiagramFile } from "../model/types";
 import { HealthWindow, currentHealth } from "./healthWindow";
 
-/** Just enough of an element for the decorator: attributes, a dataset, and counted attribute writes. */
-class FakeElement {
-  attrs = new Map<string, string>();
-  writes = 0;
-  dataset: Record<string, string> = {};
-  classList = {
-    contains: (name: string) => name === "react-flow__node-diagram" && !!this.attrs.get("data-id")?.startsWith("n"),
-  };
-  constructor(id?: string) {
-    if (id) {
-      this.attrs.set("data-id", id);
-      this.dataset.id = id;
-    }
-  }
-  getAttribute = (n: string) => this.attrs.get(n) ?? null;
-  hasAttribute = (n: string) => this.attrs.has(n);
-  closest = () => null;
-  setAttribute = (n: string, v: string) => {
-    this.writes++;
-    this.attrs.set(n, v);
-  };
-  removeAttribute = (n: string) => {
-    this.writes++;
-    this.attrs.delete(n);
-  };
-}
-
 function scene(nodeCount: number, edgeCount: number) {
-  const nodes = Array.from({ length: nodeCount }, (_, i) => new FakeElement(`n${i}`));
-  const edges = Array.from({ length: edgeCount }, (_, i) => new FakeElement(`e${i}`));
-  const root = new FakeElement();
-  const all = [...nodes, ...edges];
-  Object.assign(root, {
-    querySelectorAll: (sel: string) =>
-      sel === ".chip-trouble"
-        ? []
-        : sel.includes(", .grp")
-          ? all
-          : sel.startsWith(".grp")
-            ? []
-            : sel.startsWith(".react-flow__node")
-              ? nodes
-              : sel.startsWith(".react-flow__edge")
-                ? edges
-                : all.filter((el) => [...el.attrs.keys()].some((k) => k.startsWith("data-live"))),
-  });
-  const decorator = new Decorator(root as unknown as HTMLElement);
+  const root = document.createElement("div");
+  const wrapper = (className: string, id: string) => {
+    const el = document.createElement("div");
+    el.className = className;
+    el.dataset.id = id;
+    root.append(el);
+    return el;
+  };
+  const nodes = Array.from({ length: nodeCount }, (_, i) => wrapper("react-flow__node-diagram", `n${i}`));
+  const edges = Array.from({ length: edgeCount }, (_, i) => wrapper("react-flow__edge", `e${i}`));
+  const decorator = new Decorator(root);
   let time = 0;
   const node = (id: string): NodeSimState =>
     ({ id, role: "processor", status: "up", backlog: 0, lag: {} }) as unknown as NodeSimState;
@@ -64,10 +30,10 @@ function scene(nodeCount: number, edgeCount: number) {
       particles: [],
       events: [],
       inSystem: 0,
-      nodes: Object.fromEntries(nodes.map((n) => [n.dataset.id, node(n.dataset.id)])),
+      nodes: Object.fromEntries(nodes.map((n) => [n.dataset.id, node(n.dataset.id!)])),
       edges: Object.fromEntries(
         edges.map((e) => {
-          const id = e.dataset.id;
+          const id = e.dataset.id!;
           return [id, { id, delivered: 0, active: active.includes(id) ? 1 : 0 }];
         }),
       ),
@@ -79,9 +45,9 @@ function scene(nodeCount: number, edgeCount: number) {
 }
 
 describe("live decorations", () => {
-  it("collects nodes, boundaries and edges with one selector walk per publish", () => {
+  it("collects nodes, boundaries and edges with one initial selector walk", () => {
     const s = scene(64, 512);
-    const reads = vi.spyOn(s.root as unknown as HTMLElement, "querySelectorAll");
+    const reads = vi.spyOn(s.root, "querySelectorAll");
     s.publish(["e0"]);
     expect(reads).toHaveBeenCalledTimes(1);
     expect(s.state(0)).toBe("active");
@@ -292,10 +258,12 @@ describe("live decorations", () => {
   it("writes nothing to an element whose state didn't change", () => {
     const { publish, edges } = scene(1, 1);
     publish(["e0"]);
-    const writes = edges[0].writes;
+    const writes = new MutationObserver(() => {});
+    writes.observe(edges[0], { attributes: true });
     publish(["e0"]);
     publish(["e0"]);
-    expect(edges[0].writes).toBe(writes);
+    expect(writes.takeRecords()).toEqual([]);
+    writes.disconnect();
   });
 });
 

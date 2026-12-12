@@ -91,7 +91,7 @@ async function mounted() {
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  const badge = host.querySelector('[data-testid="node-badge-caller"]')!;
+  const badge = host.querySelector<HTMLElement>('[data-testid="node-badge-caller"]')!;
   expect(badge.querySelector('[aria-hidden="true"]')).not.toBeNull();
   return {
     host,
@@ -188,18 +188,52 @@ it("formats each off-screen publication once across repeated viewport and DOM no
   const rate = vi.spyOn(format, "formatRate");
   try {
     const visible = new Set<string>();
-    refresh(m.host, current, visible, controller.currentDiagram);
+    refresh([m.badge], current, visible, controller.currentDiagram);
     expect(rate).not.toHaveBeenCalled();
     const next = state(2, 7);
-    refresh(m.host, next, visible, controller.currentDiagram);
-    refresh(m.host, next, visible, controller.currentDiagram);
+    refresh([m.badge], next, visible, controller.currentDiagram);
+    refresh([m.badge], next, visible, controller.currentDiagram);
     expect(rate).toHaveBeenCalledTimes(1);
     m.badge.querySelector("[data-badge-semantics-text]")!.remove();
-    refresh(m.host, next, visible, controller.currentDiagram);
+    refresh([m.badge], next, visible, controller.currentDiagram);
     expect(rate).toHaveBeenCalledTimes(2);
     expect(m.badge.querySelector('[data-testid="thread-readout-caller"]')!.getAttribute("aria-valuenow")).toBe("3");
   } finally {
     rate.mockRestore();
+    m.dispose();
+  }
+});
+
+it("tracks badge replacements and pending label changes before a synchronous publish", async () => {
+  const m = await mounted();
+  try {
+    const replacement = document.createElement("div");
+    replacement.dataset.testid = "node-badge-caller";
+    const fault = document.createElement("span");
+    fault.dataset.testid = "node-fault-caller";
+    fault.textContent = "Offline";
+    replacement.append(fault);
+    m.badge.replaceWith(replacement);
+    const publish = (working: number) => {
+      current = state(working, 0);
+      for (const listener of listeners) listener();
+    };
+    publish(1);
+    const label = () => replacement.querySelector("[data-badge-semantics-text]")?.getAttribute("aria-label");
+    expect(label()).toContain("Offline");
+    expect(fault.getAttribute("aria-hidden")).toBe("true");
+    fault.firstChild!.textContent = "Paused";
+    publish(2);
+    expect(label()).toContain("Paused");
+    expect(label()).toContain("Processed: 2");
+    expect(m.badge.querySelector("[data-badge-semantics-text]")!.getAttribute("aria-label")).toContain("Processed: 0");
+    replacement.classList.add("is-hovered");
+    await vi.waitFor(() => expect(label()).toBeUndefined());
+    expect(fault.hasAttribute("aria-hidden")).toBe(false);
+    replacement.classList.remove("is-hovered");
+    await vi.waitFor(() => expect(label()).toContain("Paused"));
+    replacement.replaceWith(m.badge);
+  } finally {
     m.dispose();
   }
 });
