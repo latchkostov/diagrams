@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { surfaceCatalogs } from "../i18n/surfaces";
 import { shortcutKeys } from "./shortcuts";
-import type { Action, ActionContext, MenuItem, MenuNode } from "./actions";
+import { menuDiagram, type Action, type ActionContext, type MenuItem, type MenuNode } from "./actions";
 import type { NavStep } from "./useCanvasShortcuts";
 import { GROUP_PREFIX } from "../canvas/types";
 import type { SelectionTarget } from "./selectionCommands";
@@ -33,7 +33,7 @@ function selectionItems(ctx: ActionContext): MenuNode[] {
     void pending.catch(() => {});
     return [{ type: "item", id: "selection.loading", label: t("common.loading"), disabled: true }];
   }
-  const d = ctx.editor.getDiagram(),
+  const d = menuDiagram(ctx),
     sel = ctx.selection;
   const selected = new Set([
     ...sel.nodeIds.map((id) => `node:${id}`),

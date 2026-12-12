@@ -14,7 +14,7 @@ import { categoryLabel, toneLabel, kindLabel, shapeLabel, colorLabel } from "../
 export { fileActions } from "../interop/fileActions";
 import { fileActions } from "../interop/fileActions";
 import type { InteropApi } from "../interop/useInterop";
-import { actionRegistry, copyMenu } from "./actions";
+import { actionRegistry, copyMenu, menuDiagram, menuProjection } from "./actions";
 
 /** Registration belongs to the canvas module, alongside the actions it registers. */
 export function registerCanvasActions(get: () => InteropApi): () => void {
@@ -105,7 +105,7 @@ export function stencilMenu(
 
 /** Run or Stop simulations applies: editing a diagram with saved simulations, where checks run. */
 const simulationsShown = (ctx: ActionContext) =>
-  checksPanel.isAvailable() && !!editingRuns() && !!ctx.editor.getDiagram?.().simulations?.length;
+  checksPanel.isAvailable() && !!editingRuns() && !!menuDiagram(ctx)?.simulations?.length;
 
 /** How many recently used stencils quick-add lists above the categories (menus stay ≤ 12 items). */
 const QUICK_ADD_RECENT = 3;
@@ -169,15 +169,18 @@ export function quickAddMenu(
 }
 
 const nodeCount = (ctx: ActionContext) => ctx.selection.nodeIds.length;
-const arrangeCount = (ctx: ActionContext) => {
-  const d = ctx.editor.getDiagram();
+const menuCallerPolicy = menuProjection((ctx) =>
+  effectiveCallerPolicy(ctx.editor, ctx.edgeId!, undefined, menuDiagram(ctx)),
+);
+const arrangeCount = menuProjection((ctx) => {
+  const d = menuDiagram(ctx);
   const operands = arrangementSelection(ctx.selection, d.groups ?? [], [...d.nodes, ...(d.annotations ?? [])]);
   return operands.nodeIds.length + operands.groupIds.length;
-};
+});
 /** Tidy up lays out nodes (not annotations): it needs three of them. */
 const tidyCount = (ctx: ActionContext) => {
   const ids = new Set(ctx.selection.nodeIds);
-  return ctx.editor.getDiagram().nodes.filter((n) => ids.has(n.id)).length;
+  return menuDiagram(ctx).nodes.filter((n) => ids.has(n.id)).length;
 };
 const total = (ctx: ActionContext) =>
   ctx.selection.nodeIds.length + ctx.selection.groupIds.length + ctx.selection.edgeIds.length;
@@ -262,7 +265,7 @@ function sideMenu(ctx: ActionContext, end: "sourceSide" | "targetSide"): MenuNod
 function reconnectMenu(ctx: ActionContext, end: EdgeEnd): MenuNode[] {
   const e = ctx.editor.getEdge(ctx.edgeId!);
   if (!e) return [];
-  const d = ctx.editor.getDiagram();
+  const d = menuDiagram(ctx);
   const ends = new Set([e.from, e.to]);
   const run = (id: string) => () => void ctx.editor.reconnectEdge(e.id, end, id);
   return [
@@ -427,7 +430,7 @@ export function builtinActions(): Action[] {
         return t("menu.autoLayout");
       },
       icon: "layout",
-      enabled: (ctx) => ctx.editor.getDiagram().nodes.length > 1,
+      enabled: (ctx) => menuDiagram(ctx).nodes.length > 1,
       run: (ctx) => ctx.editor.autoLayout(),
     },
     {
@@ -438,8 +441,8 @@ export function builtinActions(): Action[] {
       // eslint-disable-next-line local/no-literal-ui-text -- Checks wording is excluded from this batch
       label: "Check diagram",
       icon: "checklist",
-      enabled: (ctx) => !!ctx.editor.getDiagram?.().nodes.length,
-      hint: (ctx) => (ctx.editor.getDiagram?.().nodes.length ? undefined : "Add something to check first"),
+      enabled: (ctx) => !!menuDiagram(ctx)?.nodes.length,
+      hint: (ctx) => (menuDiagram(ctx)?.nodes.length ? undefined : "Add something to check first"),
       run: () => checksPanel.open(),
     },
     // The Checks card's Run simulations, while editing a diagram with saved ones: Run opens the card and plays them
@@ -679,8 +682,7 @@ export function builtinActions(): Action[] {
         return t("menu.searchNodes");
       },
       children: (ctx) =>
-        ctx.editor
-          .getDiagram()
+        menuDiagram(ctx)
           .nodes.filter((n) => n.id !== ctx.nodeId)
           .map((n) => ({
             type: "item" as const,
@@ -727,7 +729,7 @@ export function builtinActions(): Action[] {
       order: 210,
       when: (ctx) => {
         const node = ctx.nodeId ? ctx.editor.getNode(ctx.nodeId) : undefined;
-        const d = node && ctx.editor.getDiagram();
+        const d = node && menuDiagram(ctx);
         return (
           !!node &&
           revisionAtLeast(d?.planning?.revision, "p3-a1") &&
@@ -754,7 +756,7 @@ export function builtinActions(): Action[] {
       order: 210,
       when: (ctx) => {
         const node = ctx.nodeId ? ctx.editor.getNode(ctx.nodeId) : undefined;
-        const d = node && ctx.editor.getDiagram();
+        const d = node && menuDiagram(ctx);
         return (
           !!node &&
           revisionAtLeast(d?.planning?.revision, "p3-a1") &&
@@ -785,7 +787,7 @@ export function builtinActions(): Action[] {
         return (
           !!n &&
           n.props?.cache === undefined &&
-          revisionAtLeast(ctx.editor.getDiagram().planning?.revision, "p3-w2") &&
+          revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w2") &&
           cacheCapable(n.stencil, getStencil(n.stencil).simRole)
         );
       },
@@ -931,13 +933,13 @@ export function builtinActions(): Action[] {
         isFlowEdgeTarget(ctx) &&
         (ctx.mode !== "live" ||
           (ctx.editor.getEdge(ctx.edgeId!)?.kind === "sync" &&
-            revisionAtLeast(ctx.editor.getDiagram().planning?.revision, "p3-w1") &&
-            !!effectiveCallerPolicy(ctx.editor, ctx.edgeId!)?.editable)),
+            revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w1") &&
+            !!menuCallerPolicy(ctx)?.editable)),
       children: (ctx) => {
         const effective =
           ctx.editor.getEdge(ctx.edgeId!)?.kind === "sync" &&
-          revisionAtLeast(ctx.editor.getDiagram().planning?.revision, "p3-w1")
-            ? effectiveCallerPolicy(ctx.editor, ctx.edgeId!)
+          revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w1")
+            ? menuCallerPolicy(ctx)
             : undefined;
         const waiting: MenuNode[] = effective?.editable
           ? [
@@ -949,7 +951,7 @@ export function builtinActions(): Action[] {
               },
             ]
           : [];
-        if (effective?.editable && revisionAtLeast(ctx.editor.getDiagram().planning?.revision, "p3-w2")) {
+        if (effective?.editable && revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w2")) {
           waiting.push({
             type: "item",
             id: "edge.breaker",
@@ -1214,7 +1216,7 @@ export function builtinActions(): Action[] {
         const nodeCount = sel.nodeIds?.length ?? 0;
         const groupCount = sel.groupIds?.length ?? 0;
         if (nodeCount + groupCount === 0) return false;
-        const d = ctx.editor.getDiagram();
+        const d = menuDiagram(ctx);
         const selected = new Set(sel.nodeIds);
         const hasNodes = d.nodes.some((n) => selected.has(n.id));
         const hasAnnotations = (d.annotations ?? []).some((a) => selected.has(a.id));

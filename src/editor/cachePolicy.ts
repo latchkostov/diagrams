@@ -61,8 +61,9 @@ export function effectiveCachePolicy(
   editor: Pick<EditorApi, "getDiagram" | "setNodeProps" | "updateMeta">,
   edgeId: string,
   live: CachePolicyLive | null = planningHost.get(),
+  rendered?: DiagramFile,
 ) {
-  const d = editor.getDiagram(),
+  const d = rendered ?? editor.getDiagram(),
     edge = d.edges.find((e) => e.id === edgeId);
   if (!edge || edge.kind !== "sync" || edge.props?.dlq || (edge.relation && edge.relation !== "flow")) return;
   const node = d.nodes.find((n) => n.id === edge.from);
