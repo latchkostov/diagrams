@@ -209,6 +209,59 @@ test.describe("Watch together", () => {
     }
   });
 
+  test("a guest joining after a rewind sees the host's restored Continuous traffic setting", async ({
+    browser,
+    context,
+    page,
+  }) => {
+    test.slow();
+    const other = await browser.newContext();
+    try {
+      const guest = await twoInARoom(page, context, other);
+      await hostPlays(page);
+      await page.getByTestId("live-play").click();
+      await expect(page.getByTestId("live-play")).not.toHaveAttribute("data-state", "playing");
+
+      // Selecting the simulation explicitly turns traffic off at tick zero. Rewind
+      // within the next checkpoint interval so that initial command stays in the past.
+      const timeline = page.getByTestId("live-timeline-input");
+      const scrub = async (position: number) => {
+        await timeline.evaluate((el, value) => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, String(value));
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }, position);
+        await timeline.dispatchEvent("pointerup");
+      };
+      await scrub(700);
+      const before = (await run(page)).tick;
+      expect(before).toBeGreaterThan(600);
+      await page.getByTestId("live-more").click();
+      const traffic = page.getByTestId("live-traffic");
+      await expect(traffic).toBeEnabled();
+      const restored = (await traffic.getAttribute("aria-checked")) === "true" ? "false" : "true";
+      await traffic.click();
+      await expect(traffic).toHaveAttribute("aria-checked", restored);
+      await page.keyboard.press("Escape");
+      await scrub(500);
+      const after = (await run(page)).tick;
+      expect(after).toBeGreaterThan(500);
+      expect(after).toBeLessThan(before);
+      await page.getByTestId("live-more").click();
+      await expect(traffic).toHaveAttribute("aria-checked", restored);
+      await page.keyboard.press("Escape");
+      await page.getByTestId("live-play").click();
+
+      await guestWatches(guest, "menu");
+      await guest.getByTestId("live-more").click();
+      await expect(guest.getByTestId("live-traffic")).toHaveAttribute("aria-checked", restored);
+      await guest.keyboard.press("Escape");
+      await expect.poll(async () => (await run(page)).tick).toBeGreaterThan(after + 50);
+      await sameStateAfterPause(page, guest);
+    } finally {
+      await other.close();
+    }
+  });
+
   test("the guest keeps following when the host restarts and picks another simulation", async ({
     browser,
     context,
