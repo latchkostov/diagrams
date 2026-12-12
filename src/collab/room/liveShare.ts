@@ -374,7 +374,13 @@ export class LiveDriver {
     this.answer?.();
     this.answer = undefined;
     this.run = undefined;
-    if (run) this.channel.send({ t: "handoff", run: run.id, to, tick: this.watched.controller.tick, seq: run.seq });
+    if (run) {
+      const clock = clockOf(this.watched.controller);
+      // Finishing turns Play off without a Pause op. After a rewind the next driver needs
+      // that clock before the handoff switches followers away from this sender.
+      if (!clock.on) this.channel.send({ t: "beacon", run: run.id, ...clock });
+      this.channel.send({ t: "handoff", run: run.id, to, tick: clock.tick, seq: run.seq });
+    }
     this.show();
     return run && { id: run.id, start: run.start, entries: run.entries, seq: run.seq, rebuildOnAdoption: run.replay };
   }

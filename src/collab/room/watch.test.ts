@@ -730,6 +730,48 @@ async function linked(opts: { deliver?: () => boolean } = {}) {
 }
 
 describe("Hosts and requests: the handoff coordinator", () => {
+  it.each(["finish", "finish with seek applied", "pausing note", "pause", "play"])(
+    "hands over the rewound run before the next beacon (%s)",
+    async (scenario) => {
+      const { GS, hostC, driver, guest, g, setHost, frame, until } = await linked();
+      const finish = scenario.startsWith("finish");
+      const note = scenario === "pausing note";
+      // Stop between the 2.5 s and 3 s beacons, while the guest is still playing behind us.
+      hostC.selectSimulation({
+        ...shared,
+        durationMs: finish ? 2_750 : 3_000,
+        timeline: note ? [{ atMs: 2_750, action: { do: "note", text: "Wait", pause: true } }] : [],
+      });
+      await until(() => guest.getState().following?.phase === "following" && hostC.tick >= 275);
+      expect(g.isPlaying).toBe(true);
+      if (finish) expect(hostC.runNow?.done).toBe(true);
+      else if (note) expect(hostC.runNow?.waiting).toBeTruthy();
+      else hostC.setPlaying(false);
+
+      hostC.seek(1_000);
+      if (scenario === "play") hostC.setPlaying(true);
+      expect(hostC.tick).toBe(100);
+      expect(hostC.isPlaying).toBe(note || scenario === "play");
+      if (scenario === "finish with seek applied") {
+        await frame();
+        expect(g.tick).toBe(hostC.tick);
+      }
+
+      const { snapshot, draws } = hostC.digestInputs();
+      const run = driver.runId;
+      expect(run).toBeDefined();
+      setHost({ driver: memberOf(GS) });
+      driver.handoff(GS);
+      await until(() => guest.getState().driving, 3);
+      expect(guest.probe()).toMatchObject({
+        run,
+        tick: 100,
+        digest: snapshotDigest(snapshot, draws),
+        playing: note || scenario === "play",
+      });
+    },
+  );
+
   it("a follower twelve seconds behind is handed the run: it catches up to the handoff and drives the same run on", async () => {
     const { GS, hostC, driver, guest, g, setHost, until } = await linked();
     await until(() => guest.getState().following?.phase === "following" && hostC.tick >= 200);
