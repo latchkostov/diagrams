@@ -140,6 +140,10 @@ export interface LookAhead {
   restore(): void;
 }
 
+/** A backward seek reports where the engine replay began. Forward seeks and other ops omit it. */
+export type ReplayStart = { tick: number; rebuilt: boolean };
+type OpListener = (entry: LogEntry, origin: OpOrigin, replayFrom?: ReplayStart) => void;
+
 type TraceIntent = { kind: "idle" } | { kind: "root"; rootId: number } | { kind: "pending"; request: TraceRequest };
 
 export type DiagramUpdate = "none" | "patched" | "reloaded" | "refused";
@@ -208,6 +212,7 @@ export class LiveController {
     cp: SimulationRunCheckpoint;
     seq: number;
     trail: number;
+    traffic: boolean;
     health: ReturnType<HealthWindow["checkpoint"]>;
     bytes: number;
   }[] = [];
@@ -223,7 +228,7 @@ export class LiveController {
   #run = 0;
   /** Who the ops being made now come from (`as`). */
   #origin: OpOrigin = "user";
-  #opListeners = new Set<(entry: LogEntry, origin: OpOrigin) => void>();
+  #opListeners = new Set<OpListener>();
   #runState: SimulationRunState | null = null;
   #dirty = true;
   #playing = false;
@@ -233,6 +238,12 @@ export class LiveController {
   #traffic = false;
   /** What the current engine was built from, detached (see `verificationContext`). */
   #runOrigin!: VerificationOrigin;
+  #initialInputs!: LiveInputs;
+
+  /** Inputs at engine construction determine dot scale even after a tick-zero edit. */
+  get initialInputs(): LiveInputs {
+    return this.#initialInputs;
+  }
   /** Every control applied to the current engine since it was built, in order; checkpoints remember its length. */
   #trail: TimedReplayControl[] = [];
   /** Increases with every change to the origin or the trail, and whenever a rebuild is pending. */
@@ -333,7 +344,7 @@ export class LiveController {
   }
 
   /** Each op as it's logged, with who made it (shared Live sends them; nothing else listens yet). */
-  onOp(listener: (entry: LogEntry, origin: OpOrigin) => void): () => void {
+  onOp(listener: OpListener): () => void {
     this.#opListeners.add(listener);
     return () => this.#opListeners.delete(listener);
   }
@@ -501,7 +512,7 @@ export class LiveController {
   }
 
   /** Logs an op on this tick. The log keeps its own frozen copy, and only the latest Inputs snapshot. */
-  #record(op: LiveOp, origin = this.#origin): void {
+  #record(op: LiveOp, origin = this.#origin, replayFrom?: ReplayStart): void {
     // During a replay, an op (play, pause, Inputs…) belongs on the tick the replay is heading for.
     const tick = this.#replayTarget !== null ? timeTick(this.#replayTarget) : this.tick;
     const entry: LogEntry = Object.freeze({ run: this.#run, seq: ++this.#seq, tick, op: own(op) });
@@ -509,7 +520,7 @@ export class LiveController {
     this.#log.push(entry);
     // Live, every op is reflected at once; a replay advances `applied` as it reaches each one.
     if (this.#replayTarget === null) this.#applied = this.#seq;
-    for (const listener of this.#opListeners) listener(entry, origin);
+    for (const listener of this.#opListeners) listener(entry, origin, replayFrom);
   }
 
   /** A new run: its log starts empty. */
@@ -1056,6 +1067,7 @@ export class LiveController {
     this.#continuity = {};
     this.#cancelReplay();
     let after = this.#applied;
+    let replayFrom: ReplayStart | undefined;
     if (target < this.snapshot().time - 1) {
       const rootId = this.engine.tracer.followed(),
         pending = this.engine.tracer.pending();
@@ -1066,6 +1078,7 @@ export class LiveController {
             ? { kind: "pending", request: pending }
             : { kind: "idle" };
       const found = [...this.checkpoints].reverse().find((p) => p.cp.time <= target);
+      replayFrom = { tick: found ? timeTick(found.cp.time) : 0, rebuilt: !found };
       if (found) {
         this.runner.restore(found.cp);
         this.#health.restore(found.health, this.#generation);
@@ -1073,10 +1086,13 @@ export class LiveController {
         this.#checkpointAt = found.cp.time;
         this.#trail = this.#trail.slice(0, found.trail);
         this.#applySpeed();
-        // Today's traffic switch from the checkpoint on: part of the run from here, so part of its trail.
+        // Only the driver carries today's switch back. A follower replays the driver's exact
+        // changes from the switch at its own checkpoint, which may be on a different tick.
+        if (this.#origin === "remote") this.#traffic = found.traffic;
         this.#mutate({ kind: "traffic", on: this.#traffic });
         after = this.#applied = found.seq;
       } else {
+        if (this.#origin === "remote") this.#traffic = this.#runOrigin.initialTraffic;
         if (this.#build() === "refused") {
           this.publish();
           return;
@@ -1110,7 +1126,7 @@ export class LiveController {
     const reached = this.tick;
     if (this.#log.some((e) => e.tick > reached)) this.#log = this.#log.filter((e) => e.tick <= reached);
     this.#invalidateVerification();
-    this.#record({ kind: "seek", targetMs: target });
+    this.#record({ kind: "seek", targetMs: target }, this.#origin, replayFrom);
     this.publish();
   }
 
@@ -1623,6 +1639,7 @@ export class LiveController {
       cp,
       seq: this.#applied,
       trail: this.#trail.length,
+      traffic: this.#traffic,
       health,
       // Health samples contain five numeric node counters and three edge counters.
       // Count their fixed shapes without cloning the observational history just to size it.
@@ -1691,6 +1708,7 @@ export class LiveController {
     this.#applySpeed();
     this.engine.setTraffic(this.#traffic);
     // A new engine: a new origin, detached from anything that can change later, and an empty trail.
+    this.#initialInputs = deepFreeze(structuredClone(this.#inputs));
     this.#runOrigin = deepFreeze(
       structuredClone({ diagram: this.#diagram, simulation: start, initialTraffic: this.#traffic }),
     );

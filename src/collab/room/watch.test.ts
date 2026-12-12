@@ -10,7 +10,14 @@ import type { EditorApi } from "../../editor/types";
 import type { PeerPresence } from "../presence";
 import type { CollabSession } from "../session";
 import { sessionChannel, WatchTogether, type WatchNotices, type WatchRoom } from "./watch";
-import { LiveDriver, LiveFollower, type LiveChannel, type LiveMessage } from "./liveShare";
+import {
+  CATCH_UP_SLICE_MS,
+  pageTimers,
+  LiveDriver,
+  LiveFollower,
+  type LiveChannel,
+  type LiveMessage,
+} from "./liveShare";
 import { encodeMessage, LiveDecoder } from "./liveWire";
 import { RoomRoster } from "./roomRoster";
 
@@ -730,6 +737,84 @@ async function linked(opts: { deliver?: () => boolean } = {}) {
 }
 
 describe("Hosts and requests: the handoff coordinator", () => {
+  it("finishes the last catch-up slice before a frame can take over the run", async () => {
+    const { GS, hostC, driver, guest, g, setHost, until } = await linked();
+    await until(() => guest.getState().following?.phase === "following" && hostC.tick >= 800);
+    const bridge = (await import("../../live/watchBridge")).watchBridge;
+    hostC.setPlaying(false);
+    hostC.setSpeed(2);
+    hostC.setTraffic(true);
+
+    // Exhaust the slice on the final advance, just before playback settings are restored.
+    let cost = 0;
+    const clock = vi.spyOn(pageTimers, "now").mockImplementation(() => performance.now() + cost);
+    const advance = g.advanceTo.bind(g);
+    const progress = vi.spyOn(g, "advanceTo").mockImplementation((tick, seeking) => {
+      advance(tick, seeking);
+      if (g.tick === 600) cost += CATCH_UP_SLICE_MS;
+    });
+    try {
+      hostC.seek(6_000);
+      expect(g.tick).toBe(600);
+      expect(guest.getState().following?.phase).toBe("catching-up");
+      setHost({ driver: memberOf(GS) });
+      driver.handoff(GS);
+      // The animation frame beats the zero-delay timer that completes catch-up.
+      bridge.follower?.pace(16);
+      await Promise.resolve();
+      expect.soft(guest.getState().driving).toBe(false);
+      await until(() => guest.getState().driving, 3);
+      expect(g.isPlaying).toBe(false);
+      expect(g.settings.speed).toBe(2);
+      expect(g.tick).toBe(hostC.tick);
+    } finally {
+      progress.mockRestore();
+      clock.mockRestore();
+    }
+  });
+
+  it.each(["finish", "finish with seek applied", "pausing note", "pause", "play"])(
+    "hands over the rewound run before the next beacon (%s)",
+    async (scenario) => {
+      const { GS, hostC, driver, guest, g, setHost, frame, until } = await linked();
+      const finish = scenario.startsWith("finish");
+      const note = scenario === "pausing note";
+      // Stop between the 2.5 s and 3 s beacons, while the guest is still playing behind us.
+      hostC.selectSimulation({
+        ...shared,
+        durationMs: finish ? 2_750 : 3_000,
+        timeline: note ? [{ atMs: 2_750, action: { do: "note", text: "Wait", pause: true } }] : [],
+      });
+      await until(() => guest.getState().following?.phase === "following" && hostC.tick >= 275);
+      expect(g.isPlaying).toBe(true);
+      if (finish) expect(hostC.runNow?.done).toBe(true);
+      else if (note) expect(hostC.runNow?.waiting).toBeTruthy();
+      else hostC.setPlaying(false);
+
+      hostC.seek(1_000);
+      if (scenario === "play") hostC.setPlaying(true);
+      expect(hostC.tick).toBe(100);
+      expect(hostC.isPlaying).toBe(note || scenario === "play");
+      if (scenario === "finish with seek applied") {
+        await frame();
+        expect(g.tick).toBe(hostC.tick);
+      }
+
+      const { snapshot, draws } = hostC.digestInputs();
+      const run = driver.runId;
+      expect(run).toBeDefined();
+      setHost({ driver: memberOf(GS) });
+      driver.handoff(GS);
+      await until(() => guest.getState().driving, 3);
+      expect(guest.probe()).toMatchObject({
+        run,
+        tick: 100,
+        digest: snapshotDigest(snapshot, draws),
+        playing: note || scenario === "play",
+      });
+    },
+  );
+
   it("a follower twelve seconds behind is handed the run: it catches up to the handoff and drives the same run on", async () => {
     const { GS, hostC, driver, guest, g, setHost, until } = await linked();
     await until(() => guest.getState().following?.phase === "following" && hostC.tick >= 200);

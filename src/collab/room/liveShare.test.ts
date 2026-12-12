@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiagramFile, Simulation } from "../../model/types";
 import kafka from "../../examples/kafka-order-pipeline.json";
 import { LiveController } from "../../live/controller";
@@ -21,6 +21,7 @@ import {
   LiveDriver,
   LiveFollower,
   followViewport,
+  runOrigin,
   viewOf,
   type FollowStatus,
   type LiveChannel,
@@ -773,6 +774,594 @@ describe("Watch together: the host's ops through the controller", () => {
     framesUntil(host, [w], () => tickOf(host) >= 150);
     sameAfterPause(host, w);
     driver.dispose();
+  });
+});
+
+describe("Watch together: traffic across rewinds", () => {
+  function checkTraffic(room: Room, host: LiveController, w: Watcher) {
+    host.setPlaying(false);
+    const late = watcher(room, "late" + room.delivered.length);
+    const guests = [w, late];
+    for (let i = 0; i < 80; i++) frame(host, guests);
+    for (const guest of guests) {
+      expect(guest.follower.phase).toBe("following");
+      expect(guest.controller.tick).toBe(host.tick);
+      expect(guest.controller.settings.traffic).toBe(host.settings.traffic);
+      expect(guest.controller.settings.inputs).toEqual(host.settings.inputs);
+      expect(guest.controller.settings.speed).toBe(host.settings.speed);
+      expect(guest.controller.isPlaying).toBe(false);
+      expect(digestOf(guest.controller)).toBe(digestOf(host));
+    }
+    late.follower.dispose();
+  }
+
+  it("preserves the checkpoint switch before other controls on its tick, including a retained opposite switch", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 500);
+    expect(host.tick).toBe(500);
+    host.inject("shopper", 50);
+    host.setTraffic(false);
+    host.sendOne("shopper");
+    framesUntil(host, [w], () => host.tick >= 800);
+    host.setTraffic(true);
+    host.setSpeed(2);
+    host.seek(6_000);
+    expect(host.settings.traffic).toBe(false);
+    checkTraffic(room, host, w);
+    const controls = (c: LiveController) => c.verificationContext().controls.filter((e) => e.time === 5_000);
+    expect(controls(host).map((e) => e.op.kind)).toEqual(["traffic", "inject", "traffic", "sendOne"]);
+    expect(controls(w.controller)).toEqual(controls(host));
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("drops a previous checkpoint switch when rewinding from the opposite setting", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 800);
+    host.setTraffic(true);
+    host.seek(6_000);
+    checkTraffic(room, host, w);
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 800);
+    host.setTraffic(false);
+    host.seek(7_000);
+    checkTraffic(room, host, w);
+    host.seek(4_000);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps two Inputs patches and a diagram edit before a restored switch on the edit tick", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 200);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    framesUntil(host, [w], () => host.tick >= 300);
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    framesUntil(host, [w], () => host.tick >= 450);
+    room.doc = withNodeProps(room.doc, "inventory", { replicas: 5 });
+    host.updateDiagram(room.doc);
+    framesUntil(host, [w], () => host.tick >= 800);
+    host.setTraffic(true);
+    host.seek(6_000);
+    checkTraffic(room, host, w);
+    expect(w.controller.verificationContext().controls).toEqual(host.verificationContext().controls);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("uses the rebuilt origin, including cut Inputs, before replaying a retained switch", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 200);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    framesUntil(host, [w], () => host.tick >= 350);
+    host.setTraffic(false);
+    framesUntil(host, [w], () => host.tick >= 700);
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    host.setTraffic(true);
+    host.seek(4_000);
+    expect(host.verificationContext().origin.initialTraffic).toBe(true);
+    expect(host.settings.traffic).toBe(false);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it.each(["rates", "handoff"])("retains a repeated checkpoint assignment for %s after sharing", (action) => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.seek(6_000);
+    // Off is redundant now, but matters if a later rebuild starts with traffic on.
+    expect(host.verificationContext().controls).toContainEqual({ time: 5_000, op: { kind: "traffic", on: false } });
+    expect(host.controlLog().some(({ op }) => op.kind === "traffic")).toBe(false);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 800);
+    host.setTraffic(true);
+    framesUntil(host, [w], () => host.tick >= 900);
+    if (action === "handoff") {
+      expect(driver.handoff("guest")).toMatchObject({ rebuildOnAdoption: true });
+    } else {
+      host.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+      host.flush();
+      framesUntil(host, [w], () => !host.busy);
+      checkTraffic(room, host, w);
+    }
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("drops the synthetic switch after a later rates rebuild replaces it", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 800);
+    host.setTraffic(true);
+    host.seek(6_000);
+    checkTraffic(room, host, w);
+    host.setTraffic(false);
+    host.setInputs({ ...emptyInputs(), rates: { shopper: 420 } });
+    host.flush();
+    framesUntil(host, [w], () => !host.busy);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps an unchanged run when the guest must restore an earlier checkpoint before the switch", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 420);
+    host.setTraffic(true);
+    framesUntil(host, [w], () => w.controller.tick >= 496);
+    w.controller.advanceTo(503);
+    framesUntil(host, [w], () => host.tick >= 800);
+    expect(host.seekCost(5_000)).toBe(0);
+    expect(w.controller.seekCost(5_000)).toBe(5_000);
+    const verify = vi.spyOn(host, "verificationContext");
+    const before = driver.runId;
+    host.seek(5_000);
+    expect(verify).not.toHaveBeenCalled();
+    expect(driver.runId).toBe(before);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("shares a switch that moved before an injection on the same tick", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 500);
+    host.inject("shopper", 75);
+    host.setTraffic(true);
+    framesUntil(host, [w], () => host.tick >= 800);
+    host.seek(6_000);
+    checkTraffic(room, host, w);
+    expect(w.controller.verificationContext().controls).toEqual(host.verificationContext().controls);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it.each([false, true])(
+    "shares an edit folded into a rebuild when rewinding just past it (traffic: %s)",
+    (traffic) => {
+      const { room, host, driver, w } = hostAndGuest(steady, 600);
+      host.setInputs({ ...emptyInputs(), capacity: 2 });
+      if (traffic) host.setTraffic(true);
+      framesUntil(host, [w], () => host.tick >= 950);
+      host.seek(7_000);
+      expect(host.tick).toBe(700);
+      expect(host.verificationContext().controls.some(({ op }) => op.kind === "configuration")).toBe(false);
+      checkTraffic(room, host, w);
+      w.follower.dispose();
+      driver.dispose();
+    },
+  );
+
+  it("keeps the shared run when a later checkpoint already includes a retained edit", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 200);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    framesUntil(host, [w], () => host.tick >= 850);
+    const before = driver.runId;
+    host.seek(7_000);
+    expect(driver.runId).toBe(before);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps the shared run across two rewinds to a tick-zero checkpoint with a diagram edit", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    const driver = new LiveDriver(
+      room.channel("host"),
+      session(host, () => room.doc),
+      () => {},
+      undefined,
+      timers,
+    );
+    const w = watcher(room, "guest");
+    room.doc = withNodeProps(room.doc, "inventory", { replicas: 5 });
+    host.updateDiagram(room.doc);
+    const before = driver.runId;
+    host.advanceTo(400);
+    for (const time of [3_000, 1_000]) {
+      host.seek(time);
+      expect(driver.runId).toBe(before);
+      checkTraffic(room, host, w);
+    }
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("starts sharing after saving an edit and rewinding before the save", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.advanceTo(800);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    const saved = effectiveSimulation(steady, host.getState().inputs);
+    host.commitInputs(saved);
+    host.seek(6_000);
+    expect(runOrigin(host)?.simulation).toEqual(saved);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    expect(w.controller.getState().simulation).toEqual(saved);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it.each(["rewind", "restart"])("uses the host's dot scale for Traffic ×3 after a %s", (scenario) => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    if (scenario === "restart") host.restart();
+    host.setInputs({ ...emptyInputs(), traffic: 3 });
+    if (scenario === "rewind") {
+      host.setPlaying(true);
+      framesUntil(host, [], () => host.tick >= 400);
+      host.seek(0);
+      host.setInputs({ ...emptyInputs(), traffic: 3, capacity: 2 });
+    }
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 400);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps two tick-zero Capacity edits and a later edit across a checkpoint traffic switch", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    framesUntil(host, [w], () => w.follower.phase === "following");
+    host.setPlaying(true);
+    // End the first long frame at 6 s so the next checkpoint falls exactly at 11 s.
+    host.advance(6_000);
+    expect(host.tick).toBe(600);
+    host.setInputs({ ...emptyInputs(), capacity: 4 });
+    host.advance(5_000);
+    host.advance(1_000);
+    expect(host.tick).toBe(1_200);
+    expect(host.seekCost(11_000)).toBe(0);
+    sameAfterPause(host, w);
+    host.setTraffic(true);
+    host.seek(11_000);
+    expect(host.tick).toBe(1_100);
+    expect(host.settings.traffic).toBe(true);
+    checkTraffic(room, host, w);
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 1_300);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("requires a restart for an injection between tick-zero Inputs even without a seek", () => {
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.inject("shopper", 50);
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    expect(runOrigin(host)).toBeUndefined();
+  });
+
+  it("starts sharing with the folded multiplier used for dot scale after rebuilding", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), traffic: 3 });
+    host.advanceTo(400);
+    host.seek(2_000);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 900);
+    sameAfterPause(host, w);
+    expect(driver.handoff("guest")).toMatchObject({ rebuildOnAdoption: false });
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps a traffic switch between tick-zero edits before sharing a rewind", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.setTraffic(true);
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.setTraffic(false);
+    host.seek(6_000);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("requires a restart for an injection between tick-zero edits before sharing", () => {
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.inject("shopper", 50);
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.seek(6_000);
+    expect(runOrigin(host)).toBeUndefined();
+  });
+
+  it.each([2, 3])("shares after %i edits to Capacity on tick zero and a rewind across a toggle", (count) => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    for (let i = 0; i < count; i++) host.setInputs({ ...emptyInputs(), capacity: i + 2 });
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.setTraffic(true);
+    host.seek(6_000);
+    expect(host.verificationContext().controls.filter(({ op }) => op.kind === "configuration")).toHaveLength(count);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("starts sharing with the retained Capacity after a rewind removed the Inputs entry", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.advanceTo(800);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.seek(6_000);
+    expect(host.settings.inputs.capacity).toBe(2);
+    expect(host.controlLog().some(({ op }) => op.kind === "inputs")).toBe(false);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("can start sharing after a rewind cut the only logged toggle", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    const verify = vi.spyOn(host, "verificationContext");
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.setTraffic(true);
+    host.seek(6_000);
+    expect(verify).not.toHaveBeenCalled();
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it.each(["count", "bytes"])("stops before sending a replacement log past the room's %s bound", (bound) => {
+    const { room, host, driver, w } = hostAndGuest(steady, 300);
+    host.setTraffic(true);
+    const real = host.verificationContext.bind(host);
+    const before = driver.runId;
+    const sent = room.delivered.length;
+    // Model an expanded trail (one injectSources op can yield many timed injections).
+    vi.spyOn(host, "verificationContext").mockImplementation(() => {
+      const context = real();
+      const extra = { time: 0, op: { kind: "inject", count: 1, node: "shopper", opts: { type: "x".repeat(160) } } };
+      const controls = Array(bound === "count" ? 20_001 : 5_000).fill(
+        bound === "count" ? { time: 0, op: { kind: "resume" } } : extra,
+      );
+      return { ...context, controls: [...context.controls, ...controls] };
+    });
+    host.seek(1_000);
+    expect(driver.runId).toBeUndefined();
+    expect(room.delivered.slice(sent).map((d) => d.m)).toEqual([{ t: "stop", run: before }]);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("skips verification and new runs for normal seeks and no-op traffic", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 300);
+    const before = driver.runId;
+    const verify = vi.spyOn(host, "verificationContext");
+    host.seek(2_000);
+    host.setTraffic(false);
+    host.seek(1_000);
+    host.setTraffic(true);
+    host.seek(6_000);
+    expect(verify).not.toHaveBeenCalled();
+    expect(driver.runId).toBe(before);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it.each([
+    { scenario: "origin checkpoint", target: 4_000, restored: 0 },
+    { scenario: "no checkpoint", target: 6_000, restored: null },
+    { scenario: "at the checkpoint", target: 5_000, restored: 5_000 },
+    { scenario: "past the checkpoint", target: 6_000, restored: 5_000 },
+    { scenario: "guest already applied it, one tick between checkpoints", target: 6_000, restored: 5_010 },
+  ])("replays Continuous traffic cut by a rewind for current and late guests ($scenario)", ({ target, restored }) => {
+    const { room, host, driver, w } = hostAndGuest(steady, 300);
+    // Frame boundaries determine the checkpoint tick. Offset only the host's next one.
+    if (restored === 5_010) host.advance(4);
+    framesUntil(host, [w], () => host.tick >= 550);
+    // An in-place Inputs patch clears checkpoints. Keep it before the target so the seek cuts only traffic.
+    if (restored === null) host.setInputs(emptyInputs());
+    framesUntil(host, [w], () => host.tick >= 800);
+    expect(host.trafficHint()).toBeUndefined();
+    host.setTraffic(true);
+    if (restored === 5_010) {
+      framesUntil(host, [w], () => w.controller.getState().traffic);
+      expect(target - w.controller.seekCost(target)).toBe(5_000);
+    } else {
+      expect(w.controller.getState().traffic).toBe(false);
+    }
+    expect(target - host.seekCost(target)).toBe(restored ?? 0);
+    const generation = host.getState().generation;
+    host.seek(target);
+    expect(host.getState().generation !== generation).toBe(restored === null);
+    expect(host.getState().traffic).toBe(true);
+    host.setPlaying(false);
+    const late = watcher(room, "late");
+    const guests = [w, late];
+    const check = () => {
+      // Let the stopped clock and any same-tick ops arrive before reading either controller.
+      for (let i = 0; i < 80; i++) frame(host, guests);
+      for (const guest of guests) {
+        expect(guest.follower.phase).toBe("following");
+        expect(guest.controller.tick).toBe(host.tick);
+        expect.soft(guest.controller.getState().traffic).toBe(true);
+        expect.soft(digestOf(guest.controller)).toBe(digestOf(host));
+      }
+    };
+    check();
+    // Exactly at the checkpoint the switch alone differs. Give it time to emit before comparing again.
+    host.setPlaying(true);
+    framesUntil(host, guests, () => host.tick >= target / 10 + 125);
+    host.setPlaying(false);
+    check();
+    for (const guest of guests) guest.follower.dispose();
+    driver.dispose();
+  });
+
+  it("replays the restored traffic switch even if the original toggle survived the rewind", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 550);
+    host.setTraffic(true);
+    framesUntil(host, [w], () => host.tick >= 800);
+    // The host applies today's switch at 5 s, then replays the retained toggle at 5.5 s.
+    host.seek(6_000);
+    host.setPlaying(false);
+    const late = watcher(room, "late");
+    const guests = [w, late];
+    for (let i = 0; i < 80; i++) frame(host, guests);
+    for (const guest of guests) {
+      expect(guest.follower.phase).toBe("following");
+      expect(guest.controller.tick).toBe(host.tick);
+      expect(guest.controller.getState().traffic).toBe(true);
+      expect.soft(digestOf(guest.controller)).toBe(digestOf(host));
+    }
+    w.follower.dispose();
+    late.follower.dispose();
+    driver.dispose();
+  });
+
+  it("passes a pausing note before the restored traffic switch", () => {
+    const { room, host, driver, w } = hostAndGuest(
+      {
+        ...steady,
+        timeline: [{ atMs: 1_000, action: { do: "note", text: "Watch the order service.", pause: true } }],
+      },
+      0,
+    );
+    host.seek(8_000);
+    host.setTraffic(true);
+    host.seek(6_000);
+    expect(host.tick).toBe(600);
+    checkTraffic(room, host, w);
+    expect(w.controller.verificationContext().controls).toEqual(host.verificationContext().controls);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("defers replacement history until a guest leaves slow motion, even across two rewinds", () => {
+    const { host, driver, w } = hostAndGuest(steady, 800);
+    host.setSpeed(2);
+    framesUntil(host, [w], () => w.controller.settings.speed === 2);
+    w.controller.hold(true);
+    w.controller.as("sync", () => w.controller.setSpeed(1));
+    const held = w.controller.tick;
+    host.setPlaying(false);
+    host.setTraffic(true);
+    host.seek(6_000);
+    host.setTraffic(false);
+    host.seek(4_000);
+    for (let i = 0; i < 40; i++) frame(host, [w]);
+    expect.soft(w.controller.tick).toBe(held);
+    expect.soft(w.controller.settings.speed).toBe(1);
+    w.controller.hold(false);
+    for (let i = 0; i < 80; i++) frame(host, [w]);
+    expect(w.follower.phase).toBe("following");
+    expect(w.controller.tick).toBe(host.tick);
+    expect(w.controller.settings.speed).toBe(2);
+    expect(w.controller.settings.traffic).toBe(host.settings.traffic);
+    expect(digestOf(w.controller)).toBe(digestOf(host));
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps the restored switch through an immediate handoff and a rates rebuild", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 800);
+    const to = "11bb11bb";
+    const next = watcher(room, to);
+    framesUntil(host, [w, next], () => next.follower.phase === "following");
+    host.setTraffic(true);
+    host.seek(6_000);
+    const at = host.tick;
+    const snapshot = driver.handoff(to);
+    assert.isDefined(snapshot);
+    const old = new LiveFollower(
+      room.channel("host"),
+      session(host),
+      to,
+      () => {},
+      () => {},
+      timers,
+      snapshot,
+    );
+    const followers = [w, { ...next, controller: host, follower: old }];
+    for (let i = 0; i < 2000 && !next.follower.levelWith(at, snapshot.seq); i++) {
+      vi.advanceTimersByTime(16);
+      for (const guest of [...followers, next]) guest.controller.advance(guest.follower.pace(16));
+    }
+    const level = next.follower.levelWith(at, snapshot.seq);
+    assert.isDefined(level);
+    next.follower.dispose();
+    const c = next.controller;
+    const replacement = new LiveDriver(room.channel(to), session(c), () => {}, undefined, timers, level);
+    framesUntil(c, followers, () => c.tick >= 800);
+    c.setTraffic(false);
+    c.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+    c.flush();
+    framesUntil(c, followers, () => !c.busy && c.tick >= 900);
+    c.setPlaying(false);
+    for (let i = 0; i < 80; i++) frame(c, followers);
+    for (const guest of followers) {
+      expect(guest.follower.phase).toBe("following");
+      expect(guest.controller.tick).toBe(c.tick);
+      expect(digestOf(guest.controller)).toBe(digestOf(c));
+      guest.follower.dispose();
+    }
+    replacement.dispose();
   });
 });
 
