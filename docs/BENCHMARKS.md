@@ -44,6 +44,8 @@ For edge style changes, use `survey2 style pipeline@(500|1500)|live gates pipeli
 `full` mode. Both revisions need the style benchmark. The report separates each direction at fitted
 zoom and 100%. It measures from clicking the style to a settled canvas with a matching visible and
 clickable path on a representative edge, plus two frames. Each size and zoom uses three fresh contexts.
+Compare the same direction across revisions. Straight includes first-time routing, while the return
+to Orthogonal can reuse the opening routes.
 
 With the GitHub CLI (run after the workflow is available on the repository's default branch):
 

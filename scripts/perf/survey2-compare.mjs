@@ -33,7 +33,7 @@ export function compareSurvey(base, head) {
         base,
         head,
         "Edge style",
-        "Wall time in ms from selecting a style to settled paths, median (observed range).",
+        "Wall time in ms to settled paths, median (range). Straight routes first. Orthogonal can reuse cached routes.",
         "wall",
         [
           ["style-straight", "Fitted to straight"],

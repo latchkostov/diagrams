@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, createContext, useContext } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { IdentityDetail } from "./IdentityDetail";
+import { mountChips } from "./mountChips";
+import type { RouteOptions } from "./edges/useEdgeRoute";
 import { suspendFrameCapture } from "./camera/frameCapture";
 import type { ChipState } from "./lowZoom";
 
@@ -195,8 +197,42 @@ it.each([
   }
 });
 vi.mock("./camera/useCameraCore", () => ({ useCameraController: () => fixture.camera }));
-vi.mock("./edges/useEdgeRoute", () => ({ useRoutingOptions: () => ({ style: "smoothstep", direction: "LR" }) }));
-vi.mock("./mountChips", () => ({ mountChips: () => () => {} }));
+const Routing = createContext<RouteOptions>({ style: "smoothstep", direction: "LR" });
+vi.mock("./edges/useEdgeRoute", () => ({ useRoutingOptions: () => useContext(Routing) }));
+vi.mock("./mountChips", () => ({ mountChips: vi.fn(() => ({ setStyle: vi.fn(), dispose: vi.fn() })) }));
+
+it("updates the mounted drawing for style alone and keeps that style when captions change", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  const mount = vi.mocked(mountChips).mockClear();
+  const host = { current: document.createElement("div") };
+  const root = createRoot(document.createElement("div"));
+  const render = (style: RouteOptions["style"], captions = false) =>
+    act(() =>
+      root.render(
+        <Routing value={{ style, direction: "LR", captions }}>
+          <IdentityDetail host={host} />
+        </Routing>,
+      ),
+    );
+  try {
+    await render("smoothstep");
+    const surface = mount.mock.results[0].value;
+    vi.mocked(surface.setStyle).mockClear();
+    await render("straight");
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(surface.setStyle).toHaveBeenCalledExactlyOnceWith("straight");
+    expect(surface.dispose).not.toHaveBeenCalled();
+    await render("straight", true);
+    expect(surface.dispose).toHaveBeenCalledTimes(1);
+    expect(mount).toHaveBeenCalledTimes(2);
+    expect(mount.mock.calls[1][3]).toMatchObject({ style: "straight", captions: true });
+  } finally {
+    await act(() => root.unmount());
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
 
 it("refits cached identity after capture even when the complete name already fits", async () => {
   fixture.camera.phase = "idle";
