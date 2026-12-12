@@ -37,23 +37,18 @@ export function basisOf(c: SimContent): unknown[] {
 
 /** Equal for a simulation: the same value, or objects with the same content (a props object made again). */
 function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  if (Array.isArray(a) || Array.isArray(b))
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, i) => same(value, b[i]));
-  const left = a as Record<string, unknown>,
-    right = b as Record<string, unknown>;
-  const keys = Object.keys(left);
+  // Projection arrays are fresh; shared leaves stop here. Changed leaves retain file JSON equality.
   return (
-    keys.length === Object.keys(right).length &&
-    keys.every((key) => Object.hasOwn(right, key) && same(left[key], right[key]))
+    a === b ||
+    (Array.isArray(a) && Array.isArray(b)
+      ? a.length === b.length && a.every((value, i) => same(value, b[i]))
+      : typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b))
   );
 }
 
 /** Whether `c` is what `basis` was taken from, as a simulation sees it (no copy made: it runs on every change). */
 export function matchesBasis(basis: readonly unknown[], c: SimContent): boolean {
-  const next = basisOf(c);
-  return basis.length === next.length && basis.every((value, i) => same(value, next[i]));
+  return same(basis, basisOf(c));
 }
 
 /** What the card shows about simulations. */

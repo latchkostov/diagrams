@@ -82,6 +82,20 @@ function setup() {
 }
 
 describe("the content a simulation sees", () => {
+  it("keeps JSON equality when replacement props omit an optional value", () => {
+    const c = content();
+    c.nodes = [node("a", { stencil: "service.node", label: "A", props: { failureRate: 0.1 } }), c.nodes[1]];
+    const basis = basisOf(c);
+    const remade = {
+      ...c,
+      nodes: [
+        node("a", { stencil: "service.node", label: "A", props: { failureRate: 0.1, latencyMs: undefined } }),
+        c.nodes[1],
+      ],
+    };
+    expect(matchesBasis(basis, remade)).toBe(true);
+  });
+
   it.each([64, 512])("never reads unchanged nested props or simulations during a move (%i descendants)", (size) => {
     let reads = 0;
     const nested = new Proxy(

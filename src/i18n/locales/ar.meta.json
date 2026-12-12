@@ -3245,6 +3245,15 @@
     "cache.missingPurgeRule": "d1e942d5",
     "tutorials.cdnCache.guidance": "32215de6",
     "viewerForge.invalidFile": "0bd37249",
-    "viewerForge.invalidFilename": "d15c740a"
+    "viewerForge.invalidFilename": "d15c740a",
+    "tutorials.ratesAndInputs.liveGoalV2": "184a9a43",
+    "tutorials.ratesAndInputs.liveDoneV2": "e12d77d9",
+    "tutorials.ratesAndInputs.watchGoalV2": "824d395c",
+    "tutorials.ratesAndInputs.freePlayGoal": "439b89e8",
+    "tutorials.ratesAndInputs.offeredGoal": "7fef6d25",
+    "tutorials.kafkaTopic.billingGroupTitle": "2c78c8d9",
+    "tutorials.kafkaTopic.billingGroupGoal": "fbf53e7c",
+    "tutorials.kafkaTopic.emailGroupTitle": "2c78c8d9",
+    "tutorials.kafkaTopic.emailGroupGoal": "1e8eca46"
   }
 }
