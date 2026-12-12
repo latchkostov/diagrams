@@ -98,8 +98,7 @@ export function useConnectionPlacement(
         },
       );
       wrap?.classList.add("is-connecting");
-      const pt = "touches" in event ? event.touches[0] : event;
-      watchConnectionGesture(menus, seq, preview, feedback.clear, store, pt);
+      watchConnectionGesture(menus, seq, preview, feedback.clear, store, event);
     },
     [hideTip, wrapper, annotationKindOf, menus, readOnly, editor, live, screenToFlowPosition, pickNamed, store, flow],
   );
