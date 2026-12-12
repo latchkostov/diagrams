@@ -21,6 +21,20 @@ test("reports Live gesture task time independently of bulk operations", () => {
   throws(() => compareSurvey(live(1), rows([1, 2, 3])), /layout-500/);
 });
 
+test("compares both edge styles at fitted and natural zoom without requiring bulk actions", () => {
+  const styles = (factor) =>
+    [500, 1500].flatMap((size) =>
+      ["straight", "orthogonal", "natural-straight", "natural-orthogonal"].flatMap((style) =>
+        [3, 1, 2].map((n) => ({ metric: `style-${style}-${size}`, data: { wall: n * factor } })),
+      ),
+    );
+  const report = compareSurvey(styles(100), styles(75));
+  match(report, /Fitted to straight \| 1500 \| 200 \(100–300\) \| 150 \(75–225\) \| -25.0%/);
+  equal(report.split("-25.0%").length - 1, 8);
+  throws(() => compareSurvey(styles(100), styles(75).slice(0, -1)), /style-natural-orthogonal-1500/);
+  throws(() => compareSurvey(live(1), [...live(1), ...styles(75)]), /style-straight-500/);
+});
+
 test("compares the edit survey's connection wall time and requires both sizes", () => {
   const connections = (factor) =>
     [500, 1500].flatMap((size) =>
