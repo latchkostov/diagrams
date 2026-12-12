@@ -838,6 +838,8 @@ describe("the downloadable skill", () => {
         ),
       ),
     ).toEqual([]);
+    expect(modules.filter((id) => /\/src\/canvas\/(?:useNodeTooltip\.ts|NodeTooltip\.tsx)$/.test(id))).toEqual([]);
+    expect(html).not.toContain("node-tooltip-content");
     expect(html).not.toContain(".reactivate(");
     expect(html).not.toContain(".cm-layer");
     expect(html).not.toMatch(/\.ix-(?:drop|shared|save-status|storage-|password|strength|embed-locked|report)/);

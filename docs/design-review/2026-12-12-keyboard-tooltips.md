@@ -19,3 +19,17 @@ card, instant Fit and 100% zoom under reduced motion, holding Shift during the
 move, wheel interruption, hover between wheel ticks and returning to a selected
 card with Shift+Tab. The return case checks placement after the camera settles
 and dismissal after Escape. No new controls or settings.
+
+On a 375 px screen, closing the focused card's tooltip on blur let Chromium
+snap the Inspector by 44 px between pressing Cache rules and releasing the
+pointer. The release landed on Copy ID. Waiting for focus was too late, so
+the Inspector suspends snapping while its body is pressed. Restricting that
+rule to disclosure buttons still lost three out of three taps on Copy ID.
+The touch check verifies the copied ID, and the Arabic and pseudo-localized
+checks confirm that Cache rules expands on the first click.
+
+The read-only HTML viewer never enables Edit-mode card tooltips. Its build
+now omits their event handlers and rendering while keeping Live readouts.
+The downloadable skill ZIP measured 826,819 bytes after regeneration,
+down from 828,856 bytes. Regenerating with the recording changes in #482
+brought the ZIP to 826,869 bytes. The size limit and reserve are unchanged.

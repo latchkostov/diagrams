@@ -322,6 +322,10 @@
   padding: 0;
   gap: 0;
 }
+/* Closing a card tooltip on blur can snap the Inspector between press and release. */
+.inspector .insp-body:active {
+  scroll-snap-type: none;
+}
 .inspector .insp-body > .insp-disclosure > h3 {
   margin: 0;
   padding: 0;
