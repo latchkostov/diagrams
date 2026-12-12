@@ -7,10 +7,8 @@ import {
   type SetStateAction,
 } from "react";
 import type { ReactFlowInstance, useStoreApi } from "@xyflow/react";
-import type { EditorApi, NewNode } from "../../editor/types";
-import { quickAddMenu } from "../../editor/builtinActions";
-import { getRecentStencils, pushRecentStencil } from "../../lib/recentStencils";
-import { t as tr } from "../../i18n";
+import type { EditorApi } from "../../editor/types";
+import { quickAddAt, type PickNamed } from "./quickAddAt";
 import type { DiagramFlowEdge, FlowNode } from "../types";
 import type { InlineEdit } from "../DiagramContext";
 import type { DiagramMeta } from "../convert";
@@ -36,7 +34,7 @@ export function useQuickAddPlacement(
   setEditing: Dispatch<SetStateAction<InlineEdit | null>>,
   store: ReturnType<typeof useStoreApi<FlowNode, DiagramFlowEdge>>,
   controller: CameraController,
-  pickNamed: (make: () => NewNode | null, fallback: string) => void,
+  pickNamed: PickNamed,
   menu: MenuState | null,
   menus: CanvasMenus,
 ) {
@@ -75,30 +73,9 @@ export function useQuickAddPlacement(
       landing.set(spot);
       menus.openMenu(
         "connected",
-        {
-          connected,
-          alignment: "physical-left",
-          ...position,
-          get label() {
-            return tr("canvas.addAConnectedNode");
-          },
-          testId: "quick-add",
-          get searchable() {
-            return tr("canvas.addANode");
-          },
-          items: () =>
-            quickAddMenu(
-              (s) => {
-                pickNamed(() => editor.createConnected({ from: fromId, stencil: s.id, toward: dir }), s.label);
-                pushRecentStencil(s.id);
-              },
-              getRecentStencils(),
-              (sh) => {
-                pickNamed(() => editor.createConnected({ from: fromId, shape: sh.id, toward: dir }), sh.label);
-              },
-              (destination) => landing.set(editor.nextSpot(fromId, dir, destination)),
-            ),
-        },
+        quickAddAt({ ...position, connected }, editor, pickNamed, { from: fromId, toward: dir }, (destination) =>
+          landing.set(editor.nextSpot(fromId, dir, destination)),
+        ),
         { platform: platform() },
       );
     },
@@ -128,7 +105,7 @@ export function paneQuickAdd(
   readOnly: boolean,
   screenToFlowPosition: ReactFlowInstance<FlowNode, DiagramFlowEdge>["screenToFlowPosition"],
   menus: CanvasMenus,
-  pickNamed: (make: () => NewNode | null, fallback: string) => void,
+  pickNamed: PickNamed,
   editor: EditorApi,
 ) {
   /** Double-click on empty canvas: stencil search at the cursor. */
@@ -136,38 +113,10 @@ export function paneQuickAdd(
     if (readOnly) return;
     if (!(e.target instanceof Element) || !e.target.classList.contains("react-flow__pane")) return;
     const point = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    menus.openMenu(
-      "quickAdd",
-      {
-        alignment: "physical-left",
-        x: e.clientX,
-        y: e.clientY,
-        get label() {
-          return tr("canvas.addANodeText");
-        },
-        testId: "quick-add",
-        get searchable() {
-          return tr("canvas.addANode");
-        },
-        // Quick-add opens the new node's name (decision 3), so what's typed next names it instead of reaching the
-        // canvas's one-key shortcuts (T, L, C).
-        items: () =>
-          quickAddMenu(
-            (s) => {
-              pickNamed(() => editor.addNamed(s.id, point), s.label);
-              pushRecentStencil(s.id);
-            },
-            getRecentStencils(),
-            (sh) => {
-              pickNamed(() => {
-                const id = editor.addAnnotation("shape", { at: point, shape: sh.id });
-                return id ? { id, edge: null, merge: `new:${id}`, annotation: true } : null;
-              }, sh.label);
-            },
-          ),
-      },
-      { via: "pointer", platform: platform() },
-    );
+    menus.openMenu("quickAdd", quickAddAt({ x: e.clientX, y: e.clientY }, editor, pickNamed, point), {
+      via: "pointer",
+      platform: platform(),
+    });
   };
   return onPaneDoubleClick;
 }

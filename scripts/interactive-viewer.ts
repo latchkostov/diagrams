@@ -316,7 +316,7 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         "export const requestDots = () => {};",
         "export const onDots = () => () => {};",
         'export const connectionAt = () => ({ target: { kind: "outside" }, at: { x: 0, y: 0 } });',
-        "export const connectionMarks = () => ({ show() {}, clear() {} });",
+        "export const connectionPreview = () => ({ at: connectionAt, clear() {} });",
       ].join("\n"),
   },
   {

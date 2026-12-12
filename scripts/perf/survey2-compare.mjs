@@ -6,12 +6,12 @@ import console from "node:console";
 
 /** Raw same-job survey observations: no calibration or selection of individual fast samples. */
 export function compareSurvey(base, head) {
-  // A Live-only run has gesture samples, not layout wall times. Require complete
-  // groups on both revisions even when only one side recorded a given metric.
+  // Require complete groups on both revisions even when only one side recorded a given metric.
   const has = (pattern) => [base, head].some((rows) => rows.some((row) => !row.traced && pattern.test(row.metric)));
   const live = has(/^(?:idle-live|pan-live|pan-paused)-/);
+  const connect = has(/^connect-/);
   const reports = [];
-  if (!live || has(/^(?:layout|paste50)-/))
+  if ((!live && !connect) || has(/^(?:layout|paste50)-/))
     reports.push(
       report(
         base,
@@ -23,6 +23,17 @@ export function compareSurvey(base, head) {
           ["layout", "Auto-layout"],
           ["paste50", "Paste 50"],
         ],
+      ),
+    );
+  if (connect)
+    reports.push(
+      report(
+        base,
+        head,
+        "Connection",
+        "Wall time in ms for an eight-move connection through edge creation, median (observed range).",
+        "wall",
+        [["connect", "Connect"]],
       ),
     );
   if (live)

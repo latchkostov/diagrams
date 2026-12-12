@@ -27,7 +27,7 @@ export function onViewportMove(viewport: ViewportSource, run: () => void) {
 export function watchConnectionGesture(
   controller: GestureApi,
   seq: number,
-  move: (at: Point) => GesturePreview,
+  move: (at: Point, hit?: Element) => GesturePreview,
   clean: () => void,
   viewport?: ViewportSource,
   start?: { clientX: number; clientY: number; identifier?: number },
@@ -37,7 +37,17 @@ export function watchConnectionGesture(
   const again = () => last && controller.updateGesture(seq, move(last));
   const pointer = (e: PointerEvent) => {
     last = { x: e.clientX, y: e.clientY };
-    again();
+    // An uncaptured mouse move already carries the browser's hit. Captured pointers (including touch),
+    // viewport updates and late dots need a fresh hit test at the current screen coordinates.
+    const hit =
+      e.isTrusted &&
+      e.pointerType === "mouse" &&
+      e.target instanceof Element &&
+      e.target.isConnected &&
+      !e.target.hasPointerCapture(e.pointerId)
+        ? e.target
+        : undefined;
+    controller.updateGesture(seq, move(last, hit));
   };
   document.addEventListener("pointermove", pointer, true);
   const cancel = (e: TouchEvent | PointerEvent) => {

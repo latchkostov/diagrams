@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { useReactFlow, useStoreApi } from "@xyflow/react";
 import type { Connection, OnConnectEnd, OnConnectStart, ReactFlowInstance } from "@xyflow/react";
-import type { EditorApi, NewNode } from "../../editor/types";
-import { quickAddMenu } from "../../editor/builtinActions";
-import { getRecentStencils, pushRecentStencil } from "../../lib/recentStencils";
-import { t as tr } from "../../i18n";
+import type { EditorApi } from "../../editor/types";
+import { quickAddAt, type PickNamed } from "./quickAddAt";
 import type { AnnotationFlowNode, DiagramFlowEdge, FlowNode } from "../types";
 import { platform, type CanvasMenus } from "../menus/useCanvasMenus";
 import { portSide } from "../gestures";
-import { connectionAt, connectionMarks, requestDots } from "../interaction/connectDots";
+import { connectionAt, connectionPreview, requestDots } from "../interaction/connectDots";
 import { watchConnectionGesture } from "../interaction/watchConnectionGesture";
 import type { GesturePreview } from "../interaction/types";
 
@@ -20,7 +18,7 @@ export function useConnectionPlacement(
   live: boolean,
   editor: EditorApi,
   screenToFlowPosition: ReactFlowInstance<FlowNode, DiagramFlowEdge>["screenToFlowPosition"],
-  pickNamed: (make: () => NewNode | null, fallback: string) => void,
+  pickNamed: PickNamed,
   menus: CanvasMenus,
 ) {
   const store = useStoreApi<FlowNode, DiagramFlowEdge>();
@@ -52,17 +50,10 @@ export function useConnectionPlacement(
       hideTip();
       const wrap = wrapper.current;
       requestDots(true);
-      const marks = connectionMarks(wrap);
+      const feedback = connectionPreview(wrap, nodeId, flow, store.getState, annotationKindOf);
       const fromSide = portSide(handleId);
-      const preview = (screen: { x: number; y: number }): GesturePreview => {
-        const { target: t, at } = connectionAt(
-          screen,
-          nodeId,
-          flow,
-          store.getState().nodeLookup.values(),
-          annotationKindOf,
-        );
-        marks.show(t);
+      const preview = (screen: { x: number; y: number }, hit?: Element): GesturePreview => {
+        const { target: t, at } = feedback.at(screen, hit);
         return {
           kind: "connect",
           from: nodeId,
@@ -97,50 +88,18 @@ export function useConnectionPlacement(
               return;
             }
             if (p.target !== "canvas" || live || !p.screen) return;
-            const screen = p.screen;
-            // Empty canvas: quick-add there; the pick lands on the drop point, connected, ready to name.
-            // The editor snaps the new card's top-left after centring it. Snapping
-            // the pointer first would round twice and move it beyond the drop grid cell.
-            const point = screenToFlowPosition({ x: screen.x, y: screen.y }, { snapToGrid: false });
-            menus.openMenu(
-              "quickAdd",
-              {
-                alignment: "physical-left",
-                x: screen.x,
-                y: screen.y,
-                get label() {
-                  return tr("canvas.addAConnectedNode");
-                },
-                testId: "quick-add",
-                get searchable() {
-                  return tr("canvas.addANode");
-                },
-                items: () =>
-                  quickAddMenu(
-                    (s) => {
-                      pickNamed(
-                        () => editor.createConnected({ from, sourceSide: fromSide, stencil: s.id, at: point }),
-                        s.label,
-                      );
-                      pushRecentStencil(s.id);
-                    },
-                    getRecentStencils(),
-                    (sh) => {
-                      pickNamed(
-                        () => editor.createConnected({ from, sourceSide: fromSide, shape: sh.id, at: point }),
-                        sh.label,
-                      );
-                    },
-                  ),
-              },
-              { via: "pointer", platform: platform() },
-            );
+            // Use the unsnapped drop point. The editor snaps after centring the card.
+            const at = p.at ?? screenToFlowPosition(p.screen, { snapToGrid: false });
+            menus.openMenu("quickAdd", quickAddAt(p.screen, editor, pickNamed, { from, sourceSide: fromSide, at }), {
+              via: "pointer",
+              platform: platform(),
+            });
           },
         },
       );
       wrap?.classList.add("is-connecting");
       const pt = "touches" in event ? event.touches[0] : event;
-      watchConnectionGesture(menus, seq, preview, marks.clear, store, pt);
+      watchConnectionGesture(menus, seq, preview, feedback.clear, store, pt);
     },
     [hideTip, wrapper, annotationKindOf, menus, readOnly, editor, live, screenToFlowPosition, pickNamed, store, flow],
   );
