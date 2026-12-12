@@ -1,6 +1,6 @@
 ## P2 triage: Performance (2026-10-24)
 
-Checked against `origin/master` at `7b6e905130a9`. DONE 13 / STALE 0 / OPEN 4 (deduplicated actionable findings).
+Originally checked against `origin/master` at `7b6e905130a9`. All 17 findings are now resolved.
 
 Source: the local `queued-p2-fu10.archive.md`, preserved byte-for-byte on 2026-10-24. OPEN entries retain queue review labels; closed entries name the fixing PR. Locations are current-master entry points, not the old review line numbers. DONE means code and/or the specifically requested regression exists with merged-PR evidence; OPEN includes unproven historical failures. A later green run alone does not close a failure.
 
@@ -24,7 +24,7 @@ root visibility, resize, membership and cleanup. `BreakerReadout.test.tsx` count
 renders across unchanged ticks, second boundaries, settled totals and state transitions.
 Each regression was checked with deliberate mutations; output goldens are unchanged.
 
-## Batch 2: Bundle and distribution build cost (2 DONE, 1 OPEN)
+## Batch 2: Bundle and distribution build cost (3 DONE)
 
 1. **P-03 — DONE: Build the merge-base with its own lockfile dependencies.** `scripts/bench/bundle-base.mjs`. Queue: #271.
    Changed-lock baselines use a frozen install cached by the base lockfile's SHA-256, Node version, platform and architecture. Complete installs are published atomically without moving pnpm's Windows junction targets. Identical lockfiles retain the zero-install path. `src/lib/bundleBase.test.ts` resolves two real local package versions, proves the base uses its own version, and counts one install across repeated measurements. Restoring HEAD's dependency link fails that regression.
@@ -32,8 +32,7 @@ Each regression was checked with deliberate mutations; output goldens are unchan
 2. **P-04 — DONE: Keep expensive ZIP compression off dev request/startup paths.** `scripts/skill-assets.ts`. Queue: #243/#260.
    Dev viewer files and explicit ZIP downloads now have independent caches. Viewer/file requests never start compression and complete while a ZIP is held; ZIP failures can retry. `src/lib/skillAssets.test.ts` covers serving, invalidation and retry, and fails with the old coupling restored. The isolated `scripts/bench/skill-dev.mjs` measured cold viewer requests at 6,677–7,659 ms before and 24–44 ms after; listen startup was 10.12/9.30 ms. Production compression and the 835,000 B cap are unchanged; the 831,669 B ZIP remains byte-identical. See the [release fragment](../release-notes/2026-10-24-performance-tooling.md) for method and hash.
 
-3. **P-05 — OPEN: Restore startup/canvas/Live headroom with dedicated trims.** `docs/QUALITY.md:36`. Queue: #260/#271.
-   The optional-surface trim left budgets below the warning floor. Schedule one owner per surface, prefer a smaller viewer payload over more Zopfli iterations, keep limits fixed and verify held-chunk behavior.
+3. **P-05 — DONE. Restore startup, canvas and Live headroom.** The [December production builds](../design-review/2026-12-12-locale-downloads.md) confirm that all three downloads clear the 8,192 B warning floor before and after the locale change. The budgets remain fixed.
 
 ## Batch 3: Collaboration work-count assertions (1 DONE)
 

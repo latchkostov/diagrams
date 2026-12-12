@@ -25,7 +25,8 @@ export async function bundleModule(root: string, entry: string, header: string[]
     configFile: false,
     logLevel: "error",
     publicDir: false,
-    plugins: [i18n()],
+    // These English-only modules must be identical for every selection of app languages.
+    plugins: [i18n({ catalogs: false })],
     build: {
       write: false,
       minify: true,
