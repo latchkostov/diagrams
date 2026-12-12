@@ -46,7 +46,6 @@
     "skills/livediagrams/README.md",
     "skills/livediagrams/reference/format.md",
     "skills/livediagrams/reference/simulation.md",
-    "skills/livediagrams/reference/stencils.md",
     "skills/livediagrams/LICENSE.md"
   ],
   "regions": ["skills/livediagrams-full/reference/format.md", "skills/livediagrams-full/reference/simulation.md"]

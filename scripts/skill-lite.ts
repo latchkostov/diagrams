@@ -32,15 +32,15 @@ function liteStencils(): string {
     roles.set(simRole, ids);
   }
   const lines = [
-    "# Stencils by simulation role",
+    "## Stencils by simulation role",
     "",
     "Use an exact id for each node's `stencil`. If none fits, choose a `generic.*` id and describe the component",
-    "in its label. See [simulation.md](simulation.md) for how each role handles traffic.",
+    "in its label. The bundled simulation guide explains how each role handles traffic.",
   ];
   for (const [role, ids] of roles) {
     lines.push(
       "",
-      `## ${role}`,
+      `### ${role}`,
       "",
       ids
         .sort()
@@ -54,7 +54,23 @@ function liteStencils(): string {
 export function generateLiteFiles(root: string): Record<string, string> {
   const read = (name: string) => readFileSync(path.join(root, SKILL_DIR, name), "utf8").replace(/\r\n/g, "\n");
   const full = read("SKILL.md");
-  const plan = liteRegion(full, "plan");
+  // Show the worked example alongside the exact stencil names in the public README.
+  const sharedPlan = liteRegion(full, "plan");
+  const example = sharedPlan.match(/^ {3}```json\n([\s\S]*?)^ {3}```/m);
+  if (!example) throw new Error("Missing diagram example in the shared plan");
+  const plan = sharedPlan
+    .replace(
+      /3\. \*\*Pick stencils\*\*[\s\S]*?(?=4\. \*\*Write)/,
+      "3. **Pick exact stencil ids** from the bundled README. It includes a complete example.\n",
+    )
+    .replace(
+      "The format is in [reference/format.md](reference/format.md)",
+      "Read the format guide in the local `reference` folder",
+    )
+    .replaceAll("[reference/simulation.md](reference/simulation.md)", "the simulation guide in that folder")
+    .replace("upgrade first:\n\n" + example[0], "upgrade first.")
+    .replace("Use one node per real", "Use one diagram element per real")
+    .replace("`caller.onMiss`", "`onMiss` inside `caller`");
   const rules = liteRegion(full, "rules").replace(
     "After large changes, run `layout.mjs --force` to\n  lay out everything again.",
     "Leave existing positions unchanged unless the user asks for a new layout.",
@@ -72,7 +88,7 @@ Turn a system description into an editable \`.diagram.json\` file for Live Diagr
 ## Workflow
 
 1. **Protect private systems.** For work, employer, team, client or customer systems, or internal names,
-   hosts, accounts or clusters, set \`"private": true\`. Never upload or make a share link for a Private
+   hosts, accounts or clusters, set \`"private": true\`. Never upload or publicly share a Private
    diagram, even by hand. Never include secrets, credentials or personal data.
 ${plan}
 5. **Check by hand.** Use the format, stencil and simulation references above to verify unique ids,
@@ -86,10 +102,10 @@ ${plan}
 Only return the editable diagram. For images or offline HTML, explain how to use **Export** in the app.
 For work diagrams, offer **Require a password** for HTML. The user enters it in the app and sends it
 separately. It cannot be recovered. Never ask for or store passwords.
-For explicitly requested public links to non-private diagrams, explain **File > Share…**.
-Anyone with the link can open it unless it requires a password. Never fabricate an export or link.
+Only explain **File > Share…** for non-private diagrams when the user requests public sharing.
+Anyone with access can open the shared diagram unless it requires a password. Never claim to have shared it.
 
-${rules}`;
+${rules.replace("a share link or an exported file", "a shared or exported file")}`;
   const manifest = JSON.parse(read(".claude-plugin/plugin.json")) as Record<string, unknown>;
   // Keep the directory bundle text-only. The listing icon belongs in the portal.
   delete manifest.icon;
@@ -101,21 +117,22 @@ ${rules}`;
     documentationUrl: "https://github.com/latchkostov/diagrams/tree/master/skills/livediagrams#readme",
   });
   const format = fillRegions(read("reference/format.md"), "reference/format.md")
-    .split("## Share links")[0]
+    .split("## Boundary example")[0]
     .trimEnd()
     .replace("# The diagrams/v1 file format", "# Diagram file format")
     .replace(/; schemas are at\n[^\n]+/, ".")
     .replace(
-      "it (`scripts/share-link.mjs` refuses) and don't upload it anywhere; hand the user the file or an Interactive HTML\n  file (`scripts/export-html.mjs`, see [outputs.md](outputs.md)).",
-      "it or upload it anywhere. Return the diagram file.",
+      /^- `private`:[\s\S]*?(?=^- `checks`:)/m,
+      "- `private`: Preserve `true` across edits. Private diagrams stay on the device. Never share or upload them.\n",
     )
-    .replace("`validate.mjs` rejects unknown ids.", "Check every id against the stencil reference.")
+    .replace("[stencils.md](stencils.md)", "the README catalog")
+    .replace(" `validate.mjs` rejects unknown ids.", "")
     .replace("Leave them out and run `scripts/layout.mjs`.", "Leave them out for the app to lay out on open.")
-    .replace("Run `layout.mjs` to position this diagram;", "Open this diagram in the app to position it.")
+    .replace("one fetch per tracked item", "one origin read per tracked item")
     .replaceAll("`layout.mjs`", "The app's automatic layout");
   return {
     ".claude-plugin/plugin.json": JSON.stringify(manifest, null, 2) + "\n",
-    "SKILL.md": skill.replace(/\bnode /g, "component "),
+    "SKILL.md": skill,
     "README.md": `# Live Diagrams
 
 ${LITE_DESCRIPTION}
@@ -131,16 +148,26 @@ The browser reads your diagram locally. Anyone with the file can read and edit i
 are marked Private. Keep credentials and personal data out of diagrams and support requests.
 Your agent platform handles conversations and files under its own policies.
 
-For adults documenting system architectures. Licensed under MIT. See [LICENSE.md](LICENSE.md).
-`,
+For adults documenting system architectures. Licensed under MIT. See LICENSE.md.
+
+## Example diagram
+
+\`\`\`json
+${example[1].replace(/^ {3}/gm, "")}\`\`\`
+
+${liteStencils()}`,
     "reference/format.md": format + "\n",
     "reference/simulation.md": fillRegions(read("reference/simulation.md"), "reference/simulation.md")
       .replace(
         "`validate.mjs` suggests a value when one is\n  needed",
         "Choose a scale that keeps traffic within the limits",
       )
+      .replace("shared diagram files and links carry the list.", "the diagram file includes the list.")
+      .replace("[stencils.md](stencils.md)", "the bundled README")
+      .replace("`props.group`", "`group` in the edge's `props`")
+      .replaceAll("one fetch per", "one origin read per")
+      .replaceAll("fetch count", "origin request count")
       .replace("open the link and press", "open the diagram file and press"),
-    "reference/stencils.md": liteStencils(),
     "LICENSE.md": readFileSync(path.join(root, "LICENSE"), "utf8"),
   };
 }

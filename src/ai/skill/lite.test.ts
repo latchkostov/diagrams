@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateLiteFiles, LITE_DIR, liteRegion } from "../../../scripts/skill-lite";
@@ -48,22 +48,27 @@ describe("script-free directory channel", () => {
       expect(data.subarray(0, 2).toString(), file).not.toBe("#!");
       expect(data.length, file).toBeLessThanOrEqual(262_144);
       expect(data.equals(Buffer.from(expected[file])), `${file}: run pnpm regen`).toBe(true);
-      if (file.endsWith(".md"))
-        for (const [, href] of data.toString("utf8").matchAll(/\]\(([^)#:]+)(?:#[^)]*)?\)/g))
-          expect(existsSync(path.join(root, LITE_DIR, path.dirname(file), href)), `${file} -> ${href}`).toBe(true);
     }
     // Local budget for the whole submission, independent of the directory's per-file limit.
     expect(files.reduce((sum, file) => sum + Buffer.byteLength(expected[file]), 0)).toBeLessThan(48 * 1024);
     expect(files.filter((file) => file.endsWith(".json"))).toEqual([".claude-plugin/plugin.json"]);
     for (const file of files.filter((file) => file.endsWith(".md")))
       expect(expected[file], file).not.toMatch(/scripts\/|\.mjs\b|\/plugin\b|\bpnpm\b|https?:\/\//);
-    const stencils = expected["reference/stencils.md"].split("\n## ").slice(1);
+    const readme = expected["README.md"];
+    const stencils = readme.split("\n### ").slice(1);
     for (const { id, simRole } of catalog)
       expect(
         stencils.find((section) => section.startsWith(simRole + "\n")),
         id,
       ).toContain(`\`${id}\``);
     expect(expected["SKILL.md"]).toContain('"private": true');
+    const example = JSON.parse(readme.split("```json\n")[1].split("```")[0]);
+    expect(example.format).toBe("diagrams/v2");
+    for (const node of example.nodes) expect(catalog.some((s) => s.id === node.stencil)).toBe(true);
+    for (const file of ["SKILL.md", "reference/format.md", "reference/simulation.md"]) {
+      expect(expected[file], file).toContain("README");
+      expect(expected[file], file).not.toMatch(/\]\(|\.md\b|\bfetch\b|\bprops\.group\b/i);
+    }
     const manifest = JSON.parse(expected[".claude-plugin/plugin.json"]);
     expect(manifest).not.toHaveProperty("icon");
     expect(manifest).toMatchObject({

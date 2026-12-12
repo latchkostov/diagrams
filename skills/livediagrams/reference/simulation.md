@@ -1,15 +1,15 @@
 # Simulations
 
 Saved `simulations` script traffic, incidents and expectations in Live. Add one when requested;
-shared diagram files and links carry the list.
+the diagram file includes the list.
 
 ## Roles and delivery
 
-Stencil roles are listed in [stencils.md](stencils.md):
+Stencil roles are listed in the bundled README:
 
 - `source` copies traffic to all outgoing flows; `gateway` selects one (round-robin).
 - `processor` works on four messages concurrently for 250 ms by default, then copies outputs.
-- `topic`/`stream` copy each message per consumer `props.group`; readers within a group compete.
+- `topic`/`stream` copy each message per consumer `group` in the edge's `props`; readers within a group compete.
   Without `group`, each edge is independent. `queue` readers always compete.
 - `store` ends messages; async outputs are CDC. `sink` ends without storage; `none` passes through.
 - Dependencies never carry traffic. Unread topics keep messages (no lag until a group reads);
@@ -25,7 +25,7 @@ New diagrams use `p3-w3`. On cache-capable edge CDNs and cache stores, `props.ca
 query and message types like routing. Only GET/HEAD Requests store; Messages and other methods pass.
 Policy has exactly one of `ttlMs` (100–86400000) or `noStore: true`; `keys` is item count (default 1000),
 `popularity` is even/gentle/typical/steep. Never invent a hit-ratio slider: reuse, rate and lifetime derive it.
-`coalesce: true` makes one fetch per tracked item; `staleWhileRevalidateMs` serves old copies during refresh.
+`coalesce: true` makes one origin read per tracked item; `staleWhileRevalidateMs` serves old copies during refresh.
 Many CDNs coalesce by default; the simulator leaves it off for teaching. Caches start warm, share all replicas,
 have no eviction or size limit, and approximate untracked items statistically. Stores do not queue.
 
@@ -39,11 +39,11 @@ mode: "hard"}, drill: "cold-cache"}`. Optional `rule` limits the purge to one ru
 To start cold, purge at 0 ms. Agent `set_simulation` also accepts `events: [{atSec: 5, node: "edge",
 do: "purge", mode: "hard"}]`. Checks probe up to three caches at configured rates: hard purge at 5 s,
 replay to 20 s. `notChecked.cache` means incomplete, never clean. Stampede fixes use the shared replay-proven
-ladder: one fetch per item, then stale serving. Scaling is only a cold-capacity fix; longer lifetime is a
+ladder: one origin read per item, then stale serving. Scaling is only a cold-capacity fix; longer lifetime is a
 freshness decision. Older-than-W2 agent edits must request an upgrade before adding rules.
 
 Node metrics: `hitRatio` is percent hits, `originOffload` percent origin work avoided, `originFetches` real
-fetch count, `itemFetches` the largest real fetch count in flight for one tracked item now (not cumulative),
+origin request count, `itemFetches` the largest real origin request count in flight for one tracked item now (not cumulative),
 and `p95` response latency in ms. At coarse scale an untracked herd may be absent; expected values are estimates.
 
 ## Retries, breakers and shedding

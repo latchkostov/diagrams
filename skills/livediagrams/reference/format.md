@@ -23,9 +23,7 @@ Concurrency; `averageValue.value` is threads per pod. This is a modelled custom 
   `#RRGGBB` or `#RRGGBBAA`). Omit it for the theme's default background. Alpha is preserved.
 - `direction`: `"LR"` (left to right, the default) or `"TB"` (top to bottom). The layout follows it.
 - `nodes` and `edges` (required, may be empty), and optionally `groups`, `annotations` and `simulations`.
-- `private`: `true` marks a Private diagram. The app keeps it on the device (no share links, no cloud saves, no
-  AI tools) and it stays private when it's opened again. Keep the field as it is, never make a share link for
-  it or upload it anywhere. Return the diagram file.
+- `private`: Preserve `true` across edits. Private diagrams stay on the device. Never share or upload them.
 - `checks`: the architecture checks a person turned off (`"off": ["capacity"]`) or ignored for one element
   (`"ignore": [{ "rule": "dead-letter", "target": "<node id>", "reason": "..." }]`). Keep it as it is. Only the
   person decides it: never add entries to silence a finding; fix the design instead.
@@ -39,7 +37,7 @@ Concurrency; `averageValue.value` is threads per pod. This is a modelled custom 
 - `id`: unique and stable, short kebab-case. Edges and simulations refer to it. Nodes, edges, boundaries and
   annotations share one id space: never give an edge a node's id (the app renames a repeated id when it opens
   the file).
-- `stencil`: an id from [stencils.md](stencils.md). Check every id against the stencil reference.
+- `stencil`: an id from the README catalog.
 - `label`: the name people use. About 24 characters fit on the card; longer labels are cut off.
 - `sublabel` (optional): the second line, such as a topic or queue name, a consumer group or the technology.
   It wraps onto two lines of about 28 characters.
@@ -121,7 +119,7 @@ Every setting is optional, and live view works without any. Node `props`:
 
 <!-- BEGIN GENERATED node-props -->
 
-- `cache` (object): p3-w3 edge and cache nodes: ordered {rules:[{id,label?,match,policy}],default?}. GET/HEAD Requests only; policy has exactly one of ttlMs (100..86400000) and noStore:true, with keys (1..1000000, default 1000), popularity (even/gentle/typical/steep, default typical), coalesce (boolean, default false: one fetch per tracked item), and staleWhileRevalidateMs. A sibling caller.onMiss database call fills a cache-aside lookup implicitly. Older models keep rules dormant.
+- `cache` (object): p3-w3 edge and cache nodes: ordered {rules:[{id,label?,match,policy}],default?}. GET/HEAD Requests only; policy has exactly one of ttlMs (100..86400000) and noStore:true, with keys (1..1000000, default 1000), popularity (even/gentle/typical/steep, default typical), coalesce (boolean, default false: one origin read per tracked item), and staleWhileRevalidateMs. A sibling caller.onMiss database call fills a cache-aside lookup implicitly. Older models keep rules dormant.
 - `queue` (object): p3-w2 processors without admission only: {limit? (1..1000000 waiting real requests), whenFull? (reject-new or drop-oldest), order? (fifo or lifo), maxWaitMs?}. Pushed arrivals only; active work and broker-fed deliveries are exempt. Refusals return 503 throttled and count as rejected and shed. Earlier revisions keep the policy dormant.
 - `resources` (object): A1 measured/assumed CPU-ms per real attempt, CPU request/limit in millicores, memory in MiB, startup/grace; optional single container name; resources.modelRevision a2 opts generic Deployments into execution independently of controller mode, while unmarked A1 behavior stays fixed; atomic replacement. Effective fleet <=10000 and authored document lifecycle budget <=100000. Requires planning revision p3-a1.
 - `autoscaling` (string or map): Node-owned HPA (a1) or KEDA 2.18 ScaledObject (a2) on p3-a1. KEDA broker bindings use node IDs plus exact groups; strict activation and separate poll/cooldown control zero, HPA owns 1-N. Kafka caps desired by partitions unless allowIdleConsumers. SQS delayed visibility and ScaledJob execution are unsupported. Per-trigger cache, fallback and rolling HPA behavior; <=16 triggers+metrics, intervals >=1000 ms. Atomic replacement; remap broker IDs on copy. Native serverless remains P3-owned. A3 (modelRevision a3) adds cloud controllers: ecs (target tracking on task CPU/memory % or ALB requests per task per minute bound to an aws.elb node with a sync flow; step scaling with CloudWatch alarm steps), aca (Container Apps HTTP requests/s rule plus KEDA event triggers; HTTP wakes zero on demand), appService (Azure Monitor rules: any out, all in, per-rule cooldowns, flapping deferral) and cloudRun (concurrency = node concurrency, 60% targets, on-demand wake, min 0). Check diagram and describe_diagram report scenario sizing (scalingPlans) from saved simulations, verified by a same-seed rerun.
@@ -180,24 +178,3 @@ Edge `props`:
 <!-- END GENERATED edge-props -->
 
 Other keys in `props` are kept, so you can note facts such as `"replicationFactor": 3`.
-
-## Boundary example
-
-Open this diagram in the app to position it. `web` remains outside `aks`.
-
-```json
-{
-  "format": "diagrams/v1",
-  "title": "Orders",
-  "groups": [{ "id": "aks", "label": "Order services", "tone": "k8s" }],
-  "nodes": [
-    { "id": "web", "stencil": "client.browser", "label": "Storefront" },
-    { "id": "api", "stencil": "service.dotnet", "label": "Orders API", "group": "aks" },
-    { "id": "orders", "stencil": "generic.database", "label": "Orders", "group": "aks" }
-  ],
-  "edges": [
-    { "id": "call", "from": "web", "to": "api", "kind": "sync" },
-    { "id": "save", "from": "api", "to": "orders", "kind": "sync" }
-  ]
-}
-```
