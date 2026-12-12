@@ -165,6 +165,41 @@ async function waitForCount(page: Page, prefix: string, count: number) {
   await ready.dispose();
 }
 
+/** Pick a bent route before timing. An aligned edge can look identical in both styles.
+ * On each click re-read just that stroke and its hit path, even if React replaced them. */
+async function waitForStyle(page: Page, chips: boolean, style: "smoothstep" | "straight", strokeId?: string) {
+  const ready = await page.waitForFunction(
+    ({ chips, style, strokeId }) => {
+      const root = document.querySelector<HTMLElement>('[data-testid="canvas-wrap"]');
+      if (
+        root?.dataset.cameraState !== "idle" ||
+        root.dataset.interactionState !== "idle" ||
+        root.dataset.fitPending !== "false" ||
+        root.hasAttribute("data-viewport-moving") ||
+        root.dataset.chipsPending !== "false" ||
+        root.hasAttribute("data-low-zoom") !== chips
+      )
+        return false;
+      const ink = root.querySelector<SVGPathElement>(
+        strokeId ? `[data-testid="${strokeId}"]` : '[data-testid^="connection-stroke-"][d*="Q"]',
+      );
+      const d = ink?.getAttribute("d");
+      if (!ink || !d || ink.nextElementSibling?.getAttribute("d") !== d) return false;
+      // Chips append an arrow subpath. Reject the temporary natural route during a refit.
+      const [route, arrow] = d.split(" M");
+      if (Boolean(arrow) !== chips) return false;
+      if (style === "straight" ? !/^M\S+ L\S+$/.test(route) : !route.includes("Q")) return false;
+      return ink.dataset.testid;
+    },
+    { chips, style, strokeId },
+    { timeout: 300_000 },
+  );
+  const id = strokeId ?? (await ready.jsonValue());
+  await ready.dispose();
+  if (!id) throw new Error("Missing pipeline stroke id");
+  return id;
+}
+
 for (const example of ["kafka-order-pipeline", "black-friday-commerce"])
   for (const locale of ["en", "de"])
     test(`survey2 startup ${example} ${locale}`, async ({ browser }) => {
@@ -272,6 +307,37 @@ for (const n of [500, 1500]) {
         });
       } finally {
         await context.close();
+      }
+    }
+  });
+
+  test(`survey2 style pipeline@${n}`, async ({ browser }) => {
+    for (let sample = 0; sample < SAMPLES; sample++) {
+      for (const chips of [true, false]) {
+        const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        try {
+          const page = await context.newPage();
+          const { b } = await open(page, n);
+          if (chips) await b.fitDiagram();
+          else {
+            await page.getByTestId("zoom-100").click();
+            await b.canvasSettled();
+            expect((await b.viewport()).k).toBe(1);
+          }
+          const strokeId = await waitForStyle(page, chips, "smoothstep");
+          for (const style of ["straight", "smoothstep"] as const) {
+            await page.getByTestId("view-button").click();
+            const item = page.getByTestId(`view-edge-${style}`);
+            await item.waitFor();
+            const name = style === "straight" ? "straight" : "orthogonal";
+            await operation(b, `style-${chips ? "" : "natural-"}${name}-${n}`, async () => {
+              await item.click();
+              await waitForStyle(page, chips, style, strokeId);
+            });
+          }
+        } finally {
+          await context.close();
+        }
       }
     }
   });
