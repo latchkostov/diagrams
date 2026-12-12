@@ -10,8 +10,9 @@ export function compareSurvey(base, head) {
   const has = (pattern) => [base, head].some((rows) => rows.some((row) => !row.traced && pattern.test(row.metric)));
   const live = has(/^(?:idle-live|pan-live|pan-paused)-/);
   const connect = has(/^connect-/);
+  const drag = has(/^(?:multi-)?drag-/);
   const reports = [];
-  if ((!live && !connect) || has(/^(?:layout|paste50)-/))
+  if ((!live && !connect && !drag) || has(/^(?:layout|paste50)-/))
     reports.push(
       report(
         base,
@@ -22,6 +23,20 @@ export function compareSurvey(base, head) {
         [
           ["layout", "Auto-layout"],
           ["paste50", "Paste 50"],
+        ],
+      ),
+    );
+  if (drag)
+    reports.push(
+      report(
+        base,
+        head,
+        "Card dragging",
+        "Main-thread time in ms per step, median (observed range). Each drag covers 20 moves.",
+        "taskMsPerStep",
+        [
+          ["drag", "One card"],
+          ["multi-drag", "Two cards"],
         ],
       ),
     );

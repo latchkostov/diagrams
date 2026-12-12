@@ -31,6 +31,19 @@ test("compares the edit survey's connection wall time and requires both sizes", 
   throws(() => compareSurvey(connections(1), connections(1).slice(0, 3)), /connect-1500/);
 });
 
+test("reports both edit drags in main-thread time per step and requires complete samples", () => {
+  const drags = (factor) =>
+    [500, 1500].flatMap((size) =>
+      ["drag", "multi-drag"].flatMap((action, i) =>
+        [1, 2, 3].map((n) => ({ metric: `${action}-${size}`, data: { taskMsPerStep: (i + 1) * n * factor, wall: 1 } })),
+      ),
+    );
+  const report = compareSurvey(drags(10), drags(8));
+  match(report, /Two cards \| 1500 \| 40 \(20–60\) \| 32 \(16–48\) \| -20.0%/);
+  equal(report.split("-20.0%").length - 1, 4);
+  throws(() => compareSurvey(drags(1), drags(1).slice(0, -1)), /multi-drag-1500/);
+});
+
 const rows = (values) =>
   [500, 1500].flatMap((size) =>
     ["layout", "paste50"].flatMap((metric) =>

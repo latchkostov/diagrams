@@ -1,4 +1,4 @@
-import { capturePanPointer } from "./panPointer";
+import { captureCanvasPointer } from "./panPointer";
 import {
   useCallback,
   useEffect,
@@ -616,7 +616,7 @@ export function usePanKeys(
   useEffect(() => {
     const wrap = wrapper.current;
     const capture = (event: PointerEvent) =>
-      capturePanPointer(event, editGestures, wrap?.classList.contains("is-space-pan") ?? false);
+      captureCanvasPointer(event, editGestures, wrap?.classList.contains("is-space-pan") ?? false);
     wrap?.addEventListener("pointerdown", capture, true);
     const noAutoscroll = (e: MouseEvent) => {
       if (e.button === 1) e.preventDefault();
