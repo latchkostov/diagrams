@@ -4,6 +4,7 @@ Each PR writes a new `YYYY-MM-DD-short-slug.md` file in `docs/release-notes/` an
 `docs/design-review/`. Keep the existing `## Heading` section format; the heading may include the date,
 PR number and review round. Slugs must be lowercase words separated by hyphens. Pick a descriptive slug
 so parallel branches create different paths. `pnpm test` validates names, dates, nonempty text and headings.
+Set the encoding explicitly to UTF-8 without a BOM when reading and writing reports, especially on Windows.
 Screenshots can still live in subdirectories of `docs/design-review/`; they are not fragments.
 
 `pnpm notes` prints all release fragments newest first, then frozen history. `pnpm notes design` does the

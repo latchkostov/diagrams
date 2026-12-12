@@ -16,6 +16,20 @@ describe("documentation fragments", () => {
     expect(() => assertTextEncoding("marketplace.json", '"\\u00e2\\u20ac\\u00a6"')).toThrow(/UTF-8/);
     expect(() => assertTextEncoding("marketplace.json", '"Pub/Sub…"')).not.toThrow();
   });
+
+  it.each([
+    ["fragment.md", "lost \uFFFD text"],
+    ["marketplace.json", '"\\uFFFD"'],
+    ["marketplace.json", '{"\\ufffd":1}'],
+  ])("rejects a replacement character in %s (%s)", (file, text) => {
+    expect(() => assertTextEncoding(file, text)).toThrow(/UTF-8/);
+  });
+
+  it("allows valid Unicode and literal escape examples", () => {
+    expect(() => assertTextEncoding("fragment.md", "± × – — “text” \\uFFFD")).not.toThrow();
+    expect(() => assertTextEncoding("marketplace.json", '"\\\\uFFFD"')).not.toThrow();
+  });
+
   it("validates every repository fragment as part of pnpm test", () => {
     for (const stream of Object.keys(streams) as (keyof typeof streams)[]) readFragments(process.cwd(), stream);
   });

@@ -1,4 +1,4 @@
-## Toast fix round 2 UX review � PR #340
+## Toast fix round 2 UX review — PR #340
 
 The scoped UX code review found no blocker. No controls or chrome were added. A mixed node and
 boundary drop has one complete Undo action. Ordinary notifications retain their rectangle while

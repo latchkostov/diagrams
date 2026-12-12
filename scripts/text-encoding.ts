@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** Check decoded JSON too: ASCII escapes can conceal a previous Windows-1252 misdecode. */
+/** Check decoded JSON too: escapes can hide mojibake or a replacement character from lossy decoding. */
 export function assertTextEncoding(name: string, text: string): void {
   const decoded = name.endsWith(".json") ? JSON.stringify(JSON.parse(text)) : text;
-  if (text.startsWith("\uFEFF") || /\u00c3|\u00e2\u20ac|\u00c2/.test(decoded))
-    throw new Error(`${name}: expected UTF-8 without BOM or mojibake`);
+  if (text.startsWith("\uFEFF") || /\u00c3|\u00e2\u20ac|\u00c2|\uFFFD/.test(decoded))
+    throw new Error(`${name}: expected UTF-8 without BOM, mojibake or replacement characters`);
 }
 
 /** Only known text surfaces; never inspect examples or unrelated local files. */

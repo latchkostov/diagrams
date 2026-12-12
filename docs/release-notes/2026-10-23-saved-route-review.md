@@ -2,7 +2,7 @@
 
 Saved lines now hold the opening fit, Live refits and image capture until their geometry is available. Live's panel and trace-card fits include saved detours and their labels. One Retry recovers all required edge modules, and downloading dependency details preserves routing caches.
 
-Fixed saved segments are spatially indexed without comparisons against one another; all-fixed drawings skip nudging. Iterative union finding also keeps very large mixed lanes off the call stack. Clipboard routes obey the same 64-point and �1,000,000 coordinate limits as native imports and the published schema. Malformed clipboard routes are refused before remapping.
+Fixed saved segments are spatially indexed without comparisons against one another; all-fixed drawings skip nudging. Iterative union finding also keeps very large mixed lanes off the call stack. Clipboard routes obey the same 64-point and ±1,000,000 coordinate limits as native imports and the published schema. Malformed clipboard routes are refused before remapping.
 
 ## Output parity
 
