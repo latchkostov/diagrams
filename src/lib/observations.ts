@@ -130,3 +130,12 @@ export function cancelObservedWork(source: ObservationSource) {
     job.controller.abort();
   }
 }
+
+/** Navigation can replace a document while its canvas is unmounted (for example, pending room admission). */
+export function cancelObservedWorkOutside(documentId: string | undefined) {
+  for (const job of pending) {
+    if (job.source.documentId === documentId) continue;
+    pending.delete(job);
+    job.controller.abort();
+  }
+}

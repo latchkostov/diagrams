@@ -1,4 +1,4 @@
-import { sandboxName } from "../sandboxNames";
+import { sandboxText } from "../sandboxNames";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
 
@@ -80,13 +80,13 @@ export const dotsAndSides: Tutorial = {
       settle: "naming",
       hint: () =>
         t("tutorials.dotsAndSides.reconnectHint", {
-          destination: sandboxName(dotsAndSides, "node", "b", t("tutorials.dotsAndSides.bName")),
+          destination: sandboxText(dotsAndSides, "node", "b", t("tutorials.dotsAndSides.bName")),
         }),
       title: msg("tutorials.dotsAndSides.reconnectTitle"),
       goal: () =>
         t("tutorials.dotsAndSides.reconnectGoalV2", {
           name: t("tutorials.dotsAndSides.edgeName"),
-          destination: sandboxName(dotsAndSides, "node", "b", t("tutorials.dotsAndSides.bName")),
+          destination: sandboxText(dotsAndSides, "node", "b", t("tutorials.dotsAndSides.bName")),
         }),
       done: msg("tutorials.dotsAndSides.reconnectDone"),
       check: {
@@ -105,7 +105,7 @@ export const dotsAndSides: Tutorial = {
           tip: () =>
             t("tutorials.dotsAndSides.reconnectGoalV2", {
               name: t("tutorials.dotsAndSides.edgeName"),
-              destination: sandboxName(dotsAndSides, "node", "b", t("tutorials.dotsAndSides.bName")),
+              destination: sandboxText(dotsAndSides, "node", "b", t("tutorials.dotsAndSides.bName")),
             }),
         },
         {
@@ -113,7 +113,7 @@ export const dotsAndSides: Tutorial = {
           tip: () =>
             t("tutorials.dotsAndSides.reconnectGoalV2", {
               name: t("tutorials.dotsAndSides.edgeName"),
-              destination: sandboxName(dotsAndSides, "node", "b", t("tutorials.dotsAndSides.bName")),
+              destination: sandboxText(dotsAndSides, "node", "b", t("tutorials.dotsAndSides.bName")),
             }),
         },
       ],

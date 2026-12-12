@@ -1,4 +1,4 @@
-import { sandboxName } from "../sandboxNames";
+import { sandboxText } from "../sandboxNames";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
 import { practiceRun } from "./buildingBlocks";
@@ -66,8 +66,8 @@ export const ratesAndInputs: Tutorial = {
       title: msg("tutorials.ratesAndInputs.freePlayTitle"),
       goal: () =>
         t("tutorials.ratesAndInputs.freePlayGoal", {
-          client: sandboxName(ratesAndInputs, "node", "client", t("tutorials.ratesAndInputs.clientName")),
-          service: sandboxName(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
+          client: sandboxText(ratesAndInputs, "node", "client", t("tutorials.ratesAndInputs.clientName")),
+          service: sandboxText(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
         }),
       done: msg("tutorials.ratesAndInputs.freePlayDone"),
       check: { kind: "all", checks: [{ kind: "freePlay" }, { kind: "processed", subject: "service", atLeast: 1 }] },
@@ -81,11 +81,11 @@ export const ratesAndInputs: Tutorial = {
       title: msg("tutorials.ratesAndInputs.liveTitle"),
       goal: () =>
         t("tutorials.ratesAndInputs.liveGoalV2", {
-          run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+          run: sandboxText(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
         }),
       done: () =>
         t("tutorials.ratesAndInputs.liveDoneV2", {
-          run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+          run: sandboxText(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
         }),
       check: { kind: "simulation", id: "tutorial-flow", traffic: false },
       targets: [
@@ -93,14 +93,14 @@ export const ratesAndInputs: Tutorial = {
           testId: "live-sim-picker",
           tip: () =>
             t("tutorials.ratesAndInputs.liveGoalV2", {
-              run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+              run: sandboxText(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
             }),
         },
         {
           testId: "live-toggle",
           tip: () =>
             t("tutorials.ratesAndInputs.liveGoalV2", {
-              run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+              run: sandboxText(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
             }),
         },
       ],
@@ -141,7 +141,7 @@ export const ratesAndInputs: Tutorial = {
       title: msg("tutorials.ratesAndInputs.watchTitle"),
       goal: () =>
         t("tutorials.ratesAndInputs.watchGoalV2", {
-          service: sandboxName(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
+          service: sandboxText(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
         }),
       done: msg("tutorials.ratesAndInputs.watchDone"),
       check: { kind: "processed", subject: "service", atLeast: 30 },
@@ -151,7 +151,7 @@ export const ratesAndInputs: Tutorial = {
           testId: "node-{service}",
           tip: () =>
             t("tutorials.ratesAndInputs.watchGoalV2", {
-              service: sandboxName(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
+              service: sandboxText(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
             }),
           dim: false,
         },
@@ -164,8 +164,8 @@ export const ratesAndInputs: Tutorial = {
       title: msg("tutorials.ratesAndInputs.offeredTitle"),
       goal: () =>
         t("tutorials.ratesAndInputs.offeredGoal", {
-          service: sandboxName(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
-          run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+          service: sandboxText(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
+          run: sandboxText(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
         }),
       done: msg("tutorials.ratesAndInputs.offeredDone"),
       check: {

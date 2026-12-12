@@ -5,10 +5,10 @@ import { waitingPlan } from "../sim/waitingPlan";
 import { requestResponseMs } from "../sim/timing";
 import type { EdgeSimProps, QueuePolicy } from "../sim/types";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
-import { activeCall, compileTopology, simulationEdges } from "../sim/topology";
+import { simulationEdges } from "../sim/topology";
 import { estimateTotalMs } from "../sim/simulation";
 import { realSnapshot } from "../sim/units";
-import { recoveryPath, recoveryFault } from "../sim/recoveryEvidence";
+import { recoveryPath, recoveryFault, recoveryCalls } from "../sim/recoveryEvidence";
 import { RECOMMENDED_RETRY, recommendedQueue } from "../sim/resiliencePresets";
 import { THREAD_FIX_LIMITS, THREAD_FIX_WORK, threadFixWork } from "./threadFixPlan";
 import type { TroubleAction } from "./observedTrouble";
@@ -113,16 +113,15 @@ export function confirmedResilienceFix({
   if (!caller) return;
   const path = recoveryPath(d, connection);
   if (!path) return;
-  const roles = new Map(effective.nodes.map((node) => [node.id, stencilRole(node.stencil)]));
-  const active = new Set(
-    compileTopology(effective)
-      .edges.filter((e) => path.nodes.has(e.from) && activeCall(roles.get(e.from) ?? "sink", e))
+  const demandedCalls = recoveryCalls(effective, path);
+  const siblings = new Set(
+    effective.edges
+      .filter((e) => {
+        const retry = (e.props?.caller as EdgeSimProps["caller"])?.retry;
+        return e.id !== edge && retry && retry.maxAttempts > 1;
+      })
       .map((e) => e.id),
   );
-  const siblings = effective.edges.filter((e) => {
-    const retry = (e.props?.caller as EdgeSimProps["caller"])?.retry;
-    return e.id !== edge && active.has(e.id) && retry && retry.maxAttempts > 1;
-  });
   const sim = { ...base, durationMs: horizon };
   if (startWork(d, sim) > THREAD_FIX_LIMITS.startWork) return;
   const messages = budget?.messages ?? { remaining: THREAD_FIX_LIMITS.messages };
@@ -172,19 +171,21 @@ export function confirmedResilienceFix({
         goodput,
         backlog,
         amplification: calls?.windowRequests ? calls.windowAttempts! / calls.windowRequests : 1,
-        siblingsHealthy: siblings.every((sibling) => {
-          const calls = snapshot.edges[sibling.id]?.calls;
-          const node = snapshot.nodes[sibling.to];
-          if (node && node.status !== "up") return false;
-          if (!calls?.windowRequests) return true;
-          const recent = currentHealth(calls);
-          return (
-            (calls.windowAttempts ?? 0) / calls.windowRequests <= 1.5 &&
-            recent.succeeded > 0 &&
-            recent.succeeded >= 0.9 * (recent.succeeded + recent.failed + recent.timedOut) &&
-            !currentHealth(node).growing
-          );
-        }),
+        siblingsHealthy: demandedCalls(snapshot)
+          .filter((sibling) => siblings.has(sibling.id))
+          .every((sibling) => {
+            const calls = snapshot.edges[sibling.id]?.calls;
+            const node = snapshot.nodes[sibling.to];
+            if (node && node.status !== "up") return false;
+            if (!calls?.windowRequests) return true;
+            const recent = currentHealth(calls);
+            return (
+              (calls.windowAttempts ?? 0) / calls.windowRequests <= 1.5 &&
+              recent.succeeded > 0 &&
+              recent.succeeded >= 0.9 * (recent.succeeded + recent.failed + recent.timedOut) &&
+              !currentHealth(node).growing
+            );
+          }),
         storm:
           !!calls &&
           (calls.windowRequests ?? 0) > 0 &&

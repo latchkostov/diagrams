@@ -8,6 +8,7 @@ import { THREAD_FIX_LIMITS } from "./threadFixPlan";
 import { TroubleWatcher } from "./observedTrouble";
 import { createSimulationRun } from "../sim/simulation";
 import { realSnapshot } from "../sim/units";
+import { recoveryCalls, recoveryPath } from "../sim/recoveryEvidence";
 
 it("each cumulative ladder edit equals its preset, retaining retry classes and idempotency", () => {
   const retry = {
@@ -114,18 +115,41 @@ it("allows a recovered selected call alongside a healthy retried sibling", () =>
   });
 });
 
-it.each(["dependency", "zero share"])("ignores an inactive retried sibling (%s)", (kind) => {
+it.each(["dependency", "zero share", "filtered out"])("ignores an inactive retried sibling (%s)", (kind) => {
   const c = context(),
     d = c.origin.diagram;
   downService(c, "sibling");
   const sibling = { ...structuredClone(d.edges.find((e) => e.id === "pay")!), id: "sibling-call", to: "sibling" };
   if (kind === "dependency") sibling.relation = "config";
   if (kind === "zero share") sibling.props = { ...sibling.props, share: 0 };
+  if (kind === "filtered out") sibling.props = { ...sibling.props, filter: ["unproduced"] };
   d.edges.push(sibling);
   expect(confirmedResilienceFix({ context: c, edge: "pay", time: 15000 })).toMatchObject({
     kind: "resilience",
     edge: "pay",
   });
+});
+
+it("excludes denied siblings from recovery health even when playback records their refused requests", () => {
+  const c = context(),
+    d = c.origin.diagram;
+  downService(c, "sibling");
+  const sibling = { ...structuredClone(d.edges.find((e) => e.id === "pay")!), id: "denied", to: "sibling" };
+  sibling.props = { ...sibling.props, deny: true };
+  d.edges.push(sibling);
+  const run = headless.createHeadlessRun(d, c.origin.simulation, { remaining: THREAD_FIX_LIMITS.messages }, c);
+  headless.advanceHeadless(run, 1000);
+  const snapshot = realSnapshot(run.engine.snapshot());
+  expect(snapshot.edges.denied.calls?.requests).toBeGreaterThan(0);
+  expect(
+    recoveryCalls(
+      d,
+      recoveryPath(
+        d,
+        d.edges.find((e) => e.id === "pay")!,
+      )!,
+    )(snapshot).map((edge) => edge.id),
+  ).not.toContain("denied");
 });
 
 it.each(["async", "broker"])("confirms recovery at the affected request boundary with %s input", (kind) => {

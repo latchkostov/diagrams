@@ -1,4 +1,4 @@
-import { sandboxName } from "../sandboxNames";
+import { sandboxText } from "../sandboxNames";
 import { livePropertiesGoal } from "./liveProperties";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
@@ -81,7 +81,7 @@ export const loadBalancer: Tutorial = {
       title: msg("tutorials.loadBalancer.faultTitle"),
       goal: livePropertiesGoal(() =>
         t("tutorials.loadBalancer.faultGoalVerified", {
-          service: sandboxName(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
+          service: sandboxText(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
         }),
       ),
       done: msg("tutorials.loadBalancer.faultDone"),
@@ -98,7 +98,7 @@ export const loadBalancer: Tutorial = {
           testId: "dock-edit-properties",
           tip: livePropertiesGoal(() =>
             t("tutorials.loadBalancer.faultGoalVerified", {
-              service: sandboxName(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
+              service: sandboxText(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
             }),
           ),
           selected: "service",
@@ -107,7 +107,7 @@ export const loadBalancer: Tutorial = {
           testId: "inspector-field-replicas",
           tip: () =>
             t("tutorials.loadBalancer.faultGoalVerified", {
-              service: sandboxName(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
+              service: sandboxText(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
             }),
           selected: "service",
         },
@@ -115,7 +115,7 @@ export const loadBalancer: Tutorial = {
           testId: "node-{service}",
           tip: () =>
             t("tutorials.loadBalancer.faultGoalVerified", {
-              service: sandboxName(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
+              service: sandboxText(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
             }),
         },
       ],

@@ -48,14 +48,17 @@ function Key({ k, mac, literalCtrl }: { k: string; mac: boolean; literalCtrl: bo
         +
       </span>
     );
-  const name = NAMES[k]?.();
+  const name = Object.hasOwn(NAMES, k) ? NAMES[k]() : undefined;
   const display =
     /^(ControlOrMeta|Ctrl\/Cmd|Mod|Meta|Cmd)$/.test(k) || (k === "Ctrl" && !literalCtrl)
       ? mac
         ? "⌘"
         : t("keys.ctrl")
-      : (LABELS[k]?.() ?? k);
-  const turn = TURN[GLYPH[k] ?? k];
+      : Object.hasOwn(LABELS, k)
+        ? LABELS[k]()
+        : k;
+  const glyph = Object.hasOwn(GLYPH, k) ? GLYPH[k] : k;
+  const turn = Object.hasOwn(TURN, glyph) ? TURN[glyph] : undefined;
   return (
     <kbd
       data-testid={turn === undefined ? "coach-key" : "coach-key-arrow"}
@@ -97,6 +100,19 @@ function Combo({ keys, mac }: { keys: string[]; mac: boolean }) {
 }
 
 export function KeyText({ text, mac = isMac() }: { text: string; mac?: boolean }): ReactNode {
+  // Bidi-isolated substitutions are literal text. Parse only the authored instructions around them.
+  return text
+    .split(/(\u2068[^\u2069]*\u2069)/g)
+    .map((part, index) =>
+      part.startsWith("\u2068") ? (
+        <Fragment key={index}>{part}</Fragment>
+      ) : (
+        <KeyMarkup key={index} text={part} mac={mac} />
+      ),
+    );
+}
+
+function KeyMarkup({ text, mac }: { text: string; mac: boolean }): ReactNode {
   const out: ReactNode[] = [];
   let at = 0;
   for (const match of text.matchAll(PATTERN)) {

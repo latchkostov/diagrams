@@ -5,12 +5,14 @@ import {
   pageLoadTimeout,
   expectNoErrors,
   openShareChooser,
+  openExample,
   animationFrames,
   waitForChecks,
 } from "./fixtures";
 import { openAdvanced, openAiPanel } from "./ai-helpers";
 import { emulateTracker } from "./collab-tracker";
 import type { ProductObservations } from "../../src/lib/observations";
+import type { RoomLifecycle } from "../../src/collab/room/lifecycle";
 import { chunk, holdChunk, releaseAndEvaluate } from "./chunk";
 
 async function begin(page: Page, port: keyof ProductObservations) {
@@ -327,6 +329,80 @@ const replacement = {
   nodes: [{ id: "replacement", stencil: "generic.service", label: "Replacement", x: 0, y: 0 }],
   edges: [],
 };
+
+test("collaboration: navigation cancels pending admission", async ({
+  browser,
+  baseURL,
+  page,
+  context,
+  consoleErrors,
+}) => {
+  const other = await browser.newContext({ baseURL });
+  try {
+    await emulateTracker([context, other]);
+    await begin(page, "collaboration");
+    await normalCanvas(page);
+    await openShareChooser(page);
+    await page.getByTestId("share-option-edit-together").click();
+    await page.getByTestId("room-start-confirm").click();
+    const link = await page.getByTestId("room-link").inputValue();
+    await page.getByTestId("room-started-done").click();
+
+    const guest = await other.newPage();
+    await begin(guest, "collaboration");
+    await normalCanvas(guest);
+    await guest.evaluate(() => window.__observationLab?.roomLesson());
+    await guest.evaluate((hash) => {
+      location.hash = hash;
+    }, new URL(link).hash);
+    await guest.getByTestId("room-join-accept").click();
+    await expect(guest.getByTestId("room-connecting")).toHaveAttribute("data-knocking", "true");
+    await expect.poll(() => guest.evaluate(() => window.__observationLab?.pending())).toBeGreaterThan(0);
+    await expect
+      .poll(() => guest.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "active", index: 0 });
+    await expect(page.getByTestId("room-knock-admit").first()).toBeVisible();
+    const knock = await page.evaluate(() => {
+      const session = (window as unknown as { __room: RoomLifecycle }).__room.getSnapshot().open?.session;
+      const knock = session?.knocks.values().next().value;
+      if (!knock) throw new Error("Missing pending knock");
+      return knock;
+    });
+
+    // Normal document navigation must cancel the initiating editor's work; the runner has not received Exit.
+    await openExample(guest, "retry-storm");
+    await expect(guest.getByTestId("node-shop")).toBeVisible();
+    await expect(guest.getByTestId("example-picker")).toHaveAttribute("data-diagram-slug", "retry-storm");
+    await expect(guest.getByTestId("room-connecting")).toHaveCount(0);
+    await expect.poll(() => guest.evaluate(() => window.__observationLab?.pending())).toBe(0);
+    await expect
+      .poll(() => guest.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "active", index: 0 });
+    expect((await latest(guest)).collaboration).toBeUndefined();
+    await expect(guest.getByTestId("room-chip")).toHaveCount(0);
+
+    // Departure removes the UI card. Deliver a real admission for the captured knock after navigation.
+    expect(
+      await page.evaluate(async (knock) => {
+        const session = (window as unknown as { __room: RoomLifecycle }).__room.getSnapshot().open?.session;
+        return session?.admit(knock.key, knock);
+      }, knock),
+    ).toBe(true);
+    await expect(guest.getByTestId("node-shop")).toBeVisible();
+    await expect(guest.getByTestId("example-picker")).toHaveAttribute("data-diagram-slug", "retry-storm");
+    await expect(guest.getByTestId("node-source")).toHaveCount(0);
+    await expect(guest.getByTestId("room-chip")).toHaveCount(0);
+    expect((await latest(guest)).collaboration).toBeUndefined();
+    await expect
+      .poll(() => guest.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "active", index: 0 });
+    await page.getByTestId("room-chip").click();
+    await page.getByTestId("room-leave").click();
+    expectNoErrors(consoleErrors);
+  } finally {
+    await other.close();
+  }
+});
 
 for (const lifecycle of ["Restart", "Exit", "replacement"] as const) {
   async function interrupt(page: Page) {

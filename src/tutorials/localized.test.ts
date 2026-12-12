@@ -23,6 +23,9 @@ import { ratesAndInputs } from "./catalog/ratesAndInputs";
 import { kafkaTopic } from "./catalog/kafkaTopic";
 import { quickAdd } from "./catalog/quickAdd";
 import type { InteropApi } from "../interop/useInterop";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { KeyText } from "./KeyText";
 
 const stopCommands = actionRegistry.register([
   ...builtinActions(),
@@ -89,6 +92,63 @@ function instructions(step: TutorialStep): Words[] {
     ...(typeof step.settle === "object" ? [step.settle.tip] : []),
   ];
 }
+
+it.each(["[__proto__]", "[constructor]", "[Enter]", "أحداث الطلبات"])(
+  "every saved-name lesson renders names as literal text across language switches: %s",
+  async (name) => {
+    const covered = new Set<string>();
+    for (const tutorial of allTutorials) {
+      const diagram = lessonEditor(tutorial).getDiagram();
+      const subjects = Object.fromEntries(Object.keys(tutorial.subjects).map((id) => [id, `saved-${id}`]));
+      diagram.nodes = [
+        ...diagram.nodes.map((node) => ({ ...node, label: name })),
+        ...Object.values(subjects).map((id) => ({ id, stencil: "generic.service", label: name, x: 0, y: 0 })),
+      ];
+      // Include simulations created later in the lesson, as well as its starting runs.
+      diagram.simulations = ["simulation", "tutorial-flow", "image-burst"].map((id) => ({
+        id,
+        title: name,
+        traffic: [],
+      }));
+      const unbind = bindSandboxNames({ lesson: tutorial.id, read: () => ({ diagram, subjects }) });
+      try {
+        for (const code of ["en", "ar"]) {
+          await language(code);
+          for (const words of tutorial.steps.flatMap(instructions)) {
+            const text = words();
+            if (!text.includes(name)) continue;
+            covered.add(tutorial.id);
+            const html = renderToStaticMarkup(createElement(KeyText, { text }));
+            expect(html, `${code}/${tutorial.id}`).toContain(`\u2068${name}\u2069`);
+            const withoutNames = text.replaceAll(name, "saved-name");
+            const baseline = renderToStaticMarkup(createElement(KeyText, { text: withoutNames }));
+            expect(html.match(/<kbd/g)?.length ?? 0, `${code}/${tutorial.id}`).toBe(
+              baseline.match(/<kbd/g)?.length ?? 0,
+            );
+          }
+        }
+      } finally {
+        unbind();
+      }
+    }
+    expect([...covered].sort()).toEqual(
+      [
+        "author-a-drill",
+        "author-a-simulation",
+        "cache-aside",
+        "command-palette",
+        "dots-and-sides",
+        "kafka-topic",
+        "load-balancer",
+        "queue-workers",
+        "quick-add",
+        "rates-and-inputs",
+        "resource-headroom",
+        "saved-simulations",
+      ].sort(),
+    );
+  },
+);
 
 it.each(["de", "ar"])("switching to %s keeps instructions bound to saved sandbox names", async (code) => {
   await language("en");

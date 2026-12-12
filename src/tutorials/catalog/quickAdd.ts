@@ -1,11 +1,11 @@
 import { stencilSearch } from "./searchValues";
-import { sandboxName } from "../sandboxNames";
+import { sandboxText } from "../sandboxNames";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
 
 const nameApiGoalWords = () => t("tutorials.quickAdd.nameApiGoal", { name: msg("tutorials.quickAdd.apiName")() });
 const growDbGoalWords = () =>
-  t("tutorials.quickAdd.growDbGoal", { name: sandboxName(quickAdd, "node", "api", t("tutorials.quickAdd.apiName")) });
+  t("tutorials.quickAdd.growDbGoal", { name: sandboxText(quickAdd, "node", "api", t("tutorials.quickAdd.apiName")) });
 
 const addAppGoalWords = () => t("tutorials.quickAdd.addAppGoal", { query: stencilSearch("client.browser")() });
 

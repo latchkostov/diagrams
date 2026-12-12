@@ -1,4 +1,4 @@
-import { sandboxName } from "../sandboxNames";
+import { sandboxText } from "../sandboxNames";
 import { stencilSearch } from "./searchValues";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
@@ -80,11 +80,11 @@ export const kafkaTopic: Tutorial = {
       id: "group-billing",
       title: () =>
         t("tutorials.kafkaTopic.billingGroupTitle", {
-          name: sandboxName(kafkaTopic, "node", "billing", t("tutorials.kafkaTopic.billingName")),
+          name: sandboxText(kafkaTopic, "node", "billing", t("tutorials.kafkaTopic.billingName")),
         }),
       goal: () =>
         t("tutorials.kafkaTopic.billingGroupGoal", {
-          name: sandboxName(kafkaTopic, "node", "billing", t("tutorials.kafkaTopic.billingName")),
+          name: sandboxText(kafkaTopic, "node", "billing", t("tutorials.kafkaTopic.billingName")),
           group: "billing",
         }),
       done: msg("tutorials.kafkaTopic.groupDone"),
@@ -94,7 +94,7 @@ export const kafkaTopic: Tutorial = {
           testId: "node-{billing}",
           tip: () =>
             t("tutorials.kafkaTopic.billingGroupTitle", {
-              name: sandboxName(kafkaTopic, "node", "billing", t("tutorials.kafkaTopic.billingName")),
+              name: sandboxText(kafkaTopic, "node", "billing", t("tutorials.kafkaTopic.billingName")),
             }),
         },
       ],
@@ -111,11 +111,11 @@ export const kafkaTopic: Tutorial = {
       id: "group-email",
       title: () =>
         t("tutorials.kafkaTopic.emailGroupTitle", {
-          name: sandboxName(kafkaTopic, "node", "email", t("tutorials.kafkaTopic.emailName")),
+          name: sandboxText(kafkaTopic, "node", "email", t("tutorials.kafkaTopic.emailName")),
         }),
       goal: () =>
         t("tutorials.kafkaTopic.emailGroupGoal", {
-          name: sandboxName(kafkaTopic, "node", "email", t("tutorials.kafkaTopic.emailName")),
+          name: sandboxText(kafkaTopic, "node", "email", t("tutorials.kafkaTopic.emailName")),
           group: "email",
         }),
       done: msg("tutorials.kafkaTopic.groupDone"),
@@ -125,7 +125,7 @@ export const kafkaTopic: Tutorial = {
           testId: "node-{email}",
           tip: () =>
             t("tutorials.kafkaTopic.emailGroupTitle", {
-              name: sandboxName(kafkaTopic, "node", "email", t("tutorials.kafkaTopic.emailName")),
+              name: sandboxText(kafkaTopic, "node", "email", t("tutorials.kafkaTopic.emailName")),
             }),
         },
       ],
@@ -148,8 +148,8 @@ export const kafkaTopic: Tutorial = {
       title: msg("tutorials.kafkaTopic.watchTitle"),
       goal: () =>
         t("tutorials.kafkaTopic.watchGroupsGoal", {
-          billing: sandboxName(kafkaTopic, "node", "billing", t("tutorials.kafkaTopic.billingName")),
-          email: sandboxName(kafkaTopic, "node", "email", t("tutorials.kafkaTopic.emailName")),
+          billing: sandboxText(kafkaTopic, "node", "billing", t("tutorials.kafkaTopic.billingName")),
+          email: sandboxText(kafkaTopic, "node", "email", t("tutorials.kafkaTopic.emailName")),
           billingGroup: "billing",
           emailGroup: "email",
         }),

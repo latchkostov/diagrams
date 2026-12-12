@@ -22,3 +22,8 @@ export function sandboxName(tutorial: Tutorial, kind: "node" | "simulation", id:
       : diagram.simulations?.find((simulation) => simulation.id === id)?.title;
   return name ?? fallback;
 }
+
+/** Isolated literal prose, never keyboard markup. Keep search/patch values on sandboxName instead. */
+export function sandboxText(tutorial: Tutorial, kind: "node" | "simulation", id: string, fallback: string): string {
+  return `\u2068${sandboxName(tutorial, kind, id, fallback)}\u2069`;
+}
