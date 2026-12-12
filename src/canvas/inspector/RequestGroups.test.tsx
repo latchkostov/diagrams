@@ -11,6 +11,23 @@ import { CallWaitFields } from "./CallWaitFields";
 import { cacheAsideFixture } from "../../lab/cacheAsideFixture";
 import type { EditorApi } from "../../editor/types";
 
+it("reversing a pending breaker change retains the tuned policy", () => {
+  const breaker = { failurePercent: 35, minimumCalls: 12, openMs: 7000 };
+  const set = vi.fn();
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    flushSync(() => root.render(<BreakerFields breaker={breaker} set={set} />));
+    container.querySelector<HTMLButtonElement>('[data-testid="inspector-field-breaker-off"]')!.click();
+    container.querySelector<HTMLButtonElement>('[data-testid="inspector-field-breaker-on"]')!.click();
+    expect(set.mock.calls).toEqual([[null], [breaker]]);
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
+
 it.each(["active", "every-request", "no-rules", "older-model"])(
   "only an active cache-aside condition describes automatic write-back (%s)",
   (mode) => {

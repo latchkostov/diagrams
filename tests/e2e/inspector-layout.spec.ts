@@ -212,6 +212,77 @@ for (const width of [1280, 1440]) {
   }
 }
 
+test("Undo with focus on Off preserves breaker settings and Redo when End returns to On", async ({ page }) => {
+  await page.clock.install();
+  const tuned = { failurePercent: 35, minimumCalls: 12, openMs: 7000 };
+  await open(page, "edge-call", 1440, "light", "en", undefined, false, false, (diagram) => {
+    const caller = diagram.edges.find((edge) => edge.id === "call")?.props?.caller as EdgeSimProps["caller"];
+    if (!caller) throw new Error("Missing fixture caller");
+    caller.breaker = tuned;
+  });
+  await pauseClock(page);
+  await page.getByTestId("inspector-section-edge-simulation").click();
+  const on = page.getByTestId("inspector-field-breaker-on");
+  const off = page.getByTestId("inspector-field-breaker-off");
+  const breaker = async () =>
+    ((await savedDiagram(page)).edges.find((edge) => edge.id === "call")?.props?.caller as EdgeSimProps["caller"])
+      ?.breaker;
+  await expect(on).toBeChecked();
+  await on.press("Home");
+  await page.clock.runFor(1000);
+  await expect(off).toBeChecked();
+  await expect(off).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.clock.runFor(1000);
+  await expect(on).toBeChecked();
+  await expect(off).toBeFocused();
+  await expect.poll(breaker).toEqual(tuned);
+  const redo = page.getByTestId("redo-button");
+  await expect(redo).toBeEnabled();
+  await page.keyboard.press("End");
+  await page.clock.runFor(1000);
+  await expect(on).toBeFocused();
+  await expect.poll(breaker).toEqual(tuned);
+  await expect(redo).toBeEnabled();
+  await redo.click();
+  await page.clock.runFor(1000);
+  await expect(off).toBeChecked();
+});
+
+test("Undo with focus on per-pod units preserves a tuned busy-thread percentage on Home", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "node-caller");
+  await pauseClock(page);
+  await page.getByTestId("inspector-section-node-simulation").click();
+  await page.getByTestId("autoscaling-preset").selectOption("hpa-service");
+  await page.getByTestId("autoscaling-advanced-toggle").click();
+  await page.getByTestId("autoscaling-metric").selectOption("busyThreads");
+  const target = page.getByTestId("autoscaling-target");
+  await target.fill("62");
+  await target.blur();
+  await page.clock.runFor(1000);
+  const percent = page.getByTestId("autoscaling-busy-unit-utilization");
+  const perPod = page.getByTestId("autoscaling-busy-unit-averageValue");
+  await expect(target).toHaveValue("62");
+  await percent.press("End");
+  await page.clock.runFor(1000);
+  await expect(perPod).toBeChecked();
+  await expect(target).toHaveValue("4");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.clock.runFor(1000);
+  await expect(perPod).toBeFocused();
+  await expect(percent).toBeChecked();
+  await expect(target).toHaveValue("62");
+  await page.keyboard.press("Home");
+  await page.clock.runFor(1000);
+  await expect(percent).toBeFocused();
+  await expect(target).toHaveValue("62");
+  await expect(page.getByTestId("redo-button")).toBeEnabled();
+  await page.getByTestId("redo-button").click();
+  await expect(perPod).toBeChecked();
+  await expect(target).toHaveValue("4");
+});
+
 test("reselecting breaker On preserves tuned settings and Undo history", async ({ page }) => {
   await page.clock.install();
   await open(page);

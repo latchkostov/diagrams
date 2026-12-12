@@ -187,6 +187,7 @@ export function AutoscalingFields({
         testId="autoscaling-busy-unit"
         onChange={(unit) =>
           patch((n) => {
+            if (n.settings.metrics[0].target.kind === unit) return;
             n.settings.metrics[0].target =
               unit === "averageValue"
                 ? { kind: "averageValue", value: 4 }

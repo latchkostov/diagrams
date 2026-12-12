@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { Segmented } from "./fields";
 
-it("selected segments ignore clicks and Home/End without losing keyboard focus", async () => {
+it("segments distinguish focus-only moves from pending choices", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.append(container);
@@ -29,6 +29,8 @@ it("selected segments ignore clicks and Home/End without losing keyboard focus",
         ),
       );
       const selected = container.querySelector<HTMLButtonElement>(`[data-testid="choice-${value}"]`)!;
+      const otherValue = value === "off" ? "on" : "off";
+      const other = container.querySelector<HTMLButtonElement>(`[data-testid="choice-${otherValue}"]`)!;
       onChange.mockClear();
       await act(() => selected.click());
       await act(() =>
@@ -36,8 +38,42 @@ it("selected segments ignore clicks and Home/End without losing keyboard focus",
       );
       expect(onChange).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(selected);
-      await act(() => selected.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
-      expect(onChange).toHaveBeenCalledExactlyOnceWith(value === "off" ? "on" : "off");
+      // Focus can move independently of selection, including to a radio outside the Tab order.
+      for (const key of [value === "off" ? "Home" : "End", "ArrowRight"]) {
+        other.focus();
+        await act(() => other.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+        expect(document.activeElement).toBe(selected);
+        expect(onChange).not.toHaveBeenCalled();
+      }
+      // Auto-repeat can wrap back to the checked radio before the owner commits.
+      for (const button of [selected, other, selected, other]) {
+        expect(document.activeElement).toBe(button);
+        await act(() => button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+      }
+      expect(onChange.mock.calls).toEqual([[otherValue], [value], [otherValue], [value]]);
+      // An unchecked option remains actionable even if its owner declines it without moving focus.
+      onChange.mockClear();
+      onChange.mockReturnValue(false);
+      other.focus();
+      await act(() => other.click());
+      await act(() => other.click());
+      await act(() =>
+        other.dispatchEvent(new KeyboardEvent("keydown", { key: value === "off" ? "End" : "Home", bubbles: true })),
+      );
+      expect(onChange.mock.calls).toEqual([[otherValue], [otherValue], [otherValue]]);
+      await act(() => other.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+      expect(document.activeElement).toBe(selected);
+      expect(onChange).toHaveBeenCalledTimes(3);
+      onChange.mockReset();
+      // A pending choice expires when the group loses focus.
+      other.focus();
+      await act(() => other.click());
+      expect(onChange).toHaveBeenLastCalledWith(otherValue);
+      other.blur();
+      onChange.mockClear();
+      other.focus();
+      await act(() => other.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+      expect(onChange).not.toHaveBeenCalled();
     }
   } finally {
     await act(() => root.unmount());

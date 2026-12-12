@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { t } from "../../i18n";
 import { ANNOTATION_LIMITS } from "../../model/annotations";
@@ -162,7 +162,8 @@ export function Segmented<T extends string>({
 }: {
   value: T;
   options: { value: T; label: string; hint?: string }[];
-  onChange: (v: T) => void;
+  /** Return false to reject a change synchronously. */
+  onChange: (v: T) => unknown;
   testId: string;
   label: string;
 }) {
@@ -170,8 +171,15 @@ export function Segmented<T extends string>({
     0,
     options.findIndex((o) => o.value === value),
   );
+  // Moving back to the checked option only changes the choice if it reverses a pending edit.
+  const pending = useRef(false);
+  useLayoutEffect(() => {
+    pending.current = false;
+  }, [value]);
   const select = (next: T) => {
-    if (next !== value) onChange(next);
+    if (next === value && !pending.current) return;
+    pending.current = next !== value;
+    if (onChange(next) === false) pending.current = false;
   };
   const move = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = options.length - 1;
@@ -191,14 +199,20 @@ export function Segmented<T extends string>({
               : -1;
     if (next < 0) return;
     e.preventDefault();
-    // A move expresses fresh intent even while the controlled value awaits its previous update.
-    if (next !== index) onChange(options[next].value);
-    else select(options[next].value);
+    select(options[next].value);
     const group = e.currentTarget.parentElement;
     group?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
   };
   return (
-    <div className="segmented insp-seg" role="radiogroup" aria-label={label} data-testid={testId}>
+    <div
+      className="segmented insp-seg"
+      role="radiogroup"
+      aria-label={label}
+      data-testid={testId}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) pending.current = false;
+      }}
+    >
       {options.map((o, i) => (
         <button
           key={o.value}
