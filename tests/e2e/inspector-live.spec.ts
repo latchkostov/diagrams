@@ -177,6 +177,53 @@ test("connection Properties Retry retains keyboard focus without a rename reques
   await expect(page.getByTestId("inspector-field-label")).toBeFocused();
 });
 
+test("connection Properties Retry leaves focus and End with the resizer if focus moved while loading", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  let retrying = false;
+  let heldRetry = false;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(inspectorChunk("EdgePanel"), async (route) => {
+    if (!retrying) return route.abort("failed");
+    heldRetry = true;
+    await held;
+    await route.continue();
+  });
+  try {
+    await gotoLive(page, "./?view=canvas&example=blocking-call&live=1&paused=1");
+    await waitForStableViewport(page);
+    await page.getByTestId("edge-call").click({ button: "right", force: true });
+    await page.getByTestId("context-menu-item-node.properties").click();
+    const retry = page.getByTestId("inspector-edge-retry");
+    await expect(retry).toBeVisible();
+    retrying = true;
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => heldRetry).toBe(true);
+    await expect(retry).toHaveCount(0);
+    const label = page.getByTestId("inspector-field-label");
+    await expect(label).toHaveCount(0);
+    const handle = page.getByTestId("inspector-resize");
+    await handle.click();
+    await expect(handle).toBeFocused();
+    release();
+    await expect(label).toBeVisible();
+    await expect(page.getByTestId("inspector-edge-loading")).toHaveCount(0);
+    await expect(handle).toBeFocused();
+    const max = Number(await handle.getAttribute("aria-valuemax"));
+    expect(Number(await handle.getAttribute("aria-valuenow"))).toBeLessThan(max);
+    await page.keyboard.press("End");
+    await expect(handle).toHaveAttribute("aria-valuenow", String(max));
+    await expect(handle).toBeFocused();
+  } finally {
+    release();
+  }
+});
+
 test("running wait overrides agree in node Inspector and hover", async ({ page }) => {
   await page.clock.install();
   await gotoLive(page, "./?view=canvas&example=blocking-call&live=1&sim=free-thread&paused=1");

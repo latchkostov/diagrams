@@ -162,7 +162,7 @@ export function createInteractionController<P = unknown>(
     then?: Done;
   } | null = null;
   /** The move whose outcome is still to be told (to the journal and its caller). */
-  let current: { move: FocusMove; then?: Done } | null = null;
+  let current: { move: FocusMove; then?: Done; inputWhileParked?: boolean } | null = null;
   /** The pending move has been tried at least once (a `measured` move waits for its first frame). */
   let begun = false;
   /** The diagram's version when the pending move was decided. */
@@ -896,18 +896,30 @@ export function createInteractionController<P = unknown>(
     },
     cancelSelection: cancelSelectionQueue,
     input(kind: "key" | "press" | "selection-key" = "key") {
+      if (parked && current) current.inputWhileParked = true;
       if (kind !== "selection-key") cancelSelectionQueue();
       if (kind === "press" && mode.value === "released" && mode.target)
         toMode({ type: "naming.cancelled", target: mode.target });
       if (kind === "press") abandonRename("press");
       if (focus.pending?.retry) decide({ type: "input" });
     },
-    /** Focus arrived on `el` (focusin): leaving the canvas ends a pending rename or its frame retry. */
+    /** Focus arrived on `el` (focusin): leaving the canvas can end a rename, frame retry or Inspector request. */
     focusArrived(el: ElementHandle) {
       if (selectionQueue && !running && port.elsewhere?.(el)) cancelSelectionQueue();
       // Once the field has handed off its buffer, its frame retry still belongs to that
       // handoff. Another control taking focus ends it before the next key is delivered.
       if (!running && focus.pending?.retry && port.elsewhere?.(el)) decide({ type: "input" });
+      // A dismissed Retry toast returns focus to its opener. Only a subsequent key or press
+      // moving focus elsewhere supersedes the Inspector field waiting for its download.
+      const target = focus.pending?.target;
+      if (
+        !running &&
+        current?.inputWhileParked &&
+        target?.kind === "panelField" &&
+        target.panel === "inspector" &&
+        port.elsewhere?.(el)
+      )
+        decide({ type: "focus.done" });
       if (mode.value === "released" && !running && port.elsewhere?.(el) && mode.target)
         toMode({ type: "naming.cancelled", target: mode.target });
       if (rename && !running && port.elsewhere?.(el)) abandonRename("focus");
