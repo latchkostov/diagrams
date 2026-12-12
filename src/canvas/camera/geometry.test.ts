@@ -15,6 +15,7 @@ import {
   hasVisibleContent,
   revealPan,
   selectionBoxes,
+  zoneViewport,
 } from "./geometry";
 vi.mock("../edges/useEdgeRoute", () => ({ selectRoutes: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
@@ -313,6 +314,39 @@ const workbenchRoot = {
   closest: () => null,
   querySelectorAll: () => [],
 } as unknown as HTMLElement;
+
+it("fits nested zone members without rebuilding the parent index for wide boundaries", () => {
+  let parentReads = 0;
+  const node = (id: string, x: number, parentId?: string) => ({
+    id,
+    get parentId() {
+      parentReads++;
+      return parentId;
+    },
+    measured: { width: 100, height: 80 },
+    internals: { positionAbsolute: { x, y: 0 } },
+  });
+  const zone = node("zone", 0);
+  const siblings = Array.from({ length: 512 }, (_, i) => node(String(i), i, zone.id));
+  const nested = node("nested", 800, zone.id);
+  const leaf = node("leaf", 1900, nested.id);
+  const hidden = Object.assign(node("hidden", 5000, nested.id), { hidden: true });
+  const outside = node("outside", -5000);
+  const byId = (members: (typeof zone)[]) => new Map(members.map((n) => [n.id, n]));
+  const state = {
+    minZoom: 0.01,
+    nodeLookup: byId([zone, ...siblings, nested, leaf, hidden, outside]),
+    parentLookup: new Map([
+      [zone.id, byId([...siblings, nested])],
+      [nested.id, byId([leaf, hidden])],
+    ]),
+  } as unknown as ReactFlowState<FlowNode, DiagramFlowEdge>;
+  const fit = zoneViewport(workbenchRoot, state, zone.id)!;
+  // The root and farthest visible grandchild span 2,000 px. Both keep the 52 px margin.
+  expect(fit.x).toBeCloseTo(52);
+  expect(fit.x + 2000 * fit.zoom).toBeCloseTo(workbenchRoot.clientWidth - 52);
+  expect(parentReads).toBe(0);
+});
 
 for (const kind of ["node", "edge"] as const)
   it(`reveals only the extended ${kind} destination without changing selected flags`, () => {

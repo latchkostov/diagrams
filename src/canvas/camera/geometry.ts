@@ -227,16 +227,14 @@ export function followViewport(
 
 export function zoneViewport(root: HTMLElement, s: State, id: string): Viewport | null {
   const ids = new Set([id]);
-  const children = new Map<string, string[]>();
-  for (const n of s.nodeLookup.values())
-    if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n.id]);
+  // React Flow already maintains the immediate children of every boundary.
   const pending = [id];
   for (let parent = pending.pop(); parent; parent = pending.pop())
-    for (const child of children.get(parent) ?? [])
-      if (!ids.has(child)) {
-        ids.add(child);
-        pending.push(child);
-      }
+    s.parentLookup.get(parent)?.forEach((_, child) => {
+      if (ids.has(child)) return;
+      ids.add(child);
+      pending.push(child);
+    });
   return fitAvoiding(nodeRects(s, ids), { width: root.clientWidth, height: root.clientHeight }, [], {
     margin: 52,
     minZoom: s.minZoom,

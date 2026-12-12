@@ -360,21 +360,6 @@ const FrameDecoration = memo(
         const states = new Map<string, FrameEnd>();
         const blockers: Rect[] = [];
         const chips: Chip[] = [];
-        const zone = new Set<string>(camera.state.zone ? [camera.state.zone] : []);
-        const children = new Map<string, string[]>();
-        for (const node of s.nodeLookup.values())
-          if (node.parentId) {
-            let ids = children.get(node.parentId);
-            if (!ids) children.set(node.parentId, (ids = []));
-            ids.push(node.id);
-          }
-        const pending = [...zone];
-        for (let parent = pending.pop(); parent; parent = pending.pop())
-          for (const id of children.get(parent) ?? [])
-            if (!zone.has(id)) {
-              zone.add(id);
-              pending.push(id);
-            }
         const frameNodes = nodeElements.flatMap((el) => {
           const id = el.dataset.id!;
           const n = s.nodeLookup.get(id);

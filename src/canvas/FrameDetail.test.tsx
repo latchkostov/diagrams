@@ -4,6 +4,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { FrameDetail } from "./FrameDetail";
 import type { DiagramFlowEdge, FlowNode } from "./types";
+import { countingReads, LINEAR_LIMIT } from "../test/complexity";
+import * as frameEdges from "./camera/frameEdges";
+import * as edgeRoutes from "./edges/useEdgeRoute";
 import { ops } from "../test/opCounter";
 import { suspendFrameCapture } from "./camera/frameCapture";
 import { frameRoutesOf } from "./edges/frameRoute";
@@ -15,7 +18,13 @@ const fixture = vi.hoisted(() => ({
   camera: {
     phase: "idle",
     interacting: false,
-    state: { view: "custom", mode: "edit", focus: undefined, zone: undefined, live: { focus: [] as string[] } },
+    state: {
+      view: "custom",
+      mode: "edit",
+      focus: undefined,
+      zone: undefined as string | undefined,
+      live: { focus: [] as string[] },
+    },
     subscribe: vi.fn(),
     dispatch: vi.fn(),
   },
@@ -60,6 +69,7 @@ afterEach(() => {
   document.body.replaceChildren();
   fixture.listeners.clear();
   fixture.locale = "en";
+  fixture.camera.state.zone = undefined;
 });
 
 it("restores every route consumer during capture and reapplies the effective frame on release", async () => {
@@ -237,6 +247,28 @@ it("leaves chip-owned paths and widths intact when a language change resets deco
   }
 });
 
+function observeStyleWrites(host: HTMLElement, write: () => void) {
+  for (const el of [host, ...host.querySelectorAll<HTMLElement>("*")]) {
+    const style = el.style;
+    if (!style) continue;
+    const proxy = new Proxy(style, {
+      set(target, key, value) {
+        write();
+        return Reflect.set(target, key, value);
+      },
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          if (key === "setProperty" || key === "removeProperty") write();
+          return Reflect.apply(value, target, args);
+        };
+      },
+    });
+    Object.defineProperty(el, "style", { configurable: true, get: () => proxy });
+  }
+}
+
 it.each([false, true])("bounds FrameDetail work and filters geometry-neutral mutations (far: %s)", async (far) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   let computedRead = () => {};
@@ -344,25 +376,7 @@ it.each([false, true])("bounds FrameDetail work and filters geometry-neutral mut
       read();
       return 220;
     });
-    for (const el of [host, ...host.querySelectorAll<HTMLElement>("*")]) {
-      const style = el.style;
-      if (!style) continue;
-      const proxy = new Proxy(style, {
-        set(target, key, value) {
-          write();
-          return Reflect.set(target, key, value);
-        },
-        get(target, key) {
-          const value: unknown = Reflect.get(target, key);
-          if (typeof value !== "function") return value;
-          return (...args: unknown[]) => {
-            if (key === "setProperty" || key === "removeProperty") write();
-            return Reflect.apply(value, target, args);
-          };
-        },
-      });
-      Object.defineProperty(el, "style", { configurable: true, get: () => proxy });
-    }
+    observeStyleWrites(host, write);
     const query = vi.spyOn(host, "querySelectorAll");
     const mount = document.createElement("div");
     document.body.append(mount);
@@ -564,26 +578,199 @@ it("re-places only call pills when traffic adds, removes or relabels one", async
   }
 });
 
-it("indexes settled caption blockers once and inserts accepted captions incrementally", async () => {
+/** Count the whole settled pass, including the frame and spatial helpers it delegates to. */
+function frameProbe(read = () => {}) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  fixture.camera.subscribe.mockReturnValue(() => {});
-  fixture.camera.state.view = "custom";
+  fixture.camera.subscribe.mockImplementation((run: () => void) => {
+    fixture.listeners.add(run);
+    return () => fixture.listeners.delete(run);
+  });
   fixture.camera.state.mode = "edit";
-  vi.stubGlobal("getComputedStyle", () => ({ fontSize: "10px", lineHeight: "12px", direction: "ltr" }));
+  vi.stubGlobal("getComputedStyle", () => {
+    read();
+    return { fontSize: "10px", lineHeight: "12px", direction: "ltr" };
+  });
   Object.defineProperty(document, "fonts", { configurable: true, value: { ready: Promise.resolve() } });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  const frames = new Map<number, FrameRequestCallback>();
+  let seq = 0;
+  vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
+    frames.set(++seq, run);
+    return seq;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+  return async () => {
+    let operations = 0;
+    await act(async () => {
+      await Promise.resolve();
+      for (let i = 0; i < 3; i++) {
+        const pending = [...frames.values()];
+        frames.clear();
+        for (const run of pending) operations += ops(() => run(0));
+        await Promise.resolve();
+      }
+    });
+    return operations;
+  };
+}
+
+async function withFrame(host: HTMLElement, inspect: (mount: HTMLElement) => Promise<void>) {
+  const mount = document.createElement("div");
+  document.body.append(host, mount);
+  const root = createRoot(mount);
+  try {
+    await act(() =>
+      root.render(<FrameDetail host={{ current: host }} routing={{ style: "straight", direction: "LR" }} decorate />),
+    );
+    await inspect(mount);
+  } finally {
+    await act(() => root.unmount());
+    host.remove();
+    mount.remove();
+  }
+}
+
+it("leaves boundary membership to the camera and retains zone focus and Escape", async () => {
+  const flush = frameProbe();
+  fixture.camera.state.view = "overview";
+  fixture.camera.dispatch.mockClear();
+  const zone = "group:area";
+  let parentReads = 0;
+  const nodes = Array.from({ length: 129 }, (_, i) => ({
+    id: i ? String(i) : zone,
+    type: i ? "diagram" : "boundary",
+    get parentId() {
+      parentReads++;
+      return i ? zone : undefined;
+    },
+    position: { x: 0, y: 0 },
+    internals: { positionAbsolute: { x: 0, y: 0 } },
+    data: { label: String(i) },
+  })) as FlowNode[];
+  fixture.state = { nodes, edges: [], nodeLookup: new Map(nodes.map((n) => [n.id, n])), transform: [0, 0, 0.4] };
+  const host = document.createElement("div");
+  host.innerHTML = `<div class="react-flow__viewport"><div class="react-flow__node" data-id="${zone}"></div></div>`;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1000, 800));
+  await withFrame(host, async (mount) => {
+    const overview = await flush();
+    const initialReads = parentReads;
+    expect(mount.querySelector('[data-testid="overview-dig-hint"]')).not.toBeNull();
+    mount.querySelector<HTMLButtonElement>('[data-testid="zone-focus-area"]')!.click();
+    expect(fixture.camera.dispatch).toHaveBeenCalledWith({ type: "view.requested", view: "focus", zone });
+    fixture.camera.state.view = "focus";
+    fixture.camera.state.zone = zone;
+    for (const run of fixture.listeners) run();
+    const focus = await flush();
+    expect(mount.querySelector('[data-testid="overview-dig-hint"]')).toBeNull();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(fixture.camera.dispatch).toHaveBeenLastCalledWith({ type: "view.requested", view: "overview" });
+    if (process.env.OP_LOG) console.info({ overview, focus, initialReads, focusReads: parentReads - initialReads });
+    expect([initialReads, parentReads - initialReads]).toEqual([0, 0]);
+  });
+});
+
+function frameHost(nodes: FlowNode[], width: number, captions = "") {
+  const host = document.createElement("div");
+  Object.defineProperties(host, { clientWidth: { value: width }, clientHeight: { value: 800 } });
+  const cards = nodes.map(({ id }) => `<div class="react-flow__node react-flow__node-diagram" data-id="${id}"></div>`);
+  host.innerHTML = `<div class="react-flow__viewport">${cards.join("")}${captions}</div>`;
+  return host;
+}
+
+it("bounds Focus work as off-pane one-hop pin candidates grow beyond the available slots", async () => {
+  const flush = frameProbe();
+  fixture.camera.state.view = "focus";
+  const stack = vi.spyOn(frameEdges, "stackPins");
+  const routes = vi.spyOn(edgeRoutes, "selectRoutes");
+  const work: number[] = [],
+    reads: number[] = [];
+  for (const n of [64, 512]) {
+    stack.mockClear();
+    const nodes = Array.from({ length: n + 1 }, (_, i) => {
+      const position = { x: i ? 1600 : 200, y: 300 + i * 100 };
+      return {
+        id: String(i),
+        type: "diagram",
+        selected: !i,
+        position,
+        internals: { positionAbsolute: position },
+        data: { label: String(i) },
+      };
+    }) as FlowNode[];
+    const edges = countingReads(nodes.slice(1).map(({ id }) => ({ id, source: "0", target: id })));
+    fixture.state = {
+      nodes,
+      edges: edges.items,
+      nodeLookup: new Map(nodes.map((n) => [n.id, n])),
+      transform: [0, 0, 1],
+    };
+    routes.mockReturnValue(
+      new Map(
+        nodes.slice(1).map(({ id, position }) => [
+          id,
+          {
+            path: `M300,336 H1600 V${position.y}`,
+            points: [{ x: 300, y: 336 }, { x: 1600, y: 336 }, position],
+            sourceSide: "right",
+            targetSide: "top",
+            ok: true,
+            label: null,
+          },
+        ]),
+      ),
+    );
+    const host = frameHost(nodes, 1000);
+    const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this === host) return new DOMRect(0, 0, 1000, 800);
+      const { x, y } = nodes[Number(this.getAttribute("data-id"))].position;
+      return new DOMRect(x, y, 100, 72);
+    });
+    await withFrame(host, async (mount) => {
+      work.push(await flush());
+      reads.push(edges.reads());
+      expect(stack.mock.calls.flatMap(([pins]) => pins.map((p) => p.id))).toEqual(
+        nodes.slice(1).map((node) => node.id),
+      );
+      const pins = mount.querySelectorAll('[data-testid^="focus-offscreen-"]');
+      expect(pins.length).toBeGreaterThanOrEqual(10);
+      expect(pins.length).toBeLessThan(n);
+      if (process.env.OP_LOG) console.info({ n, pins: pins.length, operations: work.at(-1), reads: reads.at(-1) });
+    });
+    rectSpy.mockRestore();
+  }
+  expect(work[0]).toBeGreaterThan(0);
+  expect(work[1] / work[0]).toBeLessThanOrEqual(LINEAR_LIMIT);
+  // The bounded routing/stacking cost can mask a fresh scan of every edge for each candidate.
+  expect(reads[0]).toBeGreaterThan(0);
+  expect(reads[1] / reads[0]).toBeLessThanOrEqual(LINEAR_LIMIT);
+});
+
+it.each([false, true])("indexes caption blockers and batches layout (selected: %s)", async (selected) => {
+  let written = false,
+    barriers = 0;
+  const read = () => {
+    if (written) barriers++;
+    written = false;
+  };
+  const flush = frameProbe(read);
+  fixture.camera.state.view = "custom";
+  const range = vi.spyOn(Range.prototype, "getClientRects").mockImplementation(() => {
+    read();
+    return [] as unknown as DOMRectList;
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => {
+    read();
+    return 0;
+  });
   const work: number[] = [];
   for (const n of [64, 512]) {
-    const frames = new Map<number, FrameRequestCallback>();
-    let seq = 0;
-    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
-      frames.set(++seq, run);
-      return seq;
-    });
-    vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+    written = false;
+    barriers = 0;
+    range.mockClear();
     const nodes = Array.from({ length: n }, (_, i) => ({
       id: String(i),
       type: "diagram",
+      selected,
       position: { x: i * 300, y: 200 },
       internals: { positionAbsolute: { x: i * 300, y: 200 } },
       measured: { width: 100, height: 72 },
@@ -594,57 +781,45 @@ it("indexes settled caption blockers once and inserts accepted captions incremen
       nodeLookup: new Map(nodes.map((node) => [node.id, node])),
       edges: nodes
         .slice(1)
-        .map((node, i) => ({ id: String(i), source: String(i), target: node.id })) as DiagramFlowEdge[],
+        .map((node, i) => ({ id: String(i), source: String(i), target: node.id, selected })) as DiagramFlowEdge[],
       transform: [0, 0, 0.75],
     };
-    const host = document.createElement("div");
-    Object.defineProperties(host, { clientWidth: { value: n * 300 }, clientHeight: { value: 800 } });
-    host.innerHTML = `<div class="react-flow__viewport">${nodes.map((node) => `<div class="react-flow__node react-flow__node-diagram" data-id="${node.id}"></div>`).join("")}${fixture.state.edges.map((edge) => `<svg class="react-flow__edge" data-id="${edge.id}"><path class="fe-path"/></svg><div class="fe-label" data-testid="edge-label-${edge.id}">Caption</div>`).join("")}</div>`;
+    // The dependency's separate text run can grow only when its endpoints are active.
+    const captions = fixture.state.edges.map(({ id }) => {
+      const text = selected ? `<span class="fe-label-text">Call ${id}</span>` : "Caption";
+      return `<svg class="react-flow__edge" data-id="${id}"><path class="fe-path"/></svg>
+          <div class="fe-label" data-testid="edge-label-${id}"${selected ? ' data-dependency="true"' : ""}>${text}</div>`;
+    });
+    const host = frameHost(nodes, n * 300, captions.join(""));
+    observeStyleWrites(host, () => {
+      written = true;
+    });
     const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      read();
       if (this === host) return new DOMRect(0, 0, n * 300, 800);
       const el = this as HTMLElement;
       if (el.dataset.testid?.startsWith("edge-label-"))
         return new DOMRect(Number(el.dataset.testid.slice(11)) * 225 + 30, 20, el.style.width ? 90 : 60, 22);
       return new DOMRect(Number(el.dataset.id) * 225, 200, 100, 72);
     });
-    const mount = document.createElement("div");
-    document.body.append(host, mount);
-    const root = createRoot(mount);
-    try {
-      await act(() =>
-        root.render(<FrameDetail host={{ current: host }} routing={{ style: "straight", direction: "LR" }} decorate />),
-      );
-      let operations = 0;
-      await act(async () => {
-        await Promise.resolve();
-        for (let i = 0; i < 3; i++) {
-          const pending = [...frames.values()];
-          frames.clear();
-          for (const run of pending)
-            operations += ops(() => run(0), Infinity, [
-              "src/canvas/FrameDetail.tsx",
-              "src/canvas/camera/frameEdges.ts",
-              "src/canvas/geometry/spatial.ts",
-              "src/canvas/geometry/rect.ts",
-            ]);
-          await Promise.resolve();
-        }
-      });
+    await withFrame(host, async () => {
+      const operations = await flush();
+      if (process.env.OP_LOG) console.info({ selected, n, barriers, ranges: range.mock.calls.length, operations });
+      expect(barriers).toBeGreaterThan(0);
+      expect(barriers).toBeLessThanOrEqual(12);
+      expect(range).toHaveBeenCalledTimes(n - 1);
+      expect(host.querySelectorAll("[data-detail-selected-edge]")).toHaveLength(selected ? n - 1 : 0);
       const labels = [...host.querySelectorAll<HTMLElement>(".fe-label")];
+      expect(labels).toHaveLength(n - 1);
       expect(labels.every((el) => el.style.width === "max-content" && !el.hasAttribute("data-detail-hidden"))).toBe(
         true,
       );
       work.push(operations);
-    } finally {
-      await act(() => root.unmount());
-      rectSpy.mockRestore();
-      host.remove();
-      mount.remove();
-    }
+    });
+    rectSpy.mockRestore();
   }
-  if (process.env.OP_LOG) console.info(`caption ops ${work[0]} -> ${work[1]}: ${work[1] / work[0]}x`);
   expect(work[0]).toBeGreaterThan(0);
-  expect(work[1] / work[0]).toBeLessThanOrEqual(24);
+  expect(work[1] / work[0]).toBeLessThanOrEqual(LINEAR_LIMIT);
 });
 
 it("re-measures only the captions an edit changed and places every caption as a fresh pass would", async () => {
