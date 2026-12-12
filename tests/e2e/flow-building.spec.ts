@@ -1442,7 +1442,8 @@ test("auto-pan keeps the connection's end and its plus under a still pointer, an
   const still = { x: pane.x + pane.width - 5, y: pane.y + pane.height * 0.3 };
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(still.x, still.y, { steps: 10 });
+  // Stop at the edge in the very move that starts the connection.
+  await page.mouse.move(still.x, still.y, { steps: 1 });
   const plus = page.getByTestId("connection-add");
   await expect(plus).toBeVisible();
   const transform = () =>
@@ -1490,12 +1491,12 @@ test.describe("attach to a dot", () => {
     await fitDiagram(page);
     await waitForCameraIdle(page);
   }
-  async function drag(page: Page, from: Locator, to: Locator) {
+  async function drag(page: Page, from: Locator, to: Locator, steps = 12) {
     const a = centre(await box(from));
     const b = centre(await box(to));
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
-    await page.mouse.move(b.x, b.y, { steps: 12 });
+    await page.mouse.move(b.x, b.y, { steps });
   }
   async function selectEnd(page: Page) {
     await page.getByTestId("edge-label-api-db").click();
@@ -1609,6 +1610,38 @@ test.describe("attach to a dot", () => {
       );
     });
   }
+
+  test.describe("connection in one move", () => {
+    test.use({ hasTouch: true });
+    for (const input of ["mouse", "touch"] as const) {
+      test(`${input} previews the destination before release`, async ({ page, context }) => {
+        await open(page);
+        const source = page.getByTestId("handle-api-bottom");
+        const target = page.getByTestId("handle-db-top");
+        const cdp = input === "touch" ? await context.newCDPSession(page) : null;
+        try {
+          if (cdp) {
+            const from = centre(await box(source));
+            const to = centre(await box(target));
+            await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+            await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [to] });
+          } else await drag(page, source, target, 1);
+          await expect(page.getByTestId("connection-line")).toHaveAttribute("data-over", "node");
+          await expect(page.getByTestId("rf__node-db")).toHaveClass(/has-connect-port/);
+          await expect(target).toHaveClass(/is-connect-port/);
+        } finally {
+          if (cdp) {
+            await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+            await cdp.detach();
+          } else await page.mouse.up();
+        }
+        const d = await savedWhen(page, (s) => s.edges.length === 1);
+        expect(d.edges[0]).toMatchObject({ from: "api", to: "db", sourceSide: "bottom", targetSide: "top" });
+        await expect(target).not.toHaveClass(/is-connect-port/);
+        await undoUntil(page, (s) => s.edges.length === 0, 1);
+      });
+    }
+  });
 
   test("bottom to top pins both ends, starts at the dot and undoes once", async ({ page }) => {
     await open(page);
@@ -1826,7 +1859,7 @@ test.describe("attach to a dot", () => {
       expect(body.edges[0]).not.toHaveProperty("targetSide");
       await undoUntil(page, (s) => s.edges.length === 0, 1);
       // Held again over the dot, then the code arrives: the preview takes the dot without another pointer move.
-      await drag(page, page.getByTestId("handle-api-bottom"), page.getByTestId("handle-db-top"));
+      await drag(page, page.getByTestId("handle-api-bottom"), page.getByTestId("handle-db-top"), 1);
       await expect(page.getByTestId("handle-db-top")).not.toHaveClass(/is-connect-port/);
       dots.release();
       await expect(page.getByTestId("handle-db-top")).toHaveClass(/is-connect-port/);
