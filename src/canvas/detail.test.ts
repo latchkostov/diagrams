@@ -11,6 +11,7 @@ import {
   innerFrame,
   oneHop,
   placeFrameLabel,
+  frameLabelTranslation,
   pinRow,
   routeToPin,
   placeTextFloor,
@@ -393,6 +394,12 @@ describe("Workbench frame detail", () => {
     );
     expect(pin.box.y).toBe(286);
     expect(intersects(pin.box, card)).toBe(false);
+  });
+  it("keeps single-axis caption shifts stable across projection roundoff", () => {
+    expect(frameLabelTranslation(-42, -6.3e-14, 0.5)).toBe("-84px 0px");
+    expect(frameLabelTranslation(1e-13, 12, 0.75)).toBe("0px 16px");
+    expect(frameLabelTranslation(-42, 0.00001, 0.5)).toBe("-84px 0.00002px");
+    expect(frameLabelTranslation(0.01, -0.01, 0.5)).toBe("");
   });
   it("slides a colliding label along its own edge and hides when no space remains", () => {
     const label = { x: 90, y: 40, width: 30, height: 20 };

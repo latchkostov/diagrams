@@ -331,6 +331,14 @@ export function placeTextFloor(
   return placeFrameLabel(box, ownPath, inner, blockers, clear);
 }
 
+/** Moving along one axis can leave roundoff on the other after projecting through zoom.
+ * Keep genuine subpixel offsets, but serialize a stationary axis consistently. */
+export function frameLabelTranslation(dx: number, dy: number, zoom: number): string {
+  if (Math.abs(dx) <= 0.01 && Math.abs(dy) <= 0.01) return "";
+  const pixels = (delta: number) => (Math.abs(delta) < 1e-9 ? 0 : delta / zoom);
+  return `${pixels(dx)}px ${pixels(dy)}px`;
+}
+
 /**
  * Slide along the edge itself; never move authored data or jump a label onto another route. A label that has
  * to move prefers a slot off the other labels' own places (`homes`: placed after it, or hidden now). It takes

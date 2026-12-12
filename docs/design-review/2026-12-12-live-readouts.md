@@ -26,3 +26,11 @@ Rendering, simulation, layout and paint still cost time.
 Load the report styles with the editor dialog so a canvas session that never imports a file
 does not download them. The shared viewer build excludes report styles already. Its test
 checks that they stay out, and the editor test checks that guess rows wrap when the dialog opens.
+
+### Caption placement
+
+After Tidy, a horizontal caption shift could include a vertical offset of about
+`-1.26e-13px` in the saved style. Frame labels now treat movement below one billionth of a
+screen pixel on either axis as zero. This keeps the original placement and preserves visible
+subpixel adjustments. Only the Stream label in the cell-based bookings layout changed its
+serialized style. The parity checks still compare exact strings.
