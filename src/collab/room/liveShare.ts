@@ -547,8 +547,9 @@ export class LiveFollower {
   /** The highest seq received on this run: the host's ops come one after another, so a jump means one's missing. */
   private seen = 0;
   private digests: { tick: number; seq: number; hash: number; at: number }[] = [];
-  /** A Play or Pause applied after a clock arrived supersedes its play setting, even on the same tick. */
+  /** Playback commands newer than a clock supersede its settings independently, even on the same tick. */
   private lastPlaySeq = 0;
+  private lastSpeedSeq = 0;
   private beacon?: HostClock & { at: number; seq: number };
   /** A handoff in progress: the old driver is silent and the next one not yet driving; that's expected until then. */
   private handoffUntil = -Infinity;
@@ -656,7 +657,8 @@ export class LiveFollower {
       this.publish({ phase: "host-dropped" });
       return 0;
     }
-    if (!this.applyDue()) return 0;
+    // Slow motion owns the speed and declines seeks. Keep due commands queued until it releases the run.
+    if (this.c.isHeld || !this.applyDue()) return 0;
     return this.clock.pace(proposedMs, { tick: this.c.tick, speed: this.c.getState().speed });
   }
 
@@ -718,6 +720,17 @@ export class LiveFollower {
         if (!this.run.complete) return;
         this.handoffUntil = -Infinity;
         this.setClock(m);
+        // Finishing a run turns Play off without logging a Pause. A rewind before the
+        // next beacon can leave a guest showing Play even after it reaches the right tick.
+        if (
+          !m.on &&
+          this.status.phase === "following" &&
+          !this.c.busy &&
+          this.c.tick === m.tick &&
+          this.next === this.run.entries.length &&
+          this.c.isPlaying
+        )
+          this.restorePlayback();
         return;
       case "digest": {
         if (m.run !== this.run?.id) return this.unfamiliar();
@@ -806,11 +819,21 @@ export class LiveFollower {
     if (e.op.kind === "seek") {
       const kept: WireEntry[] = [];
       let next = 0;
+      const b = this.beacon;
+      const target = b && { tick: e.tick, playing: false, on: b.on, speed: b.speed };
       run.entries.forEach((x, i) => {
+        // The driver keeps the playback settings even when a seek cuts the commands from the log.
+        if (target && b && x.seq > b.seq) {
+          if (x.op.kind === "play") target.on = x.op.on;
+          if (x.op.kind === "speed") target.speed = x.op.speed;
+        }
         if (x.tick > e.tick) return;
         kept.push(x);
         if (i < this.next) next++;
       });
+      // The old tick is no longer a target. Hold at the reached tick until the next clock
+      // tells us whether time is moving there (Play can still be on at a pausing note).
+      if (target) this.setClock(target);
       run.entries = kept;
       this.next = next;
       this.digests = this.digests.filter((d) => d.tick <= e.tick || d.seq >= e.seq);
@@ -903,6 +926,16 @@ export class LiveFollower {
         }
       }
       this.applyEntry(e);
+      if (e.op.kind === "seek") {
+        // A later stopped clock may already have arrived. A paused guest cannot reach
+        // that tick through normal playback if the seek cut the intervening Play.
+        const b = this.beacon;
+        if (b && !b.playing && this.c.tick < b.tick) {
+          this.catchUp();
+          return false;
+        }
+        this.restorePlayback();
+      }
     }
   }
 
@@ -913,6 +946,7 @@ export class LiveFollower {
     try {
       this.c.applyRemote({ tick: e.tick, op: fromWire(e.op) });
       if (e.op.kind === "play") this.lastPlaySeq = e.seq;
+      if (e.op.kind === "speed") this.lastSpeedSeq = e.seq;
       if (REWRITES.has(e.op.kind)) this.c.flush();
     } catch {
       // Refused here as it can't have been there (a budget, a removed node): the digest will say if it matters.
@@ -967,7 +1001,7 @@ export class LiveFollower {
     }
     this.next = 0;
     this.appliedSeq = 0;
-    this.lastPlaySeq = 0;
+    this.lastPlaySeq = this.lastSpeedSeq = 0;
     this.digests = this.digests.filter((d) => d.tick >= c.tick);
     this.catchUp();
   }
@@ -1034,20 +1068,21 @@ export class LiveFollower {
     }
     c.publish();
     this.resyncs = 0;
-    this.restorePlaying();
+    this.restorePlayback();
     this.publish({ phase: this.fresh() ? "following" : "host-dropped" });
   }
 
-  /** Caught up: playing or paused as the host is (once level with a host that's holding still). */
-  private restorePlaying(): void {
+  /** Restore the host’s playback settings once level with a stopped clock or following a moving one. */
+  private restorePlayback(): void {
     const b = this.beacon;
     const c = this.c;
-    if (!b || this.lastPlaySeq > b.seq || (!b.playing && c.tick < b.tick)) return;
+    if (!b || c.isHeld || (!b.playing && c.tick < b.tick)) return;
     const want = b.playing || b.on;
     const state = c.getState();
-    if (state.playing === want || (want && state.run?.done)) return;
     try {
-      c.as("remote", () => c.setPlaying(want));
+      if (this.lastSpeedSeq <= b.seq && state.speed !== b.speed) c.as("remote", () => c.setSpeed(b.speed));
+      if (this.lastPlaySeq <= b.seq && state.playing !== want && !(want && state.run?.done))
+        c.as("remote", () => c.setPlaying(want));
     } catch {
       // A refused rebuild says so in the live view.
     }

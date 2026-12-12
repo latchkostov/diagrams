@@ -6,7 +6,7 @@ older clock that came with the selection. This left the guest visibly out of syn
 though the room still showed it was following.
 
 The guest now tracks which commands each clock covers and keeps a newer playback change
-when the selection finishes loading. A separate follow-up covers rewinding during catch-up.
+when the selection finishes loading. The [rewind fix](2026-12-12-watch-seek.md) covers seeking during catch-up.
 Speed changes leave the clock's play setting intact. The controls,
 room protocol and playback delay are unchanged.
 
