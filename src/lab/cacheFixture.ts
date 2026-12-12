@@ -35,3 +35,16 @@ export function cacheFixture(): DiagramFile {
     ],
   };
 }
+
+/** Disconnected public nodes exercise the asynchronous inspector above its synchronous input ceiling. */
+export function largeCacheFixture(nodeCount = 303): DiagramFile {
+  const diagram = cacheFixture();
+  for (let i = 3; i < nodeCount; i++)
+    diagram.nodes.push({
+      ...diagram.nodes[2],
+      id: `unrelated-${i}`,
+      x: ((i - 3) % 15) * 240,
+      y: 400 + Math.floor((i - 3) / 15) * 120,
+    });
+  return diagram;
+}

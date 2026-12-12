@@ -9,6 +9,7 @@ import { TroubleWatcher } from "./observedTrouble";
 import { createSimulationRun } from "../sim/simulation";
 import { realSnapshot } from "../sim/units";
 import { recoveryCalls, recoveryPath } from "../sim/recoveryEvidence";
+import type { VerificationContext } from "../sim/replayControls";
 
 it("each cumulative ladder edit equals its preset, retaining retry classes and idempotency", () => {
   const retry = {
@@ -93,6 +94,45 @@ it("detects the retry storm ahead of downstream symptoms and refuses exhausted r
 it("confirms the first recovering cumulative edit by same-seed replay", () => {
   const result = confirmedResilienceFix({ context: context(), edge: "pay", time: 15000 });
   expect(result).toMatchObject({ kind: "resilience", edge: "pay", step: "breaker", caller: { breaker: {} } });
+});
+
+it.each(["controls", "timeline"] as const)("certifies replayable direct injections from %s, seed 42", (kind) => {
+  const c = context();
+  const d = c.origin.diagram;
+  d.nodes = d.nodes.filter((node) => node.id !== "shop");
+  d.edges = d.edges.filter((edge) => edge.from !== "shop");
+  c.origin.simulation.traffic = [];
+  c.origin.simulation.seed = 42;
+  const controls: VerificationContext["controls"] = Array.from({ length: 60 }, (_, second) => ({
+    time: second * 1000,
+    op: { kind: "inject", node: "checkout", count: 30, opts: { spreadMs: 1000 } },
+  }));
+  const injected: VerificationContext = { ...c, controls: kind === "controls" ? controls : [] };
+  if (kind === "timeline") {
+    c.origin.simulation.timeline = [
+      ...c.origin.simulation.timeline!,
+      ...controls.map(({ time }) => ({
+        atMs: time,
+        action: { do: "inject" as const, node: "checkout", count: 30, spreadMs: 1000 },
+      })),
+    ].sort((a, b) => a.atMs - b.atMs);
+  }
+  expect(confirmedResilienceFix({ context: injected, edge: "pay", time: 15000 })).toMatchObject({
+    kind: "resilience",
+    step: "breaker",
+  });
+  const uncertifiable: VerificationContext = {
+    ...injected,
+    controls: [],
+    origin: {
+      ...injected.origin,
+      simulation: {
+        ...injected.origin.simulation,
+        timeline: injected.origin.simulation.timeline!.filter(({ action }) => action.do !== "inject"),
+      },
+    },
+  };
+  expect(confirmedResilienceFix({ context: uncertifiable, edge: "pay", time: 15000 })).toBeUndefined();
 });
 
 it.each([0.5, 1])("refuses a recovered selected call while a retried sibling fails at rate %s", (failureRate) => {

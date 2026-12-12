@@ -2,7 +2,10 @@
 // rules (capacity's fixed point can take a few hundred milliseconds on a big diagram with a feedback loop),
 // so typing and dragging never wait on them. Same engine, same result as the main-thread fallback.
 
-import type { DiagramFile } from "../model/types";
+import type { DiagramFile, Simulation } from "../model/types";
+import type { NodeStatus } from "../sim/types";
+import type { SelectedCache } from "../planning/selectedCache";
+import { analyzePlanningCapacity } from "../sim/capacityPlanning";
 import "../sim/cache/cacheRuntime";
 import type { CheckResult, Finding } from "./types";
 import { executeChecks, executeRequestChecks } from "./execute";
@@ -22,9 +25,11 @@ interface CheckWork {
   /** Optional targeted output; old whole-diagram requests retain their original shape and behavior. */
   target?: string;
   threadFix?: ThreadFixRequest;
+  cacheTarget?: { node: string; simulation: Simulation; status: Record<string, NodeStatus> };
 }
 export type CheckRequest = CheckWork | { id: number; cancel: true };
 export type CheckResponse =
+  | { id: number; cacheExpected: SelectedCache | undefined }
   | { id: number; threadFix: TroubleAction | undefined }
   | {
       id: number;
@@ -67,7 +72,16 @@ function execute(request: CheckWork) {
   const e = { data: request };
   const { id, diagram, plan } = e.data;
   try {
-    if (e.data.threadFix) {
+    if (e.data.cacheTarget) {
+      const { node, simulation, status } = e.data.cacheTarget;
+      const demand = analyzePlanningCapacity(diagram, simulation, { status }).cacheDemand?.[node];
+      const nodes = new Map(diagram.nodes.map((n) => [n.id, n.label]));
+      const origin = diagram.edges
+        .filter((edge) => edge.from === node && edge.kind === "sync")
+        .map((edge) => nodes.get(edge.to) ?? edge.to)
+        .join(", ");
+      scope.postMessage({ id, cacheExpected: demand && { demand, origin } });
+    } else if (e.data.threadFix) {
       const request = e.data.threadFix;
       scope.postMessage({
         id,

@@ -2168,6 +2168,7 @@
     "cache.matchSummary": "7172f7c1",
     "cache.editMatch": "805a1cf4",
     "cache.ruleActions": "edfe03e8",
+    "cache.analysisPending": "986bfd1a",
     "cache.analysisLimit": "1b48f636",
     "cache.expectedNotCached": "95ff05c8",
     "cache.ruleNoRequests": "ebcf6b4f",

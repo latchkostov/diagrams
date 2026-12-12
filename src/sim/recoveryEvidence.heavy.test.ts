@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { waitingFixture } from "../lab/waitingFixture";
 import { createEngine } from "./engine";
 import { realSnapshot } from "./units";
-import { recoveryFault, recoveryPath } from "./recoveryEvidence";
+import { recoveryCalls, recoveryFault, recoveryPath } from "./recoveryEvidence";
 
 it("tracks enclosing boundary, feeding link and synchronous descendant faults only", () => {
   const d = waitingFixture();
@@ -76,4 +76,35 @@ it("depends only on connections playback sends traffic along, between nodes the 
   const e = createEngine();
   e.load(d);
   expect(recoveryFault(realSnapshot(e.snapshot()), path)).toBe(false);
+});
+
+it("includes every active synchronous dependency behind a gateway, seed 42", () => {
+  const d = waitingFixture();
+  d.planning = { revision: "p3-w3" };
+  d.nodes[2].stencil = "load-balancer";
+  d.nodes.push({ ...d.nodes[1], id: "child" }, { ...d.nodes[1], id: "leaf" });
+  d.edges.push(
+    { id: "gateway-call", from: "partner", to: "child", kind: "sync" },
+    { id: "child-call", from: "child", to: "leaf", kind: "sync" },
+  );
+  for (const edge of d.edges)
+    if (edge.kind === "sync")
+      edge.props = {
+        ...edge.props,
+        caller: { retry: { maxAttempts: 1, backoffMs: 0, strategy: "fixed", retryOn: [] } },
+      };
+  const e = createEngine({ seed: 42 });
+  e.load(d);
+  e.inject("source", 20, { spreadMs: 1000 });
+  e.step(3000);
+  const snapshot = realSnapshot(e.snapshot());
+  expect(snapshot.edges["gateway-call"].calls!.requests).toBeGreaterThan(0);
+  expect(snapshot.edges["child-call"].calls!.requests).toBeGreaterThan(0);
+  const path = recoveryPath(d, d.edges[1])!;
+  const demanded = recoveryCalls(d, path)(snapshot).map((edge) => edge.id);
+  for (const id of ["gateway-call", "child-call"]) {
+    expect(path.edges.has(id)).toBe(true);
+    expect(demanded).toContain(id);
+    expect(recoveryFault({ ...snapshot, faults: [{ kind: "link", edge: id, cut: true }] }, path)).toBe(true);
+  }
 });

@@ -111,7 +111,7 @@ export function confirmedResilienceFix({
   if (!connection) return;
   const caller = connection.props?.caller as EdgeSimProps["caller"];
   if (!caller) return;
-  const path = recoveryPath(d, connection);
+  const path = recoveryPath(effective, connection, context);
   if (!path) return;
   const demandedCalls = recoveryCalls(effective, path);
   const siblings = new Set(

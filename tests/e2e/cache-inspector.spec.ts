@@ -79,8 +79,8 @@ test("Black Friday exposes the four ordered edge rules in Properties", async ({ 
   if (!match) throw new Error("Match heading has no rendered box");
   expect(right).toBeLessThanOrEqual(match.x);
   await page.getByTestId("cache-rule-products").click();
-  await expect(page.getByTestId("cache-rule-products-expected")).toContainText(
-    "Expected hits aren't available for this large diagram. Run Live to measure this rule.",
+  await expect(page.getByTestId("cache-rule-products-expected")).toHaveText(
+    "Expected: \u206866%\u2069 answered here (hit ratio) at \u2068192 requests/s\u2069 · \u206866/s\u2069 reach \u2068API gateway, Event collector\u2069",
   );
   await page.getByTestId("cache-rule-products").click();
   if (process.env.CDN_SHOTS) {

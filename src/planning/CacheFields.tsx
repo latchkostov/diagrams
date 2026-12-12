@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import type { EditorApi } from "../editor/types";
 import { nodeCachePolicy } from "../editor/cachePolicy";
 import type { DiagramFile } from "../model/types";
@@ -10,6 +10,7 @@ import { matchText } from "../model/routingAppearance";
 import { MatchEditor } from "./RoutingFields";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { configuredPlanning } from "./cache";
+import { useSelectedCache } from "./selectedCache";
 import { planningHost } from "./host";
 import { popularityTable } from "../sim/cache/popularity";
 import { t, useLocale } from "../i18n";
@@ -23,6 +24,29 @@ const noSubscribe = () => () => {};
 const noState = () => null;
 const presets = [10_000, 60_000, 300_000, 3_600_000];
 let cacheEdit = 0;
+
+/** Keep the visible estimate immediate, but release the atomic announcement only after a burst. */
+function CacheExpected({ testId, pending, children }: { testId: string; pending: boolean; children: string }) {
+  const [announced, setAnnounced] = useState("");
+  useEffect(() => {
+    if (pending) return;
+    const timer = setTimeout(() => setAnnounced(children), 150);
+    return () => clearTimeout(timer);
+  }, [children, pending]);
+  return (
+    <p
+      data-testid={testId}
+      className="insp-note"
+      dir="auto"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      aria-busy={pending || announced !== children}
+    >
+      {children}
+    </p>
+  );
+}
 
 function StaleWindow({
   id,
@@ -317,11 +341,20 @@ export function CacheFields({
   );
   const table = policy?.table ?? (props.cache as CacheTable);
   const configured = doc && configuredPlanning(doc, state);
-  const demand = configured?.analysis.cacheDemand?.[nodeId];
-  const origin = doc?.edges
-    .filter((e) => e.from === nodeId && e.kind === "sync")
-    .map((e) => doc.nodes.find((n) => n.id === e.to)?.label ?? e.to)
-    .join(", ");
+  const { value: selected, pending } = useSelectedCache(
+    !configured && open !== null,
+    readDiagram,
+    version,
+    nodeId,
+    state,
+  );
+  const demand = configured?.analysis.cacheDemand?.[nodeId] ?? selected?.demand;
+  const origin =
+    selected?.origin ??
+    doc?.edges
+      .filter((e) => e.from === nodeId && e.kind === "sync")
+      .map((e) => doc.nodes.find((n) => n.id === e.to)?.label ?? e.to)
+      .join(", ");
   useLayoutEffect(() => {
     if (focus.current) {
       (rows.current.get(focus.current) ?? add.current)?.focus();
@@ -467,29 +500,31 @@ export function CacheFields({
                   policy={rule.policy}
                   set={(policy, field) => update(rule, { policy }, field)}
                 />
-                <p data-testid={`cache-rule-${rule.id}-expected`} className="insp-note" dir="auto">
-                  {!configured
-                    ? t("cache.analysisLimit")
-                    : demand?.[rule.id]?.rate
-                      ? rule.policy.noStore
-                        ? t("cache.expectedNotCached", {
-                            rate: cacheRate(demand[rule.id].rate),
-                            origin: isolate(origin || t("cache.origin")),
-                          })
-                        : t("cache.expected", {
-                            hit: isolate(formatPercent(demand[rule.id].hitRatio)),
-                            rate: cacheRate(demand[rule.id].rate, true),
-                            fetch: cacheRate(
-                              demand[rule.id].rate * (demand[rule.id].fetchShare ?? 1 - demand[rule.id].hitRatio),
-                              false,
-                              demand[rule.id].fetchShare === undefined
-                                ? { maximumFractionDigits: 0 }
-                                : { maximumSignificantDigits: 2 },
-                            ),
-                            origin: isolate(origin || t("cache.origin")),
-                          })
-                      : t("cache.noTraffic")}
-                </p>
+                <CacheExpected testId={`cache-rule-${rule.id}-expected`} pending={pending}>
+                  {pending
+                    ? t("cache.analysisPending")
+                    : !configured && !selected
+                      ? t("cache.analysisLimit")
+                      : demand?.[rule.id]?.rate
+                        ? rule.policy.noStore
+                          ? t("cache.expectedNotCached", {
+                              rate: cacheRate(demand[rule.id].rate),
+                              origin: isolate(origin || t("cache.origin")),
+                            })
+                          : t("cache.expected", {
+                              hit: isolate(formatPercent(demand[rule.id].hitRatio)),
+                              rate: cacheRate(demand[rule.id].rate, true),
+                              fetch: cacheRate(
+                                demand[rule.id].rate * (demand[rule.id].fetchShare ?? 1 - demand[rule.id].hitRatio),
+                                false,
+                                demand[rule.id].fetchShare === undefined
+                                  ? { maximumFractionDigits: 0 }
+                                  : { maximumSignificantDigits: 2 },
+                              ),
+                              origin: isolate(origin || t("cache.origin")),
+                            })
+                        : t("cache.noTraffic")}
+                </CacheExpected>
                 <ReadoutDisclosure title={t("cache.ruleActions")} testId={`cache-rule-${rule.id}-actions`}>
                   <div className="cache-rule-actions">
                     <button

@@ -3,6 +3,7 @@ import { boundaryParents, faultActive } from "../model/faultRuntime";
 import { stencilRole } from "../stencils/roles";
 import { activeCall, compileTopology, type CompiledEdge } from "./topology";
 import type { RealSimSnapshot } from "./types";
+import type { VerificationContext } from "./replayControls";
 
 /**
  * The traffic feeding this caller and the synchronous work its answer depends on, over the connections playback
@@ -10,7 +11,11 @@ import type { RealSimSnapshot } from "./types";
  * their source and forwarding some share. Downstream, only calls playback makes count (`activeCall`, as the waiting
  * plan reads them).
  */
-export function recoveryPath(d: DiagramFile, connection: Pick<DiagramEdge, "id" | "from" | "to">) {
+export function recoveryPath(
+  d: DiagramFile,
+  connection: Pick<DiagramEdge, "id" | "from" | "to">,
+  context?: VerificationContext,
+) {
   const topology = compileTopology(d);
   const byId = new Map(d.nodes.map((n) => [n.id, n]));
   const roles = new Map(d.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
@@ -23,10 +28,17 @@ export function recoveryPath(d: DiagramFile, connection: Pick<DiagramEdge, "id" 
   }
   const nodes = new Set([connection.from]),
     edges = new Set([connection.id]);
+  // Only replayable inputs can establish demand without a source stencil.
+  // The replay itself still has to prove pre-fault goodput and recovery.
+  const injected = new Set<string>();
+  for (const { action } of context?.origin.simulation.timeline ?? [])
+    if (action.do === "inject" && action.count > 0) injected.add(action.node);
+  for (const { op } of context?.controls ?? [])
+    if (op.kind === "sendOne" || (op.kind === "inject" && op.count > 0)) injected.add(op.node);
   let source = false;
   const ancestors = [connection.from];
   for (const id of ancestors) {
-    source ||= roles.get(id) === "source";
+    source ||= roles.get(id) === "source" || injected.has(id);
     for (const e of incoming.get(id) ?? []) {
       edges.add(e.id);
       if (!nodes.has(e.from)) {

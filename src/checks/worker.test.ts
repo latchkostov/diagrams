@@ -4,11 +4,35 @@ import type { CheckRequest, CheckResponse } from "./worker";
 import busy from "../examples/scale-on-busy-threads.json";
 import type { DiagramFile } from "../model/types";
 import { waitingFixture } from "../lab/waitingFixture";
+import { cacheFixture } from "../lab/cacheFixture";
 
 // The checks worker returns the capacity check's scenario sizing with its result, for the editor's main thread.
 // A diagram with the capacity check turned off plans nothing: no saved simulation plays after an edit.
 
 describe("checks worker", () => {
+  it("returns only the selected cache's engine demand above the synchronous ceiling, seed 7", async () => {
+    vi.resetModules();
+    const posted: CheckResponse[] = [];
+    const scope = {
+      onmessage: null as null | ((e: { data: CheckRequest }) => void),
+      postMessage: (message: CheckResponse) => posted.push(message),
+    };
+    vi.stubGlobal("self", scope);
+    try {
+      await import("./worker");
+      const d = cacheFixture();
+      for (let i = 0; i < 300; i++) d.nodes.push({ ...d.nodes[2], id: `other-${i}` });
+      const { planningRun } = await import("../planning/run");
+      const simulation = { ...planningRun(d), seed: 7 };
+      const { analyzePlanningCapacity } = await import("../sim/capacityPlanning");
+      const expected = analyzePlanningCapacity(d, simulation).cacheDemand!.cache;
+      scope.onmessage!({ data: { id: 7, diagram: d, cacheTarget: { node: "cache", simulation, status: {} } } });
+      expect(posted).toEqual([{ id: 7, cacheExpected: { demand: expected, origin: "Origin" } }]);
+      expect(expected[""]).toMatchObject({ rate: 200, fetchMs: 60 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("falls back to scoped analysis if an older worker returns an unacknowledged whole-diagram reply", async () => {
     vi.resetModules();
     class OldWorker {

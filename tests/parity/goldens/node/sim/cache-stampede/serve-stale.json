@@ -60,12 +60,12 @@
             "fetches": 279,
             "fills": 6,
             "staleHits": 162,
-            "revalidations": 41,
+            "revalidations": 31,
             "hitRatio": 0.9378757515030061,
             "originOffload": 0.9301102204408818,
             "rules": {
               "launch": { "requests": 3194, "hits": 3194, "misses": 0, "notCached": 0, "fetches": 2, "fills": 2, "staleHits": 140, "revalidations": 2 },
-              "products": { "requests": 798, "hits": 550, "misses": 248, "notCached": 0, "fetches": 277, "fills": 4, "staleHits": 22, "revalidations": 39 }
+              "products": { "requests": 798, "hits": 550, "misses": 248, "notCached": 0, "fetches": 277, "fills": 4, "staleHits": 22, "revalidations": 29 }
             }
           },
           "replicas": [1, 1, 0]
@@ -91,12 +91,12 @@
             "fetches": 552,
             "fills": 20,
             "staleHits": 340,
-            "revalidations": 87,
+            "revalidations": 68,
             "hitRatio": 0.9394394394394394,
             "originOffload": 0.9309309309309309,
             "rules": {
               "launch": { "requests": 6394, "hits": 6394, "misses": 0, "notCached": 0, "fetches": 4, "fills": 4, "staleHits": 274, "revalidations": 4 },
-              "products": { "requests": 1598, "hits": 1114, "misses": 484, "notCached": 0, "fetches": 548, "fills": 16, "staleHits": 66, "revalidations": 83 }
+              "products": { "requests": 1598, "hits": 1114, "misses": 484, "notCached": 0, "fetches": 548, "fills": 16, "staleHits": 66, "revalidations": 64 }
             }
           },
           "replicas": [1, 1, 0]
@@ -122,12 +122,12 @@
             "fetches": 821,
             "fills": 34,
             "staleHits": 501,
-            "revalidations": 135,
+            "revalidations": 107,
             "hitRatio": 0.9404603068712475,
             "originOffload": 0.9315376917945297,
             "rules": {
               "launch": { "requests": 9594, "hits": 9594, "misses": 0, "notCached": 0, "fetches": 6, "fills": 6, "staleHits": 408, "revalidations": 6 },
-              "products": { "requests": 2398, "hits": 1684, "misses": 714, "notCached": 0, "fetches": 815, "fills": 28, "staleHits": 93, "revalidations": 129 }
+              "products": { "requests": 2398, "hits": 1684, "misses": 714, "notCached": 0, "fetches": 815, "fills": 28, "staleHits": 93, "revalidations": 101 }
             }
           },
           "replicas": [1, 1, 0]
@@ -153,12 +153,12 @@
             "fetches": 1111,
             "fills": 44,
             "staleHits": 659,
-            "revalidations": 177,
+            "revalidations": 141,
             "hitRatio": 0.939344672336168,
             "originOffload": 0.9305277638819409,
             "rules": {
               "launch": { "requests": 12794, "hits": 12794, "misses": 0, "notCached": 0, "fetches": 8, "fills": 8, "staleHits": 545, "revalidations": 8 },
-              "products": { "requests": 3198, "hits": 2228, "misses": 970, "notCached": 0, "fetches": 1103, "fills": 36, "staleHits": 114, "revalidations": 169 }
+              "products": { "requests": 3198, "hits": 2228, "misses": 970, "notCached": 0, "fetches": 1103, "fills": 36, "staleHits": 114, "revalidations": 133 }
             }
           },
           "replicas": [1, 1, 0]
@@ -185,12 +185,12 @@
           "fetches": 1111,
           "fills": 44,
           "staleHits": 659,
-          "revalidations": 177,
+          "revalidations": 141,
           "hitRatio": 0.939344672336168,
           "originOffload": 0.9305277638819409,
           "rules": {
             "launch": { "requests": 12794, "hits": 12794, "misses": 0, "notCached": 0, "fetches": 8, "fills": 8, "staleHits": 545, "revalidations": 8 },
-            "products": { "requests": 3198, "hits": 2228, "misses": 970, "notCached": 0, "fetches": 1103, "fills": 36, "staleHits": 114, "revalidations": 169 }
+            "products": { "requests": 3198, "hits": 2228, "misses": 970, "notCached": 0, "fetches": 1103, "fills": 36, "staleHits": 114, "revalidations": 133 }
           }
         },
         "replicas": [1, 1, 0]

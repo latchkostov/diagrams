@@ -3172,6 +3172,7 @@ const en = {
   "cache.editMatch": "Edit match",
   "cache.ruleActions": "Rule actions",
   "cache.analysisLimit": "Expected hits aren't available for this large diagram. Run Live to measure this rule.",
+  "cache.analysisPending": "Calculating Expected…",
   "cache.expectedNotCached": "Not cached: all {rate} reach {origin}",
   "cache.ruleNoRequests": "{name}: No requests yet",
   "cache.ruleNotCached": "{name}: Not cached · {count} requests since restart. Configured destinations: {origin}.",
