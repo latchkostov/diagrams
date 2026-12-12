@@ -129,6 +129,113 @@ test.describe("image export in slices", { tag: "@dev" }, () => {
     expect(result.equal).toBe(true);
   });
 
+  test("Black Friday SVG with captured paint keeps every native byte", async ({ page, consoleErrors }) => {
+    const example = publicExamples.find(({ slug }) => slug === "black-friday-commerce");
+    if (!example) throw new Error("Missing public Black Friday example");
+    await page.addInitScript(() => localStorage.setItem("diagrams.lowZoom", "off"));
+    await gotoCanvas(page, example.slug);
+    const canvas = page.getByTestId("canvas-wrap");
+    await expect(canvas).toHaveAttribute("data-fit-pending", "false");
+    await expect(canvas.getByTestId(/^connection-stroke-/)).toHaveCount(example.edgeIds.length);
+    await waitForStableViewport(page);
+
+    const difference = await canvas.evaluate(async (root) => {
+      const image = (await import("/src/interop/image.ts" as string)) as typeof import("../../src/interop/image");
+      const lib = (await import("/node_modules/html-to-image/es/index.js" as string)) as typeof import("html-to-image");
+      const { suspendFrameCapture } = (await import(
+        "/src/canvas/camera/frameCapture.ts" as string
+      )) as typeof import("../../src/canvas/camera/frameCapture");
+      const viewport = root.querySelector<HTMLElement>(".react-flow__viewport");
+      if (!viewport) throw new Error("no canvas");
+      await document.fonts.ready;
+      // Finish the real export before the reference writes any paint. Otherwise a missing
+      // paint transfer in the sliced clone could inherit the reference's inline styles.
+      const actual = await (await image.renderDiagramImage("svg")).text();
+
+      const defs = document.querySelector("svg.df-defs")?.cloneNode(true) as SVGElement | undefined;
+      if (!defs) throw new Error("no arrowheads");
+      const restore = suspendFrameCapture(viewport);
+      const original = new Map<SVGElement, string | null>();
+      let url: string;
+      try {
+        // This unselected fixture has no custom bends. Its node boxes determine the default crop.
+        const boxes = Array.from(viewport.querySelectorAll<HTMLElement>(".react-flow__node"), (node) => {
+          const { e, f } = new DOMMatrixReadOnly(node.style.transform);
+          return new DOMRect(e, f, node.offsetWidth, node.offsetHeight);
+        });
+        const x = Math.min(...boxes.map((b) => b.left));
+        const y = Math.min(...boxes.map((b) => b.top));
+        const pad = 48;
+        const width = Math.ceil(Math.max(...boxes.map((b) => b.right)) - x + 2 * pad);
+        const height = Math.ceil(Math.max(...boxes.map((b) => b.bottom)) - y + 2 * pad);
+        defs.setAttribute("style", "position:absolute;width:0;height:0;overflow:hidden");
+        viewport.prepend(defs);
+
+        // Native html-to-image deep-clones SVGs. Reproduce the original inline-paint contract
+        // independently, reading all computed values before changing any inherited styles.
+        const properties = [
+          "fill",
+          "fill-opacity",
+          "stroke",
+          "stroke-width",
+          "stroke-opacity",
+          "stroke-dasharray",
+          "stroke-dashoffset",
+          "stroke-linecap",
+          "stroke-linejoin",
+          "opacity",
+          "display",
+          "visibility",
+        ];
+        const paint = Array.from(viewport.querySelectorAll<SVGElement>("svg *"), (element) => {
+          const css = getComputedStyle(element);
+          original.set(element, element.getAttribute("style"));
+          return { element, values: properties.map((name) => css.getPropertyValue(name)) };
+        });
+        for (const { element, values } of paint)
+          values.forEach((value, i) => {
+            if (value) element.style.setProperty(properties[i], value);
+          });
+        url = await lib.toSvg(viewport, {
+          width,
+          height,
+          style: { transform: `translate(${pad - x}px, ${pad - y}px) scale(1)` },
+          backgroundColor: getComputedStyle(root).backgroundColor,
+          filter: image.imageNodeFilter,
+          fontEmbedCSS: await lib.getFontEmbedCSS(viewport),
+        });
+      } finally {
+        for (const [element, style] of original) {
+          if (style === null) element.removeAttribute("style");
+          else element.setAttribute("style", style);
+        }
+        defs.remove();
+        restore();
+      }
+
+      // Only generated pseudo selectors and their class tokens vary. Leave labels, IDs,
+      // attribute order and every paint declaration byte-for-byte intact.
+      function canonical(svg: string) {
+        const names = new Map<string, string>();
+        for (const [, name] of svg.matchAll(/<style>\.(u[0-9a-z]{4}\d+)::(?:before|after)\{/g))
+          if (!names.has(name)) names.set(name, `pseudo${names.size}`);
+        return svg.replace(/ class="[^"]*"|<style>\.u[0-9a-z]{4}\d+/g, (part) =>
+          part.replace(/(?<=[ .])u[0-9a-z]{4}\d+(?=[ "]|$)/g, (name) => names.get(name) ?? name),
+        );
+      }
+      const expected = canonical(decodeURIComponent(url.slice(url.indexOf(",") + 1)));
+      const received = canonical(actual);
+      if (received === expected) return null;
+      // Keep the multi-megabyte SVGs out of the trace even on failure.
+      let at = 0;
+      while (received[at] === expected[at]) at++;
+      const context = (text: string) => text.slice(Math.max(0, at - 60), at + 100);
+      return { at, expected: context(expected), received: context(received) };
+    });
+    expect(difference).toBeNull();
+    expectNoErrors(consoleErrors);
+  });
+
   test("SVG export never writes paint into the live drawing", async ({ page }) => {
     await gotoCanvas(page, "blocking-call");
     await waitForStableViewport(page);
