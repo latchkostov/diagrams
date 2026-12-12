@@ -13,6 +13,7 @@ import { COLLAB_LIMITS } from "../limits";
 import { encodeMessage, LiveDecoder, parseMessage } from "./liveWire";
 import {
   ASK_MS,
+  BEACON_MS,
   CATCH_UP_SLICE_MS,
   HOST_SILENT_MS,
   LIVE_PROTOCOL,
@@ -781,6 +782,127 @@ describe("Watch together: catching up", () => {
     durationMs: 600_000,
     traffic: [{ ...steady.traffic[0], shape: { kind: "constant", ratePerSec: 2, durationMs: 600_000 } }],
   };
+
+  it.each([
+    { action: "paused", initiallyPlaying: false, playing: false },
+    { action: "Play", initiallyPlaying: false, playing: true },
+    { action: "Pause", initiallyPlaying: true, playing: false },
+  ])("a backward seek during late catch-up ($action) replaces the old clock", ({ initiallyPlaying, playing }) => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(long);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    host.setPlaying(true);
+    host.advanceTo(2080);
+    host.publish();
+    if (!initiallyPlaying) host.setPlaying(false);
+
+    let cost = 0;
+    const late = watcher(room, "late", { ...timers, now: () => Date.now() + cost });
+    const advance = late.controller.advanceTo.bind(late.controller);
+    late.controller.advanceTo = (tick, seeking) => {
+      advance(tick, seeking);
+      if (tick >= 180) cost = CATCH_UP_SLICE_MS; // Yield once, before reaching the seek target.
+    };
+    vi.advanceTimersToNextTimer();
+    expect(late.follower.phase).toBe("catching-up");
+    expect(tickOf(late.controller)).toBeGreaterThan(0);
+    expect(tickOf(late.controller)).toBeLessThan(600);
+    expect(tickOf(host)).toBe(2080);
+
+    // The guest has the old clock. The seek cuts any new Play or Pause at 2080 before the guest reaches it.
+    if (playing !== initiallyPlaying) host.setPlaying(playing);
+    host.seek(6_000);
+    expect(tickOf(host)).toBe(600);
+    expect(host.isPlaying).toBe(playing);
+    vi.advanceTimersByTime(1); // Finish catch-up before the next frame or beacon.
+    expect(late.follower.phase).toBe("following");
+    const state = (c: LiveController) => ({ tick: tickOf(c), playing: c.getState().playing, digest: digestOf(c) });
+    expect.soft(state(late.controller)).toEqual(state(host));
+
+    for (let i = 0; i < 80; i++) frame(host, [late]);
+    expect.soft(late.controller.isPlaying).toBe(playing);
+    if (playing) {
+      expect(tickOf(late.controller)).toBeGreaterThan(600);
+      expect.soft(tickOf(late.controller)).toBeLessThanOrEqual(tickOf(host));
+      host.setPlaying(false);
+      for (let i = 0; i < 80; i++) frame(host, [late]);
+    }
+    expect(late.follower.phase).toBe("following");
+    expect(state(late.controller)).toEqual(state(host));
+    late.follower.dispose();
+    driver.dispose();
+  });
+
+  it("a backward seek within the playout delay keeps the pending Pause", () => {
+    const { host, driver, w } = hostAndGuest(long, 520);
+    const target = tickOf(host) - 20;
+    host.setPlaying(false);
+    frame(host, [w]);
+    expect(tickOf(w.controller)).toBeLessThan(target);
+    expect(w.controller.isPlaying).toBe(true);
+    host.seek(target * 10);
+    expect(tickOf(host)).toBe(target);
+    frame(host, [w]);
+    expect(tickOf(w.controller)).toBe(target);
+    expect.soft(w.controller.getState().playing).toBe(false);
+    for (let i = 0; i < 80; i++) frame(host, [w]);
+    expect(w.follower.phase).toBe("following");
+    expect(tickOf(w.controller)).toBe(target);
+    expect(w.controller.isPlaying).toBe(false);
+    expect(digestOf(w.controller)).toBe(digestOf(host));
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("a delayed guest can reach a later Pause after a backward seek cut Play", () => {
+    const { host, driver, w } = hostAndGuest(long, 520);
+    host.setPlaying(false);
+    framesUntil(host, [w], () => !w.controller.isPlaying && tickOf(w.controller) === tickOf(host));
+    host.setPlaying(true);
+    host.seek(4_000);
+    host.advanceTo(450);
+    host.setPlaying(false);
+    vi.advanceTimersByTime(BEACON_MS); // The new clock reaches the guest before its next frame.
+    for (let i = 0; i < 80; i++) frame(host, [w]);
+    expect(tickOf(w.controller)).toBe(tickOf(host));
+    expect(w.controller.isPlaying).toBe(false);
+    expect(digestOf(w.controller)).toBe(digestOf(host));
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("a backward seek from a pausing note keeps Play on through a rebuild", () => {
+    const noted: Simulation = {
+      ...long,
+      timeline: [{ atMs: 1_000, action: { do: "note", text: "Watch the order service.", pause: true } }],
+    };
+    const { room, host, driver, w } = hostAndGuest(noted, 0);
+    const waiting = () => !!host.runNow?.waiting && !!w.controller.runNow?.waiting;
+    framesUntil(host, [w], waiting, 150);
+    host.seek(500);
+    frame(host, [w]);
+    expect(tickOf(w.controller)).toBeLessThan(100);
+    framesUntil(host, [w], waiting, 150);
+    for (let i = 0; i < 40; i++) frame(host, [w]); // The clock is stopped at the note with Play still on.
+    const before = w.status.length;
+    rawFromHost(room, {
+      t: "digest",
+      run: driver.runId,
+      tick: tickOf(host),
+      seq: seenOf(w.follower),
+      hash: (digestOf(host) + 1) % 2 ** 32,
+    });
+    frame(host, [w]);
+    expect(w.status.slice(before).some((s) => s.phase === "catching-up")).toBe(true);
+    expect(w.follower.phase).toBe("following");
+    expect(tickOf(w.controller)).toBe(tickOf(host));
+    expect(w.controller.getState().playing).toBe(true);
+    expect(waiting()).toBe(true);
+    expect(digestOf(w.controller)).toBe(digestOf(host));
+    w.follower.dispose();
+    driver.dispose();
+  });
 
   it("ten minutes of catch-up log no synthetic ops and publish no state per step", () => {
     const room = new Room();

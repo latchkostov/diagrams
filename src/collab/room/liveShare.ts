@@ -806,11 +806,18 @@ export class LiveFollower {
     if (e.op.kind === "seek") {
       const kept: WireEntry[] = [];
       let next = 0;
+      const b = this.beacon;
+      let on = b?.on;
       run.entries.forEach((x, i) => {
+        // Seeking preserves the driver's play button, even if it cuts the command from the log.
+        if (b && x.seq > b.seq && x.op.kind === "play") on = x.op.on;
         if (x.tick > e.tick) return;
         kept.push(x);
         if (i < this.next) next++;
       });
+      // The old tick is no longer a target. Hold at the reached tick until the next clock
+      // tells us whether time is moving there (Play can still be on at a pausing note).
+      if (b && on !== undefined) this.setClock({ tick: e.tick, playing: false, on, speed: b.speed });
       run.entries = kept;
       this.next = next;
       this.digests = this.digests.filter((d) => d.tick <= e.tick || d.seq >= e.seq);
@@ -903,6 +910,16 @@ export class LiveFollower {
         }
       }
       this.applyEntry(e);
+      if (e.op.kind === "seek") {
+        // A later stopped clock may already have arrived. A paused guest cannot reach
+        // that tick through normal playback if the seek cut the intervening Play.
+        const b = this.beacon;
+        if (b && !b.playing && this.c.tick < b.tick) {
+          this.catchUp();
+          return false;
+        }
+        this.restorePlaying();
+      }
     }
   }
 
