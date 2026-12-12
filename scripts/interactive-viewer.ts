@@ -68,6 +68,14 @@ const FORBIDDEN: [string, RegExp][] = [
   ["fix-ladder authoring", /[/\\]src[/\\]live[/\\](threadFixes|resilienceFixPlan)\.ts$/],
   // The dependency-free sandbox identifier is shared with diagram IO; tutorial UI is dev/e2e only.
   ["tutorial UI", /[/\\]src[/\\]tutorials[/\\](?!sandbox\.ts$)/],
+  // Owners of the interop CSS trimmed below: a viewer cannot import, share links or open cloud files.
+  [
+    "file import, storage and link authoring UI",
+    /[/\\]src[/\\]interop[/\\]ui[/\\](DropOverlay|menus|StorageDialog|dialogs|passwordDialogs|PasswordField|ImportReportDialog|ImportPickSection)\.tsx$/,
+  ],
+  ["the collaboration room UI", /[/\\]src[/\\]collab[/\\]room[/\\]RoomUi\.tsx$/],
+  ["HTML export authoring", /[/\\]src[/\\]export[/\\]HtmlExportDialog\.tsx$/],
+  ["the app embed loader", /[/\\]src[/\\]interop[/\\]embed[/\\]EmbedView\.tsx$/],
 ];
 
 /**
@@ -77,6 +85,14 @@ const FORBIDDEN: [string, RegExp][] = [
  * ("missing export"), and the module itself coming back fails it too (FORBIDDEN, below).
  */
 export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => string }[] = [
+  {
+    // ViewerApp and BundleApp import Toaster statically. The editor's pre-download queue and
+    // history binding are unreachable; the shared renderer/runtime still handle every viewer action.
+    name: "the editor's lazy notification ingress",
+    path: "/src/interop/ui/toast.ts",
+    stub: (root) =>
+      `export { toast, notify, subscribe, installToastRuntime, HISTORY_PENDING } from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/toast.ts")))};`,
+  },
   {
     name: "document editing commands",
     path: "/src/editor/useEditor.ts",
@@ -436,6 +452,23 @@ export function viewerSwaps(root: string): Plugin {
       return panel ? panel.stub(root) : null;
     },
     transform(code, id) {
+      if (own(id, "/src/styles/interop.css")) {
+        // Only these editor-owned sections disappear. Keep menus, dialogs, forms, embeds and ALL toast
+        // styles: sequence copy/export, recording and download-failure feedback are reachable in a file.
+        const ranges = [
+          [".ix-mono {", ".ix-error {"],
+          [".ix-privacy-list {", ".ix-muted {"],
+          [".ix-badge {", "/* ---------- embed viewer"],
+          ["/* ---------- password links", "/* File names and extensions"],
+        ];
+        for (const [from, to] of ranges) {
+          const start = code.indexOf(from);
+          const end = code.indexOf(to, start);
+          if (start < 0 || end < start) this.error("interactive viewer: editor interop styles changed");
+          code = code.slice(0, start) + code.slice(end);
+        }
+        return code;
+      }
       if (own(id, "/src/canvas/edges/FlowEdge.tsx")) {
         // Files have no chip selection or keyboard edge navigation to reactivate a dismissed card.
         const start = code.indexOf("  const chipSelected =");

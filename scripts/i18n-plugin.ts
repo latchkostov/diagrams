@@ -238,7 +238,9 @@ export function compileCatalog(
   return [
     `import { helpersFor } from ${JSON.stringify(HELPERS)};`,
     `const h = helpersFor(${JSON.stringify(code)});`,
-    `export default {${entries.join(",")}};`,
+    // Group related emitted lookup keys for compression, independently of the authored key namespaces.
+    // Duplicate text keys have identical translations (numberedKeys separates any that differ).
+    `export default {${entries.sort().join(",")}};`,
   ].join("\n");
 }
 
