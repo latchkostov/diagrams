@@ -37,6 +37,8 @@ describe("static platform viewer", () => {
       "/src/planning/RoutingFields.tsx",
       "/src/planning/AutoscalingFields.tsx",
       "/src/styles/inspector-layout.css",
+      "/src/interop/ui/toast.ts",
+      "/src/interop/ui/ToastMount.tsx",
     ])
       expect(
         modules.some((id) => id.endsWith(path)),
@@ -50,6 +52,9 @@ describe("static platform viewer", () => {
       "/src/sim/autoscaling.ts",
       "/src/model/requestRouting.ts",
       "/src/styles/readout.css",
+      "/src/export/viewer/toast.ts",
+      "/src/interop/ui/toastRuntime.ts",
+      "/src/interop/ui/Toaster.tsx",
     ])
       expect(
         modules.some((id) => id.endsWith(path)),
@@ -84,6 +89,11 @@ describe("static platform viewer", () => {
       .join("");
     expect(css).not.toMatch(/data:font/);
     expect(css).toMatch(/url\([^)]*\.woff2\)/);
+    expect(css).not.toMatch(
+      /\.ix-(?:drop|shared|save-status|storage-|password|strength|embed-locked|report|mono|code|paste|meta-row|warn-text|callout|privacy-list|badge|options|seg|select|preview|page)/,
+    );
+    for (const selector of [".ix-toast", ".ix-menu", ".ix-dialog", ".ix-input", ".ix-error", ".ix-embed", ".ix-muted"])
+      expect(css, selector).toContain(selector);
     const js = [...files]
       .filter(([name]) => name.endsWith(".js"))
       .map(([, source]) => String(source))

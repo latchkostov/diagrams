@@ -193,6 +193,7 @@ export function numberedKeys(catalogs: Partial<Record<Key, string>>[]): Set<Key>
         key.startsWith("cacheChecks.") ||
         key.startsWith("resilienceChecks.") ||
         key.startsWith("waitChecks.") ||
+        key.startsWith("workspaceChecks.") ||
         (["tutorials", "tutorialTitles", "ai", "exports"].includes(catalogBucket(key)) && en[key].length >= 64))
     )
       out.add(key);
@@ -237,7 +238,9 @@ export function compileCatalog(
   return [
     `import { helpersFor } from ${JSON.stringify(HELPERS)};`,
     `const h = helpersFor(${JSON.stringify(code)});`,
-    `export default {${entries.join(",")}};`,
+    // Group related emitted lookup keys for compression, independently of the authored key namespaces.
+    // Duplicate text keys have identical translations (numberedKeys separates any that differ).
+    `export default {${entries.sort().join(",")}};`,
   ].join("\n");
 }
 

@@ -829,6 +829,9 @@ describe("the downloadable skill", () => {
     ).toEqual([]);
     expect(html).not.toContain(".reactivate(");
     expect(html).not.toContain(".cm-layer");
+    expect(html).not.toMatch(/\.ix-(?:drop|shared|save-status|storage-|password|strength|embed-locked|report)/);
+    expect(modules.some((id) => id.endsWith("/src/interop/ui/toast.ts"))).toBe(false);
+    expect(modules.some((id) => id.endsWith("/src/export/viewer/toast.ts"))).toBe(true);
     expect(html).not.toContain(".route-rules-table");
     expect(html).toContain(".route-swatch");
     expect(html).toContain("@keyframes cm-in");

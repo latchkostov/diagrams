@@ -1,8 +1,6 @@
 {
   "reviewed": false,
   "sources": {
-    "viewerForge.invalidFile": "0bd37249",
-    "viewerForge.invalidFilename": "d15c740a",
     "selection.extend": "13a62a3b",
     "selection.remove": "cafcbcad",
     "selection.area": "faadbcb6",
@@ -59,6 +57,11 @@
     "tutorials.saved": "b39e99de",
     "tutorials.openCopy": "538b10e9",
     "tutorials.saveFailed": "bdf8a6e3",
+    "messageTypes.timelineIncomplete": "5ba7be94",
+    "workspaceChecks.incompleteTitle": "2c632d1a",
+    "workspaceChecks.targetIncomplete": "e77822b3",
+    "workspaceChecks.incompleteTimeline": "e7d491f6",
+    "workspaceChecks.reviewBudget": "12400317",
     "inspector.flow": "3df462b5",
     "inspector.dependency": "b09f6374",
     "inspector.rate": "2eafe887",
@@ -2205,9 +2208,9 @@
     "cache.purgeHint": "af0f15ee",
     "cache.softPurgeHint": "54fc8b54",
     "cache.purgeWindow": "482c7757",
-    "cache.coldLesson": "0056279b",
+    "cache.coldLesson": "a96fabd5",
     "cache.coldTailLesson": "c2d2dd00",
-    "cache.coldRecovered": "a377e44f",
+    "cache.coldRecovered": "a74d16cc",
     "cache.coldUnrecovered": "18493671",
     "cache.afterPurge": "5c2a855e",
     "cache.coalesceHint": "4d39fbd2",
@@ -3233,6 +3236,15 @@
     "cacheChecks.keep": "fb9d91e3",
     "cacheChecks.deleteRule": "4082b4ee",
     "cacheChecks.replicas": "80292223",
-    "cacheChecks.notChecked": "3ef9a0eb"
+    "cacheChecks.notChecked": "3ef9a0eb",
+    "cache.staleTradeoff": "8f607de5",
+    "cache.clearingAction": "104bef05",
+    "cache.deployEmpty": "0d64e9cf",
+    "cache.deployKeep": "0b253b2c",
+    "cache.keepExpired": "d9ed1adc",
+    "cache.missingPurgeRule": "d1e942d5",
+    "tutorials.cdnCache.guidance": "32215de6",
+    "viewerForge.invalidFile": "0bd37249",
+    "viewerForge.invalidFilename": "d15c740a"
   }
 }
