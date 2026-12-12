@@ -271,58 +271,65 @@ export function toFlow(d: DiagramFile): { meta: DiagramMeta; nodes: FlowNode[]; 
 
 const r = (v: number) => Math.round(v);
 
+export const annotationFromFlow = (n: AnnotationFlowNode): DiagramAnnotation => ({
+  id: n.id,
+  kind: n.data.kind,
+  text: n.data.text,
+  x: r(n.position.x),
+  y: r(n.position.y),
+  width: r(n.width ?? n.measured?.width ?? 0),
+  height: r(n.height ?? n.measured?.height ?? 0),
+  shape: n.data.kind === "shape" ? n.data.shape : undefined,
+  color: n.data.color,
+  textSize: n.data.textSize,
+  group: n.data.group,
+  borderRadius: n.data.borderRadius,
+});
+
+export const groupFromFlow = (n: GroupFlowNode): DiagramGroup => ({
+  id: n.data.groupId,
+  label: n.data.label,
+  tone: n.data.tone,
+  x: r(n.position.x),
+  y: r(n.position.y),
+  width: r(n.width ?? n.measured?.width ?? 0),
+  height: r(n.height ?? n.measured?.height ?? 0),
+  group: n.data.group,
+  borderRadius: n.data.borderRadius,
+});
+
+export const nodeFromFlow = (n: DiagramFlowNode): DiagramNode => ({
+  id: n.id,
+  stencil: n.data.stencil,
+  label: n.data.label,
+  sublabel: n.data.sublabel,
+  description: n.data.description,
+  x: r(n.position.x),
+  y: r(n.position.y),
+  group: n.data.group,
+  props: n.data.props,
+});
+
+/** Apply only to a freshly projected record. A deleted parent stays on the canvas data for Undo. */
+export function pruneParent<T extends { group?: string }>(record: T, groups: Pick<ReadonlySet<string>, "has">): T {
+  if (record.group && !groups.has(record.group)) record.group = undefined;
+  return record;
+}
+
 /** React Flow -> DiagramFile (diagrams/v1). Undefined fields are dropped by JSON.stringify. */
 export function fromFlow(meta: DiagramMeta, nodes: FlowNode[], edges: DiagramFlowEdge[]): DiagramFile {
   const groups: DiagramGroup[] = [];
   const out: DiagramNode[] = [];
   const annotations: DiagramAnnotation[] = [];
   for (const n of nodes) {
-    if (n.type === "annotation") {
-      annotations.push({
-        id: n.id,
-        kind: n.data.kind,
-        text: n.data.text,
-        x: r(n.position.x),
-        y: r(n.position.y),
-        width: r(n.width ?? n.measured?.width ?? 0),
-        height: r(n.height ?? n.measured?.height ?? 0),
-        shape: n.data.kind === "shape" ? n.data.shape : undefined,
-        color: n.data.color,
-        textSize: n.data.textSize,
-        group: n.data.group,
-        borderRadius: n.data.borderRadius,
-      });
-    } else if (n.type === "boundary") {
-      groups.push({
-        id: n.data.groupId,
-        label: n.data.label,
-        tone: n.data.tone,
-        x: r(n.position.x),
-        y: r(n.position.y),
-        width: r(n.width ?? n.measured?.width ?? 0),
-        height: r(n.height ?? n.measured?.height ?? 0),
-        group: n.data.group,
-        borderRadius: n.data.borderRadius,
-      });
-    } else {
-      out.push({
-        id: n.id,
-        stencil: n.data.stencil,
-        label: n.data.label,
-        sublabel: n.data.sublabel,
-        description: n.data.description,
-        x: r(n.position.x),
-        y: r(n.position.y),
-        group: n.data.group,
-        props: n.data.props,
-      });
-    }
+    if (n.type === "annotation") annotations.push(annotationFromFlow(n));
+    else if (n.type === "boundary") groups.push(groupFromFlow(n));
+    else out.push(nodeFromFlow(n));
   }
-  // Drop references to groups that were deleted on the canvas.
   const groupIds = new Set(groups.map((g) => g.id));
-  for (const g of groups) if (g.group && !groupIds.has(g.group)) g.group = undefined;
-  for (const n of out) if (n.group && !groupIds.has(n.group)) n.group = undefined;
-  for (const a of annotations) if (a.group && !groupIds.has(a.group)) a.group = undefined;
+  for (const g of groups) pruneParent(g, groupIds);
+  for (const n of out) pruneParent(n, groupIds);
+  for (const a of annotations) pruneParent(a, groupIds);
   const outEdges: DiagramEdge[] = edges.map(edgeFromFlow);
   const layerOrder = nodes
     .filter((n) => n.type !== "boundary" && !(n.type === "annotation" && n.data.kind === "zone"))
