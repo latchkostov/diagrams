@@ -19,6 +19,7 @@ import { Breakable } from "./Breakable";
 import { ImportPickSection } from "./ImportPickSection";
 import { observationPorts } from "../../lib/observations";
 import { currentObservationSource } from "../../palette/observationSource";
+import "./ImportReportDialog.css";
 
 // The Import report (docs/research/imports.md § UX): what the import drew as a guess (with one-click stencil
 // chips), the connections it found in settings and the variable behind each, what it chose not to draw and

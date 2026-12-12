@@ -20,3 +20,9 @@ in view, eight publications after setup and one unrelated selection change, the 
 made nine canvas searches and 4,500 badge queries. Eight decoration passes added 16 canvas searches.
 The indexed paths make zero of those searches after setup. These counts measure selector work only.
 Rendering, simulation, layout and paint still cost time.
+
+### Import report styles
+
+Load the report styles with the editor dialog so a canvas session that never imports a file
+does not download them. The shared viewer build excludes report styles already. Its test
+checks that they stay out, and the editor test checks that guess rows wrap when the dialog opens.
