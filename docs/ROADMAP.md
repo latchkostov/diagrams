@@ -1,6 +1,22 @@
 # Roadmap
 
-The plan for the coming week, in execution order. Each item ships as reviewed PRs: an independent code review, every fix covered by a test that fails without it, and CI on the production build. The research behind each item is linked. Last updated 2026-10-16.
+## Planning update · 2026-12-12
+
+**Inputs & capacity** now supports [before and after estimates](release-notes/2026-12-12-capacity-comparison.md)
+for the busiest component with a usable estimate. You can pin the current plan, try
+a different traffic level or replica count, and see how the same component fares.
+
+The [planning research](research/planning-model.md) and the roadmap below leave several questions open.
+
+- Which tested traffic setting first exceeds a modeled limit, and which limits are unknown?
+- How do outcomes compare across saved simulations, including expectations a short run never reaches?
+- How can someone bring OpenAPI operations into an editable route table?
+
+## October 2026 plan
+
+The sections below record the priorities on 2026-10-16. Some items have since
+shipped. See the [release notes](release-notes/) for changes and [Quality](QUALITY.md)
+for current verification steps.
 
 ## In flight
 

@@ -402,6 +402,45 @@
   color: var(--text);
 }
 
+.cap-compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cap-compare {
+  padding: 8px 14px;
+  background: var(--accent-soft);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.cap-compare > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 6px;
+  overflow-wrap: anywhere;
+}
+
+.cap-compare bdi,
+.cap-compare > div > div {
+  grid-column: 1 / -1;
+}
+
+.cap-compare bdi {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cap-compare strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
 .cap-count {
   padding: 0 5px;
   border-radius: 4px;
@@ -735,7 +774,11 @@
   font-size: 10.5px;
 }
 
-.cap-preset:hover {
+.cap-preset[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+.cap-preset:hover:where(:not([aria-disabled="true"])) {
   border-color: var(--line-strong);
   color: var(--text);
 }

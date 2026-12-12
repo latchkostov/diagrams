@@ -3310,6 +3310,13 @@ details[open] > summary .lv-disclosure-chevron {
   .app-main .canvas-view.is-live .lv-panel {
     bottom: calc(var(--transport-measured-h, 160px) + 12px);
   }
+  /* Keep Reset and Save above the docked note. As on other phone panels, the trace
+     stays behind Inputs so it cannot push the controls out of a short canvas. */
+  .app-main .canvas-view.is-live .lv-panel.cap-panel {
+    position: absolute;
+    top: 62px;
+    bottom: 12px;
+  }
   .live-caption-mount {
     position: relative;
     z-index: 5;

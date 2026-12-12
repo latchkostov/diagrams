@@ -25,6 +25,124 @@ async function openBlackFridayInputs(page: Page, playing = false) {
 }
 
 test.describe("inputs & capacity", () => {
+  test("a pinned comparison follows the same service through reranking and Reset until cleared or closed", async ({
+    page,
+    consoleErrors,
+  }) => {
+    await openBlackFridayInputs(page);
+    const panel = page.getByTestId("capacity-panel");
+    const top = panel.getByTestId("bottleneck-callout");
+    const pin = panel.getByTestId("capacity-pin");
+    const comparison = panel.getByTestId("capacity-comparison");
+    const expectOrders = async (before: string, now: string) => {
+      await expect(comparison).toContainText("Order service");
+      await expect(comparison.getByTestId("capacity-before")).toHaveText(before);
+      await expect(comparison.getByTestId("capacity-now")).toHaveText(now);
+    };
+
+    await expect(top).toHaveAttribute("data-node", "orders");
+    await expect(comparison).toHaveCount(0);
+    await pin.focus();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByTestId("capacity-clear")).toBeFocused();
+    await expect(panel.getByTestId("capacity-dirty")).toHaveCount(0);
+    await expectOrders("78%", "78%");
+    await panel.getByTestId("capacity-preset-black-friday").click();
+    await expectOrders("78%", "391%");
+
+    // Clear leaves the 5× what-if intact. Pinning again captures that plan.
+    await panel.getByTestId("capacity-clear").click();
+    await expect(comparison).toHaveCount(0);
+    await expect(panel.getByTestId("capacity-traffic-mult-value")).toHaveText("5×");
+    await pin.click();
+    await expectOrders("391%", "391%");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(comparison).toBeInViewport();
+    expect(await comparison.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    // One extra Order replica breaks the tie. Inventory now leads at 391%.
+    await panel.getByTestId("capacity-replicas-orders-inc").click();
+    await expect(top).toHaveAttribute("data-node", "inventory");
+    await expectOrders("391%", "361%");
+    await expect(comparison).toBeInViewport();
+    await expect(page.getByTestId("live-note-details")).toBeVisible();
+    expect(await panel.getByTestId("capacity-body").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await panel.getByTestId("capacity-reset").click();
+    await expectOrders("391%", "78%");
+
+    await panel.getByTestId("capacity-close").click();
+    await expect(panel).toHaveCount(0);
+    await page.getByTestId("live-more").click();
+    await page.getByTestId("live-capacity").click();
+    await expect(pin).toBeVisible();
+    await expect(comparison).toHaveCount(0);
+    expectNoErrors(consoleErrors);
+  });
+
+  test("a phone keeps room to change a pinned plan with both a trace and a note open", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await gotoLive(page, `./?view=canvas&example=${KAFKA}&live=1&traffic=0&sim=black-friday&paused=1`);
+    const more = page.getByTestId("live-more");
+    await more.click();
+    await page.getByTestId("live-trace-message").click();
+    await page.getByTestId("live-trace-next").click();
+    const trace = page.getByTestId("trace-card");
+    await expect(trace).toBeVisible();
+    await more.click();
+    await page.getByTestId("live-capacity").click();
+    await page.getByTestId("capacity-pin").click();
+    await page.getByTestId("capacity-preset-black-friday").click();
+    await expect(page.getByTestId("live-note-details")).toBeVisible();
+    await expect(page.getByTestId("capacity-comparison")).toBeInViewport();
+    const body = page.getByTestId("capacity-body");
+    // Keep enough room to see a whole what-if slider and its label.
+    await expect.poll(() => body.evaluate((el) => el.clientHeight)).toBeGreaterThan(110);
+    await page.getByTestId("capacity-reset").click();
+    await expect(page.getByTestId("capacity-now")).toHaveText("78%");
+    await page.getByTestId("capacity-close").click();
+    await expect(trace).toBeInViewport();
+  });
+
+  test("a pinned comparison stays within the panel and clears between Free play and a simulation named free", async ({
+    page,
+  }) => {
+    const label = "International fulfillment service with a long display name";
+    await openInEditor(page, {
+      format: "diagrams/v1",
+      title: "Capacity comparison",
+      nodes: [
+        { id: "source", stencil: "client.browser", label: "Store", x: 0, y: 0, props: { ratePerSec: 10 } },
+        {
+          id: "orders",
+          stencil: "service.go",
+          label,
+          x: 400,
+          y: 0,
+          props: { replicas: 1, concurrency: 1, latencyMs: 50 },
+        },
+      ],
+      edges: [{ id: "buy", from: "source", to: "orders" }],
+      simulations: [
+        {
+          id: "free",
+          title: "Saved run",
+          traffic: [{ id: "load", node: "source", shape: { kind: "constant", ratePerSec: 15, durationMs: 60000 } }],
+        },
+      ],
+    });
+    await page.getByTestId("live-toggle").click();
+    const picker = page.getByTestId("live-sim-picker");
+    await picker.selectOption("free");
+    await page.getByTestId("live-capacity").click();
+    await page.getByTestId("capacity-pin").click();
+    const comparison = page.getByTestId("capacity-comparison");
+    await expect(comparison).toContainText(label);
+    expect(await comparison.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await picker.selectOption("");
+    await expect(page.getByTestId("capacity-pin")).toBeVisible();
+    await expect(comparison).toHaveCount(0);
+  });
+
   test("presenter flow: Black Friday, 3× traffic, Payments saturates, Apply fix turns it green", async ({
     page,
     consoleErrors,
