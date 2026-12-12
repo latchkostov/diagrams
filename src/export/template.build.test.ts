@@ -205,6 +205,22 @@ describe("interactive viewer template", () => {
       ).toBe(true);
   });
 
+  it("excludes the lazy locale loader, language dialog and catalogs from the English-only viewer", () => {
+    for (const path of [
+      "/src/i18n/load.ts",
+      "/src/i18n/preferences.ts",
+      "/src/i18n/languageDialogRoot.tsx",
+      "/src/components/LanguageDialog.tsx",
+      "/src/components/languageDialog.css",
+    ])
+      expect(
+        modules.some((id) => id.endsWith(path)),
+        path,
+      ).toBe(false);
+    expect(modules.some((id) => id.includes("virtual:i18n/catalog"))).toBe(false);
+    expect(blocks(template, "style").join("")).not.toContain(".lang-list{");
+  });
+
   it("reuses the catalog's English stencil text without changing viewer words", () => {
     for (const stencil of catalog) {
       expect(viewerStencil.stencilLabel(stencil)).toBe(translatedStencil.stencilLabel(stencil));

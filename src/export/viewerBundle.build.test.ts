@@ -39,11 +39,17 @@ describe("static platform viewer", () => {
       "/src/styles/inspector-layout.css",
       "/src/interop/ui/toast.ts",
       "/src/interop/ui/ToastMount.tsx",
+      "/src/i18n/load.ts",
+      "/src/i18n/preferences.ts",
+      "/src/i18n/languageDialogRoot.tsx",
+      "/src/components/LanguageDialog.tsx",
+      "/src/components/languageDialog.css",
     ])
       expect(
         modules.some((id) => id.endsWith(path)),
         path,
       ).toBe(false);
+    expect(modules.some((id) => id.includes("virtual:i18n/catalog"))).toBe(false);
     expect(modules.filter((id) => /\/src\/tutorials\/(?!sandbox\.ts$)/.test(id))).toEqual([]);
     for (const path of [
       "/src/sim/shedQueue.ts",
@@ -92,6 +98,7 @@ describe("static platform viewer", () => {
     expect(css).not.toMatch(
       /\.ix-(?:drop|shared|save-status|storage-|password|strength|embed-locked|report|mono|code|paste|meta-row|warn-text|callout|privacy-list|badge|options|seg|select|preview|page)/,
     );
+    expect(css).not.toContain(".lang-list{");
     for (const selector of [".ix-toast", ".ix-menu", ".ix-dialog", ".ix-input", ".ix-error", ".ix-embed", ".ix-muted"])
       expect(css, selector).toContain(selector);
     const js = [...files]
