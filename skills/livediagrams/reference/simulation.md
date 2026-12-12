@@ -164,7 +164,7 @@ Times are milliseconds from the start, and rates and counts are real messages.
 A good simulation runs 20 to 60 seconds: steady traffic, then an incident (a consumer goes down or slows, or a
 spike arrives), then the recovery. Add a `note` with `pause: true` at each turn so a presenter can explain it,
 and one or two expectations that make the point, such as nothing dead-lettered or the backlog draining. To
-play it, open the link and press **Live** (or L).
+play it, open the diagram file and press **Live** (or L).
 
 ## Requests that wait
 

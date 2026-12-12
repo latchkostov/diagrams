@@ -1,9 +1,8 @@
-# The diagrams/v1 file format
+# Diagram file format
 
 Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`).
 Preserve existing revisions: the app's upgrade pins effective values and previews compatibility.
-Unknown revisions are refused. Files are `<name>.diagram.json`; schemas are at
-`https://www.livediagrams.dev/schema/diagram.v1.json`, `diagram.v2.json` and `stencils.json`.
+Unknown revisions are refused. Files are `<name>.diagram.json`.
 
 P2 logs (Kafka, Event Hubs, Kinesis) cap each consumer group's active readers by partitions/shards.
 Subscription brokers (SNS, EventBridge, Service Bus Topic, Pub/Sub, exchanges) use all instances:
@@ -26,8 +25,7 @@ Concurrency; `averageValue.value` is threads per pod. This is a modelled custom 
 - `nodes` and `edges` (required, may be empty), and optionally `groups`, `annotations` and `simulations`.
 - `private`: `true` marks a Private diagram. The app keeps it on the device (no share links, no cloud saves, no
   AI tools) and it stays private when it's opened again. Keep the field as it is, never make a share link for
-  it and don't upload it anywhere; hand the user the diagram file. For an Interactive HTML file,
-  use the app (see [outputs.md](outputs.md)).
+  it or upload it anywhere. Return the diagram file.
 - `checks`: the architecture checks a person turned off (`"off": ["capacity"]`) or ignored for one element
   (`"ignore": [{ "rule": "dead-letter", "target": "<node id>", "reason": "..." }]`). Keep it as it is. Only the
   person decides it: never add entries to silence a finding; fix the design instead.
@@ -86,7 +84,7 @@ Concurrency; `averageValue.value` is threads per pod. This is a modelled custom 
 ```
 
 A boundary is a labelled box around the nodes whose `group` is its id: a cluster, a VNet or VPC, an account, a
-region or a third party. The app's layout on open sets its `x`, `y`, `width` and `height`. If you set them yourself, the box
+region or a third party. The app's automatic layout sets its `x`, `y`, `width` and `height`. If you set them yourself, the box
 must contain its members. Boundaries don't nest, and a node sits in at most one.
 
 ## Annotations
@@ -97,7 +95,7 @@ Annotations are documentation only, and the simulation never sees them. Use them
 { "id": "note-1", "kind": "note", "text": "Retried 3 times, then dead-lettered" }
 ```
 
-The app's layout on open places a `note` or `text` without a position in a row under the diagram. A `zone` (a dashed region)
+The app's automatic layout places a `note` or `text` without a position in a row under the diagram. A `zone` (a dashed region)
 and a `shape` (a plain outline, the only kind an edge may end on) need `x`, `y`, `width` and `height`.
 
 <!-- BEGIN edge-waypoints -->
@@ -185,7 +183,7 @@ Other keys in `props` are kept, so you can note facts such as `"replicationFacto
 
 ## Boundary example
 
-Open this diagram in the app to position it; `web` remains outside `aks`.
+Open this diagram in the app to position it. `web` remains outside `aks`.
 
 ```json
 {
@@ -203,14 +201,3 @@ Open this diagram in the app to position it; `web` remains outside `aks`.
   ]
 }
 ```
-
-## Share links
-
-For requested public share links, open the file in the app and use its Export menu, never for a Private diagram.
-See [outputs.md](outputs.md) for output choices.
-
-A link with a password (`#e=…`, encrypted in the browser) is made only in the app, with **File > Share… > Link with
-password…**. Don't build one, and never put a password in a link or in the same message as the link.
-
-Chat apps may cut off links longer than about 8,000 characters. For those, hand over the `.diagram.json` file:
-it opens at livediagrams.dev with **File > Open…**.

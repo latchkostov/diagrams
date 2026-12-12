@@ -1,7 +1,8 @@
 // The directory channel is derived from the full skill's knowledge, never maintained as a second copy.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { SKILL_DIR, fillRegions, stencilsDoc, publicExamples, spec, specJson } from "./skill-gen";
+import { catalog } from "../src/stencils/catalog";
+import { SKILL_DIR, fillRegions } from "./skill-gen";
 
 export const LITE_DIR = "skills/livediagrams";
 export const LITE_DESCRIPTION =
@@ -22,6 +23,34 @@ export function liteRegion(source: string, name: string): string {
   return source.slice(start + begin.length, stop).trim() + "\n";
 }
 
+// The directory skill needs exact ids and roles, without the full search index or validator schema.
+function liteStencils(): string {
+  const roles = new Map<string, string[]>();
+  for (const { id, simRole } of catalog) {
+    const ids = roles.get(simRole) ?? [];
+    ids.push(id);
+    roles.set(simRole, ids);
+  }
+  const lines = [
+    "# Stencils by simulation role",
+    "",
+    "Use an exact id for each node's `stencil`. If none fits, choose a `generic.*` id and describe the component",
+    "in its label. See [simulation.md](simulation.md) for how each role handles traffic.",
+  ];
+  for (const [role, ids] of roles) {
+    lines.push(
+      "",
+      `## ${role}`,
+      "",
+      ids
+        .sort()
+        .map((id) => `\`${id}\``)
+        .join(", "),
+    );
+  }
+  return lines.join("\n") + "\n";
+}
+
 export function generateLiteFiles(root: string): Record<string, string> {
   const read = (name: string) => readFileSync(path.join(root, SKILL_DIR, name), "utf8").replace(/\r\n/g, "\n");
   const full = read("SKILL.md");
@@ -38,27 +67,27 @@ license: MIT
 
 # Live Diagrams
 
-Turn a system description into an editable \`.diagram.json\` file for [livediagrams.dev](https://www.livediagrams.dev).
-Nothing is uploaded and nobody needs an account or a key.
+Turn a system description into an editable \`.diagram.json\` file for Live Diagrams.
 
 ## Workflow
 
-1. **Understand the request and choose the model.** For work, employer, team, client or customer systems,
-   or internal names, hosts, accounts or clusters, set \`"private": true\`. Never make a share link for a
-   Private diagram, including by hand. Never put secrets, credentials or personal data in a diagram.
-   Read [reference/outputs.md](reference/outputs.md) for who can open each output.
+1. **Protect private systems.** For work, employer, team, client or customer systems, or internal names,
+   hosts, accounts or clusters, set \`"private": true\`. Never upload or make a share link for a Private
+   diagram, even by hand. Never include secrets, credentials or personal data.
 ${plan}
-5. **Check by hand.** Compare every field with [reference/format.md](reference/format.md) and
-   [spec.json](spec.json): exact stencil ids, unique ids, connection endpoints, boundary membership,
-   model revisions, simulation properties and limits. Fix errors before handing back the file.
-   Positions are optional: the app lays out the diagram on open if x or y is absent. Present coordinates must be numbers.
-6. **Hand back the diagram file.** Say where it is and that anyone with the file can open and edit it.
-   To make an offline HTML file (with or without a password), a share link or an image, tell the user to
-   open it at livediagrams.dev with **File > Open…** (read in the browser, nothing uploaded), then use
-   the app's **Export** menu. Never claim this plugin produced HTML or a link. Never fake an image.
+5. **Check by hand.** Use the format, stencil and simulation references above to verify unique ids,
+   endpoints, boundary membership, stencil ids, model revisions, properties and limits. Fix errors.
+   Positions are optional. The app lays out missing positions on open. Supplied coordinates must be numbers.
+6. **Return the diagram file.** Say where it is and that anyone with it can read and edit it.
+   Open it in Live Diagrams with **File > Open…**. The browser reads it locally without uploading it.
 
-For one-step offline HTML export, exact layout and validation, install the full plugin with
-\`/plugin marketplace add latchkostov/diagrams\` then \`/plugin install livediagrams-full@livediagrams\`.
+## Other outputs
+
+Only return the editable diagram. For images or offline HTML, explain how to use **Export** in the app.
+For work diagrams, offer **Require a password** for HTML. The user enters it in the app and sends it
+separately. It cannot be recovered. Never ask for or store passwords.
+For explicitly requested public links to non-private diagrams, explain **File > Share…**.
+Anyone with the link can open it unless it requires a password. Never fabricate an export or link.
 
 ${rules}`;
   const manifest = JSON.parse(read(".claude-plugin/plugin.json")) as Record<string, unknown>;
@@ -72,55 +101,46 @@ ${rules}`;
     documentationUrl: "https://github.com/latchkostov/diagrams/tree/master/skills/livediagrams#readme",
   });
   const format = fillRegions(read("reference/format.md"), "reference/format.md")
+    .split("## Share links")[0]
+    .trimEnd()
+    .replace("# The diagrams/v1 file format", "# Diagram file format")
+    .replace(/; schemas are at\n[^\n]+/, ".")
     .replace(
       "it (`scripts/share-link.mjs` refuses) and don't upload it anywhere; hand the user the file or an Interactive HTML\n  file (`scripts/export-html.mjs`, see [outputs.md](outputs.md)).",
-      "it and don't upload it anywhere; hand the user the diagram file. For an Interactive HTML file,\n  use the app (see [outputs.md](outputs.md)).",
+      "it or upload it anywhere. Return the diagram file.",
     )
     .replace("`validate.mjs` rejects unknown ids.", "Check every id against the stencil reference.")
     .replace("Leave them out and run `scripts/layout.mjs`.", "Leave them out for the app to lay out on open.")
-    .replaceAll("`layout.mjs`", "The app's layout on open")
-    .replace("Run The app's layout on open to position this diagram;", "Open this diagram in the app to position it;")
-    .replace(
-      "Only make public share links when requested, never for a Private diagram. Use\n`node scripts/share-link.mjs <file>`; see [outputs.md](outputs.md) for output choices.",
-      "For requested public share links, open the file in the app and use its Export menu, never for a Private diagram.\nSee [outputs.md](outputs.md) for output choices.",
-    );
-  const outputs =
-    read("reference/outputs.md")
-      .split("## Interactive HTML file")[0]
-      .replace("Start with a validated, laid-out", "Start with a hand-checked")
-      .replace(
-        "Private diagrams never get share links, including hand-built ones; `share-link.mjs` refuses them.",
-        "Private diagrams never get share links, including hand-built ones.",
-      )
-      .replace(
-        "If nobody can answer, make HTML and explain the alternatives.",
-        "If nobody can answer, return the diagram file and explain the alternatives.",
-      ) +
-    `## Making other outputs in the app
-
-This plugin hands back the diagram file. For offline Interactive HTML (with or without a password),
-an image or a requested share link, open it at [livediagrams.dev](https://www.livediagrams.dev) with
-**File > Open…** or drag it onto the page. The browser reads it; nothing is uploaded.
-Use the app's **Export** menu for HTML and images, or **File > Share…** for links.
-Never claim the plugin produced HTML or a link. Never fake an image or pass off hand-drawn SVG as an export.
-
-Anyone with an unencrypted file can open it. For company content, offer **Require a password** when
-exporting HTML in the app: anyone with the file and password can open it. Ask the user to enter their
-password in the app, never invent, save or reuse a plugin password. Send the password separately;
-it cannot be recovered. Public links are for requested public content only; anyone with the link can open it.
-`;
+    .replace("Run `layout.mjs` to position this diagram;", "Open this diagram in the app to position it.")
+    .replaceAll("`layout.mjs`", "The app's automatic layout");
   return {
     ".claude-plugin/plugin.json": JSON.stringify(manifest, null, 2) + "\n",
     "SKILL.md": skill.replace(/\bnode /g, "component "),
-    "README.md": `# Live Diagrams\n\n${LITE_DESCRIPTION}\n\nThis script-free directory plugin writes diagram files and checks them by hand against the shared format and stencil references. The app lays out missing positions when you open the file. No account, API key or upload is required.\n\n## Install and use\n\nInstall from the Claude directory, or use \`/plugin marketplace add latchkostov/diagrams\` then \`/plugin install livediagrams@livediagrams\`. Ask for an event pipeline with a worker outage and recovery as an editable diagram file.\n\n## Privacy and outputs\n\nOpen the file at livediagrams.dev with File > Open…; the browser reads it without uploading it. Use the app's Export menu for offline HTML or images and File > Share… for requested links. Anyone with a diagram file can read and edit it. Internal diagrams are marked Private; never include secrets, credentials or personal data. Files remain in your environment until you delete them. The agent platform handles conversations and files under its own policies. No connectors, hooks, telemetry or background services are supplied. This plugin is not intended for people under 18.\n\n## Two channels and releases\n\nOur marketplace recommends \`livediagrams-full\`, which adds one-step offline HTML export, exact layout and validation. The ZIP at https://www.livediagrams.dev/skill/ contains that full skill. Both channels share the same knowledge sources; \`pnpm regen\` or \`pnpm skill:release\` regenerates this entire folder. Never edit it by hand.\n\nReport issues at https://github.com/latchkostov/diagrams/issues, without credentials or sensitive diagrams. Licensed under MIT; see [LICENSE.md](LICENSE.md).\n`,
-    "reference/format.md": format,
-    "reference/outputs.md": outputs,
-    "reference/simulation.md": fillRegions(read("reference/simulation.md"), "reference/simulation.md").replace(
-      "`validate.mjs` suggests a value when one is\n  needed",
-      "Choose a scale that keeps traffic within the limits",
-    ),
-    "reference/stencils.md": stencilsDoc(publicExamples(root)),
-    "spec.json": specJson(spec()),
+    "README.md": `# Live Diagrams
+
+${LITE_DESCRIPTION}
+
+Try asking “Draw an order pipeline with a Kafka topic. Show what happens to the backlog when the
+billing worker goes offline for 30 seconds and then recovers.”
+
+Open the resulting file in Live Diagrams using **File > Open…**. The app fills in missing positions.
+Select **Live** to play the simulation. Use **Export** for an image or offline HTML.
+
+The plugin uses no scripts, connectors or background services. It requires no account or API key.
+The browser reads your diagram locally. Anyone with the file can read and edit it. Work diagrams
+are marked Private. Keep credentials and personal data out of diagrams and support requests.
+Your agent platform handles conversations and files under its own policies.
+
+For adults documenting system architectures. Licensed under MIT. See [LICENSE.md](LICENSE.md).
+`,
+    "reference/format.md": format + "\n",
+    "reference/simulation.md": fillRegions(read("reference/simulation.md"), "reference/simulation.md")
+      .replace(
+        "`validate.mjs` suggests a value when one is\n  needed",
+        "Choose a scale that keeps traffic within the limits",
+      )
+      .replace("open the link and press", "open the diagram file and press"),
+    "reference/stencils.md": liteStencils(),
     "LICENSE.md": readFileSync(path.join(root, "LICENSE"), "utf8"),
   };
 }

@@ -6,15 +6,13 @@ license: MIT
 
 # Live Diagrams
 
-Turn a system description into an editable `.diagram.json` file for [livediagrams.dev](https://www.livediagrams.dev).
-Nothing is uploaded and nobody needs an account or a key.
+Turn a system description into an editable `.diagram.json` file for Live Diagrams.
 
 ## Workflow
 
-1. **Understand the request and choose the model.** For work, employer, team, client or customer systems,
-   or internal names, hosts, accounts or clusters, set `"private": true`. Never make a share link for a
-   Private diagram, including by hand. Never put secrets, credentials or personal data in a diagram.
-   Read [reference/outputs.md](reference/outputs.md) for who can open each output.
+1. **Protect private systems.** For work, employer, team, client or customer systems, or internal names,
+   hosts, accounts or clusters, set `"private": true`. Never upload or make a share link for a Private
+   diagram, even by hand. Never include secrets, credentials or personal data.
 2. **Plan a small diagram.** Aim for 5 to 15 nodes with the main flow left to right. Use one component per real
    component and leave out what the user didn't ask about. If the system is unclear, make reasonable choices and
    say what you assumed.
@@ -58,17 +56,19 @@ Nothing is uploaded and nobody needs an account or a key.
    For caching, use `p3-w3` and the Caching section: ordered cache rules on an edge CDN or cache store,
    cache-aside calls with `caller.onMiss`, and Cold cache Drills with hard or soft purge steps.
 
-5. **Check by hand.** Compare every field with [reference/format.md](reference/format.md) and
-   [spec.json](spec.json): exact stencil ids, unique ids, connection endpoints, boundary membership,
-   model revisions, simulation properties and limits. Fix errors before handing back the file.
-   Positions are optional: the app lays out the diagram on open if x or y is absent. Present coordinates must be numbers.
-6. **Hand back the diagram file.** Say where it is and that anyone with the file can open and edit it.
-   To make an offline HTML file (with or without a password), a share link or an image, tell the user to
-   open it at livediagrams.dev with **File > Open…** (read in the browser, nothing uploaded), then use
-   the app's **Export** menu. Never claim this plugin produced HTML or a link. Never fake an image.
+5. **Check by hand.** Use the format, stencil and simulation references above to verify unique ids,
+   endpoints, boundary membership, stencil ids, model revisions, properties and limits. Fix errors.
+   Positions are optional. The app lays out missing positions on open. Supplied coordinates must be numbers.
+6. **Return the diagram file.** Say where it is and that anyone with it can read and edit it.
+   Open it in Live Diagrams with **File > Open…**. The browser reads it locally without uploading it.
 
-For one-step offline HTML export, exact layout and validation, install the full plugin with
-`/plugin marketplace add latchkostov/diagrams` then `/plugin install livediagrams-full@livediagrams`.
+## Other outputs
+
+Only return the editable diagram. For images or offline HTML, explain how to use **Export** in the app.
+For work diagrams, offer **Require a password** for HTML. The user enters it in the app and sends it
+separately. It cannot be recovered. Never ask for or store passwords.
+For explicitly requested public links to non-private diagrams, explain **File > Share…**.
+Anyone with the link can open it unless it requires a password. Never fabricate an export or link.
 
 ## Rules
 

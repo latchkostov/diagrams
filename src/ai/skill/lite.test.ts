@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateLiteFiles, LITE_DIR, liteRegion } from "../../../scripts/skill-lite";
+import { catalog } from "../../stencils/catalog";
 
 describe("script-free directory channel", () => {
   it.each(["plan", "rules"])("requires a unique ordered %s region", (name) => {
@@ -51,9 +52,18 @@ describe("script-free directory channel", () => {
         for (const [, href] of data.toString("utf8").matchAll(/\]\(([^)#:]+)(?:#[^)]*)?\)/g))
           expect(existsSync(path.join(root, LITE_DIR, path.dirname(file), href)), `${file} -> ${href}`).toBe(true);
     }
-    const skill = readFileSync(path.join(root, LITE_DIR, "SKILL.md"), "utf8");
-    expect(skill).not.toMatch(/scripts\/|node /);
-    expect(skill).toContain("/plugin install livediagrams-full@livediagrams");
+    // Local budget for the whole submission, independent of the directory's per-file limit.
+    expect(files.reduce((sum, file) => sum + Buffer.byteLength(expected[file]), 0)).toBeLessThan(48 * 1024);
+    expect(files.filter((file) => file.endsWith(".json"))).toEqual([".claude-plugin/plugin.json"]);
+    for (const file of files.filter((file) => file.endsWith(".md")))
+      expect(expected[file], file).not.toMatch(/scripts\/|\.mjs\b|\/plugin\b|\bpnpm\b|https?:\/\//);
+    const stencils = expected["reference/stencils.md"].split("\n## ").slice(1);
+    for (const { id, simRole } of catalog)
+      expect(
+        stencils.find((section) => section.startsWith(simRole + "\n")),
+        id,
+      ).toContain(`\`${id}\``);
+    expect(expected["SKILL.md"]).toContain('"private": true');
     const manifest = JSON.parse(expected[".claude-plugin/plugin.json"]);
     expect(manifest).not.toHaveProperty("icon");
     expect(manifest).toMatchObject({
