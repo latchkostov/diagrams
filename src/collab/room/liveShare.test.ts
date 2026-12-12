@@ -745,6 +745,7 @@ describe("Watch together: the host's ops through the controller", () => {
     if (command !== "Pause") host.setPlaying(false);
     host.selectSimulation(null);
     expect(w.follower.phase).toBe("catching-up");
+    host.setTraffic(true);
     if (command === "Speed") host.setSpeed(2);
     else host.setPlaying(expected);
     vi.advanceTimersByTime(1);

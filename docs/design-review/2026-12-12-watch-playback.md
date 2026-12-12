@@ -6,7 +6,8 @@ older clock that came with the selection. This left the guest visibly out of syn
 though the room still showed it was following.
 
 The guest now tracks which commands each clock covers and keeps a newer playback change
-when catch-up ends. Speed changes leave the clock's play setting intact. The controls,
+when the selection finishes loading. A separate follow-up covers rewinding during catch-up.
+Speed changes leave the clock's play setting intact. The controls,
 room protocol and playback delay are unchanged.
 
 The regression tests force a yield after selection. They check the guest's playback
