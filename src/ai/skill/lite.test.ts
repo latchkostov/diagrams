@@ -66,8 +66,7 @@ describe("script-free directory channel", () => {
     expect(example.format).toBe("diagrams/v2");
     for (const node of example.nodes) expect(catalog.some((s) => s.id === node.stencil)).toBe(true);
     for (const file of ["SKILL.md", "reference/format.md", "reference/simulation.md"]) {
-      expect(expected[file], file).toContain("README");
-      expect(expected[file], file).not.toMatch(/\]\(|\.md\b|\bfetch\b|\bprops\.group\b/i);
+      expect(expected[file], file).not.toMatch(/\]\(|\.md\b|\breadme\b|\bfetch\b|\bprops\.group\b/i);
     }
     const manifest = JSON.parse(expected[".claude-plugin/plugin.json"]);
     expect(manifest).not.toHaveProperty("icon");

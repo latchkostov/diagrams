@@ -5,7 +5,7 @@ the diagram file includes the list.
 
 ## Roles and delivery
 
-Stencil roles are listed in the bundled README:
+Stencil roles are listed in the Live Diagrams overview:
 
 - `source` copies traffic to all outgoing flows; `gateway` selects one (round-robin).
 - `processor` works on four messages concurrently for 250 ms by default, then copies outputs.

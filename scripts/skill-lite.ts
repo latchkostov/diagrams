@@ -61,7 +61,7 @@ export function generateLiteFiles(root: string): Record<string, string> {
   const plan = sharedPlan
     .replace(
       /3\. \*\*Pick stencils\*\*[\s\S]*?(?=4\. \*\*Write)/,
-      "3. **Pick exact stencil ids** from the bundled README. It includes a complete example.\n",
+      "3. **Pick exact stencil ids.** In the plugin root, read the Live Diagrams overview for the Example diagram and Stencils by simulation role sections.\n",
     )
     .replace(
       "The format is in [reference/format.md](reference/format.md)",
@@ -125,14 +125,23 @@ ${rules.replace("a share link or an exported file", "a shared or exported file")
       /^- `private`:[\s\S]*?(?=^- `checks`:)/m,
       "- `private`: Preserve `true` across edits. Private diagrams stay on the device. Never share or upload them.\n",
     )
-    .replace("[stencils.md](stencils.md)", "the README catalog")
+    .replace("[stencils.md](stencils.md)", "the Stencils by simulation role catalog")
+    .replace("`kafka.cluster` is infrastructure", "The Kafka cluster stencil is infrastructure")
+    .replace(
+      '"stencil": "kafka.topic", "label": "Kafka", "sublabel": "orders.created"',
+      '"stencil": "postgres", "label": "Order history"',
+    )
+    .replace("`utilization.percentOfRequest`", "`percentOfRequest` in `utilization`")
+    .replace("`averageValue.value`", "`value` in `averageValue`")
+    .replace("an aws.elb node", "an AWS load balancer")
+    .replace(/HTTP routers only \(kong, [^)]+\)/, "HTTP routers only")
     .replace(" `validate.mjs` rejects unknown ids.", "")
     .replace("Leave them out and run `scripts/layout.mjs`.", "Leave them out for the app to lay out on open.")
     .replace("one fetch per tracked item", "one origin read per tracked item")
     .replaceAll("`layout.mjs`", "The app's automatic layout");
   return {
     ".claude-plugin/plugin.json": JSON.stringify(manifest, null, 2) + "\n",
-    "SKILL.md": skill,
+    "SKILL.md": skill.replace("never author bend coordinates", "never invent bend coordinates"),
     "README.md": `# Live Diagrams
 
 ${LITE_DESCRIPTION}
@@ -148,7 +157,7 @@ The browser reads your diagram locally. Anyone with the file can read and edit i
 are marked Private. Keep credentials and personal data out of diagrams and support requests.
 Your agent platform handles conversations and files under its own policies.
 
-For adults documenting system architectures. Licensed under MIT. See LICENSE.md.
+For adults documenting system architectures. Licensed under MIT.
 
 ## Example diagram
 
@@ -156,14 +165,14 @@ For adults documenting system architectures. Licensed under MIT. See LICENSE.md.
 ${example[1].replace(/^ {3}/gm, "")}\`\`\`
 
 ${liteStencils()}`,
-    "reference/format.md": format + "\n",
+    "reference/format.md": format.replace("they never author them", "they never add them") + "\n",
     "reference/simulation.md": fillRegions(read("reference/simulation.md"), "reference/simulation.md")
       .replace(
         "`validate.mjs` suggests a value when one is\n  needed",
         "Choose a scale that keeps traffic within the limits",
       )
       .replace("shared diagram files and links carry the list.", "the diagram file includes the list.")
-      .replace("[stencils.md](stencils.md)", "the bundled README")
+      .replace("[stencils.md](stencils.md)", "the Live Diagrams overview")
       .replace("`props.group`", "`group` in the edge's `props`")
       .replaceAll("one fetch per", "one origin read per")
       .replaceAll("fetch count", "origin request count")

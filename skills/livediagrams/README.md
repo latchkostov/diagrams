@@ -13,7 +13,7 @@ The browser reads your diagram locally. Anyone with the file can read and edit i
 are marked Private. Keep credentials and personal data out of diagrams and support requests.
 Your agent platform handles conversations and files under its own policies.
 
-For adults documenting system architectures. Licensed under MIT. See LICENSE.md.
+For adults documenting system architectures. Licensed under MIT.
 
 ## Example diagram
 
