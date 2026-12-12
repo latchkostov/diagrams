@@ -53,7 +53,9 @@ establish that no intermittent browser hang can ever occur or that native flake 
   is repaired.
 - Flow-building's side-dot hit-area case misses the preview class on `handle-db-right` while
   dragging beside the plus. The test stops before releasing and checking the committed side.
-  The preview/placement cause is unproven; no tolerance or assertion is changed.
+  The December 12 quick-add zoom regression reproduces this missed highlight in Chromium
+  at 93.75% and corrects the button spacing. The original trace does not establish the
+  zoom used on macOS. The original assertion and snap radius remain unchanged.
 - The study-payments pointer solution remains at `never-double-charge`, matching the exact
   recurring milestone observed on Windows and earlier native dispatches. Its keyboard recipe
   passes here; the pointer replay remains unresolved.

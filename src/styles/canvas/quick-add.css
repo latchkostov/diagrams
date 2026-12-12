@@ -17,8 +17,9 @@
 /* The "+" on a single selected node: 20 px on screen at any zoom, 16 px off the card. A handle, so a drag
    from it connects; a click opens quick-add for the next node. */
 .grow-chip.react-flow__handle {
-  --chip: calc(20px / var(--rf-zoom, 1));
-  --off: calc(16px / var(--rf-zoom, 1));
+  /* Match chipRect even when rounded zoom would put the centre beyond the side dot’s snap radius. */
+  --chip: calc(20px / var(--rf-zoom-exact, 1));
+  --off: calc(16px / var(--rf-zoom-exact, 1));
   width: var(--chip);
   height: var(--chip);
   min-width: 0;
