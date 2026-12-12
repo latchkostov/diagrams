@@ -41,3 +41,11 @@ can use that snapshot together. Turning continuous traffic on or off between
 edits is safe because the switch only sets a flag. If another action, such as
 an injection, could have used an intermediate value, Watch Together starts
 the run again at the same time and tells the host.
+
+The controller saves the Inputs used to build the engine. A Traffic × change
+before the first tick may be part of that build or may come afterwards.
+Guests need the same starting values to calculate dot scale. Tests compare
+the host, a current guest and a late joiner after a restart and a rewind.
+Only a difference in traffic history requires the former host to replay the
+run on handoff. If a later edit leaves too little history to recreate a
+checkpoint switch, the host stops sharing that run.

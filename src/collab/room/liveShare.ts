@@ -246,7 +246,7 @@ function editOffset(controls: readonly TimedReplayControl[], edits: readonly Wir
   let offset = edits.length;
   for (const { op } of controls) if (op.kind === "configuration") offset--;
   if (offset >= 0) return offset;
-  if (edits.length !== 1 || edits[0].tick !== 0 || edits[0].op.kind !== "inputs") return undefined;
+  if (!edits.length || edits[0].tick !== 0 || edits[0].op.kind !== "inputs") return undefined;
   let remaining = 1 - offset;
   for (const { time, op } of controls) {
     if (time !== 0) return undefined;
@@ -275,21 +275,20 @@ export function runOrigin(c: LiveController): RunStart | undefined {
   if (!fresh && log.some((e) => e.op.kind === "base")) return undefined;
   const state = c.getState();
   const seek = log.some((e) => e.op.kind === "seek");
-  const replay = seek || log.some((e) => e.op.kind === "traffic") ? c.verificationContext() : undefined;
-  if (seek && replay) {
+  const replay =
+    seek || inputs.length || log.some((e) => e.op.kind === "traffic") ? c.verificationContext() : undefined;
+  if ((seek || inputs.length) && replay) {
     const edits = log.filter((e) => PERSISTENT.has(e.op.kind));
     if (editOffset(replay.controls, edits) === undefined) return undefined;
   }
   const traffic = replay?.origin.initialTraffic ?? state.traffic;
   const simulation = fresh ? null : state.simulation;
-  const select = !fresh && first.op.kind === "select" ? first.op : undefined;
   return {
     engine: ENGINE_VERSION,
     simulation,
     traffic,
-    // A rewind can remove the Inputs entry while keeping its values in the rebuilt engine.
-    // Only start empty if a tick-zero entry will actually supply them.
-    inputs: (fresh || select) && inputs.length ? { props: {}, rates: {} } : state.inputs,
+    // The engine may have been rebuilt with a multiplier before the last tick-zero edit.
+    inputs: inputs.length ? c.initialInputs : state.inputs,
     speed: fresh ? 1 : state.speed,
     title: titleOf(simulation),
     props: propsOf(c.currentDiagram),
@@ -475,7 +474,11 @@ export class LiveDriver {
     // including successive Inputs snapshots (the controller log keeps only the latest).
     const edits = entries.filter((e) => PERSISTENT.has(e.op.kind));
     const offset = editOffset(controls, edits);
-    if (offset === undefined) return false;
+    if (offset === undefined) {
+      // Do not send a seek that would knowingly put guests on a different timeline.
+      this.withdraw(c.runId);
+      return true;
+    }
     let index = Math.max(0, offset);
     let skip = -offset;
     const baseline = index === edits.length ? this.startNow() : { ...start, props: propsOf(origin.diagram) };
@@ -500,7 +503,8 @@ export class LiveDriver {
       if (replay.length > MAX_RUN_ENTRIES) break;
     }
     this.begin(c.runId, baseline, replay);
-    if (this.run) this.run.replay = true;
+    // Only extra traffic history needs replay on adoption or after a rate change.
+    if (this.run) this.run.replay = !sameTraffic(origin.initialTraffic, controls, c.controlLog());
     return true;
   }
 
@@ -530,12 +534,6 @@ export class LiveDriver {
         return e.tick <= entry.tick;
       });
       if ((traffic || persistent) && this.shareReplay(run.start, run.entries, persistent)) return;
-      // If the available edits cannot be matched to the trail, keep the existing fallback
-      // for a rewritten run. Start with the host's current settings and replay its log.
-      if (persistent) {
-        const log = this.watched.controller.controlLog().filter((e) => e.op.kind !== "patch" && e.op.kind !== "commit");
-        return this.begin(this.number, this.startNow(), log);
-      }
     }
     // A rates/scale change replays the controller log from scratch. A guest would replay
     // the extra checkpoint switch too, so replace the shared history once the rebuild finishes.

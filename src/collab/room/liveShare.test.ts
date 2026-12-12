@@ -978,6 +978,67 @@ describe("Watch together: traffic across rewinds", () => {
     driver.dispose();
   });
 
+  it.each(["rewind", "restart"])("uses the host's dot scale for Traffic ×3 after a %s", (scenario) => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    if (scenario === "restart") host.restart();
+    host.setInputs({ ...emptyInputs(), traffic: 3 });
+    if (scenario === "rewind") {
+      host.setPlaying(true);
+      framesUntil(host, [], () => host.tick >= 400);
+      host.seek(0);
+      host.setInputs({ ...emptyInputs(), traffic: 3, capacity: 2 });
+    }
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 400);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps two tick-zero Capacity edits and a later edit across a checkpoint traffic switch", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    framesUntil(host, [w], () => w.follower.phase === "following");
+    host.setPlaying(true);
+    // End the first long frame at 6 s so the next checkpoint falls exactly at 11 s.
+    host.advance(6_000);
+    expect(host.tick).toBe(600);
+    host.setInputs({ ...emptyInputs(), capacity: 4 });
+    host.advance(5_000);
+    host.advance(1_000);
+    expect(host.tick).toBe(1_200);
+    expect(host.seekCost(11_000)).toBe(0);
+    sameAfterPause(host, w);
+    host.setTraffic(true);
+    host.seek(11_000);
+    expect(host.tick).toBe(1_100);
+    expect(host.settings.traffic).toBe(true);
+    checkTraffic(room, host, w);
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 1_300);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("requires a restart for an injection between tick-zero Inputs even without a seek", () => {
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.inject("shopper", 50);
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    expect(runOrigin(host)).toBeUndefined();
+  });
+
   it("starts sharing with the folded multiplier used for dot scale after rebuilding", () => {
     const room = new Room();
     const host = new LiveController(diagram);
@@ -991,6 +1052,7 @@ describe("Watch together: traffic across rewinds", () => {
     host.setPlaying(true);
     framesUntil(host, [w], () => host.tick >= 900);
     sameAfterPause(host, w);
+    expect(driver.handoff("guest")).toMatchObject({ rebuildOnAdoption: false });
     w.follower.dispose();
     driver.dispose();
   });

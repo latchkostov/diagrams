@@ -238,6 +238,12 @@ export class LiveController {
   #traffic = false;
   /** What the current engine was built from, detached (see `verificationContext`). */
   #runOrigin!: VerificationOrigin;
+  #initialInputs!: LiveInputs;
+
+  /** Inputs at engine construction determine dot scale even after a tick-zero edit. */
+  get initialInputs(): LiveInputs {
+    return this.#initialInputs;
+  }
   /** Every control applied to the current engine since it was built, in order; checkpoints remember its length. */
   #trail: TimedReplayControl[] = [];
   /** Increases with every change to the origin or the trail, and whenever a rebuild is pending. */
@@ -1702,6 +1708,7 @@ export class LiveController {
     this.#applySpeed();
     this.engine.setTraffic(this.#traffic);
     // A new engine: a new origin, detached from anything that can change later, and an empty trail.
+    this.#initialInputs = deepFreeze(structuredClone(this.#inputs));
     this.#runOrigin = deepFreeze(
       structuredClone({ diagram: this.#diagram, simulation: start, initialTraffic: this.#traffic }),
     );
