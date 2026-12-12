@@ -63,12 +63,17 @@ export function useCameraCore(
     const press = () => controller.input("press");
     const release = () => controller.input("release");
     const other = () => controller.input();
+    // Shift can be held before Tab. Stopping a reveal on the modifier alone can hide the
+    // focused card and send the next key to the page. The shortcut itself still interrupts.
+    const key = (e: KeyboardEvent) => {
+      if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) controller.input();
+    };
     window.addEventListener("pointerdown", press, true);
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
     window.addEventListener("blur", release);
     window.addEventListener("wheel", other, { capture: true, passive: true });
-    window.addEventListener("keydown", other, true);
+    window.addEventListener("keydown", key, true);
     window.addEventListener("contextmenu", other, true);
     return () => {
       window.removeEventListener("pointerdown", press, true);
@@ -76,7 +81,7 @@ export function useCameraCore(
       window.removeEventListener("pointercancel", release, true);
       window.removeEventListener("blur", release);
       window.removeEventListener("wheel", other, true);
-      window.removeEventListener("keydown", other, true);
+      window.removeEventListener("keydown", key, true);
       window.removeEventListener("contextmenu", other, true);
     };
   }, [controller]);

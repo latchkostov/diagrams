@@ -382,17 +382,35 @@ test("Esc clears a node's selection and leaves focus on it; a second Esc never s
   await waitForStableBox(card);
   await page.keyboard.press("Tab");
   await expect(card).not.toBeFocused();
+  await expect(page.getByTestId("rf__node-payment-db")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(card).toBeFocused();
   await expect(page.getByTestId("inspector-title")).toHaveText("Node");
-  await expect(page.getByTestId("node-tooltip")).toBeVisible();
+  const tip = page.getByTestId("node-tooltip");
+  await expect(tip).toBeVisible();
+  // A focus tip can appear before the keyboard reveal starts. It must still describe the card when it lands.
+  await waitForCameraIdle(page);
+  await animationFrames(page);
+  await expect(tip).toBeVisible();
+  await expect(card).toHaveAttribute("aria-describedby", /\bnode-tooltip-content\b/);
+  await expect(async () => {
+    const anchor = await box(page, "rf__node-payments");
+    const placed = await box(page, "node-tooltip");
+    expect(
+      placed.y + placed.height <= anchor.y ||
+        placed.y >= anchor.y + anchor.height ||
+        placed.x + placed.width <= anchor.x ||
+        placed.x >= anchor.x + anchor.width,
+    ).toBe(true);
+  }).toPass();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("inspector-title")).toHaveCount(0);
   await expect(card).toBeFocused();
   // Esc dismissed the node's tooltip; focus coming back to the node (after React Flow's blur) doesn't reopen it.
   await waitForInteractionIdle(page);
   await animationFrames(page);
-  await expect(page.getByTestId("node-tooltip")).toHaveCount(0);
+  await expect(tip).toHaveCount(0);
+  await expect(card).not.toHaveAttribute("aria-describedby", /\bnode-tooltip-content\b/);
   await page.keyboard.press("Escape");
   // Give React Flow's own Esc (which selects a focused, unselected node) its chance.
   await waitForInteractionIdle(page);

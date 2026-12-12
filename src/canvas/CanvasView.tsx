@@ -415,7 +415,13 @@ function CanvasInner({
     [dismissHint],
   );
   const tipsEnabled = !live && !readOnly && !editing;
-  const { tips: nodeTips, show: showTip, hide: hideTip } = useNodeTooltip(tipsEnabled);
+  const {
+    tips: nodeTips,
+    show: showTip,
+    hide: hideTip,
+    dismissOnMove,
+    resting: restingPointer,
+  } = useNodeTooltip(tipsEnabled, pointer);
   useNodeTipKeyboard(
     wrapper,
     (id) => {
@@ -973,7 +979,7 @@ function CanvasInner({
     );
 
   // The handlers below keep their identity across renders (see SNAP_GRID): a new node handler re-renders every node.
-  const { onMoveStart, onMove } = useMoveHandlers(controller, hideTip, closeMenuOnPan);
+  const { onMoveStart, onMove } = useMoveHandlers(controller, dismissOnMove, closeMenuOnPan);
   /** The inline edit as of the last render, for the hover handler (which keeps its identity). */
   const editingNow = useRef(editing);
   useLayoutEffect(() => {
@@ -982,6 +988,8 @@ function CanvasInner({
   const onNodeMouseEnter: NodeMouseHandler<FlowNode> = useCallback(
     (e, node) => {
       hovered.current = node.type === "boundary" ? undefined : node.id;
+      // A moving canvas can carry a different card under a stationary pointer.
+      if (restingPointer(e)) return;
       if (node.type === "diagram" && !editingNow.current)
         showTip(e.currentTarget as Element, {
           nodeId: node.id,
@@ -991,12 +999,15 @@ function CanvasInner({
           description: node.data.description,
         });
     },
-    [showTip],
+    [showTip, restingPointer],
   );
-  const onNodeMouseLeave: NodeMouseHandler<FlowNode> = useCallback(() => {
-    hovered.current = undefined;
-    hideTip();
-  }, [hideTip]);
+  const onNodeMouseLeave: NodeMouseHandler<FlowNode> = useCallback(
+    (e) => {
+      hovered.current = undefined;
+      if (!restingPointer(e)) hideTip();
+    },
+    [restingPointer, hideTip],
+  );
 
   const onPaneDoubleClick = useMemo(
     () => paneQuickAdd(readOnly, screenToFlowPosition, interaction, pickNamed, editor),
@@ -1688,7 +1699,7 @@ function CanvasInner({
                     if (hoveredId && getNode(hoveredId)?.type === "diagram")
                       wrapper.current.dataset.detailHover = hoveredId;
                   }
-                  if (controller.fitting && target) {
+                  if (controller.fitting && target && !restingPointer(e)) {
                     // Hover is input too: keep the target still and arm its tooltip after
                     // stopping the fit (whose move-start dismisses the previous tooltip).
                     interruptFit();
