@@ -40,7 +40,13 @@ export function holdResizeObservers(initiallyHeld: boolean) {
       });
     }
   };
-  Object.assign(window, { heldResizeObservers: () => pending.size });
+  Object.assign(window, {
+    heldResizeObservers: () => pending.size,
+    heldNodeMeasurement: (id: string) =>
+      [...pending.values()].some((batch) =>
+        [...batch.keys()].some((target) => (target as HTMLElement).dataset.testid === "rf__node-" + id),
+      ),
+  });
   window.addEventListener("release-resize-observers", () => {
     held = false;
     for (const [observer, entries] of pending) callbacks.get(observer)?.([...entries.values()], observer);

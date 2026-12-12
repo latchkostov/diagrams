@@ -24,3 +24,12 @@ The Nightly deadline work does not claim to fix this viewer failure or claim tha
 ```text
 SUMMARY: 31d4b40c826afa44be1f4b4c9c18b47551f5136e | unit="not run" parity="not run" e2e={"passed":24,"failed":0,"flaky":0,"skipped":0} gate_failures=0
 ```
+
+## Clock and simulation preconditions
+
+The bundle, skill and Interactive HTML cases now verify that the busy simulation
+is playing at normal speed from zero before advancing the clock. The first
+advance must cross the one-second sampling boundary before the fleet assertions.
+These checks distinguish a wrong selection or stalled clock from a missed
+scale-up. They preserve the forced resume from #439, both clock advances and
+the recorded replay. The historical CI trace remains unconfirmed.
