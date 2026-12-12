@@ -1,11 +1,21 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { catalogs } from "virtual:i18n/catalogs";
 import en from "./en";
+import { msg, t } from "./index";
 import { argsOf, parse, textOf } from "./icu";
 import { sourceHash, validateLocale, type LocaleGlossary, type LocaleMeta, type TermGlossary } from "./validate";
-import { catalogLocales, compileCatalog, numberedKeys, readCatalog, rewriteCalls } from "../../scripts/i18n-plugin";
+import {
+  catalogLocales,
+  compileCatalog,
+  i18n,
+  LOCALES_DIR,
+  numberedKeys,
+  readCatalog,
+  rewriteCalls,
+} from "../../scripts/i18n-plugin";
 
 // Every committed catalog, as CI sees it (`pnpm i18n check` prints the same report): no errors in any language,
 // every launch language present with its glossary, and the build step's rules. Missing and stale messages are
@@ -254,6 +264,7 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
     // gives each its own number, so each keeps its translation.
     const same = numberedKeys([{ "start.privacy": "Datenschutz", "shortcuts.privacy": "Datenschutz" }]);
     expect(same.has("start.privacy")).toBe(false);
+    expect(rewriteCalls(`${uses}${call("t", "file.privacy")};`, same, fail)).toContain("t`Privacy`");
     // One not translated yet reads its sibling's translation.
     const optional = numberedKeys([]);
     expect(numberedKeys([{ "start.privacy": "Datenschutz" }])).toEqual(optional);
@@ -274,6 +285,106 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
     expect(numbered.has("ai.aI")).toBe(false);
     expect(numbered.has("tutorials.loading")).toBe(false);
     expect(numbered.has("stencil.genericDatabaseName")).toBe(false);
+  });
+
+  const longMessages = [
+    "fileDialog.loadFailed",
+    "stencil.adyenDescription",
+    "autoscaling.baselineRisk",
+    "selection.fallback",
+    "stencil.auth0Description", // Exactly 64 characters.
+  ] as const;
+
+  it("numbers long plain app messages when at least one catalog translates them", () => {
+    const translations = Object.fromEntries(longMessages.map((key) => [key, "Übersetzung"]));
+    const numbered = numberedKeys([{}, translations]);
+    const englishOnly = numberedKeys([]);
+    for (const key of longMessages) {
+      expect(englishOnly.has(key), key).toBe(false);
+      expect(numbered.has(key), key).toBe(true);
+      expect(rewriteCalls(`${uses}${call("t", key)};`, numbered, fail)).toContain(
+        `t(${ids.indexOf(key)},${JSON.stringify(en[key])})`,
+      );
+    }
+  });
+
+  it("keeps short, standalone and untranslated text lookups and leaves ICU arguments to the compiler", () => {
+    const numbered = numberedKeys([
+      {
+        "stencil.camundaDescription": "BPMN-Prozesssteuerung", // 63 characters in English.
+        "staticSkill.description": "Den Skill installieren",
+        "fileDialog.pagesSubtitle": "„{name}“ hat {count} Seiten.",
+      },
+    ]);
+    // Deliberately omit collab.cantFollow from this catalog to exercise the untranslated case.
+    for (const key of ["stencil.camundaDescription", "staticSkill.description", "collab.cantFollow"] as const) {
+      expect(numbered.has(key), key).toBe(false);
+      expect(rewriteCalls(`${uses}${call("t", key)};`, numbered, fail)).toContain(`t\`${en[key]}\``);
+    }
+    expect(numbered.has("fileDialog.pagesSubtitle")).toBe(false);
+  });
+
+  it("keeps the compiled translations under the same numbers as the rewritten calls", async () => {
+    const compiled = (await catalogs.de()).default;
+    const translations = readCatalog("de");
+    for (const key of longMessages) {
+      expect(compiled[ids.indexOf(key)], key).toBe(translations[key]);
+      expect(Object.hasOwn(compiled, en[key]), key).toBe(false);
+    }
+  });
+
+  it("falls back to the inline English for direct and deferred calls without a loaded catalog", () => {
+    expect(t("fileDialog.loadFailed")).toBe(en["fileDialog.loadFailed"]);
+    expect(msg("stencil.adyenDescription")()).toBe(en["stencil.adyenDescription"]);
+  });
+
+  it("restarts only when an offered translation changes the lookup form", () => {
+    const key = "fileDialog.loadFailed";
+    const source = `${uses}${call("t", key)};`;
+    const inline = `t\`${en[key]}\``;
+    const numbered = `t(${ids.indexOf(key)},${JSON.stringify(en[key])})`;
+    const restart = vi.fn();
+    function setup(locales: string) {
+      vi.stubEnv("VITE_LOCALES", locales);
+      // Only the hook arguments used by this plugin are needed without a running Vite server.
+      const plugin = i18n() as unknown as {
+        config(options: object, env: { command: string; mode: string }): void;
+        configureServer(server: { restart: () => void }): void;
+        buildStart(): void;
+        transform(code: string, file: string): { code: string };
+        handleHotUpdate(context: { file: string }): void;
+      };
+      plugin.config({}, { command: "serve", mode: "test" });
+      plugin.configureServer({ restart });
+      plugin.buildStart();
+      return plugin;
+    }
+    try {
+      expect(setup("en").transform(source, "test.ts").code).toContain(inline);
+      const plugin = setup("en,de");
+      const render = () => plugin.transform(source, "test.ts").code;
+      expect(render()).toContain(numbered);
+      const german = readCatalog("de");
+      const file = path.join(LOCALES_DIR, "de.json");
+      // Serve edited German text to the real update hook without writing to the checkout.
+      const read = vi.spyOn(fs, "readFileSync");
+      try {
+        read.mockReturnValueOnce(JSON.stringify({ ...german, [key]: "Geändert" }));
+        plugin.handleHotUpdate({ file });
+        expect(restart).not.toHaveBeenCalled();
+        read.mockReturnValueOnce(JSON.stringify({ ...german, [key]: undefined }));
+        plugin.handleHotUpdate({ file });
+        expect(restart).toHaveBeenCalledTimes(1);
+        expect(render()).toContain(inline);
+        plugin.handleHotUpdate({ file });
+        expect(restart).toHaveBeenCalledTimes(2);
+        expect(render()).toContain(numbered);
+      } finally {
+        read.mockRestore();
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("keeps cache and Checks words compact without changing their translations", () => {

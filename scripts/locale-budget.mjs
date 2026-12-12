@@ -3,10 +3,9 @@ import { catalogFile } from "../src/i18n/bucketManifest.ts";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-// Greek is the largest production catalog: 95,987 B gzip on 2026-10-27. About 1.5% room
-// makes catalog growth visible without changing the existing loading or startup budgets.
+// The complete-language limit applies across the core and every optional surface combined.
 export const LOCALE_BUDGET = 97_500;
-// Arabic core: 37,299 B gzip, plus 1.9% headroom. Optional surfaces cannot spend this reserve.
+// A separate limit keeps the initial translation download small as optional surfaces grow.
 export const CORE_LOCALE_BUDGET = 38_000;
 
 export function checkCoreLocaleSizes(sizes) {

@@ -14,8 +14,9 @@ import { readDeployment, resolveDeploymentEnv } from "./deployment-env";
 //      t("file.new")                   → t`New diagram`               plain text: the English is the lookup key
 //      t("file.libraryCount", {count}) → t(41,v=>…,{count})           placeholders: a number, English compiled
 //    A plain message whose English is shared by another key that some language translates differently ("View" the
-//    tab list and "View" the menu) takes the numbered form too, so each keeps its own translation. Calls are found in
-//    the module's syntax tree, after TypeScript and JSX are compiled away, by the bindings imported from src/i18n.
+//    tab list and "View" the menu) gets a number so each keeps its own translation. Long messages can also
+//    use numbers to avoid sending English twice. Calls are found in the module's syntax tree, after TypeScript
+//    and JSX are compiled away, by the bindings imported from src/i18n.
 // 2. Catalogs. `virtual:i18n/catalogs` maps each language this build offers to a lazy import of
 //    `virtual:i18n/catalog/<code>`: src/i18n/locales/<code>.json compiled the same way, keyed by English text or by
 //    number. A core chunk per language and optional surface chunks, loaded only when needed. The pseudo-locale (en-XA) is made from
@@ -172,7 +173,7 @@ export function readCatalog(code: string, dir = LOCALES_DIR): Partial<Record<Key
 }
 
 /**
- * Plain messages looked up by number: gallery and long optional copy avoid repeating English in each locale chunk;
+ * Plain messages looked up by number: gallery and long messages avoid repeating English in each locale chunk;
  * shared English that a language translates differently keeps a separate lookup for each message.
  */
 export function numberedKeys(catalogs: Partial<Record<Key, string>>[]): Set<Key> {
@@ -197,8 +198,15 @@ export function numberedKeys(catalogs: Partial<Record<Key, string>>[]): Set<Key>
         (["tutorials", "tutorialTitles", "ai", "exports"].includes(catalogBucket(key)) && en[key].length >= 64))
     )
       out.add(key);
-  for (const group of byEnglish.values()) {
-    if (group.length < 2) continue;
+  for (const [text, group] of byEnglish) {
+    if (group.length === 1) {
+      // Keep English inline for fallback, but avoid sending long sentences again as lookup keys.
+      // Only pay for an extra ID at the call site if an offered language uses it.
+      const [key] = group;
+      if (text.length >= 64 && catalogBucket(key) !== "standalone" && catalogs.some((catalog) => catalog[key]))
+        out.add(key);
+      continue;
+    }
     // A key a language hasn't translated reads its sibling's translation: better than English.
     const differ = catalogs.some((c) => new Set(group.map((k) => c[k]).filter(Boolean)).size > 1);
     if (differ) for (const k of group) out.add(k);
