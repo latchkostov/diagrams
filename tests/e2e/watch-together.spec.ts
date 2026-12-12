@@ -249,12 +249,12 @@ test.describe("Watch together", () => {
       await page.getByTestId("live-more").click();
       await expect(traffic).toHaveAttribute("aria-checked", restored);
       await page.keyboard.press("Escape");
-      await page.getByTestId("live-play").click();
 
       await guestWatches(guest, "menu");
       await guest.getByTestId("live-more").click();
       await expect(guest.getByTestId("live-traffic")).toHaveAttribute("aria-checked", restored);
       await guest.keyboard.press("Escape");
+      await page.getByTestId("live-play").click();
       await expect.poll(async () => (await run(page)).tick).toBeGreaterThan(after + 50);
       await sameStateAfterPause(page, guest);
     } finally {

@@ -748,7 +748,9 @@ export class LiveFollower {
   levelWith(tick: number, seq: number): RunSnapshot | undefined {
     const run = this.run;
     const c = this.c;
+    // A slice can reach the handoff tick just before it yields to restore Play and speed.
     if (
+      this.status.phase !== "following" ||
       !run?.complete ||
       this.afterHold ||
       c.busy ||
