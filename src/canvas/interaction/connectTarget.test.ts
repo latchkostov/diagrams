@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { InternalNode } from "@xyflow/react";
 import type { FlowNode } from "../types";
-import { connectionTargetAt } from "./connectTarget";
+import { ConnectionIndex, connectionTargetAt } from "./connectTarget";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -164,4 +164,85 @@ it("an empty canvas drop still snaps to a neighbour's dot in reach", () => {
     () => undefined,
   );
   expect(hit).toEqual({ target: { kind: "node", id: "neighbour", side: "left" }, at: { x: 140, y: 0 } });
+});
+
+const flow = { getZoom: () => 1, screenToFlowPosition: (p: { x: number; y: number }) => p };
+
+function scene(count: number) {
+  const nodes = Array.from({ length: count }, (_, i) => ({
+    ...node,
+    id: String(i),
+    internals: { ...node.internals, positionAbsolute: { x: (i % 50) * 240, y: Math.floor(i / 50) * 160 } },
+  }));
+  return { nodes, nodeLookup: new Map(nodes.map((n) => [n.id, n])) };
+}
+
+it("keeps the full scan's snap results while visiting only nearby cards on repeated moves", () => {
+  vi.stubGlobal("document", {
+    elementFromPoint: () => ({ closest: (s: string) => (s === ".react-flow" ? {} : null) }),
+  });
+  const state = scene(1500);
+  const index = new ConnectionIndex();
+  const scan = vi.spyOn(state.nodeLookup, "values");
+  let visits = 0;
+  for (let i = 0; i < 100; i++) {
+    const at = { x: i * 120, y: i * 48 };
+    const viewport = { ...flow, getZoom: () => (i % 3 === 0 ? 0.4 : 1) };
+    const expected = connectionTargetAt(at, "source", viewport, state.nodes, () => undefined);
+    const nearby = index.candidates(state);
+    if (typeof nearby !== "function") throw Error("expected an indexed query");
+    const actual = connectionTargetAt(
+      at,
+      "source",
+      viewport,
+      (point, radius, direct) => {
+        const candidates = Array.from(nearby(point, radius, direct));
+        visits += candidates.length;
+        return candidates;
+      },
+      () => undefined,
+    );
+    expect(actual).toEqual(expected);
+  }
+  expect(scan).toHaveBeenCalledTimes(1);
+  expect(visits).toBeLessThan(1000);
+});
+
+it("keeps tie order across grid cells and follows new positions and live handle measurements", () => {
+  vi.stubGlobal("document", {
+    elementFromPoint: () => ({ closest: (s: string) => (s === ".react-flow" ? {} : null) }),
+  });
+  const state = scene(100);
+  const index = new ConnectionIndex();
+  const at = { x: 160, y: 0 };
+  function move(id: string, x: number) {
+    const n = state.nodeLookup.get(id)!;
+    state.nodeLookup.set(id, { ...n, internals: { ...n.internals, positionAbsolute: { x, y: 0 } } });
+    state.nodes = [...state.nodeLookup.values()];
+  }
+  const hit = () => connectionTargetAt(at, "source", flow, index.candidates(state), () => undefined).target;
+  move("0", 180);
+  move("1", 140);
+  expect(hit()).toEqual({ kind: "node", id: "0", side: "top" });
+  move("99", 160);
+  expect(hit()).toEqual({ kind: "node", id: "99", side: "top" });
+  const moved = state.nodeLookup.get("99")!;
+  state.nodeLookup.set("99", { ...moved, internals: { ...moved.internals, handleBounds: undefined } });
+  expect(hit()).toEqual({ kind: "node", id: "0", side: "top" });
+});
+
+it("honours a direct handle outside the indexed area, falling back to nearby dots if hidden", () => {
+  vi.stubGlobal("document", {
+    elementFromPoint: () => ({
+      closest: (s: string) => (s === ".react-flow" ? {} : null),
+      classList: { contains: () => true },
+      getAttribute: (key: string) => (key === "data-nodeid" ? "99" : "top"),
+    }),
+  });
+  const state = scene(100);
+  const index = new ConnectionIndex();
+  const hit = () => connectionTargetAt({ x: 0, y: 0 }, "source", flow, index.candidates(state), () => undefined);
+  expect(hit().target).toEqual({ kind: "node", id: "99", side: "top" });
+  state.nodeLookup.get("99")!.hidden = true;
+  expect(hit().target).toEqual({ kind: "node", id: "0", side: "top" });
 });

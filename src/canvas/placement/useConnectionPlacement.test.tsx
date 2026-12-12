@@ -17,7 +17,7 @@ vi.mock("@xyflow/react", () => ({
 vi.mock("../interaction/connectDots", () => ({
   requestDots: vi.fn(),
   onDots: () => () => {},
-  connectionMarks: () => ({ show: vi.fn(), clear: vi.fn() }),
+  connectionPreview: () => ({ at: vi.fn(), clear: vi.fn() }),
 }));
 
 afterEach(() => {

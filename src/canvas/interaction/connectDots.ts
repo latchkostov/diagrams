@@ -1,4 +1,5 @@
-import type { InternalNode, ReactFlowInstance } from "@xyflow/react";
+import type { ReactFlowInstance } from "@xyflow/react";
+import type { ConnectionIndex, ConnectionState, Candidates } from "./connectTarget";
 import type { AnnotationKind } from "../../model/types";
 import type { DiagramFlowEdge, FlowNode } from "../types";
 import type { Point } from "../geometry/rect";
@@ -42,14 +43,42 @@ export function connectionAt(
   screen: Point,
   from: string,
   flow: Flow,
-  nodes: Iterable<InternalNode<FlowNode>>,
+  nodes: Candidates,
   kindOf: (id: string) => AnnotationKind | undefined,
+  element = document.elementFromPoint(screen.x, screen.y),
 ): { target: ConnectTarget; at: Point } {
-  if (resolver) return resolver.connectionTargetAt(screen, from, flow, nodes, kindOf);
+  if (resolver) return resolver.connectionTargetAt(screen, from, flow, nodes, kindOf, element);
   return {
-    target: connectTarget(connectHitAt(document.elementFromPoint(screen.x, screen.y), kindOf), from),
+    target: connectTarget(connectHitAt(element, kindOf), from),
     at: flow.screenToFlowPosition(screen, { snapToGrid: false }),
   };
+}
+
+/** One index and one highlight per gesture. A resolver that arrives mid-drag is picked up on the next preview. */
+export function connectionPreview(
+  wrap: Element | null,
+  from: string,
+  flow: Flow,
+  getState: () => ConnectionState,
+  kindOf: (id: string) => AnnotationKind | undefined,
+) {
+  const marks = connectionMarks(wrap);
+  let index: ConnectionIndex | undefined;
+  return {
+    at(screen: Point, element?: Element) {
+      const state = getState();
+      if (resolver) index ??= new resolver.ConnectionIndex();
+      const nodes = index ? index.candidates(state) : state.nodeLookup.values();
+      const hit = connectionAt(screen, from, flow, nodes, kindOf, element);
+      marks.show(hit.target);
+      return hit;
+    },
+    clear: marks.clear,
+  };
+}
+
+function mark(element: Element | null, name: string, on: boolean) {
+  if (element && element.classList.contains(name) !== on) element.classList.toggle(name, on);
 }
 
 /** Transient DOM feedback stays local to its gesture; it never changes the document. */
@@ -57,18 +86,26 @@ export function connectionMarks(wrap: Element | null) {
   let node: Element | null = null;
   const clearTarget = () => {
     node?.classList.remove("is-connect-target", "has-connect-port");
+    node = null;
   };
   return {
     show(target: ConnectTarget) {
-      clearTarget();
-      node =
-        target.kind === "node"
-          ? (wrap?.querySelector(`.react-flow__node[data-id="${CSS.escape(target.id)}"]`) ?? null)
-          : null;
-      node?.classList.add("is-connect-target");
-      node?.classList.toggle("has-connect-port", target.kind === "node" && !!target.side);
-      wrap?.classList.add("is-connecting");
-      wrap?.classList.toggle("is-connect-invalid", target.kind === "invalid" || target.kind === "source");
+      // Reuse the wrapper only while React Flow still renders this node inside our canvas.
+      if (
+        node &&
+        (target.kind !== "node" ||
+          node.getAttribute("data-id") !== target.id ||
+          !wrap?.contains(node) ||
+          !node.classList.contains("react-flow__node"))
+      )
+        clearTarget();
+      if (target.kind === "node") {
+        node ??= wrap?.querySelector(`.react-flow__node[data-id="${CSS.escape(target.id)}"]`) ?? null;
+        mark(node, "is-connect-target", true);
+        mark(node, "has-connect-port", !!target.side);
+      }
+      mark(wrap, "is-connecting", true);
+      mark(wrap, "is-connect-invalid", target.kind === "invalid" || target.kind === "source");
     },
     clear() {
       clearTarget();

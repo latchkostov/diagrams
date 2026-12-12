@@ -21,6 +21,16 @@ test("reports Live gesture task time independently of bulk operations", () => {
   throws(() => compareSurvey(live(1), rows([1, 2, 3])), /layout-500/);
 });
 
+test("compares the edit survey's connection wall time and requires both sizes", () => {
+  const connections = (factor) =>
+    [500, 1500].flatMap((size) =>
+      [1, 2, 3].map((n) => ({ metric: `connect-${size}`, data: { wall: size * n * factor } })),
+    );
+  const report = compareSurvey(connections(1), connections(0.9));
+  match(report, /Connect \| 1500 \| 3000 \(1500–4500\) \| 2700 \(1350–4050\) \| -10.0%/);
+  throws(() => compareSurvey(connections(1), connections(1).slice(0, 3)), /connect-1500/);
+});
+
 const rows = (values) =>
   [500, 1500].flatMap((size) =>
     ["layout", "paste50"].flatMap((metric) =>

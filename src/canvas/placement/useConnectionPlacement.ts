@@ -8,7 +8,7 @@ import { t as tr } from "../../i18n";
 import type { AnnotationFlowNode, DiagramFlowEdge, FlowNode } from "../types";
 import { platform, type CanvasMenus } from "../menus/useCanvasMenus";
 import { portSide } from "../gestures";
-import { connectionAt, connectionMarks, requestDots } from "../interaction/connectDots";
+import { connectionAt, connectionPreview, requestDots } from "../interaction/connectDots";
 import { watchConnectionGesture } from "../interaction/watchConnectionGesture";
 import type { GesturePreview } from "../interaction/types";
 
@@ -52,17 +52,10 @@ export function useConnectionPlacement(
       hideTip();
       const wrap = wrapper.current;
       requestDots(true);
-      const marks = connectionMarks(wrap);
+      const feedback = connectionPreview(wrap, nodeId, flow, store.getState, annotationKindOf);
       const fromSide = portSide(handleId);
-      const preview = (screen: { x: number; y: number }): GesturePreview => {
-        const { target: t, at } = connectionAt(
-          screen,
-          nodeId,
-          flow,
-          store.getState().nodeLookup.values(),
-          annotationKindOf,
-        );
-        marks.show(t);
+      const preview = (screen: { x: number; y: number }, hit?: Element): GesturePreview => {
+        const { target: t, at } = feedback.at(screen, hit);
         return {
           kind: "connect",
           from: nodeId,
@@ -140,7 +133,7 @@ export function useConnectionPlacement(
       );
       wrap?.classList.add("is-connecting");
       const pt = "touches" in event ? event.touches[0] : event;
-      watchConnectionGesture(menus, seq, preview, marks.clear, store, pt);
+      watchConnectionGesture(menus, seq, preview, feedback.clear, store, pt);
     },
     [hideTip, wrapper, annotationKindOf, menus, readOnly, editor, live, screenToFlowPosition, pickNamed, store, flow],
   );

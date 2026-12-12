@@ -35,6 +35,10 @@ three samples, separately for idle playback, running pans and paused pans. The c
 both sizes. To reproduce it from the extracted artifact, run
 `node scripts/perf/survey2-compare.mjs base/survey2/samples.jsonl head/survey2/samples.jsonl`.
 
+For connection previews, use `survey2 edit pipeline@(500|1500)|live gates pipeline@1500` in
+`full` mode. The same comparison script reports the median and range of three eight-move
+connections per size, including edge creation and two frames after the drop.
+
 With the GitHub CLI (run after the workflow is available on the repository's default branch):
 
 ```sh

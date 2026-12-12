@@ -1,6 +1,7 @@
 import type { InternalNode, ReactFlowInstance } from "@xyflow/react";
 import type { AnnotationKind } from "../../model/types";
 import type { DiagramFlowEdge, FlowNode } from "../types";
+import { RectIndex } from "../geometry/spatial";
 import type { Point } from "../geometry/rect";
 import type { Side } from "../../model/types";
 import { connectHitAt, connectTarget, connectionRadius, portSide, type ConnectTarget } from "../gestures";
@@ -9,16 +10,62 @@ import { connectHitAt, connectTarget, connectionRadius, portSide, type ConnectTa
 
 type Flow = Pick<ReactFlowInstance<FlowNode, DiagramFlowEdge>, "getZoom" | "screenToFlowPosition">;
 
+type Node = InternalNode<FlowNode>;
+export type ConnectionState = { nodes: readonly unknown[]; nodeLookup: ReadonlyMap<string, Node> };
+export type Candidates = Iterable<Node> | ((at: Point, radius: number, direct: string | null) => Iterable<Node>);
+
+/** Gesture-local broad phase. Only bounds are cached; read live handles, visibility and type at each move. */
+export class ConnectionIndex {
+  private nodes?: ConnectionState["nodes"];
+  private lookup?: ConnectionState["nodeLookup"];
+  private ids: string[] = [];
+  private index?: RectIndex;
+
+  candidates({ nodes, nodeLookup }: ConnectionState): Candidates {
+    if (nodeLookup.size < 64) return nodeLookup.values();
+    return (at, radius, direct) => {
+      if (!this.index || this.nodes !== nodes || this.lookup !== nodeLookup || this.ids.length !== nodeLookup.size) {
+        this.nodes = nodes;
+        this.lookup = nodeLookup;
+        this.ids = [];
+        this.index = new RectIndex(
+          Array.from(nodeLookup.values(), (node) => {
+            this.ids.push(node.id);
+            // Keep unmeasured nodes in the index's always-tested set until React Flow publishes their dimensions.
+            return {
+              ...node.internals.positionAbsolute,
+              width: node.measured.width ?? NaN,
+              height: node.measured.height ?? NaN,
+            };
+          }),
+        );
+      }
+      const hits = this.index.near({ x: at.x - radius, y: at.y - radius, width: 2 * radius, height: 2 * radius });
+      // Dense overlap: scanning is cheaper than sorting. Equal distances must keep lookup order.
+      if (hits.length > nodeLookup.size / 2) return nodeLookup.values();
+      const result: Node[] = [];
+      // A handle's hit area may extend beyond both the measured box and the snap radius.
+      const handle = direct && nodeLookup.get(direct);
+      if (handle) result.push(handle);
+      for (const i of hits.sort((a, b) => a - b)) {
+        const node = nodeLookup.get(this.ids[i]);
+        if (node && node !== handle) result.push(node);
+      }
+      return result;
+    };
+  }
+}
+
 /** The same measured handles and zoom-aware radius as React Flow, also used by reconnect previews. */
 export function connectionTargetAt(
   screen: Point,
   from: string,
   flow: Flow,
-  nodes: Iterable<InternalNode<FlowNode>>,
+  nodes: Candidates,
   kindOf: (id: string) => AnnotationKind | undefined,
+  element = document.elementFromPoint(screen.x, screen.y),
 ) {
   const at = flow.screenToFlowPosition(screen, { snapToGrid: false });
-  const element = document.elementFromPoint(screen.x, screen.y);
   const body = connectTarget(connectHitAt(element, kindOf), from);
   // Outside the canvas, on the source itself, or on something that takes no connections (a note, a text): rejected,
   // however near another node's dot it is.
@@ -31,7 +78,8 @@ export function connectionTargetAt(
   let distance = Infinity;
   let target: ConnectTarget = body;
   let snapped = at;
-  for (const node of nodes) {
+  const nearby = typeof nodes === "function" ? nodes(at, radius, directNode) : nodes;
+  for (const node of nearby) {
     if (
       node.hidden ||
       node.id === from ||

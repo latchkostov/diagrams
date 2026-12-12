@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { ViewportPortal, useReactFlow, useStoreApi } from "@xyflow/react";
 import { useDiagram } from "../DiagramContext";
-import { connectionAt, connectionMarks, requestDots } from "../interaction/connectDots";
+import { connectionPreview, requestDots } from "../interaction/connectDots";
 import type { EdgeEnd } from "../../editor/edgeEdits";
 import type { AnnotationKind } from "../../model/types";
 import type { FlowNode } from "../types";
@@ -52,14 +52,13 @@ export function EdgeEnds({
       return n?.type === "annotation" ? (n.data as { kind: AnnotationKind }).kind : undefined;
     };
     requestDots(true);
-    const marks = connectionMarks(wrap);
+    const feedback = connectionPreview(wrap, fixed, flow, store.getState, kindOf);
     pointerGesture(e, {
       kind: "edge.end",
       activationDistance: 3,
       preview(_at, screen) {
-        const hit = connectionAt(screen, fixed, flow, store.getState().nodeLookup.values(), kindOf);
+        const hit = feedback.at(screen);
         const t = hit.target;
-        marks.show(t);
         return {
           kind: "edge.end",
           edge: id,
@@ -72,7 +71,7 @@ export function EdgeEnds({
         if (p.kind === "edge.end" && p.over && (p.over.node !== moving || p.over.side))
           reconnect(id, which, p.over.node, p.over.side);
       },
-      clean: marks.clear,
+      clean: feedback.clear,
     });
   };
 
