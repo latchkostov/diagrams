@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import type { TimelineMarker } from "../sim/types";
 import type { HoverFact } from "./hoverSummary";
 import type { RunHistory } from "./runHistory";
-import { chartWindow, groupRunFlags, niceMaximum } from "./runChartMath";
+import { chartWindow, groupRunFlags, niceMaximum, runGrid } from "./runChartMath";
 import { chartSamples } from "./chartSamples";
 import { formatCount, formatRate, formatSeconds } from "./format";
 import { timeToFraction } from "./timelineMath";
@@ -67,8 +67,7 @@ export function RunChart({
     W,
     11,
   );
-  const ticks = Array.from({ length: Math.floor(end / 1000) + 1 }, (_, i) => i * 1000);
-  const tickStep = Math.max(5, Math.ceil(end / 1000 / 5 / 5) * 5);
+  const { ticks, labels } = useMemo(() => runGrid(end, W), [end, W]);
   const elapsed = timeToFraction(time, total) * 100;
   const queuePath = line("queue", queueMax);
   return (
@@ -125,6 +124,7 @@ export function RunChart({
         {ticks.map((tick) => (
           <line
             key={tick}
+            data-testid="run-chart-grid-line"
             x1={x(tick)}
             x2={x(tick)}
             y1={FLAGS}
@@ -175,13 +175,11 @@ export function RunChart({
         <line x1={x(time)} x2={x(time)} y1={FLAGS} y2={H + FLAGS} className="run-chart-playhead" />
       </svg>
       <div className="run-chart-axis">
-        {ticks
-          .filter((tick) => (tick / 1000) % tickStep === 0)
-          .map((tick) => (
-            <span key={tick} style={{ insetInlineStart: `${timeToFraction(tick, end) * 100}%` }}>
-              {formatSeconds(tick)}
-            </span>
-          ))}
+        {labels.map((tick) => (
+          <span key={tick} style={{ insetInlineStart: `${timeToFraction(tick, end) * 100}%` }}>
+            {formatSeconds(tick)}
+          </span>
+        ))}
       </div>
       <div className="run-scale" data-testid="run-chart-scale" data-fraction={timeToFraction(time, total)}>
         <i style={{ width: `${elapsed}%` }} />

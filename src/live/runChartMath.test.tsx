@@ -1,10 +1,47 @@
 import { chartSamples } from "./chartSamples";
 import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { chartWindow, groupRunFlags, niceMaximum } from "./runChartMath";
+import { chartWindow, groupRunFlags, niceMaximum, runGrid } from "./runChartMath";
+import { ops } from "../test/opCounter";
 import { RunChart } from "./RunChart";
 import { RunHistory } from "./runHistory";
 import type { TimelineMarker } from "../sim/types";
+
+it("bounds long-Free-play grid work by pixels and retains short-run labels", () => {
+  expect(runGrid(12000, 300)).toEqual({
+    ticks: Array.from({ length: 13 }, (_, i) => i * 1000),
+    labels: [0, 5000, 10000],
+  });
+  const small = ops(() => runGrid(3600000, 300));
+  const large = ops(() => {
+    const grid = runGrid(8 * 3600000, 300);
+    expect(grid.ticks.length).toBeLessThanOrEqual(38);
+    expect(grid.labels.length).toBeLessThanOrEqual(6);
+  });
+  expect(small).toBeGreaterThan(0);
+  expect(large).toBeLessThanOrEqual(small * 2);
+});
+
+it("renders a bounded grid for long Free play", () => {
+  const render = (time: number) =>
+    renderToStaticMarkup(
+      <RunChart
+        history={new RunHistory()}
+        node="api"
+        name="API"
+        time={time}
+        total={time + 60000}
+        markers={[]}
+        vitals={[]}
+      />,
+    );
+  const small = ops(() => render(3600000));
+  const large = ops(() => {
+    const html = render(8 * 3600000);
+    expect([...html.matchAll(/data-testid="run-chart-grid-line"/g)].length).toBeLessThanOrEqual(38);
+  });
+  expect(large).toBeLessThanOrEqual(small * 2);
+});
 
 it("zooms the chart window on the shared run scale and rounds independent axes", () => {
   expect([0, 9700, 59000].map((t) => chartWindow(t, 60000))).toEqual([12000, 13000, 60000]);

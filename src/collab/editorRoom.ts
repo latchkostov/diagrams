@@ -42,6 +42,7 @@ export class CollaborativeEditorRoom implements EditorRoom {
   constructor(
     readonly session: CollabSession,
     private readonly privacy: () => CanvasPrivacyState,
+    readonly observe?: EditorRoom["observe"],
   ) {}
 
   /** Presence for the canvas: peers' selections and pointers, and this person's (session.ts bounds and paces them). */

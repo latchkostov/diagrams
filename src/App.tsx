@@ -47,6 +47,7 @@ import { ToastMount as Toaster } from "./interop/ui/ToastMount";
 import { loadingDialog, preloadDialogs } from "./interop/ui/lazyDialogs";
 import { CommandPalette } from "./palette/CommandPalette";
 import { paletteHost } from "./palette/host";
+import { cancelNavigationWorkOutside } from "./lib/observations";
 import { lazyComponent, LOAD_FAILED, loadOnce, whenIdle, type LoadStatus } from "./lib/lazyLoad";
 import { EDIT_TOGETHER, roomEntryPending, roomInAddress, roomTabPending } from "./lib/roomEntry";
 import { AiMount } from "./ai/ui/AiMount";
@@ -277,6 +278,7 @@ function MainApp() {
   // view's effects write them.
   const canvasShown = url.view === "canvas" && displayedSlug !== undefined;
   useLayoutEffect(() => {
+    cancelNavigationWorkOutside(url.view === "canvas" ? getDiagramIdentity(targetSlug) : undefined);
     const pending = paletteHost.get().pendingRun;
     if (pending && (url.view !== "canvas" || pending.documentId !== getDiagramIdentity(targetSlug)))
       paletteHost.cancelRun();

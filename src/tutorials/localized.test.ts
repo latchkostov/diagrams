@@ -1,3 +1,4 @@
+/* eslint-disable local/no-literal-ui-text -- Saved diagram labels in regression fixtures, not application copy. */
 import { readFileSync } from "node:fs";
 import { catalogLocales } from "../../scripts/i18n-plugin";
 import { afterAll, afterEach, expect, it } from "vitest";
@@ -17,7 +18,14 @@ import { allTutorials } from "./catalog";
 import type { Check } from "./types";
 import { builtinActions } from "../editor/builtinActions";
 import { fileActions } from "../interop/fileActions";
+import { bindSandboxNames } from "./sandboxNames";
+import { ratesAndInputs } from "./catalog/ratesAndInputs";
+import { kafkaTopic } from "./catalog/kafkaTopic";
+import { quickAdd } from "./catalog/quickAdd";
 import type { InteropApi } from "../interop/useInterop";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { KeyText } from "./KeyText";
 
 const stopCommands = actionRegistry.register([
   ...builtinActions(),
@@ -68,6 +76,9 @@ function lessonEditor(tutorial: Tutorial) {
       ? tutorial.start()
       : JSON.parse(readFileSync(`src/examples/${tutorial.start.example}.json`, "utf8"));
   const harness = editorHarness(structuredClone(diagram));
+  harness.deps.setMeta = (update) => {
+    harness.deps.meta = typeof update === "function" ? update(harness.deps.meta) : update;
+  };
   return { ...harness.api, commit: harness.commit };
 }
 
@@ -81,6 +92,131 @@ function instructions(step: TutorialStep): Words[] {
     ...(typeof step.settle === "object" ? [step.settle.tip] : []),
   ];
 }
+
+it.each(["[__proto__]", "[constructor]", "[Enter]", "أحداث الطلبات"])(
+  "every saved-name lesson renders names as literal text across language switches: %s",
+  async (name) => {
+    const covered = new Set<string>();
+    for (const tutorial of allTutorials) {
+      const diagram = lessonEditor(tutorial).getDiagram();
+      const subjects = Object.fromEntries(Object.keys(tutorial.subjects).map((id) => [id, `saved-${id}`]));
+      diagram.nodes = [
+        ...diagram.nodes.map((node) => ({ ...node, label: name })),
+        ...Object.values(subjects).map((id) => ({ id, stencil: "generic.service", label: name, x: 0, y: 0 })),
+      ];
+      // Include simulations created later in the lesson, as well as its starting runs.
+      diagram.simulations = ["simulation", "tutorial-flow", "image-burst"].map((id) => ({
+        id,
+        title: name,
+        traffic: [],
+      }));
+      const unbind = bindSandboxNames({ lesson: tutorial.id, read: () => ({ diagram, subjects }) });
+      try {
+        for (const code of ["en", "ar"]) {
+          await language(code);
+          for (const words of tutorial.steps.flatMap(instructions)) {
+            const text = words();
+            if (!text.includes(name)) continue;
+            covered.add(tutorial.id);
+            const html = renderToStaticMarkup(createElement(KeyText, { text }));
+            expect(html, `${code}/${tutorial.id}`).toContain(`\u2068${name}\u2069`);
+            const withoutNames = text.replaceAll(name, "saved-name");
+            const baseline = renderToStaticMarkup(createElement(KeyText, { text: withoutNames }));
+            expect(html.match(/<kbd/g)?.length ?? 0, `${code}/${tutorial.id}`).toBe(
+              baseline.match(/<kbd/g)?.length ?? 0,
+            );
+          }
+        }
+      } finally {
+        unbind();
+      }
+    }
+    expect([...covered].sort()).toEqual(
+      [
+        "author-a-drill",
+        "author-a-simulation",
+        "cache-aside",
+        "command-palette",
+        "dots-and-sides",
+        "kafka-topic",
+        "load-balancer",
+        "queue-workers",
+        "quick-add",
+        "rates-and-inputs",
+        "resource-headroom",
+        "saved-simulations",
+      ].sort(),
+    );
+  },
+);
+
+it.each(["de", "ar"])("switching to %s keeps instructions bound to saved sandbox names", async (code) => {
+  await language("en");
+  const editor = lessonEditor(ratesAndInputs);
+  editor.updateNode("service", { label: "Image processor v2" });
+  editor.updateMeta({
+    simulations: editor.getDiagram().simulations!.map((simulation) => ({ ...simulation, title: "Evening requests" })),
+  });
+  editor.commit();
+  const run = editor.getDiagram().simulations![0];
+  const stop = bindSandboxNames({
+    lesson: ratesAndInputs.id,
+    read: () => ({ diagram: editor.getDiagram(), subjects: resolveSubjects(ratesAndInputs, editor.getDiagram()) }),
+  });
+  try {
+    await language(code);
+    const live = ratesAndInputs.steps.find((step) => step.id === "live")!;
+    expect(live.goal()).toContain(run.title);
+    if (code === "ar") expect(live.goal()).toContain(`\u2068${run.title}\u2069`);
+    const watch = ratesAndInputs.steps.find((step) => step.id === "watch")!;
+    expect(watch.goal()).toContain("Image processor v2");
+    expect(watch.targets.some((target) => target.tip().includes("Image processor v2"))).toBe(true);
+  } finally {
+    stop();
+  }
+
+  await language("en");
+  const consumers = lessonEditor(kafkaTopic);
+  for (const step of kafkaTopic.steps) {
+    if (step.id === "group-billing") break;
+    replay(consumers, kafkaTopic, step);
+  }
+  const subjects = resolveSubjects(kafkaTopic, consumers.getDiagram());
+  consumers.updateNode(subjects.billing!, { label: "Invoice processor" });
+  consumers.commit();
+  const off = bindSandboxNames({ lesson: kafkaTopic.id, read: () => ({ diagram: consumers.getDiagram(), subjects }) });
+  try {
+    await language(code);
+    const group = kafkaTopic.steps.find((step) => step.id === "group-billing")!;
+    expect(group.title()).toContain("Invoice processor");
+    expect(group.goal()).toContain("Invoice processor");
+    if (code === "ar") expect(group.goal()).toContain("\u2068Invoice processor\u2069");
+    expect(group.targets[0].tip()).toContain("Invoice processor");
+  } finally {
+    off();
+  }
+
+  await language("en");
+  const grown = lessonEditor(quickAdd);
+  for (const step of quickAdd.steps) {
+    if (step.id === "grow-db") break;
+    replay(grown, quickAdd, step);
+  }
+  const bindings = resolveSubjects(quickAdd, grown.getDiagram());
+  grown.updateNode(bindings.api!, { label: "Invoice API" });
+  grown.commit();
+  const unbind = bindSandboxNames({
+    lesson: quickAdd.id,
+    read: () => ({ diagram: grown.getDiagram(), subjects: bindings }),
+  });
+  try {
+    await language(code);
+    expect(quickAdd.steps.find((step) => step.id === "grow-db")!.goal()).toContain("Invoice API");
+    expect(quickAdd.steps.find((step) => step.id === "name-api")!.goal()).not.toContain("Invoice API");
+  } finally {
+    unbind();
+  }
+});
 
 it.each(["en", ...catalogLocales()])(
   "localized instructions name the visible simulation and node (%s)",

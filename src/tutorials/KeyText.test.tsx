@@ -4,6 +4,24 @@ import { expect, it } from "vitest";
 import { CoachText, KeyText } from "./KeyText";
 import { pseudoText } from "../i18n/pseudo";
 
+it.each(["__proto__", "constructor", "toString", "hasOwnProperty"])(
+  "uses only own keyboard lookup entries: %s",
+  (name) => {
+    const html = renderToStaticMarkup(<KeyText text={`[${name}]`} />);
+    expect(html).toContain(`${name}</kbd>`);
+    expect(html).not.toContain("<svg");
+  },
+);
+
+it.each(["[__proto__]", "[constructor]", "[Enter]", "أحداث الطلبات"])(
+  "keeps isolated names literal beside real key markup: %s",
+  (name) => {
+    const html = renderToStaticMarkup(<KeyText text={`Find \u2068${name}\u2069, then press [Enter].`} />);
+    expect(html).toContain(`\u2068${name}\u2069`);
+    expect(html.match(/<kbd/g)).toHaveLength(1);
+  },
+);
+
 it.each(["Drag Service 3 into the boundary.", pseudoText("Drag Service 3 into the boundary.")])(
   "keeps a bracketed instruction as wrapping prose: %s",
   (words) => {

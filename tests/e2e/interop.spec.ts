@@ -1,5 +1,6 @@
 import { openDiagramProperties } from "./fixtures";
 import { chunk, holdChunk } from "./chunk";
+import { filePayloadText } from "./html-viewer";
 import { currentDiagram } from "./fixtures";
 import { openExample } from "./fixtures";
 import { readFileSync, statSync } from "node:fs";
@@ -660,30 +661,64 @@ test.describe("interop review regressions", () => {
 });
 
 for (const stage of ["createWritable", "write"] as const)
-  test(`pending bound device Save survives switching diagrams during ${stage}`, async ({ page }) => {
-    await fakeFileSystem(page);
-    await gotoCanvas(page, publicExamples[0].slug);
-    await importNative(page);
-    await saveFile(page);
-    await page.evaluate((stage) => {
-      window.__fs.holdWrite = stage;
-    }, stage);
-    await page.keyboard.press("ControlOrMeta+s");
-    await expect.poll(() => page.evaluate(() => !!window.__fs.release)).toBe(true);
-    await importNative(page, "Replacement B");
-    await page.evaluate(() => {
-      window.__fs.holdWrite = undefined;
-      window.__fs.release?.();
+  for (const navigation of ["import", "picker"] as const)
+    test(`pending bound device Save survives switching diagrams during ${stage} (${navigation})`, async ({ page }) => {
+      await fakeFileSystem(page);
+      await gotoCanvas(page, publicExamples[0].slug);
+      await importNative(page);
+      await saveFile(page);
+      await page.evaluate((stage) => {
+        window.__fs.holdWrite = stage;
+      }, stage);
+      await page.keyboard.press("ControlOrMeta+s");
+      await expect.poll(() => page.evaluate(() => !!window.__fs.release)).toBe(true);
+      if (navigation === "import") await importNative(page, "Replacement B");
+      else {
+        await openExample(page, "retry-storm");
+        await expect(page.getByTestId("node-shop")).toBeVisible();
+      }
+      await page.evaluate(() => {
+        window.__fs.holdWrite = undefined;
+        window.__fs.release?.();
+      });
+      await expect.poll(() => page.evaluate(() => window.__fs.writes.length)).toBe(2);
+      expect(await page.evaluate(() => window.__fs.writes[1])).toEqual({
+        name: "saved-1.json",
+        text: await page.evaluate(() => window.__fs.writes[0].text),
+      });
+      expect(await page.evaluate(() => JSON.parse(window.__fs.writes[1].text))).toMatchObject(NATIVE);
+      await expect(page.getByTestId("diagram-title")).toHaveText(
+        navigation === "import" ? "Replacement B" : "A retry storm",
+      );
+      await saveFile(page);
+      expect(await page.evaluate(() => window.__fs.pickerCalls)).toBe(2);
     });
-    await expect.poll(() => page.evaluate(() => window.__fs.writes.length)).toBe(2);
-    expect(await page.evaluate(() => window.__fs.writes[1])).toEqual({
-      name: "saved-1.json",
-      text: await page.evaluate(() => window.__fs.writes[0].text),
-    });
-    await expect(page.getByTestId("diagram-title")).toHaveText("Replacement B");
-    await saveFile(page);
-    expect(await page.evaluate(() => window.__fs.pickerCalls)).toBe(2);
-  });
+
+test("pending HTML export survives switching diagrams and keeps the initiating document", async ({ page }, info) => {
+  await gotoCanvas(page, publicExamples[0].slug);
+  await importNative(page);
+  const held = await holdChunk(page, /\/export\/interactive-viewer(?:-[a-f0-9]+)?\.html/);
+  try {
+    await moreFormats(page, "export-html");
+    await expect(page.getByTestId("html-export-dialog")).toBeVisible();
+    await page.getByTestId("html-export-download").click();
+    await expect.poll(held.requested).toBe(true);
+    await expect(page.getByTestId("html-export-dialog")).toHaveCount(0);
+    await openExample(page, "retry-storm");
+    await expect(page.getByTestId("node-shop")).toBeVisible();
+    const downloaded = page.waitForEvent("download");
+    held.release();
+    const file = await downloaded;
+    expect(file.suggestedFilename()).toBe(`${NATIVE.title}.html`);
+    const path = info.outputPath(file.suggestedFilename());
+    await file.saveAs(path);
+    const payload = JSON.parse(filePayloadText(readFileSync(path, "utf8")));
+    expect(payload.diagram).toMatchObject(NATIVE);
+    await expect(page.getByTestId("node-shop")).toBeVisible();
+  } finally {
+    held.release();
+  }
+});
 
 test("image export wraps an unbroken title and URL within the measured one-node bounds @dev", async ({ page }) => {
   test.slow();

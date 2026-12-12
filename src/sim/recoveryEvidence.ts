@@ -76,3 +76,13 @@ export function recoveryFault(snapshot: RealSimSnapshot, path: NonNullable<Retur
     )
   );
 }
+
+/** Use playback's call gate and replay demand, including filters/routing, rather than another routing model. */
+export function recoveryCalls(d: DiagramFile, path: NonNullable<ReturnType<typeof recoveryPath>>) {
+  const roles = new Map(d.nodes.map((node) => [node.id, stencilRole(node.stencil)]));
+  const candidates = compileTopology(d).edges.filter(
+    (edge) => path.nodes.has(edge.from) && activeCall(roles.get(edge.from) ?? "sink", edge),
+  );
+  return (snapshot: RealSimSnapshot) =>
+    candidates.filter((edge) => (snapshot.edges[edge.id]?.calls?.requests ?? 0) > 0);
+}

@@ -1,3 +1,4 @@
+import { sandboxText } from "../sandboxNames";
 import { msg, t } from "../../i18n";
 import { experimentDefinition, experimentPractice } from "../../lab/simulationPractice";
 import type { SimulationMatch, Tutorial } from "../types";
@@ -21,7 +22,7 @@ export const authorASimulation: Tutorial = {
       title: msg("tutorials.authorASimulation.burstTitle"),
       goal: () =>
         t("tutorials.authorASimulation.burstGoal", {
-          client: t("tutorials.authorASimulation.client"),
+          client: sandboxText(authorASimulation, "node", "client", t("tutorials.authorASimulation.client")),
           run: t("tutorials.authorASimulation.runName"),
         }),
       done: msg("tutorials.authorASimulation.burstDone"),
@@ -94,7 +95,10 @@ export const authorASimulation: Tutorial = {
     {
       id: "pause",
       title: msg("tutorials.authorASimulation.pauseTitle"),
-      goal: () => t("tutorials.authorASimulation.pauseGoal", { run: t("tutorials.authorASimulation.runName") }),
+      goal: () =>
+        t("tutorials.authorASimulation.pauseGoal", {
+          run: sandboxText(authorASimulation, "simulation", "simulation", t("tutorials.authorASimulation.runName")),
+        }),
       done: msg("tutorials.authorASimulation.pauseDone"),
       check: {
         kind: "all",

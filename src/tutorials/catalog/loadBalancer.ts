@@ -1,3 +1,4 @@
+import { sandboxText } from "../sandboxNames";
 import { livePropertiesGoal } from "./liveProperties";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
@@ -79,7 +80,9 @@ export const loadBalancer: Tutorial = {
       id: "fault",
       title: msg("tutorials.loadBalancer.faultTitle"),
       goal: livePropertiesGoal(() =>
-        t("tutorials.loadBalancer.faultGoalVerified", { service: t("tutorials.loadBalancer.serviceName") }),
+        t("tutorials.loadBalancer.faultGoalVerified", {
+          service: sandboxText(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
+        }),
       ),
       done: msg("tutorials.loadBalancer.faultDone"),
       check: {
@@ -94,20 +97,26 @@ export const loadBalancer: Tutorial = {
         {
           testId: "dock-edit-properties",
           tip: livePropertiesGoal(() =>
-            t("tutorials.loadBalancer.faultGoalVerified", { service: t("tutorials.loadBalancer.serviceName") }),
+            t("tutorials.loadBalancer.faultGoalVerified", {
+              service: sandboxText(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
+            }),
           ),
           selected: "service",
         },
         {
           testId: "inspector-field-replicas",
           tip: () =>
-            t("tutorials.loadBalancer.faultGoalVerified", { service: t("tutorials.loadBalancer.serviceName") }),
+            t("tutorials.loadBalancer.faultGoalVerified", {
+              service: sandboxText(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
+            }),
           selected: "service",
         },
         {
           testId: "node-{service}",
           tip: () =>
-            t("tutorials.loadBalancer.faultGoalVerified", { service: t("tutorials.loadBalancer.serviceName") }),
+            t("tutorials.loadBalancer.faultGoalVerified", {
+              service: sandboxText(loadBalancer, "node", "service", t("tutorials.loadBalancer.serviceName")),
+            }),
         },
       ],
       demo: [{ kind: "prop", subject: "service", props: { replicas: 2 } }],

@@ -8,6 +8,18 @@ export function niceMaximum(value: number): number {
   const magnitude = 10 ** Math.floor(Math.log10(value));
   return ([1, 2, 2.5, 5, 10].find((n) => n * magnitude >= value) ?? 10) * magnitude;
 }
+
+/** Keep the one-second short-run grid; long runs spend work on visible pixels, not elapsed seconds. */
+export function runGrid(end: number, width: number) {
+  const seconds = Math.max(0, end / 1000);
+  const count = Math.max(1, Math.min(300, Math.floor(width / 8)));
+  const step = Math.max(1, Math.ceil(seconds / count));
+  const labelStep = Math.max(5, Math.ceil(seconds / 25) * 5);
+  return {
+    ticks: Array.from({ length: Math.floor(seconds / step) + 1 }, (_, i) => i * step * 1000),
+    labels: Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, i) => i * labelStep * 1000),
+  };
+}
 export interface FlagGroup {
   kind: "note" | "fault";
   x: number;

@@ -381,11 +381,11 @@ export class RoomLifecycle {
   }
 
   private async open(o: OpenRequest): Promise<OpenRoom | undefined> {
-    this.observationSource = currentObservationSource();
-    const work = beginObservedWork(this.observationSource);
+    const work = beginObservedWork(currentObservationSource(), { cancelOnNavigation: true });
+    this.observationSource = undefined;
     const attempt = this.attempt + 1;
     const cancel = () => {
-      if (this.attempt === attempt) void this.leave();
+      if (this.attempt === attempt && !this.active?.ready) void this.leave();
     };
     work.signal.addEventListener("abort", cancel, { once: true });
     const finish = () => {
@@ -528,7 +528,17 @@ export class RoomLifecycle {
         if (this.active === a && !a.leaving) this.record(a);
       }),
       session,
-      editor: new CollaborativeEditorRoom(session, () => privacyOf()),
+      editor: new CollaborativeEditorRoom(
+        session,
+        () => privacyOf(),
+        (source) => {
+          if (this.active !== a || a.leaving) return;
+          const previous = this.observationSource;
+          this.observationSource = source;
+          if (a.ready && (previous?.identity !== source.identity || previous.documentId !== source.documentId))
+            observationPorts.collaboration.publish({ ...source, status: "joined", role: a.role });
+        },
+      ),
       slug: o.slug,
       alias: session.me.alias,
       mount: ++this.mounts,

@@ -173,6 +173,19 @@ function sandbox(
   };
 }
 
+it("the connected runner resolves instruction names from its current editor after a rename", () => {
+  const initial = commandPalette.start as () => DiagramFile;
+  const s = sandbox(commandPalette, {
+    ...initial(),
+    nodes: [...initial().nodes, { id: "made-topic", stencil: "kafka.topic", label: "Renamed events", x: 600, y: 0 }],
+  });
+  expect(commandPalette.steps[1].goal()).toContain("Renamed events");
+  s.editor.updateNode("made-topic", { label: "Invoice events" });
+  expect(commandPalette.steps[1].goal()).toContain("Invoice events");
+  s.disconnect();
+  expect(commandPalette.steps[1].goal()).not.toContain("Invoice events");
+});
+
 it("an AI dock transition completes its step without a canvas edit", () => {
   workbenchDock.close();
   const tutorial: Tutorial = {

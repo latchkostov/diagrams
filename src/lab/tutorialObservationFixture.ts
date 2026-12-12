@@ -2,6 +2,8 @@ import { msg } from "../i18n";
 import { observationPorts, unsettledObservedWork, type ProductObservations } from "../lib/observations";
 import { currentObservationSource } from "../palette/observationSource";
 import type { Check, Tutorial } from "../tutorials/types";
+import { createTutorialRunner } from "../tutorials/runner";
+import { paletteHost } from "../palette/host";
 
 const checks = {
   dock: { kind: "dock", tab: "checks" },
@@ -49,6 +51,8 @@ export const tutorialObservationFixtures: readonly Tutorial[] = Object.entries(c
 
 /** A bounded read-only probe survives normal Open leaving the sandbox. Fake publications are Lab/E2E only. */
 if (import.meta.env.DEV || import.meta.env.VITE_E2E === "1") {
+  let roomRunner: ReturnType<typeof createTutorialRunner> | undefined;
+  let stopRoomRunner: (() => void) | undefined;
   let latest: Partial<ProductObservations> = {};
   const watch = <K extends keyof ProductObservations>(port: K) =>
     observationPorts[port].subscribe((event) => {
@@ -56,6 +60,27 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === "1") {
     });
   for (const port of Object.keys(observationPorts) as (keyof ProductObservations)[]) watch(port);
   window.__observationLab = {
+    roomLesson() {
+      stopRoomRunner?.();
+      const base = tutorialObservationFixtures.find((lesson) => lesson.id.endsWith("-collaboration"))!;
+      const lesson: Tutorial = {
+        ...base,
+        id: "lab-room-membership",
+        steps: [
+          base.steps[0],
+          {
+            ...base.steps[0],
+            id: "leave",
+            check: { kind: "collaboration", status: "left" },
+          },
+        ],
+      };
+      roomRunner = createTutorialRunner(lesson, { close() {}, initial: paletteHost.get().canvas?.editor.getDiagram() });
+      stopRoomRunner = roomRunner.connect();
+      roomRunner.send({ type: "start" });
+    },
+    roomState: () => roomRunner?.getSnapshot().state,
+    exitRoomLesson: () => roomRunner?.send({ type: "exit" }),
     pending: unsettledObservedWork,
     ready: () => currentObservationSource() !== undefined,
     latest: () => latest,
@@ -74,6 +99,9 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === "1") {
 declare global {
   interface Window {
     __observationLab?: {
+      roomLesson(): void;
+      exitRoomLesson(): void;
+      roomState(): ReturnType<ReturnType<typeof createTutorialRunner>["getSnapshot"]>["state"] | undefined;
       pending(): number;
       ready(): boolean;
       latest(): Partial<ProductObservations>;

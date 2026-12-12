@@ -8,7 +8,7 @@ import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext
 import { simulationEdges } from "../sim/topology";
 import { estimateTotalMs } from "../sim/simulation";
 import { realSnapshot } from "../sim/units";
-import { recoveryPath, recoveryFault } from "../sim/recoveryEvidence";
+import { recoveryPath, recoveryFault, recoveryCalls } from "../sim/recoveryEvidence";
 import { RECOMMENDED_RETRY, recommendedQueue } from "../sim/resiliencePresets";
 import { THREAD_FIX_LIMITS, THREAD_FIX_WORK, threadFixWork } from "./threadFixPlan";
 import type { TroubleAction } from "./observedTrouble";
@@ -58,6 +58,7 @@ export interface RecoveryPoint {
   backlog: number;
   amplification: number;
   storm?: boolean;
+  siblingsHealthy?: boolean;
 }
 export interface RecoveryEvidence {
   clear: number;
@@ -79,7 +80,8 @@ export function recovers(before: RecoveryEvidence, after: RecoveryEvidence): boo
         p.time <= before.clear + 10000 &&
         p.goodput >= 0.9 * before.preGoodput &&
         p.backlog <= before.preBacklog + before.threads &&
-        p.amplification <= 1.5,
+        p.amplification <= 1.5 &&
+        p.siblingsHealthy !== false,
     )
   );
 }
@@ -111,6 +113,15 @@ export function confirmedResilienceFix({
   if (!caller) return;
   const path = recoveryPath(d, connection);
   if (!path) return;
+  const demandedCalls = recoveryCalls(effective, path);
+  const siblings = new Set(
+    effective.edges
+      .filter((e) => {
+        const retry = (e.props?.caller as EdgeSimProps["caller"])?.retry;
+        return e.id !== edge && retry && retry.maxAttempts > 1;
+      })
+      .map((e) => e.id),
+  );
   const sim = { ...base, durationMs: horizon };
   if (startWork(d, sim) > THREAD_FIX_LIMITS.startWork) return;
   const messages = budget?.messages ?? { remaining: THREAD_FIX_LIMITS.messages };
@@ -160,6 +171,21 @@ export function confirmedResilienceFix({
         goodput,
         backlog,
         amplification: calls?.windowRequests ? calls.windowAttempts! / calls.windowRequests : 1,
+        siblingsHealthy: demandedCalls(snapshot)
+          .filter((sibling) => siblings.has(sibling.id))
+          .every((sibling) => {
+            const calls = snapshot.edges[sibling.id]?.calls;
+            const node = snapshot.nodes[sibling.to];
+            if (node && node.status !== "up") return false;
+            if (!calls?.windowRequests) return true;
+            const recent = currentHealth(calls);
+            return (
+              (calls.windowAttempts ?? 0) / calls.windowRequests <= 1.5 &&
+              recent.succeeded > 0 &&
+              recent.succeeded >= 0.9 * (recent.succeeded + recent.failed + recent.timedOut) &&
+              !currentHealth(node).growing
+            );
+          }),
         storm:
           !!calls &&
           (calls.windowRequests ?? 0) > 0 &&

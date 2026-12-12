@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   beginObservedWork,
   cancelObservedWork,
+  cancelNavigationWorkOutside,
   createObservationPort,
   observationPorts,
   unsettledObservedWork,
@@ -125,4 +126,29 @@ it("reports operation settlement only after finish, even when cancellation is al
   work.finish();
   work.finish();
   expect(unsettledObservedWork()).toBe(before);
+});
+
+it.each(["another-document", undefined])("navigation to %s cancels only opted-in admission", (destination) => {
+  const ordinary = beginObservedWork(source);
+  const admission = beginObservedWork(source, { cancelOnNavigation: true });
+  const other = beginObservedWork({ documentId: "another-document", identity: {} }, { cancelOnNavigation: true });
+  const finished = beginObservedWork(source, { cancelOnNavigation: true });
+  finished.finish();
+  try {
+    cancelNavigationWorkOutside(source.documentId);
+    expect(admission.signal.aborted).toBe(false);
+    // The other document's admission was cancelled, without touching ordinary work.
+    expect(other.signal.aborted).toBe(true);
+    cancelNavigationWorkOutside(destination);
+    expect(admission.signal.aborted).toBe(true);
+    expect(ordinary.signal.aborted).toBe(false);
+    expect(finished.signal.aborted).toBe(false);
+    // Navigation must leave ordinary work registered for explicit sandbox cancellation.
+    cancelObservedWork(source);
+    expect(ordinary.signal.aborted).toBe(true);
+  } finally {
+    ordinary.finish();
+    admission.finish();
+    other.finish();
+  }
 });

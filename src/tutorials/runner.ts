@@ -1,4 +1,5 @@
 import { AI_TOOLS } from "../lib/deployment";
+import { bindSandboxNames } from "./sandboxNames";
 import { canUseAiTools, canCollaborate } from "../lib/localOnly";
 import { authoredSimulation } from "./simulations";
 import { createMachine } from "../lib/machine";
@@ -1144,6 +1145,13 @@ export function createTutorialRunner(
    * and the canvas's editor mode (its transitions). A check is evaluated when one of them changes.
    */
   function connect() {
+    const offNames = bindSandboxNames({
+      lesson: tutorial.id,
+      read: () => ({
+        diagram: document ?? initial ?? { format: "diagrams/v1", title: "", nodes: [], edges: [] },
+        subjects,
+      }),
+    });
     let startRequested = false;
     let session: unknown;
     let offSession: (() => void) | undefined;
@@ -1252,6 +1260,7 @@ export function createTutorialRunner(
     ];
     sync();
     return () => {
+      offNames();
       offHost();
       offCanvas();
       offActions();

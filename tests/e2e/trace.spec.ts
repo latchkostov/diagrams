@@ -302,7 +302,7 @@ test.describe("message trace", () => {
     expectNoErrors(consoleErrors);
   });
 
-  test("the sequence dialog draws participants and arrows; copy as Mermaid; download SVG and PNG", async ({
+  test("the sequence dialog draws participants and arrows and copies Mermaid", async ({
     page,
     context,
     consoleErrors,
@@ -341,26 +341,39 @@ test.describe("message trace", () => {
     expect(mermaid).toMatch(/shopper->>gateway: OrderRequest/);
     expect(mermaid).toMatch(/orders-\)order_events: OrderPlaced/);
 
-    const [svg] = await Promise.all([page.waitForEvent("download"), page.getByTestId("sequence-download-svg").click()]);
-    expect(svg.suggestedFilename()).toMatch(/sequence\.svg$/);
-    const text = readFileSync(await svg.path(), "utf8");
-    expect(text.startsWith("<svg")).toBe(true);
-    expect(text).toContain('data-testid="seq-participant-payments"');
-
-    const [png] = await Promise.all([page.waitForEvent("download"), page.getByTestId("sequence-download-png").click()]);
-    expect(png.suggestedFilename()).toMatch(/sequence\.png$/);
-    expect(
-      readFileSync(await png.path())
-        .subarray(1, 4)
-        .toString(),
-    ).toBe("PNG");
-
     // Esc closes the dialog first, then the trace.
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(card(page)).toBeVisible();
     expectNoErrors(consoleErrors);
   });
+
+  for (const format of ["svg", "png"] as const) {
+    test(`the sequence dialog downloads ${format.toUpperCase()}`, async ({ page, consoleErrors }) => {
+      // Keep each export independent of the drawing and clipboard assertions under shared-runner load.
+      await traceKafkaOrder(page, true);
+      await page.clock.resume();
+      await page.getByTestId("trace-sequence").click();
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByTestId(`sequence-download-${format}`).click(),
+      ]);
+      if (format === "svg") {
+        expect(download.suggestedFilename()).toMatch(/sequence\.svg$/);
+        const text = readFileSync(await download.path(), "utf8");
+        expect(text.startsWith("<svg")).toBe(true);
+        expect(text).toContain('data-testid="seq-participant-payments"');
+      } else {
+        expect(download.suggestedFilename()).toMatch(/sequence\.png$/);
+        expect(
+          readFileSync(await download.path())
+            .subarray(1, 4)
+            .toString(),
+        ).toBe("PNG");
+      }
+      expectNoErrors(consoleErrors);
+    });
+  }
 
   test("the live bar's ⋯ and the command palette start a trace", async ({ page, consoleErrors }) => {
     await gotoLive(page, `./?view=canvas&example=${KAFKA}&live=1&speed=2`);
