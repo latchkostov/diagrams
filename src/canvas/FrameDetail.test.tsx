@@ -578,8 +578,8 @@ it("re-places only call pills when traffic adds, removes or relabels one", async
   }
 });
 
-/** Count the whole settled pass, including the frame and spatial helpers it delegates to. */
-function frameProbe(read = () => {}) {
+/** By default count the whole settled pass, including the frame and spatial helpers it delegates to. */
+function frameProbe(read = () => {}, sources?: readonly string[]) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.camera.subscribe.mockImplementation((run: () => void) => {
     fixture.listeners.add(run);
@@ -606,7 +606,7 @@ function frameProbe(read = () => {}) {
       for (let i = 0; i < 3; i++) {
         const pending = [...frames.values()];
         frames.clear();
-        for (const run of pending) operations += ops(() => run(0));
+        for (const run of pending) operations += ops(() => run(0), Infinity, sources);
         await Promise.resolve();
       }
     });
@@ -678,14 +678,15 @@ function frameHost(nodes: FlowNode[], width: number, captions = "") {
   return host;
 }
 
-it("bounds Focus work as off-pane one-hop pin candidates grow beyond the available slots", async () => {
-  const flush = frameProbe();
+// Stacking visible pins can hide a scan per candidate in the frame code itself. Check both costs.
+it.each(["full", "local"])("bounds Focus work as off-pane pin candidates grow (%s)", async (scope) => {
+  const flush = frameProbe(undefined, scope === "local" ? ["src/canvas/FrameDetail.tsx"] : undefined);
   fixture.camera.state.view = "focus";
   const stack = vi.spyOn(frameEdges, "stackPins");
   const routes = vi.spyOn(edgeRoutes, "selectRoutes");
   const work: number[] = [],
     reads: number[] = [];
-  for (const n of [64, 512]) {
+  for (const n of scope === "local" ? [128, 1024] : [64, 512]) {
     stack.mockClear();
     const nodes: FlowNode[] = Array.from({ length: n + 1 }, (_, i) => {
       const position = { x: i ? 1600 : 200, y: 300 + i * 100 };
