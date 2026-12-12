@@ -900,7 +900,13 @@ export function createInteractionController<P = unknown>(
       if (kind !== "selection-key") cancelSelectionQueue();
       if (kind === "press" && mode.value === "released" && mode.target)
         toMode({ type: "naming.cancelled", target: mode.target });
-      if (kind === "press") abandonRename("press");
+      if (kind === "press") {
+        abandonRename("press");
+        // A pointer press takes precedence over an earlier keyboard step still waiting for its frame.
+        const move = focus.pending;
+        if (move?.revealed && (move.target.kind === "node" || move.target.kind === "edge"))
+          decide({ type: "focus.done" });
+      }
       if (focus.pending?.retry) decide({ type: "input" });
     },
     /** Focus arrived on `el` (focusin): leaving the canvas can end a rename, frame retry or Inspector request. */

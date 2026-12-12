@@ -97,6 +97,7 @@ export function focusSelectionViewport(
   s: State,
   routing: RouteOptions,
   ids?: ReadonlySet<string>,
+  framing: "focus" | "selection" = "focus",
 ): Viewport | null {
   const selected = ids?.size
     ? new Set(ids)
@@ -139,14 +140,15 @@ export function focusSelectionViewport(
     right: root.clientWidth - frame.x - frame.width + (rtl ? 32 : 56),
     bottom: root.clientHeight - frame.y - frame.height + (live ? 32 : 72) + FRAME_CARD_SPACE.top,
   };
-  const fit = fitAvoiding(rects, { width: root.clientWidth, height: root.clientHeight }, overlayRects(root), {
-    margin: 0,
-    insets,
-    minZoom: s.minZoom,
-    maxZoom: 1.25,
-  });
+  const pane = { width: root.clientWidth, height: root.clientHeight };
+  const overlays = overlayRects(root);
+  const options = { margin: 0, insets, minZoom: s.minZoom, maxZoom: 1.25 };
+  const fit = fitAvoiding(rects, pane, overlays, options);
   if (!fit || fit.zoom >= 0.9) return fit;
-  const subject = union(nodeRects(s, selected));
+  const subjects = nodeRects(s, selected);
+  // Shift+2 needs every selected card in view. Drop distant neighbours before going below the Focus floor.
+  if (framing === "selection") return fitAvoiding(subjects, pane, overlays, { ...options, maxZoom: 0.9 });
+  const subject = union(subjects);
   if (!subject) return fit;
   return {
     zoom: 0.9,

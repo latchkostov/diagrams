@@ -1,4 +1,6 @@
 import {
+  edgePoint,
+  waitForCameraIdle,
   waitForHistoryIdle,
   waitForInteractionIdle,
   animationFrames,
@@ -73,8 +75,13 @@ async function boxAround(page: Page, testId: string, shift = false) {
   // A selection pan keeps its target visible, but can leave this unrelated node at the pane's edge.
   // Fit before measuring so the box's starting corner is on canvas too.
   await fitDiagram(page);
+  await waitForCameraIdle(page);
   const n = await box(page, testId);
-  await drawBox(page, { x: n.x - 14, y: n.y - 14 }, { x: n.x + n.width + 6, y: n.y + n.height + 14 }, shift);
+  const start = { x: n.x - 14, y: n.y - 14 };
+  expect(
+    await page.getByTestId("canvas-pane").evaluate((pane, { x, y }) => document.elementFromPoint(x, y) === pane, start),
+  ).toBe(true);
+  await drawBox(page, start, { x: n.x + n.width + 6, y: n.y + n.height + 14 }, shift);
 }
 
 test("double-click quick-add opens the new node's name: typing names it, never reaching the canvas's keys", async ({
@@ -289,7 +296,17 @@ test.describe("Shift+box adds to the selection", () => {
         if (sheetWidth !== null)
           await page.addInitScript((w) => localStorage.setItem("diagrams.inspector.width.v1", String(w)), sheetWidth);
         await gotoCanvas(page, KAFKA);
-        await page.getByTestId("edge-label-order-events-to-payments").click();
+        await waitForCameraIdle(page);
+        await settledCanvas(page);
+        // At 1280 px the fitted diagram uses compact connections without label elements.
+        if (width === 1280) {
+          const point = await edgePoint(page, "order-events-to-payments");
+          await page.mouse.click(point.x, point.y);
+        } else {
+          await page.getByTestId("edge-label-order-events-to-payments").click();
+        }
+        if (sheetWidth !== null)
+          await expect(page.getByTestId("inspector-resize")).toHaveAttribute("aria-valuenow", String(sheetWidth));
         await expect.poll(() => selectedIds(page)).toEqual(["edge-order-events-to-payments"]);
         await boxAround(page, "node-shopper", true);
         await expect.poll(() => selectedIds(page)).toEqual(["edge-order-events-to-payments", "node-shopper"]);

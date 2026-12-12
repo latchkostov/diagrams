@@ -24,14 +24,10 @@ export function useRevealSelection(controller: CameraController) {
       cancelled?: () => void,
       target?: Extract<RevealScope, { kind: "selection" }>["target"],
     ) =>
-      void controller.whenSelectionMeasured(() => {
+      void controller.whenSelectionMeasured((reveal) => {
         // The editor opens at once (keys typed next belong to it); the view follows meanwhile.
         then?.();
-        controller.dispatch({
-          type: "reveal.requested",
-          cause,
-          scope: { kind: "selection", withEdges: false, roomBelow, ...(target ? { target } : {}) },
-        });
+        reveal(cause, { kind: "selection", withEdges: false, roomBelow, ...(target ? { target } : {}) });
       }, cancelled),
     [controller],
   );
