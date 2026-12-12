@@ -98,7 +98,7 @@ test("Inspector independently discloses routes, cache policy, match and row acti
   await expect(page.getByTestId("cache-rule-products-match-path")).not.toBeVisible();
   await expect(page.getByTestId("cache-rule-products-ttl-60000")).toBeVisible();
   await expect(page.getByTestId("cache-rule-products-expected")).toHaveText(
-    "Expected hits aren't available for this large diagram. Run Live to measure this rule.",
+    "Expected: \u206866%\u2069 answered here (hit ratio) at \u2068192 requests/s\u2069 · \u206866/s\u2069 reach \u2068API gateway, Event collector\u2069",
   );
   await page.getByTestId("cache-rule-products-edit-match-toggle").focus();
   await page.keyboard.press("Enter");
