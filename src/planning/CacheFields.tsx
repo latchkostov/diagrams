@@ -10,6 +10,7 @@ import { matchText } from "../model/routingAppearance";
 import { MatchEditor } from "./RoutingFields";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { configuredPlanning } from "./cache";
+import { useSelectedCache } from "./selectedCache";
 import { planningHost } from "./host";
 import { popularityTable } from "../sim/cache/popularity";
 import { t, useLocale } from "../i18n";
@@ -317,11 +318,14 @@ export function CacheFields({
   );
   const table = policy?.table ?? (props.cache as CacheTable);
   const configured = doc && configuredPlanning(doc, state);
-  const demand = configured?.analysis.cacheDemand?.[nodeId];
-  const origin = doc?.edges
-    .filter((e) => e.from === nodeId && e.kind === "sync")
-    .map((e) => doc.nodes.find((n) => n.id === e.to)?.label ?? e.to)
-    .join(", ");
+  const selected = useSelectedCache(!configured && open !== null, readDiagram, version, nodeId, state);
+  const demand = configured?.analysis.cacheDemand?.[nodeId] ?? selected?.demand;
+  const origin =
+    selected?.origin ??
+    doc?.edges
+      .filter((e) => e.from === nodeId && e.kind === "sync")
+      .map((e) => doc.nodes.find((n) => n.id === e.to)?.label ?? e.to)
+      .join(", ");
   useLayoutEffect(() => {
     if (focus.current) {
       (rows.current.get(focus.current) ?? add.current)?.focus();
@@ -468,7 +472,7 @@ export function CacheFields({
                   set={(policy, field) => update(rule, { policy }, field)}
                 />
                 <p data-testid={`cache-rule-${rule.id}-expected`} className="insp-note" dir="auto">
-                  {!configured
+                  {!configured && !selected
                     ? t("cache.analysisLimit")
                     : demand?.[rule.id]?.rate
                       ? rule.policy.noStore

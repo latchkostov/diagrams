@@ -450,7 +450,7 @@ export const cacheRuntime: CacheRuntime = {
     const bucket = windowBucket(cache, now ?? lookup.at);
     cache.window!.buckets[bucket + 3] += size;
     if (lookup.rule) lookup.rule.counts.fetches += size;
-    if (lookup.revalidate) {
+    if (lookup.revalidate && lookup.outcome === "stale") {
       cache.counts.revalidations = (cache.counts.revalidations ?? 0) + size;
       if (lookup.rule) lookup.rule.counts.revalidations = (lookup.rule.counts.revalidations ?? 0) + size;
     }
@@ -572,7 +572,7 @@ export const cacheRuntime: CacheRuntime = {
       hits: totals[1],
       misses: totals[2],
       fetches: totals[3],
-      seconds: Math.min(10, Math.max(0.01, now / 1000)),
+      seconds: Math.max(0.01, now / 1000 - Math.max(0, second - 9)),
     };
   },
   details(cache, now, sinceFault) {

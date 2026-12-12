@@ -354,14 +354,14 @@
             "notCached": 0,
             "fetches": 3856,
             "fills": 4,
-            "revalidations": 956,
+            "revalidations": 106,
             "staleHits": 300,
             "hitRatio": 0.913594470046083,
             "originOffload": 0.9111520737327189,
             "rules": {
               "doorbuster": { "requests": 39050, "hits": 38100, "misses": 950, "notCached": 0, "fetches": 951, "fills": 4, "staleHits": 300, "revalidations": 1 },
-              "products": { "requests": 3450, "hits": 1250, "misses": 2200, "notCached": 0, "fetches": 2275, "fills": 0, "revalidations": 825 },
-              "search": { "requests": 900, "hits": 300, "misses": 600, "notCached": 0, "fetches": 630, "fills": 0, "revalidations": 130 },
+              "products": { "requests": 3450, "hits": 1250, "misses": 2200, "notCached": 0, "fetches": 2275, "fills": 0, "revalidations": 75 },
+              "search": { "requests": 900, "hits": 300, "misses": 600, "notCached": 0, "fetches": 630, "fills": 0, "revalidations": 30 },
               "orders": { "requests": 0, "hits": 0, "misses": 0, "notCached": 0, "fetches": 0, "fills": 0 }
             }
           },
@@ -463,14 +463,14 @@
           "notCached": 0,
           "fetches": 4276,
           "fills": 5,
-          "revalidations": 1376,
+          "revalidations": 176,
           "staleHits": 600,
           "hitRatio": 0.9190523198420533,
           "originOffload": 0.9155774925962488,
           "rules": {
             "doorbuster": { "requests": 45550, "hits": 44600, "misses": 950, "notCached": 0, "fetches": 952, "fills": 5, "staleHits": 600, "revalidations": 2 },
-            "products": { "requests": 4050, "hits": 1550, "misses": 2500, "notCached": 0, "fetches": 2625, "fills": 0, "revalidations": 1175 },
-            "search": { "requests": 1050, "hits": 400, "misses": 650, "notCached": 0, "fetches": 699, "fills": 0, "revalidations": 199 },
+            "products": { "requests": 4050, "hits": 1550, "misses": 2500, "notCached": 0, "fetches": 2625, "fills": 0, "revalidations": 125 },
+            "search": { "requests": 1050, "hits": 400, "misses": 650, "notCached": 0, "fetches": 699, "fills": 0, "revalidations": 49 },
             "orders": { "requests": 0, "hits": 0, "misses": 0, "notCached": 0, "fetches": 0, "fills": 0 }
           }
         },

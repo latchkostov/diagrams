@@ -62,12 +62,12 @@
             "fetches": 279,
             "fills": 6,
             "staleHits": 162,
-            "revalidations": 41,
+            "revalidations": 31,
             "hitRatio": 0.9378757515030061,
             "originOffload": 0.9301102204408818,
             "rules": {
               "launch": { "requests": 3194, "hits": 3194, "misses": 0, "notCached": 0, "fetches": 2, "fills": 2, "staleHits": 140, "revalidations": 2 },
-              "products": { "requests": 798, "hits": 550, "misses": 248, "notCached": 0, "fetches": 277, "fills": 4, "staleHits": 22, "revalidations": 39 }
+              "products": { "requests": 798, "hits": 550, "misses": 248, "notCached": 0, "fetches": 277, "fills": 4, "staleHits": 22, "revalidations": 29 }
             }
           },
           "replicas": [1, 1, 0]
@@ -95,13 +95,13 @@
             "fetches": 801,
             "fills": 41,
             "staleHits": 259,
-            "revalidations": 88,
+            "revalidations": 62,
             "coalesced": 66,
             "hitRatio": 0.8992742742742743,
             "originOffload": 0.8997747747747747,
             "rules": {
               "launch": { "requests": 6394, "hits": 6327, "misses": 1, "notCached": 0, "fetches": 4, "fills": 4, "staleHits": 207, "revalidations": 3, "coalesced": 66 },
-              "products": { "requests": 1598, "hits": 860, "misses": 738, "notCached": 0, "fetches": 797, "fills": 37, "staleHits": 52, "revalidations": 85 }
+              "products": { "requests": 1598, "hits": 860, "misses": 738, "notCached": 0, "fetches": 797, "fills": 37, "staleHits": 52, "revalidations": 59 }
             }
           },
           "replicas": [1, 1, 0]
@@ -129,13 +129,13 @@
             "fetches": 1539,
             "fills": 41,
             "staleHits": 3395,
-            "revalidations": 146,
+            "revalidations": 94,
             "coalesced": 66,
             "hitRatio": 0.8739993328885924,
             "originOffload": 0.8716644429619747,
             "rules": {
               "launch": { "requests": 9594, "hits": 9527, "misses": 1, "notCached": 0, "fetches": 9, "fills": 4, "staleHits": 3343, "revalidations": 8, "coalesced": 66 },
-              "products": { "requests": 2398, "hits": 954, "misses": 1444, "notCached": 0, "fetches": 1530, "fills": 37, "staleHits": 52, "revalidations": 138 }
+              "products": { "requests": 2398, "hits": 954, "misses": 1444, "notCached": 0, "fetches": 1530, "fills": 37, "staleHits": 52, "revalidations": 86 }
             }
           },
           "replicas": [1, 1, 0]
@@ -163,13 +163,13 @@
             "fetches": 2244,
             "fills": 41,
             "staleHits": 6595,
-            "revalidations": 202,
+            "revalidations": 126,
             "coalesced": 66,
             "hitRatio": 0.863431715857929,
             "originOffload": 0.85967983991996,
             "rules": {
               "launch": { "requests": 12794, "hits": 12727, "misses": 1, "notCached": 0, "fetches": 14, "fills": 4, "staleHits": 6543, "revalidations": 13, "coalesced": 66 },
-              "products": { "requests": 3198, "hits": 1081, "misses": 2117, "notCached": 0, "fetches": 2230, "fills": 37, "staleHits": 52, "revalidations": 189 }
+              "products": { "requests": 3198, "hits": 1081, "misses": 2117, "notCached": 0, "fetches": 2230, "fills": 37, "staleHits": 52, "revalidations": 113 }
             }
           },
           "replicas": [1, 1, 0]
@@ -198,13 +198,13 @@
           "fetches": 2244,
           "fills": 41,
           "staleHits": 6595,
-          "revalidations": 202,
+          "revalidations": 126,
           "coalesced": 66,
           "hitRatio": 0.863431715857929,
           "originOffload": 0.85967983991996,
           "rules": {
             "launch": { "requests": 12794, "hits": 12727, "misses": 1, "notCached": 0, "fetches": 14, "fills": 4, "staleHits": 6543, "revalidations": 13, "coalesced": 66 },
-            "products": { "requests": 3198, "hits": 1081, "misses": 2117, "notCached": 0, "fetches": 2230, "fills": 37, "staleHits": 52, "revalidations": 189 }
+            "products": { "requests": 3198, "hits": 1081, "misses": 2117, "notCached": 0, "fetches": 2230, "fills": 37, "staleHits": 52, "revalidations": 113 }
           }
         },
         "replicas": [1, 1, 0]
