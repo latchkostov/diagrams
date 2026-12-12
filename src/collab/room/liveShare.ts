@@ -547,7 +547,9 @@ export class LiveFollower {
   /** The highest seq received on this run: the host's ops come one after another, so a jump means one's missing. */
   private seen = 0;
   private digests: { tick: number; seq: number; hash: number; at: number }[] = [];
-  private beacon?: HostClock & { at: number };
+  /** A Play or Pause applied after a clock arrived supersedes its play setting, even on the same tick. */
+  private lastPlaySeq = 0;
+  private beacon?: HostClock & { at: number; seq: number };
   /** A handoff in progress: the old driver is silent and the next one not yet driving; that's expected until then. */
   private handoffUntil = -Infinity;
   /** Asked for the run, and not had it whole yet. */
@@ -594,7 +596,7 @@ export class LiveFollower {
       this.next = adopt.entries.length;
       this.appliedSeq = this.seen = adopt.seq;
       // Holding where it handed over until the next driver's beacons say how the run goes on.
-      this.beacon = { tick: c.tick, playing: false, speed: c.settings.speed, on: c.isPlaying, at: timers.now() };
+      this.setClock({ tick: c.tick, playing: false, speed: c.settings.speed, on: c.isPlaying });
       this.publish({ phase: "following" });
     } else {
       this.publish({ phase: "joining" });
@@ -701,7 +703,7 @@ export class LiveFollower {
           run.complete = true;
           this.asking = false;
           // The host's clock as the log ends: the catch-up heads for it.
-          this.beacon = { ...m.clock, at: this.timers.now() };
+          this.setClock(m.clock);
           this.rebuild();
         }
         return;
@@ -715,7 +717,7 @@ export class LiveFollower {
         if (m.run !== this.run?.id) return this.unfamiliar();
         if (!this.run.complete) return;
         this.handoffUntil = -Infinity;
-        this.beacon = { tick: m.tick, playing: m.playing, speed: m.speed, on: m.on, at: this.timers.now() };
+        this.setClock(m);
         return;
       case "digest": {
         if (m.run !== this.run?.id) return this.unfamiliar();
@@ -737,7 +739,8 @@ export class LiveFollower {
         // The run goes on with the next driver: from them from now on, holding at the handoff's tick meanwhile.
         const b = this.beacon;
         this.host = m.to;
-        this.beacon = { tick: m.tick, playing: false, speed: b?.speed ?? 1, on: b?.on ?? true, at: this.timers.now() };
+        // The handoff carries no new play setting. Keep the sequence of the clock we took it from.
+        this.setClock({ tick: m.tick, playing: false, speed: b?.speed ?? 1, on: b?.on ?? true }, b?.seq ?? 0);
         // The silence until the next driver's first beacon is expected; meanwhile this run comes to the handoff's
         // tick, at once if it's far behind (a slow page).
         this.handoffUntil = this.timers.now() + HANDOFF_MS;
@@ -838,6 +841,11 @@ export class LiveFollower {
 
   // -------------------------------------------------------------- lockstep
 
+  /** Delivery is ordered, so the clock includes exactly the operations received up to this point. */
+  private setClock({ tick, playing, speed, on }: HostClock, seq = this.seen): void {
+    this.beacon = { tick, playing, speed, on, at: this.timers.now(), seq };
+  }
+
   private fresh(): boolean {
     const now = this.timers.now();
     return !!this.beacon && (now - this.beacon.at < HOST_SILENT_MS || now < this.handoffUntil);
@@ -904,6 +912,7 @@ export class LiveFollower {
     this.appliedSeq = e.seq;
     try {
       this.c.applyRemote({ tick: e.tick, op: fromWire(e.op) });
+      if (e.op.kind === "play") this.lastPlaySeq = e.seq;
       if (REWRITES.has(e.op.kind)) this.c.flush();
     } catch {
       // Refused here as it can't have been there (a budget, a removed node): the digest will say if it matters.
@@ -958,6 +967,7 @@ export class LiveFollower {
     }
     this.next = 0;
     this.appliedSeq = 0;
+    this.lastPlaySeq = 0;
     this.digests = this.digests.filter((d) => d.tick >= c.tick);
     this.catchUp();
   }
@@ -1032,7 +1042,7 @@ export class LiveFollower {
   private restorePlaying(): void {
     const b = this.beacon;
     const c = this.c;
-    if (!b || (!b.playing && c.tick < b.tick)) return;
+    if (!b || this.lastPlaySeq > b.seq || (!b.playing && c.tick < b.tick)) return;
     const want = b.playing || b.on;
     const state = c.getState();
     if (state.playing === want || (want && state.run?.done)) return;
