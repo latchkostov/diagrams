@@ -1,3 +1,4 @@
+import { sandboxName } from "../sandboxNames";
 import { msg, t } from "../../i18n";
 import { resourcePractice } from "../../lab/simulationPractice";
 import type { SimulationMatch, Tutorial } from "../types";
@@ -19,7 +20,10 @@ export const resourceHeadroom: Tutorial = {
     {
       id: "assumptions",
       title: msg("tutorials.resourceHeadroom.assumptionsTitle"),
-      goal: () => t("tutorials.resourceHeadroom.assumptionsGoal", { worker: t("tutorials.resourceHeadroom.worker") }),
+      goal: () =>
+        t("tutorials.resourceHeadroom.assumptionsGoal", {
+          worker: sandboxName(resourceHeadroom, "node", "worker", t("tutorials.resourceHeadroom.worker")),
+        }),
       done: msg("tutorials.resourceHeadroom.assumptionsDone"),
       check: {
         kind: "all",
@@ -50,7 +54,10 @@ export const resourceHeadroom: Tutorial = {
     {
       id: "predict",
       title: msg("tutorials.resourceHeadroom.predictTitle"),
-      goal: () => t("tutorials.resourceHeadroom.predictGoal", { run: t("tutorials.resourceHeadroom.runName") }),
+      goal: () =>
+        t("tutorials.resourceHeadroom.predictGoal", {
+          run: sandboxName(resourceHeadroom, "simulation", "image-burst", t("tutorials.resourceHeadroom.runName")),
+        }),
       done: msg("tutorials.resourceHeadroom.predictDone"),
       check: { kind: "acknowledge" },
       sticky: true,
@@ -64,7 +71,7 @@ export const resourceHeadroom: Tutorial = {
       goal: () =>
         t("tutorials.resourceHeadroom.backlogGoal", {
           queue: t("tutorials.authorASimulation.queue"),
-          run: t("tutorials.resourceHeadroom.runName"),
+          run: sandboxName(resourceHeadroom, "simulation", "image-burst", t("tutorials.resourceHeadroom.runName")),
         }),
       done: msg("tutorials.resourceHeadroom.backlogDone"),
       check: {
@@ -82,7 +89,10 @@ export const resourceHeadroom: Tutorial = {
     {
       id: "replicas",
       title: msg("tutorials.resourceHeadroom.replicasTitle"),
-      goal: () => t("tutorials.resourceHeadroom.replicasGoal", { worker: t("tutorials.resourceHeadroom.worker") }),
+      goal: () =>
+        t("tutorials.resourceHeadroom.replicasGoal", {
+          worker: sandboxName(resourceHeadroom, "node", "worker", t("tutorials.resourceHeadroom.worker")),
+        }),
       done: msg("tutorials.resourceHeadroom.replicasDone"),
       check: { kind: "prop", subject: "worker", prop: "replicas", op: "=", value: 2 },
       targets: [{ testId: "node-{worker}", tip: msg("tutorials.resourceHeadroom.replicasTitle") }],
@@ -105,7 +115,10 @@ export const resourceHeadroom: Tutorial = {
     {
       id: "replay",
       title: msg("tutorials.resourceHeadroom.replayTitle"),
-      goal: () => t("tutorials.resourceHeadroom.replayGoal", { run: t("tutorials.resourceHeadroom.runName") }),
+      goal: () =>
+        t("tutorials.resourceHeadroom.replayGoal", {
+          run: sandboxName(resourceHeadroom, "simulation", "image-burst", t("tutorials.resourceHeadroom.runName")),
+        }),
       done: msg("tutorials.resourceHeadroom.replayDone"),
       check: {
         kind: "all",
@@ -156,7 +169,10 @@ export const resourceHeadroom: Tutorial = {
     {
       id: "revised",
       title: msg("tutorials.resourceHeadroom.revisedTitle"),
-      goal: () => t("tutorials.resourceHeadroom.revisedGoal", { worker: t("tutorials.resourceHeadroom.worker") }),
+      goal: () =>
+        t("tutorials.resourceHeadroom.revisedGoal", {
+          worker: sandboxName(resourceHeadroom, "node", "worker", t("tutorials.resourceHeadroom.worker")),
+        }),
       done: msg("tutorials.resourceHeadroom.demandDone"),
       check: {
         kind: "all",

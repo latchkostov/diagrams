@@ -1,3 +1,4 @@
+import { sandboxName } from "../sandboxNames";
 import { msg, t } from "../../i18n";
 import type { DiagramFile } from "../../model/types";
 import { withSavedSimulation } from "../simulations";
@@ -143,7 +144,10 @@ export const savedSimulations: Tutorial = {
     {
       id: "expectation",
       title: msg("tutorials.savedSimulations.expectationTitle"),
-      goal: () => t("tutorials.savedSimulations.expectationGoalV2", { client: t("tutorials.loadShedding.clientName") }),
+      goal: () =>
+        t("tutorials.savedSimulations.expectationGoalV2", {
+          client: sandboxName(savedSimulations, "node", "client", t("tutorials.loadShedding.clientName")),
+        }),
       done: msg("tutorials.savedSimulations.expectationDoneV2"),
       // eslint-disable-next-line local/no-literal-ui-text -- Stable saved expectation id, never displayed copy.
       check: { kind: "expectation", simulation: "three-quick-retries", label: "goodput", outcome: "either" },
@@ -152,7 +156,9 @@ export const savedSimulations: Tutorial = {
         {
           testId: "live-speed",
           tip: () =>
-            t("tutorials.savedSimulations.expectationGoalV2", { client: t("tutorials.loadShedding.clientName") }),
+            t("tutorials.savedSimulations.expectationGoalV2", {
+              client: sandboxName(savedSimulations, "node", "client", t("tutorials.loadShedding.clientName")),
+            }),
           dim: false,
         },
       ],

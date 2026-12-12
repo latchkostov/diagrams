@@ -797,6 +797,9 @@ function CanvasInner({
     focus: focusFromPalette,
     openPicker,
   });
+  useEffect(() => {
+    room?.observe?.({ documentId, identity: editor.getDocumentVersion().identity });
+  }, [room, documentId, editor]);
 
   useAutosave({
     saveRevision,

@@ -1,3 +1,4 @@
+import { sandboxName } from "../sandboxNames";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
 import { liveStep, practiceRun } from "./buildingBlocks";
@@ -61,8 +62,14 @@ export const authorADrill: Tutorial = {
     {
       id: "save",
       title: msg("tutorials.authorADrill.saveTitle"),
-      goal: () => t("tutorials.authorADrill.saveGoalV2", { db: t("tutorials.authorADrill.dbName") }),
-      done: () => t("tutorials.authorADrill.saveDoneV2", { db: t("tutorials.authorADrill.dbName") }),
+      goal: () =>
+        t("tutorials.authorADrill.saveGoalV2", {
+          db: sandboxName(authorADrill, "node", "db", t("tutorials.authorADrill.dbName")),
+        }),
+      done: () =>
+        t("tutorials.authorADrill.saveDoneV2", {
+          db: sandboxName(authorADrill, "node", "db", t("tutorials.authorADrill.dbName")),
+        }),
       check: {
         kind: "savedSimulation",
         match: { drill: "slow-dependency", fault: { node: "db", atMs: 0, kind: "slow" } },
@@ -70,7 +77,10 @@ export const authorADrill: Tutorial = {
       targets: [
         {
           testId: "sim-panel-new",
-          tip: () => t("tutorials.authorADrill.saveGoalV2", { db: t("tutorials.authorADrill.dbName") }),
+          tip: () =>
+            t("tutorials.authorADrill.saveGoalV2", {
+              db: sandboxName(authorADrill, "node", "db", t("tutorials.authorADrill.dbName")),
+            }),
         },
       ],
       demo: [
@@ -96,8 +106,14 @@ export const authorADrill: Tutorial = {
     {
       id: "run",
       title: msg("tutorials.authorADrill.runTitle"),
-      goal: () => t("tutorials.authorADrill.runGoalV2", { db: t("tutorials.authorADrill.dbName") }),
-      done: () => t("tutorials.authorADrill.runDoneV2", { db: t("tutorials.authorADrill.dbName") }),
+      goal: () =>
+        t("tutorials.authorADrill.runGoalV2", {
+          db: sandboxName(authorADrill, "node", "db", t("tutorials.authorADrill.dbName")),
+        }),
+      done: () =>
+        t("tutorials.authorADrill.runDoneV2", {
+          db: sandboxName(authorADrill, "node", "db", t("tutorials.authorADrill.dbName")),
+        }),
       check: {
         kind: "all",
         checks: [
@@ -113,11 +129,17 @@ export const authorADrill: Tutorial = {
       targets: [
         {
           testId: "sim-panel-close",
-          tip: () => t("tutorials.authorADrill.runGoalV2", { db: t("tutorials.authorADrill.dbName") }),
+          tip: () =>
+            t("tutorials.authorADrill.runGoalV2", {
+              db: sandboxName(authorADrill, "node", "db", t("tutorials.authorADrill.dbName")),
+            }),
         },
         {
           testId: "live-sim-picker",
-          tip: () => t("tutorials.authorADrill.runGoalV2", { db: t("tutorials.authorADrill.dbName") }),
+          tip: () =>
+            t("tutorials.authorADrill.runGoalV2", {
+              db: sandboxName(authorADrill, "node", "db", t("tutorials.authorADrill.dbName")),
+            }),
         },
       ],
       demo: [
@@ -146,5 +168,10 @@ export const authorADrill: Tutorial = {
       ],
     },
   ],
-  finish: { text: () => t("tutorials.authorADrill.finishV2", { db: t("tutorials.authorADrill.dbName") }) },
+  finish: {
+    text: () =>
+      t("tutorials.authorADrill.finishV2", {
+        db: sandboxName(authorADrill, "node", "db", t("tutorials.authorADrill.dbName")),
+      }),
+  },
 };

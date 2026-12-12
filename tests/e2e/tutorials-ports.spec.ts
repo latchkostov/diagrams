@@ -240,6 +240,7 @@ test("collaboration: cancelling consent publishes nothing; a real room publishes
     await emulateTracker([context, other]);
     await begin(page, "collaboration");
     await normalCanvas(page);
+    await page.evaluate(() => window.__observationLab?.roomLesson());
     await openShareChooser(page);
     await page.getByTestId("share-option-edit-together").click();
     await expect(page.getByTestId("room-start-dialog")).toBeVisible();
@@ -251,10 +252,14 @@ test("collaboration: cancelling consent publishes nothing; a real room publishes
     await expect(page.getByTestId("room-started-dialog")).toBeVisible();
     const link = await page.getByTestId("room-link").inputValue();
     await expectJoined(page, "creator");
+    await expect
+      .poll(() => page.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "active", index: 1 });
     await page.getByTestId("room-started-done").click();
     const guest = await other.newPage();
     await begin(guest, "collaboration");
     await normalCanvas(guest);
+    await guest.evaluate(() => window.__observationLab?.roomLesson());
     const invite = () =>
       guest.evaluate((hash) => {
         location.hash = hash;
@@ -264,16 +269,52 @@ test("collaboration: cancelling consent publishes nothing; a real room publishes
     await guest.keyboard.press("Escape");
     await expect(guest.getByTestId("room-join-dialog")).toHaveCount(0);
     expect((await latest(guest)).collaboration).toBeUndefined();
+    await expect
+      .poll(() => guest.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "active", index: 0 });
     await invite();
     await guest.getByTestId("room-join-accept").click();
     await expect(guest.getByTestId("room-connecting")).toHaveAttribute("data-knocking", "true");
     expect((await latest(guest)).collaboration).toBeUndefined();
+    await page.getByTestId("room-knock-deny").first().click();
+    await expect(guest.getByTestId("room-connecting")).toHaveCount(0);
+    await expect
+      .poll(() => guest.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "active", index: 0 });
+    expect((await latest(guest)).collaboration).toBeUndefined();
+    await invite();
+    await guest.getByTestId("room-join-accept").click();
+    await expect(guest.getByTestId("room-connecting")).toHaveAttribute("data-knocking", "true");
+    await guest.evaluate(() => window.__observationLab?.exitRoomLesson());
+    await expect(guest.getByTestId("room-connecting")).toHaveCount(0);
+    await expect
+      .poll(() => guest.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "closed" });
+    expect((await latest(guest)).collaboration).toBeUndefined();
+    await guest.getByTestId("view-lab").click();
+    await guest.getByTestId("view-canvas").click();
+    await expect.poll(() => guest.evaluate(() => window.__observationLab?.ready())).toBe(true);
+    await guest.evaluate(() => window.__observationLab?.roomLesson());
+    await invite();
+    await guest.getByTestId("room-join-accept").click();
+    await expect(guest.getByTestId("room-connecting")).toHaveAttribute("data-knocking", "true");
     await page.getByTestId("room-knock-admit").first().click();
     await expect(guest.getByTestId("room-chip")).toHaveAttribute("data-peers", "1");
     await expectJoined(guest, "joiner");
+    await expect
+      .poll(() => guest.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "active", index: 1 });
+    await guest.getByTestId("room-chip").click();
+    await guest.getByTestId("room-leave").click();
+    await expect
+      .poll(() => guest.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "finished" });
     await page.getByTestId("room-chip").click();
     await page.getByTestId("room-leave").click();
     await expect.poll(async () => (await latest(page)).collaboration?.status).toBe("left");
+    await expect
+      .poll(() => page.evaluate(() => window.__observationLab?.roomState()))
+      .toMatchObject({ value: "finished" });
     expectNoErrors(consoleErrors);
   } finally {
     await other.close();

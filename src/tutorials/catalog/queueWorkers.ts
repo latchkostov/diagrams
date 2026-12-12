@@ -1,3 +1,4 @@
+import { sandboxName } from "../sandboxNames";
 import { stencilSearch } from "./searchValues";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
@@ -69,7 +70,10 @@ export const queueWorkers: Tutorial = {
     {
       id: "watch",
       title: msg("tutorials.queueWorkers.watchTitle"),
-      goal: () => t("tutorials.queueWorkers.watchGoalVerified", { queue: t("tutorials.queueWorkers.queueName") }),
+      goal: () =>
+        t("tutorials.queueWorkers.watchGoalVerified", {
+          queue: sandboxName(queueWorkers, "node", "queue", t("tutorials.queueWorkers.queueName")),
+        }),
       done: msg("tutorials.queueWorkers.watchDone"),
       check: {
         kind: "all",
@@ -95,7 +99,10 @@ export const queueWorkers: Tutorial = {
       targets: [
         {
           testId: "node-{queue}",
-          tip: () => t("tutorials.queueWorkers.watchGoalVerified", { queue: t("tutorials.queueWorkers.queueName") }),
+          tip: () =>
+            t("tutorials.queueWorkers.watchGoalVerified", {
+              queue: sandboxName(queueWorkers, "node", "queue", t("tutorials.queueWorkers.queueName")),
+            }),
           dim: false,
         },
       ],

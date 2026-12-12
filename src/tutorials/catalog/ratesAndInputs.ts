@@ -1,3 +1,4 @@
+import { sandboxName } from "../sandboxNames";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
 import { practiceRun } from "./buildingBlocks";
@@ -65,8 +66,8 @@ export const ratesAndInputs: Tutorial = {
       title: msg("tutorials.ratesAndInputs.freePlayTitle"),
       goal: () =>
         t("tutorials.ratesAndInputs.freePlayGoal", {
-          client: t("tutorials.ratesAndInputs.clientName"),
-          service: t("tutorials.ratesAndInputs.serviceName"),
+          client: sandboxName(ratesAndInputs, "node", "client", t("tutorials.ratesAndInputs.clientName")),
+          service: sandboxName(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
         }),
       done: msg("tutorials.ratesAndInputs.freePlayDone"),
       check: { kind: "all", checks: [{ kind: "freePlay" }, { kind: "processed", subject: "service", atLeast: 1 }] },
@@ -78,17 +79,29 @@ export const ratesAndInputs: Tutorial = {
     {
       id: "live",
       title: msg("tutorials.ratesAndInputs.liveTitle"),
-      goal: () => t("tutorials.ratesAndInputs.liveGoalV2", { run: t("tutorials.ratesAndInputs.runName") }),
-      done: () => t("tutorials.ratesAndInputs.liveDoneV2", { run: t("tutorials.ratesAndInputs.runName") }),
+      goal: () =>
+        t("tutorials.ratesAndInputs.liveGoalV2", {
+          run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+        }),
+      done: () =>
+        t("tutorials.ratesAndInputs.liveDoneV2", {
+          run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+        }),
       check: { kind: "simulation", id: "tutorial-flow", traffic: false },
       targets: [
         {
           testId: "live-sim-picker",
-          tip: () => t("tutorials.ratesAndInputs.liveGoalV2", { run: t("tutorials.ratesAndInputs.runName") }),
+          tip: () =>
+            t("tutorials.ratesAndInputs.liveGoalV2", {
+              run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+            }),
         },
         {
           testId: "live-toggle",
-          tip: () => t("tutorials.ratesAndInputs.liveGoalV2", { run: t("tutorials.ratesAndInputs.runName") }),
+          tip: () =>
+            t("tutorials.ratesAndInputs.liveGoalV2", {
+              run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
+            }),
         },
       ],
       demo: [{ kind: "runSimulation", id: "tutorial-flow" }],
@@ -126,14 +139,20 @@ export const ratesAndInputs: Tutorial = {
     {
       id: "watch",
       title: msg("tutorials.ratesAndInputs.watchTitle"),
-      goal: () => t("tutorials.ratesAndInputs.watchGoalV2", { service: t("tutorials.ratesAndInputs.serviceName") }),
+      goal: () =>
+        t("tutorials.ratesAndInputs.watchGoalV2", {
+          service: sandboxName(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
+        }),
       done: msg("tutorials.ratesAndInputs.watchDone"),
       check: { kind: "processed", subject: "service", atLeast: 30 },
       sticky: true,
       targets: [
         {
           testId: "node-{service}",
-          tip: () => t("tutorials.ratesAndInputs.watchGoalV2", { service: t("tutorials.ratesAndInputs.serviceName") }),
+          tip: () =>
+            t("tutorials.ratesAndInputs.watchGoalV2", {
+              service: sandboxName(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
+            }),
           dim: false,
         },
       ],
@@ -145,8 +164,8 @@ export const ratesAndInputs: Tutorial = {
       title: msg("tutorials.ratesAndInputs.offeredTitle"),
       goal: () =>
         t("tutorials.ratesAndInputs.offeredGoal", {
-          service: t("tutorials.ratesAndInputs.serviceName"),
-          run: t("tutorials.ratesAndInputs.runName"),
+          service: sandboxName(ratesAndInputs, "node", "service", t("tutorials.ratesAndInputs.serviceName")),
+          run: sandboxName(ratesAndInputs, "simulation", "tutorial-flow", t("tutorials.ratesAndInputs.runName")),
         }),
       done: msg("tutorials.ratesAndInputs.offeredDone"),
       check: {

@@ -35,3 +35,15 @@ it("rejects compression errors and aborts workers when the dev server closes", a
   await expect(pending).rejects.toThrow("dev server closed");
   expect(() => zipSkillInWorker([], controller.signal)).toThrow("dev server closed");
 });
+
+it("worker honors optimize=false for Dev downloads", async () => {
+  const files = [{ name: "SKILL.md", data: Buffer.from("A repeatable skill payload. ".repeat(1024)) }];
+  const ordinary = await zipSkill(files, "livediagrams", false);
+  const optimized = await zipSkill(files);
+  expect(ordinary).not.toEqual(optimized);
+  const archive = await zipSkillInWorker(files, undefined, false);
+  expect(archive).toEqual(ordinary);
+  const size = archive.readUInt32LE(18);
+  const start = 30 + archive.readUInt16LE(26);
+  expect(zlib.inflateRawSync(archive.subarray(start, start + size))).toEqual(files[0].data);
+});

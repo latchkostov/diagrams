@@ -1,9 +1,10 @@
+import { sandboxName } from "../sandboxNames";
 import { createdNodeLabel, stencilSearch } from "./searchValues";
 import { stencilLabel } from "../../i18n/stencils";
 import { getStencil } from "../../stencils/registry";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
-const topicName = createdNodeLabel("kafka.topic");
+const topicName = () => sandboxName(commandPalette, "node", "topic", createdNodeLabel("kafka.topic")());
 const gotoGoalWords = () => t("tutorials.commandPalette.gotoGoal", { query: topicName() });
 const gotoTipWords = () => t("tutorials.commandPalette.gotoTip", { query: topicName() });
 

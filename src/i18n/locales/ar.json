@@ -3243,5 +3243,14 @@
   "tutorials.cacheLatency.restartGoal": "أعد التشغيل بالبذرة نفسها لإزالة الطلبات السابقة من نافذة زمن الانتقال. أبق Don't store.",
   "tutorials.cdnCache.offloadHint": "الإصابة تجيب عند الطرف. قارن الإكمالات مع Product API؛ إعادة الاستخدام تخفف عمل المصدر.",
   "viewerForge.invalidFile": "هذا الملف ليس ملف ⁦Live Diagrams⁩ صالحًا. احفظ مخططًا عبر ملف ▸ حفظ ملف المخطط ثم اختره مجددًا.",
-  "viewerForge.invalidFilename": "اختر ملف مخطط (⁦.json⁩) محفوظًا من ⁦Live Diagrams⁩."
+  "viewerForge.invalidFilename": "اختر ملف مخطط (⁦.json⁩) محفوظًا من ⁦Live Diagrams⁩.",
+  "tutorials.ratesAndInputs.liveGoalV2": "اختر ⁨{run}⁩. يرسل نمط الحركة الثابت فيه 6 طلبات/ثانية، بشكل مستقل عن معدل المصدر الذي عدّلته للتو.",
+  "tutorials.ratesAndInputs.liveDoneV2": "يحدد ⁨{run}⁩ معدله وبذرته العشوائية؛ ويمكن لإعدادات التشغيل المحفوظة أيضًا تجاوز خصائص المخطط.",
+  "tutorials.ratesAndInputs.watchGoalV2": "مرّر المؤشر فوق ⁨{service}⁩، أو حدده وافتح الخصائص، وشاهد اكتمال 30 طلبًا على الأقل.",
+  "tutorials.ratesAndInputs.freePlayGoal": "انتقل إلى العرض المباشر دون اختيار محاكاة. يستخدم التشغيل الحر معدل ⁨{client}⁩ البالغ 6 طلبات/ثانية؛ راقب اكتمال طلب في ⁨{service}⁩.",
+  "tutorials.ratesAndInputs.offeredGoal": "افتح ⁨{service}⁩ ثم تعديل الخصائص واقرأ شرح السعة. معدل ⁨{run}⁩ البالغ 6 طلبات/ثانية × مضاعف الحركة 3 يعني 18 طلبًا/ثانية معروضة، بشكل مستقل عن العدد التراكمي للطلبات المكتملة.",
+  "tutorials.kafkaTopic.billingGroupTitle": "سمّ مجموعة ⁨{name}⁩",
+  "tutorials.kafkaTopic.billingGroupGoal": "حدد ⁨{name}⁩، ثم الاتصال الوارد إليه، واضبط مجموعة المستهلكين على ⁨{group}⁩ في الخصائص. تمتلك هوية المجموعة الثابتة هذه نسخة واحدة من التدفق.",
+  "tutorials.kafkaTopic.emailGroupTitle": "سمّ مجموعة ⁨{name}⁩",
+  "tutorials.kafkaTopic.emailGroupGoal": "حدد ⁨{name}⁩ والاتصال الوارد إليه، ثم اضبط مجموعة المستهلكين على ⁨{group}⁩. تحصل الهوية المختلفة على نسخة منفصلة من التدفق."
 }

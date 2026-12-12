@@ -48,7 +48,13 @@ it("recovery requires all three bands in the same sample, within ten seconds, an
     points: [{ time: 18000, goodput: 270, backlog: 51, amplification: 1.5 }],
   };
   expect(recovers(before, after)).toBe(true);
-  for (const patch of [{ time: 18001 }, { goodput: 269 }, { backlog: 52 }, { amplification: 1.51 }])
+  for (const patch of [
+    { time: 18001 },
+    { goodput: 269 },
+    { backlog: 52 },
+    { amplification: 1.51 },
+    { siblingsHealthy: false },
+  ])
     expect(recovers(before, { ...after, points: [{ ...after.points[0], ...patch }] })).toBe(false);
   expect(recovers(before, { ...after, integral: 119 })).toBe(false);
   expect(recovers({ ...before, preGoodput: 0 }, after)).toBe(false);
@@ -86,6 +92,40 @@ it("detects the retry storm ahead of downstream symptoms and refuses exhausted r
 it("confirms the first recovering cumulative edit by same-seed replay", () => {
   const result = confirmedResilienceFix({ context: context(), edge: "pay", time: 15000 });
   expect(result).toMatchObject({ kind: "resilience", edge: "pay", step: "breaker", caller: { breaker: {} } });
+});
+
+it.each([0.5, 1])("refuses a recovered selected call while a retried sibling fails at rate %s", (failureRate) => {
+  const c = context();
+  const d = c.origin.diagram;
+  d.nodes.push({ ...d.nodes[2], id: "sibling", props: { ...d.nodes[2].props, failureRate } });
+  const pay = d.edges.find((e) => e.id === "pay")!;
+  d.edges.push({ ...structuredClone(pay), id: "sibling-call", to: "sibling" });
+  expect(confirmedResilienceFix({ context: c, edge: "pay", time: 15000 })).toBeUndefined();
+});
+
+it("allows a recovered selected call alongside a healthy retried sibling", () => {
+  const c = context(),
+    d = c.origin.diagram;
+  d.nodes.push({ ...d.nodes[2], id: "sibling", props: { ...d.nodes[2].props, failureRate: 0 } });
+  d.edges.push({ ...structuredClone(d.edges.find((e) => e.id === "pay")!), id: "sibling-call", to: "sibling" });
+  expect(confirmedResilienceFix({ context: c, edge: "pay", time: 15000 })).toMatchObject({
+    kind: "resilience",
+    edge: "pay",
+  });
+});
+
+it.each(["dependency", "zero share"])("ignores an inactive retried sibling (%s)", (kind) => {
+  const c = context(),
+    d = c.origin.diagram;
+  downService(c, "sibling");
+  const sibling = { ...structuredClone(d.edges.find((e) => e.id === "pay")!), id: "sibling-call", to: "sibling" };
+  if (kind === "dependency") sibling.relation = "config";
+  if (kind === "zero share") sibling.props = { ...sibling.props, share: 0 };
+  d.edges.push(sibling);
+  expect(confirmedResilienceFix({ context: c, edge: "pay", time: 15000 })).toMatchObject({
+    kind: "resilience",
+    edge: "pay",
+  });
 });
 
 it.each(["async", "broker"])("confirms recovery at the affected request boundary with %s input", (kind) => {

@@ -82,6 +82,41 @@ function setup() {
 }
 
 describe("the content a simulation sees", () => {
+  it.each([64, 512])("never reads unchanged nested props or simulations during a move (%i descendants)", (size) => {
+    let reads = 0;
+    const nested = new Proxy(
+      {
+        values: Array.from(
+          { length: size },
+          (_, i) =>
+            new Proxy(
+              { value: i },
+              {
+                get(target, key, receiver) {
+                  reads++;
+                  return Reflect.get(target, key, receiver);
+                },
+              },
+            ),
+        ),
+      },
+      {
+        get(target, key, receiver) {
+          reads++;
+          return Reflect.get(target, key, receiver);
+        },
+      },
+    );
+    const c = content();
+    c.nodes = [node("a", { stencil: "service.node", label: "A", props: nested }), c.nodes[1]];
+    c.meta = { simulations: [nested] };
+    const basis = basisOf(c);
+    reads = 0;
+    const moved = { ...c, nodes: c.nodes.map((n) => ({ ...n, position: { x: 40, y: 10 } })) };
+    expect(matchesBasis(basis, moved)).toBe(true);
+    expect(reads).toBe(0);
+  });
+
   it("ignores positions and the selection, and sees any edit to a node, a connection or the simulations", () => {
     const c = content();
     const basis = basisOf(c);

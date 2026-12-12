@@ -1,7 +1,7 @@
 {
   "ar": {
     "messages": 5141,
-    "fallback": 1848,
+    "fallback": 1839,
     "areas": {
       "admission": "121edeb22016",
       "ai": "ff5a7a5d025f",
@@ -77,7 +77,7 @@
       "toast": "fd9f2b2ae079",
       "topbar": "4da44658f789",
       "trouble": "9f8dcfa8ac2a",
-      "tutorials": "344a97f469f0",
+      "tutorials": "130d6e731a26",
       "view": "c4fc417ad54a",
       "viewerForge": "d8e40bd2ff14",
       "waitChecks": "60157056f935",

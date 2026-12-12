@@ -1,3 +1,4 @@
+import { sandboxName } from "../sandboxNames";
 import { stencilSearch } from "./searchValues";
 import { msg, t } from "../../i18n";
 import type { Tutorial } from "../types";
@@ -69,7 +70,10 @@ export const cacheAside: Tutorial = {
     {
       id: "database-share",
       title: msg("tutorials.cacheAside.databaseShareTitle"),
-      goal: () => t("tutorials.cacheAside.databaseShareGoal", { database: t("tutorials.cacheAside.dbName") }),
+      goal: () =>
+        t("tutorials.cacheAside.databaseShareGoal", {
+          database: sandboxName(cacheAside, "node", "db", t("tutorials.cacheAside.dbName")),
+        }),
       done: msg("tutorials.cacheAside.databaseShareDone"),
       check: { kind: "prop", edge: ["api", "db"], prop: "share", op: "=", value: 0.2 },
       targets: [{ testId: "node-{db}", tip: msg("tutorials.cacheAside.databaseShareTitle") }],

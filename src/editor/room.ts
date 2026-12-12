@@ -1,6 +1,7 @@
 import type { CanvasSnapshot } from "./useHistory";
 import type { FlowSelection } from "./historySelection";
 import type { CanvasPrivacyState } from "../lib/localOnly";
+import type { ObservationSource } from "../lib/observations";
 
 export type RoomRefusal =
   "key-too-long" | "string-too-long" | "too-deep" | "too-large" | "bad-id" | "room-full" | "private" | "view-only";
@@ -43,6 +44,8 @@ export interface RoomPresence {
 
 /** Optional room driver. The ordinary editor has no dependency on a collaboration implementation. */
 export interface EditorRoom {
+  /** Membership belongs to this mounted editor; pending joins retain their initiating source. */
+  observe?(source: ObservationSource): void;
   connect(port: {
     getSnapshot(): CanvasSnapshot;
     flushPending(): boolean;

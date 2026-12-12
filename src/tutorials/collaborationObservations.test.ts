@@ -7,10 +7,54 @@ import { MemoryNetwork } from "../collab/transport/memory";
 import { newRoom } from "../collab/keys";
 import { formatRoomLink } from "../collab/link";
 import type { CollabTransport } from "../collab/transport/types";
-import { cancelObservedWork } from "../lib/observations";
+import { cancelObservedWork, observationPorts } from "../lib/observations";
 
 const context = vi.hoisted(() => ({ current: { documentId: "first", identity: {} } }));
 vi.mock("../palette/observationSource", () => ({ currentObservationSource: () => context.current }));
+
+it("membership follows the mounted room editor and never whichever unrelated canvas is current", async () => {
+  const net = new MemoryNetwork();
+  const room = new RoomLifecycle({
+    transport: () => net.connect(),
+    tab: memoryTabRoom(),
+    random: seededBytes(50),
+    signedRooms: false,
+    library: {
+      create: () => "copy",
+      save: () => true,
+      read: () => undefined,
+      privacy: () => ({}),
+      markPrivate() {},
+      watch: () => () => {},
+    },
+  });
+  const events: unknown[] = [];
+  const stop = observationPorts.collaboration.subscribe((event) => events.push(event));
+  const initiating = context.current;
+  const stopHandoff = room.subscribe(() => {
+    if (room.getSnapshot().open?.ready) cancelObservedWork(initiating);
+  });
+  try {
+    const opened = await room.start({
+      slug: "original",
+      diagram: { format: "diagrams/v1", title: "", nodes: [], edges: [] },
+    });
+    const mounted = { documentId: "room-copy", identity: {} };
+    opened!.editor.observe?.(mounted);
+    expect(events).toEqual([{ ...mounted, status: "joined", role: "creator" }]);
+    const remounted = { ...mounted, identity: {} };
+    opened!.editor.observe!(remounted);
+    context.current = { documentId: "unrelated", identity: {} };
+    await room.leave();
+    expect(events.at(-1)).toEqual({ ...remounted, status: "left", role: "creator" });
+    opened!.editor.observe!(context.current);
+    expect(events).toHaveLength(3);
+  } finally {
+    stopHandoff();
+    stop();
+    await room.leave();
+  }
+});
 
 it("cancelling a superseded join cannot cancel the new document's join", async () => {
   const pending: ((error: Error) => void)[] = [];
