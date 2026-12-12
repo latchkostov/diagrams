@@ -70,8 +70,26 @@ export function useCanvasShortcuts(
 
   useEffect(() => {
     let pasteFallback: number | undefined;
+    let pendingEscape: { event: KeyboardEvent; timer: number } | undefined;
+
+    // React Flow toggles the focused node on Escape, even if it wasn't selected. Clear after its
+    // handler, in the same keydown. A capture microtask can run too early and a timer can lose a later click.
+    const finishEscape = () => {
+      if (!pendingEscape) return;
+      window.clearTimeout(pendingEscape.timer);
+      pendingEscape = undefined;
+      editor.clearSelection();
+    };
+    const onKeyBubble = (e: KeyboardEvent) => {
+      if (e === pendingEscape?.event) finishEscape();
+    };
+    // If propagation stopped, finish on the next input we capture or on the fallback timer.
+    const flushStoppedEscape = () => {
+      if (pendingEscape?.event.eventPhase === Event.NONE) finishEscape();
+    };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      flushStoppedEscape();
       if (e.defaultPrevented || e.isComposing) return;
       if (isEditableTarget(e.target) || inOverlay(e.target)) return;
       // Keys typed for a new node's name before its editor opens (T must not add a text).
@@ -201,12 +219,9 @@ export function useCanvasShortcuts(
           if (optsRef.current.canEscape?.() === false) return;
           // Don't stop propagation: the app also uses Esc to leave presentation mode.
           optsRef.current.onEscape();
-          // Cleared after React Flow's own Esc handler on a focused node or edge. Cleared before it, the
-          // node read as unselected and React Flow selected it again, so Esc never cleared a clicked node.
-          // On a focused node that isn't selected, React Flow's own Esc selects it: clear that too (Esc never selects).
           const onNode = e.target instanceof Element && !!e.target.closest(".react-flow__node");
           if ((hasAny || onNode) && inCanvas(e.target)) {
-            window.setTimeout(() => editor.clearSelection(), 0);
+            pendingEscape ??= { event: e, timer: window.setTimeout(finishEscape, 0) };
             // React Flow blurs the node it unselects a frame later, which left focus on the page: Tab then started
             // from the top. Focus stays on the node (now unselected), the canvas's tab stop.
             const was = e.target instanceof HTMLElement ? e.target : null;
@@ -265,11 +280,16 @@ export function useCanvasShortcuts(
     };
 
     window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keydown", onKeyBubble);
+    window.addEventListener("pointerdown", flushStoppedEscape, true);
     window.addEventListener("copy", onCopy);
     window.addEventListener("paste", onPaste);
     return () => {
       window.clearTimeout(pasteFallback);
+      window.clearTimeout(pendingEscape?.timer);
       window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keydown", onKeyBubble);
+      window.removeEventListener("pointerdown", flushStoppedEscape, true);
       window.removeEventListener("copy", onCopy);
       window.removeEventListener("paste", onPaste);
     };

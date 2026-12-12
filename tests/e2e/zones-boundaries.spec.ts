@@ -310,6 +310,34 @@ test.describe("Zones and Boundaries enhancements", () => {
   });
 });
 
+test("Escape on a focused, unselected boundary leaves it unselected before timers run", async ({ page }) => {
+  await seed(page, nestedFixture);
+  const child = page.getByTestId("rf__node-group:child");
+  await child.focus();
+  await expect(child).toBeFocused();
+  await expect(child).not.toHaveClass(/\bselected\b/);
+  await pauseClock(page);
+  await page.keyboard.press("Escape");
+  await expect(child).not.toHaveClass(/\bselected\b/);
+});
+
+test("Escape cannot clear a child boundary selected before the next timer", async ({ page, consoleErrors }) => {
+  await seed(page, nestedFixture);
+  await page.getByTestId("group-label-grp-core").click();
+  await waitForSelectionSettled(page);
+  await waitForStableViewport(page);
+  await pauseClock(page);
+  await page.keyboard.press("Escape");
+  // Click before a deferred Escape handler can run. React Flow has already released the parent.
+  await page.getByTestId("group-label-child").click();
+  const child = page.getByTestId("rf__node-group:child");
+  await expect(child).toHaveClass(/\bselected\b/);
+  await page.clock.runFor(128);
+  await expect(child).toHaveClass(/\bselected\b/);
+  await expect(page.getByTestId("inspector-field-group")).toHaveValue("grp-core");
+  expectNoErrors(consoleErrors);
+});
+
 test("dragging selected parent and child preserves nesting and undo/redo", async ({ page, consoleErrors }) => {
   await seed(page, nestedFixture);
   await page.getByTestId("group-label-grp-core").click();
