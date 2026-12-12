@@ -1,9 +1,14 @@
 ## Traffic toggles during a Watch Together rewind
 
-A controller-level review found a possible mismatch when the host toggles source traffic
-during a saved simulation and rewinds past the toggle. The host keeps the current switch
-while the guest can lose its command. Verify whether the controls allow this sequence
-and reproduce with the real room protocol before changing replay. Compare state digests
-for a guest already watching and one joining after the rewind, with and without a
-checkpoint. Traffic affects simulation history and needs separate treatment from playback
-speed and the play button.
+The Continuous traffic menu action is available during a saved simulation. If the
+host rewinds past a toggle before the guest reaches it, the guest can lose the switch.
+A later joiner can also diverge. Both can stop following after two digest mismatches.
+
+Six local room tests reproduced the problem with the wire decoder and real controllers.
+Starting the shared run again with the current switch fixed only two cases. When
+the host restores a checkpoint, the switch takes effect there, and the guest may
+have captured its own checkpoint on a different tick.
+
+Replay traffic changes on the host's recorded ticks. Check current and late guests,
+retained toggles, same-tick control order, repeated rewinds and persistent edits.
+Keep simulation history separate from the play button and speed settings.
