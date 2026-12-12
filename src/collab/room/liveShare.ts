@@ -154,8 +154,9 @@ const sizeOf = (e: WireEntry) => JSON.stringify(e).length;
 /** Changes a seek back doesn't undo: the host's run is rebuilt with them in place. */
 const PERSISTENT = new Set<LiveOp["kind"]>(["patch", "commit", "inputs", "base"]);
 
-/** Ignore repeated assignments, but keep the position of a switch among other controls on its tick. */
-function* trafficChanges(on: boolean, history: readonly (TimedReplayControl | WireEntry)[]) {
+/** Keep the position of a switch among other controls on its tick. Rebuilds can start from either value. */
+function* trafficChanges(initial: boolean | "either", history: readonly (TimedReplayControl | WireEntry)[]) {
+  let on = initial;
   let last = -1;
   let position = 0;
   for (const e of history) {
@@ -164,22 +165,28 @@ function* trafficChanges(on: boolean, history: readonly (TimedReplayControl | Wi
     last = time;
     const op = e.op;
     if (op.kind === "traffic") {
-      if (op.on === on) continue;
+      if (initial !== "either" && op.on === on) continue;
       on = op.on;
-      yield { time, position };
+      yield { time, position, on };
     } else if (op.kind === "configuration" || PERSISTENT.has(op.kind) || REPLAYED.has(op.kind)) position++;
   }
 }
 
 function sameTraffic(
-  initial: boolean,
+  initial: boolean | "either",
   controls: readonly TimedReplayControl[],
   entries: readonly WireEntry[],
 ): boolean {
   const sent = trafficChanges(initial, entries);
   for (const change of trafficChanges(initial, controls)) {
     const next = sent.next();
-    if (next.done || next.value.time !== change.time || next.value.position !== change.position) return false;
+    if (
+      next.done ||
+      next.value.time !== change.time ||
+      next.value.position !== change.position ||
+      next.value.on !== change.on
+    )
+      return false;
   }
   return !!sent.next().done;
 }
@@ -503,8 +510,8 @@ export class LiveDriver {
       if (replay.length > MAX_RUN_ENTRIES) break;
     }
     this.begin(c.runId, baseline, replay);
-    // Only extra traffic history needs replay on adoption or after a rate change.
-    if (this.run) this.run.replay = !sameTraffic(origin.initialTraffic, controls, c.controlLog());
+    // Even a repeated assignment can change playback when the next engine starts with traffic flipped.
+    if (this.run) this.run.replay = !sameTraffic("either", controls, c.controlLog());
     return true;
   }
 

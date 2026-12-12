@@ -863,6 +863,35 @@ describe("Watch together: traffic across rewinds", () => {
     driver.dispose();
   });
 
+  it.each(["rates", "handoff"])("retains a repeated checkpoint assignment for %s after sharing", (action) => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.seek(6_000);
+    // Off is redundant now, but matters if a later rebuild starts with traffic on.
+    expect(host.verificationContext().controls).toContainEqual({ time: 5_000, op: { kind: "traffic", on: false } });
+    expect(host.controlLog().some(({ op }) => op.kind === "traffic")).toBe(false);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 800);
+    host.setTraffic(true);
+    framesUntil(host, [w], () => host.tick >= 900);
+    if (action === "handoff") {
+      expect(driver.handoff("guest")).toMatchObject({ rebuildOnAdoption: true });
+    } else {
+      host.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
+      host.flush();
+      framesUntil(host, [w], () => !host.busy);
+      checkTraffic(room, host, w);
+    }
+    w.follower.dispose();
+    driver.dispose();
+  });
+
   it("drops the synthetic switch after a later rates rebuild replaces it", () => {
     const { room, host, driver, w } = hostAndGuest(steady, 800);
     host.setTraffic(true);
