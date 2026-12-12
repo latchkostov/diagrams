@@ -1,6 +1,6 @@
 import type { DiagramFile } from "../model/types";
 import { profileOf } from "../stencils/profiles";
-import { getLocale, t } from "../i18n";
+import { getLocale, state as i18n, t } from "../i18n";
 import type { LiveState } from "./controller";
 import { currentHealth } from "./healthWindow";
 import { formatCount, formatRate } from "./format";
@@ -10,9 +10,21 @@ import { BROKERS } from "./badgeMemo";
 
 const families = new WeakMap<DiagramFile, Map<string, string>>();
 const hidden = new WeakMap<HTMLElement, Map<Element, string | null>>();
+// Deduplicate notifications without keeping entire Live snapshots alive through the DOM.
+const publications = new WeakMap<LiveState, object>();
 const written = new WeakMap<
   HTMLElement,
-  { state: LiveState; readout: HTMLElement; locale: string; fault?: string | null; capacity?: string | null }
+  {
+    publication: object;
+    idle: boolean;
+    readout: HTMLElement;
+    meter: Element;
+    locale: string;
+    catalog: typeof i18n.c;
+    kind?: string;
+    fault?: string | null;
+    capacity?: string | null;
+  }
 >();
 
 /** Virtual-cursor reading does not focus or pan. Refresh semantics even while visual ink waits.
@@ -31,6 +43,10 @@ export function refresh(
     );
     families.set(diagram, kinds);
   }
+  let publication = publications.get(state);
+  if (!publication) publications.set(state, (publication = {}));
+  const locale = getLocale();
+  const catalog = i18n.c;
   for (const badge of badges) {
     const id = badge.dataset.testid!.slice("node-badge-".length);
     const s = state.snapshot.nodes[id];
@@ -52,10 +68,14 @@ export function refresh(
       readout.className = "sr-only";
       readout.setAttribute("role", "group");
       readout.dataset.badgeSemanticsText = "";
-      const meter = document.createElement("span");
-      meter.dataset.testid = `thread-readout-${id}`;
-      readout.append(meter);
       badge.append(readout);
+    }
+    let meter = readout.firstElementChild;
+    if (!meter) {
+      const span = document.createElement("span");
+      span.dataset.testid = `thread-readout-${id}`;
+      readout.append(span);
+      meter = span;
     }
     let fault = previous?.fault;
     let capacity = previous?.capacity;
@@ -71,23 +91,20 @@ export function refresh(
       fault = badge.querySelector('[data-testid^="node-fault-"]')?.textContent;
       capacity = badge.querySelector('[data-testid^="capacity-label-"]')?.getAttribute("aria-label");
     }
-    const locale = getLocale();
-    // Store/DOM notifications can follow the same publication. Pan frames also reuse it.
-    if (
-      previous?.state === state &&
-      previous.readout === readout &&
+    const threads = s.threads;
+    const kind = threads && kinds.get(id);
+    const same =
+      previous?.readout === readout &&
+      previous.meter === meter &&
       previous.locale === locale &&
+      previous.catalog === catalog &&
+      previous.kind === kind &&
       previous.fault === fault &&
-      previous.capacity === capacity
-    )
-      continue;
-    written.set(badge, { state, readout, locale, fault, capacity });
-    const noun = t("threads.noun", { kind: kinds.get(id) ?? "thread" });
+      previous.capacity === capacity;
+    if (same && previous.publication === publication) continue;
+
     const health = currentHealth(s);
-    const text = [
-      s.status === "down" ? t("hover.downVerdict") : s.status === "paused" ? t("hover.pausedVerdict") : "",
-      `${t("hover.processed")}: ${formatCount(s.processed)}`,
-      `${t("hover.throughput")}: ${formatRate(s.throughput)}`,
+    const labels = [
       health.dropped ? t("threads.lostCount", { count: health.dropped }) : "",
       s.blocked ? `${t("hover.blocked")}: ${formatCount(s.blocked)}` : "",
       health.rejected > health.shed ? t("hover.rejectedVerdict", { count: health.rejected - health.shed }) : "",
@@ -105,12 +122,24 @@ export function refresh(
         : "",
       fault,
       capacity,
-    ]
-      .filter(Boolean)
-      .join(". ");
+    ].filter(Boolean);
+    // With no optional labels or meter, consecutive idle publications have identical output.
+    const idle = s.status === "up" && s.processed === 0 && s.throughput === 0 && !threads && !labels.length;
+    if (idle && same && previous.idle) {
+      previous.publication = publication;
+      continue;
+    }
+    written.set(badge, { publication, idle, readout, meter, locale, catalog, kind, fault, capacity });
+    labels.unshift(
+      `${t("hover.processed")}: ${formatCount(s.processed)}`,
+      `${t("hover.throughput")}: ${formatRate(s.throughput)}`,
+    );
+    const verdict =
+      s.status === "down" ? t("hover.downVerdict") : s.status === "paused" ? t("hover.pausedVerdict") : "";
+    if (verdict) labels.unshift(verdict);
+    const text = labels.join(". ");
     if (readout.getAttribute("aria-label") !== text) readout.setAttribute("aria-label", text);
-    const meter = readout.firstElementChild!;
-    const threads = s.threads;
+    const noun = threads ? t("threads.noun", { kind: kind ?? "thread" }) : "";
     const busy = threads ? threads.working + threads.waiting : 0;
     const known = threads && Number.isFinite(threads.slots);
     const attributes = {
