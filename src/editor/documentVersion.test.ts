@@ -101,6 +101,54 @@ it("versions remote room projections and reversions without counting selection o
   expect(editor.api.getDocumentVersion()).not.toBe(initial);
 });
 
+it.each([false, true])("a pending caller edit can be reversed before the next render (saved=%s)", (saved) => {
+  const diagram = breakerFixture();
+  const breaker = { failurePercent: 35, minimumCalls: 12, openMs: 7000 };
+  const simulation = diagram.simulations![0];
+  const caller = { breaker, replyMs: 43 };
+  if (saved) simulation.setup = { edges: { call: { caller } } };
+  else diagram.edges[1].props = { caller };
+  const flow = toFlow(diagram);
+  const rf = { getNodes: () => flow.nodes, getEdges: () => flow.edges } as unknown as ReactFlowInstance<
+    FlowNode,
+    DiagramFlowEdge
+  >;
+  let staged = flow.edges;
+  const editor = createEditor(rf, {
+    meta: flow.meta,
+    setMeta: vi.fn(),
+    setEdges: (edges: DiagramFlowEdge[]) => {
+      staged = edges;
+    },
+    history: { hint: vi.fn() },
+    nodeSize: { width: 220, height: 72 },
+  } as unknown as EditorDeps).api;
+  const controller = new LiveController(diagram, { replayDelayMs: 0 });
+  if (saved) controller.selectSimulation(simulation);
+  const read = () =>
+    saved
+      ? editor.getDiagram().simulations![0].setup?.edges?.call.caller
+      : staged.find((edge) => edge.id === "call")?.data?.props?.caller;
+  try {
+    const policy = effectiveCallerPolicy(
+      editor,
+      "call",
+      saved ? { controller, slowmo: { active: false } } : null,
+      diagram,
+    )!;
+    policy.set({ breaker: null });
+    expect(read()).toEqual({ breaker: null, replyMs: 43 });
+    policy.set({ breaker });
+    expect(read()).toEqual(caller);
+    if (saved) expect(controller.getState().running?.setup?.edges?.call.caller).toEqual(caller);
+    const after = editor.getDocumentVersion();
+    policy.set({ breaker });
+    expect(editor.getDocumentVersion()).toBe(after);
+  } finally {
+    controller.dispose();
+  }
+});
+
 it("saved caller edits stay editable before React commits the document metadata", () => {
   const diagram = breakerFixture();
   const flow = toFlow(diagram);

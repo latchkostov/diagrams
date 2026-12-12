@@ -34,7 +34,7 @@ export function BreakerFields({
             { value: "off", label: t("resilience.off") },
             { value: "on", label: t("resilience.on") },
           ]}
-          onChange={(value) => set(value === "on" ? {} : null)}
+          onChange={(value) => set(value === "on" ? (breaker ?? {}) : null)}
         />
       </Field>
       {breaker && (

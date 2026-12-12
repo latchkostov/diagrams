@@ -7,7 +7,8 @@ import type { DiagramFile } from "../model/types";
 
 /** All connection controls edit the policy playback sees, with one document-history operation. */
 export function effectiveCallerPolicy(
-  editor: Pick<EditorApi, "getEdge" | "getNode" | "getDiagram" | "updateMeta" | "setEdgeProps">,
+  editor: Pick<EditorApi, "getEdge" | "getNode" | "getDiagram" | "updateMeta" | "setEdgeProps"> &
+    Partial<Pick<EditorApi, "getDocumentVersion">>,
   edgeId: string,
   live: {
     controller: Pick<LiveUi["controller"], "getState" | "setBase">;
@@ -26,6 +27,9 @@ export function effectiveCallerPolicy(
   const draft = !!state?.simulation && (!saved || JSON.stringify(state.simulation) !== JSON.stringify(saved));
   // An unsaved draft owns its overrides; a base-only edit cannot change that run.
   const editable = !live?.slowmo.active && !draft;
+  // Reads describe this render. A second choice before the next render must compare with the
+  // last accepted write, even while React Flow still exposes the old edge.
+  let current = saved ? (override?.caller ?? {}) : caller;
   return {
     caller,
     diagramCaller: edge.props?.caller as EdgeSimProps["caller"],
@@ -39,18 +43,22 @@ export function effectiveCallerPolicy(
     // A caller may opt into merging split writes; ordinary edits keep their own Undo steps.
     set(patch: EdgeSimProps["caller"], options?: EditOptions) {
       if (!editable) return;
-      const normalized = Object.fromEntries(
-        Object.entries({
-          ...override?.caller,
-          ...patch,
-          ...(Object.hasOwn(patch ?? {}, "deadlineMs") && patch?.deadlineMs === undefined ? { deadlineMs: null } : {}),
-          ...(Object.hasOwn(patch ?? {}, "breaker") && patch?.breaker === undefined ? { breaker: null } : {}),
-          ...(Object.hasOwn(patch ?? {}, "onMiss") && patch?.onMiss === undefined ? { onMiss: null } : {}),
-        }).filter(([, v]) => v !== undefined),
-      );
+      const before = editor.getDocumentVersion?.();
+      const rejected = () => before && editor.getDocumentVersion?.() === before;
       if (saved) {
+        const normalized = Object.fromEntries(
+          Object.entries({
+            ...current,
+            ...patch,
+            ...(Object.hasOwn(patch ?? {}, "deadlineMs") && patch?.deadlineMs === undefined
+              ? { deadlineMs: null }
+              : {}),
+            ...(Object.hasOwn(patch ?? {}, "breaker") && patch?.breaker === undefined ? { breaker: null } : {}),
+            ...(Object.hasOwn(patch ?? {}, "onMiss") && patch?.onMiss === undefined ? { onMiss: null } : {}),
+          }).filter(([, v]) => v !== undefined),
+        );
         // Reselecting an existing value must not write or disturb the pending Undo step.
-        if (JSON.stringify(normalized) === JSON.stringify(override?.caller ?? {})) return;
+        if (JSON.stringify(normalized) === JSON.stringify(current)) return;
         const next = {
           ...saved,
           setup: {
@@ -65,11 +73,15 @@ export function effectiveCallerPolicy(
           { simulations: editor.getDiagram().simulations!.map((s) => (s.id === saved.id ? next : s)) },
           options,
         );
+        if (rejected()) return false;
+        current = normalized;
         live?.controller.setBase(next);
       } else {
-        const next = { ...caller, ...patch };
-        if (JSON.stringify(next) === JSON.stringify(caller)) return;
+        const next = { ...current, ...patch };
+        if (JSON.stringify(next) === JSON.stringify(current)) return;
         editor.setEdgeProps(edgeId, { caller: next }, options);
+        if (rejected()) return false;
+        current = next;
       }
     },
   };

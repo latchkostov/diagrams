@@ -12,6 +12,29 @@ import { commit, createHistory, present, redo, undo } from "./history";
 import { recommendedRetry } from "../sim/resiliencePresets";
 import { cacheAsideFixture } from "../lab/cacheAsideFixture";
 
+it.each([false, true])("a rejected caller change can be retried without a render (saved=%s)", (saved) => {
+  const diagram = breakerFixture();
+  const controller = new LiveController(diagram);
+  if (saved) controller.selectSimulation(diagram.simulations![0]);
+  const version = { identity: {}, revision: 0 };
+  const editor = {
+    getDiagram: () => diagram,
+    getEdge: (id: string) => diagram.edges.find((e) => e.id === id),
+    getNode: (id: string) => diagram.nodes.find((n) => n.id === id),
+    getDocumentVersion: () => version,
+    updateMeta: vi.fn(),
+    setEdgeProps: vi.fn(),
+  };
+  try {
+    const policy = effectiveCallerPolicy(editor, "call", saved ? { controller, slowmo: { active: false } } : null)!;
+    for (let attempt = 0; attempt < 2; attempt++) expect(policy.set({ breaker: null })).toBe(false);
+    expect(saved ? editor.updateMeta : editor.setEdgeProps).toHaveBeenCalledTimes(2);
+    expect(controller.getState().running?.setup?.edges?.call.caller?.breaker).toBeUndefined();
+  } finally {
+    controller.dispose();
+  }
+});
+
 it("Every request explicitly clears a diagram cache condition in a saved simulation", () => {
   const d = cacheAsideFixture();
   d.simulations = [{ id: "reads", title: "Reads", traffic: [] }];
