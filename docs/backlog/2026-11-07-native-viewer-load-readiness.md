@@ -29,3 +29,14 @@ Investigate initial ResizeObserver measurement and frame delivery when a native
 capture browser shares load with the 1,500-node Checks fixture. Retain the existing
 visibility, camera, viewport and keyboard assertions and their timeouts. Do not
 add retries or replace readiness with fixed waits.
+
+## Delayed measurement regression
+
+A second Forge keyboard case in `viewer-bundle.spec.ts` holds real ResizeObserver
+deliveries. It checks that node A is mounted but hidden while its wrapper measurement
+is pending. Releasing only the node measurements makes the card visible while the fit
+gate still waits for its own measurements. Releasing the rest must settle fit and allow the same
+keyboard zoom, pan and fit checks as the normal load.
+
+This reproduces the intermediate state and checks recovery. The cause of the
+historical failures under load remains unconfirmed.
