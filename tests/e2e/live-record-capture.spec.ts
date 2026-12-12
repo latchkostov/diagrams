@@ -1,10 +1,10 @@
-import { waitForCameraIdle } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { expect, expectNoErrors, gotoLive } from "./fixtures";
+import { expect, expectNoErrors, gotoLive, waitForCameraIdle } from "./fixtures";
 import { captureTest as test } from "./capture-browser";
 import { installCaptureReady } from "./capture-ready";
 import { chromiumLaunchArgs } from "../../scripts/e2e-chromium";
 import { installParticleCounters } from "./particle-counters";
+import { activeEncodedChunks, observeRecording } from "./recording-observer";
 
 // Record video captures the tab, so whatever the compositor shows is in the video, worker canvases
 // included. A real tab capture, accepted automatically (full Chromium's headless mode supports it).
@@ -47,15 +47,7 @@ launchContractTest("tab capture retains the shared native Chromium flags", async
 
 async function goLive(page: Page, renderer: "worker" | "main") {
   await page.addInitScript(installCaptureReady);
-  // Keep the stream the recorder gets, to look at its frames.
-  await page.addInitScript(() => {
-    const get = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getDisplayMedia = async (options) => {
-      const stream = await get(options);
-      (window as unknown as { __captured: MediaStream }).__captured = stream;
-      return stream;
-    };
-  });
+  await page.addInitScript(observeRecording);
   await gotoLive(page, `./?view=canvas&example=${KAFKA}&live=1${renderer === "main" ? "&renderer=main" : ""}`);
   await expect(canvas(page)).toHaveAttribute("data-renderer", renderer);
   await expect.poll(() => count(page, "particles"), { timeout: 10_000 }).toBeGreaterThan(40);
@@ -70,7 +62,15 @@ async function record(page: Page) {
   if (await fromStart.isVisible()) await fromStart.uncheck();
   await page.getByTestId("record-start").click();
   await expect(page.getByTestId("record-indicator")).toBeVisible({ timeout: 10_000 });
+  // Camera idle can precede the two animation frames between the indicator and native start.
+  await expect.poll(() => page.evaluate(() => window.__tabRecording().state)).toBe("recording");
   await waitForCameraIdle(page);
+}
+
+async function stopRecording(page: Page) {
+  await expect.poll(() => page.evaluate(activeEncodedChunks)).toBeGreaterThan(0);
+  await page.getByTestId("record-stop").click();
+  await expect(page.getByTestId("record-meta")).toContainText(/WebM/, { timeout: 10_000 });
 }
 
 type Layer = "base" | "over" | "march" | "glow";
@@ -103,7 +103,7 @@ async function layerInVideo(
 ): Promise<LayerCheck> {
   return page.evaluate(
     async ([layer, testId, within]) => {
-      const stream = (window as unknown as { __captured: MediaStream }).__captured;
+      const { stream } = window.__tabRecording();
       const el = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
       const wrap = document.querySelector('[data-testid="canvas-wrap"]')?.getBoundingClientRect();
       const pane = document.querySelector('[data-testid="live-canvas"]')?.getBoundingClientRect();
@@ -354,8 +354,7 @@ for (const renderer of ["worker", "main"] as const) {
         await expect(page.getByTestId("live-toggle-glow")).toHaveCount(0);
       }
 
-      await page.getByTestId("record-stop").click();
-      await expect(page.getByTestId("record-meta")).toContainText(/WebM/, { timeout: 10_000 });
+      await stopRecording(page);
       expectNoErrors(consoleErrors);
     });
 
@@ -385,8 +384,7 @@ for (const renderer of ["worker", "main"] as const) {
         "caption",
         await layerInVideo(page, "over", { x: pane.x + caption.x, y: pane.y + caption.y, w: caption.w, h: caption.h }),
       );
-      await page.getByTestId("record-stop").click();
-      await expect(page.getByTestId("record-meta")).toContainText(/WebM/, { timeout: 10_000 });
+      await stopRecording(page);
       expectNoErrors(consoleErrors);
     });
   });
