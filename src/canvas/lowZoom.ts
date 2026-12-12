@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import type { NodeBodyProps } from "./nodes/variants";
 import { useStore, useStoreApi, type ReactFlowState } from "@xyflow/react";
+import { useGraphStore } from "./useGraphStore";
 import type { Rect } from "./geometry/rect";
 import type { DiagramFlowEdge, FlowNode } from "./types";
 import type { DependencyRelation } from "../model/relations";
@@ -53,6 +54,6 @@ export function useLowZoom() {
  */
 export function useChip<K extends "nodes" | "edges">(kind: K, id: string) {
   const store = useStoreApi();
-  const value = useStore((s) => selectChips(s)?.[kind].get(id) as ReturnType<LowZoom[K]["get"]>);
+  const value = useGraphStore((s) => selectChips(s)?.[kind].get(id) as ReturnType<LowZoom[K]["get"]>);
   return value && { value, chips: selectChips(store.getState())! };
 }

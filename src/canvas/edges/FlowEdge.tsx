@@ -11,7 +11,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { EdgeLabelRenderer, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
+import { EdgeLabelRenderer, type EdgeProps, type ReactFlowState } from "@xyflow/react";
+import { useGraphStore } from "../useGraphStore";
 import { useDiagram } from "../DiagramContext";
 import type { DiagramFlowEdge, DiagramNodeData } from "../types";
 import { pointAlong } from "../geometry/path";
@@ -58,8 +59,10 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
   const detailsSnapshot = useCallback(() => (dependency ? edgeDetailsSnapshot() : undefined), [dependency]);
   const Details = useSyncExternalStore(subscribeEdgeDetails, detailsSnapshot, detailsSnapshot);
   const route = useEdgeRoute(id, useRoutingOptions());
-  const dep = useStore(useCallback((s: ReactFlowState) => relationInfo(s.edges as DiagramFlowEdge[]).get(id), [id]));
-  const sourceStencil = useStore(
+  const dep = useGraphStore(
+    useCallback((s: ReactFlowState) => relationInfo(s.edges as DiagramFlowEdge[]).get(id), [id]),
+  );
+  const sourceStencil = useGraphStore(
     useCallback(
       (s: ReactFlowState) => (s.nodeLookup.get(source)?.data as Partial<DiagramNodeData> | undefined)?.stencil,
       [source],
