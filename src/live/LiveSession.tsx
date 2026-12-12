@@ -528,7 +528,7 @@ export function RunningLiveSession({
       </div>
       {capacityOpen && (
         <CapacityPanel
-          key={state.simulation?.id ?? "free"}
+          key={state.simulation ? `sim:${state.simulation.id}` : "free"}
           controller={controller}
           disabledHint={liveMutationGuard(() => slow.session.active).hint()}
           diagram={planDiagram}

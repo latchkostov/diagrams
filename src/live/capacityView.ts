@@ -16,6 +16,7 @@ import {
   waitDetail,
   formatUtilization,
   heatLevel,
+  hasEstimate,
   isModeled,
   type CapacityView,
   type FixChange,
@@ -150,6 +151,7 @@ export function capacityView(
   }
   const ranked = rankedNodes(d, nodes);
   const top = ranked[0];
+  const busiest = ranked.find(hasEstimate);
   const fix = computeFix(d, sim, nodes, top, status);
   const over = ranked.filter((n) => n.level === "over" || n.level === "hot");
   // Outages lead: a down service isn't a sizing problem, and "Healthy" would be wrong.
@@ -172,7 +174,6 @@ export function capacityView(
           : `Messages sent to ${out.length > 1 ? "them" : "it"} fail until ${out.length > 1 ? "they're" : "it's"} back.`
         : `Messages wait in ${out.length > 1 ? "their queues" : "its queue"} until ${out.length > 1 ? "they resume" : "it resumes"}.`;
     if (states(out).size > 1) detail = `Messages to them ${waiting ? "wait" : "fail or wait"} until they're back.`;
-    const busiest = ranked.find((n) => !n.status && Number.isFinite(n.utilization));
     if (busiest && (busiest.level === "over" || busiest.level === "hot"))
       detail += ` ${busiest.label} is ${busiest.level === "over" ? "over" : "near"} capacity too: ${busiest.text}.`;
   } else if (!top) {
@@ -213,6 +214,7 @@ export function capacityView(
   return {
     nodes,
     top: lead,
+    busiest,
     tone,
     headline,
     detail,

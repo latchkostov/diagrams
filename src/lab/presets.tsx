@@ -1130,7 +1130,7 @@ const capacityPresets: Preset[] = [
     title: "Inputs & capacity panel",
     group: "Simulation",
     description:
-      "The Inputs & capacity panel generated from each public example, with the heat map on: entry points, services and topics, the what-if sliders and the bottleneck callout.",
+      "Pin the busiest component and compare its estimated utilization as you adjust traffic or capacity. Try the Black Friday preset and watch the heat map.",
     controls: [
       {
         type: "select",

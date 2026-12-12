@@ -30,6 +30,7 @@ import {
   formatUtilization,
   freePlayScale,
   hasInputs,
+  hasEstimate,
   isPresetActive,
   nearestStop,
   parseRate,
@@ -103,6 +104,9 @@ export const CapacityPanel = memo(function CapacityPanel({
   opener,
 }: Props) {
   const locale = useLocale();
+  const [before, pin] = useState<Pick<NodeHeat, "id" | "label" | "utilization"> | null>(null);
+  const candidate = view.converged ? view.busiest : undefined;
+  const current = before && view.nodes[before.id];
   const [inputError, setInputError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [heldRows, setHeldRows] = useState<ReturnType<typeof selectRows> | null>(null);
@@ -200,7 +204,27 @@ export const CapacityPanel = memo(function CapacityPanel({
           </button>
         </header>
 
-        <div className="lv-panel-body cap-body">
+        <div role="status" aria-atomic="true" className={before ? "cap-compare" : "sr-only"}>
+          {before && (
+            <div data-testid="capacity-comparison">
+              <bdi title={current?.label || before.label}>{current?.label || before.label || before.id}</bdi>
+              <div>Estimated utilization</div>
+              <span>
+                Before <strong data-testid="capacity-before">{formatUtilization(before.utilization)}</strong>
+              </span>
+              <span>
+                Now{" "}
+                <strong data-testid="capacity-now">
+                  {view.converged && current && hasEstimate(current)
+                    ? formatUtilization(current.utilization)
+                    : "Unavailable"}
+                </strong>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="lv-panel-body cap-body" data-testid="capacity-body">
           <CacheDerivations diagram={diagram} state={c.getState()} />
           <p className="cap-context" data-testid="capacity-context">
             {disabledHint ? (
@@ -227,7 +251,32 @@ export const CapacityPanel = memo(function CapacityPanel({
 
           <fieldset className="cap-edit-fields" disabled={!!disabledHint} title={disabledHint}>
             <section className="cap-section" aria-labelledby="cap-whatif">
-              <h4 id="cap-whatif">What if</h4>
+              <div className="cap-compare-head">
+                <h4 id="cap-whatif">What if</h4>
+                <button
+                  type="button"
+                  className="cap-preset"
+                  data-testid={before ? "capacity-clear" : "capacity-pin"}
+                  aria-disabled={!before && !candidate}
+                  title={
+                    disabledHint ??
+                    (before
+                      ? undefined
+                      : candidate
+                        ? `Compare ${candidate.label || candidate.id} as you change inputs`
+                        : "No settled estimate to compare yet")
+                  }
+                  onClick={() => {
+                    if (before) pin(null);
+                    else if (candidate) {
+                      const { id, label, utilization } = candidate;
+                      pin({ id, label, utilization });
+                    }
+                  }}
+                >
+                  {before ? "Clear comparison" : "Pin busiest"}
+                </button>
+              </div>
               <Multiplier
                 id="capacity-traffic-mult"
                 label="Traffic"

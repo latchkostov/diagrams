@@ -250,6 +250,8 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   (**entry points**, in msg/s) and how big things are (replicas, partitions). **Show capacity** (C,
   View menu, Show ▸ Capacity) is the heat map over the diagram, one remembered setting; the panel
   shows it while open without changing that setting. The callout's verb is **Apply fix**.
+  **Pin busiest** keeps one component’s estimated utilization at the time of pinning (**Before**)
+  beside its current estimate (**Now**). **Clear comparison** leaves inputs alone.
 - A topic or stream with no consumer **keeps** what's published: "Nobody reads this yet · 297 kept", never "lag"
   (lag is per consumer group) or "No capacity". A queue's messages are **queued** and **waiting**. The callout says
   **Nobody reads Kafka Topic**, and its one action is **Add a consumer**.

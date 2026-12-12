@@ -125,9 +125,23 @@ export interface CapacityFix {
   label: string;
 }
 
+/** Unbounded and unavailable capacity have no meaningful percentage to compare. */
+export function hasEstimate(node: NodeHeat): boolean {
+  return (
+    node.modeled &&
+    !node.status &&
+    !node.noReader &&
+    node.capacity > 0 &&
+    Number.isFinite(node.capacity) &&
+    Number.isFinite(node.utilization)
+  );
+}
+
 export interface CapacityView {
   nodes: Record<string, NodeHeat>;
   top?: NodeHeat;
+  /** Highest comparable utilization with traffic. The callout may instead lead with an outage. */
+  busiest?: NodeHeat;
   tone: HeatLevel;
   headline: string;
   detail: string;
