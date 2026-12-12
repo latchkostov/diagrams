@@ -35,9 +35,10 @@ three samples, separately for idle playback, running pans and paused pans. The c
 both sizes. To reproduce it from the extracted artifact, run
 `node scripts/perf/survey2-compare.mjs base/survey2/samples.jsonl head/survey2/samples.jsonl`.
 
-For connection previews, use `survey2 edit pipeline@(500|1500)|live gates pipeline@1500` in
-`full` mode. The same comparison script reports the median and range of three eight-move
-connections per size, including edge creation and two frames after the drop.
+For card drags and connection previews, use `survey2 edit pipeline@(500|1500)|live gates pipeline@1500` in
+`full` mode. For each size the script reports median main-thread time per move for one-card
+and two-card drags of 20 moves each. It also reports elapsed time for an eight-move connection,
+including edge creation and two frames after the drop. Each result includes the range of three samples.
 
 With the GitHub CLI (run after the workflow is available on the repository's default branch):
 
