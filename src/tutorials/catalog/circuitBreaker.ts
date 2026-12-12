@@ -34,7 +34,7 @@ const lesson: Tutorial = {
       solution: [
         { click: "node-{callee}" },
         { press: "Control+Alt+[" },
-        { click: "inspector-section-edge-simulation" },
+        { open: "inspector-section-edge-simulation" },
         { click: "inspector-field-breaker-on" },
       ],
     },

@@ -266,10 +266,11 @@ for (const inset of [0, 10, 100])
     await page.clock.install();
     await gotoLive(page, "./?view=canvas&example=black-friday-commerce&sim=doors-open&paused=1");
     await pauseClock(page);
-    await page.getByTestId("live-restart").click();
-    await page.getByTestId("live-play").click();
-    await page.clock.runFor(6500);
-    await page.getByTestId("live-play").click();
+    // Seek to the narration under test. Replaying every traffic/render tick is unrelated to
+    // preserving its subject's camera, and consumed twelve seconds in the failing Nightly trace.
+    // The range is 0..1000 across this forty-second run (including drain): the next step is 6.52 s.
+    await page.getByTestId("live-timeline-input").fill("162");
+    await page.getByTestId("live-timeline-input").press("ArrowRight");
     await expect(page.getByTestId("live-note-text")).toContainText("Doors open");
     await page.clock.resume();
     await goToNode(page, "gateway");

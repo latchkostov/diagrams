@@ -3,10 +3,12 @@ import path from "node:path";
 import type { SkillFile } from "./skill-assets";
 
 /** Dev downloads keep the deterministic production compressor off Vite's event loop. */
-export function zipSkillInWorker(files: SkillFile[], signal?: AbortSignal): Promise<Buffer> {
+export function zipSkillInWorker(files: SkillFile[], signal?: AbortSignal, optimize = true): Promise<Buffer> {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const worker = new Worker(path.resolve(import.meta.dirname, "skill-zip-thread.mjs"), { workerData: files });
+    const worker = new Worker(path.resolve(import.meta.dirname, "skill-zip-thread.mjs"), {
+      workerData: { files, optimize },
+    });
     const clean = () => {
       signal?.removeEventListener("abort", abort);
       void worker.terminate();

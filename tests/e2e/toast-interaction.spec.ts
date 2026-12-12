@@ -317,8 +317,12 @@ for (const surface of ["flyout", "phone dock", "live menu", "view menu", "phone 
       await expect(page.getByTestId("live-controls")).toBeVisible();
       await page.getByTestId("live-sim-picker").selectOption("three-quick-retries");
     }
-    if (surface === "flyout") await openLibrary(page);
-    else if (surface === "phone dock") await openDiagramProperties(page);
+    if (surface === "flyout") {
+      await openLibrary(page);
+      // The loading shell has its own pin button. Its handle detaches when the real library
+      // arrives, even between toBeVisible() and boundingBox(). Measure the mounted library.
+      await expect(page.getByTestId("palette-loading")).toHaveCount(0);
+    } else if (surface === "phone dock") await openDiagramProperties(page);
     else if (surface === "live menu") await page.getByTestId("live-more").click();
     else if (surface === "view menu") await page.getByTestId("live-view-menu").click();
     else {

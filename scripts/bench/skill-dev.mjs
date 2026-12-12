@@ -38,6 +38,13 @@ try {
     samples.push(performance.now() - start);
   }
   console.log(JSON.stringify({ startupMs, coldViewerMs: samples }, null, 2));
+  if (process.argv.includes("--zip")) {
+    const start = performance.now();
+    const response = await globalThis.fetch(`http://127.0.0.1:${port}/livediagrams-skill.zip`);
+    if (!response.ok) throw new Error(`Skill ZIP: ${response.status}`);
+    const bytes = (await response.arrayBuffer()).byteLength;
+    console.log(JSON.stringify({ coldZipMs: performance.now() - start, bytes }));
+  }
 } finally {
   await server.close();
 }

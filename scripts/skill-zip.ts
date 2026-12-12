@@ -8,7 +8,7 @@ const { Z_FILTERED } = constants;
  * A deterministic zip (fixed timestamps, sorted entries, DEFLATE), so the same skill always gives the
  * same bytes. Entries sit in a top-level `livediagrams/` folder, as Claude's skill upload expects.
  */
-export async function zipSkill(files: SkillFile[], folder = "livediagrams"): Promise<Buffer> {
+export async function zipSkill(files: SkillFile[], folder = "livediagrams", optimize = true): Promise<Buffer> {
   const DOS_TIME = 0; // 00:00:00
   const DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1; // 2026-01-01
   const locals: Buffer[] = [];
@@ -19,14 +19,18 @@ export async function zipSkill(files: SkillFile[], folder = "livediagrams"): Pro
     let body = deflateRawSync(f.data, { level: 9 });
     // The viewer and icon catalog compress best with different hash-table sizes (and the icons' many similar SVG
     // paths with filtered matching). Keep the smallest lossless stream per entry; ties retain the default bytes.
-    for (const options of [{ memLevel: 6 }, { memLevel: 7 }, { memLevel: 9 }, { memLevel: 7, strategy: Z_FILTERED }]) {
+    for (const options of optimize
+      ? [{ memLevel: 6 }, { memLevel: 7 }, { memLevel: 9 }, { memLevel: 7, strategy: Z_FILTERED }]
+      : []) {
       const candidate = deflateRawSync(f.data, { level: 9, ...options });
       if (candidate.length < body.length) body = candidate;
     }
     // Zopfli searches for a smaller standard DEFLATE stream without changing the payload or requiring a new
     // unzip format. Let large viewer entries split into as many blocks as they need; retain five search iterations.
-    const optimized = Buffer.from(await deflateAsync(f.data, { numiterations: 5, blocksplittingmax: 0 }));
-    if (optimized.length < body.length) body = optimized;
+    if (optimize) {
+      const optimized = Buffer.from(await deflateAsync(f.data, { numiterations: 5, blocksplittingmax: 0 }));
+      if (optimized.length < body.length) body = optimized;
+    }
     const crc = crc32(f.data);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);

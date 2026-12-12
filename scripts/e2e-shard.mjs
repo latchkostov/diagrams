@@ -5,7 +5,7 @@
 //
 // Durations come from tests/e2e-timings.json: seconds of test time per spec file, measured on CI. A spec
 // file missing from it gets the mean known duration, preserving the measured weights. Refresh when summaries drift:
-//   gh run download <run-id> -p 'e2e-durations-*' -D <dir>
+//   gh run download <run-id> -p 'nightly-results-repeat-*' -D <dir>
 //   node scripts/e2e-shard.mjs --update <dir>
 //
 // Usage:
@@ -114,6 +114,7 @@ export function updateTimings(reports, root = process.cwd()) {
     for (const child of suite.suites ?? []) walk(child, [...titles, child.title]);
   };
   let completeReports = 0;
+  const dates = [];
   for (const file of reports) {
     const input = JSON.parse(fs.readFileSync(file, "utf8"));
     for (const report of input.native ? input.native.map(({ report }) => report) : [input]) {
@@ -121,6 +122,7 @@ export function updateTimings(reports, root = process.cwd()) {
       // full cost, and its flattened titles can count the same samples twice.
       if (report.interrupted) continue;
       completeReports++;
+      if (Number.isFinite(Date.parse(report.stats?.startTime))) dates.push(report.stats.startTime);
       for (const s of report.suites ?? []) walk(s, []);
     }
   }
@@ -136,7 +138,12 @@ export function updateTimings(reports, root = process.cwd()) {
     if (Number.isFinite(s) && s >= 0) seconds[f] = Math.max(0.1, Math.round(s * 10) / 10);
   }
   const about = "Seconds of test time per e2e spec file on CI, for scripts/e2e-shard.mjs. Regenerate, don't hand-edit.";
-  fs.writeFileSync(timingFile(root), JSON.stringify({ about, seconds }, null, 2) + "\n");
+  const measurement = {
+    firstRun: dates.sort()[0] ?? null,
+    lastRun: dates.at(-1) ?? null,
+    files: Object.keys(measured).sort(),
+  };
+  fs.writeFileSync(timingFile(root), JSON.stringify({ about, measurement, seconds }, null, 2) + "\n");
   console.log(
     `e2e-shard: wrote ${Object.keys(seconds).length} spec timings from ${completeReports} complete report(s).`,
   );

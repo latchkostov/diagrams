@@ -106,7 +106,9 @@ export function skillAssetsPlugin(viewerTemplate?: () => Promise<string>): Plugi
       // Only an explicit ZIP download pays for compression; viewer/file requests share just the fresh files.
       const skillZip = () => {
         if (!zip) {
-          const pending = viewerFiles().then((files) => zipSkillInWorker(files, compression.signal));
+          // Dev serves the same files with ordinary DEFLATE. Production's size search belongs to the build;
+          // repeating that search on demand competes with the editor and browser workers for CPU.
+          const pending = viewerFiles().then((files) => zipSkillInWorker(files, compression.signal, false));
           zip = pending;
           void pending.catch(() => {
             if (zip === pending) zip = undefined;

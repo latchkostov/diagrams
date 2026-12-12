@@ -419,6 +419,23 @@ it("Follow leaves a fully visible subject at the pane edge in place", () => {
   state.transform = [2, 2, 1];
   expect(followViewport(workbenchRoot, state, ["a"], "a")).toBeNull();
 });
+it.each(["left", "top", "right", "bottom"] as const)(
+  "Follow preserves a rendered edge subject despite DOM coordinate rounding (%s)",
+  (edge) => {
+    const state = workbenchState();
+    const at = (overflow: number): [number, number, number] => [
+      edge === "left" ? -overflow : edge === "right" ? 1020 + overflow : 10,
+      edge === "top" ? -overflow : edge === "bottom" ? 720 + overflow : 10,
+      1,
+    ];
+    // Nightly's DOM-derived wheel delta: 374.66668701171875 instead of 374.66666666666663.
+    state.transform = at(374.66668701171875 - 374.66666666666663);
+    expect(followViewport(workbenchRoot, state, ["a"], "a")).toBeNull();
+    // An actual crop still requests a pan; the rounding allowance is in screen pixels.
+    state.transform = at(0.02);
+    expect(followViewport(workbenchRoot, state, ["a"], "a")).not.toBeNull();
+  },
+);
 it("a visible edge or label keeps the camera even with both endpoints off-screen", () => {
   const state = workbenchState();
   for (const node of state.nodeLookup.values()) node.internals.positionAbsolute.y = 3000;
