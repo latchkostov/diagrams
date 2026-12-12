@@ -35,7 +35,7 @@ import type {
  * | Z3  | reveal.requested              | otherwise                                  | reveal (selection)                      |
  * | H3  | reveal.requested              | owner host (following the host's view)     | owner manual; reveal (Z3)               |
  * | I1  | input                         |                                            | Zoom to selection's priority ends       |
- * | U1  | user.moved, zoom100           |                                            | owner manual (zoom100: zoom100)         |
+ * | U1  | manual pan or zoom            |                                            | owner manual, clear autoFocus, move    |
  * | F1  | fit, mode.changed             | opening, presenting or returning to Edit   | fit; owner fit; pending := none         |
  * | F5  | mode.changed                  | entering Live, content visible            | keep camera; owner manual              |
  * | F6  | mode.changed                  | entering Live, content off-screen         | fit once; owner manual                 |
@@ -146,11 +146,6 @@ export function decide(state: PolicyState, event: CameraEvent): Decision {
         { view: "follow", viewChoice: true, zone: undefined, owner: "narration", pending: null },
         { type: "follow", ...state.live },
       );
-    case "zoom.step":
-      return next(
-        { view: "custom", viewChoice: true, owner: "manual", zoomPriority: false },
-        { type: "zoomStep", direction: event.direction },
-      );
     case "narration.subject": {
       const live = { ...state.live, subject: event.id };
       return next({
@@ -158,15 +153,19 @@ export function decide(state: PolicyState, event: CameraEvent): Decision {
         ...(state.view === "follow" && !state.slowmo ? { pending: { cause: "narration" as const } } : {}),
       });
     }
+    case "zoom.step":
     case "user.moved":
-      return next({ view: "custom", viewChoice: true, owner: "manual", zoomPriority: false });
     case "zoom100":
-      return next({ view: "custom", viewChoice: true, owner: "manual", zoomPriority: false }, { type: "zoom100" });
-    case "zoomToSelection":
-      return next(
-        { view: "focus", viewChoice: true, zone: undefined, owner: "manual", zoomPriority: true },
-        { type: "zoomToSelection" },
-      );
+    case "zoomToSelection": {
+      // An explicit move replaces automatic Focus. Keep the pane cause so a covered card can still be revealed.
+      const pending = state.pending && "autoFocus" in state.pending ? { cause: state.pending.cause } : state.pending;
+      const manual = { viewChoice: true, owner: "manual", pending } as const;
+      if (event.type === "zoomToSelection")
+        return next({ ...manual, view: "focus", zone: undefined, zoomPriority: true }, { type: "zoomToSelection" });
+      const custom = { ...manual, view: "custom", zoomPriority: false } as const;
+      if (event.type === "zoom.step") return next(custom, { type: "zoomStep", direction: event.direction });
+      return event.type === "zoom100" ? next(custom, { type: "zoom100" }) : next(custom);
+    }
     case "fit":
       return next(
         { view: "overview", viewChoice: true, zone: undefined, owner: "fit", pending: null, zoomPriority: false },

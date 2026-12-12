@@ -682,6 +682,94 @@ describe("camera controller", () => {
     expect(h.ownership.owner).toBe("manual");
   });
 
+  it.each(["navigation", "focus", "edge-navigation"] as const)(
+    "a measured Live %s reveal pans at Shift+0's destination even before its first frame",
+    async (cause) => {
+      const h = harness();
+      h.camera.input();
+      h.camera.mode({ live: true, presenting: false });
+      h.view.current.zoom = 0.35;
+      h.port.fitTarget = () => ({ x: 5, y: 5, zoom: 0.9 });
+      h.env.covered = true;
+      h.env.measured = false;
+      h.camera.whenSelectionMeasured(() => h.camera.dispatch({ type: "reveal.requested", cause }));
+      h.tick();
+      h.camera.dispatch({ type: "zoom100" });
+      h.env.measured = true;
+      h.tick();
+      await h.refine();
+      await h.finish();
+      expect(h.view.current).toEqual({ x: -40, y: 0, zoom: 1 });
+      expect(h.journal.map((e) => e.command)).toEqual(["zoom100", "reveal"]);
+      expect(h.camera.state.view).toBe("custom");
+      expect(h.camera.phase).toBe("idle");
+    },
+  );
+
+  it("a new Edit selection during Shift+0 does not trigger automatic Focus", async () => {
+    const h = harness();
+    h.view.current.zoom = 0.35;
+    h.env.covered = true;
+    h.camera.dispatch({ type: "zoom100" });
+    h.camera.dispatch({ type: "selection.changed", cause: "selection" });
+    h.camera.dispatch({ type: "reveal.requested", cause: "selection" });
+    h.tick(2);
+    await h.finish();
+    expect(h.journal.map((e) => e.command)).toEqual(["zoom100"]);
+    expect(h.view.current.zoom).toBe(1);
+    expect(h.camera.phase).toBe("idle");
+  });
+
+  it.each([
+    { cause: "selection", covered: true },
+    { cause: "selection", covered: false },
+    { cause: "panel", covered: true },
+  ] as const)(
+    "Shift+0 supersedes pending Edit Focus but keeps $cause work (covered: $covered)",
+    async ({ cause, covered }) => {
+      const h = harness();
+      h.view.current.zoom = 0.35;
+      h.env.covered = covered;
+      h.camera.dispatch({ type: "selection.changed", cause: "selection" });
+      h.camera.dispatch({ type: "pane.changed", cause });
+      expect(h.camera.state.pending).toEqual({ cause, autoFocus: true });
+      h.camera.dispatch({ type: "zoom100" });
+      expect(h.camera.state.pending).toEqual({ cause });
+      await h.finish();
+      h.tick(3);
+      await h.finish();
+      expect(h.journal.map((e) => e.command)).toEqual(covered ? ["zoom100", "reveal"] : ["zoom100"]);
+      if (covered) expect(h.journal.at(-1)?.cause).toBe(cause);
+      expect(h.view.current).toEqual({ x: covered ? -40 : 0, y: 0, zoom: 1 });
+      expect(h.camera.phase).toBe("idle");
+    },
+  );
+
+  it.each([
+    { zoom: 0.499, landed: false },
+    { zoom: 0.499, landed: true },
+    { zoom: 0.5, landed: false },
+    { zoom: 0.5, landed: true },
+  ])("Edit edge navigation at destination $zoom (landed: $landed)", async ({ zoom, landed }) => {
+    const h = harness();
+    h.view.current.zoom = zoom < 0.5 ? 1 : 0.35;
+    h.camera.zoomByHand(zoom, 250);
+    h.tick();
+    if (landed) await h.finish();
+    h.camera.dispatch({ type: "reveal.requested", cause: "edge-navigation" });
+    expect(h.journal.at(-1)?.command).toBe(zoom < 0.5 ? "focusSelection" : "reveal");
+  });
+
+  it("a cancelled Shift+0 leaves keyboard Focus at the actual low zoom", () => {
+    const h = harness();
+    h.view.current.zoom = 0.35;
+    h.camera.dispatch({ type: "zoom100" });
+    h.cancelSilently();
+    h.tick();
+    h.camera.dispatch({ type: "reveal.requested", cause: "navigation" });
+    expect(h.journal.at(-1)?.command).toBe("focusSelection");
+  });
+
   it("still decides while unmounted between StrictMode's two mounts, and resumes pane work on mount", () => {
     const h = harness();
     const unmount = h.camera.connect();

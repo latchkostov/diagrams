@@ -73,6 +73,23 @@ const V = { x: 1, y: 2, zoom: 0.8 };
 const REVEAL = (cause: string, withEdges = false) => ({ type: "reveal", cause, withEdges });
 
 describe("panePolicy: the agreed rules, row by row", () => {
+  it.each([
+    { type: "zoom100" },
+    { type: "zoom.step", direction: 1 },
+    { type: "user.moved" },
+    { type: "zoomToSelection" },
+  ] as const)("U1 $type supersedes queued automatic Focus and preserves panel coverage checks", (event) => {
+    const queued = run(state(), [
+      { type: "selection.changed", cause: "selection", zoom: 0.35 },
+      { type: "pane.changed", cause: "panel" },
+    ]).state;
+    expect(queued.pending).toEqual({ cause: "panel", autoFocus: true });
+    const manual = decide(queued, event).state;
+    expect(manual.pending).toEqual({ cause: "panel" });
+    const shown = decide(manual, settled({ selection: true, coveredWithEdges: true }));
+    expect(shown.commands).toEqual(event.type === "zoomToSelection" ? [] : [REVEAL("panel", true)]);
+  });
+
   it.each(["fit", "manual", "slowmo"] as const)(
     "W1b suspends %s immediately even when a menu defers settling",
     (owner) => {

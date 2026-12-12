@@ -678,6 +678,71 @@ function frameHost(nodes: FlowNode[], width: number, captions = "") {
   return host;
 }
 
+it.each([
+  { width: 390, cardX: 167, pillWidth: 210, zoom: 1 },
+  { width: 390, cardX: 8.5, pillWidth: 210.25, zoom: 1.06 },
+  { width: 390, cardX: 167.25, pillWidth: 210.75, zoom: 1.3 },
+  { width: 390, cardX: 90.5, pillWidth: 210, zoom: 1 },
+  { width: 266, cardX: 100, pillWidth: 209.75, zoom: 1.3 },
+  { width: 266, cardX: 100, pillWidth: 210, zoom: 1 },
+  { width: 266, cardX: 100, pillWidth: 210.25, zoom: 1 },
+])(
+  "insets phone Follow call pills above the subject ($width px, x=$cardX, pill=$pillWidth)",
+  async ({ width, cardX, pillWidth, zoom }) => {
+    const flush = frameProbe();
+    vi.stubGlobal("innerWidth", width);
+    fixture.camera.state.view = "follow";
+    fixture.camera.state.mode = "live";
+    const nodes: FlowNode[] = ["subject", "caller"].map((id, i) => {
+      const position = { x: (i ? -300 : cardX) / zoom, y: (i ? 540 : 300) / zoom };
+      return {
+        id,
+        type: "diagram" as const,
+        selected: !i,
+        position,
+        internals: { positionAbsolute: position },
+        data: { label: id, stencil: "generic.service" },
+      };
+    });
+    fixture.state = {
+      nodes,
+      edges: [{ id: "call", source: "caller", target: "subject" }],
+      nodeLookup: new Map(nodes.map((n) => [n.id, n])),
+      transform: [0, 0, zoom],
+    };
+    const host = frameHost(
+      nodes,
+      width,
+      '<span class="lv-call-pill" data-call-edge="call" data-testid="call-pill-call">1 in flight</span>',
+    );
+    const pill = host.querySelector<HTMLElement>('[data-testid="call-pill-call"]')!;
+    const pane = new DOMRect(15.5, 0, width, 800);
+    const initial = new DOMRect(pane.x + 45.25, 420, pillWidth, 24);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this === host) return pane;
+      if (this === pill) return initial;
+      return this.getAttribute("data-id") === "caller"
+        ? new DOMRect(pane.x - 300, 540, 100, 72)
+        : new DOMRect(pane.x + cardX, 300, 100, 72);
+    });
+    await withFrame(host, async (mount) => {
+      await flush();
+      const pin = mount.querySelector<HTMLElement>('[data-testid="focus-offscreen-caller"]')!;
+      expect(pin.style.left).toBe("8px");
+      const fits = pillWidth <= width - 56;
+      expect(pill.hasAttribute("data-detail-hidden")).toBe(!fits);
+      if (!fits) return;
+      expect(pill.hasAttribute("data-detail-text-hidden")).toBe(false);
+      const [dx, dy] = pill.style.translate.split(" ").map(parseFloat);
+      const x = initial.x - pane.x + dx * zoom;
+      expect(x).toBeGreaterThanOrEqual(28);
+      expect(x + pillWidth).toBeLessThanOrEqual(width - 28);
+      if (cardX >= 28 && cardX + pillWidth <= width - 28) expect(x).toBeCloseTo(cardX);
+      expect(initial.y + dy * zoom + initial.height).toBeCloseTo(300 - 18);
+    });
+  },
+);
+
 // Stacking visible pins can hide a scan per candidate in the frame code itself. Check both costs.
 it.each(["full", "local"])("bounds Focus work as off-pane pin candidates grow (%s)", async (scope) => {
   const flush = frameProbe(undefined, scope === "local" ? ["src/canvas/FrameDetail.tsx"] : undefined);

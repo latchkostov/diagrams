@@ -459,8 +459,9 @@ export function createCameraController(
   }
 
   function dispatch(event: CameraEvent) {
-    if (event.type === "selection.changed") event = { ...event, zoom: port.viewport().zoom };
-    if (event.type === "reveal.requested") event = { ...event, zoom: port.viewport().zoom, keyboard: !pointerHeld };
+    // Judge readability at the same destination used to compute the reveal.
+    if (event.type === "selection.changed") event = { ...event, zoom: base().zoom };
+    if (event.type === "reveal.requested") event = { ...event, zoom: base().zoom, keyboard: !pointerHeld };
     // Live claims the view for its narration directly: decide with the owner as it is now.
     policy = { ...policy, owner: ownership.owner };
     const decision = decide(policy, event);
