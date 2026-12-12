@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import process from "node:process";
 import console from "node:console";
+import { timingHealth } from "./e2e-timing-health.mjs";
 
 const file = process.argv[2] ?? "tests/.output/results.json";
 const top = Number(process.argv[3] ?? 15);
@@ -56,3 +57,8 @@ out.push(``, retried.length ? `**Needed a retry (${retried.length}):**` : `No te
 for (const t of retried)
   out.push(`- ${t.file} › ${t.title} (${t.retries} retr${t.retries === 1 ? "y" : "ies"}, ${t.status})`);
 console.log(out.join("\n"));
+const profile = process.env.E2E_TIMINGS || "tests/e2e-timings.json";
+if (fs.existsSync(profile)) {
+  const repeats = report.config?.projects?.[0]?.repeatEach ?? 1;
+  console.log("\n" + timingHealth(tests, JSON.parse(fs.readFileSync(profile, "utf8")), repeats));
+}

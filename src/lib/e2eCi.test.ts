@@ -210,7 +210,10 @@ it("ignores interrupted timing reports so incomplete files retain their previous
   const complete = join(root, "complete.json");
   writeFileSync(
     complete,
-    JSON.stringify({ suites: [{ title: "a.spec.ts", suites: [{ title: "group", specs: [spec("a.spec.ts")] }] }] }),
+    JSON.stringify({
+      stats: { startTime: "2026-12-12T04:35:00Z" },
+      suites: [{ title: "a.spec.ts", suites: [{ title: "group", specs: [spec("a.spec.ts")] }] }],
+    }),
   );
   const partial = join(root, "partial.json");
   // Checkpoints flatten suite titles and may contain only the cheapest tests of a file.
@@ -220,6 +223,11 @@ it("ignores interrupted timing reports so incomplete files retain their previous
   );
   updateTimings([complete, partial], root);
   expect(JSON.parse(readFileSync(timingFile, "utf8")).seconds).toEqual({ "a.spec.ts": 1, "b.spec.ts": 7 });
+  expect(JSON.parse(readFileSync(timingFile, "utf8")).measurement).toEqual({
+    firstRun: "2026-12-12T04:35:00Z",
+    lastRun: "2026-12-12T04:35:00Z",
+    files: ["a.spec.ts"],
+  });
   expect(() => updateTimings([partial], root)).toThrow("No successful first attempts");
 });
 

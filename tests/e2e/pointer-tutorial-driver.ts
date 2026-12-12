@@ -8,6 +8,7 @@ import {
   pageLoadTimeout,
   waitForLiveSession,
   waitForSelectionSettled,
+  waitForStableBox,
   waitForCameraIdle,
   fitDiagram,
   emptyCanvasPoint,
@@ -18,6 +19,7 @@ import { tutorialKey } from "../../scripts/e2e-keys";
 import type { ResolvedUiStep } from "../../src/tutorials/solution";
 import { installThreadVerification } from "./thread-verification";
 import { waitForTutorialCacheAction } from "./tutorial-cache-action";
+import { waitForBackgroundChecks } from "./checks-readiness";
 
 // Tutorials (src/tutorials): one generated test per tutorial plays its solution path through the real UI, step by
 // step, and waits on the runner's state (the strip's data-step) to move on. Then the entry point, Skip ("do it for
@@ -63,6 +65,24 @@ export async function play(page: Page, step: ResolvedUiStep) {
   } else if ("open" in step) {
     const disclosure = page.getByTestId(step.open);
     await expect(disclosure).toBeVisible();
+    if (step.open.startsWith("inspector-section-")) {
+      if (
+        step.open === "inspector-section-edge-simulation" &&
+        (await page.getByTestId("tutorial-app").getAttribute("data-tutorial")) === "circuit-breaker"
+      ) {
+        // This lesson's selected request has findings above its fields. Worker completion and
+        // their lazy UI can arrive after the camera is idle, moving the disclosure under a click.
+        await waitForBackgroundChecks(page);
+        await expect(page.getByTestId("inspector-findings")).toBeVisible();
+      }
+      // Navigation publishes the section before its queued focus/reveal can scroll the dock.
+      // Nightly's click used y=354; the pending reveal moved the same section to y=734.
+      await waitForSelectionSettled(page);
+      await waitForCameraIdle(page);
+      await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-interaction-state", "idle");
+      await disclosure.scrollIntoViewIfNeeded();
+      await waitForStableBox(disclosure);
+    }
     const open = () =>
       disclosure.evaluate((el) =>
         el instanceof HTMLDetailsElement

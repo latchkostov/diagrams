@@ -304,8 +304,8 @@ jobs:
     needs: e2e-build
     name: ${{ matrix.label }} ${{ matrix.shard }}/${{ matrix.total }}
     runs-on: ubuntu-26.04
-    # Oct 27: successful old shards took up to 38.4m; seven hit the 40m job limit.
-    # Double both shard counts (~19m projected). A 30m step leaves 10m for reports/cleanup.
+    # Dec 12: refresh measured Linux costs and spread Build x3 over 16 shards.
+    # Keep the 30m step deadline and all three repetitions; see the dated release note.
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -323,18 +323,22 @@ jobs:
           - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 7, total: 8 }
           - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 8, total: 8 }
           # Production build (as on pull requests), each test three times.
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 1, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 2, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 3, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 4, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 5, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 6, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 7, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 8, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 9, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 10, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 11, total: 12 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 12, total: 12 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 1, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 2, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 3, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 4, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 5, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 6, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 7, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 8, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 9, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 10, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 11, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 12, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 13, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 14, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 15, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 16, total: 16 }
     steps:
       - uses: actions/checkout@v7
       # The same setup, builds and shard run as pull requests (ci.yml), with no retries: a test that fails

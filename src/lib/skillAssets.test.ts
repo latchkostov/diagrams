@@ -112,6 +112,33 @@ it("retries a failed ZIP without blocking subsequent viewer requests", async () 
   expect(retry.next).not.toHaveBeenCalled();
 });
 
+it("dev downloads omit the production compression search and preserve every payload byte", async () => {
+  vi.mocked(deflateAsync).mockImplementation(async (data) =>
+    deflateRawSync(typeof data === "string" ? data : Buffer.from(data)),
+  );
+  const files = [
+    { name: "SKILL.md", data: Buffer.from("Skill instructions. ".repeat(24)) },
+    { name: RELEASED.template, data: Buffer.from("<html>fresh viewer</html>".repeat(24)) },
+  ];
+  const bytes = await zipSkill(files, "livediagrams", false);
+  expect(deflateAsync).not.toHaveBeenCalled();
+  let offset = 0;
+  for (const file of files) {
+    expect(bytes.readUInt32LE(offset)).toBe(0x04034b50);
+    const size = bytes.readUInt32LE(offset + 18);
+    const nameLength = bytes.readUInt16LE(offset + 26);
+    expect(bytes.subarray(offset + 30, offset + 30 + nameLength).toString()).toBe(`livediagrams/${file.name}`);
+    const start = offset + 30 + nameLength;
+    expect(inflateRawSync(bytes.subarray(start, start + size))).toEqual(file.data);
+    offset = start + size;
+  }
+  expect(bytes.readUInt32LE(offset)).toBe(0x02014b50);
+  const { request } = serving();
+  request(`/${SKILL_ZIP}`);
+  await turn();
+  expect(zipSkillInWorker).toHaveBeenCalledWith(expect.any(Array), expect.any(AbortSignal), false);
+});
+
 function viewerInZip(bytes: Buffer) {
   let offset = 0;
   while (bytes.readUInt32LE(offset) === 0x04034b50) {

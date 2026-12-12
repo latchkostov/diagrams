@@ -193,12 +193,16 @@ export function followViewport(
   const zoom = phone ? Math.max(0.92, current) : current;
   const frame = visibleCanvas(root);
   const right = room.panel || room.card ? Math.min(440, Math.max(0, frame.width - 220)) : 0;
+  // DOM bounds used for a wheel pan are quantized independently of Flow's transform.
+  // Match frameEdges' screen-coordinate precision so rounding at a visible edge cannot
+  // turn a no-op Follow into a full recenter. A genuine crop still reveals the subject.
+  const edgePrecision = 0.01;
   if (
     zoom === current &&
-    card.x * zoom + tx >= frame.x &&
-    card.y * zoom + ty >= frame.y &&
-    (card.x + card.width) * zoom + tx <= frame.x + frame.width - right &&
-    (card.y + card.height) * zoom + ty <= frame.y + frame.height
+    card.x * zoom + tx >= frame.x - edgePrecision &&
+    card.y * zoom + ty >= frame.y - edgePrecision &&
+    (card.x + card.width) * zoom + tx <= frame.x + frame.width - right + edgePrecision &&
+    (card.y + card.height) * zoom + ty <= frame.y + frame.height + edgePrecision
   )
     return null;
   const peers = phone ? union(nodeRects(s, new Set(focus.filter((key) => key !== id)))) : null;

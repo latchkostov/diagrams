@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { parse } from "yaml";
 import { E2E_PROFILES } from "../../scripts/e2e-profiles.mjs";
+import { planShards } from "../../scripts/e2e-shard.mjs";
 import { agreementPattern, propertyFiles } from "../../scripts/ci/property-files.mjs";
 import { fuzzSeeds } from "../test/fuzzSeeds";
 
@@ -77,7 +78,7 @@ it("partitions agreement cases exactly once and keeps every observation with its
   expect(() => agreementPattern("agreement-5")).toThrow("Unknown agreement shard");
 });
 
-it("halves Linux E2E shard workloads without dropping repetitions, and retains reports after step timeouts", () => {
+it("balances Linux E2E shards without dropping repetitions, and retains reports after step timeouts", () => {
   const { jobs } = parse(readFileSync(".github/workflows/nightly.yml", "utf8"));
   const job = jobs.e2e;
   const entries = job.strategy.matrix.include as {
@@ -87,9 +88,10 @@ it("halves Linux E2E shard workloads without dropping repetitions, and retains r
     shard: number;
     total: number;
   }[];
+  expect(entries).toHaveLength(24);
   for (const [suite, target, repeat, total] of [
     ["dev", "dev", 1, 8],
-    ["repeat", "build", 3, 12],
+    ["repeat", "build", 3, 16],
   ] as const) {
     expect(entries.filter((entry) => entry.suite === suite)).toEqual(
       Array.from({ length: total }, (_, i) => ({
@@ -101,6 +103,19 @@ it("halves Linux E2E shard workloads without dropping repetitions, and retains r
         total,
       })),
     );
+    const files = readdirSync("tests/e2e", { recursive: true, encoding: "utf8" })
+      .map((file) => file.replaceAll("\\", "/"))
+      .filter((file) => /\.(spec|test)\.[cm]?[jt]sx?$/.test(file))
+      .sort();
+    const shards = planShards(total);
+    const actual = entries
+      .filter((entry) => entry.suite === suite)
+      .flatMap((entry) => Array.from({ length: entry.repeat }, () => shards[entry.shard - 1].files).flat());
+    expect(actual.sort()).toEqual(
+      Array.from({ length: repeat }, () => files)
+        .flat()
+        .sort(),
+    );
   }
   const run = job.steps.find((step: { uses?: string }) => step.uses === "./.github/actions/e2e");
   expect(run.with).toMatchObject({ retries: "0", "repeat-each": "${{ matrix.repeat }}" });
@@ -110,6 +125,19 @@ it("halves Linux E2E shard workloads without dropping repetitions, and retains r
       step.uses?.startsWith("actions/upload-artifact"),
     );
     expect(uploads.every((step: { if: string }) => step.if === "always()")).toBe(true);
+  }
+});
+
+it("reserves at least twenty percent of the unchanged Build x3 deadline", () => {
+  const { jobs } = parse(readFileSync(".github/workflows/nightly.yml", "utf8"));
+  const run = jobs.e2e.steps.find((step: { uses?: string }) => step.uses === "./.github/actions/e2e");
+  expect(run["timeout-minutes"]).toBe(30);
+  const entries = jobs.e2e.strategy.matrix.include.filter((entry: { suite: string }) => entry.suite === "repeat");
+  const shards = planShards(entries[0].total);
+  for (const entry of entries) {
+    // CI has three workers. Allow 20% cost variation plus three minutes for action setup and worker tail.
+    const projectedSeconds = ((shards[entry.shard - 1].seconds * entry.repeat) / 3) * 1.2 + 180;
+    expect(projectedSeconds).toBeLessThanOrEqual(run["timeout-minutes"] * 60 * 0.8);
   }
 });
 
