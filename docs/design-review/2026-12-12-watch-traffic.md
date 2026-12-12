@@ -22,3 +22,22 @@ host rewinds and hands over control before the next clock update, the old host
 now sends the stopped clock first. This also adds one clock message on a manual
 paused handoff. A pausing note still leaves Play on. The tests check the new
 driver’s tick, digest and Play setting with the rewind pending and already applied.
+
+## Capacity changes
+
+A capacity edit clears earlier checkpoints. When a rewind rebuilds the simulation
+from the beginning, the host uses the edited capacity from the first tick. Guests
+previously applied the edit at its original time. A test changes capacity at six
+seconds, plays to 9.5 seconds and rewinds to seven. It compares the host with both
+an existing guest and a late joiner. Restoring a checkpoint that already includes
+the edit keeps the same shared run, even if the checkpoint is at tick zero.
+
+When sharing starts after a rewind, guests use the saved simulation and Inputs
+that survived the rewind. If the host rebuilt with a traffic multiplier, guests
+also use that multiplier when calculating how many requests each dot represents.
+
+The log keeps only the last Inputs snapshot. Several edits before the first tick
+can use that snapshot together. Turning continuous traffic on or off between
+edits is safe because the switch only sets a flag. If another action, such as
+an injection, could have used an intermediate value, Watch Together starts
+the run again at the same time and tells the host.

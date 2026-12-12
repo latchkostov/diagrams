@@ -21,6 +21,7 @@ import {
   LiveDriver,
   LiveFollower,
   followViewport,
+  runOrigin,
   viewOf,
   type FollowStatus,
   type LiveChannel,
@@ -902,6 +903,157 @@ describe("Watch together: traffic across rewinds", () => {
     host.seek(6_000);
     checkTraffic(room, host, w);
     expect(w.controller.verificationContext().controls).toEqual(host.verificationContext().controls);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it.each([false, true])(
+    "shares an edit folded into a rebuild when rewinding just past it (traffic: %s)",
+    (traffic) => {
+      const { room, host, driver, w } = hostAndGuest(steady, 600);
+      host.setInputs({ ...emptyInputs(), capacity: 2 });
+      if (traffic) host.setTraffic(true);
+      framesUntil(host, [w], () => host.tick >= 950);
+      host.seek(7_000);
+      expect(host.tick).toBe(700);
+      expect(host.verificationContext().controls.some(({ op }) => op.kind === "configuration")).toBe(false);
+      checkTraffic(room, host, w);
+      w.follower.dispose();
+      driver.dispose();
+    },
+  );
+
+  it("keeps the shared run when a later checkpoint already includes a retained edit", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 200);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    framesUntil(host, [w], () => host.tick >= 850);
+    const before = driver.runId;
+    host.seek(7_000);
+    expect(driver.runId).toBe(before);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps the shared run across two rewinds to a tick-zero checkpoint with a diagram edit", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    const driver = new LiveDriver(
+      room.channel("host"),
+      session(host, () => room.doc),
+      () => {},
+      undefined,
+      timers,
+    );
+    const w = watcher(room, "guest");
+    room.doc = withNodeProps(room.doc, "inventory", { replicas: 5 });
+    host.updateDiagram(room.doc);
+    const before = driver.runId;
+    host.advanceTo(400);
+    for (const time of [3_000, 1_000]) {
+      host.seek(time);
+      expect(driver.runId).toBe(before);
+      checkTraffic(room, host, w);
+    }
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("starts sharing after saving an edit and rewinding before the save", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.advanceTo(800);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    const saved = effectiveSimulation(steady, host.getState().inputs);
+    host.commitInputs(saved);
+    host.seek(6_000);
+    expect(runOrigin(host)?.simulation).toEqual(saved);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    expect(w.controller.getState().simulation).toEqual(saved);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("starts sharing with the folded multiplier used for dot scale after rebuilding", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), traffic: 3 });
+    host.advanceTo(400);
+    host.seek(2_000);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    host.setPlaying(true);
+    framesUntil(host, [w], () => host.tick >= 900);
+    sameAfterPause(host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("keeps a traffic switch between tick-zero edits before sharing a rewind", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.setTraffic(true);
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.setTraffic(false);
+    host.seek(6_000);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("requires a restart for an injection between tick-zero edits before sharing", () => {
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.inject("shopper", 50);
+    host.setInputs({ ...emptyInputs(), capacity: 3 });
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.seek(6_000);
+    expect(runOrigin(host)).toBeUndefined();
+  });
+
+  it.each([2, 3])("shares after %i edits to Capacity on tick zero and a rewind across a toggle", (count) => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    for (let i = 0; i < count; i++) host.setInputs({ ...emptyInputs(), capacity: i + 2 });
+    host.advanceTo(500);
+    host.advanceTo(800);
+    host.setTraffic(true);
+    host.seek(6_000);
+    expect(host.verificationContext().controls.filter(({ op }) => op.kind === "configuration")).toHaveLength(count);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
+
+  it("starts sharing with the retained Capacity after a rewind removed the Inputs entry", () => {
+    const room = new Room();
+    const host = new LiveController(diagram);
+    host.selectSimulation(steady);
+    host.advanceTo(800);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    host.seek(6_000);
+    expect(host.settings.inputs.capacity).toBe(2);
+    expect(host.controlLog().some(({ op }) => op.kind === "inputs")).toBe(false);
+    const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
+    const w = watcher(room, "guest");
+    checkTraffic(room, host, w);
     w.follower.dispose();
     driver.dispose();
   });

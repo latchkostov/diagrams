@@ -6,3 +6,6 @@ right time with different traffic and eventually stop following.
 
 If a run finishes and the host rewinds and hands over control right away,
 the new host now receives the paused run without unexpectedly starting it.
+
+When a rewind rebuilds a simulation with an updated capacity, guests now use
+that capacity from the same point as the host.

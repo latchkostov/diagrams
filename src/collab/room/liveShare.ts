@@ -1,5 +1,5 @@
 import type { DiagramFile, Simulation } from "../../model/types";
-import type { LiveController } from "../../live/controller";
+import type { LiveController, ReplayStart } from "../../live/controller";
 import { REPLAYED, type LiveOp, type LogEntry } from "../../live/controlLog";
 import { createFollowClock, TICK_MS, type SimClock } from "../../live/simClock";
 import type { TimedReplayControl } from "../../sim/replayControls";
@@ -237,6 +237,27 @@ export interface DriverShow {
 }
 
 /**
+ * Positive values count edits already folded into the rebuilt engine. A negative
+ * value counts early Inputs edits replaced by a single snapshot in the local log.
+ * Only a traffic switch can safely sit between those tick-zero edits. Other actions
+ * may have used the intermediate settings, so Watch must restart that run.
+ */
+function editOffset(controls: readonly TimedReplayControl[], edits: readonly WireEntry[]): number | undefined {
+  let offset = edits.length;
+  for (const { op } of controls) if (op.kind === "configuration") offset--;
+  if (offset >= 0) return offset;
+  if (edits.length !== 1 || edits[0].tick !== 0 || edits[0].op.kind !== "inputs") return undefined;
+  let remaining = 1 - offset;
+  for (const { time, op } of controls) {
+    if (time !== 0) return undefined;
+    if (op.kind === "configuration") {
+      if (--remaining === 0) return offset;
+    } else if (op.kind !== "traffic") return undefined;
+  }
+  return undefined;
+}
+
+/**
  * How the controller's current run started, when its log still says (the host's session usually joins the room as
  * it mounts, its log a few ops long): the defaults for a session's first run, or the run's first op (another
  * simulation, Restart, an edit, Play after the end). Undefined when it can't be told (an Inputs change since, of
@@ -253,18 +274,24 @@ export function runOrigin(c: LiveController): RunStart | undefined {
   if (log.some((e) => e.op.kind === "patch" || e.op.kind === "commit")) return undefined;
   if (!fresh && log.some((e) => e.op.kind === "base")) return undefined;
   const state = c.getState();
-  const traffic = log.some((e) => e.op.kind === "traffic" || e.op.kind === "seek")
-    ? c.verificationContext().origin.initialTraffic
-    : state.traffic;
+  const seek = log.some((e) => e.op.kind === "seek");
+  const replay = seek || log.some((e) => e.op.kind === "traffic") ? c.verificationContext() : undefined;
+  if (seek && replay) {
+    const edits = log.filter((e) => PERSISTENT.has(e.op.kind));
+    if (editOffset(replay.controls, edits) === undefined) return undefined;
+  }
+  const traffic = replay?.origin.initialTraffic ?? state.traffic;
+  const simulation = fresh ? null : state.simulation;
   const select = !fresh && first.op.kind === "select" ? first.op : undefined;
   return {
     engine: ENGINE_VERSION,
-    simulation: select ? select.simulation : fresh ? null : state.simulation,
+    simulation,
     traffic,
-    // A session's first run, or another simulation, starts with no what-ifs (any since are in the log).
-    inputs: fresh || select ? { props: {}, rates: {} } : state.inputs,
+    // A rewind can remove the Inputs entry while keeping its values in the rebuilt engine.
+    // Only start empty if a tick-zero entry will actually supply them.
+    inputs: (fresh || select) && inputs.length ? { props: {}, rates: {} } : state.inputs,
     speed: fresh ? 1 : state.speed,
-    title: titleOf(select ? select.simulation : fresh ? null : state.simulation),
+    title: titleOf(simulation),
     props: propsOf(c.currentDiagram),
   };
 }
@@ -327,7 +354,8 @@ export class LiveDriver {
       const origin = runOrigin(c);
       if (origin) {
         const log = c.controlLog();
-        if (!log.some((e) => e.op.kind === "seek") || !this.shareReplay(origin, log)) this.begin(c.runId, origin, log);
+        if (!log.some((e) => e.op.kind === "seek") || !this.shareReplay(origin, log, true))
+          this.begin(c.runId, origin, log);
       }
     }
     this.stops.push(
@@ -446,9 +474,10 @@ export class LiveDriver {
     // were folded into the engine by a rebuild. Keep the original wire ops for the remaining edits,
     // including successive Inputs snapshots (the controller log keeps only the latest).
     const edits = entries.filter((e) => PERSISTENT.has(e.op.kind));
-    let index = edits.length;
-    for (const { op } of controls) if (op.kind === "configuration") index--;
-    if (index < 0) return false;
+    const offset = editOffset(controls, edits);
+    if (offset === undefined) return false;
+    let index = Math.max(0, offset);
+    let skip = -offset;
     const baseline = index === edits.length ? this.startNow() : { ...start, props: propsOf(origin.diagram) };
     baseline.traffic = origin.initialTraffic;
     for (const { op } of index === edits.length ? [] : edits.slice(0, index)) {
@@ -459,6 +488,10 @@ export class LiveDriver {
     baseline.title = titleOf(baseline.simulation);
     const replay: WireEntry[] = [];
     for (const { time, op } of controls) {
+      if (op.kind === "configuration" && skip > 0) {
+        skip--;
+        continue;
+      }
       replay.push({
         tick: time / TICK_MS,
         seq: replay.length + 1,
@@ -471,7 +504,7 @@ export class LiveDriver {
     return true;
   }
 
-  private logged(entry: LogEntry, replayFrom?: number): void {
+  private logged(entry: LogEntry, replayFrom?: ReplayStart): void {
     if (entry.run !== this.number) {
       // A new run (Restart, another simulation, an edit, Play after the end): it starts from the state just before
       // this op, and everyone gets it from its start.
@@ -489,16 +522,16 @@ export class LiveDriver {
         // Only a transition in the replayed or discarded part can change traffic history.
         if (replayFrom !== undefined && e.op.kind === "traffic" && e.op.on !== on) {
           on = e.op.on;
-          if (e.tick >= replayFrom) traffic = true;
+          if (e.tick >= replayFrom.tick) traffic = true;
         }
-        if (e.tick <= entry.tick) return true;
-        if (PERSISTENT.has(e.op.kind)) persistent = true;
-        return false;
+        // An edit clears checkpoints. Rebuilding from zero applies its values from the
+        // start, even if the rewind landed after the edit and kept it in the log.
+        if (PERSISTENT.has(e.op.kind) && (e.tick > entry.tick || replayFrom?.rebuilt)) persistent = true;
+        return e.tick <= entry.tick;
       });
-      if (traffic && this.shareReplay(run.start, run.entries, persistent)) return;
-      // It cut a change that stays (a diagram edit, saved or what-if Inputs, a saved definition): the host's run
-      // went back with it in place, from the start, which this run's start no longer describes. It's shared
-      // afresh: started as the host is now, with the log since (its edits already in that start).
+      if ((traffic || persistent) && this.shareReplay(run.start, run.entries, persistent)) return;
+      // If the available edits cannot be matched to the trail, keep the existing fallback
+      // for a rewritten run. Start with the host's current settings and replay its log.
       if (persistent) {
         const log = this.watched.controller.controlLog().filter((e) => e.op.kind !== "patch" && e.op.kind !== "commit");
         return this.begin(this.number, this.startNow(), log);

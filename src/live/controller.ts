@@ -141,7 +141,8 @@ export interface LookAhead {
 }
 
 /** A backward seek reports where the engine replay began. Forward seeks and other ops omit it. */
-type OpListener = (entry: LogEntry, origin: OpOrigin, replayFrom?: number) => void;
+export type ReplayStart = { tick: number; rebuilt: boolean };
+type OpListener = (entry: LogEntry, origin: OpOrigin, replayFrom?: ReplayStart) => void;
 
 type TraceIntent = { kind: "idle" } | { kind: "root"; rootId: number } | { kind: "pending"; request: TraceRequest };
 
@@ -505,7 +506,7 @@ export class LiveController {
   }
 
   /** Logs an op on this tick. The log keeps its own frozen copy, and only the latest Inputs snapshot. */
-  #record(op: LiveOp, origin = this.#origin, replayFrom?: number): void {
+  #record(op: LiveOp, origin = this.#origin, replayFrom?: ReplayStart): void {
     // During a replay, an op (play, pause, Inputs…) belongs on the tick the replay is heading for.
     const tick = this.#replayTarget !== null ? timeTick(this.#replayTarget) : this.tick;
     const entry: LogEntry = Object.freeze({ run: this.#run, seq: ++this.#seq, tick, op: own(op) });
@@ -1060,7 +1061,7 @@ export class LiveController {
     this.#continuity = {};
     this.#cancelReplay();
     let after = this.#applied;
-    let replayFrom: number | undefined;
+    let replayFrom: ReplayStart | undefined;
     if (target < this.snapshot().time - 1) {
       const rootId = this.engine.tracer.followed(),
         pending = this.engine.tracer.pending();
@@ -1071,7 +1072,7 @@ export class LiveController {
             ? { kind: "pending", request: pending }
             : { kind: "idle" };
       const found = [...this.checkpoints].reverse().find((p) => p.cp.time <= target);
-      replayFrom = found ? timeTick(found.cp.time) : 0;
+      replayFrom = { tick: found ? timeTick(found.cp.time) : 0, rebuilt: !found };
       if (found) {
         this.runner.restore(found.cp);
         this.#health.restore(found.health, this.#generation);
