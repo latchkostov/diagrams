@@ -36,7 +36,7 @@ These are observed failure groups, not claims that every underlying cause has be
 - Pointer tutorial replay (1): study-payments remains on never-double-charge in `tutorials-solutions-3.spec.ts:7`.
 - Quick-add naming (1): `bundle-trim.spec.ts:399` retains Redis Cache instead of Cache audit.
 - Toast/control geometry (2): `toast-interaction.spec.ts:306` and `examples-picker.spec.ts:384` cannot measure the expected control/notification.
-- Nested selection/Undo (1): `zones-boundaries.spec.ts:313` loses the expected group inspector field.
+- Nested selection/Undo (1): `zones-boundaries.spec.ts:313` loses the expected group inspector field. A [controlled reproduction](../design-review/2026-12-12-escape-selection.md) found and fixed a delayed Escape that could clear a later child selection. The original run lacks a trace to confirm the same ordering.
 - Dependency-list content (1): `relationships.spec.ts:616` misses the exact delimiter-bearing dependency content. This is separate from the passing contrast audits.
 - Native scrolling (2): embed and presentation in `latency.spec.ts:384` still fail the unchanged first Home=0 assertion at line 421.
 
