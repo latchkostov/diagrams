@@ -3,6 +3,7 @@ import { faultTimelineProblem } from "../model/faultRuntime";
 import type { DiagramFile, Expectation, Simulation, TrafficShape } from "../model/types";
 import { createSimulationRun } from "../sim/simulation";
 import { SIM_TICK_MS } from "../sim/scheduler";
+import type { SimulationRunState } from "../sim/types";
 import { resolveMultiplier, resolveScale, toRealUnits } from "../sim/units";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { findingOrder, runChecks } from "./run";
@@ -19,9 +20,8 @@ import { EVIDENCE_LIMITS } from "./evidenceLimits";
 // its own seed, so the counts never depend on the machine or on how the work is sliced. A simulation whose traffic
 // would start more work than a bound allows isn't played at all (a hostile file can ask for billions of copies in one
 // tick), and the whole run stops at a wall-clock budget, checked before, during and after each simulation: one the
-// budget cuts short or that ends after it is left out whole. It counts losses only: a saved simulation often overloads
-// something on purpose to tell its story, and live's heat map is where that shows. It runs in a worker
-// (src/checks/evidenceWorker.ts).
+// budget cuts short or that ends after it is left out whole. The simulation's own expectation results stay separate
+// from the losses and findings. It runs in a worker (src/checks/evidenceWorker.ts).
 
 export { EVIDENCE_LIMITS };
 
@@ -33,6 +33,15 @@ export interface PlayedSimulation {
   /** Stopped at the 60 s cap before it ended. */
   capped: boolean;
 }
+
+/** Only a finished run has verdicts, even if some expectations resolved early. */
+export type ExpectationSummary = {
+  id: string;
+  title: string;
+  playedMs: number;
+  scale: number;
+  total: number;
+} & ({ complete: false } | { complete: true; passed: number; failed: number; pending: number; failedLabels: string[] });
 
 /** A loss the simulation causes on purpose: counted, never a finding. */
 export interface PlannedLoss {
@@ -63,6 +72,8 @@ export interface Loss {
 export interface Evidence {
   /** The simulations played, in the file's order. */
   played: PlayedSimulation[];
+  /** Played simulations with expectations, in file order. */
+  expectationSummaries?: ExpectationSummary[];
   /** Titles of the simulations the time budget left out. */
   unplayed: string[];
   /** Titles of the simulations that would start too much work to play here. */
@@ -139,6 +150,7 @@ export function startWork(sim: Simulation, ctx: CheckContext): number {
 interface Counts {
   sim: Simulation;
   played: PlayedSimulation;
+  summary?: ExpectationSummary;
   /** Per node: all of it, and what was lost while the simulation had the node down or failing. */
   dropped: Map<string, { count: number; down: number; fails: number }>;
   unread: Map<string, number>;
@@ -147,6 +159,26 @@ interface Counts {
 }
 
 type Clock = { now: () => number; deadline: number; sliceTicks: number };
+
+const MAX_FAILED_LABELS = 3;
+
+function summarizeExpectations(
+  sim: Simulation,
+  state: SimulationRunState,
+  scale: number,
+): ExpectationSummary | undefined {
+  const total = state.expectations.length;
+  if (!total) return undefined;
+  const run = { id: sim.id, title: sim.title, playedMs: state.time, scale, total };
+  if (!state.done) return { ...run, complete: false };
+  const counts = { pass: 0, fail: 0, pending: 0 };
+  const failedLabels: string[] = [];
+  for (const { status, label } of state.expectations) {
+    counts[status]++;
+    if (status === "fail" && failedLabels.length < MAX_FAILED_LABELS) failedLabels.push(label);
+  }
+  return { ...run, complete: true, passed: counts.pass, failed: counts.fail, pending: counts.pending, failedLabels };
+}
 
 /**
  * Plays one simulation to its end or the 60 s cap, a tick at a time, yielding a slice every `sliceTicks` ticks.
@@ -206,6 +238,7 @@ function* play(
   return {
     sim,
     played: { id: sim.id, title: sim.title, playedMs: state.time, capped: !state.done && state.time >= cap },
+    summary: summarizeExpectations(sim, state, scale),
     dropped,
     unread,
     failed,
@@ -256,9 +289,11 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
   }
 
   const losses: Loss[] = [];
+  const expectationSummaries: ExpectationSummary[] = [];
   /** Nodes with losses a simulation didn't mean, and the consumers that failed there. */
   const unmeant = new Map<string, Set<string>>();
-  for (const { sim, played, dropped, unread, failed } of runs) {
+  for (const { sim, played, summary, dropped, unread, failed } of runs) {
+    if (summary) expectationSummaries.push(summary);
     const capped = played.capped ? ({ capped: true } as const) : {};
     for (const [node, d] of dropped) {
       const broker = isBroker(ctx, node);
@@ -300,7 +335,14 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
   const dropped = [...unmeant]
     .map(([node, failing]) => droppedFinding(ctx, node, [], [...failing]))
     .sort(findingOrder(ctx.rank));
-  return { played: runs.map((r) => r.played), unplayed, tooBig, losses, dropped };
+  return {
+    played: runs.map((r) => r.played),
+    ...(expectationSummaries.length ? { expectationSummaries } : {}),
+    unplayed,
+    tooBig,
+    losses,
+    dropped,
+  };
 }
 
 /** Plays them all at once (the worker's way, and tests'). */

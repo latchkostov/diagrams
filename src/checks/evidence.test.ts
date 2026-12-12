@@ -417,6 +417,52 @@ describe("simulation evidence", () => {
     });
   });
 
+  it("reports final expectations at 60 s but withholds even early verdicts for a capped 61 s run", () => {
+    const d = flaky({
+      traffic: [],
+      durationMs: 60_000,
+      scale: 4,
+      expectations: [
+        { id: "p", label: "Drains", metric: { system: "inSystem" }, op: "==", value: 0, when: "eventually" },
+        { id: "f", label: "Toujours ≥ 1", metric: { system: "inSystem" }, op: ">", value: 0, when: "always" },
+        { id: "u", label: "Unknown", metric: { node: "missing", field: "failed" }, op: "==", value: 0 },
+      ],
+    });
+    const sim = d.simulations![0];
+    d.simulations = [
+      sim,
+      { ...sim, id: "plain", durationMs: 100, expectations: [] },
+      { ...sim, id: "long", durationMs: 61_000 },
+      { ...sim, id: "skipped", traffic: burst("web", 40).traffic },
+    ];
+    const ev = collectEvidence(d, { now: () => 0, startWork: 0 });
+    const common = { title: sim.title, playedMs: 60_000, scale: 4, total: 3 };
+    expect(ev.expectationSummaries).toEqual([
+      { ...common, id: sim.id, complete: true, passed: 1, failed: 1, pending: 1, failedLabels: ["Toujours ≥ 1"] },
+      { ...common, id: "long", complete: false },
+    ]);
+    expect(ev.played.map((p) => p.id)).toEqual([sim.id, "plain", "long"]);
+    expect(ev.tooBig).toEqual([sim.title]);
+  });
+
+  it("bounds authored failure labels without changing loss evidence, observations or findings", () => {
+    const d = flaky({ scale: 4, durationMs: 5000 }, 1);
+    const before = collectEvidence(d);
+    const labels = ["  A < B  ", "Échec", "Retry?", "Fourth"];
+    const metric = { node: "api", field: "failed" } as const;
+    d.simulations![0].expectations = [
+      { id: "p", label: "All 40", metric, op: "==", value: 40 },
+      ...labels.map((label, i) => ({ id: String(i), label, metric, op: "==" as const, value: 0 })),
+    ];
+    const after = collectEvidence(d);
+    const { expectationSummaries, ...original } = after;
+    expect(expectationSummaries).toMatchObject([
+      { passed: 1, failed: 4, pending: 0, failedLabels: labels.slice(0, 3) },
+    ]);
+    expect(original).toEqual(before);
+    expect(shown(d, after)).toEqual(shown(d, before));
+  });
+
   it("caps each simulation at 60 s of simulated time, and can stop between any two ticks", () => {
     const d = flaky({
       traffic: [{ id: "t", node: "web", shape: { kind: "constant", ratePerSec: 2, durationMs: 600_000 } }],
@@ -444,6 +490,7 @@ describe("simulation evidence", () => {
           ...d.simulations![0],
           id: "long",
           title: "Long",
+          expectations: [{ id: "e", label: "Drains", metric: { system: "inSystem" }, op: "==", value: 0 }],
           traffic: [{ id: "t", node: "web", shape: { kind: "constant", ratePerSec: 2, durationMs: 600_000 } }],
         },
         { ...d.simulations![0], id: "after", title: "After" },
@@ -453,6 +500,7 @@ describe("simulation evidence", () => {
       const ev = collectEvidence(d, { now: () => t++, wallMs: 1000, sliceTicks: 1 });
       expect(ev.played.map((p) => p.id)).toEqual(["short"]);
       expect(ev.unplayed).toEqual(["Long", "After"]);
+      expect(ev.expectationSummaries).toBeUndefined();
       expect(shown(d, ev).result.findings[0].evidence!.map((e) => e.simulation)).toEqual(["Short"]);
     });
 

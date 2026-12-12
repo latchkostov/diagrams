@@ -367,9 +367,53 @@ div.check-row-head {
 /* ---- Run simulations: one quiet line under the summary, and the counts on a finding ---- */
 
 .checks-sims {
+  /* Keep the action row intact while a long findings list shrinks to fit the dock. */
+  flex: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: min(36vh, 280px);
+  overflow-y: auto;
   gap: 4px;
   margin: 0 14px 8px;
+}
+
+.checks-expectations {
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+}
+
+.checks-expectations summary {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 4px;
+}
+
+.checks-expectations ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.checks-expectations li {
+  border-top: 1px solid var(--line);
+  padding-block: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.checks-expectations strong {
+  color: var(--text);
+}
+
+.checks-failed {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--danger);
+}
+
+.checks-sims :focus-visible {
+  outline-offset: -2px;
 }
 
 .checks-sims-row {
