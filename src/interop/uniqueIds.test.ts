@@ -362,7 +362,7 @@ describe("draw.io: repeated ids", () => {
         has.mockRestore();
       }
     };
-    // Count collision probes, including each suffix tried; a reset suffix counter costs O(n�).
+    // Count collision probes, including each suffix tried; a reset suffix counter costs O(n²).
     const small = await probes(16_000 / GROWTH_FACTOR);
     const large = await probes(16_000, small * LINEAR_LIMIT);
     expect(small).toBeGreaterThan(0);

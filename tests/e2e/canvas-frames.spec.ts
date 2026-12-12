@@ -4,7 +4,7 @@ import {
   frameFanFixture,
   framePackedFanFixture,
 } from "../../src/lab/frameRoutingFixture";
-import { test, expect, gotoCanvas, waitForCameraIdle } from "./fixtures";
+import { test, expect, gotoCanvas, waitForCameraIdle, waitForStableBox } from "./fixtures";
 
 for (const kind of ["async", "sync"] as const) {
   test(`unselected ${kind} captions retain readable, collision-free ink`, async ({ page }) => {
@@ -209,27 +209,44 @@ test("accepted and obstructed mixed fans use the shared packed lanes", async ({ 
       );
     return readings;
   };
-  const natural = await read();
-  await page.getByTestId("canvas-wrap").press("ControlOrMeta+a");
-  await page.getByTestId("canvas-wrap").press("Shift+2");
-  await waitForCameraIdle(page);
-  await expect(page.getByTestId(/^focus-offscreen-/)).toHaveCount(0);
-  const accepted = await read();
-  const tracks = accepted.map((r) => r.screen.x).sort((a, b) => a - b);
-  // Every relationship participates, including the two outer lanes.
-  for (let i = 0; i < 3; i++) {
-    for (let j = i + 1; j < 3; j++) expect(Math.abs(tracks[j] - tracks[i] - (j - i) * 8)).toBeLessThan(0.1);
-    expect(accepted[i].start).toEqual(natural[i].start);
-    expect(accepted[i].end).toEqual(natural[i].end);
-  }
-  expect(accepted.map((r) => r.track)).not.toEqual(natural.map((r) => r.track));
   const shared = async (readings: Awaited<ReturnType<typeof read>>) => {
     for (const [i, id] of ["dependency", "message", "request"].entries()) {
       await expect(page.getByTestId(`connection-hit-${id}`)).toHaveAttribute("d", readings[i].d);
       await expect(page.getByTestId(`connection-halo-${id}`)).toHaveAttribute("d", readings[i].d);
     }
   };
-  await shared(accepted);
+  const canvas = page.getByTestId("canvas-wrap");
+  await expect(canvas).toHaveAttribute("data-detail-view", "overview");
+  await expect(page.getByTestId("edge-dependency")).not.toHaveAttribute("data-route-pending");
+  await waitForCameraIdle(page);
+  const natural = await read();
+  await canvas.press("ControlOrMeta+a");
+  const fitSelection = async () => {
+    await waitForCameraIdle(page);
+    await canvas.press("Shift+2");
+    await expect(canvas).toHaveAttribute("data-detail-view", "focus");
+    await waitForCameraIdle(page);
+    const zoom = await page.evaluate(() => window.__flowProbe?.().zoom);
+    if (!zoom) throw new Error("Expected a fitted zoom");
+    await expect(canvas).toHaveAttribute("data-detail-zoom", String(zoom));
+    await expect(page.getByTestId(/^focus-offscreen-/)).toHaveCount(0);
+    const accepted = await read();
+    const tracks = accepted.map((r) => r.screen.x).sort((a, b) => a - b);
+    // Every relationship participates, including the two outer lanes.
+    for (let i = 0; i < 3; i++) {
+      for (let j = i + 1; j < 3; j++) expect(Math.abs(tracks[j] - tracks[i] - (j - i) * 8)).toBeLessThan(0.1);
+      expect(accepted[i].start).toEqual(natural[i].start);
+      expect(accepted[i].end).toEqual(natural[i].end);
+    }
+    expect(accepted.map((r) => r.track)).not.toEqual(natural.map((r) => r.track));
+    await shared(accepted);
+    return { accepted, zoom };
+  };
+  const wide = await fitSelection();
+  await page.setViewportSize({ width: 1392, height: 900 });
+  await waitForStableBox(canvas);
+  const { accepted, zoom } = await fitSelection();
+  expect(zoom).toBeLessThan(wide.zoom);
   const centre = accepted[1].screen;
   await page.getByTestId("rf__node-packing-obstacle").evaluate((el, centre) => {
     const probe = window.__flowProbe?.();

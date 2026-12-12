@@ -15,7 +15,7 @@ The selected line includes the temporary instrumentation import. Both summaries 
 | Branch, held    | 67.33 / 72.41 / 91.20            | 99 / 3                           |
 | Branch, running | 72.20 / 89.53 / 95.29            | 99 / 3                           |
 
-Per-run CPU median ratios ranged 1.066�1.297 on master and 1.043�1.271 on the branch. Thread CPU
+Per-run CPU median ratios ranged 1.066–1.297 on master and 1.043–1.271 on the branch. Thread CPU
 readings include the identical render hook; they are investigation samples, not an uninstrumented
 benchmark. Rare extra commits occurred in both modes/revisions: master had one held and one running
 outlier; branch had three held and four running outliers. Every repetition's median remained 99 / 3.

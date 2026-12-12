@@ -1,6 +1,6 @@
 ## Protected filename uniqueness test can draw a duplicate
 
-During R4 verification, `src/export/lock.test.ts`'s �names each protected file apart�
+During R4 verification, `src/export/lock.test.ts`'s “names each protected file apart”
 case drew 199 unique names from 200 calls and failed its exact uniqueness assertion.
 Neither this test nor `src/export/lock.ts` differs from origin/master
 `5dfc39bf42442ab5fe62c8043fbd8aa3d07368ee`.

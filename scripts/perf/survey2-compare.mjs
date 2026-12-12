@@ -11,8 +11,9 @@ export function compareSurvey(base, head) {
   const live = has(/^(?:idle-live|pan-live|pan-paused)-/);
   const connect = has(/^connect-/);
   const drag = has(/^(?:multi-)?drag-/);
+  const style = has(/^style-/);
   const reports = [];
-  if ((!live && !connect && !drag) || has(/^(?:layout|paste50)-/))
+  if ((!live && !connect && !drag && !style) || has(/^(?:layout|paste50)-/))
     reports.push(
       report(
         base,
@@ -23,6 +24,22 @@ export function compareSurvey(base, head) {
         [
           ["layout", "Auto-layout"],
           ["paste50", "Paste 50"],
+        ],
+      ),
+    );
+  if (style)
+    reports.push(
+      report(
+        base,
+        head,
+        "Edge style",
+        "Wall time in ms to settled paths, median (range). Straight routes first. Orthogonal can reuse cached routes.",
+        "wall",
+        [
+          ["style-straight", "Fitted to straight"],
+          ["style-orthogonal", "Fitted to orthogonal"],
+          ["style-natural-straight", "100% to straight"],
+          ["style-natural-orthogonal", "100% to orthogonal"],
         ],
       ),
     );

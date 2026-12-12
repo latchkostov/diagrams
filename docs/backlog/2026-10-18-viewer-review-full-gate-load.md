@@ -4,7 +4,7 @@ During the platform viewer review fixes, the full gate ran once with its automat
 All static, unit, build, size and parity stages passed. Five Chromium cases failed:
 
 - `a11y.spec.ts`: light and dark Stencils scans exceeded the test timeout.
-- `slowmo.spec.ts`: �an open Inputs panel and capacity Apply fix wait until slow motion ends� saw
+- `slowmo.spec.ts`: “an open Inputs panel and capacity Apply fix wait until slow motion ends” saw
   paused playback instead of slow motion.
 - `live-record-capture.spec.ts`: both worker-path cases (particles/marching edges and slow-motion
   captions) did not reach visible Live controls.

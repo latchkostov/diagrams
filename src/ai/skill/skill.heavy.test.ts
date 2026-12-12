@@ -6,7 +6,16 @@ import { planningP2Fixture } from "../../lab/planningP2Fixture";
 import { assembleViewer, readViewer, readIcons } from "../../../skills/livediagrams-full/scripts/lib/viewer.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { constants, deflateRawSync, inflateRawSync } from "node:zlib";
@@ -18,10 +27,12 @@ import { selfHostSamples } from "../../../scripts/self-host-headers";
 import { hostingTemplates } from "../../../scripts/self-host-templates";
 import {
   applyRelease,
+  FILE_LIMIT,
   iconMap,
   isReleased,
   RELEASED,
   releasedFiles,
+  type ReleaseFile,
   type ReleaseFs,
 } from "../../../scripts/skill-viewer";
 import { buildViewer, buildViewerTemplate } from "../../../scripts/interactive-viewer";
@@ -1279,6 +1290,44 @@ describe("releasing the viewer", () => {
       expect(listing()).toEqual(["icons.json", "viewer-template.html"]);
     } finally {
       rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it("replaces the entire viewer asset set as chunks shrink and grow, preserving unrelated skill files", () => {
+    const dir = mkdtempSync(path.join(tmp, "release-"));
+    const unrelated = {
+      "SKILL.md": "# Skill…\n",
+      "reference/icons.json": "{}\n",
+      "scripts/lib/viewer.mjs": "export const viewer = true;\n",
+      "scripts/lib/inject.mjs": "export const inject = true;\n",
+    };
+    const small = releasedFiles(dir, "<script>(()=>{let x=1;})();</script>");
+    // Two statements that cannot share a chunk, a binary font in CSS and an extra icon shard.
+    const icons = path.join(dir, "src/stencils/icons");
+    mkdirSync(icons, { recursive: true });
+    writeFileSync(path.join(icons, `${FALLBACK_ICON}.svg`), "<svg/>");
+    const text = "x".repeat(FILE_LIMIT / 2);
+    const large = releasedFiles(
+      dir,
+      `<style>@font-face{src:url(data:font/woff2;base64,AP+A)}</style>` +
+        `<script>(()=>{let x="${text}";let y="${text}";})();</script>`,
+    );
+    for (const asset of ["viewer-1.js", "viewer-font-0.woff2", "icons-0.json"]) {
+      expect(large).toHaveProperty([`scripts/lib/${asset}`]);
+      expect(small).not.toHaveProperty([`scripts/lib/${asset}`]);
+    }
+
+    for (const [name, data] of Object.entries({ ...unrelated, ...large })) {
+      const file = path.join(dir, name);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, data);
+    }
+    let files = readSkill(dir);
+    for (const fresh of [small, large]) {
+      files = withFresh(files, fresh);
+      const expected: Record<string, ReleaseFile> = { ...unrelated, ...fresh };
+      expect(files.map((file) => file.name)).toEqual(Object.keys(expected).sort());
+      for (const { name, data } of files) expect(data.equals(Buffer.from(expected[name])), name).toBe(true);
     }
   });
 

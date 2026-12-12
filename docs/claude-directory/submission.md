@@ -36,9 +36,10 @@ separately if needed.
 ## Two channels
 
 The existing directory submission keeps its path **`skills/livediagrams`** and plugin name
-**`livediagrams`**. This is the lite channel: Markdown knowledge, the format spec JSON, listing
-metadata and `LICENSE.md`. It supplies no images, fonts, executable code or package-manager configuration.
-The agent writes a `.diagram.json` file and checks it by hand against the references and spec.
+**`livediagrams`**. The lite channel contains Markdown references, listing metadata and `LICENSE.md`.
+It supplies no images, fonts, executable code or package-manager configuration.
+The agent checks each `.diagram.json` file against the format, simulation and stencil references.
+We keep the bundle below 48 KiB as a local target for automated review.
 Positions are optional; Live Diagrams lays out missing positions when the file is opened.
 
 Our marketplace recommends **`livediagrams-full`** first, at **`skills/livediagrams-full`**.
@@ -79,7 +80,7 @@ storage. The full plugin's offline HTML instead embeds its assets and blocks net
 
 Implementation evidence:
 
-- [Lite SKILL.md](../../skills/livediagrams/SKILL.md) and [outputs reference](../../skills/livediagrams/reference/outputs.md).
+- [Lite workflow and output guidance](../../skills/livediagrams/SKILL.md).
 - [Lite generator](../../scripts/skill-lite.ts) and [directory packaging tests](../../src/ai/skill/lite.test.ts).
 - [Full plugin README](../../skills/livediagrams-full/README.md), including local password input and exports.
 - [Browser file parsing](../../src/interop/openNative.ts) and [share decoding](../../src/interop/share.ts).

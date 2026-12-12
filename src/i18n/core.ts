@@ -8,9 +8,9 @@ import type en from "./en";
 // Source code calls `t("file.new")`, type-checked against the English catalog (./en.ts). The build
 // (scripts/i18n-plugin.ts) rewrites each call with the English inline, so the runtime carries no English catalog
 // and no parser:
-//   - a message without placeholders becomes a tagged template, t`New diagram`: the English is the lookup key;
-//   - one with placeholders (or tags, or English that reads differently in two places) becomes
-//     t(12, v=>…, values): a number for the lookup and the English compiled to a small function.
+//   - most plain messages become tagged templates like t`New diagram`, keyed by English text.
+//   - long messages and shared wording with distinct translations can use a number and inline English.
+//   - messages with placeholders or tags use a number and a compiled function, e.g. t(12, v=>…, values).
 // The current language's catalog maps either key to its message; a missing one falls back to the English.
 
 /** A compiled message: plain text, or a function of the arguments. */

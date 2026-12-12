@@ -13,6 +13,13 @@ both passed all 48 tests using three workers/CPUs. This does **not** confirm pre
 the full-run timeout conditions did not reproduce in isolation. Preserve all assertions and limits.
 Investigate fixture subprocess and filesystem contention if CI reproduces them.
 
+## December 12 follow-up
+
+The [bundle fixture changes](2026-11-03-bundle-baseline-windows-timeouts.md) reduced
+setup work and separated test cleanup from checkout cleanup. All 48 tests passed together
+on Linux with three workers. The full coverage workload remains unverified under the
+original contention. The review and package-manager fixtures are unchanged.
+
 ## Recorded results
 
 The full attempt passed static checks, all heavy tests, production build, size and parity. It was

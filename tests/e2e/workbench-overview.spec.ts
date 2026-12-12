@@ -1,7 +1,17 @@
 import type { Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { test, expect, gotoLive, expectTheme, pauseClock, waitForCameraIdle, viewportTransform } from "./fixtures";
+import type { DiagramFile } from "../../src/model/types";
+import {
+  test,
+  expect,
+  gotoLive,
+  expectTheme,
+  pauseClock,
+  waitForCameraIdle,
+  waitForStableViewport,
+  viewportTransform,
+} from "./fixtures";
 import { sampledContrast } from "./pngContrast";
 import diagram from "../../src/examples/black-friday-commerce.json" with { type: "json" };
 import delivery from "../../src/examples/delivery-dispatch.json" with { type: "json" };
@@ -135,13 +145,130 @@ for (const theme of ["light", "dark"])
     await expect(page.getByTestId("inspector")).toBeVisible();
   });
 
+test("settled Overview promotes and demotes live routes without hiding narration or measuring geometry", async ({
+  page,
+}) => {
+  // Each 10 ms tick sends two messages to each steady route and one or four to the third.
+  // Whole counts keep their ranking independent of how many ticks a Live publish covers.
+  const fixture: DiagramFile = {
+    format: "diagrams/v1",
+    title: "Route ranking",
+    nodes: [
+      { id: "orders", stencil: "client.user", label: "Orders", x: 0, y: 200 },
+      { id: "search", stencil: "client.user", label: "Search", x: 0, y: 800 },
+      { id: "store", stencil: "generic.database", label: "Store", x: 3000, y: 0 },
+      { id: "audit", stencil: "generic.database", label: "Audit", x: 3000, y: 400 },
+      { id: "index", stencil: "generic.database", label: "Index", x: 3000, y: 800 },
+    ],
+    edges: [
+      { id: "write", from: "orders", to: "store", props: { travelMs: 80 } },
+      { id: "log", from: "orders", to: "audit", props: { travelMs: 80 } },
+      { id: "query", from: "search", to: "index", props: { travelMs: 80 } },
+    ],
+    simulations: [
+      {
+        id: "ranking",
+        title: "Search spike",
+        timeline: [{ atMs: 0, action: { do: "note", text: "Watch Audit", focus: ["audit"] } }],
+        traffic: [
+          { id: "steady", node: "orders", shape: { kind: "constant", ratePerSec: 200, durationMs: 4000 } },
+          {
+            id: "spike",
+            node: "search",
+            shape: { kind: "spike", baseRate: 100, peakRate: 400, atMs: 1200, peakMs: 1200, durationMs: 4000 },
+          },
+        ],
+      },
+    ],
+  };
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript((text) => localStorage.setItem("diagrams.imported.v1", text), JSON.stringify(fixture));
+  await page.clock.install();
+  await gotoLive(page, "./?view=canvas&example=imported&live=1&sim=ranking&paused=1&speed=1");
+  await expect(page.getByTestId("live-note-text")).toHaveText("Watch Audit");
+  await expect(page.getByTestId("rf__wrapper")).toHaveAttribute("data-live-spotlight", "focus");
+  await waitForCameraIdle(page);
+  await page.getByTestId("live-view-menu").click();
+  await page.getByTestId("view-overview").click();
+  const canvas = page.getByTestId("canvas-wrap");
+  await expect(canvas).toHaveAttribute("data-detail-overview", "");
+  await waitForStableViewport(page);
+  await waitForCameraIdle(page);
+  await pauseClock(page);
+  const play = page.getByTestId("live-play");
+  await play.evaluate((el: HTMLButtonElement) => el.click());
+  await expect(play).toHaveAttribute("data-state", "playing");
+
+  const expectRoutes = async (spike: boolean) => {
+    await expect(canvas).toHaveAttribute("data-detail-overview", "");
+    await waitForCameraIdle(page);
+    const routes = await page.getByTestId(/^connection-stroke-/).evaluateAll((paths) =>
+      Object.fromEntries(
+        paths.map((path) => {
+          const edge = path.closest('[data-testid^="relationship-wrapper-"]');
+          if (!edge) throw new Error("Missing route wrapper");
+          return [
+            edge.getAttribute("data-id"),
+            {
+              main: edge.hasAttribute("data-live-main"),
+              near: edge.hasAttribute("data-live-near"),
+              visible: getComputedStyle(path).visibility === "visible",
+            },
+          ];
+        }),
+      ),
+    );
+    expect(routes).toEqual({
+      write: { main: !spike, near: false, visible: !spike },
+      log: { main: !spike, near: true, visible: true },
+      query: { main: spike, near: false, visible: spike },
+    });
+  };
+  // Sample well inside each plateau, past travel and several Live publishes.
+  await page.clock.runFor(700);
+  await expectRoutes(false);
+  const probe = await canvas.evaluateHandle((root) => {
+    const rect = Element.prototype.getBoundingClientRect;
+    const reads: string[] = [];
+    Element.prototype.getBoundingClientRect = function () {
+      // The note measures its spotlight cutout on the Audit wrapper each publish.
+      // Count the frame, route and card boxes, including the card inside that wrapper.
+      const target = this.closest(
+        '[data-testid^="rf__node-"], [data-testid^="relationship-wrapper-"], [data-testid^="edge-label-"]',
+      );
+      if (this === root || (target && this.getAttribute("data-testid") !== "rf__node-audit"))
+        reads.push(target?.getAttribute("data-testid") ?? "canvas-wrap");
+      return rect.call(this);
+    };
+    return {
+      reads,
+      restore: () => {
+        Element.prototype.getBoundingClientRect = rect;
+      },
+    };
+  });
+  try {
+    await canvas.evaluate((el) => el.getBoundingClientRect());
+    expect(await probe.evaluate(({ reads }) => reads.splice(0))).toEqual(["canvas-wrap"]);
+    await page.clock.runFor(1200);
+    await expectRoutes(true);
+    await page.clock.runFor(1200);
+    await expectRoutes(false);
+    await expect(play).toHaveAttribute("data-state", "playing");
+    expect(await probe.evaluate(({ reads }) => reads)).toEqual([]);
+  } finally {
+    await probe.evaluate(({ restore }) => restore());
+    await probe.dispose();
+  }
+});
+
 /** Check painted glyph sizes and containment, rather than the presence of invisible DOM text. */
 async function expectNodeIdentity(page: Page, count: number) {
   await expect(page.getByTestId("card-title")).toHaveCount(count);
   await expect
     .poll(async () =>
       page.getByTestId("card-title").evaluateAll((titles) =>
-        titles.flatMap((title) => {
+        titles.flatMap<string | Record<string, string | number | null>>((title) => {
           const chip = title.parentElement?.getAttribute("aria-label") === title.getAttribute("data-label");
           const card = chip ? title.parentElement : title.closest('[data-testid^="rf__node-"]');
           const tile = card?.querySelector('[data-testid="card-icon"]');

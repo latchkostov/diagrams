@@ -7,6 +7,18 @@ import { readDeployment } from "../../scripts/deployment-env";
 import { offlineBuildEnv } from "../../scripts/offline-package";
 import { productionBuild } from "../test/productionBuild";
 
+function roomChunks(chunks: readonly { name: string; fileName: string; modules: Record<string, unknown> }[]) {
+  return chunks
+    .filter((chunk) => /room/i.test(chunk.name))
+    .map((chunk) => ({ fileName: chunk.fileName, modules: Object.keys(chunk.modules) }));
+}
+
+it("ignores room in a content hash but reports a genuine room chunk by its semantic name", () => {
+  const ui = { name: "ui", fileName: "assets/ui-BciROoM5.js", modules: { "src/planning/Chart.tsx": {} } };
+  const room = { name: "RoomPanel", fileName: "assets/panel-a1b2c3d4.js", modules: { "src/ui/Panel.tsx": {} } };
+  expect(roomChunks([ui, room])).toEqual([{ fileName: room.fileName, modules: ["src/ui/Panel.tsx"] }]);
+});
+
 const settingsCases: Record<string, string>[] = [{ VITE_ENABLE_COLLAB: "1" }, { VITE_COLLAB: "server" }];
 for (const source of ["shell", ".env.production"])
   for (const settings of settingsCases)
@@ -39,12 +51,7 @@ for (const source of ["shell", ".env.production"])
             .flatMap((chunk) => Object.keys(chunk.modules))
             .filter((id) => /[/\\]src[/\\]collab[/\\]/.test(id)),
         ).toEqual([]);
-        expect(
-          output.chunks
-            // The chunk's name, not its file name: a content hash such as "ui-BciROoM5.js" can spell "room".
-            .filter((chunk) => /room/i.test(chunk.name))
-            .map((chunk) => ({ fileName: chunk.fileName, modules: Object.keys(chunk.modules) })),
-        ).toEqual([]);
+        expect(roomChunks(output.chunks)).toEqual([]);
         const code = output.chunks.map((chunk) => chunk.code).join("\n");
         const headers = String(output.assets.find((asset) => asset.fileName === "headers.json")?.source);
         for (const text of [code, headers])

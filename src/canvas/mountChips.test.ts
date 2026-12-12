@@ -6,12 +6,13 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { useStoreApi } from "@xyflow/react";
 import { mountChips } from "./mountChips";
+import { selectRoutes } from "./edges/useEdgeRoute";
 import type { ChipState } from "./lowZoom";
 import type { DiagramFlowEdge, FlowNode } from "./types";
 import { suspendFrameCapture } from "./camera/frameCapture";
 
 const routes = vi.hoisted(() => ({ current: new Map<string, { path: string; points: { x: number; y: number }[] }>() }));
-vi.mock("./edges/useEdgeRoute", () => ({ selectRoutes: () => routes.current }));
+vi.mock("./edges/useEdgeRoute", () => ({ selectRoutes: vi.fn(() => routes.current) }));
 
 const card = (id: string, x: number, label = "Feature server") => ({
   id,
@@ -74,8 +75,8 @@ function harness() {
       style: "smoothstep",
       direction: "LR",
     });
-  const dispose = mount();
-  return { root, store, flush, dispose, mount, state: () => state };
+  const { dispose, setStyle } = mount();
+  return { root, store, flush, dispose, setStyle, mount, state: () => state };
 }
 
 afterEach(() => {
@@ -96,7 +97,7 @@ it("mounts a chip surface during image capture without flushing from its React e
   const resume = suspendFrameCapture(root.querySelector(".react-flow__viewport")!);
   dispose();
   function Surface() {
-    useEffect(mount, []);
+    useEffect(() => mount().dispose, []);
     return null;
   }
   try {
@@ -239,6 +240,50 @@ it.each(["note", "shape", "text"])(
     }
   },
 );
+
+it("coalesces style changes without clearing cards and applies the latest style after capture", async () => {
+  const { root, store, flush, dispose, setStyle, state } = harness();
+  const select = vi.mocked(selectRoutes);
+  try {
+    store.setState({ transform: [0, 0, 0.4] });
+    await flush();
+    const fitted = state().ldChips!;
+    select.mockClear();
+    setStyle("smoothstep");
+    expect(root.dataset.chipsPending).toBe("false");
+    setStyle("bezier");
+    setStyle("straight");
+    expect(root.dataset.chipsPending).toBe("true");
+    expect(state().ldChips).toBe(fitted);
+    routes.current.set("link", {
+      path: "M220,36 L2000,36",
+      points: [
+        { x: 220, y: 36 },
+        { x: 2000, y: 36 },
+      ],
+    });
+    await flush();
+    expect(select).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({ style: "straight" }));
+    expect(state().ldChips!.edges.get("link")?.natural).toBe("M220,36 L2000,36");
+    expect(state().ldChips!.nodes.get("worker")).toBe(fitted.nodes.get("worker"));
+    expect(root.dataset.chipsPending).toBe("false");
+
+    const resume = suspendFrameCapture(root.querySelector(".react-flow__viewport")!);
+    try {
+      setStyle("smoothstep");
+      await flush();
+      expect(state().ldChips).toBeNull();
+      expect(select).toHaveBeenCalledTimes(1);
+    } finally {
+      resume();
+    }
+    await flush();
+    expect(select).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ style: "smoothstep" }));
+    expect(state().ldChips).toBeTruthy();
+  } finally {
+    dispose();
+  }
+});
 
 it("waits for a held node's release, then keeps every unchanged chip's identity", async () => {
   routes.current = new Map([

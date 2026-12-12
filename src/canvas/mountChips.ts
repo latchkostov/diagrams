@@ -33,7 +33,7 @@ export function mountChips(
 ) {
   const context = document.createElement("canvas").getContext("2d");
   // The browser parity tier pins the natural drawing at every fitted zoom (docs/PARITY.md).
-  if (!context || safeStorage.getItem("diagrams.lowZoom") === "off") return () => {};
+  if (!context || safeStorage.getItem("diagrams.lowZoom") === "off") return { dispose() {}, setStyle() {} };
   const font = getComputedStyle(root).fontFamily;
   const measure = chipMeasurer((text, size) => {
     context.font = `560 ${size}px ${font}`;
@@ -181,16 +181,25 @@ export function mountChips(
         };
       })
     : () => {};
-  return () => {
-    disposed = true;
-    cancelAnimationFrame(frame);
-    unstore();
-    uncam?.();
-    ungeometry();
-    observer.disconnect();
-    uncap();
-    natural();
-    setLowZoom(store, null);
-    delete root.dataset.chipsPending;
+  return {
+    setStyle(style: RouteOptions["style"]) {
+      if (options.style === style) return;
+      options = { ...options, style };
+      // Keep the settled drawing until the new routes are ready. Capture and font loading
+      // already schedule their own refresh when the surface can draw again.
+      if (ready && !suspended) schedule();
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      unstore();
+      uncam?.();
+      ungeometry();
+      observer.disconnect();
+      uncap();
+      natural();
+      setLowZoom(store, null);
+      delete root.dataset.chipsPending;
+    },
   };
 }
