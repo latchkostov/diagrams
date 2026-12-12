@@ -1,9 +1,11 @@
+import type { Page } from "@playwright/test";
 import {
   test,
   expect,
   gotoLive,
   gotoCanvas,
   waitForSelectionSettled,
+  waitForCameraIdle,
   waitForStableViewport,
   savedDiagram,
   STORAGE_KEYS,
@@ -144,23 +146,49 @@ test("purge menus keep every rule ID unique and fit the contextual menu budget",
   }
 });
 
+async function openCacheInspector(page: Page, locale: string, width: number) {
+  await page.setViewportSize({ width, height: 812 });
+  await page.addInitScript(
+    ({ locale, key, diagram }) => {
+      localStorage.setItem("diagrams.locale", locale);
+      localStorage.setItem(key, JSON.stringify(diagram));
+    },
+    { locale, key: STORAGE_KEYS.autosavePrefix + "cache-stampede", diagram: stampede },
+  );
+  await gotoCanvas(page, "cache-stampede");
+  await waitForStableViewport(page);
+  await fitDiagram(page);
+  await page.getByTestId("node-cdn").click();
+  await waitForSelectionSettled(page);
+}
+
+test.describe("Inspector touch input", () => {
+  test.use({ hasTouch: true });
+
+  test("tapping Copy ID keeps the target under the press when the card tooltip closes", async ({ page }) => {
+    await openCacheInspector(page, "en-XA", 375);
+    // Keep pointer hover separate from the focused description the tap will dismiss.
+    await waitForCameraIdle(page);
+    await page.mouse.move(1, 1);
+    const card = page.getByTestId("rf__node-cdn");
+    await card.blur();
+    await card.focus();
+    await expect(card).toHaveAttribute("aria-describedby", /\bnode-tooltip-content\b/);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (value) => sessionStorage.setItem("copied-id", value);
+    });
+    await page.getByTestId("inspector-copy-id").tap();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied-id"))).toBe("cdn");
+  });
+});
+
 for (const locale of ["ar", "en-XA"])
   for (const width of [375, 1280])
     test(`stale controls fit and stay keyboard operable in ${locale} at ${width}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 812 });
-      await page.addInitScript(
-        ({ locale, key, diagram }) => {
-          localStorage.setItem("diagrams.locale", locale);
-          localStorage.setItem(key, JSON.stringify(diagram));
-        },
-        { locale, key: STORAGE_KEYS.autosavePrefix + "cache-stampede", diagram: stampede },
-      );
-      await gotoCanvas(page, "cache-stampede");
-      await waitForStableViewport(page);
-      await fitDiagram(page);
-      await page.getByTestId("node-cdn").click();
-      await waitForSelectionSettled(page);
-      await page.getByTestId("inspector-section-node-cache").click();
+      await openCacheInspector(page, locale, width);
+      const rules = page.getByTestId("inspector-section-node-cache");
+      await rules.click();
+      await expect(rules).toHaveAttribute("aria-expanded", "true");
       await page.getByTestId("cache-rule-launch").click();
       await page.getByTestId("cache-rule-launch-expires-toggle").click();
       const select = page.getByTestId("cache-rule-launch-stale-window");

@@ -111,6 +111,18 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     stub: (root) =>
       `export { useCanvasShortcuts, inCanvas } from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/readOnlyShortcuts.ts")))};`,
   },
+  // Edit-mode card tips are disabled on a read-only canvas. Live readouts are separate.
+  {
+    name: "edit-mode node tooltip events",
+    path: "/src/canvas/useNodeTooltip.ts",
+    stub: () =>
+      "const none = () => {}; export const useNodeTipKeyboard = none; export const useNodeTooltip = () => ({ show: none, hide: none, dismissOnMove: none, resting: () => false });",
+  },
+  {
+    name: "the edit-mode node tooltip",
+    path: "/src/canvas/NodeTooltip.tsx",
+    stub: () => "export const NodeTipLayer = () => null;",
+  },
   // The shared planning barrel also exports authoring controls. A file can inspect
   // capacity, but cannot edit admission policies or upgrade the saved model.
   {

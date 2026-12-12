@@ -33,10 +33,12 @@ function tipStore() {
  * re-rendering every node when the tip changes; the tip itself is in `tips`, so showing or hiding it doesn't
  * render the canvas either (NodeTipLayer draws it).
  */
-export function useNodeTooltip(enabled: boolean) {
+export function useNodeTooltip(enabled: boolean, pointer: RefObject<{ x: number; y: number } | null>) {
   const [tips] = useState(tipStore);
   const setTip = tips.set;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const fromFocus = useRef(false);
+  const restingPoint = useRef<{ x: number; y: number } | null>(null);
   const enabledRef = useRef(enabled);
   useEffect(() => {
     enabledRef.current = enabled;
@@ -45,18 +47,55 @@ export function useNodeTooltip(enabled: boolean) {
     clearTimeout(timer.current);
     setTip(null);
   }, [setTip]);
+  const focused = useCallback(() => {
+    const anchor = tips.get()?.anchor;
+    return fromFocus.current && !!anchor && anchor === anchor.ownerDocument.activeElement;
+  }, [tips]);
+  // Layout can send mouse enter/leave even after an instant camera jump has finished.
+  // Mouse events round down the fractional coordinates reported by pointer events.
+  const resting = useCallback(
+    (e: Pick<MouseEvent, "clientX" | "clientY">) => {
+      const point = restingPoint.current;
+      if (!point) return false;
+      if (Math.floor(point.x) === Math.floor(e.clientX) && Math.floor(point.y) === Math.floor(e.clientY))
+        return focused();
+      restingPoint.current = null;
+      return false;
+    },
+    [focused],
+  );
+  const dismissOnMove = useCallback(
+    (reason: "automatic" | "manual" | "tick") => {
+      // A later wheel tick can interrupt an animation, but leave a new hover timer alone.
+      if (reason === "tick") {
+        if (tips.get()) setTip(null);
+        return;
+      }
+      // The mounted tip already tracks its anchor through programmatic moves.
+      if (reason === "automatic" && focused()) {
+        // The pointer may have crossed empty canvas since the card received focus.
+        restingPoint.current = pointer.current;
+        clearTimeout(timer.current);
+      } else hide();
+    },
+    [focused, hide, pointer, setTip, tips],
+  );
   const show = useCallback(
     (el: Element, next: Omit<NodeTip, "rect">, immediate = false) => {
       clearTimeout(timer.current);
       if (!enabledRef.current) return;
-      const open = () => setTip({ ...next, anchor: el, rect: el.getBoundingClientRect() });
+      const open = () => {
+        fromFocus.current = immediate;
+        restingPoint.current = immediate ? pointer.current : null;
+        setTip({ ...next, anchor: el, rect: el.getBoundingClientRect() });
+      };
       if (immediate) open();
       else timer.current = setTimeout(open, DELAY);
     },
-    [setTip],
+    [setTip, pointer],
   );
   useEffect(() => () => clearTimeout(timer.current), []);
-  return { tips: tips as TipStore, show, hide };
+  return { tips: tips as TipStore, show, hide, dismissOnMove, resting };
 }
 
 export const NODE_TIP_ID = "node-tooltip-content";

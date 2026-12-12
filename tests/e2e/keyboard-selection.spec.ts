@@ -28,6 +28,150 @@ async function pick(page: Page, end: "from" | "to", value: string) {
 }
 const selected = (page: Page, id: string) => page.getByTestId(`rf__node-${id}`);
 
+test("keyboard navigation keeps the focused card described after automatic zoom", async ({ page }) => {
+  await fixture(page);
+  await node(page, "orders");
+  await zoomIdentity(page, 0.15);
+  await expect(selected(page, "orders")).toBeFocused();
+  // The old card leaves a resting pointer as the camera brings the new one into view.
+  await page.getByTestId("node-orders").hover();
+  // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+  await page.keyboard.press("Control+Alt+ArrowRight");
+  const worker = selected(page, "worker");
+  await expect(worker).toBeFocused();
+  await waitForCameraIdle(page);
+  expect(Number.parseInt(await page.getByTestId("zoom-100").innerText(), 10)).toBeGreaterThanOrEqual(90);
+  const tip = page.getByTestId("node-tooltip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText("Worker");
+  await expect(worker).toHaveAttribute("aria-describedby", /\bnode-tooltip-content\b/);
+  await page.keyboard.press("Escape");
+  await waitForInteractionIdle(page);
+  await expect(worker).toBeFocused();
+  await expect(tip).toHaveCount(0);
+  await expect(worker).not.toHaveAttribute("aria-describedby", /\bnode-tooltip-content\b/);
+});
+
+test("a resting pointer preserves the keyboard tooltip after an instant fit", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await fixture(page);
+  await node(page, "orders");
+  await page.keyboard.press("Shift+Digit1");
+  await waitForCameraIdle(page);
+  const audit = page.getByTestId("node-audit");
+  const rect = await audit.boundingBox();
+  if (!rect) throw new Error("Missing Audit in the fitted diagram");
+  await zoomIdentity(page, 0.15);
+  await pauseClock(page);
+  // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+  await page.keyboard.press("Control+Alt+ArrowRight");
+  await finishCamera(page);
+  const worker = selected(page, "worker");
+  const tip = page.getByTestId("node-tooltip");
+  await expect(worker).toBeFocused();
+  await expect(tip).toContainText("Worker");
+  // Move over empty canvas after focus, then stay where Audit will land until after the hover delay.
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  await page.mouse.move(x, y);
+  expect(
+    await page.getByTestId("canvas-pane").evaluate((el, p) => document.elementFromPoint(p.x, p.y) === el, { x, y }),
+  ).toBe(true);
+  const overAudit = () => audit.evaluate((el) => el.matches(":hover"));
+  expect(await overAudit()).toBe(false);
+  await page.keyboard.press("Shift+Digit1");
+  await finishCamera(page);
+  await expect.poll(overAudit).toBe(true);
+  await page.clock.runFor(600);
+  await expect(worker).toBeFocused();
+  await expect(worker).toHaveAttribute("aria-describedby", /\bnode-tooltip-content\b/);
+  await expect(tip).toContainText("Worker");
+  await page.keyboard.press("Shift+Digit0");
+  await finishCamera(page);
+  await expect(page.getByTestId("zoom-100")).toHaveText("100%");
+  await expect(tip).toContainText("Worker");
+});
+
+for (const input of ["Shift", "wheel"] as const)
+  test(`the keyboard tooltip during automatic zoom responds to ${input}`, async ({ page }) => {
+    await page.clock.install();
+    await fixture(page);
+    await node(page, "orders");
+    await zoomIdentity(page, 0.15);
+    await pauseClock(page);
+    // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+    await page.keyboard.press("Control+Alt+ArrowRight");
+    const worker = selected(page, "worker");
+    const tip = page.getByTestId("node-tooltip");
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(16);
+          return (
+            (await page.getByTestId("canvas-wrap").getAttribute("data-camera-state")) === "animating" &&
+            (await worker.evaluate((el) => el === document.activeElement && el.hasAttribute("aria-describedby")))
+          );
+        },
+        { intervals: [0] },
+      )
+      .toBe(true);
+    await expect(tip).toBeVisible();
+    if (input === "Shift") {
+      // A modifier can be down for several frames before the next key arrives.
+      await page.keyboard.down("Shift");
+      await finishCamera(page);
+      await page.keyboard.up("Shift");
+      expect(Number.parseInt(await page.getByTestId("zoom-100").innerText(), 10)).toBeGreaterThanOrEqual(90);
+      await expect(worker).toBeFocused();
+      await expect(tip).toBeVisible();
+      await expect(worker).toHaveAttribute("aria-describedby", /\bnode-tooltip-content\b/);
+      return;
+    }
+    const before = await viewportTransform(page);
+    await page.getByTestId("canvas-pane").dispatchEvent("wheel", { deltaX: 70, bubbles: true });
+    // With the clock paused, only this wheel event can change the viewport.
+    expect(await viewportTransform(page)).not.toBe(before);
+    await finishCamera(page);
+    await expect(worker).toBeFocused();
+    await expect(tip).toHaveCount(0);
+    await expect(worker).not.toHaveAttribute("aria-describedby", /\bnode-tooltip-content\b/);
+  });
+
+test("a later wheel tick keeps the pending hover tooltip after entering a card", async ({ page }) => {
+  await page.clock.install();
+  await fixture(page);
+  await waitForCameraIdle(page);
+  await pauseClock(page);
+  const pan = () => page.getByTestId("canvas-pane").dispatchEvent("wheel", { deltaX: 8, bubbles: true });
+  await pan();
+  const card = page.getByTestId("node-orders");
+  const rect = await card.boundingBox();
+  if (!rect) throw new Error("Orders card missing after the first wheel tick");
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  const tip = page.getByTestId("node-tooltip");
+  await expect(tip).toHaveCount(0);
+  const before = await viewportTransform(page);
+  await pan();
+  expect(await viewportTransform(page)).not.toBe(before);
+  // Advance beyond hover intent without leaving or re-entering the card.
+  await page.clock.runFor(600);
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText("Orders");
+});
+
+test("a wheel pan dismisses the hover tooltip after it opens", async ({ page }) => {
+  await fixture(page);
+  await waitForCameraIdle(page);
+  await page.getByTestId("node-orders").hover();
+  const tip = page.getByTestId("node-tooltip");
+  await expect(tip).toBeVisible();
+  const before = await viewportTransform(page);
+  await page.getByTestId("canvas-pane").dispatchEvent("wheel", { deltaX: 280, bubbles: true });
+  await expect.poll(() => viewportTransform(page)).not.toBe(before);
+  await expect(tip).toHaveCount(0);
+});
+
 for (const step of ["next", "prev"] as const)
   test(`empty selection ${step} starts at the roving destination from the collapsed Inspector menu`, async ({
     page,

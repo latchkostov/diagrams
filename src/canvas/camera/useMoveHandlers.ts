@@ -7,24 +7,31 @@ import type { CameraController } from "./controller";
  * one is the controller's own move or someone else's (Live, the minimap), which the controller tells apart.
  * Handlers keep their identity across renders (a new node handler re-renders every node).
  */
-export function useMoveHandlers(controller: CameraController, hideTip: () => void, setMenu: (menu: null) => void) {
+export function useMoveHandlers(
+  controller: CameraController,
+  dismissTip: (reason: "automatic" | "manual" | "tick") => void,
+  setMenu: (menu: null) => void,
+) {
   const onMoveStart: OnMoveStart = useCallback(
     (e) => {
       // A pan by hand closes menus; the app's own (a new node brought into view) doesn't: quick-add
       // opened right after naming the last node must stay open while the view settles.
       if (e) setMenu(null);
-      hideTip();
+      dismissTip(e ? "manual" : "automatic");
       controller.moveStarted(!!e);
     },
-    [hideTip, controller, setMenu],
+    [dismissTip, controller, setMenu],
   );
   const onMove: OnMove = useCallback(
     (e) => {
       // Wheel input can interrupt a running transition without another move-start.
       // Only actual viewport movement counts; scrolling a panel or embed page does not.
-      if (e) controller.userMoved();
+      if (e) {
+        dismissTip("tick");
+        controller.userMoved();
+      }
     },
-    [controller],
+    [controller, dismissTip],
   );
   return { onMoveStart, onMove };
 }
