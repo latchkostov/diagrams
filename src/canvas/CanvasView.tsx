@@ -708,7 +708,14 @@ function CanvasInner({
   });
   // The command palette (Ctrl/Cmd+K) acts on this canvas while it's mounted and editable.
   const hostRevision = useMemo(() => ({ nodes, edges, meta }), [nodes, edges, meta]);
-  const readInspectorDiagram = useCallback(() => fromFlow(meta, nodes, edges), [meta, nodes, edges]);
+  const readInspectorDiagram = useMemo(
+    () =>
+      Object.assign(() => fromFlow(meta, nodes, edges), {
+        // Analysis can compare immutable inputs before paying for a saved-file snapshot.
+        inputs: () => hostRevision,
+      }),
+    [meta, nodes, edges, hostRevision],
+  );
 
   // ---------------------------------------------------------------- architecture checks
   // They run after edits pause, in idle time, off the main thread (checks/useChecks.ts). Editing only: no count

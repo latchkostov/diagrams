@@ -2190,6 +2190,7 @@
   "cache.matchSummary": "المطابقة: ⁨{match}⁩",
   "cache.editMatch": "تعديل المطابقة",
   "cache.ruleActions": "إجراءات القاعدة",
+  "cache.analysisPending": "جارٍ حساب النتيجة المتوقعة…",
   "cache.analysisLimit": "لا تقدير لنسبة الإجابات هنا لهذا المخطط الكبير. شغّل العرض الحي لقياس القاعدة.",
   "cache.expectedNotCached": "دون تخزين مؤقت: تصل كل الطلبات بمعدل {rate} إلى ⁨{origin}⁩",
   "cache.ruleNoRequests": "⁨{name}⁩: لا طلبات بعد",

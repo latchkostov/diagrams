@@ -1,85 +1,78 @@
-import { useEffect, useMemo, useState } from "react";
-import type { DiagramFile } from "../model/types";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { LiveState } from "../live/controller";
 import type { CapacityAnalysis } from "../sim/capacity";
 import type { CheckRequest, CheckResponse } from "../checks/worker";
 import { planningRun } from "./run";
+import { SelectedCacheInputs, selectedCacheValues, type PlanningReader } from "./selectedCacheInput";
 
 export interface SelectedCache {
   demand: NonNullable<CapacityAnalysis["cacheDemand"]>[string];
   origin: string;
 }
 
-/** Above the synchronous planning ceiling, ask the existing Checks worker for this cache's demand and fetch time.
- * It uses the engine's routing analysis; the inspector neither copies routing rules nor raises the ceiling. */
+/** Compare analysis inputs without snapshotting; coalesce demand edits before copying/posting the graph.
+ * The existing Checks worker uses the engine's routing analysis without raising the synchronous ceiling. */
 export function useSelectedCache(
   enabled: boolean,
-  read: (() => DiagramFile) | undefined,
+  read: PlanningReader | undefined,
   version: { identity: unknown; revision: unknown },
   node: string,
   state?: LiveState | null,
 ) {
-  const statusKey = JSON.stringify(
-    Object.fromEntries(Object.entries(state?.snapshot.nodes ?? {}).map(([id, n]) => [id, n.status])),
-  );
-  const running = state?.running,
-    inputs = state?.inputs,
-    tweaks = state?.tweaks,
-    configuration = state?.configuration;
+  const [inputTokens] = useState(() => new SelectedCacheInputs());
+  const inputKey = useMemo(() => {
+    const source = enabled ? read?.inputs?.() : undefined;
+    return source && inputTokens.key(source);
+    // Stable imperative readers need their document version to invalidate this projection too.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, read, inputTokens, version.identity, version.revision]);
+  const revision = inputKey ?? version.revision;
+  const fallbackReader = inputKey === undefined ? read : undefined;
+  const status = Object.fromEntries(Object.entries(state?.snapshot.nodes ?? {}).map(([id, n]) => [id, n.status]));
+  const liveKey = selectedCacheValues([state?.running, state?.inputs, state?.configuration, status]);
+  const available = enabled && !!read && typeof Worker !== "undefined";
   const key = useMemo(
-    () => ({
-      enabled,
-      read,
-      identity: version.identity,
-      revision: version.revision,
-      node,
-      running,
-      inputs,
-      tweaks,
-      configuration,
-      statusKey,
-    }),
-    [enabled, read, version.identity, version.revision, node, running, inputs, tweaks, configuration, statusKey],
+    () => ({ available, identity: version.identity, revision, fallbackReader, node, liveKey }),
+    [available, version.identity, revision, fallbackReader, node, liveKey],
   );
-  const [result, setResult] = useState<{ key: typeof key; value: SelectedCache }>();
+  const request = useEffectEvent((): CheckRequest => {
+    const diagram = read!();
+    return { id: 0, diagram, cacheTarget: { node, simulation: planningRun(diagram, state), status } };
+  });
+  const [result, setResult] = useState<{ key: typeof key; value?: SelectedCache }>();
   useEffect(() => {
-    if (!key.enabled || !key.read || typeof Worker === "undefined") return;
+    if (!key.available) return;
     let worker: Worker | undefined;
     let active = true;
-    try {
-      worker = new Worker(new URL("../checks/worker.ts", import.meta.url), { type: "module", name: "cache-expected" });
-      const diagram = key.read();
-      worker.onmessage = ({ data }: MessageEvent<CheckResponse>) => {
-        if (active && "cacheExpected" in data && data.cacheExpected) setResult({ key, value: data.cacheExpected });
+    const timer = setTimeout(() => {
+      try {
+        const message = request();
+        worker = new Worker(new URL("../checks/worker.ts", import.meta.url), {
+          type: "module",
+          name: "cache-expected",
+        });
+        worker.onmessage = ({ data }: MessageEvent<CheckResponse>) => {
+          if (active) setResult({ key, value: "cacheExpected" in data ? data.cacheExpected : undefined });
+          worker?.terminate();
+        };
+        worker.onerror = () => {
+          if (active) setResult({ key });
+          worker?.terminate();
+        };
+        worker.postMessage(message);
+      } catch {
+        if (active) setResult({ key });
         worker?.terminate();
-      };
-      worker.onerror = () => worker?.terminate();
-      worker.postMessage({
-        id: 0,
-        diagram,
-        cacheTarget: {
-          node: key.node,
-          simulation: planningRun(
-            diagram,
-            key.configuration && key.inputs && key.tweaks
-              ? {
-                  running: key.running ?? null,
-                  inputs: key.inputs,
-                  tweaks: key.tweaks,
-                  configuration: key.configuration,
-                }
-              : undefined,
-          ),
-          status: JSON.parse(key.statusKey),
-        },
-      } satisfies CheckRequest);
-    } catch {
-      worker?.terminate();
-    }
+      }
+    }, 150);
     return () => {
       active = false;
+      clearTimeout(timer);
       worker?.terminate();
     };
   }, [key]);
-  return result?.key === key ? result.value : undefined;
+  return {
+    value: result?.key === key ? result.value : undefined,
+    pending: key.available && result?.key !== key,
+  };
 }

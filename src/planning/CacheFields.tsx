@@ -318,7 +318,13 @@ export function CacheFields({
   );
   const table = policy?.table ?? (props.cache as CacheTable);
   const configured = doc && configuredPlanning(doc, state);
-  const selected = useSelectedCache(!configured && open !== null, readDiagram, version, nodeId, state);
+  const { value: selected, pending } = useSelectedCache(
+    !configured && open !== null,
+    readDiagram,
+    version,
+    nodeId,
+    state,
+  );
   const demand = configured?.analysis.cacheDemand?.[nodeId] ?? selected?.demand;
   const origin =
     selected?.origin ??
@@ -471,28 +477,38 @@ export function CacheFields({
                   policy={rule.policy}
                   set={(policy, field) => update(rule, { policy }, field)}
                 />
-                <p data-testid={`cache-rule-${rule.id}-expected`} className="insp-note" dir="auto">
-                  {!configured && !selected
-                    ? t("cache.analysisLimit")
-                    : demand?.[rule.id]?.rate
-                      ? rule.policy.noStore
-                        ? t("cache.expectedNotCached", {
-                            rate: cacheRate(demand[rule.id].rate),
-                            origin: isolate(origin || t("cache.origin")),
-                          })
-                        : t("cache.expected", {
-                            hit: isolate(formatPercent(demand[rule.id].hitRatio)),
-                            rate: cacheRate(demand[rule.id].rate, true),
-                            fetch: cacheRate(
-                              demand[rule.id].rate * (demand[rule.id].fetchShare ?? 1 - demand[rule.id].hitRatio),
-                              false,
-                              demand[rule.id].fetchShare === undefined
-                                ? { maximumFractionDigits: 0 }
-                                : { maximumSignificantDigits: 2 },
-                            ),
-                            origin: isolate(origin || t("cache.origin")),
-                          })
-                      : t("cache.noTraffic")}
+                <p
+                  data-testid={`cache-rule-${rule.id}-expected`}
+                  className="insp-note"
+                  dir="auto"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  aria-busy={pending}
+                >
+                  {pending
+                    ? t("cache.analysisPending")
+                    : !configured && !selected
+                      ? t("cache.analysisLimit")
+                      : demand?.[rule.id]?.rate
+                        ? rule.policy.noStore
+                          ? t("cache.expectedNotCached", {
+                              rate: cacheRate(demand[rule.id].rate),
+                              origin: isolate(origin || t("cache.origin")),
+                            })
+                          : t("cache.expected", {
+                              hit: isolate(formatPercent(demand[rule.id].hitRatio)),
+                              rate: cacheRate(demand[rule.id].rate, true),
+                              fetch: cacheRate(
+                                demand[rule.id].rate * (demand[rule.id].fetchShare ?? 1 - demand[rule.id].hitRatio),
+                                false,
+                                demand[rule.id].fetchShare === undefined
+                                  ? { maximumFractionDigits: 0 }
+                                  : { maximumSignificantDigits: 2 },
+                              ),
+                              origin: isolate(origin || t("cache.origin")),
+                            })
+                        : t("cache.noTraffic")}
                 </p>
                 <ReadoutDisclosure title={t("cache.ruleActions")} testId={`cache-rule-${rule.id}-actions`}>
                   <div className="cache-rule-actions">
