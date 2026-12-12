@@ -268,7 +268,7 @@ async function expectNodeIdentity(page: Page, count: number) {
   await expect
     .poll(async () =>
       page.getByTestId("card-title").evaluateAll((titles) =>
-        titles.flatMap((title) => {
+        titles.flatMap<string | Record<string, string | number | null>>((title) => {
           const chip = title.parentElement?.getAttribute("aria-label") === title.getAttribute("data-label");
           const card = chip ? title.parentElement : title.closest('[data-testid^="rf__node-"]');
           const tile = card?.querySelector('[data-testid="card-icon"]');

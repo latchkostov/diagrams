@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { ReactFlowState } from "@xyflow/react";
 import type { DiagramFlowEdge, FlowNode } from "../types";
+import { toFlow } from "../convert";
 import { intersects } from "../geometry/rect";
 import { TRACE_CARD_TOP, TRACE_CARD_FOOTPRINT } from "../../live/traceCardLayout";
 import { FRAME_CARD_SPACE, innerFrame } from "./frameBounds";
@@ -315,37 +316,34 @@ const workbenchRoot = {
   querySelectorAll: () => [],
 } as unknown as HTMLElement;
 
-it("fits nested zone members without rebuilding the parent index for wide boundaries", () => {
-  let parentReads = 0;
-  const node = (id: string, x: number, parentId?: string) => ({
-    id,
-    get parentId() {
-      parentReads++;
-      return parentId;
-    },
-    measured: { width: 100, height: 80 },
-    internals: { positionAbsolute: { x, y: 0 } },
+it("fits the boundary box with a single lookup, regardless of the number of cards", () => {
+  const { nodes } = toFlow({
+    format: "diagrams/v1",
+    title: "",
+    edges: [],
+    groups: [{ id: "area", label: "A", x: 0, y: 0, width: 2000, height: 400 }],
+    nodes: Array.from({ length: 512 }, (_, i) => ({
+      id: String(i),
+      label: String(i),
+      stencil: "generic.service",
+      group: "area",
+      x: i,
+      y: 50,
+    })),
   });
-  const zone = node("zone", 0);
-  const siblings = Array.from({ length: 512 }, (_, i) => node(String(i), i, zone.id));
-  const nested = node("nested", 800, zone.id);
-  const leaf = node("leaf", 1900, nested.id);
-  const hidden = Object.assign(node("hidden", 5000, nested.id), { hidden: true });
-  const outside = node("outside", -5000);
-  const byId = (members: (typeof zone)[]) => new Map(members.map((n) => [n.id, n]));
-  const state = {
-    minZoom: 0.01,
-    nodeLookup: byId([zone, ...siblings, nested, leaf, hidden, outside]),
-    parentLookup: new Map([
-      [zone.id, byId([...siblings, nested])],
-      [nested.id, byId([leaf, hidden])],
-    ]),
-  } as unknown as ReactFlowState<FlowNode, DiagramFlowEdge>;
+  const lookup = new Map(nodes.map((n) => [n.id, { ...n, internals: { positionAbsolute: n.position } }]));
+  const state = { nodeLookup: lookup, minZoom: 0.01 } as unknown as ReactFlowState<FlowNode, DiagramFlowEdge>;
+  const zone = nodes.find((n) => n.type === "boundary")!;
+  const scans = vi.spyOn(lookup, "values");
+  const reads = vi.spyOn(lookup, "get");
   const fit = zoneViewport(workbenchRoot, state, zone.id)!;
-  // The root and farthest visible grandchild span 2,000 px. Both keep the 52 px margin.
   expect(fit.x).toBeCloseTo(52);
   expect(fit.x + 2000 * fit.zoom).toBeCloseTo(workbenchRoot.clientWidth - 52);
-  expect(parentReads).toBe(0);
+  expect(scans).not.toHaveBeenCalled();
+  expect(reads).toHaveBeenCalledExactlyOnceWith(zone.id);
+  lookup.get(zone.id)!.hidden = true;
+  expect(zoneViewport(workbenchRoot, state, zone.id)).toBeNull();
+  expect(zoneViewport(workbenchRoot, state, "missing")).toBeNull();
 });
 
 for (const kind of ["node", "edge"] as const)

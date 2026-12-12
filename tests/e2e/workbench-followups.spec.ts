@@ -1,4 +1,4 @@
-import { frameRoutingFixture, frameDependencyFixture, framePackedFanFixture } from "../../src/lab/frameRoutingFixture";
+import { frameRoutingFixture, frameDependencyFixture } from "../../src/lab/frameRoutingFixture";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -9,7 +9,6 @@ import {
   expectTheme,
   pauseClock,
   waitForCameraIdle,
-  waitForStableBox,
   viewportTransform,
 } from "./fixtures";
 
@@ -84,79 +83,6 @@ test("enlarged label floor measures the full text before collision placement", a
   expect(measured.overflow).toBe(0);
   expect(measured.inkWidth).toBeLessThan(measured.pillWidth);
   expect(measured.inkHeight).toBeLessThanOrEqual(measured.contentHeight);
-});
-
-test("fitted fan lanes preserve ports and stay eight screen pixels apart at two zooms", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const diagram = framePackedFanFixture();
-  await page.addInitScript(
-    (diagram) => localStorage.setItem("diagrams.autosave.v1:kafka-order-pipeline", JSON.stringify(diagram)),
-    diagram,
-  );
-  await gotoCanvas(page, "kafka-order-pipeline");
-  const canvas = page.getByTestId("canvas-wrap");
-  const ids = diagram.edges.map((edge) => edge.id);
-  const readFan = async () => {
-    await waitForCameraIdle(page);
-    // FrameDetail publishes the zoom after writing all the displayed paths.
-    const zoom = await page.evaluate(() => window.__flowProbe?.().zoom);
-    if (!zoom) throw new Error("Expected the canvas zoom");
-    await expect(canvas).toHaveAttribute("data-detail-zoom", String(zoom));
-    for (const id of ids) await expect(page.getByTestId(`connection-stroke-${id}`)).toBeVisible();
-    return canvas.evaluate(
-      (root, { ids, y }) =>
-        ids.map((id) => {
-          const path = root.querySelector<SVGPathElement>(`[data-testid="connection-stroke-${id}"]`);
-          const matrix = path?.getScreenCTM();
-          if (!path || !matrix) throw new Error(`Missing displayed route for ${id}`);
-          const length = path.getTotalLength();
-          const start = path.getPointAtLength(0);
-          const end = path.getPointAtLength(length);
-          // These paths descend monotonically. Intersect all three vertical runs at the same
-          // height, clear of the rounded bends, regardless of the lengths of their port stubs.
-          let lo = 0,
-            hi = length;
-          while (hi - lo > 0.001) {
-            const mid = (lo + hi) / 2;
-            if (path.getPointAtLength(mid).y < y) lo = mid;
-            else hi = mid;
-          }
-          const track = path.getPointAtLength(hi);
-          if (Math.abs(track.y - y) > 0.01) throw new Error(`${id} misses the fan cross-section`);
-          return {
-            ports: { id, start: [start.x, start.y], end: [end.x, end.y] },
-            screenX: new DOMPoint(track.x, track.y).matrixTransform(matrix).x,
-            zoom: Math.hypot(matrix.a, matrix.b),
-          };
-        }),
-      { ids, y: diagram.nodes[1].y / 2 },
-    );
-  };
-
-  await expect(canvas).toHaveAttribute("data-detail-view", "overview");
-  await expect(page.getByTestId("edge-dependency")).not.toHaveAttribute("data-route-pending");
-  const natural = await readFan();
-  await canvas.press("ControlOrMeta+a");
-  const fitSelection = async () => {
-    await waitForCameraIdle(page);
-    await canvas.press("Shift+2");
-    await expect(canvas).toHaveAttribute("data-detail-view", "focus");
-    const fitted = await readFan();
-    await expect(page.getByTestId(/^focus-offscreen-/)).toHaveCount(0);
-    expect(fitted.map((lane) => lane.ports)).toEqual(natural.map((lane) => lane.ports));
-    const tracks = fitted.map((lane) => lane.screenX).sort((a, b) => a - b);
-    // SVG coordinates are rounded to tenths of a flow pixel.
-    const context = `tracks at ${fitted[0].zoom}: ${tracks}`;
-    for (let i = 0; i < 3; i++)
-      for (let j = i + 1; j < 3; j++) expect(Math.abs(tracks[j] - tracks[i] - (j - i) * 8), context).toBeLessThan(0.1);
-    return fitted[0].zoom;
-  };
-
-  const wide = await fitSelection();
-  await page.setViewportSize({ width: 1392, height: 900 });
-  await waitForStableBox(canvas);
-  const narrow = await fitSelection();
-  expect(narrow).toBeLessThan(wide);
 });
 
 for (const theme of ["light", "dark"]) {

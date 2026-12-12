@@ -1,4 +1,4 @@
-import { getViewportForBounds, type ReactFlowState } from "@xyflow/react";
+import { getViewportForBounds, type InternalNode, type ReactFlowState } from "@xyflow/react";
 import { LIVE_BAR_SPACE } from "../../live/layout";
 import { TRACE_CARD_FOOTPRINT, TRACE_CARD_TOP } from "../../live/traceCardLayout";
 import { selectRoutes, type RouteOptions } from "../edges/useEdgeRoute";
@@ -14,13 +14,19 @@ import { visibleCanvas, oneHop, innerFrame, FRAME_CARD_SPACE } from "./frameBoun
 type State = ReactFlowState<FlowNode, DiagramFlowEdge>;
 
 /** Shared node bounds; Live waits for measured sizes, while editor fits may use explicit sizes. */
+function nodeRect(n: InternalNode<FlowNode>, measuredOnly = false, includeEmpty = false): Rect | null {
+  if (n.hidden) return null;
+  const width = n.measured?.width ?? (measuredOnly ? 0 : (n.width ?? 0));
+  const height = n.measured?.height ?? (measuredOnly ? 0 : (n.height ?? 0));
+  return includeEmpty || (width && height) ? { ...n.internals.positionAbsolute, width, height } : null;
+}
+
 function nodeRects(s: State, only?: ReadonlySet<string>, measuredOnly = false, includeEmpty = false): Rect[] {
   const out: Rect[] = [];
   for (const n of s.nodeLookup.values()) {
-    if (n.hidden || (only && !only.has(n.id))) continue;
-    const width = n.measured?.width ?? (measuredOnly ? 0 : (n.width ?? 0));
-    const height = n.measured?.height ?? (measuredOnly ? 0 : (n.height ?? 0));
-    if (includeEmpty || (width && height)) out.push({ ...n.internals.positionAbsolute, width, height });
+    if (only && !only.has(n.id)) continue;
+    const rect = nodeRect(n, measuredOnly, includeEmpty);
+    if (rect) out.push(rect);
   }
   return out;
 }
@@ -226,16 +232,11 @@ export function followViewport(
 }
 
 export function zoneViewport(root: HTMLElement, s: State, id: string): Viewport | null {
-  const ids = new Set([id]);
-  // React Flow already maintains the immediate children of every boundary.
-  const pending = [id];
-  for (let parent = pending.pop(); parent; parent = pending.pop())
-    s.parentLookup.get(parent)?.forEach((_, child) => {
-      if (ids.has(child)) return;
-      ids.add(child);
-      pending.push(child);
-    });
-  return fitAvoiding(nodeRects(s, ids), { width: root.clientWidth, height: root.clientHeight }, [], {
+  // Boundaries and zone annotations have their own absolute boxes, not React Flow children.
+  const node = s.nodeLookup.get(id);
+  const box = node && nodeRect(node);
+  if (!box) return null;
+  return fitAvoiding([box], { width: root.clientWidth, height: root.clientHeight }, [], {
     margin: 52,
     minZoom: s.minZoom,
     maxZoom: 1.25,

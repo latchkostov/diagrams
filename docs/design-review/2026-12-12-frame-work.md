@@ -1,13 +1,13 @@
 ## Focus, Overview and boundary membership
 
-The camera follows React Flow’s child index through nested boundaries. It fits the same visible
-members and leaves hidden and unrelated nodes out. The detail layer no longer builds a second
-index that nothing reads. Boundary controls, Escape and the existing keyboard shortcuts remain
-unchanged.
+The editor represents each boundary as a background node with an absolute position and size.
+The camera fits that box directly. A test using the editor’s converter with one boundary and
+512 cards measured two complete traversals of the node map before this change and a single
+lookup afterward. The same 52-pixel margins remain. Hidden and missing boundaries are ignored.
 
-A wide-boundary test with 512 siblings, a nested boundary and hidden and unrelated cards
-recorded 1,544 parent-ID reads before this change and zero afterward. The camera still reads
-node bounds. This measures avoided work during focus, not end-to-end latency.
+Frame decoration also skips an unused scan for parent relationships. Tests cover the boundary
+control and Escape. These measurements count work in the camera and frame code, without
+estimating end-to-end latency.
 
 The frame tests exercise 64 and 512 off-pane neighbors and grow the number of selected edge
 labels from 63 to 511. Browser tests check eight screen pixels between fan lanes at two zooms,

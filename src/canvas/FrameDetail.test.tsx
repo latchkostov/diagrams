@@ -630,23 +630,24 @@ async function withFrame(host: HTMLElement, inspect: (mount: HTMLElement) => Pro
   }
 }
 
-it("leaves boundary membership to the camera and retains zone focus and Escape", async () => {
+it("skips the parent scan and retains zone focus and Escape", async () => {
   const flush = frameProbe();
   fixture.camera.state.view = "overview";
   fixture.camera.dispatch.mockClear();
   const zone = "group:area";
   let parentReads = 0;
-  const nodes = Array.from({ length: 129 }, (_, i) => ({
+  const nodes: FlowNode[] = Array.from({ length: 129 }, (_, i) => ({
     id: i ? String(i) : zone,
-    type: i ? "diagram" : "boundary",
+    ...(i
+      ? { type: "diagram" as const, data: { stencil: "generic.service", label: String(i), group: "area" } }
+      : { type: "boundary" as const, data: { groupId: "area", label: "0", tone: "blue" } }),
     get parentId() {
       parentReads++;
-      return i ? zone : undefined;
+      return undefined;
     },
     position: { x: 0, y: 0 },
     internals: { positionAbsolute: { x: 0, y: 0 } },
-    data: { label: String(i) },
-  })) as FlowNode[];
+  }));
   fixture.state = { nodes, edges: [], nodeLookup: new Map(nodes.map((n) => [n.id, n])), transform: [0, 0, 0.4] };
   const host = document.createElement("div");
   host.innerHTML = `<div class="react-flow__viewport"><div class="react-flow__node" data-id="${zone}"></div></div>`;
@@ -686,39 +687,46 @@ it("bounds Focus work as off-pane one-hop pin candidates grow beyond the availab
     reads: number[] = [];
   for (const n of [64, 512]) {
     stack.mockClear();
-    const nodes = Array.from({ length: n + 1 }, (_, i) => {
+    const nodes: FlowNode[] = Array.from({ length: n + 1 }, (_, i) => {
       const position = { x: i ? 1600 : 200, y: 300 + i * 100 };
       return {
         id: String(i),
-        type: "diagram",
+        type: "diagram" as const,
         selected: !i,
         position,
         internals: { positionAbsolute: position },
-        data: { label: String(i) },
+        data: { label: String(i), stencil: "generic.service" },
       };
-    }) as FlowNode[];
+    });
     const edges = countingReads(nodes.slice(1).map(({ id }) => ({ id, source: "0", target: id })));
+    const cards = countingReads(nodes);
     fixture.state = {
-      nodes,
+      nodes: cards.items,
       edges: edges.items,
       nodeLookup: new Map(nodes.map((n) => [n.id, n])),
       transform: [0, 0, 1],
     };
-    routes.mockReturnValue(
-      new Map(
-        nodes.slice(1).map(({ id, position }) => [
-          id,
-          {
-            path: `M300,336 H1600 V${position.y}`,
-            points: [{ x: 300, y: 336 }, { x: 1600, y: 336 }, position],
-            sourceSide: "right",
-            targetSide: "top",
-            ok: true,
-            label: null,
-          },
-        ]),
-      ),
+    const paths: ReturnType<typeof edgeRoutes.selectRoutes> = new Map(
+      nodes.slice(1).map(({ id, position }) => [
+        id,
+        {
+          path: `M300,336 H1600 V${position.y}`,
+          points: [{ x: 300, y: 336 }, { x: 1600, y: 336 }, position],
+          sourceSide: "right",
+          targetSide: "top",
+          ok: true,
+          label: null,
+        },
+      ]),
     );
+    routes.mockReturnValue(paths);
+    const scans = [paths, fixture.state.nodeLookup].flatMap((map) => [
+      vi.spyOn(map, "values"),
+      vi.spyOn(map, "keys"),
+      vi.spyOn(map, "entries"),
+      vi.spyOn(map, Symbol.iterator),
+      vi.spyOn(map, "forEach"),
+    ]);
     const host = frameHost(nodes, 1000);
     const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       if (this === host) return new DOMRect(0, 0, 1000, 800);
@@ -727,7 +735,9 @@ it("bounds Focus work as off-pane one-hop pin candidates grow beyond the availab
     });
     await withFrame(host, async (mount) => {
       work.push(await flush());
-      reads.push(edges.reads());
+      // A full scan per candidate can hide under the fixed cost of stacking the visible pins.
+      const iterations = scans.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+      reads.push(edges.reads() + cards.reads() + n * iterations);
       expect(stack.mock.calls.flatMap(([pins]) => pins.map((p) => p.id))).toEqual(
         nodes.slice(1).map((node) => node.id),
       );
@@ -740,7 +750,6 @@ it("bounds Focus work as off-pane one-hop pin candidates grow beyond the availab
   }
   expect(work[0]).toBeGreaterThan(0);
   expect(work[1] / work[0]).toBeLessThanOrEqual(LINEAR_LIMIT);
-  // The bounded routing/stacking cost can mask a fresh scan of every edge for each candidate.
   expect(reads[0]).toBeGreaterThan(0);
   expect(reads[1] / reads[0]).toBeLessThanOrEqual(LINEAR_LIMIT);
 });
