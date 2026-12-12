@@ -283,6 +283,20 @@ const liveChunk = (b: Build = plain()) => {
 };
 
 describe("production bundle split", () => {
+  it("keeps viewport transitions without unused DOM tween helpers", () => {
+    for (const build of [plain(), rooms]) {
+      const modules = bundled(closure([canvasChunk(build)], build)).map((id) => id.replaceAll("\\", "/"));
+      expect(
+        modules.filter((id) => /\/d3-transition\/src\/transition\/(?:attr|style|text)(?:Tween)?\.js$/.test(id)),
+      ).toEqual([]);
+      for (const name of ["duration", "ease", "on", "tween", "end", "schedule"])
+        expect(
+          modules.some((id) => id.endsWith(`/d3-transition/src/transition/${name}.js`)),
+          name,
+        ).toBe(true);
+      expect(modules.some((id) => id.endsWith("/d3-interpolate/src/zoom.js"))).toBe(true);
+    }
+  });
   it("compresses Live's existing static graph together without coupling independent consumers to its UI", () => {
     for (const build of [plain(), rooms]) {
       const canvas = closure([...startup(build), canvasChunk(build)], build);
