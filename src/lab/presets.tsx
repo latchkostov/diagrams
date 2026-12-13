@@ -1,3 +1,4 @@
+import { endpointFixture } from "./endpointFixture";
 import { cachingPractice, coldCachePractice } from "./cachingPractice";
 import { keyboardSelectionFixture, keyboardBoundaryFarFixture } from "./keyboardSelectionFixture";
 import { backlogScalingPractice, breakerPractice, deadLetterPractice } from "./waitingPractice";
@@ -528,6 +529,15 @@ const diagramPresets: Preset[] = [
         ],
       };
     },
+  },
+  {
+    kind: "diagram",
+    id: "target-endpoint",
+    title: "Choose a target endpoint",
+    group: "Diagrams",
+    description:
+      "Open in editor and select Request. Try GET /items in Live, then switch to POST /items to see the zero concurrency limit reject calls.",
+    diagram: endpointFixture,
   },
   {
     kind: "diagram",

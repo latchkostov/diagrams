@@ -86,6 +86,9 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   right-click's **Relationship ▸**, the inspector's Relationship select, and Ctrl+K ("Relationship › Secret").
   - A **Flow** carries messages in Live: a **Message** (async, dashed) or a **Request** (sync, solid). The words
     "async" and "sync" stay in hints only.
+  - **Target endpoint** follows **Relationship** on an eligible Request with declared endpoints.
+    **Whole node** clears the choice. A **Missing endpoint** stays visible until the user replaces
+    or clears it. A selection changes just that Request in one Undo step.
   - A **Dependency** never carries messages: drawn thin and dotted with an open arrowhead, a glyph and a muted
     tint (never colour alone). Six, fixed: **Config**, **Secret**, **Identity**, **Telemetry**, **Deploys** and
     **Depends on**. The arrow points from the thing that needs it to the dependency (Deploys: from the actor

@@ -1,5 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { endpointFixture } from "../lab/endpointFixture";
+import { toFlow } from "./convert";
+import { useEndpointChoice } from "./inspector/useEndpointChoice";
 import type { InspectorProps } from "./Inspector";
 import { EdgePanel } from "./inspector/EdgePanel";
 import type { EditorApi } from "../editor/types";
@@ -65,4 +68,22 @@ it("collapsed Request summaries render without reading the whole graph", () => {
   const html = renderToStaticMarkup(<EdgePanel {...props} edge={edge} />);
   expect(html).toContain("Frees the thread · 300 ms timeout · 3 attempts");
   expect(getDiagram).toHaveBeenCalledTimes(0);
+});
+
+it("skips the snapshot for an empty endpoint list but still offers repairs for a missing ID", () => {
+  const diagram = endpointFixture();
+  const getDiagram = vi.fn(() => diagram);
+  const getNode = (id: string) => diagram.nodes.find((n) => n.id === id);
+  const editor = { getDiagram, getNode } as unknown as EditorApi;
+  function Probe() {
+    const choice = useEndpointChoice(true, toFlow(diagram).edges[0], undefined, editor);
+    return choice?.stale ? "missing" : (choice?.endpoints.length ?? null);
+  }
+  expect(renderToStaticMarkup(<Probe />)).toBe("2");
+  diagram.nodes[1].props = { endpoints: [] };
+  getDiagram.mockClear();
+  expect(renderToStaticMarkup(<Probe />)).toBe("");
+  expect(getDiagram).not.toHaveBeenCalled();
+  diagram.edges[0].props = { endpointId: "write" };
+  expect(renderToStaticMarkup(<Probe />)).toBe("missing");
 });
