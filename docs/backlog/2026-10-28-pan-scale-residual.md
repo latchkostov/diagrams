@@ -1,8 +1,10 @@
 ## Remaining large-diagram pan and drag cost
 
-The pan-scale measurements on the 1,500-node public pipeline still miss the 30 ms/step target. Pointer capture
-and membership-based Live badge updates reduce work, but React Flow's graph-only store subscribers still wake
-on viewport transforms, and Chrome still paints and updates layers proportional to retained drawing complexity.
+The pan-scale measurements on the 1,500-node public pipeline still miss the 30 ms/step target. The
+[paired Edit pan measurements](../design-review/2026-12-12-pan-graph-updates.md) cleared the 10% improvement
+criterion in both runs. Application graph-only subscriptions now skip translation. React Flow's own subscribers
+still wake, and Chrome still paints and updates layers proportional to retained drawing complexity.
+Watch normalized offscreen Live drag time in future comparisons.
 The measurements and rejected prototypes are in `docs/design-review/2026-10-28-pan-scale.md`.
 
 Investigate filtering viewport-only notifications to graph-only subscribers through supported React Flow APIs,
