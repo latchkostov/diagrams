@@ -56,3 +56,22 @@ candidate's stored normalized results imply 28.9 ms calibration, while the
 metadata reports 28.6 ms. The primary criterion uses raw time. The sample
 size and fixed run order limit generalization. Both medians remain above
 the 30 ms per step goal.
+
+## Inspector memory measurements
+
+The [first CI run](https://github.com/latchkostov/diagrams/actions/runs/49050863462/job/150879356144)
+reported 42.2 extra DOM nodes per cycle in the second five-cycle window,
+with zero extra listeners. Three local Chromium runs on the 500-node
+pipeline measured 13,376 nodes during the closing fit and 13,587 after
+the camera settled, with 4,964 listeners in both states. The difference
+of 211 nodes matches the entire CI delta. The CI artifact records counts
+only, so it cannot confirm the camera state of that particular run.
+
+A smooth fit can pass the long-frame quiet check while the canvas is
+still moving. The benchmark now checks that the Inspector body appeared
+and the dock collapsed on each cycle. Before each Inspector reading it
+waits for the pane and camera to settle and the drawing to finish updating.
+The two warm-ups, both windows, garbage collections and 0.6 limits stay
+the same. A temporary control that kept one detached element per opening
+failed at exactly 1.0 retained node per cycle. Five clean repetitions at
+2× CPU throttling showed zero growth in nodes and listeners in both windows.

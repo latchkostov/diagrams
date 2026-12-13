@@ -10,7 +10,7 @@
 // scale; a leak big enough to matter shows in the counts or in the nightly trend).
 
 import type { Page } from "@playwright/test";
-import { Bench, loadWorkload, MODE, round, test, uiSuite } from "./harness";
+import { Bench, expect, loadWorkload, MODE, round, test, uiSuite } from "./harness";
 
 const s = uiSuite("memory");
 const CYCLES = MODE === "full" ? 10 : 5;
@@ -25,9 +25,10 @@ const CYCLES_UNDER_TEST: [string, Cycle][] = [
     "inspector",
     async (page, b) => {
       await page.getByTestId("inspector-toggle").click();
-      await page.getByTestId("inspector").waitFor();
+      await page.getByTestId("inspector-body").waitFor();
       await b.frames(2);
       await page.getByTestId("inspector-toggle").click();
+      await expect(page.getByTestId("inspector")).toHaveAttribute("data-collapsed", "1");
       await b.frames(2);
     },
   ],
@@ -76,15 +77,20 @@ for (const [name, cycle] of CYCLES_UNDER_TEST)
     const spot = await b.emptySpot();
     await page.mouse.click(spot.x, spot.y);
     for (let i = 0; i < 2; i++) await cycle(page, b);
-    const reading = async () => {
-      for (let i = 0; i < CYCLES; i++) await cycle(page, b);
+    const reading = async (cycles: number) => {
+      for (let i = 0; i < cycles; i++) await cycle(page, b);
+      if (name === "inspector") {
+        // Closing the dock refits the canvas. A smooth fit can hide hundreds of labels
+        // without producing a long frame, so settle() alone can sample a different drawing.
+        await b.canvasSettled();
+        await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-chips-pending", "false");
+      }
       await b.settle(500);
       return { heap: await b.heap(), dom: await b.domCounters() };
     };
-    await b.settle(500);
-    const r0 = { heap: await b.heap(), dom: await b.domCounters() };
-    const r1 = await reading();
-    const r2 = await reading();
+    const r0 = await reading(0);
+    const r1 = await reading(CYCLES);
+    const r2 = await reading(CYCLES);
     const per = (x: number) => round(x / CYCLES, 2);
     s.count(`${name}/domNodesPerCycle`, per(r2.dom.nodes - r1.dom.nodes), {
       w: w.info,
