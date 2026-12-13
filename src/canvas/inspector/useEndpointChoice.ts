@@ -15,9 +15,21 @@ export function useEndpointChoice(
   const nodes = inputs && "meta" in inputs ? inputs.nodes : undefined;
   const target = useMemo(() => nodes?.find((n) => n.id === edge.target), [nodes, edge.target]);
   const hasReference = edge.data?.props?.endpointId !== undefined;
-  return useMemo(() => {
-    if (!enabled) return;
-    if (nodes && !hasReference && (!target || target.type !== "diagram" || !target.data.props?.endpoints)) return;
-    return endpointChoice(read?.() ?? editor.getDiagram(), edge.id);
-  }, [enabled, nodes, hasReference, target, read, editor, edge.id]);
+  const rendered = useMemo(() => {
+    if (!enabled || !read) return;
+    if (nodes && !hasReference) {
+      const endpoints = target?.type === "diagram" && target.data.props?.endpoints;
+      if (!Array.isArray(endpoints) || !endpoints.length) return;
+    }
+    return endpointChoice(read(), edge.id);
+  }, [enabled, nodes, hasReference, target, read, edge.id]);
+
+  // Without a render snapshot, the editor's indexed node lookup is enough
+  // to skip ordinary Requests. A stale ID still needs the repair control.
+  if (!enabled || read) return rendered;
+  if (!hasReference) {
+    const endpoints = editor.getNode(edge.target)?.props?.endpoints;
+    if (!Array.isArray(endpoints) || !endpoints.length) return;
+  }
+  return endpointChoice(editor.getDiagram(), edge.id);
 }
