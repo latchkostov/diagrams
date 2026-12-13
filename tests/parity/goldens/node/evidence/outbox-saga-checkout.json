@@ -8,6 +8,44 @@
       { "id": "happy-path", "title": "Twenty checkouts, happy path", "playedMs": 11570, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "declines", "title": "Declines and flaky payments", "playedMs": 14180, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "happy-path",
+        {
+          "id": "happy-path",
+          "title": "Twenty checkouts, happy path",
+          "playedMs": 11570,
+          "scale": 1,
+          "dropped": 0,
+          "unread": 0,
+          "destinations": [
+            { "id": "email", "label": "SendGrid", "processed": 20 },
+            { "id": "saga-db", "label": "Saga state", "processed": 60 },
+            { "id": "inventory-db", "label": "Inventory database", "processed": 20 },
+            { "id": "stripe", "label": "Stripe", "processed": 20 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "declines",
+        {
+          "id": "declines",
+          "title": "Declines and flaky payments",
+          "playedMs": 14180,
+          "scale": 1,
+          "dropped": 0,
+          "unread": 0,
+          "destinations": [
+            { "id": "email", "label": "SendGrid", "processed": 60 },
+            { "id": "saga-db", "label": "Saga state", "processed": 198 },
+            { "id": "inventory-db", "label": "Inventory database", "processed": 78 },
+            { "id": "stripe", "label": "Stripe", "processed": 42 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -1,6 +1,23 @@
 {
   "evidence": {
     "played": [{ "id": "blocking", "title": "Blocking", "playedMs": 2000, "capped": false }],
+    "outcomeSummaries": [
+      [
+        "blocking",
+        {
+          "id": "blocking",
+          "title": "Blocking",
+          "playedMs": 2000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 6 },
+            { "id": "result", "label": "Case store", "processed": 6 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

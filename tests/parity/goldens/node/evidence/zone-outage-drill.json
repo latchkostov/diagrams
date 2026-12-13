@@ -8,6 +8,38 @@
       { "id": "health-checks", "title": "Zone outage: health checks", "playedMs": 9000, "scale": 1, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "no-health-checks", "title": "Zone outage: no health checks", "playedMs": 9000, "scale": 1, "total": 5, "complete": true, "passed": 4, "failed": 1, "pending": 0, "failedLabels": ["No checkouts lost at Checkout API b"] }
     ],
+    "outcomeSummaries": [
+      [
+        "health-checks",
+        {
+          "id": "health-checks",
+          "title": "Zone outage: health checks",
+          "playedMs": 9000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "orders-a", "label": "Orders a", "processed": 66 },
+            { "id": "orders-b", "label": "Orders b", "processed": 14 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "no-health-checks",
+        {
+          "id": "no-health-checks",
+          "title": "Zone outage: no health checks",
+          "playedMs": 9000,
+          "scale": 1,
+          "dropped": 26,
+          "destinations": [
+            { "id": "orders-a", "label": "Orders a", "processed": 40 },
+            { "id": "orders-b", "label": "Orders b", "processed": 14 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

@@ -10,6 +10,59 @@
       { "id": "dc-firewall-failover", "title": "The DC firewall fails over", "playedMs": 18000, "scale": 50, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "guest-to-erp", "title": "A guest device probes the ERP", "playedMs": 16000, "scale": 10, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "leicester-fibre-cut",
+        {
+          "id": "leicester-fibre-cut",
+          "title": "Drill: the Leicester fibre is cut",
+          "playedMs": 24000,
+          "scale": 1,
+          "dropped": 2,
+          "destinations": [
+            { "id": "intranet", "label": "Intranet", "processed": 0 },
+            { "id": "files", "label": "File servers", "processed": 0 },
+            { "id": "erp-db", "label": "ERP database", "processed": 398 },
+            { "id": "warehouse", "label": "Sales warehouse", "processed": 3 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "dc-firewall-failover",
+        {
+          "id": "dc-firewall-failover",
+          "title": "The DC firewall fails over",
+          "playedMs": 18000,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "intranet", "label": "Intranet", "processed": 1650 },
+            { "id": "files", "label": "File servers", "processed": 0 },
+            { "id": "erp-db", "label": "ERP database", "processed": 7250 },
+            { "id": "warehouse", "label": "Sales warehouse", "processed": 50 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "guest-to-erp",
+        {
+          "id": "guest-to-erp",
+          "title": "A guest device probes the ERP",
+          "playedMs": 16000,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "intranet", "label": "Intranet", "processed": 0 },
+            { "id": "files", "label": "File servers", "processed": 0 },
+            { "id": "erp-db", "label": "ERP database", "processed": 4090 },
+            { "id": "warehouse", "label": "Sales warehouse", "processed": 50 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

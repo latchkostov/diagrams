@@ -8,6 +8,40 @@
       { "id": "backfill", "title": "Bulk backfill", "playedMs": 6500, "scale": 5, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "search-slow", "title": "Elasticsearch slow", "playedMs": 10850, "scale": 2, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "backfill",
+        {
+          "id": "backfill",
+          "title": "Bulk backfill",
+          "playedMs": 6500,
+          "scale": 5,
+          "dropped": 0,
+          "destinations": [
+            { "id": "search", "label": "Retail search", "processed": 600 },
+            { "id": "warehouse", "label": "Retail warehouse", "processed": 600 },
+            { "id": "lake", "label": "Retail raw lake", "processed": 600 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "search-slow",
+        {
+          "id": "search-slow",
+          "title": "Elasticsearch slow",
+          "playedMs": 10850,
+          "scale": 2,
+          "dropped": 0,
+          "destinations": [
+            { "id": "search", "label": "Retail search", "processed": 200 },
+            { "id": "warehouse", "label": "Retail warehouse", "processed": 200 },
+            { "id": "lake", "label": "Retail raw lake", "processed": 200 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

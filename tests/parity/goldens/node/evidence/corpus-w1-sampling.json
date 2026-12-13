@@ -4,6 +4,38 @@
       { "id": "blocking", "title": "Blocking", "playedMs": 2000, "capped": false },
       { "id": "sampled", "title": "Sampled ten", "playedMs": 2000, "capped": false }
     ],
+    "outcomeSummaries": [
+      [
+        "blocking",
+        {
+          "id": "blocking",
+          "title": "Blocking",
+          "playedMs": 2000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 280 },
+            { "id": "result", "label": "Case store", "processed": 280 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "sampled",
+        {
+          "id": "sampled",
+          "title": "Sampled ten",
+          "playedMs": 2000,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 280 },
+            { "id": "result", "label": "Case store", "processed": 280 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

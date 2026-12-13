@@ -4,6 +4,38 @@
       { "id": "misses", "title": "Look up before fetching", "playedMs": 10000, "capped": false },
       { "id": "lease", "title": "One reader fetches for the others", "playedMs": 10000, "capped": false }
     ],
+    "outcomeSummaries": [
+      [
+        "misses",
+        {
+          "id": "misses",
+          "title": "Look up before fetching",
+          "playedMs": 10000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "cache", "label": "Product cache", "processed": 1600 },
+            { "id": "database", "label": "Catalog database", "processed": 160 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "lease",
+        {
+          "id": "lease",
+          "title": "One reader fetches for the others",
+          "playedMs": 10000,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "cache", "label": "Product cache", "processed": 4500 },
+            { "id": "database", "label": "Catalog database", "processed": 9 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -8,6 +8,40 @@
       { "id": "compare", "title": "Same events, different assignment", "playedMs": 14400, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "more-partitions", "title": "Give every reader a partition", "playedMs": 8900, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "compare",
+        {
+          "id": "compare",
+          "title": "Same events, different assignment",
+          "playedMs": 14400,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "log-readers", "label": "Kafka readers", "processed": 36 },
+            { "id": "receipts", "label": "Receipt subscription", "processed": 36 },
+            { "id": "audit", "label": "Audit subscription", "processed": 36 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "more-partitions",
+        {
+          "id": "more-partitions",
+          "title": "Give every reader a partition",
+          "playedMs": 8900,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "log-readers", "label": "Kafka readers", "processed": 36 },
+            { "id": "receipts", "label": "Receipt subscription", "processed": 36 },
+            { "id": "audit", "label": "Audit subscription", "processed": 36 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

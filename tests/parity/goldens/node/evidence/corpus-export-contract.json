@@ -4,6 +4,20 @@
     "expectationSummaries": [
       { "id": "saved", "title": "Saved simulation", "playedMs": 5000, "scale": 1, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "saved",
+        {
+          "id": "saved",
+          "title": "Saved simulation",
+          "playedMs": 5000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "worker", "label": "Worker", "processed": 3 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

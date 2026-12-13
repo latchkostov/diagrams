@@ -12,6 +12,92 @@
       { "id": "slow-features", "title": "Drill: the feature server slows down", "playedMs": 26000, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "sunday-picks", "title": "Sunday picks wake the batch scorer", "playedMs": 40000, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "friday-night",
+        {
+          "id": "friday-night",
+          "title": "Friday night peak",
+          "playedMs": 30000,
+          "scale": 20,
+          "dropped": 0,
+          "destinations": [
+            { "id": "profiles-db", "label": "Profiles", "processed": 23520 },
+            { "id": "title-cache", "label": "Title cache", "processed": 23520 },
+            { "id": "ann-index", "label": "Embedding index", "processed": 23520 },
+            { "id": "registry", "label": "Model registry", "processed": 0 },
+            { "id": "picks-db", "label": "Weekly picks", "processed": 0 },
+            { "id": "esp", "label": "Email provider", "processed": 0 },
+            { "id": "slack", "label": "Slack", "processed": 160 },
+            { "id": "quality", "label": "Model quality", "processed": 26000 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "canary-rollback",
+        {
+          "id": "canary-rollback",
+          "title": "The canary misbehaves",
+          "playedMs": 22000,
+          "scale": 10,
+          "dropped": 10,
+          "destinations": [
+            { "id": "profiles-db", "label": "Profiles", "processed": 5040 },
+            { "id": "title-cache", "label": "Title cache", "processed": 5040 },
+            { "id": "ann-index", "label": "Embedding index", "processed": 5040 },
+            { "id": "registry", "label": "Model registry", "processed": 0 },
+            { "id": "picks-db", "label": "Weekly picks", "processed": 0 },
+            { "id": "esp", "label": "Email provider", "processed": 0 },
+            { "id": "slack", "label": "Slack", "processed": 70 },
+            { "id": "quality", "label": "Model quality", "processed": 5550 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "slow-features",
+        {
+          "id": "slow-features",
+          "title": "Drill: the feature server slows down",
+          "playedMs": 26000,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "profiles-db", "label": "Profiles", "processed": 5600 },
+            { "id": "title-cache", "label": "Title cache", "processed": 5600 },
+            { "id": "ann-index", "label": "Embedding index", "processed": 5600 },
+            { "id": "registry", "label": "Model registry", "processed": 0 },
+            { "id": "picks-db", "label": "Weekly picks", "processed": 0 },
+            { "id": "esp", "label": "Email provider", "processed": 0 },
+            { "id": "slack", "label": "Slack", "processed": 110 },
+            { "id": "quality", "label": "Model quality", "processed": 6110 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "sunday-picks",
+        {
+          "id": "sunday-picks",
+          "title": "Sunday picks wake the batch scorer",
+          "playedMs": 40000,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "profiles-db", "label": "Profiles", "processed": 0 },
+            { "id": "title-cache", "label": "Title cache", "processed": 0 },
+            { "id": "ann-index", "label": "Embedding index", "processed": 0 },
+            { "id": "registry", "label": "Model registry", "processed": 0 },
+            { "id": "picks-db", "label": "Weekly picks", "processed": 6000 },
+            { "id": "esp", "label": "Email provider", "processed": 6000 },
+            { "id": "slack", "label": "Slack", "processed": 0 },
+            { "id": "quality", "label": "Model quality", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

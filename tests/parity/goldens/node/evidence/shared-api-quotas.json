@@ -8,6 +8,40 @@
       { "id": "launch-burst", "title": "Assistant launch burst", "playedMs": 3540, "scale": 1, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "within-budget", "title": "A small batch fits", "playedMs": 3690, "scale": 1, "total": 6, "complete": true, "passed": 6, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "launch-burst",
+        {
+          "id": "launch-burst",
+          "title": "Assistant launch burst",
+          "playedMs": 3540,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "answer", "label": "Answer model", "processed": 6 },
+            { "id": "review", "label": "Review model", "processed": 6 },
+            { "id": "payments", "label": "Payment API", "processed": 6 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "within-budget",
+        {
+          "id": "within-budget",
+          "title": "A small batch fits",
+          "playedMs": 3690,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "answer", "label": "Answer model", "processed": 4 },
+            { "id": "review", "label": "Review model", "processed": 4 },
+            { "id": "payments", "label": "Payment API", "processed": 3 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

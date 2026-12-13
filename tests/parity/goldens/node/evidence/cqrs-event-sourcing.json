@@ -8,6 +8,32 @@
       { "id": "busy-day", "title": "Payday: reads outnumber writes", "playedMs": 11180, "scale": 5, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "rebuild", "title": "Rebuild a read model", "playedMs": 13220, "scale": 5, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "busy-day",
+        {
+          "id": "busy-day",
+          "title": "Payday: reads outnumber writes",
+          "playedMs": 11180,
+          "scale": 5,
+          "dropped": 0,
+          "destinations": [{ "id": "fraud", "label": "Fraud scoring", "processed": 400 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "rebuild",
+        {
+          "id": "rebuild",
+          "title": "Rebuild a read model",
+          "playedMs": 13220,
+          "scale": 5,
+          "dropped": 0,
+          "destinations": [{ "id": "fraud", "label": "Fraud scoring", "processed": 400 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

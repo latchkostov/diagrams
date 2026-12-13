@@ -8,6 +8,50 @@
       { "id": "log-storm", "title": "An incident log storm", "playedMs": 40000, "scale": 20, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "loki-outage", "title": "Drill: Loki is down for ten seconds", "playedMs": 35000, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "log-storm",
+        {
+          "id": "log-storm",
+          "title": "An incident log storm",
+          "playedMs": 40000,
+          "scale": 20,
+          "dropped": 0,
+          "destinations": [
+            { "id": "checkout-db", "label": "Orders", "processed": 2400 },
+            { "id": "search-db", "label": "Product index", "processed": 2400 },
+            { "id": "cart-db", "label": "Carts", "processed": 2400 },
+            { "id": "payments-db", "label": "Payments", "processed": 2400 },
+            { "id": "inventory-db", "label": "Stock", "processed": 2400 },
+            { "id": "loki-store", "label": "Loki", "processed": 28000 },
+            { "id": "tempo", "label": "Trace store", "processed": 1280 },
+            { "id": "prom", "label": "Metrics store", "processed": 2200 }
+          ],
+          "moreDestinations": 6
+        }
+      ],
+      [
+        "loki-outage",
+        {
+          "id": "loki-outage",
+          "title": "Drill: Loki is down for ten seconds",
+          "playedMs": 35000,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "checkout-db", "label": "Orders", "processed": 2000 },
+            { "id": "search-db", "label": "Product index", "processed": 2000 },
+            { "id": "cart-db", "label": "Carts", "processed": 2000 },
+            { "id": "payments-db", "label": "Payments", "processed": 2000 },
+            { "id": "inventory-db", "label": "Stock", "processed": 2000 },
+            { "id": "loki-store", "label": "Loki", "processed": 10000 },
+            { "id": "tempo", "label": "Trace store", "processed": 950 },
+            { "id": "prom", "label": "Metrics store", "processed": 2160 }
+          ],
+          "moreDestinations": 6
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

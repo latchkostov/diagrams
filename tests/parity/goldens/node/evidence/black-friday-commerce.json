@@ -14,6 +14,113 @@
       { "id": "doorbuster-stampede", "title": "The doorbuster stampede", "playedMs": 30000, "scale": 50, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "edge-deploy", "title": "A deploy empties the edge", "playedMs": 35000, "scale": 50, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "doors-open",
+        {
+          "id": "doors-open",
+          "title": "Black Friday: doors open",
+          "playedMs": 33220,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "product-cache", "label": "Product cache", "processed": 2850 },
+            { "id": "catalog-db", "label": "Catalog DB", "processed": 700 },
+            { "id": "carts", "label": "Carts", "processed": 3900 },
+            { "id": "promotions", "label": "Promotions", "processed": 7000 },
+            { "id": "loyalty-db", "label": "Loyalty ledger", "processed": 3100 },
+            { "id": "tax", "label": "Tax API", "processed": 3100 },
+            { "id": "stripe", "label": "Stripe", "processed": 3100 },
+            { "id": "wms", "label": "3PL warehouse API", "processed": 3100 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "poison-deploy",
+        {
+          "id": "poison-deploy",
+          "title": "A bad Loyalty deploy",
+          "playedMs": 24310,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "product-cache", "label": "Product cache", "processed": 1290 },
+            { "id": "catalog-db", "label": "Catalog DB", "processed": 580 },
+            { "id": "carts", "label": "Carts", "processed": 1000 },
+            { "id": "promotions", "label": "Promotions", "processed": 1800 },
+            { "id": "loyalty-db", "label": "Loyalty ledger", "processed": 800 },
+            { "id": "tax", "label": "Tax API", "processed": 800 },
+            { "id": "stripe", "label": "Stripe", "processed": 800 },
+            { "id": "wms", "label": "3PL warehouse API", "processed": 800 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "partner-quota",
+        {
+          "id": "partner-quota",
+          "title": "The warehouse partner throttles",
+          "playedMs": 32710,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "product-cache", "label": "Product cache", "processed": 1650 },
+            { "id": "catalog-db", "label": "Catalog DB", "processed": 650 },
+            { "id": "carts", "label": "Carts", "processed": 2550 },
+            { "id": "promotions", "label": "Promotions", "processed": 4600 },
+            { "id": "loyalty-db", "label": "Loyalty ledger", "processed": 2955 },
+            { "id": "tax", "label": "Tax API", "processed": 2050 },
+            { "id": "stripe", "label": "Stripe", "processed": 2050 },
+            { "id": "wms", "label": "3PL warehouse API", "processed": 1145 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "doorbuster-stampede",
+        {
+          "id": "doorbuster-stampede",
+          "title": "The doorbuster stampede",
+          "playedMs": 30000,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "product-cache", "label": "Product cache", "processed": 1352 },
+            { "id": "catalog-db", "label": "Catalog DB", "processed": 501 },
+            { "id": "carts", "label": "Carts", "processed": 0 },
+            { "id": "promotions", "label": "Promotions", "processed": 0 },
+            { "id": "loyalty-db", "label": "Loyalty ledger", "processed": 0 },
+            { "id": "tax", "label": "Tax API", "processed": 0 },
+            { "id": "stripe", "label": "Stripe", "processed": 0 },
+            { "id": "wms", "label": "3PL warehouse API", "processed": 0 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "edge-deploy",
+        {
+          "id": "edge-deploy",
+          "title": "A deploy empties the edge",
+          "playedMs": 35000,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "product-cache", "label": "Product cache", "processed": 3571 },
+            { "id": "catalog-db", "label": "Catalog DB", "processed": 940 },
+            { "id": "carts", "label": "Carts", "processed": 0 },
+            { "id": "promotions", "label": "Promotions", "processed": 0 },
+            { "id": "loyalty-db", "label": "Loyalty ledger", "processed": 0 },
+            { "id": "tax", "label": "Tax API", "processed": 0 },
+            { "id": "stripe", "label": "Stripe", "processed": 0 },
+            { "id": "wms", "label": "3PL warehouse API", "processed": 0 }
+          ],
+          "moreDestinations": 3
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

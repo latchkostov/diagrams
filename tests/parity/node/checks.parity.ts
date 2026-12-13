@@ -130,7 +130,10 @@ describe("run simulations", () => {
       const evidence = collectEvidence(diagram, { now: () => 0 });
       const merged = withEvidence(runChecks(diagram), evidence, diagram.checks);
       expectGolden(`evidence/${slug}.json`, {
-        evidence,
+        // Keep both the simulation IDs used for lookup and the file order used by the pickers.
+        evidence: evidence.outcomeSummaries
+          ? { ...evidence, outcomeSummaries: [...evidence.outcomeSummaries] }
+          : evidence,
         planned: merged.planned,
         counted: merged.counted,
         findings: merged.result.findings.map((f) => ({

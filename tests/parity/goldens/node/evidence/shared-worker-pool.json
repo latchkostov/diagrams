@@ -8,6 +8,32 @@
       { "id": "shared-slots", "title": "Six events, four slots", "playedMs": 11780, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "measured-faster", "title": "Measured faster work", "playedMs": 8610, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "shared-slots",
+        {
+          "id": "shared-slots",
+          "title": "Six events, four slots",
+          "playedMs": 11780,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "ledger", "label": "Acme ledger", "processed": 36 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "measured-faster",
+        {
+          "id": "measured-faster",
+          "title": "Measured faster work",
+          "playedMs": 8610,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "ledger", "label": "Acme ledger", "processed": 36 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -8,6 +8,38 @@
       { "id": "pool-40", "title": "A pool of 40", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "blocking-pool", "title": "Blocking waits still hold threads", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 2, "failed": 1, "pending": 0, "failedLabels": ["Order status keeps completing"] }
     ],
+    "outcomeSummaries": [
+      [
+        "pool-40",
+        {
+          "id": "pool-40",
+          "title": "A pool of 40",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 2312,
+          "destinations": [
+            { "id": "payment", "label": "Payment provider", "processed": 624 },
+            { "id": "orders", "label": "Orders DB", "processed": 342 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "blocking-pool",
+        {
+          "id": "blocking-pool",
+          "title": "Blocking waits still hold threads",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 2652,
+          "destinations": [
+            { "id": "payment", "label": "Payment provider", "processed": 624 },
+            { "id": "orders", "label": "Orders DB", "processed": 121 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

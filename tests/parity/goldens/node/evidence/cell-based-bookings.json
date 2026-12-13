@@ -8,6 +8,46 @@
       { "id": "region-evacuation", "title": "us-east-1 goes dark", "playedMs": 30000, "scale": 5, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "bad-cell-deploy", "title": "A bad deploy stays in one cell", "playedMs": 25000, "scale": 5, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "region-evacuation",
+        {
+          "id": "region-evacuation",
+          "title": "us-east-1 goes dark",
+          "playedMs": 30000,
+          "scale": 5,
+          "dropped": 20,
+          "destinations": [
+            { "id": "east-c1-cache", "label": "Availability cache", "processed": 510 },
+            { "id": "east-c2-cache", "label": "Availability cache", "processed": 510 },
+            { "id": "west-c1-cache", "label": "Availability cache", "processed": 1300 },
+            { "id": "west-c2-cache", "label": "Availability cache", "processed": 1300 },
+            { "id": "eu-c1-cache", "label": "Availability cache", "processed": 1300 },
+            { "id": "eu-c2-cache", "label": "Availability cache", "processed": 1300 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "bad-cell-deploy",
+        {
+          "id": "bad-cell-deploy",
+          "title": "A bad deploy stays in one cell",
+          "playedMs": 25000,
+          "scale": 5,
+          "dropped": 245,
+          "destinations": [
+            { "id": "east-c1-cache", "label": "Availability cache", "processed": 555 },
+            { "id": "east-c2-cache", "label": "Availability cache", "processed": 800 },
+            { "id": "west-c1-cache", "label": "Availability cache", "processed": 800 },
+            { "id": "west-c2-cache", "label": "Availability cache", "processed": 800 },
+            { "id": "eu-c1-cache", "label": "Availability cache", "processed": 800 },
+            { "id": "eu-c2-cache", "label": "Availability cache", "processed": 800 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

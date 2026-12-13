@@ -10,6 +10,71 @@
       { "id": "corrupt-source", "title": "A batch of corrupt sources", "playedMs": 50000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "premiere-night", "title": "Premiere night: the edge cache carries it", "playedMs": 24000, "scale": 20, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "premiere-uploads",
+        {
+          "id": "premiere-uploads",
+          "title": "Premiere day: where the encode time goes",
+          "playedMs": 40000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "glacier", "label": "Masters archive", "processed": 50 },
+            { "id": "probe", "label": "Probe", "processed": 50 },
+            { "id": "captions", "label": "Captions", "processed": 50 },
+            { "id": "thumbs", "label": "Thumbnails", "processed": 50 },
+            { "id": "search-index", "label": "Title search", "processed": 150 },
+            { "id": "catalog", "label": "Catalog", "processed": 200 },
+            { "id": "licences", "label": "Licence service", "processed": 0 },
+            { "id": "qoe-dash", "label": "QoE dashboard", "processed": 0 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "corrupt-source",
+        {
+          "id": "corrupt-source",
+          "title": "A batch of corrupt sources",
+          "playedMs": 50000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "glacier", "label": "Masters archive", "processed": 30 },
+            { "id": "probe", "label": "Probe", "processed": 30 },
+            { "id": "captions", "label": "Captions", "processed": 30 },
+            { "id": "thumbs", "label": "Thumbnails", "processed": 30 },
+            { "id": "search-index", "label": "Title search", "processed": 82 },
+            { "id": "catalog", "label": "Catalog", "processed": 112 },
+            { "id": "licences", "label": "Licence service", "processed": 0 },
+            { "id": "qoe-dash", "label": "QoE dashboard", "processed": 0 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "premiere-night",
+        {
+          "id": "premiere-night",
+          "title": "Premiere night: the edge cache carries it",
+          "playedMs": 24000,
+          "scale": 20,
+          "dropped": 0,
+          "destinations": [
+            { "id": "glacier", "label": "Masters archive", "processed": 0 },
+            { "id": "probe", "label": "Probe", "processed": 0 },
+            { "id": "captions", "label": "Captions", "processed": 0 },
+            { "id": "thumbs", "label": "Thumbnails", "processed": 0 },
+            { "id": "search-index", "label": "Title search", "processed": 0 },
+            { "id": "catalog", "label": "Catalog", "processed": 1040 },
+            { "id": "licences", "label": "Licence service", "processed": 1040 },
+            { "id": "qoe-dash", "label": "QoE dashboard", "processed": 19300 }
+          ],
+          "moreDestinations": 3
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

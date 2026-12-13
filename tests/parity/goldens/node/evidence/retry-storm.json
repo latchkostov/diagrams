@@ -14,6 +14,73 @@
       { "id": "circuit-breaker", "title": "A circuit breaker", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "shed-load", "title": "Shed load at Payments", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "three-quick-retries",
+        {
+          "id": "three-quick-retries",
+          "title": "Three quick retries",
+          "playedMs": 60000,
+          "scale": 1,
+          "dropped": 33663,
+          "unread": 894,
+          "destinations": [{ "id": "payments", "label": "Payments", "processed": 18132 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "jittered-backoff",
+        {
+          "id": "jittered-backoff",
+          "title": "Jittered backoff",
+          "playedMs": 60000,
+          "scale": 1,
+          "dropped": 33580,
+          "unread": 894,
+          "destinations": [{ "id": "payments", "label": "Payments", "processed": 18328 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "retry-budget",
+        {
+          "id": "retry-budget",
+          "title": "A retry budget",
+          "playedMs": 60000,
+          "scale": 1,
+          "dropped": 19506,
+          "unread": 8193,
+          "destinations": [{ "id": "payments", "label": "Payments", "processed": 20082 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "circuit-breaker",
+        {
+          "id": "circuit-breaker",
+          "title": "A circuit breaker",
+          "playedMs": 60000,
+          "scale": 1,
+          "dropped": 7646,
+          "unread": 14123,
+          "destinations": [{ "id": "payments", "label": "Payments", "processed": 15132 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "shed-load",
+        {
+          "id": "shed-load",
+          "title": "Shed load at Payments",
+          "playedMs": 60000,
+          "scale": 1,
+          "dropped": 3072,
+          "unread": 16413,
+          "destinations": [{ "id": "payments", "label": "Payments", "processed": 17073 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

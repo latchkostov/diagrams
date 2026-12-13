@@ -8,6 +8,38 @@
       { "id": "lunch-rush", "title": "Lunch rush", "playedMs": 12870, "scale": 2, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "flash-sale", "title": "Flash sale", "playedMs": 12880, "scale": 5, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "lunch-rush",
+        {
+          "id": "lunch-rush",
+          "title": "Lunch rush",
+          "playedMs": 12870,
+          "scale": 2,
+          "dropped": 0,
+          "destinations": [
+            { "id": "sql", "label": "orders-db", "processed": 400 },
+            { "id": "notify", "label": "Order confirmation", "processed": 400 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "flash-sale",
+        {
+          "id": "flash-sale",
+          "title": "Flash sale",
+          "playedMs": 12880,
+          "scale": 5,
+          "dropped": 0,
+          "destinations": [
+            { "id": "sql", "label": "orders-db", "processed": 1110 },
+            { "id": "notify", "label": "Order confirmation", "processed": 1110 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -1,6 +1,24 @@
 {
   "evidence": {
     "played": [{ "id": "calls", "title": "Calls", "playedMs": 12000, "capped": false }],
+    "outcomeSummaries": [
+      [
+        "calls",
+        {
+          "id": "calls",
+          "title": "Calls",
+          "playedMs": 12000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "stock", "label": "Stock", "processed": 80 },
+            { "id": "audit", "label": "Audit", "processed": 80 },
+            { "id": "billing", "label": "Billing", "processed": 80 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],
