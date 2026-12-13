@@ -128,6 +128,7 @@ interface ConsumerGroup {
 }
 type Rates = Map<string, Map<string, number>>;
 const RATE_CAP = 1e12;
+const BROKER_PLAN_CELL_CAP = 16_384;
 const serviceRate = (entry: Entry, replicas = entry.active, endpointId?: string): number =>
   Math.min(entry.wait?.poolCeiling ?? Infinity, uncappedServiceRate(entry, replicas, endpointId));
 const uncappedServiceRate = (entry: Entry, replicas: number, endpointId?: string): number => {
@@ -620,27 +621,104 @@ export function analyzeCapacity(
   function send(next: Rates, edge: CompiledEdge, type: string, rate: number, route?: CompiledRoute): void {
     if (!edge.deny) add(next, edge.to, along(edge, edge.emits ?? type, route), rate, edge);
   }
-  function split(
-    next: Rates,
-    candidates: CompiledEdge[],
-    type: string,
-    rate: number,
-    weights: number[],
-    route?: CompiledRoute,
-  ): void {
-    const infinite = weights.filter((weight) => weight === Infinity).length;
-    const sum = weights.reduce((value, weight) => value + (Number.isFinite(weight) ? weight : 0), 0);
-    candidates.forEach((edge, index) => {
-      const fraction = infinite
-        ? weights[index] === Infinity
-          ? 1 / infinite
-          : 0
-        : sum
-          ? weights[index] / sum
-          : 1 / candidates.length;
-      // A deny rule's share is blocked at the broker and goes no further.
-      send(next, edge, type, rate * fraction, route);
-    });
+  // Broker filters depend on the traffic class and topology. A change in downstream
+  // waiting times only invalidates the weights, including weights for repeated targets.
+  interface BrokerPlan {
+    accepted: number;
+    edges: CompiledEdge[];
+    multiplicity: Map<string, number>;
+    destinations: string[];
+    version: number;
+    shares: number[];
+  }
+  type ActiveGroups = Map<ConsumerGroup, BrokerPlan>;
+  const brokerPlans = new Map<string, Map<string, ActiveGroups>>();
+  let remainingCells = BROKER_PLAN_CELL_CAP;
+  let waitingVersion = 0;
+
+  function matchGroup(group: ConsumerGroup, traffic: TrafficClass) {
+    let accepted = 0;
+    let match: Pick<BrokerPlan, "edges" | "multiplicity"> | undefined;
+    for (const edge of group.edges) {
+      if (!takes(edge, traffic)) continue;
+      accepted++;
+      if (edge.deny) continue;
+      // In a sparse topic most classes do not use this subscription.
+      match ??= { edges: [], multiplicity: new Map() };
+      match.edges.push(edge);
+      const counts = match.multiplicity;
+      counts.set(edge.to, (counts.get(edge.to) ?? 0) + 1);
+    }
+    return match && { accepted, edges: match.edges, multiplicity: match.multiplicity };
+  }
+
+  function sendGroup(next: Rates, group: ConsumerGroup, plan: BrokerPlan, rate: number) {
+    const { edges, accepted, multiplicity, destinations } = plan;
+    const blocked = accepted !== edges.length;
+    if (plan.version !== waitingVersion) {
+      const weights = edges.map((edge) => groupRate(group, edge) / multiplicity.get(edge.to)!);
+      if (!blocked) {
+        const infinite = weights.filter((weight) => weight === Infinity).length;
+        const sum = weights.reduce((value, weight) => value + (Number.isFinite(weight) ? weight : 0), 0);
+        for (let i = 0; i < weights.length; i++) {
+          weights[i] = infinite
+            ? weights[i] === Infinity
+              ? 1 / infinite
+              : 0
+            : sum
+              ? weights[i] / sum
+              : 1 / edges.length;
+        }
+      }
+      plan.shares = weights;
+      plan.version = waitingVersion;
+    }
+    // A deny rule always has room. Each allowed edge can take at most its
+    // round-robin share, capped by its service rate. The rest is blocked.
+    for (let i = 0; i < edges.length; i++) {
+      const value = blocked ? Math.min(rate / accepted, plan.shares[i]) : rate * plan.shares[i];
+      add(next, edges[i].to, destinations[i], value, edges[i]);
+    }
+  }
+
+  function propagateBroker(next: Rates, id: string, key: string, rate: number) {
+    const subscriptions = groups.get(id);
+    if (!subscriptions?.length) return;
+    let byClass = brokerPlans.get(id);
+    const cached = byClass?.get(key);
+    if (cached) {
+      for (const [group, plan] of cached) sendGroup(next, group, plan, rate);
+      return;
+    }
+    // Brokers preserve the incoming type. Only an edge can rename the outgoing class.
+    const traffic = classOf(key);
+    // Charge one cell per class (even an empty one), active group and allowed
+    // edge. On overflow discard the partial index and keep sending one group
+    // at a time. Earlier complete indexes remain usable until this solve ends.
+    let active: ActiveGroups | undefined = remainingCells > 0 ? new Map() : undefined;
+    let cells = 1;
+    for (const group of subscriptions) {
+      const match = matchGroup(group, traffic);
+      if (!match) continue;
+      const plan: BrokerPlan = {
+        ...match,
+        destinations: match.edges.map((edge) => along(edge, edge.emits ?? traffic.type, traffic.route)),
+        version: -1,
+        shares: [],
+      };
+      sendGroup(next, group, plan, rate);
+      cells += 1 + match.edges.length;
+      if (cells > remainingCells) {
+        remainingCells = 0;
+        active = undefined;
+      }
+      active?.set(group, plan);
+    }
+    if (active) {
+      if (!byClass) brokerPlans.set(id, (byClass = new Map()));
+      byClass.set(key, active);
+      remainingCells -= cells;
+    }
   }
   function cachedRate(
     id: string,
@@ -716,7 +794,6 @@ export function analyzeCapacity(
     if (routes) routeDemandAt(id, route).offered += rate;
     const rule = hasCaches ? cacheMatchers.get(id)?.(c.type, route, !!c.sync) : undefined;
     type = outputType(entry.role, entry.props.emits, type);
-    const self = { type, route };
     if (entry.table && entry.role === "gateway") {
       const decision = decide(id, entry.table, key, type, route, !!c.sync);
       if (decision !== "legacy") {
@@ -758,23 +835,12 @@ export function analyzeCapacity(
     rate = cachedRate(id, c, rate, rule);
     // A service's lookup replies locally; that service owns the conditional origin call.
     if (c.aside) return;
-    const routesOut = (outgoing.get(id) ?? []).filter((edge) => takes(edge, { type, route: branchRoute(edge, route) }));
     if (brokerRole(entry.role)) {
-      for (const group of groups.get(id) ?? []) {
-        const accepting = group.edges.filter((edge) => takes(edge, self));
-        const allowed = accepting.filter((edge) => !edge.deny);
-        const weights = allowed.map(
-          (edge) => groupRate(group, edge) / allowed.filter((candidate) => candidate.to === edge.to).length,
-        );
-        if (allowed.length === accepting.length) split(next, accepting, type, rate, weights, route);
-        else {
-          // A deny rule is an unbounded exit (playback: always ready, no slot): each allowed route takes its round-robin
-          // share at most what it can handle, and the rest is blocked at the broker.
-          const share = rate / accepting.length;
-          allowed.forEach((edge, i) => send(next, edge, type, Math.min(share, weights[i]), route));
-        }
-      }
-    } else if (entry.role === "gateway") {
+      propagateBroker(next, id, key, rate);
+      return;
+    }
+    const routesOut = (outgoing.get(id) ?? []).filter((edge) => takes(edge, { type, route: branchRoute(edge, route) }));
+    if (entry.role === "gateway") {
       // Equal shares; health checks leave out targets that are down while another is up. A deny rule's share is
       // blocked at this node and goes no further.
       const healthy = entry.props.healthChecks ? routesOut.filter((edge) => !entries.get(edge.to)!.down) : routesOut;
@@ -981,6 +1047,7 @@ export function analyzeCapacity(
     if (asideWaitSensitive && asideWaitChanged) {
       waiting = waitingPlan(diagram, waitProps, retryRequests, waitGraph, asideMissShares, asideFetchShares);
       applyAsideWaiting();
+      waitingVersion++;
     }
     if (hasRetryBudget) {
       let retryError = 0;
@@ -993,6 +1060,7 @@ export function analyzeCapacity(
         for (const [id, wait] of waiting.nodes)
           if (entries.get(id)?.role === "processor" || wait.poolCeiling !== undefined) entries.get(id)!.wait = wait;
         if (aside.size) applyAsideWaiting();
+        waitingVersion++;
       }
     }
     if (error < 1e-7 && !capped) {
@@ -1043,20 +1111,20 @@ export function analyzeCapacity(
       entry.props.admission ? (entry.up ? Infinity : 0) : serviceRate(entry),
     );
     if (brokerRole(entry.role)) {
+      const byClass = brokerPlans.get(id);
       const limits = (groups.get(id) ?? []).map((group) => {
         const capacities = new Map(
           group.edges.filter((edge) => !edge.deny).map((edge) => [edge.to, groupRate(group, edge)]),
         );
-        // A type a deny rule in this group accepts always has a way out (it's blocked), so it never limits the broker.
-        const demands = [...(rates.get(id) ?? [])]
-          .filter(([key]) => !group.edges.some((edge) => edge.deny && takes(edge, classOf(key))))
-          .map(([key, rate]) => ({
-            rate,
-            consumers: [
-              ...new Set(group.edges.filter((edge) => !edge.deny && takes(edge, classOf(key))).map((edge) => edge.to)),
-            ],
-          }))
-          .filter((demand) => demand.consumers.length);
+        // Keep the solver's class order, including uncached classes and those
+        // first seen on the last iteration. A matching deny never limits the broker.
+        const demands: { rate: number; consumers: string[] }[] = [];
+        for (const [key, rate] of rates.get(id) ?? []) {
+          const cached = byClass?.get(key);
+          const match = cached ? cached.get(group) : matchGroup(group, classOf(key));
+          if (match && match.accepted === match.edges.length)
+            demands.push({ rate, consumers: [...match.multiplicity.keys()] });
+        }
         if (!demands.length) return offered ? Infinity : [...capacities.values()].reduce((sum, rate) => sum + rate, 0);
         return compatibleScale(demands, capacities) * offered;
       });
