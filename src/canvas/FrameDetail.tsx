@@ -20,7 +20,7 @@ import {
   frameLabelTranslation,
   pinRow,
   routeToPin,
-  placeTextFloor,
+  FrameInk,
   frameLanes,
   frameObstacles,
   clipFrameRoute,
@@ -30,8 +30,7 @@ import {
   type FramePin,
 } from "./camera/frameEdges";
 import type { Rect } from "./geometry/rect";
-import { inflate, intersects, union } from "./geometry/rect";
-import { SpatialGrid } from "./geometry/spatial";
+import { intersects } from "./geometry/rect";
 import { roundedPath } from "./geometry/path";
 import { frameLabelHome, frameRoutesOf, type DisplayedRoute, type FrameRoute } from "./edges/frameRoute";
 import { FAR_ZOOM, textDetail } from "./detail";
@@ -651,6 +650,7 @@ const FrameDecoration = memo(
         const fixed = new Set([...routes].filter(([, route]) => route.custom).map(([id]) => id));
         const lanes =
           cropped && style === "smoothstep" ? frameLanes(screenRoutes, routeObstacles, fixed) : screenRoutes;
+        const placement = new FrameInk(tx, ty);
         // Subtitle ink may grow inside its existing slot, never its card. A
         // rejected candidate restores exactly the current detail behaviour.
         const subtitleFloors: { subtitle: HTMLElement; card: HTMLElement; cardBox: Rect; before: string }[] = [];
@@ -662,6 +662,8 @@ const FrameDecoration = memo(
           if (current * zoom >= 11) continue;
           subtitleFloors.push({ subtitle, card, cardBox: cardBoxes.get(id)!, before: subtitle.style.fontSize });
         }
+        if (subtitleFloors.length || (!far && edgeLabels.size))
+          for (const [id, points] of lanes) placement.path(id, points);
         for (const { subtitle } of subtitleFloors)
           subtitle.style.fontSize = `${Math.ceil((11 / zoom) * 1000) / 1000}px`;
         const floorReads = subtitleFloors.map((floor) => ({
@@ -673,7 +675,8 @@ const FrameDecoration = memo(
           if (
             after.width !== cardBox.width ||
             after.height !== cardBox.height ||
-            !placeTextFloor(enlarged, cardBox, [], [...lanes.values()])
+            !contains(cardBox, enlarged) ||
+            !placement.clearPath(enlarged)
           )
             subtitle.style.fontSize = before;
         }
@@ -742,38 +745,11 @@ const FrameDecoration = memo(
           return cropped && natural && displayed ? frameLabelHome(box, natural.map(screen), displayed) : box;
         };
         const originalLabels = new Map([...baselineLabels].map(([id, box]) => [id, home(id, box)]));
-        const labelIndex = new SpatialGrid<string>();
-        for (const [id, rect] of originalLabels) labelIndex.insert(rect, id);
-        // Cards, pins and badges are settled for this pass. Accepted labels join
-        // the same index below, so each caption only scans its candidate envelope.
-        const blockerIndex = new SpatialGrid<Rect>();
-        if (!far) for (const rect of blockers) blockerIndex.insert(rect, rect);
-        const pathIndex = new SpatialGrid<string>();
-        const obstacleIndex = new SpatialGrid<Rect>();
-        if (!far) for (const rect of routeObstacles) obstacleIndex.insert(rect, rect);
-        if (!far)
-          for (const [id, points] of lanes) {
-            const bounds = union(points.map((p) => ({ ...p, width: 0, height: 0 })));
-            if (bounds) pathIndex.insert(bounds, id);
-          }
-        const nearby = (id: string, b: Rect) => {
-          const area = inflate(
-            union([b, home(id, b), ...(lanes.get(id) ?? []).map((p) => ({ ...p, width: 0, height: 0 }))])!,
-            Math.max(b.width, b.height),
-          );
-          return {
-            blocks: blockerIndex.query(area).map((e) => e.rect),
-            solids: obstacleIndex.query(area).map((e) => e.rect),
-            homes: labelIndex
-              .query(area)
-              .filter((e) => e.item !== id)
-              .map((e) => e.rect),
-            paths: pathIndex
-              .query(area)
-              .filter((e) => e.item !== id)
-              .map((e) => lanes.get(e.item)!),
-          };
-        };
+        if (!far) {
+          for (const [id, rect] of originalLabels) placement.home(id, rect);
+          for (const rect of blockers) placement.block(rect);
+          for (const rect of routeObstacles) placement.obstacle(rect);
+        }
         const labelReads = [...(far ? [] : edgeLabels)].map(([id, label]) => {
           const edge = edges.get(id);
           const text =
@@ -893,49 +869,31 @@ const FrameDecoration = memo(
           if (!label || far) continue;
           const reading = labelsById.get(edge.id)!;
           const enlarged = enlargedBoxes.get(edge.id);
-          let floorPlacement: Rect | null = null;
-          if (enlarged) {
-            const { blocks, homes, paths, solids } = nearby(edge.id, enlarged);
-            floorPlacement = placeTextFloor(
-              home(edge.id, enlarged),
-              inner,
-              [...blocks, ...homes, ...solids],
-              paths,
-              lanes.get(edge.id),
-            );
-          }
-          const b = floorPlacement ? enlarged! : baselineLabels.get(edge.id)!;
-          const path = lanes.get(edge.id);
-          // Enlargement is optional. If its ink cannot fit, try the original
-          // caption before dropping the connection's label and pointer target.
-          // Keep this lookup local to the same indexed candidate envelope.
-          const fallback = enlarged && !floorPlacement ? nearby(edge.id, b) : null;
-          const baselinePlacement = fallback
-            ? placeFrameLabel(
-                home(edge.id, b),
-                path ?? [],
-                inner,
-                [...fallback.blocks, ...fallback.solids],
-                undefined,
-                fallback.homes,
-              )
-            : null;
-          const homes = cropped ? (fallback ?? nearby(edge.id, b)).homes : [];
+          const baseline = baselineLabels.get(edge.id)!;
+          const path = lanes.get(edge.id) ?? [];
+          const canShow =
+            !cropped ||
+            (ends.pill &&
+              !(pin && label.classList.contains("fe-chip")) &&
+              !(view === "follow" && lit.size > 0 && !near));
+          const floorPlacement =
+            canShow && enlarged ? placement.place(edge.id, home(edge.id, enlarged), path, inner, "enlarged") : null;
+          const b = floorPlacement ? enlarged! : baseline;
+          const baselinePlacement =
+            canShow && enlarged && !floorPlacement
+              ? placement.place(edge.id, originalLabels.get(edge.id)!, path, inner, "baseline")
+              : null;
+          const requiresPlacement = !!enlarged && !label.hasAttribute("data-dependency");
           const placed =
             floorPlacement ??
             baselinePlacement ??
-            (cropped && ends.pill && path?.length
-              ? placeFrameLabel(home(edge.id, b), path, inner, blockers, undefined, homes)
+            (canShow && cropped && path.length && !requiresPlacement
+              ? placement.place(edge.id, originalLabels.get(edge.id)!, path, inner, "focus")
               : b);
           const hidden =
-            far ||
-            (!!enlarged && !floorPlacement && !baselinePlacement && !label.hasAttribute("data-dependency")) ||
-            (cropped &&
-              (!ends.pill ||
-                (pin && label.classList.contains("fe-chip")) ||
-                (view === "follow" && lit.size > 0 && !near) ||
-                cullLabel(placed ?? b, frameBox, inner) ||
-                !placed));
+            !canShow ||
+            (requiresPlacement && !floorPlacement && !baselinePlacement) ||
+            (cropped && (!placed || cullLabel(placed, frameBox, inner)));
           labelWrites.push(() => {
             setHidden(label, !!hidden);
             // Write only what differs: a cached caption already shows most of its last pass.
@@ -962,7 +920,7 @@ const FrameDecoration = memo(
           });
           if (!hidden && placed) {
             blockers.push(placed);
-            blockerIndex.insert(placed, placed);
+            placement.block(placed);
           }
           if (route && displayed) {
             const label =

@@ -14,7 +14,7 @@ import {
   frameLabelTranslation,
   pinRow,
   routeToPin,
-  placeTextFloor,
+  FrameInk,
   frameLanes,
   frameObstacles,
   clipFrameRoute,
@@ -215,13 +215,57 @@ describe("Workbench frame detail", () => {
       { x: 150, y: 0 },
       { x: 150, y: 150 },
     ];
-    expect(placeTextFloor(box, frame, [])).toEqual(box);
-    expect(placeTextFloor(box, frame, [frame], [], own)).toBeNull();
-    expect(placeTextFloor(box, frame, [], [crossing])).toBeNull();
-    const placed = placeTextFloor(box, frame, [], [crossing], own)!;
+    const ink = new FrameInk(0, 0);
+    expect(ink.place("a", box, [], frame, "enlarged")).toEqual(box);
+    const blocked = new FrameInk(0, 0);
+    blocked.block(frame);
+    expect(blocked.place("a", box, own, frame, "enlarged")).toBeNull();
+    ink.path("b", crossing);
+    expect(ink.place("a", box, [], frame, "enlarged")).toBeNull();
+    const placed = ink.place("a", box, own, frame, "enlarged")!;
     expect(placed).not.toBeNull();
     expect(segmentHitsRect(crossing[0], crossing[1], placed)).toBe(false);
-    expect(placeTextFloor({ ...box, width: 600 }, frame, [], [], own)).toBeNull();
+    expect(ink.place("a", { ...box, width: 600 }, own, frame, "enlarged")).toBeNull();
+  });
+  it("keeps a clear caption on a long diagonal at both pan offsets", () => {
+    for (const [tx, ty] of [
+      [0, 0],
+      [73, 113],
+    ]) {
+      const ink = new FrameInk(tx, ty);
+      const frame = { x: tx, y: ty, width: 2600, height: 1500 };
+      const box = { x: tx + 1250, y: ty + 740, width: 100, height: 20 };
+      const path = [
+        { x: tx + 100, y: ty + 100 },
+        { x: tx + 2500, y: ty + 1400 },
+      ];
+      ink.path("own", path);
+      ink.home("own", box);
+      // Large overlapping bounds, but every neighbouring stroke misses the ink.
+      for (let i = 0; i < 8; i++)
+        ink.path(
+          String(i),
+          path.map((p) => ({ ...p, y: p.y + 90 + i })),
+        );
+      expect(ink.place("own", box, path, frame, "enlarged")).toBe(box);
+      expect(ink.clearPath(box)).toBe(false);
+      expect(ink.clearPath({ ...box, y: ty + 300 })).toBe(true);
+    }
+  });
+  it("keeps a clear caption enlarged when a pan would bring a dense cell into the search", () => {
+    for (const tx of [0, 60]) {
+      const ink = new FrameInk(tx, 0);
+      // The crowd ends just left of the 160px cell boundary. An unanchored grid
+      // would charge all of these segments against the caption after the pan.
+      for (let i = 0; i < 300; i++)
+        ink.path(String(i), [
+          { x: tx + 125, y: 60 },
+          { x: tx + 145, y: 60 },
+        ]);
+      const box = { x: tx + 170, y: 50, width: 40, height: 20 };
+      const frame = { x: 0, y: 0, width: 400, height: 160 };
+      expect(ink.place("caption", box, [], frame, "enlarged")).toBe(box);
+    }
   });
   it("stops an unretained neighbour before the pin row", () => {
     const frame = { x: 28, y: 68, width: 500, height: 320 };
@@ -424,20 +468,26 @@ describe("Workbench frame detail", () => {
     // Without other labels, the nearest clear slot is just left of the pin.
     expect(placeFrameLabel(label, path, frame, [pin])!.x).toBe(90);
     const home = { x: 85, y: 40, width: 40, height: 20 };
-    const placed = placeFrameLabel(label, path, frame, [pin], undefined, [home])!;
+    const place = (box: typeof label, homes: (typeof label)[]) => {
+      const ink = new FrameInk(0, 0);
+      ink.block(pin);
+      homes.forEach((r, i) => ink.home(String(i), r));
+      return ink.place("own", box, path, frame, "focus");
+    };
+    const placed = place(label, [home])!;
     expect(intersects(placed, home)).toBe(false);
     expect(intersects(placed, pin)).toBe(false);
     expect(placed.y).toBe(40);
     // When every clear slot is someone's home, the nearest still beats hiding the label.
     expect(
-      placeFrameLabel(label, path, frame, [pin], undefined, [
+      place(label, [
         { ...frame, width: 130 },
         { ...frame, x: 170 },
       ])!.x,
     ).toBe(90);
     // A label that need not move keeps its own place, whatever its neighbours' homes.
     const clear = { x: 20, y: 40, width: 30, height: 20 };
-    expect(placeFrameLabel(clear, path, frame, [pin], undefined, [{ ...clear, x: 30 }])).toBe(clear);
+    expect(place(clear, [{ ...clear, x: 30 }])).toBe(clear);
   });
   it("only includes one hop, not a transitive component", () => {
     expect([
