@@ -283,13 +283,17 @@ const liveChunk = (b: Build = plain()) => {
 };
 
 describe("production bundle split", () => {
-  it("keeps viewport transitions without unused DOM tween helpers", () => {
+  it("keeps viewport transitions without unused DOM transition helpers", () => {
     for (const build of [plain(), rooms]) {
       const modules = bundled(closure([canvasChunk(build)], build)).map((id) => id.replaceAll("\\", "/"));
       expect(
-        modules.filter((id) => /\/d3-transition\/src\/transition\/(?:attr|style|text)(?:Tween)?\.js$/.test(id)),
+        modules.filter((id) =>
+          /\/d3-transition\/src\/transition\/(?:(?:attr|style|text)(?:Tween)?|select|selectAll|filter|merge|remove)\.js$/.test(
+            id,
+          ),
+        ),
       ).toEqual([]);
-      for (const name of ["duration", "ease", "on", "tween", "end", "schedule"])
+      for (const name of ["duration", "ease", "on", "tween", "end", "schedule", "selection"])
         expect(
           modules.some((id) => id.endsWith(`/d3-transition/src/transition/${name}.js`)),
           name,

@@ -1,19 +1,31 @@
 import type { Plugin } from "vite";
 
 // React Flow animates the viewport with D3's custom `tween("zoom", ...)`. Nothing in the app
-// animates DOM attributes, styles or text through D3. Their prototype registrations otherwise
-// retain unused DOM interpolation routines in the first canvas download. The viewport's own
-// generic/zoom interpolators and the transition scheduler are unchanged.
-const DOM_TWEENS = ["attr", "attrTween", "style", "styleTween", "text", "textTween"] as const;
+// operates on DOM descendants, filters, merges or removes elements via transitions. Keep
+// selection.transition() and transition.selection() for d3-zoom and the full scheduler.
+// Transition.selectChild and selectChildren also depend on select/selectAll and are unused.
+const UNUSED_METHODS = [
+  "attr",
+  "attrTween",
+  "style",
+  "styleTween",
+  "text",
+  "textTween",
+  "select",
+  "selectAll",
+  "filter",
+  "merge",
+  "remove",
+] as const;
 const TRANSITIONS = /[/\\]d3-transition[/\\]src[/\\]transition[/\\]index\.js$/;
 
-export function trimDomTweens(code: string): string {
-  for (const name of DOM_TWEENS) {
+export function trimTransitionMethods(code: string): string {
+  for (const name of UNUSED_METHODS) {
     const imported = `import transition_${name} from "./${name}.js";`;
     const registered = `  ${name}: transition_${name},`;
     // Fail closed when D3 changes this entry, rather than silently keeping half of an adaptation.
     if (!code.includes(imported) || !code.includes(registered))
-      throw new Error(`D3 transition entry changed: review the unused ${name} tween registration`);
+      throw new Error(`D3 transition entry changed: review the unused ${name} transition registration`);
     code = code.replace(imported, "").replace(registered, "");
   }
   return code;
@@ -26,7 +38,7 @@ export function panZoomTransitions(): Plugin {
     transform: {
       filter: { id: TRANSITIONS },
       handler(code) {
-        return { code: trimDomTweens(code), map: null };
+        return { code: trimTransitionMethods(code), map: null };
       },
     },
   };

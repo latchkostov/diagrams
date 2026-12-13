@@ -11,25 +11,26 @@ vi.mock("../../components/useTooltip", async (original) => ({
   ...(await original<typeof import("../../components/useTooltip")>()),
   useKeyboardFocusOn: () => fixture.focused,
 }));
+const flowStore = vi.hoisted(() => {
+  const state: Pick<ReactFlowState, "transform" | "edges" | "nodeLookup"> = {
+    transform: [0, 0, 0.5],
+    edges: [
+      {
+        id: "config",
+        source: "api",
+        target: "settings",
+        data: { relation: "config", props: { settings: [{ key: "PageSize" }] } },
+      },
+    ],
+    nodeLookup: new Map(),
+  };
+  return { getState: () => state, subscribe: () => () => {} };
+});
 vi.mock("@xyflow/react", () => ({
   EdgeLabelRenderer: ({ children }: { children: React.ReactNode }) => children,
-  useStore: (select: (state: Pick<ReactFlowState, "transform" | "edges" | "nodeLookup">) => unknown) =>
-    select({
-      transform: [0, 0, 0.5],
-      edges: [
-        {
-          id: "config",
-          source: "api",
-          target: "settings",
-          data: { relation: "config", props: { settings: [{ key: "PageSize" }] } },
-        },
-      ],
-      nodeLookup: new Map(),
-    }),
-  // Frame routes are keyed by the canvas store's getState; one stable object stands in for it.
+  useStore: (select: (state: ReturnType<typeof flowStore.getState>) => unknown) => select(flowStore.getState()),
   useStoreApi: () => flowStore,
 }));
-const flowStore = vi.hoisted(() => ({ getState: () => ({}) }));
 vi.mock("../DiagramContext", () => ({ useDiagram: () => ({}) }));
 vi.mock("../lowZoom", () => ({
   useChip: () => ({ value: { natural: "M0 0L100 0", path: "M0 0L100 0" }, chips: { Edge: () => null } }),

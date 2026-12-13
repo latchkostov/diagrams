@@ -4,7 +4,8 @@ import { useDiagram } from "../DiagramContext";
 import { useShowDependencies } from "../dependencyVisibility";
 import { geometrySnapshot, subscribeGeometry } from "../shapes/geometry";
 import { useSyncExternalStore, useCallback } from "react";
-import { useStore, type InternalNode, type ReactFlowState } from "@xyflow/react";
+import type { InternalNode, ReactFlowState } from "@xyflow/react";
+import { useGraphStore } from "../useGraphStore";
 import type { EdgeStyle } from "../../harness/edgeStyles";
 import {
   groupHeaderRect,
@@ -213,7 +214,7 @@ export function lastRoutingMs(s: ReactFlowState<FlowNode, DiagramFlowEdge>): num
 export function useEdgeRoute(id: string, opts: RouteOptions): EdgeRoute | undefined {
   const geometryReady = useSyncExternalStore(subscribeGeometry, geometrySnapshot, geometrySnapshot);
   const { style, direction, captions, hideDependencies } = opts;
-  return useStore(
+  return useGraphStore(
     useCallback(
       (s: ReactFlowState) =>
         selectRoutes(s as unknown as State, { style, direction, captions, hideDependencies }, geometryReady).get(id),
@@ -226,7 +227,7 @@ export function useEdgeRoute(id: string, opts: RouteOptions): EdgeRoute | undefi
 export function useAllRoutes(opts: RouteOptions): Map<string, EdgeRoute> {
   const geometryReady = useSyncExternalStore(subscribeGeometry, geometrySnapshot, geometrySnapshot);
   const { style, direction, captions, hideDependencies } = opts;
-  return useStore(
+  return useGraphStore(
     useCallback(
       (s: ReactFlowState) =>
         selectRoutes(s as unknown as State, { style, direction, captions, hideDependencies }, geometryReady),
