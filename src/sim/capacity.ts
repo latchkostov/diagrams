@@ -331,6 +331,10 @@ export function analyzeCapacity(
   }
   let cacheDemand: NonNullable<CapacityAnalysis["cacheDemand"]> = {};
   const hitMemo = new WeakMap<import("../model/caching").CachePolicy, { rate: number; fetchMs: number; hit: number }>();
+  const fetchMemo = new WeakMap<
+    import("../model/caching").CachePolicy,
+    { rate: number; fetchMs: number; tracked: number; fetch: number }
+  >();
   let asideMissShares: Record<string, number> = {};
   let asideFetchShares: Record<string, number> = {};
   const waitProps = Object.fromEntries([...entries].map(([id, e]) => [id, e.props]));
@@ -880,13 +884,16 @@ export function analyzeCapacity(
         if (!table) continue;
         for (const rule of [...table.rules, ...(table.default ? [{ id: "", policy: table.default }] : [])]) {
           const item = cacheDemand[node.id]?.[rule.id];
-          if (item && rule.policy.coalesce && !rule.policy.noStore)
-            item.fetchShare = cacheFetchShare(
-              rule.policy,
-              item.rate,
-              item.fetchMs,
-              cacheTracking.get(node.id)?.get(rule.id) ?? 0,
-            );
+          if (item && rule.policy.coalesce && !rule.policy.noStore) {
+            const tracked = cacheTracking.get(node.id)?.get(rule.id) ?? 0;
+            const prior = fetchMemo.get(rule.policy);
+            if (prior?.rate === item.rate && prior.fetchMs === item.fetchMs && prior.tracked === tracked)
+              item.fetchShare = prior.fetch;
+            else {
+              item.fetchShare = cacheFetchShare(rule.policy, item.rate, item.fetchMs, tracked);
+              fetchMemo.set(rule.policy, { rate: item.rate, fetchMs: item.fetchMs, tracked, fetch: item.fetchShare });
+            }
+          }
         }
       }
     }
