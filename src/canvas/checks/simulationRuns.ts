@@ -63,6 +63,8 @@ export type EvidenceView =
       played: PlayedSimulation[];
       /** Only present for fresh evidence with expectations. */
       expectationSummaries?: Evidence["expectationSummaries"];
+      /** Fresh, completed runs only, with or without expectations. */
+      outcomeSummaries?: Evidence["outcomeSummaries"];
       unplayed: string[];
       tooBig: string[];
       /** Filled in against the checks as they are now (withEvidence), as each result is shown. */
@@ -213,6 +215,7 @@ export class SimulationRuns {
         status: "done",
         played: data.played,
         ...(!stale && data.expectationSummaries ? { expectationSummaries: data.expectationSummaries } : {}),
+        ...(!stale && data.outcomeSummaries ? { outcomeSummaries: data.outcomeSummaries } : {}),
         unplayed: data.unplayed,
         tooBig: data.tooBig,
         planned: [],

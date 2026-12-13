@@ -417,6 +417,118 @@ describe("simulation evidence", () => {
     });
   });
 
+  it("keeps same-title runs without expectations separate and scales each two-burst outcome once", () => {
+    const d = flaky(
+      {
+        id: "healthy",
+        durationMs: 7000,
+        traffic: [
+          { id: "first", node: "web", shape: { kind: "burst", count: 12 } },
+          { id: "second", node: "web", shape: { kind: "burst", count: 20, atMs: 2000 } },
+        ],
+      },
+      0,
+    );
+    d.nodes.push({ id: "q", stencil: "azure.service-bus.queue", label: "Archive", x: 600, y: 200 });
+    d.edges.push({ id: "copy", from: "api", to: "q", kind: "async" });
+    const healthy = d.simulations![0];
+    d.simulations!.push({
+      ...healthy,
+      id: "outage",
+      scale: 4,
+      timeline: [
+        { atMs: 0, action: { do: "status", node: "api", status: "down" } },
+        { atMs: 1000, action: { do: "status", node: "api", status: "up" } },
+      ],
+    });
+    const ev = collectEvidence(d);
+    expect(ev.expectationSummaries).toBeUndefined();
+    const common = { title: healthy.title, playedMs: 7000, moreDestinations: 0 };
+    const ledger = { id: "db", label: "Ledger" };
+    // The second run loses three dots on purpose. The remaining five reach both the store and the unread queue.
+    expect(ev.outcomeSummaries?.get("healthy")).toEqual({
+      ...common,
+      id: "healthy",
+      scale: 1,
+      dropped: 0,
+      unread: 32,
+      destinations: [{ ...ledger, processed: 32 }],
+    });
+    expect(ev.outcomeSummaries?.get("outage")).toEqual({
+      ...common,
+      id: "outage",
+      scale: 4,
+      dropped: 12,
+      unread: 20,
+      destinations: [{ ...ledger, processed: 20 }],
+    });
+    expect(ev.losses).toContainEqual(expect.objectContaining({ count: 12, onPurpose: { count: 12, why: "down" } }));
+    const { outcomeSummaries, ...previous } = ev;
+    expect(outcomeSummaries?.size).toBe(2);
+    const result = runChecks(d);
+    const merged = withEvidence(result, ev, d.checks);
+    expect(merged).toEqual(withEvidence(result, previous, d.checks));
+    const report = (evidence: Evidence) => agentReport(merged.result, "all", { evidence, planned: merged.planned });
+    expect(report(ev)).toEqual(report(previous));
+  });
+
+  it("keeps terminal consumers including zeroes, excluding brokers, mixed inputs and direct injections", () => {
+    const d = queued({}, { setup: {}, durationMs: 6000 });
+    const sim = d.simulations![0];
+    for (const id of ["mixed", "profile", "timeline", "stopped"]) {
+      d.nodes.push({ id, stencil: "postgres", label: id, x: 600, y: 100 });
+      d.edges.push({ id: "to-" + id, from: "shop", to: id });
+    }
+    d.edges.push({ id: "another", from: "shop", to: "mixed" });
+    sim.traffic.push({ id: "local", node: "profile", shape: { kind: "burst", count: 2 } });
+    sim.timeline = [
+      { atMs: 0, action: { do: "inject", node: "timeline", count: 3 } },
+      { atMs: 0, action: { do: "status", node: "stopped", status: "down" } },
+    ];
+    const outcome = collectEvidence(d).outcomeSummaries?.get(sim.id);
+    expect(outcome?.destinations).toEqual([
+      { id: "worker", label: "Ledger worker", processed: 20 },
+      { id: "stopped", label: "stopped", processed: 0 },
+    ]);
+    expect(outcome).not.toHaveProperty("unread");
+  });
+
+  it("sums node drops when a failed call also causes a drop at each caller", () => {
+    const d = flaky({ durationMs: 5000, traffic: burst("web", 1).traffic, setup: { status: { db: "down" } } }, 0);
+    d.planning = { revision: "p3-w1" };
+    const ev = collectEvidence(d);
+    expect(ev.outcomeSummaries?.get("s")?.dropped).toBe(3);
+  });
+
+  it("counts work repeated at the destination after a timeout retry", () => {
+    const d = flaky({ durationMs: 5000, traffic: burst("web", 1).traffic }, 0);
+    d.planning = { revision: "p3-w2" };
+    d.edges[1].props = {
+      caller: {
+        deadlineMs: 10,
+        retry: { maxAttempts: 2, backoffMs: 10, strategy: "fixed", retryOn: ["timeout"] },
+      },
+    };
+    expect(collectEvidence(d).outcomeSummaries?.get("s")?.destinations).toEqual([
+      { id: "db", label: "Ledger", processed: 2 },
+    ]);
+  });
+
+  it("bounds destinations in file order even when later destinations process more", () => {
+    const d = flaky({ durationMs: 5000 }, 0);
+    for (let i = 0; i < 9; i++) {
+      const id = "sink" + i;
+      d.nodes.push({ id, stencil: "grafana", label: "Same", x: 600, y: i });
+      d.edges.push({ id: "e-" + id, from: "web", to: id });
+    }
+    d.simulations![0].setup = { status: { db: "down" } };
+    const outcome = collectEvidence(d).outcomeSummaries?.get("s");
+    expect(outcome?.destinations).toHaveLength(8);
+    expect(outcome?.destinations[0]).toMatchObject({ id: "db", processed: 0 });
+    expect(outcome?.destinations[7]).toMatchObject({ id: "sink6", processed: 40 });
+    expect(outcome?.moreDestinations).toBe(2);
+  });
+
   it("reports final expectations at 60 s but withholds even early verdicts for a capped 61 s run", () => {
     const d = flaky({
       traffic: [],
@@ -442,6 +554,8 @@ describe("simulation evidence", () => {
       { ...common, id: "long", complete: false },
     ]);
     expect(ev.played.map((p) => p.id)).toEqual([sim.id, "plain", "long"]);
+    expect([...ev.outcomeSummaries!.keys()]).toEqual([sim.id, "plain"]);
+    expect(ev.outcomeSummaries?.get(sim.id)?.playedMs).toBe(60_000);
     expect(ev.tooBig).toEqual([sim.title]);
   });
 
@@ -476,6 +590,7 @@ describe("simulation evidence", () => {
     expect(next.value.played).toEqual([
       { id: "s", title: "Checkout rush", playedMs: EVIDENCE_LIMITS.simulatedMs, capped: true },
     ]);
+    expect(next.value.outcomeSummaries).toBeUndefined();
     const [f] = shown(d, next.value).result.findings;
     expect(f.evidence![0].capped).toBe(true);
     expect(evidenceText(f.evidence![0])).toMatch(/ in the first minute of “Checkout rush”$/);
@@ -500,6 +615,7 @@ describe("simulation evidence", () => {
       const ev = collectEvidence(d, { now: () => t++, wallMs: 1000, sliceTicks: 1 });
       expect(ev.played.map((p) => p.id)).toEqual(["short"]);
       expect(ev.unplayed).toEqual(["Long", "After"]);
+      expect([...ev.outcomeSummaries!.keys()]).toEqual(["short"]);
       expect(ev.expectationSummaries).toBeUndefined();
       expect(shown(d, ev).result.findings[0].evidence!.map((e) => e.simulation)).toEqual(["Short"]);
     });
@@ -756,7 +872,7 @@ it("counts shed pushed messages with no caller as lost in drill evidence", () =>
       traffic: [{ id: "t", node: "shop", shape: { kind: "burst", count: 10, spreadMs: 0 } }],
     }),
   ];
-  expect(collectEvidence(d).losses).toContainEqual(
-    expect.objectContaining({ node: "worker", count: 9, what: "dropped" }),
-  );
+  const ev = collectEvidence(d);
+  expect(ev.outcomeSummaries?.get("s")?.dropped).toBe(9);
+  expect(ev.losses).toContainEqual(expect.objectContaining({ node: "worker", count: 9, what: "dropped" }));
 });
