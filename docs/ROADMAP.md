@@ -13,11 +13,14 @@ An unfinished simulation leaves its expectations unresolved.
 [Compare runs](release-notes/2026-12-12-compare-runs.md) shows drops and destination
 throughput for two completed simulations, including runs without expectations.
 
+After a traffic check, [project monthly growth](release-notes/2026-12-12-traffic-growth.md)
+to see when traffic would reach a higher tested setting. Gateway route tables can
+[import OpenAPI operations](design-review/2026-12-12-openapi-yaml.md) from local JSON or YAML.
+
 The [planning research](research/planning-model.md) and the roadmap below leave several questions open.
 
-- How much time would a growing workload leave before reaching a modeled limit?
 - Which latency measurements from two runs cover comparable intervals?
-- How can someone bring OpenAPI operations into an editable route table?
+- How can an imported operation supply an endpoint or sample traffic?
 
 ## October 2026 plan
 

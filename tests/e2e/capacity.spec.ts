@@ -49,6 +49,46 @@ test.describe("inputs & capacity", () => {
     expectNoErrors(consoleErrors);
   });
 
+  test("monthly growth projects the tested setting without editing or rerunning the plan", async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await gotoLive(page, `./?view=canvas&example=${KAFKA}&live=1&traffic=0&sim=black-friday&paused=1`);
+    await page.getByTestId("live-more").click();
+    await page.getByTestId("live-capacity").click();
+    const check = page.getByTestId("capacity-check-traffic");
+    const growth = page.getByTestId("capacity-growth");
+    const rate = page.getByTestId("capacity-growth-rate");
+    const projection = page.getByTestId("capacity-growth-result");
+    await expect(growth).toHaveCount(0);
+    await check.click();
+    await expect(growth).toBeVisible();
+    await growth.press("Enter");
+    await expect(projection).toContainText("from 1× to at least 1.5× in 5 months");
+    await rate.fill("0");
+    await expect(rate).toHaveAttribute("aria-invalid", "true");
+    await expect(projection).toContainText("Enter at least");
+    await rate.fill("50");
+    await expect(projection).toContainText("in 1 month.");
+    await expect(rate).toBeFocused();
+    await expect(page.getByTestId("capacity-dirty")).toHaveCount(0);
+    const panel = page.getByTestId("capacity-panel");
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.getByTestId("capacity-traffic-mult").press("ArrowRight");
+    await expect(projection).toContainText("Check traffic limits again");
+    await check.click();
+    await expect(projection).toContainText("from 1.25× to at least 1.5× in 1 month.");
+    await rate.fill("10");
+    await expect(projection).toContainText("in 2 months.");
+    await check.click();
+    await expect(projection).not.toContainText("2 months");
+    await growth.focus();
+    await growth.press("Enter");
+    await expect(growth).toBeFocused();
+    expectNoErrors(consoleErrors);
+  });
+
   test("a pinned comparison follows the same service through reranking and Reset until cleared or closed", async ({
     page,
     consoleErrors,
