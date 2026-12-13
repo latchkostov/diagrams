@@ -1154,7 +1154,7 @@ const capacityPresets: Preset[] = [
     title: "Inputs & capacity panel",
     group: "Simulation",
     description:
-      "Pin the busiest component and compare its estimated utilization as you adjust traffic or capacity. Try the Black Friday preset and watch the heat map.",
+      "Pin the busiest component and compare its estimated utilization as you adjust traffic or capacity. Check traffic limits to find the first tested setting that overloads the plan.",
     controls: [
       {
         type: "select",

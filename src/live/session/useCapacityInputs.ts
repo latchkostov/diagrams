@@ -63,11 +63,11 @@ export function useCapacityInputs({
   );
   const readyReplicas = useMemo(() => Object.fromEntries(JSON.parse(fleetKey) as [string, number][]), [fleetKey]);
   // Recomputed only when the plan or an outage changes (sliders, saves, edits, chaos), never per frame.
-  const capacity = useCapacityAnalysis(
-    showCapacity || capacityOpen,
+  const workload = useMemo(
+    () => [planDiagram, plan, runStatus, readyReplicas] as const,
     [planDiagram, plan, runStatus, readyReplicas],
-    locale,
   );
+  const capacity = useCapacityAnalysis(showCapacity || capacityOpen, workload, locale);
 
   // The panel shows the heat map for this session only; leaving live view restores the preference.
   useEffect(() => () => capacityOverlay.endSession(), []);
@@ -130,7 +130,7 @@ export function useCapacityInputs({
     [controller, editor, flash],
   );
 
-  return { showCapacity, planDiagram, capacity, openCapacity, closeCapacity, applyFix };
+  return { showCapacity, planDiagram, workload, capacity, openCapacity, closeCapacity, applyFix };
 }
 
 export function useCapacityEntry({

@@ -237,6 +237,8 @@ function compatibleScale(demand: { rate: number; consumers: string[] }[], capaci
 }
 
 export interface CapacityOptions {
+  /** A bounded probe can stop early. Discard its estimates unless converged is true. */
+  maxIterations?: number;
   /** Planning keeps gateway/store capacity unlimited without erasing cache fetch time. */
   unlimitedService?: boolean;
   /** Already compiled for this effective diagram (Checks share their one static graph). */
@@ -382,7 +384,11 @@ export function analyzeCapacity(
   // A budget's per-second floor depends on aggregate logical demand on the
   // connection, shared by every traffic class. Allow its next-pass feedback.
   const hasRetryBudget = [...waiting.amplification.values()].some((r) => r.policy.budget);
-  const iterationCap = hasCaches ? 256 : hasRetryBudget ? Math.min(256, baseIterationCap * 2) : baseIterationCap;
+  const iterationCap = Math.min(
+    256,
+    options.maxIterations ?? 256,
+    hasCaches ? 256 : hasRetryBudget ? baseIterationCap * 2 : baseIterationCap,
+  );
   const outgoing = compiled.outgoing;
   // Request routing on connections, compiled as playback compiles it: a caller's address on its Request, a filter.
   const callerRoute = new Map<string, CompiledRoute>();

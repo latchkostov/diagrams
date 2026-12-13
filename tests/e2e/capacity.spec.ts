@@ -25,6 +25,30 @@ async function openBlackFridayInputs(page: Page, playing = false) {
 }
 
 test.describe("inputs & capacity", () => {
+  test("the first tested traffic overload follows the plan without editing it", async ({ page, consoleErrors }) => {
+    await openBlackFridayInputs(page);
+    const check = page.getByTestId("capacity-check-traffic");
+    const result = page.getByTestId("capacity-traffic-result");
+    await check.focus();
+    await check.press("Enter");
+    await expect(result).toContainText("First tested overload at 1.5×");
+    await expect(result).toContainText("Order service exceeds capacity");
+    await expect(check).toBeFocused();
+    await expect(page.getByTestId("capacity-dirty")).toHaveCount(0);
+    const traffic = page.getByTestId("capacity-traffic-mult");
+    await traffic.press("ArrowRight");
+    await expect(traffic).toHaveAttribute("aria-valuetext", "1.25×");
+    await expect(result).toBeEmpty();
+    await page.getByTestId("capacity-preset-black-friday").click();
+    await expect(result).toBeEmpty();
+    await check.click();
+    await expect(result).toContainText("Already over a limit at 5×");
+    await check.click();
+    await expect(result).toBeEmpty();
+    await expect(page.getByTestId("capacity-dirty")).toBeVisible();
+    expectNoErrors(consoleErrors);
+  });
+
   test("a pinned comparison follows the same service through reranking and Reset until cleared or closed", async ({
     page,
     consoleErrors,

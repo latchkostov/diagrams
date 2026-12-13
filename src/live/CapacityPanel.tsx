@@ -51,6 +51,7 @@ import {
 import { BottleneckCallout } from "./lazyBottleneckCallout";
 import { formatRate, formatScale } from "./format";
 import { LiveIcon } from "./icons";
+import { TrafficCheck, type Workload } from "./TrafficCheck";
 import { CacheDerivations } from "../planning/CacheDerivations";
 import { usePanelEscape } from "./usePanelEscape";
 import type { ElementHandle } from "../canvas/interaction/types";
@@ -67,6 +68,7 @@ interface Props {
   scale: number;
   error?: string | null;
   view: CapacityView;
+  workload: Workload;
   onClose: () => void;
   /** Undoable fix; omitted where nothing can be edited. */
   onApplyFix?: (fix: CapacityFix) => void;
@@ -94,6 +96,7 @@ export const CapacityPanel = memo(function CapacityPanel({
   scale,
   error,
   view,
+  workload,
   onClose,
   onApplyFix,
   onSave,
@@ -322,7 +325,9 @@ export const CapacityPanel = memo(function CapacityPanel({
                 })}
               </div>
             </section>
-
+          </fieldset>
+          <TrafficCheck workload={workload} />
+          <fieldset className="cap-edit-fields" disabled={!!disabledHint} title={disabledHint}>
             {rows.entries.length > 0 && (
               <Group title="Entry points" hint="How many messages enter here per second" count={rows.entries.length}>
                 {rows.entries.map((id) => (

@@ -109,7 +109,8 @@ describe("heat levels and formatting", () => {
     expect(formatUtilization(Infinity)).toBe("∞");
     expect(formatMultiplier(3)).toBe("3×");
     expect(formatMultiplier(0.25)).toBe("0.25×");
-    expect(formatMultiplier(1.25)).toBe("1.3×");
+    expect(formatMultiplier(1.25)).toBe("1.25×");
+    expect(formatMultiplier(1.13)).toBe("1.13×");
   });
 
   it("slider stops cover the ranges on a log scale and include the round values", () => {

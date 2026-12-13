@@ -747,6 +747,23 @@
   text-align: center;
 }
 
+.cap-traffic-check {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.cap-traffic-check strong {
+  display: block;
+  margin-block-start: 6px;
+  color: var(--text);
+}
+
+.cap-traffic-check summary {
+  cursor: pointer;
+}
+
 .cap-presets {
   display: flex;
   flex-wrap: wrap;

@@ -362,7 +362,7 @@ export function nearestStop(stops: readonly number[], value: number): number {
 }
 
 export function formatMultiplier(m: number): string {
-  return `${trim(m.toFixed(m < 1 ? 2 : 1))}×`;
+  return `${trim(m.toFixed(2))}×`;
 }
 
 /** Rate slider: position 0 is zero, 1…STEPS map logarithmically onto 1…max, rounded to 2 significant digits. */

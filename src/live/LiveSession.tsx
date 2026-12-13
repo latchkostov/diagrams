@@ -539,6 +539,7 @@ export function RunningLiveSession({
           error={capacityError}
           onChange={clearCapacityError}
           view={capacity}
+          workload={capacityInputs.workload}
           onClose={closeCapacity}
           onApplyFix={applyFix}
           onAddConsumer={editor && !presenting ? addReader : undefined}
