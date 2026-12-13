@@ -1,3 +1,4 @@
+import { keyFor } from "./openApiKey";
 import {
   checkRouteMatch,
   HTTP_METHODS,
@@ -46,9 +47,6 @@ const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const metadata = new Set(["summary", "description", "servers", "parameters"]);
 export const failure = (code: OpenApiIssue["code"]): OpenApiPreview => ({ operations: [], issues: [{ code }] });
-
-// The matcher treats each parameter as one nonempty segment, regardless of its name.
-const keyFor = (method: HttpMethod, path: string) => `${method} ${path.replace(/\{[^}]+\}/gu, "{}")}`;
 
 export function openApiTooLarge(text: string): boolean {
   return (

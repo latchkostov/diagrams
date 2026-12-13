@@ -1,5 +1,4 @@
-import { lazyComponent } from "../lib/lazyLoad";
-import { loadingDialog } from "../interop/ui/loadingDialog";
+import { OpenApiDialog } from "./lazyOpenApiDialog";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { revisionAtLeast } from "../model/revisions";
 import {
@@ -739,11 +738,6 @@ function TargetSummary({
     </span>
   );
 }
-
-const OpenApiDialog = lazyComponent(
-  () => import("./OpenApiDialog").then((m) => m.OpenApiDialog),
-  loadingDialog(() => t("planning.openApiTitle")),
-);
 
 export function RouteTableFields({
   editor,

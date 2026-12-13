@@ -2,6 +2,7 @@ import { NodeQueueFields } from "./QueueFields";
 import "../../styles/inspector-layout.css";
 import { resolveProps } from "../../sim/defaults";
 import { admissionFieldBindings, admissionFieldLabel } from "../../planning/admissionFieldBindings";
+import { endpointTargetRole } from "../../model/endpointTargets";
 import { ADMISSION_PRESETS, managedKind } from "../../model/admissionPresets";
 import { revisionAtLeast } from "../../model/revisions";
 import { type ReactNode, type CSSProperties, useEffect, useId, useRef, useState } from "react";
@@ -42,6 +43,7 @@ import { cacheCapable } from "../../model/caching";
 import { withCacheRules } from "../../model/cacheEdits";
 
 type NodeSimulationProps = Pick<InspectorProps, "editor" | "meta" | "readDiagram"> & {
+  liveMode?: boolean;
   nodeId: string;
   stencil: string;
   props: Record<string, unknown>;
@@ -54,6 +56,7 @@ type NodeSimulationProps = Pick<InspectorProps, "editor" | "meta" | "readDiagram
 };
 
 export function NodeSimulation({
+  liveMode,
   nodeId,
   stencil,
   editor,
@@ -181,6 +184,9 @@ export function NodeSimulation({
       )}
       {managed ? (
         <AdmissionFields
+          endpointTarget={
+            !liveMode && managedKind(stencil) === "api" && endpointTargetRole(role) ? { editor, nodeId } : undefined
+          }
           stencil={stencil}
           props={props}
           set={(patch, key) => editor.setNodeProps(nodeId, patch, key ? merge(key) : undefined)}

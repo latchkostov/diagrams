@@ -20,11 +20,12 @@ to see when traffic would reach a higher tested setting. Gateway route tables ca
 [import OpenAPI operations](design-review/2026-12-12-openapi-yaml.md) from local JSON or YAML.
 
 On supported Requests, [choose an existing target endpoint](release-notes/2026-12-12-target-endpoint.md)
-by method and path. Try all three features in [Sale day](EXAMPLES.md#sale-day).
+by method and path. Managed APIs can [import endpoints](design-review/2026-12-13-openapi-endpoints.md)
+from the same local files. Try the [Sale day walkthrough](EXAMPLES.md#sale-day).
 
 The [planning research](research/planning-model.md) and the roadmap below leave several questions open.
 
-- How can an imported operation supply an endpoint or sample traffic?
+- How can an imported operation supply sample traffic?
 
 ## October 2026 plan
 
@@ -61,7 +62,7 @@ Rules: every user-visible feature ships with a showcase example. Every push pass
 2. **P6: endpoints and routing** ([routing](research/routing.md))
    - R1: optional routes, source traffic mixes, gateway route tables and per-route particle colours.
    - R2: endpoints and per-route capacity.
-   - R3 includes the Fastly stencil and [local OpenAPI import for gateway rules](design-review/2026-12-12-openapi-yaml.md) from JSON or YAML. Endpoint records and sample traffic remain open.
+   - R3 includes the Fastly stencil and [local OpenAPI import for gateway rules](design-review/2026-12-12-openapi-yaml.md) from JSON or YAML. [Endpoint import](design-review/2026-12-13-openapi-endpoints.md) is available for managed APIs. Sample traffic remains open.
 3. **P4: per-broker failure policy** (sim item 9): Kafka in-place retry, Service Bus built-in DLQ, SQS visibility timeout.
 4. **Item 10: request/reply semantics**, as staged PRs. Failures propagate back to callers, callers hold slots while waiting, and timeouts and retries take effect.
 5. **Refactoring and performance round.** Guarded by the parity harness (no output changes) and measured by the benchmarks:

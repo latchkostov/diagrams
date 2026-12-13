@@ -1,0 +1,28 @@
+openapi: 3.1.0
+info:
+  title: Sale day catalog
+  version: "1"
+paths:
+  /reservations:
+    post:
+      operationId: reserveStock
+      responses:
+        "201":
+          description: Stock reserved
+  /reservations/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: checkReservation
+      responses:
+        "200":
+          description: Reservation status
+    delete:
+      operationId: releaseStock
+      responses:
+        "204":
+          description: Stock released

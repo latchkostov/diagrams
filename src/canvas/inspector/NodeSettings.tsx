@@ -124,6 +124,7 @@ export function NodeSettings({
   const simulation = useMemo(
     () => (
       <NodeSimulation
+        liveMode={liveMode}
         paused={namingActive}
         reveal={focus?.name === "autoscaling-target" ? focus.seq : undefined}
         nodeId={nodeId}
@@ -138,7 +139,21 @@ export function NodeSettings({
         mixer={mixer}
       />
     ),
-    [namingActive, focus, nodeId, stencilId, editor, meta, planningRead, props, routed, routing, router, mixer],
+    [
+      liveMode,
+      namingActive,
+      focus,
+      nodeId,
+      stencilId,
+      editor,
+      meta,
+      planningRead,
+      props,
+      routed,
+      routing,
+      router,
+      mixer,
+    ],
   );
 
   const customPropertiesTitle = t("inspector.customProperties");

@@ -142,3 +142,114 @@ test("A custom target ID stays editable while typing and clearing its last missi
   await expect.poll(() => saved(page)).toEqual({ travelMs: 0 });
   expectNoErrors(consoleErrors);
 });
+
+test("OpenAPI endpoints append together and only an explicit choice changes a Request", async ({
+  page,
+  consoleErrors,
+}) => {
+  const d = endpointFixture();
+  d.edges[0].props = { travelMs: 0, endpointId: "read" };
+  await openRequest(page, d);
+  const open = await showCatalogImport(page);
+  const file = page.getByTestId("routes-import-file");
+  const apply = page.getByTestId("routes-import-apply");
+  const issues = page.getByTestId("routes-import-issues");
+  const catalog = async () => (await savedDiagram(page)).nodes.find((n) => n.id === "catalog")?.props;
+  const initial = await catalog();
+  if (!Array.isArray(initial?.endpoints)) throw new Error("Missing Catalog endpoints");
+  const json = {
+    name: "catalog.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        openapi: "3.1.0",
+        paths: {
+          "/items": { get: {} },
+          "/status": { get: {} },
+          "/items/{sku}/hold": { post: { operationId: "read" } },
+        },
+      }),
+    ),
+  };
+  await open.click();
+  await file.setInputFiles(json);
+  await expect(issues).toContainText("duplicate endpoint");
+  await expect(page.getByTestId("routes-import-target")).toHaveCount(0);
+  await expect(apply).toBeDisabled();
+  await page.getByTestId("routes-import-select").click();
+  await apply.click();
+  await expect(open).toBeFocused();
+  const after = {
+    ...initial,
+    endpoints: [
+      ...initial.endpoints,
+      { id: "endpoint-1", method: "GET", path: "/status" },
+      { id: "endpoint-2", method: "POST", path: "/items/{sku}/hold" },
+    ],
+  };
+  await expect.poll(catalog).toEqual(after);
+  await expect.poll(() => saved(page)).toEqual(d.edges[0].props);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(catalog).toEqual(initial);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(catalog).toEqual(after);
+  await page.getByTestId("node-catalog").click();
+  await open.click();
+  await file.setInputFiles({
+    name: "catalog.yaml",
+    mimeType: "application/yaml",
+    buffer: Buffer.from("openapi: 3.0.3\npaths:\n  /items/{id}/hold:\n    post: {}\n  /status:\n    get: {}\n"),
+  });
+  await expect(issues).toContainText("/items/{id}/hold");
+  await expect(issues).toContainText("/status");
+  await expect(page.getByTestId("routes-import-operation-0")).toHaveCount(0);
+  await expect(apply).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await page.getByTestId("edge-label-lookup").click();
+  await expect(picker(page)).toContainText("GET /items");
+  await picker(page).click();
+  await choose(page, "3").click();
+  await expect(picker(page)).toContainText("POST /items/{sku}/hold");
+  await expect.poll(() => saved(page)).toEqual({ ...d.edges[0].props, endpointId: "endpoint-2" });
+  expectNoErrors(consoleErrors);
+});
+
+async function showCatalogImport(page: Page) {
+  await page.getByTestId("node-catalog").click();
+  const section = page.getByTestId("inspector-section-node-simulation");
+  if ((await section.getAttribute("aria-expanded")) !== "true") await section.click();
+  const open = page.getByTestId("admission-import-endpoints");
+  return open;
+}
+
+test("Sale day imports the sample YAML without replacing the reservation or its measurements", async ({
+  page,
+  consoleErrors,
+}) => {
+  await gotoCanvas(page, "sale-day");
+  await waitForStableViewport(page);
+  const open = await showCatalogImport(page);
+  await open.click();
+  await page.getByTestId("routes-import-file").setInputFiles("docs/tutorials/sale-day-catalog.yaml");
+  await expect(page.getByTestId("routes-import-issues")).toContainText("POST /reservations");
+  await page.getByTestId("routes-import-select").click();
+  await page.getByTestId("routes-import-apply").click();
+  const endpoints = async () => (await savedDiagram(page)).nodes.find((n) => n.id === "catalog")?.props?.endpoints;
+  await expect
+    .poll(endpoints)
+    .toMatchObject([
+      { id: "product" },
+      { id: "reserve", behaviour: { maxInFlight: 4, latencyMs: 100 } },
+      { method: "GET", path: "/reservations/{id}" },
+      { method: "DELETE", path: "/reservations/{id}" },
+    ]);
+  await page.getByTestId("edge-label-reserve-stock").click();
+  await expect(picker(page)).toContainText("POST /reservations");
+  await picker(page).click();
+  await expect(choose(page, "3")).toContainText("DELETE /reservations/{id}");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(endpoints).toHaveLength(2);
+  expectNoErrors(consoleErrors);
+});

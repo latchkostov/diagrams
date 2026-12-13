@@ -22,6 +22,12 @@ when the shop goes from 8 to 24 orders a second? Start with the original diagram
 4. In the editor, select **Stock request**. Its **Target endpoint** is
    **POST /reservations**. Try **GET /products/{sku}** to model a lookup
    instead of a reservation. Undo restores the original call.
+5. Save [the sample Catalog API file](tutorials/sale-day-catalog.yaml). Select
+   **Catalog API → Simulation → Import endpoints from OpenAPI** and choose the
+   file. The preview skips the existing **POST /reservations**. Add the GET and
+   DELETE operations together. **Stock request** still reserves stock. Its
+   **Target endpoint** menu now also offers a status check and a cancellation.
+   Leave the menu with Escape, then Undo once to remove both additions.
 
 ## Caching examples
 
