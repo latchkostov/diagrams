@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { expect, it } from "vitest";
 import { CapacityPanel } from "./CapacityPanel";
 import { LiveController } from "./controller";
+import { trafficHeadroom } from "./trafficHeadroom";
 import { capacityView } from "./capacityView";
 import type { CapacityView, NodeHeat } from "./capacityModel";
 import type { DiagramFile } from "../model/types";
@@ -24,6 +25,7 @@ it("keeps the pinned estimate through missing or unreliable readings and disting
       root.render(
         <CapacityPanel
           view={plan}
+          workload={[diagram, simulation]}
           diagram={diagram}
           controller={controller}
           inputs={controller.getState().inputs}
@@ -96,4 +98,21 @@ it("finds the busiest usable estimate when an outage or an unread broker leads t
   );
   expect(unread.top?.noReader).toBe(true);
   expect(unread.busiest?.id).toBe("orders");
+});
+
+it("fits each Black Friday probe into the interactive budget and agrees with full heat maps", () => {
+  const samples = [...trafficHeadroom(diagram, simulation)];
+  expect(samples.map((s) => s.traffic)).toEqual([1, 1.25, 1.5]);
+  expect(samples.at(-1)).toMatchObject({
+    kind: "exceeded",
+    limits: expect.arrayContaining([expect.objectContaining({ nodeId: "orders" })]),
+  });
+  for (const sample of samples) {
+    const full = capacityView(diagram, {
+      ...simulation,
+      multipliers: { ...simulation.multipliers, traffic: sample.traffic },
+    });
+    expect(full.converged).toBe(true);
+    expect(full.nodes.orders.utilization > 1).toBe(sample.kind === "exceeded");
+  }
 });

@@ -5,13 +5,15 @@
 **Inputs & capacity** now supports [before and after estimates](release-notes/2026-12-12-capacity-comparison.md)
 for the busiest component with a usable estimate. You can pin the current plan, try
 a different traffic level or replica count, and see how the same component fares.
+[Check traffic limits](release-notes/2026-12-12-traffic-headroom.md) finds the first tested
+setting that exceeds a modeled limit at the current replica counts.
 
 **Checks → Run simulations** now [summarizes saved expectations](release-notes/2026-12-12-simulation-expectations.md).
 An unfinished simulation leaves its expectations unresolved.
 
 The [planning research](research/planning-model.md) and the roadmap below leave several questions open.
 
-- Which tested traffic setting first exceeds a modeled limit, and which limits are unknown?
+- How much time would a growing workload leave before reaching a modeled limit?
 - How do two completed runs compare on latency, throughput and loss?
 - How can someone bring OpenAPI operations into an editable route table?
 

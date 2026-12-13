@@ -21,7 +21,7 @@ export const CapacityAnalysis = defineLazySurface({
   retryToast: true,
 });
 
-export function useCapacityAnalysis(enabled: boolean, args: Parameters<typeof capacityView>, locale: string) {
+export function useCapacityAnalysis(enabled: boolean, args: Readonly<Parameters<typeof capacityView>>, locale: string) {
   const state = useSyncExternalStore(CapacityAnalysis.subscribe, CapacityAnalysis.getSnapshot);
   const [diagram, simulation, status, replicas] = args;
   return useMemo(
