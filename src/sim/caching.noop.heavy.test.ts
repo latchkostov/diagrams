@@ -4,6 +4,7 @@ import type { DiagramFile } from "../model/types";
 import { analyzeCapacity } from "./capacity";
 import { createEngine, randomDraws } from "./engine";
 import { createSimulationRun } from "./simulation";
+import { assertSameTick } from "../test/replaySnapshot";
 import frozenBlackFriday from "../../tests/parity/fixtures/black-friday-commerce-a1.json";
 
 const inputs = (dir: string, suffix: string) =>
@@ -54,8 +55,7 @@ for (const { name, diagram } of [
     for (let tick = 0; tick < 1000; tick++) {
       x.step(10);
       y.step(10);
-      expect(JSON.stringify(y.snapshot())).toBe(JSON.stringify(x.snapshot()));
-      expect(randomDraws(y)).toBe(randomDraws(x));
+      assertSameTick(y.snapshot(), x.snapshot(), randomDraws(y), randomDraws(x));
     }
   });
   // Every saved run retains every tick and field comparison, with its own hang backstop.
@@ -63,16 +63,21 @@ for (const { name, diagram } of [
     it(`w3-noop: ${name}, saved simulation ${simulation.id}`, () => {
       const first = createSimulationRun(old, simulation),
         second = createSimulationRun(next, simulation);
-      while (!first.state().done) {
-        if (first.state().waiting) {
+      for (let state = first.state(); !state.done; state = first.state()) {
+        if (state.waiting) {
           first.resume();
           second.resume();
         }
         first.step(10);
         second.step(10);
-        expect(JSON.stringify(second.engine.snapshot())).toBe(JSON.stringify(first.engine.snapshot()));
-        expect(randomDraws(second.engine)).toBe(randomDraws(first.engine));
+        assertSameTick(
+          second.engine.snapshot(),
+          first.engine.snapshot(),
+          randomDraws(second.engine),
+          randomDraws(first.engine),
+        );
       }
+      expect(second.state()).toEqual(first.state());
     });
   }
 }
