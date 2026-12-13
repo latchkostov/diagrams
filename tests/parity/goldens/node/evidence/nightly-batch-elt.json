@@ -8,6 +8,38 @@
       { "id": "nightly-run", "title": "The nightly run", "playedMs": 14910, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "late-load", "title": "Slow source, stale marts", "playedMs": 20760, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "nightly-run",
+        {
+          "id": "nightly-run",
+          "title": "The nightly run",
+          "playedMs": 14910,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "raw", "label": "Raw tables", "processed": 300 },
+            { "id": "slack", "label": "#data-alerts", "processed": 5 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "late-load",
+        {
+          "id": "late-load",
+          "title": "Slow source, stale marts",
+          "playedMs": 20760,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "raw", "label": "Raw tables", "processed": 300 },
+            { "id": "slack", "label": "#data-alerts", "processed": 5 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

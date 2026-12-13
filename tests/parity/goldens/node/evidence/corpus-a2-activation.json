@@ -1,6 +1,20 @@
 {
   "evidence": {
     "played": [{ "id": "wake-on-burst", "title": "Wake on a burst", "playedMs": 10000, "capped": false }],
+    "outcomeSummaries": [
+      [
+        "wake-on-burst",
+        {
+          "id": "wake-on-burst",
+          "title": "Wake on a burst",
+          "playedMs": 10000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "worker", "label": "Poster workers", "processed": 80 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

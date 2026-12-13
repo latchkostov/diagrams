@@ -434,6 +434,9 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     **Expectations** expands under the same line when played simulations have targets. It reports their outcomes
     separately from findings. Targets stay unresolved if Checks stops the run early. Editing and Undo follow the
     same rules as the loss counts.
+    **Compare runs** follows when two or more runs finish. It compares diagram-wide drops and processing at a
+    shared destination over each entire run. A request can count at several nodes or on multiple attempts.
+    Switching the pair or destination reuses the completed results.
 - **Network devices** (routers, switches, firewalls, ADCs) are drawn as device glyphs, the vendor being the stencil's
   name and colour. A device's **Size** is a preset (branch, campus, data centre) named for the model it comes from,
   its boxes are **Units**, and **High availability** says how they work (Standalone, Active-standby pair, Active-active

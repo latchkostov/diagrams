@@ -8,6 +8,42 @@
       { "id": "black-friday", "title": "Black Friday: 2,000 orders/s", "playedMs": 13840, "scale": 50, "total": 6, "complete": true, "passed": 6, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "payments-outage", "title": "Payments service goes down", "playedMs": 15330, "scale": 1, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "black-friday",
+        {
+          "id": "black-friday",
+          "title": "Black Friday: 2,000 orders/s",
+          "playedMs": 13840,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "stock-db", "label": "Inventory database", "processed": 20000 },
+            { "id": "payment-db", "label": "Payment ledger", "processed": 20000 },
+            { "id": "notify-cache", "label": "Notification dedupe", "processed": 20000 },
+            { "id": "order-db", "label": "Orders database", "processed": 40000 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "payments-outage",
+        {
+          "id": "payments-outage",
+          "title": "Payments service goes down",
+          "playedMs": 15330,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "stock-db", "label": "Inventory database", "processed": 300 },
+            { "id": "payment-db", "label": "Payment ledger", "processed": 300 },
+            { "id": "notify-cache", "label": "Notification dedupe", "processed": 300 },
+            { "id": "order-db", "label": "Orders database", "processed": 600 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

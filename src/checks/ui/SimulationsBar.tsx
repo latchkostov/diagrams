@@ -1,3 +1,4 @@
+import { RunComparison } from "./RunComparison";
 import type { ReactNode } from "react";
 import type { EvidenceView } from "../../canvas/checks/simulationRuns";
 import type { ExpectationSummary, PlannedLoss } from "../evidence";
@@ -169,6 +170,9 @@ export function SimulationsBar({ host }: { host: SimulationsHost }) {
         </button>
       </div>
       {v.status === "done" && v.expectationSummaries && <Expectations runs={v.expectationSummaries} />}
+      {v.status === "done" && v.outcomeSummaries && v.outcomeSummaries.size > 1 && (
+        <RunComparison runs={v.outcomeSummaries} />
+      )}
       {notes.length > 0 && (
         <ul className="checks-sims-notes" data-testid="checks-simulations-notes">
           {notes.map((n) => (

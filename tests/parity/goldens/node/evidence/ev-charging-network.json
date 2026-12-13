@@ -12,6 +12,92 @@
       { "id": "firewall-failover", "title": "The depot firewall fails over", "playedMs": 16000, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "hot-spot", "title": "One partition runs hot", "playedMs": 20000, "scale": 2, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "vendor-shell",
+        {
+          "id": "vendor-shell",
+          "title": "The depot firewall blocks a vendor shell",
+          "playedMs": 20000,
+          "scale": 5,
+          "dropped": 0,
+          "destinations": [
+            { "id": "commands", "label": "Command dispatcher", "processed": 0 },
+            { "id": "state-db", "label": "Charger twins", "processed": 5760 },
+            { "id": "images", "label": "Firmware images", "processed": 0 },
+            { "id": "raw", "label": "Raw telemetry", "processed": 5760 },
+            { "id": "lakehouse", "label": "Energy analytics", "processed": 0 },
+            { "id": "roaming", "label": "Roaming hub", "processed": 0 },
+            { "id": "stripe", "label": "Stripe", "processed": 0 },
+            { "id": "tech-email", "label": "Technician email", "processed": 50 }
+          ],
+          "moreDestinations": 1
+        }
+      ],
+      [
+        "reboot-storm",
+        {
+          "id": "reboot-storm",
+          "title": "A firmware wave reboots the street fleet",
+          "playedMs": 30000,
+          "scale": 20,
+          "dropped": 0,
+          "destinations": [
+            { "id": "commands", "label": "Command dispatcher", "processed": 0 },
+            { "id": "state-db", "label": "Charger twins", "processed": 20640 },
+            { "id": "images", "label": "Firmware images", "processed": 0 },
+            { "id": "raw", "label": "Raw telemetry", "processed": 20640 },
+            { "id": "lakehouse", "label": "Energy analytics", "processed": 0 },
+            { "id": "roaming", "label": "Roaming hub", "processed": 0 },
+            { "id": "stripe", "label": "Stripe", "processed": 0 },
+            { "id": "tech-email", "label": "Technician email", "processed": 200 }
+          ],
+          "moreDestinations": 1
+        }
+      ],
+      [
+        "firewall-failover",
+        {
+          "id": "firewall-failover",
+          "title": "The depot firewall fails over",
+          "playedMs": 16000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "commands", "label": "Command dispatcher", "processed": 0 },
+            { "id": "state-db", "label": "Charger twins", "processed": 720 },
+            { "id": "images", "label": "Firmware images", "processed": 0 },
+            { "id": "raw", "label": "Raw telemetry", "processed": 720 },
+            { "id": "lakehouse", "label": "Energy analytics", "processed": 0 },
+            { "id": "roaming", "label": "Roaming hub", "processed": 0 },
+            { "id": "stripe", "label": "Stripe", "processed": 0 },
+            { "id": "tech-email", "label": "Technician email", "processed": 8 }
+          ],
+          "moreDestinations": 1
+        }
+      ],
+      [
+        "hot-spot",
+        {
+          "id": "hot-spot",
+          "title": "One partition runs hot",
+          "playedMs": 20000,
+          "scale": 2,
+          "dropped": 0,
+          "destinations": [
+            { "id": "commands", "label": "Command dispatcher", "processed": 0 },
+            { "id": "state-db", "label": "Charger twins", "processed": 200 },
+            { "id": "images", "label": "Firmware images", "processed": 0 },
+            { "id": "raw", "label": "Raw telemetry", "processed": 200 },
+            { "id": "lakehouse", "label": "Energy analytics", "processed": 0 },
+            { "id": "roaming", "label": "Roaming hub", "processed": 0 },
+            { "id": "stripe", "label": "Stripe", "processed": 0 },
+            { "id": "tech-email", "label": "Technician email", "processed": 10 }
+          ],
+          "moreDestinations": 1
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

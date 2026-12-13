@@ -8,6 +8,44 @@
       { "id": "busy-afternoon", "title": "A busy afternoon", "playedMs": 40000, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "canary-down", "title": "The pricing canary goes down", "playedMs": 25000, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "busy-afternoon",
+        {
+          "id": "busy-afternoon",
+          "title": "A busy afternoon",
+          "playedMs": 40000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "tracking", "label": "Tracking", "processed": 660 },
+            { "id": "pricing", "label": "Pricing", "processed": 281 },
+            { "id": "pricing-canary", "label": "Pricing canary", "processed": 19 },
+            { "id": "labels", "label": "Labels", "processed": 180 },
+            { "id": "events", "label": "Carrier events", "processed": 766 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "canary-down",
+        {
+          "id": "canary-down",
+          "title": "The pricing canary goes down",
+          "playedMs": 25000,
+          "scale": 1,
+          "dropped": 15,
+          "destinations": [
+            { "id": "tracking", "label": "Tracking", "processed": 440 },
+            { "id": "pricing", "label": "Pricing", "processed": 178 },
+            { "id": "pricing-canary", "label": "Pricing canary", "processed": 7 },
+            { "id": "labels", "label": "Labels", "processed": 120 },
+            { "id": "events", "label": "Carrier events", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

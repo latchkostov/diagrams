@@ -507,6 +507,29 @@ const diagramPresets: Preset[] = [
   },
   {
     kind: "diagram",
+    id: "compare-runs",
+    title: "Compare completed runs",
+    group: "Diagrams",
+    description: "Open in editor, then use Checks → Run simulations → Compare runs to see how many jobs finish.",
+    diagram: () => {
+      const run = experimentDefinition();
+      return {
+        ...experimentPractice(),
+        title: "Compare completed runs",
+        simulations: [
+          { ...run, title: "Normal processing" },
+          {
+            ...run,
+            id: "recovery",
+            title: "Slow worker",
+            setup: { props: { worker: { latencyMs: 800, concurrency: 1 } } },
+          },
+        ],
+      };
+    },
+  },
+  {
+    kind: "diagram",
     id: "simulation-expectations",
     title: "Simulation expectations",
     group: "Diagrams",

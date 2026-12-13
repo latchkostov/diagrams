@@ -5,6 +5,53 @@
       { "id": "scale-2", "title": "Scale 2", "playedMs": 5000, "capped": false },
       { "id": "scale-10", "title": "Scale 10", "playedMs": 5000, "capped": false }
     ],
+    "outcomeSummaries": [
+      [
+        "scale-1",
+        {
+          "id": "scale-1",
+          "title": "Scale 1",
+          "playedMs": 5000,
+          "scale": 1,
+          "dropped": 400,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 0 },
+            { "id": "result", "label": "Case store", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "scale-2",
+        {
+          "id": "scale-2",
+          "title": "Scale 2",
+          "playedMs": 5000,
+          "scale": 2,
+          "dropped": 400,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 0 },
+            { "id": "result", "label": "Case store", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "scale-10",
+        {
+          "id": "scale-10",
+          "title": "Scale 10",
+          "playedMs": 5000,
+          "scale": 10,
+          "dropped": 400,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 0 },
+            { "id": "result", "label": "Case store", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

@@ -5,6 +5,44 @@
       { "id": "scale-2", "title": "Scale 2", "playedMs": 10000, "capped": false },
       { "id": "scale-10", "title": "Scale 10", "playedMs": 10000, "capped": false }
     ],
+    "outcomeSummaries": [
+      [
+        "scale-1",
+        {
+          "id": "scale-1",
+          "title": "Scale 1",
+          "playedMs": 10000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "origin", "label": "Origin", "processed": 1160 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "scale-2",
+        {
+          "id": "scale-2",
+          "title": "Scale 2",
+          "playedMs": 10000,
+          "scale": 2,
+          "dropped": 0,
+          "destinations": [{ "id": "origin", "label": "Origin", "processed": 1132 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "scale-10",
+        {
+          "id": "scale-10",
+          "title": "Scale 10",
+          "playedMs": 10000,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [{ "id": "origin", "label": "Origin", "processed": 1120 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -8,6 +8,38 @@
       { "id": "burst", "title": "Twenty jobs at once", "playedMs": 13570, "scale": 1, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "paced", "title": "Paced requests fit", "playedMs": 9550, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "burst",
+        {
+          "id": "burst",
+          "title": "Twenty jobs at once",
+          "playedMs": 13570,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "direct-results", "label": "Direct results", "processed": 2 },
+            { "id": "async-results", "label": "Async results", "processed": 20 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "paced",
+        {
+          "id": "paced",
+          "title": "Paced requests fit",
+          "playedMs": 9550,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "direct-results", "label": "Direct results", "processed": 6 },
+            { "id": "async-results", "label": "Async results", "processed": 6 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

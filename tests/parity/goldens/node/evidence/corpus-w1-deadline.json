@@ -6,6 +6,68 @@
       { "id": "non-blocking-1", "title": "non-blocking at scale 1", "playedMs": 4000, "capped": false },
       { "id": "non-blocking-10", "title": "non-blocking at scale 10", "playedMs": 4000, "capped": false }
     ],
+    "outcomeSummaries": [
+      [
+        "blocking-1",
+        {
+          "id": "blocking-1",
+          "title": "blocking at scale 1",
+          "playedMs": 4000,
+          "scale": 1,
+          "dropped": 80,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 40 },
+            { "id": "result", "label": "Case store", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "blocking-10",
+        {
+          "id": "blocking-10",
+          "title": "blocking at scale 10",
+          "playedMs": 4000,
+          "scale": 10,
+          "dropped": 80,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 40 },
+            { "id": "result", "label": "Case store", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "non-blocking-1",
+        {
+          "id": "non-blocking-1",
+          "title": "non-blocking at scale 1",
+          "playedMs": 4000,
+          "scale": 1,
+          "dropped": 80,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 40 },
+            { "id": "result", "label": "Case store", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "non-blocking-10",
+        {
+          "id": "non-blocking-10",
+          "title": "non-blocking at scale 10",
+          "playedMs": 4000,
+          "scale": 10,
+          "dropped": 80,
+          "destinations": [
+            { "id": "partner", "label": "Partner scoring API", "processed": 40 },
+            { "id": "result", "label": "Case store", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

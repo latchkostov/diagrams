@@ -407,6 +407,50 @@ div.check-row-head {
   color: var(--text);
 }
 
+.checks-compare label {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-block: 4px;
+}
+
+.checks-compare select {
+  min-width: 0;
+  padding-block: 4px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.checks-compare table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-block: 6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-align: end;
+}
+
+.checks-compare :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 3px;
+  text-align: inherit;
+}
+
+.checks-compare th:first-child {
+  width: 44%;
+  text-align: start;
+}
+
+.checks-compare tbody th {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
 .checks-failed {
   padding-inline-start: 8px;
   border-inline-start: 2px solid var(--danger);

@@ -10,6 +10,62 @@
       { "id": "three-pl-outage", "title": "3PL outage and DLQ redrive", "playedMs": 13430, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "throttle", "title": "Fulfillment Lambda is throttled", "playedMs": 13390, "scale": 2, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "flash-sale",
+        {
+          "id": "flash-sale",
+          "title": "Flash sale: 300 orders/s",
+          "playedMs": 21770,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "stripe", "label": "Stripe", "processed": 1040 },
+            { "id": "three-pl", "label": "3PL warehouse API", "processed": 1040 },
+            { "id": "email", "label": "Email receipt", "processed": 1040 },
+            { "id": "sms", "label": "SMS update", "processed": 1040 },
+            { "id": "archive-s3", "label": "Order archive", "processed": 2080 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "three-pl-outage",
+        {
+          "id": "three-pl-outage",
+          "title": "3PL outage and DLQ redrive",
+          "playedMs": 13430,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "stripe", "label": "Stripe", "processed": 160 },
+            { "id": "three-pl", "label": "3PL warehouse API", "processed": 160 },
+            { "id": "email", "label": "Email receipt", "processed": 160 },
+            { "id": "sms", "label": "SMS update", "processed": 160 },
+            { "id": "archive-s3", "label": "Order archive", "processed": 320 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "throttle",
+        {
+          "id": "throttle",
+          "title": "Fulfillment Lambda is throttled",
+          "playedMs": 13390,
+          "scale": 2,
+          "dropped": 0,
+          "destinations": [
+            { "id": "stripe", "label": "Stripe", "processed": 240 },
+            { "id": "three-pl", "label": "3PL warehouse API", "processed": 240 },
+            { "id": "email", "label": "Email receipt", "processed": 240 },
+            { "id": "sms", "label": "SMS update", "processed": 240 },
+            { "id": "archive-s3", "label": "Order archive", "processed": 480 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -10,6 +10,44 @@
       { "id": "steady-orders", "title": "Room for steady orders", "playedMs": 9400, "scale": 100, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "slow-billing-drill", "title": "Slow Billing drill", "playedMs": 9000, "scale": 100, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "billing-spike",
+        {
+          "id": "billing-spike",
+          "title": "Where the time goes",
+          "playedMs": 9400,
+          "scale": 100,
+          "dropped": 0,
+          "destinations": [{ "id": "receipts", "label": "Receipts", "processed": 20265 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "steady-orders",
+        {
+          "id": "steady-orders",
+          "title": "Room for steady orders",
+          "playedMs": 9400,
+          "scale": 100,
+          "dropped": 0,
+          "destinations": [{ "id": "receipts", "label": "Receipts", "processed": 18100 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "slow-billing-drill",
+        {
+          "id": "slow-billing-drill",
+          "title": "Slow Billing drill",
+          "playedMs": 9000,
+          "scale": 100,
+          "dropped": 0,
+          "destinations": [{ "id": "receipts", "label": "Receipts", "processed": 8500 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

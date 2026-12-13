@@ -4,6 +4,32 @@
       { "id": "morning-rush", "title": "Overnight, then the morning rush", "playedMs": 60000, "capped": false },
       { "id": "quiet-sunday", "title": "A quiet Sunday", "playedMs": 30000, "capped": false }
     ],
+    "outcomeSummaries": [
+      [
+        "morning-rush",
+        {
+          "id": "morning-rush",
+          "title": "Overnight, then the morning rush",
+          "playedMs": 60000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "db", "label": "Timetables", "processed": 3450 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "quiet-sunday",
+        {
+          "id": "quiet-sunday",
+          "title": "A quiet Sunday",
+          "playedMs": 30000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "db", "label": "Timetables", "processed": 32 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

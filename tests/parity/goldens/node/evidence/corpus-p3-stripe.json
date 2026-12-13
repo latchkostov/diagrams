@@ -1,6 +1,20 @@
 {
   "evidence": {
     "played": [{ "id": "rush", "title": "300 calls in 1 s at scale 1", "playedMs": 8000, "capped": false }],
+    "outcomeSummaries": [
+      [
+        "rush",
+        {
+          "id": "rush",
+          "title": "300 calls in 1 s at scale 1",
+          "playedMs": 8000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "api", "label": "Stripe", "processed": 51 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

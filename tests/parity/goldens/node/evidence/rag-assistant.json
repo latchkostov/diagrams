@@ -8,6 +8,42 @@
       { "id": "launch-day", "title": "Launch day questions", "playedMs": 12750, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "reindex", "title": "Re-index the knowledge base", "playedMs": 18500, "scale": 4, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "launch-day",
+        {
+          "id": "launch-day",
+          "title": "Launch day questions",
+          "playedMs": 12750,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "cache", "label": "Semantic cache", "processed": 250 },
+            { "id": "quality", "label": "Answer quality", "processed": 60 },
+            { "id": "embeddings", "label": "Embeddings API", "processed": 0 },
+            { "id": "ingest-triage", "label": "Ingest triage", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "reindex",
+        {
+          "id": "reindex",
+          "title": "Re-index the knowledge base",
+          "playedMs": 18500,
+          "scale": 4,
+          "dropped": 0,
+          "destinations": [
+            { "id": "cache", "label": "Semantic cache", "processed": 240 },
+            { "id": "quality", "label": "Answer quality", "processed": 68 },
+            { "id": "embeddings", "label": "Embeddings API", "processed": 1200 },
+            { "id": "ingest-triage", "label": "Ingest triage", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

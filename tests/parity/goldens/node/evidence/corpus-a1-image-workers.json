@@ -8,6 +8,32 @@
       { "id": "upload-burst", "title": "Upload burst", "playedMs": 24000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "settle-down", "title": "Quiet after the burst", "playedMs": 48000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "upload-burst",
+        {
+          "id": "upload-burst",
+          "title": "Upload burst",
+          "playedMs": 24000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "images", "label": "Thumbnails", "processed": 192 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "settle-down",
+        {
+          "id": "settle-down",
+          "title": "Quiet after the burst",
+          "playedMs": 48000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "images", "label": "Thumbnails", "processed": 192 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -8,6 +8,38 @@
       { "id": "morning-ramp", "title": "Morning ramp to 2,000 events/s", "playedMs": 10600, "scale": 50, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "autoscale", "title": "Backlog until Dataflow autoscales", "playedMs": 12750, "scale": 20, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "morning-ramp",
+        {
+          "id": "morning-ramp",
+          "title": "Morning ramp to 2,000 events/s",
+          "playedMs": 10600,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "raw-archive", "label": "Raw archive", "processed": 9000 },
+            { "id": "dead-bucket", "label": "Dead letters", "processed": 200 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "autoscale",
+        {
+          "id": "autoscale",
+          "title": "Backlog until Dataflow autoscales",
+          "playedMs": 12750,
+          "scale": 20,
+          "dropped": 0,
+          "destinations": [
+            { "id": "raw-archive", "label": "Raw archive", "processed": 6000 },
+            { "id": "dead-bucket", "label": "Dead letters", "processed": 0 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

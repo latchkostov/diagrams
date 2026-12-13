@@ -8,6 +8,50 @@
       { "id": "psp-brownout", "title": "Adyen browns out", "playedMs": 22000, "scale": 5, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "poison-dispute", "title": "A poison dispute notification", "playedMs": 22000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "psp-brownout",
+        {
+          "id": "psp-brownout",
+          "title": "Adyen browns out",
+          "playedMs": 22000,
+          "scale": 5,
+          "dropped": 0,
+          "destinations": [
+            { "id": "idem", "label": "Idempotency store", "processed": 4750 },
+            { "id": "features", "label": "Risk features", "processed": 4750 },
+            { "id": "card-vault", "label": "Card vault", "processed": 4750 },
+            { "id": "ledger-db", "label": "Ledger", "processed": 5020 },
+            { "id": "balances-db", "label": "Balances", "processed": 5020 },
+            { "id": "merchant-endpoints", "label": "Merchant endpoints", "processed": 5020 },
+            { "id": "lake", "label": "Payments lake", "processed": 5020 },
+            { "id": "settlements", "label": "Settlement files", "processed": 0 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "poison-dispute",
+        {
+          "id": "poison-dispute",
+          "title": "A poison dispute notification",
+          "playedMs": 22000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "idem", "label": "Idempotency store", "processed": 0 },
+            { "id": "features", "label": "Risk features", "processed": 0 },
+            { "id": "card-vault", "label": "Card vault", "processed": 0 },
+            { "id": "ledger-db", "label": "Ledger", "processed": 320 },
+            { "id": "balances-db", "label": "Balances", "processed": 320 },
+            { "id": "merchant-endpoints", "label": "Merchant endpoints", "processed": 320 },
+            { "id": "lake", "label": "Payments lake", "processed": 320 },
+            { "id": "settlements", "label": "Settlement files", "processed": 0 }
+          ],
+          "moreDestinations": 3
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

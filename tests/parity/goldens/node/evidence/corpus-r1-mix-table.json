@@ -1,6 +1,24 @@
 {
   "evidence": {
     "played": [{ "id": "rush", "title": "Rush", "playedMs": 12000, "capped": false }],
+    "outcomeSummaries": [
+      [
+        "rush",
+        {
+          "id": "rush",
+          "title": "Rush",
+          "playedMs": 12000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "orders", "label": "Orders", "processed": 57 },
+            { "id": "canary", "label": "Orders canary", "processed": 7 },
+            { "id": "search", "label": "Search", "processed": 256 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

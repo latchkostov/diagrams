@@ -136,6 +136,106 @@ const inPlace = (): Diagram => ({
   ],
 });
 
+test("Compare runs keeps duplicate titles distinct and compares full intervals without replay", async ({
+  page,
+  consoleErrors,
+}) => {
+  await gotoCanvas(page, "new");
+  const healthy: Simulation = {
+    id: "healthy",
+    title: "Checkout",
+    durationMs: 4000,
+    seed: 7,
+    traffic: [
+      { id: "first", node: "web", shape: { kind: "burst", count: 12 } },
+      { id: "second", node: "web", shape: { kind: "burst", count: 20, atMs: 2000 } },
+    ],
+  };
+  await importDiagram(page, {
+    title: "Compare checkout",
+    nodes: [
+      { id: "web", stencil: "client.browser", label: "Web", x: 0, y: 0 },
+      { id: "api", stencil: "service.node", label: "Payments API", x: 300, y: 0, props: { failureRate: 0 } },
+      { id: "db", stencil: "postgres", label: "Ledger", x: 600, y: 0 },
+      { id: "log", stencil: "grafana", label: "Audit", x: 300, y: 300 },
+    ],
+    edges: [
+      { id: "e1", from: "web", to: "api", kind: "sync" },
+      { id: "e2", from: "api", to: "db", kind: "sync" },
+      { id: "e3", from: "web", to: "log", kind: "async" },
+    ],
+    simulations: [
+      healthy,
+      {
+        ...healthy,
+        id: "outage",
+        durationMs: 8000,
+        scale: 4,
+        timeline: [
+          { atMs: 0, action: { do: "status", node: "api", status: "down" } },
+          { atMs: 1000, action: { do: "status", node: "api", status: "up" } },
+        ],
+      },
+      { ...healthy, id: "slow", title: "Longer interval", durationMs: 8000 },
+      { ...healthy, id: "capped", title: "Unfinished", durationMs: 61000 },
+    ],
+  });
+  await openChecks(page);
+  const run = page.getByTestId("checks-run-simulations");
+  const compare = page.getByTestId("checks-compare");
+  const control = (id: string) => compare.getByTestId("checks-compare-" + id);
+  await expect(compare).toHaveCount(0);
+  await run.click();
+  await expect(control("toggle")).toBeVisible();
+  await expect(page.getByTestId("checks-expectations")).toHaveCount(0);
+  await expect(control("A")).toBeHidden();
+  await run.press("Tab");
+  await expect(control("toggle")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(control("A")).toHaveValue("healthy");
+  await expect(control("B")).toHaveValue("outage");
+  expect(await control("A").evaluate((select: HTMLSelectElement) => Array.from(select.options, (o) => o.text))).toEqual(
+    ["Checkout (healthy)", "Checkout (outage)", "Longer interval"],
+  );
+  await expect(control("destination")).toHaveValue("db");
+  const values = async (id: string, a: string, b: string) => {
+    expect(
+      await control(id).evaluate((row: HTMLTableRowElement) =>
+        Array.from(row.cells)
+          .slice(1)
+          .map((cell) => cell.textContent),
+      ),
+    ).toEqual([a, b]);
+  };
+  await values("duration", "4", "8");
+  await values("scale", "1", "4");
+  await values("drops", "0", "12");
+  await values("drop-rate", "0", "1.5");
+  await values("processed", "32", "20");
+  await values("throughput", "8", "2.5");
+  await expect(compare).toContainText("Sampling differs");
+  await control("destination").selectOption("log");
+  await values("throughput", "8", "4");
+  await control("B").selectOption("healthy");
+  await expect(control("A")).toHaveValue("outage");
+  await values("drops", "12", "0");
+  await control("A").selectOption("slow");
+  await expect(compare).not.toContainText("Sampling differs");
+  await values("throughput", "4", "8");
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(control("destination")).toBeVisible();
+  await control("destination").selectOption("db");
+  await expect
+    .poll(() => page.getByTestId("checks-simulations").evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await control("throughput").scrollIntoViewIfNeeded();
+  await expect(control("throughput")).toBeInViewport();
+  expect(await runStats(page)).toMatchObject({ started: 1 });
+  await control("toggle").press("Space");
+  await expect(control("A")).toBeHidden();
+  expectNoErrors(consoleErrors);
+});
+
 test("Checks withholds capped verdicts and restores results on Undo", async ({ page, consoleErrors }) => {
   await gotoCanvas(page, "new");
   const loss: Expectation = {
@@ -189,6 +289,8 @@ test("Checks withholds capped verdicts and restores results on Undo", async ({ p
   const run = page.getByTestId("checks-run-simulations");
   await run.click();
   await expect(toggle).toBeVisible();
+  const comparison = page.getByTestId("checks-compare-toggle");
+  await expect(comparison).toBeVisible();
   await expect(toggle).toHaveText("Expectations · 2 passed · 1 failed · 2 unresolved");
   await expect(short).toBeHidden();
   await run.press("Tab");
@@ -215,7 +317,9 @@ test("Checks withholds capped verdicts and restores results on Undo", async ({ p
   await warning.getByTestId("check-fix-dead-letter:topic").click();
   await expect(warning).toHaveCount(0);
   await expect(details).toHaveCount(0);
+  await expect(comparison).toHaveCount(0);
   await page.getByTestId("undo-button").click();
+  await expect(comparison).toBeVisible();
   await expect(toggle).toBeVisible();
   await toggle.press("Enter");
   await expect(short).toBeVisible();

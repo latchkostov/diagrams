@@ -8,6 +8,42 @@
       { "id": "shipping-wave", "title": "Holiday shipping wave", "playedMs": 15270, "scale": 10, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "sms-outage", "title": "SMS provider outage", "playedMs": 11320, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "shipping-wave",
+        {
+          "id": "shipping-wave",
+          "title": "Holiday shipping wave",
+          "playedMs": 15270,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "preferences", "label": "Preferences", "processed": 2000 },
+            { "id": "sendgrid", "label": "SendGrid", "processed": 1780 },
+            { "id": "twilio", "label": "Twilio", "processed": 600 },
+            { "id": "push", "label": "FCM and APNs", "processed": 1460 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "sms-outage",
+        {
+          "id": "sms-outage",
+          "title": "SMS provider outage",
+          "playedMs": 11320,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "preferences", "label": "Preferences", "processed": 320 },
+            { "id": "sendgrid", "label": "SendGrid", "processed": 293 },
+            { "id": "twilio", "label": "Twilio", "processed": 92 },
+            { "id": "push", "label": "FCM and APNs", "processed": 223 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -8,6 +8,40 @@
       { "id": "bulk-sync", "title": "Partner bulk sync: 5,000 in 5 seconds", "playedMs": 15790, "scale": 20, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "outage-replay", "title": "Database outage, then replay", "playedMs": 13300, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "bulk-sync",
+        {
+          "id": "bulk-sync",
+          "title": "Partner bulk sync: 5,000 in 5 seconds",
+          "playedMs": 15790,
+          "scale": 20,
+          "dropped": 0,
+          "destinations": [
+            { "id": "raw", "label": "Raw payloads", "processed": 5000 },
+            { "id": "dedupe", "label": "Seen event IDs", "processed": 5000 },
+            { "id": "integration-db", "label": "Integration database", "processed": 5000 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "outage-replay",
+        {
+          "id": "outage-replay",
+          "title": "Database outage, then replay",
+          "playedMs": 13300,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "raw", "label": "Raw payloads", "processed": 240 },
+            { "id": "dedupe", "label": "Seen event IDs", "processed": 240 },
+            { "id": "integration-db", "label": "Integration database", "processed": 240 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

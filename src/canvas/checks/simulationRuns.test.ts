@@ -304,6 +304,37 @@ describe("SimulationRuns", () => {
     expect(last()).not.toHaveProperty("expectationSummaries");
   });
 
+  it("exposes completed outcomes without expectations only while fresh, including after Undo", async () => {
+    const { sims, runs, c, flush, last } = setup();
+    const outcomeSummaries: Evidence["outcomeSummaries"] = new Map([
+      [
+        "s",
+        {
+          id: "s",
+          title: SIMS[0].title,
+          playedMs: 9000,
+          scale: 4,
+          dropped: 312,
+          destinations: [],
+          moreDestinations: 0,
+        },
+      ],
+    ]);
+    sims.start();
+    await flush();
+    runs[0].resolve({ ...EVIDENCE, outcomeSummaries });
+    await flush();
+    expect(last()).toMatchObject({ status: "done", stale: false, outcomeSummaries });
+    sims.setContent({ ...c, edges: [] });
+    expect(last()).not.toHaveProperty("outcomeSummaries");
+    sims.setContent(c);
+    expect(last()).toMatchObject({ status: "done", stale: false, outcomeSummaries });
+    sims.start();
+    expect(last()).not.toHaveProperty("outcomeSummaries");
+    sims.stop();
+    expect(last()).not.toHaveProperty("outcomeSummaries");
+  });
+
   it("says nothing for changes that change nothing shown (a drag publishes no new state)", async () => {
     const { sims, views, c } = setup();
     const before = views.length;

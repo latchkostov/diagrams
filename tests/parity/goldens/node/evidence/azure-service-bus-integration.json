@@ -8,6 +8,40 @@
       { "id": "month-end", "title": "Month-end invoice batch", "playedMs": 6690, "scale": 2, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "poison", "title": "Poison invoices", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "month-end",
+        {
+          "id": "month-end",
+          "title": "Month-end invoice batch",
+          "playedMs": 6690,
+          "scale": 2,
+          "dropped": 0,
+          "unread": 0,
+          "destinations": [
+            { "id": "cosmos", "label": "Invoice ledger", "processed": 300 },
+            { "id": "blob", "label": "Invoice originals", "processed": 300 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "poison",
+        {
+          "id": "poison",
+          "title": "Poison invoices",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 0,
+          "unread": 30,
+          "destinations": [
+            { "id": "cosmos", "label": "Invoice ledger", "processed": 0 },
+            { "id": "blob", "label": "Invoice originals", "processed": 30 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

@@ -1,6 +1,20 @@
 {
   "evidence": {
     "played": [{ "id": "scenario", "title": "idle-partitions", "playedMs": 48000, "capped": false }],
+    "outcomeSummaries": [
+      [
+        "scenario",
+        {
+          "id": "scenario",
+          "title": "idle-partitions",
+          "playedMs": 48000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "worker", "label": "Thumbnail workers", "processed": 288 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

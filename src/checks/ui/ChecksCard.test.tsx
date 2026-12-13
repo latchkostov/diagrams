@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChecksCard, InspectorFindings, TargetFindings } from "./ChecksCard";
 import { registerRequestChecks } from "../../lib/requestCheckCache";
 import { waitingFixture } from "../../lab/waitingFixture";
+import { SimulationsBar } from "./SimulationsBar";
+import type { OutcomeSummary } from "../evidence";
 import { FindingRow } from "./FindingRow";
 import type { RowHost } from "./FindingRow";
 import type { Finding } from "../types";
@@ -43,6 +45,53 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   registerRequestChecks(undefined);
   vi.restoreAllMocks();
+});
+
+it("shows only comparable measurements for completed simulations", async () => {
+  const runs = new Map<string, OutcomeSummary>();
+  const run = (id: string): OutcomeSummary => ({
+    id,
+    title: id,
+    playedMs: 8000,
+    scale: 1,
+    dropped: 2,
+    unread: 4,
+    destinations: [{ id, label: "Same label", processed: 0 }],
+    moreDestinations: 0,
+  });
+  const show = () =>
+    act(() =>
+      root.render(
+        <SimulationsBar
+          host={{
+            ...host,
+            ...state,
+            run: vi.fn(),
+            stop: () => false,
+            view: {
+              status: "done",
+              stale: false,
+              unplayed: [],
+              tooBig: [],
+              planned: [],
+              counted: 0,
+              played: [...runs.values()].map(({ id, title, playedMs }) => ({ id, title, playedMs, capped: false })),
+              outcomeSummaries: new Map(runs),
+            },
+          }}
+        />,
+      ),
+    );
+  runs.set("one", run("one"));
+  await show();
+  expect(byTestId("checks-compare")).toBeNull();
+  runs.set("two", run("two"));
+  await show();
+  expect(byTestId("checks-compare").textContent).toContain("No shared destination");
+  expect(byTestId("checks-compare-unread").textContent).toContain("Unread at end");
+  expect(byTestId("checks-compare-drop-rate").textContent).toContain("0.25");
+  expect(byTestId("checks-compare-destination")).toBeNull();
+  expect(byTestId("checks-compare-throughput")).toBeNull();
 });
 
 it("recovers omitted findings through StrictMode's cancellation replay", async () => {

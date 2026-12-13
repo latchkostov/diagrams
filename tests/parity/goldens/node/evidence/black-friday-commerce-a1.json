@@ -10,6 +10,71 @@
       { "id": "poison-deploy", "title": "A bad Loyalty deploy", "playedMs": 25210, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "partner-quota", "title": "The warehouse partner throttles", "playedMs": 20790, "scale": 50, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
     ],
+    "outcomeSummaries": [
+      [
+        "doors-open",
+        {
+          "id": "doors-open",
+          "title": "Black Friday: doors open",
+          "playedMs": 33980,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "product-cache", "label": "Product cache", "processed": 14950 },
+            { "id": "catalog-db", "label": "Catalog DB", "processed": 1200 },
+            { "id": "carts", "label": "Carts", "processed": 3900 },
+            { "id": "promotions", "label": "Promotions", "processed": 6500 },
+            { "id": "loyalty-db", "label": "Loyalty ledger", "processed": 2600 },
+            { "id": "tax", "label": "Tax API", "processed": 2600 },
+            { "id": "stripe", "label": "Stripe", "processed": 2600 },
+            { "id": "wms", "label": "3PL warehouse API", "processed": 2600 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "poison-deploy",
+        {
+          "id": "poison-deploy",
+          "title": "A bad Loyalty deploy",
+          "playedMs": 25210,
+          "scale": 10,
+          "dropped": 0,
+          "destinations": [
+            { "id": "product-cache", "label": "Product cache", "processed": 3840 },
+            { "id": "catalog-db", "label": "Catalog DB", "processed": 390 },
+            { "id": "carts", "label": "Carts", "processed": 1000 },
+            { "id": "promotions", "label": "Promotions", "processed": 1800 },
+            { "id": "loyalty-db", "label": "Loyalty ledger", "processed": 800 },
+            { "id": "tax", "label": "Tax API", "processed": 800 },
+            { "id": "stripe", "label": "Stripe", "processed": 800 },
+            { "id": "wms", "label": "3PL warehouse API", "processed": 800 }
+          ],
+          "moreDestinations": 3
+        }
+      ],
+      [
+        "partner-quota",
+        {
+          "id": "partner-quota",
+          "title": "The warehouse partner throttles",
+          "playedMs": 20790,
+          "scale": 50,
+          "dropped": 0,
+          "destinations": [
+            { "id": "product-cache", "label": "Product cache", "processed": 9750 },
+            { "id": "catalog-db", "label": "Catalog DB", "processed": 750 },
+            { "id": "carts", "label": "Carts", "processed": 2550 },
+            { "id": "promotions", "label": "Promotions", "processed": 4600 },
+            { "id": "loyalty-db", "label": "Loyalty ledger", "processed": 2050 },
+            { "id": "tax", "label": "Tax API", "processed": 2050 },
+            { "id": "stripe", "label": "Stripe", "processed": 2050 },
+            { "id": "wms", "label": "3PL warehouse API", "processed": 915 }
+          ],
+          "moreDestinations": 3
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

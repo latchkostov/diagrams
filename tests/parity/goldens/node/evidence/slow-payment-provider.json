@@ -12,6 +12,68 @@
       { "id": "pool-40", "title": "Threads freed while waiting for the pool", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "blocking-pool", "title": "Threads held while waiting for the pool", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 2, "failed": 1, "pending": 0, "failedLabels": ["Order status keeps completing"] }
     ],
+    "outcomeSummaries": [
+      [
+        "no-timeouts",
+        {
+          "id": "no-timeouts",
+          "title": "No timeouts",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 2118,
+          "destinations": [
+            { "id": "payment", "label": "Payment provider", "processed": 1088 },
+            { "id": "orders", "label": "Orders DB", "processed": 197 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "timeout-600",
+        {
+          "id": "timeout-600",
+          "title": "A 600 ms timeout",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 5061,
+          "destinations": [
+            { "id": "payment", "label": "Payment provider", "processed": 1847 },
+            { "id": "orders", "label": "Orders DB", "processed": 342 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "pool-40",
+        {
+          "id": "pool-40",
+          "title": "Threads freed while waiting for the pool",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 2312,
+          "destinations": [
+            { "id": "payment", "label": "Payment provider", "processed": 624 },
+            { "id": "orders", "label": "Orders DB", "processed": 342 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "blocking-pool",
+        {
+          "id": "blocking-pool",
+          "title": "Threads held while waiting for the pool",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 2652,
+          "destinations": [
+            { "id": "payment", "label": "Payment provider", "processed": 624 },
+            { "id": "orders", "label": "Orders DB", "processed": 121 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

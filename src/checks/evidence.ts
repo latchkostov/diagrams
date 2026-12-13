@@ -43,6 +43,20 @@ export type ExpectationSummary = {
   total: number;
 } & ({ complete: false } | { complete: true; passed: number; failed: number; pending: number; failedLabels: string[] });
 
+/** One completed run. Scaled node counters include repeated work and planned drops. */
+export interface OutcomeSummary {
+  id: string;
+  title: string;
+  playedMs: number;
+  scale: number;
+  dropped: number;
+  /** Backlog at brokers watched by no-reader. Absent when none are watched. */
+  unread?: number;
+  /** In file order. A missing destination has no comparable measurement, even when another run lists it. */
+  destinations: { id: string; label: string; processed: number }[];
+  moreDestinations: number;
+}
+
 /** A loss the simulation causes on purpose: counted, never a finding. */
 export interface PlannedLoss {
   node: string;
@@ -74,6 +88,8 @@ export interface Evidence {
   played: PlayedSimulation[];
   /** Played simulations with expectations, in file order. */
   expectationSummaries?: ExpectationSummary[];
+  /** Completed runs in file order, keyed by simulation id (titles can repeat). */
+  outcomeSummaries?: ReadonlyMap<string, OutcomeSummary>;
   /** Titles of the simulations the time budget left out. */
   unplayed: string[];
   /** Titles of the simulations that would start too much work to play here. */
@@ -139,18 +155,33 @@ function messages(shape: TrafficShape): number {
  * any node sends a copy down. Worked out from the file alone, before the engine allocates anything.
  */
 export function startWork(sim: Simulation, ctx: CheckContext): number {
+  return runInputs(sim, ctx).work;
+}
+
+/** Remember injection sites while estimating work. Their processed counters can include locally started messages. */
+function runInputs(sim: Simulation, ctx: CheckContext) {
   let widest = 1;
   for (const routes of ctx.topology.outgoing.values()) widest = Math.max(widest, routes.length);
-  let sent = sim.traffic.reduce((sum, p) => sum + messages(p.shape), 0);
-  for (const { action } of sim.timeline ?? []) if (action.do === "inject") sent += Math.max(0, action.count || 0);
+  const injected = new Set<string>();
+  let sent = 0;
+  for (const { node, shape } of sim.traffic) {
+    injected.add(node);
+    sent += messages(shape);
+  }
+  for (const { action } of sim.timeline ?? []) {
+    if (action.do !== "inject") continue;
+    injected.add(action.node);
+    sent += Math.max(0, action.count || 0);
+  }
   const sampled = (sent * Math.max(1, resolveMultiplier(sim.multipliers?.traffic))) / resolveScale(sim.scale);
-  return Number.isFinite(sampled) ? sampled * widest : Infinity;
+  return { work: Number.isFinite(sampled) ? sampled * widest : Infinity, injected };
 }
 
 interface Counts {
   sim: Simulation;
   played: PlayedSimulation;
   summary?: ExpectationSummary;
+  outcome?: OutcomeSummary;
   /** Per node: all of it, and what was lost while the simulation had the node down or failing. */
   dropped: Map<string, { count: number; down: number; fails: number }>;
   unread: Map<string, number>;
@@ -161,6 +192,18 @@ interface Counts {
 type Clock = { now: () => number; deadline: number; sliceTicks: number };
 
 const MAX_FAILED_LABELS = 3;
+const MAX_DESTINATIONS = 8;
+
+/** Count work at one terminal with a single input. Retries and redeliveries can repeat the work. */
+function isDestination(ctx: CheckContext, id: string, injected: ReadonlySet<string>): boolean {
+  const role = ctx.role(id);
+  if (role !== "processor" && role !== "store" && role !== "sink") return false;
+  if (injected.has(id) || ctx.routes(id).length) return false;
+  const incoming = ctx.incoming(id);
+  if (incoming.length !== 1) return false;
+  const [edge] = incoming;
+  return !edge.deny && !edge.dlq;
+}
 
 function summarizeExpectations(
   sim: Simulation,
@@ -185,11 +228,13 @@ function summarizeExpectations(
  * Returns undefined when the clock passes the deadline first, or the simulation ends after it: it isn't counted.
  */
 function* play(
-  diagram: DiagramFile,
+  ctx: CheckContext,
   sim: Simulation,
+  injected: ReadonlySet<string>,
   watch: readonly string[],
   clock: Clock,
 ): Generator<EvidenceStep, Counts | undefined, void> {
+  const { diagram } = ctx;
   const lost = new Map<string, { down: number; fails: number }>();
   const run = createSimulationRun(diagram, sim, {
     onLoss: (loss) => {
@@ -220,6 +265,18 @@ function* play(
   const scale = state.scale ?? 1;
   const real = (v: number | undefined) => Math.round(toRealUnits(v ?? 0, scale));
   const snapshot = run.engine.snapshot();
+  const outcome: OutcomeSummary | undefined = state.done
+    ? {
+        id: sim.id,
+        title: sim.title,
+        playedMs: state.time,
+        scale,
+        dropped: 0,
+        ...(watch.length ? { unread: 0 } : {}),
+        destinations: [],
+        moreDestinations: 0,
+      }
+    : undefined;
   const dropped: Counts["dropped"] = new Map();
   const failed = new Set<string>();
   for (const n of diagram.nodes) {
@@ -229,16 +286,24 @@ function* play(
     const l = lost.get(n.id);
     if (count > 0) dropped.set(n.id, { count, down: real(l?.down), fails: real(l?.fails) });
     if ((run.engine.measure({ node: n.id, field: "failed" }) ?? 0) > 0) failed.add(n.id);
+    if (!outcome) continue;
+    outcome.dropped += count;
+    if (!isDestination(ctx, n.id, injected)) continue;
+    if (outcome.destinations.length < MAX_DESTINATIONS) {
+      outcome.destinations.push({ id: n.id, label: ctx.name(n.id), processed: real(snapshot.nodes[n.id].processed) });
+    } else outcome.moreDestinations++;
   }
   const unread = new Map<string, number>();
   for (const id of watch) {
     const count = real(run.engine.measure({ node: id, field: "backlog" }));
     if (count > 0) unread.set(id, count);
+    if (outcome?.unread !== undefined) outcome.unread += count;
   }
   return {
     sim,
     played: { id: sim.id, title: sim.title, playedMs: state.time, capped: !state.done && state.time >= cap },
     summary: summarizeExpectations(sim, state, scale),
+    outcome,
     dropped,
     unread,
     failed,
@@ -276,11 +341,12 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
       continue;
     }
     yield { kind: "simulation", index: i + 1, total: sims.length, title: sim.title };
-    if (startWork(sim, ctx) > limit || faultTimelineProblem(diagram, sim)) {
+    const { work, injected } = runInputs(sim, ctx);
+    if (work > limit || faultTimelineProblem(diagram, sim)) {
       tooBig.push(sim.title);
       continue;
     }
-    const counts = yield* play(diagram, sim, watch, clock);
+    const counts = yield* play(ctx, sim, injected, watch, clock);
     if (counts) runs.push(counts);
     else {
       outOfTime = true;
@@ -290,10 +356,12 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
 
   const losses: Loss[] = [];
   const expectationSummaries: ExpectationSummary[] = [];
+  const outcomeSummaries = new Map<string, OutcomeSummary>();
   /** Nodes with losses a simulation didn't mean, and the consumers that failed there. */
   const unmeant = new Map<string, Set<string>>();
-  for (const { sim, played, summary, dropped, unread, failed } of runs) {
+  for (const { sim, played, summary, outcome, dropped, unread, failed } of runs) {
     if (summary) expectationSummaries.push(summary);
+    if (outcome) outcomeSummaries.set(sim.id, outcome);
     const capped = played.capped ? ({ capped: true } as const) : {};
     for (const [node, d] of dropped) {
       const broker = isBroker(ctx, node);
@@ -338,6 +406,7 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
   return {
     played: runs.map((r) => r.played),
     ...(expectationSummaries.length ? { expectationSummaries } : {}),
+    ...(outcomeSummaries.size ? { outcomeSummaries } : {}),
     unplayed,
     tooBig,
     losses,

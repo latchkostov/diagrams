@@ -10,11 +10,13 @@ setting that exceeds a modeled limit at the current replica counts.
 
 **Checks → Run simulations** now [summarizes saved expectations](release-notes/2026-12-12-simulation-expectations.md).
 An unfinished simulation leaves its expectations unresolved.
+[Compare runs](release-notes/2026-12-12-compare-runs.md) shows drops and destination
+throughput for two completed simulations, including runs without expectations.
 
 The [planning research](research/planning-model.md) and the roadmap below leave several questions open.
 
 - How much time would a growing workload leave before reaching a modeled limit?
-- How do two completed runs compare on latency, throughput and loss?
+- Which latency measurements from two runs cover comparable intervals?
 - How can someone bring OpenAPI operations into an editable route table?
 
 ## October 2026 plan
