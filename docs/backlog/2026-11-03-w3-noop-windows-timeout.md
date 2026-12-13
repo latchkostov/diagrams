@@ -1,4 +1,6 @@
-## Existing Windows timeout in the cache-free replay gate
+## Windows timeout in the cache-free replay gate
+
+The [December replay follow-up](2026-12-12-p2-e-windows-noop-backstop.md) records the fix and Windows results. The original reproductions follow.
 
 The isolated `w3-noop: blocking-call.json, saved simulation free-thread` case reaches Vitest's
 existing 5,000 ms hang backstop on this Windows host. The same case reproduced twice in a clean

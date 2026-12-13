@@ -16,6 +16,7 @@ import {
   savedCurrentDiagram as savedBoundary,
   waitForAutosave,
   waitForHistoryIdle,
+  waitForInteractionIdle,
   waitForGuides,
   STORAGE_KEYS,
   type Page,
@@ -354,6 +355,9 @@ test("dragging selected parent and child preserves nesting and undo/redo", async
   await page.mouse.down();
   await page.mouse.move(x + 60, y + 40, { steps: 10 });
   await page.mouse.up();
+  // The boxes move during the drag. Until the next frame commits the drop, Escape cancels
+  // the gesture and leaves both boundaries selected instead of clearing the selection.
+  await waitForInteractionIdle(page);
   const assertMoved = async () => {
     const after = await flowBoxes(page, ids);
     const dx = after[0].x - before[0].x,
