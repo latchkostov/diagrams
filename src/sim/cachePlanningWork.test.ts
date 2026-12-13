@@ -111,6 +111,23 @@ it.each<{ label: string; policy: CachePolicy }>([
   },
 );
 
+it.each(["__proto__", "constructor", "toString"])("treats cache rule id %s as an own demand entry", (id) => {
+  const d = cacheFixture();
+  const policy: CachePolicy = { ttlMs: 1000, keys: 20, popularity: "even", coalesce: true };
+  d.planning!.requestRoutes = [{ id: "page", address: { method: "GET", path: "/page" } }];
+  d.nodes[0].props!.trafficMix = { mode: "shares", entries: [{ routeId: "page", share: 1 }] };
+  d.nodes[1].props!.cache = { rules: [{ id, match: { path: { kind: "exact", value: "/page" } }, policy }] };
+  appendUnrelatedChain(d, 16);
+  const demand = analyzeCapacity(d).cacheDemand!;
+  expect(Object.getPrototypeOf(demand)).toBeNull();
+  expect(Object.getPrototypeOf(demand.cache)).toBeNull();
+  expect(Object.hasOwn(demand.cache, id)).toBe(true);
+  const item = demand.cache[id];
+  expect(Object.hasOwn(item, "fetchShare")).toBe(true);
+  expect(item.fetchShare).toBe(math.cacheFetchShare(policy, item.rate, item.fetchMs, 20));
+  expect(Object.hasOwn(Object.prototype, "fetchShare")).toBe(false);
+});
+
 it("fetch-share memoization invalidates when the shared tracking allocation changes", () => {
   const d = cacheFixture();
   const policy: CachePolicy = { ttlMs: 1000, keys: 20, popularity: "even", coalesce: true };
@@ -124,8 +141,8 @@ it("fetch-share memoization invalidates when the shared tracking allocation chan
       policy: { ttlMs: 100, keys: 256 },
     })),
   };
-  // Earlier in diagram.nodes so its 16 short-TTL rules consume all 4096 tracking slots on iteration 1 (while rate === 0),
-  // then become tracking-ineligible once traffic arrives on iteration 2 — changing `cache`'s tracked budget from 0 to 20
+  // Earlier in diagram.nodes so its 16 short-TTL rules consume all 4096 tracking slots on the second pass (while rate === 0),
+  // then become tracking-ineligible once traffic arrives on the third pass — changing `cache`'s tracked budget from 0 to 20
   // while `cache`'s own rate and fetchMs stay identical.
   d.nodes.unshift(
     {
