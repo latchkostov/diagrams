@@ -1,0 +1,23 @@
+{
+  "warnings": [],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "Sale day",
+    "direction": "LR",
+    "nodes": [
+      { "id": "shoppers", "stencil": "generic.service", "label": "Shoppers", "x": 40, "y": 100 },
+      { "id": "checkout", "stencil": "generic.service", "label": "Checkout", "x": 400, "y": 100 },
+      { "id": "queue", "stencil": "generic.queue", "label": "Order queue", "x": 760.7, "y": 40 },
+      { "id": "worker", "stencil": "generic.service", "label": "Order worker", "x": 1120.7, "y": 40 },
+      { "id": "catalog", "stencil": "generic.service", "label": "Catalog API", "x": 760.7, "y": 160 },
+      { "id": "failed", "stencil": "generic.database", "label": "Failed orders", "x": 1120.7, "y": 160 }
+    ],
+    "edges": [
+      { "id": "e1-shoppers-checkout", "from": "shoppers", "to": "checkout", "kind": "async" },
+      { "id": "e2-checkout-catalog", "from": "checkout", "to": "catalog", "label": "Stock request", "kind": "sync" },
+      { "id": "e3-checkout-queue", "from": "checkout", "to": "queue", "kind": "async" },
+      { "id": "e4-queue-worker", "from": "queue", "to": "worker", "kind": "async" },
+      { "id": "e5-queue-failed", "from": "queue", "to": "failed", "label": "Dead letters", "kind": "async" }
+    ]
+  }
+}

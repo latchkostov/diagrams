@@ -13837,6 +13837,108 @@ exports[`public examples route cleanly (estimated card sizes) > retry-storm.json
 ]
 `;
 
+exports[`public examples route cleanly (estimated card sizes) > sale-day.json 1`] = `
+[
+  {
+    "id": "place",
+    "points": [
+      {
+        "x": 220,
+        "y": 216,
+      },
+      {
+        "x": 290,
+        "y": 216,
+      },
+    ],
+  },
+  {
+    "id": "reserve-stock",
+    "points": [
+      {
+        "x": 510,
+        "y": 209,
+      },
+      {
+        "x": 575,
+        "y": 209,
+      },
+      {
+        "x": 575,
+        "y": 36,
+      },
+      {
+        "x": 640,
+        "y": 36,
+      },
+    ],
+  },
+  {
+    "id": "enqueue",
+    "points": [
+      {
+        "x": 510,
+        "y": 223,
+      },
+      {
+        "x": 575,
+        "y": 223,
+      },
+      {
+        "x": 575,
+        "y": 216,
+      },
+      {
+        "x": 640,
+        "y": 216,
+      },
+    ],
+  },
+  {
+    "id": "process",
+    "points": [
+      {
+        "x": 860,
+        "y": 209,
+      },
+      {
+        "x": 905,
+        "y": 209,
+      },
+      {
+        "x": 905,
+        "y": 216,
+      },
+      {
+        "x": 950,
+        "y": 216,
+      },
+    ],
+  },
+  {
+    "id": "dead-letters",
+    "points": [
+      {
+        "x": 860,
+        "y": 223,
+      },
+      {
+        "x": 905,
+        "y": 223,
+      },
+      {
+        "x": 905,
+        "y": 396,
+      },
+      {
+        "x": 950,
+        "y": 396,
+      },
+    ],
+  },
+]
+`;
+
 exports[`public examples route cleanly (estimated card sizes) > scale-on-busy-threads.json 1`] = `
 [
   {

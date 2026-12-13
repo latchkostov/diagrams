@@ -170,6 +170,11 @@ const publicExamples: PublicExample[] = (
       summary: "Two inputs share four worker slots",
     },
     {
+      slug: "sale-day",
+      theme: "streaming",
+      summary: "Compare order latency with one worker or three",
+    },
+    {
       slug: "event-driven-data-platform",
       theme: "data",
       summary: "Kafka into Snowflake, dbt, reverse ETL back out",

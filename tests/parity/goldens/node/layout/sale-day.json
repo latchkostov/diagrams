@@ -1,0 +1,22 @@
+{
+  "autoLayout": {
+    "LR": { "shoppers": [40, 100], "checkout": [400, 100], "catalog": [760.7, 40], "queue": [760.7, 160], "worker": [1120.7, 40], "failed": [1120.7, 160] },
+    "TB": { "shoppers": [180, 40], "checkout": [180, 200], "queue": [40, 360], "catalog": [320, 360], "worker": [40, 520], "failed": [320, 520] }
+  },
+  "tidy": { "shoppers": [0, 60], "checkout": [300, 60], "queue": [660, 120], "worker": [1020, 0], "catalog": [660, 0], "failed": [1020, 120] },
+  "arrange": {
+    "alignLeft": { "shoppers": [0, 180], "checkout": [0, 180], "queue": [0, 180], "worker": [0, 180], "catalog": [0, 0], "failed": [0, 360] },
+    "alignMiddle": { "shoppers": [0, 180], "checkout": [290, 180], "queue": [640, 180], "worker": [950, 180], "catalog": [640, 180], "failed": [950, 180] },
+    "distributeH": { "shoppers": [0, 180], "checkout": [190, 180], "queue": [380, 180], "worker": [760, 180], "catalog": [570, 0], "failed": [950, 360] },
+    "distributeV": { "shoppers": [0, 72], "checkout": [290, 144], "queue": [640, 216], "worker": [950, 288], "catalog": [640, 0], "failed": [950, 360] },
+    "spreadH": { "shoppers": [0, 0], "checkout": [290, 0], "queue": [640, 0], "worker": [1160, 0], "catalog": [900, 0], "failed": [1420, 0] },
+    "boundaryAround": { "x": -40, "y": -64, "width": 1250, "height": 536 }
+  },
+  "skillLayout": {
+    "laidOut": true,
+    "fitted": [],
+    "placedNotes": [],
+    "nodes": { "shoppers": [40, 100], "checkout": [400, 100], "queue": [760.7, 160], "worker": [1120.7, 40], "catalog": [760.7, 40], "failed": [1120.7, 160] },
+    "groups": {}
+  }
+}

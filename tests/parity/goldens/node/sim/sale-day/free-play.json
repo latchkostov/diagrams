@@ -1,0 +1,191 @@
+{
+  "run": { "time": 60000, "scale": 1, "traffic": true },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "shoppers": { "replicas": [1, 1, 0] },
+        "checkout": { "replicas": [2, 2, 0] },
+        "queue": { "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "replicas": [1, 1, 0] },
+        "catalog": { "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 8,
+      "nodes": {
+        "shoppers": { "processed": 80, "throughput": 8.487516328774529, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 77, "inFlight": 1, "throughput": 8.197980739910644, "replicas": [2, 2, 0] },
+        "queue": { "processed": 75, "throughput": 7.798014230328148, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 73, "inFlight": 1, "throughput": 8.197629524322517, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 77, "inFlight": 1, "throughput": 8.116409468627415, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 8,
+      "nodes": {
+        "shoppers": { "processed": 160, "throughput": 8.487901661419711, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 157, "inFlight": 1, "throughput": 8.198522112082061, "replicas": [2, 2, 0] },
+        "queue": { "processed": 155, "throughput": 7.7986754637915086, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 153, "inFlight": 1, "throughput": 8.1985220961369, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 157, "inFlight": 1, "throughput": 8.116945454055724, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 8,
+      "nodes": {
+        "shoppers": { "processed": 240, "throughput": 8.48790167891379, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 237, "inFlight": 1, "throughput": 8.19852213666032, "replicas": [2, 2, 0] },
+        "queue": { "processed": 235, "throughput": 7.7986754938114595, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 233, "inFlight": 1, "throughput": 8.198522136659594, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 237, "inFlight": 1, "throughput": 8.116945478389423, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 40000,
+      "inSystem": 8,
+      "nodes": {
+        "shoppers": { "processed": 320, "throughput": 8.487901678914582, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 317, "inFlight": 1, "throughput": 8.198522136661436, "replicas": [2, 2, 0] },
+        "queue": { "processed": 315, "throughput": 7.798675493812824, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 313, "inFlight": 1, "throughput": 8.198522136661436, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 317, "inFlight": 1, "throughput": 8.11694547839053, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 50000,
+      "inSystem": 8,
+      "nodes": {
+        "shoppers": { "processed": 400, "throughput": 8.487901678914582, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 397, "inFlight": 1, "throughput": 8.198522136661436, "replicas": [2, 2, 0] },
+        "queue": { "processed": 395, "throughput": 7.798675493812824, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 393, "inFlight": 1, "throughput": 8.198522136661436, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 397, "inFlight": 1, "throughput": 8.11694547839053, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 60000,
+      "inSystem": 8,
+      "nodes": {
+        "shoppers": { "processed": 480, "throughput": 8.487901678914582, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 477, "inFlight": 1, "throughput": 8.198522136661436, "replicas": [2, 2, 0] },
+        "queue": { "processed": 475, "throughput": 7.798675493812824, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 473, "inFlight": 1, "throughput": 8.198522136661436, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 477, "inFlight": 1, "throughput": 8.11694547839053, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 60000,
+    "inSystem": 8,
+    "real": {
+      "shoppers": { "processed": 480, "throughput": 8.487901678914582, "replicas": [1, 1, 0] },
+      "checkout": { "processed": 477, "inFlight": 1, "throughput": 8.198522136661436, "replicas": [2, 2, 0] },
+      "queue": { "processed": 475, "throughput": 7.798675493812824, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+      "worker": { "processed": 473, "inFlight": 1, "throughput": 8.198522136661436, "replicas": [1, 1, 0] },
+      "catalog": { "processed": 477, "inFlight": 1, "throughput": 8.11694547839053, "replicas": [1, 1, 0] },
+      "failed": { "replicas": [1, 1, 0] }
+    },
+    "edges": { "place": 478, "reserve-stock": 478, "enqueue": 475, "process": 474, "dead-letters": 0 }
+  },
+  "events": {
+    "total": 4287,
+    "byKind": { "process": 2382, "deliver": 1905 },
+    "byNode": {
+      "shoppers": { "process": 480 },
+      "checkout": { "deliver": 478, "process": 477 },
+      "catalog": { "deliver": 478, "process": 477 },
+      "queue": { "deliver": 475, "process": 475 },
+      "worker": { "deliver": 474, "process": 473 }
+    },
+    "perSecond": [
+      "345126db2019",
+      "e1e4a2b8ec65",
+      "f871c98fa949",
+      "ff4a420e8efd",
+      "ee5493bdc206",
+      "4fb1c5995667",
+      "167e0e142b3c",
+      "f64e9353a9f9",
+      "b4831062e817",
+      "83a80856d6f3",
+      "25f4de3da545",
+      "38d70f44c4b2",
+      "b7eefa982bd3",
+      "8b6201f6f888",
+      "b3ac018d78f4",
+      "292bb4aaf1d9",
+      "181e4c20e9e5",
+      "de6fcf2674dc",
+      "7dd34f3c1b30",
+      "8c7588b1108c",
+      "306ef6c3ad5a",
+      "c8d01c25ca45",
+      "9762bb3e51b8",
+      "168f1040cd55",
+      "2acb8bc39e9a",
+      "50a7bb91d60a",
+      "83a3f80daf04",
+      "43abdecd928f",
+      "842f2f1b58f6",
+      "e8188ed42501",
+      "cf35e4ce5b02",
+      "0b11714e6cf4",
+      "b77849363e80",
+      "20c904e50c7f",
+      "4b40c46b41a9",
+      "8c9fb5378ddc",
+      "bee54cc03860",
+      "d3293f91862f",
+      "49af459aff40",
+      "9ba4a3c47ae3",
+      "2a0c429e0912",
+      "e1eb71d7dfd9",
+      "8faf11f4f6cc",
+      "4001091e6776",
+      "01236df308d4",
+      "465a72374cfe",
+      "23f1d4a7a28b",
+      "5c0bea2e4f86",
+      "5a6dc166356d",
+      "8976af194e67",
+      "360c0e9dfe72",
+      "e4049734b9ae",
+      "8e94bc70f14f",
+      "d950c461e4a5",
+      "7ce93b38a090",
+      "3b3eeeeb5fe7",
+      "380152b60ade",
+      "26958ccb056f",
+      "a3c5a29e9eba",
+      "2a085775fdf8",
+      "5fec94ea5e46"
+    ]
+  },
+  "notes": [],
+  "latency": {
+    "journeys": { "done": 473, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 473, "min": 840, "mean": 840, "p50": 840, "p90": 840, "max": 840 },
+    "waitMs": {
+      "checkout": { "count": 473, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "worker": { "count": 473, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "catalog": { "count": 473, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 }
+    },
+    "processMs": {
+      "checkout": { "count": 473, "min": 140, "mean": 140, "p50": 140, "p90": 140, "max": 140 },
+      "worker": { "count": 473, "min": 100, "mean": 100, "p50": 100, "p90": 100, "max": 100 },
+      "catalog": { "count": 473, "min": 100, "mean": 100, "p50": 100, "p90": 100, "max": 100 }
+    }
+  }
+}

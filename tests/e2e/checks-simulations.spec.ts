@@ -136,6 +136,21 @@ const inPlace = (): Diagram => ({
   ],
 });
 
+test("Sale day opens on the two sale runs and explains the missed target", async ({ page, consoleErrors }) => {
+  await gotoCanvas(page, "sale-day");
+  await openChecks(page);
+  await page.getByTestId("checks-run-simulations").click();
+  await expect(page.getByTestId("checks-expectations-toggle")).toHaveText("Expectations · 2 passed · 1 failed");
+  const control = (id: string) => page.getByTestId("checks-compare-" + id);
+  await control("toggle").click();
+  await expect(control("A")).toHaveValue("one-worker");
+  await expect(control("B")).toHaveValue("three-workers");
+  await expect(control("destination")).toHaveValue("worker");
+  await expect(control("processed")).toHaveText("Processed185400");
+  await expect(control("p95")).toHaveText("Approx. p95 latency (ms)9,630240");
+  expectNoErrors(consoleErrors);
+});
+
 test("Compare runs shows p95 only for matching complete destination windows", async ({ page, consoleErrors }) => {
   await gotoCanvas(page, "new");
   const base: Simulation = {

@@ -15,6 +15,7 @@ const SIMULATIONS: Record<string, number> = {
   "../examples/slow-payment-provider.json": 5,
   "../examples/retry-storm.json": 5,
   "../examples/scale-on-busy-threads.json": 3,
+  "../examples/sale-day.json": 3,
   "../examples/where-the-time-goes.json": 3,
   "../examples/aws-serverless-orders.json": 3,
   "../examples/black-friday-commerce.json": 5,
@@ -73,6 +74,7 @@ describe("saved example simulations with the real stencil registry", () => {
           (simulation.expectations ?? []).map((e) => ({
             id: e.id,
             status:
+              (path === "../examples/sale-day.json" && simulation.id === "one-worker" && e.id === "speed") ||
               (path === "../examples/cache-stampede.json" && simulation.id === "ttl-only") ||
               (path === "../examples/cache-stampede.json" && simulation.id === "hard-purge") ||
               (path === "../examples/retry-storm.json" &&

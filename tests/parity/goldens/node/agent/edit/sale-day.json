@@ -1,0 +1,451 @@
+{
+  "steps": [
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "topic-1",
+            "label": "parity.events",
+            "stencil": { "id": "kafka.topic", "label": "Kafka Topic", "confidence": "high", "alternatives": ["pulsar.topic", "confluent.cloud", "aws.msk"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-1", "from": "shoppers", "to": "topic-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+2 nodes, +2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "dotnet-1",
+            "label": "Parity reader",
+            "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-2", "from": "topic-1", "to": "dotnet-1" },
+          {
+            "i": 2,
+            "op": "add_node",
+            "id": "key-vault-1",
+            "label": "Parity secrets",
+            "stencil": { "id": "azure.key-vault", "label": "Key Vault", "confidence": "high", "alternatives": [] }
+          },
+          { "i": 3, "op": "connect", "id": "e-3", "from": "dotnet-1", "to": "key-vault-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +2 connections, −1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "insert_between",
+            "id": "queue-1",
+            "label": "buffer",
+            "stencil": { "id": "rabbitmq.queue", "label": "RabbitMQ Queue", "confidence": "high", "alternatives": ["aws.mq"] },
+            "from": "shoppers",
+            "to": "checkout"
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "update", "id": "checkout" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "update",
+            "id": "queue",
+            "stencil": { "id": "aws.lambda", "label": "AWS Lambda", "confidence": "high", "alternatives": [] }
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 boundary, 2 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_boundary", "id": "boundary-1", "label": "Parity zone" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 note",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_note", "id": "note-1" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "title or direction changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "set_meta" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "−1 node, −2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "remove", "ids": ["dotnet-1", "e-2", "e-3"] }]
+      }
+    },
+    {
+      "isError": true,
+      "output": {
+        "ok": false,
+        "i": 0,
+        "error": "Unknown reference \"no-such-node\".",
+        "ref": "no-such-node",
+        "candidates": [
+          { "id": "shoppers", "label": "Shoppers", "stencil": "client.browser" },
+          { "id": "checkout", "label": "Renamed by parity", "stencil": "generic.service" },
+          { "id": "queue", "label": "Order queue", "stencil": "aws.lambda" },
+          { "id": "worker", "label": "Order worker", "stencil": "generic.service" },
+          { "id": "catalog", "label": "Catalog API", "stencil": "generic.external-api" },
+          { "id": "failed", "label": "Failed orders", "stencil": "generic.database" },
+          { "id": "topic-1", "label": "parity.events", "stencil": "kafka.topic" },
+          { "id": "key-vault-1", "label": "Parity secrets", "stencil": "azure.key-vault" },
+          { "id": "queue-1", "label": "buffer", "stencil": "rabbitmq.queue" },
+          { "id": "note-1", "label": "Pinned by the parity harness" }
+        ],
+        "hint": "Use an id from candidates, or call describe_diagram.",
+        "applied": false
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "dryRun": true,
+        "summary": "+1 node",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "postgres-1",
+            "label": "Dry run only",
+            "stencil": { "id": "postgres", "label": "PostgreSQL", "confidence": "high", "alternatives": ["gcp.cloud-sql", "aws.aurora", "supabase"] }
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "isError": false,
+      "output": { "ok": true, "id": "sim-1", "title": "Parity rush", "summary": "Added simulation \"Parity rush\": 4 traffic, 2 events, 1 expectations.", "undo": "One undo step reverts this call.", "play": "The user plays it in live view (L), or from the command palette." }
+    },
+    {
+      "isError": true,
+      "output": { "ok": false, "error": "constant traffic needs ratePerSec.", "hint": "Check the input against the tool's schema and try again." }
+    }
+  ],
+  "applied": [
+    { "tool": "edit_diagram", "summary": "+1 node, +1 connection", "changed": ["topic-1", "e-1"] },
+    {
+      "tool": "edit_diagram",
+      "summary": "+2 nodes, +2 connections",
+      "changed": ["dotnet-1", "key-vault-1", "e-2", "e-3"],
+      "choices": [
+        {
+          "nodeId": "dotnet-1",
+          "kind": ".NET consumer",
+          "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] },
+          "node": {
+            "id": "dotnet-1",
+            "stencil": "service.dotnet",
+            "label": "Parity reader",
+            "x": 600,
+            "y": 292,
+            "props": { "replicas": 3 }
+          }
+        }
+      ]
+    },
+    { "tool": "edit_diagram", "summary": "+1 node, +2 connections, −1 connection", "changed": ["queue-1", "e-4", "e-5"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["checkout"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["queue"] },
+    { "tool": "edit_diagram", "summary": "+1 boundary, 2 changed", "changed": ["boundary-1", "shoppers", "checkout"] },
+    { "tool": "edit_diagram", "summary": "+1 note", "changed": ["note-1"] },
+    { "tool": "edit_diagram", "summary": "title or direction changed", "changed": [] },
+    { "tool": "edit_diagram", "summary": "−1 node, −2 connections", "changed": [] },
+    { "tool": "set_simulation", "summary": "Added simulation “Parity rush”", "changed": ["shoppers"] }
+  ],
+  "diagram": {
+    "format": "diagrams/v2",
+    "planning": { "revision": "p3-w1" },
+    "title": "Parity edit",
+    "description": "Can the shop handle a rush from 8 to 24 orders a second? Compare the sale runs in Checks, project traffic growth in Live and choose a Catalog API endpoint on the Stock request.",
+    "nodes": [
+      {
+        "id": "shoppers",
+        "stencil": "client.browser",
+        "label": "Shoppers",
+        "x": 0,
+        "y": 180,
+        "props": { "ratePerSec": 8, "messageType": "OrderPlaced" },
+        "group": "boundary-1"
+      },
+      {
+        "id": "checkout",
+        "stencil": "generic.service",
+        "label": "Renamed by parity",
+        "x": 290,
+        "y": 180,
+        "props": { "replicas": 2, "concurrency": 4, "latencyMs": 120, "jitter": 0 },
+        "group": "boundary-1"
+      },
+      { "id": "queue", "stencil": "aws.lambda", "label": "Order queue", "x": 640, "y": 180 },
+      {
+        "id": "worker",
+        "stencil": "generic.service",
+        "label": "Order worker",
+        "x": 950,
+        "y": 180,
+        "props": { "replicas": 1, "concurrency": 1, "latencyMs": 100, "jitter": 0 }
+      },
+      {
+        "id": "catalog",
+        "stencil": "generic.external-api",
+        "label": "Catalog API",
+        "x": 640,
+        "y": 0,
+        "props": {
+          "jitter": 0,
+          "endpoints": [
+            {
+              "id": "product",
+              "method": "GET",
+              "path": "/products/{sku}",
+              "behaviour": { "maxInFlight": 8, "latencyMs": 50 }
+            },
+            {
+              "id": "reserve",
+              "method": "POST",
+              "path": "/reservations",
+              "behaviour": { "maxInFlight": 4, "latencyMs": 100 }
+            }
+          ]
+        }
+      },
+      { "id": "failed", "stencil": "generic.database", "label": "Failed orders", "x": 950, "y": 360 },
+      { "id": "topic-1", "stencil": "kafka.topic", "label": "parity.events", "x": 300, "y": 292 },
+      { "id": "key-vault-1", "stencil": "azure.key-vault", "label": "Parity secrets", "x": 40, "y": 64 },
+      { "id": "queue-1", "stencil": "rabbitmq.queue", "label": "buffer", "x": 300, "y": 404 }
+    ],
+    "edges": [
+      {
+        "id": "reserve-stock",
+        "from": "checkout",
+        "to": "catalog",
+        "kind": "sync",
+        "label": "Stock request",
+        "props": { "endpointId": "reserve", "networkDelayMs": 10, "caller": { "deadlineMs": 800 } }
+      },
+      { "id": "enqueue", "from": "checkout", "to": "queue", "kind": "async", "props": { "travelMs": 200 } },
+      { "id": "process", "from": "queue", "to": "worker", "kind": "async", "props": { "travelMs": 200 } },
+      {
+        "id": "dead-letters",
+        "from": "queue",
+        "to": "failed",
+        "kind": "async",
+        "label": "Dead letters",
+        "props": { "dlq": true }
+      },
+      { "id": "e-1", "from": "shoppers", "to": "topic-1", "kind": "async" },
+      { "id": "e-4", "from": "shoppers", "to": "queue-1", "kind": "async", "props": { "travelMs": 200 } },
+      { "id": "e-5", "from": "queue-1", "to": "checkout", "kind": "async", "props": { "travelMs": 200 } }
+    ],
+    "simulations": [
+      {
+        "id": "one-worker",
+        "title": "Sale with one worker",
+        "seed": 17,
+        "scale": 1,
+        "durationMs": 20000,
+        "setup": { "props": { "worker": { "replicas": 1 } } },
+        "traffic": [
+          {
+            "id": "orders",
+            "node": "shoppers",
+            "shape": { "kind": "spike", "baseRate": 8, "peakRate": 24, "atMs": 3000, "peakMs": 15500, "durationMs": 19000 }
+          }
+        ],
+        "timeline": [
+          {
+            "atMs": 3000,
+            "action": { "do": "note", "text": "The sale brings 24 orders a second. Watch the queue grow as one worker falls behind.", "focus": ["queue", "worker"] }
+          },
+          {
+            "atMs": 13000,
+            "action": { "do": "note", "text": "The worker can finish ten orders a second. Try the same sale with three workers, then compare both runs in Checks.", "focus": ["queue", "worker"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "speed",
+            "label": "95% of completed orders finish within one second",
+            "metric": { "node": "worker", "field": "p95" },
+            "op": "<=",
+            "value": 1000,
+            "when": "end"
+          }
+        ]
+      },
+      {
+        "id": "three-workers",
+        "title": "Sale with three workers",
+        "seed": 17,
+        "scale": 1,
+        "durationMs": 20000,
+        "setup": { "props": { "worker": { "replicas": 3 } } },
+        "traffic": [
+          {
+            "id": "orders",
+            "node": "shoppers",
+            "shape": { "kind": "spike", "baseRate": 8, "peakRate": 24, "atMs": 3000, "peakMs": 15500, "durationMs": 19000 }
+          }
+        ],
+        "timeline": [
+          {
+            "atMs": 3000,
+            "action": { "do": "note", "text": "The same rush hits checkout. Three workers now share the queue.", "focus": ["queue", "worker"] }
+          },
+          {
+            "atMs": 13000,
+            "action": { "do": "note", "text": "The queue stays short. Compare the two sale runs in Checks to see how many orders finished and how long they took.", "focus": ["queue", "worker"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "speed",
+            "label": "95% of completed orders finish within one second",
+            "metric": { "node": "worker", "field": "p95" },
+            "op": "<=",
+            "value": 1000,
+            "when": "end"
+          }
+        ]
+      },
+      {
+        "id": "steady",
+        "title": "Before the sale",
+        "seed": 17,
+        "scale": 1,
+        "durationMs": 20000,
+        "traffic": [
+          { "id": "orders", "node": "shoppers", "shape": { "kind": "constant", "ratePerSec": 8, "durationMs": 19000 } }
+        ],
+        "timeline": [
+          {
+            "atMs": 1000,
+            "action": { "do": "note", "text": "Checkout reserves stock through the Catalog API. Eight orders arrive each second.", "focus": ["checkout", "catalog"] }
+          },
+          {
+            "atMs": 8000,
+            "action": { "do": "note", "text": "Open Inputs & capacity and check traffic limits. How long would it take to reach the first overloaded setting at 10% monthly growth?", "focus": ["queue", "worker"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "speed",
+            "label": "95% of completed orders finish within one second",
+            "metric": { "node": "worker", "field": "p95" },
+            "op": "<=",
+            "value": 1000,
+            "when": "end"
+          }
+        ]
+      },
+      {
+        "id": "sim-1",
+        "title": "Parity rush",
+        "durationMs": 20000,
+        "traffic": [
+          {
+            "id": "traffic-1",
+            "node": "shoppers",
+            "shape": { "kind": "constant", "ratePerSec": 20, "fromMs": 0, "durationMs": 10000 }
+          },
+          {
+            "id": "traffic-2",
+            "node": "shoppers",
+            "shape": { "kind": "burst", "count": 50, "atMs": 5000, "spreadMs": 2000 },
+            "messageType": "ParityBurst"
+          },
+          {
+            "id": "traffic-3",
+            "node": "shoppers",
+            "shape": {
+              "kind": "ramp",
+              "fromMs": 0,
+              "startRate": 1,
+              "stages": [{ "durationMs": 8000, "targetRate": 30 }]
+            }
+          },
+          {
+            "id": "traffic-4",
+            "node": "shoppers",
+            "shape": { "kind": "spike", "baseRate": 5, "peakRate": 40, "atMs": 12000, "peakMs": 1000, "durationMs": 4000 }
+          }
+        ],
+        "timeline": [
+          { "atMs": 6000, "action": { "do": "status", "node": "queue", "status": "down" } },
+          { "atMs": 6000, "action": { "do": "note", "text": "It goes down", "focus": ["queue"] } }
+        ],
+        "expectations": [
+          {
+            "id": "expectation-1",
+            "label": "Nothing dropped",
+            "metric": { "node": "queue", "field": "dropped" },
+            "op": "==",
+            "value": 0,
+            "when": "end"
+          }
+        ],
+        "scale": 2
+      }
+    ],
+    "groups": [
+      { "id": "boundary-1", "label": "Parity zone", "tone": "neutral", "x": -40, "y": 116, "width": 590, "height": 176 }
+    ],
+    "annotations": [
+      { "id": "note-1", "kind": "note", "text": "Pinned by the parity harness", "x": 0, "y": 300, "width": 240, "height": 160 }
+    ],
+    "direction": "TB"
+  }
+}

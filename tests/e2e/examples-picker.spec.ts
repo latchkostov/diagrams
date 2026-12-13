@@ -171,6 +171,7 @@ const BY_THEME: Record<string, string[]> = {
     "cdc-analytics",
     "partitions-vs-subscriptions",
     "shared-worker-pool",
+    "sale-day",
   ],
   data: [
     "event-driven-data-platform",

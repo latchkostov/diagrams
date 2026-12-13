@@ -1,0 +1,216 @@
+{
+  "layout": {
+    "status": 0,
+    "stdout": "<tmp>/laid.json: placed 6 nodes.\n",
+    "nodes": { "shoppers": [40, 100], "checkout": [400, 100], "queue": [760.7, 160], "worker": [1120.7, 40], "catalog": [760.7, 40], "failed": [1120.7, 160] },
+    "groups": {}
+  },
+  "shareLink": {
+    "status": 0,
+    "prefix": "https://www.livediagrams.dev/#d=",
+    "decoded": { "sha256": "0b2ff469f495cb89666577021e2ef9d97719976fac91f7552b7ac055a1cbad24", "bytes": 4099 },
+    "sameAsFile": true,
+    "warned": false
+  },
+  "exportHtml": {
+    "status": 0,
+    "stdout": "<tmp>/export.html (<size>, plays \"Sale with one worker\" when opened)\nPrivate: it works offline and makes no network requests, and only people who have the file can open it. Share it where your team already controls access.\n",
+    "stderr": "",
+    "payload": {
+      "version": 1,
+      "diagram": {
+        "format": "diagrams/v2",
+        "planning": { "revision": "p3-w1" },
+        "title": "Sale day",
+        "description": "Can the shop handle a rush from 8 to 24 orders a second? Compare the sale runs in Checks, project traffic growth in Live and choose a Catalog API endpoint on the Stock request.",
+        "nodes": [
+          {
+            "id": "shoppers",
+            "stencil": "client.browser",
+            "label": "Shoppers",
+            "x": 0,
+            "y": 180,
+            "props": { "ratePerSec": 8, "messageType": "OrderPlaced" }
+          },
+          {
+            "id": "checkout",
+            "stencil": "generic.service",
+            "label": "Checkout",
+            "x": 290,
+            "y": 180,
+            "props": { "replicas": 2, "concurrency": 4, "latencyMs": 20, "jitter": 0 }
+          },
+          { "id": "queue", "stencil": "generic.queue", "label": "Order queue", "x": 640, "y": 180 },
+          {
+            "id": "worker",
+            "stencil": "generic.service",
+            "label": "Order worker",
+            "x": 950,
+            "y": 180,
+            "props": { "replicas": 1, "concurrency": 1, "latencyMs": 100, "jitter": 0 }
+          },
+          {
+            "id": "catalog",
+            "stencil": "generic.external-api",
+            "label": "Catalog API",
+            "x": 640,
+            "y": 0,
+            "props": {
+              "jitter": 0,
+              "endpoints": [
+                {
+                  "id": "product",
+                  "method": "GET",
+                  "path": "/products/{sku}",
+                  "behaviour": { "maxInFlight": 8, "latencyMs": 50 }
+                },
+                {
+                  "id": "reserve",
+                  "method": "POST",
+                  "path": "/reservations",
+                  "behaviour": { "maxInFlight": 4, "latencyMs": 100 }
+                }
+              ]
+            }
+          },
+          { "id": "failed", "stencil": "generic.database", "label": "Failed orders", "x": 950, "y": 360 }
+        ],
+        "edges": [
+          { "id": "place", "from": "shoppers", "to": "checkout", "kind": "async", "props": { "travelMs": 200 } },
+          {
+            "id": "reserve-stock",
+            "from": "checkout",
+            "to": "catalog",
+            "kind": "sync",
+            "label": "Stock request",
+            "props": { "endpointId": "reserve", "networkDelayMs": 10, "caller": { "deadlineMs": 800 } }
+          },
+          { "id": "enqueue", "from": "checkout", "to": "queue", "kind": "async", "props": { "travelMs": 200 } },
+          { "id": "process", "from": "queue", "to": "worker", "kind": "async", "props": { "travelMs": 200 } },
+          {
+            "id": "dead-letters",
+            "from": "queue",
+            "to": "failed",
+            "kind": "async",
+            "label": "Dead letters",
+            "props": { "dlq": true }
+          }
+        ],
+        "simulations": [
+          {
+            "id": "one-worker",
+            "title": "Sale with one worker",
+            "seed": 17,
+            "scale": 1,
+            "durationMs": 20000,
+            "setup": { "props": { "worker": { "replicas": 1 } } },
+            "traffic": [
+              {
+                "id": "orders",
+                "node": "shoppers",
+                "shape": { "kind": "spike", "baseRate": 8, "peakRate": 24, "atMs": 3000, "peakMs": 15500, "durationMs": 19000 }
+              }
+            ],
+            "timeline": [
+              {
+                "atMs": 3000,
+                "action": { "do": "note", "text": "The sale brings 24 orders a second. Watch the queue grow as one worker falls behind.", "focus": ["queue", "worker"] }
+              },
+              {
+                "atMs": 13000,
+                "action": { "do": "note", "text": "The worker can finish ten orders a second. Try the same sale with three workers, then compare both runs in Checks.", "focus": ["queue", "worker"] }
+              }
+            ],
+            "expectations": [
+              {
+                "id": "speed",
+                "label": "95% of completed orders finish within one second",
+                "metric": { "node": "worker", "field": "p95" },
+                "op": "<=",
+                "value": 1000,
+                "when": "end"
+              }
+            ]
+          },
+          {
+            "id": "three-workers",
+            "title": "Sale with three workers",
+            "seed": 17,
+            "scale": 1,
+            "durationMs": 20000,
+            "setup": { "props": { "worker": { "replicas": 3 } } },
+            "traffic": [
+              {
+                "id": "orders",
+                "node": "shoppers",
+                "shape": { "kind": "spike", "baseRate": 8, "peakRate": 24, "atMs": 3000, "peakMs": 15500, "durationMs": 19000 }
+              }
+            ],
+            "timeline": [
+              {
+                "atMs": 3000,
+                "action": { "do": "note", "text": "The same rush hits checkout. Three workers now share the queue.", "focus": ["queue", "worker"] }
+              },
+              {
+                "atMs": 13000,
+                "action": { "do": "note", "text": "The queue stays short. Compare the two sale runs in Checks to see how many orders finished and how long they took.", "focus": ["queue", "worker"] }
+              }
+            ],
+            "expectations": [
+              {
+                "id": "speed",
+                "label": "95% of completed orders finish within one second",
+                "metric": { "node": "worker", "field": "p95" },
+                "op": "<=",
+                "value": 1000,
+                "when": "end"
+              }
+            ]
+          },
+          {
+            "id": "steady",
+            "title": "Before the sale",
+            "seed": 17,
+            "scale": 1,
+            "durationMs": 20000,
+            "traffic": [
+              {
+                "id": "orders",
+                "node": "shoppers",
+                "shape": { "kind": "constant", "ratePerSec": 8, "durationMs": 19000 }
+              }
+            ],
+            "timeline": [
+              {
+                "atMs": 1000,
+                "action": { "do": "note", "text": "Checkout reserves stock through the Catalog API. Eight orders arrive each second.", "focus": ["checkout", "catalog"] }
+              },
+              {
+                "atMs": 8000,
+                "action": { "do": "note", "text": "Open Inputs & capacity and check traffic limits. How long would it take to reach the first overloaded setting at 10% monthly growth?", "focus": ["queue", "worker"] }
+              }
+            ],
+            "expectations": [
+              {
+                "id": "speed",
+                "label": "95% of completed orders finish within one second",
+                "metric": { "node": "worker", "field": "p95" },
+                "op": "<=",
+                "value": 1000,
+                "when": "end"
+              }
+            ]
+          }
+        ]
+      },
+      "icons": {
+        "client-browser": { "sha256": "c66b629864dc684d451c1c280107fe74cdd69ffb9d17be64673c90c7c92434f7", "bytes": 476 },
+        "generic-database": { "sha256": "06a266a48958bdcedb816c4813ca231592e2cf39d848bb915f2ba64b12226c64", "bytes": 477 },
+        "generic-external-api": { "sha256": "d3a95660f5a9fb8dbd298a79af1604cd83926a306583abeee407a7389b130be8", "bytes": 369 },
+        "generic-queue": { "sha256": "63feee04fc08e8f77f5087efc0c1a72b5963c15b40f2a5c4205b280b773ea54c", "bytes": 543 },
+        "generic-service": { "sha256": "3fe5e72fd8c35eb0ef93e590677e2e7ffb6b3d31449533176a4e82fe9b6d0add", "bytes": 579 }
+      },
+      "options": { "theme": "dark", "startSimulation": "one-worker", "exportedOn": "2026-01-01" }
+    }
+  }
+}

@@ -1,0 +1,314 @@
+{
+  "text": {
+    "isError": false,
+    "output": "Diagram \"Sale day\" · direction LR · 6 nodes, 5 connections, 0 boundaries, 3 simulations\ndescription: \"Can the shop handle a rush from 8 to 24 orders a second? Compare the sale runs in Checks, project traffic growth in Live and choose a Catalog API endpoint on the Stock request.\"\nnodes:\n  \"shoppers\" \"client.browser\" (\"Web Browser\") \"Shoppers\" props={\"ratePerSec\":8,\"messageType\":\"OrderPlaced\"} arrivingTypes=[] capabilities=[] explanation=undefined\n  \"checkout\" \"generic.service\" (\"Service\") \"Checkout\" props={\"replicas\":2,\"concurrency\":4,\"latencyMs\":20,\"jitter\":0} arrivingTypes=[\"OrderPlaced\"] capabilities=[{\"kind\":\"calls\",\"edge\":\"reserve-stock\",\"peer\":\"catalog\"},{\"kind\":\"publishes\",\"edge\":\"enqueue\",\"peer\":\"queue\"}] explanation={\"waits\":{\"workMs\":20,\"callMs\":120,\"threadHoldMs\":140,\"memoryResidenceMs\":140,\"slots\":8,\"ceiling\":57.142857142857146},\"id\":\"checkout\",\"role\":\"processor\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"msg/s\",\"capacity\":57.142857142857146,\"offered\":8,\"replicas\":2,\"baseReplicas\":2,\"omittedContributors\":0,\"activeReplicas\":2,\"assignments\":[],\"slots\":4,\"seconds\":0.14,\"utilization\":0.13999999999999999,\"growth\":0,\"contributors\":[{\"edge\":\"place\",\"node\":\"shoppers\",\"label\":\"Shoppers\",\"rate\":8}],\"target\":0.5,\"minimumReplicas\":2,\"targetReplicas\":2,\"changes\":null,\"converged\":true} requestsWait={\"threads\":8,\"holdMs\":140,\"ceilingPerSec\":57.142857142857146}\n  \"queue\" \"generic.queue\" (\"Queue\") \"Order queue\" arrivingTypes=[\"OrderPlaced\"] capabilities=[] explanation=undefined\n  \"worker\" \"generic.service\" (\"Service\") \"Order worker\" props={\"replicas\":1,\"concurrency\":1,\"latencyMs\":100,\"jitter\":0} arrivingTypes=[\"OrderPlaced\"] capabilities=[{\"kind\":\"consumes\",\"edge\":\"process\",\"peer\":\"queue\",\"retry\":\"requeue\",\"retryBackoffMs\":0}] explanation={\"id\":\"worker\",\"role\":\"processor\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"msg/s\",\"capacity\":10,\"offered\":8,\"replicas\":1,\"baseReplicas\":1,\"omittedContributors\":0,\"activeReplicas\":1,\"assignments\":[],\"slots\":1,\"seconds\":0.1,\"utilization\":0.8,\"growth\":0,\"contributors\":[{\"edge\":\"process\",\"node\":\"queue\",\"label\":\"Order queue\",\"rate\":8}],\"target\":0.5,\"minimumReplicas\":1,\"targetReplicas\":2,\"changes\":null,\"converged\":true}\n  \"catalog\" \"generic.external-api\" (\"External API\") \"Catalog API\" props={\"jitter\":0,\"endpoints\":[{\"id\":\"product\",\"method\":\"GET\",\"path\":\"/products/{sku}\",\"behaviour\":{\"maxInFlight\":8,\"latencyMs\":50}},{\"id\":\"reserve\",\"method\":\"POST\",\"path\":\"/reservations\",\"behaviour\":{\"maxInFlight\":4,\"latencyMs\":100}}]} arrivingTypes=[\"OrderPlaced\"] capabilities=[] explanation={\"managed\":\"api\",\"id\":\"catalog\",\"role\":\"sink\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"req/s\",\"capacity\":40,\"offered\":8,\"replicas\":1,\"baseReplicas\":1,\"omittedContributors\":0,\"activeReplicas\":1,\"assignments\":[],\"slots\":null,\"seconds\":0.25,\"utilization\":0.2,\"growth\":0,\"contributors\":[{\"edge\":\"reserve-stock\",\"node\":\"checkout\",\"label\":\"Checkout\",\"rate\":8}],\"target\":0.5,\"changes\":null,\"converged\":true}\n  \"failed\" \"generic.database\" (\"Database\") \"Failed orders\" arrivingTypes=[\"OrderPlaced\"] capabilities=[] explanation=undefined\nconnections:\n  \"place\" \"shoppers\" -> \"checkout\" async carriedTypes=[\"OrderPlaced\"]\n  \"reserve-stock\" \"checkout\" -> \"catalog\" sync \"Stock request\" carriedTypes=[\"OrderPlaced\"]\n  \"enqueue\" \"checkout\" -> \"queue\" async carriedTypes=[\"OrderPlaced\"]\n  \"process\" \"queue\" -> \"worker\" async carriedTypes=[\"OrderPlaced\"]\n  \"dead-letters\" \"queue\" -> \"failed\" async \"Dead letters\" carriedTypes=[\"OrderPlaced\"]\nsimulation \"one-worker\" \"Sale with one worker\": {\"kind\":\"spike\",\"baseRate\":8,\"peakRate\":24,\"atMs\":3000,\"peakMs\":15500,\"durationMs\":19000} from \"shoppers\"; timeline=[{\"atMs\":3000,\"action\":{\"do\":\"note\",\"text\":\"The sale brings 24 orders a second. Watch the queue grow as one worker falls behind.\",\"focus\":[\"queue\",\"worker\"]}},{\"atMs\":13000,\"action\":{\"do\":\"note\",\"text\":\"The worker can finish ten orders a second. Try the same sale with three workers, then compare both runs in Checks.\",\"focus\":[\"queue\",\"worker\"]}}]; expectations=[{\"id\":\"speed\",\"label\":\"95% of completed orders finish within one second\",\"metric\":{\"node\":\"worker\",\"field\":\"p95\"},\"op\":\"<=\",\"value\":1000,\"when\":\"end\"}]\nsimulation \"three-workers\" \"Sale with three workers\": {\"kind\":\"spike\",\"baseRate\":8,\"peakRate\":24,\"atMs\":3000,\"peakMs\":15500,\"durationMs\":19000} from \"shoppers\"; timeline=[{\"atMs\":3000,\"action\":{\"do\":\"note\",\"text\":\"The same rush hits checkout. Three workers now share the queue.\",\"focus\":[\"queue\",\"worker\"]}},{\"atMs\":13000,\"action\":{\"do\":\"note\",\"text\":\"The queue stays short. Compare the two sale runs in Checks to see how many orders finished and how long they took.\",\"focus\":[\"queue\",\"worker\"]}}]; expectations=[{\"id\":\"speed\",\"label\":\"95% of completed orders finish within one second\",\"metric\":{\"node\":\"worker\",\"field\":\"p95\"},\"op\":\"<=\",\"value\":1000,\"when\":\"end\"}]\nsimulation \"steady\" \"Before the sale\": {\"kind\":\"constant\",\"ratePerSec\":8,\"durationMs\":19000} from \"shoppers\"; timeline=[{\"atMs\":1000,\"action\":{\"do\":\"note\",\"text\":\"Checkout reserves stock through the Catalog API. Eight orders arrive each second.\",\"focus\":[\"checkout\",\"catalog\"]}},{\"atMs\":8000,\"action\":{\"do\":\"note\",\"text\":\"Open Inputs & capacity and check traffic limits. How long would it take to reach the first overloaded setting at 10% monthly growth?\",\"focus\":[\"queue\",\"worker\"]}}]; expectations=[{\"id\":\"speed\",\"label\":\"95% of completed orders finish within one second\",\"metric\":{\"node\":\"worker\",\"field\":\"p95\"},\"op\":\"<=\",\"value\":1000,\"when\":\"end\"}]"
+  },
+  "json": {
+    "isError": false,
+    "output": {
+      "title": "Sale day",
+      "description": "Can the shop handle a rush from 8 to 24 orders a second? Compare the sale runs in Checks, project traffic growth in Live and choose a Catalog API endpoint on the Stock request.",
+      "direction": "LR",
+      "planning": { "revision": "p3-w1" },
+      "nodes": [
+        {
+          "id": "shoppers",
+          "stencil": "client.browser",
+          "label": "Shoppers",
+          "x": 0,
+          "y": 180,
+          "props": { "ratePerSec": 8, "messageType": "OrderPlaced" },
+          "arrivingTypes": [],
+          "capabilities": []
+        },
+        {
+          "id": "checkout",
+          "stencil": "generic.service",
+          "label": "Checkout",
+          "x": 290,
+          "y": 180,
+          "props": { "replicas": 2, "concurrency": 4, "latencyMs": 20, "jitter": 0 },
+          "arrivingTypes": ["OrderPlaced"],
+          "capabilities": [
+            { "kind": "calls", "edge": "reserve-stock", "peer": "catalog" },
+            { "kind": "publishes", "edge": "enqueue", "peer": "queue" }
+          ],
+          "explanation": {
+            "waits": { "workMs": 20, "callMs": 120, "threadHoldMs": 140, "memoryResidenceMs": 140, "slots": 8, "ceiling": 57.142857142857146 },
+            "id": "checkout",
+            "role": "processor",
+            "status": "up",
+            "reason": "throughput",
+            "evidence": "configured",
+            "unit": "msg/s",
+            "capacity": 57.142857142857146,
+            "offered": 8,
+            "replicas": 2,
+            "baseReplicas": 2,
+            "omittedContributors": 0,
+            "activeReplicas": 2,
+            "assignments": [],
+            "slots": 4,
+            "seconds": 0.14,
+            "utilization": 0.13999999999999999,
+            "growth": 0,
+            "contributors": [{ "edge": "place", "node": "shoppers", "label": "Shoppers", "rate": 8 }],
+            "target": 0.5,
+            "minimumReplicas": 2,
+            "targetReplicas": 2,
+            "changes": null,
+            "converged": true
+          },
+          "requestsWait": { "threads": 8, "holdMs": 140, "ceilingPerSec": 57.142857142857146 }
+        },
+        { "id": "queue", "stencil": "generic.queue", "label": "Order queue", "x": 640, "y": 180, "arrivingTypes": ["OrderPlaced"], "capabilities": [] },
+        {
+          "id": "worker",
+          "stencil": "generic.service",
+          "label": "Order worker",
+          "x": 950,
+          "y": 180,
+          "props": { "replicas": 1, "concurrency": 1, "latencyMs": 100, "jitter": 0 },
+          "arrivingTypes": ["OrderPlaced"],
+          "capabilities": [
+            { "kind": "consumes", "edge": "process", "peer": "queue", "retry": "requeue", "retryBackoffMs": 0 }
+          ],
+          "explanation": {
+            "id": "worker",
+            "role": "processor",
+            "status": "up",
+            "reason": "throughput",
+            "evidence": "configured",
+            "unit": "msg/s",
+            "capacity": 10,
+            "offered": 8,
+            "replicas": 1,
+            "baseReplicas": 1,
+            "omittedContributors": 0,
+            "activeReplicas": 1,
+            "assignments": [],
+            "slots": 1,
+            "seconds": 0.1,
+            "utilization": 0.8,
+            "growth": 0,
+            "contributors": [{ "edge": "process", "node": "queue", "label": "Order queue", "rate": 8 }],
+            "target": 0.5,
+            "minimumReplicas": 1,
+            "targetReplicas": 2,
+            "changes": null,
+            "converged": true
+          }
+        },
+        {
+          "id": "catalog",
+          "stencil": "generic.external-api",
+          "label": "Catalog API",
+          "x": 640,
+          "y": 0,
+          "props": {
+            "jitter": 0,
+            "endpoints": [
+              {
+                "id": "product",
+                "method": "GET",
+                "path": "/products/{sku}",
+                "behaviour": { "maxInFlight": 8, "latencyMs": 50 }
+              },
+              {
+                "id": "reserve",
+                "method": "POST",
+                "path": "/reservations",
+                "behaviour": { "maxInFlight": 4, "latencyMs": 100 }
+              }
+            ]
+          },
+          "arrivingTypes": ["OrderPlaced"],
+          "capabilities": [],
+          "explanation": {
+            "managed": "api",
+            "id": "catalog",
+            "role": "sink",
+            "status": "up",
+            "reason": "throughput",
+            "evidence": "configured",
+            "unit": "req/s",
+            "capacity": 40,
+            "offered": 8,
+            "replicas": 1,
+            "baseReplicas": 1,
+            "omittedContributors": 0,
+            "activeReplicas": 1,
+            "assignments": [],
+            "slots": null,
+            "seconds": 0.25,
+            "utilization": 0.2,
+            "growth": 0,
+            "contributors": [{ "edge": "reserve-stock", "node": "checkout", "label": "Checkout", "rate": 8 }],
+            "target": 0.5,
+            "changes": null,
+            "converged": true
+          }
+        },
+        { "id": "failed", "stencil": "generic.database", "label": "Failed orders", "x": 950, "y": 360, "arrivingTypes": ["OrderPlaced"], "capabilities": [] }
+      ],
+      "edges": [
+        {
+          "id": "place",
+          "from": "shoppers",
+          "to": "checkout",
+          "kind": "async",
+          "props": { "travelMs": 200 },
+          "carriedTypes": ["OrderPlaced"]
+        },
+        {
+          "id": "reserve-stock",
+          "from": "checkout",
+          "to": "catalog",
+          "kind": "sync",
+          "label": "Stock request",
+          "props": { "endpointId": "reserve", "networkDelayMs": 10, "caller": { "deadlineMs": 800 } },
+          "carriedTypes": ["OrderPlaced"]
+        },
+        {
+          "id": "enqueue",
+          "from": "checkout",
+          "to": "queue",
+          "kind": "async",
+          "props": { "travelMs": 200 },
+          "carriedTypes": ["OrderPlaced"]
+        },
+        {
+          "id": "process",
+          "from": "queue",
+          "to": "worker",
+          "kind": "async",
+          "props": { "travelMs": 200 },
+          "carriedTypes": ["OrderPlaced"]
+        },
+        {
+          "id": "dead-letters",
+          "from": "queue",
+          "to": "failed",
+          "kind": "async",
+          "label": "Dead letters",
+          "props": { "dlq": true },
+          "carriedTypes": ["OrderPlaced"]
+        }
+      ],
+      "messageTypesComplete": true,
+      "groups": [],
+      "annotations": [],
+      "simulations": [
+        {
+          "id": "one-worker",
+          "title": "Sale with one worker",
+          "seed": 17,
+          "scale": 1,
+          "durationMs": 20000,
+          "setup": { "props": { "worker": { "replicas": 1 } } },
+          "traffic": [
+            {
+              "id": "orders",
+              "node": "shoppers",
+              "shape": { "kind": "spike", "baseRate": 8, "peakRate": 24, "atMs": 3000, "peakMs": 15500, "durationMs": 19000 }
+            }
+          ],
+          "timeline": [
+            {
+              "atMs": 3000,
+              "action": { "do": "note", "text": "The sale brings 24 orders a second. Watch the queue grow as one worker falls behind.", "focus": ["queue", "worker"] }
+            },
+            {
+              "atMs": 13000,
+              "action": { "do": "note", "text": "The worker can finish ten orders a second. Try the same sale with three workers, then compare both runs in Checks.", "focus": ["queue", "worker"] }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "speed",
+              "label": "95% of completed orders finish within one second",
+              "metric": { "node": "worker", "field": "p95" },
+              "op": "<=",
+              "value": 1000,
+              "when": "end"
+            }
+          ]
+        },
+        {
+          "id": "three-workers",
+          "title": "Sale with three workers",
+          "seed": 17,
+          "scale": 1,
+          "durationMs": 20000,
+          "setup": { "props": { "worker": { "replicas": 3 } } },
+          "traffic": [
+            {
+              "id": "orders",
+              "node": "shoppers",
+              "shape": { "kind": "spike", "baseRate": 8, "peakRate": 24, "atMs": 3000, "peakMs": 15500, "durationMs": 19000 }
+            }
+          ],
+          "timeline": [
+            {
+              "atMs": 3000,
+              "action": { "do": "note", "text": "The same rush hits checkout. Three workers now share the queue.", "focus": ["queue", "worker"] }
+            },
+            {
+              "atMs": 13000,
+              "action": { "do": "note", "text": "The queue stays short. Compare the two sale runs in Checks to see how many orders finished and how long they took.", "focus": ["queue", "worker"] }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "speed",
+              "label": "95% of completed orders finish within one second",
+              "metric": { "node": "worker", "field": "p95" },
+              "op": "<=",
+              "value": 1000,
+              "when": "end"
+            }
+          ]
+        },
+        {
+          "id": "steady",
+          "title": "Before the sale",
+          "seed": 17,
+          "scale": 1,
+          "durationMs": 20000,
+          "traffic": [
+            {
+              "id": "orders",
+              "node": "shoppers",
+              "shape": { "kind": "constant", "ratePerSec": 8, "durationMs": 19000 }
+            }
+          ],
+          "timeline": [
+            {
+              "atMs": 1000,
+              "action": { "do": "note", "text": "Checkout reserves stock through the Catalog API. Eight orders arrive each second.", "focus": ["checkout", "catalog"] }
+            },
+            {
+              "atMs": 8000,
+              "action": { "do": "note", "text": "Open Inputs & capacity and check traffic limits. How long would it take to reach the first overloaded setting at 10% monthly growth?", "focus": ["queue", "worker"] }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "speed",
+              "label": "95% of completed orders finish within one second",
+              "metric": { "node": "worker", "field": "p95" },
+              "op": "<=",
+              "value": 1000,
+              "when": "end"
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    }
+  },
+  "focus": {
+    "isError": false,
+    "output": "Diagram \"Sale day\" · direction LR · 2 nodes, 1 connections, 0 boundaries, 3 simulations\ndescription: \"Can the shop handle a rush from 8 to 24 orders a second? Compare the sale runs in Checks, project traffic growth in Live and choose a Catalog API endpoint on the Stock request.\"\nnodes:\n  \"shoppers\" \"client.browser\" (\"Web Browser\") \"Shoppers\" props={\"ratePerSec\":8,\"messageType\":\"OrderPlaced\"} arrivingTypes=[] capabilities=[] explanation=undefined\n  \"checkout\" \"generic.service\" (\"Service\") \"Checkout\" props={\"replicas\":2,\"concurrency\":4,\"latencyMs\":20,\"jitter\":0} arrivingTypes=[\"OrderPlaced\"] capabilities=[{\"kind\":\"calls\",\"edge\":\"reserve-stock\",\"peer\":\"catalog\"},{\"kind\":\"publishes\",\"edge\":\"enqueue\",\"peer\":\"queue\"}] explanation={\"waits\":{\"workMs\":20,\"callMs\":120,\"threadHoldMs\":140,\"memoryResidenceMs\":140,\"slots\":8,\"ceiling\":57.142857142857146},\"id\":\"checkout\",\"role\":\"processor\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"msg/s\",\"capacity\":57.142857142857146,\"offered\":8,\"replicas\":2,\"baseReplicas\":2,\"omittedContributors\":0,\"activeReplicas\":2,\"assignments\":[],\"slots\":4,\"seconds\":0.14,\"utilization\":0.13999999999999999,\"growth\":0,\"contributors\":[{\"edge\":\"place\",\"node\":\"shoppers\",\"label\":\"Shoppers\",\"rate\":8}],\"target\":0.5,\"minimumReplicas\":2,\"targetReplicas\":2,\"changes\":null,\"converged\":true} requestsWait={\"threads\":8,\"holdMs\":140,\"ceilingPerSec\":57.142857142857146}\nconnections:\n  \"place\" \"shoppers\" -> \"checkout\" async carriedTypes=[\"OrderPlaced\"]\nsimulation \"one-worker\" \"Sale with one worker\": {\"kind\":\"spike\",\"baseRate\":8,\"peakRate\":24,\"atMs\":3000,\"peakMs\":15500,\"durationMs\":19000} from \"shoppers\"; timeline=[{\"atMs\":3000,\"action\":{\"do\":\"note\",\"text\":\"The sale brings 24 orders a second. Watch the queue grow as one worker falls behind.\",\"focus\":[\"queue\",\"worker\"]}},{\"atMs\":13000,\"action\":{\"do\":\"note\",\"text\":\"The worker can finish ten orders a second. Try the same sale with three workers, then compare both runs in Checks.\",\"focus\":[\"queue\",\"worker\"]}}]; expectations=[{\"id\":\"speed\",\"label\":\"95% of completed orders finish within one second\",\"metric\":{\"node\":\"worker\",\"field\":\"p95\"},\"op\":\"<=\",\"value\":1000,\"when\":\"end\"}]\nsimulation \"three-workers\" \"Sale with three workers\": {\"kind\":\"spike\",\"baseRate\":8,\"peakRate\":24,\"atMs\":3000,\"peakMs\":15500,\"durationMs\":19000} from \"shoppers\"; timeline=[{\"atMs\":3000,\"action\":{\"do\":\"note\",\"text\":\"The same rush hits checkout. Three workers now share the queue.\",\"focus\":[\"queue\",\"worker\"]}},{\"atMs\":13000,\"action\":{\"do\":\"note\",\"text\":\"The queue stays short. Compare the two sale runs in Checks to see how many orders finished and how long they took.\",\"focus\":[\"queue\",\"worker\"]}}]; expectations=[{\"id\":\"speed\",\"label\":\"95% of completed orders finish within one second\",\"metric\":{\"node\":\"worker\",\"field\":\"p95\"},\"op\":\"<=\",\"value\":1000,\"when\":\"end\"}]\nsimulation \"steady\" \"Before the sale\": {\"kind\":\"constant\",\"ratePerSec\":8,\"durationMs\":19000} from \"shoppers\"; timeline=[{\"atMs\":1000,\"action\":{\"do\":\"note\",\"text\":\"Checkout reserves stock through the Catalog API. Eight orders arrive each second.\",\"focus\":[\"checkout\",\"catalog\"]}},{\"atMs\":8000,\"action\":{\"do\":\"note\",\"text\":\"Open Inputs & capacity and check traffic limits. How long would it take to reach the first overloaded setting at 10% monthly growth?\",\"focus\":[\"queue\",\"worker\"]}}]; expectations=[{\"id\":\"speed\",\"label\":\"95% of completed orders finish within one second\",\"metric\":{\"node\":\"worker\",\"field\":\"p95\"},\"op\":\"<=\",\"value\":1000,\"when\":\"end\"}]"
+  }
+}

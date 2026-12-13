@@ -1,5 +1,28 @@
 # Example gallery metadata
 
+## Sale day
+
+Open **Browse examples → Event streaming → Sale day**. Can one worker keep up
+when the shop goes from 8 to 24 orders a second? Start with the original diagram.
+
+1. Play **Sale with one worker** in Live. At three seconds, watch the order queue
+   grow. Replay **Sale with three workers**. Only the worker count changes.
+2. Back in the editor, open **Checks → Run simulations → Compare runs**. The two
+   sale runs come first. At **Order worker**, one worker finishes 185 of the
+   400 orders in 20 seconds. Three finish all 400. Approximate p95 falls from
+   9,630 ms to 240 ms. This measures completed orders from creation through
+   processing, including queue time and excluding animation travel. The first
+   run deliberately misses the one-second target. Zero drops can still mean
+   a long wait for the orders left in the queue.
+3. In Live, choose **Before the sale** and open **Inputs & capacity → Check
+   traffic limits** at 1×. One worker can handle 10 orders a second. At 1.25×
+   it is exactly full. The first tested overload is 1.5×, or 12 orders a second.
+   Open **Project traffic growth**. With 10% monthly growth, traffic passes
+   1.5× in month five. It passes the worker's 10 orders a second in month three.
+4. In the editor, select **Stock request**. Its **Target endpoint** is
+   **POST /reservations**. Try **GET /products/{sku}** to model a lookup
+   instead of a reservation. Undo restores the original call.
+
 ## Caching examples
 
 **A cache stampede** shows an expiry herd within ten seconds. Its five same-seed runs compare TTL only,

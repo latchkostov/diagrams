@@ -125,6 +125,7 @@ describe("example gallery", () => {
         .map((e) => e.slug),
     ).toEqual([
       "black-friday-commerce",
+      "sale-day",
       "blocking-call",
       "cache-stampede",
       "retry-storm",

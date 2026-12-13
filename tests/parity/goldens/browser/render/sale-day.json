@@ -1,0 +1,16 @@
+{
+  "viewport": "translate(32px, 159.762px) scale(1.11453)",
+  "nodes": {
+    "shoppers": { "kind": "node", "box": "translate(0px, 180px) 220×72", "text": "Shoppers Web Browser" },
+    "checkout": { "kind": "node", "box": "translate(290px, 180px) 220×72", "text": "Checkout Service" },
+    "queue": { "kind": "node", "box": "translate(640px, 180px) 220×72", "text": "Order queue Queue" },
+    "worker": { "kind": "node", "box": "translate(950px, 180px) 220×72", "text": "Order worker Service" },
+    "catalog": { "kind": "node", "box": "translate(640px, 0px) 220×72", "text": "Catalog API External API" },
+    "failed": { "kind": "node", "box": "translate(950px, 360px) 220×72", "text": "Failed orders Database" }
+  },
+  "edges": { "place": "M220,216 L290,216", "reserve-stock": "M510,209 L565,209 Q575,209 575,199 L575,46 Q575,36 585,36 L640,36", "enqueue": "M510,223 L571.5,223 Q575,223 575,219.5 L575,219.5 Q575,216 578.5,216 L640,216", "process": "M860,209 L901.5,209 Q905,209 905,212.5 L905,212.5 Q905,216 908.5,216 L950,216", "dead-letters": "M860,223 L895,223 Q905,223 905,233 L905,386 Q905,396 915,396 L950,396" },
+  "labels": {
+    "reserve-stock": { "style": "transform: translate(-50%, -50%) translate(575px, 122.5px); --fe-w: 92.69999999999999px; --fe-h: 22px;", "text": "Stock request" },
+    "dead-letters": { "style": "transform: translate(-50%, -50%) translate(905px, 309.5px); --fe-w: 83.17px; --fe-h: 22px;", "text": "Dead letters" }
+  }
+}

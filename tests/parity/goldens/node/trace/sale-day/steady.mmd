@@ -1,0 +1,14 @@
+---
+title: "OrderPlaced #1 · 840 ms end to end · 1 copy"
+---
+sequenceDiagram
+  participant shoppers as Shoppers
+  participant checkout as Checkout
+  participant catalog as Catalog API
+  participant queue as Order queue
+  participant worker as Order worker
+  shoppers-)checkout: OrderPlaced (+0.00 s)
+  checkout->>catalog: OrderPlaced (+0.22 s)<br/>Stock request
+  catalog-->>checkout: reply (+0.33 s)
+  checkout-)queue: OrderPlaced (+0.34 s)
+  queue-)worker: OrderPlaced (+0.54 s)

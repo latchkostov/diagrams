@@ -49,6 +49,18 @@ test.describe("inputs & capacity", () => {
     expectNoErrors(consoleErrors);
   });
 
+  test("Sale day projects the first overloaded setting from the steady run", async ({ page, consoleErrors }) => {
+    await gotoLive(page, "./?view=canvas&example=sale-day&live=1&sim=steady&paused=1");
+    await page.getByTestId("live-capacity").click();
+    await page.getByTestId("capacity-check-traffic").click();
+    const result = page.getByTestId("capacity-traffic-result");
+    await expect(result).toContainText("First tested overload at 1.5×");
+    await expect(result).toContainText("Order worker");
+    await page.getByTestId("capacity-growth").click();
+    await expect(page.getByTestId("capacity-growth-result")).toContainText("from 1× to at least 1.5× in 5 months");
+    expectNoErrors(consoleErrors);
+  });
+
   test("monthly growth projects the tested setting without editing or rerunning the plan", async ({
     page,
     consoleErrors,
