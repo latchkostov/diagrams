@@ -15,7 +15,7 @@
           "dropped": 0,
           "destinations": [
             { "id": "partner", "label": "Partner scoring API", "processed": 280 },
-            { "id": "result", "label": "Case store", "processed": 280 }
+            { "id": "result", "label": "Case store", "processed": 280, "p95Ms": 1820 }
           ],
           "moreDestinations": 0
         }
@@ -30,7 +30,7 @@
           "dropped": 0,
           "destinations": [
             { "id": "partner", "label": "Partner scoring API", "processed": 280 },
-            { "id": "result", "label": "Case store", "processed": 280 }
+            { "id": "result", "label": "Case store", "processed": 280, "p95Ms": 1820 }
           ],
           "moreDestinations": 0
         }

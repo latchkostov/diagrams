@@ -438,6 +438,8 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     same rules as the loss counts.
     **Compare runs** follows when two or more runs finish. It compares diagram-wide drops and processing at a
     shared destination over each entire run. A request can count at several nodes or on multiple attempts.
+    Show approximate p95 for successful asynchronous deliveries only when both runs have complete
+    measurement windows, equal durations and the same sampling scale.
     Switching the pair or destination reuses the completed results.
 - **Network devices** (routers, switches, firewalls, ADCs) are drawn as device glyphs, the vendor being the stencil's
   name and colour. A device's **Size** is a preset (branch, campus, data centre) named for the model it comes from,

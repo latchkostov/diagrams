@@ -510,7 +510,8 @@ const diagramPresets: Preset[] = [
     id: "compare-runs",
     title: "Compare completed runs",
     group: "Diagrams",
-    description: "Open in editor, then use Checks → Run simulations → Compare runs to see how many jobs finish.",
+    description:
+      "Open in editor, then use Checks → Run simulations → Compare runs to see jobs completed and p95 latency at the worker.",
     diagram: () => {
       const run = experimentDefinition();
       return {

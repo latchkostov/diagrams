@@ -18,7 +18,7 @@
           "scale": 1,
           "dropped": 0,
           "destinations": [
-            { "id": "thumbnails", "label": "Thumbnails", "processed": 192 },
+            { "id": "thumbnails", "label": "Thumbnails", "processed": 192, "p95Ms": 3122.3358070222903 },
             { "id": "render-workers", "label": "Poster workers", "processed": 0 }
           ],
           "moreDestinations": 0
@@ -34,7 +34,7 @@
           "dropped": 0,
           "destinations": [
             { "id": "thumbnails", "label": "Thumbnails", "processed": 0 },
-            { "id": "render-workers", "label": "Poster workers", "processed": 80 }
+            { "id": "render-workers", "label": "Poster workers", "processed": 80, "p95Ms": 4386.657000688214 }
           ],
           "moreDestinations": 0
         }

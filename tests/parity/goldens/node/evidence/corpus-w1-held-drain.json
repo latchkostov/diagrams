@@ -12,7 +12,7 @@
           "dropped": 2,
           "destinations": [
             { "id": "partner", "label": "Partner scoring API", "processed": 12 },
-            { "id": "result", "label": "Case store", "processed": 10 }
+            { "id": "result", "label": "Case store", "processed": 10, "p95Ms": 1220 }
           ],
           "moreDestinations": 0
         }

@@ -19,7 +19,7 @@
           "playedMs": 9400,
           "scale": 100,
           "dropped": 0,
-          "destinations": [{ "id": "receipts", "label": "Receipts", "processed": 20265 }],
+          "destinations": [{ "id": "receipts", "label": "Receipts", "processed": 20265, "p95Ms": 3916.6580363287617 }],
           "moreDestinations": 0
         }
       ],
@@ -31,7 +31,7 @@
           "playedMs": 9400,
           "scale": 100,
           "dropped": 0,
-          "destinations": [{ "id": "receipts", "label": "Receipts", "processed": 18100 }],
+          "destinations": [{ "id": "receipts", "label": "Receipts", "processed": 18100, "p95Ms": 300 }],
           "moreDestinations": 0
         }
       ],

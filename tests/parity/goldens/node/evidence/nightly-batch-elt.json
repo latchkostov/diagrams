@@ -19,7 +19,7 @@
           "dropped": 0,
           "destinations": [
             { "id": "raw", "label": "Raw tables", "processed": 300 },
-            { "id": "slack", "label": "#data-alerts", "processed": 5 }
+            { "id": "slack", "label": "#data-alerts", "processed": 5, "p95Ms": 5270 }
           ],
           "moreDestinations": 0
         }
@@ -34,7 +34,7 @@
           "dropped": 0,
           "destinations": [
             { "id": "raw", "label": "Raw tables", "processed": 300 },
-            { "id": "slack", "label": "#data-alerts", "processed": 5 }
+            { "id": "slack", "label": "#data-alerts", "processed": 5, "p95Ms": 5270 }
           ],
           "moreDestinations": 0
         }

@@ -20,7 +20,7 @@
           "destinations": [
             { "id": "menu-cache", "label": "Menu cache", "processed": 7440 },
             { "id": "orders-db", "label": "Orders", "processed": 1860 },
-            { "id": "tracking", "label": "Live tracking", "processed": 34500 },
+            { "id": "tracking", "label": "Live tracking", "processed": 34500, "p95Ms": 40 },
             { "id": "earnings-db", "label": "Earnings ledger", "processed": 1860 },
             { "id": "bigquery", "label": "Delivery history", "processed": 1860 },
             { "id": "registry", "label": "Model registry", "processed": 0 },
@@ -41,7 +41,7 @@
           "destinations": [
             { "id": "menu-cache", "label": "Menu cache", "processed": 0 },
             { "id": "orders-db", "label": "Orders", "processed": 0 },
-            { "id": "tracking", "label": "Live tracking", "processed": 79200 },
+            { "id": "tracking", "label": "Live tracking", "processed": 79200, "p95Ms": 40 },
             { "id": "earnings-db", "label": "Earnings ledger", "processed": 0 },
             { "id": "bigquery", "label": "Delivery history", "processed": 0 },
             { "id": "registry", "label": "Model registry", "processed": 0 },

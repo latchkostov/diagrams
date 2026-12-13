@@ -18,9 +18,9 @@
           "scale": 1,
           "dropped": 0,
           "destinations": [
-            { "id": "log-readers", "label": "Kafka readers", "processed": 36 },
-            { "id": "receipts", "label": "Receipt subscription", "processed": 36 },
-            { "id": "audit", "label": "Audit subscription", "processed": 36 }
+            { "id": "log-readers", "label": "Kafka readers", "processed": 36, "p95Ms": 6500 },
+            { "id": "receipts", "label": "Receipt subscription", "processed": 36, "p95Ms": 1000 },
+            { "id": "audit", "label": "Audit subscription", "processed": 36, "p95Ms": 1000 }
           ],
           "moreDestinations": 0
         }
@@ -34,9 +34,9 @@
           "scale": 1,
           "dropped": 0,
           "destinations": [
-            { "id": "log-readers", "label": "Kafka readers", "processed": 36 },
-            { "id": "receipts", "label": "Receipt subscription", "processed": 36 },
-            { "id": "audit", "label": "Audit subscription", "processed": 36 }
+            { "id": "log-readers", "label": "Kafka readers", "processed": 36, "p95Ms": 1000 },
+            { "id": "receipts", "label": "Receipt subscription", "processed": 36, "p95Ms": 1000 },
+            { "id": "audit", "label": "Audit subscription", "processed": 36, "p95Ms": 1000 }
           ],
           "moreDestinations": 0
         }

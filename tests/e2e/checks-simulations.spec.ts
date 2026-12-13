@@ -136,6 +136,74 @@ const inPlace = (): Diagram => ({
   ],
 });
 
+test("Compare runs shows p95 only for matching complete destination windows", async ({ page, consoleErrors }) => {
+  await gotoCanvas(page, "new");
+  const base: Simulation = {
+    id: "steady",
+    title: "Steady",
+    seed: 7,
+    durationMs: 3000,
+    scale: 4,
+    traffic: [{ id: "burst", node: "web", shape: { kind: "burst", count: 4, atMs: 1000 } }],
+  };
+  await importDiagram(page, {
+    title: "Latency comparison",
+    nodes: [
+      { id: "web", stencil: "client.browser", label: "Web", x: 0, y: 0 },
+      { id: "db", stencil: "postgres", label: "Ledger", x: 300, y: 0, props: { latencyMs: 100, jitter: 0 } },
+      { id: "copy", stencil: "postgres", label: "Ledger", x: 300, y: 300, props: { latencyMs: 0, jitter: 0 } },
+    ],
+    edges: [
+      { id: "send", from: "web", to: "db", kind: "async" },
+      { id: "mirror", from: "web", to: "copy", kind: "async" },
+    ],
+    simulations: [
+      base,
+      { ...base, id: "slow", title: "Slow", setup: { props: { db: { latencyMs: 200 } } } },
+      {
+        ...base,
+        id: "reset",
+        title: "Window reset",
+        timeline: [{ atMs: 500, action: { do: "fault", fault: { kind: "slow", node: "db", factor: 2 } } }],
+      },
+      { ...base, id: "long", title: "Longer", durationMs: 4000 },
+      { ...base, id: "sample", title: "More dots", scale: 2 },
+      { ...base, id: "idle", title: "Idle", traffic: [] },
+    ],
+  });
+  await openChecks(page);
+  await page.getByTestId("checks-run-simulations").click();
+  const control = (name: string) => page.getByTestId("checks-compare-" + name);
+  await control("toggle").click();
+  const row = control("p95");
+  const values = () =>
+    row.evaluate((el: HTMLTableRowElement) =>
+      Array.from(el.cells)
+        .slice(1)
+        .map((c) => c.textContent),
+    );
+  await expect(row).toBeVisible();
+  expect(await values()).toEqual(["100", "200"]);
+  await expect(control("latency-note")).toContainText("finished processing");
+  await control("destination").selectOption("copy");
+  expect(await values()).toEqual(["0", "0"]);
+  await control("destination").selectOption("db");
+  for (const id of ["reset", "long", "sample", "idle"]) {
+    await control("B").selectOption(id);
+    await expect(row).toHaveCount(0);
+    await expect(control("latency-note")).toContainText("Durations and messages per dot must match");
+    await expect(control("throughput")).toBeVisible();
+  }
+  await control("B").selectOption("slow");
+  await control("B").selectOption("steady");
+  await page.setViewportSize({ width: 375, height: 667 });
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toBeInViewport();
+  expect(await values()).toEqual(["200", "100"]);
+  expect(await runStats(page)).toMatchObject({ started: 1 });
+  expectNoErrors(consoleErrors);
+});
+
 test("Compare runs keeps duplicate titles distinct and compares full intervals without replay", async ({
   page,
   consoleErrors,

@@ -487,10 +487,104 @@ describe("simulation evidence", () => {
     ];
     const outcome = collectEvidence(d).outcomeSummaries?.get(sim.id);
     expect(outcome?.destinations).toEqual([
-      { id: "worker", label: "Ledger worker", processed: 20 },
+      { id: "worker", label: "Ledger worker", processed: 20, p95Ms: expect.any(Number) },
       { id: "stopped", label: "stopped", processed: 0 },
     ]);
     expect(outcome).not.toHaveProperty("unread");
+  });
+
+  describe("destination latency", () => {
+    const delivery = (): DiagramFile => ({
+      format: "diagrams/v1",
+      title: "Delivery",
+      nodes: [
+        { id: "web", stencil: "client.browser", label: "Web", x: 0, y: 0 },
+        { id: "db", stencil: "postgres", label: "Ledger", x: 300, y: 0, props: { latencyMs: 100, jitter: 0 } },
+      ],
+      edges: [{ id: "send", from: "web", to: "db", kind: "async" }],
+      simulations: [
+        {
+          id: "s",
+          title: "Delivery",
+          seed: 7,
+          scale: 4,
+          durationMs: 3000,
+          traffic: [{ id: "t", node: "web", shape: { kind: "burst", count: 4, atMs: 1000 } }],
+        },
+      ],
+    });
+    const ledger = { id: "db", label: "Ledger", processed: 4 };
+
+    it("scales one dot once and keeps full-run p95 in ms, including a measured zero", () => {
+      const d = delivery();
+      const normal = d.simulations![0];
+      const slow = (atMs: number): Simulation => ({
+        ...normal,
+        id: "slow-" + atMs,
+        timeline: [{ atMs, action: { do: "fault", fault: { kind: "slow", node: "db", factor: 2 } } }],
+      });
+      d.simulations = [
+        normal,
+        slow(0),
+        slow(500), // Before the first completion: sample count still matches, but the window is shorter.
+        { ...normal, id: "instant", setup: { props: { db: { latencyMs: 0 } } } },
+        { ...normal, id: "idle", traffic: [] },
+      ];
+      const outcomes = collectEvidence(d).outcomeSummaries!;
+      expect(outcomes.get(normal.id)?.destinations).toEqual([{ ...ledger, p95Ms: 100 }]);
+      expect(outcomes.get("slow-0")?.destinations).toEqual([{ ...ledger, p95Ms: 200 }]);
+      expect(outcomes.get("slow-500")?.destinations).toStrictEqual([ledger]);
+      expect(outcomes.get("instant")?.destinations).toEqual([{ ...ledger, p95Ms: 0 }]);
+      expect(outcomes.get("idle")?.destinations).toStrictEqual([{ ...ledger, processed: 0 }]);
+    });
+
+    it("includes queueing before a single worker finishes the batch", () => {
+      const d = queued(
+        {},
+        { setup: { props: { worker: { concurrency: 1, latencyMs: 100, jitter: 0 } } }, durationMs: 6000 },
+      );
+      const outcome = collectEvidence(d).outcomeSummaries!.get("s")!;
+      expect(outcome.destinations[0].processed).toBe(20);
+      expect(outcome.destinations[0].p95Ms).toBeGreaterThan(800);
+    });
+
+    it("omits partial path samples when an upstream request joins the async flow", () => {
+      const d = delivery();
+      d.nodes.push({ id: "api", stencil: "service.node", label: "API", x: 150, y: 0 });
+      d.edges = [
+        { id: "publish", from: "web", to: "api", kind: "async" },
+        { id: "request", from: "web", to: "api", kind: "sync" },
+        { id: "store", from: "api", to: "db", kind: "async" },
+      ];
+      expect(collectEvidence(d).outcomeSummaries?.get("s")?.destinations).toStrictEqual([{ ...ledger, processed: 8 }]);
+      d.edges.shift(); // Every delivery now starts with a synchronous hop.
+      expect(collectEvidence(d).outcomeSummaries?.get("s")?.destinations).toStrictEqual([ledger]);
+    });
+
+    it("keeps processed counts without substituting synchronous response times", () => {
+      const d = delivery();
+      d.edges[0].kind = "sync";
+      expect(collectEvidence(d).outcomeSummaries?.get("s")?.destinations).toStrictEqual([ledger]);
+      d.planning = { revision: "p3-w3" };
+      expect(collectEvidence(d).outcomeSummaries?.get("s")?.destinations).toStrictEqual([ledger]);
+    });
+
+    it("keeps path latency for a store until caching is active", () => {
+      const d = delivery();
+      d.planning = { revision: "p3-w3" };
+      d.nodes[1].stencil = "redis.cache";
+      expect(collectEvidence(d).outcomeSummaries?.get("s")?.destinations).toStrictEqual([{ ...ledger, p95Ms: 100 }]);
+      // A cache table alone has no effect without an origin or a cache-aside lookup.
+      d.nodes[1].props = { ...d.nodes[1].props, cache: { rules: [], default: { ttlMs: 1000 } } };
+      expect(collectEvidence(d).outcomeSummaries?.get("s")?.destinations).toStrictEqual([{ ...ledger, p95Ms: 100 }]);
+      d.nodes.push({ id: "origin", stencil: "postgres", label: "Origin", x: 600, y: 0 });
+      d.edges.push({ id: "read", from: "db", to: "origin", kind: "sync" });
+      expect(
+        collectEvidence(d)
+          .outcomeSummaries?.get("s")
+          ?.destinations.map((d) => d.id),
+      ).not.toContain("db");
+    });
   });
 
   it("sums node drops when a failed call also causes a drop at each caller", () => {

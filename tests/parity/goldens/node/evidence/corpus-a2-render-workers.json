@@ -13,7 +13,7 @@
           "playedMs": 10000,
           "scale": 1,
           "dropped": 0,
-          "destinations": [{ "id": "worker", "label": "Poster workers", "processed": 80 }],
+          "destinations": [{ "id": "worker", "label": "Poster workers", "processed": 80, "p95Ms": 4386.657000688214 }],
           "moreDestinations": 0
         }
       ],
@@ -25,7 +25,7 @@
           "playedMs": 18000,
           "scale": 1,
           "dropped": 0,
-          "destinations": [{ "id": "worker", "label": "Poster workers", "processed": 60 }],
+          "destinations": [{ "id": "worker", "label": "Poster workers", "processed": 60, "p95Ms": 3480 }],
           "moreDestinations": 0
         }
       ]
