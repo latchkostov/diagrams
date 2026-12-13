@@ -31,9 +31,20 @@ export const RunComparison = memo(function RunComparison({ runs }: { runs: Reado
   const options = choices(available);
   const shared = a.destinations.flatMap((left) => {
     const right = b.destinations.find((d) => d.id === left.id);
-    return right ? [{ id: left.id, title: left.label, left: left.processed, right: right.processed }] : [];
+    return right ? [{ id: left.id, title: left.label, left, right }] : [];
   });
   const target = shared.find((d) => d.id === destination) ?? shared[0];
+
+  // Compare matching whole-run windows only. A measured zero is still a sample.
+  const latency =
+    target &&
+    a.playedMs > 0 &&
+    a.playedMs === b.playedMs &&
+    a.scale === b.scale &&
+    target.left.p95Ms !== undefined &&
+    target.right.p95Ms !== undefined
+      ? [target.left.p95Ms, target.right.p95Ms]
+      : undefined;
 
   function picker(side: "A" | "B", run: OutcomeSummary) {
     return (
@@ -98,8 +109,22 @@ export const RunComparison = memo(function RunComparison({ runs }: { runs: Reado
           {a.unread !== undefined &&
             b.unread !== undefined &&
             row("unread", "Unread at end", number.format(a.unread), number.format(b.unread))}
-          {target && row("processed", "Processed", number.format(target.left), number.format(target.right))}
-          {target && row("throughput", "Processed / s", rate(target.left, a.playedMs), rate(target.right, b.playedMs))}
+          {target &&
+            row("processed", "Processed", number.format(target.left.processed), number.format(target.right.processed))}
+          {target &&
+            row(
+              "throughput",
+              "Processed / s",
+              rate(target.left.processed, a.playedMs),
+              rate(target.right.processed, b.playedMs),
+            )}
+          {latency &&
+            row(
+              "p95",
+              "Approx. p95 latency (ms)",
+              number.format(Math.round(latency[0])),
+              number.format(Math.round(latency[1])),
+            )}
         </tbody>
       </table>
       {a.scale !== b.scale && <div className="checks-failed">Sampling differs and can change the results.</div>}
@@ -107,6 +132,18 @@ export const RunComparison = memo(function RunComparison({ runs }: { runs: Reado
         Rates include idle time. A failed request can count at several nodes and on each retry. Drops include planned
         losses and exclude admission rejections.
       </div>
+      {latency && (
+        <div data-testid="checks-compare-latency-note">
+          About 95% of successful deliveries finished processing here within this time of being sent. Timing includes
+          waits and retries but excludes animation travel and unfinished work.
+        </div>
+      )}
+      {!latency && target && (
+        <div data-testid="checks-compare-latency-note">
+          To compare p95, use an asynchronous path to a non-cache destination with samples covering both runs. Durations
+          and messages per dot must match.
+        </div>
+      )}
       {a.unread !== undefined && <div>Unread counts cover brokers with no reader.</div>}
       {target ? (
         <div>Processed counts work at the selected destination. Retries and redeliveries can count again.</div>

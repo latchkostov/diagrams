@@ -10,7 +10,7 @@
           "playedMs": 48000,
           "scale": 1,
           "dropped": 0,
-          "destinations": [{ "id": "worker", "label": "Thumbnail workers", "processed": 480 }],
+          "destinations": [{ "id": "worker", "label": "Thumbnail workers", "processed": 480, "p95Ms": 10560 }],
           "moreDestinations": 0
         }
       ]

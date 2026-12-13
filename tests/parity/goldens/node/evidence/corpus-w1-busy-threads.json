@@ -21,7 +21,7 @@
           "dropped": 0,
           "destinations": [
             { "id": "partner", "label": "Partner scoring API", "processed": 11993 },
-            { "id": "store", "label": "Case store", "processed": 11937 }
+            { "id": "store", "label": "Case store", "processed": 11937, "p95Ms": 19141.147605685754 }
           ],
           "moreDestinations": 0
         }
@@ -36,7 +36,7 @@
           "dropped": 0,
           "destinations": [
             { "id": "partner", "label": "Partner scoring API", "processed": 16000 },
-            { "id": "store", "label": "Case store", "processed": 16000 }
+            { "id": "store", "label": "Case store", "processed": 16000, "p95Ms": 3122.3358070222903 }
           ],
           "moreDestinations": 0
         }
@@ -51,7 +51,7 @@
           "dropped": 0,
           "destinations": [
             { "id": "partner", "label": "Partner scoring API", "processed": 16000 },
-            { "id": "store", "label": "Case store", "processed": 16000 }
+            { "id": "store", "label": "Case store", "processed": 16000, "p95Ms": 320 }
           ],
           "moreDestinations": 0
         }

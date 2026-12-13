@@ -20,7 +20,7 @@
           "scale": 1,
           "dropped": 0,
           "destinations": [
-            { "id": "glacier", "label": "Masters archive", "processed": 50 },
+            { "id": "glacier", "label": "Masters archive", "processed": 50, "p95Ms": 320 },
             { "id": "probe", "label": "Probe", "processed": 50 },
             { "id": "captions", "label": "Captions", "processed": 50 },
             { "id": "thumbs", "label": "Thumbnails", "processed": 50 },

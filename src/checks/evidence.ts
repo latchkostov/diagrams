@@ -53,7 +53,13 @@ export interface OutcomeSummary {
   /** Backlog at brokers watched by no-reader. Absent when none are watched. */
   unread?: number;
   /** In file order. A missing destination has no comparable measurement, even when another run lists it. */
-  destinations: { id: string; label: string; processed: number }[];
+  destinations: {
+    id: string;
+    label: string;
+    processed: number;
+    /** Full-run async path p95 in unscaled ms. Absent without comparable samples. */
+    p95Ms?: number;
+  }[];
   moreDestinations: number;
 }
 
@@ -194,15 +200,15 @@ type Clock = { now: () => number; deadline: number; sliceTicks: number };
 const MAX_FAILED_LABELS = 3;
 const MAX_DESTINATIONS = 8;
 
-/** Count work at one terminal with a single input. Retries and redeliveries can repeat the work. */
-function isDestination(ctx: CheckContext, id: string, injected: ReadonlySet<string>): boolean {
+/** Find a terminal's single input. Retries and redeliveries can repeat the work. */
+function destinationInput(ctx: CheckContext, id: string, injected: ReadonlySet<string>) {
   const role = ctx.role(id);
-  if (role !== "processor" && role !== "store" && role !== "sink") return false;
-  if (injected.has(id) || ctx.routes(id).length) return false;
+  if (role !== "processor" && role !== "store" && role !== "sink") return;
+  if (injected.has(id) || ctx.routes(id).length) return;
   const incoming = ctx.incoming(id);
-  if (incoming.length !== 1) return false;
+  if (incoming.length !== 1) return;
   const [edge] = incoming;
-  return !edge.deny && !edge.dlq;
+  if (!edge.deny && !edge.dlq) return edge;
 }
 
 function summarizeExpectations(
@@ -288,9 +294,24 @@ function* play(
     if ((run.engine.measure({ node: n.id, field: "failed" }) ?? 0) > 0) failed.add(n.id);
     if (!outcome) continue;
     outcome.dropped += count;
-    if (!isDestination(ctx, n.id, injected)) continue;
+    const input = destinationInput(ctx, n.id, injected);
+    if (!input) continue;
     if (outcome.destinations.length < MAX_DESTINATIONS) {
-      outcome.destinations.push({ id: n.id, label: ctx.name(n.id), processed: real(snapshot.nodes[n.id].processed) });
+      const { processed, latency, cache } = snapshot.nodes[n.id];
+      // Compare native dots before scaling. A fault can reset the window even before the first completion.
+      const comparable =
+        !input.sync &&
+        !cache &&
+        latency &&
+        latency.samples > 0 &&
+        latency.samples === processed &&
+        !latency.sinceFault?.atMs;
+      outcome.destinations.push({
+        id: n.id,
+        label: ctx.name(n.id),
+        processed: real(processed),
+        ...(comparable ? { p95Ms: latency.p95 } : {}),
+      });
     } else outcome.moreDestinations++;
   }
   const unread = new Map<string, number>();

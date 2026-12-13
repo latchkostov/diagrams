@@ -17,7 +17,7 @@
           "playedMs": 24000,
           "scale": 1,
           "dropped": 0,
-          "destinations": [{ "id": "images", "label": "Thumbnails", "processed": 192 }],
+          "destinations": [{ "id": "images", "label": "Thumbnails", "processed": 192, "p95Ms": 3122.3358070222903 }],
           "moreDestinations": 0
         }
       ],
@@ -29,7 +29,7 @@
           "playedMs": 48000,
           "scale": 1,
           "dropped": 0,
-          "destinations": [{ "id": "images", "label": "Thumbnails", "processed": 192 }],
+          "destinations": [{ "id": "images", "label": "Thumbnails", "processed": 192, "p95Ms": 3122.3358070222903 }],
           "moreDestinations": 0
         }
       ]
