@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import type { DiagramFile } from "../../src/model/types";
-import { routingFixture, ROUTING_TABLE } from "../../src/lab/routingFixture";
+import { routingFixture, routingSummaryFixture, ROUTING_TABLE } from "../../src/lab/routingFixture";
+import { OPEN_API_LIMITS } from "../../src/planning/openApiLimits";
 import {
   test,
   expect,
@@ -14,6 +15,7 @@ import {
   expectNoErrors,
   STORAGE_KEYS,
   savedDiagram,
+  savedCurrentDiagram,
 } from "./fixtures";
 
 // Request routing R1 in the browser: adding a table and a mix from the inspector, keyboard reordering, weights and
@@ -158,6 +160,217 @@ test("adds a route table that keeps today's connections, edits a rule, reorders 
   await expect(page.getByTestId("routes-rule-rule-1")).toBeFocused();
   await expect(page.getByTestId("toast-rule-undo")).toBeVisible();
   expectNoErrors(consoleErrors);
+});
+
+test("OpenAPI JSON previews locally and appends two gateway rules in one undoable edit", async ({
+  page,
+  consoleErrors,
+}) => {
+  const original = { ...ROUTING_TABLE, default: { targets: [{ edgeId: "kong-orders", weight: 1 }] } };
+  const diagram = routingFixture({ table: original });
+  const server = "https://parcels.invalid";
+  const requests: string[] = [];
+  await page.route(
+    (url) => url.origin === server,
+    async (route) => {
+      requests.push(route.request().url());
+      await route.abort();
+    },
+  );
+  const responses = { "200": { description: "OK" } };
+  const schema = {
+    openapi: "3.0.3",
+    info: { title: "Parcels", version: "1.0.0" },
+    servers: [{ url: server }],
+    paths: {
+      "/parcels/{id}": {
+        get: {
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses,
+        },
+      },
+      "/parcels/latest": { get: { operationId: "latestParcel", responses } },
+    },
+  };
+  const preview = async () => {
+    await page.getByTestId("routes-import").click();
+    await page.getByTestId("routes-import-file").setInputFiles({
+      name: "parcels.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(schema)),
+    });
+  };
+  const routing = async () => {
+    const saved = await savedCurrentDiagram(page);
+    return {
+      table: props(saved, "kong").routeTable,
+      routes: saved.planning?.requestRoutes,
+      mix: props(saved, "app").trafficMix,
+    };
+  };
+
+  await seed(page, diagram);
+  await gotoCanvas(page, slug);
+  await waitForStableViewport(page);
+  await page.getByTestId("node-kong").click();
+  await waitForSelectionSettled(page);
+  const before = await routing();
+  await preview();
+  const literal = page.getByTestId("routes-import-operation-0");
+  const template = page.getByTestId("routes-import-operation-1");
+  const apply = page.getByTestId("routes-import-apply");
+  await expect(literal).toHaveAccessibleName(/\/parcels\/latest/);
+  await expect(template).toHaveAccessibleName(/\/parcels\/\{id\}/);
+  await expect(literal).not.toBeChecked();
+  await expect(template).not.toBeChecked();
+  await page.getByTestId("routes-import-select").click();
+  await expect(template).toBeChecked();
+  await expect(literal).toBeChecked();
+  await page.getByTestId("routes-import-select").click();
+  await expect(literal).not.toBeChecked();
+  await template.check();
+  await literal.check();
+  await expect(apply).toBeDisabled();
+  await page.getByTestId("routes-import-target").selectOption("kong-canary");
+  await expect(apply).toBeEnabled();
+  expect(await routing()).toEqual(before);
+  await apply.click();
+  await expect(apply).toBeHidden();
+  await expect(page.getByTestId("routes-import")).toBeFocused();
+
+  const targets = [{ edgeId: "kong-canary", weight: 1 }];
+  const after = await routing();
+  expect(after).toEqual({
+    ...before,
+    table: {
+      ...original,
+      rules: [
+        ...original.rules,
+        expect.objectContaining({
+          label: "latestParcel",
+          match: { methods: ["GET"], path: { kind: "exact", value: "/parcels/latest" } },
+          targets,
+        }),
+        expect.objectContaining({
+          match: { methods: ["GET"], path: { kind: "template", value: "/parcels/{id}" } },
+          targets,
+        }),
+      ],
+    },
+  });
+  await page.getByTestId("undo-button").click();
+  expect(await routing()).toEqual(before);
+  await page.getByTestId("redo-button").click();
+  expect(await routing()).toEqual(after);
+
+  await preview();
+  const issues = page.getByTestId("routes-import-issues");
+  await expect(issues).toContainText("duplicate rule GET /parcels/latest");
+  await expect(issues).toContainText("duplicate rule GET /parcels/{id}");
+  await expect(page.getByTestId(/^routes-import-operation-/)).toHaveCount(0);
+  await expect(apply).toBeDisabled();
+  await page.getByTestId("routes-import-cancel").click();
+  await expect(apply).toBeHidden();
+  await expect(page.getByTestId("routes-import")).toBeFocused();
+  await page.getByTestId("routes-rule-rule-3").click();
+  const label = page.getByTestId("routes-rule-rule-3-label");
+  await expect(label).toHaveValue("latestParcel");
+  await label.fill("Latest parcel");
+  await expect(label).toHaveValue("Latest parcel");
+  await page.getByTestId("undo-button").click();
+  expect(await routing()).toEqual(after);
+  expect(requests).toEqual([]);
+  expectNoErrors(consoleErrors);
+});
+
+test("OpenAPI retries invalid and oversized files, skips a remote Path Item and cancels with Escape", async ({
+  page,
+  consoleErrors,
+}) => {
+  await seed(page, routingFixture());
+  await gotoCanvas(page, slug);
+  await waitForStableViewport(page);
+  await page.getByTestId("node-kong").click();
+  await waitForSelectionSettled(page);
+  const currentTable = async () => props(await savedCurrentDiagram(page), "kong").routeTable;
+  const before = await currentTable();
+  await page.getByTestId("routes-import").click();
+  const dialog = page.getByTestId("routes-import-dialog");
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  // A same-origin reference would reach the request handler even under the app's CSP.
+  const ref = new URL("/remote-path-item.json", page.url()).href;
+  const requests: string[] = [];
+  await page.route(ref, async (route) => {
+    requests.push(route.request().url());
+    await route.abort();
+  });
+  const json = JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Parcels", version: "1.0.0" },
+    paths: {
+      "/remote": { $ref: ref },
+      "/parcels": { get: { responses: { "200": { description: "OK" } } } },
+    },
+  });
+  const upload = (text: string) =>
+    page.getByTestId("routes-import-file").setInputFiles({
+      name: "parcels.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(text),
+    });
+  const issues = page.getByTestId("routes-import-issues");
+  await upload("{");
+  await expect(issues).toContainText("not valid JSON");
+  await upload(json.padEnd(OPEN_API_LIMITS.bytes + 1));
+  await expect(issues).toContainText("no larger than 5 MiB");
+  await upload(json);
+  await expect(issues).toContainText("Skipped a reference /remote");
+  const operation = page.getByTestId(/^routes-import-operation-/);
+  await expect(operation).toHaveCount(1);
+  await expect(operation).toHaveAccessibleName(/\/parcels/);
+  await operation.check();
+  await page.getByTestId("routes-import-target").selectOption("kong-orders");
+  await expect(page.getByTestId("routes-import-apply")).toBeEnabled();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(await currentTable()).toEqual(before);
+  expect(requests).toEqual([]);
+  expectNoErrors(consoleErrors);
+});
+
+test("OpenAPI fills the last rule slot without losing keyboard focus", async ({ page }) => {
+  await seed(page, routingSummaryFixture(255));
+  await gotoCanvas(page, slug);
+  await waitForStableViewport(page);
+  await page.getByTestId("node-kong").click();
+  await waitForSelectionSettled(page);
+  const opener = page.getByTestId("routes-import");
+  await opener.click();
+  await page.getByTestId("routes-import-file").setInputFiles({
+    name: "orders.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        openapi: "3.1.0",
+        paths: { "/{tenant}/{id}": { get: {} }, "/orders/{id}": { get: {} } },
+      }),
+    ),
+  });
+  const bulk = page.getByTestId("routes-import-select");
+  await expect(bulk).toHaveText("Select first 1");
+  await bulk.click();
+  await expect(page.getByTestId("routes-import-operation-1")).toBeDisabled();
+  await page.getByTestId("routes-import-target").selectOption("kong-orders");
+  await page.getByTestId("routes-import-apply").click();
+  await expect(opener).toBeFocused();
+  await expect(opener).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByTestId("routes-rule-rule-256-match")).toContainText("/orders/{id}");
+  await page.getByTestId("undo-button").click();
+  await expect(opener).toBeEnabled();
+  await expect(page.getByTestId("routes-rule-rule-256")).toHaveCount(0);
 });
 
 test("rule deletion: the toast's Undo restores the rule, and the toast leaves once history moves", async ({ page }) => {

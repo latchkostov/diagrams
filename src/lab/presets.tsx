@@ -725,6 +725,15 @@ const playgroundPresets: Preset[] = [
   },
   {
     kind: "diagram",
+    id: "openapi-gateway",
+    title: "Import gateway rules",
+    group: "Playground",
+    description:
+      "Open in editor and select Gateway. Use Import OpenAPI JSON to send POST /orders to Orders. The app already sends this traffic.",
+    diagram: () => ({ ...routingFixture({ table: { rules: [] } }), title: "Import gateway rules" }),
+  },
+  {
+    kind: "diagram",
     id: "routing-r1",
     title: "Request routing: mix, table and 404",
     group: "Playground",

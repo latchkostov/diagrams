@@ -1,3 +1,5 @@
+import { lazyComponent } from "../lib/lazyLoad";
+import { loadingDialog } from "../interop/ui/loadingDialog";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { revisionAtLeast } from "../model/revisions";
 import {
@@ -15,6 +17,7 @@ import type { EditorApi } from "../editor/types";
 import { createTargetSummaries } from "./targetSummaries";
 import type { DiagramFile, PlanningModel } from "../model/types";
 import {
+  ROUTING_LIMITS,
   checkAddress,
   checkRouteMatch,
   routingEnabled,
@@ -34,6 +37,7 @@ import {
   addMixRow,
   addRoute,
   addRule,
+  appendRules,
   firstTable,
   METHODS,
   moveRule,
@@ -736,6 +740,11 @@ function TargetSummary({
   );
 }
 
+const OpenApiDialog = lazyComponent(
+  () => import("./OpenApiDialog").then((m) => m.OpenApiDialog),
+  loadingDialog(() => t("planning.openApiTitle")),
+);
+
 export function RouteTableFields({
   editor,
   nodeId,
@@ -748,6 +757,7 @@ export function RouteTableFields({
   planning: PlanningModel | undefined;
 }) {
   useLocale();
+  const [importing, setImporting] = useState(false);
   const [summaries] = useState(createTargetSummaries);
   const intent = routingIntent.peek(nodeId);
   const intentSerial = routingIntent.serial(nodeId);
@@ -1031,6 +1041,42 @@ export function RouteTableFields({
         >
           {t("routing.addRule")}
         </button>
+        <button
+          type="button"
+          className="btn"
+          data-testid="routes-import"
+          aria-haspopup="dialog"
+          disabled={!edges.length}
+          aria-disabled={!edges.length || table.rules.length >= ROUTING_LIMITS.rules}
+          title={table.rules.length >= ROUTING_LIMITS.rules ? t("planning.openApiFull") : undefined}
+          onClick={() => {
+            if (table.rules.length < ROUTING_LIMITS.rules) setImporting(true);
+          }}
+        >
+          {t("planning.openApiTitle")}
+        </button>
+        {importing && (
+          <OpenApiDialog
+            editor={editor}
+            table={table}
+            edges={edges}
+            onClose={() => setImporting(false)}
+            onApply={(operations, target) => {
+              if (!outgoingFlows(editor.getDiagram(), nodeId).includes(target)) return false;
+              const next = appendRules(
+                table,
+                operations.map(({ match, operationId }) => (operationId ? { match, label: operationId } : { match })),
+                [target],
+              );
+              // Routing is already enabled. A node edit keeps the Inspector and its opener mounted.
+              const version = editor.getDocumentVersion();
+              editor.setNodeProps(nodeId, { routeTable: next });
+              if (version === editor.getDocumentVersion()) return false;
+              notify(t("planning.openApiSuccess", { count: operations.length }));
+              return true;
+            }}
+          />
+        )}
         <button
           type="button"
           className="link-btn"
