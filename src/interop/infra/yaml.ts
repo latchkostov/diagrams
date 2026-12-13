@@ -1,6 +1,8 @@
 import { t as tr } from "../../i18n";
 import { parseAllDocuments, type DocumentOptions, type ParseOptions, type SchemaOptions } from "yaml";
-import { LIMITS } from "../native";
+import { YAML_LIMITS, yamlBudgetProblem } from "../inputBudget";
+
+export { YAML_LIMITS };
 
 // YAML for every infrastructure reader, read as untrusted input (docs/research/imports.md § Security). The
 // `yaml` package counts how far aliases *expand*, so a "billion laughs" file fails fast; the core schema has
@@ -11,13 +13,6 @@ import { LIMITS } from "../native";
 export class ImportError extends Error {
   override name = "ImportError";
 }
-
-export const YAML_LIMITS = {
-  maxAliasCount: 100,
-  maxDocuments: 2_000,
-  maxNodes: 200_000,
-  maxDepth: LIMITS.maxDepth,
-} as const;
 
 export const TOO_MANY_ALIASES =
   "This file has too many aliases (it could expand to millions of values), so it wasn't read.";
@@ -70,17 +65,10 @@ export function readYaml(text: string, fileName: string): unknown[] {
   return out;
 }
 
-/** Iterative walk: depth and node count, never recursion. */
 export function checkBudget(value: unknown): void {
-  const stack: [unknown, number][] = [[value, 0]];
-  let seen = 0;
-  while (stack.length) {
-    const [v, depth] = stack.pop()!;
-    if (++seen > YAML_LIMITS.maxNodes) throw new ImportError(tr("importDetail.thisFileHoldsTooManyValues"));
-    if (typeof v !== "object" || v === null) continue;
-    if (depth >= YAML_LIMITS.maxDepth) throw new ImportError(tr("importDetail.thisFileIsNestedTooDeeply"));
-    for (const child of Array.isArray(v) ? v : Object.values(v)) stack.push([child, depth + 1]);
-  }
+  const problem = yamlBudgetProblem(value);
+  if (problem === "nodes") throw new ImportError(tr("importDetail.thisFileHoldsTooManyValues"));
+  if (problem === "depth") throw new ImportError(tr("importDetail.thisFileIsNestedTooDeeply"));
 }
 
 // ---------------------------------------------------------------- reading parsed data safely

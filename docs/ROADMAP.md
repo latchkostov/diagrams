@@ -54,7 +54,7 @@ Rules: every user-visible feature ships with a showcase example. Every push pass
 2. **P6: endpoints and routing** ([routing](research/routing.md))
    - R1: optional routes, source traffic mixes, gateway route tables and per-route particle colours.
    - R2: endpoints and per-route capacity.
-   - R3 includes the Fastly stencil and [local OpenAPI JSON import for gateway rules](design-review/2026-12-12-openapi-gateway.md). YAML, endpoint records and sample traffic remain open.
+   - R3 includes the Fastly stencil and [local OpenAPI import for gateway rules](design-review/2026-12-12-openapi-yaml.md) from JSON or YAML. Endpoint records and sample traffic remain open.
 3. **P4: per-broker failure policy** (sim item 9): Kafka in-place retry, Service Bus built-in DLQ, SQS visibility timeout.
 4. **Item 10: request/reply semantics**, as staged PRs. Failures propagate back to callers, callers hold slots while waiting, and timeouts and retries take effect.
 5. **Refactoring and performance round.** Guarded by the parity harness (no output changes) and measured by the benchmarks:

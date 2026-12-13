@@ -6195,10 +6195,10 @@ const en = {
     "Restart with the same seed so earlier cached requests leave the latency window. Keep the active rule on Don't store.",
   "tutorials.cdnCache.offloadHint":
     "A hit answers at the edge. Compare completed requests here with Product API: reusing copies keeps work away from the origin.",
-  "planning.openApiTitle": "Import OpenAPI JSON",
+  "planning.openApiTitle": "Import OpenAPI",
   "planning.openApiHint":
     "Choose a local OpenAPI 3.0 or 3.1 file. Rules use methods, paths and operation IDs. Server base paths are omitted. No references are fetched.",
-  "planning.openApiFile": "OpenAPI JSON file (up to 5 MiB)",
+  "planning.openApiFile": "JSON or YAML file (up to 5 MiB)",
   "planning.openApiTarget": "Send selected operations to",
   "planning.openApiChoose": "Choose a connection",
   "planning.openApiOperations": "Operations",
@@ -6213,8 +6213,12 @@ const en = {
   "planning.openApiNone": "No inline operations found.",
   "planning.openApiMore": "{count, plural, one {# more entry skipped} other {# more entries skipped}}",
   "planning.openApiLarge": "Choose a file no larger than 5 MiB.",
+  "planning.openApiYamlBudget":
+    "This YAML file is too complex. Reduce the number of fields, nesting levels or aliases.",
+  "planning.openApiYaml":
+    "Use one YAML document with unique keys and no custom tags. Reduce nesting or aliases in large files.",
   "planning.openApiJson": "This file is not valid JSON.",
-  "planning.openApiVersion": "Choose an OpenAPI 3.0 or 3.1 JSON file.",
+  "planning.openApiVersion": "Choose an OpenAPI 3.0 or 3.1 file.",
   "planning.openApiPaths": "The file needs a paths object.",
   "planning.openApiLimit": "Choose a file with at most 500 operations, including skipped entries.",
   "planning.openApiRef": "Skipped a reference",

@@ -5,6 +5,7 @@ import { t, useLocale } from "../i18n";
 import { Dialog } from "../interop/ui/Dialog";
 import type { RouteTable } from "../model/requestRouting";
 import "./openApiDialog.css";
+import { openApiWorkerFor } from "./openApiReader";
 import { OPEN_API_LIMITS } from "./openApiLimits";
 import type { OpenApiOperation, OpenApiPreview, OpenApiIssue } from "./openApiOperations";
 import type { ReadOperations } from "./openApiWorker";
@@ -45,7 +46,7 @@ export function OpenApiDialog({
       worker?.terminate();
     }
     try {
-      worker = new Worker(new URL("./openApiWorker.ts", import.meta.url), { type: "module", name: "openapi" });
+      worker = openApiWorkerFor(file.name);
       worker.onmessage = ({ data }: MessageEvent<OpenApiPreview>) => {
         window.clearTimeout(timeout);
         if (active) setPreview(data);
@@ -102,7 +103,7 @@ export function OpenApiDialog({
             data-testid="routes-import-file"
             type="file"
             disabled={stale || !remaining}
-            accept=".json,application/json"
+            accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml,application/x-yaml"
             onClick={(ev) => {
               ev.currentTarget.value = "";
             }}
@@ -241,6 +242,10 @@ function message(code: OpenApiIssue["code"]) {
       return t("planning.openApiError");
     case "tooLarge":
       return t("planning.openApiLarge");
+    case "yamlBudget":
+      return t("planning.openApiYamlBudget");
+    case "yaml":
+      return t("planning.openApiYaml");
     case "json":
       return t("planning.openApiJson");
     case "version":

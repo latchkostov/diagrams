@@ -22,6 +22,8 @@ export interface OpenApiIssue {
     | "read"
     | "tooLarge"
     | "json"
+    | "yaml"
+    | "yamlBudget"
     | "version"
     | "paths"
     | "limit"
@@ -43,28 +45,35 @@ export interface OpenApiPreview {
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const metadata = new Set(["summary", "description", "servers", "parameters"]);
-const failure = (code: OpenApiIssue["code"]): OpenApiPreview => ({ operations: [], issues: [{ code }] });
+export const failure = (code: OpenApiIssue["code"]): OpenApiPreview => ({ operations: [], issues: [{ code }] });
 
 // The matcher treats each parameter as one nonempty segment, regardless of its name.
 const keyFor = (method: HttpMethod, path: string) => `${method} ${path.replace(/\{[^}]+\}/gu, "{}")}`;
 
-/**
- * Preview inline method/path matches only. Never follow refs or traverse schemas, servers or parameters.
- * Each skipped entry also counts toward the preview cap. Overflow rejects the whole preview to preserve priority.
- * The editor chooses a subset within its remaining rule budget, supplies targets and appends a single batch.
- */
+export function openApiTooLarge(text: string): boolean {
+  return (
+    text.length > OPEN_API_LIMITS.bytes ||
+    (text.length * 3 > OPEN_API_LIMITS.bytes && new TextEncoder().encode(text).length > OPEN_API_LIMITS.bytes)
+  );
+}
+
 export function parseOpenApiOperations(json: string, existing: readonly RouteMatch[] = []): OpenApiPreview {
-  if (
-    json.length > OPEN_API_LIMITS.bytes ||
-    (json.length * 3 > OPEN_API_LIMITS.bytes && new TextEncoder().encode(json).length > OPEN_API_LIMITS.bytes)
-  )
-    return failure("tooLarge");
+  if (openApiTooLarge(json)) return failure("tooLarge");
   let doc: unknown;
   try {
     doc = JSON.parse(json);
   } catch {
     return failure("json");
   }
+  return previewOpenApiOperations(doc, existing);
+}
+
+/**
+ * Preview inline method/path matches only. Never follow refs or traverse schemas, servers or parameters.
+ * Each skipped entry also counts toward the preview cap. Overflow rejects the whole preview to preserve priority.
+ * The editor chooses a subset within its remaining rule budget, supplies targets and appends a single batch.
+ */
+export function previewOpenApiOperations(doc: unknown, existing: readonly RouteMatch[]): OpenApiPreview {
   if (!record(doc) || typeof doc.openapi !== "string" || !/^3\.[01]\.\d+$/u.test(doc.openapi))
     return failure("version");
   if (!record(doc.paths)) return failure("paths");

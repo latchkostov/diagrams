@@ -1,3 +1,4 @@
+import { MAX_INPUT_DEPTH } from "./inputBudget";
 import { borderRadius } from "../model/borderRadius";
 import { validWaypoints } from "../model/edgeRoute";
 import { revisionAtLeast } from "../model/revisions";
@@ -43,7 +44,7 @@ export const LIMITS = {
   maxTextChars: 8_000_000,
   /** Bytes a compressed payload (share link, draw.io page) may inflate to. */
   maxInflatedBytes: 16_000_000,
-  maxDepth: 48,
+  maxDepth: MAX_INPUT_DEPTH,
   maxNodes: 5_000,
   maxEdges: 20_000,
   maxGroups: 1_000,

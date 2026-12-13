@@ -341,6 +341,59 @@ test("OpenAPI retries invalid and oversized files, skips a remote Path Item and 
   expectNoErrors(consoleErrors);
 });
 
+test("OpenAPI keeps YAML separate from JSON and reuses the gateway preview", async ({ page, consoleErrors }) => {
+  await seed(page, routingFixture());
+  await gotoCanvas(page, slug);
+  await waitForStableViewport(page);
+  await page.getByTestId("node-kong").click();
+  await waitForSelectionSettled(page);
+  const workers: string[] = [];
+  page.on("worker", (worker) => {
+    if (worker.url().includes("openApi")) workers.push(worker.url());
+  });
+  const currentTable = async () => props(await savedCurrentDiagram(page), "kong").routeTable;
+  const before = await currentTable();
+  await page.getByTestId("routes-import").click();
+  const file = page.getByTestId("routes-import-file");
+  const upload = (name: string, text: string) =>
+    file.setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(text) });
+  const yaml = [
+    "openapi: 3.1.0",
+    "paths:",
+    "  /parcels/{id}:",
+    "    get: {operationId: readParcel}",
+    "  /parcels/latest:",
+    "    get: {operationId: latestParcel}",
+    "  /orders:",
+    "    post: {}",
+    "",
+  ].join("\n");
+  const issues = page.getByTestId("routes-import-issues");
+  await upload("parcels.json", yaml);
+  await expect(issues).toContainText("not valid JSON");
+  expect(workers).toEqual([expect.stringContaining("openApiWorker")]);
+  await upload("bad.yaml", yaml + "---\n" + yaml);
+  await expect(issues).toContainText("one YAML document");
+  await expect(page.getByTestId("routes-import-apply")).toBeDisabled();
+  await upload("parcels.YmL", yaml);
+  await expect(issues).toContainText("duplicate rule POST /orders");
+  expect(workers.slice(1)).toEqual([
+    expect.stringContaining("openApiYamlWorker"),
+    expect.stringContaining("openApiYamlWorker"),
+  ]);
+  const operation = page.getByTestId("routes-import-operation-0");
+  await expect(operation).toHaveAccessibleName(/GET \/parcels\/latest/);
+  await operation.check();
+  await page.getByTestId("routes-import-target").selectOption("kong-orders");
+  await page.getByTestId("routes-import-apply").click();
+  await expect(page.getByTestId("routes-import")).toBeFocused();
+  await expect(page.getByTestId("routes-rule-rule-3-match")).toContainText("/parcels/latest");
+  await page.getByTestId("undo-button").click();
+  await expect(page.getByTestId("routes-rule-rule-3")).toHaveCount(0);
+  expect(await currentTable()).toEqual(before);
+  expectNoErrors(consoleErrors);
+});
+
 test("OpenAPI fills the last rule slot without losing keyboard focus", async ({ page }) => {
   await seed(page, routingSummaryFixture(255));
   await gotoCanvas(page, slug);
