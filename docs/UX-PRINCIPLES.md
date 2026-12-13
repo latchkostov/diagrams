@@ -428,6 +428,9 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     expectations count on) is one muted **On purpose:** line, never a finding. Counts never raise a warning, never go in
     the file, and hide the moment an edit a simulation would see is made (**The diagram changed since the simulations
     played.**); moving or selecting things doesn't count, and Undo brings them back.
+    **Expectations** expands under the same line when played simulations have targets. It reports their outcomes
+    separately from findings. Targets stay unresolved if Checks stops the run early. Editing and Undo follow the
+    same rules as the loss counts.
 - **Network devices** (routers, switches, firewalls, ADCs) are drawn as device glyphs, the vendor being the stencil's
   name and colour. A device's **Size** is a preset (branch, campus, data centre) named for the model it comes from,
   its boxes are **Units**, and **High availability** says how they work (Standalone, Active-standby pair, Active-active

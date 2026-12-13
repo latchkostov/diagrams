@@ -7,6 +7,13 @@
       { "id": "blocking-pool", "title": "Threads held while waiting for the pool", "playedMs": 20000, "capped": false },
       { "id": "three-retries-hold-threads", "title": "Three retries hold threads", "playedMs": 20000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "no-timeouts", "title": "No timeouts", "playedMs": 20000, "scale": 1, "total": 4, "complete": true, "passed": 3, "failed": 1, "pending": 0, "failedLabels": ["No API gateway timeouts"] },
+      { "id": "timeout-600", "title": "A 600 ms timeout", "playedMs": 20000, "scale": 1, "total": 6, "complete": true, "passed": 6, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "pool-40", "title": "Threads freed while waiting for the pool", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "blocking-pool", "title": "Threads held while waiting for the pool", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 2, "failed": 1, "pending": 0, "failedLabels": ["Order status keeps completing"] },
+      { "id": "three-retries-hold-threads", "title": "Three retries hold threads", "playedMs": 20000, "scale": 1, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

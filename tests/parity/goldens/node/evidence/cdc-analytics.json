@@ -4,6 +4,10 @@
       { "id": "backfill", "title": "Bulk backfill", "playedMs": 6500, "capped": false },
       { "id": "search-slow", "title": "Elasticsearch slow", "playedMs": 10850, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "backfill", "title": "Bulk backfill", "playedMs": 6500, "scale": 5, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "search-slow", "title": "Elasticsearch slow", "playedMs": 10850, "scale": 2, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

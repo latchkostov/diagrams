@@ -1,7 +1,7 @@
 import { cachingPractice, coldCachePractice } from "./cachingPractice";
 import { keyboardSelectionFixture, keyboardBoundaryFarFixture } from "./keyboardSelectionFixture";
 import { backlogScalingPractice, breakerPractice, deadLetterPractice } from "./waitingPractice";
-import { resourcePractice, experimentPractice } from "./simulationPractice";
+import { resourcePractice, experimentPractice, experimentDefinition } from "./simulationPractice";
 import { addressPractice, policyPractice, checksPractice } from "./buildingBlockSeeds";
 import { workTogether } from "../tutorials/catalog/workTogether";
 import { reviewAgentChanges } from "../tutorials/catalog/reviewAgentChanges";
@@ -504,6 +504,30 @@ const diagramPresets: Preset[] = [
     description: "A ring of services and topics; the last edge loops back.",
     controls: [{ type: "number", key: "size", label: "Nodes", default: 8, min: 2, max: 40 }],
     diagram: (v) => cycleDiagram(Number(v.size)),
+  },
+  {
+    kind: "diagram",
+    id: "simulation-expectations",
+    title: "Simulation expectations",
+    group: "Diagrams",
+    description: "Open in editor, then choose Run simulations in Checks to compare three runs.",
+    diagram: () => {
+      const run = experimentDefinition(false, true);
+      return {
+        ...experimentPractice(),
+        title: "Simulation expectations",
+        simulations: [
+          run,
+          {
+            ...run,
+            id: "strict",
+            title: "Higher target",
+            expectations: [{ ...run.expectations![0], label: "Process 20 jobs", value: 20 }],
+          },
+          { ...run, id: "long", title: "Long run", durationMs: 61_000 },
+        ],
+      };
+    },
   },
   {
     kind: "diagram",

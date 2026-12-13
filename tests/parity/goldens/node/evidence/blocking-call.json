@@ -4,6 +4,10 @@
       { "id": "blocking", "title": "Threads held: CPU says all is well", "playedMs": 20000, "capped": false },
       { "id": "free-thread", "title": "Free the thread while waiting", "playedMs": 60000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "blocking", "title": "Threads held: CPU says all is well", "playedMs": 20000, "scale": 1, "total": 1, "complete": true, "passed": 0, "failed": 1, "pending": 0, "failedLabels": ["Applications lag stays below 1,000"] },
+      { "id": "free-thread", "title": "Free the thread while waiting", "playedMs": 60000, "scale": 1, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

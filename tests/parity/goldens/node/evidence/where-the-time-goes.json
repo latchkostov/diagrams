@@ -5,6 +5,11 @@
       { "id": "steady-orders", "title": "Room for steady orders", "playedMs": 9400, "capped": false },
       { "id": "slow-billing-drill", "title": "Slow Billing drill", "playedMs": 9000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "billing-spike", "title": "Where the time goes", "playedMs": 9400, "scale": 100, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "steady-orders", "title": "Room for steady orders", "playedMs": 9400, "scale": 100, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "slow-billing-drill", "title": "Slow Billing drill", "playedMs": 9000, "scale": 100, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -272,6 +272,38 @@ describe("SimulationRuns", () => {
     expect(merges[merges.length - 1]).toBeDefined();
   });
 
+  it("shows summaries only for fresh evidence, restoring them on Undo and clearing them on rerun", async () => {
+    const { sims, runs, c, flush, last } = setup();
+    const expectationSummaries: Evidence["expectationSummaries"] = [
+      {
+        id: "s",
+        title: SIMS[0].title,
+        playedMs: 9000,
+        scale: 1,
+        total: 1,
+        complete: true,
+        passed: 0,
+        failed: 1,
+        pending: 0,
+        failedLabels: ["No loss"],
+      },
+    ];
+    sims.start();
+    await flush();
+    runs[0].resolve({ ...EVIDENCE, expectationSummaries });
+    await flush();
+    expect(last()).toMatchObject({ status: "done", stale: false, expectationSummaries });
+    sims.setContent({ ...c, meta: { simulations: [{ ...SIMS[0], title: "Edited" }] } });
+    expect(last()).toMatchObject({ status: "done", stale: true });
+    expect(last()).not.toHaveProperty("expectationSummaries");
+    sims.setContent(c);
+    expect(last()).toMatchObject({ status: "done", stale: false, expectationSummaries });
+    sims.start();
+    expect(last()).not.toHaveProperty("expectationSummaries");
+    sims.stop();
+    expect(last()).not.toHaveProperty("expectationSummaries");
+  });
+
   it("says nothing for changes that change nothing shown (a drag publishes no new state)", async () => {
     const { sims, views, c } = setup();
     const before = views.length;

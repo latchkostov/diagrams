@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { EvidenceView } from "../../canvas/checks/simulationRuns";
-import type { PlannedLoss } from "../evidence";
+import type { ExpectationSummary, PlannedLoss } from "../evidence";
 
 // Run simulations, in the Checks card (docs/research/architecture-checks.md, batch 5): one quiet line under the
 // summary. Ready, it's a link; playing, it says which simulation it's on, with Stop (Esc stops it too); played, it says
@@ -46,6 +46,55 @@ function planned(p: PlannedLoss, host: SimulationsHost): ReactNode {
 }
 
 const MAX_NOTES = 3;
+
+function Expectations({ runs }: { runs: ExpectationSummary[] }) {
+  let passed = 0;
+  let failed = 0;
+  let unresolved = 0;
+  for (const run of runs) {
+    if (run.complete) {
+      passed += run.passed;
+      failed += run.failed;
+      unresolved += run.pending;
+    } else unresolved += run.total;
+  }
+  return (
+    <details className="checks-expectations" data-testid="checks-expectations">
+      <summary data-testid="checks-expectations-toggle">
+        Expectations{passed > 0 && ` · ${passed} passed`}
+        {failed > 0 && ` · ${failed} failed`}
+        {unresolved > 0 && ` · ${unresolved} unresolved`}
+      </summary>
+      <ul>
+        {runs.map((run) => (
+          <li key={run.id} data-testid={`checks-expectations-${run.id}`}>
+            <strong>
+              <bdi>{run.title}</bdi>
+            </strong>
+            {" · "}
+            {run.playedMs / 1000} s{run.scale !== 1 && ` · 1 dot ≈ ${run.scale.toLocaleString("en-US")} messages`}
+            {run.complete ? (
+              <>
+                <div>
+                  {run.passed} passed · {run.failed} failed
+                  {run.pending > 0 && ` · ${run.pending} unresolved (no measurement)`}
+                </div>
+                {run.failedLabels.map((label, i) => (
+                  <div key={i} className="checks-failed">
+                    Failed · <bdi>{label}</bdi>
+                  </div>
+                ))}
+                {run.failed > run.failedLabels.length && <div>{run.failed - run.failedLabels.length} more failed</div>}
+              </>
+            ) : (
+              <div>Unresolved · Checks stopped before this simulation finished.</div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export function SimulationsBar({ host }: { host: SimulationsHost }) {
   const v = host.view;
@@ -112,13 +161,14 @@ export function SimulationsBar({ host }: { host: SimulationsHost }) {
           title={
             running
               ? "Stop playing (Esc)"
-              : "Play the saved simulations here, a minute of each at most, and count the messages they lose"
+              : "Play up to a minute of each saved simulation to check expectations and count lost messages"
           }
           onClick={() => (running ? host.stop() : host.run())}
         >
           {label}
         </button>
       </div>
+      {v.status === "done" && v.expectationSummaries && <Expectations runs={v.expectationSummaries} />}
       {notes.length > 0 && (
         <ul className="checks-sims-notes" data-testid="checks-simulations-notes">
           {notes.map((n) => (

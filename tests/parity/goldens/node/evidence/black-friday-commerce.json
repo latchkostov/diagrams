@@ -7,6 +7,13 @@
       { "id": "doorbuster-stampede", "title": "The doorbuster stampede", "playedMs": 30000, "capped": false },
       { "id": "edge-deploy", "title": "A deploy empties the edge", "playedMs": 35000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "doors-open", "title": "Black Friday: doors open", "playedMs": 33220, "scale": 50, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "poison-deploy", "title": "A bad Loyalty deploy", "playedMs": 24310, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "partner-quota", "title": "The warehouse partner throttles", "playedMs": 32710, "scale": 50, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "doorbuster-stampede", "title": "The doorbuster stampede", "playedMs": 30000, "scale": 50, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "edge-deploy", "title": "A deploy empties the edge", "playedMs": 35000, "scale": 50, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

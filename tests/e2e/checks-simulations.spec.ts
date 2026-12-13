@@ -1,6 +1,7 @@
 import { TEXT_END } from "./fixtures";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import type { Expectation, Simulation } from "../../src/model/types";
 import { test, performanceTest, expect, gotoCanvas, expectNoErrors, pageLoadTimeout } from "./fixtures";
 import { typingWork, median } from "./typing-work";
 
@@ -133,6 +134,94 @@ const inPlace = (): Diagram => ({
       ],
     },
   ],
+});
+
+test("Checks withholds capped verdicts and restores results on Undo", async ({ page, consoleErrors }) => {
+  await gotoCanvas(page, "new");
+  const loss: Expectation = {
+    id: "loss",
+    label: "Keep every order through retries",
+    metric: { node: "topic", field: "dropped" },
+    op: "==",
+    value: 0,
+    when: "always",
+  };
+  const failed = { node: "pay", field: "failed" } as const;
+  const outage: Simulation = {
+    id: "short",
+    title: "Payment outage",
+    durationMs: 10_000,
+    seed: 3,
+    traffic: [{ id: "orders", node: "shop", shape: { kind: "burst", count: 4 } }],
+    setup: { props: { pay: { failureRate: 1 } } },
+    expectations: [
+      { id: "fault", label: "Exercise retries", metric: failed, op: ">", value: 0, when: "eventually" },
+      loss,
+    ],
+  };
+  await importDiagram(page, {
+    ...inPlace(),
+    simulations: [
+      outage,
+      {
+        id: "minute",
+        title: "Normal checkout",
+        durationMs: 60_000,
+        traffic: outage.traffic,
+        expectations: [{ ...loss, when: "end" }],
+      },
+      // Both outage expectations resolve early. Neither verdict belongs on a truncated run.
+      { ...outage, id: "long", title: "Extended outage", durationMs: 61_000 },
+    ],
+  });
+  await openChecks(page);
+  const warnings = card(page).getByTestId("checks-group-warnings");
+  const warning = warnings.getByTestId("check-row-dead-letter:topic");
+  const details = card(page).getByTestId("checks-expectations");
+  const toggle = details.getByTestId("checks-expectations-toggle");
+  const short = details.getByTestId("checks-expectations-short");
+  const minute = details.getByTestId("checks-expectations-minute");
+  const long = details.getByTestId("checks-expectations-long");
+  await expect(warning).toBeVisible();
+  await expect(warnings.getByTestId(/^check-row-/)).toHaveCount(1);
+  await expect(details).toHaveCount(0);
+
+  const run = page.getByTestId("checks-run-simulations");
+  await run.click();
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveText("Expectations · 2 passed · 1 failed · 2 unresolved");
+  await expect(short).toBeHidden();
+  await run.press("Tab");
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(short).toBeVisible();
+  await expect(short).toContainText(/1 passed/i);
+  await expect(short).toContainText(/1 failed/i);
+  await expect(short).toContainText(loss.label, { useInnerText: true });
+  await expect(minute).toBeVisible();
+  await expect(minute).toContainText("60 s");
+  await expect(minute).toContainText(/1 passed/i);
+  await expect(minute).not.toContainText(/unresolved/i);
+  await expect(long).toBeVisible();
+  await expect(long).toContainText("60 s");
+  await expect(long).toContainText(/unresolved/i);
+  await expect(long).not.toContainText(/pass|fail/i);
+  await expect(long).not.toContainText(loss.label);
+  await expect(warnings.getByTestId(/^check-row-/)).toHaveCount(1);
+  await expect(warning).toBeVisible();
+
+  await toggle.press("Space");
+  await expect(short).toBeHidden();
+  await warning.getByTestId("check-fix-dead-letter:topic").click();
+  await expect(warning).toHaveCount(0);
+  await expect(details).toHaveCount(0);
+  await page.getByTestId("undo-button").click();
+  await expect(toggle).toBeVisible();
+  await toggle.press("Enter");
+  await expect(short).toBeVisible();
+  await expect(short).toContainText(loss.label, { useInnerText: true });
+  expect(await runStats(page)).toMatchObject({ started: 1 });
+  expectNoErrors(consoleErrors);
 });
 
 test("Run simulations: progress, counts on the finding, an edit hides them and Undo brings them back", async ({
@@ -376,6 +465,12 @@ test.describe("a long run", () => {
   test("Stop, Esc, closing the card and an edit each stop it at once", async ({ page }) => {
     const run = page.getByTestId("checks-run-simulations");
     const stop = page.getByTestId("checks-stop-simulations");
+    // A long findings list must leave the entire action visible, even before any run.
+    const bar = page.getByTestId("checks-simulations");
+    await expect(run).toBeVisible();
+    expect(await bar.evaluate((el) => el.clientHeight)).toBeGreaterThanOrEqual(
+      await run.evaluate((el) => el.offsetHeight),
+    );
     await run.click();
     await expect(status(page)).toHaveText("Playing 1 of 3: “Rush 1”…");
     // The one button became Stop, and kept focus.

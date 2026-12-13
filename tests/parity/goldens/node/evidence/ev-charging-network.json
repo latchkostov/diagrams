@@ -6,6 +6,12 @@
       { "id": "firewall-failover", "title": "The depot firewall fails over", "playedMs": 16000, "capped": false },
       { "id": "hot-spot", "title": "One partition runs hot", "playedMs": 20000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "vendor-shell", "title": "The depot firewall blocks a vendor shell", "playedMs": 20000, "scale": 5, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "reboot-storm", "title": "A firmware wave reboots the street fleet", "playedMs": 30000, "scale": 20, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "firewall-failover", "title": "The depot firewall fails over", "playedMs": 16000, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "hot-spot", "title": "One partition runs hot", "playedMs": 20000, "scale": 2, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

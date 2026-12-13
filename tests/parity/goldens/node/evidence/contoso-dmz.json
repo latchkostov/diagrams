@@ -4,6 +4,10 @@
       { "id": "web-and-probes", "title": "Web and blocked probes", "playedMs": 8850, "capped": false },
       { "id": "web-only", "title": "Web-only baseline", "playedMs": 8850, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "web-and-probes", "title": "Web and blocked probes", "playedMs": 8850, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "web-only", "title": "Web-only baseline", "playedMs": 8850, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

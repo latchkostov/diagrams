@@ -4,6 +4,10 @@
       { "id": "morning-ramp", "title": "Morning ramp to 2,000 events/s", "playedMs": 10600, "capped": false },
       { "id": "autoscale", "title": "Backlog until Dataflow autoscales", "playedMs": 12750, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "morning-ramp", "title": "Morning ramp to 2,000 events/s", "playedMs": 10600, "scale": 50, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "autoscale", "title": "Backlog until Dataflow autoscales", "playedMs": 12750, "scale": 20, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

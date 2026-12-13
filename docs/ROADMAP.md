@@ -6,10 +6,13 @@
 for the busiest component with a usable estimate. You can pin the current plan, try
 a different traffic level or replica count, and see how the same component fares.
 
+**Checks → Run simulations** now [summarizes saved expectations](release-notes/2026-12-12-simulation-expectations.md).
+An unfinished simulation leaves its expectations unresolved.
+
 The [planning research](research/planning-model.md) and the roadmap below leave several questions open.
 
 - Which tested traffic setting first exceeds a modeled limit, and which limits are unknown?
-- How do outcomes compare across saved simulations, including expectations a short run never reaches?
+- How do two completed runs compare on latency, throughput and loss?
 - How can someone bring OpenAPI operations into an editable route table?
 
 ## October 2026 plan

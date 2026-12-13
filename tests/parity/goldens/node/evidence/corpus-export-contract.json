@@ -1,6 +1,9 @@
 {
   "evidence": {
     "played": [{ "id": "saved", "title": "Saved simulation", "playedMs": 5000, "capped": false }],
+    "expectationSummaries": [
+      { "id": "saved", "title": "Saved simulation", "playedMs": 5000, "scale": 1, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

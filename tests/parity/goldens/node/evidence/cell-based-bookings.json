@@ -4,6 +4,10 @@
       { "id": "region-evacuation", "title": "us-east-1 goes dark", "playedMs": 30000, "capped": false },
       { "id": "bad-cell-deploy", "title": "A bad deploy stays in one cell", "playedMs": 25000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "region-evacuation", "title": "us-east-1 goes dark", "playedMs": 30000, "scale": 5, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "bad-cell-deploy", "title": "A bad deploy stays in one cell", "playedMs": 25000, "scale": 5, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

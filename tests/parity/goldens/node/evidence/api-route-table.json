@@ -4,6 +4,10 @@
       { "id": "busy-afternoon", "title": "A busy afternoon", "playedMs": 40000, "capped": false },
       { "id": "canary-down", "title": "The pricing canary goes down", "playedMs": 25000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "busy-afternoon", "title": "A busy afternoon", "playedMs": 40000, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "canary-down", "title": "The pricing canary goes down", "playedMs": 25000, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

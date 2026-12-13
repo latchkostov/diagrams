@@ -4,6 +4,10 @@
       { "id": "black-friday", "title": "Black Friday: 2,000 orders/s", "playedMs": 13840, "capped": false },
       { "id": "payments-outage", "title": "Payments service goes down", "playedMs": 15330, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "black-friday", "title": "Black Friday: 2,000 orders/s", "playedMs": 13840, "scale": 50, "total": 6, "complete": true, "passed": 6, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "payments-outage", "title": "Payments service goes down", "playedMs": 15330, "scale": 1, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],
