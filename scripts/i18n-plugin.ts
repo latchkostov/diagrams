@@ -452,7 +452,7 @@ export function rewriteCalls(
 }
 
 export interface I18nOptions {
-  /** Offer catalogs at all (false for the Interactive HTML viewer, which stays English). Default true. */
+  /** Offer catalogs at all (false for English-only viewers and bundles). Default true. */
   catalogs?: boolean;
   /** Explicit scope: a standalone area, or "" for complete validation/parity catalogs. Omitted: app messages. */
   prefix?: string;
@@ -502,20 +502,29 @@ export function i18n(options: I18nOptions = {}): Plugin {
       if (building && options.catalogs !== false && options.prefix === undefined) lintSurfaceCatalogs();
       refresh();
     },
-    resolveId(id, importer) {
-      if (id === CATALOGS || id.startsWith(CATALOG)) return `\0${id}`;
-      // Without catalogs (the Interactive HTML viewer) there's nothing to switch to: the lazy half is a stub.
-      if (
-        options.catalogs === false &&
-        id === "./load" &&
-        importer &&
-        /[/\\]src[/\\]i18n[/\\]start\.ts$/.test(importer)
-      )
-        return LOAD_STUB;
+    // Resolve the viewer stub before Vite can resolve the real file. Keep the transform
+    // after TypeScript and JSX compilation so the normal message rewriting still works.
+    resolveId: {
+      order: options.catalogs === false ? "pre" : null,
+      handler(id, importer) {
+        if (id === CATALOGS || id.startsWith(CATALOG)) return `\0${id}`;
+        // Without catalogs (English-only viewers) there's nothing to switch to: the lazy half is a stub.
+        if (
+          options.catalogs === false &&
+          id === "./load" &&
+          importer &&
+          /[/\\]src[/\\]i18n[/\\](?:start|surfaces)\.ts$/.test(importer.split("?")[0])
+        )
+          return LOAD_STUB;
+      },
     },
     load(id) {
       if (id === LOAD_STUB)
-        return "export const start = async () => {};\nexport const openLanguageDialog = async () => {};";
+        return [
+          "export const start = async () => {};",
+          "export const openLanguageDialog = async () => {};",
+          "export const loadSurfaceCatalogs = async () => {};",
+        ].join("\n");
       if (id === `\0${CATALOGS}`) {
         const codes = offered();
         const loaders = codes.map((c) => `${JSON.stringify(c)}:()=>import(${JSON.stringify(CATALOG + c)})`);

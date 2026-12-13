@@ -442,4 +442,24 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
       }
     }
   });
+
+  it("stubs ./load for both start.ts and surfaces.ts only when catalogs are disabled", () => {
+    const hooks = (options?: Parameters<typeof i18n>[0]) =>
+      i18n(options) as unknown as {
+        resolveId: { order: "pre" | null; handler(id: string, importer?: string): string | undefined };
+        load(id: string): string | undefined;
+      };
+    const disabled = hooks({ catalogs: false });
+    const enabled = hooks();
+    expect(disabled.resolveId.order).toBe("pre");
+    expect(enabled.resolveId.order).toBeNull();
+    const startStub = disabled.resolveId.handler("./load", "/repo/src/i18n/start.ts");
+    const surfacesStub = disabled.resolveId.handler("./load", "C:\\repo\\src\\i18n\\surfaces.ts?v=1");
+    expect(startStub).toBeTruthy();
+    expect(surfacesStub).toBe(startStub);
+    expect(disabled.resolveId.handler("./load", "/repo/src/i18n/other.ts")).toBeUndefined();
+    expect(enabled.resolveId.handler("./load", "/repo/src/i18n/start.ts")).toBeUndefined();
+    expect(enabled.resolveId.handler("./load", "/repo/src/i18n/surfaces.ts")).toBeUndefined();
+    expect(disabled.load(startStub!)).toContain("loadSurfaceCatalogs");
+  });
 });
