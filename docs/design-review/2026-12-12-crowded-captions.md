@@ -17,8 +17,9 @@ Each lookup has 256 units for grid cells and entry visits. A crowded position
 can decline enlargement, including at hubs with many curved segments. The next
 position gets a fresh allowance. A failed check against a hard obstacle rejects
 that position. At the original size the label prefers a slot clear of other
-labels’ starting positions, falling back to the nearest free slot. A caption
-that cannot be shown in the frame skips placement entirely.
+labels’ starting positions, falling back to the nearest free slot. Hidden captions
+keep the measured font and dimensions of any successful enlargement. They
+skip fallback searches and never move or block another caption.
 
 ### Evidence
 

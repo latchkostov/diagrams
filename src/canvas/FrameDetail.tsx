@@ -876,8 +876,10 @@ const FrameDecoration = memo(
             (ends.pill &&
               !(pin && label.classList.contains("fe-chip")) &&
               !(view === "follow" && lit.size > 0 && !near));
-          const floorPlacement =
-            canShow && enlarged ? placement.place(edge.id, home(edge.id, enlarged), path, inner, "enlarged") : null;
+          // Hidden captions keep their measured ink style, but never reserve a slot or move.
+          const floorPlacement = enlarged
+            ? placement.place(edge.id, home(edge.id, enlarged), path, inner, "enlarged")
+            : null;
           const b = floorPlacement ? enlarged! : baseline;
           const baselinePlacement =
             canShow && enlarged && !floorPlacement
