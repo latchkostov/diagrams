@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ViewportPortal, useStore, useStoreApi } from "@xyflow/react";
+import { ViewportPortal, useStoreApi } from "@xyflow/react";
+import { useGraphStore } from "./useGraphStore";
 import type { RefObject } from "react";
 import type { DiagramFlowEdge, FlowNode } from "./types";
 import { useCameraController } from "./camera/useCameraCore";
@@ -200,6 +201,10 @@ const FrameDecoration = memo(
       });
       let lastDrawing = "";
       let dirty = true;
+      // At low zoom in Edit, captions are hidden and zone titles travel with the drawing.
+      // Panning can skip layout only if no offscreen natural card still needs text fitting.
+      let panInvariant = false;
+      let viewOnlyFlip = false;
       // Call pills come and go with traffic. They are placed last, against the settled
       // frame's blockers, so their churn re-places only the pills (see the observer).
       let pillsDirty = false;
@@ -213,7 +218,10 @@ const FrameDecoration = memo(
       const published = frameRoutesOf(store);
       // A late web font changes every caption's ink without touching its inputs.
       let fontEpoch = 0;
-      const fontsLoaded = () => void fontEpoch++;
+      const fontsLoaded = () => {
+        fontEpoch++;
+        panInvariant = false;
+      };
       document.fonts?.addEventListener?.("loadingdone", fontsLoaded);
       const inViewport = viewportParts();
       const measure = document.createElement("canvas").getContext("2d");
@@ -234,6 +242,11 @@ const FrameDecoration = memo(
       const update = () => {
         frame = 0;
         if (!settledFrame()) return;
+        if (viewOnlyFlip) {
+          viewOnlyFlip = false;
+          if (panInvariant && root.hasAttribute("data-low-zoom")) root.dataset.detailView = camera.state.view;
+          else dirty = true;
+        }
         if (!dirty) {
           if (!pillsDirty) return;
           pillsDirty = false;
@@ -243,6 +256,7 @@ const FrameDecoration = memo(
           }
         }
         dirty = false;
+        panInvariant = false;
         pillsDirty = false;
         placePills = null;
         const s = store.getState();
@@ -364,13 +378,15 @@ const FrameDecoration = memo(
         const states = new Map<string, FrameEnd>();
         const blockers: Rect[] = [];
         const chips: Chip[] = [];
+        const lowZoomChips = (s as ChipState).ldChips?.nodes;
+        let culledNatural = false;
         const frameNodes = nodeElements.flatMap((el) => {
           const id = el.dataset.id!;
           const n = s.nodeLookup.get(id);
-          const detail = !visible || visible.has(id) || n?.type !== "diagram";
-          return !n || n.hidden
-            ? []
-            : [{ id, el, n, detail, body: detail ? el.querySelector<HTMLElement>(".nb:not(.nb-chip)") : null }];
+          if (!n || n.hidden) return [];
+          const detail = !visible || visible.has(id) || n.type !== "diagram";
+          if (!detail && !lowZoomChips?.has(id)) culledNatural = true;
+          return [{ id, el, n, detail, body: detail ? el.querySelector<HTMLElement>(".nb:not(.nb-chip)") : null }];
         });
         const widths: { body: HTMLElement; key: FlowNode["data"] }[] = [];
         // Reset every changed card before measuring any of them. Alternating a width
@@ -1046,11 +1062,19 @@ const FrameDecoration = memo(
         // Identity refits on this signal: publish it only when the zoom or a card's measured width changed,
         // never on a translation-only pan.
         if (widths.length || root.dataset.detailZoom !== String(zoom)) root.dataset.detailZoom = String(zoom);
+        panInvariant =
+          camera.state.mode === "edit" &&
+          !cropped &&
+          far &&
+          root.hasAttribute("data-low-zoom") &&
+          root.dataset.chipsPending !== "true" &&
+          !culledNatural;
         // Our own text/decoration commits are already represented by this pass.
         observer.takeRecords();
       };
       const schedule = () => {
         dirty = true;
+        panInvariant = false;
         if (!disposed && !suspended && !frame) frame = requestAnimationFrame(update);
       };
       const selectionStyle = () => {
@@ -1063,14 +1087,18 @@ const FrameDecoration = memo(
       const unstore = store.subscribe((s, old) => {
         if (s.nodes !== old.nodes) selectionStyle();
         if (
-          s.transform !== old.transform ||
           s.nodes !== old.nodes ||
           s.edges !== old.edges ||
           s.connection !== old.connection ||
           s.width !== old.width ||
-          s.height !== old.height
-        )
+          s.height !== old.height ||
+          s.transform[2] !== old.transform[2] ||
+          (s as ChipState).ldChips !== (old as ChipState).ldChips
+        ) {
           schedule();
+        } else if (s.transform !== old.transform) {
+          if (!(panInvariant && root.hasAttribute("data-low-zoom"))) schedule();
+        }
       });
       const cameraKey = () => {
         const state = camera.state;
@@ -1080,10 +1108,19 @@ const FrameDecoration = memo(
       const uncam = camera.subscribe(() => {
         const next = cameraKey();
         if (next.some((value, i) => value !== cameraInputs[i])) {
+          const onlyPlainView =
+            panInvariant &&
+            root.hasAttribute("data-low-zoom") &&
+            next.slice(1).every((value, i) => value === cameraInputs[i + 1]) &&
+            (next[0] === "overview" || next[0] === "custom");
           cameraInputs = next;
-          dirty = true;
+          if (onlyPlainView) viewOnlyFlip = true;
+          else {
+            panInvariant = false;
+            dirty = true;
+          }
         }
-        if ((dirty || pillsDirty) && !frame) frame = requestAnimationFrame(update);
+        if ((dirty || pillsDirty || viewOnlyFlip) && !frame) frame = requestAnimationFrame(update);
       });
       const schedulePills = () => {
         pillsDirty = true;
@@ -1213,6 +1250,7 @@ const FrameDecoration = memo(
       const unregister = viewport
         ? registerFrameCapture(viewport, () => {
             suspended = true;
+            panInvariant = false;
             placePills = null;
             // suspendFrameCapture normalizes the identity scale for capture in every view.
             reset();
@@ -1329,7 +1367,7 @@ const FrameChips = memo(function FrameChips({
 
 /** Authored words update in the same store commit as the card and inspector. */
 const FrameTitle = memo(function FrameTitle({ id, fallback }: { id: string; fallback: string }) {
-  return useStore((state) => {
+  return useGraphStore((state) => {
     const label = state.nodeLookup.get(id)?.data.label;
     return typeof label === "string" ? label : fallback;
   });

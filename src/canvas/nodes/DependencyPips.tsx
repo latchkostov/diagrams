@@ -1,5 +1,6 @@
 import { memo, useCallback, type CSSProperties } from "react";
-import { useStore, type ReactFlowState } from "@xyflow/react";
+import type { ReactFlowState } from "@xyflow/react";
+import { useGraphStore } from "../useGraphStore";
 import { Icon } from "../../components/Icon";
 import { useKeyboardFocusOn, useTooltip } from "../../components/useTooltip";
 import { RELATION_META, type DependencyRelation } from "../../model/relations";
@@ -12,11 +13,11 @@ const MAX = 3;
 const EMPTY: readonly { relation: DependencyRelation; target: string }[] = [];
 
 function DependencyPipsImpl({ id }: { id: string }) {
-  const rows = useStore(
+  const rows = useGraphStore(
     useCallback((s: ReactFlowState) => pipsByNode(s.edges as DiagramFlowEdge[]).get(id) ?? EMPTY, [id]),
   );
   // JSON encodes labels losslessly and gives the store a stable primitive snapshot.
-  const encodedLabels = useStore(
+  const encodedLabels = useGraphStore(
     useCallback(
       (s: ReactFlowState) =>
         JSON.stringify(

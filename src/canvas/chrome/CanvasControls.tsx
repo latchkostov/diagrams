@@ -1,6 +1,7 @@
 import { frameView } from "../frameView";
 import { useSyncExternalStore, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Background, BackgroundVariant, MiniMap, useStore, type ReactFlowState } from "@xyflow/react";
+import { useGraphStore } from "../useGraphStore";
 import { useCameraController } from "../camera/useCameraCore";
 import { Icon } from "../../components/Icon";
 import type { EditorApi } from "../../editor/types";
@@ -24,13 +25,48 @@ const minimapColor = (n: FlowNode, stroke = false): string => {
 };
 const minimapStroke = (n: FlowNode) => minimapColor(n, true);
 
+const selectionSummaryCache = new WeakMap<readonly unknown[], { selected: number; selectedDiagram: boolean }>();
+function selectionSummary(nodes: readonly { selected?: boolean; type?: string }[]) {
+  let cached = selectionSummaryCache.get(nodes);
+  if (!cached) {
+    let selected = 0;
+    let selectedDiagram = false;
+    for (const n of nodes) {
+      if (n.selected) {
+        selected++;
+        if (n.type === "diagram") selectedDiagram = true;
+      }
+    }
+    cached = { selected, selectedDiagram };
+    selectionSummaryCache.set(nodes, cached);
+  }
+  return cached;
+}
+
+function anyDiagramOffscreen(s: ReactFlowState) {
+  const [tx, ty, zoom] = s.transform;
+  for (const n of s.nodeLookup.values()) {
+    if (n.type !== "diagram" || n.hidden) continue;
+    const x = n.internals.positionAbsolute.x * zoom + tx;
+    const y = n.internals.positionAbsolute.y * zoom + ty;
+    if (
+      x < 0 ||
+      x + (n.measured.width ?? 0) * zoom > s.width ||
+      y < 0 ||
+      y + (n.measured.height ?? 0) * zoom > s.height
+    )
+      return true;
+  }
+  return false;
+}
+
 /**
  * The view's zoom as a CSS variable on the canvas (`--rf-zoom`), for sizes that must hold on screen at
  * any zoom. Drawing styles retain their rounded-down step; gesture targets use
  * the exact scale. This component alone subscribes; panning never changes the scale.
  */
 export function ZoomVar({ host }: { host: RefObject<HTMLElement | null> }) {
-  const zoom = useStore((s: ReactFlowState) => Math.max(0.02, s.transform[2]));
+  const zoom = useGraphStore((s: ReactFlowState) => Math.max(0.02, s.transform[2]));
   useLayoutEffect(() => {
     const root = host.current;
     if (!root || root.dataset.identityZoom) return;
@@ -45,7 +81,7 @@ export function ZoomVar({ host }: { host: RefObject<HTMLElement | null> }) {
  * where they can be told apart. Re-renders only when the zoom crosses 100%.
  */
 export function DotGrid() {
-  const fine = useStore((s: ReactFlowState) => s.transform[2] >= 1);
+  const fine = useGraphStore((s: ReactFlowState) => s.transform[2] >= 1);
   return <Background variant={BackgroundVariant.Dots} gap={fine ? 10 : 20} size={1.3} color="var(--dot)" />;
 }
 
@@ -67,29 +103,15 @@ export function CanvasControls({
   useLocale();
   const camera = useCameraController();
   const view = useSyncExternalStore(camera?.subscribe ?? (() => () => {}), () => camera?.state.view ?? "overview");
-  const displayedView = useStore((s) =>
-    frameView(
+  const displayedView = useStore((s) => {
+    const { selected, selectedDiagram } = selectionSummary(s.nodes);
+    return frameView(
       view,
-      s.nodes.filter((n) => n.selected).length,
-      s.nodes.some((n) => n.selected && n.type === "diagram") &&
-        [...s.nodeLookup.values()].some(
-          (n) =>
-            n.type === "diagram" &&
-            !n.hidden &&
-            (n.internals.positionAbsolute.x * s.transform[2] + s.transform[0] < 0 ||
-              n.internals.positionAbsolute.x * s.transform[2] +
-                s.transform[0] +
-                (n.measured.width ?? 0) * s.transform[2] >
-                s.width ||
-              n.internals.positionAbsolute.y * s.transform[2] + s.transform[1] < 0 ||
-              n.internals.positionAbsolute.y * s.transform[2] +
-                s.transform[1] +
-                (n.measured.height ?? 0) * s.transform[2] >
-                s.height),
-        ),
-    ),
-  );
-  const zoom = useStore((s) => s.transform[2]);
+      selected,
+      view === "overview" && selected === 1 && selectedDiagram && anyDiagramOffscreen(s),
+    );
+  });
+  const zoom = useGraphStore((s) => s.transform[2]);
   const [collapsed, setCollapsed] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();

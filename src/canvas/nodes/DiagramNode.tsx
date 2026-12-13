@@ -2,7 +2,8 @@ import { memo, useMemo, type CSSProperties } from "react";
 import { Icon } from "../../components/Icon";
 import { t, useLocale } from "../../i18n";
 import { stencilLabel } from "../../i18n/stencils";
-import { Handle, useStore, type NodeProps, type ReactFlowState } from "@xyflow/react";
+import { Handle, type NodeProps, type ReactFlowState } from "@xyflow/react";
+import { useGraphStore } from "../useGraphStore";
 import { FALLBACK_STENCIL, getStencil } from "../../stencils/registry";
 import { getNodeVariant } from "./variantRegistry";
 import { useSettings } from "../../harness/settings";
@@ -58,7 +59,7 @@ function DiagramNodeImpl({
   const low = useChip("nodes", id);
   const fit = low?.value;
   const Chip = low?.chips.Node;
-  const single = useStore(selected && grow ? (s: ReactFlowState) => soleSelectedNode(s) === id : never);
+  const single = useGraphStore(selected && grow ? (s: ReactFlowState) => soleSelectedNode(s) === id : never);
   const stencil = getStencil(data.stencil);
   const unknown = stencil === FALLBACK_STENCIL;
   const { Component } = getNodeVariant(nodeVariant);
