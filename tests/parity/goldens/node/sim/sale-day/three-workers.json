@@ -1,0 +1,121 @@
+{
+  "run": {
+    "time": 20000,
+    "totalMs": 20000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "speed", "label": "95% of completed orders finish within one second", "status": "pass", "value": 240 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "orders" },
+      { "atMs": 3000, "kind": "note", "label": "The same rush hits checkout. Three workers now share the queue." },
+      { "atMs": 13000, "kind": "note", "label": "The queue stays short. Compare the two sale runs in Checks to see how many orders finished and how long they took." },
+      { "atMs": 19000, "kind": "traffic", "label": "orders ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "shoppers": { "replicas": [1, 1, 0] },
+        "checkout": { "replicas": [2, 2, 0] },
+        "queue": { "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "replicas": [3, 3, 0] },
+        "catalog": { "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 23,
+      "nodes": {
+        "shoppers": { "processed": 192, "throughput": 23.70418601150133, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 183, "inFlight": 4, "throughput": 23.622737974044856, "replicas": [2, 2, 0] },
+        "queue": { "processed": 179, "throughput": 24.415980482500903, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 171, "inFlight": 3, "throughput": 23.60909702077718, "replicas": [3, 3, 0] },
+        "catalog": { "processed": 184, "inFlight": 2, "throughput": 24.38270442898646, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 0,
+      "nodes": {
+        "shoppers": { "processed": 400, "throughput": 6.757706240029537, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 400, "throughput": 9.399754001401872, "replicas": [2, 2, 0] },
+        "queue": { "processed": 400, "throughput": 11.480885463339328, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 400, "throughput": 15.497574361459872, "replicas": [3, 3, 0] },
+        "catalog": { "processed": 400, "throughput": 9.306224886371002, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 20000,
+    "inSystem": 0,
+    "real": {
+      "shoppers": { "processed": 400, "throughput": 6.757706240029537, "replicas": [1, 1, 0] },
+      "checkout": { "processed": 400, "throughput": 9.399754001401872, "replicas": [2, 2, 0] },
+      "queue": { "processed": 400, "throughput": 11.480885463339328, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+      "worker": { "processed": 400, "throughput": 15.497574361459872, "replicas": [3, 3, 0] },
+      "catalog": { "processed": 400, "throughput": 9.306224886371002, "replicas": [1, 1, 0] },
+      "failed": { "replicas": [1, 1, 0] }
+    },
+    "edges": { "place": 400, "reserve-stock": 400, "enqueue": 400, "process": 400, "dead-letters": 0 }
+  },
+  "events": {
+    "total": 4000,
+    "byKind": { "inject": 400, "process": 2000, "deliver": 1600 },
+    "byNode": {
+      "shoppers": { "inject": 400, "process": 400 },
+      "checkout": { "deliver": 400, "process": 400 },
+      "catalog": { "deliver": 400, "process": 400 },
+      "queue": { "deliver": 400, "process": 400 },
+      "worker": { "deliver": 400, "process": 400 }
+    },
+    "perSecond": [
+      "012e38f4db99",
+      "bf774d9adf74",
+      "33b7881edd08",
+      "e5ff4c41e690",
+      "a04b6e7bdfb4",
+      "a96d0d816492",
+      "bf1229b3121b",
+      "b3ea7af6e4c6",
+      "a6e8dc542a3e",
+      "1805a6e8d04f",
+      "bb4ced516fd7",
+      "9a6f77c8c648",
+      "91df51a2b08e",
+      "33ffd068950f",
+      "c16051c6793a",
+      "b75e4dc8bc47",
+      "c5647dfb175b",
+      "239582fbb6e3",
+      "ae48f7b8ce99",
+      "47598400e953",
+      "-"
+    ]
+  },
+  "notes": [
+    { "atMs": 3000, "text": "The same rush hits checkout. Three workers now share the queue.", "focus": ["queue", "worker"] },
+    { "atMs": 13000, "text": "The queue stays short. Compare the two sale runs in Checks to see how many orders finished and how long they took.", "focus": ["queue", "worker"] }
+  ],
+  "latency": {
+    "journeys": { "done": 400, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 400, "min": 840, "mean": 840, "p50": 840, "p90": 840, "max": 840 },
+    "waitMs": {
+      "checkout": { "count": 400, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "worker": { "count": 400, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "catalog": { "count": 400, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 }
+    },
+    "processMs": {
+      "checkout": { "count": 400, "min": 140, "mean": 140, "p50": 140, "p90": 140, "max": 140 },
+      "worker": { "count": 400, "min": 100, "mean": 100, "p50": 100, "p90": 100, "max": 100 },
+      "catalog": { "count": 400, "min": 100, "mean": 100, "p50": 100, "p90": 100, "max": 100 }
+    }
+  }
+}

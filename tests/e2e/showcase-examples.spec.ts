@@ -20,6 +20,7 @@ const showcases = [
   { slug: "serverless-burst-buffer", signal: "direct", field: "rejected" },
   { slug: "measured-order-capacity", signal: "queue", field: "backlog", sim: "triple" },
   { slug: "contoso-dmz", signal: "firewall", field: "blocked" },
+  { slug: "sale-day", signal: "queue", field: "backlog", sim: "one-worker" },
   { slug: "shared-worker-pool", signal: "order-log", field: "backlog" },
 ] as const;
 

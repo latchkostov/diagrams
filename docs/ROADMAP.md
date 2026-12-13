@@ -12,14 +12,18 @@ setting that exceeds a modeled limit at the current replica counts.
 An unfinished simulation leaves its expectations unresolved.
 [Compare runs](release-notes/2026-12-12-compare-runs.md) shows drops and destination
 throughput for two completed simulations, including runs without expectations.
+It also compares [p95 delivery times](release-notes/2026-12-12-compare-latency.md)
+when both runs cover the same interval at the same sampling scale.
 
 After a traffic check, [project monthly growth](release-notes/2026-12-12-traffic-growth.md)
 to see when traffic would reach a higher tested setting. Gateway route tables can
 [import OpenAPI operations](design-review/2026-12-12-openapi-yaml.md) from local JSON or YAML.
 
+On supported Requests, [choose an existing target endpoint](release-notes/2026-12-12-target-endpoint.md)
+by method and path. Try all three features in [Sale day](EXAMPLES.md#sale-day).
+
 The [planning research](research/planning-model.md) and the roadmap below leave several questions open.
 
-- Which latency measurements from two runs cover comparable intervals?
 - How can an imported operation supply an endpoint or sample traffic?
 
 ## October 2026 plan

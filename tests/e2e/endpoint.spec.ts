@@ -18,6 +18,25 @@ async function openRequest(page: Page, d = endpointFixture()) {
   await page.getByTestId("edge-label-lookup").click();
 }
 
+test("Sale day can switch the Stock request from reserving to looking up a product", async ({
+  page,
+  consoleErrors,
+}) => {
+  await gotoCanvas(page, "sale-day");
+  await waitForStableViewport(page);
+  await page.getByTestId("edge-label-reserve-stock").click();
+  await expect(picker(page)).toContainText("POST /reservations");
+  await picker(page).click();
+  await choose(page, "0").click();
+  await expect(picker(page)).toContainText("GET /products/{sku}");
+  const target = async () =>
+    (await savedDiagram(page)).edges.find((edge) => edge.id === "reserve-stock")?.props?.endpointId;
+  await expect.poll(target).toBe("product");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(target).toBe("reserve");
+  expectNoErrors(consoleErrors);
+});
+
 test("Target endpoint uses keyboard selection, separate undo steps and persisted opaque IDs", async ({
   page,
   consoleErrors,

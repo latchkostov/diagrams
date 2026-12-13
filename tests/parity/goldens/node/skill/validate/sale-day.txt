@@ -1,0 +1,2 @@
+exit 0
+VALID <repo>/src/examples/sale-day.json: 6 nodes, 5 edges, 3 simulations

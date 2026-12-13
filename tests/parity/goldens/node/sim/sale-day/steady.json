@@ -1,0 +1,121 @@
+{
+  "run": {
+    "time": 20000,
+    "totalMs": 20000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "speed", "label": "95% of completed orders finish within one second", "status": "pass", "value": 240 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "orders" },
+      { "atMs": 1000, "kind": "note", "label": "Checkout reserves stock through the Catalog API. Eight orders arrive each second." },
+      { "atMs": 8000, "kind": "note", "label": "Open Inputs & capacity and check traffic limits. How long would it take to reach the first overloaded setting at 10% monthly growth?" },
+      { "atMs": 19000, "kind": "traffic", "label": "orders ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "shoppers": { "replicas": [1, 1, 0] },
+        "checkout": { "replicas": [2, 2, 0] },
+        "queue": { "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "replicas": [1, 1, 0] },
+        "catalog": { "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 8,
+      "nodes": {
+        "shoppers": { "processed": 80, "throughput": 7.567800577591516, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 77, "inFlight": 1, "throughput": 8.197980739910644, "replicas": [2, 2, 0] },
+        "queue": { "processed": 75, "throughput": 7.798014230328148, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 73, "inFlight": 1, "throughput": 8.197629524322517, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 77, "inFlight": 1, "throughput": 8.116409468627415, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 0,
+      "nodes": {
+        "shoppers": { "processed": 152, "throughput": 3.153906401900867, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 152, "throughput": 4.3869832852019774, "replicas": [2, 2, 0] },
+        "queue": { "processed": 152, "throughput": 5.358273484548254, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "worker": { "processed": 152, "throughput": 7.232912656518407, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 152, "throughput": 4.343332072174597, "replicas": [1, 1, 0] },
+        "failed": { "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 20000,
+    "inSystem": 0,
+    "real": {
+      "shoppers": { "processed": 152, "throughput": 3.153906401900867, "replicas": [1, 1, 0] },
+      "checkout": { "processed": 152, "throughput": 4.3869832852019774, "replicas": [2, 2, 0] },
+      "queue": { "processed": 152, "throughput": 5.358273484548254, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+      "worker": { "processed": 152, "throughput": 7.232912656518407, "replicas": [1, 1, 0] },
+      "catalog": { "processed": 152, "throughput": 4.343332072174597, "replicas": [1, 1, 0] },
+      "failed": { "replicas": [1, 1, 0] }
+    },
+    "edges": { "place": 152, "reserve-stock": 152, "enqueue": 152, "process": 152, "dead-letters": 0 }
+  },
+  "events": {
+    "total": 1520,
+    "byKind": { "inject": 152, "process": 760, "deliver": 608 },
+    "byNode": {
+      "shoppers": { "inject": 152, "process": 152 },
+      "checkout": { "deliver": 152, "process": 152 },
+      "catalog": { "deliver": 152, "process": 152 },
+      "queue": { "deliver": 152, "process": 152 },
+      "worker": { "deliver": 152, "process": 152 }
+    },
+    "perSecond": [
+      "012e38f4db99",
+      "bf774d9adf74",
+      "33b7881edd08",
+      "ecd916e6eeb0",
+      "e01272867cdd",
+      "44523e67ef09",
+      "db2b8b692ba2",
+      "92502e5f7096",
+      "21099a7028a6",
+      "5a5e63c981d2",
+      "5112036dfe4b",
+      "bec336780746",
+      "6f995d321dc0",
+      "6814d13eefc4",
+      "c488bcdc46af",
+      "8a9b3f3b034c",
+      "f530baac1ef7",
+      "00e06c9e45ce",
+      "5755a64f5f02",
+      "472fd24e053c",
+      "-"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "Checkout reserves stock through the Catalog API. Eight orders arrive each second.", "focus": ["checkout", "catalog"] },
+    { "atMs": 8000, "text": "Open Inputs & capacity and check traffic limits. How long would it take to reach the first overloaded setting at 10% monthly growth?", "focus": ["queue", "worker"] }
+  ],
+  "latency": {
+    "journeys": { "done": 152, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 152, "min": 840, "mean": 840, "p50": 840, "p90": 840, "max": 840 },
+    "waitMs": {
+      "checkout": { "count": 152, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "worker": { "count": 152, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "catalog": { "count": 152, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 }
+    },
+    "processMs": {
+      "checkout": { "count": 152, "min": 140, "mean": 140, "p50": 140, "p90": 140, "max": 140 },
+      "worker": { "count": 152, "min": 100, "mean": 100, "p50": 100, "p90": 100, "max": 100 },
+      "catalog": { "count": 152, "min": 100, "mean": 100, "p50": 100, "p90": 100, "max": 100 }
+    }
+  }
+}

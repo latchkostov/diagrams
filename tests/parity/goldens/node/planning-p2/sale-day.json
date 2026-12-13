@@ -1,0 +1,688 @@
+{
+  "format": "diagrams/v2",
+  "planning": { "revision": "p3" },
+  "nodeProps": {
+    "shoppers": { "ratePerSec": 8, "messageType": "OrderPlaced", "latencyMs": 0, "replicas": 1, "jitter": 0.2, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "healthChecks": false },
+    "checkout": { "replicas": 2, "concurrency": 4, "latencyMs": 20, "jitter": 0, "ratePerSec": 2, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "messageType": "Checkout", "healthChecks": false, "preset": "processor-lesson", "presetRevision": "1" },
+    "queue": { "ratePerSec": 2, "latencyMs": 0, "replicas": 1, "jitter": 0.2, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "messageType": "Order queue", "healthChecks": false },
+    "worker": { "replicas": 1, "concurrency": 1, "latencyMs": 100, "jitter": 0, "ratePerSec": 2, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "messageType": "Order worker", "healthChecks": false, "preset": "processor-lesson", "presetRevision": "1" },
+    "catalog": {
+      "jitter": 0,
+      "endpoints": [
+        {
+          "id": "product",
+          "method": "GET",
+          "path": "/products/{sku}",
+          "behaviour": { "maxInFlight": 8, "latencyMs": 50 }
+        },
+        {
+          "id": "reserve",
+          "method": "POST",
+          "path": "/reservations",
+          "behaviour": { "maxInFlight": 4, "latencyMs": 100 }
+        }
+      ],
+      "ratePerSec": 2,
+      "latencyMs": 250,
+      "replicas": 1,
+      "retry": "requeue",
+      "retryBackoffMs": 0,
+      "failureRate": 0,
+      "maxDeliveryCount": 3,
+      "partitions": 3,
+      "messageType": "Catalog API",
+      "healthChecks": false,
+      "preset": "managed-measured",
+      "presetRevision": "2026-10-14"
+    },
+    "failed": { "ratePerSec": 2, "latencyMs": 40, "replicas": 1, "jitter": 0.2, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "messageType": "Failed orders", "healthChecks": false }
+  },
+  "legacyExport": { "format": "diagrams/v1", "losses": ["planning.revision", "checkout.props.preset", "checkout.props.presetRevision", "worker.props.preset", "worker.props.presetRevision", "catalog.props.preset", "catalog.props.presetRevision", "catalog.props.endpoints", "reserve-stock.props.endpointId", "reserve-stock.props.caller", "reserve-stock.props.networkDelayMs"] },
+  "autoScale": { "freePlay": 1, "one-worker": 1, "three-workers": 1, "steady": 1 },
+  "brokerAssignments": { "brokers": {}, "consumers": { "worker": { "count": 1 } } },
+  "edit": {
+    "configured": true,
+    "simulation": "free-play",
+    "analysis": {
+      "bottleneck": "worker",
+      "suggestion": "Order worker: 80% utilized",
+      "converged": true,
+      "iterations": 4,
+      "nodes [capacity, offered, utilization, replicas, active, idle]": { "shoppers": ["Infinity", 8, 0, 1, 1, 0], "checkout": [400, 8, 0.02, 2, 2, 0], "queue": [10, 8, 0.8, 1, 1, 0], "worker": [10, 8, 0.8, 1, 1, 0], "catalog": [40, 8, 0.2, 1, 1, 0], "failed": ["Infinity", 0, 0, 1, 1, 0] },
+      "connections": { "place": 8, "reserve-stock": 8, "enqueue": 8, "process": 8 },
+      "offeredTypes": { "shoppers": ["OrderPlaced"], "checkout": ["OrderPlaced"], "catalog": ["OrderPlaced"], "queue": ["OrderPlaced"], "worker": ["OrderPlaced"] }
+    },
+    "explanations": {
+      "checkout": {
+        "id": "checkout",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "msg/s",
+        "capacity": 400,
+        "offered": 8,
+        "replicas": 2,
+        "baseReplicas": 2,
+        "omittedContributors": 0,
+        "activeReplicas": 2,
+        "assignments": [],
+        "slots": 4,
+        "seconds": 0.02,
+        "utilization": 0.02,
+        "growth": 0,
+        "contributors": [{ "edge": "place", "node": "shoppers", "label": "Shoppers", "rate": 8 }],
+        "target": 0.5,
+        "minimumReplicas": 2,
+        "changes": null,
+        "converged": true
+      },
+      "worker": {
+        "id": "worker",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "msg/s",
+        "capacity": 10,
+        "offered": 8,
+        "replicas": 1,
+        "baseReplicas": 1,
+        "omittedContributors": 0,
+        "activeReplicas": 1,
+        "assignments": [],
+        "slots": 1,
+        "seconds": 0.1,
+        "utilization": 0.8,
+        "growth": 0,
+        "contributors": [{ "edge": "process", "node": "queue", "label": "Order queue", "rate": 8 }],
+        "target": 0.5,
+        "minimumReplicas": 1,
+        "changes": null,
+        "converged": true
+      },
+      "catalog": {
+        "managed": "api",
+        "id": "catalog",
+        "role": "sink",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "req/s",
+        "capacity": 40,
+        "offered": 8,
+        "replicas": 1,
+        "baseReplicas": 1,
+        "omittedContributors": 0,
+        "activeReplicas": 1,
+        "assignments": [],
+        "slots": "Infinity",
+        "seconds": 0.25,
+        "utilization": 0.2,
+        "growth": 0,
+        "contributors": [{ "edge": "reserve-stock", "node": "checkout", "label": "Checkout", "rate": 8 }],
+        "target": 0.5,
+        "changes": null,
+        "converged": true
+      }
+    },
+    "capabilities": {
+      "checkout": [
+        { "kind": "calls", "edge": "reserve-stock", "peer": "catalog" },
+        { "kind": "publishes", "edge": "enqueue", "peer": "queue" }
+      ],
+      "worker": [{ "kind": "consumes", "edge": "process", "peer": "queue", "retry": "requeue", "retryBackoffMs": 0 }]
+    },
+    "sizing": null,
+    "redundancy": {},
+    "resolved": {
+      "shoppers": {
+        "profile": { "family": "client", "revision": "p3", "evidence": [], "units": "real" },
+        "ratePerSec": 8,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0.2,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "OrderPlaced",
+        "healthChecks": false
+      },
+      "checkout": {
+        "profile": { "family": "service", "revision": "p3", "preset": "processor-lesson", "presetRevision": "1", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 20,
+        "concurrency": 4,
+        "replicas": 2,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Checkout",
+        "healthChecks": false
+      },
+      "queue": {
+        "profile": { "family": "queue", "revision": "p3", "evidence": [], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0.2,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Order queue",
+        "healthChecks": false
+      },
+      "worker": {
+        "profile": { "family": "service", "revision": "p3", "preset": "processor-lesson", "presetRevision": "1", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 100,
+        "concurrency": 1,
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Order worker",
+        "healthChecks": false
+      },
+      "catalog": {
+        "admission": {
+          "api": {},
+          "endpoints": [
+            {
+              "id": "product",
+              "method": "GET",
+              "path": "/products/{sku}",
+              "behaviour": { "maxInFlight": 8, "latencyMs": 50 }
+            },
+            {
+              "id": "reserve",
+              "method": "POST",
+              "path": "/reservations",
+              "behaviour": { "maxInFlight": 4, "latencyMs": 100 }
+            }
+          ]
+        },
+        "profile": { "family": "external-api", "revision": "p3", "preset": "managed-measured", "presetRevision": "2026-10-14", "evidence": ["api", "latencyMs"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 250,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Catalog API",
+        "healthChecks": false
+      },
+      "failed": {
+        "profile": { "family": "sql", "revision": "p3", "evidence": [], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0.2,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Failed orders",
+        "healthChecks": false
+      }
+    }
+  },
+  "simulations": {
+    "one-worker": {
+      "configured": "(same as edit)",
+      "simulation": "one-worker",
+      "analysis": {
+        "bottleneck": "worker",
+        "suggestion": "Order worker: raise replicas from 1 to 3.",
+        "converged": true,
+        "iterations": 4,
+        "nodes [capacity, offered, utilization, replicas, active, idle]": { "shoppers": ["Infinity", 24, 0, 1, 1, 0], "checkout": [400, 24, 0.06, 2, 2, 0], "queue": [10, 24, 2.4, 1, 1, 0], "worker": [10, 24, 2.4, 1, 1, 0], "catalog": [40, 24, 0.6, 1, 1, 0], "failed": ["Infinity", 0, 0, 1, 1, 0] },
+        "connections": { "place": 24, "reserve-stock": 24, "enqueue": 24, "process": 24 },
+        "offeredTypes": { "shoppers": ["OrderPlaced"], "checkout": ["OrderPlaced"], "catalog": ["OrderPlaced"], "queue": ["OrderPlaced"], "worker": ["OrderPlaced"] }
+      },
+      "explanations": {
+        "checkout": {
+          "id": "checkout",
+          "role": "processor",
+          "status": "up",
+          "reason": "throughput",
+          "evidence": "configured",
+          "unit": "msg/s",
+          "capacity": 400,
+          "offered": 24,
+          "replicas": 2,
+          "baseReplicas": 2,
+          "omittedContributors": 0,
+          "activeReplicas": 2,
+          "assignments": [],
+          "slots": 4,
+          "seconds": 0.02,
+          "utilization": 0.06,
+          "growth": 0,
+          "contributors": [{ "edge": "place", "node": "shoppers", "label": "Shoppers", "rate": 24 }],
+          "target": 0.5,
+          "minimumReplicas": 2,
+          "changes": null,
+          "converged": true
+        },
+        "worker": {
+          "id": "worker",
+          "role": "processor",
+          "status": "up",
+          "reason": "capacity",
+          "evidence": "configured",
+          "unit": "msg/s",
+          "capacity": 10,
+          "offered": 24,
+          "replicas": 1,
+          "baseReplicas": 1,
+          "omittedContributors": 0,
+          "activeReplicas": 1,
+          "assignments": [],
+          "slots": 1,
+          "seconds": 0.1,
+          "utilization": 2.4,
+          "growth": 14,
+          "contributors": [{ "edge": "process", "node": "queue", "label": "Order queue", "rate": 24 }],
+          "target": 0.5,
+          "minimumReplicas": 3,
+          "targetReplicas": 5,
+          "changes": [{ "nodeId": "worker", "key": "replicas", "from": 1, "to": 5 }],
+          "fixId": "capacity:worker",
+          "converged": true
+        },
+        "catalog": {
+          "managed": "api",
+          "id": "catalog",
+          "role": "sink",
+          "status": "up",
+          "reason": "throughput",
+          "evidence": "configured",
+          "unit": "req/s",
+          "capacity": 40,
+          "offered": 24,
+          "replicas": 1,
+          "baseReplicas": 1,
+          "omittedContributors": 0,
+          "activeReplicas": 1,
+          "assignments": [],
+          "slots": "Infinity",
+          "seconds": 0.25,
+          "utilization": 0.6,
+          "growth": 0,
+          "contributors": [{ "edge": "reserve-stock", "node": "checkout", "label": "Checkout", "rate": 24 }],
+          "target": 0.5,
+          "changes": null,
+          "converged": true
+        }
+      },
+      "capabilities": "(same as edit)",
+      "sizing": [{ "nodeId": "worker", "key": "replicas", "from": 1, "to": 5 }],
+      "redundancy": { "queue": { "replicas": 2, "enough": false }, "worker": { "replicas": 5, "enough": true } },
+      "resolved": "(same as edit)"
+    },
+    "three-workers": {
+      "configured": "(same as edit)",
+      "simulation": "three-workers",
+      "analysis": {
+        "bottleneck": "worker",
+        "suggestion": "Order worker: 80% utilized",
+        "converged": true,
+        "iterations": 4,
+        "nodes [capacity, offered, utilization, replicas, active, idle]": { "shoppers": ["Infinity", 24, 0, 1, 1, 0], "checkout": [400, 24, 0.06, 2, 2, 0], "queue": [30, 24, 0.8, 1, 1, 0], "worker": [30, 24, 0.8, 3, 3, 0], "catalog": [40, 24, 0.6, 1, 1, 0], "failed": ["Infinity", 0, 0, 1, 1, 0] },
+        "connections": { "place": 24, "reserve-stock": 24, "enqueue": 24, "process": 24 },
+        "offeredTypes": { "shoppers": ["OrderPlaced"], "checkout": ["OrderPlaced"], "catalog": ["OrderPlaced"], "queue": ["OrderPlaced"], "worker": ["OrderPlaced"] }
+      },
+      "explanations": {
+        "checkout": {
+          "id": "checkout",
+          "role": "processor",
+          "status": "up",
+          "reason": "throughput",
+          "evidence": "configured",
+          "unit": "msg/s",
+          "capacity": 400,
+          "offered": 24,
+          "replicas": 2,
+          "baseReplicas": 2,
+          "omittedContributors": 0,
+          "activeReplicas": 2,
+          "assignments": [],
+          "slots": 4,
+          "seconds": 0.02,
+          "utilization": 0.06,
+          "growth": 0,
+          "contributors": [{ "edge": "place", "node": "shoppers", "label": "Shoppers", "rate": 24 }],
+          "target": 0.5,
+          "minimumReplicas": 2,
+          "changes": null,
+          "converged": true
+        },
+        "worker": {
+          "id": "worker",
+          "role": "processor",
+          "status": "up",
+          "reason": "throughput",
+          "evidence": "configured",
+          "unit": "msg/s",
+          "capacity": 30,
+          "offered": 24,
+          "replicas": 3,
+          "baseReplicas": 3,
+          "omittedContributors": 0,
+          "activeReplicas": 3,
+          "assignments": [],
+          "slots": 1,
+          "seconds": 0.1,
+          "utilization": 0.8,
+          "growth": 0,
+          "contributors": [{ "edge": "process", "node": "queue", "label": "Order queue", "rate": 24 }],
+          "target": 0.5,
+          "minimumReplicas": 3,
+          "changes": null,
+          "converged": true
+        },
+        "catalog": {
+          "managed": "api",
+          "id": "catalog",
+          "role": "sink",
+          "status": "up",
+          "reason": "throughput",
+          "evidence": "configured",
+          "unit": "req/s",
+          "capacity": 40,
+          "offered": 24,
+          "replicas": 1,
+          "baseReplicas": 1,
+          "omittedContributors": 0,
+          "activeReplicas": 1,
+          "assignments": [],
+          "slots": "Infinity",
+          "seconds": 0.25,
+          "utilization": 0.6,
+          "growth": 0,
+          "contributors": [{ "edge": "reserve-stock", "node": "checkout", "label": "Checkout", "rate": 24 }],
+          "target": 0.5,
+          "changes": null,
+          "converged": true
+        }
+      },
+      "capabilities": "(same as edit)",
+      "sizing": "(same as edit)",
+      "redundancy": "(same as edit)",
+      "resolved": {
+        "shoppers": {
+          "profile": { "family": "client", "revision": "p3", "evidence": [], "units": "real" },
+          "ratePerSec": 8,
+          "latencyMs": 0,
+          "concurrency": "Infinity",
+          "replicas": 1,
+          "jitter": 0.2,
+          "retry": "requeue",
+          "retryBackoffMs": 0,
+          "failureRate": 0,
+          "maxDeliveryCount": 3,
+          "partitions": 3,
+          "messageType": "OrderPlaced",
+          "healthChecks": false
+        },
+        "checkout": {
+          "profile": { "family": "service", "revision": "p3", "preset": "processor-lesson", "presetRevision": "1", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+          "ratePerSec": 2,
+          "latencyMs": 20,
+          "concurrency": 4,
+          "replicas": 2,
+          "jitter": 0,
+          "retry": "requeue",
+          "retryBackoffMs": 0,
+          "failureRate": 0,
+          "maxDeliveryCount": 3,
+          "partitions": 3,
+          "messageType": "Checkout",
+          "healthChecks": false
+        },
+        "queue": {
+          "profile": { "family": "queue", "revision": "p3", "evidence": [], "units": "real" },
+          "ratePerSec": 2,
+          "latencyMs": 0,
+          "concurrency": "Infinity",
+          "replicas": 1,
+          "jitter": 0.2,
+          "retry": "requeue",
+          "retryBackoffMs": 0,
+          "failureRate": 0,
+          "maxDeliveryCount": 3,
+          "partitions": 3,
+          "messageType": "Order queue",
+          "healthChecks": false
+        },
+        "worker": {
+          "profile": { "family": "service", "revision": "p3", "preset": "processor-lesson", "presetRevision": "1", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+          "ratePerSec": 2,
+          "latencyMs": 100,
+          "concurrency": 1,
+          "replicas": 3,
+          "jitter": 0,
+          "retry": "requeue",
+          "retryBackoffMs": 0,
+          "failureRate": 0,
+          "maxDeliveryCount": 3,
+          "partitions": 3,
+          "messageType": "Order worker",
+          "healthChecks": false
+        },
+        "catalog": {
+          "admission": {
+            "api": {},
+            "endpoints": [
+              {
+                "id": "product",
+                "method": "GET",
+                "path": "/products/{sku}",
+                "behaviour": { "maxInFlight": 8, "latencyMs": 50 }
+              },
+              {
+                "id": "reserve",
+                "method": "POST",
+                "path": "/reservations",
+                "behaviour": { "maxInFlight": 4, "latencyMs": 100 }
+              }
+            ]
+          },
+          "profile": { "family": "external-api", "revision": "p3", "preset": "managed-measured", "presetRevision": "2026-10-14", "evidence": ["api", "latencyMs"], "units": "real" },
+          "ratePerSec": 2,
+          "latencyMs": 250,
+          "concurrency": "Infinity",
+          "replicas": 1,
+          "jitter": 0,
+          "retry": "requeue",
+          "retryBackoffMs": 0,
+          "failureRate": 0,
+          "maxDeliveryCount": 3,
+          "partitions": 3,
+          "messageType": "Catalog API",
+          "healthChecks": false
+        },
+        "failed": {
+          "profile": { "family": "sql", "revision": "p3", "evidence": [], "units": "real" },
+          "ratePerSec": 2,
+          "latencyMs": 0,
+          "concurrency": "Infinity",
+          "replicas": 1,
+          "jitter": 0.2,
+          "retry": "requeue",
+          "retryBackoffMs": 0,
+          "failureRate": 0,
+          "maxDeliveryCount": 3,
+          "partitions": 3,
+          "messageType": "Failed orders",
+          "healthChecks": false
+        }
+      }
+    },
+    "steady": { "configured": "(same as edit)", "simulation": "steady", "analysis": "(same as edit)", "explanations": "(same as edit)", "capabilities": "(same as edit)", "sizing": "(same as edit)", "redundancy": "(same as edit)", "resolved": "(same as edit)" }
+  },
+  "capacity": {
+    "freePlay": {
+      "normal": {
+        "inputs": { "props": {}, "rates": {}, "traffic": 1, "capacity": 1 },
+        "view": {
+          "tone": "warn",
+          "top": "worker",
+          "headline": "Order worker is busy",
+          "detail": "80% · 8/s of 10/s. Still some headroom.",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "shoppers": ["idle", "8/s · no limit", { "modeled": false }],
+            "checkout": ["ok", "2% · 8/s of 400/s"],
+            "queue": ["warn", "80% · 8/s of 10/s"],
+            "worker": ["warn", "80% · 8/s of 10/s"],
+            "catalog": ["ok", "20% · 8/s of 40/s"],
+            "failed": ["idle", "", { "modeled": false }]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "black-friday": {
+        "inputs": { "props": {}, "rates": {}, "traffic": 5 },
+        "view": {
+          "tone": "over",
+          "top": "worker",
+          "headline": "Order worker and 2 more are over capacity",
+          "detail": "400% · 40/s of 10/s",
+          "fix": {
+            "changes": [{ "nodeId": "worker", "key": "replicas", "from": 1, "to": 8, "label": "Order worker" }],
+            "label": "Order worker 1 → 8 replicas"
+          },
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "shoppers": ["idle", "40/s · no limit", { "modeled": false }],
+            "checkout": ["ok", "10% · 40/s of 400/s"],
+            "queue": ["over", "400% · 40/s of 10/s"],
+            "worker": ["over", "400% · 40/s of 10/s"],
+            "catalog": ["hot", "100% · 40/s of 40/s"],
+            "failed": ["idle", "", { "modeled": false }]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "half-pods": {
+        "inputs": { "props": {}, "rates": {}, "capacity": 0.5 },
+        "view": {
+          "tone": "warn",
+          "top": "worker",
+          "headline": "Order worker is busy",
+          "detail": "80% · 8/s of 10/s. Still some headroom.",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "shoppers": ["idle", "8/s · no limit", { "modeled": false }],
+            "checkout": ["ok", "4% · 8/s of 200/s"],
+            "queue": ["warn", "80% · 8/s of 10/s"],
+            "worker": ["warn", "80% · 8/s of 10/s"],
+            "catalog": ["ok", "20% · 8/s of 40/s"],
+            "failed": ["idle", "", { "modeled": false }]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "double-partitions": {
+        "inputs": { "props": {}, "rates": {} },
+        "view": {
+          "tone": "warn",
+          "top": "worker",
+          "headline": "Order worker is busy",
+          "detail": "80% · 8/s of 10/s. Still some headroom.",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "shoppers": ["idle", "8/s · no limit", { "modeled": false }],
+            "checkout": ["ok", "2% · 8/s of 400/s"],
+            "queue": ["warn", "80% · 8/s of 10/s"],
+            "worker": ["warn", "80% · 8/s of 10/s"],
+            "catalog": ["ok", "20% · 8/s of 40/s"],
+            "failed": ["idle", "", { "modeled": false }]
+          }
+        },
+        "partitionsNotes": {}
+      }
+    },
+    "one-worker": {
+      "tone": "over",
+      "top": "worker",
+      "headline": "Order worker and 1 more are over capacity",
+      "detail": "240% · 24/s of 10/s",
+      "fix": {
+        "changes": [{ "nodeId": "worker", "key": "replicas", "from": 1, "to": 5, "label": "Order worker" }],
+        "label": "Order worker 1 → 5 replicas"
+      },
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "shoppers": ["idle", "24/s · no limit", { "modeled": false }],
+        "checkout": ["ok", "6% · 24/s of 400/s"],
+        "queue": ["over", "240% · 24/s of 10/s"],
+        "worker": ["over", "240% · 24/s of 10/s"],
+        "catalog": ["warn", "60% · 24/s of 40/s"],
+        "failed": ["idle", "", { "modeled": false }]
+      }
+    },
+    "three-workers": {
+      "tone": "warn",
+      "top": "worker",
+      "headline": "Order worker is busy",
+      "detail": "80% · 24/s of 30/s. Still some headroom.",
+      "fix": null,
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "shoppers": ["idle", "24/s · no limit", { "modeled": false }],
+        "checkout": ["ok", "6% · 24/s of 400/s"],
+        "queue": ["warn", "80% · 24/s of 30/s"],
+        "worker": ["warn", "80% · 24/s of 30/s"],
+        "catalog": ["warn", "60% · 24/s of 40/s"],
+        "failed": ["idle", "", { "modeled": false }]
+      }
+    },
+    "steady": {
+      "tone": "warn",
+      "top": "worker",
+      "headline": "Order worker is busy",
+      "detail": "80% · 8/s of 10/s. Still some headroom.",
+      "fix": null,
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "shoppers": ["idle", "8/s · no limit", { "modeled": false }],
+        "checkout": ["ok", "2% · 8/s of 400/s"],
+        "queue": ["warn", "80% · 8/s of 10/s"],
+        "worker": ["warn", "80% · 8/s of 10/s"],
+        "catalog": ["ok", "20% · 8/s of 40/s"],
+        "failed": ["idle", "", { "modeled": false }]
+      }
+    }
+  }
+}

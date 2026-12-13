@@ -1,0 +1,16 @@
+---
+title: Sale day
+---
+flowchart LR
+  shoppers(["Shoppers"])
+  checkout["Checkout"]
+  queue["Order queue"]
+  worker["Order worker"]
+  catalog(["Catalog API"])
+  failed[("Failed orders")]
+  shoppers -.-> checkout
+  checkout -->|"Stock request"| catalog
+  checkout -.-> queue
+  queue -.-> worker
+  queue -.->|"Dead letters"| failed
+  linkStyle 0,2,3,4 stroke-dasharray: 6 4

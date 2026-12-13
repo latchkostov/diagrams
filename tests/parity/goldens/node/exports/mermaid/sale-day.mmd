@@ -1,0 +1,17 @@
+---
+title: Sale day
+---
+flowchart LR
+  shoppers(["Shoppers"])
+  checkout["Checkout"]
+  queue["Order queue"]
+  worker["Order worker"]
+  catalog(["Catalog API"])
+  failed[("Failed orders")]
+  shoppers -.-> checkout
+  checkout -->|"Stock request"| catalog
+  checkout -.-> queue
+  queue -.-> worker
+  queue -.->|"Dead letters"| failed
+  linkStyle 0,2,3,4 stroke-dasharray: 6 4
+%% diagrams:{"v":1,"description":"Can the shop handle a rush from 8 to 24 orders a second? Compare the sale runs in Checks, project traffic growth in Live and choose a Catalog API endpoint on the Stock request.","nodes":{"shoppers":["shoppers","client.browser"],"checkout":["checkout","generic.service"],"queue":["queue","generic.queue"],"worker":["worker","generic.service"],"catalog":["catalog","generic.external-api"],"failed":["failed","generic.database"]},"edges":["place","reserve-stock","enqueue","process","dead-letters"],"relations":{}}

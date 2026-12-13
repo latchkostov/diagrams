@@ -1,0 +1,69 @@
+{
+  "evidence": {
+    "played": [
+      { "id": "one-worker", "title": "Sale with one worker", "playedMs": 20000, "capped": false },
+      { "id": "three-workers", "title": "Sale with three workers", "playedMs": 20000, "capped": false },
+      { "id": "steady", "title": "Before the sale", "playedMs": 20000, "capped": false }
+    ],
+    "expectationSummaries": [
+      { "id": "one-worker", "title": "Sale with one worker", "playedMs": 20000, "scale": 1, "total": 1, "complete": true, "passed": 0, "failed": 1, "pending": 0, "failedLabels": ["95% of completed orders finish within one second"] },
+      { "id": "three-workers", "title": "Sale with three workers", "playedMs": 20000, "scale": 1, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "steady", "title": "Before the sale", "playedMs": 20000, "scale": 1, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
+    "outcomeSummaries": [
+      [
+        "one-worker",
+        {
+          "id": "one-worker",
+          "title": "Sale with one worker",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "worker", "label": "Order worker", "processed": 185, "p95Ms": 9630 },
+            { "id": "catalog", "label": "Catalog API", "processed": 400 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "three-workers",
+        {
+          "id": "three-workers",
+          "title": "Sale with three workers",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "worker", "label": "Order worker", "processed": 400, "p95Ms": 240 },
+            { "id": "catalog", "label": "Catalog API", "processed": 400 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "steady",
+        {
+          "id": "steady",
+          "title": "Before the sale",
+          "playedMs": 20000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "worker", "label": "Order worker", "processed": 152, "p95Ms": 240 },
+            { "id": "catalog", "label": "Catalog API", "processed": 152 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
+    "unplayed": [],
+    "tooBig": [],
+    "losses": [],
+    "dropped": []
+  },
+  "planned": [],
+  "counted": 0,
+  "findings": [],
+  "agentReport": { "findings": [], "summary": "Nothing to check. 25 checks ran.", "simulations": "Played 3 saved simulations (at most 60 s each)." }
+}
