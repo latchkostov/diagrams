@@ -72,6 +72,59 @@ function findings(result: Result, workload: Workload) {
   return lines;
 }
 
+// Project only the sampled multiplier. The planner makes no promise about gaps
+// between stops or the actual date when a component will exceed capacity.
+function GrowthProjection({ start, result, checking }: { start: number; result?: Result; checking: boolean }) {
+  const [engaged, setEngaged] = useState(false);
+  const [draft, setDraft] = useState("10");
+  const rate = Number(draft);
+  const target =
+    result && result.kind !== "unavailable" && start > 0 && result.traffic > start ? result.traffic : undefined;
+  // Once used, keep the field and summary mounted through invalidation and rechecks.
+  if (!target && !engaged) return null;
+  const valid = Number.isFinite(rate) && rate >= 0.01;
+  // Subtract the logs to avoid overflow for tiny starting multipliers. A small
+  // tolerance keeps an exact whole month from rounding up on floating point noise.
+  const months =
+    valid && target
+      ? Math.max(1, Math.ceil((Math.log(target) - Math.log(start)) / Math.log1p(rate / 100) - 1e-9))
+      : null;
+  return (
+    <details onFocus={() => setEngaged(true)} onToggle={() => setEngaged(true)}>
+      <summary data-testid="capacity-growth">Project traffic growth</summary>
+      <label className="cap-rate">
+        Monthly growth
+        <input
+          type="number"
+          data-testid="capacity-growth-rate"
+          min={0.01}
+          step="any"
+          value={draft}
+          aria-invalid={!valid || undefined}
+          onChange={(e) => setDraft(e.currentTarget.value)}
+        />
+        <span>%</span>
+      </label>
+      <div role="status" data-testid="capacity-growth-result">
+        {!valid ? (
+          "Enter at least 0.01%."
+        ) : months ? (
+          <>
+            Traffic grows from {start}× to at least {target}× in {months} {months === 1 ? "month" : "months"}.
+          </>
+        ) : result ? (
+          "This result can’t be projected."
+        ) : checking ? (
+          "Checking traffic limits…"
+        ) : (
+          "Check traffic limits again to update the projection."
+        )}
+      </div>
+      Assumes a fixed monthly growth rate and traffic mix. Overload may occur between tested settings.
+    </details>
+  );
+}
+
 /** The heat map owns the workload identity. A new plan immediately hides old results
  * and cancels further probes, even if only the live replica count changed. */
 export const TrafficCheck = memo(function TrafficCheck({ workload }: { workload: Workload }) {
@@ -143,6 +196,11 @@ export const TrafficCheck = memo(function TrafficCheck({ workload }: { workload:
           events, bursts and scaling changes.
         </div>
       )}
+      <GrowthProjection
+        checking={!!checking}
+        start={resolveMultiplier(workload[1].multipliers?.traffic)}
+        result={result}
+      />
     </div>
   );
 });

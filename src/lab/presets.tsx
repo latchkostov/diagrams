@@ -1186,7 +1186,7 @@ const capacityPresets: Preset[] = [
     title: "Inputs & capacity panel",
     group: "Simulation",
     description:
-      "Pin the busiest component and compare its estimated utilization as you adjust traffic or capacity. Check traffic limits to find the first tested setting that overloads the plan.",
+      "Pin the busiest component and compare its estimated utilization as you adjust traffic or capacity. Check traffic limits, then project how many months of growth it takes to reach a higher tested setting.",
     controls: [
       {
         type: "select",

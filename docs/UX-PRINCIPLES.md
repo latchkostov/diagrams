@@ -254,6 +254,8 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   beside its current estimate (**Now**). **Clear comparison** leaves inputs alone.
   **Check traffic limits** tries the current setting and higher Traffic slider stops at the
   current replica counts. Show the first tested overload and identify unknown limits.
+  **Project traffic growth** gives the whole months to reach or pass a higher tested setting
+  under a fixed monthly growth assumption. A plan change clears the estimate.
   **Clear result** leaves the plan and the pinned comparison alone.
 - A topic or stream with no consumer **keeps** what's published: "Nobody reads this yet · 297 kept", never "lag"
   (lag is per consumer group) or "No capacity". A queue's messages are **queued** and **waiting**. The callout says
