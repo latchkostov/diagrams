@@ -2,6 +2,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { intersects } from "./geometry/rect";
 import { FrameDetail } from "./FrameDetail";
 import type { DiagramFlowEdge, FlowNode } from "./types";
 import { countingReads, LINEAR_LIMIT } from "../test/complexity";
@@ -247,25 +248,67 @@ it("leaves chip-owned paths and widths intact when a language change resets deco
   }
 });
 
-function observeStyleWrites(host: HTMLElement, write: () => void) {
-  for (const el of [host, ...host.querySelectorAll<HTMLElement>("*")]) {
+const VISIBILITY_ATTRIBUTES = new Set(["data-detail-hidden", "data-detail-text-hidden", "hidden", "class", "style"]);
+
+function observeLayoutWrites(host: HTMLElement, write: (kind: "style" | "visibility") => void) {
+  for (const el of [host, ...host.querySelectorAll<HTMLElement | SVGElement>("*")]) {
+    let nested = false;
+    const record = (kind: "style" | "visibility") => {
+      if (!nested) write(kind);
+    };
     const style = el.style;
-    if (!style) continue;
-    const proxy = new Proxy(style, {
-      set(target, key, value) {
-        write();
-        return Reflect.set(target, key, value);
-      },
-      get(target, key) {
-        const value: unknown = Reflect.get(target, key);
-        if (typeof value !== "function") return value;
-        return (...args: unknown[]) => {
-          if (key === "setProperty" || key === "removeProperty") write();
-          return Reflect.apply(value, target, args);
-        };
-      },
-    });
-    Object.defineProperty(el, "style", { configurable: true, get: () => proxy });
+    if (style) {
+      const proxy = new Proxy(style, {
+        set(target, key, value) {
+          record("style");
+          nested = true;
+          try {
+            return Reflect.set(target, key, value);
+          } finally {
+            nested = false;
+          }
+        },
+        get(target, key) {
+          const value: unknown = Reflect.get(target, key);
+          if (typeof value !== "function") return value;
+          return (...args: unknown[]) => {
+            const mutates = key === "setProperty" || key === "removeProperty";
+            if (mutates) record("style");
+            nested = mutates;
+            try {
+              return Reflect.apply(value, target, args);
+            } finally {
+              nested = false;
+            }
+          };
+        },
+      });
+      Object.defineProperty(el, "style", { configurable: true, get: () => proxy });
+    }
+    const setAttribute = el.setAttribute.bind(el);
+    const removeAttribute = el.removeAttribute.bind(el);
+    const toggleAttribute = el.toggleAttribute.bind(el);
+    el.setAttribute = (name: string, value: string) => {
+      const lower = name.toLowerCase();
+      if (VISIBILITY_ATTRIBUTES.has(lower)) record(lower === "style" ? "style" : "visibility");
+      return setAttribute(name, value);
+    };
+    el.removeAttribute = (name: string) => {
+      const lower = name.toLowerCase();
+      if (VISIBILITY_ATTRIBUTES.has(lower)) record(lower === "style" ? "style" : "visibility");
+      return removeAttribute(name);
+    };
+    el.toggleAttribute = (name: string, force?: boolean) => {
+      const lower = name.toLowerCase();
+      const tracked = VISIBILITY_ATTRIBUTES.has(lower);
+      if (tracked) record(lower === "style" ? "style" : "visibility");
+      nested = tracked;
+      try {
+        return toggleAttribute(name, force);
+      } finally {
+        nested = false;
+      }
+    };
   }
 }
 
@@ -352,6 +395,7 @@ it.each([false, true])("bounds FrameDetail work and filters geometry-neutral mut
     host.querySelector('[data-testid="frame-test-viewport"]')!.append(title, badge);
     let reads = 0,
       writes = 0,
+      visibilityWrites = 0,
       barriers = 0,
       written = false,
       labelReads = 0;
@@ -360,8 +404,9 @@ it.each([false, true])("bounds FrameDetail work and filters geometry-neutral mut
       if (written) barriers++;
       written = false;
     };
-    const write = () => {
-      writes++;
+    const write = (kind: "style" | "visibility") => {
+      if (kind === "style") writes++;
+      else visibilityWrites++;
       written = true;
     };
     computedRead = read;
@@ -376,7 +421,7 @@ it.each([false, true])("bounds FrameDetail work and filters geometry-neutral mut
       read();
       return 220;
     });
-    observeStyleWrites(host, write);
+    observeLayoutWrites(host, write);
     const query = vi.spyOn(host, "querySelectorAll");
     const mount = document.createElement("div");
     document.body.append(mount);
@@ -399,15 +444,17 @@ it.each([false, true])("bounds FrameDetail work and filters geometry-neutral mut
       expect(labelReads === 0).toBe(far);
       work.push(operations);
       // A camera notification with identical inputs must do no DOM work.
-      reads = writes = 0;
+      reads = writes = visibilityWrites = barriers = 0;
       for (const run of fixture.listeners) run();
       await flush();
       expect(reads).toBe(0);
       expect(writes).toBe(0);
+      expect(visibilityWrites).toBe(0);
       notify({ type: "childList", target: title, attributeName: null });
       await flush();
       expect(reads).toBe(0);
       expect(writes).toBe(0);
+      expect(visibilityWrites).toBe(0);
       const edge = host.querySelector<SVGElement>('[data-testid="edge-1"]')!;
       edge.setAttribute("data-live-main", "");
       notify(
@@ -419,12 +466,16 @@ it.each([false, true])("bounds FrameDetail work and filters geometry-neutral mut
       if (far) {
         expect(reads).toBe(0);
         expect(writes).toBe(0);
+        expect(visibilityWrites).toBeGreaterThan(0);
+        expect(barriers).toBe(0);
         expect(edge.hasAttribute("data-detail-hidden")).toBe(false);
         edge.removeAttribute("data-live-main");
         notify({ type: "attributes", target: edge, attributeName: "data-live-main" });
         await flush();
         expect(edge.hasAttribute("data-detail-hidden")).toBe(true);
         expect(reads).toBe(0);
+        expect(writes).toBe(0);
+        expect(barriers).toBe(0);
       } else {
         // Visible readouts still invalidate geometry.
         expect(reads).toBeGreaterThan(0);
@@ -866,7 +917,7 @@ it.each([false, true])("indexes caption blockers and batches layout (selected: %
           <div class="fe-label" data-testid="edge-label-${id}"${selected ? ' data-dependency="true"' : ""}>${text}</div>`;
     });
     const host = frameHost(nodes, n * 300, captions.join(""));
-    observeStyleWrites(host, () => {
+    observeLayoutWrites(host, () => {
       written = true;
     });
     const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
@@ -1031,4 +1082,212 @@ it("re-measures only the captions an edit changed and places every caption as a 
   } finally {
     await act(() => root.unmount());
   }
+});
+
+it("counts visibility attribute writes alongside style writes in the layout probe", () => {
+  const host = document.createElement("div");
+  host.innerHTML =
+    '<div class="fe-label" data-testid="edge-label-0">A</div><div class="fe-label" data-testid="edge-label-1">B</div>';
+  document.body.append(host);
+  let written = false;
+  let barriers = 0;
+  const read = () => {
+    if (written) barriers++;
+    written = false;
+  };
+  observeLayoutWrites(host, () => {
+    written = true;
+  });
+  const [first, second] = [...host.querySelectorAll<HTMLElement>(".fe-label")];
+  first.toggleAttribute("data-detail-hidden", true);
+  read();
+  first.setAttribute("data-detail-text-hidden", "");
+  read();
+  first.removeAttribute("data-detail-text-hidden");
+  read();
+  second.hidden = true;
+  read();
+  second.dataset.detailHidden = "";
+  read();
+  second.classList.add("is-hidden");
+  read();
+  expect(barriers).toBe(6);
+});
+
+// Shared edge geometry with measured baseline and enlarged ink. Keep pins out
+// of the count so expensive stacking cannot mask a caption regression.
+function captionScene(layout: "clusters" | "corridor" | "blocked", n: number, zoom: number) {
+  const nodes: FlowNode[] = [];
+  const edges: DiagramFlowEdge[] = [];
+  const paths: ReturnType<typeof edgeRoutes.selectRoutes> = new Map();
+  const centers = new Map<string, { x: number; y: number }>();
+  const cards = new Map<string, DOMRect>();
+  function card(x: number, y: number) {
+    const id = String(nodes.length);
+    const position = { x, y };
+    nodes.push({
+      id,
+      type: "diagram",
+      selected: true,
+      position,
+      internals: { positionAbsolute: position },
+      measured: { width: 80, height: 60 },
+      data: { label: id, stencil: "service.go" },
+    } as FlowNode);
+    cards.set(id, new DOMRect(x * zoom, y * zoom, 80 * zoom, 60 * zoom));
+    return id;
+  }
+  function line(source: string, target: string, x: number, end: number, y: number, labelY = y) {
+    const id = String(edges.length);
+    edges.push({ id, source, target } as DiagramFlowEdge);
+    paths.set(id, {
+      path: `M${x},${y}L${end},${y}`,
+      points: [
+        { x, y },
+        { x: end, y },
+      ],
+      sourceSide: "right",
+      targetSide: "left",
+      ok: true,
+      label: null,
+    });
+    centers.set(id, { x: ((x + end) * zoom) / 2, y: labelY * zoom });
+  }
+  if (layout === "clusters") {
+    for (let i = 0; i < n / 4; i++) {
+      const x = 120 + i * 450;
+      const a = card(x, 420),
+        b = card(x + 220, 420);
+      line(a, b, x, x + 340, 140);
+      line(a, b, x, x + 340, 205, 155);
+      line(a, b, x + 60, x + 280, 207);
+      line(a, b, x + 145, x + 195, 207);
+    }
+  } else {
+    const a = card(100, 400),
+      b = card(900, 400);
+    if (layout === "corridor") {
+      for (let i = 0; i < n; i++) line(a, b, 180, 900, 180 + (i % 10) * 6);
+      // A caption past the crowded corridor still gets its own chance to grow.
+      line(a, b, 180, 900, 660);
+    } else {
+      // Overflow the route-wide search. One end is packed, the middle is
+      // occupied too, but the enlarged caption can slide clear of both.
+      for (let i = 0; i < n; i++) card(160, 160);
+      card(500, 160);
+      line(a, b, 180, 900, 180);
+    }
+  }
+  fixture.state = { nodes, nodeLookup: new Map(nodes.map((node) => [node.id, node])), edges, transform: [0, 0, zoom] };
+  const captions = edges
+    .map(
+      ({ id }) =>
+        `<svg class="react-flow__edge" data-id="${id}"><path class="fe-path"/></svg><div class="fe-label" data-testid="edge-label-${id}">Caption</div>`,
+    )
+    .join("");
+  const width = layout === "clusters" ? Math.ceil((n / 4 + 2) * 450 * zoom) + 400 : 1400;
+  const host = frameHost(nodes, width, captions);
+  function measure(el: HTMLElement) {
+    if (el === host) return new DOMRect(0, 0, width, 800);
+    if (!el.dataset.testid?.startsWith("edge-label-")) return cards.get(el.dataset.id!)!;
+    const center = centers.get(el.dataset.testid.slice(11))!;
+    const w = el.style.width ? 90 : 54,
+      h = el.style.width ? 24 : 18;
+    return new DOMRect(center.x - w / 2, center.y - h / 2, w, h);
+  }
+  function placed(el: HTMLElement) {
+    const box = measure(el);
+    const [dx = 0, dy = 0] = el.style.translate.split(" ").filter(Boolean).map(parseFloat);
+    return { x: box.x + dx * zoom, y: box.y + dy * zoom, width: box.width, height: box.height };
+  }
+  return { host, paths, cards, measure, placed };
+}
+
+it.each([
+  ["clusters", "custom", 0.75],
+  ["clusters", "focus", 0.75],
+  ["clusters", "focus", 1.25],
+  ["corridor", "custom", 0.75],
+  ["corridor", "focus", 0.75],
+] as const)("bounds crowded caption placement in %s (%s at %sx)", async (layout, view, zoom) => {
+  let written = false,
+    barriers = 0;
+  function read() {
+    if (written) barriers++;
+    written = false;
+  }
+  const flush = frameProbe(read);
+  fixture.camera.state.view = view;
+  const routes = vi.spyOn(edgeRoutes, "selectRoutes");
+  vi.spyOn(Range.prototype, "getClientRects").mockImplementation(() => {
+    read();
+    return [] as unknown as DOMRectList;
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => {
+    read();
+    return 0;
+  });
+  const work: number[] = [];
+  for (const n of [64, 512]) {
+    written = false;
+    barriers = 0;
+    const { host, paths, measure, placed } = captionScene(layout, n, zoom);
+    routes.mockReturnValue(paths);
+    observeLayoutWrites(host, () => {
+      written = true;
+    });
+    const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      read();
+      return measure(this);
+    });
+    await withFrame(host, async (mount) => {
+      const operations = await flush();
+      if (process.env.OP_LOG) console.info({ layout, view, zoom, n, barriers, operations });
+      work.push(operations);
+      expect(barriers).toBeGreaterThan(0);
+      expect(barriers).toBeLessThanOrEqual(12);
+      expect(mount.querySelectorAll('[data-testid^="focus-offscreen-"]')).toHaveLength(0);
+      const labels = [...host.querySelectorAll<HTMLElement>(".fe-label")];
+      expect(labels).toHaveLength(paths.size);
+      const visible = labels.filter((el) => !el.hasAttribute("data-detail-hidden"));
+      const boxes = visible.map(placed);
+      expect(boxes.some((box, i) => boxes.slice(0, i).some((other) => intersects(box, other)))).toBe(false);
+      if (layout === "clusters") {
+        if (zoom < 1)
+          expect(
+            visible.filter((el) => el.style.width === "max-content" && el.style.translate).length,
+          ).toBeGreaterThanOrEqual(n / 4);
+        expect(visible.filter((el) => !el.style.width).length).toBeGreaterThanOrEqual(n / 4);
+        expect(labels.length - visible.length).toBeGreaterThanOrEqual(n / 4);
+      } else {
+        expect(visible.some((el) => el.style.translate)).toBe(true);
+        expect(labels.length - visible.length).toBeGreaterThan(n / 2);
+        expect(visible.at(-1)).toBe(labels.at(-1));
+        expect(labels.at(-1)!.style.width).toBe("max-content");
+      }
+    });
+    rectSpy.mockRestore();
+  }
+  expect(work[0]).toBeGreaterThan(0);
+  expect(work[1] / work[0]).toBeLessThanOrEqual(LINEAR_LIMIT);
+});
+
+it("checks individual caption positions when the full route exceeds the blocker budget", async () => {
+  const flush = frameProbe();
+  fixture.camera.state.view = "focus";
+  const { host, paths, cards, measure, placed } = captionScene("blocked", 300, 0.75);
+  vi.spyOn(edgeRoutes, "selectRoutes").mockReturnValue(paths);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return measure(this);
+  });
+  await withFrame(host, async () => {
+    await flush();
+    const label = host.querySelector<HTMLElement>(".fe-label")!;
+    expect(label.hasAttribute("data-detail-hidden")).toBe(false);
+    expect(label.style.translate).toBeTruthy();
+    expect(label.style.width).toBe("max-content");
+    expect([...cards.values()].some((card) => intersects(placed(label), card))).toBe(false);
+  });
 });

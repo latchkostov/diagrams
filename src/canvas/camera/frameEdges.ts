@@ -315,20 +315,75 @@ export function clipFrameRoute(points: readonly Point[], frame: Rect): Point[] {
   return kept;
 }
 
-/** Use the larger text only when its entire ink box has a collision-free home. */
-export function placeTextFloor(
-  box: Rect,
-  inner: Rect,
-  blockers: readonly Rect[],
-  paths: readonly (readonly Point[])[] = [],
-  ownPath?: readonly Point[],
-): Rect | null {
-  const clear = (candidate: Rect) =>
-    clearFrameBox(candidate, inner, blockers) &&
-    !paths.some((points) => points.some((b, i) => i > 0 && segmentHitsRect(points[i - 1], b, candidate)));
-  if (clear(box)) return box;
-  if (!ownPath?.length) return null;
-  return placeFrameLabel(box, ownPath, inner, blockers, clear);
+/** Screen-space ink for one settled frame. Anchor the grid to the diagram
+ * so a pan alone cannot change which cells count against a search limit. */
+export class FrameInk {
+  private paths = new SpatialGrid<{ id: string; a: Point; b: Point }>();
+  private homes = new SpatialGrid<{ id: string; box: Rect }>();
+  private blocks = new SpatialGrid<Rect>();
+  private solids = new SpatialGrid<Rect>();
+
+  constructor(
+    private tx: number,
+    private ty: number,
+  ) {}
+
+  private local(box: Rect) {
+    return { x: box.x - this.tx, y: box.y - this.ty, width: box.width, height: box.height };
+  }
+
+  path(id: string, points: readonly Point[]) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i];
+      this.paths.insert(
+        this.local({
+          x: Math.min(a.x, b.x),
+          y: Math.min(a.y, b.y),
+          width: Math.abs(b.x - a.x),
+          height: Math.abs(b.y - a.y),
+        }),
+        { id, a, b },
+      );
+    }
+  }
+
+  home(id: string, box: Rect) {
+    this.homes.insert(this.local(box), { id, box });
+  }
+
+  block(box: Rect) {
+    this.blocks.insert(this.local(box), box);
+  }
+
+  obstacle(box: Rect) {
+    this.solids.insert(this.local(box), box);
+  }
+
+  // Check the candidate itself, never the entire route between its endpoints.
+  // A saturated cell cannot establish clearance. Other slots get a fresh budget.
+  private clear<T>(index: SpatialGrid<T>, box: Rect, hit: (item: T) => boolean) {
+    const nearby = index.query(this.local(box), { remaining: 256 });
+    return !!nearby && !nearby.some(({ item }) => hit(item));
+  }
+
+  clearPath(box: Rect, own?: string) {
+    return this.clear(this.paths, box, ({ id, a, b }) => id !== own && segmentHitsRect(a, b, box));
+  }
+
+  place(id: string, box: Rect, path: readonly Point[], inner: Rect, kind: "enlarged" | "baseline" | "focus") {
+    const offHomes = (candidate: Rect) =>
+      this.clear(this.homes, candidate, (home) => home.id !== id && intersects(candidate, home.box));
+    const clear = (candidate: Rect) => {
+      const hits = (r: Rect) => intersects(candidate, r);
+      if (!this.clear(this.blocks, candidate, hits)) return false;
+      if (kind !== "focus" && !this.clear(this.solids, candidate, hits)) return false;
+      return kind !== "enlarged" || (offHomes(candidate) && this.clearPath(candidate, id));
+    };
+    // Enlarged ink must clear every home. At baseline size, prefer a free
+    // slot away from later labels before resorting to the nearest free slot.
+    return placeFrameLabel(box, path, inner, [], clear, kind === "enlarged" ? undefined : offHomes);
+  }
 }
 
 /** Moving along one axis can leave roundoff on the other after projecting through zoom.
@@ -341,8 +396,7 @@ export function frameLabelTranslation(dx: number, dy: number, zoom: number): str
 
 /**
  * Slide along the edge itself; never move authored data or jump a label onto another route. A label that has
- * to move prefers a slot off the other labels' own places (`homes`: placed after it, or hidden now). It takes
- * one only when nothing else is clear; a later label then moves itself.
+ * to move prefers a slot away from later labels. If none exists, use the nearest clear slot.
  */
 export function placeFrameLabel(
   box: Rect,
@@ -350,10 +404,11 @@ export function placeFrameLabel(
   inner: Rect,
   blockers: readonly Rect[],
   accept: (box: Rect) => boolean = () => true,
-  homes: readonly Rect[] = [],
+  preferred: (box: Rect) => boolean = () => true,
 ): Rect | null {
   const clear = (r: Rect) => clearFrameBox(r, inner, blockers) && accept(r);
   if (clear(box)) return box;
+  if (!points.length) return null;
   const cx = box.x + box.width / 2,
     cy = box.y + box.height / 2;
   const candidates = Array.from({ length: 15 }, (_, i) => {
@@ -366,8 +421,13 @@ export function placeFrameLabel(
       distance: (p.x - cx) ** 2 + (p.y - cy) ** 2,
     };
   }).sort((a, b) => a.distance - b.distance);
-  const free = candidates.filter(clear);
-  return free.find((c) => !homes.some((home) => intersects(c, home))) ?? free[0] ?? null;
+  let fallback: Rect | null = null;
+  for (const candidate of candidates) {
+    if (!clear(candidate)) continue;
+    if (preferred(candidate)) return candidate;
+    fallback ??= candidate;
+  }
+  return fallback;
 }
 
 export function frameCardBounds(card: Rect): Rect {

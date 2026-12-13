@@ -72,6 +72,12 @@ vi.mock("./edges/useEdgeRoute", () => ({
 
 it.each([
   {
+    name: "keeps the enlarged ink style without exposing a caption when both ends are outside Focus",
+    view: "focus",
+    rejected: false,
+    hidden: true,
+  },
+  {
     name: "keeps the text floor when Focus brings an off-screen caption onto a visible segment",
     view: "focus",
     rejected: false,
@@ -81,7 +87,9 @@ it.each([
     view,
     rejected: true,
   })),
-])("$name", async ({ view, rejected }) => {
+])("$name", async (scenarioCase) => {
+  const { view, rejected } = scenarioCase;
+  const hidden = "hidden" in scenarioCase && scenarioCase.hidden;
   scenario.view = view;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   Object.defineProperty(document, "fonts", { configurable: true, value: { ready: Promise.resolve() } });
@@ -101,6 +109,10 @@ it.each([
   const label = host.querySelector<HTMLElement>('[data-testid="edge-label-flow"]')!;
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     if (this === host) return new DOMRect(0, 0, 1000, 800);
+    if (hidden) {
+      if (this === label) return new DOMRect(300, 350, label.style.width ? 180 : 100, 22);
+      return new DOMRect(-300, -300, 100, 72);
+    }
     if (this === label)
       return rejected
         ? new DOMRect(300, 350, label.style.width ? 1200 : 100, 22)
@@ -118,8 +130,12 @@ it.each([
       await Promise.resolve();
       for (const run of frames.splice(0)) run(0);
     });
-    expect(label.hasAttribute("data-detail-hidden")).toBe(false);
-    if (rejected) {
+    expect(label.hasAttribute("data-detail-hidden")).toBe(hidden);
+    if (hidden) {
+      expect(label.style.translate).toBe("");
+      expect(label.style.width).toBe("max-content");
+      expect(parseFloat(label.style.fontSize) * 0.75).toBeGreaterThanOrEqual(11);
+    } else if (rejected) {
       expect([label.style.fontSize, label.style.width, label.style.height, label.style.lineHeight]).toEqual([
         "",
         "",
