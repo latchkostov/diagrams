@@ -1,3 +1,5 @@
+import { EndpointField } from "./EndpointField";
+import { useEndpointChoice } from "./useEndpointChoice";
 import { EdgePriorityField } from "./PriorityField";
 import { defineLazySurface } from "../../lib/lazySurface";
 import "../../styles/inspector-layout.css";
@@ -76,6 +78,12 @@ export function EdgePanel({ edge, editor, nodeLabel, meta, readDiagram }: Inspec
   const merge = (f: string) => ({ merge: `inspector:edge:${edge.id}:${f}` });
   const relation = relationOf(data);
   const flow = relation === "flow";
+  const endpoint = useEndpointChoice(
+    flow && data.kind === "sync" && revisionAtLeast(meta.planning?.revision, "p3"),
+    edge,
+    readDiagram,
+    editor,
+  );
   const fanOut = flow && isFanOut(editor, edge.source, data.kind);
   const choice = choiceOf(data);
   // A connection leaving a firewall is one of its rules: allow (the default) or deny.
@@ -156,6 +164,14 @@ export function EdgePanel({ edge, editor, nodeLabel, meta, readDiagram }: Inspec
             testId="inspector-field-relation"
           />
         </Field>
+        {endpoint && (
+          <EndpointField
+            key={JSON.stringify([edge.id, edge.target])}
+            choice={endpoint}
+            editor={editor}
+            readDiagram={readDiagram}
+          />
+        )}
         <RelationHint edge={edge} editor={editor} />
         {rule && (
           <Field
@@ -276,7 +292,16 @@ export function EdgePanel({ edge, editor, nodeLabel, meta, readDiagram }: Inspec
           <EdgeRouteFields editor={editor} edgeId={edge.id} planning={meta.planning} caller={routeCaller} />
         </Section>
       )}
-      <EdgeAdvanced edge={edge} editor={editor} data={data} props={props} flow={flow} rule={rule} merge={merge} />
+      <EdgeAdvanced
+        hasEndpoint={!!endpoint?.endpoints.length}
+        edge={edge}
+        editor={editor}
+        data={data}
+        props={props}
+        flow={flow}
+        rule={rule}
+        merge={merge}
+      />
     </>
   );
 }

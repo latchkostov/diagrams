@@ -56,19 +56,22 @@ export function PropValue({
 export function PropsEditor({
   props,
   hidden,
+  managedKey,
   onSet,
   onSetMerged,
 }: {
   props: Record<string, unknown>;
   hidden: Set<string>;
+  /** A sibling picker owns this key, including when the value is unset. */
+  managedKey?: string;
   onSet: (patch: Record<string, unknown>) => void;
   onSetMerged: (patch: Record<string, unknown>, key: string) => void;
 }) {
-  const entries = Object.entries(props).filter(([k]) => !hidden.has(k));
+  const entries = Object.entries(props).filter(([k]) => k !== managedKey && !hidden.has(k));
   const [newKey, setNewKey] = useState("");
   const add = () => {
     const k = newKey.trim();
-    if (!k || k in props) return;
+    if (!k || k in props || k === managedKey) return;
     onSet({ [k]: "" });
     setNewKey("");
   };
@@ -105,7 +108,7 @@ export function PropsEditor({
         <button
           className="icon-btn insp-mini"
           onClick={add}
-          disabled={!newKey.trim()}
+          disabled={!newKey.trim() || newKey.trim() === managedKey}
           title={t("inspector.addProperty2")}
           aria-label={t("inspector.addProperty2")}
           data-testid="inspector-prop-add"

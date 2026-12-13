@@ -17,10 +17,11 @@ type EdgeAdvancedProps = Pick<InspectorProps, "editor"> & {
   props: Record<string, unknown>;
   flow: boolean;
   rule: boolean;
+  hasEndpoint: boolean;
   merge: (field: string) => { merge: string };
 };
 
-export function EdgeAdvanced({ edge, editor, data, props, flow, rule, merge }: EdgeAdvancedProps) {
+export function EdgeAdvanced({ edge, editor, data, props, flow, rule, hasEndpoint, merge }: EdgeAdvancedProps) {
   const interaction = useInteraction();
   return (
     <Disclosure
@@ -102,6 +103,7 @@ export function EdgeAdvanced({ edge, editor, data, props, flow, rule, merge }: E
       <PropsEditor
         props={props}
         hidden={rule ? RULE_KEYS : EDGE_KEYS}
+        managedKey={hasEndpoint ? "endpointId" : undefined}
         onSet={(patch) => editor.setEdgeProps(edge.id, patch)}
         onSetMerged={(patch, key) => editor.setEdgeProps(edge.id, patch, merge(`prop:${key}`))}
       />

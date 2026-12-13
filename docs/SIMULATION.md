@@ -143,7 +143,14 @@ An optional Request `endpointId` targets an endpoint's opaque id. Endpoint durat
 from the node when omitted. Endpoint budgets add to global budgets; a dangling endpoint refuses
 admission instead of silently falling back. Stripe presets supply the cited default endpoint rate
 for declared endpoints when no endpoint quota was authored. Without endpoints, the diagram models
-global standard API traffic only. Endpoint authoring UI and OpenAPI import remain P6/P7 work.
+global standard API traffic only.
+
+In a P3 or later diagram, select a single Request to a service, gateway, store or sink
+with declared endpoints. **Target endpoint** sets the connection's `props.endpointId`.
+**Whole node** clears it. The selector uses only existing, valid endpoint definitions
+and skips connections whose target list changes in a saved simulation's setup or timeline.
+[Importing OpenAPI operations](design-review/2026-12-12-openapi-yaml.md) creates gateway
+routing rules. Endpoint definitions remain separate.
 
 Serverless `maxConcurrency` is an allocation of concurrent executions, not incoming RPS. Fixed
 mode uses fixed slots within that allocation; automatic mode can use the allocation on demand.
