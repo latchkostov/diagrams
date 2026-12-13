@@ -4,6 +4,10 @@
       { "id": "shared-slots", "title": "Six events, four slots", "playedMs": 11780, "capped": false },
       { "id": "measured-faster", "title": "Measured faster work", "playedMs": 8610, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "shared-slots", "title": "Six events, four slots", "playedMs": 11780, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "measured-faster", "title": "Measured faster work", "playedMs": 8610, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

@@ -7,6 +7,13 @@
       { "id": "hard-purge", "title": "A purge at the peak", "playedMs": 40000, "capped": false },
       { "id": "soft-purge", "title": "Soft purge", "playedMs": 40000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "ttl-only", "title": "TTL only", "playedMs": 40000, "scale": 1, "total": 3, "complete": true, "passed": 0, "failed": 3, "pending": 0, "failedLabels": ["Product API backlog < 50, always", "Shoppers p95 < 300 ms at the end", "Most fetches in flight for one item < 5, always"] },
+      { "id": "one-fetch", "title": "One fetch per item", "playedMs": 40000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "serve-stale", "title": "Serve stale while refreshing", "playedMs": 40000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "hard-purge", "title": "A purge at the peak", "playedMs": 40000, "scale": 1, "total": 3, "complete": true, "passed": 0, "failed": 3, "pending": 0, "failedLabels": ["Product API backlog < 50, always", "Shoppers p95 < 300 ms at the end", "Most fetches in flight for one item < 5, always"] },
+      { "id": "soft-purge", "title": "Soft purge", "playedMs": 40000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

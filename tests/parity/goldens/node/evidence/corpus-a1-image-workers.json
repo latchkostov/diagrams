@@ -4,6 +4,10 @@
       { "id": "upload-burst", "title": "Upload burst", "playedMs": 24000, "capped": false },
       { "id": "settle-down", "title": "Quiet after the burst", "playedMs": 48000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "upload-burst", "title": "Upload burst", "playedMs": 24000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "settle-down", "title": "Quiet after the burst", "playedMs": 48000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

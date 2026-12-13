@@ -4,6 +4,10 @@
       { "id": "happy-path", "title": "Twenty checkouts, happy path", "playedMs": 11570, "capped": false },
       { "id": "declines", "title": "Declines and flaky payments", "playedMs": 14180, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "happy-path", "title": "Twenty checkouts, happy path", "playedMs": 11570, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "declines", "title": "Declines and flaky payments", "playedMs": 14180, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

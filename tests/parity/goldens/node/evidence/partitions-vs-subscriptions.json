@@ -4,6 +4,10 @@
       { "id": "compare", "title": "Same events, different assignment", "playedMs": 14400, "capped": false },
       { "id": "more-partitions", "title": "Give every reader a partition", "playedMs": 8900, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "compare", "title": "Same events, different assignment", "playedMs": 14400, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "more-partitions", "title": "Give every reader a partition", "playedMs": 8900, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

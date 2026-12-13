@@ -5,6 +5,11 @@
       { "id": "three-pl-outage", "title": "3PL outage and DLQ redrive", "playedMs": 13430, "capped": false },
       { "id": "throttle", "title": "Fulfillment Lambda is throttled", "playedMs": 13390, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "flash-sale", "title": "Flash sale: 300 orders/s", "playedMs": 21770, "scale": 10, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "three-pl-outage", "title": "3PL outage and DLQ redrive", "playedMs": 13430, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "throttle", "title": "Fulfillment Lambda is throttled", "playedMs": 13390, "scale": 2, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

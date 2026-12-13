@@ -4,6 +4,10 @@
       { "id": "launch-burst", "title": "Assistant launch burst", "playedMs": 3540, "capped": false },
       { "id": "within-budget", "title": "A small batch fits", "playedMs": 3690, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "launch-burst", "title": "Assistant launch burst", "playedMs": 3540, "scale": 1, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "within-budget", "title": "A small batch fits", "playedMs": 3690, "scale": 1, "total": 6, "complete": true, "passed": 6, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

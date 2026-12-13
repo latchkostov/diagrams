@@ -4,6 +4,10 @@
       { "id": "psp-brownout", "title": "Adyen browns out", "playedMs": 22000, "capped": false },
       { "id": "poison-dispute", "title": "A poison dispute notification", "playedMs": 22000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "psp-brownout", "title": "Adyen browns out", "playedMs": 22000, "scale": 5, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "poison-dispute", "title": "A poison dispute notification", "playedMs": 22000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

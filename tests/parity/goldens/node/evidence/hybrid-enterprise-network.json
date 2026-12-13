@@ -5,6 +5,11 @@
       { "id": "dc-firewall-failover", "title": "The DC firewall fails over", "playedMs": 18000, "capped": false },
       { "id": "guest-to-erp", "title": "A guest device probes the ERP", "playedMs": 16000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "leicester-fibre-cut", "title": "Drill: the Leicester fibre is cut", "playedMs": 24000, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "dc-firewall-failover", "title": "The DC firewall fails over", "playedMs": 18000, "scale": 50, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "guest-to-erp", "title": "A guest device probes the ERP", "playedMs": 16000, "scale": 10, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

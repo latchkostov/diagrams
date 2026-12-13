@@ -6,6 +6,12 @@
       { "id": "slow-features", "title": "Drill: the feature server slows down", "playedMs": 26000, "capped": false },
       { "id": "sunday-picks", "title": "Sunday picks wake the batch scorer", "playedMs": 40000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "friday-night", "title": "Friday night peak", "playedMs": 30000, "scale": 20, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "canary-rollback", "title": "The canary misbehaves", "playedMs": 22000, "scale": 10, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "slow-features", "title": "Drill: the feature server slows down", "playedMs": 26000, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "sunday-picks", "title": "Sunday picks wake the batch scorer", "playedMs": 40000, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [

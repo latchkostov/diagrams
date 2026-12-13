@@ -5,6 +5,11 @@
       { "id": "busy-threads", "title": "Scale on busy threads", "playedMs": 50000, "capped": false },
       { "id": "free-thread", "title": "Free the thread while waiting", "playedMs": 50000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "blocking", "title": "Blocking: CPU says all is well", "playedMs": 50000, "scale": 2, "total": 1, "complete": true, "passed": 0, "failed": 1, "pending": 0, "failedLabels": ["Applications lag stays below 1,000"] },
+      { "id": "busy-threads", "title": "Scale on busy threads", "playedMs": 50000, "scale": 2, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "free-thread", "title": "Free the thread while waiting", "playedMs": 50000, "scale": 2, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

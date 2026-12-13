@@ -5,6 +5,11 @@
       { "id": "poison-deploy", "title": "A bad Loyalty deploy", "playedMs": 25210, "capped": false },
       { "id": "partner-quota", "title": "The warehouse partner throttles", "playedMs": 20790, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "doors-open", "title": "Black Friday: doors open", "playedMs": 33980, "scale": 50, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "poison-deploy", "title": "A bad Loyalty deploy", "playedMs": 25210, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "partner-quota", "title": "The warehouse partner throttles", "playedMs": 20790, "scale": 50, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

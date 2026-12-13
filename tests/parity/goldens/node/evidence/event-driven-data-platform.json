@@ -4,6 +4,10 @@
       { "id": "one-order", "title": "Follow one order end to end", "playedMs": 9500, "capped": false },
       { "id": "load-spike", "title": "Warehouse load spike", "playedMs": 18560, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "one-order", "title": "Follow one order end to end", "playedMs": 9500, "scale": 1, "total": 4, "complete": true, "passed": 4, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "load-spike", "title": "Warehouse load spike", "playedMs": 18560, "scale": 20, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

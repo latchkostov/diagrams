@@ -4,6 +4,10 @@
       { "id": "log-storm", "title": "An incident log storm", "playedMs": 40000, "capped": false },
       { "id": "loki-outage", "title": "Drill: Loki is down for ten seconds", "playedMs": 35000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "log-storm", "title": "An incident log storm", "playedMs": 40000, "scale": 20, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "loki-outage", "title": "Drill: Loki is down for ten seconds", "playedMs": 35000, "scale": 10, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

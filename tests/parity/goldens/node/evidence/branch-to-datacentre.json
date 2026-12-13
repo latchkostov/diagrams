@@ -4,6 +4,10 @@
       { "id": "firewall-failover", "title": "One firewall fails over", "playedMs": 15710, "capped": false },
       { "id": "payments-denied", "title": "The firewall blocks the branch from payments", "playedMs": 13710, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "firewall-failover", "title": "One firewall fails over", "playedMs": 15710, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "payments-denied", "title": "The firewall blocks the branch from payments", "playedMs": 13710, "scale": 1, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

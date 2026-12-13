@@ -4,6 +4,10 @@
       { "id": "upload-burst", "title": "HPA: image workers absorb a burst", "playedMs": 24000, "capped": false },
       { "id": "wake-on-burst", "title": "KEDA: render workers wake from zero", "playedMs": 10000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "upload-burst", "title": "HPA: image workers absorb a burst", "playedMs": 24000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "wake-on-burst", "title": "KEDA: render workers wake from zero", "playedMs": 10000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

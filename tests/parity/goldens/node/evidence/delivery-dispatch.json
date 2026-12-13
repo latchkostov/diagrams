@@ -4,6 +4,10 @@
       { "id": "dinner-rush", "title": "Friday dinner rush", "playedMs": 30000, "capped": false },
       { "id": "partition-ceiling", "title": "Eight partitions, a stadium's worth of couriers", "playedMs": 30000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "dinner-rush", "title": "Friday dinner rush", "playedMs": 30000, "scale": 20, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "partition-ceiling", "title": "Eight partitions, a stadium's worth of couriers", "playedMs": 30000, "scale": 50, "total": 2, "complete": true, "passed": 2, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [],

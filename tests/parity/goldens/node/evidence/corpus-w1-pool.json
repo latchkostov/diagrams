@@ -4,6 +4,10 @@
       { "id": "pool-40", "title": "A pool of 40", "playedMs": 20000, "capped": false },
       { "id": "blocking-pool", "title": "Blocking waits still hold threads", "playedMs": 20000, "capped": false }
     ],
+    "expectationSummaries": [
+      { "id": "pool-40", "title": "A pool of 40", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "blocking-pool", "title": "Blocking waits still hold threads", "playedMs": 20000, "scale": 1, "total": 3, "complete": true, "passed": 2, "failed": 1, "pending": 0, "failedLabels": ["Order status keeps completing"] }
+    ],
     "unplayed": [],
     "tooBig": [],
     "losses": [
