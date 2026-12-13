@@ -6195,5 +6195,42 @@ const en = {
     "Restart with the same seed so earlier cached requests leave the latency window. Keep the active rule on Don't store.",
   "tutorials.cdnCache.offloadHint":
     "A hit answers at the edge. Compare completed requests here with Product API: reusing copies keeps work away from the origin.",
+  "planning.openApiTitle": "Import OpenAPI JSON",
+  "planning.openApiHint":
+    "Choose a local OpenAPI 3.0 or 3.1 file. Rules use methods, paths and operation IDs. Server base paths are omitted. No references are fetched.",
+  "planning.openApiFile": "OpenAPI JSON file (up to 5 MiB)",
+  "planning.openApiTarget": "Send selected operations to",
+  "planning.openApiChoose": "Choose a connection",
+  "planning.openApiOperations": "Operations",
+  "planning.openApiApply": "{count, plural, =0 {Add rules} one {Add # rule} other {Add # rules}}",
+  "planning.openApiCounts":
+    "{count, number} selected · {available, plural, one {room for # rule} other {room for # rules}}",
+  "planning.openApiOrder":
+    "New rules follow existing rules. Literal paths come first, then templates with fewer parameters. The first match wins.",
+  "planning.openApiStale": "The diagram changed. Close this preview and import the file again.",
+  "planning.openApiError": "Couldn’t read this file. Choose it again or try another file.",
+  "planning.openApiReading": "Reading operations…",
+  "planning.openApiNone": "No inline operations found.",
+  "planning.openApiMore": "{count, plural, one {# more entry skipped} other {# more entries skipped}}",
+  "planning.openApiLarge": "Choose a file no larger than 5 MiB.",
+  "planning.openApiJson": "This file is not valid JSON.",
+  "planning.openApiVersion": "Choose an OpenAPI 3.0 or 3.1 JSON file.",
+  "planning.openApiPaths": "The file needs a paths object.",
+  "planning.openApiLimit": "Choose a file with at most 500 operations, including skipped entries.",
+  "planning.openApiRef": "Skipped a reference",
+  "planning.openApiPath": "Skipped an unsupported path",
+  "planning.openApiMethod": "Skipped an unsupported method",
+  "planning.openApiOperation": "Skipped an invalid operation or operation ID",
+  "planning.openApiDuplicate": "Skipped a duplicate rule",
+  "planning.openApiClear": "Clear selection",
+  "planning.openApiAll": "Select all",
+  "planning.openApiFirst": "Select first {count, number}",
+  "planning.openApiShadow": "Rule {rule, number} already matches. Move the new rule above it to use it.",
+  "planning.openApiDeclined": "The rules could not be added. Check the connection and the diagram’s rule limit.",
+  "planning.openApiDiagramFull": "The diagram already has 4,096 rules, including simulation overrides.",
+  "planning.openApiEntries":
+    "Choose a smaller file with at most 4,000 path and operation fields, including extensions.",
+  "planning.openApiFull": "This table already has 256 rules.",
+  "planning.openApiSuccess": "{count, plural, one {# route rule added} other {# route rules added}}",
 } as const;
 export default en;

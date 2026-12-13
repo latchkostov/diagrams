@@ -1,7 +1,6 @@
 import type { DiagramFile } from "./types";
 import {
   type HttpMethod,
-  type PathMatch,
   type RequestAddress,
   type RequestRoute,
   type RouteAction,
@@ -11,6 +10,7 @@ import {
   type TrafficMix,
 } from "./requestRouting";
 import { addressText, nextAppearance } from "./routingAppearance";
+import { coversPath, pathPattern } from "./routeCoverage";
 import { withRouting } from "./routingTopology";
 export { withRouting, outgoingFlows, firstTable, strippedTables, withRouteTable } from "./routingTopology";
 
@@ -72,12 +72,24 @@ export function routeUsage(d: Pick<DiagramFile, "nodes" | "edges" | "simulations
 
 /** A new rule matching `match`, sending to `targets`, with a router-scoped id that never repeats. */
 export function addRule(table: RouteTable, match: RouteMatch, targets: string[]): { table: RouteTable; id: string } {
+  const next = appendRules(table, [{ match }], targets);
+  return { table: next, id: next.rules[table.rules.length].id };
+}
+
+/** Allocate a batch in order, skipping existing IDs even when earlier rules were removed. */
+export function appendRules(
+  table: RouteTable,
+  additions: readonly Pick<RouteRule, "match" | "label">[],
+  targets: readonly string[],
+): RouteTable {
   const used = new Set(table.rules.map((r) => r.id));
   let n = table.rules.length + 1;
-  while (used.has(`rule-${n}`)) n++;
-  const id = `rule-${n}`;
-  const rule: RouteRule = { id, match, targets: targets.map((edgeId) => ({ edgeId, weight: 1 })) };
-  return { table: { ...table, rules: [...table.rules, rule] }, id };
+  const rules = [...table.rules];
+  for (const addition of additions) {
+    while (used.has("rule-" + n)) n++;
+    rules.push({ id: "rule-" + n++, ...addition, targets: targets.map((edgeId) => ({ edgeId, weight: 1 })) });
+  }
+  return { ...table, rules };
 }
 
 export function updateRule(table: RouteTable, id: string, patch: Partial<Omit<RouteRule, "id">>): RouteTable {
@@ -117,15 +129,6 @@ export function splitText(action: RouteAction): string {
   return action.targets.map((t) => Math.round((t.weight / total) * 100)).join(" / ");
 }
 
-const covers = (outer: PathMatch | undefined, inner: PathMatch | undefined): boolean => {
-  if (!outer) return true;
-  if (!inner) return false;
-  if (outer.kind === "prefix") {
-    const literal = inner.kind === "template" ? inner.value.split("{")[0] : inner.value;
-    return literal.startsWith(outer.value);
-  }
-  return outer.kind === inner.kind && outer.value === inner.value;
-};
 const subset = (outer: readonly string[] | undefined, inner: readonly string[] | undefined) =>
   !outer || (!!inner && inner.every((v) => outer.includes(v)));
 const within = (outer: Record<string, string> | undefined, inner: Record<string, string> | undefined, fold = false) =>
@@ -141,6 +144,7 @@ const within = (outer: Record<string, string> | undefined, inner: Record<string,
  */
 export function shadowedRules(table: RouteTable): Map<number, number> {
   const out = new Map<number, number>();
+  const paths = table.rules.map((rule) => pathPattern(rule.match.path));
   table.rules.forEach((rule, j) => {
     for (let i = 0; i < j; i++) {
       const a = table.rules[i].match,
@@ -151,7 +155,7 @@ export function shadowedRules(table: RouteTable): Map<number, number> {
           a.hosts?.map((h) => h.toLowerCase()),
           b.hosts?.map((h) => h.toLowerCase()),
         ) &&
-        covers(a.path, b.path) &&
+        coversPath(paths[i], paths[j]) &&
         within(a.headers, b.headers, true) &&
         within(a.query, b.query)
       ) {
