@@ -9,20 +9,22 @@ import { openApiWorkerFor } from "./openApiReader";
 import { OPEN_API_LIMITS } from "./openApiLimits";
 import type { OpenApiOperation, OpenApiPreview, OpenApiIssue } from "./openApiOperations";
 import type { ReadOperations } from "./openApiWorker";
+import { notify } from "../interop/ui/toast";
+import { MAX_ENDPOINTS } from "../model/admissionSchema";
+import { appendOpenApiEndpoints, endpointImportTarget } from "./openApiEndpoints";
 
-export function OpenApiDialog({
-  editor,
-  table,
-  edges,
-  onClose,
-  onApply,
-}: {
-  editor: EditorApi;
-  table: RouteTable;
-  edges: { id: string; label: string }[];
-  onClose: () => void;
-  onApply: (operations: OpenApiOperation[], target: string) => boolean;
-}) {
+type ImportProps = { editor: EditorApi; onClose: () => void } & (
+  | { endpointNodeId: string }
+  | {
+      table: RouteTable;
+      edges: { id: string; label: string }[];
+      onApply: (operations: OpenApiOperation[], target: string) => boolean;
+    }
+);
+
+export function OpenApiDialog(props: ImportProps) {
+  const { editor, onClose } = props;
+  const endpoints = "endpointNodeId" in props;
   useLocale();
   const [version] = useState(() => editor.getDocumentVersion());
   const [file, setFile] = useState<File>();
@@ -33,8 +35,24 @@ export function OpenApiDialog({
   const [invalidated, setInvalidated] = useState(false);
   const [declined, setDeclined] = useState(false);
   const stale = invalidated || version !== editor.getDocumentVersion();
-  const [remaining] = useState(() => remainingRules(editor.getDiagram(), table));
-  const [existing] = useState(() => table.rules.map((rule) => rule.match));
+  const [{ remaining, existing, blocked }] = useState(() => {
+    const diagram = editor.getDiagram();
+    if (!endpoints)
+      return {
+        remaining: remainingRules(diagram, props.table),
+        existing: props.table.rules.map((rule) => rule.match),
+        blocked: false,
+      };
+    const current = endpointImportTarget(diagram, props.endpointNodeId);
+    return {
+      remaining: current ? MAX_ENDPOINTS - current.length : 0,
+      existing: (current ?? []).map(({ method, path }) => ({
+        methods: [method],
+        path: { kind: "exact" as const, value: path },
+      })),
+      blocked: !current,
+    };
+  });
   useEffect(() => {
     if (!file || stale || !remaining) return;
     let worker: Worker | undefined;
@@ -66,11 +84,40 @@ export function OpenApiDialog({
   }, [file, existing, stale, remaining]);
   const selected = preview?.operations.filter((op) => chosen.has(op.key)) ?? [];
   const canApply =
-    !error && !stale && selected.length > 0 && selected.length <= remaining && edges.some((e) => e.id === target);
+    !error &&
+    !stale &&
+    selected.length > 0 &&
+    selected.length <= remaining &&
+    (endpoints || props.edges.some((e) => e.id === target));
+
+  function statusMessage() {
+    if (stale) return t("planning.openApiStale");
+    if (blocked) return t("planning.endpointImportBlocked");
+    if (!remaining) return endpoints ? t("planning.endpointImportFull") : t("planning.openApiDiagramFull");
+    if (declined) return endpoints ? t("planning.endpointImportDeclined") : t("planning.openApiDeclined");
+    if (error) return t("planning.openApiError");
+    if (file && !preview) return t("planning.openApiReading");
+    if (!preview?.operations.length) return null;
+    const counts = { count: selected.length, available: remaining };
+    return endpoints ? t("planning.endpointImportCounts", counts) : t("planning.openApiCounts", counts);
+  }
+
+  function apply() {
+    if (version !== editor.getDocumentVersion()) return setInvalidated(true);
+    if (!canApply) return;
+    if (endpoints) {
+      const next = appendOpenApiEndpoints(editor.getDiagram(), props.endpointNodeId, selected);
+      if (!next) return setDeclined(true);
+      editor.setNodeProps(props.endpointNodeId, { endpoints: next });
+      if (version === editor.getDocumentVersion()) return setDeclined(true);
+      notify(t("planning.endpointImportSuccess", { count: selected.length }));
+    } else if (!props.onApply(selected, target)) return setDeclined(true);
+    onClose();
+  }
   return (
     <Dialog
-      title={t("planning.openApiTitle")}
-      subtitle={t("planning.openApiHint")}
+      title={endpoints ? t("planning.endpointImportTitle") : t("planning.openApiTitle")}
+      subtitle={endpoints ? t("planning.endpointImportHint") : t("planning.openApiHint")}
       onClose={onClose}
       testId="routes-import-dialog"
       footer={
@@ -83,15 +130,11 @@ export function OpenApiDialog({
             type="button"
             data-testid="routes-import-apply"
             disabled={!canApply}
-            onClick={() => {
-              if (version !== editor.getDocumentVersion()) setInvalidated(true);
-              else if (canApply) {
-                if (onApply(selected, target)) onClose();
-                else setDeclined(true);
-              }
-            }}
+            onClick={apply}
           >
-            {t("planning.openApiApply", { count: selected.length })}
+            {endpoints
+              ? t("planning.endpointImportApply", { count: selected.length })
+              : t("planning.openApiApply", { count: selected.length })}
           </button>
         </>
       }
@@ -124,19 +167,7 @@ export function OpenApiDialog({
           />
         </label>
         <div role="status" data-testid="routes-import-status">
-          {stale
-            ? t("planning.openApiStale")
-            : !remaining
-              ? t("planning.openApiDiagramFull")
-              : declined
-                ? t("planning.openApiDeclined")
-                : error
-                  ? t("planning.openApiError")
-                  : file && !preview
-                    ? t("planning.openApiReading")
-                    : preview?.operations.length
-                      ? t("planning.openApiCounts", { count: selected.length, available: remaining })
-                      : null}
+          {statusMessage()}
         </div>
         {preview && !error && !stale && (
           <>
@@ -144,7 +175,9 @@ export function OpenApiDialog({
               <ul role="alert" className="route-warning" data-testid="routes-import-issues">
                 {preview.issues.slice(0, 5).map((issue, i) => (
                   <li key={i}>
-                    {message(issue.code)}{" "}
+                    {endpoints && issue.code === "duplicate"
+                      ? t("planning.endpointImportDuplicate")
+                      : message(issue.code)}{" "}
                     <bdi>
                       {issue.method} {issue.path}
                     </bdi>
@@ -157,24 +190,28 @@ export function OpenApiDialog({
             )}
             {preview.operations.length > 0 ? (
               <>
-                <label className="routes-import-field">
-                  {t("planning.openApiTarget")}
-                  <select
-                    data-testid="routes-import-target"
-                    value={target}
-                    onChange={(e) => setTarget(e.currentTarget.value)}
-                  >
-                    <option value="" disabled>
-                      {t("planning.openApiChoose")}
-                    </option>
-                    {edges.map((edge) => (
-                      <option key={edge.id} value={edge.id}>
-                        {edge.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p>{t("planning.openApiOrder")}</p>
+                {!endpoints && (
+                  <>
+                    <label className="routes-import-field">
+                      {t("planning.openApiTarget")}
+                      <select
+                        data-testid="routes-import-target"
+                        value={target}
+                        onChange={(e) => setTarget(e.currentTarget.value)}
+                      >
+                        <option value="" disabled>
+                          {t("planning.openApiChoose")}
+                        </option>
+                        {props.edges.map((edge) => (
+                          <option key={edge.id} value={edge.id}>
+                            {edge.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p>{t("planning.openApiOrder")}</p>
+                  </>
+                )}
                 {preview.operations.length > 1 && (
                   <div>
                     <button
@@ -217,7 +254,7 @@ export function OpenApiDialog({
                         {op.method} {op.path}
                       </bdi>{" "}
                       {op.operationId && <bdi>{op.operationId}</bdi>}
-                      {op.shadowedBy !== undefined && (
+                      {!endpoints && op.shadowedBy !== undefined && (
                         <span className="route-warning">
                           {t("planning.openApiShadow", { rule: op.shadowedBy + 1 })}
                         </span>

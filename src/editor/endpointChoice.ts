@@ -1,3 +1,4 @@
+import { endpointTargetRole, hasEndpointOverrides } from "../model/endpointTargets";
 import type { ApiEndpoint } from "../model/admission";
 import { validAdmissionData } from "../model/admissionSchema";
 import { isDlqEdge } from "../model/brokerRoutes";
@@ -28,7 +29,7 @@ export function endpointChoice(diagram: DiagramFile, edgeId: string): EndpointCh
   if (!source || !target) return;
   const from = stencilRole(source.stencil);
   const to = stencilRole(target.stencil);
-  if (to !== "processor" && to !== "gateway" && to !== "store" && to !== "sink") return;
+  if (!endpointTargetRole(to)) return;
   const caching = cacheEnabled(diagram.planning, source.stencil, from, source.props?.cache);
   if (!callEligible(from, { sync: true, dlq: from === "processor" && isDlqEdge(edge, from, target, to) }, caching))
     return;
@@ -39,16 +40,7 @@ export function endpointChoice(diagram: DiagramFile, edgeId: string): EndpointCh
   const endpointId = edge.props?.endpointId as string | undefined;
   // Keep a broken reference repairable even when the last endpoint was removed.
   if (!endpoints.length && endpointId === undefined) return;
-  if (
-    diagram.simulations?.some(
-      (sim) =>
-        sim.setup?.props?.[target.id]?.endpoints !== undefined ||
-        sim.timeline?.some(
-          ({ action }) => action.do === "props" && action.node === target.id && action.props.endpoints !== undefined,
-        ),
-    )
-  )
-    return;
+  if (hasEndpointOverrides(diagram, target.id)) return;
 
   const counts = new Map<string, number>();
   const labels = endpoints.map(({ method, path }) => `${method} ${path}`);

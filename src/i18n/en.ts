@@ -6203,6 +6203,19 @@ const en = {
     "Restart with the same seed so earlier cached requests leave the latency window. Keep the active rule on Don't store.",
   "tutorials.cdnCache.offloadHint":
     "A hit answers at the edge. Compare completed requests here with Product API: reusing copies keeps work away from the origin.",
+  "planning.endpointImportTitle": "Import endpoints from OpenAPI",
+  "planning.endpointImportHint":
+    "Choose operations to add to this API. Only methods and paths are saved. Server base paths are omitted and references are never opened. Existing endpoints and connections stay unchanged.",
+  "planning.endpointImportApply": "{count, plural, =0 {Add endpoints} one {Add # endpoint} other {Add # endpoints}}",
+  "planning.endpointImportCounts":
+    "{count, number} selected · {available, plural, one {# slot available} other {# slots available}}",
+  "planning.endpointImportSuccess":
+    "{count, plural, one {# endpoint added} other {# endpoints added}}. Select a Request to choose its target endpoint.",
+  "planning.endpointImportDuplicate": "Skipped a duplicate endpoint",
+  "planning.endpointImportDeclined": "Couldn’t add endpoints. Check the API settings and try again.",
+  "planning.endpointImportBlocked":
+    "Check the API settings. Import needs a valid endpoint list that saved simulations don’t replace.",
+  "planning.endpointImportFull": "This API already has 500 endpoints.",
   "planning.openApiTitle": "Import OpenAPI",
   "planning.openApiHint":
     "Choose a local OpenAPI 3.0 or 3.1 file. Rules use methods, paths and operation IDs. Server base paths are omitted. No references are fetched.",

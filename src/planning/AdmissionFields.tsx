@@ -8,9 +8,25 @@ import { stencilRole } from "../stencils/roles";
 import { t, useLocale } from "../i18n";
 import { formatDuration, formatNumber } from "../i18n/format";
 import { explanationRate } from "./format";
+import type { EditorApi } from "../editor/types";
+import { OpenApiDialog } from "./lazyOpenApiDialog";
 
-/** One preset and four controls; scope/scaling details stay folded. Endpoint editing lands in P6. */
+type EndpointTarget = { editor: EditorApi; nodeId: string };
+
+function EndpointImport({ editor, nodeId }: EndpointTarget) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="link-btn" data-testid="admission-import-endpoints" onClick={() => setOpen(true)}>
+        {t("planning.endpointImportTitle")}
+      </button>
+      {open && <OpenApiDialog editor={editor} endpointNodeId={nodeId} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 export function AdmissionFields({
+  endpointTarget,
   stencil,
   props,
   set,
@@ -20,6 +36,7 @@ export function AdmissionFields({
   props: Record<string, unknown>;
   set: (patch: Partial<NodeSimProps>, key?: string) => void;
   advanced?: ReactNode;
+  endpointTarget?: EndpointTarget;
 }) {
   useLocale();
   const resolved = resolveProps(stencilRole(stencil), "", props, stencil, { revision: "p3" });
@@ -100,6 +117,7 @@ export function AdmissionFields({
       <p className="insp-note" data-testid="admission-assumptions">
         {t("admission.assumption")}
       </p>
+      {endpointTarget && <EndpointImport key={endpointTarget.nodeId} {...endpointTarget} />}
       <ReadoutDisclosure
         testId="admission-advanced"
         toggleId="admission-advanced-toggle"

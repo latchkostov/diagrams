@@ -29,9 +29,10 @@ export const apiSchema: JsonSchema = {
     },
   },
 };
+export const MAX_ENDPOINTS = 500;
 export const endpointsSchema: JsonSchema = {
   type: "array",
-  maxItems: 500,
+  maxItems: MAX_ENDPOINTS,
   items: {
     type: "object",
     additionalProperties: false,
