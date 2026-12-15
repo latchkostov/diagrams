@@ -6,3 +6,8 @@ export const OpenApiDialog = lazyComponent(
   () => import("./OpenApiDialog").then((m) => m.OpenApiDialog),
   loadingDialog(() => t("planning.openApiTitle")),
 );
+
+export const EndpointEditorDialog = lazyComponent(
+  () => import("./EndpointEditorDialog").then((m) => m.EndpointEditorDialog),
+  loadingDialog(() => t("planning.endpointEdit")),
+);

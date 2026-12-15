@@ -542,7 +542,7 @@ const diagramPresets: Preset[] = [
     title: "Choose a target endpoint",
     group: "Diagrams",
     description:
-      "Open in editor. Select Catalog to import endpoints from OpenAPI, or select Request to compare GET /items with POST /items. The POST limit rejects every call.",
+      "Open in editor. Target POST /items on Request. Every call is rejected. Select Catalog → Simulation → Edit endpoints and raise concurrent calls on POST /items from 0 to 2. Replay in Live.",
     diagram: endpointFixture,
   },
   {

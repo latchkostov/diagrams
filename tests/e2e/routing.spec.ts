@@ -754,3 +754,54 @@ test("OpenAPI traffic shares preserve the existing split and reject duplicates",
   await expect(page.getByTestId("mix-row-get-search-blue-value")).toHaveValue("20");
   expectNoErrors(consoleErrors);
 });
+
+test("A search sample and a targeted gateway endpoint can use the same OpenAPI file", async ({
+  page,
+  consoleErrors,
+}) => {
+  await seed(page, sampleTrafficFixture());
+  await gotoCanvas(page, slug);
+  await waitForStableViewport(page);
+  async function pickSearch() {
+    await page.getByTestId("routes-import-file").setInputFiles("docs/tutorials/sample-traffic.yaml");
+    await page.getByTestId("routes-import-operation-1").check();
+  }
+  await page.getByTestId("node-app").click();
+  await page.getByTestId("mix-openapi").click();
+  await pickSearch();
+  await page.getByTestId("mix-sample-path-1").fill("/search/blue");
+  await page.getByTestId("mix-sample-amount-1").fill("20");
+  await page.getByTestId("routes-import-apply").click();
+  await expect(page.getByTestId("mix-row-get-search-blue-value")).toBeFocused();
+
+  await page.getByTestId("node-kong").click();
+  await page.getByTestId("admission-import-endpoints").click();
+  await pickSearch();
+  await page.getByTestId("routes-import-apply").click();
+  await page.getByTestId("edge-label-app-kong").click();
+  const picker = page.getByTestId("inspector-field-endpoint");
+  await expect(picker).toContainText("Whole node");
+  await picker.click();
+  await page.getByTestId("context-menu-item-0").click();
+  await expect(picker).toContainText("GET /search/{sku}");
+
+  await page.getByTestId("node-kong").click();
+  await page.getByTestId("admission-endpoint-settings").click();
+  await expect(page.getByTestId("endpoint-path")).toHaveValue("/search/{sku}");
+  await page.getByTestId("endpoint-latency").fill("50");
+  await page.getByTestId("endpoint-concurrency").fill("0");
+  await page.getByTestId("endpoint-save").click();
+  await expect
+    .poll(async () => props(await savedDiagram(page), "kong").endpoints)
+    .toEqual([
+      { id: "endpoint-1", method: "GET", path: "/search/{sku}", behaviour: { latencyMs: 50, maxInFlight: 0 } },
+    ]);
+  const result = await savedDiagram(page);
+  expect(result.edges.find((e) => e.id === "app-kong")?.props?.endpointId).toBe("endpoint-1");
+  expect(props(result, "app").trafficMix).toEqual({
+    mode: "rates",
+    entries: [{ routeId: "get-search-blue", ratePerSec: 20 }],
+  });
+  expect(props(result, "kong").routeTable).toEqual(ROUTING_TABLE);
+  expectNoErrors(consoleErrors);
+});

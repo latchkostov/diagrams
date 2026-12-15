@@ -25,9 +25,10 @@ from the same local files. Try the [Sale day walkthrough](EXAMPLES.md#sale-day).
 Sources can also [generate sample traffic](design-review/2026-12-14-openapi-traffic.md)
 with explicit example paths and rates or shares.
 
-The [planning research](research/planning-model.md) and the roadmap below leave several questions open.
-
-- How should editable endpoint settings expose inherited limits and measurements?
+[Edit endpoints](design-review/2026-12-14-endpoint-settings.md) lets you change
+the method, path, duration, error percentage, concurrency and local request rate
+on a managed API. The [planning research](research/planning-model.md) describes
+how those settings affect a run.
 
 ## October 2026 plan
 
