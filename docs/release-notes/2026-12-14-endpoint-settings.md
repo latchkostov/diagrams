@@ -8,4 +8,5 @@ every call.
 
 Changing the method or path keeps connected requests attached. Retarget
 those requests before removing their endpoint. Undo restores the previous
-settings in one step. Try the [Sale day walkthrough](../EXAMPLES.md#sale-day).
+settings in one step. Try the [Sale day walkthrough](../EXAMPLES.md#sale-day)
+or [use one OpenAPI file for both sides of a call](../design-review/2026-12-14-endpoint-settings.md#use-one-openapi-file-for-both-sides-of-a-call).

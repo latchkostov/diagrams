@@ -3,7 +3,12 @@ import { endpointFixture } from "../lab/endpointFixture";
 import { localRateQuota } from "../model/admissionPresets";
 import { createEngine } from "../sim/engine";
 import { analyzeCapacity } from "../sim/capacity";
-import { endpointImportTarget } from "./openApiEndpoints";
+import { readFileSync } from "node:fs";
+import { endpointChoice, endpointChoicePatch } from "../editor/endpointChoice";
+import { sampleTrafficFixture } from "../lab/routingFixture";
+import { appendOpenApiEndpoints, endpointImportTarget } from "./openApiEndpoints";
+import { parseOpenApiYaml } from "./openApiYaml";
+import { withSampleTraffic } from "./openApiTraffic";
 import {
   canEditRate,
   endpointDraft,
@@ -132,6 +137,44 @@ describe("managed endpoint settings", () => {
     };
     expect(run("0")).toMatchObject({ processed: 1, failed: 0 });
     expect(run("100")).toMatchObject({ processed: 0, failed: 1 });
+  });
+  it("plays a sample from the walkthrough YAML against an explicitly targeted, edited gateway endpoint", () => {
+    const ops = parseOpenApiYaml(readFileSync("docs/tutorials/sample-traffic.yaml", "utf8")).operations;
+    const search = ops.find((op) => op.path === "/search/{sku}")!;
+    const { next } = withSampleTraffic(
+      sampleTrafficFixture(),
+      "app",
+      [search],
+      new Map([[search.key, { path: "/search/blue", amount: "20" }]]),
+    )!;
+    const gateway = next.nodes.find((n) => n.id === "kong")!.props!;
+    const [endpoint] = appendOpenApiEndpoints(next, "kong", [search])!;
+    gateway.endpoints = [endpoint];
+    const edge = next.edges.find((e) => e.id === "app-kong")!;
+    const choice = endpointChoice(next, edge.id)!;
+    expect(choice.endpointId).toBeUndefined();
+    edge.props = { ...edge.props, ...endpointChoicePatch(next, choice, endpoint.id) };
+    const play = (concurrency: string) => {
+      gateway.endpoints = saveEndpoint(next, "kong", endpoint.id, {
+        ...endpointDraft(endpoint),
+        latency: "50",
+        concurrency,
+      });
+      const engine = createEngine({ seed: 3 });
+      engine.load(next);
+      engine.setTraffic(true);
+      engine.step(5000);
+      engine.setTraffic(false);
+      engine.step(1000);
+      return engine.snapshot().nodes;
+    };
+    const closed = play("0");
+    expect(closed.kong.rejected).toBeCloseTo(100, -1);
+    expect(closed.search.processed).toBe(0);
+    const open = play("2");
+    expect(open.kong.rejected).toBe(0);
+    expect(open.search.processed).toBeCloseTo(100, -1);
+    expect(open.orders.processed).toBe(0);
   });
   it("shows the new endpoint rate in the capacity plan", () => {
     const { d, draft } = fixture();

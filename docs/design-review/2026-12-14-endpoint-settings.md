@@ -10,6 +10,25 @@ calls. Try 100% errors to contrast failures with admission rejections.
 The [Sale day example](../EXAMPLES.md#sale-day) shows how the same control
 changes the bottleneck under load.
 
+### Use one OpenAPI file for both sides of a call
+
+1. Start with a fresh **Sample traffic from OpenAPI** Lab diagram and open
+   it in the editor. Save [sample-traffic.yaml](../tutorials/sample-traffic.yaml).
+2. Select **Mobile app → Simulation → Sample traffic from OpenAPI**. Load
+   the file and select only **GET /search/{sku}**. Enter **/search/blue** and
+   **20** requests per second. Apply.
+3. Select **Gateway → Simulation → Import endpoints from OpenAPI**. Choose
+   the same file and the same GET operation. Add it. The source now sends a
+   concrete address and the gateway has a reusable endpoint definition.
+4. Select **Calls → Target endpoint → GET /search/{sku}**. This choice applies
+   to the whole connection, which is why this exercise sends only searches.
+   The gateway's existing routing rules still choose the downstream service.
+5. Select **Gateway → Simulation → Edit endpoints**. Enter **50** ms for
+   mean duration and **0** for concurrent calls. Save and turn on continuous
+   traffic in Live. The gateway refuses every call and Search sees no work.
+   Return to Edit and raise the limit to **2**. Run continuous traffic again.
+   Search now processes about 20 requests per second.
+
 ### Editing and feedback
 
 Endpoint settings sit next to import in the existing managed API inspector
