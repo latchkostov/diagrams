@@ -29,10 +29,12 @@ when the shop goes from 8 to 24 orders a second? Start with the original diagram
    **Target endpoint** menu now also offers a status check and a cancellation.
    Leave the menu with Escape, then Undo once to remove both additions.
 6. Select **Catalog API → Simulation → Edit endpoints**. Choose **POST /reservations**.
-   Leave the 100 ms duration in place and change **Concurrent calls** from 4 to 2. Save, then try **Sale with three workers**. Two slots at 100 ms each can
-   handle 20 reservations a second. The sale brings 24 a second, so even with
-   three workers the Catalog API now limits the shop. **Stock request** still
-   targets the same endpoint. Return to Edit and Undo to restore four slots.
+   Leave the 100 ms duration in place. Change **Concurrent calls** from 4 to 2.
+   Save and play **Sale with three workers**. Two slots can handle 20 reservations
+   a second, while the sale brings 24 a second. Over the full run, Catalog API
+   refuses 124 calls and Order worker finishes 276 orders. **Stock request**
+   still targets the same endpoint. Return to Edit and Undo. Replay with four
+   slots to see all 400 orders finish again.
 
 ## Caching examples
 
