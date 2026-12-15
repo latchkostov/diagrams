@@ -1114,17 +1114,20 @@ function setProps(d: DiagramFile, nodeId: string, patch: Record<string, unknown>
 // ---------------------------------------------------------------- traffic mix
 
 export function TrafficMixFields({
+  liveMode,
   editor,
   nodeId,
   props,
   planning,
 }: {
+  liveMode?: boolean;
   editor: EditorApi;
   nodeId: string;
   props: Record<string, unknown>;
   planning: PlanningModel | undefined;
 }) {
   useLocale();
+  const [sampling, setSampling] = useState(false);
   const mix = props.trafficMix as TrafficMix | undefined;
   const routes = planning?.requestRoutes ?? [];
   const intent = routingIntent.peek(nodeId);
@@ -1193,6 +1196,12 @@ export function TrafficMixFields({
       >
         {mix ? t("routing.addRoute") : t("routing.addMix")}
       </button>
+      {!liveMode && !choosing && !editing && !draft && (
+        <button className="link-btn" type="button" data-testid="mix-openapi" onClick={() => setSampling(true)}>
+          {t("planning.sampleTrafficTitle")}
+        </button>
+      )}
+      {sampling && !liveMode && <OpenApiDialog editor={editor} sourceId={nodeId} onClose={() => setSampling(false)} />}
       {choosing && unused.length > 0 && (
         <ul className="route-choices" data-testid="mix-add-route-choices">
           {unused.map((r) => (

@@ -43,7 +43,13 @@ import { measuredHierarchyFixture, mixedBoundaryDragFixture, nestedBoundariesFix
 import { captionContrastFixture } from "./captionContrastFixture";
 import { GalleryCatalogLab } from "./GalleryCatalogLab";
 import { autoscalingFixture } from "./autoscalingFixture";
-import { routingFixture, routingOverlapFixture, routingSummaryFixture, sheetRoutingFixture } from "./routingFixture";
+import {
+  sampleTrafficFixture,
+  routingFixture,
+  routingOverlapFixture,
+  routingSummaryFixture,
+  sheetRoutingFixture,
+} from "./routingFixture";
 import { ColourPickerLab } from "./ColourPickerLab";
 import { ToastInteractionLab } from "./ToastInteractionLab";
 import { customColoursFixture } from "./customColoursFixture";
@@ -733,6 +739,15 @@ const playgroundPresets: Preset[] = [
     title: t("autoscaling.kedaPreset", { broker: "Kafka" }),
     group: "Playground",
     diagram: () => kedaFixture(),
+  },
+  {
+    kind: "diagram",
+    id: "openapi-traffic",
+    title: "Sample traffic from OpenAPI",
+    group: "Playground",
+    description:
+      "Open in editor and select Mobile app. In Simulation, use Sample traffic from OpenAPI. Send POST /orders and GET /search/{sku} through the existing gateway.",
+    diagram: sampleTrafficFixture,
   },
   {
     kind: "diagram",

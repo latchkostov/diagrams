@@ -87,9 +87,16 @@ export function NodeSettings({
       router ? (
         <RouteTableFields key={intentSerial} editor={editor} nodeId={nodeId} props={props} planning={meta.planning} />
       ) : mixer ? (
-        <TrafficMixFields key={intentSerial} editor={editor} nodeId={nodeId} props={props} planning={meta.planning} />
+        <TrafficMixFields
+          liveMode={liveMode}
+          key={intentSerial}
+          editor={editor}
+          nodeId={nodeId}
+          props={props}
+          planning={meta.planning}
+        />
       ) : null,
-    [router, mixer, intentSerial, editor, nodeId, props, meta.planning],
+    [liveMode, router, mixer, intentSerial, editor, nodeId, props, meta.planning],
   );
   // A right-click "Add …" opens the section on its own; it stays there while this node is selected, so an
   // unfinished form never moves (and loses its fields) once the form has consumed the intent.

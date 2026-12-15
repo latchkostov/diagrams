@@ -51,7 +51,7 @@
   font-weight: 600;
   padding: 0 0 6px;
 }
-.routes-import-list label {
+.routes-import-list > label {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -73,4 +73,28 @@
 }
 .routes-import-list .route-warning {
   grid-column: 2;
+}
+
+.routes-sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7em, auto);
+  gap: 8px;
+  padding: 0 0 10px 22px;
+}
+.routes-sample label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.routes-sample input {
+  width: 100%;
+  min-width: 0;
+}
+.routes-sample label:only-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 520px) {
+  .routes-sample {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

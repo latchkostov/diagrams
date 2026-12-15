@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import type { DiagramFile } from "../../src/model/types";
-import { routingFixture, routingSummaryFixture, ROUTING_TABLE } from "../../src/lab/routingFixture";
+import {
+  sampleTrafficFixture,
+  routingFixture,
+  routingSummaryFixture,
+  ROUTING_TABLE,
+} from "../../src/lab/routingFixture";
 import { OPEN_API_LIMITS } from "../../src/planning/openApiLimits";
 import {
   test,
@@ -672,3 +677,80 @@ for (const dark of [false, true])
       .analyze();
     expect(results.violations).toEqual([]);
   });
+
+test("OpenAPI source samples require real paths, reuse routes and undo as one batch", async ({
+  page,
+  consoleErrors,
+}) => {
+  const d = sampleTrafficFixture();
+  await seed(page, d);
+  await gotoCanvas(page, slug);
+  await waitForStableViewport(page);
+  await page.getByTestId("node-app").click();
+  const open = page.getByTestId("mix-openapi");
+  await open.click();
+  const file = page.getByTestId("routes-import-file");
+  await file.setInputFiles("docs/tutorials/sample-traffic.yaml");
+  await expect(page.getByTestId("routes-import-target")).toHaveCount(0);
+  await page.getByTestId("routes-import-select").click();
+  const apply = page.getByTestId("routes-import-apply");
+  const status = page.getByTestId("routes-import-status");
+  await page.getByTestId("mix-sample-amount-0").fill("10");
+  await page.getByTestId("mix-sample-amount-1").fill("20");
+  await expect(apply).toBeDisabled();
+  await expect(status).toContainText("GET /search/{sku}");
+  const path = page.getByTestId("mix-sample-path-1");
+  await path.fill("/wrong/blue");
+  await expect(apply).toBeDisabled();
+  await path.fill("/search/blue");
+  await expect(status).toContainText("30 requests/s");
+  await expect(status).toContainText("Reuses 1 existing route");
+  await apply.click();
+  await expect(page.getByTestId("mix-row-orders-post-value")).toBeFocused();
+  const mix = async () => props(await savedDiagram(page), "app").trafficMix;
+  await expect.poll(mix).toEqual({
+    mode: "rates",
+    entries: [
+      { routeId: "orders-post", ratePerSec: 10 },
+      { routeId: "get-search-blue", ratePerSec: 20 },
+    ],
+  });
+  const after = await savedDiagram(page);
+  expect(after.planning?.requestRoutes).toHaveLength(3);
+  expect(props(after, "kong").routeTable).toEqual(props(d, "kong").routeTable);
+  await page.getByTestId("mix-row-get-search-blue-value").fill("15");
+  await expect.poll(mix).toMatchObject({ entries: [{ ratePerSec: 10 }, { ratePerSec: 15 }] });
+  await page.getByTestId("mix-row-get-search-blue-edit").focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(mix).toMatchObject({ entries: [{ ratePerSec: 10 }, { ratePerSec: 20 }] });
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(mix).toBeUndefined();
+  expect((await savedDiagram(page)).planning?.requestRoutes).toEqual(d.planning?.requestRoutes);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(mix).toMatchObject({ entries: [{ ratePerSec: 10 }, { ratePerSec: 20 }] });
+  expectNoErrors(consoleErrors);
+});
+
+test("OpenAPI traffic shares preserve the existing split and reject duplicates", async ({ page, consoleErrors }) => {
+  await seed(page, routingFixture());
+  await gotoCanvas(page, slug);
+  await waitForStableViewport(page);
+  await page.getByTestId("node-app").click();
+  await page.getByTestId("mix-openapi").click();
+  await page.getByTestId("routes-import-file").setInputFiles("docs/tutorials/sample-traffic.yaml");
+  const select = page.getByTestId("routes-import-operation-0");
+  await select.check();
+  await expect(page.getByTestId("routes-import-status")).toContainText("already in this mix");
+  await select.uncheck();
+  await page.getByTestId("routes-import-operation-1").check();
+  await page.getByTestId("mix-sample-path-1").fill("/search/blue");
+  await page.getByTestId("mix-sample-amount-1").fill("100");
+  await expect(page.getByTestId("routes-import-apply")).toBeDisabled();
+  await page.getByTestId("mix-sample-amount-1").fill("20");
+  await expect(page.getByTestId("routes-import-status")).toContainText("80%");
+  await page.getByTestId("routes-import-apply").click();
+  await expect(page.getByTestId("mix-row-orders-post-value")).toHaveValue("16");
+  await expect(page.getByTestId("mix-row-search-get-value")).toHaveValue("64");
+  await expect(page.getByTestId("mix-row-get-search-blue-value")).toHaveValue("20");
+  expectNoErrors(consoleErrors);
+});

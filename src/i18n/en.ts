@@ -6216,6 +6216,42 @@ const en = {
   "planning.endpointImportBlocked":
     "Check the API settings. Import needs a valid endpoint list that saved simulations don’t replace.",
   "planning.endpointImportFull": "This API already has 500 endpoints.",
+  "planning.sampleTrafficTitle": "Sample traffic from OpenAPI",
+  "planning.sampleTrafficHint":
+    "Choose operations from a local file. Replace path parameters with example values. Server prefixes are omitted. No requests are sent. Existing connections and routing rules decide where traffic goes.",
+  "planning.sampleTrafficChoose": "{count, plural, one {Choose one operation.} other {Choose up to # operations.}}",
+  "planning.sampleTrafficFirst":
+    "These rates replace the source’s usual rate in free play. Saved traffic profiles split their own totals across the mix.",
+  "planning.sampleTrafficRates":
+    "These rates add to the existing mix in free play. Saved traffic profiles split their own totals across the mix.",
+  "planning.sampleTrafficShares":
+    "Enter each new route’s percentage. Existing routes divide the rest in their current proportions.",
+  "planning.sampleTrafficPath": "Example path",
+  "planning.sampleTrafficPathFor": "Example path for {operation}",
+  "planning.sampleTrafficRate": "Requests per second",
+  "planning.sampleTrafficPercent": "Share (%)",
+  "planning.sampleTrafficAmount": "Enter a positive amount for {operation}.",
+  "planning.sampleTrafficBadPath":
+    "For {operation}, replace each parameter with one path segment. Keep the rest of the path unchanged.",
+  "planning.sampleTrafficDuplicate": "The example for {operation} is already in this mix or selection.",
+  "planning.sampleTrafficAmbiguous":
+    "Several routes match {operation}. Choose an existing route in the traffic mix instead.",
+  "planning.sampleTrafficRepeated": "Skipped a duplicate operation",
+  "planning.sampleTrafficShareLimit":
+    "Leave some traffic for the existing routes. New shares must total less than 100%.",
+  "planning.sampleTrafficRateLimit": "The combined rate exceeds 10,000,000 requests per second.",
+  "planning.sampleTrafficFull":
+    "No room for more traffic. Each source can have 64 routes and each diagram can have 4,096 mix entries, including saved overrides.",
+  "planning.sampleTrafficRouteLimit": "The diagram can have up to 500 request routes. Select fewer new addresses.",
+  "planning.sampleTrafficDeclined": "Couldn’t update the traffic mix. Check the source and try again.",
+  "planning.sampleTrafficRateSummary":
+    "New total of {rate, number} requests/s. {count, plural, =0 {All selected routes are new.} one {Reuses # existing route.} other {Reuses # existing routes.}}",
+  "planning.sampleTrafficShareSummary":
+    "Existing mix keeps {share, number}%. {count, plural, =0 {All selected routes are new.} one {Reuses # existing route.} other {Reuses # existing routes.}}",
+  "planning.sampleTrafficApply":
+    "{count, plural, =0 {Add to mix} one {Add # route to mix} other {Add # routes to mix}}",
+  "planning.sampleTrafficSuccess":
+    "{count, plural, one {# route added to traffic mix} other {# routes added to traffic mix}}",
   "planning.openApiTitle": "Import OpenAPI",
   "planning.openApiHint":
     "Choose a local OpenAPI 3.0 or 3.1 file. Rules use methods, paths and operation IDs. Server base paths are omitted. No references are fetched.",
