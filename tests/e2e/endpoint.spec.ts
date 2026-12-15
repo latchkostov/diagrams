@@ -253,3 +253,102 @@ test("Sale day imports the sample YAML without replacing the reservation or its 
   await expect.poll(endpoints).toHaveLength(2);
   expectNoErrors(consoleErrors);
 });
+
+test("Endpoint editing keeps requests attached and saves all measurements in one undo step", async ({
+  page,
+  consoleErrors,
+}) => {
+  const d = endpointFixture();
+  d.edges[0].props = { travelMs: 0, endpointId: "read" };
+  await openRequest(page, d);
+  await showCatalogImport(page);
+  const open = page.getByTestId("admission-endpoint-settings");
+  const catalog = async () => (await savedDiagram(page)).nodes.find((n) => n.id === "catalog")?.props;
+  const before = await catalog();
+  if (!Array.isArray(before?.endpoints)) throw new Error("Missing endpoints");
+  await open.click();
+  await expect(page.getByTestId("endpoint-remove")).toBeDisabled();
+  await expect(page.getByTestId("endpoint-uses")).toContainText("1 connection");
+  await page.getByTestId("endpoint-path").fill("/products/{sku}");
+  await page.getByTestId("endpoint-latency").fill("175");
+  await page.getByTestId("endpoint-rate").fill("8");
+  await page.getByTestId("endpoint-concurrency").fill("2");
+  await page.getByTestId("endpoint-errors").fill("101");
+  await expect(page.getByTestId("endpoint-status")).toContainText("0 to 100");
+  await expect(page.getByTestId("endpoint-save")).toBeDisabled();
+  await page.getByTestId("endpoint-errors").fill("2.5");
+  await page.getByTestId("endpoint-save").click();
+  await expect(open).toBeFocused();
+  const after = {
+    ...before,
+    endpoints: [
+      {
+        id: "read",
+        method: "GET",
+        path: "/products/{sku}",
+        behaviour: {
+          maxInFlight: 2,
+          latencyMs: 175,
+          errorRate: 0.025,
+          quotas: [
+            { id: "local-rate", algorithm: "token-bucket", unit: "requests", amount: 8, windowMs: 1000, burst: 8 },
+          ],
+        },
+      },
+      before.endpoints[1],
+    ],
+  };
+  await expect.poll(catalog).toEqual(after);
+  await expect.poll(() => saved(page)).toEqual(d.edges[0].props);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(catalog).toEqual(before);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(catalog).toEqual(after);
+  await page.reload();
+  await waitForStableViewport(page);
+  await page.getByTestId("edge-label-lookup").click();
+  await expect(picker(page)).toContainText("GET /products/{sku}");
+  expectNoErrors(consoleErrors);
+});
+
+test("Endpoint settings add, cancel, discard and confirm removal on a narrow screen", async ({
+  page,
+  consoleErrors,
+}) => {
+  await openRequest(page);
+  await showCatalogImport(page);
+  const open = page.getByTestId("admission-endpoint-settings");
+  const endpoints = async () => (await savedDiagram(page)).nodes.find((n) => n.id === "catalog")?.props?.endpoints;
+  const before = await endpoints();
+  if (!Array.isArray(before)) throw new Error("Missing endpoints");
+  await open.click();
+  const dialog = page.getByTestId("endpoint-editor");
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 610 });
+  await expect.poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const select = page.getByTestId("endpoint-select");
+  const path = page.getByTestId("endpoint-path");
+  await select.selectOption("-1");
+  await path.fill("/items");
+  await expect(page.getByTestId("endpoint-status")).toContainText("already exist");
+  await page.getByTestId("endpoint-reset").click();
+  await expect(path).toHaveValue("");
+  await page.getByTestId("endpoint-method").selectOption("DELETE");
+  await path.fill("/items/{sku}");
+  await page.getByTestId("endpoint-save").click();
+  await expect.poll(endpoints).toEqual([...before, { id: "endpoint-1", method: "DELETE", path: "/items/{sku}" }]);
+  await open.click();
+  await select.selectOption("2");
+  await path.fill("/wrong");
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await open.click();
+  await select.selectOption("2");
+  await expect(path).toHaveValue("/items/{sku}");
+  const remove = page.getByTestId("endpoint-remove");
+  await remove.click();
+  await expect(remove).toHaveText("Confirm removal");
+  await remove.click();
+  await expect.poll(endpoints).toEqual(before);
+  expectNoErrors(consoleErrors);
+});

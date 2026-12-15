@@ -9,18 +9,36 @@ import { t, useLocale } from "../i18n";
 import { formatDuration, formatNumber } from "../i18n/format";
 import { explanationRate } from "./format";
 import type { EditorApi } from "../editor/types";
-import { OpenApiDialog } from "./lazyOpenApiDialog";
+import { EndpointEditorDialog, OpenApiDialog } from "./lazyOpenApiDialog";
 
 type EndpointTarget = { editor: EditorApi; nodeId: string };
 
-function EndpointImport({ editor, nodeId }: EndpointTarget) {
-  const [open, setOpen] = useState(false);
+function EndpointActions({ editor, nodeId }: EndpointTarget) {
+  const [open, setOpen] = useState<"settings" | "import">();
   return (
     <>
-      <button type="button" className="link-btn" data-testid="admission-import-endpoints" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="link-btn"
+        data-testid="admission-import-endpoints"
+        onClick={() => setOpen("import")}
+      >
         {t("planning.endpointImportTitle")}
       </button>
-      {open && <OpenApiDialog editor={editor} endpointNodeId={nodeId} onClose={() => setOpen(false)} />}
+      <button
+        type="button"
+        className="link-btn"
+        data-testid="admission-endpoint-settings"
+        onClick={() => setOpen("settings")}
+      >
+        {t("planning.endpointEdit")}
+      </button>
+      {open === "import" && (
+        <OpenApiDialog editor={editor} endpointNodeId={nodeId} onClose={() => setOpen(undefined)} />
+      )}
+      {open === "settings" && (
+        <EndpointEditorDialog editor={editor} nodeId={nodeId} onClose={() => setOpen(undefined)} />
+      )}
     </>
   );
 }
@@ -117,7 +135,7 @@ export function AdmissionFields({
       <p className="insp-note" data-testid="admission-assumptions">
         {t("admission.assumption")}
       </p>
-      {endpointTarget && <EndpointImport key={endpointTarget.nodeId} {...endpointTarget} />}
+      {endpointTarget && <EndpointActions key={endpointTarget.nodeId} {...endpointTarget} />}
       <ReadoutDisclosure
         testId="admission-advanced"
         toggleId="admission-advanced-toggle"

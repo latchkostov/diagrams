@@ -1,0 +1,14 @@
+.endpoint-editor-address,
+.endpoint-editor-limits {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+.endpoint-editor-limits {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+.endpoint-editor-address input,
+.endpoint-editor-limits input {
+  width: 100%;
+}

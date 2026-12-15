@@ -6203,6 +6203,31 @@ const en = {
     "Restart with the same seed so earlier cached requests leave the latency window. Keep the active rule on Don't store.",
   "tutorials.cdnCache.offloadHint":
     "A hit answers at the edge. Compare completed requests here with Product API: reusing copies keeps work away from the origin.",
+  "planning.endpointEdit": "Edit endpoints",
+  "planning.endpointChoose": "Endpoint",
+  "planning.endpointNew": "Add a new endpoint",
+  "planning.endpointSave": "Save endpoint",
+  "planning.endpointReset": "Discard changes",
+  "planning.endpointRemove": "Remove endpoint",
+  "planning.endpointConfirm": "Confirm removal",
+  "planning.endpointUses":
+    "{count, plural, one {# connection uses this endpoint.} other {# connections use this endpoint.}} Changes keep those connections. Retarget them before removing the endpoint.",
+  "planning.endpointHint":
+    "Blank duration and error fields use the API defaults. API limits still apply. Set concurrent calls to 0 to reject every call.",
+  "planning.endpointRateLocked":
+    "The preset supplies the rate or the quota list is full. Existing limits will stay in place.",
+  "planning.endpointBlocked":
+    "Check the API settings and any simulations that replace the endpoint list before editing.",
+  "planning.endpointStale": "The diagram changed. Reopen the editor to see the latest endpoints.",
+  "planning.endpointDeclined": "Couldn’t save this change. Check the API settings and try again.",
+  "planning.endpointPathProblem":
+    "Start with /. Use a whole segment for each parameter, such as /orders/ followed by a name in braces. Leave out spaces, queries and fragments.",
+  "planning.endpointDuplicate":
+    "This method and path already exist. Changing a parameter name still matches the same path.",
+  "planning.endpointLatencyProblem": "Enter a duration from 0 to 600,000 ms.",
+  "planning.endpointConcurrencyProblem": "Enter a concurrent call limit from 0 to 1 trillion.",
+  "planning.endpointErrorsProblem": "Enter an error percentage from 0 to 100.",
+  "planning.endpointRateProblem": "Enter a local request rate from 0.000001 to 1 trillion per second.",
   "planning.endpointImportTitle": "Import endpoints from OpenAPI",
   "planning.endpointImportHint":
     "Choose operations to add to this API. Only methods and paths are saved. Server base paths are omitted and references are never opened. Existing endpoints and connections stay unchanged.",
