@@ -35,6 +35,14 @@ export const ROUTING_MIX: TrafficMix = {
   ],
 };
 
+/** The shop already routes orders and searches. Let the user choose the traffic. */
+export function sampleTrafficFixture(): DiagramFile {
+  const d = routingFixture();
+  d.title = "Sample traffic from OpenAPI";
+  delete d.nodes[0].props!.trafficMix;
+  return d;
+}
+
 /** Longer, invented API paths for checking the inspector's fluid route columns. */
 export function sheetRoutingFixture(spread = 1): DiagramFile {
   const d = routingFixture();

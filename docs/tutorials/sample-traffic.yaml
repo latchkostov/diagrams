@@ -1,0 +1,23 @@
+openapi: 3.1.0
+info:
+  title: Mobile shop
+  version: "1"
+paths:
+  /orders:
+    post:
+      operationId: placeOrder
+      responses:
+        "201":
+          description: Order placed
+  /search/{sku}:
+    get:
+      operationId: findProduct
+      parameters:
+        - name: sku
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Search results
