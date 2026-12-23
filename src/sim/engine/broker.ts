@@ -3,6 +3,7 @@ import { hasServiceTime } from "../defaults";
 import { triggerFits } from "../../model/kedaBindings";
 import { STEP } from "../timing";
 import { shareOut } from "../brokerDelivery";
+import { deliveryLimit } from "../retryPolicy";
 import { deliveryGroup, type ResourceWork } from "../resourceWork";
 import { sampledOwners } from "../sampledResources";
 import { allocateGroupReplicas } from "../topology";
@@ -45,7 +46,7 @@ export function createBroker(
   gone: (
     node: Node,
     message: Message,
-    kind: "end" | "drop" | "block" | "reject",
+    kind: "end" | "drop" | "block" | "reject" | "deadletter",
     reason: string,
     extra?: Partial<TraceStep>,
   ) => void,
@@ -347,7 +348,7 @@ export function createBroker(
       travelMs: trip.message.travelMs,
       requested: trip.message.requested,
     };
-    if (trip.message.attempts >= broker.props.maxDeliveryCount) {
+    if (trip.message.attempts >= deliveryLimit(broker)) {
       // A denied dead-letter route blocks the message at the broker: on purpose, so not dead-lettered either.
       if (broker.dlq?.deny && accepts(broker.dlq, trip.message)) block(trip.message, broker.dlq);
       else if (broker.dlq && accepts(broker.dlq, trip.message)) {
@@ -355,6 +356,12 @@ export function createBroker(
         log("deadletter", broker, trip.message, `${trip.message.attempts} deliveries`);
         lineage.deadLettered(trip.message, broker.id, trip.message.attempts);
         deliver(broker.dlq, trip.message, "dlq");
+      } else if (broker.props.deadLetter === "built-in") {
+        // P4: the broker's own dead-letter subqueue keeps it (Service Bus); nothing is lost and no edge is drawn.
+        broker.deadLettered += dotsOf(trip.message);
+        log("deadletter", broker, trip.message, `${trip.message.attempts} deliveries; built-in dead-letter queue`);
+        lineage.deadLettered(trip.message, broker.id, trip.message.attempts);
+        gone(broker, trip.message, "deadletter", "built-in dead-letter queue");
       } else drop(broker, trip.message, "delivery limit; no DLQ edge");
     } else {
       group.pending.push(trip.message);

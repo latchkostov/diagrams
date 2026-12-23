@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Este diagrama ha alcanzado el límite de {limit, number} anotaciones. Elimina una anotación e inténtalo de nuevo.",
   "edit.annotationTextLimit": "No se pudo convertir este límite: su etiqueta supera los {limit} caracteres. Acorta la etiqueta e inténtalo de nuevo.",
   "edit.annotationSize": "su tamaño debe estar entre 1 y {limit} píxeles. Elige una selección más pequeña.",
+  "broker.deliveryModel": "Los broker vuelven a entregar los mensajes fallidos y usan una cola de mensajes fallidos como lo hace su proveedor de forma predeterminada.",
   "broker.partitions": "Particiones",
   "broker.shards": "Shards",
   "broker.subscriptions": "Suscripciones",

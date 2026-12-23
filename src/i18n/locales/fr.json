@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Ce diagramme a atteint la limite de {limit, number} annotations. Supprimez une annotation et réessayez.",
   "edit.annotationTextLimit": "Impossible de convertir ce périmètre : son libellé dépasse {limit} caractères. Raccourcissez le libellé et réessayez.",
   "edit.annotationSize": "sa taille doit être comprise entre 1 et {limit} pixels. Choisissez une sélection plus petite.",
+  "broker.deliveryModel": "Les broker redistribuent les messages en échec et les placent dans une file de lettres mortes, une file d’attente dédiée, comme le fait leur fournisseur par défaut.",
   "broker.partitions": "Partitions",
   "broker.shards": "Shards",
   "broker.subscriptions": "Abonnements",

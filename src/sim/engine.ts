@@ -76,6 +76,7 @@ import { occupancyFraction } from "./ledger";
 import { callPolicy, replyCpuMs } from "./callPolicy";
 import {
   retryDisposition,
+  deliveryLimit,
   backoffDelay,
   classifyOutcome,
   createRetryWindow,
@@ -2196,11 +2197,16 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
 
   function retryFor(node: Node, work: Work, allowRetry = true): RetryDisposition {
+    const count = work.delivery?.broker.props.maxDeliveryCount ?? 0;
+    // In-place retries stop at the broker's count even when redrive leaves deliveries unlimited (P4): the
+    // consumer then hands the message back and the broker redelivers it after its visibility timeout, and each
+    // later receive starts a fresh in-place budget. A limited broker counts attempts across receives, as before.
+    const unlimited = !!work.delivery && !Number.isFinite(deliveryLimit(work.delivery.broker));
     return retryDisposition({
       delivery: !!work.delivery,
       inplace: node.props.retry === "inplace",
-      attempts: work.message.attempts,
-      maxDeliveryCount: work.delivery?.broker.props.maxDeliveryCount ?? 0,
+      attempts: unlimited ? work.message.attempts % count : work.message.attempts,
+      maxDeliveryCount: count,
       retain: () => allowRetry && canRetain(node, work),
     });
   }
@@ -2215,7 +2221,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (work.delivery) {
       work.message.attempts++;
       log("retry", work.delivery.broker, work.message, `attempt ${work.message.attempts}`);
-      if (work.message.family.trace && work.message.attempts < work.delivery.broker.props.maxDeliveryCount)
+      if (work.message.family.trace && work.message.attempts < deliveryLimit(work.delivery.broker))
         step(work.message, "retry", work.delivery.broker.id, { attempt: work.message.attempts });
       if (retry === "inplace") {
         work.failureCode = undefined;
@@ -2252,7 +2258,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           work.message,
           "retry",
           work.delivery,
-          work.message.attempts < work.delivery.broker.props.maxDeliveryCount ? node.props.retryBackoffMs : 0,
+          // P4: a broker's visibility timeout hides the message at least this long (0 before p4).
+          work.message.attempts < deliveryLimit(work.delivery.broker)
+            ? Math.max(node.props.retryBackoffMs, work.delivery.broker.props.redeliveryMs ?? 0)
+            : 0,
         );
       }
     } else {

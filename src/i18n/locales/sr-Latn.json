@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Ovaj dijagram je dostigao ograničenje od {limit, number} anotacija. Uklonite anotaciju i pokušajte ponovo.",
   "edit.annotationTextLimit": "Ova granica ne može da se pretvori: njena oznaka premašuje {limit} znakova. Skratite oznaku i pokušajte ponovo.",
   "edit.annotationSize": "veličina mora da bude između 1 i {limit} piksela. Izaberite manju oblast.",
+  "broker.deliveryModel": "Broker ponovo isporučuje neuspele poruke i koristi red neisporučenih poruka onako kako to podrazumevano radi njegov dobavljač.",
   "broker.partitions": "Particije",
   "broker.shards": "Shardovi",
   "broker.subscriptions": "Pretplate",

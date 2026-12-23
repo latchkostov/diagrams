@@ -1,6 +1,6 @@
 # Diagram file format
 
-Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`).
+Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`, `p4`).
 Preserve existing revisions: the app's upgrade pins effective values and previews compatibility.
 Unknown revisions are refused. Files are `<name>.diagram.json`.
 
@@ -17,7 +17,7 @@ Concurrency; `value` in `averageValue` is threads per pod. This is a modelled cu
 
 ## Top level
 
-- `format` (required): `"diagrams/v2"` with `planning: { "revision": "p3-w3" }` for new planning diagrams; `"diagrams/v1"` for legacy playback.
+- `format` (required): `"diagrams/v2"` with `planning: { "revision": "p4" }` for new planning diagrams; `"diagrams/v1"` for legacy playback.
 - `title` (required) and an optional `description` of one or two sentences.
 - `color` (optional): the canvas background tint, using an annotation palette colour or hex (`#RGB`, `#RGBA`,
   `#RRGGBB` or `#RRGGBBAA`). Omit it for the theme's default background. Alpha is preserved.
@@ -141,7 +141,9 @@ Every setting is optional, and live view works without any. Node `props`:
 - `failureRate` (number 0..1): chance that handling a message fails
 - `retry` ("requeue" | "inplace"): "requeue" (default: back of the broker) or "inplace" (same slot, blocks it)
 - `retryBackoffMs` (number 0..600000): delay before a failed message is redelivered
-- `maxDeliveryCount` (number 0..10000): on a broker: attempts before a message is dead-lettered (default 3)
+- `maxDeliveryCount` (number 0..10000): on a broker: attempts before a message is dead-lettered (default 3; from p4 Service Bus 10 and SQS 5, the latter only with a dead-letter route)
+- `deadLetter` ("route" | "built-in" | "redrive"): p4 brokers: after the last delivery, route (default: dead-letter route or drop), built-in (Service Bus default: kept in the broker's own dead-letter queue unless a dead-letter route forwards it) or redrive (SQS default: the limit applies only with a dead-letter route; otherwise it keeps redelivering). Earlier revisions ignore it.
+- `redeliveryMs` (number 0..600000): p4 brokers: how long a failed delivery stays invisible before redelivery (SQS default 30000 ms visibility timeout; the consumer's retryBackoffMs applies if longer). Earlier revisions ignore it.
 - `partitions` (number 0..10000): p2 partitioned logs only: instance assignments per group (Kinesis: shards); ignored by subscription/binding fan-out; legacy and p1 retain role-based limits
 - `messageType` (string): what a source sends, e.g. "OrderPlaced"
 - `emits` (string or map): a processor renames what it sends: "PaymentCompleted", a map {"OrderPlaced": "PaymentRequested", "*": "Audited"}, or rules [{id?, receives, sends}]

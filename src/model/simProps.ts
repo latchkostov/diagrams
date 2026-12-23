@@ -72,6 +72,8 @@ export const nodeProperties = {
   retry: { type: "string", enum: ["requeue", "inplace"] },
   retryBackoffMs: time,
   maxDeliveryCount: quantity,
+  deadLetter: { type: "string", enum: ["route", "built-in", "redrive"] },
+  redeliveryMs: time,
   partitions: quantity,
   messageType: { type: "string" },
   emits: {

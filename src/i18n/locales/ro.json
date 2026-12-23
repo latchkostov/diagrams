@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Această diagramă a atins limita de {limit, number} adnotări. Eliminați o adnotare și încercați din nou.",
   "edit.annotationTextLimit": "Această limită nu a putut fi convertită: eticheta sa depășește {limit} de caractere. Scurtați eticheta și încercați din nou.",
   "edit.annotationSize": "dimensiunea trebuie să fie între 1 și {limit} pixeli. Alegeți o selecție mai mică.",
+  "broker.deliveryModel": "Brokerii relivrează mesajele eșuate și folosesc o coadă de mesaje nelivrate așa cum o face implicit furnizorul lor.",
   "broker.partitions": "Partiții",
   "broker.shards": "Sharduri",
   "broker.subscriptions": "Abonamente",

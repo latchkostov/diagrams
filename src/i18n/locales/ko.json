@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "이 다이어그램은 주석 한도인 {limit, number}개에 도달했습니다. 주석 하나를 삭제한 후 다시 시도하세요.",
   "edit.annotationTextLimit": "이 경계를 변환할 수 없습니다. 레이블이 {limit}자를 초과합니다. 레이블을 줄이고 다시 시도하세요.",
   "edit.annotationSize": "크기는 1픽셀에서 {limit}픽셀 사이여야 합니다. 더 작은 선택 영역을 사용하세요.",
+  "broker.deliveryModel": "브로커는 공급업체의 기본 동작대로 실패한 메시지를 다시 전달하고 데드 레터 큐를 사용합니다.",
   "broker.partitions": "파티션",
   "broker.shards": "샤드",
   "broker.subscriptions": "구독",

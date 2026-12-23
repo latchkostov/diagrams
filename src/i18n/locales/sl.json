@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Ta diagram je dosegel omejitev {limit, number} anotacij. Odstranite anotacijo in poskusite znova.",
   "edit.annotationTextLimit": "Te meje ni bilo mogoče pretvoriti: njena oznaka presega {limit} znakov. Skrajšajte oznako in poskusite znova.",
   "edit.annotationSize": "velikost mora biti med 1 in {limit} slikovnimi pikami. Izberite manjši izbor.",
+  "broker.deliveryModel": "Posrednik znova dostavi neuspela sporočila in uporablja čakalno vrsto neuspelih sporočil tako, kot to privzeto počne njegov ponudnik.",
   "broker.partitions": "Particije",
   "broker.shards": "Shardi",
   "broker.subscriptions": "Naročnine",

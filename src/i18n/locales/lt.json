@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Ši diagrama pasiekė {limit, number} anotacijų ribą. Pašalinkite anotaciją ir bandykite dar kartą.",
   "edit.annotationTextLimit": "Šios ribos nepavyko konvertuoti: jos etiketė viršija {limit} simbolių. Sutrumpinkite etiketę ir bandykite dar kartą.",
   "edit.annotationSize": "dydis turi būti nuo 1 iki {limit} pikselių. Pasirinkite mažesnę sritį.",
+  "broker.deliveryModel": "Brokeris iš naujo pristato nepavykusius pranešimus ir naudoja nepristatytų pranešimų eilę taip, kaip pagal numatytuosius nustatymus daro jo tiekėjas.",
   "broker.partitions": "Skaidiniai",
   "broker.shards": "Shardai",
   "broker.subscriptions": "Prenumeratos",

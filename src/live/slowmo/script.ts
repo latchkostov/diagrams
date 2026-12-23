@@ -429,6 +429,8 @@ export function buildScript(input: ScriptInput): SlowScript {
     });
   };
 
+  const lastStepOf = new Map<number, number>();
+  steps.forEach((step, i) => lastStepOf.set(step.id, i));
   for (let i = 0; i < steps.length; i++) {
     if (consumed.has(i)) continue;
     const s = steps[i];
@@ -674,6 +676,17 @@ export function buildScript(input: ScriptInput): SlowScript {
         flushCollapse(tr);
         tr.deadletterAttempt = s.attempt;
         tr.node = s.node ?? tr.node;
+        // P4 built-in dead-letter queue: no dead-letter hop follows, the broker keeps the message here.
+        // A truncated recording may have stopped before the dead-letter hop, so it proves nothing.
+        if (lastStepOf.get(s.id) === i && !trace.truncated) {
+          atNode(tr, "block", PACING.drop, r, r, {
+            caption: `Dead-lettered after ${s.attempt ?? "?"} ${s.attempt === 1 ? "delivery" : "deliveries"} · kept in the broker's dead-letter queue`,
+            tone: "danger",
+            rowKey: rowOf.get(i),
+          });
+          flushReplies(tr, tr.ready, tr.real);
+          tr.ended = true;
+        }
         break;
       }
       case "drop": {

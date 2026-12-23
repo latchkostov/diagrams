@@ -4,6 +4,7 @@ import { resolveProps } from "../sim/defaults";
 import { stencilRole } from "../stencils/roles";
 import { profileOf, FAMILIES, PROCESSOR_LESSON } from "../stencils/profiles";
 import { revisionAtLeast } from "../model/revisions";
+import { deliveryPolicyEnabled, vendorDelivery } from "../model/deliveryPolicy";
 import { cacheCapable, type CacheTable } from "../model/caching";
 import type { EdgeSimProps } from "../sim/types";
 import { simulationEdges } from "../sim/topology";
@@ -23,6 +24,9 @@ function materialized(d: DiagramFile, node: DiagramFile["nodes"][number], props:
           key !== "broker" &&
           key !== "admission" &&
           key !== "autoscalingProblem" &&
+          // P4 delivery policy is never pinned: older revisions ignore it, and p4 resolves vendor defaults.
+          key !== "deadLetter" &&
+          key !== "redeliveryMs" &&
           v !== undefined &&
           (typeof v !== "number" || Number.isFinite(v)),
       ),
@@ -139,6 +143,18 @@ export function upgradeCaching(d: DiagramFile): DiagramFile {
   return next;
 }
 
+/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy); authored values are kept. */
+export function upgradeDelivery(d: DiagramFile): DiagramFile {
+  const next = revisionAtLeast(d.planning?.revision, "p3-w3") ? structuredClone(d) : upgradeCaching(d);
+  next.planning = { ...next.planning!, revision: "p4" };
+  // Earlier upgrades pin the lesson's 3 deliveries; a vendor broker that never authored a limit takes its own.
+  const authored = new Map(d.nodes.map((n) => [n.id, n.props?.maxDeliveryCount !== undefined]));
+  for (const node of next.nodes)
+    if (!authored.get(node.id) && node.props && vendorDelivery(node.stencil, stencilRole(node.stencil), next.planning))
+      Reflect.deleteProperty(node.props, "maxDeliveryCount");
+  return next;
+}
+
 /** Preview executable storing policies, including saved overrides that become active after upgrading. */
 export function cacheUpgradeNodes(d: DiagramFile) {
   const rows: { nodeId: string; node: string; simulation?: string }[] = [];
@@ -210,6 +226,8 @@ export function legacyExport(d: DiagramFile): { diagram: DiagramFile; losses: st
   if (revisionAtLeast(d.planning?.revision, "p3-w1")) losses.push("requests hold caller threads");
   if (revisionAtLeast(d.planning?.revision, "p3-w2"))
     losses.push("retries, circuit breakers and queue limits stop running");
+  if (deliveryPolicyEnabled(d.planning))
+    losses.push("brokers drop failed messages after their last delivery instead of following their vendor's policy");
   if (diagram.planning) losses.push("planning.revision");
   // Request routing has no older equivalent: its routes, mixes, tables and caller addresses are listed and dropped.
   if (diagram.planning?.requestRoutes) losses.push("planning.requestRoutes");
@@ -231,6 +249,8 @@ export function legacyExport(d: DiagramFile): { diagram: DiagramFile; losses: st
       "trafficMix",
       "routeTable",
       "cache",
+      "deadLetter",
+      "redeliveryMs",
     ])
       if (props && key in props) {
         losses.push(`${path}.${key}`);

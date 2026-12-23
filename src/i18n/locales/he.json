@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "הדיאגרמה הגיעה למגבלה של {limit, number} הערות. יש להסיר הערה ולנסות שוב.",
   "edit.annotationTextLimit": "לא ניתן להמיר את הגבול הזה: התווית שלו חורגת מ־{limit} תווים. יש לקצר את התווית ולנסות שוב.",
   "edit.annotationSize": "הגודל חייב להיות בין 1 ל־{limit} פיקסלים. בחרו בחירה קטנה יותר.",
+  "broker.deliveryModel": "ברוקר מעביר מחדש הודעות שנכשלו ומשתמש בתור הודעות מתות כפי שהספק שלו עושה כברירת מחדל.",
   "broker.partitions": "מחיצות",
   "broker.shards": "רסיסים",
   "broker.subscriptions": "מינויים",

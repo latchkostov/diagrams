@@ -133,3 +133,14 @@ export function retryDisposition(state: {
   if (!state.delivery) return "none";
   return state.inplace && state.attempts + 1 < state.maxDeliveryCount && state.retain() ? "inplace" : "broker";
 }
+
+/**
+ * The deliveries a broker allows before its dead-letter step (P4). A `redrive` broker (SQS) has no limit until a
+ * dead-letter connection is drawn: it keeps redelivering until retention, which outlasts any run.
+ */
+export function deliveryLimit(broker: {
+  props: { deadLetter?: "route" | "built-in" | "redrive"; maxDeliveryCount: number };
+  dlq?: unknown;
+}): number {
+  return broker.props.deadLetter === "redrive" && !broker.dlq ? Infinity : broker.props.maxDeliveryCount;
+}

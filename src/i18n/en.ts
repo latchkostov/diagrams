@@ -507,6 +507,7 @@ const en = {
   "inspector.randomSpreadOnLatency0220": "Random spread on latency (0.2 = ±20%)",
   "inspector.failureRate": "Failure rate",
   "inspector.probabilityAMessageFailsProcessing": "Probability a message fails processing",
+  "inspector.unlimitedDeliveries": "Unlimited until a dead-letter route",
   "inspector.maxDeliveries": "Max deliveries",
   "inspector.attemptsBeforeDeadLettering": "Attempts before dead-lettering",
   "inspector.partitions": "Partitions",
@@ -1250,6 +1251,8 @@ const en = {
   "planning.requestRate": "{rate} req/s",
   "planning.model": "Planning model",
   "planning.legacy": "Legacy playback. Upgrade explicitly to pin today's defaults; opening a file never upgrades it.",
+  "planning.deliveryExportLoss":
+    "Brokers drop failed messages after their last delivery instead of keeping them in a built-in dead-letter queue or redelivering them.",
   "planning.current":
     "Planning revision p1. Lesson values are assumptions; store slots and physical delay are metadata until their model ships.",
   "planning.preview": "Preview model upgrade",
@@ -2219,6 +2222,8 @@ const en = {
   "edit.annotationTextLimit":
     "Couldn't convert this boundary: its label exceeds {limit} characters. Shorten the label and try again.",
   "edit.annotationSize": "its size must be between 1 and {limit} pixels. Choose a smaller selection.",
+  "broker.deliveryModel":
+    "Brokers redeliver failed messages and use a dead-letter queue the way their vendor does by default.",
   "broker.partitions": "Partitions",
   "broker.shards": "Shards",
   "broker.subscriptions": "Subscriptions",

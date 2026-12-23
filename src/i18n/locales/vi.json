@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Sơ đồ này đã đạt giới hạn {limit, number} chú thích. Hãy xóa một chú thích rồi thử lại.",
   "edit.annotationTextLimit": "Không thể chuyển đổi ranh giới này: nhãn vượt quá {limit} ký tự. Hãy rút ngắn nhãn và thử lại.",
   "edit.annotationSize": "kích thước phải từ 1 đến {limit} pixel. Chọn phạm vi nhỏ hơn.",
+  "broker.deliveryModel": "Broker gửi lại các thông điệp bị lỗi và dùng hàng đợi thư lỗi theo cách mặc định của nhà cung cấp.",
   "broker.partitions": "Phân vùng",
   "broker.shards": "Shard",
   "broker.subscriptions": "Đăng ký",

@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Diagram ini telah mencapai batas {limit, number} anotasi. Hapus satu anotasi dan coba lagi.",
   "edit.annotationTextLimit": "Batas ini tidak dapat dikonversi: labelnya melebihi {limit} karakter. Persingkat label dan coba lagi.",
   "edit.annotationSize": "ukurannya harus antara 1 dan {limit} piksel. Pilih area yang lebih kecil.",
+  "broker.deliveryModel": "Broker mengirim ulang pesan yang gagal dan menggunakan dead-letter queue (antrean khusus) seperti yang dilakukan vendornya secara default.",
   "broker.partitions": "Partisi",
   "broker.shards": "Shard",
   "broker.subscriptions": "Langganan",
