@@ -671,6 +671,32 @@ describe("simulation evidence", () => {
     expect(shown(d, after)).toEqual(shown(d, before));
   });
 
+  it("reports a p95 latency budget exceeded by a slow node in failedLabels", () => {
+    const d = flaky({ durationMs: 5000 }, 0);
+    d.edges = d.edges.map((e) => ({ ...e, kind: "async" }));
+    d.nodes.find((n) => n.id === "api")!.props = { latencyMs: 400, jitter: 0, concurrency: 4 };
+    d.nodes.find((n) => n.id === "db")!.props = { latencyMs: 40, jitter: 0 };
+    d.simulations![0].expectations = [
+      {
+        id: "budget",
+        label: "Ledger p95 within 200 ms",
+        metric: { node: "db", field: "p95" },
+        op: "<=",
+        value: 200,
+      },
+    ];
+    const ev = collectEvidence(d);
+    expect(ev.expectationSummaries).toEqual([
+      expect.objectContaining({
+        complete: true,
+        passed: 0,
+        failed: 1,
+        pending: 0,
+        failedLabels: ["Ledger p95 within 200 ms"],
+      }),
+    ]);
+  });
+
   it("caps each simulation at 60 s of simulated time, and can stop between any two ticks", () => {
     const d = flaky({
       traffic: [{ id: "t", node: "web", shape: { kind: "constant", ratePerSec: 2, durationMs: 600_000 } }],

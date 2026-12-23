@@ -44,7 +44,7 @@ freshness decision. Older-than-W2 agent edits must request an upgrade before add
 
 Node metrics: `hitRatio` is percent hits, `originOffload` percent origin work avoided, `originFetches` real
 origin request count, `itemFetches` the largest real origin request count in flight for one tracked item now (not cumulative),
-and `p95` response latency in ms. At coarse scale an untracked herd may be absent; expected values are estimates.
+and `p95`/`p50` latency in ms (`<=` for budgets). At coarse scale an untracked herd may be absent; values are estimates.
 
 ## Retries, breakers and shedding
 
@@ -156,16 +156,14 @@ Times are milliseconds from the start, and rates and counts are real messages.
 
 - Rates up to 10,000,000/s, bursts and injections up to 100,000 messages, times up to 600,000 ms.
 - All traffic in the file together: at most 200,000 messages as played (rate × duration, summed, ÷ each simulation's `scale`, the real messages per dot).
-- Expectation metrics: `hitRatio`, `originOffload`, `originFetches`, `itemFetches`, `p95`, `processed`, `backlog`, `inFlight`, `failed`, `timedOut`, `retried`, `shortCircuited`, `shed`, `amplification`, `goodput`, `threadsBusy`, `threadsWaiting`, `deadLettered`, `dropped`, `blocked`, `rejected`, `throughput`, `lag`, or `{ "system": "inSystem" }`; `op`: `<`, `<=`, `==`, `>=`, `>`; `when`: `always`, `eventually`, `end`, `at`.
+- Expectation metrics: `hitRatio`, `originOffload`, `originFetches`, `itemFetches`, `p95`, `p50`, `processed`, `backlog`, `inFlight`, `failed`, `timedOut`, `retried`, `shortCircuited`, `shed`, `amplification`, `goodput`, `threadsBusy`, `threadsWaiting`, `deadLettered`, `dropped`, `blocked`, `rejected`, `throughput`, `lag`, or `{ "system": "inSystem" }`; `op`: `<`, `<=`, `==`, `>=`, `>`; `when`: `always`, `eventually`, `end`, `at`.
 
 <!-- END GENERATED sim-limits -->
 
 ## Telling a story
 
-A good simulation runs 20 to 60 seconds: steady traffic, then an incident (a consumer goes down or slows, or a
-spike arrives), then the recovery. Add a `note` with `pause: true` at each turn so a presenter can explain it,
-and one or two expectations that make the point, such as nothing dead-lettered or the backlog draining. To
-play it, open the diagram file and press **Live** (or L).
+A good simulation runs 20–60 s: steady traffic, an incident (down, slow or spike), then recovery. Add `note`
+(`pause: true`) at each turn and 1–2 expectations. To play it, open the diagram file and press **Live** (L).
 
 ## Requests that wait
 

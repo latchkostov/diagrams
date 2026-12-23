@@ -488,16 +488,18 @@ export function viewerSwaps(root: string): Plugin {
         if (start < 0 || end < start) this.error("interactive viewer: edge tooltip activation changed");
         return `${code.slice(0, start)}${code.slice(end)}`;
       }
-      // The run-end drill report stays in the app: the skill download keeps its size budget.
+      // The run-end drill report and latency budgets stay in the app: the skill download keeps its size budget.
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";
       if (own(id, "/src/sim/drillReport.ts")) return "export const createDrillRecorder = () => undefined;";
+      if (own(id, "/src/live/LatencyBudget.tsx")) return "export const LatencyBudget = () => null;";
+      if (own(id, "/src/sim/latencyHops.ts")) return "export const latencyHops = () => undefined;";
       const drillHooks: Record<string, [string, string]> = {
         "/src/sim/simulation.ts": [
           'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled ? createDrillRecorder(diagram, sourceIds, engine, (n) => toRealUnits(n, scale)) : undefined;',
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [
-          "{result && state.run?.drills && (\n          <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />\n        )}",
+          "{result && state.run?.drills && (\n          <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n          />\n        ) : null}",
           "",
         ],
         "/src/sim/engine.ts": [

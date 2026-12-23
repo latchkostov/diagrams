@@ -1,0 +1,45 @@
+/* Run-end latency budgets (src/live/LatencyBudget.tsx), left out of the read-only skill viewer. */
+.lv-latency-budget {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.lv-latency-budget-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.lv-latency-budget-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.lv-latency-budget-rows li {
+  display: grid;
+  gap: 1px;
+}
+.lv-latency-budget-over {
+  font-weight: 560;
+  color: var(--text);
+}
+.lv-latency-budget-within {
+  color: var(--text);
+}
+.lv-latency-budget-hop {
+  color: var(--text-2);
+}
+/* The docked caption bar is a wrapping row: the budget summary takes its own line under the result. */
+.lv-note.is-docked .lv-latency-budget {
+  flex: 1 0 100%;
+  margin-top: 0;
+}
+/* The collapsed phone bar shows the result only; Read note opens the summary. */
+@media (max-width: 639px) {
+  .lv-note.is-docked:not(.is-expanded) .lv-latency-budget {
+    display: none;
+  }
+}

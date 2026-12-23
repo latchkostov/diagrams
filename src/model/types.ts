@@ -263,6 +263,7 @@ export const METRIC_FIELDS = [
   "originFetches",
   "itemFetches",
   "p95",
+  "p50",
   "processed",
   "backlog",
   "inFlight",

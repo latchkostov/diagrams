@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { runEndResult } from "./runEndResult";
 import { DrillReport } from "./DrillReport";
+import { LatencyBudget } from "./LatencyBudget";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { usePhone } from "../lib/usePhone";
@@ -264,6 +265,14 @@ export function NoteCallout({
         {result && state.run?.drills && (
           <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />
         )}
+        {result && (state.running ?? state.simulation)?.expectations?.length ? (
+          <LatencyBudget
+            expectations={(state.running ?? state.simulation)!.expectations!}
+            results={state.run!.expectations}
+            diagram={ui.controller.currentDiagram}
+            nodes={state.snapshot.nodes}
+          />
+        ) : null}
         {waiting && (
           <div className="lv-note-actions">
             <button

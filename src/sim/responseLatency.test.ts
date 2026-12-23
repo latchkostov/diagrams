@@ -146,3 +146,41 @@ it("includes local admission wait, replays an in-flight arrival and resets the m
   expect(engine.measure({ node: "service", field: "p95" })).toBe(0);
   expect(engine.measure({ node: "database", field: "p95" })).toBe(0);
 });
+
+it("measures p50 <= p95 without scaling", () => {
+  const diagram: DiagramFile = {
+    format: "diagrams/v1",
+    title: "Async latency percentiles",
+    nodes: [
+      { id: "src", stencil: "client.browser", label: "Source", x: 0, y: 0 },
+      {
+        id: "worker",
+        stencil: "generic.service",
+        label: "Worker",
+        x: 300,
+        y: 0,
+        props: { latencyMs: 120, jitter: 0.4 },
+      },
+    ],
+    edges: [{ id: "e1", from: "src", to: "worker", kind: "async" }],
+  };
+  const run = createSimulationRun(diagram, {
+    id: "p50-check",
+    title: "p50 check",
+    seed: 7,
+    scale: 5,
+    durationMs: 4000,
+    traffic: [{ id: "t", node: "src", shape: { kind: "burst", count: 100, spreadMs: 1000 } }],
+    expectations: [
+      { id: "e-p50", label: "p50 budget", metric: { node: "worker", field: "p50" }, op: "<=", value: 500 },
+      { id: "e-p95", label: "p95 budget", metric: { node: "worker", field: "p95" }, op: "<=", value: 500 },
+    ],
+  });
+  run.step(4000);
+  expect(run.state().done).toBe(true);
+  const p50 = run.engine.measure({ node: "worker", field: "p50" })!;
+  const p95 = run.engine.measure({ node: "worker", field: "p95" })!;
+  expect(p50).toBeGreaterThan(0);
+  expect(p50).toBeLessThanOrEqual(p95);
+  expect(run.state().expectations.map((e) => e.value)).toEqual([p50, p95]);
+});

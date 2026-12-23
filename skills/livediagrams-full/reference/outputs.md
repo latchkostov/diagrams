@@ -38,9 +38,9 @@ node scripts/export-html.mjs <file> [--out <path>] [--theme light|dark] [--banne
 
 This is the app's **File > Export as > Interactive HTML…** output: one read-only file with pan,
 zoom, fit and simulation playback, selection, pause, speed and trace. It bundles the diagram,
-viewer, simulations, used icons and fonts under strict CSP. It makes **no network requests**,
-works offline/from disk and stores nothing in the browser. The script also works offline.
-`scripts/lib/` contains the generated viewer and icons; don't read these large files.
+viewer, simulations, used icons and fonts under strict CSP. Makes **no network requests**, works offline from
+disk and stores nothing; the script works offline too. `scripts/lib/` holds the generated viewer and icons;
+don't read these large files.
 
 - Validation runs first; the script refuses a diagram the viewer cannot open.
 - `--out`: an HTML file or a folder; default `<title>.html` beside the diagram. Taken default names
@@ -61,9 +61,9 @@ Nothing, including the title, is readable without the password. The filename is
 `Diagram (password protected) <random>.html` to avoid collisions. The file asks for the password,
 reports wrong passwords and decrypts offline in the browser without network access.
 
-Ask which route the user prefers. Recommend `--password-file <path>`: the user creates a local
-UTF-8 text file and gives its path. The script reads only that path, removes one final line ending
-(if present) and preserves all other characters. Do not read or echo the file yourself.
+Ask which route the user prefers. Recommend `--password-file <path>`: the user writes a local UTF-8 file and
+gives its path. Reads only that path, strips one trailing newline and keeps all other characters. Never read
+or echo it.
 
 ```sh
 node <skill folder>/scripts/export-html.mjs <file> --password-file <user-provided-path>

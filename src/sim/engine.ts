@@ -3849,10 +3849,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if ("system" in metric) return inSystem;
       const node = nodes.get(metric.node);
       if (!node) return undefined;
-      if (metric.field === "p95") {
+      if (metric.field === "p95" || metric.field === "p50") {
         const recorder =
           node.cache || node.role === "source" ? responseLatency(node) : (node.responseLatency ?? node.latency);
-        return recorder ? latencyMetrics(recorder).p95 : 0;
+        return recorder ? latencyMetrics(recorder)[metric.field] : 0;
       }
       if (metric.field === "originFetches") return (node.cache?.counts.fetches ?? 0) / scale;
       if (metric.field === "itemFetches") return node.cache ? cacheRuntime!.itemFetches(node.cache) / scale : 0;

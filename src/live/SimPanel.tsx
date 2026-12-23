@@ -105,6 +105,12 @@ const FIELDS: { value: MetricField; label: string }[] = [
       return translate("cache.p95Metric");
     },
   },
+  {
+    value: "p50",
+    get label() {
+      return translate("latency.p50Metric");
+    },
+  },
   { value: "processed", label: "processed" },
   { value: "backlog", label: "backlog" },
   { value: "lag", label: "lag" },
@@ -1434,7 +1440,14 @@ function ExpectationRow({ index, exp, diagram, live, warnings, onChange, onRemov
         ) : (
           <ValidationSelect
             value={m.field}
-            onChange={(e) => onChange({ ...exp, metric: { node: m.node, field: e.target.value as MetricField } })}
+            onChange={(e) => {
+              const field = e.target.value as MetricField;
+              onChange({
+                ...exp,
+                metric: { node: m.node, field },
+                ...(field === "p50" || field === "p95" ? { op: "<=" } : {}),
+              });
+            }}
             data-testid={`${t}-field`}
             name={`${t}-field`}
             aria-label="Metric"
