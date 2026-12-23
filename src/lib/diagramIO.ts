@@ -946,7 +946,7 @@ export function createDiagram(seed: Partial<DiagramFile> = {}): string {
 
 export const emptyDiagram = (): DiagramFile => ({
   format: "diagrams/v2",
-  planning: { revision: "p4" },
+  planning: { revision: "p4-w2" },
   title: UNTITLED,
   nodes: [],
   edges: [],

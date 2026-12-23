@@ -1,8 +1,8 @@
 {
-  "diagram.v1.json": { "sha256": "0cf611284cb7a1b449b2130bc9fa1885d0a5e9a07c4eb0de92fa49241971251f", "bytes": 70325, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
+  "diagram.v1.json": { "sha256": "81bc1da27b955890f553c1fb55f635184597177b1e183e27c8b45c6b67bcff9e", "bytes": 70345, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
   "diagram.v2.json": {
-    "sha256": "482c35ff32e2eeba05a3372695b0960067507c116a270781dffa50028cbf65e3",
-    "bytes": 238337,
+    "sha256": "06576db02da7011a916a9c8eaca642b0eaed9512dbf6b03992d2e5f987edc3e6",
+    "bytes": 238427,
     "properties": [
       "format",
       "planning",
@@ -33,6 +33,6 @@
       "LegacySimulation"
     ]
   },
-  "ops.v1.json": { "sha256": "e135cd3b35b921714e0b01a99058de294441e7fd0d6fe3b5e99420f3b35ab120", "bytes": 2391944, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "PropsPatch", "Side"] },
+  "ops.v1.json": { "sha256": "d35c06961fcb7be3b9b3cfe56cf33064117b9c19bbddba15ce458e57e7eb9047", "bytes": 2392348, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "PropsPatch", "Side"] },
   "stencils.json": { "sha256": "ebd5ff4b3a545c91f04ac004a0609543a05c38e5932c5b888e22fd553283cfb5", "bytes": 99716, "properties": [], "defs": [] }
 }

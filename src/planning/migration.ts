@@ -8,6 +8,8 @@ import { deliveryPolicyEnabled, vendorDelivery } from "../model/deliveryPolicy";
 import { cacheCapable, type CacheTable } from "../model/caching";
 import type { EdgeSimProps } from "../sim/types";
 import { simulationEdges } from "../sim/topology";
+import { brokerRole, isDlqEdge } from "../model/brokerRoutes";
+import { flowEdges } from "../model/relations";
 import { activeCall, compileTopology } from "../sim/topology";
 
 /** Resolve behaviour before changing the resolver revision; retain unknown authored properties. */
@@ -143,16 +145,56 @@ export function upgradeCaching(d: DiagramFile): DiagramFile {
   return next;
 }
 
-/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy); authored values are kept. */
+/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), through p4-w2's logs and queues; authored values are kept. */
 export function upgradeDelivery(d: DiagramFile): DiagramFile {
   const next = revisionAtLeast(d.planning?.revision, "p3-w3") ? structuredClone(d) : upgradeCaching(d);
-  next.planning = { ...next.planning!, revision: "p4" };
+  next.planning = { ...next.planning!, revision: "p4-w2" };
   // Earlier upgrades pin the lesson's 3 deliveries; a vendor broker that never authored a limit takes its own.
   const authored = new Map(d.nodes.map((n) => [n.id, n.props?.maxDeliveryCount !== undefined]));
   for (const node of next.nodes)
     if (!authored.get(node.id) && node.props && vendorDelivery(node.stencil, stencilRole(node.stencil), next.planning))
       Reflect.deleteProperty(node.props, "maxDeliveryCount");
   return next;
+}
+
+export interface DeliverySummary {
+  /** A redrive broker with a dead-letter route behaves as `route`, so it reads as one. */
+  deadLetter: "route" | "built-in" | "redrive" | "skip";
+  /** Deliveries before the dead-letter step; Infinity when a redrive broker has no dead-letter route. */
+  deliveries: number;
+  /** The wait before each redelivery (0 before p4). */
+  redeliveryMs: number;
+}
+
+/** Brokers whose failure policy `upgradeDelivery` changes, before and after, in reading order. */
+export function deliveryUpgradeBrokers(d: DiagramFile) {
+  const next = upgradeDelivery(d);
+  const nodes = new Map(d.nodes.map((n) => [n.id, n]));
+  const summary = (diagram: DiagramFile, id: string): DeliverySummary => {
+    const node = diagram.nodes.find((n) => n.id === id)!;
+    const role = stencilRole(node.stencil);
+    const props = resolveProps(role, node.label, node.props ?? {}, node.stencil, diagram.planning);
+    // Playback follows flow connections only; a dependency drawn to a "DLQ" never routes anything.
+    const routed = flowEdges(diagram.edges).some((e) => {
+      const target = nodes.get(e.to);
+      return e.from === id && !!target && isDlqEdge(e, role, target, stencilRole(target.stencil));
+    });
+    const mode = props.deadLetter ?? "route";
+    return {
+      deadLetter: mode === "redrive" && routed ? "route" : mode,
+      deliveries: mode === "redrive" && !routed ? Infinity : props.maxDeliveryCount,
+      redeliveryMs: props.redeliveryMs ?? 0,
+    };
+  };
+  return d.nodes
+    .filter((n) => brokerRole(stencilRole(n.stencil)))
+    .map((n) => ({ nodeId: n.id, node: n.label, before: summary(d, n.id), after: summary(next, n.id) }))
+    .filter(
+      (row) =>
+        row.before.deadLetter !== row.after.deadLetter ||
+        row.before.deliveries !== row.after.deliveries ||
+        row.before.redeliveryMs !== row.after.redeliveryMs,
+    );
 }
 
 /** Preview executable storing policies, including saved overrides that become active after upgrading. */

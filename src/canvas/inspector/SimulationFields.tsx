@@ -1,7 +1,9 @@
 import { deliveryPolicyEnabled, vendorDelivery } from "../../model/deliveryPolicy";
 import { brokerRole, isDlqEdge } from "../../model/brokerRoutes";
+import { flowEdges } from "../../model/relations";
 import { stencilRole } from "../../stencils/roles";
 import { NodeQueueFields } from "./QueueFields";
+import { DeliveryFields } from "./DeliveryFields";
 import "../../styles/inspector-layout.css";
 import { resolveProps } from "../../sim/defaults";
 import { admissionFieldBindings, admissionFieldLabel } from "../../planning/admissionFieldBindings";
@@ -93,7 +95,7 @@ export function NodeSimulation({
     if (resolveProps(role, "", props, stencil, meta.planning).deadLetter !== "redrive") return false;
     const diagram = readDiagram?.() ?? editor.getDiagram();
     const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
-    return !diagram.edges.some((edge) => {
+    return !flowEdges(diagram.edges).some((edge) => {
       const target = nodes.get(edge.to);
       return edge.from === nodeId && !!target && isDlqEdge(edge, role, target, stencilRole(target.stencil));
     });
@@ -252,6 +254,17 @@ export function NodeSimulation({
                 />
               ))}
           </PairedFields>
+          {deliveryPolicyEnabled(meta.planning) && brokerRole(role) && (
+            <PairedFields testId="inspector-delivery-pairs">
+              <DeliveryFields
+                stencil={stencil}
+                simRole={role}
+                planning={meta.planning}
+                props={props}
+                set={(patch, key) => editor.setNodeProps(nodeId, patch, key ? merge(key) : undefined)}
+              />
+            </PairedFields>
+          )}
         </AutoscalingWorkload>
       ) : isClusterWrapper(stencil) ? (
         <p className="insp-note" data-testid="broker-wrapper">

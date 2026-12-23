@@ -139,7 +139,7 @@ export function retryDisposition(state: {
  * dead-letter connection is drawn: it keeps redelivering until retention, which outlasts any run.
  */
 export function deliveryLimit(broker: {
-  props: { deadLetter?: "route" | "built-in" | "redrive"; maxDeliveryCount: number };
+  props: { deadLetter?: "route" | "built-in" | "redrive" | "skip"; maxDeliveryCount: number };
   dlq?: unknown;
 }): number {
   return broker.props.deadLetter === "redrive" && !broker.dlq ? Infinity : broker.props.maxDeliveryCount;

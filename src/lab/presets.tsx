@@ -429,7 +429,8 @@ const diagramPresets: Preset[] = [
     id: "delivery-policy",
     title: "Failed deliveries by broker",
     group: "Diagrams",
-    description: "One failing worker behind a generic queue, Service Bus and SQS: dropped, dead-lettered, redelivered.",
+    description:
+      "One failing worker behind a generic queue, Service Bus, SQS and Kafka: dropped, dead-lettered, redelivered, skipped.",
     diagram: deliveryPolicyFixture,
   },
   {

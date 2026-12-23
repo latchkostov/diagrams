@@ -15,10 +15,13 @@ export { deadLetterFor };
 // catches nothing. A Warning when a consumer can fail in this diagram (a failure rate; see failureEvidence); a
 // Suggestion for a queue without that evidence; nothing for a topic or stream without it (projections and
 // connectors replay from the log, so a missing DLT is often deliberate). From p4 (model/deliveryPolicy) a broker
-// with a built-in dead-letter queue (Service Bus) loses nothing, and a redrive broker (SQS) without a dead-letter
-// route redelivers instead of dropping, so neither is reported here.
+// with a built-in dead-letter queue (Service Bus, Storage Queue) loses nothing, so it isn't reported. A redrive
+// broker (SQS, Pub/Sub) without a dead-letter route redelivers instead of dropping: a Warning when a consumer can fail,
+// because a message that always fails is received again until retention ends. A log (`skip`, Kafka) without a
+// dead-letter topic commits past a record that runs out of deliveries: it stays in the log but is never processed.
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
+const formatSeconds = (ms: number) => (ms % 1000 ? `${ms} ms` : `${ms / 1000} s`);
 const positive = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
 
 /**
@@ -90,7 +93,8 @@ export const deadLetter: CheckRule = {
   name: "Failed messages are dropped",
   about:
     "A message that keeps failing is redelivered up to the broker's delivery limit, then dropped unless there's a dead-letter route. " +
-    "Fires for a broker with consumers and no dead-letter route that takes their failed messages: a warning when a consumer can fail in this diagram, a suggestion for a queue.",
+    "Fires for a broker with consumers and no dead-letter route that takes their failed messages: a warning when a consumer can fail in this diagram, a suggestion for a queue. " +
+    "A broker that redelivers until a message expires (SQS, Pub/Sub) gets a warning when a consumer can fail; one with a built-in dead-letter queue (Service Bus) gets none.",
   detect(ctx) {
     const out: Finding[] = [];
     for (const broker of ctx.diagram.nodes) {
@@ -108,16 +112,39 @@ export const deadLetter: CheckRule = {
       const gap = deadLetterGap(ctx, id);
       if (!gap) continue;
       const policy = resolveNodeProps(ctx.diagram, broker);
-      // Built-in keeps whatever a route misses; redrive without a route never runs out of deliveries.
-      if (policy.deadLetter === "built-in" || (policy.deadLetter === "redrive" && !gap.route)) continue;
+      // Built-in keeps whatever a route misses.
+      if (policy.deadLetter === "built-in") continue;
       const failing = consumers.flatMap((c) => {
         const why = failureEvidence(ctx, c);
         return why ? [{ id: c, why }] : [];
       });
       const name = ctx.name(id);
+      const more =
+        failing.length > 1 ? ` (and ${failing.length - 1} more consumer${failing.length > 2 ? "s" : ""} can fail)` : "";
+      // Redrive without a route never runs out of deliveries: nothing is lost, but a poison message comes back forever.
+      if (policy.deadLetter === "redrive" && !gap.route) {
+        if (!failing.length) continue;
+        const first = failing[0];
+        const wait = policy.redeliveryMs ? ` every ${formatSeconds(policy.redeliveryMs)}` : "";
+        out.push({
+          id: `dead-letter:${id}`,
+          rule: "dead-letter",
+          severity: "warning",
+          target: id,
+          elements: [id, ...failing.map((f) => f.id)],
+          title: "Failed messages come back until they expire",
+          message: `${ctx.name(first.id)} ${first.why}${more}, and ${name} has no dead-letter queue: a message that always fails is received again${wait} until the broker's retention ends, taking consumer time on each try.`,
+          rationale:
+            "Without a redrive policy the broker keeps redelivering a message its consumers can't handle. A dead-letter queue with a receive limit sets it aside to inspect and replay.",
+          fix: addDeadLetterQueue(ctx, broker),
+        });
+        continue;
+      }
+      const skipped = policy.deadLetter === "skip";
       const deliveries = policy.maxDeliveryCount;
-      const rationale =
-        "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.";
+      const rationale = skipped
+        ? "A log can't take a record back: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay."
+        : "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.";
       // A route that takes only some types: let it take every failed message (a second route would never be used).
       const route = gap.route;
       const what = route
@@ -137,8 +164,8 @@ export const deadLetter: CheckRule = {
           severity: "warning",
           target: id,
           elements: [id, ...failing.map((f) => f.id), ...(route ? [route.id] : [])],
-          title: "Failed messages are dropped",
-          message: `${ctx.name(first.id)} ${first.why}${failing.length > 1 ? ` (and ${failing.length - 1} more consumer${failing.length > 2 ? "s" : ""} can fail)` : ""}, and ${what}: messages that run out of deliveries (${deliveries}) are lost.`,
+          title: skipped ? "Failed records are skipped" : "Failed messages are dropped",
+          message: `${ctx.name(first.id)} ${first.why}${more}, and ${what}: ${skipped ? `records that fail ${deliveries === 1 ? "once" : `${deliveries} times`} are skipped and never processed.` : `messages that run out of deliveries (${deliveries}) are lost.`}`,
           rationale,
           fix,
         });
@@ -149,8 +176,10 @@ export const deadLetter: CheckRule = {
           severity: "suggestion",
           target: id,
           elements: [id, ...consumers, ...(route ? [route.id] : [])],
-          title: route ? `Some failed messages in ${name} are dropped` : `${name} has no dead-letter queue`,
-          message: `If ${listNames(consumers.map(ctx.name))} can't handle a message, it's dropped after ${deliveries} deliveries${route ? `: ${what}` : ""}. A command queue is where losing messages hurts most.`,
+          title: route
+            ? `Some failed messages in ${name} are ${skipped ? "skipped" : "dropped"}`
+            : `${name} has no dead-letter queue`,
+          message: `If ${listNames(consumers.map(ctx.name))} can't handle a message, it's ${skipped ? "skipped" : "dropped"} after ${deliveries} ${deliveries === 1 ? "delivery" : "deliveries"}${route ? `: ${what}` : ""}. A command queue is where losing messages hurts most.`,
           rationale,
           fix,
         });

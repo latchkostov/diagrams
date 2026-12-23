@@ -508,6 +508,16 @@ const en = {
   "inspector.failureRate": "Failure rate",
   "inspector.probabilityAMessageFailsProcessing": "Probability a message fails processing",
   "inspector.unlimitedDeliveries": "Unlimited until a dead-letter route",
+  "inspector.afterLastDelivery": "After the last delivery",
+  "inspector.afterLastDeliveryHint": "What the broker does with a message its consumers failed on every delivery.",
+  "inspector.vendorDefault": "Default: {mode}",
+  "inspector.deadLetterRoute": "Dead-letter route, or drop",
+  "inspector.deadLetterBuiltIn": "Built-in dead-letter queue",
+  "inspector.deadLetterRedrive": "Redeliver until a dead-letter route",
+  "inspector.deadLetterSkip": "Retry in place, then skip",
+  "inspector.redelivery": "Redelivery delay",
+  "inspector.redeliveryHint":
+    "How long a failed message stays hidden before the broker offers it again (a visibility timeout). On a log, the wait between attempts.",
   "inspector.maxDeliveries": "Max deliveries",
   "inspector.attemptsBeforeDeadLettering": "Attempts before dead-lettering",
   "inspector.partitions": "Partitions",
@@ -3319,6 +3329,21 @@ const en = {
   "examples.caching": "Caching",
   "cache.model": "Cache rules answer fresh requests before fetching from the origin.",
   "cache.upgrade": "Enable caching…",
+  "planning.deliveryUpgrade": "Use vendor delivery defaults…",
+  "planning.deliveryUpgradeHint":
+    "Each broker below starts following its vendor's default for messages its consumers keep failing. Values you set stay as they are.",
+  "planning.deliveryUpgradeBroker": "{name}: {before} → {after}",
+  "planning.deliveryUpgradeNone": "No broker here changes: they keep their current delivery limit.",
+  "planning.deliveryRoute":
+    "{count, plural, one {# delivery} other {# deliveries}}, then its dead-letter route or dropped",
+  "planning.deliveryBuiltIn":
+    "{count, plural, one {# delivery} other {# deliveries}}, then its built-in dead-letter queue",
+  "planning.deliveryRedriveUnlimited": "redelivered until it expires",
+  "planning.deliveryWithDelay": "{policy}, {seconds} s before each redelivery",
+  "planning.deliverySkip":
+    "{count, plural, one {# attempt} other {# attempts}} in place, then its dead-letter topic or skipped",
+  "planning.deliveryEnable": "Use vendor defaults",
+  "planning.deliveryEnabled": "Brokers now follow their vendor's delivery defaults",
   "cache.upgradeHint": "Enable cache rules on {nodes}. Requests answered there will no longer reach {origins}.",
   "cache.none": "none",
   "cache.upgradeSimulation": "{node} in “{simulation}”",

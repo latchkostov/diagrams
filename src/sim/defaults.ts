@@ -21,7 +21,7 @@ import {
   type DeviceSize,
 } from "../stencils/netDevices";
 import { brokerSpec, type BrokerSpec } from "../model/brokers";
-import { LESSON_DELIVERY, deliveryPolicyEnabled, isDeadLetterMode, vendorDelivery } from "../model/deliveryPolicy";
+import { LESSON_DELIVERY, deliveryPolicyEnabled, runsDeadLetterMode, vendorDelivery } from "../model/deliveryPolicy";
 import type { NodeSimProps } from "./types";
 import { profileOf, resolvePreset, FAMILIES, PROCESSOR_LESSON, type ResolutionEvidence } from "../stencils/profiles";
 import type { PlanningModel } from "../model/types";
@@ -294,7 +294,7 @@ export function resolveProps(
     maxDeliveryCount: Math.floor(number("maxDeliveryCount", delivery.maxDeliveryCount, 1)),
     ...(policyEnabled && (role === "queue" || role === "topic" || role === "stream")
       ? {
-          deadLetter: isDeadLetterMode(props.deadLetter) ? props.deadLetter : delivery.deadLetter,
+          deadLetter: runsDeadLetterMode(props.deadLetter, planning) ? props.deadLetter : delivery.deadLetter,
           redeliveryMs: number("redeliveryMs", delivery.redeliveryMs),
         }
       : {}),

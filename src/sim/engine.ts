@@ -2204,7 +2204,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const unlimited = !!work.delivery && !Number.isFinite(deliveryLimit(work.delivery.broker));
     return retryDisposition({
       delivery: !!work.delivery,
-      inplace: node.props.retry === "inplace",
+      // A log (P4 `skip`, Kafka) can't take a message back: its consumer retries in place, holding the partition.
+      // A consumer that is down hands it back instead: the topic keeps it as lag until it re-reads after recovery.
+      inplace:
+        node.props.retry === "inplace" || (work.delivery?.broker.props.deadLetter === "skip" && node.status !== "down"),
       attempts: unlimited ? work.message.attempts % count : work.message.attempts,
       maxDeliveryCount: count,
       retain: () => allowRetry && canRetain(node, work),
@@ -2224,10 +2227,16 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (work.message.family.trace && work.message.attempts < deliveryLimit(work.delivery.broker))
         step(work.message, "retry", work.delivery.broker.id, { attempt: work.message.attempts });
       if (retry === "inplace") {
+        // A log's consumer (P4 `skip`) waits its back-off between attempts: the broker's redelivery delay.
+        const broker = work.delivery.broker;
+        const backoffMs = Math.max(
+          node.props.retryBackoffMs,
+          broker.props.deadLetter === "skip" ? (broker.props.redeliveryMs ?? 0) : 0,
+        );
         work.failureCode = undefined;
         work.timeoutOrigin = undefined;
-        work.remaining = node.props.retryBackoffMs + latency(node);
-        work.waitRemaining = node.props.retryBackoffMs;
+        work.remaining = backoffMs + latency(node);
+        work.waitRemaining = backoffMs;
         if (node.props.resources) {
           node.cpuTail.delete(work);
           work.cpuOwed = work.fractionalTail = undefined;
@@ -2240,14 +2249,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           work.cpuRemaining = (work.cpuBacklog ?? 0) + node.props.resources.cpuMsPerMessage * work.cohort;
           const thread = usesLedger(node) && ledger.get(work.thread);
           work.logicalCpuRemaining = thread ? node.props.resources.cpuMsPerMessage * thread.weight : undefined;
-          work.cpuBackoffUntil = time + node.props.retryBackoffMs;
+          work.cpuBackoffUntil = time + backoffMs;
           const count = work.cpuParts?.reduce((sum, p) => sum + p.last - p.first + 1, 0) ?? 0;
           for (const p of work.cpuParts ?? []) p.cpu = (work.cpuRemaining * (p.last - p.first + 1)) / count;
         }
         work.retained = true;
         // A live policy removal must not leave a prior attempt's admission clock
         // able to end this retry's newer CPU backoff early on recovery.
-        work.retryAdmissionAt = node.props.admission ? time + node.props.retryBackoffMs : undefined;
+        work.retryAdmissionAt = node.props.admission ? time + backoffMs : undefined;
         // Retaining the pool does not retain the previous attempt's completed residence.
         if (node.status === "up") startAttempt(node, work);
       } else {
@@ -2258,9 +2267,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           work.message,
           "retry",
           work.delivery,
-          // P4: a broker's visibility timeout hides the message at least this long (0 before p4).
+          // P4: a broker's visibility timeout hides the message at least this long (0 before p4). A log's
+          // `redeliveryMs` is its consumer's in-place back-off, so a record handed back to it returns at once.
           work.message.attempts < deliveryLimit(work.delivery.broker)
-            ? Math.max(node.props.retryBackoffMs, work.delivery.broker.props.redeliveryMs ?? 0)
+            ? Math.max(
+                node.props.retryBackoffMs,
+                work.delivery.broker.props.deadLetter === "skip" ? 0 : (work.delivery.broker.props.redeliveryMs ?? 0),
+              )
             : 0,
         );
       }
@@ -3325,7 +3338,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             } else if (
               (work.remaining <= 0 &&
                 (node.status === "down" || (work.logicalCpuRemaining ?? work.cpuRemaining ?? 0) <= 1e-8)) ||
-              (node.status === "down" && !work.retained)
+              (node.status === "down" &&
+                // Only an authored in-place retry keeps its slot through an outage. A log consumer (P4 `skip`) that
+                // goes down mid back-off hands the record back to the topic, which keeps it as lag.
+                (!work.retained ||
+                  (node.props.retry !== "inplace" && work.delivery?.broker.props.deadLetter === "skip")))
             ) {
               work.retained = false;
               finish(node, work);
