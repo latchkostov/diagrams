@@ -512,6 +512,8 @@ export interface SimEngine {
   metrics(): { time: number; inSystem: number; pendingInjections: number };
   /** Read a sampled metric without copying node or rendering state. Runner expectations convert it. */
   measure(metric: Expectation["metric"]): number | undefined;
+  /** Messages lost anywhere so far, sampled units: drops plus shed asynchronous work (as the run result counts). */
+  lostTotal(): number;
   /** Bounded real-unit read of one tracked item, independent of display herd selection. */
   observeCacheItem(
     nodeId: string,
@@ -618,6 +620,8 @@ export interface SimulationRunState {
   markers: TimelineMarker[];
   scale?: number;
   multipliers?: { traffic: number; capacity: number };
+  /** Each timeline fault window's cost, when the run has fault steps (src/sim/drillReport.ts). */
+  drills?: import("./drillReport").DrillWindow[];
 }
 
 /** Opaque full-run checkpoint, owned by one runner and invalidated by restart. */

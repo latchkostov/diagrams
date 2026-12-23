@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { runEndResult } from "./runEndResult";
+import { DrillReport } from "./DrillReport";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { usePhone } from "../lib/usePhone";
@@ -260,6 +261,9 @@ export function NoteCallout({
         <p className="lv-note-text" data-testid={result ? "live-run-result" : "live-note-text"}>
           {note.text}
         </p>
+        {result && state.run?.drills && (
+          <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />
+        )}
         {waiting && (
           <div className="lv-note-actions">
             <button

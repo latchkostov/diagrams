@@ -90,7 +90,7 @@ A saved drill uses timeline `do: "fault"` actions (`purge` is under Caching):
 Example: `{ "atMs": 3000, "action": { "do": "fault", "drill": "zone-outage", "fault": { "kind": "boundary", "boundary": "zone-b", "down": true } } }`.
 Optional `drill` names: `zone-outage`, `region-connectivity`, `dependency-outage`, `slow-dependency`, `error-spike`, `cold-cache` (Add step presets; `dependency-outage` adds its restore 10 s later).
 Faults are checkpointed overlays, so scrubbing replays them and clearing preserves configured settings.
-Broker deliveries wait behind a cut; pushed messages and Requests drop. Callers' timeouts, retries and breakers react to a downed node; no fallback responses or drill reports yet.
+Broker deliveries wait behind a cut; pushed messages and Requests drop. Callers' timeouts, retries and breakers react to a downed node; no fallback responses yet.
 Boundary membership changes restart playback. The public `zone-outage-drill` example compares health checks with no health checks.
 WebMCP `set_simulation` accepts the same faults under `faults: [{ atSec, fault, drill? }]`, resolving element references.
 

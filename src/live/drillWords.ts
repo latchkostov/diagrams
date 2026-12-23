@@ -1,0 +1,42 @@
+import { t } from "../i18n";
+import { formatNumber } from "../i18n/number";
+import { faultLabel } from "../model/faultWords";
+import type { DiagramFile } from "../model/types";
+import type { DrillWindow } from "../sim/drillReport";
+import { isolate } from "./bidi";
+
+const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
+const ms = (value: number) => isolate(formatNumber(value, { maximumFractionDigits: 0 }));
+
+/** One line per measure of a fault window, in words. */
+export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
+  const label = (id: string) => diagram.nodes.find((n) => n.id === id)?.label || id;
+  return {
+    title:
+      window.endMs === undefined
+        ? t("fault.reportHeld", { fault: faultLabel(window.fault, window.drill, diagram), at: seconds(window.startMs) })
+        : t("fault.reportWindow", {
+            fault: faultLabel(window.fault, window.drill, diagram),
+            at: seconds(window.startMs),
+            duration: seconds(window.endMs - window.startMs),
+          }),
+    lost: t("fault.reportLost", { count: Math.round(window.lost) }),
+    callers: window.callers.length
+      ? t("fault.reportCallers", { names: window.callers.map((id) => isolate(label(id))).join(", ") })
+      : t("fault.reportNoCallers"),
+    latency:
+      window.p95Before === undefined || window.p95During === undefined
+        ? undefined
+        : t("fault.reportLatency", { before: ms(window.p95Before), during: ms(window.p95During) }),
+    recovery:
+      window.endMs === undefined
+        ? t("fault.reportNotRestored")
+        : window.recoveredMs === null
+          ? t("fault.reportStillLosing")
+          : window.recoveredMs === undefined
+            ? undefined
+            : window.recoveredMs < 50
+              ? t("fault.reportRecoveredAtRestore")
+              : t("fault.reportRecovered", { seconds: seconds(window.recoveredMs) }),
+  };
+}

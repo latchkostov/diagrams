@@ -6,6 +6,7 @@ import type { DiagramFile, Expectation, Simulation, TrafficShape } from "../mode
 import { stencilRole } from "../stencils/roles";
 import { createRealCountInjector } from "./injection";
 import { checkpointBytes } from "./engine/checkpoint";
+import { createDrillRecorder } from "./drillReport";
 import { createEngine, seedEngine, SOURCE_VOLUME_CAP, WorkBudgetError } from "./engine";
 import { realFrame, realSnapshot, resolveScale, resolveMultiplier, toRealUnits } from "./units";
 export { autoScale } from "./scale";
@@ -175,7 +176,9 @@ export function createSimulationRun(
     if (window.endMs !== window.startMs) markers.push({ atMs: window.endMs, kind: "traffic", label: `${label} ends` });
   }
   markers.sort((a, b) => a.atMs - b.atMs);
-  engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));
+  const drilled = timeline.some((step) => step.action.do === "fault");
+  engine.setLatencySinceFault(drilled);
+  const drills = drilled ? createDrillRecorder(diagram, sourceIds, engine, (n) => toRealUnits(n, scale)) : undefined;
   const totalMs = estimateTotalMs(simulation);
   const trafficEnd = Math.max(0, ...simulation.traffic.map((p) => trafficWindow(p.shape).endMs));
   const scheduler = createScheduler();
@@ -219,6 +222,7 @@ export function createSimulationRun(
         action = step.action;
       switch (action.do) {
         case "fault":
+          drills?.fault(action.fault, action.drill, time);
           engine.setFault(action.fault);
           break;
         case "status":
@@ -300,6 +304,7 @@ export function createSimulationRun(
           ? metrics.time >= positive(simulation.durationMs)
           : idleSince !== undefined && metrics.time - idleSince >= GRACE));
     evaluate(done);
+    drills?.sample(metrics.time, done);
   }
 
   function restart(): void {
@@ -338,6 +343,7 @@ export function createSimulationRun(
     waiting = false;
     idleSince = undefined;
     note = undefined;
+    drills?.reset();
     credits = simulation.traffic.map(() => 0);
     fired = simulation.traffic.map(() => false);
     expectations = (simulation.expectations ?? []).map((e) => ({
@@ -369,11 +375,12 @@ export function createSimulationRun(
       scriptedSamples,
     });
     const manualState = manual.checkpoint();
+    const drillState = drills?.checkpoint();
     const clock = scheduler.checkpoint();
     const savedEpoch = epoch;
     const token = Object.freeze({
       time: metrics.time,
-      bytes: engineState.bytes + checkpointBytes({ saved, manualState }) + 128,
+      bytes: engineState.bytes + checkpointBytes({ saved, manualState, drillState }) + 128,
     });
     checkpoints.set(token, () => {
       if (epoch !== savedEpoch) throw new Error("Checkpoint belongs to a previous run");
@@ -384,6 +391,7 @@ export function createSimulationRun(
       injectionCredits.clear();
       for (const [key, value] of copy.injectionCredits) injectionCredits.set(key, value);
       manual.restore(manualState);
+      if (drillState) drills?.restore(drillState);
       scheduler.restore(clock);
       metrics = engine.metrics();
     });
@@ -491,6 +499,7 @@ export function createSimulationRun(
       note: note ? { ...note, focus: [...note.focus] } : undefined,
       expectations: expectations.map((e) => ({ ...e })),
       markers: markers.map((marker) => ({ ...marker })),
+      ...(drills && { drills: drills.report() }),
     }),
     resume(): void {
       if (!waiting || done) return;

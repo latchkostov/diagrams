@@ -35,6 +35,7 @@ import { cameraRegionsFixture } from "./cameraRegionsFixture";
 import { annotationShapesFixture } from "./annotationShapesFixture";
 import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
+import { DrillReportLab } from "./DrillReportLab";
 import { kedaFixture } from "./kedaFixture";
 import { ImportRetryLab } from "./ImportRetryLab";
 import { LiveKeyboardLab } from "./LiveKeyboardLab";
@@ -728,6 +729,14 @@ const playgroundPresets: Preset[] = [
     description:
       "Three end-to-end encrypted sessions in this tab over an in-memory network (nothing leaves the page), and the public-matchmaking spike, which connects only on request.",
     render: () => <CollabLab />,
+  },
+  {
+    kind: "render",
+    id: "drill-report",
+    title: "Drill report",
+    group: "Simulation",
+    description: "The run-end drill report: a restored outage, a slow dependency and one never restored.",
+    render: () => <DrillReportLab />,
   },
   {
     kind: "diagram",
