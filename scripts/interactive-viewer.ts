@@ -488,6 +488,9 @@ export function viewerSwaps(root: string): Plugin {
         if (start < 0 || end < start) this.error("interactive viewer: edge tooltip activation changed");
         return `${code.slice(0, start)}${code.slice(end)}`;
       }
+      // The run-end drill report stays in the app: the skill download keeps its size budget.
+      if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";
+      if (own(id, "/src/sim/drillReport.ts")) return "export const createDrillRecorder = () => undefined;";
       if (own(id, "/src/live/NodeBadges.tsx")) {
         // Files keep all readouts current, just as the identity pass below keeps all cards.
         // Drop the editor's subscriptions and capture loader, not only the spatial query.

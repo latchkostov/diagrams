@@ -3840,6 +3840,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const n = nodes.get(nodeId);
       return n?.fleet && n.props.resources ? replicaPage(n.fleet, n.props.resources, time, scale, page) : [];
     },
+    lostTotal() {
+      let lost = 0;
+      for (const node of nodes.values()) lost += node.dropped + node.shedLost;
+      return roundDots(lost);
+    },
     measure(metric) {
       if ("system" in metric) return inSystem;
       const node = nodes.get(metric.node);

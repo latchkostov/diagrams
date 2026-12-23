@@ -5,6 +5,7 @@ import { createSimulationRun } from "./simulation";
 const diagram = (): DiagramFile => ({
   format: "diagrams/v2",
   title: "Shop",
+  planning: { revision: "p3-w1" },
   nodes: [
     { id: "web", stencil: "client.browser", label: "Shop", x: 0, y: 0 },
     { id: "api", stencil: "generic.service", label: "Checkout", x: 200, y: 0 },
@@ -16,10 +17,10 @@ const diagram = (): DiagramFile => ({
   ],
 });
 
-const drill = (timeline: Simulation["timeline"]): Simulation => ({
+const drill = (timeline: Simulation["timeline"], durationMs = 12_000): Simulation => ({
   id: "s",
   title: "Dependency outage",
-  traffic: [{ id: "load", node: "web", shape: { kind: "constant", ratePerSec: 20, durationMs: 12_000 } }],
+  traffic: [{ id: "load", node: "web", shape: { kind: "constant", ratePerSec: 20, durationMs } }],
   timeline,
 });
 
@@ -52,7 +53,33 @@ describe("drill report", () => {
     expect(window.lost).toBeGreaterThan(0);
     expect(window.recoveredMs).toEqual(expect.any(Number));
     expect(window.recoveredMs).toBeGreaterThanOrEqual(0);
-    expect(window.p95During).toEqual(expect.any(Number));
+    expect(window.p95Before).toBeGreaterThan(0);
+  });
+
+  it("counts a run that drains and ends soon after the restore as recovered, not still losing", () => {
+    const [window] = finish(createSimulationRun(diagram(), drill(outage, 6000))).drills!;
+    expect(window.endMs).toBe(6000);
+    expect(window.recoveredMs).toEqual(expect.any(Number));
+  });
+
+  it("names only the cut link's caller for a link fault", () => {
+    const d = diagram();
+    d.groups = [
+      { id: "edge", label: "Edge", x: -40, y: -40, width: 160, height: 320 },
+      { id: "core", label: "Core", x: 160, y: -40, width: 320, height: 320 },
+    ];
+    for (const n of d.nodes) n.group = n.id === "web" ? "edge" : "core";
+    d.nodes.push({ id: "admin", stencil: "client.browser", label: "Admin", x: 0, y: 200, group: "edge" });
+    d.edges.push({ id: "admin-api", from: "admin", to: "api", kind: "sync" });
+    const run = createSimulationRun(
+      d,
+      drill([
+        { atMs: 2000, action: { do: "fault", fault: { kind: "link", edge: "web-api", cut: true } } },
+        { atMs: 6000, action: { do: "fault", fault: { kind: "link", edge: "web-api", cut: false } } },
+      ]),
+    );
+    const [window] = finish(run).drills!;
+    expect(window.callers).not.toContain("admin");
   });
 
   it("keeps an unrestored outage open to the end and marks it unrecovered only when it was restored", () => {

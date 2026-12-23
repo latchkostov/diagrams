@@ -22,10 +22,10 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
           }),
     lost: t("fault.reportLost", { count: Math.round(window.lost) }),
     callers: window.callers.length
-      ? t("fault.reportCallers", { names: isolate(window.callers.map(label).join(", ")) })
+      ? t("fault.reportCallers", { names: window.callers.map((id) => isolate(label(id))).join(", ") })
       : t("fault.reportNoCallers"),
     latency:
-      window.p95During === undefined
+      window.p95Before === undefined || window.p95During === undefined
         ? undefined
         : t("fault.reportLatency", { before: ms(window.p95Before), during: ms(window.p95During) }),
     recovery:
@@ -35,7 +35,7 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
           ? t("fault.reportStillLosing")
           : window.recoveredMs === undefined
             ? undefined
-            : window.recoveredMs === 0
+            : window.recoveredMs < 50
               ? t("fault.reportRecoveredAtRestore")
               : t("fault.reportRecovered", { seconds: seconds(window.recoveredMs) }),
   };

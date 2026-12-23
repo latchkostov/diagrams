@@ -1,3 +1,5 @@
+import { useId } from "react";
+import "../styles/drill-report.css";
 import { t } from "../i18n";
 import type { DiagramFile } from "../model/types";
 import type { DrillWindow } from "../sim/drillReport";
@@ -8,12 +10,17 @@ export const DRILL_REPORT_ROWS = 3;
 
 /** The run-end drill report: what each timeline fault window cost and how the system came back. */
 export function DrillReport({ windows, diagram }: { windows: readonly DrillWindow[]; diagram: DiagramFile }) {
+  const heading = useId();
   if (!windows.length) return null;
   const shown = windows.slice(0, DRILL_REPORT_ROWS);
   return (
-    <section className="lv-drill-report" aria-label={t("fault.reportTitle")} data-testid="live-drill-report">
-      <h3 className="lv-drill-title">{t("fault.reportTitle")}</h3>
-      <ol className="lv-drill-windows">
+    <section className="lv-drill-report" aria-labelledby={heading} data-testid="live-drill-report">
+      <h3 className="lv-drill-title" id={heading}>
+        {t("fault.reportTitle")}
+      </h3>
+      {/* An explicit role keeps list semantics in Safari once list-style is none. */}
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+      <ol className="lv-drill-windows" role="list">
         {shown.map((window, i) => {
           const words = drillWindowWords(window, diagram);
           return (

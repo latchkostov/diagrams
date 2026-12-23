@@ -10,3 +10,10 @@
   result text, which the callout already announces.
 - **Follow-ups.** The agent report and checks evidence do not carry drill windows yet, and there is no gallery
   example built around the report (backlog: `docs/backlog/2026-12-23-drill-report-evidence.md`).
+- **Where it does not appear.** The read-only skill viewer (exported HTML) leaves the report out, so the skill
+  download stays within its size budget; the app, embeds and shared sessions show it.
+- **Honest numbers.** The latency line appears only when sources have a p95 reading before and during the fault (no
+  sync calls, pre-p3-w1 planning or a total outage give none). Overlapping windows share one loss counter, so each
+  counts the losses of both; the docs say so.
+- **Layout.** In the docked caption bar the report takes its own line; the collapsed phone bar hides it until
+  Read note; long reports scroll within 40% of the viewport.
