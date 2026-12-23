@@ -115,13 +115,16 @@ Messages carry a `type`. Two small props make flows realistic without code:
 ## Faults and saved drills
 
 Live node, boundary and cross-boundary flow context menus have one **Fault** submenu. Boundaries can be
-**Take down** / **Restore**, including nested members. Nodes offer **Slow down** (2×, 5×, 10×), **Fail**
+**Take down** / **Restore**, including nested members. A node a drill took down (a node outage) is restored from
+its menu or the trouble callout, which clears the fault and keeps the node's own status. Nodes offer **Slow down** (2×, 5×, 10×), **Fail**
 (10%, 50%) and clearing the injected slowdown/failures. Edges between distinct boundaries offer **Cut link** /
 **Restore link**. No toolbar controls are added.
 
-Timeline **Add step** offers four named drill presets: **Zone outage**, **Region connectivity**, **Slow dependency**
-and **Error spike**. Each inserts an editable fault step; select its target, magnitude and time. Add another fault
-step to restore it. The saved representation is, for example:
+Timeline **Add step** offers named drill presets: **Zone outage**, **Region connectivity**, **Dependency outage**,
+**Slow dependency**, **Error spike** and **Cold cache**. Each inserts an editable fault step; select its target,
+magnitude and time. Add another fault step to restore it. **Dependency outage** inserts a window: a node outage on
+a data store, outside dependency or model API (the first something calls, else sends to), and its restore 10 s
+later. The saved representation is, for example:
 
 ```json
 {
@@ -134,7 +137,8 @@ step to restore it. The saved representation is, for example:
 }
 ```
 
-Other fault forms: `{ "kind": "slow", "node": "api", "factor": 5 }`,
+Other fault forms: `{ "kind": "node", "node": "payments-db", "down": true }` (one node down over its own status),
+`{ "kind": "slow", "node": "api", "factor": 5 }`,
 `{ "kind": "fail", "node": "api", "rate": 0.5 }`, and
 `{ "kind": "link", "edge": "cross-zone", "cut": true }`. Clear with `down: false`, `factor: 1`, `rate: 0`
 or `cut: false`. Faults overlay configuration; repeated slowdown choices replace rather than multiply one another.
@@ -151,7 +155,8 @@ Boundary membership/ancestry changes restart playback as topology edits; ordinar
 The agent/WebMCP `set_simulation` tool accepts `faults: [{ atSec: 3, fault: { ... }, drill: "zone-outage" }]`,
 with node, boundary and connection references resolved like its other inputs. `describe_diagram` includes the saved
 fault timeline. **Zone outage drill** demonstrates loss-free health-check routing and the comparison without it.
-Dependency outages and the run-end drill report are a later PR.
+Callers of a node that is down get the `callee-down` outcome, so their timeouts, retries, breakers and health-checked
+routing react to a dependency outage; there is no fallback response yet. The run-end drill report is a later PR.
 
 ## Inputs & capacity
 

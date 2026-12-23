@@ -79,17 +79,18 @@ The public **A retry storm** compares naive retries, jitter, budget, breaker and
 
 ## Faults and drills
 
-A saved drill uses timeline `do: "fault"` actions. Four forms:
+A saved drill uses timeline `do: "fault"` actions (`purge` is under Caching):
 
 - `{ "kind": "boundary", "boundary": "zone-b", "down": true }`: down every nested member; restore with false.
+- `{ "kind": "node", "node": "db", "down": true }`: one node down; restore with false.
 - `{ "kind": "slow", "node": "api", "factor": 2 }`: 2, 5 or 10 times slower new attempts; clear with 1.
 - `{ "kind": "fail", "node": "api", "rate": 0.1 }`: 10% or 50% injected failures; clear with 0.
 - `{ "kind": "link", "edge": "cross-zone", "cut": true }`: a flow crossing two boundaries; restore with false.
 
 Example: `{ "atMs": 3000, "action": { "do": "fault", "drill": "zone-outage", "fault": { "kind": "boundary", "boundary": "zone-b", "down": true } } }`.
-Optional `drill` names: `zone-outage`, `region-connectivity`, `slow-dependency`, `error-spike` (the timeline's Add step presets).
+Optional `drill` names: `zone-outage`, `region-connectivity`, `dependency-outage`, `slow-dependency`, `error-spike`, `cold-cache` (Add step presets; `dependency-outage` adds its restore 10 s later).
 Faults are checkpointed overlays, so scrubbing replays them and clearing preserves configured settings.
-Broker deliveries wait behind a cut; pushed messages and Requests drop. Dependency outages and drill reports are not implemented.
+Broker deliveries wait behind a cut; pushed messages and Requests drop. Callers' timeouts, retries and breakers react to a downed node; no fallback responses or drill reports yet.
 Boundary membership changes restart playback. The public `zone-outage-drill` example compares health checks with no health checks.
 WebMCP `set_simulation` accepts the same faults under `faults: [{ atSec, fault, drill? }]`, resolving element references.
 

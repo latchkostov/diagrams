@@ -169,9 +169,11 @@ export function createAccounting(
             ? { kind: "link" as const, edge: via.id, cut: true }
             : reason === "node down" && boundary
               ? { kind: "boundary" as const, boundary, down: true }
-              : reason === "processing failed" && node.faultRate !== undefined
-                ? { kind: "fail" as const, node: node.id, rate: node.faultRate as 0.1 | 0.5 }
-                : undefined;
+              : reason === "node down" && node.nodeOutage
+                ? { kind: "node" as const, node: node.id, down: true }
+                : reason === "processing failed" && node.faultRate !== undefined
+                  ? { kind: "fail" as const, node: node.id, rate: node.faultRate as 0.1 | 0.5 }
+                  : undefined;
         opts.onLoss({
           node: node.id,
           connection: via?.id,

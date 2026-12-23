@@ -492,7 +492,7 @@ export function viewerSwaps(root: string): Plugin {
         // Files keep all readouts current, just as the identity pass below keeps all cards.
         // Drop the editor's subscriptions and capture loader, not only the spatial query.
         const start = code.indexOf("  const zoom = useStore((s) => s.transform[2]);");
-        const end = code.indexOf("  const boundaryFault =", start);
+        const end = code.indexOf("  const outageMembers =", start);
         const visibility = "            visible={!visible || visible.has(n.id)}\n";
         if (start < 0 || end < start || !code.includes(visibility))
           this.error("interactive viewer: badge visibility pass changed");

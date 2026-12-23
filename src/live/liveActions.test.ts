@@ -278,3 +278,50 @@ it("announces accepted hard, soft, per-rule and deploy purges, including repeate
     controller.dispose();
   }
 });
+
+it("restores a node a drill took down from its Take down/Restore action, keeping its own status", () => {
+  const controller = new LiveController(faultDrillFixture());
+  const host: LiveActionsHost = {
+    controller,
+    slowMotionActive: () => false,
+    openInject: vi.fn(),
+    startStorm: vi.fn(),
+    showEvents: vi.fn(),
+    trace: vi.fn(),
+    tracing: () => null,
+    traceNext: vi.fn(),
+    traceSlowest: vi.fn(),
+    traceDeadLettered: vi.fn(),
+    slowMotion: vi.fn(),
+    slowMotionTrace: vi.fn(),
+    canReplayTrace: () => false,
+    endTrace: vi.fn(),
+    tracingMessage: () => false,
+    saveTweaks: vi.fn(),
+    messageType: () => "Job",
+    openRecord: vi.fn(),
+  };
+  const registry = new ActionRegistry();
+  registry.register(liveActions(host));
+  const kill = () =>
+    items(
+      registry.build({
+        target: "node",
+        nodeId: "worker",
+        mode: "live",
+        surface: "menu",
+        editor: {} as EditorApi,
+        selection: { nodeIds: ["worker"], edgeIds: [], groupIds: [] },
+      }),
+    ).find((row) => row.id === "sim.kill")!;
+  try {
+    controller.setNodeStatus("worker", "paused");
+    controller.setFault({ kind: "node", node: "worker", down: true });
+    expect(kill().label).toBe("Restore");
+    kill().run!();
+    expect(controller.snapshot().faults ?? []).not.toContainEqual({ kind: "node", node: "worker", down: true });
+    expect(controller.snapshot().nodes.worker.status).toBe("paused");
+  } finally {
+    controller.dispose();
+  }
+});

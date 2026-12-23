@@ -77,3 +77,30 @@ it.each(["hard", "soft", "deploy-hard", "deploy-soft"])("authors %s from one cac
     flushSync(() => root.unmount());
   }
 });
+
+it("edits a node outage: Take down or Restore, and switching kind targets a dependency first", () => {
+  const diagram = cacheFixture();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const onChange = vi.fn();
+  const node = diagram.nodes[1].id;
+  const render = (fault: import("../model/faults").Fault) =>
+    flushSync(() => root.render(<FaultStep diagram={diagram} fault={fault} testId="step" onChange={onChange} />));
+  try {
+    render({ kind: "node", node, down: true });
+    const kind = host.querySelector<HTMLSelectElement>('[data-testid="step-fault-kind"]')!;
+    const value = host.querySelector<HTMLSelectElement>('[data-testid="step-fault-value"]')!;
+    expect(kind.value).toBe("node");
+    expect([...value.options].map((o) => o.value)).toEqual(["true", "false"]);
+    value.value = "false";
+    value.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: "node", node, down: false });
+
+    render({ kind: "slow", node, factor: 5 });
+    kind.value = "node";
+    kind.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "node", down: true }));
+  } finally {
+    flushSync(() => root.unmount());
+  }
+});

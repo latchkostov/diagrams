@@ -10,6 +10,7 @@ import { DetailsLoading } from "./DetailsLoading";
 import { profileOf } from "../stencils/profiles";
 import { ThreadMeter, CallPills } from "./lazyWaitingVisuals";
 import { nodeFaultLabels } from "../model/faultWords";
+import { nodeOutage, outageMembership } from "../model/faultRuntime";
 import { useInteraction } from "../canvas/interaction";
 import { createReadoutLayer } from "../canvas/interaction/readoutLayer";
 import { brokerAssignments } from "../sim/brokerAssignments";
@@ -147,7 +148,8 @@ export function NodeBadges({
     (s) => inViewport?.(s as unknown as Parameters<ReturnType<typeof viewportParts>>[0]),
     sameParts,
   );
-  const boundaryFault = faults?.some((fault) => fault.kind === "boundary") ?? false;
+  // Only nodes an outage holds down show the outage's loss; a node taken down by hand keeps its plain badge.
+  const outageMembers = faults?.length ? outageMembership(diagram, faults) : undefined;
   const inv = Math.min(presenting ? 1.8 : 1.6, Math.max(1, (presenting ? 0.95 : 0.72) / zoom));
   const activeCalls = [];
   for (const e of diagram.edges) {
@@ -208,7 +210,7 @@ export function NodeBadges({
             diagram={diagram}
             topology={topology}
             s={s}
-            showOutageLoss={boundaryFault}
+            showOutageLoss={!!outageMembers?.has(n.id) || nodeOutage(faults, n.id)}
             fault={labels.get(n.id) ?? ""}
             properties={ui.canEdit && !presenting}
             hovered={hovered === n.id}

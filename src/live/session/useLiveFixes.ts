@@ -1,6 +1,6 @@
 import { nodeFaultLabel } from "../../model/faultWords";
 import { faultTrouble } from "../faultTrouble";
-import { boundaryOutage } from "../../model/faultRuntime";
+import { boundaryOutage, nodeOutage } from "../../model/faultRuntime";
 import { t } from "../../i18n";
 import { effectiveCallerPolicy } from "../../editor/callerPolicy";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -107,8 +107,10 @@ export function useLiveFixes({
         controller.setFault({ kind: "slow", node: action.node, factor: 1 });
         controller.setFault({ kind: "fail", node: action.node, rate: 0 });
       } else if (action.kind === "revive") {
-        if (boundaryOutage(controller.currentDiagram, action.node, controller.snapshot().faults)) return;
-        controller.setNodeStatus(action.node, "up");
+        const faults = controller.snapshot().faults;
+        if (boundaryOutage(controller.currentDiagram, action.node, faults)) return;
+        if (nodeOutage(faults, action.node)) controller.setFault({ kind: "node", node: action.node, down: false });
+        else controller.setNodeStatus(action.node, "up");
       } else if (action.kind === "add-consumer") addReader(action.node);
       else if (action.kind === "add-dlq") {
         if (editor && addDeadLetterQueue(editor, action.node)) {
@@ -140,7 +142,12 @@ export function useLiveFixes({
     !capturing &&
     !capacityOpen &&
     (observed || trouble.key !== dismissedFault) &&
-    !(session.state.run?.note && trouble.action.kind === "restore-boundary") &&
+    // A narrated outage (a zone or a dependency) lets its note speak first.
+    !(
+      session.state.run?.note &&
+      (trouble.action.kind === "restore-boundary" ||
+        (trouble.kind === "down" && nodeOutage(session.state.snapshot.faults, trouble.node)))
+    ) &&
     (!showCapacity || trouble.action.kind === "clear-fault" || troubleLeads(trouble, capacity))
       ? trouble
       : undefined;

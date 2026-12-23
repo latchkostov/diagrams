@@ -3,6 +3,8 @@ import type { JsonSchema } from "./jsonSchema";
 /** Runtime overlays: clearing a fault reveals the current configuration, without overwriting it. */
 export type Fault =
   | { kind: "boundary"; boundary: string; down: boolean }
+  /** One node (a data store or outside dependency) down over its underlying status; restoring reveals that status. */
+  | { kind: "node"; node: string; down: boolean }
   | { kind: "slow"; node: string; factor: 1 | 2 | 5 | 10 }
   | { kind: "fail"; node: string; rate: 0 | 0.1 | 0.5 }
   | { kind: "purge"; node: string; rule?: string; mode?: "hard" | "soft"; reason?: "purge" | "deploy" }
@@ -11,6 +13,7 @@ export type Fault =
 export const DRILL_PRESETS = [
   "zone-outage",
   "region-connectivity",
+  "dependency-outage",
   "slow-dependency",
   "error-spike",
   "cold-cache",
@@ -27,15 +30,17 @@ export function faultProblem(value: unknown): string | undefined {
       ? ["kind", "boundary", "down"]
       : f.kind === "link"
         ? ["kind", "edge", "cut"]
-        : f.kind === "slow"
-          ? ["kind", "node", "factor"]
-          : f.kind === "purge"
-            ? ["kind", "node", "rule", "mode", "reason"]
-            : ["kind", "node", "rate"];
+        : f.kind === "node"
+          ? ["kind", "node", "down"]
+          : f.kind === "slow"
+            ? ["kind", "node", "factor"]
+            : f.kind === "purge"
+              ? ["kind", "node", "rule", "mode", "reason"]
+              : ["kind", "node", "rate"];
   if (Object.keys(f).some((key) => !fields.includes(key))) return "unexpected fault property";
   const target = f.kind === "boundary" ? f.boundary : f.kind === "link" ? f.edge : f.node;
   if (typeof target !== "string" || !target.length) return "a fault needs a target id";
-  if (f.kind === "boundary" && typeof f.down === "boolean") return;
+  if ((f.kind === "boundary" || f.kind === "node") && typeof f.down === "boolean") return;
   if (f.kind === "link" && typeof f.cut === "boolean") return;
   if (f.kind === "slow" && [1, 2, 5, 10].includes(f.factor as number)) return;
   if (f.kind === "fail" && [0, 0.1, 0.5].includes(f.rate as number)) return;
@@ -72,6 +77,12 @@ export const faultSchema: JsonSchema = {
         boundary: { type: "string", minLength: 1 },
         down: { type: "boolean" },
       },
+    },
+    {
+      type: "object",
+      required: ["kind", "node", "down"],
+      additionalProperties: false,
+      properties: { kind: { const: "node" }, node: { type: "string", minLength: 1 }, down: { type: "boolean" } },
     },
     {
       type: "object",

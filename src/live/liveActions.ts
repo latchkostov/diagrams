@@ -2,7 +2,7 @@ import { announcePurge } from "./cachePurgeBridge";
 import { boundaryRestoreHint } from "../model/faultWords";
 import { t } from "../i18n";
 import { type Fault } from "../model/faults";
-import { canCutLink } from "../model/faultRuntime";
+import { canCutLink, nodeOutage } from "../model/faultRuntime";
 import { cacheEnabled, type CacheTable } from "../model/caching";
 // Context-menu entries for the live view, registered in the "simulation" section of the action
 // registry while live mode is on (and offered only in the "live" mode). They change the running engine only; "Save to diagram" is the
@@ -264,8 +264,11 @@ export function liveActions(host: LiveActionsHost): Action[] {
             hint: restoreHint,
             label: status(node) === "down" ? t("fault.restore") : t("fault.takeDown"),
             run: () => {
-              if (boundaryRestoreHint(c.currentDiagram, node, c.snapshot().faults)) return;
-              c.setNodeStatus(node, status(node) === "down" ? "up" : "down");
+              const faults = c.snapshot().faults;
+              if (boundaryRestoreHint(c.currentDiagram, node, faults)) return;
+              // A node outage fault (a drill step) holds it down: Restore clears the fault, keeping its own status.
+              if (nodeOutage(faults, node)) c.setFault({ kind: "node", node, down: false });
+              else c.setNodeStatus(node, status(node) === "down" ? "up" : "down");
             },
           },
           ...(["processor", "gateway", "store"].includes(role(node)) || props(node).admission

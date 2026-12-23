@@ -9,6 +9,8 @@ export function drillName(preset: DrillPreset): string {
       return t("fault.zoneOutage");
     case "region-connectivity":
       return t("fault.regionConnectivity");
+    case "dependency-outage":
+      return t("fault.dependencyOutage");
     case "slow-dependency":
       return t("fault.slowDependency");
     case "error-spike":
@@ -22,7 +24,7 @@ export function drillName(preset: DrillPreset): string {
 export function faultLabel(fault: Fault, preset?: DrillPreset, diagram?: DiagramFile): string {
   const action = preset
     ? drillName(preset)
-    : fault.kind === "boundary"
+    : fault.kind === "boundary" || fault.kind === "node"
       ? fault.down
         ? t("fault.takeDown")
         : t("fault.restore")

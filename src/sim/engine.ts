@@ -630,8 +630,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     return type === undefined || type === message.type ? message : { ...message, type, color: messageColor(type) };
   }
 
-  function boundaryDown(node: Node): boolean {
-    return node.outages.size > 0;
+  /** Whether a fault holds the node down over its underlying status: a boundary outage or a node outage. */
+  function forcedDown(node: Node): boolean {
+    return node.outages.size > 0 || node.nodeOutage === true;
   }
 
   function changeStatus(node: Node, status: NodeStatus): void {
@@ -4267,7 +4268,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const previous = faults.get(key);
       if (fault.kind !== "purge" && !previous && !faultActive(fault)) return;
       const magnitude = (value: Fault) =>
-        value.kind === "boundary"
+        value.kind === "boundary" || value.kind === "node"
           ? value.down
           : value.kind === "link"
             ? value.cut
@@ -4303,8 +4304,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           const node = nodes.get(faultIndex.members[i])!;
           if (fault.down) node.outages.add(fault.boundary);
           else node.outages.delete(fault.boundary);
-          changeStatus(node, boundaryDown(node) ? "down" : node.baseStatus);
+          changeStatus(node, forcedDown(node) ? "down" : node.baseStatus);
         }
+      } else if (fault.kind === "node") {
+        const node = nodes.get(fault.node)!;
+        node.nodeOutage = fault.down || undefined;
+        changeStatus(node, forcedDown(node) ? "down" : node.baseStatus);
       } else if (fault.kind === "slow") {
         const node = nodes.get(fault.node)!;
         node.slowFactor = fault.factor;
@@ -4319,7 +4324,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const node = nodes.get(nodeId);
       if (!node) return;
       node.baseStatus = status;
-      changeStatus(node, boundaryDown(node) ? "down" : status);
+      changeStatus(node, forcedDown(node) ? "down" : status);
     },
     setNodeProps(nodeId: string, patch: NodeSimProps): void {
       setNodePropsBatch({ [nodeId]: patch });
