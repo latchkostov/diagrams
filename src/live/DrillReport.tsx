@@ -1,0 +1,39 @@
+import { t } from "../i18n";
+import type { DiagramFile } from "../model/types";
+import type { DrillWindow } from "../sim/drillReport";
+import { drillWindowWords } from "./drillWords";
+
+/** Windows shown before the rest fold into "and N more". */
+export const DRILL_REPORT_ROWS = 3;
+
+/** The run-end drill report: what each timeline fault window cost and how the system came back. */
+export function DrillReport({ windows, diagram }: { windows: readonly DrillWindow[]; diagram: DiagramFile }) {
+  if (!windows.length) return null;
+  const shown = windows.slice(0, DRILL_REPORT_ROWS);
+  return (
+    <section className="lv-drill-report" aria-label={t("fault.reportTitle")} data-testid="live-drill-report">
+      <h3 className="lv-drill-title">{t("fault.reportTitle")}</h3>
+      <ol className="lv-drill-windows">
+        {shown.map((window, i) => {
+          const words = drillWindowWords(window, diagram);
+          return (
+            <li key={`${window.startMs}:${i}`} data-testid={`live-drill-window-${i}`}>
+              <span className="lv-drill-window-title" data-testid={`live-drill-window-${i}-title`}>
+                {words.title}
+              </span>
+              <span data-testid={`live-drill-window-${i}-lost`}>{words.lost}</span>
+              <span data-testid={`live-drill-window-${i}-callers`}>{words.callers}</span>
+              {words.latency && <span data-testid={`live-drill-window-${i}-latency`}>{words.latency}</span>}
+              {words.recovery && <span data-testid={`live-drill-window-${i}-recovery`}>{words.recovery}</span>}
+            </li>
+          );
+        })}
+      </ol>
+      {windows.length > shown.length && (
+        <p className="lv-drill-more" data-testid="live-drill-more">
+          {t("fault.reportMore", { count: windows.length - shown.length })}
+        </p>
+      )}
+    </section>
+  );
+}

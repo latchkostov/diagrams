@@ -4256,3 +4256,36 @@ details[open] > summary .lv-disclosure-chevron {
 .react-flow[data-live-spotlight] .react-flow__edge[data-live-near] .fe-dep .fe-path {
   stroke-dasharray: 2 1;
 }
+
+/* Run-end drill report (src/live/DrillReport.tsx). */
+.lv-drill-report {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.lv-drill-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.lv-drill-windows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.lv-drill-windows li {
+  display: grid;
+  gap: 1px;
+}
+.lv-drill-window-title {
+  font-weight: 560;
+  color: var(--text);
+}
+.lv-drill-more {
+  margin: 4px 0 0;
+  color: var(--text-3);
+}

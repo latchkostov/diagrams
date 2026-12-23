@@ -618,6 +618,8 @@ export interface SimulationRunState {
   markers: TimelineMarker[];
   scale?: number;
   multipliers?: { traffic: number; capacity: number };
+  /** Each timeline fault window's cost, when the run has fault steps (src/sim/drillReport.ts). */
+  drills?: import("./drillReport").DrillWindow[];
 }
 
 /** Opaque full-run checkpoint, owned by one runner and invalidated by restart. */

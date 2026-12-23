@@ -1,0 +1,48 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vitest";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import type { ReactNode } from "react";
+import { DrillReport } from "./DrillReport";
+import { drillWindowWords } from "./drillWords";
+import { drillReportWindows } from "../lab/drillReportFixture";
+import { faultDrillFixture } from "../lab/faultDrillFixture";
+
+const render = (node: ReactNode) => {
+  const host = document.createElement("div");
+  flushSync(() => createRoot(host).render(node));
+  return host;
+};
+const byTestId = (host: HTMLElement, id: string) => host.querySelector(`[data-testid="${id}"]`);
+
+describe("DrillReport", () => {
+  it("words each window's loss, callers, latency and recovery", () => {
+    const diagram = faultDrillFixture();
+    const plain = (words: ReturnType<typeof drillWindowWords>) =>
+      Object.fromEntries(Object.entries(words).map(([k, v]) => [k, v?.replace(/[\u2066-\u2069]/g, "")]));
+    const [outage, slow, held, spike] = drillReportWindows.map((w) => plain(drillWindowWords(w, diagram)));
+    expect(outage.title).toMatch(/^Dependency outage.*2 s, for 10 s$/);
+    expect(outage.lost).toBe("184 messages lost");
+    expect(outage.callers).toContain("Callers hit:");
+    expect(outage.latency).toMatch(/42 ms before, 1,960 ms during/);
+    expect(outage.recovery).toBe("Losses stopped 1.5 s after the restore");
+    expect(slow.lost).toBe("No messages lost");
+    expect(slow.callers).toBe("No callers hit");
+    expect(slow.recovery).toBe("Losses stopped at the restore");
+    expect(held.title).toMatch(/never restored$/);
+    expect(held.recovery).toBe("Not restored before the run ended");
+    expect(spike.recovery).toBe("Still losing messages when the run ended");
+  });
+
+  it("shows three windows and folds the rest", () => {
+    const host = render(<DrillReport windows={drillReportWindows} diagram={faultDrillFixture()} />);
+    expect(byTestId(host, "live-drill-report")).toBeTruthy();
+    expect(byTestId(host, "live-drill-window-2-recovery")?.textContent).toBe("Not restored before the run ended");
+    expect(byTestId(host, "live-drill-window-3")).toBeNull();
+    expect(byTestId(host, "live-drill-more")?.textContent).toBe("and 1 more fault window");
+  });
+
+  it("renders nothing without windows", () => {
+    expect(render(<DrillReport windows={[]} diagram={faultDrillFixture()} />).innerHTML).toBe("");
+  });
+});

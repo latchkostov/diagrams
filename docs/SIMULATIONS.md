@@ -156,7 +156,7 @@ The agent/WebMCP `set_simulation` tool accepts `faults: [{ atSec: 3, fault: { ..
 with node, boundary and connection references resolved like its other inputs. `describe_diagram` includes the saved
 fault timeline. **Zone outage drill** demonstrates loss-free health-check routing and the comparison without it.
 Callers of a node that is down get the `callee-down` outcome, so their timeouts, retries, breakers and health-checked
-routing react to a dependency outage; there is no fallback response yet. The run-end drill report is a later PR.
+routing react to a dependency outage; there is no fallback response yet. A run with timeline fault steps ends with a drill report (`src/sim/drillReport.ts`): per window, the messages lost from the fault until losses stopped, the callers whose calls into it were lost, timed out or short-circuited, the slowest source's p95 before and during, and how long after the restore losses kept going (losses quiet for 2 s count as stopped). The runner samples the engine's counters every 500 ms of simulation time and checkpoints the recorder, so a seek replays the same report.
 
 ## Inputs & capacity
 
