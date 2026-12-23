@@ -27,7 +27,7 @@ export function FaultStep({
   const targets = fault.kind === "purge" ? purgeTargets : faultTargets(diagram, fault.kind);
   const target = faultTarget(fault);
   const value =
-    fault.kind === "boundary"
+    fault.kind === "boundary" || fault.kind === "node"
       ? String(fault.down)
       : fault.kind === "link"
         ? String(fault.cut)
@@ -63,6 +63,9 @@ export function FaultStep({
         >
           <option value="boundary" disabled={!faultTargets(diagram, "boundary").length}>
             {t("fault.boundary")}
+          </option>
+          <option value="node" disabled={!faultTargets(diagram, "node").length}>
+            {t("fault.node")}
           </option>
           <option value="link" disabled={!faultTargets(diagram, "link").length}>
             {t("fault.link")}
@@ -112,7 +115,7 @@ export function FaultStep({
           data-testid={`${testId}-fault-value`}
           onChange={(e) =>
             onChange(
-              fault.kind === "boundary"
+              fault.kind === "boundary" || fault.kind === "node"
                 ? { ...fault, down: e.target.value === "true" }
                 : fault.kind === "link"
                   ? { ...fault, cut: e.target.value === "true" }
@@ -128,7 +131,7 @@ export function FaultStep({
             )
           }
         >
-          {fault.kind === "boundary" ? (
+          {fault.kind === "boundary" || fault.kind === "node" ? (
             <>
               <option value="true">{t("fault.takeDown")}</option>
               <option value="false">{t("fault.restore")}</option>

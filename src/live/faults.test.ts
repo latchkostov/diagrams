@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { faultDrillFixture } from "../lab/faultDrillFixture";
 import { faultProblem, faultTarget, type Fault } from "../model/faults";
 import { validateDiagram } from "../interop/native";
-import { defaultFault, drillFault, faultTargets } from "./faults";
+import { defaultFault, dependencyTargets, drillFault, drillSteps, drillTargets, faultTargets } from "./faults";
 import { liveDiagramReader } from "./diagramReader";
 import { LiveController } from "./controller";
 import { createSimulationRun } from "../sim/simulation";
@@ -157,5 +157,70 @@ describe("purge availability for every Fault step", () => {
     const caches = faultStepCaches(d, simulation);
     expect(caches.get(0)?.targets.map((n) => n.id)).not.toContain("cdn");
     expect(caches.get(2)?.targets.map((n) => n.id)).toContain("cdn");
+  });
+});
+
+describe("dependency outage preset", () => {
+  const d = (): import("../model/types").DiagramFile => ({
+    format: "diagrams/v2",
+    title: "Shop",
+    nodes: [
+      { id: "web", stencil: "client.browser", label: "Shop", x: 0, y: 0 },
+      { id: "api", stencil: "generic.service", label: "Checkout", x: 200, y: 0 },
+      { id: "audit", stencil: "generic.database", label: "Audit log", x: 400, y: 200 },
+      { id: "pay", stencil: "generic.database", label: "Payments", x: 400, y: 0 },
+      { id: "llm", stencil: "openai", label: "Assistant", x: 400, y: 400 },
+    ],
+    edges: [
+      { id: "web-api", from: "web", to: "api", kind: "sync" },
+      { id: "api-audit", from: "api", to: "audit", kind: "async" },
+      { id: "api-pay", from: "api", to: "pay", kind: "sync" },
+    ],
+  });
+
+  it("targets data stores and outside dependencies, called ones first, then sent-to, then the rest", () => {
+    expect(dependencyTargets(d()).map((n) => n.id)).toEqual(["pay", "audit", "llm"]);
+    expect(drillTargets("dependency-outage", d()).map((n) => n.id)).toEqual(["pay", "audit", "llm"]);
+    // Other presets keep their own targets.
+    expect(drillTargets("slow-dependency", d())).toEqual(faultTargets(d(), "slow"));
+  });
+
+  it("adds an outage and its restore 10 s later as one window", () => {
+    expect(drillSteps("dependency-outage", d(), 2000)).toEqual([
+      {
+        atMs: 2000,
+        action: { do: "fault", fault: { kind: "node", node: "pay", down: true }, drill: "dependency-outage" },
+      },
+      { atMs: 12_000, action: { do: "fault", fault: { kind: "node", node: "pay", down: false } } },
+    ]);
+    expect(drillSteps("error-spike", d(), 0)).toHaveLength(1);
+  });
+
+  it("is unavailable without a data store or outside dependency", () => {
+    const plain = d();
+    plain.nodes = plain.nodes.filter((n) => n.id === "web" || n.id === "api");
+    plain.edges = [plain.edges[0]];
+    expect(drillTargets("dependency-outage", plain)).toEqual([]);
+  });
+
+  it("restores a node a drill took down from the node menu, keeping its own status", () => {
+    const c = new LiveController(d());
+    c.setNodeStatus("pay", "paused");
+    c.setFault({ kind: "node", node: "pay", down: true });
+    expect(c.snapshot().nodes.pay.status).toBe("down");
+    c.setFault({ kind: "node", node: "pay", down: false });
+    expect(c.snapshot().nodes.pay.status).toBe("paused");
+    c.dispose();
+  });
+
+  it("accepts a node fault in files and rejects a malformed one", () => {
+    expect(faultProblem({ kind: "node", node: "pay", down: true })).toBeUndefined();
+    expect(faultProblem({ kind: "node", node: "pay", down: "yes" })).toBeDefined();
+    expect(faultProblem({ kind: "node", node: "pay", down: true, rate: 0.5 })).toBeDefined();
+    const file = d();
+    file.simulations = [
+      { id: "s", title: "Outage", traffic: [], timeline: drillSteps("dependency-outage", file, 1000) },
+    ];
+    expect(() => validateDiagram(file)).not.toThrow();
   });
 });

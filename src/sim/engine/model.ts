@@ -160,6 +160,8 @@ export interface Node {
   faultRate?: number;
   slowFactor?: number;
   outages: Set<string>;
+  /** A node outage fault (`{kind: "node"}`) holds it down over its underlying status. Absent when none. */
+  nodeOutage?: true;
   scriptedFailure?: boolean;
   rawProps: Record<string, unknown>;
   props: ResolvedProps;

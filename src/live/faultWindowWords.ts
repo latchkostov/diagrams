@@ -10,6 +10,7 @@ export function faultWindowLabel(fault: Fault, diagram?: DiagramFile): string {
     case "purge":
       return t("cache.purgeWindow", { label });
     case "boundary":
+    case "node":
       return fault.down ? t("latency.windowDown", { label }) : t("latency.windowRestored", { label });
     case "link":
       return fault.cut ? t("latency.windowCut", { label }) : t("latency.windowRestored", { label });

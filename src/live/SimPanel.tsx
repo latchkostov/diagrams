@@ -8,10 +8,9 @@ import { simulationProblem } from "../interop/native";
 import { FaultStep } from "./FaultStep";
 import {
   defaultFault,
-  drillFault,
-  drillKind,
   drillName,
-  faultTargets,
+  drillSteps,
+  drillTargets,
   faultDiagram as configuredFaultDiagram,
   faultStepCaches,
   type PurgeConfiguration,
@@ -380,18 +379,15 @@ export function SimPanel({
                 onChange={(event) => {
                   const preset = event.target.value;
                   if (!preset) return;
-                  if (preset !== "note" && !faultTargets(faultDiagram, drillKind(preset as DrillPreset)).length) return;
+                  if (preset !== "note" && !drillTargets(preset as DrillPreset, faultDiagram).length) return;
                   edit((d) => {
                     const last = d.timeline?.at(-1)?.atMs ?? -2000;
-                    const action: TimelineAction =
-                      preset === "note"
-                        ? { do: "note", text: "", focus: [] }
-                        : {
-                            do: "fault",
-                            fault: drillFault(preset as DrillPreset, faultDiagram),
-                            drill: preset as DrillPreset,
-                          };
-                    (d.timeline ??= []).push({ atMs: last + 2000, action });
+                    const action: TimelineAction = { do: "note", text: "", focus: [] };
+                    (d.timeline ??= []).push(
+                      ...(preset === "note"
+                        ? [{ atMs: last + 2000, action }]
+                        : drillSteps(preset as DrillPreset, faultDiagram, last + 2000)),
+                    );
                   });
                 }}
                 data-testid="sim-panel-add-step"
@@ -403,10 +399,10 @@ export function SimPanel({
                     <option
                       key={preset}
                       value={preset}
-                      disabled={!faultTargets(faultDiagram, drillKind(preset)).length}
+                      disabled={!drillTargets(preset, faultDiagram).length}
                       data-testid={`sim-panel-preset-${preset}`}
                     >
-                      {faultTargets(faultDiagram, drillKind(preset)).length
+                      {drillTargets(preset, faultDiagram).length
                         ? drillName(preset)
                         : translate("fault.unavailablePreset", {
                             name: drillName(preset),
@@ -417,7 +413,9 @@ export function SimPanel({
                                   ? translate("fault.needsLink")
                                   : preset === "cold-cache"
                                     ? translate("cache.needsRules")
-                                    : translate("fault.needsNode"),
+                                    : preset === "dependency-outage"
+                                      ? translate("fault.needsDependency")
+                                      : translate("fault.needsNode"),
                           })}
                     </option>
                   ))}

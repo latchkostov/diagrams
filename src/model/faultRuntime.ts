@@ -9,7 +9,7 @@ import { stencilRole } from "../stencils/roles";
 // Fault playback and outage lookup load with Live; opening a file only needs the fault grammar.
 export const faultKey = (fault: Fault): string => JSON.stringify([fault.kind, faultTarget(fault)]);
 export const faultActive = (fault: Fault): boolean =>
-  fault.kind === "boundary"
+  fault.kind === "boundary" || fault.kind === "node"
     ? fault.down
     : fault.kind === "link"
       ? fault.cut
@@ -18,6 +18,10 @@ export const faultActive = (fault: Fault): boolean =>
         : fault.kind === "fail"
           ? fault.rate !== 0
           : false;
+
+/** Whether a node outage fault holds `node` down. */
+export const nodeOutage = (faults: readonly Fault[] | undefined, node: string): boolean =>
+  !!faults?.some((f) => f.kind === "node" && f.node === node && f.down);
 
 /** Includes enclosing boundaries, bounded even for an unvalidated cyclic input. */
 export const boundaryParents = (diagram: DiagramFile): ReadonlyMap<string, string | undefined> =>

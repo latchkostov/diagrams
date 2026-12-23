@@ -217,6 +217,48 @@ describe("fault overlays", () => {
     expect(e.snapshot().nodes.worker.status).toBe("up");
   });
 
+  it("takes one node down over its own status, composes with a boundary outage, and restores that status", () => {
+    const e = make();
+    e.setNodeStatus("worker", "paused");
+    e.setFault({ kind: "node", node: "worker", down: true });
+    expect(e.snapshot().nodes.worker.status).toBe("down");
+    expect(e.snapshot().nodes.source.status).toBe("up");
+    // Changing the underlying status under the outage keeps the node down.
+    e.setNodeStatus("worker", "up");
+    expect(e.snapshot().nodes.worker.status).toBe("down");
+    e.setFault({ kind: "node", node: "worker", down: false });
+    expect(e.snapshot().nodes.worker.status).toBe("up");
+    // Either restore order leaves the other outage holding the node down.
+    for (const order of [
+      ["node", "boundary"],
+      ["boundary", "node"],
+    ] as const) {
+      e.setFault({ kind: "node", node: "worker", down: true });
+      e.setFault({ kind: "boundary", boundary: "b", down: true });
+      for (const [i, kind] of order.entries()) {
+        e.setFault(kind === "node" ? { kind, node: "worker", down: false } : { kind, boundary: "b", down: false });
+        expect(e.snapshot().nodes.worker.status).toBe(i === 0 ? "down" : "up");
+      }
+    }
+    expect(e.snapshot().faults ?? []).toEqual([]);
+  });
+
+  it("attributes losses at a node outage to the fault, as planned", () => {
+    const losses: import("./types").LossProvenance[] = [];
+    const e = createEngine({ seed: 7, roleOf, onLoss: (loss) => losses.push(loss) });
+    e.load(diagram);
+    e.setFault({ kind: "node", node: "worker", down: true });
+    e.inject("source", 1);
+    e.step(1000);
+    expect(losses).toEqual([
+      expect.objectContaining({
+        node: "worker",
+        intentional: "down",
+        fault: { kind: "node", node: "worker", down: true },
+      }),
+    ]);
+  });
+
   it.each(["managed", "resources"] as const)(
     "slows %s service work, including latency selected by admission",
     (mode) => {
@@ -369,6 +411,7 @@ describe("fault overlays", () => {
     { kind: "slow", node: "worker", factor: 5 },
     { kind: "fail", node: "worker", rate: 0.5 },
     { kind: "link", edge: "ab", cut: true },
+    { kind: "node", node: "worker", down: true },
   ])("checkpoints and restores $kind faults, detached from returned snapshots", (fault) => {
     const e = make();
     e.setFault(fault);

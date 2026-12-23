@@ -12254,7 +12254,7 @@
     {
       "name": "set_simulation",
       "title": "Set a simulation",
-      "description": "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, slow-dependency, error-spike or cold-cache. Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary, slow a node, inject failures or cut a flow between boundaries; use another fault step to restore it.",
+      "description": "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, dependency-outage (take a node down, then restore it with another step), slow-dependency, error-spike or cold-cache. Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary or a node, slow a node, inject failures or cut a flow between boundaries; use another fault step to restore it.",
       "annotations": {},
       "inputSchema": {
         "type": "object",
@@ -12289,7 +12289,7 @@
           "faults": {
             "type": "array",
             "maxItems": 50,
-            "description": "Saved drill timeline: boundary outages, node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
+            "description": "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
             "items": {
               "type": "object",
               "required": ["atSec", "fault"],
@@ -12317,6 +12317,16 @@
                       "properties": {
                         "kind": { "const": "boundary" },
                         "boundary": { "type": "string", "minLength": 1 },
+                        "down": { "type": "boolean" }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "node", "down"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "node" },
+                        "node": { "type": "string", "minLength": 1 },
                         "down": { "type": "boolean" }
                       }
                     },
@@ -12352,7 +12362,7 @@
                     }
                   ]
                 },
-                "drill": { "enum": ["zone-outage", "region-connectivity", "slow-dependency", "error-spike", "cold-cache"] },
+                "drill": { "enum": ["zone-outage", "region-connectivity", "dependency-outage", "slow-dependency", "error-spike", "cold-cache"] },
                 "note": { "type": "string", "maxLength": 300 }
               }
             }

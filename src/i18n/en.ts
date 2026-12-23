@@ -3756,6 +3756,9 @@ const en = {
   "fault.noFailures": "No injected failures",
   "fault.zoneOutage": "Zone outage",
   "fault.regionConnectivity": "Region connectivity",
+  "fault.dependencyOutage": "Dependency outage",
+  "fault.needsDependency": "needs a data store or outside dependency",
+  "fault.node": "Node outage",
   "fault.slowDependency": "Slow dependency",
   "fault.errorSpike": "Error spike",
   "fault.preset": "Preset: {name}",
@@ -3769,7 +3772,7 @@ const en = {
   "examples.faultDrills": "Fault drills",
   "fault.chooseTarget": "Fault target “{target}” is unavailable. Choose an available target or remove this step.",
   "fault.unavailablePresets":
-    "Some fault presets are unavailable. Add a boundary for Zone outage, connect nodes in different boundaries for Region connectivity, or add a node for Slow dependency and Error spike.",
+    "Some fault presets are unavailable. Add a boundary for Zone outage, connect nodes in different boundaries for Region connectivity, add a data store or outside dependency for Dependency outage, or add a node for Slow dependency and Error spike.",
   "fault.slowCommand": "Fault › Slow down › {factor}×",
   "fault.failCommand": "Fault › Fail › {rate}%",
   "fault.workBudget": "Fault timeline affects too many nodes. Remove repeated outages or use smaller boundaries.",
