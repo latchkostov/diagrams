@@ -8,6 +8,6 @@
     "lint:manifest": "node check.mjs"
   },
   "dependencies": {
-    "@forge/bridge": "7.2.0"
+    "@forge/bridge": "7.5.1"
   }
 }
