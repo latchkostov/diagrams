@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Ez a diagram elérte a(z) {limit, number} annotációs korlátot. Távolítson el egy annotációt, és próbálja újra.",
   "edit.annotationTextLimit": "Ez a határ nem alakítható át: a címkéje meghaladja a(z) {limit} karaktert. Rövidítse le a címkét, és próbálja újra.",
   "edit.annotationSize": "a méretnek 1 és {limit} pixel között kell lennie. Válasszon kisebb kijelölést.",
+  "broker.deliveryModel": "A broker újra kézbesíti a sikertelen üzeneteket, és a kézbesíthetetlen üzenetek sorát (egy külön üzenetsort) úgy használja, ahogy a gyártója alapértelmezés szerint.",
   "broker.partitions": "Partíciók",
   "broker.shards": "Shardok",
   "broker.subscriptions": "Előfizetések",

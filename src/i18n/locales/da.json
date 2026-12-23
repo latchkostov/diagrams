@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Dette diagram har nået grænsen på {limit, number} annoteringer. Fjern en annotering, og prøv igen.",
   "edit.annotationTextLimit": "Denne afgrænsning kunne ikke konverteres: etiketten overstiger {limit} tegn. Forkort etiketten, og prøv igen.",
   "edit.annotationSize": "størrelsen skal være mellem 1 og {limit} pixel. Vælg en mindre markering.",
+  "broker.deliveryModel": "Brokere genlevererer mislykkede meddelelser og bruger en kø for døde meddelelser, som deres leverandør gør som standard.",
   "broker.partitions": "Partitioner",
   "broker.shards": "Shards",
   "broker.subscriptions": "Abonnementer",

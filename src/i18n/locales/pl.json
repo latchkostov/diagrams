@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Ten diagram osiągnął limit {limit, number} adnotacji. Usuń adnotację i spróbuj ponownie.",
   "edit.annotationTextLimit": "Nie można przekształcić tej granicy: jej etykieta przekracza {limit} znaków. Skróć etykietę i spróbuj ponownie.",
   "edit.annotationSize": "rozmiar musi wynosić od 1 do {limit} pikseli. Wybierz mniejsze zaznaczenie.",
+  "broker.deliveryModel": "Brokery ponownie dostarczają nieudane wiadomości i korzystają z kolejki wiadomości niedostarczonych (DLQ) tak, jak domyślnie robi to ich dostawca.",
   "broker.partitions": "Partycje",
   "broker.shards": "Shardy",
   "broker.subscriptions": "Subskrypcje",

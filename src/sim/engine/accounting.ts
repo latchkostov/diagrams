@@ -74,11 +74,14 @@ export function createAccounting(
     });
   }
 
-  /** A message's journey ends at `node`: consumed ("end") or lost ("drop"). */
+  /**
+   * A message's journey ends at `node`: consumed ("end") or lost ("drop"). "deadletter" is a broker's built-in
+   * dead-letter queue keeping it (P4): its trace step was already recorded, and it completes no route.
+   */
   function gone(
     node: Node,
     message: Message,
-    kind: "end" | "drop" | "block" | "reject",
+    kind: "end" | "drop" | "block" | "reject" | "deadletter",
     reason: string,
     extra?: Partial<TraceStep>,
   ): void {
@@ -94,7 +97,7 @@ export function createAccounting(
       }
     }
     if (message.family.trace) {
-      step(message, kind, node.id, { reason, ...extra });
+      if (kind !== "deadletter") step(message, kind, node.id, { reason, ...extra });
       lineage.settle(message.family);
     }
   }

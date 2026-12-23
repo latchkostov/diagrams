@@ -76,6 +76,7 @@ import { occupancyFraction } from "./ledger";
 import { callPolicy, replyCpuMs } from "./callPolicy";
 import {
   retryDisposition,
+  deliveryLimit,
   backoffDelay,
   classifyOutcome,
   createRetryWindow,
@@ -2200,7 +2201,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       delivery: !!work.delivery,
       inplace: node.props.retry === "inplace",
       attempts: work.message.attempts,
-      maxDeliveryCount: work.delivery?.broker.props.maxDeliveryCount ?? 0,
+      maxDeliveryCount: work.delivery ? deliveryLimit(work.delivery.broker) : 0,
       retain: () => allowRetry && canRetain(node, work),
     });
   }
@@ -2215,7 +2216,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (work.delivery) {
       work.message.attempts++;
       log("retry", work.delivery.broker, work.message, `attempt ${work.message.attempts}`);
-      if (work.message.family.trace && work.message.attempts < work.delivery.broker.props.maxDeliveryCount)
+      if (work.message.family.trace && work.message.attempts < deliveryLimit(work.delivery.broker))
         step(work.message, "retry", work.delivery.broker.id, { attempt: work.message.attempts });
       if (retry === "inplace") {
         work.failureCode = undefined;
@@ -2252,7 +2253,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           work.message,
           "retry",
           work.delivery,
-          work.message.attempts < work.delivery.broker.props.maxDeliveryCount ? node.props.retryBackoffMs : 0,
+          // P4: a broker's visibility timeout hides the message at least this long (0 before p4).
+          work.message.attempts < deliveryLimit(work.delivery.broker)
+            ? Math.max(node.props.retryBackoffMs, work.delivery.broker.props.redeliveryMs)
+            : 0,
         );
       }
     } else {

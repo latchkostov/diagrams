@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Questo diagramma ha raggiunto il limite di {limit, number} annotazioni. Rimuovi un’annotazione e riprova.",
   "edit.annotationTextLimit": "Impossibile convertire questo confine: la sua etichetta supera {limit} caratteri. Accorcia l’etichetta e riprova.",
   "edit.annotationSize": "la dimensione deve essere tra 1 e {limit} pixel. Scegli una selezione più piccola.",
+  "broker.deliveryModel": "I broker riconsegnano i messaggi non riusciti e usano una coda di messaggi non recapitabili come fa il loro fornitore per impostazione predefinita.",
   "broker.partitions": "Partizioni",
   "broker.shards": "Shard",
   "broker.subscriptions": "Sottoscrizioni",

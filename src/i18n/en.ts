@@ -2219,6 +2219,8 @@ const en = {
   "edit.annotationTextLimit":
     "Couldn't convert this boundary: its label exceeds {limit} characters. Shorten the label and try again.",
   "edit.annotationSize": "its size must be between 1 and {limit} pixels. Choose a smaller selection.",
+  "broker.deliveryModel":
+    "Brokers redeliver failed messages and use a dead-letter queue the way their vendor does by default.",
   "broker.partitions": "Partitions",
   "broker.shards": "Shards",
   "broker.subscriptions": "Subscriptions",

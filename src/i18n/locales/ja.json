@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "このダイアグラムは注釈の上限（{limit, number} 件）に達しました。注釈を削除して、もう一度お試しください。",
   "edit.annotationTextLimit": "この境界を変換できませんでした。ラベルが {limit} 文字を超えています。ラベルを短くして、もう一度お試しください。",
   "edit.annotationSize": "サイズは1～{limit}ピクセルである必要があります。選択範囲を小さくしてください。",
+  "broker.deliveryModel": "ブローカーは、ベンダーの既定と同じ方法で失敗したメッセージを再配信し、デッドレターキューを使用します。",
   "broker.partitions": "パーティション",
   "broker.shards": "シャード",
   "broker.subscriptions": "サブスクリプション",

@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "此图表已达到 {limit, number} 条注释的上限。请删除一条注释后重试。",
   "edit.annotationTextLimit": "无法转换此边界：其标签超过 {limit} 个字符。请缩短标签后重试。",
   "edit.annotationSize": "尺寸必须在 1 到 {limit} 像素之间。请选择更小的范围。",
+  "broker.deliveryModel": "Broker 会按其供应商的默认方式重新投递失败的消息并使用死信队列。",
   "broker.partitions": "分区",
   "broker.shards": "分片",
   "broker.subscriptions": "订阅",

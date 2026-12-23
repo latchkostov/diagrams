@@ -4,6 +4,7 @@ import { acceptsType, type CompiledEdge } from "../../sim/topology";
 import { isBroker, listNames, type CheckContext } from "../context";
 import type { CheckFix, CheckRule, Finding } from "../types";
 import { deadLetterFor } from "../../stencils/deadLetter";
+import { resolveNodeProps } from "../../sim/defaults";
 
 export { deadLetterFor };
 
@@ -13,7 +14,9 @@ export { deadLetterFor };
 // requeues or retries in place (deadLetterRoutes, src/sim/topology.ts). A consumer's own dead-letter edge
 // catches nothing. A Warning when a consumer can fail in this diagram (a failure rate; see failureEvidence); a
 // Suggestion for a queue without that evidence; nothing for a topic or stream without it (projections and
-// connectors replay from the log, so a missing DLT is often deliberate).
+// connectors replay from the log, so a missing DLT is often deliberate). From p4 (model/deliveryPolicy) a broker
+// with a built-in dead-letter queue (Service Bus) loses nothing, and a redrive broker (SQS) without a dead-letter
+// route redelivers instead of dropping, so neither is reported here.
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 const positive = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
@@ -104,13 +107,15 @@ export const deadLetter: CheckRule = {
       if (!consumers.length) continue;
       const gap = deadLetterGap(ctx, id);
       if (!gap) continue;
+      const policy = resolveNodeProps(ctx.diagram, broker);
+      // Built-in keeps whatever a route misses; redrive without a route never runs out of deliveries.
+      if (policy.deadLetter === "built-in" || (policy.deadLetter === "redrive" && !gap.route)) continue;
       const failing = consumers.flatMap((c) => {
         const why = failureEvidence(ctx, c);
         return why ? [{ id: c, why }] : [];
       });
       const name = ctx.name(id);
-      const limit = broker.props?.maxDeliveryCount;
-      const deliveries = typeof limit === "number" && limit >= 1 ? Math.floor(limit) : 3;
+      const deliveries = policy.maxDeliveryCount;
       const rationale =
         "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.";
       // A route that takes only some types: let it take every failed message (a second route would never be used).

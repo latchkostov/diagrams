@@ -5,7 +5,7 @@ each node's stencil `simRole`, edge direction and `kind`, plus optional `props`.
 
 ## Caching
 
-New diagrams use `p3-w3`. An edge CDN or cache store's ordered `props.cache.rules` matches request
+New diagrams use `p4` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
 addresses and types; the first match wins, then optional Default. A storing policy sets `ttlMs`,
 item count (`keys`) and popularity (Even, Gentle, Typical or Steep). `noStore: true` passes through.
 Only GET/HEAD Requests store. Routing denials and rate limits run first, including for cache hits.
@@ -424,6 +424,14 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   **DLQ edge** (`props.dlq: true`, or a broker/store target's label/sublabel matches
   `/dlq|dead.?letter/i` on an edge leaving a broker) as
   a `dlq` particle and counts `deadLettered`. No DLQ edge ⇒ `dropped`.
+- **Per-broker policy (`p4`, `src/model/deliveryPolicy.ts`).** `props.deadLetter` decides the last step:
+  `route` (the default above), `built-in` (the broker's own dead-letter queue keeps the message and counts
+  `deadLettered`; a drawn DLQ edge still forwards it) or `redrive` (the limit applies only when a DLQ edge
+  exists; without one the message keeps being redelivered). `props.redeliveryMs` hides a failed delivery
+  before it is offered again; the consumer's `retryBackoffMs` applies when longer. Vendor defaults:
+  Service Bus queues and topics `built-in`, 10 deliveries, no delay; SQS `redrive`, 5 receives (an
+  assumption: AWS has no default), 30 s visibility timeout. Other brokers keep 3 deliveries and `route`.
+  Earlier revisions ignore both keys and keep the lesson policy; authored values always win.
 - `edge.props.dlq: false` always disables label inference. Consumer labels such as "no DLQ" never
   infer a dead-letter route, and nonbroker output never infers one. Explicit routes remain supported.
 - `node.props.retry` defaults to `"requeue"`: return to the back of the original broker group.

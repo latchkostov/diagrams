@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Tento diagram dosáhl limitu {limit, number} anotací. Odeberte anotaci a zkuste to znovu.",
   "edit.annotationTextLimit": "Tuto hranici nelze převést: její popisek přesahuje {limit} znaků. Zkraťte popisek a zkuste to znovu.",
   "edit.annotationSize": "velikost musí být mezi 1 a {limit} pixely. Vyberte menší výběr.",
+  "broker.deliveryModel": "Brokery doručují neúspěšné zprávy znovu a používají frontu nedoručených zpráv (DLQ) tak, jak to ve výchozím nastavení dělá jejich dodavatel.",
   "broker.partitions": "Oddíly",
   "broker.shards": "Shardy",
   "broker.subscriptions": "Odběry",

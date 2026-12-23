@@ -16,7 +16,11 @@ export function withCacheRules(d: DiagramFile, id: string): DiagramFile {
   const table = { rules: [] };
   return {
     ...d,
-    planning: { ...d.planning, revision: "p3-w3" },
+    // Enabling caching raises an older model to p3-w3 and never lowers a newer one.
+    planning: {
+      ...d.planning,
+      revision: revisionAtLeast(d.planning?.revision, "p3-w3") ? d.planning!.revision : "p3-w3",
+    },
     nodes: d.nodes.map((n) =>
       n.id === id && n.props?.cache === undefined
         ? { ...n, props: { ...n.props, cache: { rules: [newCacheRule(table)] } } }

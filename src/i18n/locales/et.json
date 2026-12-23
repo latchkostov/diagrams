@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "See diagramm on jõudnud {limit, number} annotatsiooni piiranguni. Eemalda üks annotatsioon ja proovi uuesti.",
   "edit.annotationTextLimit": "Seda piiri ei saanud teisendada: selle silt ületab {limit} märki. Lühendage silti ja proovige uuesti.",
   "edit.annotationSize": "suurus peab olema 1 kuni {limit} pikslit. Vali väiksem valik.",
+  "broker.deliveryModel": "Broker toimetab nurjunud sõnumid uuesti kohale ja kasutab nurjunud sõnumite järjekorda nii, nagu tema tarnija vaikimisi teeb.",
   "broker.partitions": "Partitsioonid",
   "broker.shards": "Shardid",
   "broker.subscriptions": "Tellimused",

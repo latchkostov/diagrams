@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Dieses Diagramm hat die Grenze von {limit, number} Anmerkungen erreicht. Entfernen Sie eine Anmerkung und versuchen Sie es erneut.",
   "edit.annotationTextLimit": "Diese Begrenzung kann nicht konvertiert werden: Ihre Beschriftung überschreitet {limit} Zeichen. Kürzen Sie die Beschriftung und versuchen Sie es erneut.",
   "edit.annotationSize": "die Größe muss zwischen 1 und {limit} Pixeln liegen. Eine kleinere Auswahl wählen.",
+  "broker.deliveryModel": "Broker stellen fehlgeschlagene Nachrichten erneut zu und nutzen eine Dead-Letter-Queue so, wie es ihr Anbieter standardmäßig tut.",
   "broker.partitions": "Partitionen",
   "broker.shards": "Shards",
   "broker.subscriptions": "Abonnements",

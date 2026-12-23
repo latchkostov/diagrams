@@ -1269,6 +1269,7 @@
     "edit.annotationInsertLimit": "812629d7",
     "edit.annotationTextLimit": "dc8d326e",
     "edit.annotationSize": "b6905baa",
+    "broker.deliveryModel": "235f6c9a",
     "broker.partitions": "92fe9b2e",
     "broker.shards": "da0de2c8",
     "broker.subscriptions": "aa1d9745",

@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Šī diagramma ir sasniegusi {limit, number} anotāciju ierobežojumu. Noņemiet anotāciju un mēģiniet vēlreiz.",
   "edit.annotationTextLimit": "Šo robežu nevarēja pārveidot: tās etiķete pārsniedz {limit} rakstzīmes. Saīsiniet etiķeti un mēģiniet vēlreiz.",
   "edit.annotationSize": "izmēram jābūt no 1 līdz {limit} pikseļiem. Izvēlieties mazāku atlasi.",
+  "broker.deliveryModel": "Brokeris atkārtoti piegādā neveiksmīgos ziņojumus un izmanto nenosūtāmo ziņojumu rindu tā, kā to pēc noklusējuma dara tā piegādātājs.",
   "broker.partitions": "Nodalījumi",
   "broker.shards": "Shardi",
   "broker.subscriptions": "Abonementi",

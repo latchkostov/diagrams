@@ -205,21 +205,23 @@ export function PlanningUpgrade({
     <section className="insp-section" data-testid="planning-model">
       <h3 className="insp-section-title">{t("planning.model")}</h3>
       <p className="insp-note" ref={modelSummary} tabIndex={-1} data-testid="planning-model-summary">
-        {planning?.revision === "p3-w3"
-          ? t("cache.model")
-          : planning?.revision === "p3-w2"
-            ? t("resilience.model")
-            : planning?.revision === "p3-w1"
-              ? t("threads.model")
-              : planning?.revision === "p3-a1"
-                ? t("autoscaling.model")
-                : planning?.revision === "p3"
-                  ? t("admission.model")
-                  : planning?.revision === "p2"
-                    ? t("broker.current")
-                    : planning
-                      ? t("planning.current")
-                      : t("planning.legacy")}
+        {planning?.revision === "p4"
+          ? t("broker.deliveryModel")
+          : planning?.revision === "p3-w3"
+            ? t("cache.model")
+            : planning?.revision === "p3-w2"
+              ? t("resilience.model")
+              : planning?.revision === "p3-w1"
+                ? t("threads.model")
+                : planning?.revision === "p3-a1"
+                  ? t("autoscaling.model")
+                  : planning?.revision === "p3"
+                    ? t("admission.model")
+                    : planning?.revision === "p2"
+                      ? t("broker.current")
+                      : planning
+                        ? t("planning.current")
+                        : t("planning.legacy")}
       </p>
       {revisionAtLeast(planning?.revision, "p3-w2") && !revisionAtLeast(planning?.revision, "p3-w3") && (
         <>

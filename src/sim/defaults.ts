@@ -21,6 +21,7 @@ import {
   type DeviceSize,
 } from "../stencils/netDevices";
 import { brokerSpec, type BrokerSpec } from "../model/brokers";
+import { LESSON_DELIVERY, deliveryPolicyEnabled, isDeadLetterMode, vendorDelivery } from "../model/deliveryPolicy";
 import type { NodeSimProps } from "./types";
 import { profileOf, resolvePreset, FAMILIES, PROCESSOR_LESSON, type ResolutionEvidence } from "../stencils/profiles";
 import type { PlanningModel } from "../model/types";
@@ -135,6 +136,9 @@ export function resolveProps(
   const evidencePreset = pinned ?? devicePreset;
   const ha = device?.ha ?? "standalone";
   const broker = brokerSpec(stencil, role, planning);
+  // P4: vendor delivery defaults, and the authored policy keys, execute only from p4 (older files keep the lesson).
+  const delivery = vendorDelivery(stencil, role, planning)?.policy ?? LESSON_DELIVERY;
+  const policyEnabled = deliveryPolicyEnabled(planning);
   const managed =
     revisionAtLeast(planning?.revision, "p3") &&
     ((compatible &&
@@ -282,7 +286,9 @@ export function resolveProps(
     retry: props.retry === "inplace" ? "inplace" : "requeue",
     retryBackoffMs: number("retryBackoffMs", 0),
     failureRate: number("failureRate", 0, 0, 1),
-    maxDeliveryCount: Math.floor(number("maxDeliveryCount", 3, 1)),
+    maxDeliveryCount: Math.floor(number("maxDeliveryCount", delivery.maxDeliveryCount, 1)),
+    deadLetter: policyEnabled && isDeadLetterMode(props.deadLetter) ? props.deadLetter : delivery.deadLetter,
+    redeliveryMs: policyEnabled ? number("redeliveryMs", delivery.redeliveryMs) : 0,
     partitions: Math.floor(number("partitions", 3, 1)),
     emits: emitsMapping(props.emits),
     messageType: typeof props.messageType === "string" ? props.messageType : label || "Message",

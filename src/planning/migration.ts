@@ -139,6 +139,13 @@ export function upgradeCaching(d: DiagramFile): DiagramFile {
   return next;
 }
 
+/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy); authored values are kept. */
+export function upgradeDelivery(d: DiagramFile): DiagramFile {
+  const next = revisionAtLeast(d.planning?.revision, "p3-w3") ? structuredClone(d) : upgradeCaching(d);
+  next.planning = { ...next.planning!, revision: "p4" };
+  return next;
+}
+
 /** Preview executable storing policies, including saved overrides that become active after upgrading. */
 export function cacheUpgradeNodes(d: DiagramFile) {
   const rows: { nodeId: string; node: string; simulation?: string }[] = [];

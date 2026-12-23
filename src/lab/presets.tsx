@@ -22,6 +22,7 @@ import inlineRateLimit from "../examples/inline-rate-limit.json";
 import recommendations from "../examples/recommendations-feature-store.json";
 import { waitingFixture } from "./waitingFixture";
 import { cacheFixture } from "./cacheFixture";
+import { deliveryPolicyFixture } from "./deliveryPolicyFixture";
 import { cacheAsideFixture } from "./cacheAsideFixture";
 import { staleCalloutFixture, purgeEditorFixture } from "./cachePurgeFixture";
 import stampede from "../examples/cache-stampede.json";
@@ -422,6 +423,14 @@ const diagramPresets: Preset[] = [
     group: "Diagrams",
     description: "TTL hits, origin fetches and warm playback.",
     diagram: cacheFixture,
+  },
+  {
+    kind: "diagram",
+    id: "delivery-policy",
+    title: "Failed deliveries by broker",
+    group: "Diagrams",
+    description: "One failing worker behind a generic queue, Service Bus and SQS: dropped, dead-lettered, redelivered.",
+    diagram: deliveryPolicyFixture,
   },
   {
     kind: "diagram",

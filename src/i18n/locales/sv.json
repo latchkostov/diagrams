@@ -1289,6 +1289,7 @@
   "edit.annotationInsertLimit": "Det här diagrammet har nått gränsen på {limit, number} anteckningar. Ta bort en anteckning och försök igen.",
   "edit.annotationTextLimit": "Den här avgränsningen kunde inte konverteras: etiketten överstiger {limit} tecken. Korta ned etiketten och försök igen.",
   "edit.annotationSize": "storleken måste vara mellan 1 och {limit} pixlar. Välj en mindre markering.",
+  "broker.deliveryModel": "Broker levererar misslyckade meddelanden igen och använder en kö för obeställbara meddelanden som leverantören gör som standard.",
   "broker.partitions": "Partitioner",
   "broker.shards": "Shards",
   "broker.subscriptions": "Prenumerationer",
