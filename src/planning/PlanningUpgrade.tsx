@@ -20,6 +20,7 @@ import { withPrivacyField } from "../lib/diagramIO";
 import { downloadText } from "../interop/files";
 import { t, useLocale } from "../i18n";
 import { formatList, formatRate } from "../i18n/format";
+import { formatNumber } from "../i18n/number";
 import type { DiagramFile } from "../model/types";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { notify } from "../interop/ui/toast";
@@ -87,7 +88,7 @@ export function PlanningUpgrade({
       ])
     : "";
   const deliveryRows = d && preview === "delivery" ? deliveryUpgradeBrokers(d) : [];
-  const deliveryText = (s: DeliverySummary) =>
+  const deliveryPolicyText = (s: DeliverySummary) =>
     s.deadLetter === "redrive" && !Number.isFinite(s.deliveries)
       ? t("planning.deliveryRedriveUnlimited")
       : s.deadLetter === "built-in"
@@ -95,6 +96,13 @@ export function PlanningUpgrade({
         : s.deadLetter === "skip"
           ? t("planning.deliverySkip", { count: s.deliveries })
           : t("planning.deliveryRoute", { count: s.deliveries });
+  const deliveryText = (s: DeliverySummary) =>
+    s.redeliveryMs
+      ? t("planning.deliveryWithDelay", {
+          policy: deliveryPolicyText(s),
+          seconds: formatNumber(s.redeliveryMs / 1000),
+        })
+      : deliveryPolicyText(s);
   const deliveryContent = preview === "delivery" && (
     <div data-testid="delivery-upgrade-content">
       <p>{t("planning.deliveryUpgradeHint")}</p>

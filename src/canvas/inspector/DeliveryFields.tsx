@@ -1,4 +1,10 @@
-import { DEAD_LETTER_MODES, LESSON_DELIVERY, type DeadLetterMode, vendorDelivery } from "../../model/deliveryPolicy";
+import {
+  LESSON_DELIVERY,
+  deadLetterModes,
+  runsDeadLetterMode,
+  type DeadLetterMode,
+  vendorDelivery,
+} from "../../model/deliveryPolicy";
 import type { PlanningModel, SimRole } from "../../model/types";
 import { t } from "../../i18n";
 import { Field } from "./fields";
@@ -30,9 +36,8 @@ export function DeliveryFields({
   set: (patch: Record<string, unknown>, mergeKey?: string) => void;
 }) {
   const policy = vendorDelivery(stencil, simRole, planning)?.policy ?? LESSON_DELIVERY;
-  const authored = DEAD_LETTER_MODES.includes(props.deadLetter as DeadLetterMode)
-    ? (props.deadLetter as DeadLetterMode)
-    : "";
+  const modes = deadLetterModes(planning);
+  const authored = runsDeadLetterMode(props.deadLetter, planning) ? props.deadLetter : "";
   return (
     <>
       <Field
@@ -48,7 +53,7 @@ export function DeliveryFields({
           onChange={(e) => set({ deadLetter: e.target.value || undefined })}
         >
           <option value="">{t("inspector.vendorDefault", { mode: modeLabel(policy.deadLetter) })}</option>
-          {DEAD_LETTER_MODES.map((mode) => (
+          {modes.map((mode) => (
             <option key={mode} value={mode}>
               {modeLabel(mode)}
             </option>

@@ -364,7 +364,11 @@ export function createBroker(
         gone(broker, trip.message, "deadletter", "built-in dead-letter queue");
       } else if (broker.props.deadLetter === "skip")
         // P4 `skip` (Kafka): the consumer commits past the record. It stays in the log, but is never processed.
-        drop(broker, trip.message, `skipped after ${trip.message.attempts} deliveries; offset committed`);
+        drop(
+          broker,
+          trip.message,
+          `skipped after ${trip.message.attempts} ${trip.message.attempts === 1 ? "delivery" : "deliveries"}; offset committed`,
+        );
       else drop(broker, trip.message, "delivery limit; no DLQ edge");
     } else {
       group.pending.push(trip.message);

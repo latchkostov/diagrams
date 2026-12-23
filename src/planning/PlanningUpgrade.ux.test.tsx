@@ -165,3 +165,32 @@ it("previews each broker's delivery change before adopting vendor defaults, with
     host.remove();
   }
 });
+
+it("offers the delivery upgrade to p4 documents, and not once they're on p4-w2", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const [title, orders] = ["Logs", "orders"];
+  const diagram = (revision: "p4" | "p4-w2"): DiagramFile => ({
+    format: "diagrams/v2",
+    planning: { revision },
+    title,
+    nodes: [{ id: "k", stencil: "kafka.topic", label: orders, x: 0, y: 0 }],
+    edges: [],
+  });
+  const host = document.createElement("div"),
+    root = createRoot(host);
+  const show = async (d: DiagramFile) => {
+    const editor = { getDiagram: () => d } as unknown as EditorApi;
+    await act(() => root.render(<PlanningUpgrade editor={editor} planning={d.planning} />));
+  };
+  try {
+    await show(diagram("p4"));
+    await act(() => host.querySelector<HTMLElement>('[data-testid="delivery-upgrade-preview"]')!.click());
+    expect(host.querySelector('[data-testid="delivery-upgrade-brokers"]')!.textContent).toContain(
+      t("planning.deliverySkip", { count: 10 }),
+    );
+    await show(diagram("p4-w2"));
+    expect(host.querySelector('[data-testid="delivery-upgrade-preview"]')).toBeNull();
+  } finally {
+    await act(() => root.unmount());
+  }
+});

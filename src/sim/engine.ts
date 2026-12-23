@@ -2205,7 +2205,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     return retryDisposition({
       delivery: !!work.delivery,
       // A log (P4 `skip`, Kafka) can't take a message back: its consumer retries in place, holding the partition.
-      inplace: node.props.retry === "inplace" || work.delivery?.broker.props.deadLetter === "skip",
+      // A consumer that is down hands it back instead: the topic keeps it as lag until it re-reads after recovery.
+      inplace:
+        node.props.retry === "inplace" || (work.delivery?.broker.props.deadLetter === "skip" && node.status !== "down"),
       attempts: unlimited ? work.message.attempts % count : work.message.attempts,
       maxDeliveryCount: count,
       retain: () => allowRetry && canRetain(node, work),

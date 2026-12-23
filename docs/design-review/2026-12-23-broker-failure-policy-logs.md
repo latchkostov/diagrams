@@ -23,17 +23,21 @@ cited sources (checked 2026-12-23):
   marked as an assumption because Kafka itself has no redelivery.
 - RabbitMQ queues: `route`, 20. This is the quorum-queue default since 4.0, and
   it's an assumption for classic queues, which have no limit.
-- Azure Storage Queue: `built-in`, 5, no delay. These are the Functions
-  `maxDequeueCount` and the `-poison` queue.
+- Azure Storage Queue: `built-in`, 5, no delay. These are the Azure Functions
+  queue trigger's `maxDequeueCount`, `visibilityTimeout` and `-poison` queue.
+  They're marked as assumptions, because the queue itself has no limit or poison
+  queue, and other clients choose their own.
 - Pub/Sub: `redrive`, 5, no delay. Pub/Sub redelivers immediately by default,
   and `max_delivery_attempts` is 5 once a dead-letter topic is set.
 
 Each vendor entry names the revision that introduced it. A `p4` document keeps
-Service Bus and SQS only, so its behaviour never changes underneath it.
+Service Bus and SQS only, so its behaviour never changes underneath it. `skip`
+itself is offered and run only from `p4-w2`.
 
 Under `skip`, the consumer's retries are always in place, because a log can't
 take a message back. If the consumer can't keep the record (for example, it
-went down), the record returns to the topic. That models re-reading from the
+is down, or retention isn't possible), the record returns to the topic and waits
+there as lag. That models re-reading from the
 committed offset. `redeliveryMs` is the wait between in-place attempts.
 
 A skipped record counts as dropped, with its own reason, rather than as a new
@@ -68,8 +72,9 @@ processed".
 
 ### Findings and follow-ups
 
-- The new inspector and upgrade strings are English only for now, like the
-  rest of the inspector (roadmap item 7, Languages).
+- The new inspector and upgrade strings are English only for now. They fall
+  back to English in every locale until roadmap item 7 (Languages) translates
+  them with the other untranslated inspector and planning strings.
 - A failed SQS message still crosses its connection as a slow particle for the
   whole visibility timeout. It should wait hidden at the queue. This is in
   [backlog](../backlog/2026-12-23-sqs-hidden-redelivery.md).

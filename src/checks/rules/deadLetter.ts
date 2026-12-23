@@ -119,6 +119,8 @@ export const deadLetter: CheckRule = {
         return why ? [{ id: c, why }] : [];
       });
       const name = ctx.name(id);
+      const more =
+        failing.length > 1 ? ` (and ${failing.length - 1} more consumer${failing.length > 2 ? "s" : ""} can fail)` : "";
       // Redrive without a route never runs out of deliveries: nothing is lost, but a poison message comes back forever.
       if (policy.deadLetter === "redrive" && !gap.route) {
         if (!failing.length) continue;
@@ -131,7 +133,7 @@ export const deadLetter: CheckRule = {
           target: id,
           elements: [id, ...failing.map((f) => f.id)],
           title: "Failed messages come back until they expire",
-          message: `${ctx.name(first.id)} ${first.why}, and ${name} has no dead-letter queue: a message that always fails is received again${wait} until the broker's retention ends, taking consumer time on each try.`,
+          message: `${ctx.name(first.id)} ${first.why}${more}, and ${name} has no dead-letter queue: a message that always fails is received again${wait} until the broker's retention ends, taking consumer time on each try.`,
           rationale:
             "Without a redrive policy the broker keeps redelivering a message its consumers can't handle. A dead-letter queue with a receive limit sets it aside to inspect and replay.",
           fix: addDeadLetterQueue(ctx, broker),
@@ -140,8 +142,9 @@ export const deadLetter: CheckRule = {
       }
       const skipped = policy.deadLetter === "skip";
       const deliveries = policy.maxDeliveryCount;
-      const rationale =
-        "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.";
+      const rationale = skipped
+        ? "A log can't take a record back: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay."
+        : "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.";
       // A route that takes only some types: let it take every failed message (a second route would never be used).
       const route = gap.route;
       const what = route
@@ -161,8 +164,8 @@ export const deadLetter: CheckRule = {
           severity: "warning",
           target: id,
           elements: [id, ...failing.map((f) => f.id), ...(route ? [route.id] : [])],
-          title: "Failed messages are dropped",
-          message: `${ctx.name(first.id)} ${first.why}${failing.length > 1 ? ` (and ${failing.length - 1} more consumer${failing.length > 2 ? "s" : ""} can fail)` : ""}, and ${what}: ${skipped ? `records that fail ${deliveries} times are skipped and never processed.` : `messages that run out of deliveries (${deliveries}) are lost.`}`,
+          title: skipped ? "Failed records are skipped" : "Failed messages are dropped",
+          message: `${ctx.name(first.id)} ${first.why}${more}, and ${what}: ${skipped ? `records that fail ${deliveries} times are skipped and never processed.` : `messages that run out of deliveries (${deliveries}) are lost.`}`,
           rationale,
           fix,
         });
@@ -174,7 +177,7 @@ export const deadLetter: CheckRule = {
           target: id,
           elements: [id, ...consumers, ...(route ? [route.id] : [])],
           title: route ? `Some failed messages in ${name} are dropped` : `${name} has no dead-letter queue`,
-          message: `If ${listNames(consumers.map(ctx.name))} can't handle a message, it's dropped after ${deliveries} deliveries${route ? `: ${what}` : ""}. A command queue is where losing messages hurts most.`,
+          message: `If ${listNames(consumers.map(ctx.name))} can't handle a message, it's ${skipped ? "skipped" : "dropped"} after ${deliveries} ${deliveries === 1 ? "delivery" : "deliveries"}${route ? `: ${what}` : ""}. A command queue is where losing messages hurts most.`,
           rationale,
           fix,
         });

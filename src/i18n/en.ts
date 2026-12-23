@@ -3339,6 +3339,7 @@ const en = {
   "planning.deliveryBuiltIn":
     "{count, plural, one {# delivery} other {# deliveries}}, then its built-in dead-letter queue",
   "planning.deliveryRedriveUnlimited": "redelivered until it expires",
+  "planning.deliveryWithDelay": "{policy}, {seconds} s before each redelivery",
   "planning.deliverySkip":
     "{count, plural, one {# attempt} other {# attempts}} in place, then its dead-letter topic or skipped",
   "planning.deliveryEnable": "Use vendor defaults",

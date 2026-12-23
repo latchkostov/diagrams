@@ -3,7 +3,8 @@
 In new diagrams, a Kafka topic's consumer retries a failing record in place up
 to 10 times, holding its partition while it does. Then it skips the record, or
 sends it down a dead-letter topic you've drawn. RabbitMQ queues allow 20
-deliveries. Azure Storage Queue moves a message to its poison queue after 5.
+deliveries. An Azure Storage Queue read by Azure Functions moves a message to its
+poison queue after 5.
 Pub/Sub redelivers at once and keeps going until the message expires, unless
 you draw a dead-letter topic.
 

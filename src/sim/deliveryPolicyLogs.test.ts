@@ -114,6 +114,27 @@ describe("P4b playback", () => {
     expect(r.b.dropped).toBe(0);
   });
 
+  it("a Kafka consumer that is down hands records back as lag instead of burning its attempts", () => {
+    const d = broker("kafka.topic", W2, {}, { failureRate: 0 });
+    // Busy enough that records are mid-processing when the consumer goes down.
+    d.nodes[0].props = { ratePerSec: 20 };
+    d.nodes[2].props = { ...d.nodes[2].props, latencyMs: 500 };
+    const sim = engine(d);
+    run(sim, 2000);
+    sim.setNodeStatus("c", "down");
+    run(sim, 5000);
+    sim.setNodeStatus("c", "up");
+    run(sim, 5000);
+    const n = sim.snapshot().nodes;
+    expect(n.b.dropped).toBe(0);
+    expect(n.b.deadLettered).toBe(0);
+  });
+
+  it("an authored skip doesn't run in a p4 document", () => {
+    expect(resolved(broker("kafka.topic", P4, { deadLetter: "skip" })).deadLetter).toBe("route");
+    expect(resolved(broker("kafka.topic", W2, { deadLetter: "skip" })).deadLetter).toBe("skip");
+  });
+
   it("Storage Queue keeps poison messages after 5; RabbitMQ drops after 20; Pub/Sub keeps redelivering", () => {
     const storage = engine(broker("azure.storage-queue", W2));
     const rabbit = engine(broker("rabbitmq.queue", W2));
@@ -172,6 +193,27 @@ describe("P4b upgrade", () => {
       before: { deadLetter: "route", deliveries: 3 },
       after: { deadLetter: "skip", deliveries: 10 },
     });
-    expect(rows[2].after).toEqual({ deadLetter: "redrive", deliveries: Infinity });
+    expect(rows[2].after).toEqual({ deadLetter: "redrive", deliveries: Infinity, redeliveryMs: 30_000 });
+  });
+
+  it("previews a routed redrive broker by what changes: SQS's delay shows, an unchanged Pub/Sub topic doesn't", async () => {
+    const { deliveryUpgradeBrokers } = await import("../planning/migration");
+    const sqs = broker("aws.sqs", { revision: "p3-w3" }, { maxDeliveryCount: 5 }, { withDlq: true });
+    expect(deliveryUpgradeBrokers(sqs)).toEqual([
+      expect.objectContaining({
+        before: { deadLetter: "route", deliveries: 5, redeliveryMs: 0 },
+        after: { deadLetter: "route", deliveries: 5, redeliveryMs: 30_000 },
+      }),
+    ]);
+    const pubsub = broker("gcp.pubsub", P4, { maxDeliveryCount: 5 }, { withDlq: true });
+    expect(deliveryUpgradeBrokers(pubsub)).toEqual([]);
+  });
+
+  it("a dependency drawn to a dead-letter queue doesn't count as its route", async () => {
+    const { deliveryUpgradeBrokers } = await import("../planning/migration");
+    const d = broker("aws.sqs", { revision: "p3-w3" });
+    d.nodes.push({ id: "dlq", stencil: "aws.sqs", label: "orders-dlq", x: 200, y: 200 });
+    d.edges.push({ id: "dep", from: "b", to: "dlq", kind: "async", relation: "depends" });
+    expect(deliveryUpgradeBrokers(d)[0].after.deliveries).toBe(Infinity);
   });
 });

@@ -9,6 +9,7 @@ import { cacheCapable, type CacheTable } from "../model/caching";
 import type { EdgeSimProps } from "../sim/types";
 import { simulationEdges } from "../sim/topology";
 import { brokerRole, isDlqEdge } from "../model/brokerRoutes";
+import { flowEdges } from "../model/relations";
 import { activeCall, compileTopology } from "../sim/topology";
 
 /** Resolve behaviour before changing the resolver revision; retain unknown authored properties. */
@@ -157,9 +158,12 @@ export function upgradeDelivery(d: DiagramFile): DiagramFile {
 }
 
 export interface DeliverySummary {
+  /** A redrive broker with a dead-letter route behaves as `route`, so it reads as one. */
   deadLetter: "route" | "built-in" | "redrive" | "skip";
   /** Deliveries before the dead-letter step; Infinity when a redrive broker has no dead-letter route. */
   deliveries: number;
+  /** The wait before each redelivery (0 before p4). */
+  redeliveryMs: number;
 }
 
 /** Brokers whose failure policy `upgradeDelivery` changes, before and after, in reading order. */
@@ -170,17 +174,27 @@ export function deliveryUpgradeBrokers(d: DiagramFile) {
     const node = diagram.nodes.find((n) => n.id === id)!;
     const role = stencilRole(node.stencil);
     const props = resolveProps(role, node.label, node.props ?? {}, node.stencil, diagram.planning);
-    const deadLetter = props.deadLetter ?? "route";
-    const routed = diagram.edges.some((e) => {
+    // Playback follows flow connections only; a dependency drawn to a "DLQ" never routes anything.
+    const routed = flowEdges(diagram.edges).some((e) => {
       const target = nodes.get(e.to);
       return e.from === id && !!target && isDlqEdge(e, role, target, stencilRole(target.stencil));
     });
-    return { deadLetter, deliveries: deadLetter === "redrive" && !routed ? Infinity : props.maxDeliveryCount };
+    const mode = props.deadLetter ?? "route";
+    return {
+      deadLetter: mode === "redrive" && routed ? "route" : mode,
+      deliveries: mode === "redrive" && !routed ? Infinity : props.maxDeliveryCount,
+      redeliveryMs: props.redeliveryMs ?? 0,
+    };
   };
   return d.nodes
     .filter((n) => brokerRole(stencilRole(n.stencil)))
     .map((n) => ({ nodeId: n.id, node: n.label, before: summary(d, n.id), after: summary(next, n.id) }))
-    .filter((row) => row.before.deadLetter !== row.after.deadLetter || row.before.deliveries !== row.after.deliveries);
+    .filter(
+      (row) =>
+        row.before.deadLetter !== row.after.deadLetter ||
+        row.before.deliveries !== row.after.deliveries ||
+        row.before.redeliveryMs !== row.after.redeliveryMs,
+    );
 }
 
 /** Preview executable storing policies, including saved overrides that become active after upgrading. */

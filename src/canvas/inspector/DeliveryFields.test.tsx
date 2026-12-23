@@ -19,7 +19,7 @@ it("shows the vendor's failure policy as the default, and sets or clears an auth
       ),
     );
   const select = () => host.querySelector<HTMLSelectElement>('[data-testid="inspector-field-deadLetter"]')!;
-  const redelivery = () => host.querySelector<HTMLInputElement>('[data-testid="inspector-unit-redeliveryMs"] input')!;
+  const redelivery = () => host.querySelector<HTMLInputElement>('[data-testid="inspector-field-redeliveryMs"]')!;
   try {
     await render("kafka.topic");
     expect(select().value).toBe("");
@@ -93,6 +93,32 @@ it("the inspector offers a broker's failure policy only from p4", async () => {
     expect(host.querySelector('[data-testid="inspector-unit-redeliveryMs"]')).not.toBeNull();
     expect(await shows("p3-w3")).toBe(false);
     expect(await shows("p4-w2", "generic.service")).toBe(false);
+  } finally {
+    await act(() => root.unmount());
+  }
+});
+
+it("a p4 document neither offers nor keeps p4-w2's skip policy", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"),
+    root = createRoot(host);
+  try {
+    await act(() =>
+      root.render(
+        <DeliveryFields
+          stencil="kafka.topic"
+          simRole="stream"
+          planning={{ revision: "p4" }}
+          props={{ deadLetter: "skip" }}
+          set={vi.fn()}
+        />,
+      ),
+    );
+    const select = host.querySelector<HTMLSelectElement>('[data-testid="inspector-field-deadLetter"]')!;
+    expect([...select.options].map((o) => o.value)).toEqual(["", "route", "built-in", "redrive"]);
+    // An authored skip doesn't run at p4, so the select shows the default it falls back to.
+    expect(select.value).toBe("");
+    expect(select.options[0].textContent).toBe(t("inspector.vendorDefault", { mode: t("inspector.deadLetterRoute") }));
   } finally {
     await act(() => root.unmount());
   }

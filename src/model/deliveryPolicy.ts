@@ -173,22 +173,22 @@ const storageQueue = {
   sources: [
     {
       key: "deadLetter",
-      evidence: "default",
-      note: "The Functions runtime moves a message it can't process to a queue named <queue>-poison.",
+      evidence: "assumption",
+      note: "Storage queues have no poison queue of their own; an Azure Functions queue trigger, the usual consumer, moves a message it can't process to a queue named <queue>-poison.",
       url: FUNCTIONS_QUEUE,
       checked: CHECKED,
     },
     {
       key: "maxDeliveryCount",
-      evidence: "default",
-      note: "maxDequeueCount defaults to 5, the first try included.",
+      evidence: "assumption",
+      note: "The Functions host's maxDequeueCount defaults to 5, the first try included; the queue itself has no limit.",
       url: FUNCTIONS_QUEUE,
       checked: CHECKED,
     },
     {
       key: "redeliveryMs",
-      evidence: "default",
-      note: "visibilityTimeout defaults to zero: a failed message reappears at once.",
+      evidence: "assumption",
+      note: "The Functions host's visibilityTimeout defaults to zero, so a failed message reappears at once (other clients choose their own).",
       url: FUNCTIONS_QUEUE,
       checked: CHECKED,
     },
@@ -249,5 +249,10 @@ export function vendorDelivery(stencil: string | undefined, role: SimRole, plann
 /** Whether a document executes authored or vendor delivery policy at all. Older revisions keep the lesson policy. */
 export const deliveryPolicyEnabled = (planning: PlanningModel | undefined) => revisionAtLeast(planning?.revision, "p4");
 
-export const isDeadLetterMode = (value: unknown): value is DeadLetterMode =>
-  DEAD_LETTER_MODES.includes(value as DeadLetterMode);
+/** The modes `planning` can run: `skip` arrived with p4-w2, so a p4 document neither offers nor executes it. */
+export const deadLetterModes = (planning: PlanningModel | undefined): readonly DeadLetterMode[] =>
+  revisionAtLeast(planning?.revision, "p4-w2") ? DEAD_LETTER_MODES : DEAD_LETTER_MODES.filter((m) => m !== "skip");
+
+/** Whether `value` is a mode `planning` runs (see deadLetterModes). */
+export const runsDeadLetterMode = (value: unknown, planning: PlanningModel | undefined): value is DeadLetterMode =>
+  deadLetterModes(planning).includes(value as DeadLetterMode);
