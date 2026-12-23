@@ -36,6 +36,7 @@ import { annotationShapesFixture } from "./annotationShapesFixture";
 import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
+import { LatencyBudgetLab } from "./LatencyBudgetLab";
 import { kedaFixture } from "./kedaFixture";
 import { ImportRetryLab } from "./ImportRetryLab";
 import { LiveKeyboardLab } from "./LiveKeyboardLab";
@@ -737,6 +738,14 @@ const playgroundPresets: Preset[] = [
     group: "Simulation",
     description: "The run-end drill report: a restored outage, a slow dependency and one never restored.",
     render: () => <DrillReportLab />,
+  },
+  {
+    kind: "render",
+    id: "latency-budget",
+    title: "Latency budgets",
+    group: "Simulation",
+    description: "Run-end p50 and p95 budgets with hop attribution: over budget first, capped at two rows.",
+    render: () => <LatencyBudgetLab />,
   },
   {
     kind: "diagram",

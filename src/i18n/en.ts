@@ -3737,6 +3737,11 @@ const en = {
   "latency.compactBreakdown": "Waiting {wait} · work {work}",
   "latency.finishedScope":
     "From {count, plural, one {# finished message} other {# finished messages}} since restart. Animation time not counted.",
+  "latency.p50Metric": "latency p50 (ms)",
+  "latency.budgetTitle": "Latency budgets",
+  "latency.budgetWithin": "{node} {metric} {measured} ms, budget {budget} ms · within budget",
+  "latency.budgetOver": "{node} {metric} {measured} ms, budget {budget} ms · over budget",
+  "latency.budgetHop": "Most of it is added at {hop}: about {added} of {mean} ms on average.",
   "liveMenu.faultHint":
     "Right-click any node to inject messages, add a fault or trace one. Click a moving message to trace it.",
   "fault.menu": "Fault",

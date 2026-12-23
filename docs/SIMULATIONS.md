@@ -213,6 +213,20 @@ Checks' `retry-storm` probe is distinct from Run simulations: a bounded configur
 drill, not a saved-run loss report. It offers one same-seed proven recovery policy and explains its evidence.
 Skipped/refused probes stay visible as incomplete. See [simulation semantics](SIMULATION.md#retries-breakers-and-shedding).
 
+## Latency budgets
+
+Any expectation on `p50` or `p95` with `<` or `<=` acts as a latency budget (values are unscaled ms; switching an
+expectation's metric to `p50` or `p95` in the editor defaults the operator to `<=`). When a simulation finishes,
+the run-end callout summarizes up to two latency budgets (over-budget rows first) with each node's measured
+value, target and status.
+
+For asynchronous paths, `latencyHops` (`src/sim/latencyHops.ts`) walks upstream over non-sync flow edges
+(choosing the predecessor with the most latency samples, up to 32 hops, with cycle protection) and attributes
+each hop's added mean latency (`wait + work`, excluding animation travel) so the callout can name the busiest
+hop. That "most of it is added at …" line is a mean-based estimate along the path, never composed percentiles.
+Targets that only record round-trip latency (sources with sync calls) still evaluate `p50`/`p95` expectations
+and Checks evidence, but hop attribution is not available for request round-trips.
+
 ## Played headless: Run simulations
 
 The Checks card's **Run simulations** plays every saved simulation without going live (`src/checks/evidence.ts`, in a
