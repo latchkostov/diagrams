@@ -30,13 +30,57 @@ the method, path, duration, error percentage, concurrency and local request rate
 on a managed API. The [planning research](research/planning-model.md) describes
 how those settings affect a run.
 
+## Status · 2026-12-23
+
+The October plan below this section is out of date. This table records where each of its items stands on master.
+
+| Item                          | Status                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Performance round             | Mostly shipped. Routing (#137, #454, #491), off-screen work culling (#379, #383, #453), sliced export and PNG (#369, #389), and live hotspots 6, 9 and 10 (#149, #367, #376, #380, #381, #434, #477). Left: full viewport virtualisation and the [large live diagram](backlog/2026-10-17-live-large-diagrams.md) items. |
+| Routing R1–R3 and P7 OpenAPI  | Shipped: R1 (#140), the Fastly stencil (#251), OpenAPI gateway rules, endpoints and traffic (#495, #496, #502, #503), target endpoints (#500) and the endpoint editor (#504).                                                                                                                                           |
+| Collaboration                 | C0, C1 (#168–#187) and the optional self-hosted relay (#176, #180, #207–#212) shipped. C2 cursors (#183) and shared Live (#191, #193) shipped; comments have not. Roles and knock-to-join (#196, #198, #199) stand in for C3 accounts. C4 history has not started.                                                      |
+| Item 10, request/reply        | Shipped: requests that wait, deadlines and pools (#189–#230), then retries, breakers and load shedding (#236, #245, #286, #292).                                                                                                                                                                                        |
+| P4, per-broker failure policy | Not started. Brokers share one in-place or requeue retry.                                                                                                                                                                                                                                                               |
+| Refactoring round             | Partial. Inspector (#154), LiveSession (#161) and CanvasView (#155) were split, and engine splits 1–3 of 5 landed (#349, #353, #361). `useEditor.ts` (2,056 lines) and `sim/engine.ts` (4,346 lines) are still large. No derived-state layer yet.                                                                       |
+| P10, capacity and growth      | Shipped: before and after (#486), traffic limits (#489), growth (#498), compare runs (#492, #499), expectations (#488) and Sale day (#501).                                                                                                                                                                             |
+| P5, P8–P9, P11, P12           | P5 is partial (58 vendor stencils in #251, five admission presets). P11 is partial: p50/p95/p99 are measured (#171) and comparable (#499), but there is no latency budget. P8–P9 and P12 have not started.                                                                                                              |
+| C4 multi-level views          | Not started.                                                                                                                                                                                                                                                                                                            |
+| Languages                     | Partial. About 2,870 of 5,245 strings are translated per locale. Tutorials, planning, collaboration, the inspector, resilience and caching have the most gaps.                                                                                                                                                          |
+| Integrations                  | Shipped: the Claude plugin, published in the directory (#220, #441, #443, #452); the Confluence Forge app, on the Atlassian Marketplace (#214–#223, #449); the Data Center macro (#184); the embeddable viewer (#188); self-hosting (S1–S5).                                                                            |
+
+Also shipped and never on this roadmap: caching (#427–#445, #467), the tutorial curriculum (#398–#438), the workbench shell (#358, #359), connection shaping (#248–#283), message types (#247–#312), sampling accuracy (#226–#238), and security hardening (#244, #274, #440, #448).
+
+## Next, in order · 2026-12-23
+
+Each item ships with a showcase example, a release note and a UX review, as before.
+
+1. **P4: per-broker failure policy** ([planning-model](research/planning-model.md#7-phasing-reviewable-prs)). Kafka retries in place and blocks its partition. Service Bus dead-letters after `maxDeliveryCount`. SQS hides a received message for a visibility timeout and redrives it to a DLQ after `maxReceiveCount`. Each broker family gets defaults that match its vendor, one fixture per family, and a showcase that compares them.
+2. **Dependency outages and the run-end drill report.** These were left for later in [fault drills](SIMULATIONS.md). Make an external dependency or data store unavailable for a window, show how callers degrade (timeouts, breakers, fallbacks), and summarise the drill when the run ends.
+3. **P11: latency budgets.** Item 10 and p95 measurement are now in place. Set a p50 or p95 budget on an entry or request path, see which hop uses most of it, and add a Check that fails when a run exceeds it.
+4. **P8: stencil education, first ten entries.** Use the existing About, hover and library surfaces, with no new chrome. Explain what each stencil does, what limits it, and how to fix a problem.
+5. **Refactoring round, part 2.** Engine splits 4–5, split `useEditor`, and add one derived-state layer between configuration and live metrics. Guarded by the parity harness and the benchmarks.
+6. **Your diagrams.** Move the library from localStorage to IndexedDB and keep file handles across sessions ([backlog](backlog/2026-10-17-your-diagrams.md)).
+7. **Languages.** Fill the inspector, planning, checks, collaboration, resilience and caching strings, then the tutorials.
+8. **P12: cost hints.** Rough, dated and optional monthly cost drivers per component, built on P10's capacity estimates.
+9. **C4 multi-level views** ([research](research/c4-views.md)): the model, drill-down, editing across levels, roll-up and Structurizr and Mermaid export.
+10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server, then a version history.
+
+Known gaps to verify and fix along the way: whether adding a consumer still restarts the run; infrastructure imports don't mark inferred relations; the opening zoom drifts under load; and the [deadline planning](backlog/2026-10-19-deadline-cycle-planning.md) and [shared prefetch](backlog/2026-10-22-sampling-shared-prefetch-across-routes.md) accuracy gaps.
+
+## Waiting for the owner's decision · 2026-12-23
+
+- Accounts and invites (C3), and anything else that needs a server we run.
+- The import picker defaults, network batches 2–4 and vendor logo badges.
+- Diagrams-as-code and VS Code, GitHub or Notion integrations. The Confluence and Claude channels are live, so the next channel should come from their usage data.
+- The default for the [on-device model](backlog/2026-10-17-on-device-model.md) and the open [owner decisions](backlog/2026-10-24-owner-decisions.md).
+
 ## October 2026 plan
 
 The sections below record the priorities on 2026-10-16. Some items have since
 shipped. See the [release notes](release-notes/) for changes and [Quality](QUALITY.md)
 for current verification steps.
 
-## In flight
+## In flight (October)
 
 | Item                     | What it is                                                                                                                                                                                   | Research                                   |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
@@ -59,7 +103,7 @@ Shipped since the last update:
 
 Rules: every user-visible feature ships with a showcase example. Every push passes the full local gate first.
 
-## Next, in order
+## Next, in order (October)
 
 1. **Autoscaling**: shipped (A1 #117, A2 #125, A3 #135).
 2. **P6: endpoints and routing** ([routing](research/routing.md))
@@ -91,7 +135,7 @@ Rules: every user-visible feature ships with a showcase example. Every push pass
 - Follow-up review P2s from #123 (contrast budget caching, spatial-query budgets, raw autoscaling prop guards, AI-panel opening while Inputs is open).
 - The zoom a diagram opens at depends on timing and drifts slightly under load. The parity harness found it, and it doesn't pin it yet.
 
-## Waiting for the owner's decision
+## Waiting for the owner's decision (October)
 
 - The import picker: the default pick size, and the wording for Strimzi-made secrets.
 - Network batches 2–4 (more vendors, WAN links and rulebases, wireless and DNS/IPAM) and vendor logo badges.
