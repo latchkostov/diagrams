@@ -99,7 +99,7 @@ export function createDrillRecorder(
     const quiet = now - stoppedAt;
     // A run that ends drains first, so losses quiet for a second before its end had stopped too.
     if (quiet >= RECOVERY_QUIET_MS || final) {
-      open.window.recoveredMs = stoppedAt === end || quiet >= 2 * SAMPLE_MS ? stoppedAt - end : null;
+      open.window.recoveredMs = quiet >= 2 * SAMPLE_MS ? stoppedAt - end : null;
       open.window.callers = affectedCallers(open);
       open.scratch = undefined;
     }

@@ -43,3 +43,8 @@
     display: none;
   }
 }
+/* The expanded phone sheet already scrolls. */
+.lv-note.is-expanded .lv-drill-report {
+  max-block-size: none;
+  overflow: visible;
+}

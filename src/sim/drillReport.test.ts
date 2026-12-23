@@ -79,7 +79,7 @@ describe("drill report", () => {
       ]),
     );
     const [window] = finish(run).drills!;
-    expect(window.callers).not.toContain("admin");
+    expect(window.callers).toEqual(["web"]);
   });
 
   it("keeps an unrestored outage open to the end and marks it unrecovered only when it was restored", () => {

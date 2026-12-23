@@ -491,6 +491,25 @@ export function viewerSwaps(root: string): Plugin {
       // The run-end drill report stays in the app: the skill download keeps its size budget.
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";
       if (own(id, "/src/sim/drillReport.ts")) return "export const createDrillRecorder = () => undefined;";
+      const drillHooks: Record<string, [string, string]> = {
+        "/src/sim/simulation.ts": [
+          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled ? createDrillRecorder(diagram, sourceIds, engine, (n) => toRealUnits(n, scale)) : undefined;',
+          'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
+        ],
+        "/src/live/NoteCallout.tsx": [
+          "{result && state.run?.drills && (\n          <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />\n        )}",
+          "",
+        ],
+        "/src/sim/engine.ts": [
+          "    lostTotal() {\n      let lost = 0;\n      for (const node of nodes.values()) lost += node.dropped + node.shedLost;\n      return roundDots(lost);\n    },\n",
+          "",
+        ],
+      };
+      const hook = Object.entries(drillHooks).find(([path]) => own(id, path))?.[1];
+      if (hook && !id.includes("?")) {
+        if (!code.includes(hook[0])) this.error("interactive viewer: drill report hook changed");
+        return code.replace(hook[0], hook[1]);
+      }
       if (own(id, "/src/live/NodeBadges.tsx")) {
         // Files keep all readouts current, just as the identity pass below keeps all cards.
         // Drop the editor's subscriptions and capture loader, not only the spatial query.
