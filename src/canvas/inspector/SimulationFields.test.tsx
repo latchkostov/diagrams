@@ -33,14 +33,15 @@ it("summarizes rates-mode source traffic with its effective total instead of the
 });
 
 it("summarizes a broker's delivery limit from its vendor policy, and redrive without a dead-letter route as unlimited", () => {
+  const [title, queue, parking] = ["Brokers", "orders", "parking"];
   const summary = (stencil: string, revision: "p3-w3" | "p4", dlq = false) => {
     const diagram = {
       format: "diagrams/v2" as const,
       planning: { revision },
-      title: "Brokers",
+      title,
       nodes: [
-        { id: "q", stencil, label: "orders", x: 0, y: 0 },
-        { id: "dlq", stencil: "generic.database", label: "parking", x: 0, y: 100 },
+        { id: "q", stencil, label: queue, x: 0, y: 0 },
+        { id: "dlq", stencil: "generic.database", label: parking, x: 0, y: 100 },
       ],
       edges: dlq ? [{ id: "dead", from: "q", to: "dlq", props: { dlq: true } }] : [],
     };
@@ -49,7 +50,7 @@ it("summarizes a broker's delivery limit from its vendor policy, and redrive wit
         nodeId="q"
         stencil={stencil}
         editor={{ getDiagram: () => diagram } as unknown as EditorApi}
-        meta={{ title: "Brokers", planning: { revision } }}
+        meta={{ title, planning: { revision } }}
         props={{}}
         routed={false}
         router={false}
