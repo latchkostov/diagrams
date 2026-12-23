@@ -167,9 +167,9 @@ describe("P4 per-broker delivery policy: the dead-letter check", () => {
     ]);
   });
 
-  it("stays quiet for a p4 Service Bus queue (built-in) and an SQS queue without a redrive route", () => {
+  it("stays quiet for a p4 Service Bus queue (built-in); an SQS queue without a redrive route loses nothing but warns of redelivery", () => {
     expect(deadLetters(broker("azure.service-bus.queue", P4))).toEqual([]);
-    expect(deadLetters(broker("aws.sqs", P4))).toEqual([]);
+    expect(deadLetters(broker("aws.sqs", P4))).toEqual([expect.stringMatching(/received again every 30 s/)]);
   });
 
   it("warns for a p4 broker whose authored policy drops", () => {
@@ -180,7 +180,7 @@ describe("P4 per-broker delivery policy: the dead-letter check", () => {
 });
 
 describe("P4 Lab fixture", () => {
-  it("shows three different outcomes for the same failing worker", () => {
+  it("shows four different outcomes for the same failing worker", () => {
     const d = deliveryPolicyFixture();
     expect(() => validateDiagram(d)).not.toThrow();
     const sim = engine(d);
@@ -194,11 +194,14 @@ describe("P4 Lab fixture", () => {
     expect(n.sqs.deadLettered).toBe(0);
     // SQS waits 30 s between receives, so its worker sees far fewer attempts than Service Bus's.
     expect(n["sqs-worker"].failed).toBeLessThan(n["sb-worker"].failed);
+    // The Kafka consumer retries in place and skips: drops at the topic, never a dead letter.
+    expect(n.kafka.dropped).toBeGreaterThan(0);
+    expect(n.kafka.deadLettered).toBe(0);
   });
 });
 
 describe("P4 revision plumbing", () => {
-  it("enabling caching never lowers a p4 document; the delivery upgrade raises older documents to p4", async () => {
+  it("enabling caching never lowers a p4 document; the delivery upgrade raises older documents to p4-w2", async () => {
     const { withCacheRules } = await import("../model/cacheEdits");
     const { upgradeDelivery } = await import("../planning/migration");
     const d: DiagramFile = {
@@ -212,7 +215,7 @@ describe("P4 revision plumbing", () => {
     expect(withCacheRules({ ...d, planning: { revision: "p3-w2" } }, "cdn").planning?.revision).toBe("p3-w3");
     const old = broker("aws.sqs", OLD);
     const next = upgradeDelivery(old);
-    expect(next.planning?.revision).toBe("p4");
+    expect(next.planning?.revision).toBe("p4-w2");
     expect(old.planning?.revision).toBe("p3-w3");
     expect(resolved(next)).toMatchObject({ deadLetter: "redrive", redeliveryMs: 30_000 });
   });
@@ -223,7 +226,7 @@ describe("P4 review follow-ups", () => {
     const { upgradeDelivery, legacyExport } = await import("../planning/migration");
     const p3 = broker("azure.service-bus.queue", { revision: "p3" });
     const next = upgradeDelivery(p3);
-    expect(next.planning?.revision).toBe("p4");
+    expect(next.planning?.revision).toBe("p4-w2");
     for (const node of next.nodes) {
       expect(node.props ?? {}).not.toHaveProperty("deadLetter");
       expect(node.props ?? {}).not.toHaveProperty("redeliveryMs");

@@ -270,9 +270,10 @@ export interface NodeSimProps {
   /**
    * Brokers, p4 and later: what happens after the last delivery. `route` (default) follows a drawn dead-letter
    * connection or drops; `built-in` keeps the message in the broker's own dead-letter queue (Service Bus); `redrive`
-   * applies the limit only when a dead-letter connection is drawn and otherwise redelivers until retention (SQS).
+   * applies the limit only when a dead-letter connection is drawn and otherwise redelivers until retention (SQS);
+   * `skip` (p4-w2, Kafka) retries in place at the consumer, then follows a dead-letter connection or skips the record.
    */
-  deadLetter?: "route" | "built-in" | "redrive";
+  deadLetter?: "route" | "built-in" | "redrive" | "skip";
   /** Brokers, p4 and later: how long a failed delivery stays invisible before redelivery (SQS visibility timeout). */
   redeliveryMs?: number;
   /** Partitioned logs: available instance assignments per group (Kinesis shards). Default 3. P2 subscription/binding fan-out ignores it; legacy/p1 retain role-based limits. */

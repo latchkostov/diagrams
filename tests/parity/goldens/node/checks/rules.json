@@ -1,5 +1,10 @@
 [
-  { "id": "dead-letter", "name": "Failed messages are dropped", "about": "A message that keeps failing is redelivered up to the broker's delivery limit, then dropped unless there's a dead-letter route. Fires for a broker with consumers and no dead-letter route that takes their failed messages: a warning when a consumer can fail in this diagram, a suggestion for a queue.", "onDemand": false },
+  {
+    "id": "dead-letter",
+    "name": "Failed messages are dropped",
+    "about": "A message that keeps failing is redelivered up to the broker's delivery limit, then dropped unless there's a dead-letter route. Fires for a broker with consumers and no dead-letter route that takes their failed messages: a warning when a consumer can fail in this diagram, a suggestion for a queue. A broker that redelivers until a message expires (SQS, Pub/Sub) gets a warning when a consumer can fail; one with a built-in dead-letter queue (Service Bus) gets none.",
+    "onDemand": false
+  },
   { "id": "no-reader", "name": "Nobody reads a topic or queue", "about": "A topic or queue that receives messages and has no consumer: a topic keeps every message unread, a queue's backlog only grows. Fires for a broker with incoming flows and no route out: a suggestion when it's a dead-letter queue.", "onDemand": false },
   { "id": "sync-cycle", "name": "Requests go round in a circle", "about": "When requests go round in a circle, a slow call holds every service on the loop, and timeouts and retries multiply around it. Fires for every loop of requests (sync flows); messages and dependencies don't count.", "onDemand": false },
   { "id": "message-loop", "name": "Messages loop back", "about": "Finds message types forwarded around a processor cycle. Retries and broker redelivery do not count.", "onDemand": false },

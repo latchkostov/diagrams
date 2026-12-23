@@ -74,11 +74,11 @@ const NODE_PROP_NOTES: Record<string, string> = {
   retry: '"requeue" (default: back of the broker) or "inplace" (same slot, blocks it)',
   retryBackoffMs: "delay before a failed message is redelivered",
   maxDeliveryCount:
-    "on a broker: attempts before a message is dead-lettered (default 3; from p4 Service Bus 10 and SQS 5, the latter only with a dead-letter route)",
+    "on a broker: attempts before a message is dead-lettered (default 3; from p4 Service Bus 10 and SQS 5, the latter only with a dead-letter route; from p4-w2 Kafka 10, RabbitMQ 20, Storage Queue 5 and Pub/Sub 5, the last only with a dead-letter route)",
   deadLetter:
-    "p4 brokers: after the last delivery, route (default: dead-letter route or drop), built-in (Service Bus default: kept in the broker's own dead-letter queue unless a dead-letter route forwards it) or redrive (SQS default: the limit applies only with a dead-letter route; otherwise it keeps redelivering). Earlier revisions ignore it.",
+    "p4 brokers: after the last delivery, route (default: dead-letter route or drop), built-in (Service Bus default: kept in the broker's own dead-letter queue unless a dead-letter route forwards it) redrive (SQS and Pub/Sub default: the limit applies only with a dead-letter route; otherwise it keeps redelivering) or skip (p4-w2 Kafka default: the consumer retries in place, holding its partition, then a dead-letter route takes the record or it is skipped). Earlier revisions ignore it.",
   redeliveryMs:
-    "p4 brokers: how long a failed delivery stays invisible before redelivery (SQS default 30000 ms visibility timeout; the consumer's retryBackoffMs applies if longer). Earlier revisions ignore it.",
+    "p4 brokers: how long a failed delivery stays invisible before redelivery (SQS default 30000 ms visibility timeout; the consumer's retryBackoffMs applies if longer); under skip, the wait between in-place attempts. Earlier revisions ignore it.",
   partitions:
     "p2 partitioned logs only: instance assignments per group (Kinesis: shards); ignored by subscription/binding fan-out; legacy and p1 retain role-based limits",
   emits:

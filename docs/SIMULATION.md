@@ -5,7 +5,7 @@ each node's stencil `simRole`, edge direction and `kind`, plus optional `props`.
 
 ## Caching
 
-New diagrams use `p4` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
+New diagrams use `p4-w2` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
 addresses and types; the first match wins, then optional Default. A storing policy sets `ttlMs`,
 item count (`keys`) and popularity (Even, Gentle, Typical or Steep). `noStore: true` passes through.
 Only GET/HEAD Requests store. Routing denials and rate limits run first, including for cache hits.
@@ -432,6 +432,13 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   Service Bus queues and topics `built-in`, 10 deliveries, no delay; SQS `redrive`, 5 receives (an
   assumption: AWS has no default), 30 s visibility timeout. Other brokers keep 3 deliveries and `route`.
   Earlier revisions ignore both keys and keep the lesson policy; authored values always win.
+- **Logs and more vendors (`p4-w2`).** `skip` is a log's policy (Kafka, MSK, Confluent): a log can't take a
+  message back, so its consumer retries the record in place and holds its partition slot (waiting
+  `redeliveryMs` between attempts); after the last attempt a DLQ edge takes it, or the consumer commits past it
+  and the topic counts it `dropped` ("skipped … offset committed"). Defaults: Kafka `skip`, 10 attempts, no delay
+  (Spring for Apache Kafka's DefaultErrorHandler, an assumption); RabbitMQ queues `route`, 20 (quorum queues);
+  Azure Storage Queue `built-in`, 5 (the Functions poison queue); Pub/Sub `redrive`, 5, no delay. Each vendor
+  entry names the revision that introduced it, so a `p4` document keeps what it ran before.
 - `edge.props.dlq: false` always disables label inference. Consumer labels such as "no DLQ" never
   infer a dead-letter route, and nonbroker output never infers one. Explicit routes remain supported.
 - `node.props.retry` defaults to `"requeue"`: return to the back of the original broker group.

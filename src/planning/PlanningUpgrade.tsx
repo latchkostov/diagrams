@@ -7,6 +7,9 @@ import {
   upgradeWaits,
   upgradeResilience,
   upgradeCaching,
+  upgradeDelivery,
+  deliveryUpgradeBrokers,
+  type DeliverySummary,
   cacheUpgradeNodes,
   resilienceUpgradeCalls,
   legacyExport,
@@ -37,7 +40,7 @@ export function PlanningUpgrade({
   const previewButton = useRef<HTMLButtonElement>(null);
   const modelSummary = useRef<HTMLParagraphElement>(null);
   const focusSummary = useRef(false);
-  const [preview, setPreview] = useState<"a1" | "waits" | "retries" | "cache" | "legacy" | null>(
+  const [preview, setPreview] = useState<"a1" | "waits" | "retries" | "cache" | "delivery" | "legacy" | null>(
     initialPreview ? "a1" : null,
   );
   const upgradeButton = useRef<HTMLButtonElement>(null);
@@ -83,6 +86,54 @@ export function PlanningUpgrade({
         ),
       ])
     : "";
+  const deliveryRows = d && preview === "delivery" ? deliveryUpgradeBrokers(d) : [];
+  const deliveryText = (s: DeliverySummary) =>
+    s.deadLetter === "redrive" && !Number.isFinite(s.deliveries)
+      ? t("planning.deliveryRedriveUnlimited")
+      : s.deadLetter === "built-in"
+        ? t("planning.deliveryBuiltIn", { count: s.deliveries })
+        : s.deadLetter === "skip"
+          ? t("planning.deliverySkip", { count: s.deliveries })
+          : t("planning.deliveryRoute", { count: s.deliveries });
+  const deliveryContent = preview === "delivery" && (
+    <div data-testid="delivery-upgrade-content">
+      <p>{t("planning.deliveryUpgradeHint")}</p>
+      {deliveryRows.length ? (
+        <ul data-testid="delivery-upgrade-brokers">
+          {deliveryRows.map((row) => (
+            <li key={row.nodeId}>
+              {t("planning.deliveryUpgradeBroker", {
+                name: isolate(row.node),
+                before: deliveryText(row.before),
+                after: deliveryText(row.after),
+              })}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p data-testid="delivery-upgrade-none">{t("planning.deliveryUpgradeNone")}</p>
+      )}
+      <button
+        className="btn btn-primary"
+        data-testid="delivery-upgrade"
+        onClick={() => {
+          editor.applyDiagram(upgradeDelivery(editor.getDiagram()));
+          setPreview(null);
+          focusSummary.current = true;
+          notify(t("planning.deliveryEnabled"), {
+            action: {
+              label: t("routing.undo"),
+              undoes: true,
+              testId: "delivery-upgrade-undo",
+              run: () => editor.undo(),
+            },
+          });
+        }}
+      >
+        {t("planning.deliveryEnable")}
+      </button>
+    </div>
+  );
   const capacity = (value: number) => (Number.isFinite(value) ? formatRate(value) : t("admission.unknownShort"));
   const upgradeContent = d && next && before && after && (
     <div data-testid="planning-upgrade-preview">
@@ -205,7 +256,7 @@ export function PlanningUpgrade({
     <section className="insp-section" data-testid="planning-model">
       <h3 className="insp-section-title">{t("planning.model")}</h3>
       <p className="insp-note" ref={modelSummary} tabIndex={-1} data-testid="planning-model-summary">
-        {planning?.revision === "p4"
+        {revisionAtLeast(planning?.revision, "p4")
           ? t("broker.deliveryModel")
           : planning?.revision === "p3-w3"
             ? t("cache.model")
@@ -223,6 +274,19 @@ export function PlanningUpgrade({
                         ? t("planning.current")
                         : t("planning.legacy")}
       </p>
+      {revisionAtLeast(planning?.revision, "p3-w3") && !revisionAtLeast(planning?.revision, "p4-w2") && (
+        <>
+          <button
+            className="link-btn"
+            data-testid="delivery-upgrade-preview"
+            aria-expanded={preview === "delivery"}
+            onClick={() => setPreview(preview === "delivery" ? null : "delivery")}
+          >
+            {t("planning.deliveryUpgrade")}
+          </button>
+          {deliveryContent}
+        </>
+      )}
       {revisionAtLeast(planning?.revision, "p3-w2") && !revisionAtLeast(planning?.revision, "p3-w3") && (
         <>
           <button

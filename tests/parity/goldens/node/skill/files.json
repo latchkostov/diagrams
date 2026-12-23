@@ -1,8 +1,8 @@
 {
-  "SKILL.md": { "sha256": "4d2aa314e6751123867d7fc429b3566db9275bbb69b3e433e3c218ae52482377", "bytes": 7564 },
-  "reference/format.md": { "sha256": "902465e3b93f7e89e8cd287acb446e582dd7158eb35a57c4de4ef25a585d4125", "bytes": 20290 },
+  "SKILL.md": { "sha256": "f98efd00bb4ce26183af0aa9bee91ee5d9f9e34e7483472d98b4a68ef44c41bb", "bytes": 7567 },
+  "reference/format.md": { "sha256": "cb75b91b64dbaaada12ecb74f83abaad8297add510d23722c6ba88c5f569c545", "bytes": 20617 },
   "reference/outputs.md": { "sha256": "8664ac1e44f552bff7156966badbb2abbc45f8fb207d4100467da0990275be99", "bytes": 6104 },
   "reference/simulation.md": { "sha256": "32bffe7028b798893925712078f1f9c6bb6ca73e0f057e97d6e07dc517f8529e", "bytes": 11864 },
   "reference/stencils.md": { "sha256": "19f9d6f4bf68e3be68096d46ea4bbce63ff7b8c36e8a1435b1d6127707a7a124", "bytes": 22391 },
-  "scripts/lib/spec.json": { "sha256": "671e42e33720b1589cc3476f7d02e7b33692fabad4d45fdd2edc537c320c58ca", "bytes": 80493 }
+  "scripts/lib/spec.json": { "sha256": "73696257d6cce47774cacbb526f15f7fad74c93fc9ba6f89b64f519d1b9a4e73", "bytes": 80500 }
 }

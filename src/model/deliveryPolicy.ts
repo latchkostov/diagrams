@@ -2,18 +2,33 @@ import { baseStencilId } from "../stencils/vendorParents";
 import { revisionAtLeast } from "./revisions";
 import type { PlanningModel, SimRole } from "./types";
 
+type Revision = PlanningModel["revision"];
+
 /**
  * P4 (sim item 9): what a broker does with a delivery its consumer failed. Before p4 every broker shares the lesson
  * policy (3 deliveries, requeue to the back, then a drawn dead-letter connection or a drop). From p4 the vendors
  * below start from their own defaults; any authored value still wins, and other brokers keep the lesson policy.
+ * Each vendor entry applies from the revision that introduced it, so an older document keeps what it ran before.
+ *
+ * - `route`: after the last delivery, a drawn dead-letter connection takes the message, or it is dropped.
+ * - `built-in`: the broker keeps it in its own dead-letter (or poison) queue; nothing is lost and no edge is drawn.
+ * - `redrive`: without a dead-letter connection the broker redelivers until retention ends; with one, `route`.
+ * - `skip`: a log (Kafka). It can't take a message back, so the consumer retries in place and holds its partition;
+ *   after the last delivery a dead-letter topic takes it, or the consumer commits past it (skipped, never processed).
  */
-export type DeadLetterMode = "route" | "built-in" | "redrive";
+export type DeadLetterMode = "route" | "built-in" | "redrive" | "skip";
 export interface DeliveryPolicy {
   deadLetter: DeadLetterMode;
   /** Deliveries before the dead-letter step. Under `redrive` it applies only with a dead-letter connection. */
   maxDeliveryCount: number;
   /** A failed delivery stays invisible this long before the broker offers it again. */
   redeliveryMs: number;
+}
+export interface VendorDelivery {
+  /** The first planning revision that runs this policy. */
+  since: Revision;
+  policy: DeliveryPolicy;
+  sources: readonly DeliveryEvidence[];
 }
 export interface DeliveryEvidence {
   key: keyof DeliveryPolicy;
@@ -24,7 +39,7 @@ export interface DeliveryEvidence {
 }
 
 export const LESSON_DELIVERY: Readonly<DeliveryPolicy> = { deadLetter: "route", maxDeliveryCount: 3, redeliveryMs: 0 };
-export const DEAD_LETTER_MODES: readonly DeadLetterMode[] = ["route", "built-in", "redrive"];
+export const DEAD_LETTER_MODES: readonly DeadLetterMode[] = ["route", "built-in", "redrive", "skip"];
 
 const SB_SETTINGS = "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues";
 const SB_SETTLEMENT = "https://learn.microsoft.com/azure/service-bus-messaging/message-transfers-locks-settlement";
@@ -33,9 +48,15 @@ const SQS_VISIBILITY =
 const SQS_DLQ =
   "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html";
 const LAMBDA_SQS = "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html";
+const SPRING_KAFKA = "https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html";
+const RABBIT_QUORUM = "https://www.rabbitmq.com/docs/quorum-queues";
+const FUNCTIONS_QUEUE = "https://learn.microsoft.com/azure/azure-functions/functions-bindings-storage-queue";
+const PUBSUB_DLT = "https://cloud.google.com/pubsub/docs/dead-letter-topics";
+const PUBSUB_PROPERTIES = "https://cloud.google.com/pubsub/docs/subscription-properties";
 const CHECKED = "2026-12-23";
 
 const serviceBus = {
+  since: "p4",
   policy: { deadLetter: "built-in", maxDeliveryCount: 10, redeliveryMs: 0 },
   sources: [
     {
@@ -60,9 +81,10 @@ const serviceBus = {
       checked: CHECKED,
     },
   ],
-} as const satisfies { policy: DeliveryPolicy; sources: readonly DeliveryEvidence[] };
+} as const satisfies VendorDelivery;
 
 const sqs = {
+  since: "p4",
   policy: { deadLetter: "redrive", maxDeliveryCount: 5, redeliveryMs: 30_000 },
   sources: [
     {
@@ -87,24 +109,141 @@ const sqs = {
       checked: CHECKED,
     },
   ],
-} as const satisfies { policy: DeliveryPolicy; sources: readonly DeliveryEvidence[] };
+} as const satisfies VendorDelivery;
 
-/** Base stencil ids with a verified vendor policy. Kafka-style logs (skip and keep) are P4b. */
-export const DELIVERY_POLICIES: Readonly<
-  Record<string, { policy: Readonly<DeliveryPolicy>; sources: readonly DeliveryEvidence[] }>
-> = {
+const kafka = {
+  since: "p4-w2",
+  policy: { deadLetter: "skip", maxDeliveryCount: 10, redeliveryMs: 0 },
+  sources: [
+    {
+      key: "deadLetter",
+      evidence: "assumption",
+      note: "Kafka has no redelivery. Spring for Apache Kafka's DefaultErrorHandler retries the record in place, then logs it and commits its offset (skips it), or publishes it to a dead-letter topic when one is configured.",
+      url: SPRING_KAFKA,
+      checked: CHECKED,
+    },
+    {
+      key: "maxDeliveryCount",
+      evidence: "assumption",
+      note: "DefaultErrorHandler defaults to FixedBackOff(0, 9): ten deliveries in all.",
+      url: SPRING_KAFKA,
+      checked: CHECKED,
+    },
+    {
+      key: "redeliveryMs",
+      evidence: "assumption",
+      note: "The default back-off has no delay between attempts.",
+      url: SPRING_KAFKA,
+      checked: CHECKED,
+    },
+  ],
+} as const satisfies VendorDelivery;
+
+const rabbitQueue = {
+  since: "p4-w2",
+  policy: { deadLetter: "route", maxDeliveryCount: 20, redeliveryMs: 0 },
+  sources: [
+    {
+      key: "deadLetter",
+      evidence: "default",
+      note: "Past the delivery limit a message is dropped, or dead-lettered if a dead-letter exchange is configured.",
+      url: RABBIT_QUORUM,
+      checked: CHECKED,
+    },
+    {
+      key: "maxDeliveryCount",
+      evidence: "assumption",
+      note: "Quorum queues default to a delivery limit of 20 from RabbitMQ 4.0; classic queues have none.",
+      url: RABBIT_QUORUM,
+      checked: CHECKED,
+    },
+    {
+      key: "redeliveryMs",
+      evidence: "default",
+      note: "A rejected or nacked message is requeued for immediate redelivery.",
+      url: RABBIT_QUORUM,
+      checked: CHECKED,
+    },
+  ],
+} as const satisfies VendorDelivery;
+
+const storageQueue = {
+  since: "p4-w2",
+  policy: { deadLetter: "built-in", maxDeliveryCount: 5, redeliveryMs: 0 },
+  sources: [
+    {
+      key: "deadLetter",
+      evidence: "default",
+      note: "The Functions runtime moves a message it can't process to a queue named <queue>-poison.",
+      url: FUNCTIONS_QUEUE,
+      checked: CHECKED,
+    },
+    {
+      key: "maxDeliveryCount",
+      evidence: "default",
+      note: "maxDequeueCount defaults to 5, the first try included.",
+      url: FUNCTIONS_QUEUE,
+      checked: CHECKED,
+    },
+    {
+      key: "redeliveryMs",
+      evidence: "default",
+      note: "visibilityTimeout defaults to zero: a failed message reappears at once.",
+      url: FUNCTIONS_QUEUE,
+      checked: CHECKED,
+    },
+  ],
+} as const satisfies VendorDelivery;
+
+const pubsub = {
+  since: "p4-w2",
+  policy: { deadLetter: "redrive", maxDeliveryCount: 5, redeliveryMs: 0 },
+  sources: [
+    {
+      key: "deadLetter",
+      evidence: "default",
+      note: "Without a dead-letter topic Pub/Sub redelivers until the message expires (retention defaults to 7 days).",
+      url: PUBSUB_PROPERTIES,
+      checked: CHECKED,
+    },
+    {
+      key: "maxDeliveryCount",
+      evidence: "default",
+      note: "With a dead-letter topic, max_delivery_attempts defaults to 5.",
+      url: PUBSUB_DLT,
+      checked: CHECKED,
+    },
+    {
+      key: "redeliveryMs",
+      evidence: "default",
+      note: "Subscriptions default to immediate redelivery after a negative acknowledgment.",
+      url: PUBSUB_PROPERTIES,
+      checked: CHECKED,
+    },
+  ],
+} as const satisfies VendorDelivery;
+
+/** Base stencil ids with a verified vendor policy, each from the revision that introduced it. */
+export const DELIVERY_POLICIES: Readonly<Record<string, Readonly<VendorDelivery>>> = {
   "azure.service-bus.queue": serviceBus,
   "azure.service-bus.topic": serviceBus,
   "aws.sqs": sqs,
+  "kafka.topic": kafka,
+  "confluent.cloud": kafka,
+  "aws.msk": kafka,
+  "rabbitmq.queue": rabbitQueue,
+  "azure.storage-queue": storageQueue,
+  "gcp.pubsub": pubsub,
 };
 
 const BROKER_ROLES: readonly SimRole[] = ["queue", "topic", "stream"];
 
-/** The vendor entry for `stencil` when the document is p4 or later; otherwise undefined (lesson policy). */
+/** The vendor entry for `stencil` from the revision that introduced it; otherwise undefined (lesson policy). */
 export function vendorDelivery(stencil: string | undefined, role: SimRole, planning: PlanningModel | undefined) {
   if (!stencil || !BROKER_ROLES.includes(role) || !revisionAtLeast(planning?.revision, "p4")) return undefined;
   const id = baseStencilId(stencil);
-  return Object.hasOwn(DELIVERY_POLICIES, id) ? DELIVERY_POLICIES[id] : undefined;
+  const entry = Object.hasOwn(DELIVERY_POLICIES, id) ? DELIVERY_POLICIES[id] : undefined;
+  return entry && revisionAtLeast(planning?.revision, entry.since) ? entry : undefined;
 }
 
 /** Whether a document executes authored or vendor delivery policy at all. Older revisions keep the lesson policy. */

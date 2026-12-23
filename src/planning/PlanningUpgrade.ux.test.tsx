@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { PlanningUpgrade } from "./PlanningUpgrade";
 import { cacheFixture } from "../lab/cacheFixture";
 import type { EditorApi } from "../editor/types";
+import type { DiagramFile } from "../model/types";
 import { t } from "../i18n";
 import { notify } from "../interop/ui/toast";
 import { PLANNING_REVISIONS, revisionAtLeast } from "../model/revisions";
@@ -106,6 +107,59 @@ it("explains consequences, folds capacity machinery, and focuses the new model w
     );
     expect(find("planning-legacy-preview").textContent).toContain("Your diagram keeps its current behaviour.");
     expect((find("planning-legacy-details") as HTMLDetailsElement).open).toBe(false);
+  } finally {
+    await act(() => root.unmount());
+    host.remove();
+  }
+});
+
+it("previews each broker's delivery change before adopting vendor defaults, with a bound Undo toast", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const [title, orders, billing] = ["Brokers", "orders", "billing"];
+  let diagram: DiagramFile = {
+    format: "diagrams/v2",
+    planning: { revision: "p3-w3" },
+    title,
+    nodes: [
+      { id: "k", stencil: "kafka.topic", label: orders, x: 0, y: 0 },
+      { id: "g", stencil: "generic.queue", label: billing, x: 0, y: 200 },
+    ],
+    edges: [],
+  };
+  const host = document.createElement("div"),
+    root = createRoot(host);
+  document.body.append(host);
+  const render = () => root.render(<PlanningUpgrade editor={editor} planning={diagram.planning} />);
+  const editor = {
+    getDiagram: () => diagram,
+    applyDiagram: (next: DiagramFile) => {
+      diagram = next;
+      render();
+    },
+    undo: vi.fn(),
+  } as unknown as EditorApi;
+  const find = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  try {
+    await act(() => render());
+    await act(() => find("delivery-upgrade-preview")!.click());
+    const rows = find("delivery-upgrade-brokers")!.textContent!.replace(/[\u2068\u2069]/g, "");
+    // Only the Kafka topic changes; the generic queue keeps the lesson policy.
+    expect(rows).toBe(
+      t("planning.deliveryUpgradeBroker", {
+        name: orders,
+        before: t("planning.deliveryRoute", { count: 3 }),
+        after: t("planning.deliverySkip", { count: 10 }),
+      }),
+    );
+    await act(() => find("delivery-upgrade")!.click());
+    expect(diagram.planning?.revision).toBe("p4-w2");
+    expect(find("delivery-upgrade-preview")).toBeNull();
+    expect(document.activeElement).toBe(find("planning-model-summary"));
+    expect(find("planning-model-summary")!.textContent).toBe(t("broker.deliveryModel"));
+    expect(notify).toHaveBeenCalledWith(
+      t("planning.deliveryEnabled"),
+      expect.objectContaining({ action: expect.objectContaining({ testId: "delivery-upgrade-undo", undoes: true }) }),
+    );
   } finally {
     await act(() => root.unmount());
     host.remove();

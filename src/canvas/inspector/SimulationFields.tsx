@@ -2,6 +2,7 @@ import { deliveryPolicyEnabled, vendorDelivery } from "../../model/deliveryPolic
 import { brokerRole, isDlqEdge } from "../../model/brokerRoutes";
 import { stencilRole } from "../../stencils/roles";
 import { NodeQueueFields } from "./QueueFields";
+import { DeliveryFields } from "./DeliveryFields";
 import "../../styles/inspector-layout.css";
 import { resolveProps } from "../../sim/defaults";
 import { admissionFieldBindings, admissionFieldLabel } from "../../planning/admissionFieldBindings";
@@ -252,6 +253,17 @@ export function NodeSimulation({
                 />
               ))}
           </PairedFields>
+          {deliveryPolicyEnabled(meta.planning) && brokerRole(role) && (
+            <PairedFields testId="inspector-delivery-pairs">
+              <DeliveryFields
+                stencil={stencil}
+                simRole={role}
+                planning={meta.planning}
+                props={props}
+                set={(patch, key) => editor.setNodeProps(nodeId, patch, key ? merge(key) : undefined)}
+              />
+            </PairedFields>
+          )}
         </AutoscalingWorkload>
       ) : isClusterWrapper(stencil) ? (
         <p className="insp-note" data-testid="broker-wrapper">
