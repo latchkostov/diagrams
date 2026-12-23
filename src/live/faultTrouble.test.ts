@@ -158,3 +158,24 @@ it("fault markers resolve human labels while preserving IDs as a missing-target 
     "Zone outage: missing",
   );
 });
+
+it("says what a dependency's node outage cost, as a zone outage does, and leaves a hand-downed node alone", () => {
+  const diagram = faultDrillFixture();
+  const trouble: Trouble = {
+    key: "down:worker",
+    kind: "down",
+    node: "worker",
+    headline: "Worker is down",
+    announce: "Worker is down",
+    detail: "Messages sent to it fail until it's back.",
+    action: { kind: "revive", node: "worker" },
+  };
+  const faults: Fault[] = [{ kind: "node", node: "worker", down: true }];
+  expect(faultTrouble(trouble, diagram, faults, { worker: { dropped: 0 } })?.detail).toBe(
+    "No messages dropped here. New requests can go elsewhere.",
+  );
+  const lost = faultTrouble(trouble, diagram, faults, { worker: { dropped: 3 } });
+  expect(lost?.detail).toBe("3 messages dropped");
+  expect(lost?.action).toEqual(trouble.action);
+  expect(faultTrouble(trouble, diagram, [], { worker: { dropped: 3 } })).toBe(trouble);
+});

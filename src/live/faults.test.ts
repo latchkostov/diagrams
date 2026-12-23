@@ -196,6 +196,24 @@ describe("dependency outage preset", () => {
     expect(drillSteps("error-spike", d(), 0)).toHaveLength(1);
   });
 
+  it("counts vendor model APIs that alias to a generic model", () => {
+    const vendor = d();
+    vendor.nodes = vendor.nodes.filter((n) => n.id === "web" || n.id === "api");
+    vendor.nodes.push({ id: "bedrock", stencil: "aws.bedrock", label: "Bedrock", x: 400, y: 0 });
+    vendor.edges = [vendor.edges[0], { id: "api-bedrock", from: "api", to: "bedrock", kind: "sync" }];
+    expect(dependencyTargets(vendor).map((n) => n.id)).toEqual(["bedrock"]);
+    expect(defaultFault("node", vendor)).toEqual({ kind: "node", node: "bedrock", down: true });
+  });
+
+  it("restores a late outage at the longest run instead of past it", () => {
+    const [outage, restore] = drillSteps("dependency-outage", d(), 592_000);
+    expect(outage.atMs).toBe(592_000);
+    expect(restore.atMs).toBe(600_000);
+    const file = d();
+    file.simulations = [{ id: "s", title: "Late", traffic: [], timeline: [outage, restore] }];
+    expect(() => validateDiagram(file)).not.toThrow();
+  });
+
   it("is unavailable without a data store or outside dependency", () => {
     const plain = d();
     plain.nodes = plain.nodes.filter((n) => n.id === "web" || n.id === "api");

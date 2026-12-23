@@ -478,11 +478,13 @@ export function holds(check: Check, view: SandboxView, subjects: Record<string, 
       const matches = view.session.snapshot.faults?.some((f) =>
         f.kind === "boundary"
           ? f.boundary === id && f.down && (!check.fault || check.fault === "down")
-          : f.kind === "link"
-            ? f.edge === id && f.cut && (!check.fault || check.fault === "cut")
-            : f.node === id &&
-              (!check.fault || check.fault === f.kind) &&
-              (f.kind === "slow" ? f.factor > 1 : f.kind === "fail" && f.rate > 0),
+          : f.kind === "node"
+            ? f.node === id && f.down && (!check.fault || check.fault === "down")
+            : f.kind === "link"
+              ? f.edge === id && f.cut && (!check.fault || check.fault === "cut")
+              : f.node === id &&
+                (!check.fault || check.fault === f.kind) &&
+                (f.kind === "slow" ? f.factor > 1 : f.kind === "fail" && f.rate > 0),
       );
       const active = ((!check.fault || check.fault === "down") && down) || !!matches;
       return check.absent ? !active : active;

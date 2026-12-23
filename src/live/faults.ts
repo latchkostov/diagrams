@@ -3,6 +3,8 @@ import type { DiagramFile, Simulation, TimelineStep } from "../model/types";
 import { type DrillPreset, type Fault } from "../model/faults";
 import { faultTopology, MAX_FAULT_WORK } from "../model/faultRuntime";
 import { stencilRole } from "../stencils/roles";
+import { baseStencilId } from "../stencils/vendorParents";
+import { SIM_LIMITS } from "../model/simLimits";
 import { cacheEnabled, type CacheTable } from "../model/caching";
 
 export { drillName } from "../model/faultWords";
@@ -92,7 +94,10 @@ export function defaultFault(kind: Fault["kind"], diagram: DiagramFile): Fault {
   return { kind, node, rate: 0.5 };
 }
 
-/** Model APIs count as outside dependencies (the same set src/stencils/edgeKind.ts treats as one). */
+/**
+ * Model APIs count as outside dependencies (the same set src/stencils/edgeKind.ts treats as one); vendor models
+ * (Bedrock, Gemini, Mistral) alias to generic.llm.
+ */
 const MODEL_APIS = new Set(["openai", "anthropic.claude", "generic.llm", "generic.ml-model"]);
 const dependencyCache = new WeakMap<DiagramFile, { id: string; label: string }[]>();
 
@@ -112,7 +117,7 @@ export function dependencyTargets(diagram: DiagramFile): { id: string; label: st
     .map((n, index) => ({ n, index, rank: incoming.get(n.id) ?? 0 }))
     .filter(({ n }) => {
       const role = stencilRole(n.stencil);
-      return role === "store" || role === "sink" || MODEL_APIS.has(n.stencil);
+      return role === "store" || role === "sink" || MODEL_APIS.has(baseStencilId(n.stencil));
     })
     .sort((a, b) => b.rank - a.rank || a.index - b.index)
     .map(({ n }) => n);
@@ -136,7 +141,11 @@ export function drillSteps(preset: DrillPreset, diagram: DiagramFile, atMs: numb
   const fault = drillFault(preset, diagram);
   const steps: TimelineStep[] = [{ atMs, action: { do: "fault", fault, drill: preset } }];
   if (preset === "dependency-outage" && fault.kind === "node")
-    steps.push({ atMs: atMs + DEPENDENCY_OUTAGE_MS, action: { do: "fault", fault: { ...fault, down: false } } });
+    steps.push({
+      // Never past the longest run: a late outage is restored at the limit instead.
+      atMs: Math.max(atMs, Math.min(atMs + DEPENDENCY_OUTAGE_MS, SIM_LIMITS.timeMs)),
+      action: { do: "fault", fault: { ...fault, down: false } },
+    });
   return steps;
 }
 

@@ -1,6 +1,6 @@
 import type { DiagramFile } from "../model/types";
 import { type Fault } from "../model/faults";
-import { outageMembership } from "../model/faultRuntime";
+import { nodeOutage, outageMembership } from "../model/faultRuntime";
 import { nodeFaultLabel } from "../model/faultWords";
 import { t } from "../i18n";
 import type { Trouble } from "./observedTrouble";
@@ -31,7 +31,12 @@ export function faultTrouble(
       action: { kind: "restore-boundary", boundary: boundary.id, label },
     };
   }
-  if (trouble.kind === "down") return trouble;
+  if (trouble.kind === "down") {
+    if (!nodeOutage(faults, trouble.node)) return trouble;
+    // A drill's node outage: say what it actually cost, as a boundary outage does (Revive clears the outage).
+    const dropped = nodes[trouble.node]?.dropped ?? 0;
+    return { ...trouble, detail: dropped ? t("fault.droppedCount", { count: dropped }) : t("fault.routedElsewhere") };
+  }
   const node = [trouble.node, ...(trouble.related ?? [])].find((id) => nodeFaultLabel(id, faults));
   if (!node) {
     if (now !== undefined && (trouble.kind === "threads-exhausted" || trouble.kind === "lag"))

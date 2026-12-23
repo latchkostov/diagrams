@@ -142,7 +142,12 @@ export function useLiveFixes({
     !capturing &&
     !capacityOpen &&
     (observed || trouble.key !== dismissedFault) &&
-    !(session.state.run?.note && trouble.action.kind === "restore-boundary") &&
+    // A narrated outage (a zone or a dependency) lets its note speak first.
+    !(
+      session.state.run?.note &&
+      (trouble.action.kind === "restore-boundary" ||
+        (trouble.kind === "down" && nodeOutage(session.state.snapshot.faults, trouble.node)))
+    ) &&
     (!showCapacity || trouble.action.kind === "clear-fault" || troubleLeads(trouble, capacity))
       ? trouble
       : undefined;
