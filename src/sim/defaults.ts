@@ -84,9 +84,14 @@ export type ResolvedProps = Required<
     | "ingestUnits"
     | "trafficMix"
     | "routeTable"
+    | "deadLetter"
+    | "redeliveryMs"
   >
 > &
   Pick<NodeSimProps, "emits"> & {
+    /** P4 delivery policy: present only on brokers in p4 and later documents, so older resolutions are unchanged. */
+    deadLetter?: NonNullable<NodeSimProps["deadLetter"]>;
+    redeliveryMs?: number;
     queue?: NodeSimProps["queue"];
     resources?: ComputeResources;
     autoscaling?: AutoscalingConfig;
@@ -287,8 +292,12 @@ export function resolveProps(
     retryBackoffMs: number("retryBackoffMs", 0),
     failureRate: number("failureRate", 0, 0, 1),
     maxDeliveryCount: Math.floor(number("maxDeliveryCount", delivery.maxDeliveryCount, 1)),
-    deadLetter: policyEnabled && isDeadLetterMode(props.deadLetter) ? props.deadLetter : delivery.deadLetter,
-    redeliveryMs: policyEnabled ? number("redeliveryMs", delivery.redeliveryMs) : 0,
+    ...(policyEnabled && (role === "queue" || role === "topic" || role === "stream")
+      ? {
+          deadLetter: isDeadLetterMode(props.deadLetter) ? props.deadLetter : delivery.deadLetter,
+          redeliveryMs: number("redeliveryMs", delivery.redeliveryMs),
+        }
+      : {}),
     partitions: Math.floor(number("partitions", 3, 1)),
     emits: emitsMapping(props.emits),
     messageType: typeof props.messageType === "string" ? props.messageType : label || "Message",

@@ -2260,7 +2260,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           work.delivery,
           // P4: a broker's visibility timeout hides the message at least this long (0 before p4).
           work.message.attempts < deliveryLimit(work.delivery.broker)
-            ? Math.max(node.props.retryBackoffMs, work.delivery.broker.props.redeliveryMs)
+            ? Math.max(node.props.retryBackoffMs, work.delivery.broker.props.redeliveryMs ?? 0)
             : 0,
         );
       }

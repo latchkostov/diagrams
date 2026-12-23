@@ -46,7 +46,10 @@ describe("P4 per-broker delivery policy: resolution", () => {
     for (const stencil of ["azure.service-bus.queue", "aws.sqs", "generic.queue"])
       for (const planning of [undefined, OLD]) {
         const props = resolved(broker(stencil, planning, { deadLetter: "built-in", redeliveryMs: 5000 }));
-        expect(props).toMatchObject({ deadLetter: "route", redeliveryMs: 0, maxDeliveryCount: 3 });
+        // No policy keys at all, so older resolutions (and the parity goldens built from them) stay identical.
+        expect(props).not.toHaveProperty("deadLetter");
+        expect(props).not.toHaveProperty("redeliveryMs");
+        expect(props.maxDeliveryCount).toBe(3);
       }
   });
 
@@ -63,6 +66,8 @@ describe("P4 per-broker delivery policy: resolution", () => {
     });
     expect(resolved(broker("generic.queue", P4))).toMatchObject(LESSON_DELIVERY);
     expect(vendorDelivery("generic.service", "processor", P4)).toBeUndefined();
+    // Non-brokers never carry policy keys, even at p4.
+    expect(resolveNodeProps(broker("aws.sqs", P4), broker("aws.sqs", P4).nodes[1])).not.toHaveProperty("deadLetter");
   });
 
   it("authored values win over vendor defaults at p4", () => {
