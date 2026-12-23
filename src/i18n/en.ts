@@ -507,6 +507,7 @@ const en = {
   "inspector.randomSpreadOnLatency0220": "Random spread on latency (0.2 = ±20%)",
   "inspector.failureRate": "Failure rate",
   "inspector.probabilityAMessageFailsProcessing": "Probability a message fails processing",
+  "inspector.unlimitedDeliveries": "Unlimited until a dead-letter route",
   "inspector.maxDeliveries": "Max deliveries",
   "inspector.attemptsBeforeDeadLettering": "Attempts before dead-lettering",
   "inspector.partitions": "Partitions",

@@ -677,9 +677,10 @@ export function buildScript(input: ScriptInput): SlowScript {
         tr.deadletterAttempt = s.attempt;
         tr.node = s.node ?? tr.node;
         // P4 built-in dead-letter queue: no dead-letter hop follows, the broker keeps the message here.
-        if (lastStepOf.get(s.id) === i) {
+        // A truncated recording may have stopped before the dead-letter hop, so it proves nothing.
+        if (lastStepOf.get(s.id) === i && !trace.truncated) {
           atNode(tr, "block", PACING.drop, r, r, {
-            caption: `Dead-lettered after ${s.attempt ?? "?"} deliveries · kept in the broker's dead-letter queue`,
+            caption: `Dead-lettered after ${s.attempt ?? "?"} ${s.attempt === 1 ? "delivery" : "deliveries"} · kept in the broker's dead-letter queue`,
             tone: "danger",
             rowKey: rowOf.get(i),
           });

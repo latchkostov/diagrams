@@ -1,4 +1,6 @@
-import { vendorDelivery } from "../../model/deliveryPolicy";
+import { deliveryPolicyEnabled, vendorDelivery } from "../../model/deliveryPolicy";
+import { brokerRole, isDlqEdge } from "../../model/brokerRoutes";
+import { stencilRole } from "../../stencils/roles";
 import { NodeQueueFields } from "./QueueFields";
 import "../../styles/inspector-layout.css";
 import { resolveProps } from "../../sim/defaults";
@@ -85,6 +87,17 @@ export function NodeSimulation({
   const vendorLimit = vendorDelivery(stencil, role, meta.planning)?.policy.maxDeliveryCount;
   const placeholderOf = (key: keyof typeof SIM_FIELDS) =>
     key === "maxDeliveryCount" && vendorLimit !== undefined ? String(vendorLimit) : SIM_FIELDS[key]!.placeholder;
+  // A redrive broker (SQS) without a dead-letter route redelivers without limit, whatever its count says.
+  const unlimitedDeliveries = (() => {
+    if (!deliveryPolicyEnabled(meta.planning) || !brokerRole(role)) return false;
+    if (resolveProps(role, "", props, stencil, meta.planning).deadLetter !== "redrive") return false;
+    const diagram = readDiagram?.() ?? editor.getDiagram();
+    const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
+    return !diagram.edges.some((edge) => {
+      const target = nodes.get(edge.to);
+      return edge.from === nodeId && !!target && isDlqEdge(edge, role, target, stencilRole(target.stencil));
+    });
+  })();
   const autoscaling = props.autoscaling as NodeSimProps["autoscaling"];
   const admission = managed || inlineLimiter ? resolveProps(role, "", props, stencil, { revision: "p3" }) : undefined;
   const admissionField = admission
@@ -135,7 +148,10 @@ export function NodeSimulation({
                           firstField === "partitions"
                             ? (assignment ?? assignmentLabel(broker))
                             : SIM_FIELDS[firstField]!.label,
-                        value: String(props[firstField] ?? placeholderOf(firstField)),
+                        value:
+                          firstField === "maxDeliveryCount" && unlimitedDeliveries
+                            ? t("inspector.unlimitedDeliveries")
+                            : String(props[firstField] ?? placeholderOf(firstField)),
                       })
                     : simRoleMeta[role].hint
       }

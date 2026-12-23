@@ -302,6 +302,7 @@ describe("P4 review follow-ups", () => {
     run(sim, 20_000);
     expect(sim.snapshot().nodes.c.failed).toBe(5);
     run(sim, 10_000);
-    expect(sim.snapshot().nodes.c.failed).toBeGreaterThan(5);
+    // The next receive gets a fresh in-place budget of five attempts.
+    expect(sim.snapshot().nodes.c.failed).toBe(10);
   });
 });
