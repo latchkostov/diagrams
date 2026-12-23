@@ -212,3 +212,96 @@ describe("P4 revision plumbing", () => {
     expect(resolved(next)).toMatchObject({ deadLetter: "redrive", redeliveryMs: 30_000 });
   });
 });
+
+describe("P4 review follow-ups", () => {
+  it("upgrading an older planning document adopts vendor defaults and pins no delivery keys", async () => {
+    const { upgradeDelivery, legacyExport } = await import("../planning/migration");
+    const p3 = broker("azure.service-bus.queue", { revision: "p3" });
+    const next = upgradeDelivery(p3);
+    expect(next.planning?.revision).toBe("p4");
+    for (const node of next.nodes) {
+      expect(node.props ?? {}).not.toHaveProperty("deadLetter");
+      expect(node.props ?? {}).not.toHaveProperty("redeliveryMs");
+    }
+    expect(next.nodes[0].props ?? {}).not.toHaveProperty("maxDeliveryCount");
+    expect(resolved(next)).toMatchObject({ deadLetter: "built-in", maxDeliveryCount: 10 });
+    // An authored limit survives the upgrade.
+    const authored = upgradeDelivery(broker("azure.service-bus.queue", { revision: "p3" }, { maxDeliveryCount: 4 }));
+    expect(resolved(authored).maxDeliveryCount).toBe(4);
+
+    const exported = legacyExport(broker("aws.sqs", P4, { deadLetter: "redrive", redeliveryMs: 1000 }));
+    for (const node of exported.diagram.nodes) {
+      expect(node.props ?? {}).not.toHaveProperty("deadLetter");
+      expect(node.props ?? {}).not.toHaveProperty("redeliveryMs");
+    }
+    expect(exported.losses).toEqual(
+      expect.arrayContaining(["b.props.deadLetter", "b.props.redeliveryMs", expect.stringMatching(/vendor's policy/)]),
+    );
+  });
+
+  it("slow motion ends a built-in dead letter at the broker with a seekable row", async () => {
+    const { traceOnce } = await import("../trace/headless");
+    const { buildScript } = await import("../live/slowmo/script");
+    const { unfinishedAt } = await import("../live/slowmo/session");
+    const { buildJourney } = await import("../trace/journey");
+    const { stencilRole } = await import("../stencils/roles");
+    const d = broker("azure.service-bus.queue", P4);
+    const trace = traceOnce(d, { from: "b", deadLetter: true })!;
+    expect(trace.steps.at(-1)?.kind).toBe("deadletter");
+    const byId = new Map(d.nodes.map((n) => [n.id, n.stencil]));
+    const script = buildScript({ trace, diagram: d, roleOf: (id) => stencilRole(byId.get(id) ?? "") });
+    const beat = script.beats.find((b) => b.caption?.startsWith("Dead-lettered after 10 deliveries"));
+    expect(beat).toMatchObject({ node: "b", tone: "danger" });
+    const row = buildJourney(trace, d).rows.find((r) => r.kind === "deadletter")!;
+    expect(script.rowStart.get(row.key)).toBe(beat!.start);
+    expect(script.summary).toMatch(/^Dead-lettered · /);
+    // A copy that stayed in a built-in dead-letter queue is finished, so another copy's position wins.
+    const copy = { ...trace, steps: [...trace.steps, { ...trace.steps[0], id: 99, kind: "send" as const, node: "c" }] };
+    expect(unfinishedAt(copy)).toBe("c");
+  });
+
+  it("describe_diagram reports each p4 broker's resolved policy, and nothing before p4", async () => {
+    const { describeDiagram } = await import("../ai/describe");
+    const node = (d: DiagramFile) => JSON.parse(describeDiagram(d, { format: "json" })).nodes[0];
+    expect(node(broker("aws.sqs", P4)).delivery).toEqual({
+      deadLetter: "redrive",
+      deliveries: "unlimited",
+      redeliveryMs: 30_000,
+    });
+    expect(node(broker("aws.sqs", P4, {}, true)).delivery.deliveries).toBe(5);
+    expect(node(broker("azure.service-bus.queue", OLD)).delivery).toBeUndefined();
+    expect(describeDiagram(broker("azure.service-bus.queue", P4), {})).toContain(
+      'delivery={"deadLetter":"built-in","deliveries":10,"redeliveryMs":0}',
+    );
+  });
+
+  it("a checkpoint taken during an SQS visibility timeout restores to the same run", () => {
+    const straight = engine(broker("aws.sqs", P4));
+    straight.inject("b", 1);
+    run(straight, 100_000);
+    const resumed = engine(broker("aws.sqs", P4));
+    resumed.inject("b", 1);
+    run(resumed, 15_000);
+    const saved = resumed.checkpoint();
+    // Wander past the redelivery, then come back to the middle of the visibility timeout.
+    run(resumed, 40_000);
+    resumed.restore(saved);
+    run(resumed, 85_000);
+    expect(resumed.snapshot().nodes.c.failed).toBe(straight.snapshot().nodes.c.failed);
+    expect(resumed.snapshot().nodes.c.failed).toBe(4);
+  });
+
+  it("in-place retries stop at the delivery count even when redrive leaves deliveries unlimited", () => {
+    const d = broker("aws.sqs", P4);
+    d.nodes[1].props = { ...d.nodes[1].props, retry: "inplace" };
+    const sim = engine(d);
+    sim.inject("b", 1);
+    run(sim, 5_000);
+    // Five attempts in place, then the consumer hands it back and SQS hides it for 30 s.
+    expect(sim.snapshot().nodes.c.failed).toBe(5);
+    run(sim, 20_000);
+    expect(sim.snapshot().nodes.c.failed).toBe(5);
+    run(sim, 10_000);
+    expect(sim.snapshot().nodes.c.failed).toBeGreaterThan(5);
+  });
+});

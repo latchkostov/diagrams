@@ -1250,6 +1250,8 @@ const en = {
   "planning.requestRate": "{rate} req/s",
   "planning.model": "Planning model",
   "planning.legacy": "Legacy playback. Upgrade explicitly to pin today's defaults; opening a file never upgrades it.",
+  "planning.deliveryExportLoss":
+    "Brokers drop failed messages after their last delivery instead of keeping them in a built-in dead-letter queue or redelivering them.",
   "planning.current":
     "Planning revision p1. Lesson values are assumptions; store slots and physical delay are metadata until their model ships.",
   "planning.preview": "Preview model upgrade",

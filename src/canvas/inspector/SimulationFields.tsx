@@ -1,3 +1,4 @@
+import { vendorDelivery } from "../../model/deliveryPolicy";
 import { NodeQueueFields } from "./QueueFields";
 import "../../styles/inspector-layout.css";
 import { resolveProps } from "../../sim/defaults";
@@ -80,6 +81,10 @@ export function NodeSimulation({
   const device = role === "gateway" ? deviceSpec(stencil) : undefined;
   const merge = (field: string) => ({ merge: `inspector:node:${nodeId}:${field}` });
   const firstField = simFields.find((key) => SIM_FIELDS[key]);
+  // P4 vendor brokers start from their own delivery limit (Service Bus 10, SQS 5), not the lesson's 3.
+  const vendorLimit = vendorDelivery(stencil, role, meta.planning)?.policy.maxDeliveryCount;
+  const placeholderOf = (key: keyof typeof SIM_FIELDS) =>
+    key === "maxDeliveryCount" && vendorLimit !== undefined ? String(vendorLimit) : SIM_FIELDS[key]!.placeholder;
   const autoscaling = props.autoscaling as NodeSimProps["autoscaling"];
   const admission = managed || inlineLimiter ? resolveProps(role, "", props, stencil, { revision: "p3" }) : undefined;
   const admissionField = admission
@@ -130,7 +135,7 @@ export function NodeSimulation({
                           firstField === "partitions"
                             ? (assignment ?? assignmentLabel(broker))
                             : SIM_FIELDS[firstField]!.label,
-                        value: String(props[firstField] ?? SIM_FIELDS[firstField]!.placeholder),
+                        value: String(props[firstField] ?? placeholderOf(firstField)),
                       })
                     : simRoleMeta[role].hint
       }
@@ -224,7 +229,7 @@ export function NodeSimulation({
                         }
                       : k === "replicas"
                         ? { ...SIM_FIELDS[k]!, hint: t("broker.replicaHint") }
-                        : SIM_FIELDS[k]!
+                        : { ...SIM_FIELDS[k]!, placeholder: placeholderOf(k) }
                   }
                   value={props[k]}
                   onChange={(v) => editor.setNodeProps(nodeId, { [k]: v }, merge(k))}

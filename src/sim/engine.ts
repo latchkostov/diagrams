@@ -2201,7 +2201,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       delivery: !!work.delivery,
       inplace: node.props.retry === "inplace",
       attempts: work.message.attempts,
-      maxDeliveryCount: work.delivery ? deliveryLimit(work.delivery.broker) : 0,
+      // In-place retries stop at the broker's count even when redrive leaves deliveries unlimited (P4): the
+      // consumer then hands the message back and the broker redelivers it after its visibility timeout.
+      maxDeliveryCount: work.delivery?.broker.props.maxDeliveryCount ?? 0,
       retain: () => allowRetry && canRetain(node, work),
     });
   }

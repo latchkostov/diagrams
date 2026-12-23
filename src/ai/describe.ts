@@ -8,7 +8,7 @@ import type { DescribeOptions } from "./index";
 import { resolveCapabilities } from "../planning/capabilities";
 import { explainNode } from "../planning/explanation";
 import { analyzeCapacity } from "../sim/capacity";
-import { compileTopology } from "../sim/topology";
+import { compileTopology, deadLetterRoutes } from "../sim/topology";
 import { scenarioPlans } from "../sim/scalingPlanner";
 import { planMessage } from "../checks/scalingFindings";
 import { messageTypesAt } from "../model/messageTypes";
@@ -17,6 +17,9 @@ import { cacheEnabled, cacheCapable, type CachePolicy } from "../model/caching";
 import { popularityTable } from "../sim/cache/popularity";
 import { cacheAsideOrigins } from "../model/cacheAside";
 import { stencilRole } from "../stencils/roles";
+import { deliveryPolicyEnabled } from "../model/deliveryPolicy";
+import { resolveNodeProps } from "../sim/defaults";
+import { deliveryLimit } from "../sim/retryPolicy";
 
 const quote = (s: string) => JSON.stringify(s);
 const round = (n: number) => Math.round(n * 1000) / 1000;
@@ -75,6 +78,22 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
     ...(connections[node.id] ?? []),
     ...(cacheCapable(node.stencil, stencilRole(node.stencil)) ? ["cache"] : []),
   ];
+  /** P4: a broker's resolved failure policy (vendor default or authored); absent before p4 and for non-brokers. */
+  let dlqRoutes: Map<string, unknown> | undefined;
+  const delivery = (node: DiagramFile["nodes"][number]) => {
+    const role = stencilRole(node.stencil);
+    if (!deliveryPolicyEnabled(d.planning) || (role !== "queue" && role !== "topic" && role !== "stream"))
+      return undefined;
+    const props = resolveNodeProps(d, node);
+    // The same dead-letter routes playback uses, including routes inferred from a target's label.
+    dlqRoutes ??= deadLetterRoutes(topology);
+    const limit = deliveryLimit({ props, dlq: dlqRoutes.get(node.id) });
+    return {
+      deadLetter: props.deadLetter,
+      deliveries: Number.isFinite(limit) ? limit : "unlimited",
+      redeliveryMs: props.redeliveryMs,
+    };
+  };
   const cache = (node: DiagramFile["nodes"][number]) =>
     cacheEnabled(d.planning, node.stencil, stencilRole(node.stencil), node.props?.cache)
       ? {
@@ -149,6 +168,7 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
         ...(threads(n.id) ? { requestsWait: threads(n.id) } : {}),
         ...(resilience.processor(n.id) ? { queue: resilience.processor(n.id) } : {}),
         ...(cache(n) ? { cache: cache(n) } : {}),
+        ...(delivery(n) ? { delivery: delivery(n) } : {}),
       })),
       edges: take(edges).map((edge) => ({
         ...edge,
@@ -184,6 +204,7 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
     );
     if (resilience.processor(n.id)) lines[lines.length - 1] += ` queue=${JSON.stringify(resilience.processor(n.id))}`;
     if (cache(n)) lines[lines.length - 1] += ` cache=${JSON.stringify(cache(n))}`;
+    if (delivery(n)) lines[lines.length - 1] += ` delivery=${JSON.stringify(delivery(n))}`;
   }
   // Past the limit a line is only counted: omitted connections, routes and simulations are never built.
   let skipped = 0;

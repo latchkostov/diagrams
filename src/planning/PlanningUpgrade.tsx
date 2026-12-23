@@ -296,6 +296,9 @@ export function PlanningUpgrade({
         {preview === "legacy" && upgradeContent}
         {legacy && (
           <div data-testid="planning-legacy-preview">
+            {revisionAtLeast(d?.planning?.revision, "p4") && (
+              <p data-testid="planning-legacy-delivery-loss">{t("planning.deliveryExportLoss")}</p>
+            )}
             {revisionAtLeast(d?.planning?.revision, "p3-w3") && (
               <p data-testid="planning-legacy-cache-loss">{t("cache.exportLoss")}</p>
             )}
