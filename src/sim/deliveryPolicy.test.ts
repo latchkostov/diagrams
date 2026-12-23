@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramEdge, DiagramFile, DiagramNode, PlanningModel } from "../model/types";
 import { DELIVERY_POLICIES, LESSON_DELIVERY, vendorDelivery } from "../model/deliveryPolicy";
+import { DELIVERY_EVIDENCE } from "../model/deliveryEvidence";
 import { validateDiagram } from "../interop/native";
 import { createEngine } from "./engine";
 import { resolveNodeProps } from "./defaults";
@@ -77,8 +78,9 @@ describe("P4 per-broker delivery policy: resolution", () => {
   });
 
   it("every vendor policy cites a checked source for each field", () => {
-    for (const { policy, sources } of Object.values(DELIVERY_POLICIES))
-      expect(sources.map((s) => s.key).sort()).toEqual(Object.keys(policy).sort());
+    expect(Object.keys(DELIVERY_EVIDENCE).sort()).toEqual(Object.keys(DELIVERY_POLICIES).sort());
+    for (const [id, { policy }] of Object.entries(DELIVERY_POLICIES))
+      expect(DELIVERY_EVIDENCE[id].map((s) => s.key).sort()).toEqual(Object.keys(policy).sort());
   });
 
   it("the file format accepts p4 and the policy keys", () => {

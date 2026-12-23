@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramEdge, DiagramFile, DiagramNode, PlanningModel } from "../model/types";
 import { DELIVERY_POLICIES, LESSON_DELIVERY } from "../model/deliveryPolicy";
+import { DELIVERY_EVIDENCE } from "../model/deliveryEvidence";
 import { createEngine } from "./engine";
 import { resolveNodeProps } from "./defaults";
 import { runChecks } from "../checks/run";
@@ -75,10 +76,11 @@ describe("P4b vendor defaults", () => {
   });
 
   it("every vendor entry cites a source for each of its values", () => {
-    for (const [id, entry] of Object.entries(DELIVERY_POLICIES)) {
-      const keys = new Set(entry.sources.map((s) => s.key));
+    for (const id of Object.keys(DELIVERY_POLICIES)) {
+      const sources = DELIVERY_EVIDENCE[id];
+      const keys = new Set(sources.map((s) => s.key));
       expect([...keys].sort(), id).toEqual(["deadLetter", "maxDeliveryCount", "redeliveryMs"]);
-      for (const s of entry.sources) expect(s.url, id).toMatch(/^https:\/\//);
+      for (const s of sources) expect(s.url, id).toMatch(/^https:\/\//);
     }
   });
 });
