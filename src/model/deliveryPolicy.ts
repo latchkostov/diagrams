@@ -251,7 +251,11 @@ export const deliveryPolicyEnabled = (planning: PlanningModel | undefined) => re
 
 /** The modes `planning` can run: `skip` arrived with p4-w2, so a p4 document neither offers nor executes it. */
 export const deadLetterModes = (planning: PlanningModel | undefined): readonly DeadLetterMode[] =>
-  revisionAtLeast(planning?.revision, "p4-w2") ? DEAD_LETTER_MODES : DEAD_LETTER_MODES.filter((m) => m !== "skip");
+  !deliveryPolicyEnabled(planning)
+    ? []
+    : revisionAtLeast(planning?.revision, "p4-w2")
+      ? DEAD_LETTER_MODES
+      : DEAD_LETTER_MODES.filter((m) => m !== "skip");
 
 /** Whether `value` is a mode `planning` runs (see deadLetterModes). */
 export const runsDeadLetterMode = (value: unknown, planning: PlanningModel | undefined): value is DeadLetterMode =>

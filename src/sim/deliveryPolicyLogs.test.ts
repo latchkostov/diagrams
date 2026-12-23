@@ -130,6 +130,20 @@ describe("P4b playback", () => {
     expect(n.b.deadLettered).toBe(0);
   });
 
+  it("a Kafka consumer that goes down mid back-off hands the record back at once, keeping no slot while down", () => {
+    // Every attempt fails and waits 5 s; the consumer goes down during the first wait.
+    const sim = engine(broker("kafka.topic", W2, { redeliveryMs: 5000 }));
+    run(sim, 1300);
+    expect(sim.snapshot().nodes.c.inFlight).toBeGreaterThan(0);
+    sim.setNodeStatus("c", "down");
+    run(sim, 200);
+    expect(sim.snapshot().nodes.c.inFlight).toBe(0);
+    run(sim, 3000);
+    const n = sim.snapshot().nodes;
+    expect(n.c.inFlight).toBe(0);
+    expect(n.b.dropped).toBe(0);
+  });
+
   it("an authored skip doesn't run in a p4 document", () => {
     expect(resolved(broker("kafka.topic", P4, { deadLetter: "skip" })).deadLetter).toBe("route");
     expect(resolved(broker("kafka.topic", W2, { deadLetter: "skip" })).deadLetter).toBe("skip");

@@ -165,7 +165,7 @@ export const deadLetter: CheckRule = {
           target: id,
           elements: [id, ...failing.map((f) => f.id), ...(route ? [route.id] : [])],
           title: skipped ? "Failed records are skipped" : "Failed messages are dropped",
-          message: `${ctx.name(first.id)} ${first.why}${more}, and ${what}: ${skipped ? `records that fail ${deliveries} times are skipped and never processed.` : `messages that run out of deliveries (${deliveries}) are lost.`}`,
+          message: `${ctx.name(first.id)} ${first.why}${more}, and ${what}: ${skipped ? `records that fail ${deliveries === 1 ? "once" : `${deliveries} times`} are skipped and never processed.` : `messages that run out of deliveries (${deliveries}) are lost.`}`,
           rationale,
           fix,
         });
@@ -176,7 +176,9 @@ export const deadLetter: CheckRule = {
           severity: "suggestion",
           target: id,
           elements: [id, ...consumers, ...(route ? [route.id] : [])],
-          title: route ? `Some failed messages in ${name} are dropped` : `${name} has no dead-letter queue`,
+          title: route
+            ? `Some failed messages in ${name} are ${skipped ? "skipped" : "dropped"}`
+            : `${name} has no dead-letter queue`,
           message: `If ${listNames(consumers.map(ctx.name))} can't handle a message, it's ${skipped ? "skipped" : "dropped"} after ${deliveries} ${deliveries === 1 ? "delivery" : "deliveries"}${route ? `: ${what}` : ""}. A command queue is where losing messages hurts most.`,
           rationale,
           fix,

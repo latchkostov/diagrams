@@ -2267,9 +2267,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           work.message,
           "retry",
           work.delivery,
-          // P4: a broker's visibility timeout hides the message at least this long (0 before p4).
+          // P4: a broker's visibility timeout hides the message at least this long (0 before p4). A log's
+          // `redeliveryMs` is its consumer's in-place back-off, so a record handed back to it returns at once.
           work.message.attempts < deliveryLimit(work.delivery.broker)
-            ? Math.max(node.props.retryBackoffMs, work.delivery.broker.props.redeliveryMs ?? 0)
+            ? Math.max(
+                node.props.retryBackoffMs,
+                work.delivery.broker.props.deadLetter === "skip" ? 0 : (work.delivery.broker.props.redeliveryMs ?? 0),
+              )
             : 0,
         );
       }
@@ -3334,7 +3338,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             } else if (
               (work.remaining <= 0 &&
                 (node.status === "down" || (work.logicalCpuRemaining ?? work.cpuRemaining ?? 0) <= 1e-8)) ||
-              (node.status === "down" && !work.retained)
+              (node.status === "down" &&
+                // Only an authored in-place retry keeps its slot through an outage. A log consumer (P4 `skip`) that
+                // goes down mid back-off hands the record back to the topic, which keeps it as lag.
+                (!work.retained ||
+                  (node.props.retry !== "inplace" && work.delivery?.broker.props.deadLetter === "skip")))
             ) {
               work.retained = false;
               finish(node, work);
