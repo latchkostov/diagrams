@@ -207,7 +207,7 @@
     },
     "shard": {
       "use": "Shardai",
-      "match": ["Shardai"],
+      "match": ["Shardai", "shardu"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
