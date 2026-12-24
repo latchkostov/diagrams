@@ -1,5 +1,3 @@
-import en from "../../src/i18n/en";
-import { LOCALE_KEY } from "../../src/i18n/core";
 import type { Page } from "@playwright/test";
 import { lazySurfaces, type LazySurfaceId } from "../../src/lib/lazySurfaces";
 import { lazySurfacesFixture } from "../../src/lab/lazySurfacesFixture";
@@ -11,6 +9,7 @@ import type { DiagramFile } from "../../src/model/types";
 import {
   gotoCanvas,
   gotoLive,
+  inPageLanguage,
   pauseClock,
   waitForStableViewport,
   waitForInteractionIdle,
@@ -36,13 +35,6 @@ export function surfaceChunk(id: LazySurfaceId) {
   const file = ["tsx", "ts"].map((extension) => `src/${source}.${extension}`).find((file) => existsSync(file));
   if (!file) throw new Error(`Missing lazy surface source: ${source}`);
   return chunk(name, file);
-}
-
-/** A message as the page shows it: commands are searched by their translated names. */
-async function inPageLanguage(page: Page, key: keyof typeof en): Promise<string> {
-  const code = await page.evaluate((key) => localStorage.getItem(key), LOCALE_KEY);
-  if (!code || code === "en") return en[key];
-  return JSON.parse(readFileSync(`src/i18n/locales/${code}.json`, "utf8"))[key] ?? en[key];
 }
 
 /** Real entry points, rather than test-only component replacements. Every registration must supply one. */
