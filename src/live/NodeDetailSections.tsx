@@ -269,6 +269,6 @@ function Row({ label, value, bad, testId }: { label: string; value: string; bad?
 
 // eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
 export async function nodeSectionsWhenReady() {
-  await surfaceCatalogs(["simulation"]);
+  await surfaceCatalogs(["simulation", "liveView"]);
   return NodeDetailSections;
 }

@@ -2066,6 +2066,12 @@ const en = {
   "chrome.reconnectEdge": "Reconnect edge",
   "chrome.backToEditing": "Back to editing",
   "chrome.goLive": "Go live",
+  // The Live button over the canvas, and its tooltip. L is its shortcut key.
+  "live.toggle": "Live",
+  "live.toggleBack": "Back to editing (L or Esc)",
+  "live.toggleWatch": "Go live: watch messages flow through this diagram (L)",
+  "live.toggleReplay":
+    "{count, plural, =1 {Go live: watch messages flow, or replay the saved simulation (L)} one {Go live: watch messages flow, or replay {count} saved simulations (L)} other {Go live: watch messages flow, or replay {count} saved simulations (L)}}",
   "chrome.runValue": "Run “{name}”",
   "chrome.goesLive": "goes live",
   "chrome.afterValue": "after {name}",
@@ -6603,5 +6609,554 @@ const en = {
   "simPanel.negativeTime": "Time must be zero or more.",
   "simPanel.notANumber": "Value must be a number.",
   "simPanel.sharedId": "Two traffic profiles share an id.",
+  // Live view's own chrome: the control bar, its "⋯" menu, the right-click menu, badges and cards.
+  "liveView.pauseSlow": "Pause the slow motion (Space)",
+  "liveView.playSlow": "Play the slow motion (Space)",
+  "liveView.replaySlow": "Replay the slow motion from the start",
+  // Play it again from the start (a recorded slow motion).
+  "liveView.replay": "Replay",
+  "liveView.pause": "Pause",
+  "liveView.play": "Play",
+  "liveView.playAgain": "Play again",
+  "liveView.pauseKey": "Pause (Space)",
+  "liveView.playKey": "Play (Space)",
+  // The story stopped at a note; this button carries on.
+  "liveView.continue": "Continue",
+  "liveView.continueKey": "Continue (Space)",
+  "liveView.restart": "Restart",
+  // The run starts over with the same random numbers, so it plays out the same way.
+  "liveView.restartSeed": "Restart (same seed)",
+  "liveView.slowPace": "Slow motion pace",
+  "liveView.speedHint":
+    "Playback speed. Slower speeds draw fewer dots so each one is easy to follow; counts stay exact.",
+  "liveView.chooseSimulation": "Choose a saved simulation, or free play",
+  // The live view without a saved simulation: you send messages yourself.
+  "liveView.freePlay": "Free play",
+  // A simulation in the picker that isn't saved yet.
+  "liveView.unsavedTitle": "{title} (unsaved)",
+  // Opens the panel with the traffic rates, replicas and other values the run uses.
+  "liveView.inputs": "Inputs",
+  // Tooltip of the clock: the run's whole length, "of 1:05".
+  "liveView.ofTotal": "of {time}",
+  "liveView.moreControls": "More live controls",
+  // The three ways to pick which message to trace.
+  "liveView.traceSlowmo": "Next message, in slow motion",
+  "liveView.traceNext": "Next message",
+  "liveView.traceSlowest": "Slowest so far",
+  "liveView.traceDeadLettered": "One that dead-lettered",
+  "liveView.continuousTraffic": "Continuous traffic",
+  // Slow motion: jump to the message's next move between two nodes.
+  "liveView.nextHop": "Next hop",
+  "liveView.stepQuarter": "Step ¼ second",
+  "liveView.eventLog": "Event log",
+  "liveView.traceMessage": "Trace a message",
+  "liveView.recordVideo": "Record video…",
+  "liveView.editSimulation": "Edit this simulation",
+  "liveView.simulations": "Simulations…",
+  // Menu command: send messages into a node by hand.
+  "liveView.inject": "Inject",
+  "liveView.injectMessages": "{count, plural, one {1 message} other {{count} messages}}",
+  "liveView.injectCustom": "Custom…",
+  "liveView.traceFromHere": "Trace next message from here",
+  "liveView.slowFromHere": "Watch one message in slow motion from here",
+  // A storm: a sudden burst of messages.
+  "liveView.stormHere": "Start a storm here…",
+  "liveView.behaviour": "Behaviour",
+  "liveView.resume": "Resume",
+  // Network devices in a pair or cluster: take one unit out of service.
+  "liveView.failActive": "Fail the active unit",
+  "liveView.failOne": "Fail one unit",
+  "liveView.restoreUnits": "Bring back every unit ({count})",
+  "liveView.concurrency": "Concurrency",
+  "liveView.workers": "{count, plural, one {1 worker} other {{count} workers}}",
+  "liveView.showNodeEvents": "Show events for this node",
+  "liveView.saveTweaks": "Save live changes to diagram",
+  "liveView.highlightPath": "Highlight this path",
+  "liveView.injectSources": "Inject {count} at every entry point",
+  "liveView.replayTrace": "Slow motion: replay this trace",
+  "liveView.endTrace": "End trace",
+  "liveView.events": "Events",
+  "liveView.eventsFilter": "Filter by node",
+  "liveView.allNodes": "All nodes",
+  "liveView.closeEvents": "Close event log",
+  // {messages} is {count} as shown ("2.5", "1.2k").
+  "liveView.eventScale":
+    "{count, plural, other {Each event is one dot, about {messages} messages. Counters show every message.}}",
+  "liveView.noEventsAt": "Nothing has happened at {name} yet.",
+  "liveView.noEvents": "No events yet.",
+  // Very short words in the event log's narrow second column: a message came in, was dropped, was blocked.
+  "liveView.eventIn": "in",
+  "liveView.eventDrop": "drop",
+  "liveView.eventBlocked": "blocked",
+  // The event log's lines: what happened at a node to one message, e.g. "Payments fail OrderPlaced #42". Write each as
+  // a short log line in your language, with the verb form a log would use.
+  "liveView.logInject": "{node} inject {message}",
+  "liveView.logDeliver": "{node} deliver {message}",
+  "liveView.logProcess": "{node} process {message}",
+  "liveView.logFail": "{node} fail {message}",
+  "liveView.logRetry": "{node} retry {message}",
+  "liveView.logDeadLetter": "{node} deadletter {message}",
+  "liveView.logDrop": "{node} drop {message}",
+  "liveView.logReject": "{node} reject {message}",
+  "liveView.logBlock": "{node} block {message}",
+  // A node's own event, without a message: "Payments status (paused)".
+  "liveView.logStatus": "{node} status",
+  "liveView.logStatusOf": "{node} status {message}",
+  // A log line and its reason or details.
+  "liveView.logDetail": "{line} ({detail})",
+  // Details of a log line, in brackets after it.
+  "liveView.logAttempt": "attempt {count}",
+  "liveView.logDeliveries": "{count, plural, other {{count} deliveries}}",
+  "liveView.logDeliveriesKept": "{count, plural, other {{count} deliveries; built-in dead-letter queue}}",
+  "liveView.logDenyRule": "deny rule to {name}",
+  "liveView.logStandby": "failing over to the standby ({left} of {total} units left)",
+  // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
+  "liveView.logCallRetry": "{name}: attempt {attempt}/{max} after {wait} ms, {reason}",
+  // The circuit breaker on the calls from one node to another.
+  "liveView.logBreakerOpened": "{from} → {to} breaker opened",
+  "liveView.logBreakerTesting": "{from} → {to} breaker testing",
+  "liveView.logBreakerClosed": "{from} → {to} breaker closed",
+  "liveView.logBreakerFailing": "{percent} failing over {seconds} s",
+  "liveView.logBreakerProbes": "probes inconclusive",
+  "liveView.logTrafficBudget": "continuous traffic budget reached; restart to continue",
+  "liveView.logRetryCap": "Retries capped at 10 attempts per call",
+  "liveView.logCallDepth": "call depth limit",
+  "liveView.logOpenCalls": "open call limit reached",
+  "liveView.logCachePurge": "cache purge",
+  "liveView.logCacheDeploy": "cache deploy",
+  // A node's state: working, stopped, or paused.
+  "liveView.logUp": "up",
+  "liveView.logDown": "down",
+  "liveView.logPaused": "paused",
+  // Why a message was lost, in lower case: "Dropped: link cut", "dropped: node down".
+  "liveView.lostLink": "link cut",
+  "liveView.lostNode": "node down",
+  "liveView.lostProcessing": "processing failed",
+  "liveView.lostLimit": "delivery limit; no DLQ edge",
+  "liveView.lostSkipped":
+    "{count, plural, one {skipped after {count} delivery; offset committed} other {skipped after {count} deliveries; offset committed}}",
+  "liveView.lostCacheFetch": "cache fetch",
+  "liveView.lostRefreshOrigin": "cache refresh has no origin",
+  "liveView.lostFetchOrigin": "cache fetch has no origin",
+  "liveView.lostUnknown": "lost",
+  "liveView.shedFull": "shed: queue full",
+  "liveView.shedWaited": "shed: waited too long",
+  // Admission turned it away: too many at once.
+  "liveView.refusedConcurrency": "concurrency",
+  "liveView.injectAt": "Inject at <strong>{name}</strong>",
+  // Send the messages over this many seconds.
+  "liveView.spreadOver": "Spread over (s)",
+  "liveView.expectations": "Expectations",
+  "liveView.expectationsHold": "Expectations: {passed} of {total} hold. Show each",
+  "liveView.expectationsFailed": "Expectations: {passed} of {total} hold, some failed. Show each",
+  // One expectation read aloud: "Everything arrives: holds, now 120".
+  "liveView.expectationState":
+    "{state, select, pass {{name}: holds, now {value}} fail {{name}: failed, now {value}} other {{name}: pending, now {value}}}",
+  "liveView.expectationHolds": "holds · now <mono>{value}</mono>",
+  "liveView.expectationFailed": "failed · now <mono>{value}</mono>",
+  "liveView.expectationPending": "pending · now <mono>{value}</mono>",
+  "liveView.inSystem": "Messages travelling, queued or being processed",
+  "liveView.inSystemScale": "Messages travelling, queued or being processed (real messages; 1 dot ≈ {scale})",
+  "liveView.downHint": "Down: messages fail or are dropped",
+  "liveView.pausedHint": "Paused: messages wait here",
+  "liveView.paused": "paused",
+  "liveView.blockedHint": "Blocked by a deny rule: on purpose, not lost",
+  // Badges under a node: how many messages, in very little room. {count} is short, like "1.2k".
+  "liveView.blockedCount": "<b>{count}</b> blocked",
+  "liveView.queuedCount": "<b>{count}</b> queued",
+  "liveView.lagCount": "<b>{count}</b> lag",
+  "liveView.unreadCount": "Nobody reads this yet · <b>{count}</b> kept",
+  "liveView.failingOver": "failing over",
+  // Replicas with nothing to do: "3/6 idle".
+  "liveView.idleCount": "<b>{idle}/{replicas}</b> idle",
+  // Heading of a note when the simulation has no title.
+  "liveView.note": "Note",
+  "liveView.orPressSpace": "or press <kbd>Space</kbd>",
+  "liveView.slowLoadingHint": "Live is paused until slow motion is ready. Esc goes back to live.",
+  "liveView.slowLoading": "Loading slow motion…",
+  "liveView.slowCancel": "Esc to cancel",
+  "liveView.slowHint":
+    "Live is paused while slow motion replays one message. Esc goes back to live, where it left off.",
+  "liveView.slowMotion": "Slow motion",
+  "liveView.livePaused": "live paused",
+  "liveView.journeyTime": "Journey time, in real (simulated) seconds",
+  // {now} and {total} are times such as "1.20 s". "real": simulated time, not slow-motion time.
+  "liveView.journeyClock": "{now} / {total} real",
+  "liveView.slowTime": "Slow motion time",
+  "liveView.slowTimeValue": "{now} of {total} real",
+  "liveView.downstream": "Highlighting everything downstream of this edge",
+  // Slow motion's captions over the diagram: short, what one message goes through.
+  "liveView.beatJoined": "{name} · {type} (joined in flight)",
+  "liveView.beatSends": "{name} sends {type}",
+  "liveView.beatWaited": "{name} · waited {time}",
+  "liveView.beatRetried": "{name} · ↺ retried {count}× over {time}",
+  "liveView.beatAttemptFailed": "attempt {count} failed",
+  // What a node does with a message: saves it, forwards a request ("route POST /orders"), or just works on it.
+  "liveView.beatWrite": "write {type}",
+  "liveView.beatRoute": "route {name}",
+  "liveView.beatProcessing": "processing",
+  "liveView.beatParked": "parked in {name}",
+  "liveView.beatKept": "kept in {name}: nobody reads it",
+  "liveView.beatQueued": "queued in {name}",
+  // A topic or stream adds the message at the end of its log.
+  "liveView.beatAppended": "appended to {name}",
+  "liveView.beatDeadLettered": "{count, plural, other {Dead-lettered after {count} attempts}}",
+  "liveView.beatDeadLetterKept":
+    "{count, plural, one {Dead-lettered after {count} delivery · kept in the broker's dead-letter queue} other {Dead-lettered after {count} deliveries · kept in the broker's dead-letter queue}}",
+  "liveView.beatDeadLetterKeptUnknown": "Dead-lettered after ? deliveries · kept in the broker's dead-letter queue",
+  "liveView.beatDropped": "Dropped · {reason}",
+  // How a journey ended.
+  "liveView.endedDeadLettered": "Dead-lettered",
+  "liveView.endedDropped": "Dropped",
+  "liveView.endedKept": "Kept in {name}, unread",
+  "liveView.endedWaiting": "Still waiting at {name}",
+  "liveView.endedLag": "Still waiting at {name} · lag {count, number}",
+  "liveView.endedQueued": "Still waiting at {name} · {count, number} queued",
+  "liveView.endedBehind": "Still waiting at {name} · {count, number} waiting",
+  "liveView.copies": "{count, plural, one {{count} copy} other {{count} copies}}",
+  "liveView.writes": "{count, plural, one {{count} write} other {{count} writes}}",
+  // The capacity heat map: how busy a node is, for screen readers.
+  "liveView.heatLevel":
+    "{level, select, ok {{name}: healthy, {text}} warn {{name}: busy, {text}} hot {{name}: near capacity, {text}} other {{name}: over capacity, {text}}}",
+  // Labels under a node, in little room. {rate} is messages per second, like "4.1k/s".
+  "capacityView.downWaiting": "Down · {rate} waiting in {brokers}",
+  "capacityView.downFailing": "Down · {rate} failing",
+  "capacityView.pausedWaiting": "Paused · {rate} waiting",
+  "capacityView.unreadKept": "Nobody reads this yet · {rate} kept",
+  "capacityView.noConsumer": "No consumer · {rate} waiting",
+  "capacityView.noLimit": "{rate} · no limit",
+  "capacityView.noCapacity": "No capacity · {rate} waiting",
+  // "82% · 4.1k/s of 5k/s": how much of its capacity it uses.
+  "capacityView.usage": "{percent} · {rate} of {capacity}",
+  // Names of queues and topics.
+  "capacityView.two": "{first} and {second}",
+  "capacityView.namesMore": "{name} and {count} more",
+  // A change to make: "Payments 2 → 5 replicas".
+  "capacityView.replicas": "{name} {from} → {to} replicas",
+  "capacityView.partitions": "{name} {from} → {to} partitions",
+  // {first} and {second} are changes, like "Payments 2 → 5 replicas".
+  "capacityView.fixMore": "{first}, {second} and {count} more",
+  "capacityView.outage": "{state, select, down {{name} is down} other {{name} is paused}}",
+  "capacityView.outages":
+    "{state, select, down {{name} and {count} more are down} paused {{name} and {count} more are paused} other {{name} and {count} more are down or paused}}",
+  // A consumer is down, so its messages stay in the queue or topic they came from.
+  "capacityView.waitBack": "Messages wait in {brokers} until it's back.",
+  // {messages} is a count so far, like "49" or "1.2k".
+  "capacityView.waitBackCount": "Messages wait in {brokers} until it's back ({messages} so far).",
+  "capacityView.waitAllBack": "Messages wait in {brokers} until they're back.",
+  "capacityView.failBack": "Messages sent to it fail until it's back.",
+  "capacityView.failAllBack": "Messages sent to them fail until they're back.",
+  "capacityView.pausedQueue": "Messages wait in its queue until it resumes.",
+  "capacityView.pausedQueues": "Messages wait in their queues until they resume.",
+  "capacityView.mixedWait": "Messages to them wait until they're back.",
+  "capacityView.mixedFail": "Messages to them fail or wait until they're back.",
+  // {text} is a usage label like "120% · 6k/s of 5k/s".
+  "capacityView.alsoOver": "{name} is over capacity too: {text}.",
+  "capacityView.alsoNear": "{name} is near capacity too: {text}.",
+  "capacityView.noTraffic": "No traffic to analyze",
+  "capacityView.noTrafficDetail": "Set a rate on an entry point to see where it backs up.",
+  "capacityView.nobodyReads": "Nobody reads {name}",
+  "capacityView.keepsUnread":
+    "It keeps what's published, but nothing consumes it. Partitions can't change that: add a consumer.",
+  "capacityView.waitsUnread": "Messages wait in it until a consumer takes them.",
+  "capacityView.stuck": "{name} can't keep up at all",
+  "capacityView.stuckDetail": "Its consumers can't take any of its messages.",
+  "capacityView.idle": "{name}: {idle} of {total} replicas idle",
+  "capacityView.idleDetail": "A consumer group can't use more consumers than partitions. {text}",
+  "capacityView.over": "{name} is over capacity",
+  "capacityView.near": "{name} is near capacity",
+  "capacityView.overMore": "{name} and {count} more are over capacity",
+  "capacityView.nearMore": "{name} and {count} more are near capacity",
+  "capacityView.busy": "{name} is busy",
+  "capacityView.busyDetail": "{text}. Still some headroom.",
+  "capacityView.healthy": "Healthy: every service has headroom",
+  "capacityView.busiest": "Busiest: {name} at {text}",
+  // Messages go round in a circle, so the numbers never settled.
+  "capacityView.unsettled": "A feedback loop didn't settle, so these are estimates.",
+  "capacityView.partitionsUnread": "Nobody reads it yet, so more partitions change nothing.",
+  // Partitions beyond the number of replicas in the group don't help.
+  "capacityView.partitionsGroup":
+    "{count, plural, one {Its consumer group has {count} replica: partitions past {count} add no speed.} other {Its consumer group has {count} replicas: partitions past {count} add no speed.}}",
+  "capacityView.partitionsLargest":
+    "{count, plural, one {Its largest consumer group has {count} replica: partitions past {count} add no speed.} other {Its largest consumer group has {count} replicas: partitions past {count} add no speed.}}",
+  "capacityView.fix": "Fix: {fix}",
+  "capacityView.addConsumerHint": "Add a service that reads it (undo with Ctrl+Z)",
+  "capacityView.applyHint": "Apply the fix (undo with Ctrl+Z)",
+  "capacityView.apply": "Apply fix",
+  // Saving the capacity panel's values failed. {problem} is a sentence from the file check, in English.
+  "capacityView.cannotSave": "Cannot save: {problem}",
+  "capacityView.saveLimits":
+    "Reduce the inputs: entry rates must be at most {rate, number} msg/s, and total scripted traffic at most {dots, number} dots (messages × the Traffic multiplier ÷ messages per dot).",
+  "capacityView.saveSize":
+    "Cannot save: the diagram exceeds the storage size limit. Reduce the diagram or simulation size.",
+  // The "Inputs & capacity" panel: how much traffic enters, and how big each service is.
+  "capacityPanel.name": "Inputs and capacity",
+  // Changes that aren't saved yet.
+  "capacityPanel.unsaved": "unsaved",
+  "capacityPanel.estimated": "Estimated utilization",
+  // Two percentages side by side: before the change and now.
+  "capacityPanel.before": "Before <strong>{value}</strong>",
+  "capacityPanel.now": "Now <strong>{value}</strong>",
+  "capacityPanel.unavailable": "Unavailable",
+  // {title} is a simulation's name.
+  "capacityPanel.forSimulation": "For <b>{title}</b>. Changes apply now; save to keep them.",
+  "capacityPanel.forFreePlay": "Free play: rates and sizes from the diagram. Changes apply now; save to keep them.",
+  "capacityPanel.whatIf": "What if",
+  "capacityPanel.compareHint": "Compare {name} as you change inputs",
+  "capacityPanel.noEstimate": "No settled estimate to compare yet",
+  "capacityPanel.clearComparison": "Clear comparison",
+  // Keep the busiest service's estimate in view, to compare it.
+  "capacityPanel.pinBusiest": "Pin busiest",
+  "capacityPanel.traffic": "Traffic",
+  "capacityPanel.trafficHint": "Every entry rate at once",
+  "capacityPanel.capacity": "Capacity",
+  "capacityPanel.capacityHint": "Every service's replicas at once",
+  "capacityPanel.presets": "Presets",
+  "capacityPanel.normal": "Normal",
+  "capacityPanel.normalHint": "1× traffic, 1× capacity, saved partitions",
+  // A shopping day with very high traffic; use the name your readers know it by.
+  "capacityPanel.blackFriday": "Black Friday",
+  "capacityPanel.blackFridayHint": "5× traffic",
+  "capacityPanel.halfPods": "Half the pods",
+  "capacityPanel.halfPodsHint": "Capacity × 0.5",
+  "capacityPanel.doublePartitions": "Double partitions",
+  "capacityPanel.doublePartitionsHint": "Every topic and stream gets 2× partitions",
+  "capacityPanel.entryPoints": "Entry points",
+  "capacityPanel.entryPointsHint": "How many messages enter here per second",
+  "capacityPanel.services": "Services",
+  "capacityPanel.servicesHint": "Replicas are pods; latency is the time to handle one message",
+  "capacityPanel.brokers": "Topics & queues",
+  "capacityPanel.showBusiest": "Show the busiest only",
+  "capacityPanel.showAll": "Show all ({count} more)",
+  "capacityPanel.footnote":
+    "Planning estimate at peak rates. Gateways and databases aren't capacity-limited in this simulation.",
+  "capacityPanel.resetHint": "Back to the saved values",
+  "capacityPanel.reset": "Reset",
+  "capacityPanel.saveSimulation": "Save to simulation",
+  "capacityPanel.saveDiagram": "Save to diagram",
+  "capacityPanel.whereEnters": "Where does traffic enter?",
+  "capacityPanel.addEntry":
+    "Nothing sends messages into this diagram yet. Add an entry point, then set its rate in msg/s.",
+  "capacityPanel.addSender":
+    "Nothing sends messages into this diagram yet. Add a client, partner or scheduler in front of where messages enter.",
+  // A button that adds a sender in front of the node {name}.
+  "capacityPanel.trafficInto": "Traffic into {name}",
+  "capacityPanel.rateRange": "Use 0–{max, number} msg/s.",
+  "capacityPanel.rateOf": "{name} rate",
+  // {rate} is like "4.1k/s".
+  "capacityPanel.rateValue": "{rate} (messages per second)",
+  "capacityPanel.rateLabel": "{name}: messages per second",
+  // Messages per second.
+  "capacityPanel.rateUnit": "msg/s",
+  // Labels on a service or topic: nothing limits it, it has no traffic, nothing reads it.
+  "capacityPanel.noLimit": "no limit",
+  "capacityPanel.idle": "idle",
+  "capacityPanel.noReader": "no reader",
+  "capacityPanel.useWhole": "Use a whole number from {min} to {max}.",
+  "capacityPanel.useWholeAny": "Use a whole number from {min} to a finite value.",
+  "capacityPanel.useNumber": "Use from {min} to {max}.",
+  "capacityPanel.useNumberAny": "Use from {min} to a finite value.",
+  // Buttons that lower and raise a number. {what} names it: "payments replicas", "orders partitions".
+  "capacityPanel.fewer": "Fewer {what}",
+  "capacityPanel.more": "More {what}",
+  // A field's name for screen readers: a node's name and what the field sets.
+  "capacityPanel.replicasOf": "{name} Replicas",
+  "capacityPanel.latencyOf": "{name} Latency",
+  "capacityPanel.failuresOf": "{name} Failures",
+  "capacityPanel.parallelOf": "{name} Parallel",
+  "capacityPanel.jitterOf": "{name} Jitter",
+  "capacityPanel.onFailureOf": "{name} On failure",
+  "capacityPanel.failures": "Failures",
+  // {capacity} is a multiplier: "4 replicas with Capacity × 0.5".
+  "capacityPanel.replicasWith": "{count, plural, other {{count} replicas with Capacity × {capacity}.}}",
+  "capacityPanel.advancedHint": "parallel work, jitter, retries",
+  // How many messages one replica handles at the same time; "each" is the unit after the number.
+  "capacityPanel.parallel": "Parallel",
+  "capacityPanel.each": "each",
+  // Random variation of the latency.
+  "capacityPanel.jitter": "Jitter",
+  // What happens to a message that failed: back to the queue, or tried again right here.
+  "capacityPanel.onFailure": "On failure",
+  "capacityPanel.requeue": "Requeue",
+  "capacityPanel.retryInPlace": "Retry in place",
+  "capacityPanel.competing": "Competing consumers: every replica can work.",
+  // How many real messages one dot on the canvas stands for.
+  "capacityPanel.dot":
+    "{count, plural, one {1 dot ≈ <b>{messages}</b> message} other {1 dot ≈ <b>{messages}</b> messages}}",
+  "capacityPanel.dotSampled": "Dots are sampled; counters count every message.",
+  "capacityPanel.dotHint": "How many real messages each dot stands for",
+  "capacityPanel.perDot": "Messages per dot",
+  "capacityPanel.dotAuto": "Auto ({scale})",
+  "capacityPanel.dotIsAuto": "{scale} (auto)",
+  "capacityPanel.dotSaved": "{scale} (saved)",
+  // "Check traffic limits": raises the traffic step by step until something is overloaded.
+  "capacityPanel.check": "Check traffic limits",
+  "capacityPanel.checkCancel": "Cancel check",
+  "capacityPanel.checkClear": "Clear result",
+  "capacityPanel.checkBudget": "This plan needs more work than the interactive check allows.",
+  "capacityPanel.checkUnsettled": "The workload estimate did not settle.",
+  "capacityPanel.checkNoDemand": "Add incoming traffic to check limits.",
+  "capacityPanel.checkNoLimit": "No overload found. No finite service capacity to compare.",
+  // Short reasons after a node's name.
+  "capacityPanel.checkUnknown": "Unknown capacity",
+  "capacityPanel.checkOutage": "Down or paused",
+  "capacityPanel.checkNoConsumer": "No consumer",
+  "capacityPanel.checkZero": "No capacity",
+  "capacityPanel.checkAdmission": "No usable admission capacity",
+  "capacityPanel.checkRouting": "Requests rejected by routing",
+  // {traffic} and {start} are multipliers of today's traffic, like "5×".
+  "capacityPanel.checkFine": "No modeled overload at {traffic}",
+  "capacityPanel.checkFineRange": "No modeled overload at tested settings from {start} through {traffic}",
+  "capacityPanel.checkUnable": "Unable to serve traffic at {traffic}",
+  "capacityPanel.checkInconclusive": "Inconclusive at {traffic}",
+  "capacityPanel.checkAlready": "Already over a limit at {traffic}",
+  "capacityPanel.checkFirst": "First tested overload at {traffic}",
+  "capacityPanel.checkExceeds": "<bdi>{name}</bdi> exceeds capacity",
+  // {route} is a request's address, like "POST /orders".
+  "capacityPanel.checkThrottles": "<bdi>{name}</bdi> throttles <bdi>{route}</bdi>",
+  "capacityPanel.checkUnaddressed": "unaddressed traffic",
+  "capacityPanel.checkPartial": "Some limits could not be assessed.",
+  "capacityPanel.checkMore": "{count} more",
+  "capacityPanel.checkBasis":
+    "Uses peak rates and current replicas. Tests the current setting and higher slider stops. Excludes future events, bursts and scaling changes.",
+  "capacityPanel.growth": "Project traffic growth",
+  "capacityPanel.growthMonthly": "Monthly growth",
+  "capacityPanel.growthInvalid": "Enter at least 0.01%.",
+  "capacityPanel.growthResult":
+    "{count, plural, one {Traffic grows from {start} to at least {target} in {count} month.} other {Traffic grows from {start} to at least {target} in {count} months.}}",
+  "capacityPanel.growthNone": "This result can’t be projected.",
+  "capacityPanel.growthChecking": "Checking traffic limits…",
+  "capacityPanel.growthAgain": "Check traffic limits again to update the projection.",
+  "capacityPanel.growthBasis":
+    "Assumes a fixed monthly growth rate and traffic mix. Overload may occur between tested settings.",
+  // The card that follows one message through the diagram.
+  "traceCard.name": "Message trace",
+  "traceCard.nameOf": "Message trace: {type} #{id}",
+  "traceCard.waitDeadLetter": "Waiting for a message to dead-letter…",
+  "traceCard.waitAt": "Waiting for the next message at {name}…",
+  "traceCard.waitFor": "Waiting for message #{id}…",
+  "traceCard.waitNext": "Waiting for the next message…",
+  "traceCard.sendOne": "Send one now",
+  "traceCard.escEnds": "Esc ends the trace",
+  // How the journey ended: a deny rule stopped it, it waits in a queue, or a topic keeps it.
+  "traceCard.blocked": "Blocked",
+  "traceCard.blockedHint": "A deny rule stopped it: on purpose, not lost",
+  "traceCard.waiting": "Waiting",
+  "traceCard.kept": "Kept",
+  "traceCard.waitingHint": "Nobody reads {name}: it waits there for a consumer",
+  "traceCard.keptHint": "Nobody reads {name}: it keeps the message",
+  // {name} is the node the message came from.
+  "traceCard.from": "from {name}",
+  // Small words under the journey's total time.
+  "traceCard.endToEnd": "end to end",
+  "traceCard.soFar": "so far",
+  // One hop is one move between two nodes.
+  "traceCard.hops": "{count, plural, one {{count} hop} other {{count} hops}}",
+  "traceCard.retries": "{count, plural, one {{count} retry} other {{count} retries}}",
+  "traceCard.moreCopies": "+{count} more",
+  "traceCard.moreCopiesHint": "Slow motion shows four copies leaving together; the list has them all",
+  "traceCard.hopList": "Hops",
+  "traceCard.joined": "Joined in flight: earlier hops weren't recorded.",
+  "traceCard.cutShort": "Cut short: a very long journey.",
+  "traceCard.slowHint": "Watch this message node by node, in slow motion",
+  "traceCard.slowKeys": "← → step hop by hop · Space pauses",
+  "traceCard.escReturns": "Esc returns",
+  "traceCard.travelling": "Still travelling · Esc ends",
+  "traceCard.backToLive": "Back to live (Esc)",
+  "traceCard.end": "End trace (Esc)",
+  // The lines under a node's name in the trace, in lower case: what happened to the message there.
+  "traceCard.sent": "sent {type}",
+  "traceCard.attemptsFailed": "attempts {first}–{last} failed",
+  "traceCard.deadLettered": "{count, plural, other {dead-lettered after {count} deliveries}}",
+  "traceCard.deadLetteredUnknown": "dead-lettered after ? deliveries",
+  "traceCard.dropped": "dropped: {reason}",
+  "traceCard.denied": "blocked by a deny rule",
+  "traceCard.redelivered": "redelivered, attempt {count}",
+  "traceCard.deadLetterFrom": "dead letter from {name}",
+  // The message changed its type on the way: "from Orders · as OrderPaid".
+  "traceCard.renamed": "as {type}",
+  // Tooltip of a hop: where its time went, "From Orders: waited 0.20 s, processed 0.05 s".
+  "traceCard.breakdown": "From {name}: {parts}",
+  "traceCard.waited": "waited {time}",
+  "traceCard.processed": "processed {time}",
+  "traceCard.travelled": "travelled {time}",
+  // Before a hop's own words, for screen readers.
+  "traceCard.playFrom": "Play from here:",
+  // The sequence diagram of a traced message.
+  "traceCard.seqReply": "reply",
+  "traceCard.seqBack": "back to the broker after attempt {count}",
+  "traceCard.seqDeadLetter": "{type} (dead letter)",
+  "traceCard.seqAttempt": "✕ attempt {count} failed",
+  "traceCard.seqAttempts": "✕ attempts {first}–{last} failed",
+  "traceCard.seqDeadLettered": "{count, plural, other {Dead-lettered after {count} deliveries}}",
+  "traceCard.seqDeadLetteredUnknown": "Dead-lettered after ? deliveries",
+  "traceCard.seqDropped": "Dropped: {reason}",
+  // The line under the title: "2.41 s end to end · 3 copies · 2 retries · dead-lettered".
+  "traceCard.seqTotal": "{time} end to end",
+  "traceCard.seqTotalSoFar": "{time} end to end so far",
+  "traceCard.seqWasDeadLettered": "dead-lettered",
+  "traceCard.seqWasDropped": "{count} dropped",
+  "traceCard.seqWasBlocked": "{count} blocked by a deny rule",
+  // Where the time went between two steps. {time} and {waited} are like "0.45 s".
+  "traceCard.gapLater": "{time} later",
+  "traceCard.gapRetrying": "{time} at {name}: failing and retrying",
+  "traceCard.gapAt": "{time} at {name}",
+  "traceCard.gapWaited": "{time} at {name}: waited {waited} for a worker",
+  "traceCard.gapProcessing": "{time} at {name}: processing",
+  "traceCard.gapWaiting": "{time} waiting in {name}",
+  // One arrow of the sequence diagram read aloud. {time} is like "+0.45 s".
+  "traceCard.seqArrow":
+    "{style, select, sync {{from} → {to}: {label} (sync), arrives {time}} async {{from} → {to}: {label} (async), arrives {time}} reply {{from} → {to}: {label} (reply), arrives {time}} retry {{from} → {to}: {label} (retry), arrives {time}} other {{from} → {to}: {label} (dlq), arrives {time}}}",
+  // Recording a video of the live view.
+  "recorder.title": "Record video",
+  "recorder.subtitle": "A video of this live view, to drop into Slack or a deck.",
+  "recorder.failed": "Recording failed. Start again and keep this tab open.",
+  "recorder.lost": "Recording failed: the browser lost the capture. Start again and keep this tab open.",
+  "recorder.notSaved": "Recording failed: the video could not be saved. Start again and keep this tab open.",
+  "recorder.downloaded": "Downloaded {file}.",
+  "recorder.discarded": "Discarded the recording.",
+  // What was shared: this tab, a window or the screen.
+  "recorder.scopeTitle": "Record the shared surface?",
+  "recorder.scopeRecord": "Record shared surface",
+  "recorder.scopeText":
+    "The browser couldn't crop to the diagram. The video will include everything you shared, including content outside the diagram. Cancel to choose a different surface, or continue with this one.",
+  "recorder.countdown": "Recording starts… <kbd>Esc</kbd> cancels",
+  "recorder.waiting": "Waiting for the browser…",
+  "recorder.start": "Start recording",
+  "recorder.slow": "Record this slow motion",
+  "recorder.slowHint": "It plays from the start and the recording stops at its end.",
+  "recorder.fromStart": "Play “{title}” from the start and stop when it ends",
+  "recorder.fromStartHint":
+    "{count, plural, one {Pausing notes hold for {count} second, then the story continues.} other {Pausing notes hold for {count} seconds, then the story continues.}}",
+  // "Allow" is the button in the browser's own question.
+  "recorder.ask": "Your browser will ask to share this tab: choose it and Allow.",
+  "recorder.exact": "We’ll try to record only the diagram, without sound.",
+  "recorder.exactPresenting":
+    "We’ll try to record only the diagram, in presentation view (no editing controls, larger text), without sound.",
+  "recorder.shared": "The shared surface is recorded as it looks, without sound.",
+  "recorder.sharedPresenting": "The shared surface is recorded as it looks, in presentation view, without sound.",
+  "recorder.cropFails": "If cropping fails, you can cancel before recording.",
+  "recorder.stopWith":
+    "Stop with <kbd>Esc</kbd> or the Stop button. The video stays on this computer until you download it.",
+  "recorder.savingLabel": "Saving the recording",
+  "recorder.recording": "Recording",
+  "recorder.saving": "Saving…",
+  "recorder.stopHint": "Stop (Esc)",
+  "recorder.stop": "Stop",
+  "recorder.yours": "Your recording",
+  "recorder.discard": "Discard",
+  "recorder.download": "Download",
+  "recorder.uncropped":
+    "This browser can't crop to the diagram, so the video shows everything you shared. Trim it in any video editor if you need to.",
+  // A tab is a browser tab.
+  "recorder.noCapture":
+    "This browser can't record a tab. Use a desktop version of Chrome, Edge or Firefox, or your system's screen recorder.",
+  "recorder.noFormat":
+    "This browser can't save video recordings. Use a recent Chrome, Edge, Firefox or Safari, or your system's screen recorder.",
+  "recorder.notAllowed":
+    "Recording didn't start: sharing this tab wasn't allowed. Start again and choose Allow (or this tab) when the browser asks.",
+  "recorder.busy":
+    "Recording didn't start: the browser couldn't capture this tab. Close other screen recordings and try again.",
+  "recorder.notStarted": "Recording didn't start. Try again, or use your system's screen recorder.",
 } as const;
 export default en;

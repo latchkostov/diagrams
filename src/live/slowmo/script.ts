@@ -12,6 +12,7 @@ import { buildJourney, formatDuration, type DiagramLike } from "../../trace/jour
 import { routeWords } from "../../trace/routeWords";
 import { fallbackReason } from "../../trace/fallbackWords";
 import { cacheTraceWords } from "../../trace/cacheWords";
+import { lossWords } from "../../trace/lossWords";
 
 import { PACING } from "./pacing";
 export { PACING };
@@ -306,13 +307,13 @@ export function buildScript(input: ScriptInput): SlowScript {
   /** What a node did, in its own words: "route POST /orders", "Authorize payment", "write OrderPlaced". */
   const verb = (tr: Track, outgoing?: string): string => {
     const role = roleOf(tr.node);
-    if (role === "store") return `write ${tr.type}`;
+    if (role === "store") return t("liveView.beatWrite", { type: tr.type });
     // A consumer group's name ("group: orders-payments") isn't something the node does.
     const raw = tr.incoming ? edges.get(tr.incoming)?.label : undefined;
     const inLabel = raw && !/^group\s*:/i.test(raw) ? raw : undefined;
     const outLabel = outgoing ? edges.get(outgoing)?.label : undefined;
-    if (role === "gateway" && outLabel) return `route ${outLabel}`;
-    return inLabel || outLabel || "processing";
+    if (role === "gateway" && outLabel) return t("liveView.beatRoute", { name: outLabel });
+    return inLabel || outLabel || t("liveView.beatProcessing");
   };
 
   /** Types this message (and copies made from it here) leave with, when a node renamed it. */
@@ -352,7 +353,7 @@ export function buildScript(input: ScriptInput): SlowScript {
       duration: len(PACING.collapse),
       realFrom: c.fromReal,
       realTo: c.toReal,
-      caption: `${name(c.node)} · ↺ retried ${c.count}× over ${formatDuration(span)}`,
+      caption: t("liveView.beatRetried", { name: name(c.node), count: c.count, time: formatDuration(span) }),
       retries: c.count,
       tone: "warn",
       rowKey: c.rows[0],
@@ -396,7 +397,7 @@ export function buildScript(input: ScriptInput): SlowScript {
         : kind === "retry"
           ? `${step.type} ↺`
           : kind === "dlq"
-            ? `Dead-lettered after ${tr.deadletterAttempt ?? tr.fails} attempts`
+            ? t("liveView.beatDeadLettered", { count: tr.deadletterAttempt ?? tr.fails })
             : copies > PACING.maxLanes
               ? n === 0
                 ? `×${copies} ${step.type}`
@@ -468,7 +469,7 @@ export function buildScript(input: ScriptInput): SlowScript {
       if (s.kind !== "emit") {
         // Joined in flight: start where it was first seen.
         const b = atNode(tr, "establish", PACING.establish, r, r, {
-          caption: `${name(tr.node)} · ${s.type} (joined in flight)`,
+          caption: t("liveView.beatJoined", { name: name(tr.node), type: s.type }),
         });
         b.realFrom = b.realTo = r;
       }
@@ -476,7 +477,7 @@ export function buildScript(input: ScriptInput): SlowScript {
     switch (s.kind) {
       case "emit": {
         atNode(tr, "establish", PACING.establish, r, r, {
-          caption: `${name(tr.node)} sends ${s.type}`,
+          caption: t("liveView.beatSends", { name: name(tr.node), type: s.type }),
           rowKey: rowOf.get(i),
         });
         break;
@@ -506,7 +507,7 @@ export function buildScript(input: ScriptInput): SlowScript {
         const waited = r - tr.arrivedReal;
         if (waited > PACING.waitThreshold)
           atNode(tr, "wait", waitDwell(waited), tr.arrivedReal, r, {
-            caption: `${name(tr.node)} · waited ${formatDuration(waited)}`,
+            caption: t("liveView.beatWaited", { name: name(tr.node), time: formatDuration(waited) }),
           });
         tr.startReal = r;
         tr.real = r;
@@ -540,11 +541,11 @@ export function buildScript(input: ScriptInput): SlowScript {
             // A topic or stream nobody reads keeps it (lag is per consumer group, and it has none); a queue holds it.
             caption: parked
               ? role === "queue"
-                ? `parked in ${name(tr.node)}`
-                : `kept in ${name(tr.node)}: nobody reads it`
+                ? t("liveView.beatParked", { name: name(tr.node) })
+                : t("liveView.beatKept", { name: name(tr.node) })
               : role === "queue"
-                ? `queued in ${name(tr.node)}`
-                : `appended to ${name(tr.node)}`,
+                ? t("liveView.beatQueued", { name: name(tr.node) })
+                : t("liveView.beatAppended", { name: name(tr.node) }),
           });
         }
         tr.startReal = undefined;
@@ -572,7 +573,7 @@ export function buildScript(input: ScriptInput): SlowScript {
           break;
         }
         atNode(tr, "fail", processDwell(r - from), from, r, {
-          caption: nodeCaption(tr, `attempt ${s.attempt ?? tr.fails} failed`, r - from),
+          caption: nodeCaption(tr, t("liveView.beatAttemptFailed", { count: s.attempt ?? tr.fails }), r - from),
           tone: "warn",
           rowKey: rowOf.get(i),
         });
@@ -648,7 +649,7 @@ export function buildScript(input: ScriptInput): SlowScript {
           const waited = r - m.tr.real;
           if (waited > PACING.waitThreshold && m.tr.node !== trace.origin)
             atNode(m.tr, "wait", waitDwell(waited), m.tr.real, r, {
-              caption: `${name(m.tr.node)} · waited ${formatDuration(waited)}`,
+              caption: t("liveView.beatWaited", { name: name(m.tr.node), time: formatDuration(waited) }),
             });
         }
         let depart: number | undefined;
@@ -681,7 +682,10 @@ export function buildScript(input: ScriptInput): SlowScript {
         // A truncated recording may have stopped before the dead-letter hop, so it proves nothing.
         if (lastStepOf.get(s.id) === i && !trace.truncated) {
           atNode(tr, "block", PACING.drop, r, r, {
-            caption: `Dead-lettered after ${s.attempt ?? "?"} ${s.attempt === 1 ? "delivery" : "deliveries"} · kept in the broker's dead-letter queue`,
+            caption:
+              s.attempt === undefined
+                ? t("liveView.beatDeadLetterKeptUnknown")
+                : t("liveView.beatDeadLetterKept", { count: s.attempt }),
             tone: "danger",
             rowKey: rowOf.get(i),
           });
@@ -700,7 +704,7 @@ export function buildScript(input: ScriptInput): SlowScript {
       case "drop": {
         flushCollapse(tr);
         atNode(tr, "drop", PACING.drop, r, r, {
-          caption: `Dropped · ${s.reason ?? "lost"}`,
+          caption: t("liveView.beatDropped", { reason: lossWords(s.reason) }),
           tone: "danger",
           rowKey: rowOf.get(i),
         });
@@ -717,7 +721,7 @@ export function buildScript(input: ScriptInput): SlowScript {
               ? words.refusal(s.reason)
                 ? `${words.hop(s.route, s.node, s.rule)} → ${words.refusal(s.reason)}`
                 : t("admission.rejected")
-              : "Blocked by a deny rule",
+              : t("hover.blocked"),
           tone: "plain",
           rowKey: rowOf.get(i),
         });
@@ -769,8 +773,8 @@ export function buildScript(input: ScriptInput): SlowScript {
   const keptAt = steps.find((s) => s.kind === "park" && s.node && roleOf(s.node) !== "queue")?.node;
   const facts = [
     formatDuration(realTotal),
-    copies > 0 ? `${copies} ${copies === 1 ? "copy" : "copies"}` : "",
-    writes > 0 ? `${writes} ${writes === 1 ? "write" : "writes"}` : "",
+    copies > 0 ? t("liveView.copies", { count: copies }) : "",
+    writes > 0 ? t("liveView.writes", { count: writes }) : "",
   ].filter(Boolean);
   let summary: string;
   const unfinished = !trace.done;
@@ -779,24 +783,29 @@ export function buildScript(input: ScriptInput): SlowScript {
     const lag = input.waiting?.lag(where);
     // Lag belongs to a topic's consumer groups; a queue's messages are queued, a service's are waiting.
     const role = roleOf(where);
-    const n = lag?.toLocaleString("en-US");
-    const held = role === "topic" || role === "stream" ? `lag ${n}` : `${n} ${role === "queue" ? "queued" : "waiting"}`;
-    summary = `Still waiting at ${name(where)}${lag !== undefined && lag > 0 ? ` · ${held}` : ""}`;
+    const at = { name: name(where), count: lag ?? 0 };
+    summary = !at.count
+      ? t("liveView.endedWaiting", { name: at.name })
+      : role === "topic" || role === "stream"
+        ? t("liveView.endedLag", at)
+        : role === "queue"
+          ? t("liveView.endedQueued", at)
+          : t("liveView.endedBehind", at);
   } else
     summary = [
       deadLettered
-        ? "Dead-lettered"
+        ? t("liveView.endedDeadLettered")
         : rejected
           ? t("admission.rejected")
           : dropped
-            ? "Dropped"
+            ? t("liveView.endedDropped")
             : blocked
-              ? "Blocked by a deny rule"
+              ? t("hover.blocked")
               : keptAt
-                ? `Kept in ${name(keptAt)}, unread`
+                ? t("liveView.endedKept", { name: name(keptAt) })
                 : answered
                   ? t("fallback.answered")
-                  : "Done",
+                  : t("common.done"),
       ...facts,
     ].join(" · ");
   const lastNode =

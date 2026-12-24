@@ -1,3 +1,4 @@
+import { lossWords } from "../trace/lossWords";
 import { routeWords, type RouteWords } from "../trace/routeWords";
 import { RouteSwatch } from "../components/RouteSwatch";
 import { routeName } from "../model/routingAppearance";
@@ -62,23 +63,25 @@ function journeyStatus(
   j: Journey,
   diagram: DiagramLike,
 ): { key: "flight" | "done" | "dlq" | "dropped" | "blocked" | "rejected" | "kept"; label: string; title?: string } {
-  if (j.deadLettered) return { key: "dlq", label: "Dead-lettered" };
-  if (!j.done) return { key: "flight", label: "In flight" };
+  if (j.deadLettered) return { key: "dlq", label: t("liveView.endedDeadLettered") };
+  if (!j.done) return { key: "flight", label: t("hover.inFlight") };
   if (j.rejected) return { key: "rejected", label: t("admission.rejected") };
-  if (j.dropped) return { key: "dropped", label: "Dropped" };
+  if (j.dropped) return { key: "dropped", label: t("liveView.endedDropped") };
   // A deny rule's block is on purpose: its own outcome, never a drop.
-  if (j.blocked) return { key: "blocked", label: "Blocked", title: "A deny rule stopped it: on purpose, not lost" };
+  if (j.blocked) return { key: "blocked", label: t("traceCard.blocked"), title: t("traceCard.blockedHint") };
   const at = j.kept.length ? diagram.nodes.find((n) => n.id === j.kept[0]) : undefined;
   if (at) {
     const queue = stencilRole(at.stencil) === "queue";
     return {
       key: "kept",
-      label: queue ? "Waiting" : "Kept",
-      title: `Nobody reads ${at.label || at.id}: ${queue ? "it waits there for a consumer" : "it keeps the message"}`,
+      label: queue ? t("traceCard.waiting") : t("traceCard.kept"),
+      title: queue
+        ? t("traceCard.waitingHint", { name: at.label || at.id })
+        : t("traceCard.keptHint", { name: at.label || at.id }),
     };
   }
   if (j.fallbacks) return { key: "done", label: t("fallback.degraded"), title: t("fallback.answered") };
-  return { key: "done", label: "Done" };
+  return { key: "done", label: t("common.done") };
 }
 
 /**
@@ -178,23 +181,23 @@ export function TraceCard({
         data-overlay-height={TRACE_CARD_FOOTPRINT}
         data-testid="trace-card"
         data-state="waiting"
-        aria-label="Message trace"
+        aria-label={t("traceCard.name")}
       >
         <header className="tr-head">
           <span className="tr-icon" aria-hidden>
             <LiveIcon name="trace" size={14} />
           </span>
           <div className="tr-titles">
-            <strong>Trace a message</strong>
+            <strong>{t("liveView.traceMessage")}</strong>
             <span data-testid="trace-waiting">
               {waitingText ??
                 (p?.next === "deadletter"
-                  ? "Waiting for a message to dead-letter…"
+                  ? t("traceCard.waitDeadLetter")
                   : where
-                    ? `Waiting for the next message at ${name(where)}…`
+                    ? t("traceCard.waitAt", { name: name(where) })
                     : trace.rootId !== undefined
-                      ? `Waiting for message #${trace.rootId}…`
-                      : "Waiting for the next message…")}
+                      ? t("traceCard.waitFor", { id: trace.rootId })
+                      : t("traceCard.waitNext"))}
             </span>
           </div>
           <CloseButton key="close" onClose={slowmo?.onExit ?? onClose} slowmo={!!slowmo} />
@@ -202,9 +205,9 @@ export function TraceCard({
         {where && onSendOne && (
           <footer className="tr-foot">
             <button className="btn" onClick={() => onSendOne(where)} data-testid="trace-send-one">
-              <LiveIcon name="bolt" size={13} /> Send one now
+              <LiveIcon name="bolt" size={13} /> {t("traceCard.sendOne")}
             </button>
-            <span className="tr-hint">Esc ends the trace</span>
+            <span className="tr-hint">{t("traceCard.escEnds")}</span>
           </footer>
         )}
       </section>
@@ -227,7 +230,7 @@ export function TraceCard({
       data-testid="trace-card"
       data-state={status.key}
       data-root={journey.rootId}
-      aria-label={`Message trace: ${journey.type} #${journey.rootId}`}
+      aria-label={t("traceCard.nameOf", { type: journey.type, id: journey.rootId })}
     >
       <header className="tr-head">
         {rootRoute ? (
@@ -241,7 +244,7 @@ export function TraceCard({
           >
             {rootRoute ? routeName(rootRoute) : journey.type} <span className="tr-id">#{journey.rootId}</span>
           </strong>
-          <span>from {name(journey.origin)}</span>
+          <span>{t("traceCard.from", { name: name(journey.origin) })}</span>
         </div>
         <span
           className={`tr-status is-${status.key}`}
@@ -257,7 +260,7 @@ export function TraceCard({
       <div className="tr-stats">
         <div className="tr-total" data-testid="trace-total" data-ms={Math.round(journey.totalMs)}>
           <strong>{formatDuration(journey.totalMs)}</strong>
-          <span>{journey.done ? "end to end" : "so far"}</span>
+          <span>{journey.done ? t("traceCard.endToEnd") : t("traceCard.soFar")}</span>
         </div>
         <div className="tr-chips">
           {current?.steps
@@ -268,16 +271,16 @@ export function TraceCard({
               </span>
             ))}
           <span className="tr-chip" data-testid="trace-hops" data-count={hopCount(journey)}>
-            {hopCount(journey)} {hopCount(journey) === 1 ? "hop" : "hops"}
+            {t("traceCard.hops", { count: hopCount(journey) })}
           </span>
           {journey.copies > 0 && (
             <span className="tr-chip" data-testid="trace-copies" data-count={journey.copies}>
-              {journey.copies} {journey.copies === 1 ? "copy" : "copies"}
+              {t("liveView.copies", { count: journey.copies })}
             </span>
           )}
           {journey.retries > 0 && (
             <span className="tr-chip is-warn" data-testid="trace-retries" data-count={journey.retries}>
-              {journey.retries} {journey.retries === 1 ? "retry" : "retries"}
+              {t("traceCard.retries", { count: journey.retries })}
             </span>
           )}
           {journey.deadLettered > 0 && (
@@ -286,12 +289,8 @@ export function TraceCard({
             </span>
           )}
           {!!slowmo?.hiddenCopies && (
-            <span
-              className="tr-chip"
-              data-testid="trace-slowmo-more"
-              title="Slow motion shows four copies leaving together; the list has them all"
-            >
-              +{slowmo.hiddenCopies} more
+            <span className="tr-chip" data-testid="trace-slowmo-more" title={t("traceCard.moreCopiesHint")}>
+              {t("traceCard.moreCopies", { count: slowmo.hiddenCopies })}
             </span>
           )}
         </div>
@@ -300,7 +299,7 @@ export function TraceCard({
       <ol
         className="tr-hops"
         ref={list}
-        aria-label="Hops"
+        aria-label={t("traceCard.hopList")}
         // Scrollable, so keyboard users can reach it (and scroll with the arrow keys).
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
@@ -324,9 +323,7 @@ export function TraceCard({
         ))}
       </ol>
       {(journey.partial || journey.truncated) && (
-        <p className="tr-note">
-          {journey.partial ? "Joined in flight: earlier hops weren't recorded." : "Cut short: a very long journey."}
-        </p>
+        <p className="tr-note">{journey.partial ? t("traceCard.joined") : t("traceCard.cutShort")}</p>
       )}
       {slowmo?.note && (
         <p className="tr-note" data-testid="trace-slowmo-note">
@@ -341,7 +338,7 @@ export function TraceCard({
           aria-expanded={sequenceOpen}
           data-testid="trace-sequence"
         >
-          <LiveIcon name="sequence" size={14} /> Sequence diagram
+          <LiveIcon name="sequence" size={14} /> {t("planning.sequence.title")}
         </button>
         {slowmo ? (
           <button
@@ -349,30 +346,26 @@ export function TraceCard({
             onClick={slowmo.onToggle}
             data-testid="trace-slowmo"
             data-state={slowmo.playing ? "playing" : "paused"}
-            title={slowmo.playing ? "Pause the slow motion (Space)" : "Play the slow motion (Space)"}
+            title={slowmo.playing ? t("liveView.pauseSlow") : t("liveView.playSlow")}
           >
-            <LiveIcon name={slowmo.playing ? "pause" : "play"} size={12} /> {slowmo.playing ? "Pause" : "Play"}
+            <LiveIcon name={slowmo.playing ? "pause" : "play"} size={12} />{" "}
+            {slowmo.playing ? t("liveView.pause") : t("liveView.play")}
           </button>
         ) : (
           onSlowMotion && (
-            <button
-              className="btn"
-              onClick={onSlowMotion}
-              data-testid="trace-slowmo"
-              title="Watch this message node by node, in slow motion"
-            >
-              <LiveIcon name="slowmo" size={14} /> Slow motion
+            <button className="btn" onClick={onSlowMotion} data-testid="trace-slowmo" title={t("traceCard.slowHint")}>
+              <LiveIcon name="slowmo" size={14} /> {t("liveView.slowMotion")}
             </button>
           )
         )}
         {/* Two actions leave room for one short hint (the close button's title says Esc too). */}
         {slowmo ? (
-          <span className="tr-hint" data-testid="trace-slowmo-hint" title="← → step hop by hop · Space pauses">
-            Esc returns
+          <span className="tr-hint" data-testid="trace-slowmo-hint" title={t("traceCard.slowKeys")}>
+            {t("traceCard.escReturns")}
           </span>
         ) : (
           !onSlowMotion && (
-            <span className="tr-hint">{journey.done ? "Esc ends the trace" : "Still travelling · Esc ends"}</span>
+            <span className="tr-hint">{journey.done ? t("traceCard.escEnds") : t("traceCard.travelling")}</span>
           )
         )}
       </footer>
@@ -384,7 +377,7 @@ const hopCount = (j: Journey) =>
   j.rows.filter((r) => r.kind === "hop" || r.kind === "dlq" || r.kind === "redeliver").length;
 
 function CloseButton({ onClose, slowmo = false }: { onClose(): void; slowmo?: boolean }) {
-  const label = slowmo ? "Back to live (Esc)" : "End trace (Esc)";
+  const label = slowmo ? t("traceCard.backToLive") : t("traceCard.end");
   return (
     <button
       className="lv-btn tr-close"
@@ -428,22 +421,25 @@ function Hop({
   switch (row.kind) {
     case "origin":
       main = name(row.node);
-      sub = `sent ${row.type}`;
+      sub = t("traceCard.sent", { type: row.type });
       break;
     case "fail":
       main = name(row.node);
       sub =
         row.lastAttempt !== undefined
-          ? `attempts ${row.attempt ?? 1}\u2013${row.lastAttempt} failed`
-          : `attempt ${row.attempt ?? 1} failed`;
+          ? t("traceCard.attemptsFailed", { first: row.attempt ?? 1, last: row.lastAttempt })
+          : t("liveView.beatAttemptFailed", { count: row.attempt ?? 1 });
       break;
     case "deadletter":
       main = name(row.node);
-      sub = `dead-lettered after ${row.attempt ?? "?"} deliveries`;
+      sub =
+        row.attempt === undefined
+          ? t("traceCard.deadLetteredUnknown")
+          : t("traceCard.deadLettered", { count: row.attempt });
       break;
     case "drop":
       main = name(row.node);
-      sub = `dropped: ${row.reason ?? "lost"}`;
+      sub = t("traceCard.dropped", { reason: lossWords(row.reason) });
       break;
     case "rejected":
       main = name(row.node);
@@ -455,17 +451,17 @@ function Hop({
       break;
     case "blocked":
       main = name(row.node);
-      sub = "blocked by a deny rule";
+      sub = t("traceCard.denied");
       break;
     default: {
       main = name(row.node);
       sub = [
         row.kind === "redeliver"
-          ? `redelivered, attempt ${row.attempt ?? 2}`
+          ? t("traceCard.redelivered", { count: row.attempt ?? 2 })
           : row.kind === "dlq"
-            ? `dead letter from ${name(row.from)}`
-            : `from ${name(row.from)}`,
-        row.renamed ? `as ${row.type}` : "",
+            ? t("traceCard.deadLetterFrom", { name: name(row.from) })
+            : t("traceCard.from", { name: name(row.from) }),
+        row.renamed ? t("traceCard.renamed", { type: row.type }) : "",
       ]
         .filter(Boolean)
         .join(" · ");
@@ -485,9 +481,9 @@ function Hop({
   const breakdown =
     row.latencyMs !== undefined
       ? [
-          row.waitMs ? `waited ${formatDuration(row.waitMs)}` : "",
-          row.processMs ? `processed ${formatDuration(row.processMs)}` : "",
-          row.travelMs !== undefined ? `travelled ${formatDuration(row.travelMs)}` : "",
+          row.waitMs ? t("traceCard.waited", { time: formatDuration(row.waitMs) }) : "",
+          row.processMs ? t("traceCard.processed", { time: formatDuration(row.processMs) }) : "",
+          row.travelMs !== undefined ? t("traceCard.travelled", { time: formatDuration(row.travelMs) }) : "",
         ]
           .filter(Boolean)
           .join(", ")
@@ -527,7 +523,7 @@ function Hop({
       data-kind={row.kind}
       data-node={row.node}
       aria-current={current ? "step" : undefined}
-      title={breakdown ? `From ${name(row.from)}: ${breakdown}` : undefined}
+      title={breakdown ? t("traceCard.breakdown", { name: name(row.from), parts: breakdown }) : undefined}
     >
       {onSeek ? (
         // Slow motion: a hop is a place in the replay. Its name is the row's own words (failures,
@@ -538,7 +534,7 @@ function Hop({
           onClick={() => onSeek(row.key)}
           data-testid={`trace-hop-seek-${row.key}`}
         >
-          <span className="sr-only">Play from here: </span>
+          <span className="sr-only">{t("traceCard.playFrom")} </span>
           {content}
         </button>
       ) : (

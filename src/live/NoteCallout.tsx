@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { tRich } from "../i18n/rich";
 import { runEndResult } from "./runEndResult";
 import { DrillReport } from "./DrillReport";
 import { LatencyBudget } from "./LatencyBudget";
@@ -242,7 +243,7 @@ export function NoteCallout({
         {!result && (
           <div className="lv-note-head">
             <LiveIcon name="note" size={13} />
-            <span>{state.simulation?.title ?? "Note"}</span>
+            <span>{state.simulation?.title ?? t("liveView.note")}</span>
             <span className="lv-note-time" data-testid="live-note-time">
               {t("workbench.noteAt", { time: formatClock(note.atMs).replace("s", " s") })}
             </span>
@@ -282,10 +283,10 @@ export function NoteCallout({
               disabled={state.needsRestart}
               data-testid="live-note-continue"
             >
-              Continue <LiveIcon name="play" size={10} />
+              {t("liveView.continue")} <LiveIcon name="play" size={10} />
             </button>
             <span className="lv-note-hint">
-              or press <kbd>Space</kbd>
+              {tRich("liveView.orPressSpace", { kbd: (chunks) => <kbd>{chunks}</kbd> })}
             </span>
           </div>
         )}

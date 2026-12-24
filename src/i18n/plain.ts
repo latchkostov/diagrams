@@ -23,3 +23,6 @@ export const plainDuration = (ms: number): string =>
 
 /** "A and B and C" in English. */
 export const plainAnd = (items: string[]): string => (getLocale() === "en" ? items.join(" and ") : formatList(items));
+
+/** Lower case inside an English phrase; other languages keep a name's capitals (German nouns, for one). */
+export const plainLower = (text: string): string => (getLocale() === "en" ? text.toLowerCase() : text);

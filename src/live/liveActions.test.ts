@@ -8,12 +8,14 @@ import type { EditorApi } from "../editor/types";
 import { ActionRegistry, type ActionContext, type MenuItem, type MenuNode } from "../editor/actions";
 import { actionCommands } from "../palette/sources";
 import { LiveController } from "./controller";
-import { EXIT_SLOW_MOTION_HINT, liveActions, type LiveActionsHost } from "./liveActions";
+import { liveActions, type LiveActionsHost } from "./liveActions";
 import { faultDrillFixture } from "../lab/faultDrillFixture";
 
 const diagram = JSON.parse(readFileSync("src/examples/kafka-order-pipeline.json", "utf8")) as DiagramFile;
 const items = (rows: MenuNode[]): MenuItem[] =>
   rows.flatMap((r) => (r.type === "item" ? [r, ...items(r.children ?? [])] : []));
+
+const EXIT_SLOW_MOTION_HINT = "Exit slow motion (Esc) first";
 
 describe("live action availability during slow motion", () => {
   it.each(["menu", "palette"] as const)(

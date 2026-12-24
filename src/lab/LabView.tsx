@@ -577,6 +577,8 @@ export async function labWhenReady() {
     "tutorials",
     "stencils",
     "simulation",
+    "liveView",
+    "livePanels",
     "inspector",
     "checks",
     "exports",

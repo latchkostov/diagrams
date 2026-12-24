@@ -13,6 +13,7 @@ import type { DiagramFlowEdge, FlowNode } from "../canvas/types";
 import { actionRegistry } from "../editor/actions";
 import { useSettings } from "../harness/settings";
 import { t, useLocale } from "../i18n";
+import { withCatalogs } from "../i18n/surfaces";
 import { planningHost } from "../planning/host";
 import { BottleneckCallout } from "./lazyBottleneckCallout";
 // A failed download's notice and Retry are part of this chunk: recovering never waits for another download.
@@ -42,7 +43,11 @@ const EventLog = defineLazySurface({
 import { InjectLoading } from "./InjectLoading";
 const InjectDialog = defineLazySurface({
   id: "live.inject",
-  load: () => import("./InjectDialog").then((m) => m.InjectDialog),
+  load: () =>
+    withCatalogs(
+      ["inspector"],
+      import("./InjectDialog").then((m) => m.InjectDialog),
+    ),
   placeholder: {
     render: (props, status) => <InjectLoading {...props} status={status} />,
   },
@@ -63,7 +68,11 @@ import { SimPanelFrame } from "./SimPanelFrame";
 import { SimPanel } from "./lazySimPanel";
 const TraceCard = defineLazySurface({
   id: "live.trace",
-  load: () => import("./TraceCard").then((m) => m.TraceCard),
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./TraceCard").then((m) => m.TraceCard),
+    ),
   placeholder: {},
   focus: {},
   export: "skip",
@@ -86,7 +95,11 @@ import { SequenceLoading } from "./SequenceLoading";
 // The modal frame owns focus, Escape and Retry while the sequence writer loads.
 const SequenceDialog = defineLazySurface({
   id: "live.sequence",
-  load: () => import("./SequenceDialog").then((m) => m.SequenceDialog),
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./SequenceDialog").then((m) => m.SequenceDialog),
+    ),
   placeholder: { render: (props, status) => <SequenceLoading {...props} status={status} /> },
   focus: {},
   export: "skip",
@@ -246,7 +259,9 @@ export function RunningLiveSession({
   const [Recorder, setRecorder] = useState<RecorderView | null>(null);
   useEffect(() => {
     let mounted = true;
-    void import("./record/Recorder").then((m) => mounted && setRecorder(() => m.Recorder));
+    void withCatalogs(["livePanels"], import("./record/Recorder")).then(
+      (m) => mounted && setRecorder(() => m.Recorder),
+    );
     return () => {
       mounted = false;
     };
@@ -442,7 +457,7 @@ export function RunningLiveSession({
       >
         {trace && (
           <div className="lv-trace-chip" data-testid="live-trace">
-            <LiveIcon name="target" size={13} /> Highlighting everything downstream of this edge
+            <LiveIcon name="target" size={13} /> {t("liveView.downstream")}
             <button
               onClick={() => setTrace(null)}
               data-testid="live-trace-clear"
@@ -613,6 +628,6 @@ export const preloadRuns = async ({ editor, diagram, simulations }: LiveViewProp
 
 // eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
 export async function liveWhenReady() {
-  await import("../i18n/surfaces").then((m) => m.surfaceCatalogs(["simulation"]));
+  await import("../i18n/surfaces").then((m) => m.surfaceCatalogs(["simulation", "liveView"]));
   return LiveSession;
 }

@@ -11,7 +11,9 @@ import {
   type ReactNode,
 } from "react";
 import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
-import { t, useLocale } from "../i18n";
+import { msg, t, useLocale } from "../i18n";
+import { plainLower } from "../i18n/plain";
+import { tRich } from "../i18n/rich";
 import { brokerSpec, type BrokerSpec } from "../model/brokers";
 import { assignmentLabel } from "../stencils/brokerVocabulary";
 import { stencilRole } from "../stencils/roles";
@@ -34,8 +36,8 @@ import {
   isPresetActive,
   nearestStop,
   parseRate,
-  partitionsNotes,
   PRESETS,
+  type PresetId,
   RATE_STEPS,
   rateFromSlider,
   rateSliderMax,
@@ -51,12 +53,23 @@ import {
 import { BottleneckCallout } from "./lazyBottleneckCallout";
 import { formatRate, formatScale } from "./format";
 import { LiveIcon } from "./icons";
+import { partitionsNotes } from "./capacityWords";
 import { TrafficCheck, type Workload } from "./TrafficCheck";
 import { CacheDerivations } from "../planning/CacheDerivations";
 import { usePanelEscape } from "./usePanelEscape";
 import type { ElementHandle } from "../canvas/interaction/types";
 
 const FieldValidation = createContext<(id: string, valid: boolean) => void>(() => {});
+
+const PRESET_WORDS: Record<PresetId, { label: () => string; hint: () => string }> = {
+  normal: { label: msg("capacityPanel.normal"), hint: msg("capacityPanel.normalHint") },
+  "black-friday": { label: msg("capacityPanel.blackFriday"), hint: msg("capacityPanel.blackFridayHint") },
+  "half-pods": { label: msg("capacityPanel.halfPods"), hint: msg("capacityPanel.halfPodsHint") },
+  "double-partitions": {
+    label: msg("capacityPanel.doublePartitions"),
+    hint: msg("capacityPanel.doublePartitionsHint"),
+  },
+};
 
 interface Props {
   opener?: ElementHandle | null;
@@ -180,7 +193,7 @@ export const CapacityPanel = memo(function CapacityPanel({
         className="lv-panel cap-panel"
         data-testid="capacity-panel"
         data-editor-overlay
-        aria-label="Inputs and capacity"
+        aria-label={t("capacityPanel.name")}
         onFocusCapture={(e) => {
           const row = e.target.closest<HTMLElement>("[data-capacity-node]");
           if (row) {
@@ -196,13 +209,18 @@ export const CapacityPanel = memo(function CapacityPanel({
       >
         <header className="lv-panel-head">
           <LiveIcon name="gauge" size={16} />
-          <strong data-testid="capacity-heading">Inputs &amp; capacity</strong>
+          <strong data-testid="capacity-heading">{t("broker.inputs")}</strong>
           {dirty && (
             <span className="lv-dirty" data-testid="capacity-dirty">
-              unsaved
+              {t("capacityPanel.unsaved")}
             </span>
           )}
-          <button className="lv-btn lv-panel-close" onClick={onClose} aria-label="Close" data-testid="capacity-close">
+          <button
+            className="lv-btn lv-panel-close"
+            onClick={onClose}
+            aria-label={t("common.close")}
+            data-testid="capacity-close"
+          >
             <LiveIcon name="close" size={13} />
           </button>
         </header>
@@ -211,17 +229,21 @@ export const CapacityPanel = memo(function CapacityPanel({
           {before && (
             <div data-testid="capacity-comparison">
               <bdi title={current?.label || before.label}>{current?.label || before.label || before.id}</bdi>
-              <div>Estimated utilization</div>
+              <div>{t("capacityPanel.estimated")}</div>
               <span>
-                Before <strong data-testid="capacity-before">{formatUtilization(before.utilization)}</strong>
+                {tRich("capacityPanel.before", {
+                  value: formatUtilization(before.utilization),
+                  strong: (value) => <strong data-testid="capacity-before">{value}</strong>,
+                })}
               </span>
               <span>
-                Now{" "}
-                <strong data-testid="capacity-now">
-                  {view.converged && current && hasEstimate(current)
-                    ? formatUtilization(current.utilization)
-                    : "Unavailable"}
-                </strong>
+                {tRich("capacityPanel.now", {
+                  value:
+                    view.converged && current && hasEstimate(current)
+                      ? formatUtilization(current.utilization)
+                      : t("capacityPanel.unavailable"),
+                  strong: (value) => <strong data-testid="capacity-now">{value}</strong>,
+                })}
               </span>
             </div>
           )}
@@ -230,15 +252,10 @@ export const CapacityPanel = memo(function CapacityPanel({
         <div className="lv-panel-body cap-body" data-testid="capacity-body">
           <CacheDerivations diagram={diagram} state={c.getState()} />
           <p className="cap-context" data-testid="capacity-context">
-            {disabledHint ? (
-              disabledHint
-            ) : base ? (
-              <>
-                For <b>{base.title}</b>. Changes apply now; save to keep them.
-              </>
-            ) : (
-              "Free play: rates and sizes from the diagram. Changes apply now; save to keep them."
-            )}
+            {disabledHint ||
+              (base
+                ? tRich("capacityPanel.forSimulation", { title: base.title, b: (title) => <b>{title}</b> })
+                : t("capacityPanel.forFreePlay"))}
           </p>
 
           {rates.size === 0 ? (
@@ -255,7 +272,7 @@ export const CapacityPanel = memo(function CapacityPanel({
           <fieldset className="cap-edit-fields" disabled={!!disabledHint} title={disabledHint}>
             <section className="cap-section" aria-labelledby="cap-whatif">
               <div className="cap-compare-head">
-                <h4 id="cap-whatif">What if</h4>
+                <h4 id="cap-whatif">{t("capacityPanel.whatIf")}</h4>
                 <button
                   type="button"
                   className="cap-preset"
@@ -266,8 +283,8 @@ export const CapacityPanel = memo(function CapacityPanel({
                     (before
                       ? undefined
                       : candidate
-                        ? `Compare ${candidate.label || candidate.id} as you change inputs`
-                        : "No settled estimate to compare yet")
+                        ? t("capacityPanel.compareHint", { name: candidate.label || candidate.id })
+                        : t("capacityPanel.noEstimate"))
                   }
                   onClick={() => {
                     if (before) pin(null);
@@ -277,49 +294,50 @@ export const CapacityPanel = memo(function CapacityPanel({
                     }
                   }}
                 >
-                  {before ? "Clear comparison" : "Pin busiest"}
+                  {before ? t("capacityPanel.clearComparison") : t("capacityPanel.pinBusiest")}
                 </button>
               </div>
               <Multiplier
                 id="capacity-traffic-mult"
-                label="Traffic"
-                hint="Every entry rate at once"
+                label={t("capacityPanel.traffic")}
+                hint={t("capacityPanel.trafficHint")}
                 stops={TRAFFIC_STOPS}
                 value={traffic}
                 onChange={(v) => set({ ...inputs, traffic: v })}
               />
               <Multiplier
                 id="capacity-capacity-mult"
-                label="Capacity"
-                hint="Every service's replicas at once"
+                label={t("capacityPanel.capacity")}
+                hint={t("capacityPanel.capacityHint")}
                 stops={CAPACITY_STOPS}
                 value={capacity}
                 onChange={(v) => set({ ...inputs, capacity: v })}
               />
-              <div className="cap-presets" role="group" aria-label="Presets">
-                {PRESETS.filter((p) => p.id !== "double-partitions" || partitioned.length > 0).map((p) => {
-                  const on = isPresetActive(p.id, inputs, diagram, base);
+              <div className="cap-presets" role="group" aria-label={t("capacityPanel.presets")}>
+                {PRESETS.filter((id) => id !== "double-partitions" || partitioned.length > 0).map((id) => {
+                  const words = PRESET_WORDS[id];
+                  const on = isPresetActive(id, inputs, diagram, base);
                   return (
                     <button
-                      key={p.id}
+                      key={id}
                       className={`cap-preset${on ? " is-on" : ""}`}
                       aria-pressed={on}
                       title={
                         revisionAtLeast(diagram.planning?.revision, "p2")
-                          ? p.id === "double-partitions"
+                          ? id === "double-partitions"
                             ? `2 × ${assignmentLabels}`
-                            : p.id === "normal"
+                            : id === "normal"
                               ? undefined
-                              : p.hint
-                          : p.hint
+                              : words.hint()
+                          : words.hint()
                       }
-                      onClick={() => set(applyPreset(p.id, inputs, diagram, base))}
-                      data-testid={`capacity-preset-${p.id}`}
+                      onClick={() => set(applyPreset(id, inputs, diagram, base))}
+                      data-testid={`capacity-preset-${id}`}
                     >
-                      {p.id === "double-partitions" && revisionAtLeast(diagram.planning?.revision, "p2")
+                      {id === "double-partitions" && revisionAtLeast(diagram.planning?.revision, "p2")
                         ? `2 × ${assignmentLabels}`
-                        : p.label}
-                      {p.id === "black-friday" && <small>5×</small>}
+                        : words.label()}
+                      {id === "black-friday" && <small>5×</small>}
                     </button>
                   );
                 })}
@@ -329,7 +347,11 @@ export const CapacityPanel = memo(function CapacityPanel({
           <TrafficCheck workload={workload} />
           <fieldset className="cap-edit-fields" disabled={!!disabledHint} title={disabledHint}>
             {rows.entries.length > 0 && (
-              <Group title="Entry points" hint="How many messages enter here per second" count={rows.entries.length}>
+              <Group
+                title={t("capacityPanel.entryPoints")}
+                hint={t("capacityPanel.entryPointsHint")}
+                count={rows.entries.length}
+              >
                 {rows.entries.map((id) => (
                   <EntryRow
                     key={`${id}:${resetVersion}`}
@@ -344,7 +366,7 @@ export const CapacityPanel = memo(function CapacityPanel({
             )}
 
             {rows.services.length > 0 && (
-              <Group title="Services" hint="Replicas are pods; latency is the time to handle one message">
+              <Group title={t("capacityPanel.services")} hint={t("capacityPanel.servicesHint")}>
                 {rows.services.map((id) => (
                   <ServiceRow
                     key={`${id}:${resetVersion}`}
@@ -359,7 +381,7 @@ export const CapacityPanel = memo(function CapacityPanel({
             )}
 
             {rows.brokers.length > 0 && (
-              <Group title="Topics & queues" hint={t("broker.groupHint")}>
+              <Group title={t("capacityPanel.brokers")} hint={t("broker.groupHint")}>
                 {rows.brokers.map((id) => (
                   <BrokerRow
                     key={`${id}:${resetVersion}`}
@@ -381,7 +403,7 @@ export const CapacityPanel = memo(function CapacityPanel({
               data-testid="capacity-show-all"
             >
               <LiveIcon name="chevron" size={12} className={showAll ? "lv-rot180" : undefined} />
-              {showAll ? "Show the busiest only" : `Show all (${rows.hidden} more)`}
+              {showAll ? t("capacityPanel.showBusiest") : t("capacityPanel.showAll", { count: rows.hidden })}
             </button>
           )}
 
@@ -396,9 +418,7 @@ export const CapacityPanel = memo(function CapacityPanel({
             />
           </fieldset>
 
-          <p className="cap-footnote">
-            Planning estimate at peak rates. Gateways and databases aren&apos;t capacity-limited in this simulation.
-          </p>
+          <p className="cap-footnote">{t("capacityPanel.footnote")}</p>
         </div>
 
         {inputError && (
@@ -421,9 +441,9 @@ export const CapacityPanel = memo(function CapacityPanel({
             }}
             disabled={!!disabledHint || !dirty}
             data-testid="capacity-reset"
-            title={disabledHint ?? "Back to the saved values"}
+            title={disabledHint ?? t("capacityPanel.resetHint")}
           >
-            Reset
+            {t("capacityPanel.reset")}
           </button>
           <span className="lv-grow" />
           {onSave && (
@@ -434,7 +454,8 @@ export const CapacityPanel = memo(function CapacityPanel({
               title={disabledHint}
               data-testid="capacity-save"
             >
-              <LiveIcon name="save" size={13} /> {base ? "Save to simulation" : "Save to diagram"}
+              <LiveIcon name="save" size={13} />{" "}
+              {base ? t("capacityPanel.saveSimulation") : t("capacityPanel.saveDiagram")}
             </button>
           )}
         </footer>
@@ -459,12 +480,8 @@ function NoEntryPoints({
   const targets = useMemo(() => entryCandidates(diagram), [diagram]);
   return (
     <div className="cap-start" data-testid="capacity-no-entries">
-      <strong>Where does traffic enter?</strong>
-      <span>
-        {onAdd && targets.length
-          ? "Nothing sends messages into this diagram yet. Add an entry point, then set its rate in msg/s."
-          : "Nothing sends messages into this diagram yet. Add a client, partner or scheduler in front of where messages enter."}
-      </span>
+      <strong>{t("capacityPanel.whereEnters")}</strong>
+      <span>{onAdd && targets.length ? t("capacityPanel.addEntry") : t("capacityPanel.addSender")}</span>
       {onAdd &&
         targets.map((n) => (
           <button
@@ -475,7 +492,7 @@ function NoEntryPoints({
             disabled={!!disabledHint}
             title={disabledHint}
           >
-            <LiveIcon name="plus" size={12} /> Traffic into {n.label || n.id}
+            <LiveIcon name="plus" size={12} /> {t("capacityPanel.trafficInto", { name: n.label || n.id })}
           </button>
         ))}
     </div>
@@ -592,7 +609,7 @@ function RateInput({
       />
       {invalid && (
         <span id={`${testId}-error`} className="cap-error" role="alert" data-testid={`${testId}-error`}>
-          Use 0–{LIMITS.maxRatePerSec.toLocaleString("en-US")} msg/s.
+          {t("capacityPanel.rateRange", { max: LIMITS.maxRatePerSec })}
         </span>
       )}
     </span>
@@ -645,8 +662,8 @@ function EntryRow({
             onValidity(true);
             onRate(Math.min(LIMITS.maxRatePerSec, rateFromSlider(Number(e.target.value), max)));
           }}
-          aria-label={`${node.label} rate`}
-          aria-valuetext={`${formatRate(rate)} (messages per second)`}
+          aria-label={t("capacityPanel.rateOf", { name: node.label })}
+          aria-valuetext={t("capacityPanel.rateValue", { rate: formatRate(rate) })}
           data-testid={`capacity-rate-slider-${node.id}`}
           name={`capacity-rate-slider-${node.id}`}
           style={{ "--fill": `${(pos / RATE_STEPS) * 100}%` } as CSSProperties}
@@ -656,9 +673,9 @@ function EntryRow({
           onCommit={onRate}
           onValidity={onValidity}
           testId={`capacity-rate-${node.id}`}
-          label={`${node.label}: messages per second`}
+          label={t("capacityPanel.rateLabel", { name: node.label })}
         />
-        <span className="cap-unit">msg/s</span>
+        <span className="cap-unit">{t("capacityPanel.rateUnit")}</span>
       </div>
     </div>
   );
@@ -666,11 +683,13 @@ function EntryRow({
 
 function Pill({ heat }: { heat?: NodeHeat }) {
   if (!heat || heat.level === "idle")
-    return <span className="cap-pill is-idle">{heat?.offered ? "no limit" : "idle"}</span>;
+    return (
+      <span className="cap-pill is-idle">{heat?.offered ? t("capacityPanel.noLimit") : t("capacityPanel.idle")}</span>
+    );
   if (heat.noReader && !heat.status)
     return (
       <span className={`cap-pill is-${heat.level}`} title={heat.text} data-testid={`capacity-pill-${heat.id}`}>
-        no reader
+        {t("capacityPanel.noReader")}
       </span>
     );
   return (
@@ -738,7 +757,13 @@ function NumericInput({
       />
       {invalid && (
         <span id={`${testId}-error`} role="alert" className="cap-error" data-testid={`${testId}-error`}>
-          Use {integer ? "a whole number " : ""}from {min} to {max ?? "a finite value"}.
+          {max === undefined
+            ? integer
+              ? t("capacityPanel.useWholeAny", { min })
+              : t("capacityPanel.useNumberAny", { min })
+            : integer
+              ? t("capacityPanel.useWhole", { min, max })
+              : t("capacityPanel.useNumber", { min, max })}
         </span>
       )}
     </span>
@@ -764,7 +789,7 @@ function Stepper({
         type="button"
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={value <= min}
-        aria-label={`Fewer ${label.toLowerCase()}`}
+        aria-label={t("capacityPanel.fewer", { what: plainLower(label) })}
         data-testid={`${testId}-dec`}
       >
         <LiveIcon name="minus" size={12} />
@@ -783,7 +808,7 @@ function Stepper({
         type="button"
         onClick={() => onChange(value + 1)}
         disabled={value >= SIM_LIMITS.count}
-        aria-label={`More ${label.toLowerCase()}`}
+        aria-label={t("capacityPanel.more", { what: plainLower(label) })}
         data-testid={`${testId}-inc`}
       >
         <LiveIcon name="plus" size={12} />
@@ -798,7 +823,7 @@ function NumberBox({
   onChange,
   testId,
   label,
-  name,
+  fieldName,
   min = 0,
   max,
   step = 1,
@@ -808,7 +833,8 @@ function NumberBox({
   onChange: (v: number) => void;
   testId: string;
   label: string;
-  name: string;
+  /** The field's name for screen readers, with its node's. */
+  fieldName: string;
   min?: number;
   max?: number;
   step?: number;
@@ -824,7 +850,7 @@ function NumberBox({
           step={step}
           onChange={onChange}
           testId={testId}
-          label={`${name} ${label}`}
+          label={fieldName}
         />
         <i>{unit}</i>
       </span>
@@ -857,6 +883,7 @@ function ServiceRow({
       </div>
     );
   }
+  const name = node.label || node.id;
   const effective = Math.max(1, Math.round(props.replicas * capacity));
   return (
     <div
@@ -875,17 +902,17 @@ function ServiceRow({
       </div>
       <div className="cap-fields">
         <div className="cap-field">
-          <span>Replicas</span>
+          <span>{t("hover.replicas")}</span>
           <Stepper
             value={props.replicas}
             onChange={(v) => onProp("replicas", v)}
             testId={`capacity-replicas-${node.id}`}
-            label={`${node.label || node.id} Replicas`}
+            label={t("capacityPanel.replicasOf", { name })}
           />
         </div>
         <NumberBox
-          label="Latency"
-          name={node.label || node.id}
+          label={t("hover.latency")}
+          fieldName={t("capacityPanel.latencyOf", { name })}
           unit="ms"
           value={props.latencyMs}
           step={10}
@@ -894,8 +921,8 @@ function ServiceRow({
           testId={`capacity-latency-${node.id}`}
         />
         <NumberBox
-          label="Failures"
-          name={node.label || node.id}
+          label={t("capacityPanel.failures")}
+          fieldName={t("capacityPanel.failuresOf", { name })}
           unit="%"
           value={props.failureRate * 100}
           max={100}
@@ -905,7 +932,8 @@ function ServiceRow({
       </div>
       {(capacity !== 1 || (heat && heat.idleReplicas > 0)) && (
         <p className="cap-row-foot" data-testid={`capacity-replica-note-${node.id}`}>
-          {capacity !== 1 && `${effective} replicas with Capacity × ${formatMultiplier(capacity).slice(0, -1)}. `}
+          {capacity !== 1 &&
+            `${t("capacityPanel.replicasWith", { count: effective, capacity: formatMultiplier(capacity).slice(0, -1) })} `}
           {heat && heat.idleReplicas > 0 && (
             <span className="cap-warn-text">
               {t("broker.assigned", { active: heat.activeReplicas, configured: heat.replicas })} ·{" "}
@@ -916,14 +944,14 @@ function ServiceRow({
       )}
       <details className="cap-advanced" data-testid={`capacity-advanced-${node.id}`}>
         <summary data-testid={`capacity-advanced-${node.id}-toggle`}>
-          <LiveIcon name="chevron" size={11} className="lv-disclosure-chevron" /> Advanced
-          <small>parallel work, jitter, retries</small>
+          <LiveIcon name="chevron" size={11} className="lv-disclosure-chevron" /> {t("ai.advanced")}
+          <small>{t("capacityPanel.advancedHint")}</small>
         </summary>
         <div className="cap-fields">
           <NumberBox
-            label="Parallel"
-            name={node.label || node.id}
-            unit="each"
+            label={t("capacityPanel.parallel")}
+            fieldName={t("capacityPanel.parallelOf", { name })}
+            unit={t("capacityPanel.each")}
             min={1}
             max={SIM_LIMITS.count}
             value={props.concurrency}
@@ -931,8 +959,8 @@ function ServiceRow({
             testId={`capacity-concurrency-${node.id}`}
           />
           <NumberBox
-            label="Jitter"
-            name={node.label || node.id}
+            label={t("capacityPanel.jitter")}
+            fieldName={t("capacityPanel.jitterOf", { name })}
             unit="±%"
             max={100}
             step={5}
@@ -941,16 +969,16 @@ function ServiceRow({
             testId={`capacity-jitter-${node.id}`}
           />
           <label className="cap-field">
-            <span>On failure</span>
+            <span>{t("capacityPanel.onFailure")}</span>
             <select
-              aria-label={`${node.label || node.id} On failure`}
+              aria-label={t("capacityPanel.onFailureOf", { name })}
               value={props.retry}
               onChange={(e) => onProp("retry", e.target.value)}
               data-testid={`capacity-retry-${node.id}`}
               name={`capacity-retry-${node.id}`}
             >
-              <option value="requeue">Requeue</option>
-              <option value="inplace">Retry in place</option>
+              <option value="requeue">{t("capacityPanel.requeue")}</option>
+              <option value="inplace">{t("capacityPanel.retryInPlace")}</option>
             </select>
           </label>
         </div>
@@ -992,7 +1020,7 @@ function BrokerRow({
         <Pill heat={heat} />
       </div>
       {role === "queue" ? (
-        <p className="cap-row-foot">Competing consumers: every replica can work.</p>
+        <p className="cap-row-foot">{t("capacityPanel.competing")}</p>
       ) : !broker?.partitioned ? (
         <p className="cap-row-foot" data-testid={`capacity-fanout-${node.id}`}>
           {assignmentLabel(broker)} · {t("broker.fanout")}
@@ -1046,26 +1074,31 @@ function ScaleIndicator({
     <div className="cap-scale" data-testid="scale-indicator" data-scale={scale}>
       <span className="cap-scale-dot" aria-hidden />
       <span>
-        1 dot ≈ <b className="mono">{formatScale(scale)}</b> {scale === 1 ? "message" : "messages"}
+        {tRich("capacityPanel.dot", {
+          count: scale,
+          messages: formatScale(scale),
+          b: (messages) => <b className="mono">{messages}</b>,
+        })}
         <small>
-          {revisionAtLeast(diagram.planning?.revision, "p3-w1")
-            ? t("threads.sampling")
-            : "Dots are sampled; counters count every message."}
+          {revisionAtLeast(diagram.planning?.revision, "p3-w1") ? t("threads.sampling") : t("capacityPanel.dotSampled")}
         </small>
       </span>
-      <label className="lv-select cap-scale-select" title="How many real messages each dot stands for">
-        <span className="sr-only">Messages per dot</span>
+      <label className="lv-select cap-scale-select" title={t("capacityPanel.dotHint")}>
+        <span className="sr-only">{t("capacityPanel.perDot")}</span>
         <select
           value={String(scale)}
           onChange={(e) => onScale(e.target.value === "auto" ? auto : Number(e.target.value))}
           data-testid="scale-override"
           name="scale-override"
         >
-          <option value="auto">Auto ({formatScale(auto)})</option>
+          <option value="auto">{t("capacityPanel.dotAuto", { scale: formatScale(auto) })}</option>
           {options.map((v) => (
             <option key={v} value={String(v)}>
-              {formatScale(v)}
-              {v === auto ? " (auto)" : base?.scale === v && inputs.scale === undefined ? " (saved)" : ""}
+              {v === auto
+                ? t("capacityPanel.dotIsAuto", { scale: formatScale(v) })
+                : base?.scale === v && inputs.scale === undefined
+                  ? t("capacityPanel.dotSaved", { scale: formatScale(v) })
+                  : formatScale(v)}
             </option>
           ))}
         </select>

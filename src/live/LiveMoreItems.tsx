@@ -3,21 +3,20 @@ import { usePhone } from "../lib/usePhone";
 import { InFlight } from "./InFlight";
 import { SPEEDS } from "./controller";
 import { formatSpeed } from "./format";
-const SPEED_HINT = "Playback speed. Slower speeds draw fewer dots so each one is easy to follow; counts stay exact.";
 import { useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import { useInteraction, type MenuCloseReason } from "../canvas/interaction";
-import { t } from "../i18n";
+import { msg, t, useLocale } from "../i18n";
 import type { LiveState } from "./controller";
 import { useLive, type TraceChoice } from "./context";
 import { LiveIcon } from "./icons";
 import { liveMutationGuard } from "./liveActions";
 
-const TRACE_CHOICES: readonly (readonly [TraceChoice, string])[] = [
-  ["slowmo", "Next message, in slow motion"],
-  ["next", "Next message"],
-  ["slowest", "Slowest so far"],
-  ["deadletter", "One that dead-lettered"],
-];
+const TRACE_CHOICES = [
+  ["slowmo", msg("liveView.traceSlowmo")],
+  ["next", msg("liveView.traceNext")],
+  ["slowest", msg("liveView.traceSlowest")],
+  ["deadletter", msg("liveView.traceDeadLettered")],
+] as const satisfies readonly (readonly [TraceChoice, () => string])[];
 
 export function LiveMoreItems({
   state,
@@ -30,6 +29,7 @@ export function LiveMoreItems({
   traceOpen: boolean;
   setTraceOpen: Dispatch<SetStateAction<boolean>>;
 }) {
+  useLocale();
   const phone = usePhone();
   const interaction = useInteraction();
   const ui = useLive();
@@ -85,7 +85,7 @@ export function LiveMoreItems({
             <span>{t("broker.inputs")}</span>
           </button>
           <InFlight state={state} />
-          <label className="lv-select" title={SPEED_HINT}>
+          <label className="lv-select" title={t("liveView.speedHint")}>
             <span>{t("workbench.speed")}</span>
             <select
               data-testid="live-speed"
@@ -125,13 +125,13 @@ export function LiveMoreItems({
         data-testid="live-traffic"
       >
         <LiveIcon name="traffic" size={14} />
-        <span>Continuous traffic</span>
+        <span>{t("liveView.continuousTraffic")}</span>
         <i className={`lv-switch${state.traffic ? " is-on" : ""}`} aria-hidden />
       </button>
       {slowOn ? (
         <button role="menuitem" onClick={pick(() => ui.slowmo.step(1), true)} data-testid="live-step">
           <LiveIcon name="step" size={14} />
-          <span>Next hop</span>
+          <span>{t("liveView.nextHop")}</span>
           <kbd>→</kbd>
         </button>
       ) : (
@@ -142,7 +142,7 @@ export function LiveMoreItems({
           data-testid="live-step"
         >
           <LiveIcon name="step" size={14} />
-          <span>Step ¼ second</span>
+          <span>{t("liveView.stepQuarter")}</span>
         </button>
       )}
       <button
@@ -152,7 +152,7 @@ export function LiveMoreItems({
         data-testid="live-events-toggle"
       >
         <LiveIcon name="events" size={14} />
-        <span>Event log</span>
+        <span>{t("liveView.eventLog")}</span>
       </button>
       {/* The same three ways in as the right-click's "Trace a message ▸", unfolded in place. */}
       <button
@@ -162,13 +162,13 @@ export function LiveMoreItems({
         data-testid="live-trace-message"
       >
         <LiveIcon name="trace" size={14} />
-        <span>Trace a message</span>
+        <span>{t("liveView.traceMessage")}</span>
         <i className={`lv-more-fold${traceOpen ? " is-open" : ""}`} aria-hidden>
           <LiveIcon name="chevron" size={12} />
         </i>
       </button>
       {traceOpen && (
-        <div className="lv-more-sub" role="group" aria-label="Trace a message">
+        <div className="lv-more-sub" role="group" aria-label={t("liveView.traceMessage")}>
           {TRACE_CHOICES.map(([which, label]) => (
             <button
               key={which}
@@ -176,14 +176,14 @@ export function LiveMoreItems({
               onClick={pick(() => ui.startTrace(which))}
               data-testid={`live-trace-${which}`}
             >
-              <span>{label}</span>
+              <span>{label()}</span>
             </button>
           ))}
         </div>
       )}
       <button role="menuitem" onClick={pick(() => ui.openRecord())} data-testid="live-record">
         <LiveIcon name="record" size={14} />
-        <span>Record video…</span>
+        <span>{t("liveView.recordVideo")}</span>
       </button>
       {ui.canEdit && !ui.presenting && (
         <button
@@ -194,7 +194,7 @@ export function LiveMoreItems({
           data-testid="live-edit-sims"
         >
           <LiveIcon name="edit" size={14} />
-          <span>{state.simulation ? "Edit this simulation" : "Simulations…"}</span>
+          <span>{state.simulation ? t("liveView.editSimulation") : t("liveView.simulations")}</span>
         </button>
       )}
       <div className="lv-more-hint">{mutations.hint() ?? t("liveMenu.faultHint")}</div>

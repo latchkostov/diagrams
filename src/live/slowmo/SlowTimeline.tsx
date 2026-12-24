@@ -1,8 +1,10 @@
 import type { CSSProperties } from "react";
+import { t, useLocale } from "../../i18n";
 import type { SlowMotion } from "./session";
 
 /** Replay readouts load on use; play controls, screen-reader captions and Esc stay outside this chunk. */
 export function SlowTimeline({ slow, state: s }: { slow: SlowMotion; state: ReturnType<SlowMotion["getState"]> }) {
+  useLocale();
   const script = s.script;
   if (!script) return null;
   const total = Math.max(1, script.duration);
@@ -15,9 +17,9 @@ export function SlowTimeline({ slow, state: s }: { slow: SlowMotion; state: Retu
         data-testid="live-clock"
         data-mode="slowmo"
         data-ms={Math.round(s.real)}
-        title="Journey time, in real (simulated) seconds"
+        title={t("liveView.journeyTime")}
       >
-        {seconds(s.real)} / {seconds(script.realTotal)} real
+        {t("liveView.journeyClock", { now: seconds(s.real), total: seconds(script.realTotal) })}
       </span>
       <div
         className="lv-timeline lv-slowmo-timeline"
@@ -37,8 +39,8 @@ export function SlowTimeline({ slow, state: s }: { slow: SlowMotion; state: Retu
           max={1000}
           step={1}
           value={Math.round((s.t / total) * 1000)}
-          aria-label="Slow motion time"
-          aria-valuetext={`${seconds(s.real)} of ${seconds(script.realTotal)} real`}
+          aria-label={t("liveView.slowTime")}
+          aria-valuetext={t("liveView.slowTimeValue", { now: seconds(s.real), total: seconds(script.realTotal) })}
           data-testid="slowmo-timeline-input"
           name="slowmo-timeline"
           onChange={(e) => slow.seek((Number(e.target.value) / 1000) * total)}

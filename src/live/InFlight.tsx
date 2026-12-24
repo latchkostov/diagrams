@@ -8,7 +8,9 @@ export function InFlight({ state }: { state: LiveState }) {
       className="lv-stat"
       data-testid="live-in-system"
       data-count={state.snapshot.inSystem}
-      title={`Messages travelling, queued or being processed${state.scale > 1 ? ` (real messages; 1 dot ≈ ${formatScale(state.scale)})` : ""}`}
+      title={
+        state.scale > 1 ? t("liveView.inSystemScale", { scale: formatScale(state.scale) }) : t("liveView.inSystem")
+      }
     >
       {t("hover.inFlight")} <strong>{formatCount(state.snapshot.inSystem)}</strong>
     </span>

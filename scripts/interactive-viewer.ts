@@ -468,9 +468,8 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     path: "/src/live/liveActions.ts",
     stub: () =>
       [
-        'export const EXIT_SLOW_MOTION_HINT = "Exit slow motion (Esc) first";',
         "export function liveMutationGuard(active) {",
-        "  return { enabled: () => !active(), hint: () => (active() ? EXIT_SLOW_MOTION_HINT : undefined) };",
+        '  return { enabled: () => !active(), hint: () => (active() ? "Exit slow motion (Esc) first" : undefined) };',
         "}",
         "export const liveActions = () => [];",
       ].join("\n"),

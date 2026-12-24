@@ -13,6 +13,8 @@ export type SlowEvent =
   | { type: "start"; source: SlowSource }
   | { type: "captureProgress"; epoch: number; loading: boolean }
   | { type: "captureDone"; epoch: number; script: SlowScript; trace: MessageTrace }
+  /** The same journey with its captions in another language. */
+  | { type: "reworded"; script: SlowScript }
   | { type: "captureEmpty"; epoch: number; node?: string }
   | { type: "captureRefused"; epoch: number }
   | { type: "chunkFailure"; epoch: number; source: SlowSource }
@@ -87,6 +89,7 @@ const replayRows = (phase: "playing" | "paused" | "finished") => ({
   },
   seek: seek(phase === "playing" ? "playing" : "paused"),
   step: seek("paused"),
+  reworded: { target: phase, reduce: (s: SlowMachineState, e: { script: SlowScript }) => ({ ...s, script: e.script }) },
   speed: {
     target: phase,
     guard: (_s: SlowMachineState, e: { speed: number }) => Number.isFinite(e.speed) && e.speed > 0,

@@ -1,4 +1,6 @@
 import { t, useLocale } from "../i18n";
+import { tRich } from "../i18n/rich";
+import { monoCount } from "./heldCount";
 import { assignmentLabel } from "../stencils/brokerVocabulary";
 import type { BrokerSpec } from "../model/brokers";
 import { memo, type CSSProperties } from "react";
@@ -9,13 +11,6 @@ import type { CapacityView, NodeHeat } from "./capacityModel";
 // The capacity heat map: a coloured ring around each node, a compact label in the badge slot under
 // it ("82% · 4.1k/s of 5k/s"), "3/6 idle" for consumers starved of partitions, and the bottleneck
 // callout. Live mode draws these inside NodeBadges; edit mode uses <CapacityLayer>.
-
-const LEVEL_WORD: Record<Exclude<NodeHeat["level"], "idle">, string> = {
-  ok: "healthy",
-  warn: "busy",
-  hot: "near capacity",
-  over: "over capacity",
-};
 
 export function CapacityRing({ heat }: { heat: NodeHeat }) {
   if (heat.level === "idle") return null;
@@ -34,7 +29,7 @@ export function CapacityChip({ heat }: { heat: NodeHeat }) {
       {...(import.meta.env.VITE_E2E === "1"
         ? { "data-utilization": Number.isFinite(heat.utilization) ? heat.utilization.toFixed(3) : "inf" }
         : {})}
-      aria-label={`${heat.label}: ${LEVEL_WORD[heat.level]}, ${heat.text}`}
+      aria-label={t("liveView.heatLevel", { level: heat.level, name: heat.label, text: heat.text })}
     >
       <i aria-hidden />
       <span className="mono">{heat.text}</span>
@@ -58,10 +53,7 @@ export const IdleChip = memo(function IdleChip({
   if (!(idle > 0)) return null;
   return (
     <span className="cap-idle" data-testid={`capacity-idle-${id}`} data-idle={idle}>
-      <b className="mono">
-        {idle}/{replicas}
-      </b>{" "}
-      idle
+      {tRich("liveView.idleCount", { idle, replicas, b: monoCount })}
       <span className="cap-idle-tip" role="tooltip">
         {assignmentLabel(assignment)} · {t("broker.assigned", { active: replicas - idle, configured: replicas })}
       </span>

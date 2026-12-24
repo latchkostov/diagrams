@@ -12,8 +12,6 @@ import { formatRate } from "./format";
 import {
   rank,
   baseProps,
-  brokerList,
-  waitDetail,
   formatUtilization,
   heatLevel,
   hasEstimate,
@@ -24,25 +22,28 @@ import {
   type NodeHeat,
   type RunStatus,
 } from "./capacityModel";
+import { brokerList, changeWords, waitDetail } from "./capacityWords";
 const BROKERS: ReadonlySet<SimRole> = new Set(["topic", "stream", "queue"]);
 const keeps = (role: SimRole) => role === "topic" || role === "stream";
 const roleOf = (n: DiagramNode): SimRole => stencilRole(n.stencil);
 
 function nodeText(n: NodeCapacity, status?: NodeHeat["status"], noReader = false, waitsIn?: string[]): string {
   if (!(n.offered > 0)) return "";
+  const rate = formatRate(n.offered);
   if (status === "down")
     return waitsIn
-      ? `Down · ${formatRate(n.offered)} waiting in ${brokerList(waitsIn)}`
-      : `Down · ${formatRate(n.offered)} failing`;
-  if (status === "paused") return `Paused · ${formatRate(n.offered)} waiting`;
-  if (noReader)
-    return keeps(n.role)
-      ? `Nobody reads this yet · ${formatRate(n.offered)} kept`
-      : `No consumer · ${formatRate(n.offered)} waiting`;
-  if (n.capacity === Infinity) return n.managed ? t("admission.unknown") : `${formatRate(n.offered)} · no limit`;
-  if (n.managed && !Number.isFinite(n.utilization)) return t("admission.zeroCapacity", { rate: formatRate(n.offered) });
-  if (!Number.isFinite(n.utilization)) return `No capacity · ${formatRate(n.offered)} waiting`;
-  return `${formatUtilization(n.utilization)} · ${formatRate(n.offered)} of ${formatRate(n.capacity)}`;
+      ? t("capacityView.downWaiting", { rate, brokers: brokerList(waitsIn) })
+      : t("capacityView.downFailing", { rate });
+  if (status === "paused") return t("capacityView.pausedWaiting", { rate });
+  if (noReader) return keeps(n.role) ? t("capacityView.unreadKept", { rate }) : t("capacityView.noConsumer", { rate });
+  if (n.capacity === Infinity) return n.managed ? t("admission.unknown") : t("capacityView.noLimit", { rate });
+  if (n.managed && !Number.isFinite(n.utilization)) return t("admission.zeroCapacity", { rate });
+  if (!Number.isFinite(n.utilization)) return t("capacityView.noCapacity", { rate });
+  return t("capacityView.usage", {
+    percent: formatUtilization(n.utilization),
+    rate,
+    capacity: formatRate(n.capacity),
+  });
 }
 
 // Planning (gateways and stores unlimited) and the fix's sizing are shared with the capacity check.
@@ -84,11 +85,15 @@ export function computeFix(
           kind: assignmentLabel(baseProps(d, byId.get(c.nodeId)!, sim).broker),
           count: c.to,
         })
-      : `${c.label} ${c.from} → ${c.to} ${c.key}`;
+      : changeWords(c);
   const label =
     changes.length <= 2
       ? changes.map(phrase).join(", ")
-      : `${phrase(changes[0])}, ${phrase(changes[1])} and ${changes.length - 2} more`;
+      : t("capacityView.fixMore", {
+          first: phrase(changes[0]),
+          second: phrase(changes[1]),
+          count: changes.length - 2,
+        });
   return { changes, label };
 }
 
@@ -102,8 +107,11 @@ const states = (out: readonly NodeHeat[]) => new Set(out.map((n) => n.status));
 
 /** "Payments is down", "Payments and 1 more are down", "… are down or paused". */
 function outageHeadline(out: NodeHeat[]): string {
-  const word = states(out).size > 1 ? "down or paused" : out[0].status!;
-  return out.length > 1 ? `${out[0].label} and ${out.length - 1} more are ${word}` : `${out[0].label} is ${word}`;
+  const state = states(out).size > 1 ? "mixed" : out[0].status!;
+  const name = out[0].label;
+  return out.length > 1
+    ? t("capacityView.outages", { state, name, count: out.length - 1 })
+    : t("capacityView.outage", { state, name });
 }
 
 /**
@@ -165,50 +173,66 @@ export function capacityView(
     const first = out[0];
     // A consumer behind a broker doesn't lose its messages while it's down: they wait in the broker.
     const waiting = out.every((n) => n.waitsIn);
+    const many = out.length > 1;
     detail =
       first.status === "down"
         ? waiting
-          ? out.length > 1
-            ? `Messages wait in ${brokerList([...new Set(out.flatMap((n) => n.waitsIn!))])} until they're back.`
+          ? many
+            ? t("capacityView.waitAllBack", { brokers: brokerList([...new Set(out.flatMap((n) => n.waitsIn!))]) })
             : waitDetail(first.waitsIn!)
-          : `Messages sent to ${out.length > 1 ? "them" : "it"} fail until ${out.length > 1 ? "they're" : "it's"} back.`
-        : `Messages wait in ${out.length > 1 ? "their queues" : "its queue"} until ${out.length > 1 ? "they resume" : "it resumes"}.`;
-    if (states(out).size > 1) detail = `Messages to them ${waiting ? "wait" : "fail or wait"} until they're back.`;
-    if (busiest && (busiest.level === "over" || busiest.level === "hot"))
-      detail += ` ${busiest.label} is ${busiest.level === "over" ? "over" : "near"} capacity too: ${busiest.text}.`;
+          : many
+            ? t("capacityView.failAllBack")
+            : t("capacityView.failBack")
+        : many
+          ? t("capacityView.pausedQueues")
+          : t("capacityView.pausedQueue");
+    if (states(out).size > 1) detail = waiting ? t("capacityView.mixedWait") : t("capacityView.mixedFail");
+    if (busiest && (busiest.level === "over" || busiest.level === "hot")) {
+      const values = { name: busiest.label, text: busiest.text };
+      detail += ` ${busiest.level === "over" ? t("capacityView.alsoOver", values) : t("capacityView.alsoNear", values)}`;
+    }
   } else if (!top) {
     const unknown = Object.values(nodes).some((n) => n.managed && n.offered > 0 && n.capacity === Infinity);
-    headline = unknown ? t("admission.unknownShort") : "No traffic to analyze";
-    detail = unknown ? t("admission.unknown") : "Set a rate on an entry point to see where it backs up.";
+    headline = unknown ? t("admission.unknownShort") : t("capacityView.noTraffic");
+    detail = unknown ? t("admission.unknown") : t("capacityView.noTrafficDetail");
   } else if (top.noReader) {
     // Not "can't keep up": nothing reads it. Partitions only cap the consumers in a group, so they can't help.
-    headline = `Nobody reads ${top.label}`;
+    headline = t("capacityView.nobodyReads", { name: top.label });
     detail = keeps(top.role)
       ? revisionAtLeast(d.planning?.revision, "p2")
         ? t("broker.noReader")
-        : "It keeps what's published, but nothing consumes it. Partitions can't change that: add a consumer."
-      : "Messages wait in it until a consumer takes them.";
+        : t("capacityView.keepsUnread")
+      : t("capacityView.waitsUnread");
     addConsumer = top.id;
   } else if (!Number.isFinite(top.utilization)) {
-    headline = top.managed ? t("admission.zeroHeadline", { label: top.label }) : `${top.label} can't keep up at all`;
-    detail = top.managed ? t("admission.zeroDetail") : "Its consumers can't take any of its messages.";
+    headline = top.managed
+      ? t("admission.zeroHeadline", { label: top.label })
+      : t("capacityView.stuck", { name: top.label });
+    detail = top.managed ? t("admission.zeroDetail") : t("capacityView.stuckDetail");
   } else if (top.idleReplicas > 0 && top.level !== "ok") {
-    headline = `${top.label}: ${top.idleReplicas} of ${top.replicas} replicas idle`;
+    headline = t("capacityView.idle", { name: top.label, idle: top.idleReplicas, total: top.replicas });
     detail = top.assignment
       ? `${t("broker.assigned", { active: top.activeReplicas, configured: top.replicas })} · ${assignmentLabel(top.assignment)}. ${top.text}`
-      : `A consumer group can't use more consumers than partitions. ${top.text}`;
+      : t("capacityView.idleDetail", { text: top.text });
   } else if (top.level === "over" || top.level === "hot") {
-    const more = over.length > 1 ? ` and ${over.length - 1} more` : "";
-    headline = `${top.label}${more} ${over.length > 1 ? "are" : "is"} ${top.level === "over" ? "over" : "near"} capacity`;
+    const values = { name: top.label, count: over.length - 1 };
+    headline =
+      over.length > 1
+        ? top.level === "over"
+          ? t("capacityView.overMore", values)
+          : t("capacityView.nearMore", values)
+        : top.level === "over"
+          ? t("capacityView.over", { name: top.label })
+          : t("capacityView.near", { name: top.label });
     detail = top.managed ? `${top.text}. ${t("admission.reduce")}` : top.text;
   } else if (top.level === "warn") {
-    headline = `${top.label} is busy`;
-    detail = `${top.text}. Still some headroom.`;
+    headline = t("capacityView.busy", { name: top.label });
+    detail = t("capacityView.busyDetail", { text: top.text });
   } else {
-    headline = "Healthy: every service has headroom";
-    detail = `Busiest: ${top.label} at ${top.text}`;
+    headline = t("capacityView.healthy");
+    detail = t("capacityView.busiest", { name: top.label, text: top.text });
   }
-  if (!analysis.converged) detail += " A feedback loop didn't settle, so these are estimates.";
+  if (!analysis.converged) detail += ` ${t("capacityView.unsettled")}`;
   const tone: HeatLevel = out.length ? "over" : (top?.level ?? "idle");
   const lead = out.length ? out[0] : top;
   return {

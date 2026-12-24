@@ -105,6 +105,8 @@ export class SlowMotion {
   #sandbox: LookAhead | null = null;
   #cached: { t: number; script: SlowScript; frame: SlowFrame } | null = null;
   #pendingStart: SlowSource | null = null;
+  /** Where the replayed journey still waited when recording stopped (its last words say so). */
+  #waiting: Parameters<SlowEnv["build"]>[1];
 
   constructor(controller: LiveController, env: SlowEnv = { build: () => missingEnv() }) {
     this.#controller = controller;
@@ -265,8 +267,24 @@ export class SlowMotion {
     }
     // Live keeps following the same message: after slow motion it plays out at real speed.
     tracer.followRoot(trace.rootId);
+    this.#waiting = waiting;
     const script = this.#env.build(trace, waiting);
     this.#send({ type: "captureDone", epoch: this.#machine.state.epoch, script, trace });
+  }
+
+  /** The language changed: the replay goes on where it is, and its captions are said again. */
+  reword(): void {
+    const { script, trace } = this.#state;
+    if (!script || !trace) return;
+    const { beats, summary } = this.#env.build(trace, this.#waiting);
+    this.#send({
+      type: "reworded",
+      script: {
+        ...script,
+        summary,
+        beats: script.beats.map((b, i) => ({ ...b, caption: beats[i].caption, short: beats[i].short })),
+      },
+    });
   }
 
   #abortCapture(): void {
