@@ -413,7 +413,8 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
 - A toast under the pointer, focus or a press stays put. Menus and dialogs are always above toasts. While a dialog
   is open, earlier toasts step back (they keep their place and don't expire), and any toast raised
   meanwhile (Copied, Couldn't copy, Retry) shows beside the dialog, never over its controls; it stays on
-  the page if it outlives the dialog.
+  the page if it outlives the dialog. When several parts of the app fail to download, whichever toast shows, its
+  Retry brings back all of them. A loading dialog keeps its frame, its size and the keyboard while it tries again.
 - **Checks** find likely design problems (failed messages that are dropped, a topic nobody reads, requests that go
   round in a circle or chain too deep, a service using another's database, a client going around the gateway, a
   service that can't keep up or that every request goes through on one replica) and offer a **fix** for each. Never

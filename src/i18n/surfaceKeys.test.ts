@@ -1,7 +1,8 @@
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import en from "./en";
 import {
   APP_ENTRIES,
+  earlyKeyViolations,
   formatViolations,
   readModule,
   readSources,
@@ -14,16 +15,38 @@ import { catalogBucket, lintSurfaceCatalogs } from "../../scripts/i18n-plugin";
 // catalog every path to it declares. Builds and `pnpm i18n check` run it; this keeps it honest.
 
 const bucketOf = (key: string) => (key in en ? catalogBucket(key) : undefined);
+/** The app's modules, read once: parsing them all takes seconds on a cold run. A test that changes them copies the map. */
+let sources: ReturnType<typeof readSources>;
+beforeAll(() => {
+  sources = readSources(process.cwd());
+}, 60_000);
 
 it("finds no key a surface can render before its catalog is ready, across the app", () => {
-  const violations = surfaceKeyViolations(readSources(process.cwd()), APP_ENTRIES, bucketOf);
+  const violations = surfaceKeyViolations(sources, APP_ENTRIES, bucketOf);
   expect(formatViolations(violations)).toBe("");
   expect(() => lintSurfaceCatalogs()).not.toThrow();
 });
 
+it("rejects a message outside core that is read as its module loads", () => {
+  expect(earlyKeyViolations(sources, bucketOf)).toEqual([]);
+  const m = readModule(
+    "src/a/presets.tsx",
+    [
+      'import { msg, msg as later, t, t as tr } from "../i18n";',
+      'export const early = [{ title: t("collab.presetTitle") }, { title: tr("inspector.resizePreview") }, t("common.retry")];',
+      'export const fine = [{ get title() { return t("collab.presetTitle"); } }, msg("inspector.resizePreview"), later("inspector.reverse")];',
+      'export const alsoFine = { render: () => t("collab.presetTitle"), title() { return t("collab.presetTitle"); } };',
+    ].join("\n"),
+    () => false,
+  );
+  expect(m.early).toEqual(["collab.presetTitle", "inspector.resizePreview", "common.retry"]);
+  // A core message is in before any module loads.
+  expect(earlyKeyViolations(new Map([["src/a/presets.tsx", m]]), bucketOf)).toHaveLength(2);
+});
+
 // R-5361b25fac: planning controls render "Advanced", and planning waits only for the simulation catalog.
 it("keeps labels shared by planning, inspector and Live controls in core", () => {
-  const modules = readSources(process.cwd());
+  const modules = new Map(sources);
   const planning = [...modules].filter(
     ([file, m]) => file.startsWith("src/planning/") && m.keys.includes("ai.advanced"),
   );
@@ -50,7 +73,7 @@ it.each([
   ["src/canvas/CanvasView.tsx", "src/components/ShortcutsDialog.tsx", "shortcuts"],
   ["src/App.tsx", "src/collab/room/index.ts", "collab"],
 ])("fails when %s loads %s without the %s catalog", (loader, surface, bucket) => {
-  const modules = readSources(process.cwd());
+  const modules = new Map(sources);
   const m = modules.get(loader)!;
   expect(m.guarded?.filter((edge) => edge.file === surface).length).toBeGreaterThan(0);
   const guarded = m.guarded!.map((edge) =>
@@ -62,7 +85,7 @@ it.each([
 });
 
 it("keeps the node's name, subtitle and stencil fields free of any optional catalog", () => {
-  const modules = readSources(process.cwd());
+  const modules = new Map(sources);
   for (const file of ["NodeIdentity.tsx", "fields.tsx"])
     for (const key of modules.get(`src/canvas/inspector/${file}`)!.keys) expect(catalogBucket(key), key).toBe("core");
 });
@@ -141,6 +164,7 @@ it("reads renamed imports and the catalogs awaited with an import()", () => {
     declares: [],
     imports: ["src/a/c.tsx"],
     dynamic: ["src/a/c.tsx"],
+    early: ["renamed.key"],
     guarded: [{ file: "src/a/f.ts", catalogs: ["simulation", "ai"] }],
   });
 });
@@ -168,5 +192,6 @@ it("reads keys, literal declarations and runtime imports, not types or comments"
     declares: ["simulation", "ai", "stencils"],
     imports: ["src/a/c.tsx", "src/a/d/index.ts"],
     dynamic: ["src/a/f.ts"],
+    early: ["real.key", "rich.key"],
   });
 });

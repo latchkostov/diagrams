@@ -26,8 +26,9 @@ const load = loadOnce(() =>
 /** Starts the dots' download; `gesture`: one is starting now and needs them, so a failure is said, with Retry. */
 export function requestDots(gesture = false) {
   if (resolver) return;
-  load().catch(() => gesture && loadFailed(() => requestDots(true)));
+  load().catch(() => gesture && loadFailed(retryDots));
 }
+const retryDots = () => requestDots(true);
 
 /** Runs `run` when the dots arrive, if they haven't yet; returns the unsubscribe. */
 export function onDots(run: () => void): () => void {

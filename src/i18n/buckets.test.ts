@@ -65,13 +65,15 @@ it("keeps a borrowed translation in core or in the borrower's own catalog", () =
   for (const [key, text] of Object.entries(en)) groups.set(text, [...(groups.get(text) ?? []), key]);
   const lost: string[] = [];
   for (const group of groups.values()) {
-    if (group.length < 2 || numbered.has(group[0])) continue;
+    if (group.length < 2) continue;
     for (const key of group) {
+      // Borrowing is by English text: a numbered key neither lends nor borrows.
+      if (numbered.has(key)) continue;
       const own = catalogBucket(key);
       if (own === "standalone") continue;
       for (const { code, messages } of locales) {
         if (messages[key]) continue;
-        const lenders = group.filter((sibling) => messages[sibling]);
+        const lenders = group.filter((sibling) => messages[sibling] && !numbered.has(sibling));
         if (lenders.length && !lenders.some((sibling) => ["core", own].includes(catalogBucket(sibling))))
           lost.push(`${code}: ${key} borrows ${lenders.join(", ")}`);
       }

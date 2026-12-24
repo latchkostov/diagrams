@@ -6,7 +6,7 @@ export const MessageFields = defineLazySurface({
   id: "inspector.messages",
   load: () =>
     withCatalogs(
-      ["inspector"],
+      ["inspector", "simulation"],
       import("./MessageFields").then((module) => module.MessageFields),
     ),
   placeholder: {

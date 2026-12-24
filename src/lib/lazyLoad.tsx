@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { notify } from "../interop/ui/toast";
+import { notify, toast as toasts } from "../interop/ui/toast";
 import { t } from "../i18n/core";
 
 // Code that isn't needed for the first view loads on first use, and earlier on intent: when the menu that
@@ -32,14 +32,38 @@ export type LazyComponent<P> = ((props: P) => ReactNode) & {
   preload(): void;
 };
 
-export const LOAD_FAILED = "Part of the app couldn't be downloaded. Check your connection and try again.";
+/** What starts each failed download again, and the toasts that said so. */
+const failures = new Set<() => void>();
+const notices: number[] = [];
 
-/** Says a download failed, in a toast whose Retry runs `retry`: the way back ships with the app, not what failed. */
-export function loadFailed(retry: () => void) {
-  notify(t("ai.loadFailed"), {
-    kind: "error",
-    action: { label: t("common.retry"), run: retry, testId: "lazy-load-retry" },
-  });
+/**
+ * Starts every failed download again: only one toast shows at a time, so any Retry stands for all of them. `focus`
+ * puts the keyboard back first, for the surface whose Retry it was.
+ */
+export function retryFailed(focus?: () => void) {
+  focus?.();
+  const all = [...failures];
+  all.forEach(loadRecovered);
+  for (const retry of all) retry();
+}
+
+/**
+ * Says a download failed, in a toast with Retry: the way back ships with the app, not what failed. `retry` stays
+ * listed, whichever toast is showing, until a Retry runs it or `loadRecovered` drops it. `focus` is for this toast's own Retry.
+ */
+export function loadFailed(retry: () => void, focus?: () => void) {
+  failures.add(retry);
+  notices.push(
+    notify(t("ai.loadFailed"), {
+      kind: "error",
+      action: { label: t("common.retry"), run: () => retryFailed(focus), testId: "lazy-load-retry" },
+    }),
+  );
+}
+
+/** `retry`'s download started again or isn't wanted any more. The toast goes with the last one. */
+export function loadRecovered(retry: () => void) {
+  if (failures.delete(retry) && !failures.size) for (const id of notices.splice(0)) toasts.dismiss(id);
 }
 
 /**
@@ -62,30 +86,29 @@ export function lazyComponent<P extends object>(
     }),
   );
   function Lazy(props: P) {
-    const [state, setState] = useState<{ component?: ComponentType<P>; failed: boolean; attempt: number }>(() => ({
-      component: loaded,
-      failed: false,
-      attempt: 0,
-    }));
-    const { component, failed, attempt } = state;
+    // Components are functions: `() => component` keeps useState from calling them.
+    const [component, setComponent] = useState(() => loaded);
+    const [failed, setFailed] = useState(false);
     useEffect(() => {
       if (component || failed) return;
       let active = true;
       get().then(
-        (c) => active && setState((s) => ({ ...s, component: c })),
+        (c) => active && setComponent(() => c),
         (error: unknown) => {
           console.error("[diagrams] lazy load failed", error);
-          if (active) setState((s) => ({ ...s, failed: true }));
+          if (active) setFailed(true);
         },
       );
       return () => {
         active = false;
       };
-    }, [component, failed, attempt]);
-    const retry = useCallback(() => setState((s) => ({ failed: false, attempt: s.attempt + 1 })), []);
+    }, [component, failed]);
+    const retry = useCallback(() => setFailed(false), []);
     // Without a placeholder that offers Retry, the failure is reported (with Retry) in a toast.
     useEffect(() => {
-      if (failed && toast) loadFailed(retry);
+      if (!failed || !toast) return;
+      loadFailed(retry);
+      return () => loadRecovered(retry);
     }, [failed, retry]);
     if (component) {
       const Component = component;

@@ -48,7 +48,7 @@ import { loadingDialog, preloadDialogs } from "./interop/ui/lazyDialogs";
 import { CommandPalette } from "./palette/CommandPalette";
 import { paletteHost } from "./palette/host";
 import { cancelNavigationWorkOutside } from "./lib/observations";
-import { lazyComponent, loadOnce, whenIdle, type LoadStatus } from "./lib/lazyLoad";
+import { lazyComponent, loadFailed, loadOnce, loadRecovered, whenIdle, type LoadStatus } from "./lib/lazyLoad";
 import { EDIT_TOGETHER, roomEntryPending, roomInAddress, roomTabPending } from "./lib/roomEntry";
 import { AiMount } from "./ai/ui/AiMount";
 import { unseen } from "./ai/ui/unseen";
@@ -103,8 +103,10 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
   useEffect(() => {
     if (!loadRooms || view === "lab") return;
     let active = true;
+    // Another Retry goes on with the room this page was opening, never a new one instead.
+    const again = () => (roomEntryPending() ? enter() : start());
     const load = (then: (m: RoomsModule) => unknown) =>
-      loadRooms().then(
+      void loadRooms().then(
         (m) => {
           if (!active) return;
           m.room.configure({
@@ -112,15 +114,20 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
             capture: (slug) => pageRef.current.capture(slug),
           });
           setRooms(m);
-          return then(m);
+          then(m);
+          if (!roomInAddress()) loadRecovered(again);
         },
         () => {
+          if (!active) return;
           setResuming(false);
-          notify(t("ai.loadFailed"), { kind: "error" });
+          loadFailed(again);
         },
       );
-    if (roomEntryPending())
-      void load(async (m) => {
+    const start = () => load((m) => m.room.requestStart());
+    const enter = () =>
+      load(async (m) => {
+        // On a Retry your copy was showing: it steps back for the room again.
+        setResuming(roomTabPending());
         try {
           m.room.readAddress();
           await m.room.resume();
@@ -128,16 +135,17 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
           setResuming(false);
         }
       });
+    if (roomEntryPending()) enter();
     const onAddress = () => {
-      if (roomInAddress()) void load((m) => m.room.readAddress());
+      if (roomInAddress()) load((m) => m.room.readAddress());
     };
-    const onStart = () => void load((m) => m.room.requestStart());
     window.addEventListener("hashchange", onAddress);
-    window.addEventListener(EDIT_TOGETHER, onStart);
+    window.addEventListener(EDIT_TOGETHER, start);
     return () => {
       active = false;
       window.removeEventListener("hashchange", onAddress);
-      window.removeEventListener(EDIT_TOGETHER, onStart);
+      window.removeEventListener(EDIT_TOGETHER, start);
+      loadRecovered(again);
     };
   }, [view]);
   const snapshot = useSyncExternalStore(

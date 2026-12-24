@@ -164,12 +164,6 @@ export function registerLazySurface(surface: SurfaceRuntime) {
   runtimes.set(surface.id, surface);
 }
 
-/** Several visible surfaces can share a failed chunk; the surviving toast recovers all of them. */
-export function retryLazySurfaces() {
-  for (const runtime of import.meta.env?.DEV ? registeredSurfaces() : runtimes.values())
-    if (runtime.active() && runtime.getState() === "failed") void runtime.ensureLoaded().catch(() => {});
-}
-
 /** Used by export, image capture, print and recording. Only visible, output-bearing surfaces matter.
  * Recheck after each load: a loaded surface can mount another registered surface.
  */

@@ -7,10 +7,8 @@ import {
   type CSSProperties,
 } from "react";
 import { createMachine, defineMachine } from "./machine";
-import { lazySurfaces, registerLazySurface, retryLazySurfaces, type LazySurfaceId } from "./lazySurfaces";
-import { type LazyComponent, type Placeholder } from "./lazyLoad";
-import { notify, toast } from "../interop/ui/toast";
-import { t } from "../i18n";
+import { lazySurfaces, registerLazySurface, type LazySurfaceId } from "./lazySurfaces";
+import { loadFailed, loadRecovered, retryFailed, type LazyComponent, type Placeholder } from "./lazyLoad";
 import { useInteraction } from "../canvas/interaction/context";
 
 export type SurfaceState = { value: "idle" | "loading" | "loaded" | "failed" | "retrying" };
@@ -50,29 +48,28 @@ export function defineLazySurface<P extends object>(options: Options<P>): LazySu
   const clients = new Set<() => void>();
   let component: ComponentType<P> | undefined;
   let request: Promise<ComponentType<P>> | undefined;
-  let toastId: number | undefined;
+  let reported = false;
   const emit = () => listeners.forEach((fn) => fn());
   const getSnapshot = () => machine.state;
   const subscribe = (fn: () => void) => {
     listeners.add(fn);
     return () => void listeners.delete(fn);
   };
-  const retry = () => {
-    clients.values().next().value?.();
-    retryLazySurfaces();
+  const restoreFocus = () => clients.values().next().value?.();
+  const reload = () => {
+    if (clients.size) void ensureLoaded().catch(() => {});
   };
+  const retry = () => retryFailed(restoreFocus);
   const report = () => {
-    if (clients.size && toastId === undefined)
-      toastId = notify(t("ai.loadFailed"), {
-        kind: "error",
-        action: { label: t("common.retry"), run: retry, testId: "lazy-load-retry" },
-      });
+    if (!clients.size || reported) return;
+    reported = true;
+    loadFailed(reload, restoreFocus);
   };
   function ensureLoaded(): Promise<ComponentType<P>> {
     if (component) return Promise.resolve(component);
     if (request) return request;
-    if (toastId !== undefined) toast.dismiss(toastId);
-    toastId = undefined;
+    reported = false;
+    loadRecovered(reload);
     machine.send({ type: machine.state.value === "failed" ? "retry" : "load" });
     request = Promise.resolve()
       .then(options.load)

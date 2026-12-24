@@ -22,6 +22,8 @@ import type * as TS from "typescript";
 export interface SourceModule {
   /** Keys passed to t, msg or tRich. */
   keys: string[];
+  /** Keys of `t` and `tRich` calls outside any function: they run as the module loads, once, before any `await` or switch. */
+  early?: string[];
   /** Catalogs this module's readiness calls declare. */
   declares: string[];
   /** Static runtime imports (resolved paths; type-only imports load nothing). */
@@ -77,12 +79,18 @@ export function readModule(file: string, source: string, exists: (file: string) 
   // The build rewrites calls by imported binding, so `import { t as tr }` renders keys too. A bare `t`, `msg` or
   // `tRich` always counts: reading too many calls only errs towards asking for a declaration.
   const calls = new Set(API);
+  // `msg` returns a function that reads the message when it's called.
+  const later = new Set(["msg"]);
   for (const statement of sf.statements) {
     if (!t.isImportDeclaration(statement) || !t.isStringLiteral(statement.moduleSpecifier)) continue;
     if (!I18N_MODULE.test(statement.moduleSpecifier.text)) continue;
     const named = statement.importClause?.namedBindings;
     if (named && t.isNamedImports(named))
-      for (const e of named.elements) if (e.propertyName && API.has(e.propertyName.text)) calls.add(e.name.text);
+      for (const e of named.elements)
+        if (e.propertyName && API.has(e.propertyName.text)) {
+          calls.add(e.name.text);
+          if (e.propertyName.text === "msg") later.add(e.name.text);
+        }
   }
   const add = (list: string[], spec: TS.Node | undefined) => {
     const hit = spec && t.isStringLiteralLike(spec) ? resolve(file, spec.text, exists) : undefined;
@@ -92,6 +100,8 @@ export function readModule(file: string, source: string, exists: (file: string) 
     list && t.isArrayLiteralExpression(list) ? list.elements.filter(t.isStringLiteralLike).map((e) => e.text) : [];
   /** Catalogs awaited together with the import() calls being visited. */
   let guard: string[] | undefined;
+  /** How many functions, methods and accessors enclose the node being visited. */
+  let depth = 0;
   const visit = (node: TS.Node) => {
     if (t.isImportDeclaration(node)) {
       const clause = node.importClause;
@@ -115,8 +125,10 @@ export function readModule(file: string, source: string, exists: (file: string) 
         if (guard) (out.guarded ??= []).push(...targets.map((target) => ({ file: target, catalogs: guard ?? [] })));
         else out.dynamic.push(...targets);
       }
-      if (!runtime && t.isIdentifier(callee) && calls.has(callee.text) && first && t.isStringLiteralLike(first))
+      if (!runtime && t.isIdentifier(callee) && calls.has(callee.text) && first && t.isStringLiteralLike(first)) {
         out.keys.push(first.text);
+        if (!depth && !later.has(callee.text)) (out.early ??= []).push(first.text);
+      }
       const name = t.isIdentifier(callee) ? callee.text : t.isPropertyAccessExpression(callee) ? callee.name.text : "";
       if (!runtime && READY.has(name)) out.declares.push(...literals(first));
       if (!runtime && name === GUARD) {
@@ -127,7 +139,10 @@ export function readModule(file: string, source: string, exists: (file: string) 
         return;
       }
     }
+    const inner = t.isFunctionLike(node) || t.isPropertyDeclaration(node);
+    if (inner) depth++;
     t.forEachChild(node, visit);
+    if (inner) depth--;
   };
   visit(sf);
   return out;
@@ -228,6 +243,21 @@ export function surfaceKeyViolations(
     }
   }
   return out;
+}
+
+/**
+ * Messages outside core read while their module loads. Their catalog downloads beside the code, so they would be in
+ * English, and stay so. Read them where they render: in a function, a getter (`get title()`) or `msg`.
+ */
+export function earlyKeyViolations(
+  modules: Map<string, SourceModule>,
+  bucketOf: (key: string) => string | undefined,
+): string[] {
+  return [...modules].flatMap(([file, m]) =>
+    (m.early ?? [])
+      .filter((key) => (bucketOf(key) ?? "core") !== "core")
+      .map((key) => `${file}: "${key}" is read as the module loads, before the ${bucketOf(key)} catalog is ready.`),
+  );
 }
 
 export function formatViolations(violations: SurfaceKeyViolation[]): string {

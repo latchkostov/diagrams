@@ -68,3 +68,21 @@ with four more files per language to list. English downloads neither.
   have turned them English; it stays in core, and a test covers every such pair.
 - A production build could run out of memory instead of finishing when a startup module was also imported lazily from
   the canvas (`canvasChunks` in `vite.config.ts`).
+
+### When a download fails
+
+A review of the failure paths found these, all fixed with a browser test:
+
+- **One Retry recovers everything that failed.** The Checks card and its markers now wait for the same catalog, so they
+  fail together, and only the last one's toast showed. Its Retry left the other missing with no way back. The app keeps
+  one list of failed downloads, and any toast's Retry starts them all. A toast goes away once nothing needs it.
+- **Retry in a loading dialog keeps the keyboard and the frame.** The buttons used to disappear, so Escape and Tab
+  stopped working in the File dialogs, and the second click of a double-click could land outside and close the dialog.
+  They now stay, with Retry unavailable while it tries. The shortcuts sheet, Select area and the sequence diagram had
+  loading frames of their own; they use the same one now, so the sheet's loses its keyboard icon and the sequence
+  diagram's gains Close.
+- **A room link or a reloaded room tab has a Retry.** It goes on with that room. It never starts a new one.
+- **Lab names follow the language.** They were read once as the Lab loaded, before its catalogs. The build check now
+  rejects that pattern anywhere in the app.
+
+An inspector note with its own Retry beside it keeps it; a toast's Retry doesn't press it.

@@ -24,9 +24,7 @@ import { resolveAnnotationColor, isConnectable, isOpenShape, isObstacle, minSize
 import { MarkdownView } from "../../components/markdown/lazy";
 import { AnnotationEditor } from "./AnnotationEditor";
 import { geometrySnapshot, subscribeGeometry, isDefaultShape, loadShapeGeometry } from "../shapes/geometry";
-import { LOAD_FAILED } from "../../lib/lazyLoad";
-import { t } from "../../i18n";
-import { notify } from "../../interop/ui/toast";
+import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
 import { ShapeOutline } from "./ShapeOutline";
 import { shapeHandles, loadShapeAttachments } from "../shapes/attachment";
 import { beginShapeResize, endShapeResize, shapeResizeModifier } from "../shapes/resize";
@@ -65,17 +63,17 @@ function AnnotationNodeImpl({
   const geometryReady = useSyncExternalStore(subscribeGeometry, geometrySnapshot, geometrySnapshot);
   useEffect(() => {
     if (kind !== "shape") return;
+    let active = true;
     const load = () =>
       void Promise.all([
         loadShapeAttachments(),
         ...(isDefaultShape(data.shape ?? "rect") ? [] : [loadShapeGeometry()]),
-      ]).catch(() => {
-        notify(LOAD_FAILED, {
-          kind: "error",
-          action: { label: t("common.retry"), run: load, testId: "lazy-load-retry" },
-        });
-      });
+      ]).catch(() => active && loadFailed(load));
     load();
+    return () => {
+      active = false;
+      loadRecovered(load);
+    };
   }, [kind, data.shape]);
   const outline = useRef({ kind, shape: data.shape, w, h, geometryReady });
   useLayoutEffect(() => {

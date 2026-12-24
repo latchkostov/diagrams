@@ -13,3 +13,6 @@ Each panel's text now downloads when the panel first opens, so the longer transl
 
 The Confluence app's help text names the macro **Live Diagram** in every language, because that is the only name
 Confluence lists it under.
+
+If part of the app can't be downloaded, one **Retry** now brings back everything that failed, and a loading dialog keeps
+the keyboard while it tries again. Room links and reloaded rooms offer **Retry** too, and go on with the same room.

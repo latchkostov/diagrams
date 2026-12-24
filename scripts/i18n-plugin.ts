@@ -42,7 +42,7 @@ const plain = (key: Key) => (english.get(key) ?? "").startsWith('"');
 /** Prefix ownership is explicit: adding a namespace requires choosing its loading boundary. */
 export { catalogBuckets } from "../src/i18n/bucketManifest";
 import { catalogBuckets, catalogSuffix, surfaceBuckets, type CatalogBucket } from "../src/i18n/bucketManifest";
-import { APP_ENTRIES, formatViolations, readSources, surfaceKeyViolations } from "./i18n-surfaces";
+import { APP_ENTRIES, earlyKeyViolations, formatViolations, readSources, surfaceKeyViolations } from "./i18n-surfaces";
 // Shell copy and stencil names are needed before the optional surfaces arrive.
 const coreMessages = new Set<Key>([
   // The node menu offers cache authoring before the optional Inspector downloads.
@@ -67,7 +67,6 @@ const coreMessages = new Set<Key>([
   "tutorials.startCard",
   "tutorials.shortcuts",
   "ai.selected",
-  "storageDialog.title",
   "ai.aIPanel",
   "ai.copyForAI",
   "ai.private",
@@ -266,9 +265,13 @@ export function lintCatalogBuckets(messageKeys: string[] = keys): void {
 
 /** Every key a module can render is in core or a catalog its surface declares (scripts/i18n-surfaces.ts). */
 export function lintSurfaceCatalogs(root = ROOT): void {
-  const violations = surfaceKeyViolations(readSources(root), APP_ENTRIES, (key) =>
-    ids.has(key as Key) ? catalogBucket(key) : undefined,
-  );
+  const modules = readSources(root);
+  const bucketOf = (key: string) => (ids.has(key as Key) ? catalogBucket(key) : undefined);
+  const early = earlyKeyViolations(modules, bucketOf);
+  if (early.length)
+    throw new Error(`Read these when they render, in a function, a getter or msg():
+${early.join("\n")}`);
+  const violations = surfaceKeyViolations(modules, APP_ENTRIES, bucketOf);
   if (violations.length)
     throw new Error(`A surface can render keys before their catalog is ready:
 ${formatViolations(violations)}`);

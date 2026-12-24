@@ -159,7 +159,7 @@ import { surfaceCatalogs, withCatalogs } from "../i18n/surfaces";
 import { useSurfaceCatalogs } from "../i18n/useSurfaceCatalogs";
 import type { SelectionCommand, SelectionTarget } from "../editor/selectionCommands";
 import { lazyComponent } from "../lib/lazyLoad";
-import { ShortcutsShell } from "../components/ShortcutsShell";
+import { loadingDialog } from "../interop/ui/loadingDialog";
 import { CopyNotice } from "./CopyNotice";
 import {
   CameraContext,
@@ -186,16 +186,12 @@ const ShortcutsDialog = lazyComponent(
       ["shortcuts", "selection"],
       import("../components/ShortcutsDialog").then((m) => m.ShortcutsDialog),
     ),
-  ({ onClose }, status) => <ShortcutsShell onClose={onClose} status={status} />,
+  loadingDialog(() => tr("shortcuts.title")),
 );
 const SelectionAreaDialog = defineLazySurface({
   id: "canvas.selection-area",
   load: () => import("./selection/SelectionAreaDialog").then((m) => m.selectionAreaWhenReady()),
-  placeholder: {
-    render: ({ onClose }, status) => (
-      <ShortcutsShell selection title={tr("rail.select")} onClose={onClose} status={status} />
-    ),
-  },
+  placeholder: { render: loadingDialog(() => tr("rail.select")) },
   focus: {},
   export: "skip",
   retryToast: true,
