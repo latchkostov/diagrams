@@ -77,6 +77,16 @@ const FORBIDDEN: [string, RegExp][] = [
   ["HTML export authoring", /[/\\]src[/\\]export[/\\]HtmlExportDialog\.tsx$/],
   ["the app embed loader", /[/\\]src[/\\]interop[/\\]embed[/\\]EmbedView\.tsx$/],
   ["stencil education", /[/\\]src[/\\]stencils[/\\]education\.ts$/],
+  [
+    "Markdown and annotation editing helpers",
+    /[/\\]src[/\\](?:components[/\\]markdown[/\\]markdownKeys\.ts|canvas[/\\]nodes[/\\]AnnotationFormatting\.tsx)$/,
+  ],
+  ["custom injection frame", /[/\\]src[/\\]live[/\\]InjectFrame\.tsx$/],
+  ["cache policy menu authoring", /[/\\]src[/\\]editor[/\\]cachePolicy\.ts$/],
+  [
+    "the example registry and thumbnails",
+    /[/\\]src[/\\](?:examples[/\\]index|lib[/\\]exampleConversations|lib[/\\]thumbnail)\.ts$/,
+  ],
 ];
 
 /**
@@ -427,6 +437,221 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         "export const ChecksMarkersView = () => null;",
         "export const SelectionFindings = () => null;",
       ].join("\n"),
+  },
+  // Read-only viewers render Markdown (MarkdownView) and annotations, never inline or inspector editors.
+  {
+    name: "the Markdown editor",
+    path: "/src/components/markdown/MarkdownEditor.tsx",
+    stub: () => "export const MarkdownEditor = () => null;",
+  },
+  {
+    name: "the inline annotation editor",
+    path: "/src/canvas/nodes/AnnotationEditor.tsx",
+    stub: () => "export const AnnotationEditor = () => null;",
+  },
+  // Collaboration rooms are forbidden in offline viewers: no peer presence outlines, cursors or CSS.
+  {
+    name: "collaboration presence outlines and cursors",
+    path: "/src/canvas/PresenceLayer.tsx",
+    stub: () => "export const PresenceLayer = () => null;",
+  },
+  // Read-only viewers pass editor=undefined to LiveView/LiveSession: no live context-menu actions,
+  // custom injection dialog, cache-origin menu authoring, edit-mode capacity overlay or trouble fallback UI.
+  {
+    name: "live context-menu registration",
+    path: "/src/live/session/useLiveContextMenu.ts",
+    stub: () => "export const useLiveContextMenu = () => {};",
+  },
+  {
+    name: "live context-menu actions",
+    path: "/src/live/liveActions.ts",
+    stub: () =>
+      [
+        'export const EXIT_SLOW_MOTION_HINT = "Exit slow motion (Esc) first";',
+        "export function liveMutationGuard(active) {",
+        "  return { enabled: () => !active(), hint: () => (active() ? EXIT_SLOW_MOTION_HINT : undefined) };",
+        "}",
+        "export const liveActions = () => [];",
+      ].join("\n"),
+  },
+  {
+    name: "the custom injection dialog",
+    path: "/src/live/InjectDialog.tsx",
+    stub: () => "export const InjectDialog = () => null;",
+  },
+  {
+    name: "the custom injection loading shell",
+    path: "/src/live/InjectLoading.tsx",
+    stub: () => "export const InjectLoading = () => null;",
+  },
+  {
+    name: "cache-origin context menu authoring",
+    path: "/src/live/cacheOriginMenu.ts",
+    stub: () => "export {};",
+  },
+  {
+    name: "the edit-mode capacity heat map",
+    path: "/src/live/session/EditCapacity.tsx",
+    stub: () =>
+      "export const EditCapacity = () => null; export const editCapacityWhenReady = async () => EditCapacity;",
+  },
+  {
+    name: "trouble callout download recovery",
+    path: "/src/live/TroubleDownloadError.tsx",
+    stub: () => "export const TroubleDownloadError = () => null; export const CalloutUnavailable = () => null;",
+  },
+  {
+    name: "the simulation editor frame",
+    path: "/src/live/SimPanelFrame.tsx",
+    stub: () => "export const SimPanelFrame = () => null;",
+  },
+  // Read-only canvases suppress browser context menus without building editor menus or action registries.
+  {
+    name: "canvas context menu builders",
+    path: "/src/canvas/menus/useCanvasMenus.ts",
+    stub: () =>
+      [
+        "const empty = [];",
+        "const prevent = (e) => e?.preventDefault?.();",
+        "const handlers = [prevent, prevent, prevent, prevent, prevent];",
+        'export const toolbarViewMenu = () => ({ label: "", items: () => empty });',
+        "export const useCanvasMenuItems = () => empty;",
+        'export const platform = () => "other";',
+        "export const useCanvasContextMenus = () => handlers;",
+      ].join("\n"),
+  },
+  {
+    name: "the editing action registry",
+    path: "/src/editor/actions.ts",
+    stub: () =>
+      [
+        "const none = () => {};",
+        "export const builtinSections = [];",
+        "export const menuDiagram = (ctx) => ctx.editor.getDiagram();",
+        "export const actionRegistry = { register: () => none, registerSection: () => none, build: () => [] };",
+      ].join("\n"),
+  },
+  {
+    name: "canvas naming, settling and rail-add commands",
+    path: "/src/canvas/placement/useCanvasEditCommands.ts",
+    stub: () =>
+      [
+        "const none = () => {};",
+        "const ref = { current: none };",
+        "export const useCanvasNaming = () => [none, none, ref];",
+        "export const usePlacementSettling = () => [none, none];",
+        "export const useAddFromPalette = () => none;",
+        "export const useAnnotateFromPalette = () => none;",
+      ].join("\n"),
+  },
+  {
+    name: "stencil-rail drag-and-drop placement",
+    path: "/src/canvas/placement/useRailPlacement.ts",
+    stub: () => "const none = () => {}; export const useRailPlacement = () => [none, none, none];",
+  },
+  // Unreachable editor chrome and host bridges (viewers are readOnly=true, presenting=false, no AI/Checks/Palette).
+  {
+    name: "the lazy shortcuts modal shell",
+    path: "/src/components/ShortcutsShell.tsx",
+    stub: () => "export const ShortcutsShell = () => null;",
+  },
+  {
+    name: "presentation fullscreen toggle",
+    path: "/src/canvas/PresentFullscreen.tsx",
+    stub: () => "export const PresentFullscreen = () => null;",
+  },
+  {
+    name: "example-copy toast banner",
+    path: "/src/canvas/CopyNotice.tsx",
+    stub: () => "export const CopyNotice = () => null;",
+  },
+  {
+    name: "the editor privacy badge",
+    path: "/src/canvas/chrome/PrivateBadge.tsx",
+    stub: () => "export const PrivateBadge = () => null;",
+  },
+  {
+    name: "the Checks panel store",
+    path: "/src/canvas/checks/checksPanel.ts",
+    stub: () =>
+      [
+        "const state = { open: false, available: false };",
+        "const none = () => {};",
+        "export const checksPanel = { isOpen: () => false, isAvailable: () => false, open: none, opener: () => null, close: none, toggle: none, setAvailable: none, subscribe: () => none };",
+        "export const useChecksPanel = () => state;",
+      ].join("\n"),
+  },
+  {
+    name: "Checks card offset measurement",
+    path: "/src/canvas/checks/useBelow.ts",
+    stub: () => "export const useBelow = () => 0;",
+  },
+  {
+    name: "the AI dock store",
+    path: "/src/ai/ui/dock.ts",
+    stub: () =>
+      [
+        "const state = { open: false, width: 360 };",
+        "const none = () => {};",
+        "export const DOCK_MIN = 300; export const DOCK_MAX = 640; export const DOCK_DEFAULT = 360; export const RAIL_WIDTH = 40;",
+        "export const clampWidth = (w) => w;",
+        "export const aiDock = { get: () => state, target: () => null, mount: none, subscribe: () => none, set: none, toggle: none };",
+        "export const useAiDock = () => state; export const collapseDock = none;",
+      ].join("\n"),
+  },
+  {
+    name: "command palette canvas bridge",
+    path: "/src/palette/canvasHost.ts",
+    stub: () => "export const useCanvasHost = () => {};",
+  },
+  {
+    name: "command palette host store",
+    path: "/src/palette/host.ts",
+    stub: () =>
+      [
+        "const state = { canvas: null, live: null, session: null, pendingRun: null };",
+        "const none = () => {};",
+        "export const publish = () => none;",
+        "export const paletteHost = { get: () => state, subscribe: () => none, runSimulation: () => false, activateRun: none, cancelRun: none, reset: none };",
+        "export const useLiveHost = none; export const useLiveSessionHost = none;",
+      ].join("\n"),
+  },
+  // Viewer roots always pass `initial` with readOnly=true: no local library index, autosave or example catalog.
+  {
+    name: "document library loading and autosave",
+    path: "/src/canvas/document/useCanvasDocument.ts",
+    stub: (root) =>
+      `export { useDocumentLoad, useDocumentSave, useAutosave, useDocumentHandle } from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/readOnlyDocument.ts")))};`,
+  },
+  {
+    name: "browser diagram library storage",
+    path: "/src/lib/diagramIO.ts",
+    stub: () =>
+      [
+        'export const DRAFT_SLUG = "new";',
+        'export const TUTORIAL_SLUG = "tutorial";',
+        'export const UNTITLED = "Untitled diagram";',
+        'export const DIAGRAMS_CHANGED = "diagrams:changed";',
+        "export const isLibrarySlug = () => false;",
+        "export const getDiagramIdentity = (slug) => `example:${slug}`;",
+        "export const setDiagramPrivate = () => false;",
+        "export const setOnDeviceAllowed = () => false;",
+        "export const getPrivacyFlags = () => ({});",
+        'export const createDiagram = () => "";',
+      ].join("\n"),
+  },
+  {
+    name: "library privacy flag subscription",
+    path: "/src/lib/usePrivacy.ts",
+    stub: () =>
+      'const EMPTY = {}; export const PRIVACY_REQUEST = "diagrams:privacy-request"; export const usePrivacyFlags = () => EMPTY;',
+  },
+  // Editing zoom controls and minimap sit behind !hideChrome; viewers keep ZoomVar and DotGrid.
+  {
+    name: "editing zoom toolbar and minimap",
+    path: "/src/canvas/chrome/CanvasControls.tsx",
+    stub: (root) =>
+      `export { ZoomVar, DotGrid, CanvasControls, CanvasMinimap } from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/canvasControls.tsx")))};`,
   },
 ];
 const STUB = "\0interactive-viewer:editor-only:";
