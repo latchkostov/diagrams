@@ -50,6 +50,36 @@ The October plan below this section is out of date. This table records where eac
 
 Also shipped and never on this roadmap: caching (#427–#445, #467), the tutorial curriculum (#398–#438), the workbench shell (#358, #359), connection shaping (#248–#283), message types (#247–#312), sampling accuracy (#226–#238), and security hardening (#244, #274, #440, #448).
 
+## Features next, in order · 2026-12-24
+
+The owner's direction: once the last `useEditor.ts` split lands, refactoring stops and features come first. Split a
+file further only when a feature needs it. This list sets the order. The numbered list below it keeps the details of
+the items it names, and its small follow-ups (P4c, latency budgets, stencil education) fill the gaps between features.
+
+1. **What breaks first?** (new) Take each component down in turn, in the background, and rank them by the damage: what
+   stops arriving, how much is lost, how long recovery takes and which saved expectations fail. Shade the canvas by
+   impact, and let each row play its outage live. It builds on the node outage fault, the drill report and the worker
+   behind **Run simulations**, and it answers a design review's first question without setting anything up.
+2. **Caller fallbacks and an outage example** (item 2 below). A caller that answers from a cached value or a default
+   while its dependency is down. This is the fix that "What breaks first?" most often needs to suggest.
+3. **Cost hints** (item 8 below, P12). Show the cost drivers: requests, GB-seconds and units. Prices are optional, typed
+   by the user and dated.
+4. **C4 multi-level views** (item 9 below). Zoom from the system to its containers and components, with one live run
+   behind every level. The largest item here, and the second-largest gap in the
+   [comparison with other tools](research/competitive-landscape.md).
+5. **Draw it from real traces** (new). Open an exported OpenTelemetry or Jaeger JSON file and get a diagram of the
+   services that really called each other, with measured rates, durations and error rates filled in. The file is read on
+   this device and never uploaded, like the other imports.
+6. **Your own traffic** (new). Drop in a CSV of time and requests per second, and a source plays that day at a chosen
+   speed. Traffic already supports ramps in stages, so the curve becomes ordinary, editable stages.
+7. **Compare two versions** (new). Open two versions of a diagram and see what was added, removed or changed, on the
+   canvas and as a list, with settings included. For design reviews, and for checking what an agent did.
+8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. History uses
+   the comparison from item 7.
+9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
+   it with the real editor, saved expectations decide whether it holds, and a link shares it. It reuses the tutorial
+   runner and the cost hints.
+
 ## Next, in order · 2026-12-23
 
 Each item ships with a showcase example, a release note and a UX review, as before.
