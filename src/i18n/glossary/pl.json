@@ -23,7 +23,7 @@
     },
     "consumer": {
       "use": "konsument",
-      "match": ["konsument"],
+      "match": ["konsument", "konsumenc"],
       "except": ["menu.setConsumerGroup"]
     },
     "consumer group": {
@@ -32,7 +32,7 @@
     },
     "producer": {
       "use": "producent",
-      "match": ["producent"]
+      "match": ["producent", "producenc"]
     },
     "partition": {
       "use": "partycja",
@@ -182,7 +182,7 @@
     },
     "import": {
       "use": "importuj",
-      "match": ["import"]
+      "match": ["import", "imporc"]
     },
     "private": {
       "use": "prywatny",

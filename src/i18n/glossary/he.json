@@ -34,7 +34,6 @@
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
         "tutorials.kafkaTopic.watchDone",
-        "tutorials.kafkaTopic.finish",
         "planning.analysisLimit",
         "hover.groups",
         "hover.readers"
@@ -117,12 +116,7 @@
       "use": "דיאגרמה",
       "match": ["דיאגרמ"],
       "note": "feminine.; Diagrams in these cloud errors is the existing folder name.",
-      "except": [
-        "cloud.dropboxFileMissing",
-        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
-        "planning.formatRequired",
-        "planning.upgradePreview"
-      ]
+      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan", "planning.formatRequired"]
     },
     "node": {
       "use": "צומת",
@@ -193,11 +187,11 @@
     },
     "export": {
       "use": "ייצוא",
-      "match": ["ייצוא", "לייצא", "ייצאו", "ייצאת", "מייצא"]
+      "match": ["ייצוא", "לייצא", "ייצאו", "ייצאת", "מייצא", "יוצא"]
     },
     "import": {
       "use": "ייבוא",
-      "match": ["ייבוא", "לייבא", "מיובא"]
+      "match": ["ייבוא", "לייבא", "מיובא", "יובא", "ייבאו"]
     },
     "private": {
       "use": "פרטי",

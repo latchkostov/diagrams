@@ -84,7 +84,7 @@
     },
     "subscription": {
       "use": "підписка",
-      "match": ["підписк", "Підписка", "Підписки"],
+      "match": ["підписк", "Підписка", "Підписки", "підписок"],
       "note": " Messaging subscription forms coexist with cloud-account subscription terminology."
     },
     "offset": {
@@ -103,12 +103,7 @@
     "diagram": {
       "use": "діаграма",
       "match": ["діаграм"],
-      "except": [
-        "cloud.dropboxFileMissing",
-        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
-        "planning.formatRequired",
-        "planning.upgradePreview"
-      ],
+      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan", "planning.formatRequired"],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {

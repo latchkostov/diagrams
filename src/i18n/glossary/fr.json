@@ -70,7 +70,8 @@
     },
     "event": {
       "use": "événement",
-      "match": ["événement", "évènement"]
+      "match": ["événement", "évènement"],
+      "except": ["importReason.shownThroughItsEventHubs"]
     },
     "subscription": {
       "use": "abonnement",
@@ -97,8 +98,7 @@
         "cloud.dropboxFileMissing",
         "cloud.oneDriveRefusedToActionLiveDiagramsCan",
         "rail.diagram",
-        "planning.formatRequired",
-        "planning.upgradePreview"
+        "planning.formatRequired"
       ],
       "note": "Diagrams in these cloud errors is the existing folder name. rail.diagram: short rail label; full name remains in tooltip and accessible name."
     },
@@ -157,7 +157,7 @@
     },
     "embed": {
       "use": "intégrer",
-      "match": ["intégr"],
+      "match": ["intégr", "intègr"],
       "note": "noun: une intégration"
     },
     "share link": {
