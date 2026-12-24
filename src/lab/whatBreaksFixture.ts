@@ -11,6 +11,7 @@ export const whatBreaksNames: Record<string, string> = {
   stock: "Inventory service",
   events: "Order events",
   replay: "Replay tool",
+  archive: "Archive job",
   ...Object.fromEntries(
     ["Web", "App", "Kiosk", "Partner API", "Call centre", "Batch import", "Admin", "Support"].map((n) => [n, n]),
   ),
@@ -38,7 +39,7 @@ export const whatBreaksOutcomes: OutageOutcome[] = [
     lost: 90,
     callers: ["Web", "App", "Kiosk", "Partner API", "Call centre", "Batch import", "Admin", "Support"],
   }),
-  outcome("email", { missing: 3, deadLettered: 12, refused: 7, recoveredMs: 2500 }),
+  outcome("email", { missing: 0, deadLettered: 12, refused: 7, recoveredMs: 2500 }),
   outcome("saga", { recoveredMs: 5000 }),
   outcome("stock", { recoveredMs: 4000 }),
 ];
@@ -49,6 +50,7 @@ const plan: OutagePlan = {
   cut: false,
   candidates: whatBreaksOutcomes.map((o) => o.node),
   idle: ["replay"],
+  rare: ["archive"],
   baselineLoses: false,
 };
 
@@ -56,13 +58,21 @@ export const whatBreaksViews: { id: string; view: OutageView; stale?: boolean }[
   { id: "running", view: { status: "running", done: 3, total: 7 } },
   { id: "complete", view: { status: "done", plan, outcomes: whatBreaksOutcomes } },
   { id: "stopped", view: { status: "done", plan, outcomes: whatBreaksOutcomes.slice(0, 3), early: "stop" } },
-  { id: "too-big", view: { status: "done", plan, outcomes: whatBreaksOutcomes.slice(0, 1), early: "tooBig" } },
+  {
+    id: "too-big",
+    view: {
+      status: "done",
+      plan: { ...plan, baselineLoses: true },
+      outcomes: whatBreaksOutcomes.slice(0, 1),
+      early: "tooBig",
+    },
+  },
   { id: "stale", view: { status: "done", plan, outcomes: whatBreaksOutcomes.slice(0, 2), early: "time" }, stale: true },
   {
     id: "nothing",
     view: {
       status: "done",
-      plan: { ...plan, candidates: ["saga", "stock"], idle: [] },
+      plan: { ...plan, candidates: ["saga", "stock"], idle: [], rare: [] },
       outcomes: whatBreaksOutcomes.slice(5),
     },
   },

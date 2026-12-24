@@ -14,7 +14,8 @@ let root: ReturnType<typeof createRoot>;
 const at = (id: string) => container.querySelector<HTMLElement>(`[data-testid="checks-breaks${id && `-${id}`}"]`)!;
 /** Its text, without the marks that keep names and numbers apart from right-to-left words. */
 const text = (id: string) => at(id).textContent!.replace(/[\u2068\u2069]/g, "");
-const click = (id: string) => act(() => at(id).click());
+/** Async, so what a click starts (a sweep loads first) has settled too. */
+const click = (id: string) => act(async () => at(id).click());
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -89,18 +90,38 @@ it("lists the worst first, opens the worst, and says each harm in words", async 
   expect(text("detail-events")).toContain("No percentage: in this diagram, its messages aren't on the way");
   expect(text("detail-events")).toContain("Batch import, and 2 more");
   await click("head-email");
-  expect(text("detail-email")).toContain("7 messages turned away by a rate limit");
-  expect(text("share-email")).toBe("under 5%");
-  expect(text("detail-email")).toContain("Under 5% of the traffic didn't arrive");
+  expect(text("detail-email")).toContain("7 messages turned away by a limit");
+  expect(text("share-email")).toBe("under 1%");
+  expect(text("detail-email")).toContain("Under 1% of the traffic didn't arrive");
   expect(text("detail-email")).toContain("12 messages went to a dead-letter queue");
   expect(text("detail-email")).toContain("Back to normal 2.5 s after it came back");
   await click("play-email");
   expect(p.onPlay).toHaveBeenCalledWith("email");
   expect(text("safe")).toContain("Nothing lost, and caught up by the end:Checkout sagaInventory service");
-  expect(text("idle")).toContain("Replay tool");
+  expect(text("idle")).toBe("Not tried, as no messages reach them:Replay tool");
+  expect(text("rare")).toBe("Not tried, as too few messages reach them to show up in this run:Archive job");
   expect(at("untried")).toBeNull();
   await click("safe-saga");
   expect(p.onSelect).toHaveBeenLastCalledWith("saga");
+});
+
+it("says in plain sight when the traffic loses messages by itself", async () => {
+  await show("too-big");
+  const line = at("loses-anyway");
+  expect(line.textContent).toBe(
+    "This traffic loses messages even with nothing down. The outages below are on top of that.",
+  );
+  expect(line.closest("details")).toBeNull();
+  expect(line.compareDocumentPosition(at("rows")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await show("complete");
+  expect(at("loses-anyway")).toBeNull();
+});
+
+it("says why a row has no percentage, whatever else it has to say", async () => {
+  const view = whatBreaksViews.find((v) => v.id === "complete")!.view as Extract<OutageView, { status: "done" }>;
+  const only = { ...whatBreaksOutcomes[3], lost: 0, failed: ["Every order is confirmed"] };
+  await show({ ...view, outcomes: [only] });
+  expect(text("detail-events")).toContain("No percentage: in this diagram, its messages aren't on the way");
 });
 
 it("says what a row's percentage is to a screen reader", async () => {
@@ -111,7 +132,7 @@ it("says what a row's percentage is to a screen reader", async () => {
     return head.textContent!.replace(/[\u2068\u2069]/g, "").replace(/\s+/g, " ");
   };
   expect(spoken("relay")).toBe("2Outbox relay 100% of the traffic didn't arrive");
-  expect(spoken("email")).toBe("5Email provider Under 5% of the traffic didn't arrive");
+  expect(spoken("email")).toBe("5Email provider Under 1% of the traffic didn't arrive");
 });
 
 it("never presents a partial ranking as complete, and names what wasn't tried", async () => {
@@ -164,6 +185,14 @@ it("picks other traffic, and says the result isn't for it", async () => {
   await show("complete", { simulations, traffic: "s1", used: "s1" });
   expect(text("status")).toBe("Took down 7 components, one at a time.");
   expect(text("assumption")).toContain("5 s into “Rush”, without that simulation's own outages");
+});
+
+it("asks for other traffic only until it's picked", async () => {
+  const simulations = [{ id: "s1", title: "Rush" }];
+  await show("no-traffic", { simulations, traffic: "s1", used: "s1" });
+  expect(text("status")).toContain("Pick other traffic.");
+  await show("no-traffic", { simulations, traffic: null, used: "s1" });
+  expect(text("status")).toBe("This result isn't for “As on the diagram”. Run again to use it.");
 });
 
 it("moves between rows with the arrow keys, Home and End", async () => {

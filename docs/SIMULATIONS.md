@@ -241,5 +241,7 @@ when the loss is the story, and of none (`dropped == 0`) when it shouldn't happe
 ## Each component down in turn: What breaks first
 
 `src/checks/outageSweep.ts` plays the diagram once with nothing down, then once per component with it down for 10 s, on
-the same seed and traffic, and reports each outage on top of the first run. The rules (which traffic, when the outage
-starts, what counts as arrived, what is luck, the order, the limits) are in [the design note](design-review/2026-12-24-what-breaks-first.md).
+the same seed and traffic, and reports each outage on top of the first run. Every random decision about a message comes
+from the message itself (`EngineOptions.luck`, `src/checks/commonLuck.ts`), so it has the same luck in both runs and is
+compared with itself (`src/checks/outageDamage.ts`). The rules (which traffic, when the outage starts, what counts as
+arrived, the order, the limits) are in [the design note](design-review/2026-12-24-what-breaks-first.md).

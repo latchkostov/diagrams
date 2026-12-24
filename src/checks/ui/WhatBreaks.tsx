@@ -70,7 +70,9 @@ function words(o: OutageOutcome, name: (id: string) => string): { key: string; t
   const callers = o.callers.slice(0, NAMES).map((id) => isolate(name(id)));
   if (o.callers.length > NAMES) callers.push(t("whatBreaks.callersRest", { count: o.callers.length - NAMES }));
   return [
-    ...(o.missing || o.lost || o.waiting || o.deadLettered || o.refused ? [{ key: "missing", text: share(o) }] : []),
+    ...(o.missing !== 0 || o.lost || o.waiting || o.deadLettered || o.refused
+      ? [{ key: "missing", text: share(o) }]
+      : []),
     { key: "lost", text: t("whatBreaks.lost", { count: o.lost }) },
     ...(o.deadLettered ? [{ key: "dead", text: t("whatBreaks.deadLettered", { count: o.deadLettered }) }] : []),
     ...(o.refused ? [{ key: "refused", text: t("whatBreaks.refused", { count: o.refused }) }] : []),
@@ -120,6 +122,10 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
   const { view, stale } = p;
   const id = useId();
   const running = view.status === "running";
+  const otherTraffic = () =>
+    t("whatBreaks.otherTraffic", {
+      traffic: isolate(p.simulations.find((s) => s.id === p.traffic)?.title ?? t("whatBreaks.ownRates")),
+    });
   const status = ((): string => {
     switch (view.status) {
       case "idle":
@@ -129,14 +135,11 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
           ? t("whatBreaks.starting")
           : t("whatBreaks.running", { done: view.done, total: view.total });
       case "none":
-        return stale ? "" : nothing(view.why, p.used !== null);
+        return stale ? "" : p.traffic !== p.used ? otherTraffic() : nothing(view.why, p.used !== null);
       case "done": {
         const tried = { done: view.outcomes.length, total: view.plan.candidates.length };
         if (stale) return view.early === "edit" ? t("whatBreaks.edited") : t("whatBreaks.stale");
-        if (p.traffic !== p.used)
-          return t("whatBreaks.otherTraffic", {
-            traffic: isolate(p.simulations.find((s) => s.id === p.traffic)?.title ?? t("whatBreaks.ownRates")),
-          });
+        if (p.traffic !== p.used) return otherTraffic();
         if (view.early === "time") return t("whatBreaks.outOfTime", tried);
         if (view.early === "tooBig") return t("whatBreaks.tooBigEarly", tried);
         if (view.early) return t("whatBreaks.stopped", tried);
@@ -215,6 +218,11 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
               simulation: isolate(saved?.title ?? plan.simulation.title),
             })}
       </p>
+      {plan.baselineLoses && (
+        <p className="checks-breaks-note" data-testid="checks-breaks-loses-anyway">
+          {t("whatBreaks.losesAnyway")}
+        </p>
+      )}
       {worst.length > 0 && <p className="checks-breaks-note checks-breaks-column">{t("whatBreaks.shareTitle")}</p>}
       {worst.length > 0 && (
         // An explicit role keeps list semantics in Safari once list-style is none. The list only passes arrow keys on
@@ -292,6 +300,7 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
         label={t("whatBreaks.untried")}
         ids={plan.candidates.filter((node) => !tried.has(node))}
       />
+      <Names {...p} testId="rare" label={t("whatBreaks.rare")} ids={plan.rare} />
       <Names {...p} testId="idle" label={t("whatBreaks.idle")} ids={plan.idle} />
       <details className="checks-breaks-about">
         <summary data-testid="checks-breaks-about">{t("whatBreaks.about")}</summary>
@@ -299,7 +308,8 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
         <p>{t("whatBreaks.aboutShare", { seconds: OUTAGE_MS / 1000 })}</p>
         <p>{t("whatBreaks.aboutRank")}</p>
         <p>{t("whatBreaks.aboutLost")}</p>
-        <p>{plan.baselineLoses ? t("whatBreaks.aboutBaselineLoses") : t("whatBreaks.aboutBaseline")}</p>
+        <p>{t("whatBreaks.aboutBaseline")}</p>
+        {plan.baselineLoses && <p>{t("whatBreaks.aboutBaselineLoses")}</p>}
         <p>{t("whatBreaks.aboutLeftOut")}</p>
         {plan.cut && <p>{t("whatBreaks.aboutCut")}</p>}
       </details>

@@ -4294,6 +4294,7 @@ const en = {
     "Each one down for {seconds, number} s, at the traffic on the diagram. It simulates the diagram, not your real system.",
   "whatBreaks.assumeSaved":
     "Each one down for {seconds, number} s, {start} s into “{simulation}”, without that simulation's own outages. It simulates the diagram, not your real system.",
+  "whatBreaks.losesAnyway": "This traffic loses messages even with nothing down. The outages below are on top of that.",
   "whatBreaks.traffic": "Traffic",
   "whatBreaks.ownRates": "As on the diagram",
   "whatBreaks.shareTitle": "Traffic that didn't arrive",
@@ -4307,7 +4308,7 @@ const en = {
   "whatBreaks.deadLettered":
     "{count, plural, one {# message went to a dead-letter queue} other {# messages went to a dead-letter queue}}",
   "whatBreaks.refused":
-    "{count, plural, one {# message turned away by a rate limit} other {# messages turned away by a rate limit}}",
+    "{count, plural, one {# message turned away by a limit} other {# messages turned away by a limit}}",
   "whatBreaks.waiting":
     "{count, plural, one {# message still held up at the end} other {# messages still held up at the end}}",
   "whatBreaks.callers": "Callers hit: {names}",
@@ -4326,19 +4327,20 @@ const en = {
   "whatBreaks.more": "{count, plural, one {Show # more} other {Show # more}}",
   "whatBreaks.safe": "Nothing lost, and caught up by the end:",
   "whatBreaks.untried": "Not tried:",
+  "whatBreaks.rare": "Not tried, as too few messages reach them to show up in this run:",
   "whatBreaks.idle": "Not tried, as no messages reach them:",
   "whatBreaks.about": "How it's worked out",
   "whatBreaks.aboutArrived":
     "A message has arrived when a store has it, when the last component on its way has handled it, or when a caller waiting for an answer gets one, from a cache or not. Dead letters, monitoring and topics nobody reads don't count.",
   "whatBreaks.aboutShare":
-    "100% is as much as normally arrives in {seconds, number} s, in all the places where traffic ends.",
+    "100% is as much as normally arrives in {seconds, number} s, in all the places where traffic ends. Every arrival counts the same, so a busy log feed weighs more than a small checkout.",
   "whatBreaks.aboutRank":
     "Ordered by the share that hadn't arrived when the run ended, then by messages lost, then by the slower recovery.",
   "whatBreaks.aboutLost": "Every copy and every retry counts as a message, so more can be lost than were sent.",
   "whatBreaks.aboutBaseline":
-    "Every component is compared with itself in the same traffic with nothing down, and the differences are added up. One that could be chance isn't counted.",
+    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. A message less than a second late is on time. Live rolls its own dice, so its counts can differ a little.",
   "whatBreaks.aboutBaselineLoses":
-    "Every component is compared with itself in the same traffic with nothing down, and the differences are added up. Some messages are lost even then: those aren't counted here, and nor is a difference that could be chance.",
+    "Where messages are lost or held up even with nothing down, an outage also changes which ones get through. One that gets through in the place of another like it isn't counted as missing.",
   "whatBreaks.aboutLeftOut": "Sources, clients and monitoring aren't taken down.",
   "whatBreaks.aboutCut":
     "Only the first minute of this simulation is played, so its end-of-run expectations aren't checked.",

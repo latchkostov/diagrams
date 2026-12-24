@@ -13,34 +13,20 @@ import { isBroker, type CheckContext } from "./context";
 export const isMonitoring = (stencil: string) => stencilRelation(stencil).in === "telemetry";
 
 export interface Arrivals {
-  /** Whether this message's way ended at the component that handled it. */
-  arrived(handled: HandledMessage): boolean;
-  /** Queues and topics nobody reads that are all a message goes to: being put there is arriving. */
-  shelves: readonly string[];
-  /**
-   * Nodes an outage of `node` can reach: everything after it and after whatever sends to it, and what shares those with
-   * it: callers that wait for one (`answering`), and queues read by one.
-   */
-  touched(node: string, answering: ReadonlySet<string>): ReadonlySet<string>;
-  /** Whether everything that arrives at `end` comes by `node`, or has to call it. `calls`: callers wait for `node`. */
-  dependsOn(end: string, node: string, calls: boolean): boolean;
-  /** Whether any of `ends` is on the way on from `node`, or from a caller that waits for it. */
-  onTheWay(node: string, ends: ReadonlySet<string>, calls: boolean): boolean;
-  /**
-   * Ends that stand in for each other when `node` is down: the other targets of its load balancer, the consumers it
-   * shares a queue with, a cache and what's behind it. A message that arrived at another of them did arrive.
-   */
-  standIns(node: string, caches: ReadonlySet<string>): ReadonlySet<string>[];
+  /** For one run: how many times a message arrived by a component handling it. */
+  counter(): (handled: HandledMessage) => number;
+  /** Whether any place where traffic ends is on the way on from `node`, or from a caller that waits for it. */
+  onTheWay(node: string, answers: boolean): boolean;
 }
 
 type Graph = (id: string) => readonly CompiledEdge[];
 
-function reach(starts: Iterable<string>, next: (id: string) => Iterable<string>, without?: string): Set<string> {
+function reach(starts: Iterable<string>, next: (id: string) => Iterable<string>): Set<string> {
   const seen = new Set<string>();
   const todo = [...starts];
   while (todo.length) {
     const id = todo.pop()!;
-    if (seen.has(id) || id === without) continue;
+    if (seen.has(id)) continue;
     seen.add(id);
     for (const to of next(id)) if (!seen.has(to)) todo.push(to);
   }
@@ -87,52 +73,60 @@ export function arrivalsOf(ctx: CheckContext, traffic: Pick<Simulation, "traffic
   const monitoring = new Set(ctx.diagram.nodes.filter((n) => isMonitoring(n.stencil)).map((n) => n.id));
   /** Where a broker's exhausted messages go: whatever reaches these is a dead letter. */
   const deadLetters = new Set(live.filter((e) => e.dlq && isBroker(ctx, e.to)).map((e) => e.to));
-  const unread = (id: string) => isBroker(ctx, id) && !out(id).some((e) => !e.dlq);
-  const onward = (e: CompiledEdge) => !e.dlq && !monitoring.has(e.to) && !deadLetters.has(e.to);
-  const main = new Set(
-    live.filter((e) => onward(e) && !(unread(e.to) && out(e.from).some((o) => onward(o) && !unread(o.to)))),
+  // What only leads to monitoring is part of it: the job that fills a dashboard, and the topic only that job reads.
+  const watching = new Set(monitoring);
+  for (let size = 0; size < watching.size;) {
+    size = watching.size;
+    for (const id of ctx.nodes.keys()) {
+      const on = ctx.role(id) === "store" ? [] : out(id).filter((e) => !e.dlq);
+      if (on.length && on.every((e) => watching.has(e.to))) watching.add(id);
+    }
+  }
+  const beside = (id: string) => watching.has(id) || (isBroker(ctx, id) && !out(id).some((e) => !e.dlq));
+  const main = new Map(
+    [...ctx.nodes.keys()].map((id) => {
+      const on = out(id).filter((e) => !e.dlq && !monitoring.has(e.to) && !deadLetters.has(e.to));
+      const real = on.filter((e) => !beside(e.to));
+      // What is beside the way counts only where it's all there is to arrive at.
+      return [id, real.length || ctx.role(id) === "store" ? real : on];
+    }),
   );
-  const mainOut = (id: string) => out(id).filter((e) => main.has(e));
+  const mainOut = (id: string) => main.get(id) ?? [];
   const mainNext = (id: string) => mainOut(id).map((e) => e.to);
-  const mainIds = new Set([...main].map((e) => e.id));
+  const mainIds = new Set([...main.values()].flat().map((e) => e.id));
 
-  const starts = [
+  const sources = [
     ...traffic.traffic.map((p) => p.node),
     ...(traffic.timeline ?? []).flatMap((s) => (s.action.do === "inject" ? [s.action.node] : [])),
   ];
-  const way = reach(starts, mainNext);
+  // Nor does a source that only feeds monitoring, unless that is all the traffic there is.
+  const others = sources.filter((id) => !watching.has(id));
+  const way = reach(others.length ? others : sources, mainNext);
   const endless = endlessLoops(ctx, mainOut);
-
-  const next = (id: string) => out(id).map((e) => e.to);
-  const back = (id: string) => into(id).map((e) => e.from);
-  const waitsFor = (id: string) => out(id).flatMap((e) => (e.sync && !e.dlq ? [e.to] : []));
+  const ends = (id: string) => ctx.role(id) === "store" || endless.has(id) || !mainOut(id).length;
   const waitedOnBy = (id: string) => into(id).flatMap((e) => (e.sync && !e.dlq ? [e.from] : []));
 
   return {
-    arrived: (h) =>
-      !h.answers &&
-      way.has(h.node) &&
-      (ctx.role(h.node) === "store" || endless.has(h.node) || !h.to.some((id) => mainIds.has(id))),
-    shelves: [...way].filter((id) => unread(id)),
-    touched: (node, answering) =>
-      reach(reach([node], back), (id) => [
-        ...next(id),
-        ...(answering.has(id) ? waitedOnBy(id) : []),
-        ...back(id).filter((from) => isBroker(ctx, from)),
-      ]),
-    dependsOn: (end, node, calls) =>
-      !reach(starts, mainNext, node).has(end) || (calls && reach([end], waitsFor).has(node)),
-    onTheWay: (node, ends, calls) =>
-      [...reach(calls ? reach([node], waitedOnBy) : [node], mainNext)].some((id) => ends.has(id)),
-    standIns(node, caches) {
-      const sets: Set<string>[] = [];
-      for (const e of into(node)) if (ctx.role(e.from) === "gateway") sets.push(reach(mainNext(e.from), mainNext));
-      for (const group of [...ctx.topology.groups.values()].flat()) {
-        const consumers = group.edges.filter((e) => !e.deny).map((e) => e.to);
-        if (new Set(consumers).size > 1 && reach(consumers, next).has(node)) sets.push(reach(consumers, mainNext));
-      }
-      for (const cache of caches) if (reach([cache], next).has(node)) sets.push(reach([cache], mainNext));
-      return sets;
+    counter() {
+      /** The stores that did their part of a job still at work, by the job's message. */
+      const stored = new Map<number, Set<string>>();
+      return (h) => {
+        if (!way.has(h.node)) return 0;
+        if (h.answers) {
+          if (h.job === undefined || ctx.role(h.node) !== "store") return 0;
+          const by = stored.get(h.job);
+          if (by) by.add(h.node);
+          else stored.set(h.job, new Set([h.node]));
+          return 0;
+        }
+        const stores = stored.get(h.id)?.size ?? 0;
+        stored.delete(h.id);
+        if (isBroker(ctx, h.node) || ends(h.node)) return ends(h.node) ? 1 : 0;
+        // A job that passes work on arrives where that ends, and in the stores that answered it on the way.
+        return h.to.some((id) => mainIds.has(id)) ? stores : 1;
+      };
     },
+    onTheWay: (node, answers) =>
+      [...reach(answers ? reach([node], waitedOnBy) : [node], mainNext)].some((id) => way.has(id) && ends(id)),
   };
 }

@@ -6,8 +6,8 @@ import type { Simulation } from "../model/types";
 /** How long each component is down, and how long the run goes on after it comes back, simulated. */
 export const OUTAGE_MS = 10_000;
 export const AFTER_MS = 15_000;
-/** Below this share of the normal traffic, a missing share says "under 5%": chance alone moves it that much. */
-export const SMALL_SHARE = 5;
+/** Shares are whole percentages: below this one, a missing share says "under 1%". */
+export const SMALL_SHARE = 1;
 
 export const SWEEP_LIMITS = {
   /** Wall-clock time for the whole sweep. Components not finished within it are named as not tried. */
@@ -26,8 +26,10 @@ export interface OutagePlan {
   cut: boolean;
   /** Every component to take down, busiest first, so a sweep that ends early has tried the ones that matter most. */
   candidates: string[];
-  /** Components no message reached: taking them down would show nothing. */
+  /** Components no message can reach: taking them down would show nothing. */
   idle: string[];
+  /** Components so few messages reach that the run with nothing down had none to show. */
+  rare: string[];
   /** The run with nothing down already loses messages; every count here is on top of those. */
   baselineLoses: boolean;
 }
@@ -56,10 +58,16 @@ export interface OutageOutcome {
 
 /** Lasting harm: messages lost, set aside, refused or still held up at the end, or an expectation that fails. */
 export const harmful = (o: OutageOutcome) =>
-  o.lost > 0 || o.deadLettered > 0 || o.refused > 0 || o.waiting > 0 || o.failed.length > 0 || shownShare(o) > 0;
+  o.recoveredMs === null ||
+  o.lost > 0 ||
+  o.deadLettered > 0 ||
+  o.refused > 0 ||
+  o.waiting > 0 ||
+  o.failed.length > 0 ||
+  shownShare(o) > 0;
 
-/** What the ranking compares: every share under 5% is the same share, as the card shows them. No share ranks as that. */
-export const shownShare = (o: OutageOutcome) => ((o.missing ?? 0) < SMALL_SHARE ? 0 : o.missing!);
+/** What the ranking compares: the share as the card shows it. No share ranks as the smallest. */
+export const shownShare = (o: OutageOutcome) => o.missing ?? 0;
 
 /**
  * Worst first: the larger missing share, then more messages lost, then the slower recovery, then the diagram's reading

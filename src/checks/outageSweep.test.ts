@@ -12,6 +12,10 @@ import {
 } from "./outagePlan";
 import { outageStart, sweepOutages, type SweepOptions } from "./outageSweep";
 import cacheStampede from "../examples/cache-stampede.json";
+import sharedApiQuotas from "../examples/shared-api-quotas.json";
+import { arrivalsOf } from "./arrivals";
+import { buildContext } from "./context";
+import { damage, watch } from "./outageDamage";
 
 // What breaks first: each component down in turn, measured against the same run with nothing down. No millisecond
 // budgets: the clock is injected.
@@ -55,6 +59,25 @@ const shop = (over: Partial<DiagramFile> = {}): DiagramFile => ({
   ...over,
 });
 
+/** The diagram's own rates as a simulation "s" with a seed of its own. */
+const seeded = (d: DiagramFile, seed: number): DiagramFile => ({
+  ...d,
+  simulations: [
+    {
+      id: "s",
+      title: "S",
+      seed,
+      durationMs: 30_000,
+      traffic: d.nodes.flatMap(({ id, props }) =>
+        typeof props?.ratePerSec === "number"
+          ? [{ id, node: id, shape: { kind: "constant", ratePerSec: props.ratePerSec, durationMs: 60_000 } } as const]
+          : [],
+      ),
+    },
+  ],
+});
+const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+
 function sweep(d: DiagramFile, opts: SweepOptions = {}) {
   const it = sweepOutages(d, { wallMs: Infinity, ...opts });
   let plan: OutagePlan | undefined;
@@ -66,6 +89,24 @@ function sweep(d: DiagramFile, opts: SweepOptions = {}) {
     if (next.value.kind === "plan") plan = next.value.plan;
     if (next.value.kind === "outcome") outcomes.push(next.value.outcome);
   }
+}
+/** Only the plan, without taking anything down. */
+function planOf(d: DiagramFile, simulation?: string): OutagePlan {
+  for (const step of sweepOutages(d, { wallMs: Infinity, simulation })) if (step.kind === "plan") return step.plan;
+  throw new Error("Nothing to play");
+}
+/** Plays the plan's traffic, with or without an outage, and gives each message's account. */
+function player(d: DiagramFile, plan: OutagePlan) {
+  const ctx = buildContext(d);
+  const ends = arrivalsOf(ctx, plan.simulation);
+  return (simulation: Simulation) => {
+    const { run, read, account } = watch(ctx, ends, simulation);
+    for (let at = 0; at < plan.simulation.durationMs!;) {
+      run.step(500);
+      read((at += 500));
+    }
+    return account;
+  };
 }
 const ranked = (d: DiagramFile, outcomes: OutageOutcome[]) =>
   outcomes
@@ -108,18 +149,16 @@ describe("the order", () => {
     const never = { ...same, recoveredMs: null };
     expect(order(outcome("b", never), outcome("a", never))).toEqual(["a", "b"]);
   });
-  it("treats every share under 5% as the same, as the card shows them", () => {
-    expect(shownShare(outcome("a", { missing: 4 }))).toBe(0);
-    expect(shownShare(outcome("a", { missing: 5 }))).toBe(5);
-    expect(order(outcome("a", { missing: 4, lost: 1 }), outcome("b", { missing: 1, lost: 2 }))).toEqual(["b", "a"]);
-    // With no share to give, messages lost decide among those too.
+  it("ranks no share, and none missing, by messages lost", () => {
+    expect(shownShare(outcome("a", { missing: null }))).toBe(0);
     expect(
-      order(
-        outcome("a", { missing: 4, lost: 1 }),
-        outcome("b", { missing: null, lost: 2 }),
-        outcome("c", { missing: 5 }),
-      ),
+      order(outcome("a", { lost: 1 }), outcome("b", { missing: null, lost: 2 }), outcome("c", { missing: 1 })),
     ).toEqual(["c", "b", "a"]);
+  });
+  it("never calls a component harmless while it isn't back to normal", () => {
+    expect(harmful(outcome("a"))).toBe(false);
+    expect(harmful(outcome("a", { recoveredMs: 14_500 }))).toBe(false);
+    expect(harmful(outcome("a", { recoveredMs: null }))).toBe(true);
   });
 });
 
@@ -151,6 +190,17 @@ describe("the sweep", () => {
     expect(s.by("db").missing).toBe(50);
   });
 
+  it("tells what no message can reach from what too few reach to show", () => {
+    const d = shop();
+    // Two a minute, at 100 real messages to a sampled one.
+    d.nodes.push(client("rare", 0.03), service("import"), service("spare"), service("after"));
+    d.edges.push(edge("rare", "import"), edge("import", "after"));
+    d.nodes[0].props = { ratePerSec: 2000 };
+    const { plan } = sweep(d, { part: 0, of: 99 });
+    expect(plan.rare).toEqual(["import", "after"]);
+    expect(plan.idle).toEqual(["spare"]);
+  });
+
   it("tries the busiest first", () => {
     const d = shop();
     d.nodes.push(node("rare", "client.browser", { ratePerSec: 1 }), node("side", "service.node"));
@@ -177,22 +227,17 @@ describe("the sweep", () => {
     expect(Math.abs(s.by("flaky").lost - 200)).toBeLessThan(90);
   });
 
-  it("allows for chance: a queue whose worker fails half its messages anyway isn't hit by an outage it rides out", () => {
-    // Only these seeds' own luck differs between the runs; none of it is the outage's doing.
-    const blamed = [1, 2, 3, 4, 5, 6].map((seed) => {
+  it("blames an outage for the work it interrupts, and for nothing the worker fails anyway", () => {
+    // One delivery each, half of which fail anyway: the ones in hand when the worker goes down are lost with it.
+    for (let seed = 1; seed <= 6; seed++) {
       const d = shop();
       d.nodes[3].props = { maxDeliveryCount: 1 };
       d.nodes[4].props = { latencyMs: 100, concurrency: 10, failureRate: 0.5 };
-      const traffic: Simulation["traffic"] = [
-        { id: "t", node: "web", shape: { kind: "constant", ratePerSec: 20, durationMs: 30_000 } },
-      ];
-      d.simulations = [{ id: "s", title: "S", seed, traffic }];
-      const s = sweep(d, { simulation: "s" });
+      const s = sweep(seeded(d, seed), { simulation: "s" });
       expect(s.plan.baselineLoses).toBe(true);
-      const { lost, callers } = s.by("worker");
-      return { lost, callers };
-    });
-    expect(blamed).toEqual(blamed.map(() => ({ lost: 0, callers: [] })));
+      expect(s.by("worker").lost).toBeGreaterThan(0);
+      expect(s.by("worker").lost).toBeLessThanOrEqual(10);
+    }
   });
 
   it("counts even one lost message when the system otherwise loses none", () => {
@@ -321,7 +366,7 @@ describe("each component against its own normal run", () => {
     );
     const worker = sweep(d).by("worker");
     expect(worker.lost).toBeGreaterThan(100);
-    expect(worker.missing).toBeGreaterThan(40);
+    expect(worker.missing).toBeGreaterThan(30);
   });
 
   it("isn't moved by luck on a path the outage can't reach, whatever the seed", () => {
@@ -368,11 +413,13 @@ describe("each component against its own normal run", () => {
         },
       ];
       const { missing, recoveredMs, ...worker } = sweep(d, { simulation: "s" }).by("worker");
-      expect(worker).toMatchObject({ lost: 0, deadLettered: 0, waiting: 0, refused: 0, callers: [] });
+      expect(worker).toMatchObject({ deadLettered: 0, waiting: 0, refused: 0 });
+      // An interrupted delivery is one of a message's five.
+      expect(worker.lost).toBeLessThanOrEqual(2);
       // 200 wait when it comes back, and it works off 50 a second more than arrive.
       expect(recoveredMs).toBeGreaterThanOrEqual(3000);
-      expect(recoveredMs).toBeLessThanOrEqual(5000);
-      expect(missing).toBeLessThan(5);
+      expect(recoveredMs).toBeLessThanOrEqual(7000);
+      expect(missing).toBeLessThan(2);
     }
   });
 
@@ -458,6 +505,34 @@ describe("each component against its own normal run", () => {
     expect(reader.recoveredMs).toBeNull();
   });
 
+  it("counts what one component loses, whatever another then has less of to lose", () => {
+    const d = file(
+      [client("web", 20), service("a"), service("flaky", { failureRate: 0.5 })],
+      [edge("web", "a"), edge("a", "flaky", "async")],
+    );
+    // 200 at the component that's down; the 100 that normally fail after it don't come off.
+    expect(sweep(d).by("a").lost).toBeGreaterThanOrEqual(200);
+  });
+
+  it("doesn't name a caller for the trouble it always has", () => {
+    const d = file(
+      [
+        client("web", 20),
+        node("topic", "azure.service-bus.topic", { maxDeliveryCount: 3 }),
+        service("reporter", { latencyMs: 50 }),
+        service("flaky", { failureRate: 0.9 }),
+      ],
+      [
+        edge("web", "topic", "async"),
+        edge("topic", "reporter", "async", { group: "reports" }),
+        edge("topic", "flaky", "async", { group: "flaky" }),
+      ],
+    );
+    const s = sweep(d);
+    expect(s.plan.baselineLoses).toBe(true);
+    expect(s.by("reporter")).toMatchObject({ lost: 0, callers: [] });
+  });
+
   it("names only callers that had something to send", () => {
     const d = shop();
     d.nodes.push(service("idle"));
@@ -488,6 +563,229 @@ describe("each component against its own normal run", () => {
     expect(worker.refused).toBeGreaterThan(10);
     expect(worker.missing).toBeGreaterThan(20);
     expect(harmful(worker)).toBe(true);
+  });
+});
+
+describe("the same luck in both runs", () => {
+  it("gives a small share of the traffic its share on every seed", () => {
+    const d = file(
+      [client("web", 20), service("api"), service("svcA"), service("svcB"), node("db", "postgres")],
+      [
+        edge("web", "api"),
+        edge("api", "svcA", "async", { share: 0.7 }),
+        edge("api", "svcB", "async", { share: 0.3 }),
+        edge("svcA", "db"),
+        edge("svcB", "db"),
+      ],
+    );
+    for (const seed of SEEDS) {
+      const plan = planOf(seeded(d, seed), "s");
+      const play = player(d, plan);
+      const normal = play(plan.simulation);
+      const missing = (id: string) => damage(normal, play(outageSimulation(plan, id)), plan).missing!;
+      // 14 and 6 of the 24 or so arrivals a second: a message can go both ways, or stay where it is.
+      expect(Math.abs(missing("svcA") - 57)).toBeLessThanOrEqual(7);
+      expect(Math.abs(missing("svcB") - 25)).toBeLessThanOrEqual(7);
+    }
+  }, 30_000);
+
+  it("never lets luck on one route of a gateway hide what another route loses", () => {
+    const routes = ["orders", "flaky"];
+    const d = file(
+      [
+        node("web", "client.browser", {
+          trafficMix: {
+            mode: "rates",
+            entries: [
+              { routeId: "orders", ratePerSec: 5 },
+              { routeId: "flaky", ratePerSec: 100 },
+            ],
+          },
+        }),
+        node("gw", "kong", {
+          ...fast,
+          routeTable: {
+            rules: routes.map((r) => ({
+              id: r,
+              label: r,
+              match: { path: { kind: "prefix", value: `/${r}` } },
+              targets: [{ edgeId: `gw-${r}`, weight: 1 }],
+            })),
+          },
+        }),
+        service("orders"),
+        service("flaky", { failureRate: 0.5 }),
+        node("ordersDb", "postgres"),
+        node("flakyDb", "postgres"),
+      ],
+      [
+        edge("web", "gw"),
+        edge("gw", "orders"),
+        edge("gw", "flaky"),
+        edge("orders", "ordersDb"),
+        edge("flaky", "flakyDb"),
+      ],
+      {
+        planning: {
+          revision: "p3-a1",
+          requestRoutes: routes.map((id) => ({ id, label: id, address: { method: "GET", path: `/${id}` } })),
+        } as DiagramFile["planning"],
+      },
+    );
+    const s = sweep(d);
+    // 5 of the 55 or so that arrive a second.
+    for (const id of ["orders", "ordersDb"]) {
+      expect(Math.abs(s.by(id).lost - 50)).toBeLessThanOrEqual(2);
+      expect(Math.abs(s.by(id).missing! - 9)).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("counts nothing for messages an outage can't touch, on 20 seeds, with failures and shares all around", () => {
+    // Nothing the bots' path does can reach the shop's, and the reporter only ever waits for its queue.
+    const d = file(
+      [
+        client("bots", 30),
+        node("lb", "haproxy", { healthChecks: true }),
+        service("flaky", { failureRate: 0.5, jitter: 0.3 }),
+        service("other", { failureRate: 0.2, jitter: 0.3 }),
+        node("cache", "redis"),
+        client("shop", 10),
+        service("orders", { failureRate: 0.1, jitter: 0.3 }),
+        node("ordersDb", "postgres"),
+        node("reports", "azure.service-bus.queue"),
+        service("reporter", { latencyMs: 50 }),
+      ],
+      [
+        edge("bots", "lb"),
+        edge("lb", "flaky"),
+        edge("lb", "other"),
+        edge("flaky", "cache", "sync", { share: 0.4 }),
+        edge("other", "cache", "sync", { share: 0.7 }),
+        edge("shop", "orders"),
+        edge("orders", "ordersDb"),
+        edge("orders", "reports", "async", { share: 0.5 }),
+        edge("reports", "reporter", "async"),
+      ],
+    );
+    for (const seed of SEEDS) {
+      const plan = planOf(seeded(d, seed), "s");
+      expect(plan.baselineLoses).toBe(true);
+      const play = player(d, plan);
+      const normal = play(plan.simulation);
+      const lost = (of: typeof normal) => d.nodes.map(({ id }) => of.lostAt(id));
+
+      // Ridden out: not a message short, lost or waiting, whatever else fails.
+      const reporter = play(outageSimulation(plan, "reporter"));
+      expect(damage(normal, reporter, plan)).toEqual({ missing: 0, waiting: 0, recoveredMs: expect.any(Number) });
+      expect(lost(reporter)).toEqual(lost(normal));
+
+      for (const [down, untouched] of [
+        ["flaky", "shop"],
+        ["orders", "bots"],
+      ]) {
+        const now = play(outageSimulation(plan, down));
+        const theirs = normal.messages.flatMap(({ kind }, i) => (kind.includes(untouched) ? [i] : []));
+        expect(theirs.length).toBeGreaterThan(200);
+        const story = (of: typeof now) => JSON.stringify(theirs.map((i) => [of.arrived[i], of.lost[i], of.done[i]]));
+        expect(story(now)).toBe(story(normal));
+        const other = (id: string) => (down === "flaky" ? id.startsWith("orders") : ["flaky", "other"].includes(id));
+        for (const { id } of d.nodes) if (other(id)) expect(now.lostAt(id)).toBe(normal.lostAt(id));
+      }
+    }
+  }, 30_000);
+
+  it("sends each message its own way through a gateway, whoever else comes by", () => {
+    const planning = {
+      revision: "p3-a1",
+      requestRoutes: [{ id: "all", label: "All", address: { method: "GET", path: "/" } }],
+    } as DiagramFile["planning"];
+    const targets = ["a", "b"].map((id) => ({ edgeId: `gw-${id}`, weight: 1 }));
+    const rule = { id: "all", label: "All", match: { path: { kind: "prefix", value: "/" } }, targets };
+    const routed = (id: string, ratePerSec: number) =>
+      node(id, "client.browser", { trafficMix: { mode: "rates", entries: [{ routeId: "all", ratePerSec }] } });
+    for (const [gw, sources] of [
+      [node("gw", "haproxy", fast), [client("bots", 7), client("shop", 10)]],
+      [node("gw", "kong", { ...fast, routeTable: { rules: [rule] } }), [routed("bots", 7), routed("shop", 10)]],
+    ] as const) {
+      const d = file(
+        [...sources, service("front"), gw, service("a"), service("b")],
+        [edge("bots", "front"), edge("front", "gw"), edge("shop", "gw"), edge("gw", "a"), edge("gw", "b")],
+        { planning },
+      );
+      const plan = planOf(d);
+      const play = player(d, plan);
+      const normal = play(plan.simulation);
+      const now = play(outageSimulation(plan, "front"));
+      const shop = normal.messages.flatMap(({ kind }, i) => (kind.includes("shop") ? [i] : []));
+      const ways = (of: typeof now) => shop.map((i) => of.arrived[i]?.map((e) => e.node).join());
+      expect(ways(normal)).toEqual(expect.arrayContaining(["a", "b"]));
+      expect(ways(now)).toEqual(ways(normal));
+    }
+  });
+
+  it("gives callers of the same quota the same answer when neither is touched", () => {
+    const s = sweep(structuredClone(sharedApiQuotas as unknown as DiagramFile));
+    expect(s.by("assistant").missing).toBe(s.by("gateway").missing);
+  });
+
+  it("lets one message take another's place only where the normal run turns some away", () => {
+    // Twice what the API takes, by two equal ways in: with one down, the other's messages get the answers.
+    const d = file(
+      [
+        client("web", 20),
+        node("lb", "haproxy", { healthChecks: true }),
+        service("a"),
+        service("b"),
+        node("api", "generic.external-api", {
+          ...fast,
+          api: {
+            quotas: [{ id: "q", unit: "requests", amount: 10, windowMs: 1000, algorithm: "token-bucket", burst: 1 }],
+          },
+        }),
+      ],
+      [edge("web", "lb"), edge("lb", "a"), edge("lb", "b"), edge("a", "api"), edge("b", "api")],
+      { planning: { revision: "p3-w1" } as DiagramFile["planning"] },
+    );
+    const s = sweep(d);
+    expect(s.by("a").missing).toBeLessThanOrEqual(5);
+    expect(s.by("api").missing).toBeGreaterThan(90);
+  });
+});
+
+describe("held up, back to normal and harmless are one question", () => {
+  const worker = service("worker", { latencyMs: 58, concurrency: 1 });
+  const slow = [client("web", 10), node("q", "azure.service-bus.queue"), worker];
+  const way = [edge("web", "q", "async"), edge("q", "worker", "async")];
+
+  it("says what is held up when a queue is still catching up at the end", () => {
+    for (const d of [
+      file(slow, way),
+      file([...slow, client("other", 20), service("api")], [...way, edge("other", "api")]),
+    ]) {
+      const s = sweep(d);
+      expect(s.by("worker")).toMatchObject({ lost: 0, recoveredMs: null });
+      expect(s.by("worker").waiting).toBeGreaterThan(0);
+      expect(harmful(s.by("worker"))).toBe(true);
+    }
+  });
+
+  it("sees one copy of a message held up while another is always late", () => {
+    const d = file(
+      [
+        client("web", 10),
+        node("topic", "kafka.topic", { partitions: 1 }),
+        service("slow", { latencyMs: 200, concurrency: 1 }),
+        service("steady", { latencyMs: 85, concurrency: 1, jitter: 0 }),
+      ],
+      [
+        edge("web", "topic", "async"),
+        edge("topic", "slow", "async", { group: "slow" }),
+        edge("topic", "steady", "async", { group: "steady" }),
+      ],
+    );
+    const steady = sweep(d).by("steady");
+    expect(steady.recoveredMs).toBeNull();
+    expect(steady.waiting).toBeGreaterThan(20);
   });
 });
 
@@ -556,6 +854,63 @@ describe("what counts as arrived", () => {
     expect(shares(file(nodes, edges))).toEqual({ api: 100, topic: 100 });
   });
 
+  it("not at monitoring, nor at a job or topic that only feeds it", () => {
+    const flow = [client("web", 20), service("api"), node("db", "postgres")];
+    const edges = [edge("web", "api"), edge("api", "db")];
+    const logs = [node("logs", "kafka.topic"), service("rollup"), node("grafana", "grafana")];
+    const watched = [edge("api", "logs", "async"), edge("logs", "rollup", "async"), edge("rollup", "grafana", "async")];
+    expect(shares(file([...flow, ...logs], [...edges, ...watched]))).toEqual({
+      api: 100,
+      db: 100,
+      logs: null,
+      rollup: null,
+    });
+    // The same behind a store: what's in the store arrived.
+    expect(shares(file([...flow, ...logs], [...edges, edge("db", "logs", "async"), ...watched.slice(1)]))).toEqual({
+      api: 100,
+      db: 100,
+      logs: null,
+      rollup: null,
+    });
+    // All there is: the topic is one nobody reads.
+    expect(
+      shares(
+        file(
+          [
+            client("web", 20),
+            service("api"),
+            node("topic", "kafka.topic"),
+            // Too slow for all of it, which is nobody's loss.
+            node("grafana", "grafana", { latencyMs: 2000, concurrency: 1 }),
+          ],
+          [edge("web", "api"), edge("api", "topic", "async"), edge("topic", "grafana", "async")],
+        ),
+      ),
+    ).toEqual({ api: 100, topic: 100 });
+    // A source of logs only, beside one of orders.
+    const agent = [client("agent", 200), service("collector")];
+    expect(
+      shares(file([...flow, ...agent, logs[2]], [...edges, edge("agent", "collector"), edge("collector", "grafana")])),
+    ).toEqual({ api: 100, db: 100, collector: null });
+  });
+
+  it("at a store that answers a job, also when the job passes work on", () => {
+    const nodes = [client("web", 20), service("api"), node("db", "postgres"), node("jobs", "azure.service-bus.queue")];
+    const rest = [edge("api", "jobs", "async"), edge("jobs", "worker", "async")];
+    for (const revision of [undefined, "p3-w1"]) {
+      const waits = revision ? { planning: { revision } as DiagramFile["planning"] } : {};
+      const d = file([...nodes, service("worker")], [edge("web", "api", "async"), edge("api", "db"), ...rest], waits);
+      expect(shares(d).jobs).toBe(50);
+      // Behind a service of its own, too.
+      const deeper = file(
+        [...nodes, service("worker"), service("repo")],
+        [edge("web", "api", "async"), edge("api", "repo"), edge("repo", "db"), ...rest],
+        waits,
+      );
+      expect(shares(deeper).jobs).toBe(50);
+    }
+  });
+
   it("at a store, whatever watches it or follows its changes", () => {
     const nodes = [client("web", 20), service("api"), node("db", "postgres")];
     const edges = [edge("web", "api"), edge("api", "db")];
@@ -564,6 +919,12 @@ describe("what counts as arrived", () => {
       [...edges, { ...edge("db", "grafana", "async"), relation: "flow" }],
     );
     expect(shares(watched)).toEqual({ api: 100, db: 100 });
+    // A store is no part of what watches it, also beside another.
+    const two = file(
+      [...nodes, node("grafana", "grafana"), node("audit", "postgres")],
+      [...edges, edge("api", "audit"), { ...edge("db", "grafana", "async"), relation: "flow" }],
+    );
+    expect(shares(two)).toEqual({ api: 100, db: 50, audit: 50 });
     // The search index misses its copy; the order itself is kept.
     const indexed = file([...nodes, service("indexer")], [...edges, edge("db", "indexer", "async")]);
     expect(shares(indexed)).toEqual({ api: 100, db: 100, indexer: 50 });
@@ -640,8 +1001,7 @@ describe("what counts as arrived", () => {
     );
     const s = sweep(d);
     for (const id of ["a", "b", "x", "y"]) expect(s.by(id).missing).toBeLessThan(5);
-    expect(s.by("lb").missing).toBe(50);
-    expect(s.by("jobs").missing).toBe(50);
+    for (const id of ["lb", "jobs"]) expect(Math.abs(s.by(id).missing! - 50)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -764,7 +1124,7 @@ describe("a saved simulation's traffic", () => {
     expect(plan.simulation.setup).toEqual({ props: { worker: { latencyMs: 30 } } });
     expect(plan.simulation.timeline).toHaveLength(1);
     // Its own 10 s only, at 50 a second (and the two calls on their way): not from the first second on.
-    expect(outcomes.find((o) => o.node === "db")!.lost).toBe(502);
+    expect(Math.abs(outcomes.find((o) => o.node === "db")!.lost - 502)).toBeLessThanOrEqual(1);
   });
 
   it("names the expectations an outage breaks: not those that fail anyway", () => {
