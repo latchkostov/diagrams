@@ -270,11 +270,11 @@ export function createEditor(
   const directMembers = (groupId: string): FlowNode[] => rf.getNodes().filter((n) => n.data.group === groupId);
 
   /**
-   * This editor's last Ctrl+D: the box it copied (`from`), where the copy went (`at`) and the copy's
-   * selection. Ctrl+D again on that copy repeats the step, or the gap the person chose by moving the copy
-   * first (Figma's smart duplicate). Per editor, so another diagram's ids never inherit it.
+   * This editor's last Ctrl+D: the box it copied (`from`) and the copy's selection. Ctrl+D again on that
+   * copy repeats the step, or the gap the person chose by moving the copy first (Figma's smart duplicate).
+   * Per editor, so another diagram's ids never inherit it.
    */
-  let lastDuplicate: { key: string; from: PlaceBox; at: PlaceBox } | null = null;
+  let lastDuplicate: { key: string; from: PlaceBox } | null = null;
 
   const moveRoutes = (moved: ReadonlyMap<string, XY>, reset = false) => {
     const edges = currentEdges();
@@ -824,8 +824,7 @@ export function createEditor(
       const offset = duplicateMove(from, last, obstacles(), latest().meta.direction);
       const ids = insert(p, offset);
       if (!ids) return;
-      const at = { ...from, x: from.x + offset.x, y: from.y + offset.y };
-      lastDuplicate = { key: selectionKey(copiedSelection(sel, ids)), from, at };
+      lastDuplicate = { key: selectionKey(copiedSelection(sel, ids)), from };
       deps().reveal?.();
     },
     duplicateInPlace: (sel) => {
