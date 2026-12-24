@@ -30,7 +30,9 @@
         "hover.deadLettered",
         "stencil.education.awsSqs.fix",
         "trouble.noDlq",
-        "trouble.addDlq"
+        "trouble.addDlq",
+        "ai.exampleChange",
+        "staticSkill.request"
       ]
     },
     "consumer": {

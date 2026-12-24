@@ -226,7 +226,7 @@
     },
     "firewall": {
       "use": "požarni zid",
-      "match": ["Firewall"]
+      "match": ["Firewall", "požarnem zidu", "požarnega zidu", "požarnim zidom"]
     }
   },
   "keys": {

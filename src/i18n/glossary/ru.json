@@ -86,7 +86,7 @@
     },
     "subscription": {
       "use": "подписка",
-      "match": ["подписк", "Подписка", "Подписки"],
+      "match": ["подписк", "Подписка", "Подписки", "подписок"],
       "note": " Messaging subscription forms coexist with cloud-account subscription terminology."
     },
     "offset": {

@@ -144,7 +144,7 @@
     },
     "stencil": {
       "use": "vzorník",
-      "match": ["vzorník"],
+      "match": ["vzorník", "vzorníc"],
       "note": "Visio's Czech word; the rail is «Vzorníky»."
     },
     "boundary": {

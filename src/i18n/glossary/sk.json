@@ -169,7 +169,7 @@
     },
     "boundary": {
       "use": "hranica",
-      "match": ["hranic"]
+      "match": ["hranic", "hraníc"]
     },
     "simulation": {
       "use": "simulácia",

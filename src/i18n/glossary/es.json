@@ -74,7 +74,8 @@
     },
     "event": {
       "use": "evento",
-      "match": ["evento"]
+      "match": ["evento"],
+      "except": ["importReason.shownThroughItsEventHubs"]
     },
     "subscription": {
       "use": "suscripción",
