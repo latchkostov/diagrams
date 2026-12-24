@@ -68,7 +68,8 @@
       "match": ["mensage"]
     },
     "event": {
-      "use": "evento"
+      "use": "evento",
+      "except": ["importReason.shownThroughItsEventHubs"]
     },
     "subscription": {
       "use": "assinatura",

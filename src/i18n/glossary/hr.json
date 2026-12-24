@@ -45,7 +45,8 @@
         "hover.groupLag",
         "hover.readers",
         "hover.unread",
-        "stencil.education.kafkaTopic.does"
+        "stencil.education.kafkaTopic.does",
+        "autoscaling.bindingRequired"
       ]
     },
     "consumer group": {
@@ -80,7 +81,7 @@
     },
     "replica": {
       "use": "replika",
-      "match": ["replik"]
+      "match": ["replik", "replic"]
     },
     "load balancer": {
       "use": "ujednačivač opterećenja",
@@ -97,7 +98,7 @@
     },
     "message": {
       "use": "poruka",
-      "match": ["poruk"]
+      "match": ["poruk", "poruc"]
     },
     "event": {
       "use": "događaj",
@@ -186,7 +187,7 @@
     },
     "embed": {
       "use": "ugradi",
-      "match": ["ugrad"],
+      "match": ["ugrad", "ugrađ"],
       "note": "ugradnja (noun), ugraditi (verb)"
     },
     "share link": {
@@ -195,7 +196,7 @@
     },
     "export": {
       "use": "izvezi",
-      "match": ["izvoz", "izvez"]
+      "match": ["izvoz", "izvez", "izvest"]
     },
     "import": {
       "use": "uvezi",

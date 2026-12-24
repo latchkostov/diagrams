@@ -70,7 +70,8 @@
     },
     "event": {
       "use": "événement",
-      "match": ["événement", "évènement"]
+      "match": ["événement", "évènement"],
+      "except": ["importReason.shownThroughItsEventHubs"]
     },
     "subscription": {
       "use": "abonnement",
@@ -156,7 +157,7 @@
     },
     "embed": {
       "use": "intégrer",
-      "match": ["intégr"],
+      "match": ["intégr", "intègr"],
       "note": "noun: une intégration"
     },
     "share link": {

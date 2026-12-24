@@ -160,7 +160,7 @@
     },
     "boundary": {
       "use": "raja",
-      "match": ["raja"]
+      "match": ["raja", "rajo"]
     },
     "simulation": {
       "use": "simulaatio",

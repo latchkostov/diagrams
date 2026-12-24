@@ -45,7 +45,8 @@
         "hover.groupLag",
         "hover.readers",
         "hover.unread",
-        "stencil.education.kafkaTopic.does"
+        "stencil.education.kafkaTopic.does",
+        "autoscaling.bindingRequired"
       ]
     },
     "consumer group": {
@@ -97,7 +98,7 @@
     },
     "message": {
       "use": "poruka",
-      "match": ["poruk"]
+      "match": ["poruk", "poruc"]
     },
     "event": {
       "use": "događaj",
@@ -196,7 +197,7 @@
     },
     "export": {
       "use": "izvezi",
-      "match": ["izvoz", "izvez"]
+      "match": ["izvoz", "izvez", "izvest"]
     },
     "import": {
       "use": "uvezi",
@@ -238,7 +239,8 @@
     },
     "firewall": {
       "use": "zaštitni zid",
-      "avoid": ["feйrvolovi", "feйruvali", "važeći branovi"]
+      "avoid": ["feйrvolovi", "feйruvali", "važeći branovi"],
+      "match": ["zaštitni zid", "zaštitnom zidu", "zaštitnog zida", "zaštitnim zidom"]
     }
   },
   "keys": {
