@@ -1,6 +1,6 @@
 import { safeStorage } from "../lib/storage";
 import { LOCALES } from "../lib/deployment";
-import { LOAD_FAILED } from "../lib/lazyLoad";
+import { t } from "./core";
 import { notify } from "../interop/ui/toast";
 import { LOCALE_KEY } from "./index";
 
@@ -25,4 +25,4 @@ export const loadI18n = () => import("./load");
 export const openLanguageDialog = () =>
   void loadI18n()
     .then((m) => m.openLanguageDialog())
-    .catch(() => notify(LOAD_FAILED, { kind: "error" }));
+    .catch(() => notify(t("ai.loadFailed"), { kind: "error" }));

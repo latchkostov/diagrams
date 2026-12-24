@@ -17,7 +17,8 @@ import { isRecordingActive } from "../record/framing";
 import type { CameraPlan, FlowBox, Insets, View } from "./camera";
 import { waitingOverlay, type PaintedLabel, type SlowOverlay } from "./overlay";
 import { slowPainter, slowScript } from "./scriptChunk";
-import { LOAD_FAILED } from "../../lib/lazyLoad";
+import { t } from "../../i18n";
+import { retryFailed } from "../../lib/lazyLoad";
 import { notify, toast } from "../../interop/ui/toast";
 import { SlowMotion, type SlowSource, type SlowState } from "./session";
 
@@ -169,9 +170,14 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
       // Retry takes the keyboard only from the live view that asked for slow motion, never from a dialog since.
       const owns =
         !modalOpen() && (!active || active === document.body || !!active.closest('[data-testid="canvas-wrap"]'));
-      toastId = notify(LOAD_FAILED, {
+      toastId = notify(t("ai.loadFailed"), {
         kind: "error",
-        action: { label: "Retry", run: () => retry(source), testId: "lazy-load-retry", focus: owns },
+        action: {
+          label: t("common.retry"),
+          run: () => (retry(source), retryFailed()),
+          testId: "lazy-load-retry",
+          focus: owns,
+        },
       });
     };
     return () => {

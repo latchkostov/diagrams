@@ -1,15 +1,46 @@
 export const catalogBuckets = {
-  core: "toast rail workbench examples route workspaceInspector messageTypes messageLoop viewerForge node latency liveSession inspector format cloud fileToast fileType importReport library importReason passwordLink importDetail importKind fileDialog embedDialog password exportToast collab storage workspaceLive live common topbar view file status shared privacy export gallery present start privateDialog clear language shortcuts edge keys menu command canvas edit chrome shape camera routing runResult trouble workspaceRoom workspaceValidation fault liveMenu resilience hover waitChecks health resilienceChecks".split(
+  core: "toast rail workbench examples route node latency liveSession format cloud fileToast fileType importReport library importReason importDetail importKind exportToast storage workspaceLive live common topbar view file status shared privacy export gallery present start language edge keys menu command canvas edit chrome shape camera runResult trouble workspaceValidation fault liveMenu hover health".split(
     " ",
   ),
   tutorials: ["tutorials"],
   tutorialTitles: [],
   stencils: ["stencil"],
-  simulation: ["autoscaling", "admission", "threads", "broker", "planning", "cache", "cacheChecks", "workspaceChecks"],
-  exports: ["htmlExport", "imageDialog", "storageDialog", "share"],
+  // Settings and readouts shared by the inspector, Live, planning and Checks.
+  simulation: [
+    "autoscaling",
+    "admission",
+    "threads",
+    "broker",
+    "planning",
+    "cache",
+    "cacheChecks",
+    "workspaceChecks",
+    "resilience",
+  ],
+  // The inspector's own panels and fields: its shell, tabs and names stay in core.
+  inspector: ["inspector", "messageTypes", "workspaceInspector", "routing"],
+  // Findings and their fixes: the Checks card and the canvas's markers.
+  checks: ["resilienceChecks", "waitChecks", "messageLoop"],
+  // The File dialogs: share, embed, export, paste, passwords, Private diagram and Clear everything.
+  exports: [
+    "htmlExport",
+    "imageDialog",
+    "storageDialog",
+    "share",
+    "fileDialog",
+    "embedDialog",
+    "password",
+    "passwordLink",
+    "privateDialog",
+    "clear",
+  ],
+  shortcuts: ["shortcuts"],
+  // Edit together: the room chip, its panels and prompts.
+  collab: ["collab", "workspaceRoom"],
   selection: ["selection"],
   ai: ["ai"],
-  standalone: ["staticAuth", "staticSkill"],
+  // Never in the app's catalogs: pages and apps with their own bundles. The Confluence app is English-only.
+  standalone: ["staticAuth", "staticSkill", "viewerForge"],
 } as const;
 export const surfaceBuckets = Object.keys(catalogBuckets).filter(
   (bucket): bucket is Exclude<CatalogBucket, "core" | "standalone"> => bucket !== "core" && bucket !== "standalone",

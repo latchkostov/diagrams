@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { lazyComponent, LOAD_FAILED } from "../../lib/lazyLoad";
+import { lazyComponent } from "../../lib/lazyLoad";
 import { modalLayers } from "../../lib/modalLayers";
 import { inputHeld, subscribeInputHold } from "../../lib/inputHold";
 import { loadToastRenderer, subscribe, toast } from "./toast";
@@ -81,7 +81,7 @@ function Recovery({ retry }: { retry(): void }) {
       data-place={slot && (slot.dataset.feedback === "inline" ? "inside" : "below")}
       data-editor-overlay
     >
-      {LOAD_FAILED}
+      {t("ai.loadFailed")}
       <button
         type="button"
         ref={button}

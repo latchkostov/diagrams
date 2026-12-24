@@ -47,7 +47,8 @@
     "partition": {
       "use": "Partition",
       "match": ["partition"],
-      "note": "die Partition, die Partitionen"
+      "note": "die Partition, die Partitionen",
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "Broker",
@@ -128,7 +129,12 @@
     "diagram": {
       "use": "Diagramm",
       "match": ["diagramm"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -160,7 +166,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's Rand, not a connection"
     },

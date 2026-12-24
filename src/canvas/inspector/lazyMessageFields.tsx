@@ -1,9 +1,14 @@
 import { defineLazySurface } from "../../lib/lazySurface";
 import { t } from "../../i18n";
+import { withCatalogs } from "../../i18n/surfaces";
 
 export const MessageFields = defineLazySurface({
   id: "inspector.messages",
-  load: () => import("./MessageFields").then((module) => module.MessageFields),
+  load: () =>
+    withCatalogs(
+      ["inspector", "simulation"],
+      import("./MessageFields").then((module) => module.MessageFields),
+    ),
   placeholder: {
     size: {},
     testId: "inspector.messages-loading",

@@ -12,19 +12,26 @@ import type * as TS from "typescript";
 // declares, and startup (src/main.tsx) declares nothing. Every `t`, `msg` and `tRich` key in a module must be in core
 // or in a catalog it is guaranteed. A key two surfaces share, or that startup modules render, belongs in core.
 //
-// So declare where the guarantee is true: in the module a loader returns after awaiting (planning/ui.ts), in a
+// `withCatalogs([...], import("./Panel"))` declares for that import alone, so any module, startup's too, can load a
+// surface's code and catalogs together: the importing module itself is promised nothing.
+//
+// So declare where the guarantee is true: on the import, in the module a loader returns after awaiting (planning/ui.ts), in a
 // loader-only module (canvas/inspector/simulationLoaders.ts), or with the hook in a component that renders those
 // catalogs' keys only once `ready` (ContextMenu's stencil search). Never in a module that renders the keys first.
 
 export interface SourceModule {
   /** Keys passed to t, msg or tRich. */
   keys: string[];
+  /** Keys of `t` and `tRich` calls outside any function: they run as the module loads, once, before any `await` or switch. */
+  early?: string[];
   /** Catalogs this module's readiness calls declare. */
   declares: string[];
   /** Static runtime imports (resolved paths; type-only imports load nothing). */
   imports: string[];
   /** Dynamic import() targets (resolved paths). */
   dynamic: string[];
+  /** Dynamic import() targets loaded together with catalogs, `withCatalogs([...], import("./x"))`. */
+  guarded?: { file: string; catalogs: string[] }[];
 }
 
 export interface SurfaceKeyViolation {
@@ -42,6 +49,9 @@ export const APP_ENTRIES = ["src/main.tsx"];
 
 const API = new Set(["t", "msg", "tRich"]);
 const READY = new Set(["surfaceCatalogs", "useSurfaceCatalogs"]);
+/** Where those come from: src/i18n, or its index, core or rich module. */
+const I18N_MODULE = /(?:^|\/)(?:i18n(?:\/(?:index|core|rich))?|index|core|rich)$/;
+const GUARD = "withCatalogs";
 const EXTENSIONS = [".ts", ".tsx", "/index.ts", "/index.tsx"];
 /** The i18n runtime defines the API; its own literals are not renders. */
 const RUNTIME = /^src\/i18n\/(?:surfaces|useSurfaceCatalogs|load|core|index|rich|en)\.tsx?$/;
@@ -66,10 +76,35 @@ export function readModule(file: string, source: string, exists: (file: string) 
   const sf = t.createSourceFile(file, source, t.ScriptTarget.Latest, false, kind);
   const out: SourceModule = { keys: [], declares: [], imports: [], dynamic: [] };
   const runtime = RUNTIME.test(file);
+  // The build rewrites calls by imported binding, so `import { t as tr }` renders keys too. A bare `t`, `msg` or
+  // `tRich` always counts: reading too many calls only errs towards asking for a declaration.
+  const calls = new Set(API);
+  // `msg` returns a function that reads the message when it's called.
+  const later = new Set(["msg"]);
+  for (const statement of sf.statements) {
+    if (!t.isImportDeclaration(statement) || !t.isStringLiteral(statement.moduleSpecifier)) continue;
+    if (!I18N_MODULE.test(statement.moduleSpecifier.text)) continue;
+    const named = statement.importClause?.namedBindings;
+    if (named && t.isNamedImports(named))
+      for (const e of named.elements)
+        if (e.propertyName && API.has(e.propertyName.text)) {
+          calls.add(e.name.text);
+          if (e.propertyName.text === "msg") later.add(e.name.text);
+        }
+  }
   const add = (list: string[], spec: TS.Node | undefined) => {
     const hit = spec && t.isStringLiteralLike(spec) ? resolve(file, spec.text, exists) : undefined;
     if (hit) list.push(hit);
   };
+  const literals = (list: TS.Node | undefined) =>
+    list && t.isArrayLiteralExpression(list) ? list.elements.filter(t.isStringLiteralLike).map((e) => e.text) : [];
+  /** Catalogs awaited together with the import() calls being visited. */
+  let guard: string[] | undefined;
+  /** How many functions, methods and accessors enclose the node being visited, not counting those that run at once. */
+  let depth = 0;
+  /** Functions that run where they are written: `(() => ...)()` and the callback of `list.map(...)`. */
+  const immediate = new Set<TS.Node>();
+  const RUNS_NOW = /^(map|flatMap|forEach|filter|reduce|find|some|every|sort|from)$/;
   const visit = (node: TS.Node) => {
     if (t.isImportDeclaration(node)) {
       const clause = node.importClause;
@@ -87,14 +122,36 @@ export function readModule(file: string, source: string, exists: (file: string) 
     } else if (t.isCallExpression(node)) {
       const callee = node.expression;
       const [first] = node.arguments;
-      if (callee.kind === t.SyntaxKind.ImportKeyword) add(out.dynamic, first);
-      else if (!runtime && t.isIdentifier(callee) && API.has(callee.text) && first && t.isStringLiteralLike(first))
+      if (callee.kind === t.SyntaxKind.ImportKeyword) {
+        const targets: string[] = [];
+        add(targets, first);
+        if (guard) (out.guarded ??= []).push(...targets.map((target) => ({ file: target, catalogs: guard ?? [] })));
+        else out.dynamic.push(...targets);
+      }
+      if (!runtime && t.isIdentifier(callee) && calls.has(callee.text) && first && t.isStringLiteralLike(first)) {
         out.keys.push(first.text);
+        if (!depth && !later.has(callee.text)) (out.early ??= []).push(first.text);
+      }
+      const called = t.isParenthesizedExpression(callee) ? callee.expression : callee;
+      if (t.isFunctionLike(called)) immediate.add(called);
+      if (t.isPropertyAccessExpression(callee) && RUNS_NOW.test(callee.name.text))
+        node.arguments.filter(t.isFunctionLike).forEach((fn) => immediate.add(fn));
       const name = t.isIdentifier(callee) ? callee.text : t.isPropertyAccessExpression(callee) ? callee.name.text : "";
-      if (!runtime && READY.has(name) && first && t.isArrayLiteralExpression(first))
-        for (const bucket of first.elements) if (t.isStringLiteralLike(bucket)) out.declares.push(bucket.text);
+      if (!runtime && READY.has(name)) out.declares.push(...literals(first));
+      if (!runtime && name === GUARD) {
+        const outer = guard;
+        guard = [...(outer ?? []), ...literals(first)];
+        t.forEachChild(node, visit);
+        guard = outer;
+        return;
+      }
     }
+    const inner = t.isPropertyDeclaration(node)
+      ? !node.modifiers?.some((m) => m.kind === t.SyntaxKind.StaticKeyword)
+      : t.isFunctionLike(node) && !immediate.has(node);
+    if (inner) depth++;
     t.forEachChild(node, visit);
+    if (inner) depth--;
   };
   visit(sf);
   return out;
@@ -119,6 +176,12 @@ export function readSources(root: string): Map<string, SourceModule> {
 
 type Guarantee = Set<string> | "unknown";
 
+/** What a module loads, each with the catalogs awaited for that import alone. */
+const edges = (m: SourceModule) => [
+  ...[...m.imports, ...m.dynamic].map((file) => ({ file, catalogs: [] as string[] })),
+  ...(m.guarded ?? []),
+];
+
 /**
  * The keys a module can render before their catalog is ready: a must-analysis over the import graph. A module's
  * guarantee is its own declarations plus what all its importers guarantee; `entries` guarantee nothing.
@@ -135,11 +198,12 @@ export function surfaceKeyViolations(
     const m = modules.get(file);
     if (!m || reachable.has(file)) continue;
     reachable.set(file, m);
-    stack.push(...m.imports, ...m.dynamic);
+    stack.push(...edges(m).map((edge) => edge.file));
   }
-  const importers = new Map<string, string[]>();
+  const importers = new Map<string, { file: string; catalogs: string[] }[]>();
   for (const [file, m] of reachable)
-    for (const next of [...m.imports, ...m.dynamic]) importers.set(next, [...(importers.get(next) ?? []), file]);
+    for (const { file: next, catalogs } of edges(m))
+      importers.set(next, [...(importers.get(next) ?? []), { file, catalogs }]);
   const roots = new Set(entries);
   // Start from "unknown" (everything) and shrink to what every path guarantees.
   const ready = new Map<string, Guarantee>([...reachable.keys()].map((file) => [file, "unknown"]));
@@ -147,10 +211,11 @@ export function surfaceKeyViolations(
     changed = false;
     for (const [file, m] of reachable) {
       let inherited: Guarantee = roots.has(file) ? new Set() : "unknown";
-      for (const from of importers.get(file) ?? []) {
-        const theirs = ready.get(from) ?? "unknown";
-        if (theirs === "unknown") continue;
-        inherited = inherited === "unknown" ? new Set(theirs) : new Set([...inherited].filter((b) => theirs.has(b)));
+      for (const { file: from, catalogs } of importers.get(file) ?? []) {
+        const known = ready.get(from) ?? "unknown";
+        if (known === "unknown") continue;
+        const theirs = new Set([...known, ...catalogs]);
+        inherited = inherited === "unknown" ? theirs : new Set([...inherited].filter((b) => theirs.has(b)));
       }
       const next: Guarantee = inherited === "unknown" ? inherited : new Set([...inherited, ...m.declares]);
       const before = ready.get(file);
@@ -167,7 +232,9 @@ export function surfaceKeyViolations(
   const unready = (file: string, bucket: string): string[] => {
     const via = [file];
     for (let at = file; !roots.has(at);) {
-      const from = (importers.get(at) ?? []).find((f) => lacks(f, bucket) && !via.includes(f));
+      const from = (importers.get(at) ?? []).find(
+        (edge) => lacks(edge.file, bucket) && !edge.catalogs.includes(bucket) && !via.includes(edge.file),
+      )?.file;
       if (!from) break;
       via.unshift(from);
       at = from;
@@ -187,12 +254,27 @@ export function surfaceKeyViolations(
   return out;
 }
 
+/**
+ * Messages outside core read while their module loads. Their catalog downloads beside the code, so they would be in
+ * English, and stay so. Read them where they render: in a function, a getter (`get title()`) or `msg`.
+ */
+export function earlyKeyViolations(
+  modules: Map<string, SourceModule>,
+  bucketOf: (key: string) => string | undefined,
+): string[] {
+  return [...modules].flatMap(([file, m]) =>
+    (m.early ?? [])
+      .filter((key) => (bucketOf(key) ?? "core") !== "core")
+      .map((key) => `${file}: "${key}" is read as the module loads, before the ${bucketOf(key)} catalog is ready.`),
+  );
+}
+
 export function formatViolations(violations: SurfaceKeyViolation[]): string {
   return violations
     .map(
       (v) =>
         `${v.file}: "${v.key}" is in the ${v.bucket} catalog, which nothing declares on ${v.via.join(" > ")} ` +
-        `(ready: core${v.ready.map((b) => `, ${b}`).join("")}). Declare it with surfaceCatalogs/useSurfaceCatalogs ` +
+        `(ready: core${v.ready.map((b) => `, ${b}`).join("")}). Declare it with withCatalogs, surfaceCatalogs or useSurfaceCatalogs ` +
         `on that path, or move the key to core (docs/I18N.md).`,
     )
     .join("\n");

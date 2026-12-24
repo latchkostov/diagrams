@@ -1,4 +1,3 @@
-import { surfaceCatalogs } from "../../i18n/surfaces";
 import { tRich } from "../../i18n/rich";
 import { t, useLocale } from "../../i18n";
 import { useEffect, useId, useRef, useState } from "react";
@@ -271,16 +270,4 @@ export function UnlockDialog({
       )}
     </Dialog>
   );
-}
-
-// eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
-export async function passwordLinkWhenReady() {
-  await surfaceCatalogs(["exports"]);
-  return PasswordLinkDialog;
-}
-
-// eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
-export async function unlockWhenReady() {
-  await surfaceCatalogs(["exports"]);
-  return UnlockDialog;
 }

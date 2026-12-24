@@ -155,11 +155,11 @@ import type { ViewerAttribution } from "../export/viewer/options";
 /** A room's cursor is sent at most this often (src/collab/limits.ts, cursorIntervalMs; the canvas doesn't import it). */
 const COLLAB_CURSOR_MS = 67;
 import { t as tr, useLocale } from "../i18n";
-import { surfaceCatalogs } from "../i18n/surfaces";
+import { surfaceCatalogs, withCatalogs } from "../i18n/surfaces";
 import { useSurfaceCatalogs } from "../i18n/useSurfaceCatalogs";
 import type { SelectionCommand, SelectionTarget } from "../editor/selectionCommands";
 import { lazyComponent } from "../lib/lazyLoad";
-import { ShortcutsShell } from "../components/ShortcutsShell";
+import { loadingDialog } from "../interop/ui/loadingDialog";
 import { CopyNotice } from "./CopyNotice";
 import {
   CameraContext,
@@ -181,20 +181,20 @@ import { targetRemoved } from "./menus/menuTargets";
  * arrives (or if its download fails) a dialog of the same name stands in: Esc and Close dismiss it, Retry tries again.
  */
 const ShortcutsDialog = lazyComponent(
-  () => import("../components/ShortcutsDialog").then((m) => m.shortcutsWhenReady()),
-  ({ onClose }, status) => <ShortcutsShell onClose={onClose} status={status} />,
+  () =>
+    withCatalogs(
+      ["shortcuts", "selection"],
+      import("../components/ShortcutsDialog").then((m) => m.ShortcutsDialog),
+    ),
+  loadingDialog(() => tr("shortcuts.title")),
 );
 const SelectionAreaDialog = defineLazySurface({
   id: "canvas.selection-area",
   load: () => import("./selection/SelectionAreaDialog").then((m) => m.selectionAreaWhenReady()),
-  placeholder: {
-    render: ({ onClose }, status) => (
-      <ShortcutsShell selection title={tr("rail.select")} onClose={onClose} status={status} />
-    ),
-  },
+  placeholder: { render: loadingDialog(() => tr("rail.select")) },
   focus: {},
   export: "skip",
-  retryToast: true,
+  retryToast: false,
 });
 
 const nodeTypes: NodeTypes = canvasNodeTypes;

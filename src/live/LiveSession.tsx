@@ -90,7 +90,7 @@ const SequenceDialog = defineLazySurface({
   placeholder: { render: (props, status) => <SequenceLoading {...props} status={status} /> },
   focus: {},
   export: "skip",
-  retryToast: true,
+  retryToast: false,
 });
 // Record video's code (its dialogs, capture and WebM fix-up) loads just after the session is up, not with it.
 type RecorderView = typeof import("./record/Recorder").Recorder;

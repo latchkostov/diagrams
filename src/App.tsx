@@ -48,12 +48,13 @@ import { loadingDialog, preloadDialogs } from "./interop/ui/lazyDialogs";
 import { CommandPalette } from "./palette/CommandPalette";
 import { paletteHost } from "./palette/host";
 import { cancelNavigationWorkOutside } from "./lib/observations";
-import { lazyComponent, LOAD_FAILED, loadOnce, whenIdle, type LoadStatus } from "./lib/lazyLoad";
+import { lazyComponent, loadFailed, loadOnce, loadRecovered, whenIdle, type LoadStatus } from "./lib/lazyLoad";
 import { EDIT_TOGETHER, roomEntryPending, roomInAddress, roomTabPending } from "./lib/roomEntry";
 import { AiMount } from "./ai/ui/AiMount";
 import { unseen } from "./ai/ui/unseen";
 import { AI_PANEL } from "./lib/deployment";
 import { t, useLocale } from "./i18n";
+import { withCatalogs } from "./i18n/surfaces";
 import { tutorialRoute } from "./tutorials/route";
 import "./styles/interop.css";
 
@@ -83,7 +84,7 @@ declare const __DEPLOYMENT_COLLAB__: boolean;
 type RoomsModule = typeof import("./collab/room");
 const loadRooms =
   import.meta.env.DEV || import.meta.env.VITE_E2E === "1" || __DEPLOYMENT_COLLAB__
-    ? loadOnce(() => import("./collab/room"))
+    ? loadOnce(() => withCatalogs(["collab"], import("./collab/room")))
     : undefined;
 const noRoomSubscribe = () => () => {};
 const noRoomSnapshot = () => undefined;
@@ -102,8 +103,11 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
   useEffect(() => {
     if (!loadRooms || view === "lab") return;
     let active = true;
-    const load = (then: (m: RoomsModule) => unknown) =>
-      loadRooms().then(
+    /** What failed last, for Retry: a link never becomes a new room, nor a new room the one this tab was in. */
+    let again: (() => void) | undefined;
+    const settle = () => again && loadRecovered(again);
+    const load = (then: (m: RoomsModule) => unknown, retry: () => void) =>
+      void loadRooms().then(
         (m) => {
           if (!active) return;
           m.room.configure({
@@ -111,32 +115,39 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
             capture: (slug) => pageRef.current.capture(slug),
           });
           setRooms(m);
-          return then(m);
+          then(m);
+          if (!roomInAddress()) settle();
         },
         () => {
+          if (!active) return;
           setResuming(false);
-          notify(LOAD_FAILED, { kind: "error" });
+          settle();
+          loadFailed((again = retry), undefined, true);
         },
       );
-    if (roomEntryPending())
-      void load(async (m) => {
+    const start = (): void => load((m) => m.room.requestStart(), start);
+    const enter = (): void =>
+      load(async (m) => {
+        // On a Retry your copy was showing: it steps back for the room again.
+        setResuming(roomTabPending());
         try {
           m.room.readAddress();
           await m.room.resume();
         } finally {
           setResuming(false);
         }
-      });
+      }, enter);
+    if (roomEntryPending()) enter();
     const onAddress = () => {
-      if (roomInAddress()) void load((m) => m.room.readAddress());
+      if (roomInAddress()) load((m) => m.room.readAddress(), enter);
     };
-    const onStart = () => void load((m) => m.room.requestStart());
     window.addEventListener("hashchange", onAddress);
-    window.addEventListener(EDIT_TOGETHER, onStart);
+    window.addEventListener(EDIT_TOGETHER, start);
     return () => {
       active = false;
       window.removeEventListener("hashchange", onAddress);
-      window.removeEventListener(EDIT_TOGETHER, onStart);
+      window.removeEventListener(EDIT_TOGETHER, start);
+      settle();
     };
   }, [view]);
   const snapshot = useSyncExternalStore(

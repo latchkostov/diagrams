@@ -34,7 +34,8 @@
       "match": ["product"]
     },
     "partition": {
-      "use": "partition"
+      "use": "partition",
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "broker",
@@ -92,7 +93,13 @@
     "diagram": {
       "use": "diagramme",
       "match": ["diagramm"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan", "rail.diagram"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "rail.diagram",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name. rail.diagram: short rail label; full name remains in tooltip and accessible name."
     },
     "node": {
@@ -123,7 +130,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "The boundary's 'edge' in shortcuts.mouse.boundary is its border (bord), not a connection."
     },

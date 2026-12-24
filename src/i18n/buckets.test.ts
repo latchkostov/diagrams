@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { coreCatalogs, surfaceCatalogs, catalogs } from "virtual:i18n/catalogs";
-import { catalogBucket, catalogBuckets, lintCatalogBuckets, numberedKeys } from "../../scripts/i18n-plugin";
+import {
+  catalogBucket,
+  catalogBuckets,
+  catalogLocales,
+  lintCatalogBuckets,
+  numberedKeys,
+  readCatalog,
+} from "../../scripts/i18n-plugin";
 import en from "./en";
 
 it("keeps rule summaries optional and gives gallery copy numeric lookups without changing readiness", () => {
@@ -25,6 +32,63 @@ it("assigns every key exactly once and rejects missing or overlapping prefixes",
   expect(catalogBucket("tutorials.runtime.title")).toBe("tutorialTitles");
   expect(catalogBucket("stencil.genericDatabaseName")).toBe("core");
   expect(catalogBucket("autoscaling.minCount")).toBe("simulation");
+});
+
+it.each([
+  ["inspector.shareOfMessages", "inspector"],
+  ["messageTypes.addRule", "inspector"],
+  ["routing.addRoute", "inspector"],
+  ["workspaceInspector.capacity", "inspector"],
+  ["resilienceChecks.budgetName", "checks"],
+  ["waitChecks.deadlock", "checks"],
+  ["embedDialog.title", "exports"],
+  ["shortcuts.nudge", "shortcuts"],
+  ["collab.connecting", "collab"],
+  // What stays with the shell, and what follows the surface that renders it.
+  ["inspector.inspector", "core"],
+  ["shortcuts.undo", "core"],
+  ["fileDialog.loadFailed", "core"],
+  ["collab.palette", "core"],
+  ["routing.splitShare", "simulation"],
+  ["resilienceChecks.shedMetric", "simulation"],
+  ["routing.shortcutReorder", "shortcuts"],
+])("%s loads with %s", (key, bucket) => {
+  expect(catalogBucket(key)).toBe(bucket);
+});
+
+// A message a language hasn't translated reads a sibling's translation (the same English): that sibling must have
+// loaded with it, or the surface shows English until some other surface opens.
+it("keeps a borrowed translation in core or in the borrower's own catalog", () => {
+  const locales = catalogLocales().map((code) => ({ code, messages: readCatalog(code) as Record<string, string> }));
+  const numbered = numberedKeys(locales.map(({ messages }) => messages)) as Set<string>;
+  const groups = new Map<string, string[]>();
+  for (const [key, text] of Object.entries(en)) groups.set(text, [...(groups.get(text) ?? []), key]);
+  const lost: string[] = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    for (const key of group) {
+      // Borrowing is by English text: a numbered key neither lends nor borrows.
+      if (numbered.has(key)) continue;
+      const own = catalogBucket(key);
+      if (own === "standalone") continue;
+      for (const { code, messages } of locales) {
+        if (messages[key]) continue;
+        const lenders = group.filter((sibling) => messages[sibling] && !numbered.has(sibling));
+        if (lenders.length && !lenders.some((sibling) => ["core", own].includes(catalogBucket(sibling))))
+          lost.push(`${code}: ${key} borrows ${lenders.join(", ")}`);
+      }
+    }
+  }
+  expect(lost).toEqual([]);
+});
+
+it("never sends the app the Confluence app's text", async () => {
+  const forge = Object.keys(en).filter((key) => key.startsWith("viewerForge."));
+  expect(forge.length).toBeGreaterThan(0);
+  for (const key of forge) expect(catalogBucket(key)).toBe("standalone");
+  const ids = Object.keys(en).sort();
+  const full = (await catalogs.de()).default;
+  for (const key of forge) expect(full[ids.indexOf(key)], key).toBeUndefined();
 });
 
 it.each(["de", "ar", "ru", "en-XA"])(

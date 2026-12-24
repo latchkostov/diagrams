@@ -1,14 +1,13 @@
 import { defineLazySurface } from "../../lib/lazySurface";
 import { t } from "../../i18n";
-import { surfaceCatalogs } from "../../i18n/surfaces";
+import { withCatalogs } from "../../i18n/surfaces";
 
 export const CacheFields = defineLazySurface({
   id: "inspector.cache",
   load: async () => {
     const [m] = await Promise.all([
-      import("../../planning/CacheFields"),
+      withCatalogs(["simulation", "inspector"], import("../../planning/CacheFields")),
       import("../../sim/cache/cacheRuntime"),
-      surfaceCatalogs(["simulation"]),
     ]);
     return m.CacheFields;
   },

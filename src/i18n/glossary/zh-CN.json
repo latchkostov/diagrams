@@ -35,7 +35,8 @@
     },
     "partition": {
       "use": "分区",
-      "match": ["分区"]
+      "match": ["分区"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "Broker",
@@ -100,7 +101,14 @@
     "diagram": {
       "use": "图表",
       "match": ["图表"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview",
+        "planning.sequence.title",
+        "planning.sequence.copied"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -132,7 +140,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary \"edge\" is a boundary's border (边缘), not a connection."
     },

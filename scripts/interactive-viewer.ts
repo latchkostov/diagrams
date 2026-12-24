@@ -552,9 +552,9 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
   },
   // Unreachable editor chrome and host bridges (viewers are readOnly=true, presenting=false, no AI/Checks/Palette).
   {
-    name: "the lazy shortcuts modal shell",
-    path: "/src/components/ShortcutsShell.tsx",
-    stub: () => "export const ShortcutsShell = () => null;",
+    name: "the editor dialogs' loading frame",
+    path: "/src/interop/ui/loadingDialog.tsx",
+    stub: () => "export const loadingDialog = () => () => null;",
   },
   {
     name: "presentation fullscreen toggle",

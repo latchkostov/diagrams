@@ -35,7 +35,8 @@ describe("standalone page builds", () => {
     const messages = locale === "en-XA" ? en : readCatalog(locale);
     const expected = new Set(
       keys
-        .filter((key) => !/^(?:staticAuth|staticSkill)\./.test(key) && key in messages)
+        // The two pages here, and the Confluence app's own bundle.
+        .filter((key) => !/^(?:staticAuth|staticSkill|viewerForge)\./.test(key) && key in messages)
         .map((key) =>
           argsOf(parse(en[key])).size === 0 && tagsOf(parse(en[key])).size === 0 && !numbered.has(key)
             ? en[key]

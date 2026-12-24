@@ -341,9 +341,13 @@ const diagramPresets: Preset[] = [
   ...[workbenchTour, libraryReuse, workTogether, reviewAgentChanges].map((lesson): Preset => ({
     kind: "diagram",
     id: `tutorial-${lesson.id}-practice`,
-    title: lesson.title(),
+    get title() {
+      return lesson.title();
+    },
     group: "Diagrams",
-    description: lesson.summary(),
+    get description() {
+      return lesson.summary();
+    },
     diagram: () => {
       if (typeof lesson.start !== "function") throw new Error("Expected local practice");
       return lesson.start();
@@ -751,21 +755,27 @@ const playgroundPresets: Preset[] = [
   {
     kind: "diagram",
     id: "fault-drills",
-    title: t("examples.faultDrills"),
+    get title() {
+      return t("examples.faultDrills");
+    },
     group: "Playground",
     diagram: () => faultDrillFixture(),
   },
   {
     kind: "diagram",
     id: "autoscaling-a1",
-    title: t("autoscaling.lesson"),
+    get title() {
+      return t("autoscaling.lesson");
+    },
     group: "Playground",
     diagram: () => autoscalingFixture(),
   },
   {
     kind: "diagram",
     id: "autoscaling-a2",
-    title: t("autoscaling.kedaPreset", { broker: "Kafka" }),
+    get title() {
+      return t("autoscaling.kedaPreset", { broker: "Kafka" });
+    },
     group: "Playground",
     diagram: () => kedaFixture(),
   },
@@ -804,7 +814,9 @@ const playgroundPresets: Preset[] = [
   {
     kind: "diagram",
     id: "inspector-resize",
-    title: t("inspector.resizePreview"),
+    get title() {
+      return t("inspector.resizePreview");
+    },
     group: "Playground",
     diagram: () => sheetRoutingFixture(),
   },
@@ -975,9 +987,13 @@ const livePresets: Preset[] = [
   {
     kind: "render",
     id: "current-health",
-    title: t("health.labTitle"),
+    get title() {
+      return t("health.labTitle");
+    },
     group: "Simulation",
-    description: t("health.labDescription"),
+    get description() {
+      return t("health.labDescription");
+    },
     render: () => <LiveLabStage diagram={healthFixture()} initial={{ sim: "health", paused: true }} />,
   },
   {
@@ -1072,20 +1088,46 @@ const livePresets: Preset[] = [
   {
     kind: "render",
     id: "hover-cards",
-    title: t("hover.labTitle"),
+    get title() {
+      return t("hover.labTitle");
+    },
     group: "Simulation",
-    description: t("hover.labDescription"),
+    get description() {
+      return t("hover.labDescription");
+    },
     controls: [
       {
         type: "select",
         key: "case",
-        label: t("hover.details"),
+        get label() {
+          return t("hover.details");
+        },
         default: "blocking-call",
         options: [
-          { value: "where-the-time-goes", label: t("hover.healthy") },
-          { value: "blocking-call", label: t("hover.threads") },
-          { value: "kafka-order-pipeline", label: t("hover.groups") },
-          { value: "retry-storm", label: t("hover.retries") },
+          {
+            value: "where-the-time-goes",
+            get label() {
+              return t("hover.healthy");
+            },
+          },
+          {
+            value: "blocking-call",
+            get label() {
+              return t("hover.threads");
+            },
+          },
+          {
+            value: "kafka-order-pipeline",
+            get label() {
+              return t("hover.groups");
+            },
+          },
+          {
+            value: "retry-storm",
+            get label() {
+              return t("hover.retries");
+            },
+          },
         ],
       },
       livePresent,
@@ -1612,9 +1654,13 @@ export const presets: readonly Preset[] = [
   {
     kind: "render",
     id: "collab-c1a",
-    title: t("collab.presetTitle"),
+    get title() {
+      return t("collab.presetTitle");
+    },
     group: "Playground",
-    description: t("collab.presetDescription"),
+    get description() {
+      return t("collab.presetDescription");
+    },
     controls: [],
     render: () => <CollabEditorLab />,
   },
@@ -1709,28 +1755,36 @@ export const presets: readonly Preset[] = [
   {
     kind: "render",
     id: "workbench-dock",
-    title: t("workbench.tools"),
+    get title() {
+      return t("workbench.tools");
+    },
     group: "Playground",
     render: () => <WorkbenchTabsLab />,
   },
   {
     kind: "render",
     id: "workbench-run-chart",
-    title: t("workbench.thisRun"),
+    get title() {
+      return t("workbench.thisRun");
+    },
     group: "Simulation",
     render: () => <WorkbenchChartLab />,
   },
   {
     kind: "render",
     id: "workbench-tags",
-    title: t("workbench.checks"),
+    get title() {
+      return t("workbench.checks");
+    },
     group: "Playground",
     render: () => <WorkbenchTagsLab />,
   },
   {
     kind: "render",
     id: "workbench-note-scrim",
-    title: t("workbench.readNote"),
+    get title() {
+      return t("workbench.readNote");
+    },
     group: "Playground",
     render: () => <WorkbenchScrimLab />,
   },

@@ -38,7 +38,8 @@
       "use": "партиция",
       "match": ["партици"],
       "avoid": ["раздел"],
-      "note": "Not Microsoft's раздел, which the UI uses for a section."
+      "note": "Not Microsoft's раздел, which the UI uses for a section.",
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "брокер",
@@ -104,7 +105,12 @@
       "use": "схема",
       "match": ["схем"],
       "note": "Feminine. Not диаграмма (a chart in Russian UIs).; Diagrams in these cloud errors is the existing folder name.",
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"]
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ]
     },
     "node": {
       "use": "узел",
@@ -136,7 +142,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "Feminine. In shortcuts.mouse.boundary 'edge' is the border of a boundary (край), not a connection."
     },
@@ -193,11 +201,22 @@
     },
     "capacity": {
       "use": "ёмкость",
-      "match": ["ёмкост", "емкост"]
+      "match": ["ёмкост", "емкост"],
+      "except": ["collab.serverFull"]
     },
     "checks": {
       "use": "проверки",
-      "match": ["проверк"]
+      "match": ["проверк"],
+      "except": [
+        "cacheChecks.stampedeAbout",
+        "cacheChecks.coldAbout",
+        "cacheChecks.ttlAbout",
+        "cacheChecks.methodAbout",
+        "resilienceChecks.backoffAbout",
+        "resilienceChecks.budgetAbout",
+        "resilienceChecks.idempotencyAbout",
+        "resilienceChecks.breakerAbout"
+      ]
     },
     "annotation": {
       "use": "аннотация",

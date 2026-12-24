@@ -37,7 +37,8 @@
     },
     "partition": {
       "use": "partition",
-      "keepEnglish": true
+      "keepEnglish": true,
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "broker",
@@ -102,7 +103,12 @@
     "diagram": {
       "use": "diyagram",
       "match": ["diyagram"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -134,7 +140,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary \"edge\" is a boundary's border (kenar)."
     },

@@ -39,7 +39,8 @@
     },
     "partition": {
       "use": "파티션",
-      "match": ["파티션"]
+      "match": ["파티션"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "브로커",
@@ -102,7 +103,12 @@
     "diagram": {
       "use": "다이어그램",
       "match": ["다이어그램"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -134,7 +140,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary \"edge\" is a boundary's border (가장자리), not a connection."
     },

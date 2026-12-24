@@ -12,41 +12,26 @@ export type { SurfaceCatalog } from "./bucketManifest";
 
 /** Every bucket a surface has asked for: a language switch downloads them before it commits (./load.ts). */
 export const usedCatalogs = new Set<SurfaceCatalog>();
-const installed = new Set<string>();
-const listeners = new Set<() => void>();
-let version = 0;
+/** What ./load.ts has put in the catalog on screen, who hears about it, and a count that changes when it does. */
+export const installs = { done: new Set<string>(), listeners: new Set<() => void>(), version: 0 };
 
 /** Whether these buckets' messages are in the catalog for `locale` (the language on screen by default). */
 export function catalogsReady(buckets: readonly SurfaceCatalog[], locale = getLocale()): boolean {
-  return locale === "en" || (locale === state.l && buckets.every((bucket) => installed.has(`${locale}/${bucket}`)));
-}
-
-/** ./load.ts: a new language's catalog, with these buckets in. Its setLocale notifies. */
-export function resetInstalled(locale: string, buckets: Iterable<SurfaceCatalog>): void {
-  installed.clear();
-  for (const bucket of buckets) installed.add(`${locale}/${bucket}`);
-  version++;
-}
-
-/** ./load.ts: these buckets were added to the catalog on screen. */
-export function markInstalled(locale: string, buckets: readonly SurfaceCatalog[]): void {
-  for (const bucket of buckets) installed.add(`${locale}/${bucket}`);
-  version++;
-  listeners.forEach((f) => f());
+  return locale === "en" || (locale === state.l && buckets.every((bucket) => installs.done.has(`${locale}/${bucket}`)));
 }
 
 /** Re-runs `f` when a language or a catalog is installed. */
 export function subscribeCatalogs(f: () => void): () => void {
-  listeners.add(f);
+  installs.listeners.add(f);
   state.f.add(f);
   return () => {
-    listeners.delete(f);
+    installs.listeners.delete(f);
     state.f.delete(f);
   };
 }
 
 /** Changes whenever readiness may have: the language, or a catalog installed. */
-export const catalogVersion = () => `${state.l}#${version}`;
+export const catalogVersion = () => `${state.l}#${installs.version}`;
 
 /**
  * Optional strings share their surface's loading, cancellation and retry lifecycle: undefined when they're in, else
@@ -58,3 +43,11 @@ export function surfaceCatalogs(buckets: readonly SurfaceCatalog[]): Promise<voi
   if (catalogsReady(buckets)) return;
   return import("./load").then((m) => m.loadSurfaceCatalogs(buckets));
 }
+
+/**
+ * A surface's code together with the catalogs it renders: both download at once, and either's failure is the
+ * loader's, so one placeholder and one Retry cover them. `withCatalogs(["inspector"], import("./Panel"))`: write the
+ * `import()` in the call, because the build's surface check credits the catalogs to that import only.
+ */
+export const withCatalogs = <M>(buckets: readonly SurfaceCatalog[], code: Promise<M>): Promise<M> =>
+  Promise.all([code, surfaceCatalogs(buckets)]).then(([m]) => m);

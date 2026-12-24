@@ -3,9 +3,11 @@ import type { Page } from "@playwright/test";
 import en from "../../src/i18n/en";
 import { planningP3Fixture } from "../../src/lab/planningP3Fixture";
 import { test, expect, gotoCanvas, STORAGE_KEYS, waitForStableViewport } from "./fixtures";
-import { holdChunk } from "./chunk";
-import { openSurface } from "./lazy-surface-helpers";
+import { chunk, holdChunk } from "./chunk";
+import { openSurface, surfaceChunk } from "./lazy-surface-helpers";
 import { catalogRequest as catalog } from "../../scripts/e2e-catalog";
+import { ROOM_TAB_KEY } from "../../src/lib/roomEntry";
+import { catalogBuckets, surfaceBuckets, type SurfaceCatalog } from "../../src/i18n/bucketManifest";
 
 const translations = (code: string) =>
   JSON.parse(readFileSync(`src/i18n/locales/${code}.json`, "utf8")) as Record<string, string>;
@@ -13,7 +15,7 @@ const translations = (code: string) =>
 for (const code of ["de", "ar", "ru"]) {
   test(`${code}: first canvas renders while every optional catalog is held`, async ({ page }) => {
     await page.addInitScript((locale) => localStorage.setItem("diagrams.locale", locale), code);
-    const held = await holdChunk(page, catalog(code, "tutorials|tutorialTitles|stencils|simulation|exports|ai"));
+    const held = await holdChunk(page, catalog(code, surfaceBuckets.join("|")));
     try {
       await gotoCanvas(page, "kafka-order-pipeline");
       const words = JSON.parse(readFileSync(`src/i18n/locales/${code}.json`, "utf8")) as Record<string, string>;
@@ -28,6 +30,9 @@ for (const code of ["de", "ar", "ru"]) {
       await page.keyboard.press("Escape");
       await page.getByTestId("node-orders").click();
       await expect(page.getByTestId("dock-tab-ai")).toContainText(words["ai.aI"]);
+      // Naming a node waits for no catalog: the fields' own labels come with the shell.
+      await expect(page.getByTestId("inspector-field-label")).toBeVisible();
+      await expect(page.getByTestId("inspector")).toContainText(words["inspector.stencil"]);
     } finally {
       held.release();
     }
@@ -349,3 +354,475 @@ for (const [from, to] of [
     }
   });
 }
+
+// The areas that left core (docs/I18N.md): each opens with its text, or shows its placeholder until the text is in.
+
+/** Records every text and label the page ever shows, so a flash of English counts even if it's gone a frame later. */
+async function recordText(page: Page) {
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    (window as unknown as { __seenText: Set<string> }).__seenText = seen;
+    const read = (node: Node) => {
+      const at = node instanceof Element ? node : node.parentElement;
+      if (at?.closest('[data-testid="boot"]')) return;
+      if (node.nodeType === Node.TEXT_NODE) seen.add((node.nodeValue ?? "").trim());
+      if (!(node instanceof Element)) return;
+      for (const name of ["aria-label", "title", "placeholder"]) seen.add(node.getAttribute(name)?.trim() ?? "");
+      node.childNodes.forEach(read);
+    };
+    new MutationObserver((records) => {
+      for (const r of records)
+        if (r.type === "childList") r.addedNodes.forEach(read);
+        else read(r.target);
+    }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+}
+/** The English of a catalog's messages (or its raw keys) that the page showed although the language translates them. */
+async function untranslated(page: Page, code: string, bucket: SurfaceCatalog) {
+  const words = translations(code);
+  const native = new Set(Object.values(words));
+  const english = Object.entries(en as Record<string, string>)
+    .filter(([key]) => (catalogBuckets[bucket] as readonly string[]).includes(key.split(".")[0]))
+    .filter(([key, text]) => words[key] && !native.has(text))
+    .flatMap(([key, text]) => [key, text]);
+  return page.evaluate((candidates) => {
+    const { __seenText: seen } = window as unknown as { __seenText: Set<string> };
+    return candidates.filter((text) => seen.has(text));
+  }, english);
+}
+
+interface MovedSurface {
+  name: string;
+  bucket: SurfaceCatalog;
+  open(page: Page): Promise<void>;
+  /** What stands in while it loads; none: nothing shows yet. */
+  pending?: string;
+  retry: string;
+  retryKey?: keyof typeof en;
+  ready: string;
+  /** Messages of its catalog that it shows as text. */
+  keys: (keyof typeof en)[];
+}
+const openCanvas = async (page: Page) => {
+  await gotoCanvas(page, "kafka-order-pipeline");
+  await waitForStableViewport(page);
+};
+const moved: MovedSurface[] = [
+  {
+    name: "edge inspector",
+    bucket: "inspector",
+    open: (page) => openSurface(page, "inspector.edge"),
+    pending: "inspector-edge-loading",
+    retry: "inspector-edge-retry",
+    retryKey: "hover.retry",
+    ready: "inspector-reverse",
+    keys: ["inspector.relationship"],
+  },
+  {
+    name: "shortcuts sheet",
+    bucket: "shortcuts",
+    open: async (page) => {
+      await openCanvas(page);
+      await page.getByTestId("canvas-wrap").focus();
+      await page.keyboard.press("?");
+    },
+    pending: "lazy-dialog-loading",
+    retry: "lazy-dialog-retry",
+    ready: "shortcuts-dialog",
+    keys: ["shortcuts.nudge", "shortcuts.group.clipboard"],
+  },
+  {
+    name: "paste dialog",
+    bucket: "exports",
+    open: async (page) => {
+      await openCanvas(page);
+      await page.getByTestId("file-button").click();
+      await page.getByTestId("file-import-from").click();
+      await page.getByTestId("import-paste").click();
+    },
+    pending: "lazy-dialog-loading",
+    retry: "lazy-dialog-retry",
+    ready: "paste-dialog",
+    keys: ["fileDialog.readClipboard", "fileDialog.import"],
+  },
+  {
+    name: "Checks card",
+    bucket: "checks",
+    open: (page) => openSurface(page, "canvas.check-markers"),
+    retry: "lazy-load-retry",
+    ready: "checks-card",
+    keys: [],
+  },
+];
+for (const code of ["de", "ar"]) {
+  const words = translations(code);
+  for (const surface of moved)
+    test(`${code}: the ${surface.name} never shows English while its catalog is held, and Retry recovers it`, async ({
+      page,
+    }) => {
+      await page.addInitScript((locale) => localStorage.setItem("diagrams.locale", locale), code);
+      await recordText(page);
+      const held = await holdChunk(page, catalog(code, surface.bucket));
+      try {
+        await surface.open(page);
+        await expect.poll(held.requested).toBe(true);
+        if (surface.pending) await expect(page.getByTestId(surface.pending)).toContainText(words["common.loading"]);
+        await expect(page.getByTestId(surface.ready)).toHaveCount(0);
+        held.fail = true;
+        held.release();
+        const retry = page.getByTestId(surface.retry).first();
+        await expect(retry).toHaveText(words[surface.retryKey ?? "common.retry"]);
+        await expect(page.getByTestId(surface.ready)).toHaveCount(0);
+        held.fail = false;
+        await retry.click();
+        await expect(page.getByTestId(surface.ready)).toBeVisible();
+        for (const key of surface.keys) {
+          expect(words[key], key).not.toBe(en[key]);
+          await expect(page.getByText(words[key], { exact: true }).first()).toBeAttached();
+        }
+        expect(await untranslated(page, code, surface.bucket)).toEqual([]);
+      } finally {
+        held.release();
+      }
+    });
+
+  test(`${code}: Edit together waits for its catalog, says when it failed, and starts when asked again`, async ({
+    page,
+  }) => {
+    await page.addInitScript((locale) => localStorage.setItem("diagrams.locale", locale), code);
+    await page.addInitScript(() => {
+      window.__collabEndpoints = { trackers: [], iceServers: [] };
+    });
+    await recordText(page);
+    const held = await holdChunk(page, catalog(code, "collab"));
+    const start = () => page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+    try {
+      await openCanvas(page);
+      expect(held.requested()).toBe(false);
+      await start();
+      await expect.poll(held.requested).toBe(true);
+      await expect(page.getByTestId("room-start-dialog")).toHaveCount(0);
+      held.fail = true;
+      held.release();
+      await expect(page.getByTestId("toast")).toContainText(words["ai.loadFailed"]);
+      held.fail = false;
+      await start();
+      await expect(page.getByTestId("room-start-dialog")).toContainText(words["collab.startLead"]);
+      expect(await untranslated(page, code, "collab")).toEqual([]);
+    } finally {
+      held.release();
+    }
+  });
+}
+
+test("a language switch translates an open edge inspector in place", async ({ page }) => {
+  await openSurface(page, "inspector.edge");
+  await expect(page.getByTestId("inspector-reverse")).toBeVisible();
+  const inspector = page.getByTestId("inspector");
+  await expect(inspector).toContainText(en["inspector.relationship"]);
+  for (const code of ["de", "ar"]) {
+    await chooseLanguage(page, code);
+    const words = translations(code);
+    await expect(inspector).toContainText(words["inspector.relationship"]);
+    await expect(inspector).not.toContainText(en["inspector.relationship"]);
+  }
+});
+
+test("English downloads no catalog when these surfaces open", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => {
+    if (/(?:\/assets\/|virtual:i18n\/catalog\/)[a-z]{2}(?:-[A-Za-z]+)?-(?:core|inspector|simulation)\b/.test(r.url()))
+      requests.push(r.url());
+  });
+  await openSurface(page, "inspector.edge");
+  await expect(page.getByTestId("inspector-reverse")).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
+// One toast shows at a time, so whichever download failed last owns it: its Retry brings back all of them.
+for (const last of ["card", "markers", "both at once"] as const)
+  test(`de: one Retry recovers the Checks card and its markers when the failure that arrives last is ${last}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("diagrams.locale", "de"));
+    const words = translations("de");
+    const parts =
+      last === "both at once"
+        ? [await holdChunk(page, catalog("de", "checks"))]
+        : [
+            await holdChunk(page, chunk("ChecksCard", "src/checks/ui/ChecksCard.tsx")),
+            await holdChunk(page, chunk("ChecksMarkers", "src/canvas/checks/ChecksMarkers.tsx")),
+          ];
+    if (last === "card") parts.reverse();
+    const toast = page.getByTestId("toast");
+    const failures = async () => Number(await toast.getAttribute("data-toast-id", { timeout: 100 }).catch(() => 0));
+    try {
+      await openSurface(page, "canvas.check-markers");
+      for (const part of parts) await expect.poll(part.requested).toBe(true);
+      await expect
+        .poll(() => page.evaluate(() => window.__lazySurfaces?.states()["canvas.check-markers"]))
+        .toEqual({ state: "loading", active: true });
+      for (const part of parts) {
+        const shown = await failures();
+        part.fail = true;
+        part.release();
+        await expect.poll(failures).toBeGreaterThan(shown);
+        await expect(toast).toContainText(words["ai.loadFailed"]);
+      }
+      await expect(page.getByTestId("checks-card")).toHaveCount(0);
+      await expect(page.getByTestId("check-markers")).toHaveCount(0);
+      for (const part of parts) part.fail = false;
+      await page.getByTestId("lazy-load-retry").click();
+      await expect(page.getByTestId("checks-card")).toBeVisible();
+      await expect(page.getByTestId("check-markers")).toBeAttached();
+      await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+    } finally {
+      for (const part of parts) part.release();
+    }
+  });
+
+// Retry goes back to loading in the same frame: the keyboard stays in the dialog, and its footer stays put, so the
+// second click of a double-click lands on it and not on the backdrop.
+const frames = [
+  {
+    name: "paste dialog",
+    pattern: catalog("de", "exports"),
+    ready: "paste-dialog",
+    open: async (page: Page) => {
+      await openCanvas(page);
+      await page.getByTestId("file-button").click();
+      await page.getByTestId("file-import-from").click();
+      await page.getByTestId("import-paste").click();
+    },
+  },
+  {
+    name: "shortcuts sheet",
+    pattern: catalog("de", "shortcuts"),
+    ready: "shortcuts-dialog",
+    open: async (page: Page) => {
+      await openCanvas(page);
+      await page.getByTestId("shortcuts-button").click();
+    },
+  },
+  {
+    name: "sequence diagram",
+    pattern: surfaceChunk("live.sequence"),
+    ready: "sequence-dialog",
+    open: (page: Page) => openSurface(page, "live.sequence"),
+  },
+];
+for (const frame of frames)
+  test(`de: the ${frame.name}'s Retry keeps the keyboard and the pointer in its loading frame`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("diagrams.locale", "de"));
+    const first = await holdChunk(page, frame.pattern);
+    first.fail = true;
+    const dialog = page.getByTestId("lazy-dialog");
+    const retry = page.getByTestId("lazy-dialog-retry");
+    const error = page.getByTestId("lazy-dialog-error");
+    const holdsFocus = () => dialog.evaluate((el) => el.contains(document.activeElement));
+    await frame.open(page);
+    await expect(error).toBeVisible();
+    // By keyboard, twice: the second attempt fails too.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const held = await holdChunk(page, frame.pattern);
+      await retry.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("lazy-dialog-loading")).toBeVisible();
+      expect(await holdsFocus()).toBe(true);
+      for (const key of ["Tab", "Tab", "Tab", "Shift+Tab"]) {
+        await page.keyboard.press(key);
+        expect(await holdsFocus(), key).toBe(true);
+      }
+      held.fail = true;
+      held.release();
+      await expect(error).toBeVisible();
+      expect(await holdsFocus()).toBe(true);
+    }
+    // By a double-click: the second click changes nothing, and the dialog is still loading.
+    const held = await holdChunk(page, frame.pattern);
+    try {
+      await retry.dblclick();
+      await expect(page.getByTestId("lazy-dialog-loading")).toBeVisible();
+      await expect.poll(held.requested).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await frame.open(page);
+      await expect(dialog).toBeVisible();
+      held.release();
+      await expect(page.getByTestId(frame.ready)).toBeVisible();
+      await expect(dialog).toHaveCount(0);
+    } finally {
+      held.release();
+    }
+  });
+
+// A room's Retry goes on with the entry that failed: the link's room, or the one this tab was in, never a new one.
+const tabRoom = (page: Page) =>
+  page.evaluate((key) => (JSON.parse(sessionStorage.getItem(key) ?? "{}") as { room?: string }).room, ROOM_TAB_KEY);
+for (const part of ["catalog", "code"] as const) {
+  const pattern = part === "catalog" ? catalog("de", "collab") : chunk("room", "src/collab/room/index.ts");
+  test(`de: a room link whose ${part} fails joins that link's room on Retry`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("diagrams.locale", "de");
+      window.__collabEndpoints = { trackers: [], iceServers: [] };
+    });
+    const room = `v1.0.${"A".repeat(43)}`;
+    const held = await holdChunk(page, pattern);
+    held.fail = true;
+    await page.goto(`./?view=canvas&example=kafka-order-pipeline#room=${room}`);
+    const retry = page.getByTestId("lazy-load-retry");
+    // Once more while still offline: the entry isn't lost with the first Retry.
+    await retry.click();
+    await expect(retry).toBeVisible();
+    await expect(page.getByTestId("room-join-dialog")).toHaveCount(0);
+    held.fail = false;
+    held.release();
+    await retry.click();
+    await expect(page.getByTestId("room-join-dialog")).toBeVisible();
+    await expect(page.getByTestId("room-start-dialog")).toHaveCount(0);
+    await expect(retry).toHaveCount(0);
+    expect(new URL(page.url()).hash).toBe("");
+    await page.getByTestId("room-join-accept").click();
+    await expect.poll(() => tabRoom(page)).toBe(room);
+  });
+
+  test(`de: a reloaded room tab whose ${part} fails goes back to its room on Retry`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("diagrams.locale", "de");
+      window.__collabEndpoints = { trackers: [], iceServers: [] };
+    });
+    await openCanvas(page);
+    await page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+    await page.getByTestId("room-start-confirm").click();
+    await page.getByTestId("room-started-done").click();
+    await expect(page.getByTestId("room-chip")).toBeVisible();
+    const room = await tabRoom(page);
+    expect(room).toBeTruthy();
+    const held = await holdChunk(page, pattern);
+    held.fail = true;
+    await page.reload();
+    const retry = page.getByTestId("lazy-load-retry");
+    await expect(retry).toBeVisible();
+    // Your copy shows meanwhile.
+    await expect(page.getByTestId("node-orders")).toBeVisible();
+    await expect(page.getByTestId("room-chip")).toHaveCount(0);
+    held.fail = false;
+    held.release();
+    await retry.click();
+    await expect(page.getByTestId("room-chip")).toBeVisible();
+    await expect(page.getByTestId("node-orders")).toBeVisible();
+    expect(await tabRoom(page)).toBe(room);
+    await expect(page.getByTestId("room-start-dialog")).toHaveCount(0);
+    await expect(page.getByTestId("room-join-dialog")).toHaveCount(0);
+  });
+}
+
+test("de: a room link that has gone from the address is given up on Retry, not turned into a new room", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("diagrams.locale", "de");
+    window.__collabEndpoints = { trackers: [], iceServers: [] };
+  });
+  const held = await holdChunk(page, catalog("de", "collab"));
+  held.fail = true;
+  await page.goto(`./?view=canvas&example=kafka-order-pipeline#room=v1.0.${"A".repeat(43)}`);
+  const retry = page.getByTestId("lazy-load-retry");
+  await expect(retry).toBeVisible();
+  await page.evaluate(() => (location.hash = ""));
+  const again = await holdChunk(page, catalog("de", "collab"));
+  await retry.click();
+  await expect.poll(again.requested).toBe(true);
+  const loaded = page.waitForResponse((r) => /collab/.test(r.url()) && r.ok());
+  again.release();
+  await loaded;
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByTestId("room-start-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("room-join-dialog")).toHaveCount(0);
+  // The rooms code is up: asking for one now opens it at once.
+  await page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+  await expect(page.getByTestId("room-start-dialog")).toBeVisible();
+});
+
+test("de: asking for a new room after a reloaded tab's room failed starts a new one on Retry", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("diagrams.locale", "de");
+    window.__collabEndpoints = { trackers: [], iceServers: [] };
+  });
+  await openCanvas(page);
+  const ask = () => page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+  await ask();
+  await page.getByTestId("room-start-confirm").click();
+  await page.getByTestId("room-started-done").click();
+  await expect(page.getByTestId("room-chip")).toBeVisible();
+  const held = await holdChunk(page, catalog("de", "collab"));
+  held.fail = true;
+  await page.reload();
+  const toast = page.getByTestId("toast");
+  const retry = page.getByTestId("lazy-load-retry");
+  await expect(retry).toBeVisible();
+  const first = (await toast.getAttribute("data-toast-id")) ?? "";
+  await ask();
+  await expect(toast).not.toHaveAttribute("data-toast-id", first);
+  held.fail = false;
+  held.release();
+  await retry.click();
+  await expect(page.getByTestId("room-start-dialog")).toBeVisible();
+  await expect(page.getByTestId("room-chip")).toHaveCount(0);
+});
+
+test("de: a dismissed room request stays dismissed when Retry brings something else back", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagrams.locale", "de"));
+  await openCanvas(page);
+  const rooms = await holdChunk(page, catalog("de", "collab"));
+  const checks = await holdChunk(page, catalog("de", "checks"));
+  rooms.fail = checks.fail = true;
+  const retry = page.getByTestId("lazy-load-retry");
+  await page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+  await expect(retry).toBeVisible();
+  await page.getByTestId("toast-dismiss").click();
+  await expect(retry).toHaveCount(0);
+  await page.getByTestId("checks-count").click();
+  await expect(retry).toBeVisible();
+  rooms.fail = checks.fail = false;
+  rooms.release();
+  checks.release();
+  await retry.click();
+  await expect(page.getByTestId("checks-card")).toBeVisible();
+  await expect(page.getByTestId("room-start-dialog")).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+});
+
+for (const id of ["canvas.selection-area", "live.sequence"] as const)
+  test(`${id} offers Retry once, in its own frame, and leaves nothing behind when closed`, async ({ page }) => {
+    const held = await holdChunk(page, surfaceChunk(id));
+    held.fail = true;
+    held.release();
+    await openSurface(page, id);
+    await expect(page.getByTestId("lazy-dialog-retry")).toBeVisible();
+    await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("lazy-dialog")).toHaveCount(0);
+    await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+  });
+
+// The presets are listed as the module loads, beside the catalogs that translate them.
+test("the Lab names its presets in the language on screen, and follows a switch", async ({ page }) => {
+  const names = {
+    "autoscaling-a1": "autoscaling.lesson",
+    "inspector-resize": "inspector.resizePreview",
+    "collab-c1a": "collab.presetTitle",
+  } as const;
+  await page.addInitScript(() =>
+    localStorage.setItem("diagrams.locale", localStorage.getItem("diagrams.locale") ?? "de"),
+  );
+  await page.goto("./?view=lab");
+  for (const code of ["de", "ar"]) {
+    if (code !== "de") await chooseLanguage(page, code);
+    const words = translations(code);
+    for (const [id, key] of Object.entries(names)) {
+      expect(words[key], key).not.toBe(en[key as keyof typeof en]);
+      await expect(page.getByTestId(`lab-preset-link-${id}`)).toHaveText(words[key]);
+    }
+  }
+});

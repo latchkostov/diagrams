@@ -130,10 +130,11 @@ test("live.note: exported SVG excludes awaited narration", async ({ page }) => {
   expect(svg).not.toContain("Follow a request through the decision service.");
 });
 
+/** Dialogs: the loading frame offers Retry itself, so no toast does. */
+const framed = (id: LazySurfaceId) => id === "live.sequence" || id === "canvas.selection-area";
+
 async function retrySurface(page: Page, id: LazySurfaceId) {
-  await page
-    .getByTestId(id === "live.sequence" || id === "canvas.selection-area" ? "lazy-dialog-retry" : "lazy-load-retry")
-    .focus();
+  await page.getByTestId(framed(id) ? "lazy-dialog-retry" : "lazy-load-retry").focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate((key) => window.__lazySurfaces?.states()[key]?.state, id)).toBe("loaded");
   // Presence has no focus field of its own. Other surfaces keep the generated contract's
@@ -219,7 +220,7 @@ for (const [id, , , policy] of lazySurfaces) {
       const focus = page.getByTestId(
         id === "examples.discovery"
           ? "examples-search"
-          : id === "live.sequence" || id === "canvas.selection-area"
+          : framed(id)
             ? "lazy-dialog-close"
             : id === "live.inject"
               ? "inject-loading-close"
@@ -266,10 +267,11 @@ for (const [id, , , policy] of lazySurfaces) {
       mode = "fail";
       release();
       await expect.poll(() => page.evaluate((key) => window.__lazySurfaces?.states()[key]?.state, id)).toBe("failed");
-      await expect(
-        page.getByTestId(id === "canvas.selection-area" ? "lazy-dialog-retry" : "lazy-load-retry"),
-      ).toBeVisible();
-      if (id === "canvas.selection-area") await expect(page.getByTestId("lazy-dialog-error")).toBeVisible();
+      await expect(page.getByTestId(framed(id) ? "lazy-dialog-retry" : "lazy-load-retry")).toBeVisible();
+      if (framed(id)) {
+        await expect(page.getByTestId("lazy-dialog-error")).toBeVisible();
+        await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+      }
       if (id === "live.simulations") await expect(page.getByTestId("sim-panel-load-retry")).toBeFocused();
       else await expect(focus).toBeFocused();
       mode = "pass";
