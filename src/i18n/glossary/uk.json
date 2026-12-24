@@ -36,7 +36,8 @@
     },
     "partition": {
       "use": "партиція",
-      "match": ["партиці"]
+      "match": ["партиці"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "брокер",
@@ -101,7 +102,12 @@
     "diagram": {
       "use": "діаграма",
       "match": ["діаграм"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -134,7 +140,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the border of a boundary (край), not a connection."
     },
@@ -191,7 +199,8 @@
     },
     "capacity": {
       "use": "ємність",
-      "match": ["ємніст"]
+      "match": ["ємніст"],
+      "except": ["collab.serverFull"]
     },
     "checks": {
       "use": "перевірки",

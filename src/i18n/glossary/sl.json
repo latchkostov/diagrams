@@ -36,7 +36,8 @@
     },
     "partition": {
       "use": "particija",
-      "match": ["particij"]
+      "match": ["particij"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "posrednik",
@@ -133,7 +134,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's border (rob)."
     },
@@ -189,11 +192,22 @@
     },
     "capacity": {
       "use": "zmogljivost",
-      "match": ["zmogljivost"]
+      "match": ["zmogljivost"],
+      "except": ["collab.serverFull"]
     },
     "checks": {
       "use": "preverjanja",
-      "match": ["preverjan"]
+      "match": ["preverjan"],
+      "except": [
+        "cacheChecks.stampedeAbout",
+        "cacheChecks.coldAbout",
+        "cacheChecks.ttlAbout",
+        "cacheChecks.methodAbout",
+        "resilienceChecks.backoffAbout",
+        "resilienceChecks.budgetAbout",
+        "resilienceChecks.idempotencyAbout",
+        "resilienceChecks.breakerAbout"
+      ]
     },
     "annotation": {
       "use": "anotacija",

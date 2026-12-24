@@ -36,7 +36,8 @@
     },
     "partition": {
       "use": "partycja",
-      "match": ["partycj"]
+      "match": ["partycj"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "broker",
@@ -138,7 +139,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the border of a boundary (krawędź), not a connection."
     },
@@ -193,11 +196,22 @@
     },
     "capacity": {
       "use": "pojemność",
-      "match": ["pojemnoś"]
+      "match": ["pojemnoś"],
+      "except": ["collab.serverFull"]
     },
     "checks": {
       "use": "kontrole",
-      "match": ["kontrol"]
+      "match": ["kontrol"],
+      "except": [
+        "cacheChecks.stampedeAbout",
+        "cacheChecks.coldAbout",
+        "cacheChecks.ttlAbout",
+        "cacheChecks.methodAbout",
+        "resilienceChecks.backoffAbout",
+        "resilienceChecks.budgetAbout",
+        "resilienceChecks.idempotencyAbout",
+        "resilienceChecks.breakerAbout"
+      ]
     },
     "annotation": {
       "use": "adnotacja",

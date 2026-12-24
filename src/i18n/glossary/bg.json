@@ -42,7 +42,8 @@
     "partition": {
       "use": "партиция",
       "match": ["партици", "дял"],
-      "note": "Developers' word; Microsoft's дял also accepted."
+      "note": "Developers' word; Microsoft's дял also accepted.",
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "брокер",
@@ -108,7 +109,12 @@
     "diagram": {
       "use": "диаграма",
       "match": ["диаграм"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -141,7 +147,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the border of a boundary (ръб), not a connection."
     },
@@ -194,11 +202,22 @@
     },
     "capacity": {
       "use": "капацитет",
-      "match": ["капацитет"]
+      "match": ["капацитет"],
+      "except": ["collab.serverFull"]
     },
     "checks": {
       "use": "проверки",
-      "match": ["проверк"]
+      "match": ["проверк"],
+      "except": [
+        "cacheChecks.stampedeAbout",
+        "cacheChecks.coldAbout",
+        "cacheChecks.ttlAbout",
+        "cacheChecks.methodAbout",
+        "resilienceChecks.backoffAbout",
+        "resilienceChecks.budgetAbout",
+        "resilienceChecks.idempotencyAbout",
+        "resilienceChecks.breakerAbout"
+      ]
     },
     "annotation": {
       "use": "анотация",
