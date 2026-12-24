@@ -1,8 +1,8 @@
 {
-  "diagram.v1.json": { "sha256": "2931f68dfc03457e6d814942d15ab959f7be03fcbf51af6fa74857cba726b4ce", "bytes": 74795, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks", "prices"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
+  "diagram.v1.json": { "sha256": "6e05d25fa250c3802d4caa84f740ac29e91f180904f1139bf97e0a160bf7af54", "bytes": 76013, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks", "prices"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
   "diagram.v2.json": {
-    "sha256": "c6339c0e1a5ec0909f36797ef7b848a88d03f7814b129e97ba07a8d5aa1bde1d",
-    "bytes": 245931,
+    "sha256": "4450465272932c82ac72d10d8f4389bcc054aee6c99b536e6e0b45430935c02f",
+    "bytes": 248367,
     "properties": [
       "format",
       "planning",
@@ -34,6 +34,6 @@
       "LegacySimulation"
     ]
   },
-  "ops.v1.json": { "sha256": "f0f2a4b2ee02f66abfd1aa7589f01adea21dbf53a8422ab53fe199369f341204", "bytes": 2439534, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "PropsPatch", "Side"] },
+  "ops.v1.json": { "sha256": "2431f4669d3245e64b8abaa992fbeee6d9c3bda2479def538709344e1f1c6469", "bytes": 2444643, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "PropsPatch", "Side"] },
   "stencils.json": { "sha256": "ebd5ff4b3a545c91f04ac004a0609543a05c38e5932c5b888e22fd553283cfb5", "bytes": 99716, "properties": [], "defs": [] }
 }
