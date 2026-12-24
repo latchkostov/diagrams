@@ -72,6 +72,7 @@ import { STEP } from "./timing";
 import type {
   RouteCounts,
   EngineOptions,
+  LuckKind,
   NodeSimProps,
   NodeStatus,
   ParticleKind,
@@ -149,7 +150,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   const maxParticles = Number.isFinite(opts.maxParticles) ? Math.max(0, Math.floor(opts.maxParticles!)) : 1500;
   let randomState = mulberry32(seed);
   let randomCalls = 0;
-  const random = () => {
+  /** One random decision about `message` at `place`: the run's stream, or its own luck (opts.luck). */
+  const random = (message: Message, place: string, what: LuckKind) => {
+    if (opts.luck) return opts.luck.draw(message.family.origin, place, what);
     randomCalls++;
     return randomState();
   };
@@ -542,7 +545,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       message.request,
       !!edge.from.cache,
     );
-    return share >= 1 || (share > 0 && random() < share);
+    return share >= 1 || (share > 0 && random(message, edge.id, "share") < share);
   }
 
   function rename(message: Message, type: string | undefined): Message {
@@ -650,9 +653,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     drop(edge.to, message, "link cut", edge);
   }
 
-  function latency(node: Node): number {
+  function latency(node: Node, message: Message): number {
     if (!node.props.latencyMs) return 0;
-    return node.props.latencyMs * (1 + (node.props.jitter ? (random() * 2 - 1) * node.props.jitter : 0));
+    const { jitter } = node.props;
+    return node.props.latencyMs * (1 + (jitter ? (random(message, node.id, "time") * 2 - 1) * jitter : 0));
   }
 
   function slots(node: Node): number {
@@ -1670,7 +1674,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (policy.jitter) {
       const draw = drawStream(retry.stream ?? streamSeed(seed, edge.id, "retry"));
       retry.stream = draw.state;
-      u = draw.value;
+      u = opts.luck ? random(message, edge.id, "time") : draw.value;
     }
     const delay = backoffDelay(policy, branch.attempt!, u);
     if (event.timeout && branch.state === "sent") edge.calls.ambiguous! += dotsOf(sized);
@@ -2127,7 +2131,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         edge.delivered += dotsOf(event.message);
         log("deliver", edge.to, event.message);
         lineage.arrived(event.message, edge.to.id, edge.id);
-        arrive(edge.to, createWork(event.message, latency(edge.to), edge));
+        arrive(edge.to, createWork(event.message, latency(edge.to, event.message), edge));
       }
     }
   }
@@ -2174,6 +2178,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       ? outgoing.filter((edge) => edge.to.status !== "down" && !cut(edge))
       : outgoing;
     const pool = healthy.length ? healthy : outgoing;
+    if (opts.luck) {
+      // Its own turn, whoever came before; only when that target is out does it take another.
+      const pick = (from: Edge[], what: LuckKind) => from[Math.floor(random(message, node.id, what) * from.length)];
+      const own = pick(outgoing, "turn");
+      return [pool.includes(own) ? own : pick(pool, "route")];
+    }
     return [pool[node.cursor++ % pool.length]];
   }
 
@@ -2222,7 +2232,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         );
         work.failureCode = undefined;
         work.timeoutOrigin = undefined;
-        work.remaining = backoffMs + latency(node);
+        work.remaining = backoffMs + latency(node, work.message);
         work.waitRemaining = backoffMs;
         if (node.props.resources) {
           node.cpuTail.delete(work);
@@ -2336,7 +2346,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     if (
       (node.role === "processor" || node.props.admission || node.faultRate !== undefined) &&
-      random() < (node.faultRate ?? work.errorRate ?? node.props.failureRate)
+      random(work.message, node.id, "failure") < (node.faultRate ?? work.errorRate ?? node.props.failureRate)
     ) {
       settleWork(node, work, "error");
       return;
@@ -2500,6 +2510,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     // Its caller has its answer. What goes on from here (published, fanned out, dead-lettered later) is nobody's wait.
     if (work.message.cover) work.message.cover = (work.outputMessage ?? work.message).cover = undefined;
     if (isBroker(node)) {
+      handled(node, work.message, []);
       publish(node, work.message);
       return;
     }
@@ -2549,11 +2560,19 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
 
   function handled(node: Node, message: Message, to: readonly Edge[]): void {
-    opts.onHandled?.({
+    if (!opts.onHandled) return;
+    const answers = message.returnCall !== undefined;
+    let job: Message | undefined = message;
+    while (job?.returnCall !== undefined) job = calls.get(job.returnCall)?.work.message;
+    opts.onHandled({
       node: node.id,
       to: to.map((edge) => edge.id),
-      answers: message.returnCall !== undefined,
+      id: message.id,
+      answers,
+      job: job?.id,
       dots: dotsOf(message),
+      at: time,
+      origin: message.family.origin,
     });
   }
 
@@ -2581,7 +2600,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     node.shed += dots;
     if (work.message.returnCall === undefined && !work.via?.sync) {
       node.shedLost += dots;
-      opts.onLoss?.({ node: node.id, connection: work.via?.id, reason, dots });
+      opts.onLoss?.({
+        node: node.id,
+        connection: work.via?.id,
+        reason,
+        dots,
+        origin: work.message.family.origin,
+        at: time,
+      });
     }
     refuse(node, work, reason, "shed", 503);
   }
@@ -2807,7 +2833,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     work.errorRate = outcome.errorRate;
     if (outcome.latencyMs !== undefined)
-      work.remaining = outcome.latencyMs * (node.slowFactor ?? 1) * (1 + (random() * 2 - 1) * node.props.jitter);
+      work.remaining =
+        outcome.latencyMs *
+        (node.slowFactor ?? 1) *
+        (1 + (random(work.message, node.id, "time") * 2 - 1) * node.props.jitter);
     if (ledger.get<Group>(work.thread)) work.workSegment = true;
     return true;
   }
@@ -2845,6 +2874,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         !!work.via?.sync,
         time,
         sizeOf(work.message),
+        opts.luck && (() => random(work.message, node.id, "item")),
       );
       if (work.via?.asideLookup) work.cache.aside = true;
       if (work.message.family.trace) step(work.message, "cache", node.id, { cache: cacheTrace(node, work) });
@@ -2919,7 +2949,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const state = node.streams.get(action.key) ?? streamSeed(seed, node.id, action.key);
       const draw = drawStream(state);
       node.streams.set(action.key, draw.state);
-      index = pickWeighted(weights, draw.value);
+      index = pickWeighted(weights, opts.luck ? random(message, node.id, "route") : draw.value);
     }
     const edge = eligible[index];
     work.route = { edge, rule, weight: weights[index] / total, quotas: node.quotas.get(action.key) ?? [] };
@@ -3003,9 +3033,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       countRoute(route).sent += dotsOf(message);
     }
     inSystem++;
+    if (opts.luck) message.family.origin = opts.luck.born(message.family, node.id, type, route?.id);
     lineage.born(message.family, type, node.id, route?.id);
     if (injected) log("inject", node, message);
-    arrive(node, createWork(message, latency(node), undefined, undefined, injected));
+    arrive(node, createWork(message, latency(node, message), undefined, undefined, injected));
   }
   function admitPending(node: Node): void {
     if (!node.pending.length && !node.resume.length && !node.takeovers.length) return;
@@ -3222,7 +3253,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         }
         log("deliver", trip.edge.to, trip.message);
         lineage.arrived(trip.message, trip.edge.to.id, trip.edge.id);
-        arrive(trip.edge.to, createWork(trip.message, latency(trip.edge.to), trip.edge, trip.delivery));
+        arrive(trip.edge.to, createWork(trip.message, latency(trip.edge.to, trip.message), trip.edge, trip.delivery));
       }
     }
   }
@@ -3332,7 +3363,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               work.waitRemaining = 0;
               work.workedAt = time;
               work.retained = false;
-              work.remaining = latency(node);
+              work.remaining = latency(node, work.message);
               if (!reserveAdmission(node, work)) {
                 endResources(node, work);
                 work.slotted = false;

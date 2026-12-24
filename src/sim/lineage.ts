@@ -18,6 +18,8 @@ export interface Family {
   /** Root birth in simulation ms, shared by every branch, independently of trace sampling. */
   bornAt: number;
   root: number;
+  /** Which message this is in every run of the same traffic (EngineOptions.luck). */
+  origin?: number;
   /** Copies travelling, queued or in process (parked ones included). */
   alive: number;
   /** Copies kept by a broker with no consumers (a dead-letter queue): their journey is over. */

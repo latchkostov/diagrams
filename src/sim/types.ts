@@ -24,6 +24,9 @@ export interface LossProvenance {
   intentional?: "down" | "fails";
   /** Sampled dots this loss counts in `dropped`: 1 for a whole dot, a partial dot's share of one. */
   dots: number;
+  /** With EngineOptions.luck: which message, and when (simulated ms). */
+  origin?: number;
+  at?: number;
 }
 
 /** Why a particle is travelling along an edge. Drives its colour / style in the UI. */
@@ -582,21 +585,47 @@ export interface SimEngine {
   reset(): void;
 }
 
-/** One message a component (not a broker) handled successfully. */
+/** One message a component handled successfully. */
 export interface HandledMessage {
   node: string;
-  /** The connections it goes on along; none where its path ends (a cached answer included). */
+  /** The connections it goes on along; none where its path ends (a cached answer included), nor from a broker. */
   to: readonly string[];
+  id: number;
   /** It was a call: its caller waits for the answer, and goes on (or ends) when it has it. */
   answers: boolean;
+  /** For such a call: the id of the message its caller is handling, or the caller's caller while that one waits too. */
+  job?: number;
   /** Sampled messages, as every counter. */
   dots: number;
+  /** Simulated ms. */
+  at: number;
+  /** Which message it descends from, with `luck`. */
+  origin?: number;
+}
+
+/**
+ * What a number decides: whether a message takes a connection, fails, how long it takes, which way it goes, which target
+ * of a load balancer has its turn (spread evenly, as taking turns is), or which cached item it asks for.
+ */
+export type LuckKind = "share" | "failure" | "time" | "route" | "turn" | "item";
+
+/**
+ * Common random numbers: every random decision about a message comes from the message itself and the place, not from
+ * one running stream, so the same message has the same luck in two runs whatever happens to the others.
+ */
+export interface MessageLuck {
+  /** A message starts at a source: its number, the same in every run of the same traffic. */
+  born(family: { readonly alive: number; readonly parked: number }, node: string, type: string, route?: string): number;
+  /** 0 up to 1. `origin` is undefined for work no single message started (a cache's shared fetch). */
+  draw(origin: number | undefined, place: string, what: LuckKind): number;
 }
 
 export interface EngineOptions {
   onLoss?: (loss: LossProvenance) => void;
   /** Told of each message a component finishes handling, and where it goes next (What breaks first counts arrivals). */
   onHandled?: (handled: HandledMessage) => void;
+  /** Off by default: decisions come from the run's own stream, and gateways take turns. */
+  luck?: MessageLuck;
   /** Optional per-step diagnostic; excluded from ordinary playback. */
   /** Test-only verify hooks (Vitest only; folded out of shipped builds with __TEST_ORACLES__). */
   verifyResources?: (state: import("./resourceInvariants").ResourceState) => void;

@@ -338,7 +338,7 @@ export const cacheRuntime: CacheRuntime = {
     }
     cache.expected = total ? expected / total : 0;
   },
-  lookup(cache, type, request, sync, now, size) {
+  lookup(cache, type, request, sync, now, size, own) {
     observeCold(cache, now);
     const rule = firstCacheRule(cache.rules, type, request);
     if (rule && Object.isFrozen(rule.counts)) rule.counts = counts();
@@ -355,7 +355,7 @@ export const cacheRuntime: CacheRuntime = {
     }
     const currentRate = rate(rule, now, size),
       bands = rule.popularity!.bands;
-    const pick = draw(rule);
+    const pick = own ? own() : draw(rule);
     let low = 0,
       high = bands.length - 1;
     while (low < high) {
@@ -391,7 +391,7 @@ export const cacheRuntime: CacheRuntime = {
     // Carry at most one dot of credit; availability still gates every hit.
     const stratified = !cacheTrackingEligible(rule.rate.planned, rule.policy.ttlMs!);
     if (item < 0 && stratified) rule.statisticalCredit += share * size;
-    const sample = item < 0 ? draw(rule) : 0;
+    const sample = item < 0 ? (own ? own() : draw(rule)) : 0;
     const hit =
       item >= 0
         ? now < rule.freshUntil[item]

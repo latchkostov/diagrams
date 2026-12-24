@@ -35,7 +35,7 @@ export function createAccounting(
   edges: Edge[],
   events: SimEvent[],
   lineage: Lineage,
-  opts: Pick<EngineOptions, "onLoss">,
+  opts: Pick<EngineOptions, "onLoss" | "luck">,
   recordEvent: AccountingQueries["recordEvent"],
   allocate: AccountingQueries["allocate"],
   remove: AccountingQueries["remove"],
@@ -205,6 +205,7 @@ export function createAccounting(
               : reason === "processing failed" && (node.faultRate !== undefined || node.scriptedFailure)
                 ? "fails"
                 : undefined,
+          ...(opts.luck && { origin: message.family.origin, at: time() }),
         };
       }
       let loss: Loss | undefined;

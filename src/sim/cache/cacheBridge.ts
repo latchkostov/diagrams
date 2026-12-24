@@ -30,6 +30,8 @@ export interface CacheRuntime {
     sync: boolean,
     now: number,
     size: number,
+    /** Picks the item this request is for, in place of the rule's own stream (EngineOptions.luck). */
+    pick?: () => number,
   ): CacheLookup;
   start(cache: NodeCache, lookup: CacheLookup, size: number, now?: number): number | undefined;
   settle(cache: NodeCache, lookup: CacheLookup, now: number, size: number, ok: boolean): void;
