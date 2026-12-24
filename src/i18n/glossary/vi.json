@@ -41,7 +41,8 @@
     },
     "partition": {
       "use": "phân vùng",
-      "match": ["phân vùng", "partition"]
+      "match": ["phân vùng", "partition"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "broker",
@@ -110,7 +111,12 @@
     "diagram": {
       "use": "sơ đồ",
       "match": ["sơ đồ"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -143,7 +149,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "The line between two nodes. In shortcuts.mouse.boundary 'edge' is the boundary's rim (cạnh)."
     },

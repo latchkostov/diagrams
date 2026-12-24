@@ -39,7 +39,8 @@
     "partition": {
       "use": "พาร์ติชัน",
       "keepEnglish": true,
-      "match": ["พาร์ติชัน", "partition"]
+      "match": ["พาร์ติชัน", "partition"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "โบรกเกอร์",
@@ -113,7 +114,12 @@
       "use": "ไดอะแกรม",
       "keepEnglish": true,
       "match": ["ไดอะแกรม"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -146,7 +152,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "The line between two nodes. In shortcuts.mouse.boundary 'edge' is the boundary's rim (ขอบ)."
     },
