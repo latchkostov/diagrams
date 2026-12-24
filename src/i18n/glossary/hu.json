@@ -18,7 +18,8 @@
     },
     "queue": {
       "use": "üzenetsor",
-      "match": ["üzenetsor"]
+      "match": ["üzenetsor", "várakozási sor"],
+      "note": "üzenetsor for message queues (SQS, Service Bus, RabbitMQ); várakozási sor for requests waiting inside a service."
     },
     "consumer": {
       "use": "fogyasztó",

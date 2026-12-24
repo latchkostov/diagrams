@@ -66,6 +66,7 @@
     "gateway": {
       "use": "brána",
       "match": ["brán", "bran"],
+      "except": ["tutorials.insertOnEdge.insertGoal"],
       "note": "brána API."
     },
     "cache": {
