@@ -76,17 +76,20 @@ export function EventLog({ state }: { state: LiveState }) {
             {nodeId ? t("liveView.noEventsAt", { name: labels.get(nodeId) ?? nodeId }) : t("liveView.noEvents")}
           </li>
         )}
-        {rows.map((e, i) => (
-          <li key={`${e.time}-${e.messageId ?? ""}-${e.kind}-${i}`} className={`ev-${e.kind}`} data-node={e.nodeId}>
-            <span className="lv-ev-time">{(e.time / 1000).toFixed(2)}</span>
-            <span className="lv-ev-kind" data-testid="live-event-kind">
-              {e.kind === "reject" ? t("admission.rejected") : kindLabel(e.kind)}
-            </span>
-            <span className="lv-ev-text">
-              {e.cache ? cacheTraceWords(e.cache, e.nodeId, d) : eventWords(e, locale)}
-            </span>
-          </li>
-        ))}
+        {rows.map((e, i) => {
+          const line = e.cache ? cacheTraceWords(e.cache, e.nodeId, d) : eventWords(e, locale);
+          return (
+            <li key={`${e.time}-${e.messageId ?? ""}-${e.kind}-${i}`} className={`ev-${e.kind}`} data-node={e.nodeId}>
+              <span className="lv-ev-time">{(e.time / 1000).toFixed(2)}</span>
+              <span className="lv-ev-kind" data-testid="live-event-kind">
+                {e.kind === "reject" ? t("admission.rejected") : kindLabel(e.kind)}
+              </span>
+              <span className="lv-ev-text" title={line}>
+                {line}
+              </span>
+            </li>
+          );
+        })}
       </ol>
     </aside>
   );

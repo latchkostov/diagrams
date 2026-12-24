@@ -1923,7 +1923,8 @@
 
 .lv-seg {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* Equal while the words fit; a longer translation takes the room it needs. */
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
   padding: 3px;
   gap: 2px;
   border-radius: 9px;
@@ -1938,6 +1939,7 @@
   color: var(--text-2);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .lv-seg button.is-on {
