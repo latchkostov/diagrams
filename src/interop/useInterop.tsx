@@ -17,6 +17,7 @@ import type { CanvasHandle } from "../canvas/CanvasView";
 import type { View } from "../lib/urlState";
 import {
   bindSaveTarget,
+  clearSaveTarget,
   trackDocumentSession,
   DEVICE_PROVIDER,
   DIAGRAMS_CHANGED,
@@ -66,7 +67,14 @@ import {
   encryptedPayloadFromInput,
   parseEncrypted,
 } from "./passwordLink";
-import { createFileWriter, fsAccessSupported, openWithPicker, slugify, type FileHandle } from "./files";
+import {
+  createFileWriter,
+  FileHandleError,
+  fsAccessSupported,
+  openWithPicker,
+  slugify,
+  type FileHandle,
+} from "./files";
 import { beginObservedWork, observationPorts, sameObservationSource } from "../lib/observations";
 import { currentObservationSource } from "../palette/observationSource";
 import { deviceProvider } from "./storage/device";
@@ -272,7 +280,9 @@ export function useInterop({
   const fsSupported = useMemo(() => fsAccessSupported(), []);
 
   // A destination whose provider this build doesn't offer (e.g. OneDrive, then unconfigured) is ignored.
-  const target = getSaveTarget(slug);
+  // Browsers without the File System Access API ignore persisted device handles as well.
+  const rawTarget = getSaveTarget(slug);
+  const target = rawTarget?.providerId === DEVICE_PROVIDER && !fsSupported ? undefined : rawTarget;
   const targetInfo = providerInfo(target?.providerId);
   const binding: Binding | undefined =
     target && targetInfo
@@ -558,14 +568,29 @@ export function useInterop({
           return owner ? bind(owner.slug, target, owner.identity) : false;
         };
         const existing = target?.providerId === DEVICE_PROVIDER ? (target.ref as FileHandle) : undefined;
+        let denied: FileHandleError | undefined;
         if (existing && !as) {
-          const file = await deviceProvider.save(existing, text);
-          bindSession(deviceTarget(file.ref, Date.now()));
-          toast.success(t("fileToast.savedToValue0", { value0: file.name }));
+          try {
+            const file = await deviceProvider.save(existing, text);
+            bindSession(deviceTarget(file.ref, Date.now()));
+            toast.success(t("fileToast.savedToValue0", { value0: file.name }));
+            return;
+          } catch (err) {
+            if (!(err instanceof FileHandleError)) throw err;
+            const owner = session.resolve();
+            if (owner) clearSaveTarget(owner.slug, owner.identity);
+            setBindingVersion((v) => v + 1);
+            denied = err;
+          }
+        }
+        const file = await deviceProvider.saveAs(denied ? existing!.name || name : name, text).catch((err) => {
+          if (denied && err instanceof DOMException && err.name === "SecurityError") throw denied;
+          throw err;
+        });
+        if (!file) {
+          if (denied?.reason === "denied") toast.error(denied.message);
           return;
         }
-        const file = await deviceProvider.saveAs(name, text);
-        if (!file) return;
         // The destination binds to the diagram that started the save, even if another one is open now.
         const bound = bindSession(deviceTarget(file.ref, Date.now()));
         const stillOpen = openSlug.current === slug;

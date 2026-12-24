@@ -11,6 +11,7 @@ import {
   gotoCanvas,
   expectNoErrors,
   openShareChooser,
+  readStoredDoc,
   shareVia,
 } from "./fixtures";
 import { planningFixture } from "../../src/lab/planningFixture";
@@ -501,10 +502,7 @@ for (const byDefault of [false, true]) {
     await page.evaluate(() => (window as { __testStorageRelease?: () => void }).__testStorageRelease?.());
     await expect(page.getByTestId("toast")).toContainText("became private");
     expect(await testFile(page)).toEqual(before);
-    const stored = await page.evaluate(
-      (slug) => JSON.parse(localStorage.getItem(`diagrams.doc.v1:${slug.slice(3)}`) ?? "null"),
-      copy,
-    );
+    const stored = JSON.parse((await readStoredDoc(page, `diagrams.doc.v1:${copy.slice(3)}`)) ?? "null");
     // The previously bound destination is unchanged; completion never binds a new destination.
     expect(stored.target).toMatchObject(targetBefore);
     await page.getByTestId("canvas-wrap").focus();

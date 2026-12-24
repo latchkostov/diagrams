@@ -77,6 +77,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["HTML export authoring", /[/\\]src[/\\]export[/\\]HtmlExportDialog\.tsx$/],
   ["the app embed loader", /[/\\]src[/\\]interop[/\\]embed[/\\]EmbedView\.tsx$/],
   ["stencil education", /[/\\]src[/\\]stencils[/\\]education\.ts$/],
+  ["the library IndexedDB database", /[/\\]src[/\\]lib[/\\](?:libraryDb|libraryPersistence)\.ts$/],
 ];
 
 /**
@@ -415,6 +416,33 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         "const none = () => {};",
         "const fixes = { addReader: none, runTroubleAction: none, troubleOnScreen: undefined, troubleDownloadFailed: false, retryTroubleDownload: none, troubleAnnouncement: { current: null }, troubleActionHere: () => false, troubleShown: none, dismissTrouble: none, saveInputs: none };",
         "export const useLiveFixes = () => fixes; export const sayConsumerAdded = none;",
+      ].join("\n"),
+  },
+  {
+    name: "the browser diagram library and IndexedDB persistence",
+    path: "/src/lib/diagramIO.ts",
+    stub: () =>
+      [
+        "const none = () => {};",
+        'export const DRAFT_SLUG = "new";',
+        'export const SHARED_SLUG = "shared";',
+        'export const LEGACY_SLUG = "imported";',
+        'export const TUTORIAL_SLUG = "tutorial";',
+        'export const UNTITLED = "Untitled diagram";',
+        'export const DIAGRAMS_CHANGED = "diagrams:changed";',
+        "export const isLibrarySlug = () => false;",
+        "export const getDiagramIdentity = (s) => `example:${s}`;",
+        "export const getPrivacyFlags = () => ({});",
+        "export const setDiagramPrivate = () => false;",
+        "export const setOnDeviceAllowed = () => false;",
+        'export const emptyDiagram = () => ({ format: "diagrams/v2", title: UNTITLED, nodes: [], edges: [] });',
+        "export const getOriginal = () => undefined;",
+        "export const getAutosave = () => undefined;",
+        "export const copyEditedExample = () => undefined;",
+        "export const releaseExampleSaveTarget = none;",
+        "export const writeAutosave = () => true;",
+        "export const withPrivacyField = (d) => d;",
+        "export const createDiagram = () => DRAFT_SLUG;",
       ].join("\n"),
   },
   {

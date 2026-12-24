@@ -1,5 +1,5 @@
 import { openDiagramProperties } from "./fixtures";
-import { toggleTheme, currentDiagram, pauseClock } from "./fixtures";
+import { toggleTheme, currentDiagram, pauseClock, readStoredDoc } from "./fixtures";
 import { readFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import type { Page } from "@playwright/test";
@@ -277,16 +277,15 @@ for (const byDefault of [false, true]) {
     await pauseClock(page); // Keep the refusal observable; its expiry is not under test.
     release();
     await expect(page.getByTestId("toast")).toContainText("became private");
-    const stored = await page.evaluate(
-      (slug) => ({
-        files: JSON.parse(localStorage.getItem("diagrams.test-storage.v1") ?? "[]"),
-        document: JSON.parse(localStorage.getItem(`diagrams.doc.v1:${slug.slice(3)}`) ?? "null"),
-        bindings: JSON.parse(localStorage.getItem("diagrams.bindings.v1") ?? "{}"),
-      }),
-      copy,
-    );
+    const storedDoc = JSON.parse((await readStoredDoc(page, `diagrams.doc.v1:${copy.slice(3)}`)) ?? "null") as {
+      target?: unknown;
+    } | null;
+    const stored = await page.evaluate(() => ({
+      files: JSON.parse(localStorage.getItem("diagrams.test-storage.v1") ?? "[]"),
+      bindings: JSON.parse(localStorage.getItem("diagrams.bindings.v1") ?? "{}"),
+    }));
     expect(stored.files).toEqual([]);
-    expect(stored.document.target).toBeUndefined();
+    expect(storedDoc?.target).toBeUndefined();
     expect(stored.bindings[SLUG]).toBeUndefined();
     expect(requests.outside(appOrigin())).toEqual([]);
     expect(requests.carrying(WORD)).toEqual([]);

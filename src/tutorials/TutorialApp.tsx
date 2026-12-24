@@ -5,15 +5,8 @@ import { surfaceCatalogs } from "../i18n/surfaces";
 import { ModeSwitch, HistoryButtons } from "../components/ModeSwitch";
 import { Suspense, use, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LazyCanvasView as CanvasView } from "../canvas/loadCanvasView";
-import {
-  createLibraryDiagram,
-  deleteLibraryDiagram,
-  duplicateLibraryDiagram,
-  renameLibraryDiagram,
-  getDiagramIdentity,
-  TUTORIAL_SLUG,
-  withPrivacyField,
-} from "../lib/diagramIO";
+import { createLibraryDiagram, getDiagramIdentity, TUTORIAL_SLUG, withPrivacyField } from "../lib/diagramIO";
+import { deleteLibraryDiagram, duplicateLibraryDiagram, renameLibraryDiagram } from "../lib/libraryOps";
 import { diagramOpenActions } from "../lib/openDiagram";
 import { showDiagram } from "../lib/urlState";
 import { Icon } from "../components/Icon";

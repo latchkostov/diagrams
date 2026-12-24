@@ -26,6 +26,7 @@ vi.mock("../examples", async () => {
 import { canShareAsLink, isLocalOnly } from "./localOnly";
 import { resetLocalFingerprintsForTest } from "./localOnly.dev";
 import * as io from "./diagramIO";
+import * as ops from "./libraryOps";
 import { describeForAi } from "../ai/privacy";
 import { buildTools } from "../ai/webmcp/tools";
 
@@ -68,9 +69,9 @@ describe("local-only provenance and AI boundary", () => {
     expect(io.listLibrary()[0].localOnly).toBe(true);
     expect(io.getOriginal(saved)).not.toHaveProperty("localOnly");
     io.writeAutosave(saved, unrelated(1));
-    io.renameLibraryDiagram(saved, "Renamed synthetic copy");
-    const copy = io.duplicateLibraryDiagram(saved);
-    const undo = io.deleteLibraryDiagram(saved);
+    ops.renameLibraryDiagram(saved, "Renamed synthetic copy");
+    const copy = ops.duplicateLibraryDiagram(saved);
+    const undo = ops.deleteLibraryDiagram(saved);
     expect(undo()).toBe(true);
     for (const slug of [saved, copy]) {
       expect(io.isLocalOnlySource(slug)).toBe(true);
@@ -82,7 +83,7 @@ describe("local-only provenance and AI boundary", () => {
   });
 
   it("duplicates a local example directly and taints imports, pasted copies and draft promotion", () => {
-    const duplicate = io.duplicateLibraryDiagram("synthetic-local");
+    const duplicate = ops.duplicateLibraryDiagram("synthetic-local");
     expect(io.isLocalOnlySource(duplicate)).toBe(true);
     const imported = io.parseDiagram(JSON.stringify(localOnlyFixture));
     expect(imported.ok).toBe(true);

@@ -34,6 +34,7 @@ class MemoryStorage {
 const storage = new MemoryStorage();
 (globalThis as { localStorage?: unknown }).localStorage = storage;
 let io = await import("./diagramIO");
+let ops = await import("./libraryOps");
 let { newDiagramsPrivate } = await import("./privacyPrefs");
 let toast = await import("../interop/ui/toastRuntime");
 
@@ -60,6 +61,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   vi.resetModules();
   io = await import("./diagramIO");
+  ops = await import("./libraryOps");
   ({ newDiagramsPrivate } = await import("./privacyPrefs"));
   toast = await import("../interop/ui/toastRuntime");
 });
@@ -119,7 +121,7 @@ describe("diagramIO storage goes through the shared validator", () => {
     storage.beforeWrite = (key) => {
       if (key !== `diagrams.library-entry.v1:${slug}`) return;
       storage.beforeWrite = undefined;
-      undo = io.deleteLibraryDiagram(slug);
+      undo = ops.deleteLibraryDiagram(slug);
     };
     io.writeAutosave(slug, { ...good, title: "Latest edit" });
     expect(io.hasLibraryEntry(slug)).toBe(false);
@@ -148,7 +150,7 @@ describe("diagramIO storage goes through the shared validator", () => {
       storage.getItem(key),
     ]);
     storage.failKey = `diagrams.autosave.v1:${slug}`;
-    expect(() => io.renameLibraryDiagram(slug, "Renamed")).toThrow(/storage/);
+    expect(() => ops.renameLibraryDiagram(slug, "Renamed")).toThrow(/storage/);
     expect(before.map(([key]) => [key, storage.getItem(key!)])).toEqual(before);
     expect(io.getDiagramIdentity(slug)).toBe(identity);
     expect(io.getOriginal(slug)?.title).toBe("Good");
@@ -324,18 +326,18 @@ describe("Your diagrams (the library)", () => {
       name: "A",
     });
     io.writeAutosave(slug, { ...good, title: "Edited" }, io.getDiagramIdentity(slug));
-    const copy = io.duplicateLibraryDiagram(slug);
+    const copy = ops.duplicateLibraryDiagram(slug);
     expect(io.getOriginal(copy)).toMatchObject({ title: "Edited (copy)", "x-owner": "team" });
     expect(io.getDiagramIdentity(copy)).not.toBe(io.getDiagramIdentity(slug));
     expect(io.getSaveTarget(copy)).toBeUndefined();
-    expect(io.getOriginal(io.duplicateLibraryDiagram(copy))?.title).toBe("Edited (copy 2)");
+    expect(io.getOriginal(ops.duplicateLibraryDiagram(copy))?.title).toBe("Edited (copy 2)");
   });
 
   it("renames a closed entry (original, edits and index) without changing its identity", () => {
     const slug = io.createLibraryDiagram(good);
     const identity = io.getDiagramIdentity(slug);
     io.writeAutosave(slug, { ...good, title: "Edited" }, identity);
-    io.renameLibraryDiagram(slug, "  Orders  ");
+    ops.renameLibraryDiagram(slug, "  Orders  ");
     expect(io.getDiagramIdentity(slug)).toBe(identity);
     expect(io.getOriginal(slug)?.title).toBe("Orders");
     expect(io.getAutosave(slug)?.title).toBe("Orders");
@@ -346,7 +348,7 @@ describe("Your diagrams (the library)", () => {
     const slug = io.createLibraryDiagram(good, device);
     const identity = io.getDiagramIdentity(slug);
     io.writeAutosave(slug, { ...good, title: "Edited" }, identity);
-    const undo = io.deleteLibraryDiagram(slug);
+    const undo = ops.deleteLibraryDiagram(slug);
     expect(io.listLibrary()).toEqual([]);
     expect(io.getOriginal(slug)).toBeUndefined();
     expect(io.getSaveTarget(slug)).toBeUndefined();
@@ -365,7 +367,7 @@ describe("Your diagrams (the library)", () => {
     const otherThread = `diagrams.ai-thread.v1:${io.getDiagramIdentity(other)}`;
     storage.setItem(thread, JSON.stringify({ turns: [{ request: "Add the payroll ledger" }] }));
     storage.setItem(otherThread, "{}");
-    const undo = io.deleteLibraryDiagram(slug);
+    const undo = ops.deleteLibraryDiagram(slug);
     expect(storage.getItem(thread)).toBeNull();
     expect(storage.getItem(otherThread)).toBe("{}");
     expect(undo()).toBe(true);
@@ -378,7 +380,7 @@ describe("Your diagrams (the library)", () => {
     // A browser that used the app before per-entry records: the old index lists the diagram by title.
     storage.setItem(io.LIBRARY_KEY, JSON.stringify({ format: "diagrams/library/v1", entries: io.listLibrary() }));
     expect(storage.getItem(io.LIBRARY_KEY)).toContain("Payroll ledger");
-    const undo = io.deleteLibraryDiagram(slug);
+    const undo = ops.deleteLibraryDiagram(slug);
     expect(storage.getItem(io.LIBRARY_KEY)).not.toContain("Payroll ledger");
     expect(undo()).toBe(true);
     expect(io.listLibrary().map((e) => e.title)).toEqual(["Payroll ledger"]);
@@ -398,9 +400,9 @@ describe("Your diagrams (the library)", () => {
     storage.beforeWrite = (key) => {
       if (key !== io.LIBRARY_KEY || raced) return;
       raced = true;
-      io.deleteLibraryDiagram(slugs[1]);
+      ops.deleteLibraryDiagram(slugs[1]);
     };
-    io.deleteLibraryDiagram(slugs[0]);
+    ops.deleteLibraryDiagram(slugs[0]);
     storage.beforeWrite = undefined;
     expect(raced).toBe(true);
     const index = storage.getItem(io.LIBRARY_KEY)!;
@@ -424,7 +426,7 @@ describe("Your diagrams (the library)", () => {
   it("a delete that can't update the index deletes nothing", () => {
     const slug = io.createLibraryDiagram(good);
     storage.quotaBytes = 5;
-    expect(() => io.deleteLibraryDiagram(slug)).toThrow(/storage/);
+    expect(() => ops.deleteLibraryDiagram(slug)).toThrow(/storage/);
     storage.quotaBytes = Infinity;
     expect(io.getOriginal(slug)?.title).toBe("Good");
   });
@@ -594,14 +596,14 @@ describe("upgrading the single 'Your diagram' slot", () => {
 describe("the storage budget", () => {
   it("measures what the site keeps and warns once when nearly full", () => {
     io.createLibraryDiagram(good);
-    expect(io.storageUsage().used).toBeGreaterThan(0);
-    expect(io.warnIfNearlyFull()).toBe(false);
-    storage.setItem("filler", "x".repeat(io.STORAGE_BUDGET * 0.85));
-    expect(io.storageUsage().ratio).toBeGreaterThan(io.NEARLY_FULL);
-    expect(io.warnIfNearlyFull()).toBe(true);
+    expect(ops.storageUsage().used).toBeGreaterThan(0);
+    expect(ops.warnIfNearlyFull()).toBe(false);
+    storage.setItem("filler", "x".repeat(ops.STORAGE_BUDGET * 0.85));
+    expect(ops.storageUsage().ratio).toBeGreaterThan(ops.NEARLY_FULL);
+    expect(ops.warnIfNearlyFull()).toBe(true);
     expect(toast.toast.current?.text).toMatch(/storage/);
     expect(toast.toast.current?.action?.label).toBe("Your diagrams");
-    expect(io.warnIfNearlyFull()).toBe(false);
+    expect(ops.warnIfNearlyFull()).toBe(false);
   });
 });
 
@@ -653,7 +655,7 @@ it("clipboard ordering survives share links and library duplicate/reopen", async
   expect(shared.layerOrder).toEqual(["note-1", "service-1"]);
   const slug = io.createLibraryDiagram(shared);
   io.writeAutosave(slug, shared);
-  const duplicate = io.duplicateLibraryDiagram(slug);
+  const duplicate = ops.duplicateLibraryDiagram(slug);
   for (const reopened of [io.getOriginal(slug)!, io.getCurrent(slug)!, io.getCurrent(duplicate)!]) {
     expect(reopened.layerOrder).toEqual(["note-1", "service-1"]);
     expect(toFlow(reopened).nodes.map((n) => n.id)).toEqual(["note-1", "service-1"]);
@@ -677,7 +679,7 @@ it("Your diagrams keep relationships and settings through save, autosave and dup
   };
   const slug = io.createLibraryDiagram(withDeps);
   io.writeAutosave(slug, { ...withDeps, title: "Edited" });
-  const duplicate = io.duplicateLibraryDiagram(slug);
+  const duplicate = ops.duplicateLibraryDiagram(slug);
   for (const reopened of [io.getOriginal(slug)!, io.getCurrent(slug)!, io.getCurrent(duplicate)!])
     expect(reopened.edges[0]).toMatchObject({
       relation: "secret",
@@ -890,7 +892,7 @@ describe("first example edit", () => {
     expect(io.getSaveTarget(copy.slug)).toEqual(device);
     expect(io.getSaveTarget(nextCopy.slug)).toBeUndefined();
     expect(second.resolve()?.slug).toBe(nextCopy.slug);
-    io.deleteLibraryDiagram(copy.slug);
+    ops.deleteLibraryDiagram(copy.slug);
     expect(first.resolve()).toBeUndefined();
     first.dispose();
     second.dispose();
@@ -989,7 +991,8 @@ describe("first example edit", () => {
       expect(thread.loadThread(id)).toEqual(turns);
       const copy = reopened.copyEditedExample(source, good, id)!;
       expect(thread.loadThread(reopened.getDiagramIdentity(copy.slug))).toEqual(turns);
-      reopened.deleteLibraryDiagram(copy.slug);
+      const reopenedOps = await import("./libraryOps");
+      reopenedOps.deleteLibraryDiagram(copy.slug);
       for (const [key, value] of before) expect(storage.getItem(key)).toBe(value);
       expect(thread.saveThread(id, [])).toBe(true);
       // An explicit empty conversation masks the legacy fallback, without deleting it.
@@ -1221,7 +1224,7 @@ describe("retired examples", () => {
     storage.setItem(`${AUTOSAVE}aws-fanout`, JSON.stringify(good));
     vi.stubGlobal("navigator", {});
     const [slug] = await io.adoptRetiredExampleEdits();
-    io.deleteLibraryDiagram(slug);
+    ops.deleteLibraryDiagram(slug);
     expect(await io.adoptRetiredExampleEdits()).toEqual([]);
     expect(io.listLibrary()).toEqual([]);
     expect(storage.getItem(`${AUTOSAVE}aws-fanout`)).not.toBeNull();

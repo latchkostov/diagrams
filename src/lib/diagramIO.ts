@@ -1,9 +1,34 @@
 import { DIAGRAM_FORMAT, type DiagramFile } from "../model/types";
 import { examples, getLoadedExample } from "../examples";
-import { RETIRED_EXAMPLES } from "../examples/retired";
 import { parseNative, preserveUnknown, validateDiagram } from "../interop/native";
 import { notify } from "../interop/ui/toast";
 import { safeStorage } from "./storage";
+
+export interface DocPersistence {
+  get(key: string): string | null;
+  set(key: string, value: string, onError?: (error: unknown) => void): boolean;
+  setAsync(key: string, value: string): Promise<boolean>;
+  remove(key: string): boolean;
+  stage(entries: readonly [string, string | null][]): () => void;
+  getHandle(slug: string): { sessionId: string; target: SaveTarget } | undefined;
+  setHandle(slug: string, sessionId: string, target: SaveTarget): void;
+  deleteHandle(slug: string): void;
+  has(key: string): boolean;
+  refresh(slug: string, keys: readonly string[]): Promise<boolean>;
+  flush(): Promise<void>;
+}
+
+let idb: DocPersistence | undefined;
+let storagePending: Promise<boolean> | undefined;
+
+/** Begins background IndexedDB hydration/migration without delaying first paint. */
+export function startLibraryStorage(init: () => Promise<boolean>): Promise<boolean> {
+  storagePending ??= init().finally(() => {
+    storagePending = undefined;
+    changed();
+  });
+  return storagePending;
+}
 import { diagramThumb, isThumb, type Thumb } from "./thumbnail";
 import { isLocalOnly, privacyOf } from "./localOnly";
 import { newDiagramsPrivate } from "./privacyPrefs";
@@ -51,11 +76,6 @@ const DOC_PREFIX = "diagrams.doc.v1:";
 const LIBRARY_FORMAT = "diagrams/library/v1";
 export const UNTITLED = "Untitled diagram";
 
-/** Roughly what browsers give a site (5M UTF-16 characters in Chrome, Firefox and Safari). */
-export const STORAGE_BUDGET = 5_000_000;
-/** Above this share of the budget the user is warned (once per session) and the library shows a meter. */
-export const NEARLY_FULL = 0.8;
-
 export type ParseResult = { ok: true; diagram: DiagramFile; warnings?: string[] } | { ok: false; error: string };
 
 /** Validates an imported diagrams/v1 file (see src/interop/native.ts for the rules). */
@@ -63,9 +83,23 @@ export function parseDiagram(text: string): ParseResult {
   return parseNative(text);
 }
 
+/** Keys whose document bodies move from localStorage to IndexedDB (excludes index entries and legacy example autosaves). */
+function isMigratedDocKey(key: string): boolean {
+  if (key === LEGACY_KEY || key === SHARED_KEY || key.startsWith(DOC_PREFIX)) return true;
+  if (!key.startsWith(AUTOSAVE_PREFIX)) return false;
+  const slug = key.slice(AUTOSAVE_PREFIX.length);
+  return isLibrarySlug(slug) || slug === SHARED_SLUG;
+}
+
+const getRaw = (key: string): string | null => (idb && isMigratedDocKey(key) ? idb.get(key) : safeStorage.getItem(key));
+const setRaw = (key: string, value: string, onError?: (error: unknown) => void): boolean =>
+  idb && isMigratedDocKey(key) ? idb.set(key, value, onError) : safeStorage.setItem(key, value);
+const removeRaw = (key: string): boolean =>
+  idb && isMigratedDocKey(key) ? idb.remove(key) : safeStorage.removeItem(key);
+
 function read<T>(key: string): T | undefined {
   try {
-    const raw = safeStorage.getItem(key);
+    const raw = getRaw(key);
     return raw ? (JSON.parse(raw) as T) : undefined;
   } catch {
     return undefined;
@@ -75,7 +109,7 @@ function read<T>(key: string): T | undefined {
 /** Stored diagrams pass the same validator as imports; anything else reads as missing. */
 function readDiagram(key: string, identity?: string): DiagramFile | undefined {
   try {
-    const raw = safeStorage.getItem(key);
+    const raw = getRaw(key);
     // Import size limits do not apply to documents already saved on this device.
     if (!raw) return undefined;
     const stored: unknown = JSON.parse(raw);
@@ -97,7 +131,23 @@ function storeSession(key: string, session: DocumentSession) {
   const d = session.diagram;
   const r = validateDiagram(d);
   if (!r.ok) throw new Error(r.error);
-  if (!safeStorage.setItem(key, JSON.stringify({ ...session, diagram: r.diagram }))) throw new Error(STORAGE_FULL);
+  const serialized = JSON.stringify({ ...session, diagram: r.diagram });
+  if (!setRaw(key, serialized)) throw new Error(STORAGE_FULL);
+}
+
+/** True when a library/shared document is waiting on startup IDB hydration or an on-demand cross-tab load. */
+export function needsDocumentLoad(slug: string): boolean {
+  const key = slotKey(slug);
+  if (!key) return false;
+  if (storagePending) return true;
+  return !!idb && !idb.has(key);
+}
+
+/** Loads a library or shared document (and its autosave and file handle) from IndexedDB into the cache. */
+export async function loadDocument(slug: string): Promise<void> {
+  if (storagePending) await storagePending;
+  const key = idb ? slotKey(slug) : undefined;
+  if (key && !idb!.has(key)) await idb!.refresh(slug, [key, AUTOSAVE_PREFIX + slug]);
 }
 
 export function getShared(): DiagramFile | undefined {
@@ -111,9 +161,10 @@ export function setShared(d: DiagramFile, target?: SaveTarget) {
 
 export function clearShared() {
   memoryTargets.delete(SHARED_SLUG);
+  idb?.deleteHandle(SHARED_SLUG);
   safeStorage.removeItem(AI_THREAD_PREFIX + getDiagramIdentity(SHARED_SLUG));
-  safeStorage.removeItem(SHARED_KEY);
-  safeStorage.removeItem(AUTOSAVE_PREFIX + SHARED_SLUG);
+  removeRaw(SHARED_KEY);
+  removeRaw(AUTOSAVE_PREFIX + SHARED_SLUG);
   changed();
 }
 
@@ -136,7 +187,7 @@ export const DEVICE_PROVIDER = "device";
 const inMemoryOnly = (t: SaveTarget) => t.providerId === DEVICE_PROVIDER;
 
 const SESSION_FORMAT = "diagrams/session/v1";
-interface DocumentSession {
+export interface DocumentSession {
   sessionFormat: typeof SESSION_FORMAT;
   sessionId: string;
   diagram: DiagramFile;
@@ -255,6 +306,10 @@ export function getDiagramIdentity(slug: string): string {
     : `legacy:${key}`;
 }
 
+function persistDeviceTarget(slug: string, sessionId: string, target: SaveTarget): void {
+  if (idb && slotKey(slug)) idb.setHandle(slug, sessionId, target);
+}
+
 /**
  * One storage write publishes a diagram and its destination together. Handles are identity-bound. The document it
  * replaces goes with its AI conversation (keyed by its session id), which nothing could show again.
@@ -268,9 +323,14 @@ function replaceDocument(slug: string, diagram: DiagramFile, target?: SaveTarget
     ...(target && !inMemoryOnly(target) ? { target } : {}),
   });
   memoryTargets.delete(slug);
-  if (target && inMemoryOnly(target)) memoryTargets.set(slug, { sessionId, target });
+  if (target && inMemoryOnly(target)) {
+    memoryTargets.set(slug, { sessionId, target });
+    persistDeviceTarget(slug, sessionId, target);
+  } else {
+    idb?.deleteHandle(slug);
+  }
   // If this removal fails, the stale autosave still can't show: it carries the old session id.
-  safeStorage.removeItem(AUTOSAVE_PREFIX + slug);
+  removeRaw(AUTOSAVE_PREFIX + slug);
   if (replaced !== sessionId) safeStorage.removeItem(AI_THREAD_PREFIX + replaced);
 }
 
@@ -284,7 +344,7 @@ export function releaseExampleSaveTarget(slug: string): void {
 
 export function getSaveTarget(slug: string): SaveTarget | undefined {
   const sessionId = getDiagramIdentity(slug);
-  const memory = memoryTargets.get(slug);
+  const memory = memoryTargets.get(slug) ?? idb?.getHandle(slug);
   if (memory?.sessionId === sessionId) return memory.target;
   const key = slotKey(slug);
   if (key) {
@@ -294,6 +354,15 @@ export function getSaveTarget(slug: string): SaveTarget | undefined {
       : undefined;
   }
   return undefined;
+}
+
+/** Removes a stored or in-memory device save target (e.g. a stale or denied device file handle). */
+export function clearSaveTarget(slug: string, expectedIdentity: string): boolean {
+  const resolved = resolveDocumentSession(slug, expectedIdentity);
+  if (!resolved) return false;
+  memoryTargets.delete(resolved);
+  idb?.deleteHandle(resolved);
+  return true;
 }
 
 /** Resolve an initiating session once for both asynchronous privacy checks and destination binding. */
@@ -334,6 +403,8 @@ export function bindSaveTarget(slug: string, target: SaveTarget, expectedIdentit
   memoryTargets.delete(slug);
   // Example bindings also belong to this mounted session: another tab may bind its own destination.
   if (inMemoryOnly(target) || !slotKey(slug)) memoryTargets.set(slug, { sessionId: expectedIdentity, target });
+  if (inMemoryOnly(target)) persistDeviceTarget(slug, expectedIdentity, target);
+  else idb?.deleteHandle(slug);
   return true;
 }
 
@@ -370,6 +441,38 @@ export function getCurrent(slug: string): DiagramFile | undefined {
 
 let autosaveWarned = false;
 
+function prepareAutosave(
+  slug: string,
+  d: DiagramFile | null,
+  identity?: string,
+  quiet?: boolean,
+): { slug: string; key: string; payload: string | null } | boolean {
+  if (slug === DRAFT_SLUG) {
+    if (!d) return true;
+    let entry: string | undefined;
+    try {
+      entry = promoteDraft(identity ?? draftIdentity());
+    } catch {
+      if (!quiet) warnAutosave();
+      return false;
+    }
+    if (!entry) return false;
+    slug = entry;
+  }
+  if (slug === TUTORIAL_SLUG) return true;
+  if (identity !== undefined && getDiagramIdentity(slug) !== identity) return false;
+  if (isLibrarySlug(slug) && isDeleted(slug)) return false;
+  return {
+    slug,
+    key: AUTOSAVE_PREFIX + slug,
+    payload: d
+      ? JSON.stringify(
+          slotKey(slug) ? { sessionFormat: SESSION_FORMAT, sessionId: getDiagramIdentity(slug), diagram: d } : d,
+        )
+      : null,
+  };
+}
+
 /**
  * Never throws: if storage is full or blocked, edits stay in memory and the user is told once.
  * `identity` (the document the caller loaded) guards late writes: a canvas flushing on unmount
@@ -382,36 +485,17 @@ export function writeAutosave(
   /** The caller reports a failure itself (a room's "Your copy couldn't be saved"): no storage toast. */
   opts: { quiet?: boolean } = {},
 ): boolean {
-  if (slug === DRAFT_SLUG) {
-    // Nothing to keep until the first edit; then the draft becomes a library entry in place.
-    if (!d) return true;
-    let entry: string | undefined;
-    try {
-      entry = promoteDraft(identity ?? draftIdentity());
-    } catch {
-      warnAutosave();
-      return false;
-    }
-    if (!entry) return false;
-    slug = entry;
-  }
-  if (slug === TUTORIAL_SLUG) return true;
-  if (identity !== undefined && getDiagramIdentity(slug) !== identity) return false;
-  if (isLibrarySlug(slug) && isDeleted(slug)) return false;
-  const key = AUTOSAVE_PREFIX + slug;
-  const ok = d
-    ? safeStorage.setItem(
-        key,
-        JSON.stringify(
-          slotKey(slug) ? { sessionFormat: SESSION_FORMAT, sessionId: getDiagramIdentity(slug), diagram: d } : d,
-        ),
-      )
-    : safeStorage.removeItem(key);
+  const prep = prepareAutosave(slug, d, identity, opts.quiet);
+  if (typeof prep === "boolean") return prep;
+  const ok =
+    prep.payload !== null
+      ? setRaw(prep.key, prep.payload, opts.quiet ? () => {} : () => warnAutosave())
+      : removeRaw(prep.key);
   if (!ok) {
     if (!opts.quiet) warnAutosave();
     return false;
   }
-  if (isLibrarySlug(slug)) touchEntry(slug, d ?? getOriginal(slug));
+  if (isLibrarySlug(prep.slug)) touchEntry(prep.slug, d ?? getOriginal(prep.slug));
   return true;
 }
 
@@ -539,25 +623,6 @@ function readIndex(): StoredEntry[] {
   return [...entries.values()].filter((entry) => !isDeleted(entry.slug));
 }
 
-/**
- * The all-in-one index from before per-entry records (written once, by migrateLegacySlot) holds every diagram's title
- * and thumbnail as they were then. A delete retires it: each row listed only there gets its own record (never a deleted
- * diagram's), then the index is written empty. Every tab writes the same empty index, so two tabs retiring it at once
- * can't bring a row back (rewriting a filtered copy could: the later write restores what the earlier one removed).
- */
-function retireLegacyIndex(): void {
-  if (!safeStorage.getItem(LIBRARY_KEY)) return;
-  const rows = readLegacyIndex();
-  if (!rows.length) return;
-  for (const e of rows) {
-    if (isDeleted(e.slug) || safeStorage.getItem(entryKey(e.slug)) !== null) continue;
-    writeEntry(e);
-    // Deleted in another tab meanwhile (its marker is written first): take the record back out.
-    if (isDeleted(e.slug)) safeStorage.removeItem(entryKey(e.slug));
-  }
-  writeIndex([]);
-}
-
 /** Publish only this diagram's entry, without a cross-tab read/modify/write race. */
 function writeEntry(entry: StoredEntry): boolean {
   return safeStorage.setItem(entryKey(entry.slug), JSON.stringify(entry));
@@ -565,8 +630,16 @@ function writeEntry(entry: StoredEntry): boolean {
 
 /** Required writes publish together to subscribers; restore completed writes on failure. */
 function commitWrites(writes: [string, string | null, string?][]): void {
+  const idbWrites: [string, string | null][] = [];
+  const lsWrites: [string, string | null, string?][] = [];
+  for (const w of writes) {
+    if (idb && isMigratedDocKey(w[0])) idbWrites.push([w[0], w[1]]);
+    else lsWrites.push(w);
+  }
+  // Start the IndexedDB transaction first so cross-tab storage events never outrun the document write.
+  const rollbackIdb = idb ? idb.stage(idbWrites) : undefined;
   const completed: [string, string | null][] = [];
-  for (const [key, value, fallback] of writes) {
+  for (const [key, value, fallback] of lsWrites) {
     const previous = safeStorage.getItem(key);
     const ok = value === null ? safeStorage.removeItem(key) : safeStorage.setItem(key, value);
     if (!ok && !(fallback !== undefined && safeStorage.setItem(key, fallback))) {
@@ -574,6 +647,7 @@ function commitWrites(writes: [string, string | null, string?][]): void {
         if (old === null) safeStorage.removeItem(written);
         else safeStorage.setItem(written, old);
       }
+      rollbackIdb?.();
       throw new Error(STORAGE_FULL);
     }
     completed.push([key, previous]);
@@ -590,7 +664,7 @@ export function migrateLegacySlot(): void {
   // First-run canvases in the old app wrote only an autosave. Keep its legacy identity.
   const legacy = getAutosave(LEGACY_SLUG);
   if (!getOriginal(LEGACY_SLUG) && legacy && !isBlank(legacy)) {
-    if (!safeStorage.setItem(LEGACY_KEY, JSON.stringify(legacy))) return;
+    if (!setRaw(LEGACY_KEY, JSON.stringify(legacy))) return;
   }
   writeIndex(readIndex());
 }
@@ -681,7 +755,7 @@ function touchEntry(slug: string, d: DiagramFile | undefined) {
   const now = Date.now();
   const next = summarize(slug, d, now, i >= 0 ? entries[i].createdAt : now, flagsOf(entries[i]));
   // A missing entry is re-listed only while its document exists (never a deleted one).
-  if (i < 0 && safeStorage.getItem(slotKey(slug)!) === null) return;
+  if (i < 0 && getRaw(slotKey(slug)!) === null) return;
   if (writeEntry(next)) {
     const previous = entries[i];
     // Content consumers still hear every save. The picker refreshes its thumbnail
@@ -764,10 +838,13 @@ function createLibraryEntry(
       : []),
     [entryKey(slug), JSON.stringify(summarize(slug, r.diagram, Date.now(), undefined, flags))],
   ]);
-  if (target && inMemoryOnly(target)) memoryTargets.set(slug, { sessionId, target });
+  if (target && inMemoryOnly(target)) {
+    memoryTargets.set(slug, { sessionId, target });
+    persistDeviceTarget(slug, sessionId, target);
+  }
   promotion?.beforePublish(slug);
   changed();
-  warnIfNearlyFull();
+  void import("./libraryOps").then((m) => m.warnIfNearlyFull());
   return slug;
 }
 
@@ -814,120 +891,45 @@ export function copyEditedExample(
   return { slug: copy, title };
 }
 
-/** Duplicates an entry (its latest content, extension fields included) and returns the copy's slug. */
-export function duplicateLibraryDiagram(slug: string): string {
-  const current = getCurrent(slug);
-  if (!current) throw new Error("That diagram couldn't be read.");
-  const taken = readIndex().map((e) => e.title);
-  return createLibraryDiagram({ ...current, title: copyTitle(current.title, taken) }, undefined, undefined, {
-    sourceSlug: slug,
-  });
-}
-
-/** Renames an entry that isn't open (an open diagram is renamed through its canvas, as an undoable edit). */
-export function renameLibraryDiagram(slug: string, title: string): void {
-  const key = slotKey(slug);
-  const next = title.trim() || UNTITLED;
-  const stored = key ? read<Partial<DocumentSession>>(key) : undefined;
-  const original = getOriginal(slug);
-  if (!key || !original) throw new Error("That diagram couldn't be read.");
-  const edits = getAutosave(slug);
-  const renamed = { ...original, title: next };
-  const current = { ...(edits ?? original), title: next };
-  const entry = readIndex().find((e) => e.slug === slug);
-  const writes: [string, string][] = [
-    [key, JSON.stringify(stored?.sessionFormat === SESSION_FORMAT ? { ...stored, diagram: renamed } : renamed)],
-  ];
-  if (edits)
-    writes.push([
-      AUTOSAVE_PREFIX + slug,
-      JSON.stringify(
-        getDiagramIdentity(slug).startsWith("legacy:")
-          ? current
-          : {
-              sessionFormat: SESSION_FORMAT,
-              sessionId: getDiagramIdentity(slug),
-              diagram: current,
-            },
-      ),
-    ]);
-  writes.push([entryKey(slug), JSON.stringify(summarize(slug, current, Date.now(), entry?.createdAt, flagsOf(entry)))]);
-  commitWrites(writes);
-  changed();
-}
-
-/** Deletes an entry and returns an Undo that puts it back exactly (document, edits, destination). */
-export function deleteLibraryDiagram(slug: string): () => boolean {
-  const key = slotKey(slug);
-  if (!key) throw new Error("Only your own diagrams can be deleted.");
-  const doc = safeStorage.getItem(key);
-  const autosave = safeStorage.getItem(AUTOSAVE_PREFIX + slug);
-  const entries = readIndex();
-  const indexed = entries.find((e) => e.slug === slug);
-  const current = getCurrent(slug);
-  const entry =
-    indexed && current ? summarize(slug, current, Date.now(), indexed.createdAt, flagsOf(indexed)) : indexed;
-  const memory = memoryTargets.get(slug);
-  // Its AI conversation goes with it (it holds the diagram's words and copies of it); Undo puts it back.
-  const threadKey = AI_THREAD_PREFIX + getDiagramIdentity(slug);
-  const thread = safeStorage.getItem(threadKey);
-  // The index goes first: if it can't be written, nothing is deleted.
-  if (!safeStorage.setItem(deletedKey(slug), JSON.stringify({ slug, deleted: true }))) throw new Error(STORAGE_FULL);
-  safeStorage.removeItem(key);
-  safeStorage.removeItem(AUTOSAVE_PREFIX + slug);
-  safeStorage.removeItem(entryKey(slug));
-  safeStorage.removeItem(threadKey);
-  retireLegacyIndex();
-  memoryTargets.delete(slug);
-  changed();
-  return () => {
-    try {
-      const writes: [string, string | null][] = [];
-      if (doc !== null) writes.push([key, doc]);
-      if (autosave !== null) writes.push([AUTOSAVE_PREFIX + slug, autosave]);
-      if (thread !== null) writes.push([threadKey, thread]);
-      if (entry) writes.push([entryKey(slug), JSON.stringify(entry)]);
-      writes.push([deletedKey(slug), null]);
-      commitWrites(writes);
-      if (memory) memoryTargets.set(slug, memory);
-      changed();
-      return true;
-    } catch {
-      return false;
-    }
-  };
-}
-
-// ---------------------------------------------------------------- the storage budget
-
-export function storageUsage(): { used: number; budget: number; ratio: number } {
-  let used = 0;
-  for (const k of safeStorage.keys()) used += k.length + (safeStorage.getItem(k)?.length ?? 0);
-  return { used, budget: STORAGE_BUDGET, ratio: used / STORAGE_BUDGET };
-}
-
-let fullWarned = false;
-
-/** Tells the user (once per session) when the library is close to the browser's storage limit. */
-export function warnIfNearlyFull(): boolean {
-  if (fullWarned) return false;
-  const { ratio } = storageUsage();
-  if (ratio < NEARLY_FULL) return false;
-  fullWarned = true;
-  notify(
-    `Your diagrams use ${Math.min(100, Math.round(ratio * 100))}% of this browser's storage. Delete or export ones you don't need, so new edits can be saved.`,
-    {
-      kind: "error",
-      duration: 12_000,
-      action: {
-        label: "Your diagrams",
-        run: () => window.dispatchEvent(new Event(OPEN_LIBRARY)),
-        testId: "storage-warning-open",
-      },
-    },
-  );
-  return true;
-}
+// Library CRUD operations (rename, duplicate, delete, persistAutosave) live in ./libraryOps.ts
+// so App.tsx loads them alongside the lazy LibraryDialog instead of bundling them at startup.
+/** @internal Single internal bridge for ./libraryOps to avoid bloating chunk export tables. */
+export const _io = {
+  AUTOSAVE_PREFIX,
+  DELETED_PREFIX,
+  ENTRY_PREFIX,
+  LIBRARY_SLUG_PREFIX,
+  SESSION_FORMAT,
+  SHARED_KEY,
+  STORAGE_FULL,
+  memoryTargets,
+  getIdb: () => idb,
+  setIdb: (backend: DocPersistence | undefined) => {
+    idb = backend;
+  },
+  changed,
+  commitWrites,
+  createLibraryEntry,
+  deletedKey,
+  entryFlags,
+  entryKey,
+  flagsOf,
+  getRaw,
+  isDeleted,
+  isMigratedDocKey,
+  prepareAutosave,
+  read,
+  readDiagram,
+  readIndex,
+  readLegacyIndex,
+  removeRaw,
+  slotKey,
+  summarize,
+  touchEntry,
+  warnAutosave,
+  writeEntry,
+  writeIndex,
+};
 
 // ---------------------------------------------------------------- creating
 
@@ -952,106 +954,12 @@ export const emptyDiagram = (): DiagramFile => ({
   edges: [],
 });
 
-/** A library slug derived from a retired slug and its stored edits: tabs adopting the same edits write one entry. */
-function retiredCopySlug(slug: string, raw: string): string {
-  let a = 0x811c9dc5;
-  let b = 0x01000193;
-  for (const ch of `${slug}:${raw}`) {
-    const c = ch.codePointAt(0)!;
-    a = Math.imul(a ^ c, 0x01000193) >>> 0;
-    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
-  }
-  return LIBRARY_SLUG_PREFIX + (a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0")).slice(0, 12);
-}
-
-/** When Your diagrams can't take them, the edits stay where they are and one notice offers them all as downloads. */
-function offerRetiredEdits(failed: readonly DiagramFile[]): void {
-  const titles = failed.map((d) => d.title.trim() || UNTITLED);
-  notify(
-    `${failed.length === 1 ? `Your edits to "${titles[0]}", an example that has been replaced,` : `Your edits to ${failed.length} examples that have been replaced`} couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.`,
-    {
-      kind: "error",
-      duration: 60_000,
-      action: {
-        label: "Download edits",
-        testId: "retired-edits-download",
-        run: () =>
-          void import("../interop/files").then(({ downloadText }) =>
-            failed.forEach((d, i) =>
-              downloadText(JSON.stringify(d, null, 2), `${titles[i]}.diagram.json`, "application/json"),
-            ),
-          ),
-      },
-    },
-  );
-}
-
-/** The adopted copy holds exactly these edits, at least as private, and Your diagrams lists it: only then may the source go. */
-function adoptionVerified(copy: string, edited: DiagramFile): boolean {
-  if (!hasLibraryEntry(copy)) return false;
-  if (edited.private === true && getPrivacyFlags(copy).private !== true) return false;
-  const stored = getCurrent(copy);
-  return !!stored && JSON.stringify(stored) === JSON.stringify(withPrivacyField(edited, false));
-}
-
-/**
- * Makes sure the copy exists and is listed. A document whose library entry was never published (an interrupted start)
- * gets its entry; a copy that's already complete is left as it is. Only a document this run creates can be rolled
- * back, so a peer's committed copy is never removed. False when storage refuses.
- */
-function ensureAdopted(copy: string, edited: DiagramFile): boolean {
-  const document = getOriginal(copy);
-  if (document && hasLibraryEntry(copy)) return true;
-  try {
-    // The stored document no longer carries `private`: the entry's switch comes from the edits themselves.
-    if (document)
-      commitWrites([
-        [entryKey(copy), JSON.stringify(summarize(copy, document, Date.now(), undefined, entryFlags(edited)))],
-      ]);
-    else createLibraryEntry(edited, undefined, undefined, {}, undefined, copy);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function adoptRetired(exclusive: boolean): string[] {
-  const adopted: string[] = [];
-  const failed: DiagramFile[] = [];
-  for (const slug of Object.keys(RETIRED_EXAMPLES)) {
-    const key = AUTOSAVE_PREFIX + slug;
-    const raw = safeStorage.getItem(key);
-    const edited = raw === null ? undefined : readDiagram(key);
-    if (raw === null || !edited) continue;
-    const copy = retiredCopySlug(slug, raw);
-    // You deleted this copy: it isn't recreated, and the edits stay where they were.
-    if (isDeleted(copy)) continue;
-    if (!ensureAdopted(copy, edited)) {
-      failed.push(edited);
-      continue;
-    }
-    adopted.push(copy);
-    // Without the cross-tab lock another tab may still be writing: keep the source, the copy is found again next time.
-    if (exclusive && adoptionVerified(copy, edited)) safeStorage.removeItem(key);
-  }
-  if (failed.length) offerRetiredEdits(failed);
-  if (adopted.length) changed();
-  return adopted;
-}
-
 /** One tab at a time adopts (Web Locks); see adoptRetiredExampleEdits. */
 export const ADOPT_RETIRED_LOCK = "livediagrams-adopt-retired";
 
 /**
  * Edits saved under a retired example's slug (an example autosave from before copies existed) become one of your
- * diagrams, so retiring an example never loses them. The copy's slug is derived from the edits, so a retry finds the
- * same entry instead of adding another. Tabs adopt one at a time under a Web Lock, and the old key is removed only
- * once Your diagrams lists the copy and it reads back the same edits; where Web Locks are missing, the old key is
- * always kept. When storage is full, the edits stay put and a notice offers them as downloads. Resolves to the copies'
- * slugs. Runs at startup, after the storage lifecycle (src/main.tsx).
+ * diagrams, so retiring an example never loses them. Loaded lazily after startup storage hydration.
  */
-export async function adoptRetiredExampleEdits(): Promise<string[]> {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  if (!locks?.request) return adoptRetired(false);
-  return locks.request(ADOPT_RETIRED_LOCK, () => adoptRetired(true));
-}
+export const adoptRetiredExampleEdits = (): Promise<string[]> =>
+  import("./adoptRetired").then((m) => m.runAdoptRetired(ADOPT_RETIRED_LOCK));

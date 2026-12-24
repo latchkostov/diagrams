@@ -28,9 +28,24 @@ let born: string | null | undefined;
 /** Off in an embed, after Clear everything here, and in a tab from an earlier generation. */
 let writes = true;
 
-/** Stops this page's writes to storage. Writes then report success, so nothing warns. */
+const clearStops = new Set<() => void>();
+
+/** Stops this page's writes to storage and runs any registered stop hooks. Writes then report success, so nothing warns. */
 export function stopStorageWrites(): void {
   writes = false;
+  for (const stop of [...clearStops]) {
+    try {
+      stop();
+    } catch {
+      // A writer that fails to stop is still refused by every store's generation check.
+    }
+  }
+}
+
+/** Something that writes outside synchronous storage (an open room or IDB handle) stops first on device wipe. */
+export function onClearDevice(stop: () => void): () => void {
+  clearStops.add(stop);
+  return () => clearStops.delete(stop);
 }
 
 /** Everything was cleared in another tab: write nothing more, drop this tab's own session keys, and start over. */

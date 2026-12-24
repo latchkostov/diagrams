@@ -224,8 +224,33 @@ test.describe("AI panel dock", () => {
     // Corrupt this diagram's stored conversation: one turn with a broken snapshot, one not a turn at all.
     await expect(page.getByTestId("example-picker")).toHaveAttribute("data-diagram-slug", /^my-/);
     await page.evaluate(
-      (slug) => {
-        const session = JSON.parse(localStorage.getItem(`diagrams.doc.v1:${slug.slice(3)}`) ?? "null") as {
+      async (slug) => {
+        const docKey = `diagrams.doc.v1:${slug.slice(3)}`;
+        const raw =
+          (await new Promise<string | null>((resolve) => {
+            const req = indexedDB.open("livediagrams-library-v1");
+            req.onupgradeneeded = () => req.transaction?.abort();
+            req.onerror = () => resolve(null);
+            req.onsuccess = () => {
+              const db = req.result;
+              const tx = db.transaction("documents", "readonly");
+              const r = tx.objectStore("documents").get(docKey);
+              let value: string | null = null;
+              r.onsuccess = () => {
+                const rec = r.result as { value?: unknown } | undefined;
+                if (typeof rec?.value === "string") value = rec.value;
+              };
+              tx.oncomplete = () => {
+                db.close();
+                resolve(value);
+              };
+              tx.onerror = () => {
+                db.close();
+                resolve(null);
+              };
+            };
+          })) ?? localStorage.getItem(docKey);
+        const session = JSON.parse(raw ?? "null") as {
           sessionId?: string;
         } | null;
         if (!session?.sessionId) throw new Error("no stored document session");

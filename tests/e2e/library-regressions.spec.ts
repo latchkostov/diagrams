@@ -53,7 +53,9 @@ test("concurrent tabs publish independent index entries, including autosave, del
     async ({ a, b }) => {
       const url = "/src/lib/diagramIO.ts";
       const io = (await import(url)) as typeof import("../../src/lib/diagramIO");
-      const undo = io.deleteLibraryDiagram(a);
+      const opsUrl = "/src/lib/libraryOps.ts";
+      const ops = (await import(opsUrl)) as typeof import("../../src/lib/libraryOps");
+      const undo = ops.deleteLibraryDiagram(a);
       const current = io.getCurrent(b);
       if (!current) throw new Error("Other tab's diagram was lost");
       io.writeAutosave(b, { ...current, title: "Other tab edited" });
@@ -145,6 +147,13 @@ for (const action of ["delete", "duplicate"] as const)
       Storage.prototype.setItem = function (key, value) {
         if (key.startsWith("diagrams.autosave.v1:")) throw new DOMException("full", "QuotaExceededError");
         return set.call(this, key, value);
+      };
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value, key) {
+        const record = value as { key?: unknown } | null | undefined;
+        if (typeof record?.key === "string" && record.key.startsWith("diagrams.autosave.v1:"))
+          throw new DOMException("full", "QuotaExceededError");
+        return put.call(this, value, key);
       };
     });
     await page.getByTestId(`library-rename-${slug}`).click();

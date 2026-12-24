@@ -19,7 +19,7 @@ import { preloadCanvasView } from "./canvas/loadCanvasView";
 import { registerScenarioPlanner } from "./lib/scenarioPlanner";
 import { registerEditorRequestChecks } from "./lib/registerEditorRequestChecks";
 import { redirectRetiredExample } from "./examples/retired";
-import { adoptRetiredExampleEdits } from "./lib/diagramIO";
+import { startLibraryStorage } from "./lib/diagramIO";
 
 // A retired example’s address opens its replacement before anything reads the URL (src/examples/retired.ts).
 const redirected = redirectRetiredExample(window.location.href);
@@ -32,9 +32,11 @@ registerEditorRequestChecks();
 
 // This page takes part in Clear everything on this device (the exported HTML viewer, its own entry, doesn't).
 startStorageLifecycle();
-// Inside the storage lifecycle, so a device clear in another tab can't be undone by a late recovery: edits saved
-// under a retired example's slug become one of your diagrams.
-void adoptRetiredExampleEdits();
+if (!new URLSearchParams(window.location.search).has("embed")) {
+  // Start IndexedDB hydration/migration immediately without blocking first paint;
+  // App.tsx waits on it only when opening a library or shared diagram.
+  void startLibraryStorage(() => import("./lib/libraryPersistence").then((m) => m.initLibraryStorage()));
+}
 
 const render = () =>
   createRoot(document.getElementById("root")!).render(

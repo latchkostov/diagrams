@@ -400,10 +400,10 @@ test(
     await page.evaluate(() => {
       const w = window as unknown as { __exports: number };
       w.__exports = 0;
-      const real = Storage.prototype.getItem;
-      Storage.prototype.getItem = function (key: string) {
-        if (key.startsWith("diagrams.doc.v1:") && /\bgetOriginal\b/.test(new Error().stack ?? "")) w.__exports++;
-        return real.call(this, key);
+      const real = JSON.parse;
+      JSON.parse = function (...args: Parameters<typeof JSON.parse>) {
+        if (/\bgetOriginal\b/.test(new Error().stack ?? "")) w.__exports++;
+        return real.apply(this, args);
       };
     });
     const exports = () => page.evaluate(() => (window as unknown as { __exports: number }).__exports);

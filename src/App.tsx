@@ -22,13 +22,12 @@ import type { OpenTarget } from "./lab/LabView";
 import type { DiagramFile } from "./model/types";
 import { showDiagram, useUrlState, type View } from "./lib/urlState";
 import {
-  deleteLibraryDiagram,
   DRAFT_SLUG,
-  duplicateLibraryDiagram,
   getDiagramIdentity,
+  loadDocument,
+  needsDocumentLoad,
   newDraft,
   OPEN_LIBRARY,
-  renameLibraryDiagram,
   resolveSlug,
   SHARED_SLUG,
   UNTITLED,
@@ -148,14 +147,18 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
 
 /** Your diagrams: loads when the app is idle, or when first opened. */
 let libraryMessages: typeof import("./interop/ui/fileMessages");
+let libraryOps: typeof import("./lib/libraryOps");
 const LibraryDialog = lazyComponent(
   () =>
-    Promise.all([import("./components/LibraryDialog"), import("./interop/ui/fileMessages")]).then(
-      ([dialog, messages]) => {
-        libraryMessages = messages;
-        return dialog.LibraryDialog;
-      },
-    ),
+    Promise.all([
+      import("./components/LibraryDialog"),
+      import("./interop/ui/fileMessages"),
+      import("./lib/libraryOps"),
+    ]).then(([dialog, messages, ops]) => {
+      libraryMessages = messages;
+      libraryOps = ops;
+      return dialog.LibraryDialog;
+    }),
   loadingDialog(() => t("topbar.yourDiagrams")),
 );
 const ExamplesDialog = lazyComponent(
@@ -226,7 +229,7 @@ function MainApp() {
     !!s &&
     (s === DRAFT_SLUG ||
       library.entries.some((e) => e.slug === s) ||
-      (s === SHARED_SLUG && !!library.shared) ||
+      (s === SHARED_SLUG && (!!library.shared || needsDocumentLoad(SHARED_SLUG))) ||
       examples.some((e) => e.slug === s));
   const requested = url.example ? resolveSlug(currentExampleSlug(url.example)) : undefined;
   const lastSeen = lastCanvas();
@@ -237,20 +240,26 @@ function MainApp() {
       ? resolveSlug(remembered)
       : (library.entries[0]?.slug ?? DRAFT_SLUG);
 
-  // Keep the mounted canvas (and its edits) until the requested example is ready. The
+  // Keep the mounted canvas (and its edits) until the requested example or cross-tab IDB document is ready. The
   // cleanup also prevents a slow import from replacing a newer navigation. Meanwhile the picker
   // shows targetSlug (the pending selection), so keyboard navigation moves on from it.
   const waitingForExample = examples.some((e) => e.slug === targetSlug) && !getLoadedExample(targetSlug);
-  const [loadedSlug, setLoadedSlug] = useState<string | undefined>(() => (waitingForExample ? undefined : targetSlug));
+  const waitingForDoc = needsDocumentLoad(targetSlug);
+  const waiting = waitingForExample || waitingForDoc;
+  const [loadedSlug, setLoadedSlug] = useState<string | undefined>(() => (waiting ? undefined : targetSlug));
   // Stored documents and cached examples still open synchronously, including Lab imports.
-  const displayedSlug = waitingForExample ? loadedSlug : targetSlug;
+  const displayedSlug = waiting ? loadedSlug : targetSlug;
   const slug = displayedSlug ?? DRAFT_SLUG;
   useEffect(() => {
     if (url.view !== "canvas") return;
     let active = true;
     // On a cold start nothing is mounted yet: fetch the canvas code beside the example.
     if (waitingForExample) preloadCanvasView();
-    const ready = waitingForExample ? loadExample(targetSlug) : Promise.resolve();
+    const ready = waitingForExample
+      ? loadExample(targetSlug)
+      : waitingForDoc
+        ? loadDocument(targetSlug)
+        : Promise.resolve();
     void ready.then(
       () => active && setLoadedSlug(targetSlug),
       () => {
@@ -265,7 +274,7 @@ function MainApp() {
     return () => {
       active = false;
     };
-  }, [targetSlug, waitingForExample, url.view, slug, setUrl]);
+  }, [targetSlug, waitingForExample, waitingForDoc, url.view, slug, setUrl]);
 
   // Identity changes only when the open document is replaced. It stays put when a blank draft
   // becomes a library entry on its first edit, so the canvas doesn't remount.
@@ -433,10 +442,10 @@ function MainApp() {
   };
   // CanvasHandle.flush currently hides persistence failures. Persist its live snapshot
   // through the result-bearing API before any action that depends on stored content.
-  const saveForLibraryAction = (target: string): boolean => {
+  const saveForLibraryAction = async (target: string): Promise<boolean> => {
     setLibraryError(null);
     if (target !== slug || !canvasRef.current) return true;
-    if (writeAutosave(target, canvasRef.current.getDiagram(), canvasIdentity)) return true;
+    if (await libraryOps.persistAutosave(target, canvasRef.current.getDiagram(), canvasIdentity)) return true;
     failed("save", new Error("Storage is full or blocked. Save or export this diagram before continuing."));
     return false;
   };
@@ -449,15 +458,15 @@ function MainApp() {
       // The open diagram is renamed through its canvas: an undoable edit that the autosave keeps.
       if (target === slug && canvasRef.current) return canvasRef.current.setTitle(title);
       try {
-        renameLibraryDiagram(target, title);
+        libraryOps.renameLibraryDiagram(target, title);
       } catch (err) {
         failed("rename", err);
       }
     },
-    onDuplicate: (target: string) => {
-      if (!saveForLibraryAction(target)) return;
+    onDuplicate: async (target: string) => {
+      if (!(await saveForLibraryAction(target))) return;
       try {
-        const copy = duplicateLibraryDiagram(target);
+        const copy = libraryOps.duplicateLibraryDiagram(target);
         notify(libraryMessages.libraryDuplicated(titleOf(target)), {
           kind: "success",
           action: {
@@ -473,13 +482,13 @@ function MainApp() {
         failed("duplicate", err);
       }
     },
-    onDelete: (target: string) => {
+    onDelete: async (target: string) => {
       const wasOpen = target === slug;
-      if (!saveForLibraryAction(target)) return;
+      if (!(await saveForLibraryAction(target))) return;
       const title = titleOf(target);
       let undo: () => boolean;
       try {
-        undo = deleteLibraryDiagram(target);
+        undo = libraryOps.deleteLibraryDiagram(target);
       } catch (err) {
         return failed("delete", err);
       }

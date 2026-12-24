@@ -17,6 +17,7 @@ const data = new Map<string, string>();
 };
 
 const io = await import("./diagramIO");
+const ops = await import("./libraryOps");
 const { canSaveToCloud, canShareAsLink, canUseOnDevice, isLocalOnly, privacyOf } = await import("./localOnly");
 const { newDiagramsPrivate } = await import("./privacyPrefs");
 const { makePayload, parsePayload } = await import("../editor/clipboard");
@@ -78,7 +79,7 @@ describe("the Private switch in Your diagrams", () => {
     expect(io.listLibrary()[0].private).toBe(true);
     expect(io.setOnDeviceAllowed(slug, true)).toBe(true);
     io.writeAutosave(slug, { ...work, title: "Edited" });
-    io.renameLibraryDiagram(slug, "Renamed");
+    ops.renameLibraryDiagram(slug, "Renamed");
     expect(io.getPrivacyFlags(slug)).toMatchObject({ private: true, onDevice: true });
     expect(io.isLocalOnlySource(slug)).toBe(true);
     // The stored document never carries the flag; the entry does.
@@ -91,7 +92,7 @@ describe("the Private switch in Your diagrams", () => {
 
   it("copies, duplicates and delete/undo keep it", () => {
     const slug = io.createLibraryDiagram(work, undefined, undefined, { private: true });
-    const duplicate = io.duplicateLibraryDiagram(slug);
+    const duplicate = ops.duplicateLibraryDiagram(slug);
     const copy = io.createLibraryDiagram(work, undefined, undefined, { sourceSlug: slug });
     for (const s of [duplicate, copy]) {
       expect(io.getPrivacyFlags(s).private).toBe(true);
@@ -100,7 +101,7 @@ describe("the Private switch in Your diagrams", () => {
       expect(io.setDiagramPrivate(s, false)).toBe(true);
       expect(io.isLocalOnlySource(s)).toBe(false);
     }
-    const undo = io.deleteLibraryDiagram(slug);
+    const undo = ops.deleteLibraryDiagram(slug);
     expect(undo()).toBe(true);
     expect(io.getPrivacyFlags(slug).private).toBe(true);
   });

@@ -5,13 +5,12 @@ import {
   LIBRARY_KEY,
   listLibrary,
   migrateLegacySlot,
-  warnIfNearlyFull,
   type LibraryEntry,
 } from "./diagramIO";
 import type { DiagramFile } from "../model/types";
 
 /** Storage keys whose changes (in this tab or another) refresh the library. */
-const WATCHED = [LIBRARY_KEY, "diagrams.shared.v1", "diagrams.imported.v1"];
+const WATCHED = [LIBRARY_KEY, "diagrams.shared-meta.v1", "diagrams.shared.v1", "diagrams.imported.v1"];
 
 /**
  * Your diagrams and the shared slot, re-read whenever they change: in this tab (DIAGRAMS_CHANGED)
@@ -38,7 +37,7 @@ export function useLibrary(): {
     window.addEventListener(DIAGRAMS_CHANGED, bump);
     window.addEventListener("storage", onStorage);
     // A library close to the browser's limit says so once, early.
-    const t = window.setTimeout(() => warnIfNearlyFull(), 1500);
+    const t = window.setTimeout(() => void import("./libraryOps").then((m) => m.warnIfNearlyFull()), 1500);
     return () => {
       window.removeEventListener(DIAGRAMS_CHANGED, bump);
       window.removeEventListener("storage", onStorage);

@@ -40,6 +40,12 @@ test("opening and fitting an edited example never saves or promotes; a real edit
       if (/^diagrams\.(autosave|doc)\./.test(key)) writes.push(key);
       return set.call(this, key, value);
     };
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      const rec = value as { key?: unknown } | null | undefined;
+      if (typeof rec?.key === "string" && /^diagrams\.(autosave|doc)\./.test(rec.key)) writes.push(rec.key);
+      return put.call(this, value, key);
+    };
     Object.assign(window, { persistenceWrites: writes });
   });
   await page.goto("./?view=canvas&example=aws-serverless-orders");
@@ -613,7 +619,8 @@ test("storage-full promotion preserves conversation, pending edits and undo, the
     (window as unknown as { __promotionProbe: typeof probe }).__promotionProbe = probe;
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (probe.blocked && key.startsWith("diagrams.doc.v1:")) throw new DOMException("full", "QuotaExceededError");
+      if (probe.blocked && (key.startsWith("diagrams.doc.v1:") || key.startsWith("diagrams.library-entry.v1:")))
+        throw new DOMException("full", "QuotaExceededError");
       return write.call(this, key, value);
     };
   }, SLUG);
@@ -659,7 +666,10 @@ test("a failed example copy debounces retries, warns once and recovers the lates
     const probe = { attempts: 0, blocked: true };
     (window as unknown as { __copyProbe: typeof probe }).__copyProbe = probe;
     Storage.prototype.setItem = function (key, value) {
-      if (key.startsWith("diagrams.doc.v1:")) {
+      if (
+        key.startsWith("diagrams.doc.v1:") ||
+        (key.startsWith("diagrams.library-entry.v1:") && !localStorage.getItem(key))
+      ) {
         probe.attempts++;
         if (probe.blocked) throw new DOMException("full", "QuotaExceededError");
       }

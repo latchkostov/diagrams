@@ -33,6 +33,31 @@ type FsWindow = Window & {
 
 export type FileHandle = FsHandle;
 
+/** Raised when a remembered file handle can no longer be written to (permission denied or stale/missing file). */
+export class FileHandleError extends Error {
+  constructor(
+    message: string,
+    readonly reason: "denied" | "stale",
+    cause?: unknown,
+  ) {
+    super(message, { cause });
+  }
+}
+
+const handleErr = (reason: "denied" | "stale", name: string, cause?: unknown) =>
+  new FileHandleError(t("fileDialog.permissionToSaveValue0WasntGranted", { value0: name }), reason, cause);
+
+function classifyHandleError(err: unknown, name: string): FileHandleError | undefined {
+  if (err instanceof FileHandleError) return err;
+  if (err instanceof TypeError) return handleErr("stale", name, err);
+  if (err instanceof DOMException) {
+    if (/^(?:NotFound|InvalidState|TypeMismatch)Error$/.test(err.name)) return handleErr("stale", name, err);
+    if (/^(?:NotAllowed|Security|Abort|NoModificationAllowed)Error$/.test(err.name))
+      return handleErr("denied", name, err);
+  }
+  return undefined;
+}
+
 /** Capture before awaiting a writer. Only explicit sandbox cancellation prevents its late download. */
 export function createFileWriter() {
   const source = currentObservationSource();
@@ -127,7 +152,7 @@ export async function saveWithPicker(
   }
 }
 
-/** Writes to a handle we already have (asks for permission again after a reload of the tab). */
+/** Writes to a handle we already have (asks for permission again after a reload of the tab, from a user gesture). */
 export async function writeHandle(
   handle: FileHandle,
   text: string,
@@ -136,12 +161,23 @@ export async function writeHandle(
   const writer = captured ?? createFileWriter();
   try {
     writer.check();
-    if (handle.queryPermission && (await handle.queryPermission({ mode: "readwrite" })) !== "granted") {
-      if ((await handle.requestPermission?.({ mode: "readwrite" })) !== "granted")
-        throw new Error(t("fileDialog.permissionToSaveValue0WasntGranted", { value0: handle.name }));
+    const name = typeof handle?.name === "string" ? handle.name : "diagram.json";
+    let out: Awaited<ReturnType<FileHandle["createWritable"]>>;
+    try {
+      if (!handle || typeof handle.createWritable !== "function") throw handleErr("stale", name);
+      if (typeof handle.queryPermission === "function") {
+        let state = await handle.queryPermission({ mode: "readwrite" });
+        if (state !== "granted") {
+          if (typeof handle.requestPermission === "function")
+            state = await handle.requestPermission({ mode: "readwrite" });
+          if (state !== "granted") throw handleErr("denied", name);
+        }
+      }
+      writer.check();
+      out = await handle.createWritable();
+    } catch (err) {
+      throw classifyHandleError(err, name) ?? err;
     }
-    writer.check();
-    const out = await handle.createWritable();
     try {
       writer.check();
       await out.write(text);

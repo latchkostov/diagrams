@@ -139,6 +139,100 @@ export const STORAGE_KEYS = {
   labCustom: "diagrams.lab.custom.v1",
 } as const;
 
+/** Reads one document key from IndexedDB (`livediagrams-library-v1`) with localStorage fallback. */
+export async function readStoredDoc(page: Page, docKey: string): Promise<string | null> {
+  return page.evaluate(async (key) => {
+    const fromIdb = await new Promise<string | null>((resolve) => {
+      if (typeof indexedDB === "undefined") return resolve(null);
+      let req: IDBOpenDBRequest;
+      try {
+        req = indexedDB.open("livediagrams-library-v1");
+      } catch {
+        return resolve(null);
+      }
+      req.onupgradeneeded = () => req.transaction?.abort();
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("documents")) {
+          db.close();
+          return resolve(null);
+        }
+        const tx = db.transaction("documents", "readonly");
+        const r = tx.objectStore("documents").get(key);
+        let val: string | null = null;
+        r.onsuccess = () => {
+          const rec = r.result as { value?: unknown } | undefined;
+          if (typeof rec?.value === "string") val = rec.value;
+        };
+        tx.oncomplete = () => {
+          db.close();
+          resolve(val);
+        };
+        tx.onerror = () => {
+          db.close();
+          resolve(null);
+        };
+      };
+    });
+    return fromIdb ?? localStorage.getItem(key);
+  }, docKey);
+}
+
+/** Reads all stored `diagrams.doc.v1:*` raw JSON strings from IndexedDB and localStorage. */
+export async function readAllStoredDocs(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const out = new Map<string, string>();
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) ?? "";
+      if (!key.startsWith("diagrams.doc.v1:")) continue;
+      const val = localStorage.getItem(key);
+      if (val !== null) out.set(key, val);
+    }
+    await new Promise<void>((resolve) => {
+      if (typeof indexedDB === "undefined") return resolve();
+      let req: IDBOpenDBRequest;
+      try {
+        req = indexedDB.open("livediagrams-library-v1");
+      } catch {
+        return resolve();
+      }
+      req.onupgradeneeded = () => req.transaction?.abort();
+      req.onerror = () => resolve();
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("documents")) {
+          db.close();
+          return resolve();
+        }
+        const tx = db.transaction("documents", "readonly");
+        const r = tx.objectStore("documents").getAll();
+        r.onsuccess = () => {
+          if (Array.isArray(r.result)) {
+            for (const rec of r.result as { key?: unknown; value?: unknown }[]) {
+              if (
+                typeof rec?.key === "string" &&
+                rec.key.startsWith("diagrams.doc.v1:") &&
+                typeof rec.value === "string"
+              )
+                out.set(rec.key, rec.value);
+            }
+          }
+        };
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          resolve();
+        };
+      };
+    });
+    return [...out.values()];
+  });
+}
+
 /** Persisted content follows the picker into an owned copy; source keys are only for seeding. */
 export async function savedDiagram(page: Page): Promise<DiagramFile> {
   let diagram: DiagramFile | undefined;
@@ -146,7 +240,7 @@ export async function savedDiagram(page: Page): Promise<DiagramFile> {
   await expect
     .poll(
       async () => {
-        diagram = await page.getByTestId("example-picker").evaluate((picker, prefix) => {
+        diagram = await page.getByTestId("example-picker").evaluate(async (picker, prefix) => {
           const current = picker.getAttribute("data-diagram-slug");
           if (!current) return undefined;
           const originalKey = current.startsWith("my-")
@@ -156,8 +250,50 @@ export async function savedDiagram(page: Page): Promise<DiagramFile> {
               : current === "shared"
                 ? "diagrams.shared.v1"
                 : undefined;
+          const autosaveKey = prefix + current;
+          const idb = await new Promise<Map<string, string>>((resolve) => {
+            if (typeof indexedDB === "undefined") return resolve(new Map());
+            let req: IDBOpenDBRequest;
+            try {
+              req = indexedDB.open("livediagrams-library-v1");
+            } catch {
+              return resolve(new Map());
+            }
+            req.onupgradeneeded = () => {
+              req.transaction?.abort();
+            };
+            req.onerror = () => resolve(new Map());
+            req.onsuccess = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains("documents")) {
+                db.close();
+                return resolve(new Map());
+              }
+              const keys = originalKey ? [autosaveKey, originalKey] : [autosaveKey];
+              const tx = db.transaction("documents", "readonly");
+              const store = tx.objectStore("documents");
+              const out = new Map<string, string>();
+              for (const k of keys) {
+                const r = store.get(k);
+                r.onsuccess = () => {
+                  const rec = r.result as { value?: unknown } | undefined;
+                  if (typeof rec?.value === "string") out.set(k, rec.value);
+                };
+              }
+              tx.oncomplete = () => {
+                db.close();
+                resolve(out);
+              };
+              tx.onerror = () => {
+                db.close();
+                resolve(out);
+              };
+            };
+          });
           const raw =
-            localStorage.getItem(prefix + current) ?? (originalKey ? localStorage.getItem(originalKey) : null);
+            idb.get(autosaveKey) ??
+            localStorage.getItem(autosaveKey) ??
+            (originalKey ? (idb.get(originalKey) ?? localStorage.getItem(originalKey)) : null);
           const parsed = raw ? JSON.parse(raw) : undefined;
           return parsed?.sessionFormat === "diagrams/session/v1" ? parsed.diagram : parsed;
         }, STORAGE_KEYS.autosavePrefix);

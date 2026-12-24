@@ -187,6 +187,120 @@ test.describe("storage providers", () => {
     await expect(page.getByTestId("save-status")).toHaveText("Saved to this device · just now");
     await expect(page.getByTestId("save-status")).toHaveAttribute("title", /picked\.diagram\.json/);
   });
+
+  test("device file handle persists in IndexedDB across reload and falls back to Save As when denied or stale", async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as {
+        __pickerCalls: number;
+        __permissionCalls: string[];
+        __nextSaveMode: "granted" | "prompt-grant" | "denied" | "stale";
+      };
+      w.__pickerCalls = 0;
+      w.__permissionCalls = [];
+      w.__nextSaveMode = "granted";
+
+      const names = ["persisted.diagram.json", "fallback-denied.diagram.json", "fallback-stale.diagram.json"];
+      const getOpfsHandle = async (name: string) => {
+        const root = await navigator.storage.getDirectory();
+        return root.getFileHandle(name, { create: true });
+      };
+
+      Object.defineProperty(window, "showSaveFilePicker", {
+        configurable: true,
+        value: async () => {
+          w.__pickerCalls++;
+          const idx = Number(sessionStorage.getItem("opfs-picker-idx") ?? "0");
+          sessionStorage.setItem("opfs-picker-idx", String(idx + 1));
+          const name = names[Math.min(idx, names.length - 1)];
+          return getOpfsHandle(name);
+        },
+      });
+      Object.defineProperty(window, "showOpenFilePicker", {
+        configurable: true,
+        value: async () => [await getOpfsHandle(names[0])],
+      });
+
+      const proto = FileSystemFileHandle.prototype as unknown as {
+        queryPermission?: (o: { mode: string }) => Promise<PermissionState>;
+        requestPermission?: (o: { mode: string }) => Promise<PermissionState>;
+        createWritable: () => Promise<FileSystemWritableFileStream>;
+      };
+      const origCreateWritable = proto.createWritable;
+      proto.queryPermission = async function (this: FileSystemFileHandle, opts) {
+        if (this.name !== "persisted.diagram.json") return "granted";
+        w.__permissionCalls.push(`query:${opts.mode}`);
+        if (w.__nextSaveMode === "granted" || w.__nextSaveMode === "stale") return "granted";
+        return "prompt";
+      };
+      proto.requestPermission = async function (this: FileSystemFileHandle, opts) {
+        if (this.name !== "persisted.diagram.json") return "granted";
+        w.__permissionCalls.push(`request:${opts.mode}`);
+        return w.__nextSaveMode === "prompt-grant" ? "granted" : "denied";
+      };
+      proto.createWritable = async function (this: FileSystemFileHandle, ...args: []) {
+        if (w.__nextSaveMode === "stale" && this.name === "fallback-denied.diagram.json") {
+          throw new DOMException("File moved or deleted", "NotFoundError");
+        }
+        return origCreateWritable.apply(this, args);
+      };
+    });
+
+    await gotoWithTestStorage(page);
+    await setTitle(page, "Initial local save");
+    await submenuItem(page, "file-save-to", "save-to-device");
+    await expect(page.getByTestId("toast")).toContainText("Saved to persisted.diagram.json");
+    await expect(page.getByTestId("save-status")).toHaveText("Saved to this device · just now");
+    expect(await page.evaluate(() => (window as unknown as { __pickerCalls: number }).__pickerCalls)).toBe(1);
+
+    // Reload the page: the handle must be restored from IndexedDB without prompting for permission on load.
+    await page.reload();
+    await expect(page.getByTestId("canvas-view")).toBeVisible();
+    await expect(page.getByTestId("save-status")).toContainText("Saved to this device");
+    await expect(page.getByTestId("save-status")).toHaveAttribute("title", /persisted\.diagram\.json/);
+    expect(await page.evaluate(() => (window as unknown as { __permissionCalls: string[] }).__permissionCalls)).toEqual(
+      [],
+    );
+
+    // Save (Ctrl+S) after reload requests readwrite permission on the user gesture and writes to the same file.
+    await page.evaluate(() => {
+      (window as unknown as { __nextSaveMode: string }).__nextSaveMode = "prompt-grant";
+    });
+    await setTitle(page, "Updated after reload");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(page.getByTestId("toast")).toContainText("Saved to persisted.diagram.json");
+    expect(await page.evaluate(() => (window as unknown as { __pickerCalls: number }).__pickerCalls)).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __permissionCalls: string[] }).__permissionCalls)).toEqual(
+      ["query:readwrite", "request:readwrite"],
+    );
+    const persistedText = await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const handle = await root.getFileHandle("persisted.diagram.json");
+      return (await handle.getFile()).text();
+    });
+    expect(JSON.parse(persistedText).title).toBe("Updated after reload");
+
+    // Permission denied falls back to Save As and binds the newly picked file.
+    await page.evaluate(() => {
+      (window as unknown as { __nextSaveMode: string }).__nextSaveMode = "denied";
+    });
+    await setTitle(page, "After permission denied");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(page.getByTestId("toast")).toContainText("Saved to fallback-denied.diagram.json");
+    expect(await page.evaluate(() => (window as unknown as { __pickerCalls: number }).__pickerCalls)).toBe(1);
+
+    // Stale handle (NotFoundError from createWritable) falls back to Save As cleanly.
+    await page.evaluate(() => {
+      (window as unknown as { __nextSaveMode: string }).__nextSaveMode = "stale";
+    });
+    await setTitle(page, "After stale handle");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(page.getByTestId("toast")).toContainText("Saved to fallback-stale.diagram.json");
+    expect(await page.evaluate(() => (window as unknown as { __pickerCalls: number }).__pickerCalls)).toBe(2);
+    expectNoErrors(consoleErrors);
+  });
 });
 
 test("the shortcuts dialog links the privacy page, which loads", async ({ page }) => {

@@ -36,6 +36,40 @@ async function openLibrary(page: Page) {
   await expect(page.getByTestId("library-dialog")).toBeVisible();
 }
 
+async function readIdbDoc(page: Page, key: string): Promise<string | null> {
+  return page.evaluate(
+    (docKey) =>
+      new Promise<string | null>((resolve) => {
+        const req = indexedDB.open("livediagrams-library-v1");
+        req.onupgradeneeded = () => req.transaction?.abort();
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("documents")) {
+            db.close();
+            return resolve(null);
+          }
+          const tx = db.transaction("documents", "readonly");
+          const get = tx.objectStore("documents").get(docKey);
+          let val: string | null = null;
+          get.onsuccess = () => {
+            const rec = get.result as { value?: unknown } | undefined;
+            if (typeof rec?.value === "string") val = rec.value;
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve(val);
+          };
+          tx.onerror = () => {
+            db.close();
+            resolve(null);
+          };
+        };
+      }),
+    key,
+  );
+}
+
 test.describe("data safety", () => {
   test("an edit survives switching diagram immediately and back", async ({ page }) => {
     const [a, b] = publicExamples;
@@ -81,21 +115,21 @@ test.describe("data safety", () => {
     await expect(page.getByTestId("inspector-field-label")).toBeVisible();
     await pauseClock(page);
     await page.getByTestId("inspector-field-label").fill("Before pagehide");
+    const autosaveKey = `${STORAGE_KEYS.autosavePrefix}${await currentDiagram(page)}`;
     const saved = async () =>
-      page.evaluate(
-        (key) => localStorage.getItem(key) ?? "",
-        `${STORAGE_KEYS.autosavePrefix}${await currentDiagram(page)}`,
-      );
+      (await readIdbDoc(page, autosaveKey)) ??
+      (await page.evaluate((key) => localStorage.getItem(key) ?? "", autosaveKey));
     expect(await saved()).not.toContain("Before pagehide");
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
-    expect(await saved()).toContain("Before pagehide");
+    await expect.poll(saved).toContain("Before pagehide");
+    expect(await page.evaluate((key) => localStorage.getItem(key), autosaveKey)).toBeNull();
 
     await page.getByTestId("inspector-field-label").fill("Before hidden");
     await page.evaluate(() => {
       Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    expect(await saved()).toContain("Before hidden");
+    await expect.poll(saved).toContain("Before hidden");
   });
 });
 
@@ -267,5 +301,132 @@ test.describe("Your diagrams", () => {
     await page.getByTestId("storage-warning-open").click();
     await expect(page.getByTestId("library-dialog")).toBeVisible();
     await expect(page.getByTestId("library-usage")).toContainText("almost full");
+  });
+
+  test("stores document bodies in IndexedDB and keeps only the index in localStorage across reload", async ({
+    page,
+    consoleErrors,
+  }) => {
+    await gotoCanvas(page, publicExamples[0].slug);
+    const slug = await importDiagram(page, "IndexedDB diagram", 2);
+    await page.getByTestId("node-n0").click();
+    await page.getByTestId("inspector-field-label").fill("Saved in IDB");
+    await expect(page.getByTestId("node-n0")).toContainText("Saved in IDB");
+
+    const docKey = `diagrams.doc.v1:${slug.slice(3)}`;
+    const autosaveKey = `${STORAGE_KEYS.autosavePrefix}${slug}`;
+    await expect.poll(() => readIdbDoc(page, docKey)).toContain("IndexedDB diagram");
+    await expect.poll(() => readIdbDoc(page, autosaveKey)).toContain("Saved in IDB");
+    // Only the small index entry lives in localStorage, never the document bodies.
+    expect(
+      await page.evaluate(
+        ([d, a, e]) => ({
+          doc: localStorage.getItem(d),
+          autosave: localStorage.getItem(a),
+          entry: localStorage.getItem(e),
+        }),
+        [docKey, autosaveKey, `diagrams.library-entry.v1:${slug}`] as const,
+      ),
+    ).toMatchObject({ doc: null, autosave: null, entry: expect.stringContaining("IndexedDB diagram") });
+
+    // Reloading still lists the diagram in Your diagrams and opens it with its saved edits.
+    await page.reload();
+    await expect(page.getByTestId("diagram-title")).toHaveText("IndexedDB diagram");
+    await expect(page.getByTestId("node-n0")).toContainText("Saved in IDB");
+    await openLibrary(page);
+    await expect(page.getByTestId(`library-title-${slug}`)).toHaveText("IndexedDB diagram");
+    await page.getByTestId(`library-open-${slug}`).click();
+    await expect(page.getByTestId("node-n0")).toContainText("Saved in IDB");
+    expectNoErrors(consoleErrors);
+  });
+
+  test("migrates legacy localStorage library documents into IndexedDB and removes localStorage copies", async ({
+    page,
+    consoleErrors,
+  }) => {
+    const slug = "my-legacy001122";
+    const docKey = "diagrams.doc.v1:legacy001122";
+    const autosaveKey = `${STORAGE_KEYS.autosavePrefix}${slug}`;
+    const entryKey = `diagrams.library-entry.v1:${slug}`;
+    const original = diagram("Legacy Local", 2);
+    const edited = { ...original, title: "Legacy Migrated" };
+    await page.addInitScript(
+      ([ek, dk, ak, s, orig, ed]) => {
+        if (sessionStorage.getItem("seeded-legacy-idb")) return;
+        sessionStorage.setItem("seeded-legacy-idb", "1");
+        const sessionId = "legacy-session-idb";
+        localStorage.setItem(
+          ek,
+          JSON.stringify({ slug: s, title: ed.title, createdAt: 1000, updatedAt: 2000, nodes: 2 }),
+        );
+        localStorage.setItem(dk, JSON.stringify({ sessionFormat: "diagrams/session/v1", sessionId, diagram: orig }));
+        localStorage.setItem(ak, JSON.stringify({ sessionFormat: "diagrams/session/v1", sessionId, diagram: ed }));
+      },
+      [entryKey, docKey, autosaveKey, slug, original, edited] as const,
+    );
+
+    await page.goto(`./?view=canvas&example=${slug}`);
+    await expect(page.getByTestId("diagram-title")).toHaveText("Legacy Migrated");
+    await openLibrary(page);
+    await expect(page.getByTestId(`library-title-${slug}`)).toHaveText("Legacy Migrated");
+    await page.getByTestId("library-dialog-close").click();
+
+    // Legacy document bodies are removed from localStorage and confirmed in IndexedDB; the index stays.
+    expect(
+      await page.evaluate(
+        ([d, a, e]) => ({
+          doc: localStorage.getItem(d),
+          autosave: localStorage.getItem(a),
+          entry: localStorage.getItem(e),
+        }),
+        [docKey, autosaveKey, entryKey] as const,
+      ),
+    ).toMatchObject({ doc: null, autosave: null, entry: expect.stringContaining("Legacy Migrated") });
+    expect(await readIdbDoc(page, docKey)).toContain("Legacy Local");
+    expect(await readIdbDoc(page, autosaveKey)).toContain("Legacy Migrated");
+
+    // A second reload stays listed and opens cleanly from IndexedDB.
+    await page.reload();
+    await expect(page.getByTestId("diagram-title")).toHaveText("Legacy Migrated");
+    await openLibrary(page);
+    await expect(page.getByTestId(`library-title-${slug}`)).toHaveText("Legacy Migrated");
+    expectNoErrors(consoleErrors);
+  });
+
+  test("falls back to localStorage when IndexedDB is unavailable", async ({ page, consoleErrors }) => {
+    const slug = "my-fallback0011";
+    const docKey = "diagrams.doc.v1:fallback0011";
+    const entryKey = `diagrams.library-entry.v1:${slug}`;
+    const original = diagram("Fallback Diagram", 1);
+    await page.addInitScript(
+      ([ek, dk, s, orig]) => {
+        Object.defineProperty(window, "indexedDB", {
+          configurable: true,
+          get() {
+            throw new DOMException("blocked", "SecurityError");
+          },
+        });
+        if (!localStorage.getItem(ek)) {
+          localStorage.setItem(
+            ek,
+            JSON.stringify({ slug: s, title: orig.title, createdAt: 1000, updatedAt: 2000, nodes: 1 }),
+          );
+          localStorage.setItem(
+            dk,
+            JSON.stringify({ sessionFormat: "diagrams/session/v1", sessionId: "fb-sess", diagram: orig }),
+          );
+        }
+      },
+      [entryKey, docKey, slug, original] as const,
+    );
+
+    await page.goto(`./?view=canvas&example=${slug}`);
+    await expect(page.getByTestId("diagram-title")).toHaveText("Fallback Diagram");
+    await page.getByTestId("node-n0").click();
+    await page.getByTestId("inspector-field-label").fill("Edited in fallback");
+    await expect
+      .poll(() => page.evaluate((k) => localStorage.getItem(k) ?? "", `${STORAGE_KEYS.autosavePrefix}${slug}`))
+      .toContain("Edited in fallback");
+    expectNoErrors(consoleErrors);
   });
 });

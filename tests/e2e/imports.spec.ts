@@ -12,6 +12,7 @@ import {
   waitForStableViewport,
   waitForCameraIdle,
   fitDiagram,
+  readAllStoredDocs,
   waitForSelectionSettled,
 } from "./fixtures";
 
@@ -325,20 +326,20 @@ async function stored(page: Page, title: string): Promise<SavedDiagram> {
   let found: SavedDiagram | undefined;
   await expect
     .poll(async () => {
-      found = await page.evaluate((title) => {
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i) ?? "";
-          if (!key.startsWith("diagrams.doc.v1:")) continue;
-          try {
-            const d = JSON.parse(localStorage.getItem(key) ?? "null");
-            const doc = d?.doc ?? d?.diagram ?? d;
-            if (doc?.title === title) return doc;
-          } catch {
-            // not a diagram
+      const raws = await readAllStoredDocs(page);
+      found = undefined;
+      for (const raw of raws) {
+        try {
+          const d = JSON.parse(raw);
+          const doc = d?.doc ?? d?.diagram ?? d;
+          if (doc?.title === title) {
+            found = doc;
+            break;
           }
+        } catch {
+          // not a diagram
         }
-        return undefined;
-      }, title);
+      }
       return !!found;
     })
     .toBe(true);
@@ -961,15 +962,9 @@ test.describe("imports: big imports", () => {
     await expect(page.getByTestId("group-boundary-team-00")).toHaveCount(0);
     await expect(page.getByTestId("canvas-wrap")).toBeFocused();
     // A new diagram: the first one is still there, as it was.
-    const all = await page.evaluate(() => {
-      const titles: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i) ?? "";
-        if (!key.startsWith("diagrams.doc.v1:")) continue;
-        const d = JSON.parse(localStorage.getItem(key) ?? "null");
-        titles.push((d?.doc ?? d?.diagram ?? d)?.title);
-      }
-      return titles;
+    const all = (await readAllStoredDocs(page)).map((raw) => {
+      const d = JSON.parse(raw);
+      return (d?.doc ?? d?.diagram ?? d)?.title;
     });
     expect(all.filter((t) => t === title)).toHaveLength(1);
     // Named by what it draws, so the two aren't taken for each other.

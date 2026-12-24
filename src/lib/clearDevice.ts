@@ -1,4 +1,5 @@
-import { APP_PREFIX, GENERATION_KEY, stopStorageWrites } from "./storage";
+import { APP_PREFIX, GENERATION_KEY, onClearDevice, stopStorageWrites } from "./storage";
+import { wipeLibraryDb } from "./libraryDb";
 import { wipeRecoveryDb } from "./recoveryDb";
 
 // File ▸ Privacy ▸ Clear everything on this device…: every key Live Diagrams keeps in this browser goes (Your
@@ -16,13 +17,7 @@ import { wipeRecoveryDb } from "./recoveryDb";
 //   5. it drops its own sessionStorage keys (an open room's tab entry with them), and starts over.
 // Before step 1 the open room (if any) stops: its writers, its timers and its connections (onClearDevice).
 
-const stops = new Set<() => void>();
-
-/** Something that writes outside the synchronous storage (an open room) stops first: it saves nothing more. */
-export function onClearDevice(stop: () => void): () => void {
-  stops.add(stop);
-  return () => stops.delete(stop);
-}
+export { onClearDevice };
 
 /** Removes the app's keys from one storage, bypassing the write guards (this tab has stopped its own writers). */
 export function removeAppKeys(store: Storage): number {
@@ -47,13 +42,6 @@ export const newGeneration = (): string => `${Date.now().toString(36)}.${Math.ra
  */
 export async function clearDevice(): Promise<void> {
   stopStorageWrites();
-  for (const stop of [...stops]) {
-    try {
-      stop();
-    } catch {
-      // A writer that fails to stop is still refused by every store's generation check.
-    }
-  }
   const next = newGeneration();
   try {
     removeAppKeys(localStorage);
@@ -75,6 +63,6 @@ export async function clearDevice(): Promise<void> {
   } catch {
     // Blocked: nothing to drop.
   }
-  await wipeRecoveryDb(next);
+  await Promise.all([wipeRecoveryDb(next), wipeLibraryDb(next)]);
   window.location.replace(window.location.pathname);
 }
