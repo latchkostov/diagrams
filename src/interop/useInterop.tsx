@@ -17,6 +17,8 @@ import type { CanvasHandle } from "../canvas/CanvasView";
 import type { View } from "../lib/urlState";
 import {
   bindSaveTarget,
+  resolveDeviceSaveTarget,
+  saveRememberedDeviceTarget,
   trackDocumentSession,
   DEVICE_PROVIDER,
   DIAGRAMS_CHANGED,
@@ -66,10 +68,9 @@ import {
   encryptedPayloadFromInput,
   parseEncrypted,
 } from "./passwordLink";
-import { createFileWriter, fsAccessSupported, openWithPicker, slugify, type FileHandle } from "./files";
+import { createFileWriter, fsAccessSupported, openWithPicker, saveWithPicker, slugify, type FileHandle } from "./files";
 import { beginObservedWork, observationPorts, sameObservationSource } from "../lib/observations";
 import { currentObservationSource } from "../palette/observationSource";
-import { deviceProvider } from "./storage/device";
 import { CLOUD_PROVIDERS, providerInfo, type ProviderInfo } from "./storage/registry";
 import { StorageError, type OpenContext, type StorageEntry, type StorageProvider } from "./storage/types";
 import { toast } from "./ui/toast";
@@ -272,7 +273,9 @@ export function useInterop({
   const fsSupported = useMemo(() => fsAccessSupported(), []);
 
   // A destination whose provider this build doesn't offer (e.g. OneDrive, then unconfigured) is ignored.
-  const target = getSaveTarget(slug);
+  // Browsers without the File System Access API ignore device handles as well.
+  const rawTarget = getSaveTarget(slug);
+  const target = rawTarget?.providerId === DEVICE_PROVIDER && !fsSupported ? undefined : rawTarget;
   const targetInfo = providerInfo(target?.providerId);
   const binding: Binding | undefined =
     target && targetInfo
@@ -284,6 +287,31 @@ export function useInterop({
           savedAt: target.savedAt,
         }
       : undefined;
+
+  const syncBinding = useCallback(
+    (targetSlug: string, fresh: boolean, alive: () => boolean = () => true) => {
+      if (!fsSupported || !isLibrarySlug(targetSlug)) return;
+      const before = getSaveTarget(targetSlug);
+      if (before && (!fresh || before.providerId !== DEVICE_PROVIDER)) return;
+      const id = getDiagramIdentity(targetSlug);
+      void resolveDeviceSaveTarget(targetSlug, id, fresh).then((after) => {
+        if (alive() && openSlug.current === targetSlug && getDiagramIdentity(targetSlug) === id && after !== before)
+          setBindingVersion((v) => v + 1);
+      });
+    },
+    [fsSupported],
+  );
+
+  // Lazily hydrate a remembered local file handle from IndexedDB for library entries after mount
+  // (never blocking startup and never asking for permission until a user-initiated Save).
+  useEffect(() => {
+    if (view !== "canvas") return;
+    let active = true;
+    syncBinding(slug, false, () => active);
+    return () => {
+      active = false;
+    };
+  }, [view, slug, syncBinding]);
 
   const bind = useCallback((target: string, destination: SaveTarget, identity: string) => {
     const bound = bindSaveTarget(target, destination, identity);
@@ -552,24 +580,35 @@ export function useInterop({
       }
       const session = trackDocumentSession(slug);
       try {
-        const target = getSaveTarget(slug);
         const bindSession = (target: SaveTarget) => {
           const owner = session.resolve();
           return owner ? bind(owner.slug, target, owner.identity) : false;
         };
-        const existing = target?.providerId === DEVICE_PROVIDER ? (target.ref as FileHandle) : undefined;
-        if (existing && !as) {
-          const file = await deviceProvider.save(existing, text);
-          bindSession(deviceTarget(file.ref, Date.now()));
-          toast.success(t("fileToast.savedToValue0", { value0: file.name }));
-          return;
+        let handle: FileHandle | undefined;
+        if (!as) {
+          const owner = session.resolve();
+          const res = owner
+            ? await saveRememberedDeviceTarget(owner.slug, owner.identity, text, name, saveWithPicker, () =>
+                setBindingVersion((v) => v + 1),
+              )
+            : undefined;
+          if (res?.kind === "saved") {
+            bindSession(deviceTarget(res.handle, Date.now()));
+            toast.success(t("fileToast.savedToValue0", { value0: res.handle.name }));
+            return;
+          }
+          if (res?.kind === "cancelled") {
+            if (res.deniedMessage) toast.error(res.deniedMessage);
+            return;
+          }
+          if (res?.kind === "picked") handle = res.handle;
         }
-        const file = await deviceProvider.saveAs(name, text);
-        if (!file) return;
+        handle ??= await saveWithPicker(text, name);
+        if (!handle) return;
         // The destination binds to the diagram that started the save, even if another one is open now.
-        const bound = bindSession(deviceTarget(file.ref, Date.now()));
+        const bound = bindSession(deviceTarget(handle, Date.now()));
         const stillOpen = openSlug.current === slug;
-        notify(({ deviceSaved }) => toast.success(deviceSaved(file.name, d.title, bound, stillOpen)));
+        notify(({ deviceSaved }) => toast.success(deviceSaved(handle.name, d.title, bound, stillOpen)));
       } finally {
         session.dispose();
       }
@@ -1108,6 +1147,8 @@ export function useInterop({
      * and the configured providers' code and scripts (nothing configured: no provider loads).
      */
     preload: () => {
+      // Refresh any remembered local file handle lazily when the File menu opens.
+      syncBinding(openSlug.current, true);
       // After the menu's first frame: running new code first would delay it.
       requestAnimationFrame(() =>
         setTimeout(() => {

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createFileWriter, saveWithPicker, writeHandle, type FileHandle } from "../interop/files";
+import { createFileWriter, saveWithPicker, type FileHandle } from "../interop/files";
+import { writeHandle } from "../interop/fileHandle";
 import { cancelObservedWork, observationPorts } from "../lib/observations";
 
 const context = vi.hoisted(() => {

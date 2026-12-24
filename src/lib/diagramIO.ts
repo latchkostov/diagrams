@@ -119,9 +119,9 @@ export function clearShared() {
 
 /**
  * Where Save writes a document: a storage provider (src/interop/storage) and that provider's
- * reference to the file. A device file handle can't be serialized, so device destinations live in
- * memory only (the browser asks for the file again after a reload). Every other provider's `ref` is
- * plain JSON, stored in the same write as the document it belongs to.
+ * reference to the file. A device file handle can't be serialized as JSON; it is kept in memory
+ * for this tab and lazily persisted in IndexedDB (./fileHandleStore.ts) for library entries. Every
+ * other provider's `ref` is plain JSON, stored in the same write as the document it belongs to.
  */
 export interface SaveTarget {
   providerId: string;
@@ -131,9 +131,14 @@ export interface SaveTarget {
   /** When Save last wrote it (ms). Missing for a file that was only opened. */
   savedAt?: number;
 }
-/** The device provider's id. Its refs are file handles, so they never touch storage. */
+/** The device provider's id. Its refs are file handles, so they never touch localStorage. */
 export const DEVICE_PROVIDER = "device";
 const inMemoryOnly = (t: SaveTarget) => t.providerId === DEVICE_PROVIDER;
+
+const loadHandleStore = () => import("./fileHandleStore").catch(() => undefined);
+const syncPersistedHandle = (slug: string, sessionId: string, target?: SaveTarget) => {
+  if (isLibrarySlug(slug)) void loadHandleStore().then((s) => s?.syncFileHandle(slug, sessionId, target));
+};
 
 const SESSION_FORMAT = "diagrams/session/v1";
 interface DocumentSession {
@@ -144,7 +149,7 @@ interface DocumentSession {
   /** Before storage providers: a Google Drive destination. Still read, never written. */
   drive?: { kind: "drive"; id: string; name: string };
 }
-const memoryTargets = new Map<string, { sessionId: string; target: SaveTarget }>();
+const memoryTargets = new Map<string, { sessionId: string; target: SaveTarget; idb?: true }>();
 
 /** A stored destination (or a legacy Google Drive one), checked field by field. */
 function storedTarget(raw: unknown): SaveTarget | undefined {
@@ -334,8 +339,33 @@ export function bindSaveTarget(slug: string, target: SaveTarget, expectedIdentit
   memoryTargets.delete(slug);
   // Example bindings also belong to this mounted session: another tab may bind its own destination.
   if (inMemoryOnly(target) || !slotKey(slug)) memoryTargets.set(slug, { sessionId: expectedIdentity, target });
+  syncPersistedHandle(slug, expectedIdentity, target);
   return true;
 }
+
+const handleBridge = {
+  resolve: resolveDocumentSession,
+  isLibrary: isLibrarySlug,
+  getCurrent: getSaveTarget,
+  memory: memoryTargets,
+};
+
+/** Lazily resolves a remembered device handle from IndexedDB (never throws). */
+export const resolveDeviceSaveTarget = (slug: string, expectedIdentity: string, fresh = true) =>
+  loadHandleStore().then((s) => s?.resolveDeviceTarget(handleBridge, slug, expectedIdentity, fresh));
+
+/** Lazily saves to a remembered device handle with Save As fallback; falls through if the chunk fails to load. */
+export const saveRememberedDeviceTarget = (
+  slug: string,
+  expectedIdentity: string,
+  text: string,
+  name: string,
+  saveAs: (text: string, name: string) => Promise<import("../interop/files").FileHandle | undefined>,
+  onCleared: () => void,
+) =>
+  loadHandleStore().then((s) =>
+    s?.saveWithRememberedHandle(handleBridge, slug, expectedIdentity, text, name, saveAs, onCleared),
+  );
 
 // ---------------------------------------------------------------- reading documents
 
@@ -764,7 +794,10 @@ function createLibraryEntry(
       : []),
     [entryKey(slug), JSON.stringify(summarize(slug, r.diagram, Date.now(), undefined, flags))],
   ]);
-  if (target && inMemoryOnly(target)) memoryTargets.set(slug, { sessionId, target });
+  if (target && inMemoryOnly(target)) {
+    memoryTargets.set(slug, { sessionId, target });
+    syncPersistedHandle(slug, sessionId, target);
+  }
   promotion?.beforePublish(slug);
   changed();
   warnIfNearlyFull();
@@ -879,6 +912,7 @@ export function deleteLibraryDiagram(slug: string): () => boolean {
   safeStorage.removeItem(threadKey);
   retireLegacyIndex();
   memoryTargets.delete(slug);
+  syncPersistedHandle(slug, "");
   changed();
   return () => {
     try {
@@ -889,7 +923,10 @@ export function deleteLibraryDiagram(slug: string): () => boolean {
       if (entry) writes.push([entryKey(slug), JSON.stringify(entry)]);
       writes.push([deletedKey(slug), null]);
       commitWrites(writes);
-      if (memory) memoryTargets.set(slug, memory);
+      if (memory) {
+        memoryTargets.set(slug, memory);
+        if (inMemoryOnly(memory.target)) syncPersistedHandle(slug, memory.sessionId, memory.target);
+      }
       changed();
       return true;
     } catch {

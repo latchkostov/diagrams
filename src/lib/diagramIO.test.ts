@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiagramFile } from "../model/types";
 import type { SaveTarget } from "./diagramIO";
 import type { FileHandle } from "../interop/files";
-import { writeHandle } from "../interop/files";
+import { writeHandle } from "../interop/fileHandle";
 import { editMessageProps, messageRules } from "../model/messageRules";
 
 // Downloads are observed, not performed (Node has no document).

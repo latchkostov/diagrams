@@ -916,6 +916,7 @@ const en = {
   "library.previous": "Previous",
   "library.next": "Next",
   "fileDialog.permissionToSaveValue0WasntGranted": "Permission to save “{value0}” wasn't granted.",
+  "fileDialog.savedFileUnavailable": "“{value0}” could no longer be found or opened. Save again to choose a file.",
   "fileToast.openADiagramOnTheCanvasFirst": "Open a diagram on the canvas first.",
   "fileToast.renderingValue0": "Rendering {value0}…",
   "fileToast.exportingImage": "Exporting {format}…",

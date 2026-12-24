@@ -1,6 +1,7 @@
 import { t } from "../../i18n";
 import { LIMITS, tooLargeMessage } from "../native";
-import { fsAccessSupported, openWithPicker, saveWithPicker, writeHandle, type FileHandle } from "../files";
+import { fsAccessSupported, openWithPicker, saveWithPicker, type FileHandle } from "../files";
+import { writeHandle } from "../fileHandle";
 import { StorageError, type StorageProvider } from "./types";
 
 // "This device": real files through the File System Access API (Chrome, Edge), where Save writes

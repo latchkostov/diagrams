@@ -3,7 +3,6 @@ import type { GlyphName } from "../ui/glyphs";
 import { driveEnabled } from "../gdrive/config";
 import { dropboxConfig, oneDriveConfig } from "./config";
 import type { ProviderId, StorageProvider } from "./types";
-import { deviceProvider } from "./device";
 
 // Which storage providers this build offers. This module is in the main bundle, so it only holds
 // names, icons and env flags. Each cloud provider's code is a separate chunk, loaded the first time
@@ -46,8 +45,7 @@ export const DEVICE: ProviderInfo = {
     return t("storage.thisDeviceInSentence");
   },
   icon: "device",
-  // Static: the system file picker needs the click it was opened from, with nothing to load first.
-  load: () => Promise.resolve(deviceProvider as StorageProvider),
+  load: once(() => import("./device").then((m) => m.deviceProvider as StorageProvider)),
 };
 
 const CLOUD: (ProviderInfo & { flag: keyof ProviderFlags })[] = [

@@ -124,4 +124,25 @@ describe("clearDevice", () => {
     safeStorage.setItem("diagrams.autosave.v1:kafka-order-pipeline", "late words");
     expect(local.getItem("diagrams.autosave.v1:kafka-order-pipeline")).toBeNull();
   });
+
+  it("rejects without reloading when wiping the file handles database fails", async () => {
+    vi.stubGlobal("indexedDB", {
+      databases: async () => [{ name: "livediagrams-handles-v1", version: 1 }],
+      open: () => {
+        const req: Partial<IDBOpenDBRequest> = {
+          error: new DOMException("blocked", "UnknownError"),
+          onerror: null,
+        };
+        queueMicrotask(() => req.onerror?.call(req as IDBOpenDBRequest, new Event("error")));
+        return req as IDBOpenDBRequest;
+      },
+    });
+    try {
+      const { clearDevice } = await import("./clearDevice");
+      await expect(clearDevice()).rejects.toThrow();
+      expect(win.location.replace).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("indexedDB", undefined);
+    }
+  });
 });

@@ -104,6 +104,28 @@ export async function openWithPicker(multiple = false): Promise<{ file: File; ha
   }
 }
 
+export async function writeStream(
+  handle: FileHandle,
+  text: string,
+  writer: ReturnType<typeof createFileWriter>,
+  out?: Awaited<ReturnType<FileHandle["createWritable"]>>,
+): Promise<void> {
+  writer.check();
+  const stream = out ?? (await handle.createWritable());
+  try {
+    writer.check();
+    await stream.write(text);
+    writer.check();
+    await stream.close();
+    writer.check();
+    if (writer.source)
+      observationPorts.exports.publish({ ...writer.source, format: "native", bytes: new Blob([text]).size });
+  } catch (error) {
+    await stream.abort?.().catch(() => {});
+    throw error;
+  }
+}
+
 /** Asks where to save, writes the text, returns the handle. Undefined if cancelled. */
 export async function saveWithPicker(
   text: string,
@@ -119,43 +141,10 @@ export async function saveWithPicker(
       if (isAbort(err)) return undefined;
       throw err;
     }
-    writer.check();
-    await writeHandle(handle, text, writer);
+    await writeStream(handle, text, writer);
     return handle;
   } finally {
     writer.finish();
-  }
-}
-
-/** Writes to a handle we already have (asks for permission again after a reload of the tab). */
-export async function writeHandle(
-  handle: FileHandle,
-  text: string,
-  captured?: ReturnType<typeof createFileWriter>,
-): Promise<void> {
-  const writer = captured ?? createFileWriter();
-  try {
-    writer.check();
-    if (handle.queryPermission && (await handle.queryPermission({ mode: "readwrite" })) !== "granted") {
-      if ((await handle.requestPermission?.({ mode: "readwrite" })) !== "granted")
-        throw new Error(t("fileDialog.permissionToSaveValue0WasntGranted", { value0: handle.name }));
-    }
-    writer.check();
-    const out = await handle.createWritable();
-    try {
-      writer.check();
-      await out.write(text);
-      writer.check();
-      await out.close();
-      writer.check();
-      if (writer.source)
-        observationPorts.exports.publish({ ...writer.source, format: "native", bytes: new Blob([text]).size });
-    } catch (error) {
-      await out.abort?.().catch(() => {});
-      throw error;
-    }
-  } finally {
-    if (!captured) writer.finish();
   }
 }
 

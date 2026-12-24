@@ -1,4 +1,5 @@
 import { APP_PREFIX, GENERATION_KEY, stopStorageWrites } from "./storage";
+import { wipeFileHandles } from "./fileHandleStore";
 import { wipeRecoveryDb } from "./recoveryDb";
 
 // File ▸ Privacy ▸ Clear everything on this device…: every key Live Diagrams keeps in this browser goes (Your
@@ -75,6 +76,8 @@ export async function clearDevice(): Promise<void> {
   } catch {
     // Blocked: nothing to drop.
   }
-  await wipeRecoveryDb(next);
+  const results = await Promise.allSettled([wipeRecoveryDb(next), wipeFileHandles()]);
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) throw failed.reason;
   window.location.replace(window.location.pathname);
 }
