@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { edgeToFlow, nodeToFlow } from "../canvas/convert";
 import type { DiagramFlowEdge } from "../canvas/types";
-import { reconnectEdge, splitFlowEdge as splitEdge } from "./edgeEdits";
+import { reconnectEdge, reinferEdges, splitFlowEdge as splitEdge } from "./edgeEdits";
 
 const edge = (id: string, source: string, target: string, data: DiagramFlowEdge["data"] = { kind: "async" }) =>
   ({ id, source, target, type: "flow", data }) as DiagramFlowEdge;
@@ -128,5 +129,39 @@ describe("reconnectEdge", () => {
     const [body] = reconnectEdge([next], "e", "target", "d")!;
     expect(body.data).not.toHaveProperty("targetSide");
     expect(body.data?.sourceSide).toBe("top");
+  });
+});
+
+describe("reinferEdges", () => {
+  const card = (id: string, stencil: string) => nodeToFlow({ id, stencil, label: id, x: 0, y: 0 });
+  const nodes = [card("api", "service.go"), card("store", "generic.service"), card("other", "service.go")];
+  const flow = edgeToFlow({ id: "read", from: "api", to: "store" });
+  const kept = edgeToFlow({ id: "kept", from: "other", to: "store", relation: "flow", relationOrigin: "explicit" });
+  const away = edgeToFlow({ id: "away", from: "api", to: "other" });
+  const edges = [flow, kept, away];
+
+  it("follows a new stencil, there and back, except for a chosen relationship", () => {
+    const there = reinferEdges(nodes, edges, new Map([["store", "azure.app-config"]]));
+    expect(there.changes).toEqual([{ id: "read", from: "flow", to: "config" }]);
+    expect(there.edges[0].data).toMatchObject({ relation: "config", relationOrigin: "inferred" });
+    expect(there.edges[1]).toBe(kept);
+    expect(there.edges[2]).toBe(away);
+    const typed = [nodes[0], card("store", "azure.app-config"), nodes[2]];
+    const back = reinferEdges(typed, there.edges, new Map([["store", "generic.service"]]));
+    expect(back.changes).toEqual([{ id: "read", from: "config", to: "flow" }]);
+    expect(back.edges[0].data).not.toHaveProperty("relation");
+    expect(back.edges[0].data).not.toHaveProperty("relationOrigin");
+  });
+
+  it("returns the same edges when no stencil really changes", () => {
+    const same = new Map([["store", "generic.service"]]);
+    for (const stencils of [new Map<string, string>(), same, new Map([["missing", "azure.app-config"]])])
+      expect(reinferEdges(nodes, edges, stencils)).toEqual({ edges, changes: [] });
+    expect(reinferEdges(nodes, edges, same).edges).toBe(edges);
+    // Even one whose inferred relationship no longer fits: picking the same stencil isn't a change.
+    const stale = [
+      edgeToFlow({ id: "stale", from: "api", to: "store", relation: "config", relationOrigin: "inferred" }),
+    ];
+    expect(reinferEdges(nodes, stale, same).edges).toBe(stale);
   });
 });
