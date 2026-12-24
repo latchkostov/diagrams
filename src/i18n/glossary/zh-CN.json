@@ -63,7 +63,8 @@
     },
     "load balancer": {
       "use": "负载均衡器",
-      "match": ["负载均衡"]
+      "match": ["负载均衡"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "网关",
@@ -75,7 +76,8 @@
     },
     "message": {
       "use": "消息",
-      "match": ["消息"]
+      "match": ["消息"],
+      "except": ["tutorials.syllabus.resetUndoHint"]
     },
     "event": {
       "use": "事件",
@@ -96,7 +98,12 @@
     },
     "retry": {
       "use": "重试",
-      "match": ["重试"]
+      "match": ["重试"],
+      "except": [
+        "tutorials.retryStorm.runGoal",
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified"
+      ]
     },
     "diagram": {
       "use": "图表",
@@ -106,7 +113,9 @@
         "cloud.oneDriveRefusedToActionLiveDiagramsCan",
         "planning.formatRequired",
         "planning.sequence.title",
-        "planning.sequence.copied"
+        "planning.sequence.copied",
+        "tutorials.sequenceEvidence.sequenceGoal",
+        "tutorials.sequenceEvidence.exportGoal"
       ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
@@ -141,7 +150,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.title",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheStampede.summary",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.cdnCache.offloadHint"
       ],
       "note": "In shortcuts.mouse.boundary \"edge\" is a boundary's border (边缘), not a connection."
     },
@@ -165,7 +193,8 @@
     },
     "present": {
       "use": "演示",
-      "match": ["演示"]
+      "match": ["演示"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "嵌入",
@@ -199,7 +228,8 @@
     },
     "checks": {
       "use": "检查",
-      "match": ["检查"]
+      "match": ["检查"],
+      "except": ["tutorials.faults.liveGoal", "tutorials.healthChecks.withoutGoal", "tutorials.healthChecks.withGoal"]
     },
     "annotation": {
       "use": "注释",
@@ -213,6 +243,7 @@
     "binding": {
       "use": "绑定",
       "match": ["绑定"],
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "firewall": {
