@@ -1,5 +1,5 @@
-// Fails if the main entry JS chunk (the <script type="module"> in the built index.html) grows past its
-// gzip budget. Run after a build: `pnpm size` (or `node scripts/bundle-budget.mjs <outDir>`).
+// Fails if the startup JavaScript (the entry and what the built index.html preloads), a locale or the platform
+// viewer grows past its gzip budget. Run after a build: `pnpm size` (or `node scripts/bundle-budget.mjs <outDir>`).
 // Limits stay fixed; low headroom schedules a dedicated trim PR (docs/QUALITY.md).
 import fs from "node:fs";
 import path from "node:path";
@@ -13,9 +13,7 @@ import {
   localeSizes,
   LOCALE_BUDGET,
 } from "./locale-budget.mjs";
-
-/** Entry chunk gzip budget in bytes: 107,278 B measured on 2026-10-12, plus about 15%. */
-const BUDGET = 123_500;
+import { checkStartupSizes, STARTUP_BUDGET, startupSizes } from "./startup-budget.mjs";
 
 const outDir = process.argv[2] ?? "dist";
 const htmlPath = path.join(outDir, "index.html");
@@ -23,22 +21,12 @@ if (!fs.existsSync(htmlPath)) {
   console.error(`bundle-budget: ${htmlPath} not found; run a build first.`);
   process.exit(1);
 }
-const src = /<script\b[^>]*type="module"[^>]*\bsrc="([^"]+)"/.exec(fs.readFileSync(htmlPath, "utf8"))?.[1];
-if (!src) {
-  console.error(`bundle-budget: no module entry script in ${htmlPath}.`);
-  process.exit(1);
-}
-const file = path.join(outDir, src.replace(/^\.?\//, ""));
-const raw = fs.readFileSync(file);
-const gz = zlib.gzipSync(raw, { level: 9 }).length;
 const kB = (n) => `${(n / 1000).toFixed(1)} kB`;
-const pct = ((gz / BUDGET) * 100).toFixed(0);
-const line = `entry ${path.basename(file)}: ${kB(raw.length)} raw, ${kB(gz)} gzip; budget ${kB(BUDGET)} gzip (${pct}%)`;
-if (gz > BUDGET) {
-  console.error(`bundle-budget: over budget by ${kB(gz - BUDGET)}. ${line}`);
-  process.exit(1);
-}
-console.log(`bundle-budget: ok. ${line}`);
+const startup = startupSizes(outDir);
+const startupGzip = checkStartupSizes(startup);
+console.log(
+  `bundle-budget: startup ok. ${kB(startupGzip)} gzip in ${startup.length} files; budget ${kB(STARTUP_BUDGET)} (${((startupGzip / STARTUP_BUDGET) * 100).toFixed(0)}%).`,
+);
 const sizes = localeSizes(outDir);
 const core = checkCoreLocaleSizes(sizes);
 if (core)

@@ -131,7 +131,7 @@ cover worker capacity, checkout exclusion, port reservations and the admission m
 removes only that run's reservation. Agents should use `--max-wait 1`; omission allows an unbounded, visible wait.
 
 Full runs lint, typecheck, formatting, i18n and skill checks, unit coverage, production build,
-entry size, output parity, then every CI Playwright project: chromium, dev, subpath, internal
+startup size, output parity, then every CI Playwright project: chromium, dev, subpath, internal
 and locked. Independent E2E builds run together with CI's environments. One Playwright
 invocation runs the selected specs with `--retries=0 --forbid-only`; there are no sequential shards.
 CPU and RAM determine Vitest and Playwright workers (measured cap 12); `--workers N` overrides the formula.
@@ -549,8 +549,9 @@ narrowly (selector and rule), with a comment saying why.
 
 ## Bundle size
 
-`pnpm size` (after a build) fails if the main entry chunk's gzip size exceeds the budget in
-`scripts/bundle-budget.mjs`, set at about 15% over the measured size. Raise it on purpose, in the change
+`pnpm size` (after a build) fails if the startup JavaScript (the entry and every chunk `index.html` preloads)
+exceeds the gzip budget in `scripts/startup-budget.mjs`, which the bundle benchmark gates too. It doesn't budget
+the entry alone: the bundler moves the entry's code into shared chunks. Raise the budget on purpose, in the change
 that needs it, and say why.
 
 What isn't needed for the first view loads on first use or on intent, through the two helpers in

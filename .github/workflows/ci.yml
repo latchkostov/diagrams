@@ -177,7 +177,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       - run: pnpm build
-      - name: Entry chunk size budget
+      - name: Startup, locale and viewer size budgets
         run: pnpm size
       # No-cache replays keep their own lane capacity instead of extending the serial heavy job.
       - name: No-cache replay
