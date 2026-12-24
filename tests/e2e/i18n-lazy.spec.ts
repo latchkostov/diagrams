@@ -474,7 +474,8 @@ for (const code of ["de", "ar"]) {
         await expect(retry).toHaveText(words[surface.retryKey ?? "common.retry"]);
         await expect(page.getByTestId(surface.ready)).toHaveCount(0);
         held.fail = false;
-        await retry.click();
+        // By keyboard: a check result arriving in the inspector can move the button between aiming and clicking.
+        await retry.press("Enter");
         await expect(page.getByTestId(surface.ready)).toBeVisible();
         for (const key of surface.keys) {
           expect(words[key], key).not.toBe(en[key]);
