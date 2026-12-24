@@ -79,10 +79,18 @@ as commands use it, and `src/editor/routingRepair.test.ts` the repair.
   simulations. Nothing computed at the refusal is written. The rule lives in one place: a command that computes
   anything from the document before it commits is wrapped in `command` (`transactions.ts`), and `commitNodes` runs
   the outermost command again. A bare `commitNodes(update, ...)` with functional updates needs no wrapper.
+- Refused again at the click, it is still the whole command that the next offer runs.
+- What a command has written is never written again. Once it has changed the document, a refusal later in it (in
+  `asOne`) is about that one edit only, and accepting the repair runs only that edit.
 - An accepted repair is an Undo step of its own, or the new card's step.
 - It makes no change, and says so, when it would overwrite something changed since the refusal, or when nothing is left
-  to do. When the tables would lose something else than the offer named, it is refused again with a new offer. Once the
-  canvas is gone for another diagram, it does nothing.
+  to do. A deleted card may have been renamed or moved since. It counts as another card when its stencil changed or
+  none of the lines it had is left, because a new card can get a deleted one's id.
+- The offer covers exactly what its message was made from: these targets of these rules, in these tables and saved
+  simulations. Less is fine. Anything more is refused again, with a new offer. The message names a saved simulation
+  after its router, and says when a Default would become Reject 404.
+- An offer is good for one click. Once the canvas is gone for another diagram, it does nothing. It isn't shown at all
+  if the canvas went, or another edit was refused, before its code had loaded.
 - Metadata that is refused has no such offer.
 - Resources the model doesn't allow lead to the model's upgrade, which clears the selection first.
 
@@ -171,4 +179,4 @@ the inlined `repaired` won part of it back. The viewer bundle and skill ZIP are 
   stencil dropped on a card or a line that is refused is no longer added loose instead.
 - **What it loads.** The offer and the repair are in `src/editor/routingRepair.ts`, which loads with the first such
   refusal, as the toasts themselves do. If it can't be loaded, the refusal still says what is wrong, without the offer.
-  The canvas closure is 370,236 B, 445 B less than before the fix.
+  The canvas closure is 370,140 B.

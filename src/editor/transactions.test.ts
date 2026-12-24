@@ -439,7 +439,8 @@ describe("a waiting layout", () => {
     expect(h.since(() => h.api.select({ nodeIds: ["kong"] }))).toEqual(["nodes @0*", "edges @0*"]);
     expect(h.since(() => h.api.deleteElements({ edgeIds: ["kong-orders"] }))).toEqual([]);
     expect(h.since(() => h.api.updateEdge("kong-orders", { relation: "depends" }))).toEqual([]);
-    await refusals(2);
+    // The offer loads later: by then only the last of them is news.
+    await refusals(1);
     expect(h.since(() => expect(() => h.api.applyDiagram({} as DiagramFile)).toThrow())).toEqual([]);
     h.hand(undefined);
     expect(h.since(h.measures[0]).at(-1)).toMatch(/^fit/);

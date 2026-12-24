@@ -28,33 +28,51 @@ export interface RefusedEdit {
 }
 
 type Item = FlowNode | DiagramFlowEdge;
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The same, in whatever order their fields are: a peer's copy can have another. */
+const same = (a: unknown, b: unknown) => sorted(a) === sorted(b);
+const sorted = (x: unknown) =>
+  JSON.stringify(x, (_, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  );
 
-/** What an edit can change about a card or a line, by name. */
+/** What an edit can change about a card or a line, by name. A setting can have the name of a field. */
 const fieldsOf = (x: Item): Record<string, unknown> => ({
-  ...(x.data as { props?: object } | undefined)?.props,
   ...x.data,
   props: undefined,
-  ...("position" in x ? x.position : { source: x.source, target: x.target }),
+  ...Object.fromEntries(
+    Object.entries((x.data as { props?: object } | undefined)?.props ?? {}).map(([key, v]) => [`props.${key}`, v]),
+  ),
+  ...("position" in x ? { ...x.position, width: x.width, height: x.height } : { source: x.source, target: x.target }),
 });
 const everyField = (items: readonly Item[]) => items.map(fieldsOf);
 
+const find = <T extends { id: string }>(items: readonly T[], id: string) => items.find((x) => x.id === id);
+/** What makes a deleted card or line another one: the rest may have changed. */
+const IDENTITY = { stencil: 0, source: 0, target: 0 };
+
 /**
  * Whether an edit first tried on `was` and now turning `now` into `next` would overwrite something changed between
- * the two. A card or line it deletes may have changed, but a line must still join the same two.
+ * the two. A card or line it deletes may have changed, but must be the same card, or still join the same two.
  */
 const overtaken = (was: readonly Item[], now: readonly Item[], next: readonly Item[]) =>
   now.some((item) => {
-    const before = was.find((x) => x.id === item.id);
-    const after = next.find((x) => x.id === item.id);
+    const before = find(was, item.id);
+    const after = find(next, item.id);
     if (!before) return false;
     const [a, b] = [before, item].map(fieldsOf);
-    const c = after ? fieldsOf(after) : { ...b, source: 0, target: 0 };
+    const c = after ? fieldsOf(after) : { ...b, ...IDENTITY };
     return Object.keys({ ...a, ...b }).some((key) => !same(b[key], c[key]) && !same(a[key], b[key]));
   });
 
-/** Which tables lose targets, and how many rules go with them: what the person agreed to. */
-const lostIn = (stripped: Stripped) => [...stripped.tables.keys(), stripped.rules].join();
+/** Whether the edit would delete a new card that has a deleted one's id by now: none of the lines it had is left. */
+const reused = ({ edges }: RefusedEdit, now: FlowNode[], lines: DiagramFlowEdge[], next: FlowNode[]) =>
+  now.some(({ id }) => {
+    if (find(next, id)) return false;
+    const had = edges.filter((e) => e.source === id || e.target === id);
+    return !!had.length && !had.some((e) => find(lines, e.id));
+  });
 
 /**
  * What an edit run again commits: tables without the targets `offered` named. Undefined when it would overwrite a
@@ -68,12 +86,13 @@ const repair = (
   if (
     overtaken(refused.nodes, nodes, nextNodes) ||
     overtaken(refused.edges, edges, nextEdges) ||
+    reused(refused, nodes, edges, nextNodes) ||
     same([nodes, edges].map(everyField), [nextNodes, nextEdges].map(everyField))
   )
     return;
   const stripped = strippedTables(routingDoc(nextNodes, nextEdges, meta), ROUTING_CONTEXT);
-  // Nothing to take out any more, or not what the person agreed to: that is refused again, with a new offer.
-  if (!stripped || lostIn(stripped) !== lostIn(offered)) return [nextNodes, meta];
+  // Nothing to take out any more, or something the offer didn't name: that is refused again, with a new offer.
+  if (!stripped?.lost.every((x) => offered.lost.some((y) => same(x, y)))) return [nextNodes, meta];
   const nodesNow = nextNodes.map((n) =>
     isDiagram(n) && stripped.tables.has(n.id)
       ? { ...n, data: { ...n.data, props: { ...n.data.props, routeTable: stripped.tables.get(n.id) } } }
@@ -92,14 +111,28 @@ const repair = (
 export function offerRepair(candidate: ReturnType<typeof routingDoc>, refused: RefusedEdit): boolean {
   const offered = strippedTables(candidate, ROUTING_CONTEXT);
   if (!offered) return false;
-  const routers = [...offered.tables.keys()].map((id) => candidate.nodes.find((n) => n.id === id)?.label || id);
-  notify(t("routing.targetsGone", { routers: routers.join(", "), rules: offered.rules }), {
+  const routers = new Map(
+    offered.lost.map(({ router, simulation }) => {
+      const name = find(candidate.nodes, router)?.label || router;
+      const saved = simulation !== undefined && find(candidate.simulations ?? [], simulation);
+      return [JSON.stringify([router, simulation]), saved ? `${name} (${saved.title || saved.id})` : name];
+    }),
+  );
+  const emptied = offered.lost.filter((x) => x.edge === undefined);
+  const rules = emptied.filter((x) => x.rule !== undefined).length;
+  const text = [t("routing.targetsGone", { routers: [...routers.values()].join(", "), rules })];
+  if (emptied.length > rules) text.push(t("route.defaultEmptied"));
+  let used = false;
+  notify(text.join(" "), {
     kind: "error",
     action: {
       get label() {
         return t("routing.removeTargets");
       },
       run: () => {
+        // A second click would add a second copy.
+        if (used) return;
+        used = true;
         let repaired: ReturnType<Repair>;
         const ran = refused.rerun((...now) => (repaired = repair(refused, offered, ...now)));
         if (ran && !repaired) notify(t("route.editOvertaken"));

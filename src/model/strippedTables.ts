@@ -8,46 +8,51 @@ import {
 } from "./requestRouting";
 import type { DiagramFile } from "./types";
 
+/** A target taken out of a route table. Without `edge`: the rule, or without `rule` the Default, left with none. */
+export interface LostTarget {
+  router: string;
+  /** In this saved simulation's setup, or in this step of its timeline; else on the canvas. */
+  simulation?: string;
+  step?: number;
+  rule?: string;
+  edge?: string;
+}
+
 /** A table without the targets `ok` doesn't allow: a rule left with nothing goes, an empty Default becomes 404. */
-function strip(table: RouteTable, ok: ReadonlySet<string>): { table: RouteTable; lost: boolean; rules: number } {
-  const keep = (a: RouteAction) => a.targets.filter((t) => ok.has(t.edgeId));
-  const lost = [...table.rules, ...(table.default ? [table.default] : [])].some(
-    (a) => keep(a).length !== a.targets.length,
-  );
-  if (!lost) return { table, lost, rules: 0 };
-  const next: RouteTable = { rules: [] };
-  let rules = 0;
-  for (const rule of table.rules) {
-    const targets = keep(rule);
-    if (targets.some((t) => t.weight > 0)) next.rules.push({ ...rule, targets });
-    else rules++;
-  }
-  if (table.default) {
-    const targets = keep(table.default);
-    if (targets.some((t) => t.weight > 0)) next.default = { ...table.default, targets };
-  }
-  return { table: next, lost, rules };
+function strip(table: RouteTable, ok: ReadonlySet<string>) {
+  const lost: Pick<LostTarget, "rule" | "edge">[] = [];
+  const keep = <A extends RouteAction>(action: A, rule?: string): A[] => {
+    const targets = action.targets.filter((t) => ok.has(t.edgeId));
+    for (const { edgeId } of action.targets) if (!ok.has(edgeId)) lost.push({ rule, edge: edgeId });
+    if (targets.some((t) => t.weight > 0)) return [{ ...action, targets }];
+    lost.push({ rule });
+    return [];
+  };
+  const next: RouteTable = { rules: table.rules.flatMap((rule) => keep(rule, rule.id)) };
+  const [kept] = table.default ? keep(table.default) : [];
+  if (kept) next.default = kept;
+  return { table: next, lost };
 }
 
 /**
  * Route tables whose targets an edit took away (a deleted or reconnected connection, a deleted service), on nodes
  * and in saved simulations' setup and timeline: each without those targets. A rule left with nothing to send to
  * is removed, and a Default left empty becomes Reject 404, so nothing is ever widened or sent somewhere else.
- * Undefined when no table lost a target.
+ * `lost` names each of those targets, rules and Defaults. Undefined when no table lost a target.
  */
 export function strippedTables(
   d: RoutingDocument,
   context: RoutingContext,
-): { tables: Map<string, RouteTable>; simulations?: DiagramFile["simulations"]; rules: number } | undefined {
+): { tables: Map<string, RouteTable>; simulations?: DiagramFile["simulations"]; lost: LostTarget[] } | undefined {
   const allowed = routeTargetEdges(d, context.roleOf, context.isDlq);
   const tables = new Map<string, RouteTable>();
-  let rules = 0;
-  const fix = (node: string, table: unknown): RouteTable | undefined => {
+  const lost: LostTarget[] = [];
+  const fix = (router: string, table: unknown, simulation?: string, step?: number): RouteTable | undefined => {
     const t = table as RouteTable | undefined;
     if (!t || !Array.isArray(t.rules)) return undefined;
-    const result = strip(t, allowed.get(node) ?? new Set<string>());
-    if (!result.lost) return undefined;
-    rules += result.rules;
+    const result = strip(t, allowed.get(router) ?? new Set<string>());
+    if (!result.lost.some((x) => x.edge !== undefined)) return undefined;
+    lost.push(...result.lost.map((x) => ({ router, simulation, step, ...x })));
     return result.table;
   };
   for (const node of d.nodes) {
@@ -57,14 +62,14 @@ export function strippedTables(
   let changed = false;
   const simulations = d.simulations?.map((sim) => {
     const setup = Object.entries(sim.setup?.props ?? {}).map(([node, patch]) => {
-      const table = fix(node, patch.routeTable);
+      const table = fix(node, patch.routeTable, sim.id);
       if (!table) return [node, patch] as const;
       changed = true;
       return [node, { ...patch, routeTable: table }] as const;
     });
-    const timeline = (sim.timeline ?? []).map((step) => {
+    const timeline = (sim.timeline ?? []).map((step, i) => {
       if (step.action.do !== "props") return step;
-      const table = fix(step.action.node, step.action.props.routeTable);
+      const table = fix(step.action.node, step.action.props.routeTable, sim.id, i);
       if (!table) return step;
       changed = true;
       return { ...step, action: { ...step.action, props: { ...step.action.props, routeTable: table } } };
@@ -78,5 +83,5 @@ export function strippedTables(
     };
   });
   if (!tables.size && !changed) return undefined;
-  return { tables, ...(changed ? { simulations } : {}), rules };
+  return { tables, ...(changed ? { simulations } : {}), lost };
 }

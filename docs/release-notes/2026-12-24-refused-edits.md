@@ -13,3 +13,7 @@ a ConfigMap. The app refuses them and offers "Remove from route table". Two thin
 
 If the same thing has changed in the meantime, for example you chose another stencil for that card or deleted it, the
 button changes nothing and says "The diagram has changed since, so that edit wasn't made. Try it again."
+
+The message now tells you everything the button would change. It names the saved simulations whose route tables would
+change too, and says when a table's Default would become Reject 404. If the button would by then change more than the
+message said, it asks you again first.

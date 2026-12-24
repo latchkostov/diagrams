@@ -36,6 +36,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
   let latest = initialDeps;
   let version = { identity: {}, revision: 0 };
   const documentEdited = () => {
+    running = undefined;
     version = { ...version, revision: version.revision + 1 };
   };
   // Document scheduling belongs to the editor. A waiting layout has not edited history yet:
@@ -116,7 +117,10 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
         },
       },
     });
-  /** A command runs whole again when a refusal's repair is accepted: `again` if running it twice isn't the same. */
+  /**
+   * A command runs whole again when a refusal's repair is accepted: `again` if running it twice isn't the same. Once
+   * it has changed the document that would make the change twice, so from then on each command in it is on its own.
+   */
   let running: (() => unknown) | undefined;
   const command = <T>(run: () => T, again: () => unknown = run): T => {
     const outer = running;
@@ -124,7 +128,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     try {
       return run();
     } finally {
-      running = outer;
+      running = outer && running;
     }
   };
   /** The repair the person accepted, for the first commit of the command that runs again. */
@@ -137,14 +141,22 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
   const close = () => {
     closed = true;
   };
+  let lastRefused: object | undefined;
   const acceptNodes = (nodes: FlowNode[], edges: DiagramFlowEdge[], meta = latest.meta, refused?: RefusedEdit) => {
     const candidate = routingDoc(nodes, edges, meta);
     const error = validateResources(candidate);
     const routingError = error ? undefined : validateRouting(candidate);
+    if (error ?? routingError) lastRefused = candidate;
     if (routingError) {
       const refuse = () => notify(routingError, { kind: "error" });
-      // The offer to repair the tables loads with the first of these refusals.
-      if (refused) import("./routingRepair").then((m) => m.offerRepair(candidate, refused) || refuse(), refuse);
+      // The offer to repair the tables loads with the first of these refusals. By then the canvas can be gone, or
+      // another edit refused, which is what a message should be about.
+      const late = () => closed || lastRefused !== candidate;
+      if (refused)
+        import("./routingRepair").then(
+          (m) => late() || m.offerRepair(candidate, refused) || refuse(),
+          () => late() || refuse(),
+        );
       else refuse();
       return false;
     }
@@ -178,11 +190,13 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     const rerun = (repair: Repair) => {
       if (closed) return false;
       accepted = repair;
+      // Refused once more, it is still the whole command that runs again.
+      running = again;
       try {
         again();
         return true;
       } finally {
-        accepted = undefined;
+        accepted = running = undefined;
       }
     };
     if (!acceptNodes(candidate, edges, meta, { nodes, edges: lines, rerun })) return false;

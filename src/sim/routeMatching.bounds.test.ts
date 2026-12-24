@@ -130,7 +130,8 @@ describe("routing validation: tables in saved simulations", () => {
     expect(validate(cut)).toContain("kong-search");
     const fixed = strippedTables(cut, ROUTING_CONTEXT)!;
     expect(fixed.tables.size).toBe(0);
-    expect(fixed.rules).toBe(1);
+    const lost = { router: "kong", simulation: "s", rule: "search" };
+    expect(fixed.lost).toEqual([{ ...lost, edge: "kong-search" }, lost]);
     expect(validateRouting({ ...cut, simulations: fixed.simulations })).toBeUndefined();
   });
 
