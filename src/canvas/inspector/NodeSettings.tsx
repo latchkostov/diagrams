@@ -12,6 +12,8 @@ import type { InspectorProps } from "./types";
 import { Section } from "./fields";
 import { Disclosure } from "./Disclosure";
 import { PropsEditor } from "./lazyPropsEditor";
+import { LazyStencilAbout } from "./lazyStencilAbout";
+import { hasStencilEducation } from "../../stencils/educationIds";
 import { customCount } from "./propertyValues";
 import { ADC_KEYS, DEVICE_KEYS, SIM_KEYS } from "./simKeys";
 import { loadNodeSimulation } from "./simulationLoaders";
@@ -180,6 +182,17 @@ export function NodeSettings({
     [props, hidden, editor, nodeId, customPropertiesTitle],
   );
 
+  const aboutTitle = t("inspector.about");
+  const aboutSection = useMemo(
+    () =>
+      hasStencilEducation(stencilId) ? (
+        <Disclosure id="node-about" title={aboutTitle}>
+          <LazyStencilAbout stencilId={stencilId} testIdPrefix="inspector" />
+        </Disclosure>
+      ) : null,
+    [stencilId, aboutTitle],
+  );
+
   return (
     <>
       {routed && router && (
@@ -221,6 +234,7 @@ export function NodeSettings({
       {simulation}
 
       {customProperties}
+      {aboutSection}
     </>
   );
 }

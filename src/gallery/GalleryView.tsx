@@ -1,6 +1,7 @@
 import { surfaceCatalogs } from "../i18n/surfaces";
 import { stencilLabel, stencilSubtitle, vendorLabel } from "../i18n/stencils";
 import { stencilDescription } from "../i18n/stencilDescriptions";
+import { stencilEducationSummary } from "../stencils/education";
 import { tRich } from "../i18n/rich";
 import { formatNumber } from "../i18n/number";
 
@@ -781,7 +782,7 @@ const StencilTile = memo(function StencilTile({ stencil: s, open, actions }: Til
           <i className="tile-swatch" title={t("chrome.accentValue", { colour: s.accent.toLowerCase() })} />
           {vendorLabel(s.vendor)}
         </div>
-        <p className="tile-desc">{stencilDescription(s)}</p>
+        <p className="tile-desc">{stencilEducationSummary(s, stencilDescription)}</p>
         <div className="tile-foot">
           <span
             className="tile-id"

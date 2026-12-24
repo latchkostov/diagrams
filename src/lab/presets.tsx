@@ -37,6 +37,7 @@ import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
 import { LatencyBudgetLab } from "./LatencyBudgetLab";
+import { StencilEducationLab } from "./StencilEducationLab";
 import { kedaFixture } from "./kedaFixture";
 import { ImportRetryLab } from "./ImportRetryLab";
 import { LiveKeyboardLab } from "./LiveKeyboardLab";
@@ -1732,6 +1733,14 @@ export const presets: readonly Preset[] = [
     title: t("workbench.readNote"),
     group: "Playground",
     render: () => <WorkbenchScrimLab />,
+  },
+  {
+    kind: "render",
+    id: "stencil-education",
+    title: "Stencil education",
+    group: "Playground",
+    description: "First ten P8 stencil education entries (what it does, what limits it, how to fix problems).",
+    render: () => <StencilEducationLab />,
   },
   ...nodePresets,
   ...edgePresets,
