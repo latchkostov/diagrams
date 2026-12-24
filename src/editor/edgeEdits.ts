@@ -2,9 +2,10 @@
 // onto it. Pure: they take the canvas's edges and return the next ones (or null when nothing changes).
 
 import type { Side } from "../model/types";
-import type { DiagramFlowEdge } from "../canvas/types";
+import { isDiagramNode, type DiagramFlowEdge, type FlowNode } from "../canvas/types";
 import { edgeFromFlow, edgeToFlow } from "../canvas/convert";
 import { splitEdge } from "../model/edgeSplit";
+import { reinferRelations, type RelationChange } from "../stencils/relations";
 import { uniqueId } from "./ids";
 
 export type EdgeEnd = "source" | "target";
@@ -66,4 +67,41 @@ export function setEdgeSides(edge: DiagramFlowEdge, sides: { sourceSide?: Side; 
   if (sides.targetSide) data.targetSide = sides.targetSide;
   else delete data.targetSide;
   return { ...edge, data };
+}
+
+/**
+ * Nodes whose stencil changed (id -> new stencil): their edges' relationships follow (src/stencils/relations.ts,
+ * reinferRelations). A flow drawn into a generic node that then became App Configuration turns Config, so no
+ * requests go through it in Live. `nodes` still have their old stencils. Returns the same edges when none change.
+ */
+export function reinferEdges(
+  nodes: readonly FlowNode[],
+  edges: DiagramFlowEdge[],
+  stencils: ReadonlyMap<string, string>,
+): { edges: DiagramFlowEdge[]; changes: RelationChange[] } {
+  const unchanged = { edges, changes: [] };
+  if (!stencils.size) return unchanged;
+  const current = new Map(nodes.filter(isDiagramNode).map((n) => [n.id, n.data.stencil]));
+  const changed = new Set(
+    [...stencils].filter(([id, st]) => current.has(id) && current.get(id) !== st).map(([id]) => id),
+  );
+  if (!changed.size) return unchanged;
+  const changes = reinferRelations(
+    edges.map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data })),
+    (id) => stencils.get(id) ?? current.get(id),
+    changed,
+  );
+  if (!changes.length) return unchanged;
+  const to = new Map(changes.map((c) => [c.id, c.to]));
+  const next = edges.map((e) => {
+    const relation = to.get(e.id);
+    if (relation === undefined) return e;
+    const data = { kind: "async" as const, ...e.data };
+    if (relation === "flow") {
+      delete data.relation;
+      delete data.relationOrigin;
+    } else Object.assign(data, { relation, relationOrigin: "inferred" });
+    return { ...e, data };
+  });
+  return { edges: next, changes };
 }
