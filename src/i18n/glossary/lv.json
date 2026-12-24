@@ -48,7 +48,8 @@
     },
     "partition": {
       "use": "nodalījums",
-      "match": ["nodalījum"]
+      "match": ["nodalījum"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "brokeris",
@@ -112,7 +113,12 @@
     "diagram": {
       "use": "diagramma",
       "match": ["diagramm"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -144,7 +150,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "A boundary's edge is its mala."
     },

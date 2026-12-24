@@ -37,7 +37,8 @@
     },
     "partition": {
       "use": "partíció",
-      "match": ["partíci"]
+      "match": ["partíci"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "broker",
@@ -136,7 +137,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "Visio's word for a connector. Not kapcsolat (kept for Relationship). A boundary's edge is its széle."
     },
