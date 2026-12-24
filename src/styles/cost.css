@@ -168,7 +168,7 @@ button.cost-name:hover {
 }
 .cost input.cost-currency {
   flex: none;
-  inline-size: 60px;
+  inline-size: 76px;
   text-transform: uppercase;
 }
 .cost-form small,
