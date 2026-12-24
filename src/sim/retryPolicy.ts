@@ -88,7 +88,14 @@ export function expectedRetries(policy: RetryPolicy, probability: number, reques
 }
 
 export interface RetryWindow {
-  buckets: { second: number; requests: number; attempts: number; retried: number; succeeded: number }[];
+  buckets: {
+    second: number;
+    requests: number;
+    attempts: number;
+    retried: number;
+    succeeded: number;
+    fallback?: number;
+  }[];
 }
 export const createRetryWindow = (): RetryWindow => ({ buckets: [] });
 export function retryWindow(window: RetryWindow, now: number) {
@@ -100,16 +107,17 @@ export function retryWindow(window: RetryWindow, now: number) {
         total.attempts += b.attempts;
         total.retried += b.retried;
         total.succeeded += b.succeeded;
+        total.fallback += b.fallback ?? 0;
       }
       return total;
     },
-    { requests: 0, attempts: 0, retried: 0, succeeded: 0 },
+    { requests: 0, attempts: 0, retried: 0, succeeded: 0, fallback: 0 },
   );
 }
 export function recordRetryWindow(
   window: RetryWindow,
   now: number,
-  field: "requests" | "attempts" | "retried" | "succeeded",
+  field: "requests" | "attempts" | "retried" | "succeeded" | "fallback",
   units: number,
 ): void {
   const second = Math.floor(now / 1000),
@@ -117,7 +125,7 @@ export function recordRetryWindow(
   let bucket = window.buckets[index];
   if (!bucket || bucket.second !== second)
     window.buckets[index] = bucket = { second, requests: 0, attempts: 0, retried: 0, succeeded: 0 };
-  bucket[field] += units;
+  bucket[field] = (bucket[field] ?? 0) + units;
 }
 
 export type RetryDisposition = "none" | "broker" | "inplace";

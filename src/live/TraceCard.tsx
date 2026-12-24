@@ -19,6 +19,7 @@ import type { LiveTrace } from "./controller";
 import { LiveIcon } from "./icons";
 import { TRACE_CARD_FOOTPRINT } from "./traceCardLayout";
 import { cacheTraceWords } from "../trace/cacheWords";
+import { fallbackReason } from "../trace/fallbackWords";
 
 export interface TraceCardProps {
   trace: LiveTrace;
@@ -76,6 +77,7 @@ function journeyStatus(
       title: `Nobody reads ${at.label || at.id}: ${queue ? "it waits there for a consumer" : "it keeps the message"}`,
     };
   }
+  if (j.fallbacks) return { key: "done", label: t("fallback.degraded"), title: t("fallback.answered") };
   return { key: "done", label: "Done" };
 }
 
@@ -312,6 +314,7 @@ export function TraceCard({
           <Hop
             key={row.key}
             row={row}
+            diagram={diagram}
             name={name}
             words={words}
             current={slowmo ? slowmo.row === row.key : undefined}
@@ -397,6 +400,7 @@ function CloseButton({ onClose, slowmo = false }: { onClose(): void; slowmo?: bo
 
 function Hop({
   row,
+  diagram,
   name,
   words,
   current,
@@ -404,6 +408,7 @@ function Hop({
   onSeek,
 }: {
   row: JourneyRow;
+  diagram: DiagramFile;
   name: (id: string | undefined) => string;
   /** Request routing: the address, the router's rule and split, in words. */
   words?: RouteWords;
@@ -415,7 +420,7 @@ function Hop({
   const tone =
     row.kind === "fail" || row.kind === "redeliver"
       ? "warn"
-      : row.kind === "deadletter" || row.kind === "dlq" || row.kind === "drop"
+      : row.kind === "deadletter" || row.kind === "dlq" || (row.kind === "drop" && !row.recovered)
         ? "danger"
         : "plain";
   let main: string;
@@ -443,6 +448,10 @@ function Hop({
     case "rejected":
       main = name(row.node);
       sub = words?.refusal(row.reason) ?? t("admission.rejected");
+      break;
+    case "fallback":
+      main = name(row.node);
+      sub = t("fallback.trace", { reason: fallbackReason(row.edge, row.reason, diagram) });
       break;
     case "blocked":
       main = name(row.node);
@@ -487,7 +496,7 @@ function Hop({
     <>
       <span className="tr-time mono">{formatOffset(row.t)}</span>
       <span
-        className={`tr-dot is-${row.kind}`}
+        className={`tr-dot is-${row.recovered ? "rejected" : row.kind}`}
         style={tone === "plain" ? { background: look?.color ?? messageColor(row.type) } : undefined}
         data-marker={look?.marker}
         aria-hidden

@@ -1,0 +1,14 @@
+---
+title: "Visitors #1 · 240 ms end to end · 3 copies"
+---
+sequenceDiagram
+  participant visitors as Visitors
+  participant page as Product page
+  participant catalog as Catalogue
+  participant reviews as Reviews
+  visitors->>page: Visitors (+0.00 s)<br/>View a product
+  page->>catalog: Visitors (+0.03 s)
+  page->>reviews: Visitors (+0.03 s)
+  catalog-->>page: reply (+0.05 s)
+  reviews-->>page: reply (+0.24 s)
+  page-->>visitors: reply (+0.24 s)

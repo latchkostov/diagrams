@@ -1,0 +1,534 @@
+{
+  "steps": [
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "topic-1",
+            "label": "parity.events",
+            "stencil": { "id": "kafka.topic", "label": "Kafka Topic", "confidence": "high", "alternatives": ["pulsar.topic", "confluent.cloud", "aws.msk"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-1", "from": "visitors", "to": "topic-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+2 nodes, +2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "dotnet-1",
+            "label": "Parity reader",
+            "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-2", "from": "topic-1", "to": "dotnet-1" },
+          {
+            "i": 2,
+            "op": "add_node",
+            "id": "key-vault-1",
+            "label": "Parity secrets",
+            "stencil": { "id": "azure.key-vault", "label": "Key Vault", "confidence": "high", "alternatives": [] }
+          },
+          { "i": 3, "op": "connect", "id": "e-3", "from": "dotnet-1", "to": "key-vault-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +2 connections, −1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "insert_between",
+            "id": "queue-1",
+            "label": "buffer",
+            "stencil": { "id": "rabbitmq.queue", "label": "RabbitMQ Queue", "confidence": "high", "alternatives": ["aws.mq"] },
+            "from": "visitors",
+            "to": "page"
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "update", "id": "page" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "update",
+            "id": "catalog",
+            "stencil": { "id": "aws.lambda", "label": "AWS Lambda", "confidence": "high", "alternatives": [] }
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 boundary, 2 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_boundary", "id": "boundary-1", "label": "Parity zone" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 note",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_note", "id": "note-1" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "title or direction changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "set_meta" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "−1 node, −2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "remove", "ids": ["dotnet-1", "e-2", "e-3"] }]
+      }
+    },
+    {
+      "isError": true,
+      "output": {
+        "ok": false,
+        "i": 0,
+        "error": "Unknown reference \"no-such-node\".",
+        "ref": "no-such-node",
+        "candidates": [
+          { "id": "visitors", "label": "Visitors", "stencil": "client.browser" },
+          { "id": "page", "label": "Renamed by parity", "stencil": "generic.service" },
+          { "id": "catalog", "label": "Catalogue", "stencil": "aws.lambda" },
+          { "id": "reviews", "label": "Reviews", "stencil": "generic.service" },
+          { "id": "topic-1", "label": "parity.events", "stencil": "kafka.topic" },
+          { "id": "key-vault-1", "label": "Parity secrets", "stencil": "azure.key-vault" },
+          { "id": "queue-1", "label": "buffer", "stencil": "rabbitmq.queue" },
+          { "id": "note-1", "label": "Pinned by the parity harness" }
+        ],
+        "hint": "Use an id from candidates, or call describe_diagram.",
+        "applied": false
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "dryRun": true,
+        "summary": "+1 node",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "postgres-1",
+            "label": "Dry run only",
+            "stencil": { "id": "postgres", "label": "PostgreSQL", "confidence": "high", "alternatives": ["gcp.cloud-sql", "aws.aurora", "supabase"] }
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "isError": false,
+      "output": { "ok": true, "id": "sim-1", "title": "Parity rush", "summary": "Added simulation \"Parity rush\": 4 traffic, 2 events, 1 expectations.", "undo": "One undo step reverts this call.", "play": "The user plays it in live view (L), or from the command palette." }
+    },
+    {
+      "isError": true,
+      "output": { "ok": false, "error": "constant traffic needs ratePerSec.", "hint": "Check the input against the tool's schema and try again." }
+    }
+  ],
+  "applied": [
+    { "tool": "edit_diagram", "summary": "+1 node, +1 connection", "changed": ["topic-1", "e-1"] },
+    {
+      "tool": "edit_diagram",
+      "summary": "+2 nodes, +2 connections",
+      "changed": ["dotnet-1", "key-vault-1", "e-2", "e-3"],
+      "choices": [
+        {
+          "nodeId": "dotnet-1",
+          "kind": ".NET consumer",
+          "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] },
+          "node": {
+            "id": "dotnet-1",
+            "stencil": "service.dotnet",
+            "label": "Parity reader",
+            "x": 600,
+            "y": 384,
+            "props": { "replicas": 3 }
+          }
+        }
+      ]
+    },
+    { "tool": "edit_diagram", "summary": "+1 node, +2 connections, −1 connection", "changed": ["queue-1", "e-4", "e-5"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["page"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["catalog"] },
+    { "tool": "edit_diagram", "summary": "+1 boundary, 2 changed", "changed": ["boundary-1", "visitors", "page"] },
+    { "tool": "edit_diagram", "summary": "+1 note", "changed": ["note-1"] },
+    { "tool": "edit_diagram", "summary": "title or direction changed", "changed": [] },
+    { "tool": "edit_diagram", "summary": "−1 node, −2 connections", "changed": [] },
+    { "tool": "set_simulation", "summary": "Added simulation “Parity rush”", "changed": ["visitors"] }
+  ],
+  "diagram": {
+    "format": "diagrams/v2",
+    "planning": { "revision": "p3-w2" },
+    "title": "Parity edit",
+    "description": "Reviews all but stops for ten seconds. Compare the product page with no protection, with a timeout and circuit breaker, and with a fallback too: it still answers, without the reviews. A fallback suits optional data like reviews. It is wrong for taking a payment, where a made-up answer means an unpaid order.",
+    "nodes": [
+      {
+        "id": "visitors",
+        "stencil": "client.browser",
+        "label": "Visitors",
+        "sublabel": "40 pages / s",
+        "x": 0,
+        "y": 160,
+        "props": { "ratePerSec": 40 },
+        "group": "boundary-1"
+      },
+      {
+        "id": "page",
+        "stencil": "generic.service",
+        "label": "Renamed by parity",
+        "sublabel": "40 threads",
+        "x": 340,
+        "y": 160,
+        "props": { "concurrency": 40, "latencyMs": 120, "jitter": 0 },
+        "group": "boundary-1"
+      },
+      {
+        "id": "catalog",
+        "stencil": "aws.lambda",
+        "label": "Catalogue",
+        "sublabel": "Every page needs it",
+        "x": 740,
+        "y": 20,
+        "props": { "latencyMs": 10, "jitter": 0 }
+      },
+      {
+        "id": "reviews",
+        "stencil": "generic.service",
+        "label": "Reviews",
+        "sublabel": "A page can go without it",
+        "x": 740,
+        "y": 300,
+        "props": { "concurrency": 100, "latencyMs": 200, "jitter": 0 }
+      },
+      { "id": "topic-1", "stencil": "kafka.topic", "label": "parity.events", "x": 300, "y": 272 },
+      { "id": "key-vault-1", "stencil": "azure.key-vault", "label": "Parity secrets", "x": 40, "y": 24 },
+      { "id": "queue-1", "stencil": "rabbitmq.queue", "label": "buffer", "x": 300, "y": 384 }
+    ],
+    "edges": [
+      {
+        "id": "read-catalog",
+        "from": "page",
+        "to": "catalog",
+        "kind": "sync",
+        "props": { "travelMs": 20, "caller": { "wait": "blocking", "deadlineMs": 500 } }
+      },
+      {
+        "id": "read-reviews",
+        "from": "page",
+        "to": "reviews",
+        "kind": "sync",
+        "props": {
+          "travelMs": 20,
+          "caller": {
+            "wait": "blocking",
+            "deadlineMs": 500,
+            "breaker": { "minimumCalls": 10, "windowMs": 3000, "openMs": 2000 },
+            "fallback": { "latencyMs": 5 }
+          }
+        }
+      },
+      { "id": "e-1", "from": "visitors", "to": "topic-1", "kind": "async" },
+      {
+        "id": "e-4",
+        "from": "visitors",
+        "to": "queue-1",
+        "kind": "sync",
+        "label": "View a product",
+        "props": { "travelMs": 50 }
+      },
+      { "id": "e-5", "from": "queue-1", "to": "page", "kind": "sync", "props": { "travelMs": 50 } }
+    ],
+    "simulations": [
+      {
+        "id": "no-protection",
+        "title": "No protection",
+        "description": "The page waits as long as Reviews takes. Its 40 threads fill, and every page queues behind them, even though the catalogue is fine.",
+        "seed": 11,
+        "scale": 1,
+        "durationMs": 25000,
+        "setup": {
+          "edges": { "read-reviews": { "caller": { "deadlineMs": null, "breaker": null, "fallback": null } } }
+        },
+        "traffic": [
+          { "id": "views", "node": "visitors", "shape": { "kind": "constant", "ratePerSec": 40, "durationMs": 25000 } }
+        ],
+        "timeline": [
+          {
+            "atMs": 5000,
+            "action": {
+              "do": "fault",
+              "drill": "slow-dependency",
+              "fault": { "kind": "slow", "node": "reviews", "factor": 10 }
+            }
+          },
+          { "atMs": 15000, "action": { "do": "fault", "fault": { "kind": "slow", "node": "reviews", "factor": 1 } } },
+          {
+            "atMs": 1000,
+            "action": { "do": "note", "text": "Each page asks Catalogue and Reviews before it answers. At 5 s, Reviews becomes ten times slower.", "focus": ["page", "reviews"] }
+          },
+          {
+            "atMs": 6000,
+            "action": { "do": "note", "text": "Every page now waits two seconds for its reviews. Watch the 40 threads fill.", "focus": ["page", "reviews"] }
+          },
+          {
+            "atMs": 10000,
+            "action": { "do": "note", "text": "No thread is free, so visitors queue. A fallback alone would not help: nothing has failed yet, so there is nothing to answer.", "focus": ["visitors", "page"] }
+          },
+          {
+            "atMs": 16000,
+            "action": { "do": "note", "text": "Reviews is fast again, but the page still has its queue to work through.", "focus": ["page"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "answered",
+            "label": "Every visitor gets a page",
+            "metric": { "node": "visitors", "field": "dropped" },
+            "op": "<=",
+            "value": 0,
+            "when": "always"
+          },
+          {
+            "id": "quick",
+            "label": "95% of pages arrive within a second",
+            "metric": { "node": "visitors", "field": "p95" },
+            "op": "<",
+            "value": 1000,
+            "when": "always"
+          }
+        ]
+      },
+      {
+        "id": "timeout-breaker",
+        "title": "Timeout and breaker",
+        "description": "The page gives up after 500 ms, and a breaker soon stops asking. Threads stay free, but a page without its reviews is still an error.",
+        "seed": 11,
+        "scale": 1,
+        "durationMs": 25000,
+        "setup": { "edges": { "read-reviews": { "caller": { "fallback": null } } } },
+        "traffic": [
+          { "id": "views", "node": "visitors", "shape": { "kind": "constant", "ratePerSec": 40, "durationMs": 25000 } }
+        ],
+        "timeline": [
+          {
+            "atMs": 5000,
+            "action": {
+              "do": "fault",
+              "drill": "slow-dependency",
+              "fault": { "kind": "slow", "node": "reviews", "factor": 10 }
+            }
+          },
+          { "atMs": 15000, "action": { "do": "fault", "fault": { "kind": "slow", "node": "reviews", "factor": 1 } } },
+          {
+            "atMs": 1000,
+            "action": { "do": "note", "text": "The same outage at 5 s. This time the page waits at most 500 ms, and a circuit breaker watches the calls.", "focus": ["page", "reviews"] }
+          },
+          {
+            "atMs": 8000,
+            "action": { "do": "note", "text": "The breaker is open: calls to Reviews fail at once and no thread waits. Visitors get errors instead of a page.", "focus": ["page", "reviews"] }
+          },
+          {
+            "atMs": 16000,
+            "action": { "do": "note", "text": "Reviews is healthy again. The breaker lets a few calls through to check, then closes.", "focus": ["page", "reviews"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "answered",
+            "label": "Every visitor gets a page",
+            "metric": { "node": "visitors", "field": "dropped" },
+            "op": "<=",
+            "value": 0,
+            "when": "always"
+          },
+          {
+            "id": "quick",
+            "label": "95% of pages arrive within a second",
+            "metric": { "node": "visitors", "field": "p95" },
+            "op": "<",
+            "value": 1000,
+            "when": "always"
+          }
+        ]
+      },
+      {
+        "id": "fallback",
+        "title": "Timeout, breaker and fallback",
+        "description": "The same timeout and breaker, and when a call fails the page answers without reviews. Every visitor gets a page; the report counts how many went out without reviews.",
+        "seed": 11,
+        "scale": 1,
+        "durationMs": 25000,
+        "setup": {
+          "edges": {
+            "read-reviews": {
+              "caller": {
+                "wait": "blocking",
+                "deadlineMs": 500,
+                "breaker": { "minimumCalls": 10, "windowMs": 3000, "openMs": 2000 },
+                "fallback": { "latencyMs": 5 }
+              }
+            }
+          }
+        },
+        "traffic": [
+          { "id": "views", "node": "visitors", "shape": { "kind": "constant", "ratePerSec": 40, "durationMs": 25000 } }
+        ],
+        "timeline": [
+          {
+            "atMs": 5000,
+            "action": {
+              "do": "fault",
+              "drill": "slow-dependency",
+              "fault": { "kind": "slow", "node": "reviews", "factor": 10 }
+            }
+          },
+          { "atMs": 15000, "action": { "do": "fault", "fault": { "kind": "slow", "node": "reviews", "factor": 1 } } },
+          {
+            "atMs": 1000,
+            "action": { "do": "note", "text": "The same outage, timeout and breaker. Now a failed call is answered from a fallback: a page with no reviews.", "focus": ["page", "reviews"] }
+          },
+          {
+            "atMs": 5500,
+            "action": { "do": "note", "text": "Visitors keep getting pages. The timeout still matters: until the breaker opens, each page waits 500 ms before it falls back.", "focus": ["page", "reviews"] }
+          },
+          {
+            "atMs": 11000,
+            "action": { "do": "note", "text": "A fallback suits data the page can live without. Never answer a payment from one: the order would look paid.", "focus": ["page", "reviews"] }
+          },
+          {
+            "atMs": 16000,
+            "action": { "do": "note", "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "answered",
+            "label": "Every visitor gets a page",
+            "metric": { "node": "visitors", "field": "dropped" },
+            "op": "<=",
+            "value": 0,
+            "when": "always"
+          },
+          {
+            "id": "quick",
+            "label": "95% of pages arrive within a second",
+            "metric": { "node": "visitors", "field": "p95" },
+            "op": "<",
+            "value": 1000,
+            "when": "always"
+          },
+          {
+            "id": "degraded",
+            "label": "Some pages go out without reviews",
+            "metric": { "node": "visitors", "field": "degraded" },
+            "op": ">",
+            "value": 0,
+            "when": "end"
+          }
+        ]
+      },
+      {
+        "id": "sim-1",
+        "title": "Parity rush",
+        "durationMs": 20000,
+        "traffic": [
+          {
+            "id": "traffic-1",
+            "node": "visitors",
+            "shape": { "kind": "constant", "ratePerSec": 20, "fromMs": 0, "durationMs": 10000 }
+          },
+          {
+            "id": "traffic-2",
+            "node": "visitors",
+            "shape": { "kind": "burst", "count": 50, "atMs": 5000, "spreadMs": 2000 },
+            "messageType": "ParityBurst"
+          },
+          {
+            "id": "traffic-3",
+            "node": "visitors",
+            "shape": {
+              "kind": "ramp",
+              "fromMs": 0,
+              "startRate": 1,
+              "stages": [{ "durationMs": 8000, "targetRate": 30 }]
+            }
+          },
+          {
+            "id": "traffic-4",
+            "node": "visitors",
+            "shape": { "kind": "spike", "baseRate": 5, "peakRate": 40, "atMs": 12000, "peakMs": 1000, "durationMs": 4000 }
+          }
+        ],
+        "timeline": [
+          { "atMs": 6000, "action": { "do": "status", "node": "catalog", "status": "down" } },
+          { "atMs": 6000, "action": { "do": "note", "text": "It goes down", "focus": ["catalog"] } }
+        ],
+        "expectations": [
+          {
+            "id": "expectation-1",
+            "label": "Nothing dropped",
+            "metric": { "node": "catalog", "field": "dropped" },
+            "op": "==",
+            "value": 0,
+            "when": "end"
+          }
+        ],
+        "scale": 2
+      }
+    ],
+    "groups": [
+      { "id": "boundary-1", "label": "Parity zone", "tone": "neutral", "x": -40, "y": 96, "width": 640, "height": 176 }
+    ],
+    "annotations": [
+      { "id": "note-1", "kind": "note", "text": "Pinned by the parity harness", "x": 0, "y": 280, "width": 240, "height": 160 }
+    ],
+    "direction": "TB"
+  }
+}

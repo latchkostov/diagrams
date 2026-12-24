@@ -1,0 +1,277 @@
+{
+  "format": "diagrams/v2",
+  "planning": { "revision": "p3" },
+  "nodeProps": {
+    "visitors": { "ratePerSec": 40, "latencyMs": 0, "replicas": 1, "jitter": 0.2, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "messageType": "Visitors", "healthChecks": false },
+    "page": { "concurrency": 40, "latencyMs": 20, "jitter": 0, "ratePerSec": 2, "replicas": 1, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "messageType": "Product page", "healthChecks": false, "preset": "processor-lesson", "presetRevision": "1" },
+    "catalog": { "latencyMs": 10, "jitter": 0, "ratePerSec": 2, "replicas": 1, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "messageType": "Catalogue", "healthChecks": false },
+    "reviews": { "concurrency": 100, "latencyMs": 200, "jitter": 0, "ratePerSec": 2, "replicas": 1, "retry": "requeue", "retryBackoffMs": 0, "failureRate": 0, "maxDeliveryCount": 3, "partitions": 3, "messageType": "Reviews", "healthChecks": false, "preset": "processor-lesson", "presetRevision": "1" }
+  },
+  "legacyExport": { "format": "diagrams/v1", "losses": ["planning.revision", "page.props.preset", "page.props.presetRevision", "reviews.props.preset", "reviews.props.presetRevision", "read-catalog.props.caller", "read-reviews.props.caller"] },
+  "autoScale": { "freePlay": 1, "no-protection": 1, "timeout-breaker": 1, "fallback": 1 },
+  "brokerAssignments": { "brokers": {}, "consumers": {} },
+  "edit": {
+    "configured": true,
+    "simulation": "free-play",
+    "analysis": {
+      "bottleneck": "reviews",
+      "suggestion": "Reviews: 8% utilized",
+      "converged": true,
+      "iterations": 3,
+      "nodes [capacity, offered, utilization, replicas, active, idle]": { "visitors": ["Infinity", 40, 0, 1, 1, 0], "page": [2000, 40, 0.02, 1, 1, 0], "catalog": ["Infinity", 40, 0, 1, 1, 0], "reviews": [500, 40, 0.08, 1, 1, 0] },
+      "connections": { "views": 40, "read-catalog": 40, "read-reviews": 40 },
+      "offeredTypes": { "visitors": ["Visitors"], "page": ["Visitors"], "catalog": ["Visitors"], "reviews": ["Visitors"] }
+    },
+    "explanations": {
+      "page": {
+        "id": "page",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "req/s",
+        "capacity": 2000,
+        "offered": 40,
+        "replicas": 1,
+        "baseReplicas": 1,
+        "omittedContributors": 0,
+        "activeReplicas": 1,
+        "assignments": [],
+        "slots": 40,
+        "seconds": 0.02,
+        "utilization": 0.02,
+        "growth": 0,
+        "contributors": [{ "edge": "views", "node": "visitors", "label": "Visitors", "rate": 40 }],
+        "target": 0.5,
+        "minimumReplicas": 1,
+        "changes": null,
+        "converged": true
+      },
+      "reviews": {
+        "id": "reviews",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "req/s",
+        "capacity": 500,
+        "offered": 40,
+        "replicas": 1,
+        "baseReplicas": 1,
+        "omittedContributors": 0,
+        "activeReplicas": 1,
+        "assignments": [],
+        "slots": 100,
+        "seconds": 0.2,
+        "utilization": 0.08,
+        "growth": 0,
+        "contributors": [{ "edge": "read-reviews", "node": "page", "label": "Product page", "rate": 40 }],
+        "target": 0.5,
+        "minimumReplicas": 1,
+        "changes": null,
+        "converged": true
+      }
+    },
+    "capabilities": {
+      "visitors": [{ "kind": "calls", "edge": "views", "peer": "page" }],
+      "page": [
+        { "kind": "calls", "edge": "read-catalog", "peer": "catalog" },
+        { "kind": "calls", "edge": "read-reviews", "peer": "reviews" }
+      ]
+    },
+    "sizing": null,
+    "redundancy": {},
+    "resolved": {
+      "visitors": {
+        "profile": { "family": "client", "revision": "p3", "evidence": [], "units": "real" },
+        "ratePerSec": 40,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0.2,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Visitors",
+        "healthChecks": false
+      },
+      "page": {
+        "profile": { "family": "service", "revision": "p3", "preset": "processor-lesson", "presetRevision": "1", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 20,
+        "concurrency": 40,
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Product page",
+        "healthChecks": false
+      },
+      "catalog": {
+        "profile": { "family": "sql", "revision": "p3", "evidence": [], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Catalogue",
+        "healthChecks": false
+      },
+      "reviews": {
+        "profile": { "family": "service", "revision": "p3", "preset": "processor-lesson", "presetRevision": "1", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 200,
+        "concurrency": 100,
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Reviews",
+        "healthChecks": false
+      }
+    }
+  },
+  "simulations": {
+    "no-protection": { "configured": "(same as edit)", "simulation": "no-protection", "analysis": "(same as edit)", "explanations": "(same as edit)", "capabilities": "(same as edit)", "sizing": "(same as edit)", "redundancy": "(same as edit)", "resolved": "(same as edit)" },
+    "timeout-breaker": { "configured": "(same as edit)", "simulation": "timeout-breaker", "analysis": "(same as edit)", "explanations": "(same as edit)", "capabilities": "(same as edit)", "sizing": "(same as edit)", "redundancy": "(same as edit)", "resolved": "(same as edit)" },
+    "fallback": { "configured": "(same as edit)", "simulation": "fallback", "analysis": "(same as edit)", "explanations": "(same as edit)", "capabilities": "(same as edit)", "sizing": "(same as edit)", "redundancy": "(same as edit)", "resolved": "(same as edit)" }
+  },
+  "capacity": {
+    "freePlay": {
+      "normal": {
+        "inputs": { "props": {}, "rates": {}, "traffic": 1, "capacity": 1 },
+        "view": {
+          "tone": "ok",
+          "top": "reviews",
+          "headline": "Healthy: every service has headroom",
+          "detail": "Busiest: Reviews at 8% · 40/s of 500/s",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "visitors": ["idle", "40/s · no limit", { "modeled": false }],
+            "page": ["ok", "2% · 40/s of 2k/s"],
+            "catalog": ["idle", "40/s · no limit", { "modeled": false }],
+            "reviews": ["ok", "8% · 40/s of 500/s"]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "black-friday": {
+        "inputs": { "props": {}, "rates": {}, "traffic": 5 },
+        "view": {
+          "tone": "ok",
+          "top": "reviews",
+          "headline": "Healthy: every service has headroom",
+          "detail": "Busiest: Reviews at 40% · 200/s of 500/s",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "visitors": ["idle", "200/s · no limit", { "modeled": false }],
+            "page": ["ok", "10% · 200/s of 2k/s"],
+            "catalog": ["idle", "200/s · no limit", { "modeled": false }],
+            "reviews": ["ok", "40% · 200/s of 500/s"]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "half-pods": {
+        "inputs": { "props": {}, "rates": {}, "capacity": 0.5 },
+        "view": {
+          "tone": "ok",
+          "top": "reviews",
+          "headline": "Healthy: every service has headroom",
+          "detail": "Busiest: Reviews at 8% · 40/s of 500/s",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "visitors": ["idle", "40/s · no limit", { "modeled": false }],
+            "page": ["ok", "2% · 40/s of 2k/s"],
+            "catalog": ["idle", "40/s · no limit", { "modeled": false }],
+            "reviews": ["ok", "8% · 40/s of 500/s"]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "double-partitions": {
+        "inputs": { "props": {}, "rates": {} },
+        "view": {
+          "tone": "ok",
+          "top": "reviews",
+          "headline": "Healthy: every service has headroom",
+          "detail": "Busiest: Reviews at 8% · 40/s of 500/s",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "visitors": ["idle", "40/s · no limit", { "modeled": false }],
+            "page": ["ok", "2% · 40/s of 2k/s"],
+            "catalog": ["idle", "40/s · no limit", { "modeled": false }],
+            "reviews": ["ok", "8% · 40/s of 500/s"]
+          }
+        },
+        "partitionsNotes": {}
+      }
+    },
+    "no-protection": {
+      "tone": "ok",
+      "top": "reviews",
+      "headline": "Healthy: every service has headroom",
+      "detail": "Busiest: Reviews at 8% · 40/s of 500/s",
+      "fix": null,
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "visitors": ["idle", "40/s · no limit", { "modeled": false }],
+        "page": ["ok", "2% · 40/s of 2k/s"],
+        "catalog": ["idle", "40/s · no limit", { "modeled": false }],
+        "reviews": ["ok", "8% · 40/s of 500/s"]
+      }
+    },
+    "timeout-breaker": {
+      "tone": "ok",
+      "top": "reviews",
+      "headline": "Healthy: every service has headroom",
+      "detail": "Busiest: Reviews at 8% · 40/s of 500/s",
+      "fix": null,
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "visitors": ["idle", "40/s · no limit", { "modeled": false }],
+        "page": ["ok", "2% · 40/s of 2k/s"],
+        "catalog": ["idle", "40/s · no limit", { "modeled": false }],
+        "reviews": ["ok", "8% · 40/s of 500/s"]
+      }
+    },
+    "fallback": {
+      "tone": "ok",
+      "top": "reviews",
+      "headline": "Healthy: every service has headroom",
+      "detail": "Busiest: Reviews at 8% · 40/s of 500/s",
+      "fix": null,
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "visitors": ["idle", "40/s · no limit", { "modeled": false }],
+        "page": ["ok", "2% · 40/s of 2k/s"],
+        "catalog": ["idle", "40/s · no limit", { "modeled": false }],
+        "reviews": ["ok", "8% · 40/s of 500/s"]
+      }
+    }
+  }
+}

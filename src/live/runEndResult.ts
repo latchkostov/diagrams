@@ -105,7 +105,11 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
       rate: isolate(`${formatNumber(budgetRecovery.successfulRequestsPerSecond, { maximumFractionDigits: 1 })}/s`),
     });
   }
-  const recovered = effective.edges.find((e) => (state.snapshot.edges[e.id]?.calls?.shortCircuited ?? 0) > 0);
+  // When a fallback answered, what visitors got matters more than the breaker's recovery.
+  const recovered = effective.edges.find((e) => {
+    const calls = state.snapshot.edges[e.id]?.calls;
+    return (calls?.shortCircuited ?? 0) > 0 && !calls?.fallback;
+  });
   if (recovered) {
     const target = state.snapshot.nodes[recovered.to],
       calls = state.snapshot.edges[recovered.id]?.calls;
@@ -207,10 +211,15 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
       });
     }
   }
+  const degraded = effective.nodes.reduce(
+    (sum, node) => sum + (stencilRole(node.stencil) === "source" ? (state.snapshot.nodes[node.id]?.degraded ?? 0) : 0),
+    0,
+  );
   const largest = diagram.nodes.reduce<{ count: number; label: string }>(
     (loss, node) => {
       const sample = state.snapshot.nodes[node.id];
-      // Match expectations and Checks' dropped evidence. Dead-letter transfers are retained traffic.
+      // Match expectations and Checks' dropped evidence. Dead-letter transfers are retained traffic, and work whose
+      // caller answered from a fallback was never lost.
       const count = (sample?.dropped ?? 0) + (sample?.shedLost ?? 0);
       return count > loss.count ? { count, label: node.label || t("fault.unnamedTarget") } : loss;
     },
@@ -220,5 +229,6 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
   if (state.run.expectations.some((expectation) => expectation.status === "fail")) return t("runResult.noLossFailed");
   if (state.run.expectations.some((expectation) => expectation.status === "pending"))
     return t("runResult.noLossPending");
+  if (degraded) return t("runResult.degraded", { count: Math.round(degraded) });
   return t("runResult.noLoss");
 }

@@ -1,0 +1,12 @@
+---
+title: A page without its reviews
+---
+flowchart LR
+  visitors(["Visitors<br/>40 pages / s"])
+  page["Product page<br/>40 threads"]
+  catalog[("Catalogue<br/>Every page needs it")]
+  reviews["Reviews<br/>A page can go without it"]
+  visitors -->|"View a product"| page
+  page --> catalog
+  page --> reviews
+%% diagrams:{"v":1,"description":"Reviews all but stops for ten seconds. Compare the product page with no protection, with a timeout and circuit breaker, and with a fallback too: it still answers, without the reviews. A fallback suits optional data like reviews. It is wrong for taking a payment, where a made-up answer means an unpaid order.","nodes":{"visitors":["visitors","client.browser"],"page":["page","generic.service"],"catalog":["catalog","generic.database"],"reviews":["reviews","generic.service"]},"edges":["views","read-catalog","read-reviews"],"relations":{}}

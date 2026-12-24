@@ -178,7 +178,9 @@ export function createSimulationRun(
   markers.sort((a, b) => a.atMs - b.atMs);
   const drilled = timeline.some((step) => step.action.do === "fault");
   engine.setLatencySinceFault(drilled);
-  const drills = drilled ? createDrillRecorder(diagram, sourceIds, engine, (n) => toRealUnits(n, scale)) : undefined;
+  const drills = drilled
+    ? createDrillRecorder(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) => toRealUnits(n, scale))
+    : undefined;
   const totalMs = estimateTotalMs(simulation);
   const trafficEnd = Math.max(0, ...simulation.traffic.map((p) => trafficWindow(p.shape).endMs));
   const scheduler = createScheduler();

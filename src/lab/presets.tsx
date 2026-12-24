@@ -106,6 +106,8 @@ import { AllStencils, NodeMatrix, NodePlayground } from "./NodeShowcase";
 import { NODE_STATES } from "./nodeStates";
 import type { ControlDef, Preset } from "./types";
 import { LiveLabStage } from "../live/LiveLabStage";
+import { FallbackLab } from "./FallbackLab";
+import { FALLBACK_MOMENTS } from "./fallbackFixture";
 import { badgeStatesDiagram, noteStatesDiagram, particleStressDiagram, type NoteState } from "../live/labDiagrams";
 import { OverlapAudit } from "./OverlapAudit";
 import {
@@ -1084,6 +1086,23 @@ const livePresets: Preset[] = [
         initial={{ traffic: true, seekMs: 500, paused: true }}
       />
     ),
+  },
+  {
+    kind: "render",
+    id: "caller-fallback",
+    title: "Live: caller fallback",
+    group: "Simulation",
+    description: "The Inspector's fallback switch, and the call pill before, during and after an outage.",
+    controls: [
+      {
+        type: "select",
+        key: "moment",
+        label: "Moment",
+        default: "open",
+        options: Object.keys(FALLBACK_MOMENTS).map((value) => ({ value, label: value })),
+      },
+    ],
+    render: (v) => <FallbackLab moment={v.moment as keyof typeof FALLBACK_MOMENTS} />,
   },
   {
     kind: "render",

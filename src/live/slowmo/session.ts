@@ -446,7 +446,12 @@ export function unfinishedAt(trace: MessageTrace): string | undefined {
   for (const s of trace.steps) {
     // A copy whose last step is a dead letter stayed in its broker's built-in dead-letter queue (P4).
     const over =
-      s.kind === "end" || s.kind === "drop" || s.kind === "block" || s.kind === "park" || s.kind === "deadletter";
+      s.kind === "end" ||
+      s.kind === "drop" ||
+      s.kind === "recover" ||
+      s.kind === "block" ||
+      s.kind === "park" ||
+      s.kind === "deadletter";
     const prev = last.get(s.id);
     last.set(s.id, { node: s.node ?? prev?.node, over });
   }

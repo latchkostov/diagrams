@@ -11,6 +11,8 @@ import * as allocations from "../sim/allocation";
 import { LifecycleBudgetError } from "../model/resourceBudget";
 import * as engines from "../sim/engine";
 import { snapshotContinuity } from "./snapshotContinuity";
+import { fallbackFixture } from "../lab/fallbackFixture";
+import type { EdgeSimProps } from "../sim/types";
 
 describe("runtime scripted traffic budget", () => {
   function controller() {
@@ -338,6 +340,27 @@ describe("LiveController", () => {
     expect(c.snapshot().nodes.worker.status).toBe("up");
     const rewired = { ...unslowed, edges: unslowed.edges.slice(0, 2) };
     expect(c.updateDiagram(rewired)).toBe("reloaded");
+  });
+
+  it("rebuilds the run when a call's fallback is added or removed, as for its other caller settings", () => {
+    const on = fallbackFixture();
+    on.nodes[0].props!.ratePerSec = 1; // One dot per message.
+    on.nodes[2].props!.status = "down";
+    const off = structuredClone(on);
+    delete (off.edges[1].props as EdgeSimProps).caller!.fallback;
+    const c = new LiveController(off, { roleOf });
+    const degraded = () => {
+      c.injectAtSources(3);
+      c.step(500);
+      const { processed, failed, degraded } = c.realSnapshot().nodes.source;
+      return { processed, failed, degraded };
+    };
+    expect(degraded()).toEqual({ processed: 0, failed: 3, degraded: undefined });
+    expect(c.updateDiagram(on)).toBe("reloaded");
+    expect(degraded()).toEqual({ processed: 3, failed: 0, degraded: 3 });
+    expect(c.updateDiagram(off)).toBe("reloaded");
+    expect(degraded()).toEqual({ processed: 0, failed: 3, degraded: undefined });
+    c.dispose();
   });
 
   it("injects at entry points", () => {

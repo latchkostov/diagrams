@@ -28,10 +28,25 @@ describe("DrillReport", () => {
     expect(outage.recovery).toBe("Losses stopped 1.5 s after the restore");
     expect(slow.lost).toBe("No messages lost");
     expect(slow.callers).toBe("No callers hit");
-    expect(slow.recovery).toBe("Losses stopped at the restore");
+    // Nothing was lost, so there is no moment when losses stopped.
+    expect(slow.recovery).toBeUndefined();
+    const some = plain(drillWindowWords({ ...drillReportWindows[1], lost: 3 }, diagram));
+    expect(some.recovery).toBe("Losses stopped at the restore");
     expect(held.title).toMatch(/never restored$/);
     expect(held.recovery).toBe("Not restored before the run ended");
     expect(spike.recovery).toBe("Still losing messages when the run ended");
+  });
+
+  it("says which callers answered from a fallback, beside what was lost", () => {
+    const window = { ...drillReportWindows[0], lost: 0, fallback: [{ node: "worker", requests: 1234 }] };
+    const diagram = faultDrillFixture();
+    const host = render(<DrillReport windows={[window, drillReportWindows[1]]} diagram={diagram} />);
+    const line = byTestId(host, "live-drill-window-0-fallback")?.textContent?.replace(/[\u2066-\u2069]/g, "");
+    expect(line).toContain(diagram.nodes.find((n) => n.id === "worker")!.label);
+    expect(line).toContain("1,234");
+    expect(host.textContent).toContain("No messages lost");
+    // Without a fallback there's no line, not a zero.
+    expect(byTestId(host, "live-drill-window-1-fallback")).toBeNull();
   });
 
   it("shows three windows and folds the rest", () => {

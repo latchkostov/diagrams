@@ -36,6 +36,14 @@ when the shop goes from 8 to 24 orders a second? Start with the original diagram
    still targets the same endpoint. Return to Edit and Undo. Replay with four
    slots to see all 400 orders finish again.
 
+## An outage and a fallback
+
+**A page without its reviews** (`optional-reviews`) plays one ten-second outage three times, with the same seed and the
+same two expectations: every visitor gets a page, and 95% of pages arrive within a second. No protection fails the
+second (p95 reaches 6.2 s), a timeout and breaker fail the first (467 views lost), and adding a fallback passes both,
+with 467 pages sent without reviews. Reviews slows down rather than going down: a component that is down refuses at
+once, which would leave the timeout nothing to do. Its Checks findings for lost views come from the second run.
+
 ## Caching examples
 
 **A cache stampede** shows an expiry herd within ten seconds. Its five same-seed runs compare TTL only,
@@ -63,7 +71,7 @@ Keep the feature vocabulary small. Stable IDs are translated by `src/examples/ga
 | `rateLimits`     | Rate limits        | A rate-limiter stencil or explicit API quota models a rate limit.      |
 | `networkDevices` | Network devices    | A router, switch, firewall or ADC from the supported network families. |
 | `autoscaling`    | Autoscaling        | An explicit p3-a1 resource workload with an executable policy on.      |
-| `resilience`     | Retries & breakers | An executable retry, breaker or queue limit on a `p3-w2` diagram.      |
+| `resilience`     | Retries & breakers | An executable retry or breaker on a `p3-w2` diagram.                   |
 
 `scripts/example-shows.ts` computes these tags from actual diagram settings. Do not infer autoscaling
 from the presence of a serverless vendor icon: the example must demonstrate the feature. Add a tag

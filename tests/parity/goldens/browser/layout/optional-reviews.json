@@ -1,0 +1,28 @@
+{
+  "autoLayout": {
+    "viewport": "translate(42.325px, 254px) scale(1.25)",
+    "nodes": {
+      "visitors": { "kind": "node", "box": "translate(40px, 100px) 220×72", "text": "Visitors 40 pages / s" },
+      "page": { "kind": "node", "box": "translate(406.68px, 100px) 220×72", "text": "Product page 40 threads" },
+      "catalog": { "kind": "node", "box": "translate(766.68px, 40px) 220×72", "text": "Catalogue Every page needs it" },
+      "reviews": { "kind": "node", "box": "translate(766.68px, 160px) 220×72", "text": "Reviews A page can go without it" }
+    },
+    "edges": { "views": "M260,136 L406.7,136", "read-catalog": "M626.7,129 L686.7,129 Q696.7,129 696.7,119 L696.7,86 Q696.7,76 706.7,76 L766.7,76", "read-reviews": "M626.7,143 L686.7,143 Q696.7,143 696.7,153 L696.7,186 Q696.7,196 706.7,196 L766.7,196" },
+    "labels": {
+      "views": { "style": "transform: translate(-50%, -50%) translate(327.34px, 136px); --fe-w: 98.67999999999999px; --fe-h: 22px;", "text": "View a product" }
+    }
+  },
+  "tidy": {
+    "viewport": "translate(-102px, 254px) scale(1.25)",
+    "nodes": {
+      "visitors": { "kind": "node", "box": "translate(0px, 80px) 220×72", "text": "Visitors 40 pages / s" },
+      "page": { "kind": "node", "box": "translate(367px, 80px) 220×72", "text": "Product page 40 threads" },
+      "catalog": { "kind": "node", "box": "translate(727px, 20px) 220×72", "text": "Catalogue Every page needs it" },
+      "reviews": { "kind": "node", "box": "translate(727px, 140px) 220×72", "text": "Reviews A page can go without it" }
+    },
+    "edges": { "views": "M220,116 L367,116", "read-catalog": "M587,109 L647,109 Q657,109 657,99 L657,66 Q657,56 667,56 L727,56", "read-reviews": "M587,123 L647,123 Q657,123 657,133 L657,166 Q657,176 667,176 L727,176" },
+    "labels": {
+      "views": { "style": "transform: translate(-50%, -50%) translate(287.5px, 116px); --fe-w: 98.67999999999999px; --fe-h: 22px;", "text": "View a product" }
+    }
+  }
+}

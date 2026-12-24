@@ -722,7 +722,7 @@ export function viewerSwaps(root: string): Plugin {
       if (own(id, "/src/sim/latencyHops.ts")) return "export const latencyHops = () => undefined;";
       const drillHooks: Record<string, [string, string]> = {
         "/src/sim/simulation.ts": [
-          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled ? createDrillRecorder(diagram, sourceIds, engine, (n) => toRealUnits(n, scale)) : undefined;',
+          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled\n    ? createDrillRecorder(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) => toRealUnits(n, scale))\n    : undefined;',
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [
@@ -730,7 +730,7 @@ export function viewerSwaps(root: string): Plugin {
           "",
         ],
         "/src/sim/engine/readouts.ts": [
-          "    lostTotal() {\n      let lost = 0;\n      for (const node of nodes.values()) lost += node.dropped + node.shedLost;\n      return roundDots(lost);\n    },\n",
+          "    lostTotal() {\n      let lost = 0;\n      for (const node of nodes.values()) lost += node.dropped + node.shedLost;\n      return roundDots(lost);\n    },\n    fallbackCalls: (nodeId) => roundDots(nodes.get(nodeId)?.fallbacks ?? 0),\n",
           "",
         ],
       };

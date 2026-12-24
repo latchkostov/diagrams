@@ -82,6 +82,12 @@ export const check_diagramSchema: JsonSchema = {
         description:
           "Also play the diagram's saved simulations (each at most 60 s of simulated time, all within about 15 s) and report the messages they lose: counts on findings, and dropped findings. Losses a simulation causes on purpose aren't findings.",
       },
+      drills: {
+        type: "boolean",
+        default: false,
+        description:
+          "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery), to compare runs.",
+      },
     },
   },
   $defs: sharedDefs,

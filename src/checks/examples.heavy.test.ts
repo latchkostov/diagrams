@@ -30,6 +30,7 @@ const EXPECTED: Record<string, string[]> = {
     "warning retry-idempotency:pay",
     "warning retry-storm:pay",
   ],
+  "optional-reviews": [],
   "scale-on-busy-threads": [
     "warning blocked-threads:caller",
     "warning scaling-blind:caller",
@@ -237,6 +238,14 @@ describe("simulation evidence on the public examples", () => {
         { simulation: "Zone outage: no health checks", what: "dropped", count: 26 },
       ]);
       expect(shown.counted).toBe(1);
+    } else if (slug === "optional-reviews") {
+      // Only the run without a fallback loses page views; the one that answers from it isn't counted.
+      const evidence = [{ simulation: "Timeout and breaker", what: "dropped", count: 467 }];
+      expect(shown.result.findings.map((f) => [f.id, f.evidence])).toEqual([
+        ["dropped:visitors", evidence],
+        ["dropped:page", evidence],
+      ]);
+      expect(shown.counted).toBe(2);
     } else {
       expect(shown.result).toEqual(runChecks(d));
       expect(shown.counted).toBe(0);

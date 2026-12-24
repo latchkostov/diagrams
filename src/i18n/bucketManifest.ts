@@ -16,6 +16,7 @@ export const catalogBuckets = {
     "cacheChecks",
     "workspaceChecks",
     "resilience",
+    "fallback",
   ],
   // The inspector's own panels and fields: its shell, tabs and names stay in core.
   inspector: ["inspector", "messageTypes", "workspaceInspector", "routing"],

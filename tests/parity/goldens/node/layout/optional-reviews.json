@@ -1,0 +1,22 @@
+{
+  "autoLayout": {
+    "LR": { "visitors": [40, 100], "page": [406.68, 100], "catalog": [766.6800000000001, 40], "reviews": [766.6800000000001, 160] },
+    "TB": { "visitors": [190, 40], "page": [190, 200], "catalog": [40, 360], "reviews": [330, 360] }
+  },
+  "tidy": { "visitors": [0, 80], "page": [367, 80], "catalog": [727, 20], "reviews": [727, 140] },
+  "arrange": {
+    "alignLeft": { "visitors": [0, 160], "page": [0, 160], "catalog": [0, 20], "reviews": [0, 300] },
+    "alignMiddle": { "visitors": [0, 160], "page": [340, 160], "catalog": [740, 160], "reviews": [740, 160] },
+    "distributeH": { "visitors": [0, 160], "page": [247, 160], "catalog": [493, 20], "reviews": [740, 300] },
+    "distributeV": { "visitors": [0, 113], "page": [340, 207], "catalog": [740, 20], "reviews": [740, 300] },
+    "spreadH": { "visitors": [0, 20], "page": [340, 20], "catalog": [740, 20], "reviews": [1000, 20] },
+    "boundaryAround": { "x": -40, "y": -44, "width": 1054, "height": 456 }
+  },
+  "skillLayout": {
+    "laidOut": true,
+    "fitted": [],
+    "placedNotes": [],
+    "nodes": { "visitors": [40, 100], "page": [406.68, 100], "catalog": [766.6800000000001, 40], "reviews": [766.6800000000001, 160] },
+    "groups": {}
+  }
+}

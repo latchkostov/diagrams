@@ -2,6 +2,7 @@ import "../sim/cache/cacheRuntime";
 import { faultTimelineProblem } from "../model/faultRuntime";
 import type { DiagramFile, Expectation, Simulation, TrafficShape } from "../model/types";
 import { createSimulationRun } from "../sim/simulation";
+import type { DrillWindow } from "../sim/drillReport";
 import { SIM_TICK_MS } from "../sim/scheduler";
 import type { SimulationRunState } from "../sim/types";
 import { resolveMultiplier, resolveScale, toRealUnits } from "../sim/units";
@@ -61,6 +62,8 @@ export interface OutcomeSummary {
     p95Ms?: number;
   }[];
   moreDestinations: number;
+  /** What each timeline fault cost, as the run-end drill report shows it. Only when asked for, and with a fault. */
+  drills?: DrillWindow[];
 }
 
 /** A loss the simulation causes on purpose: counted, never a finding. */
@@ -118,6 +121,8 @@ export interface EvidenceOptions {
   sliceTicks?: number;
   /** See EVIDENCE_LIMITS.startWork (the main thread, where there's no worker, allows less). */
   startWork?: number;
+  /** Keep each run's fault windows, for comparing drills. */
+  drills?: boolean;
 }
 
 /** Whether an expectation counts on a positive value (`> 0`, `>= 5`, `== 30`): the loss is the story. */
@@ -239,6 +244,7 @@ function* play(
   injected: ReadonlySet<string>,
   watch: readonly string[],
   clock: Clock,
+  withDrills = false,
 ): Generator<EvidenceStep, Counts | undefined, void> {
   const { diagram } = ctx;
   const lost = new Map<string, { down: number; fails: number }>();
@@ -281,6 +287,7 @@ function* play(
         ...(watch.length ? { unread: 0 } : {}),
         destinations: [],
         moreDestinations: 0,
+        ...(withDrills && state.drills?.length ? { drills: state.drills } : {}),
       }
     : undefined;
   const dropped: Counts["dropped"] = new Map();
@@ -367,7 +374,7 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
       tooBig.push(sim.title);
       continue;
     }
-    const counts = yield* play(ctx, sim, injected, watch, clock);
+    const counts = yield* play(ctx, sim, injected, watch, clock, opts.drills);
     if (counts) runs.push(counts);
     else {
       outOfTime = true;

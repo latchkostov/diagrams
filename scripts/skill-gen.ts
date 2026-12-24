@@ -100,7 +100,7 @@ const EDGE_PROP_NOTES: Record<string, string> = {
     "p3-w2 incoming flows: critical, normal (default), or sheddable; higher priority serves first and lower-priority waiting work is evicted first. Retries keep their connection priority.",
   endpointId: "Request target endpoint id inside the target API node; dangling references reject rather than fall back",
   caller:
-    "p3-w1: wait, deadlineMs per attempt, replyMs and poolConnections; p3-w2 executes retry: maxAttempts (includes first, capped at 10), backoffMs, strategy, maxBackoffMs, jitter 0..1, retryOn, idempotent, budget {percent, minPerSec?}. A blocking caller holds its thread through backoff. Budget: ten-second whole-dot allowance max(minPerSec*10, percent/100*requests); absent minPerSec defaults to 10. p3-w3 onMiss names the same caller's unconditional Request to a cache: look up first, call only on a miss, fill on success. Earlier revisions keep it dormant.",
+    "p3-w1: wait, deadlineMs per attempt, replyMs and poolConnections; p3-w2 executes retry: maxAttempts (includes first, capped at 10), backoffMs, strategy, maxBackoffMs, jitter 0..1, retryOn, idempotent, budget {percent, minPerSec?}, and fallback {latencyMs?}: the caller answers a finally failed call itself, degraded (null: off). A blocking caller holds its thread through backoff. Budget: ten-second whole-dot allowance max(minPerSec*10, percent/100*requests); absent minPerSec defaults to 10. p3-w3 onMiss names the same caller's unconditional Request to a cache: look up first, call only on a miss, fill on success. Earlier revisions keep it dormant.",
 
   networkDelayMs:
     "physical one-way delay in ms (absent means unknown); metadata only in P1, never added to animation travelMs",

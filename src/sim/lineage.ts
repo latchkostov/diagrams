@@ -142,15 +142,20 @@ export function createLineage(host: LineageHost): Lineage {
   function summary(trace: MessageTrace): TraceSummary {
     let retries = 0,
       deadLetteredAt: number | undefined,
-      dropped = false,
-      blocked = false,
-      rejected = false;
+      blocked = false;
+    // A caller's fallback can still make a drop or a refusal good.
+    const dropped = new Set<number>(),
+      rejected = new Set<number>();
     for (const step of trace.steps) {
       if (step.kind === "retry") retries++;
       else if (step.kind === "deadletter") deadLetteredAt = step.t;
-      else if (step.kind === "drop") dropped = true;
+      else if (step.kind === "drop") dropped.add(step.id);
       else if (step.kind === "block") blocked = true;
-      else if (step.kind === "reject") rejected = true;
+      else if (step.kind === "reject") rejected.add(step.id);
+      else if (step.kind === "recover") {
+        dropped.delete(step.id);
+        rejected.delete(step.id);
+      }
     }
     const { rootId, type, origin, startedAt, endedAt, done, partial } = trace;
     const deadLettered = deadLetteredAt !== undefined;
@@ -165,9 +170,9 @@ export function createLineage(host: LineageHost): Lineage {
       retries,
       deadLettered,
       ...(deadLettered ? { deadLetteredAt } : {}),
-      dropped,
+      dropped: dropped.size > 0,
       blocked,
-      ...(rejected ? { rejected: true } : {}),
+      ...(rejected.size ? { rejected: true } : {}),
     };
   }
 

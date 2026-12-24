@@ -1,7 +1,7 @@
 import { faultTarget, type DrillPreset, type Fault } from "../model/faults";
 import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
-import type { SimEngine } from "./types";
+import type { EdgeSimProps, SimEngine } from "./types";
 
 /** One fault window of a run: what a timeline fault cost while it held and after its restore. */
 export interface DrillWindow {
@@ -11,10 +11,19 @@ export interface DrillWindow {
   startMs: number;
   /** When the timeline restored it; absent while it holds (to the end of the run). */
   endMs?: number;
-  /** Messages lost anywhere (drops and shed work), real units, from the fault until losses stopped (or the end). */
+  /**
+   * Messages lost anywhere (drops and shed work), real units, from the fault until losses stopped (or the end). Work
+   * dropped under a call its caller then answered from a fallback isn't lost.
+   */
   lost: number;
-  /** Callers sending into the fault whose messages it lost, or whose own calls timed out or were short-circuited. */
+  /** Callers sending into the fault whose messages it lost, or whose own calls timed out, were short-circuited or were
+   * answered from a fallback. */
   callers: string[];
+  /**
+   * Callers that kept answering from a fallback, and how many requests each completed degraded (real units), until
+   * neither losses nor fallback answers continued. Absent when none did.
+   */
+  fallback?: { node: string; requests: number }[];
   /** The slowest source's p95 just before the fault and since its last change (read at the restore), in ms; absent without a reading. */
   p95Before?: number;
   p95During?: number;
@@ -26,14 +35,23 @@ export interface DrillWindow {
 export const RECOVERY_QUIET_MS = 2000;
 const SAMPLE_MS = 500;
 
+/** A caller's fallback answers and degraded requests when the fault began, and its answers when last read (dots). */
+interface FallbackBase {
+  node: string;
+  calls: number;
+  degraded: number;
+  last: number;
+}
+
 interface Open {
   window: DrillWindow;
   key: string;
   startLost: number;
   lastLost: number;
   lastDropAt?: number;
+  lastFallbackAt?: number;
   /** Working state, dropped once the window settles so checkpoints stay small. */
-  scratch?: { hit: string[]; hitBase: number; callerBase: Record<string, number> };
+  scratch?: { hit: string[]; hitBase: number; callerBase: Record<string, number>; fallback?: FallbackBase[] };
 }
 
 interface State {
@@ -41,7 +59,7 @@ interface State {
   lastSample: number;
 }
 
-type Engine = Pick<SimEngine, "measure" | "lostTotal">;
+type Engine = Pick<SimEngine, "measure" | "lostTotal" | "fallbackCalls">;
 
 /**
  * Records each timeline fault window from the engine's own counters: deterministic, sampled every 500 ms of
@@ -55,13 +73,30 @@ export function createDrillRecorder(
   real: (sampled: number) => number,
 ) {
   let state: State = { open: [], lastSample: 0 };
-  const read = (node: string, field: "dropped" | "timedOut" | "shortCircuited" | "p95") =>
+  const read = (node: string, field: "dropped" | "timedOut" | "shortCircuited" | "degraded" | "p95") =>
     engine.measure({ node, field }) ?? 0;
   // Zero means no request finished (no sync calls, before p3-w1, or a total outage): no reading.
   const p95 = () => Math.max(0, ...sources.map((node) => read(node, "p95"))) || undefined;
-  const trouble = (node: string) => read(node, "dropped") + read(node, "timedOut") + read(node, "shortCircuited");
+  const trouble = (node: string) =>
+    read(node, "dropped") + read(node, "timedOut") + read(node, "shortCircuited") + engine.fallbackCalls(node);
   const hitDropped = (hit: readonly string[]) => hit.reduce((sum, node) => sum + read(node, "dropped"), 0);
   const flow = diagram.edges.filter((e) => !e.relation || e.relation === "flow");
+  const withFallback = [
+    ...new Set(flow.filter((e) => (e.props as EdgeSimProps | undefined)?.caller?.fallback).map((e) => e.from)),
+  ];
+  const answered = (open: Open, now: number) => {
+    const answers = open.scratch!.fallback?.filter((base) => {
+      const calls = engine.fallbackCalls(base.node);
+      if (calls > base.last) open.lastFallbackAt = now;
+      base.last = calls;
+      return calls > base.calls;
+    });
+    if (answers?.length)
+      open.window.fallback = answers.map(({ node, degraded }) => ({
+        node,
+        requests: real(read(node, "degraded") - degraded),
+      }));
+  };
   const target = (fault: Fault): { hit: string[]; callers: string[] } => {
     if (fault.kind === "link") {
       const edge = diagram.edges.find((e) => e.id === fault.edge);
@@ -85,7 +120,8 @@ export function createDrillRecorder(
   const settle = (open: Open, now: number, total: number, final: boolean) => {
     if (total > open.lastLost) open.lastDropAt = now;
     open.lastLost = total;
-    open.window.lost = real(total - open.startLost);
+    open.window.lost = real(Math.max(0, total - open.startLost));
+    answered(open, now);
     const end = open.window.endMs;
     if (end === undefined) {
       if (final) {
@@ -98,7 +134,8 @@ export function createDrillRecorder(
     const stoppedAt = Math.max(end, open.lastDropAt ?? end);
     const quiet = now - stoppedAt;
     // A run that ends drains first, so losses quiet for a second before its end had stopped too.
-    if (quiet >= RECOVERY_QUIET_MS || final) {
+    // A breaker can stay open after the restore, so fallback answers are counted until they pause as long.
+    if (now - Math.max(stoppedAt, open.lastFallbackAt ?? 0) >= RECOVERY_QUIET_MS || final) {
       open.window.recoveredMs = quiet >= 2 * SAMPLE_MS ? stoppedAt - end : null;
       open.window.callers = affectedCallers(open);
       open.scratch = undefined;
@@ -130,6 +167,12 @@ export function createDrillRecorder(
             hit,
             hitBase: hitDropped(hit),
             callerBase: Object.fromEntries(callers.map((id) => [id, trouble(id)])),
+            ...(withFallback.length && {
+              fallback: withFallback.map((node) => {
+                const calls = engine.fallbackCalls(node);
+                return { node, calls, degraded: read(node, "degraded"), last: calls };
+              }),
+            }),
           },
         });
       } else if (held) {
@@ -148,7 +191,11 @@ export function createDrillRecorder(
       for (const open of pending) settle(open, now, total, done);
     },
     report(): DrillWindow[] {
-      return state.open.map((o) => ({ ...o.window, callers: [...o.window.callers] }));
+      return state.open.map((o) => ({
+        ...o.window,
+        callers: [...o.window.callers],
+        ...(o.window.fallback && { fallback: o.window.fallback.map((f) => ({ ...f })) }),
+      }));
     },
     checkpoint: (): State => structuredClone(state),
     restore(saved: State) {

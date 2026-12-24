@@ -129,6 +129,7 @@ describe("example gallery", () => {
       "blocking-call",
       "cache-stampede",
       "retry-storm",
+      "optional-reviews",
       "slow-payment-provider",
       "scale-on-busy-threads",
     ]);
@@ -140,6 +141,7 @@ describe("example gallery", () => {
       "scale-on-busy-threads": ["requestsWait", "autoscaling"],
       "slow-payment-provider": ["requestsWait", "resilience", "runHistory", "faultDrills"],
       "retry-storm": ["requestsWait", "resilience", "runHistory", "faultDrills"],
+      "optional-reviews": ["requestsWait", "resilience", "runHistory", "faultDrills"],
       "partitions-vs-subscriptions": ["partitions"],
       "shared-worker-pool": ["partitions"],
       "shared-api-quotas": ["rateLimits"],

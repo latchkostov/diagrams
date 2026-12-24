@@ -14,9 +14,10 @@ import type { CompiledMatch, CompiledMix, CompiledRoute, CompiledTable } from ".
 import type { QuotaRequirement } from "../admission";
 import type { CallPolicy } from "../callPolicy";
 import type { RetryWindow, ClassifiedOutcome, OutcomeKind } from "../retryPolicy";
-import type { RetryPolicy, BreakerPolicy } from "../../model/admission";
+import type { RetryPolicy, BreakerPolicy, FallbackPolicy } from "../../model/admission";
 import type { BreakerState } from "../breaker";
 import type { NodeStatus, ParticleKind } from "../types";
+import type { Cover } from "../covers";
 
 export interface Message {
   /**
@@ -44,6 +45,8 @@ export interface Message {
   callAttempt?: number;
   returnCall?: number;
   callDepth?: number;
+  /** Set on every message sent, at any depth, below a request with a fallback (covers.ts). */
+  cover?: Cover;
   visualAt?: number;
   workMs: number;
   travelMs: number;
@@ -106,7 +109,7 @@ export interface Work extends ExecutionWork<Group> {
   queuedUnits?: number;
   /** A join's continuation is a fresh attempt. It carries the join's settled cause explicitly and replies
    * with it, unless the continuation itself is ended first (an outage or a termination). */
-  continuation?: { ok: boolean; cpuMs: number; cause: OutcomeKind };
+  continuation?: { ok: boolean; cpuMs: number; cause: OutcomeKind; degraded?: number };
   /** Pre-w2 reply code (and w2 without retry policies), as it always propagated. Never a classification. */
   failureCode?: number;
   timeoutOrigin?: string;
@@ -115,6 +118,8 @@ export interface Work extends ExecutionWork<Group> {
   /** Owns its preceding thread while awaiting the ordinary continuation phase. */
   resumeAtAdmission?: boolean;
   waitingCall?: number;
+  /** Shared by the requests this work's current attempt sent under a fallback (covers.ts). */
+  cover?: Cover;
   outputs?: Edge[];
   outputMessage?: Message;
   workedAt?: number;
@@ -219,6 +224,12 @@ export interface Node {
   timeoutLosses: Map<string, number>;
   /** Stopped by a deny rule on an outgoing connection (on purpose, so never `dropped`). */
   blocked: number;
+  /** Dots completed with a fallback's answer. Absent until the first. */
+  degraded?: number;
+  /** Dots this node's callers' fallbacks answered, a shared fetch's readers included. Absent until the first. */
+  fallbacks?: number;
+  /** Dots dropped here while a caller above them can still answer: in `dropped` only once none did. */
+  undecided?: number;
   shedLost: number;
   shed: number;
   rejected: number;
@@ -256,13 +267,17 @@ export interface Call extends LogicalCall {
   work: Work;
   outstanding: Set<string>;
   held: boolean;
-  /** Dots each held blocking branch added to its edge's held gauge, released as charged across scale edits. */
-  heldDots?: number;
   brokerHeld?: boolean;
+  /** Refused parts of its cohort, at the dots they failed, that wait for a paused caller to resume or end. */
+  refused?: { edge: Edge; message: Message; cause: OutcomeKind; dots: number }[];
 }
 export interface Logical {
   cacheReply?: { cache: import("../cache/cacheState").NodeCache; lookup: import("../cache/cacheState").CacheLookup };
   outcome?: ClassifiedOutcome;
+  /** A caller's fallback answering its call: what the call failed with. */
+  fallback?: OutcomeKind;
+  /** The share of a successful reply's requests that a fallback further down answered. */
+  degraded?: number;
   backoffMs?: number;
   retry?: boolean;
   callAttempt?: number;
@@ -286,6 +301,7 @@ export interface Edge {
   asideLookup?: boolean;
   priority?: import("../types").QueuePriority;
   breaker?: { policy: BreakerPolicy; state: BreakerState };
+  fallback?: FallbackPolicy;
   policy?: CallPolicy;
   poolUsed: number;
   poolPending: { id: number; end: number; call: Call; message: Message; admissibleActive: number }[];
@@ -411,6 +427,7 @@ class WorkRecord implements Work {
   residentWeight: Work["residentWeight"] = undefined;
   resumeAtAdmission: Work["resumeAtAdmission"] = undefined;
   waitingCall: Work["waitingCall"] = undefined;
+  cover: Work["cover"] = undefined;
   outputs: Work["outputs"] = undefined;
   outputMessage: Work["outputMessage"] = undefined;
   workedAt: Work["workedAt"] = undefined;

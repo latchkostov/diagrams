@@ -10,6 +10,7 @@ import { messageColor } from "../../sim/colors";
 import type { MessageTrace, TraceStep } from "../../sim/types";
 import { buildJourney, formatDuration, type DiagramLike } from "../../trace/journey";
 import { routeWords } from "../../trace/routeWords";
+import { fallbackReason } from "../../trace/fallbackWords";
 import { cacheTraceWords } from "../../trace/cacheWords";
 
 import { PACING } from "./pacing";
@@ -689,6 +690,13 @@ export function buildScript(input: ScriptInput): SlowScript {
         }
         break;
       }
+      case "fallback": {
+        atNode(tr, "process", processDwell(0), r, r, {
+          caption: t("fallback.beat", { name: name(tr.node), reason: fallbackReason(s.edge, s.reason, diagram) }),
+          rowKey: rowOf.get(i),
+        });
+        break;
+      }
       case "drop": {
         flushCollapse(tr);
         atNode(tr, "drop", PACING.drop, r, r, {
@@ -752,9 +760,12 @@ export function buildScript(input: ScriptInput): SlowScript {
   const copies = new Set(steps.map((s) => s.id)).size - 1;
   const writes = steps.filter((s) => s.kind === "arrive" && s.node && roleOf(s.node) === "store").length;
   const deadLettered = steps.some((s) => s.kind === "deadletter");
-  const dropped = steps.some((s) => s.kind === "drop");
+  // A drop or a refusal a caller's fallback made good is not how the journey ended.
+  const recovered = new Set(steps.filter((s) => s.kind === "recover").map((s) => s.id));
+  const dropped = steps.some((s) => s.kind === "drop" && !recovered.has(s.id));
   const blocked = steps.some((s) => s.kind === "block");
-  const rejected = steps.some((s) => s.kind === "reject");
+  const rejected = steps.some((s) => s.kind === "reject" && !recovered.has(s.id));
+  const answered = steps.some((s) => s.kind === "fallback");
   const keptAt = steps.find((s) => s.kind === "park" && s.node && roleOf(s.node) !== "queue")?.node;
   const facts = [
     formatDuration(realTotal),
@@ -783,7 +794,9 @@ export function buildScript(input: ScriptInput): SlowScript {
               ? "Blocked by a deny rule"
               : keptAt
                 ? `Kept in ${name(keptAt)}, unread`
-                : "Done",
+                : answered
+                  ? t("fallback.answered")
+                  : "Done",
       ...facts,
     ].join(" · ");
   const lastNode =

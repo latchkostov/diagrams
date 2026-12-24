@@ -192,16 +192,17 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
     async check_diagram(input, signal) {
       checkSchema(input, toolSchemas.check_diagram);
       needEditor(host);
-      const { rules, include, simulations } = input as {
+      const { rules, include, simulations, drills } = input as {
         rules?: CheckRuleId[];
         include?: "warnings" | "all";
         simulations?: boolean;
+        drills?: boolean;
       };
       // The checks are a lazy chunk: loaded on the first call, never at startup.
       const { runChecks, agentReport, askedWithEvidence } = await import("../../checks");
       // Read the diagram after the load: it may have become private (or another one opened) meanwhile.
       const diagram = needEditor(host).getDiagram();
-      const playing = simulations && !!diagram.simulations?.length;
+      const playing = (simulations || drills) && !!diagram.simulations?.length;
       // Request checks replay simulations off-thread: wait for this diagram's (a miss is never a clean result), then
       // hand them to runChecks, so a later recheck or a full cache can't change what this call reads. With
       // simulations every check runs (their counts are classified against all of them).
@@ -216,7 +217,7 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       const { playSimulations, withEvidence } = await import("../../checks/evidenceClient");
       if (signal?.aborted) throw new Error(CANCELLED);
       still();
-      const run = playSimulations(diagram, () => {});
+      const run = playSimulations(diagram, () => {}, { drills });
       const cancel = () => run.cancel();
       signal?.addEventListener("abort", cancel);
       let evidence;

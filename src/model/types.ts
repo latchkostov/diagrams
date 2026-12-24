@@ -271,6 +271,7 @@ export const METRIC_FIELDS = [
   "timedOut",
   "retried",
   "shortCircuited",
+  "degraded",
   "shed",
   "amplification",
   "goodput",

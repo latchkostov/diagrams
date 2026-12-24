@@ -122,6 +122,11 @@ const publicExamples: PublicExample[] = (
       summary: msg("examples.retryStormSummary"),
     },
     {
+      slug: "optional-reviews",
+      theme: "reliability",
+      summary: msg("examples.fallbackSummary"),
+    },
+    {
       slug: "slow-payment-provider",
       omitShows: ["routing"],
       theme: "reliability",

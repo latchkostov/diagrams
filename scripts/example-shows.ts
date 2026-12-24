@@ -12,6 +12,11 @@ const brandedClients = new Set(
   catalog.filter((s) => s.id.startsWith("client.") && s.simRole === "source" && s.vendor !== "Client").map((s) => s.id),
 );
 
+interface CallerPolicy {
+  retry?: { maxAttempts: number } | null;
+  breaker?: object | null;
+}
+
 /** A traffic spike must reach configured work without crossing a Request or dependency. */
 function showsLatency(d: DiagramFile): boolean {
   const pending: string[] = [];
@@ -70,8 +75,10 @@ export function exampleShows(d: DiagramFile): string[] {
     d.edges.some(
       (e) =>
         e.kind === "sync" &&
-        (Number((e.props?.caller as { retry?: { maxAttempts: number } } | undefined)?.retry?.maxAttempts) > 1 ||
-          d.simulations?.some((s) => Number(s.setup?.edges?.[e.id]?.caller?.retry?.maxAttempts) > 1)),
+        [
+          e.props?.caller as CallerPolicy | undefined,
+          ...(d.simulations ?? []).map((s) => s.setup?.edges?.[e.id]?.caller as CallerPolicy | undefined),
+        ].some((caller) => Number(caller?.retry?.maxAttempts) > 1 || !!caller?.breaker),
     )
       ? ["resilience"]
       : []),

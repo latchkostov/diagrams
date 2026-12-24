@@ -1,0 +1,170 @@
+{
+  "file": { "sha256": "0cdd9661d71675c4868b1301a5330191f8c796c650735eb2547a0b5ab028cd72", "bytes": 14416 },
+  "payload": {
+    "version": 1,
+    "diagram": {
+      "format": "diagrams/v2",
+      "planning": { "revision": "p3-w2" },
+      "title": "A page without its reviews",
+      "description": "Reviews all but stops for ten seconds. Compare the product page with no protection, with a timeout and circuit breaker, and with a fallback too: it still answers, without the reviews. A fallback suits optional data like reviews. It is wrong for taking a payment, where a made-up answer means an unpaid order.",
+      "nodes": [
+        {
+          "id": "visitors",
+          "stencil": "client.browser",
+          "label": "Visitors",
+          "sublabel": "40 pages / s",
+          "x": 0,
+          "y": 160,
+          "props": { "ratePerSec": 40 }
+        },
+        {
+          "id": "page",
+          "stencil": "generic.service",
+          "label": "Product page",
+          "sublabel": "40 threads",
+          "x": 340,
+          "y": 160,
+          "props": { "concurrency": 40, "latencyMs": 20, "jitter": 0 }
+        },
+        {
+          "id": "catalog",
+          "stencil": "generic.database",
+          "label": "Catalogue",
+          "sublabel": "Every page needs it",
+          "x": 740,
+          "y": 20,
+          "props": { "latencyMs": 10, "jitter": 0 }
+        },
+        {
+          "id": "reviews",
+          "stencil": "generic.service",
+          "label": "Reviews",
+          "sublabel": "A page can go without it",
+          "x": 740,
+          "y": 300,
+          "props": { "concurrency": 100, "latencyMs": 200, "jitter": 0 }
+        }
+      ],
+      "edges": [
+        {
+          "id": "views",
+          "from": "visitors",
+          "to": "page",
+          "kind": "sync",
+          "label": "View a product",
+          "props": { "travelMs": 50 }
+        },
+        {
+          "id": "read-catalog",
+          "from": "page",
+          "to": "catalog",
+          "kind": "sync",
+          "props": { "travelMs": 20, "caller": { "wait": "blocking", "deadlineMs": 500 } }
+        },
+        {
+          "id": "read-reviews",
+          "from": "page",
+          "to": "reviews",
+          "kind": "sync",
+          "props": {
+            "travelMs": 20,
+            "caller": {
+              "wait": "blocking",
+              "deadlineMs": 500,
+              "breaker": { "minimumCalls": 10, "windowMs": 3000, "openMs": 2000 },
+              "fallback": { "latencyMs": 5 }
+            }
+          }
+        }
+      ],
+      "simulations": [
+        {
+          "id": "fallback",
+          "title": "Timeout, breaker and fallback",
+          "description": "The same timeout and breaker, and when a call fails the page answers without reviews. Every visitor gets a page; the report counts how many went out without reviews.",
+          "seed": 11,
+          "scale": 1,
+          "durationMs": 25000,
+          "setup": {
+            "edges": {
+              "read-reviews": {
+                "caller": {
+                  "wait": "blocking",
+                  "deadlineMs": 500,
+                  "breaker": { "minimumCalls": 10, "windowMs": 3000, "openMs": 2000 },
+                  "fallback": { "latencyMs": 5 }
+                }
+              }
+            }
+          },
+          "traffic": [
+            {
+              "id": "views",
+              "node": "visitors",
+              "shape": { "kind": "constant", "ratePerSec": 40, "durationMs": 25000 }
+            }
+          ],
+          "timeline": [
+            {
+              "atMs": 5000,
+              "action": {
+                "do": "fault",
+                "drill": "slow-dependency",
+                "fault": { "kind": "slow", "node": "reviews", "factor": 10 }
+              }
+            },
+            { "atMs": 15000, "action": { "do": "fault", "fault": { "kind": "slow", "node": "reviews", "factor": 1 } } },
+            {
+              "atMs": 1000,
+              "action": { "do": "note", "text": "The same outage, timeout and breaker. Now a failed call is answered from a fallback: a page with no reviews.", "focus": ["page", "reviews"] }
+            },
+            {
+              "atMs": 5500,
+              "action": { "do": "note", "text": "Visitors keep getting pages. The timeout still matters: until the breaker opens, each page waits 500 ms before it falls back.", "focus": ["page", "reviews"] }
+            },
+            {
+              "atMs": 11000,
+              "action": { "do": "note", "text": "A fallback suits data the page can live without. Never answer a payment from one: the order would look paid.", "focus": ["page", "reviews"] }
+            },
+            {
+              "atMs": 16000,
+              "action": { "do": "note", "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "answered",
+              "label": "Every visitor gets a page",
+              "metric": { "node": "visitors", "field": "dropped" },
+              "op": "<=",
+              "value": 0,
+              "when": "always"
+            },
+            {
+              "id": "quick",
+              "label": "95% of pages arrive within a second",
+              "metric": { "node": "visitors", "field": "p95" },
+              "op": "<",
+              "value": 1000,
+              "when": "always"
+            },
+            {
+              "id": "degraded",
+              "label": "Some pages go out without reviews",
+              "metric": { "node": "visitors", "field": "degraded" },
+              "op": ">",
+              "value": 0,
+              "when": "end"
+            }
+          ]
+        }
+      ]
+    },
+    "icons": {
+      "client-browser": { "sha256": "c66b629864dc684d451c1c280107fe74cdd69ffb9d17be64673c90c7c92434f7", "bytes": 476 },
+      "generic-database": { "sha256": "06a266a48958bdcedb816c4813ca231592e2cf39d848bb915f2ba64b12226c64", "bytes": 477 },
+      "generic-service": { "sha256": "3fe5e72fd8c35eb0ef93e590677e2e7ffb6b3d31449533176a4e82fe9b6d0add", "bytes": 579 }
+    },
+    "options": { "theme": "dark", "banner": "Confidential: internal use only", "startSimulation": null, "exportedOn": "2026-01-01" }
+  }
+}

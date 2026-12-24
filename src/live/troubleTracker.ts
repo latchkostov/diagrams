@@ -94,7 +94,7 @@ export class TroubleTracker {
       edges: Object.fromEntries(
         Object.entries(st.snapshot.edges).map(([id, edge]) => [
           id,
-          { ...edge, recentTimedOut: currentHealth(edge.calls).timedOut },
+          { ...edge, recentTimedOut: currentHealth(edge.calls).unansweredTimeouts },
         ]),
       ),
       expectedTimeouts: new Set(

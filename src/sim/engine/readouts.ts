@@ -44,6 +44,7 @@ export function createReadouts(
   | "measure"
   | "timeoutLosses"
   | "queuedCalls"
+  | "fallbackCalls"
   | "replicaBounds"
   | "observeCacheItem"
 > {
@@ -68,6 +69,7 @@ export function createReadouts(
       for (const node of nodes.values()) lost += node.dropped + node.shedLost;
       return roundDots(lost);
     },
+    fallbackCalls: (nodeId) => roundDots(nodes.get(nodeId)?.fallbacks ?? 0),
     measure(metric) {
       if ("system" in metric) return inSystem();
       const node = nodes.get(metric.node);
@@ -125,7 +127,7 @@ export function createReadouts(
         for (const group of node.groups) lag = Math.max(lag, group.pendingUnits);
         return roundDots(lag);
       }
-      return roundDots(node[field]);
+      return roundDots(node[field] ?? 0);
     },
     timeoutLosses(expected) {
       const out: Record<string, number> = {};

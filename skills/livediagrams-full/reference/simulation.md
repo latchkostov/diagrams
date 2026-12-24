@@ -61,13 +61,21 @@ open 5 s, then 5 test calls. Open-breaker failures are never retried. Ordinary p
 is shed as 503 throttled. Active and broker-fed work is exempt. `edge.props.priority` is critical,
 normal (default) or sheddable. These are ordinary update ops; preserve other caller settings.
 
+`caller.fallback: {}` (optional `latencyMs`, default 5) makes the caller answer for itself once a call has finally
+failed: an error, throttling, a timeout or an open breaker, after any retries. Its work succeeds, marked degraded.
+Attempts still count as failed and feed the breaker, and time spent waiting stays spent, so pair it with a timeout
+and a breaker. Right for optional data (reviews, recommendations), wrong for taking a payment: never add one unasked.
+Metric `degraded` counts requests a node completed that way; they also count in `processed` and `goodput`.
+`check_diagram` with `drills: true` returns `drills`: per fault window, lost, callers hit, `fallback` requests,
+p95 and recovery. Compare them across saved simulations with the same seed and window.
+
 Node expectations include `retried` (outgoing retry attempts), `amplification` (outgoing attempts /
 requests in the last 10 s, one when idle), `shortCircuited` (outgoing fast failures), `shed` (local
 requests refused) and `goodput` (successful responses/s, smoothed like throughput). Counts use real units.
 Example: `metric: {node: "checkout", field: "amplification"}, op: "<", value: 1.5, when: "end"`.
 
 Browser tools: `describe_diagram` exposes each Request's `resilience` (attempts, backoff, retryOn,
-idempotent, budget, breaker, priority, steady/worst amplification), processor `queue` (limit, order,
+idempotent, budget, breaker, any fallback, priority, steady/worst amplification), processor `queue` (limit, order,
 whenFull, maxWaitMs, waitCeilingMs), and retry-inclusive `requestsWait.holdMs`. Null means unbounded
 or unknown. `check_diagram` includes `resilienceFinding` and executable `fix`/options. Static rules:
 retry-backoff, retry-budget, retry-idempotency, retry-layers, call-breaker, queue-limit. `retry-storm`
@@ -90,7 +98,7 @@ A saved drill uses timeline `do: "fault"` actions (`purge` is under Caching):
 Example: `{ "atMs": 3000, "action": { "do": "fault", "drill": "zone-outage", "fault": { "kind": "boundary", "boundary": "zone-b", "down": true } } }`.
 Optional `drill` names: `zone-outage`, `region-connectivity`, `dependency-outage`, `slow-dependency`, `error-spike`, `cold-cache` (Add step presets; `dependency-outage` adds its restore 10 s later).
 Faults are checkpointed overlays, so scrubbing replays them and clearing preserves configured settings.
-Broker deliveries wait behind a cut; pushed messages and Requests drop. Callers' timeouts, retries and breakers react to a downed node; no fallback responses yet.
+Broker deliveries wait behind a cut; pushed messages and Requests drop. Callers' timeouts, retries and breakers react to a downed node; `caller.fallback` keeps them answering.
 Boundary membership changes restart playback. The public `zone-outage-drill` example compares health checks with no health checks.
 WebMCP `set_simulation` accepts the same faults under `faults: [{ atSec, fault, drill? }]`, resolving element references.
 
@@ -157,7 +165,7 @@ Times are milliseconds from the start, and rates and counts are real messages.
 
 - Rates up to 10,000,000/s, bursts and injections up to 100,000 messages, times up to 600,000 ms.
 - All traffic in the file together: at most 200,000 messages as played (rate × duration, summed, ÷ each simulation's `scale`, the real messages per dot).
-- Expectation metrics: `hitRatio`, `originOffload`, `originFetches`, `itemFetches`, `p95`, `p50`, `processed`, `backlog`, `inFlight`, `failed`, `timedOut`, `retried`, `shortCircuited`, `shed`, `amplification`, `goodput`, `threadsBusy`, `threadsWaiting`, `deadLettered`, `dropped`, `blocked`, `rejected`, `throughput`, `lag`, or `{ "system": "inSystem" }`; `op`: `<`, `<=`, `==`, `>=`, `>`; `when`: `always`, `eventually`, `end`, `at`.
+- Expectation metrics: `hitRatio`, `originOffload`, `originFetches`, `itemFetches`, `p95`, `p50`, `processed`, `backlog`, `inFlight`, `failed`, `timedOut`, `retried`, `shortCircuited`, `degraded`, `shed`, `amplification`, `goodput`, `threadsBusy`, `threadsWaiting`, `deadLettered`, `dropped`, `blocked`, `rejected`, `throughput`, `lag`, or `{ "system": "inSystem" }`; `op`: `<`, `<=`, `==`, `>=`, `>`; `when`: `always`, `eventually`, `end`, `at`.
 
 <!-- END GENERATED sim-limits -->
 
