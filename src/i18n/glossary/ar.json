@@ -101,12 +101,7 @@
       "use": "مخطط",
       "match": ["مخطط"],
       "note": "Short and common (مخطط، مخططات، مخططاتك); Visio's رسم تخطيطي is too long for the UI.; Diagrams in these cloud errors is the existing folder name.",
-      "except": [
-        "cloud.dropboxFileMissing",
-        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
-        "planning.formatRequired",
-        "planning.upgradePreview"
-      ]
+      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan", "planning.formatRequired"]
     },
     "node": {
       "use": "عقدة",
@@ -140,7 +135,6 @@
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
-        "tutorials.caching.edge",
         "tutorials.caching.selectEdge",
         "tutorials.cdnCache.title",
         "tutorials.cdnCache.introGoal",

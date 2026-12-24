@@ -106,12 +106,7 @@
       "use": "схема",
       "match": ["схем"],
       "note": "Feminine. Not диаграмма (a chart in Russian UIs).; Diagrams in these cloud errors is the existing folder name.",
-      "except": [
-        "cloud.dropboxFileMissing",
-        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
-        "planning.formatRequired",
-        "planning.upgradePreview"
-      ]
+      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan", "planning.formatRequired"]
     },
     "node": {
       "use": "узел",

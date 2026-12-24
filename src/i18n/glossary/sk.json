@@ -33,7 +33,6 @@
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
         "tutorials.kafkaTopic.watchDone",
-        "tutorials.kafkaTopic.finish",
         "inspector.maxInFlightDeliveriesPerConsumerGroup",
         "inspector.inertGroup",
         "importDetail.scalingWorkExhausted",

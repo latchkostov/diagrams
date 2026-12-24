@@ -74,6 +74,8 @@ function knownTestId(id: string): boolean {
     source.includes(`testId="${id.slice(0, -7)}"`)
   )
     return true;
+  // The rest is a setting's key, which the lesson has you type: only the control is the app's.
+  if (/^inspector-setting-lock-key-./.test(id)) return source.includes("`inspector-setting-lock-key-${s.key}`");
   const faultRow = /^sim-panel-step-([0-9]+)-(fault-(?:kind|target|value))$/.exec(id);
   if (faultRow)
     return (
