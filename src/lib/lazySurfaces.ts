@@ -46,6 +46,7 @@ export const lazySurfaces = [
   ["live.main-renderer", names ? "MainThreadLoop" : "", names ? "live/session/MainThreadLoop" : "", "await"],
   ["live.session", names ? "LiveSession" : "", names ? "live/LiveSession" : "", "await"],
   ["live.cache", names ? "cacheRuntime" : "", names ? "sim/cache/cacheRuntime" : "", "await"],
+  ["live.scaling", names ? "scalingRuntime" : "", names ? "sim/scalingRuntime" : "", "await"],
   ["live.edit-capacity", names ? "EditCapacity" : "", names ? "live/session/EditCapacity" : "", "skip"],
   ["live.trouble", names ? "TroubleCallout" : "", names ? "live/TroubleCallout" : "", "skip"],
   ["live.events", names ? "EventLog" : "", names ? "live/EventLog" : "", "skip"],

@@ -1,11 +1,14 @@
 import type { DiagramUpdate, LiveController } from "../controller";
+import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
 import type { DiagramFile, Simulation } from "../../model/types";
+import { scalingDownload } from "../../sim/scalingBridge";
 
 // The live run kept in step with the editor's document: its diagram edits, and its saved simulations edited or
 // removed. Both are the document's doing, not this person's: they're logged as "sync" (../controlLog.ts), so they
 // never end following someone's shared run. And both wait while this person follows (the host's ops bring those
 // changes, on their ticks; src/live/watchBridge.ts): what waited is reconciled, as the document is then, once
-// following ends.
+// following ends. They also wait for the scaling policies when it's them that turn scaling on: the run goes on as it
+// was until those are here, and takes the change then.
 
 /** The editor's diagram into the run: prop edits patch it, structural ones restart it. */
 export function syncDiagram(controller: LiveController, diagram: DiagramFile): DiagramUpdate {
@@ -56,16 +59,17 @@ export class LiveSync {
       this.#diagramWaits = read;
       return;
     }
-    if (syncDiagram(this.#controller, read()) === "reloaded") this.#reloaded();
+    const diagram = read();
+    this.#diagramWaits = this.#loads(diagram) ? read : undefined;
+    if (!this.#diagramWaits && syncDiagram(this.#controller, diagram) === "reloaded") this.#reloaded();
   }
 
   /** The saved simulations changed. */
   simulations(simulations: readonly Simulation[], draftId: () => string | undefined): void {
     for (const s of simulations) this.#known.add(s.id);
-    if (this.#following) {
-      this.#simulationsWait = { simulations, draftId };
-      return;
-    }
+    this.#simulationsWait =
+      this.#following || this.#loads({ nodes: [] }, simulations) ? { simulations, draftId } : undefined;
+    if (this.#simulationsWait) return;
     syncSimulation(this.#controller, simulations, draftId(), this.#known);
   }
 
@@ -73,12 +77,35 @@ export class LiveSync {
   setFollowing(on: boolean): void {
     if (on === this.#following) return;
     this.#following = on;
-    if (on) return;
+    if (!on) this.#catchUp();
+  }
+
+  /** The session ended: nothing that waits reaches its run. */
+  dispose(): void {
+    this.#diagramWaits = undefined;
+    this.#simulationsWait = undefined;
+    loadRecovered(this.#catchUp);
+  }
+
+  /** The change needs the scaling policies, which aren't here: their download brings it in, or a toast offers Retry. */
+  #loads(diagram: Pick<DiagramFile, "nodes">, simulations: readonly Simulation[] = []): boolean {
+    const download = scalingDownload(diagram, simulations);
+    if (!download) return false;
+    loadRecovered(this.#catchUp);
+    download.then(this.#catchUp, () => {
+      if (this.#diagramWaits || this.#simulationsWait) loadFailed(this.#catchUp);
+    });
+    return true;
+  }
+
+  /** Takes what waited, unless it still has to. */
+  #catchUp = (): void => {
+    if (this.#following) return;
     const diagram = this.#diagramWaits;
     const sims = this.#simulationsWait;
     this.#diagramWaits = undefined;
     this.#simulationsWait = undefined;
     if (diagram) this.diagram(diagram);
     if (sims) this.simulations(sims.simulations, sims.draftId);
-  }
+  };
 }

@@ -5,6 +5,8 @@ import { LiveController } from "../../live/controller";
 import { effectiveSimulation, emptyInputs } from "../../live/capacityModel";
 import { capacitySaveCandidate } from "../../live/capacityPersistence";
 import { LiveSync } from "../../live/session/liveSync";
+import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
+import type { scalingDownload } from "../../sim/scalingBridge";
 import { snapshotDigest } from "../../sim/digest";
 import type { WatchedSession } from "../../live/watchBridge";
 import type { LogEntry } from "../../live/controlLog";
@@ -28,6 +30,13 @@ import {
   type LiveMessage,
   type LiveTimers,
 } from "./liveShare";
+
+const download = vi.hoisted(() => vi.fn<typeof scalingDownload>());
+vi.mock("../../sim/scalingBridge", async (original) => ({
+  ...(await original<typeof import("../../sim/scalingBridge")>()),
+  scalingDownload: download,
+}));
+vi.mock("../../lib/lazyLoad", () => ({ loadFailed: vi.fn(), loadRecovered: vi.fn() }));
 
 // Watch together (shared Live P2) between two real live controllers, over an in-memory room channel, frame by
 // frame on fake timers: the follower lands on the host's state at every tick the host digested, live tweaks and
@@ -774,6 +783,63 @@ describe("Watch together: the host's ops through the controller", () => {
     framesUntil(host, [w], () => tickOf(host) >= 150);
     sameAfterPause(host, w);
     driver.dispose();
+  });
+});
+
+describe("Watch together: the host turned scaling on", () => {
+  afterEach(() => {
+    download.mockReset();
+    vi.mocked(loadFailed).mockClear();
+  });
+
+  it("a follower without the scaling policies holds still for them, Retry after a failure, then follows the same run", async () => {
+    const { room, host, w } = hostAndGuest();
+    const asked: { resolve(): void; reject(error: Error): void }[] = [];
+    let here = false;
+    download.mockImplementation((d) =>
+      here || !("scaled" in (d.nodes[0].props ?? {}))
+        ? undefined
+        : new Promise<void>((resolve, reject) => asked.push({ resolve, reject })),
+    );
+    const scaled = withNodeProps(diagram, diagram.nodes[0].id, { scaled: true });
+    room.doc = { ...scaled, nodes: scaled.nodes.map((n, i) => (i === 1 ? { ...n, label: "Renamed" } : n)) };
+    // The host has them: its run restarts on the new diagram, and the follower hears of it at once.
+    expect(host.as("sync", () => host.updateDiagram(room.doc))).toBe("reloaded");
+    expect(asked).toHaveLength(1);
+    const held = tickOf(w.controller);
+    for (let i = 0; i < 60; i++) frame(host, [w]);
+    expect(asked).toHaveLength(1);
+    expect(w.follower.phase).toBe("joining");
+    expect(tickOf(w.controller)).toBe(held);
+    asked[0].reject(new Error("offline"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(loadFailed).toHaveBeenCalledTimes(1);
+    vi.mocked(loadFailed).mock.calls[0][0]();
+    expect(asked).toHaveLength(2);
+    here = true;
+    asked[1].resolve();
+    await Promise.resolve();
+    framesUntil(host, [w], () => w.follower.phase === "following" && tickOf(w.controller) > 100);
+    sameAfterPause(host, w);
+    expect(w.local).toBe(0);
+  });
+
+  it("a follower that leaves meanwhile takes nothing", async () => {
+    const { room, host, w } = hostAndGuest();
+    const asked: (() => void)[] = [];
+    download.mockImplementation(() => new Promise<void>((resolve) => asked.push(resolve)));
+    room.doc = { ...diagram, nodes: diagram.nodes.map((n, i) => (i === 1 ? { ...n, label: "Renamed" } : n)) };
+    host.as("sync", () => host.updateDiagram(room.doc));
+    expect(asked).toHaveLength(1);
+    const before = w.controller.currentDiagram;
+    w.follower.dispose();
+    download.mockReturnValue(undefined);
+    asked[0]();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(w.controller.currentDiagram).toBe(before);
+    expect(loadRecovered).toHaveBeenCalled();
   });
 });
 

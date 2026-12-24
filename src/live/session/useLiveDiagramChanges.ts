@@ -22,6 +22,7 @@ export function useLiveDiagramChanges({
   const following = useFollowing();
   const sync = useMemo(() => new LiveSync(controller, () => flash(t("liveSession.restarted"))), [controller, flash]);
   useEffect(() => sync.setFollowing(following), [sync, following]);
+  useEffect(() => () => sync.dispose(), [sync]);
   useEffect(() => {
     if (!editor) return;
     const timer = window.setTimeout(() => sync.diagram(getDiagram), 200);

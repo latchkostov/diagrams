@@ -14,7 +14,8 @@ import type {
   MonitorRule,
 } from "../model/autoscaling";
 import { replicaRange } from "../model/resourceRuntime";
-import { evaluateHpa, metricValue, metricWindow, type Fleet, type ScalingDecision } from "./autoscaling";
+import { metricValue, metricWindow, type Fleet, type ScalingDecision } from "./autoscaling";
+import { evaluateHpa } from "./hpa";
 import { evaluateKeda, resetKeda, type BrokerMetric, type KedaLike, type ScalerTrigger } from "./keda";
 
 // A3 cloud adapters (docs/SIMULATION.md § A3). Each is a thin policy over the shared fleet lifecycle, metric windows

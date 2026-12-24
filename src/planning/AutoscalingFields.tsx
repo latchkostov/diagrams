@@ -10,6 +10,7 @@ import type { DiagramFile } from "../model/types";
 import { profileOf } from "../stencils/profiles";
 import { baseStencilId } from "../stencils/vendorParents";
 import { checkAutoscaling } from "../model/autoscalingSchema";
+import { scalingDownload } from "../sim/scalingBridge";
 import { useState, useMemo, useRef, type ReactNode } from "react";
 import { NumberField } from "./NumberField";
 import { Segmented } from "../canvas/inspector/fields";
@@ -135,6 +136,8 @@ export function AutoscalingFields({
         }
       }
       set(candidate, key);
+      // Scaling turned on: its runs need the policies next.
+      scalingDownload({ nodes: [{ props: next }] })?.catch(() => {});
       setCommitError(null);
       return true;
     } catch {

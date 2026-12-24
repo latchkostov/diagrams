@@ -3,8 +3,10 @@ import type { LiveController, ReplayStart } from "../../live/controller";
 import { REPLAYED, type LiveOp, type LogEntry } from "../../live/controlLog";
 import { createFollowClock, TICK_MS, type SimClock } from "../../live/simClock";
 import type { TimedReplayControl } from "../../sim/replayControls";
+import { scalingDownload } from "../../sim/scalingBridge";
 import type { LiveInputs } from "../../live/capacityModel";
 import type { WatchedSession } from "../../live/watchBridge";
+import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
 import { snapshotDigest } from "../../sim/digest";
 import { ENGINE_VERSION } from "../../sim/version";
 
@@ -1166,9 +1168,28 @@ export class LiveFollower {
       this.afterHold = () => this.rebuild(restoring);
       return;
     }
-    if (!restoring && ++this.rebuilds > MAX_RESYNCS) return this.fail();
     const c = this.c;
     const s = run.start;
+    const policies = scalingDownload(
+      withBaseline(this.watched.getDiagram(), s.props),
+      s.simulation ? [s.simulation] : [],
+    );
+    if (policies) {
+      // The host turned scaling on: hold still, as when joining, until its policies are here (or Retry gets them).
+      this.publish({ phase: "joining" });
+      const again = () => this.rebuild(restoring);
+      let waiting = true;
+      this.cancelCatchUp = () => {
+        waiting = false;
+        loadRecovered(again);
+      };
+      policies.then(
+        () => waiting && again(),
+        () => waiting && loadFailed(again),
+      );
+      return;
+    }
+    if (!restoring && ++this.rebuilds > MAX_RESYNCS) return this.fail();
     try {
       c.as("remote", () => {
         // The room's diagram, with its node props as they were when the run started: the log's edits follow.

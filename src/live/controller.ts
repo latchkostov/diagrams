@@ -41,6 +41,7 @@ import {
   type VerificationOrigin,
 } from "../sim/replayControls";
 import { createSimulationRun } from "../sim/simulation";
+import { scalingDownload } from "../sim/scalingBridge";
 import type {
   EngineOptions,
   InjectOptions,
@@ -1181,6 +1182,12 @@ export class LiveController {
         this.publish();
         return "rejected";
       }
+    }
+    // Chosen before the scaling policies it turns on are here: LiveSync, which got it first, says when that failed.
+    const policies = sim && scalingDownload(this.#diagram, [sim]);
+    if (policies) {
+      void policies.catch(() => {});
+      return "rejected";
     }
     this.#cancelReplay();
     this.#base = sim;

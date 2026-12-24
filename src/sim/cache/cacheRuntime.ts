@@ -1,3 +1,6 @@
+// Whatever plays runs outside Live (the workers, headless runs) installs both through this module. In Live a diagram
+// with caches gets them in the same round trip, as two files.
+import "../scalingRuntime";
 import { checkCache, CACHE_LIMITS, type CacheTable } from "../../model/caching";
 import { compileMatch, drawStream, streamSeed } from "../routeMatching";
 import { firstCacheRule } from "./selectRule";

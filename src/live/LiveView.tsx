@@ -169,11 +169,17 @@ export function LiveView(props: LiveViewProps) {
 
   // The session's code: as soon as live view is asked for, else once the canvas is idle, so the toggle (or L)
   // starts it at once.
+  const { editor, diagram } = props;
   useEffect(() => {
     if (!enabled) return;
-    if (!live) return whenIdle(LiveSession.preload);
+    if (!live)
+      return whenIdle(() => {
+        LiveSession.preload();
+        // And what this diagram's runs also wait for, so opening Live never does.
+        void import("./LiveSession").then((m) => m.preloadRuns(editor?.getDiagram() ?? diagram)).catch(() => {});
+      });
     LiveSession.preload();
-  }, [enabled, live]);
+  }, [enabled, live, editor, diagram]);
 
   // "Show capacity" on the canvas right-click lives under Show ▸ (builtinActions), with Grid and Minimap.
   const overlayOn = useCapacityOverlay();

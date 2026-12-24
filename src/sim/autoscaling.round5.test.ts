@@ -10,6 +10,7 @@ import { countingReads } from "../test/complexity";
 import { createEngine } from "./engine";
 import { analyzeCapacity } from "./capacity";
 import * as fleets from "./autoscaling";
+import { evaluateHpa } from "./hpa";
 import * as sampled from "./sampledResources";
 import { assertResourceInvariants, type ResourceState } from "./resourceInvariants";
 import { realFrame } from "./units";
@@ -148,14 +149,14 @@ it("HPA proposals consume policy history only after successful reconciliation", 
     c = hpaLesson().controller,
     r = resourceLesson();
   f.samples = [{ at: 15_000, cpu: 15_000, occupancy: 1, ready: 1 }];
-  const first = fleets.evaluateHpa(f, c, r, 15_000);
+  const first = evaluateHpa(f, c, r, 15_000);
   expect(first.desired).toBe(5);
-  expect(fleets.evaluateHpa(f, c, r, 15_000)).toEqual(first);
+  expect(evaluateHpa(f, c, r, 15_000)).toEqual(first);
   expect(f.changes).toEqual([]);
   fleets.reconcileFleet(f, first.desired, r, 15_000, 42, "worker");
   fleets.commitScalingChange(f, 1, 15_000);
   expect(f.changes).toEqual([{ at: 15_000, delta: 4 }]);
-  expect(fleets.evaluateHpa(f, c, r, 15_000).desired).toBe(5);
+  expect(evaluateHpa(f, c, r, 15_000).desired).toBe(5);
 });
 
 it("lowering concurrency preserves running work under invariant verification and gates new admission", () => {

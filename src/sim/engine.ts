@@ -15,7 +15,7 @@ import { validateAllocationActions } from "./allocation";
 import { t } from "../i18n/core";
 import { createFleet, configureConcurrency, fleetReadout, resourceReadout } from "./autoscaling";
 import { controllerSyncMs, replicaRange } from "../model/resourceRuntime";
-import { shiftCloud } from "./cloudScalers";
+import { requireScalingRuntime } from "./scalingBridge";
 import type { DiagramFile } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import { messageColor } from "./colors";
@@ -580,7 +580,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           f.keda.createdAt += duration;
           if (f.keda.lastActive !== undefined) f.keda.lastActive += duration;
         }
-        shiftCloud(f, duration);
+        if (f.cloud) requireScalingRuntime().shiftCloud(f, duration);
         scheduleController(node);
       }
       f.paused = status === "paused";

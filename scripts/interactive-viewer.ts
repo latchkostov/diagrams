@@ -571,6 +571,20 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     path: "/src/canvas/chrome/PrivateBadge.tsx",
     stub: () => "export const PrivateBadge = () => null;",
   },
+  // A file has nothing to download: the scaling policies are in it from the start (they install themselves, below).
+  {
+    name: "the scaling policies' download",
+    path: "/src/sim/scalingBridge.ts",
+    stub: (root) =>
+      [
+        `import ${JSON.stringify(normalizePath(resolve(root, "src/sim/scalingRuntime.ts")))};`,
+        // A var, with functions around it: the policies import this module back, and may install before it runs.
+        "var installed;",
+        "export function installScalingRuntime(runtime) { installed = runtime; }",
+        "export function requireScalingRuntime() { return installed; }",
+        "export const scalingDownload = () => undefined;",
+      ].join("\n"),
+  },
   {
     name: "the Checks panel store",
     path: "/src/canvas/checks/checksPanel.ts",

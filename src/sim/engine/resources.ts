@@ -4,14 +4,14 @@ import {
   advanceFleet,
   chargeCpu,
   integrateResources,
-  evaluateHpa,
   commitScalingChange,
   type Fleet,
 } from "../autoscaling";
 import { controllerSyncMs, replicaRange } from "../../model/resourceRuntime";
 import type { ExecutableController } from "../../model/autoscaling";
-import { evaluateCloud, onDemand, resetCloud, type CloudReads } from "../cloudScalers";
-import { evaluateKeda, resetKeda, type BrokerMetric, type ScalerTrigger } from "../keda";
+import type { CloudReads } from "../cloudScalers";
+import type { BrokerMetric, ScalerTrigger } from "../keda";
+import { requireScalingRuntime } from "../scalingBridge";
 import { canDrainSampled, retainSampledDrains, releaseSampledDrains } from "../sampledResources";
 import {
   cancelCpu,
@@ -71,8 +71,7 @@ export function createResources(
 
   /** KEDA and Container Apps own a poll clock; every controller owns its next evaluation. */
   function resetController(node: Node, f: Fleet, c: ExecutableController | undefined): void {
-    if (c?.kind === "keda") resetKeda(f, c, time());
-    else if (c && c.kind !== "hpa") resetCloud(f, c, time(), node.id, cloudReads(node));
+    if (c) requireScalingRuntime().reset(f, c, time(), node.id, cloudReads(node));
   }
 
   function scheduleController(node: Node): void {
@@ -361,26 +360,22 @@ export function createResources(
       const reads = cloud ? cloudReads(node) : undefined;
       const requested =
         cloud && !f.override && node.status === "up"
-          ? onDemand(f, cloud, time(), reads!, capacityMultiplier(), node.props.concurrency)
+          ? requireScalingRuntime().onDemand(f, cloud, time(), reads!, capacityMultiplier(), node.props.concurrency)
           : undefined;
       if (a?.mode === "on" && !f.override && (time() >= due || requested) && node.status === "up") {
         const decision =
           requested ??
-          (a.controller.kind === "keda"
-            ? evaluateKeda(f, a.controller, r, time(), readBrokerMetric, capacityMultiplier(), scale())
-            : a.controller.kind === "hpa"
-              ? evaluateHpa(f, a.controller, r, time(), capacityMultiplier(), scale())
-              : evaluateCloud(
-                  f,
-                  a.controller,
-                  r,
-                  time(),
-                  reads!,
-                  node.id,
-                  capacityMultiplier(),
-                  scale(),
-                  node.props.concurrency,
-                ));
+          requireScalingRuntime().evaluate(
+            f,
+            a.controller,
+            r,
+            time(),
+            reads ?? cloudReads(node),
+            node.id,
+            capacityMultiplier(),
+            scale(),
+            node.props.concurrency,
+          );
         if (decision) {
           const previous = f.desired;
           if (!reconcileResources(node, decision.desired)) {
