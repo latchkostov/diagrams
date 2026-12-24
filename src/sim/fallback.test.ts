@@ -36,7 +36,7 @@ const read = (e: SimEngine) => realSnapshot(e.snapshot());
 const call = (e: SimEngine, id = "call") => read(e).edges[id].calls!;
 const props = (d: DiagramFile, id: string) => d.nodes.find((n) => n.id === id)!.props as NodeSimProps;
 const callerOf = (d: DiagramFile, id: string) =>
-  (d.edges.find((e) => e.id === id)!.props as EdgeSimProps & { caller: Caller }).caller;
+  (d.edges.find((e) => e.id === id)!.props as unknown as EdgeSimProps & { caller: Caller }).caller;
 
 it("accepts an empty fallback, a time and an explicit off, and refuses anything else", () => {
   for (const fallback of [{}, { latencyMs: 0 }, { latencyMs: 50 }, null])

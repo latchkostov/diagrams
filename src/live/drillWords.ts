@@ -38,12 +38,15 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
     recovery:
       window.endMs === undefined
         ? t("fault.reportNotRestored")
-        : window.recoveredMs === null
-          ? t("fault.reportStillLosing")
-          : window.recoveredMs === undefined
-            ? undefined
-            : window.recoveredMs < 50
-              ? t("fault.reportRecoveredAtRestore")
-              : t("fault.reportRecovered", { seconds: seconds(window.recoveredMs) }),
+        : // Nothing was lost, so nothing stopped being lost.
+          !Math.round(window.lost)
+          ? undefined
+          : window.recoveredMs === null
+            ? t("fault.reportStillLosing")
+            : window.recoveredMs === undefined
+              ? undefined
+              : window.recoveredMs < 50
+                ? t("fault.reportRecoveredAtRestore")
+                : t("fault.reportRecovered", { seconds: seconds(window.recoveredMs) }),
   };
 }

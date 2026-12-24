@@ -28,7 +28,10 @@ describe("DrillReport", () => {
     expect(outage.recovery).toBe("Losses stopped 1.5 s after the restore");
     expect(slow.lost).toBe("No messages lost");
     expect(slow.callers).toBe("No callers hit");
-    expect(slow.recovery).toBe("Losses stopped at the restore");
+    // Nothing was lost, so there is no moment when losses stopped.
+    expect(slow.recovery).toBeUndefined();
+    const some = plain(drillWindowWords({ ...drillReportWindows[1], lost: 3 }, diagram));
+    expect(some.recovery).toBe("Losses stopped at the restore");
     expect(held.title).toMatch(/never restored$/);
     expect(held.recovery).toBe("Not restored before the run ended");
     expect(spike.recovery).toBe("Still losing messages when the run ended");

@@ -215,7 +215,7 @@ describe("agentReport, batch 3", () => {
 describe("agentReport's drills", () => {
   const report = (d: DiagramFile) => {
     const evidence = collectEvidence(d, { drills: true });
-    const { result, planned } = withEvidence(runChecks(d), evidence);
+    const { result, planned } = withEvidence(runChecks(d), evidence, d.checks);
     const text = JSON.stringify(agentReport(result, "all", { evidence, planned }));
     expect(text.length).toBeLessThanOrEqual(OUTPUT_BUDGET);
     return JSON.parse(text) as ReturnType<typeof agentReport>;
