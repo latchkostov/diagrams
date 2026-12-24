@@ -11,9 +11,10 @@ a ConfigMap. The app refuses them and offers "Remove from route table". Two thin
   but only a connection from nowhere appeared. Now nothing is added until you repair the table, and then the
   source comes with its name and its connection.
 
-If the same thing has changed in the meantime, for example you chose another stencil for that card or deleted it, the
-button changes nothing and says "The diagram has changed since, so that edit wasn't made. Try it again."
+If the same thing has changed in the meantime, for example you renamed a card that the button would delete, the button
+changes nothing and says "The diagram has changed since, so that edit wasn't made. Try it again." It never deletes a
+card or connection that is new or changed since then.
 
 The message now tells you everything the button would change. It names the saved simulations whose route tables would
-change too, and says when a table's Default would become Reject 404. If the button would by then change more than the
-message said, it asks you again first.
+change too, and says when a table's Default would become Reject 404. If one of those tables has changed by the
+time you click, it asks you again first.

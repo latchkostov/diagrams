@@ -95,7 +95,8 @@ export interface EditorApi {
   undoTarget(): string | undefined;
   /**
    * Runs several edits that are one command (a card, its name and its connection). If the document refuses the
-   * first and the person accepts the repair it offers, all of them run again.
+   * first and the person accepts the repair it offers, all of them run again. So stop when an edit returns nothing:
+   * once a later one went through, only the refused edit runs again.
    */
   asOne<T>(run: () => T): T;
   /** Adds a node centred on `at` (flow coords; default = view centre). Returns its id; null when it was refused. */

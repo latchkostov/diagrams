@@ -80,15 +80,18 @@ as commands use it, and `src/editor/routingRepair.test.ts` the repair.
   anything from the document before it commits is wrapped in `command` (`transactions.ts`), and `commitNodes` runs
   the outermost command again. A bare `commitNodes(update, ...)` with functional updates needs no wrapper.
 - Refused again at the click, it is still the whole command that the next offer runs.
-- What a command has written is never written again. Once it has changed the document, a refusal later in it (in
-  `asOne`) is about that one edit only, and accepting the repair runs only that edit.
+- What a command has written is never written again, which is decided at the click. Once anything in it changed the
+  document, before or after the refusal, only the refused edit runs. When the first edit of a rerun is overtaken, the
+  commits after it aren't made either.
 - An accepted repair is an Undo step of its own, or the new card's step.
-- It makes no change, and says so, when it would overwrite something changed since the refusal, or when nothing is left
-  to do. A deleted card may have been renamed or moved since. It counts as another card when its stencil changed or
-  none of the lines it had is left, because a new card can get a deleted one's id.
-- The offer covers exactly what its message was made from: these targets of these rules, in these tables and saved
-  simulations. Less is fine. Anything more is refused again, with a new offer. The message names a saved simulation
-  after its router, and says when a Default would become Reject 404.
+- **A repair never undoes what was done since the refusal.** It deletes a card, a line or a boundary only if every
+  field is exactly as it was then, so a card that was only renamed or moved isn't deleted either. It changes a field
+  only if nobody else did. It neither deletes something new nor takes it out of its boundary. Otherwise it makes no
+  change and says so, as it does when nothing is left to do: trying again costs a keypress, a deleted card costs work.
+  A new card equal to the deleted one in every field, with the same lines, can't be told apart.
+- It takes targets only out of the very tables the offer was made from: in the same place, with the same content, and
+  with the same result. Any other table that would lose something is refused again, with a new offer. The message names
+  a saved simulation after its router, and says when a Default would become Reject 404.
 - An offer is good for one click. Once the canvas is gone for another diagram, it does nothing. It isn't shown at all
   if the canvas went, or another edit was refused, before its code had loaded.
 - Metadata that is refused has no such offer.
@@ -179,4 +182,4 @@ the inlined `repaired` won part of it back. The viewer bundle and skill ZIP are 
   stencil dropped on a card or a line that is refused is no longer added loose instead.
 - **What it loads.** The offer and the repair are in `src/editor/routingRepair.ts`, which loads with the first such
   refusal, as the toasts themselves do. If it can't be loaded, the refusal still says what is wrong, without the offer.
-  The canvas closure is 370,140 B.
+  The canvas closure is 370,173 B.

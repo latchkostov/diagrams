@@ -36,7 +36,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
   let latest = initialDeps;
   let version = { identity: {}, revision: 0 };
   const documentEdited = () => {
-    running = undefined;
+    for (const command of running) command.edited = true;
     version = { ...version, revision: version.revision + 1 };
   };
   // Document scheduling belongs to the editor. A waiting layout has not edited history yet:
@@ -118,21 +118,21 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
       },
     });
   /**
-   * A command runs whole again when a refusal's repair is accepted: `again` if running it twice isn't the same. Once
-   * it has changed the document that would make the change twice, so from then on each command in it is on its own.
+   * The commands running now, each inside the one before. When a refusal's repair is accepted, the outermost one runs
+   * again (`again`, if running it twice isn't the same), unless it had changed the document: that would do it twice.
    */
-  let running: (() => unknown) | undefined;
+  let running: { again: () => unknown; edited?: boolean }[] = [];
   const command = <T>(run: () => T, again: () => unknown = run): T => {
     const outer = running;
-    running ??= again;
+    running = [...outer, { again }];
     try {
       return run();
     } finally {
-      running = outer && running;
+      running = outer;
     }
   };
-  /** The repair the person accepted, for the first commit of the command that runs again. */
-  let accepted: Repair | undefined;
+  /** The repair the person accepted, for the first commit of the command that runs again; false: overtaken, no more. */
+  let accepted: Repair | false | undefined;
   /**
    * The canvas is gone: another diagram is open, which a refused edit was never about. The version's identity can't
    * say so, since the first edit of an example makes it a copy, with the same canvas and history.
@@ -153,10 +153,9 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
       // another edit refused, which is what a message should be about.
       const late = () => closed || lastRefused !== candidate;
       if (refused)
-        import("./routingRepair").then(
-          (m) => late() || m.offerRepair(candidate, refused) || refuse(),
-          () => late() || refuse(),
-        );
+        import("./routingRepair")
+          .then((m) => late() || m.offerRepair(candidate, refused) || refuse())
+          .catch(() => late() || refuse());
       else refuse();
       return false;
     }
@@ -176,6 +175,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     meta?: DiagramMeta,
   ): boolean => {
     const agreed = accepted;
+    if (agreed === false) return false;
     accepted = undefined;
     const nodes = currentNodes();
     const lines = currentEdges();
@@ -183,20 +183,18 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     const edges = updateEdges(lines);
     if (agreed) {
       const repaired = agreed(nodes, lines, candidate, edges, meta ?? latest.meta);
-      if (!repaired) return false;
+      if (!repaired) return (accepted = false);
       [candidate, meta] = repaired;
     }
-    const again = running ?? (() => commitNodes(update, updateEdges, step));
+    const commands = [...running, { again: () => commitNodes(update, updateEdges, step), edited: false }];
     const rerun = (repair: Repair) => {
       if (closed) return false;
       accepted = repair;
-      // Refused once more, it is still the whole command that runs again.
-      running = again;
       try {
-        again();
+        command(commands.find((c) => !c.edited)!.again);
         return true;
       } finally {
-        accepted = running = undefined;
+        accepted = undefined;
       }
     };
     if (!acceptNodes(candidate, edges, meta, { nodes, edges: lines, rerun })) return false;

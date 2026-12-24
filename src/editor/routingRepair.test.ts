@@ -28,7 +28,7 @@ function open(d: DiagramFile) {
   const steps: string[] = [];
   const step = (name: string) => (tag?: string) => void steps.push(`${name} ${tag}`);
   Object.assign(h.deps.history, { hint: step("hint"), begin: step("begin"), end: step("end") });
-  Object.assign(h.deps, { setEditing: () => {}, setMeta: (update: unknown) => meta(update) });
+  Object.assign(h.deps, { setEditing: () => {}, rename: () => {}, setMeta: (update: unknown) => meta(update) });
   const meta = (update: unknown) =>
     void (h.deps.meta = typeof update === "function" ? update(h.deps.meta) : (update as EditorDeps["meta"]));
   h.commit();
@@ -349,48 +349,94 @@ describe("an accepted repair", () => {
     expect(h.card("orders")!.position.x).toBe(900);
   });
 
-  it("deletes a card renamed since, but not a line that joins something else by now", async () => {
-    const h = await refuse(file(), (api) => api.deleteElements({ nodeIds: ["orders"] }));
-    h.change("orders", (n) => ({ ...n, data: { ...n.data, label: "Orders 2" } }) as FlowNode);
-    click();
-    expect(h.card("orders")).toBeUndefined();
-    toast.mockClear();
-    const g = await refuse(file(), (api) => api.deleteElements({ edgeIds: ["kong-orders"] }));
-    g.setEdges((es) => es.map((e) => (e.id === "kong-orders" ? { ...e, target: "spare" } : e)));
-    g.commit();
-    overtaken(g);
-    toast.mockClear();
-    const f = await refuse(file(), (api) => api.deleteElements({ edgeIds: ["kong-orders"] }));
-    f.setEdges((es) => es.map((e) => (e.id === "kong-orders" ? { ...e, source: "spare" } : e)));
-    f.commit();
-    overtaken(f);
+  it.each<[string, (n: FlowNode) => object]>([
+    ["renamed", (n) => ({ data: { ...n.data, label: "Orders 2" } })],
+    ["moved", () => ({ position: { x: 0, y: 0 } })],
+    ["given another stencil", (n) => ({ data: { ...n.data, stencil: "generic.worker" } })],
+    ["given a setting", (n) => ({ data: { ...n.data, props: { note: 1 } } })],
+    ["turned from a note into a shape", (n) => ({ type: "annotation", data: { ...n.data, kind: "shape" } })],
+  ])("doesn't delete a card %s since", async (_, to) => {
+    const h = open(file());
+    if (_.includes("note")) h.change("orders", (n) => ({ ...n, data: { ...n.data, kind: "note" } }) as FlowNode);
+    h.api.deleteElements({ nodeIds: ["orders"] });
+    await settled();
+    h.change("orders", (n) => ({ ...n, ...to(n) }) as FlowNode);
+    overtaken(h);
   });
 
-  it("doesn't delete another card that has the deleted one's id by now", async () => {
-    const act = (api: EditorApi) => api.deleteElements({ nodeIds: ["orders"] });
-    const h = await refuse(file(), act);
-    h.change("orders", (n) => ({ ...n, data: { ...n.data, stencil: "generic.worker" } }) as FlowNode);
+  it.each(["source", "target"])("doesn't delete a line whose %s is another card by now", async (end) => {
+    const h = await refuse(file(), (api) => api.deleteElements({ edgeIds: ["kong-orders"] }));
+    h.setEdges((es) => es.map((e) => (e.id === "kong-orders" ? { ...e, [end]: "spare" } : e)));
+    h.commit();
+    overtaken(h);
+  });
+
+  it("doesn't delete a new card that got the deleted one's id", async () => {
+    const id = open(file()).api.addNode("generic.service")!;
+    const d = file();
+    d.nodes.push({ id, stencil: "generic.service", label: "Old", x: 900, y: 900 });
+    d.edges.push({ id: "kong-old", from: "kong", to: id, kind: "sync" });
+    (d.nodes.find((n) => n.id === "kong")!.props!.routeTable as RouteTable).rules[0].targets[0].edgeId = "kong-old";
+    const h = await refuse(d, (api) => api.deleteElements({ nodeIds: [id] }));
+    h.api.reconnectEdge("kong-old", "target", "spare");
+    h.commit();
+    h.api.deleteElements({ nodeIds: [id] });
+    h.commit();
+    expect(h.api.addNode("generic.service")).toBe(id);
+    h.commit();
+    h.steps.length = 0;
+    overtaken(h);
+  });
+
+  it("doesn't delete a line made since, on a card that is as it was", async () => {
+    // It was deleted and added again: a copy of it, with a line of its own.
+    const h = await refuse(file(), (api) => api.deleteElements({ nodeIds: ["spare"], edgeIds: ["kong-orders"] }));
+    h.change("spare", (n) => ({ ...n }));
+    h.api.connect("spare", "search");
+    h.commit();
+    h.steps.length = 0;
+    overtaken(h);
+  });
+
+  it("doesn't delete a boundary made again since, nor take a new card out of one", async () => {
+    const act = (api: EditorApi) => api.deleteElements({ groupIds: ["boundary-1"], edgeIds: ["kong-orders"] });
+    const d = file();
+    d.groups![0].id = open(file()).api.groupNodes(["spare"])!;
+    const h = await refuse(d, act);
+    h.api.ungroup("boundary-1");
+    h.commit();
+    expect(h.api.groupNodes(["spare"])).toBe("boundary-1");
+    h.commit();
     overtaken(h);
     toast.mockClear();
-    // The same stencil and name, but none of its lines.
-    const g = await refuse(file(), act);
-    g.setEdges((es) => es.filter((e) => e.target !== "orders"));
-    g.change("orders", (n) => ({ ...n, position: { x: 0, y: 0 } }));
+    const g = await refuse(d, act);
+    g.setNodes((ns) => [
+      ...ns,
+      { ...g.card("spare")!, id: "late", data: { ...g.card("spare")!.data, group: "boundary-1" } } as FlowNode,
+    ]);
+    g.commit();
     overtaken(g);
-    toast.mockClear();
-    const f = await refuse(file(), act);
-    f.change("orders", (n) => ({ ...n, type: "annotation", data: { kind: "note", text: "" } }) as FlowNode);
-    overtaken(f);
   });
 
-  it("deletes a card that lost one of its lines since, or never had one", async () => {
+  it.each<[string, (api: EditorApi) => void]>([
+    ["deleteGroupWithContents", (api) => api.deleteGroupWithContents("g")],
+    ["cut", (api) => api.cut({ nodeIds: [], groupIds: ["g"], edgeIds: [] })],
+  ])("doesn't delete a card taken out of its boundary after a refused %s", async (_, act) => {
     const d = file();
-    d.edges.push({ id: "canary-orders", from: "canary", to: "orders", kind: "sync" });
-    const h = await refuse(d, (api) => api.deleteElements({ nodeIds: ["orders", "spare"] }));
-    h.setEdges((es) => es.filter((e) => e.id !== "canary-orders"));
+    for (const n of d.nodes) if (["orders", "spare"].includes(n.id)) n.group = "g";
+    const h = await refuse(d, act);
+    h.change("spare", (n) => ({ ...n, data: { ...n.data, group: undefined } }) as FlowNode);
+    overtaken(h);
+  });
+
+  it("still deletes when nothing it deletes has changed, or some of it is gone", async () => {
+    const h = await refuse(file(), (api) => api.deleteElements({ nodeIds: ["orders", "spare"] }));
+    h.later();
+    h.setNodes((ns) => ns.filter((n) => n.id !== "spare"));
     h.commit();
     click();
-    expect([h.card("orders"), h.card("spare")]).toEqual([undefined, undefined]);
+    expect(h.card("orders")).toBeUndefined();
+    expect(h.card("late")).toBeDefined();
   });
 
   it("doesn't change the size of a boundary resized since", async () => {
@@ -541,15 +587,34 @@ describe("an accepted repair", () => {
     expect((g.data("kong").props!.routeTable as RouteTable).default!.targets).toEqual([both[1]]);
   });
 
-  it("goes through when less would go than it offered", async () => {
+  it("asks again when the table it was made from was changed in any way", async () => {
+    const act = (api: EditorApi) => api.deleteElements({ edgeIds: ["kong-search"] });
+    // The same rule and target, now for other requests; and one rule less.
+    for (const to of [
+      (table: RouteTable) => (table.rules[1].match = { path: { kind: "exact", value: "/other" } }),
+      (table: RouteTable) => table.rules.shift(),
+    ]) {
+      toast.mockClear();
+      const h = await refuse(file(), act);
+      withTable(h, to);
+      await refusedAgain(h);
+      click();
+      expect(h.line("kong-search")).toBeUndefined();
+    }
+  });
+
+  it("leaves a rule alone that lost no target, even when none of its targets gets requests", async () => {
     const h = open(file());
-    withTable(h, (table) => (table.default = { targets: [{ edgeId: "kong-orders", weight: 1 }] }));
-    h.api.deleteElements({ edgeIds: ["kong-orders"] });
+    withTable(h, (table) => (table.rules[0].targets = [{ edgeId: "kong-canary", weight: 0 }]));
+    h.api.deleteElements({ edgeIds: ["kong-search"] });
     await settled();
-    withTable(h, () => {});
+    expect(said()).toEqual([asks("Gateway", 1)]);
     click();
-    expect(h.line("kong-orders")).toBeUndefined();
+    await settled();
+    // The rules refuse such a rule by themselves, and that is what is said now.
+    expect(said()).toHaveLength(2);
     expect(offers()).toHaveLength(1);
+    expect(h.targets()).toEqual(["kong-canary", "kong-search"]);
   });
 
   const simulation = (id: string, more: Partial<NonNullable<DiagramFile["simulations"]>[number]> = {}) => ({
@@ -572,6 +637,16 @@ describe("an accepted repair", () => {
     expect(h.targets()).toEqual(["kong-canary", "kong-search"]);
   });
 
+  it("writes no metadata when no saved simulation loses anything", async () => {
+    const d = file();
+    d.simulations = [simulation("s", { setup: { props: { app: { latencyMs: 9 } } } })];
+    const h = await refuse(d);
+    const { meta } = h.deps;
+    click();
+    expect(h.data("orders").stencil).toBe("k8s.configmap");
+    expect(h.deps.meta).toBe(meta);
+  });
+
   it("names the router and the simulation when only saved simulations have the table", async () => {
     const d = file();
     delete d.nodes.find((n) => n.id === "kong")!.props!.routeTable;
@@ -588,6 +663,48 @@ describe("an accepted repair", () => {
     await refusedAgain(h);
     click();
     expect(JSON.stringify(h.deps.meta.simulations)).not.toContain("kong-search");
+  });
+
+  /** Refused when the first of these simulations was saved, and clicked when they are `then`. */
+  const resaved = async (first: ReturnType<typeof simulation>[], then: ReturnType<typeof simulation>[]) => {
+    const d = file();
+    delete d.nodes.find((n) => n.id === "kong")!.props!.routeTable;
+    d.simulations = first;
+    const h = await refuse(d);
+    h.deps.meta = { ...h.deps.meta, simulations: then };
+    h.commit();
+    return h;
+  };
+
+  it("asks again before it changes a second simulation with the same id", async () => {
+    const h = await resaved([simulation("s")], [simulation("s"), simulation("s")]);
+    await refusedAgain(h);
+    // Both have the same title: it is said once.
+    expect(said().at(-1)).toBe(asks("Gateway (Black Friday)", 0));
+  });
+
+  it("asks again when another step of the timeline has the table by now", async () => {
+    const step = (atMs: number) => ({
+      atMs,
+      action: {
+        do: "props" as const,
+        node: "kong",
+        props: { latencyMs: 9, routeTable: structuredClone(ROUTING_TABLE) },
+      },
+    });
+    const timed = (...at: number[]) => [simulation("s", { setup: undefined, timeline: at.map(step) })];
+    await refusedAgain(await resaved(timed(0, 5), timed(5)));
+    toast.mockClear();
+    await refusedAgain(await resaved(timed(0), timed(0, 0)));
+    toast.mockClear();
+    const h = await resaved(timed(0, 5), timed(0, 5));
+    click();
+    expect(h.data("orders").stencil).toBe("k8s.configmap");
+    // A setting next to the table stays, and the card gets no table.
+    const { timeline } = h.deps.meta.simulations![0];
+    expect(timeline).toMatchObject([0, 5].map((atMs) => ({ atMs, action: { props: { latencyMs: 9 } } })));
+    expect(h.data("kong").props).not.toHaveProperty("routeTable");
+    expect(JSON.stringify(h.deps.meta.simulations)).not.toContain("kong-orders");
   });
 
   it("is about the last of the edits refused before it loaded", async () => {
@@ -696,8 +813,6 @@ describe("an accepted repair", () => {
     ["other change", (api) => api.groupNodes(["spare"])],
   ])("doesn't repeat a %s that went through before the refused edit of the same command", async (_, first) => {
     const h = open(file());
-    h.deps.rename = () => {};
-    h.commit();
     h.api.asOne(() => {
       first(h.api);
       h.api.updateNode("orders", { stencil: "k8s.configmap" });
@@ -717,6 +832,43 @@ describe("an accepted repair", () => {
     expect(h.data("search").label).toBe("After");
     expect(h.line("late-line")).toBeDefined();
     expect(offers()).toHaveLength(1);
+  });
+
+  it("runs only the refused edit when a later one of the same command went through", async () => {
+    const h = open(file());
+    h.api.asOne(() => {
+      h.api.updateNode("orders", { stencil: "k8s.configmap" });
+      h.api.addNode("generic.service");
+      h.api.updateNode("search", { label: "Theirs" });
+    });
+    await settled();
+    h.change("search", (n) => ({ ...n, data: { ...n.data, label: "Mine" } }) as FlowNode);
+    const made = others(h);
+    expect(made).toHaveLength(1);
+    click();
+    expect(others(h)).toEqual(made);
+    expect(h.data("search").label).toBe("Mine");
+    expect(h.data("orders").stencil).toBe("k8s.configmap");
+    expect(said()).not.toContain(OVERTAKEN);
+  });
+
+  it("makes none of a command's edits when its first one is overtaken", async () => {
+    const h = open(file(true));
+    h.api.asOne(() => {
+      h.api.updateNode("orders", { stencil: "k8s.configmap" });
+      h.api.addNode("generic.service");
+      h.api.updateNode("search", { label: "Named" });
+    });
+    await settled();
+    // With the table repaired by hand, all three would go through.
+    withTable(h, (table) => table.rules[0].targets.shift());
+    h.change("orders", (n) => ({ ...n, data: { ...n.data, stencil: "generic.worker" } }) as FlowNode);
+    overtaken(h);
+    // The next edit is itself again.
+    h.api.addNode("generic.service");
+    await settled();
+    click();
+    expect(others(h)).toHaveLength(1);
   });
 
   it("is over once it was refused again: the next edit refused is offered on its own", async () => {
@@ -817,4 +969,12 @@ it("still says why when there is no offer to make", async () => {
   expect(toast).toHaveBeenCalledOnce();
   expect(toast.mock.calls[0][1]).toEqual({ kind: "error" });
   expect(h.nodes().filter(isDiagramNode)).toHaveLength(6);
+});
+
+it("still says why when the table makes no sense at all", async () => {
+  const h = open(file());
+  h.api.setNodeProps("kong", { routeTable: { rules: [{}] } });
+  await settled();
+  expect(toast).toHaveBeenCalledOnce();
+  expect(toast.mock.calls[0][1]).toEqual({ kind: "error" });
 });
