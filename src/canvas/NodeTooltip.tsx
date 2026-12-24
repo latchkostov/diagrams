@@ -156,8 +156,12 @@ export function NodeTooltip({ tip, loading = false }: { tip: NodeTip; loading?: 
 
 const TranslatedNodeTooltip = lazyComponent(
   async () => {
-    const [descriptions] = await Promise.all([import("../i18n/stencilDescriptions"), surfaceCatalogs(["stencils"])]);
-    describe = descriptions.stencilDescription;
+    const [descriptions, education] = await Promise.all([
+      import("../i18n/stencilDescriptions"),
+      import("../stencils/education"),
+      surfaceCatalogs(["stencils"]),
+    ]);
+    describe = (stencil) => education.stencilEducationSummary(stencil, descriptions.stencilDescription);
     return NodeTooltip;
   },
   (props) => <NodeTooltip {...props} loading />,

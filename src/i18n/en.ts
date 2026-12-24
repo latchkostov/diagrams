@@ -6368,5 +6368,69 @@ const en = {
     "Choose a smaller file with at most 4,000 path and operation fields, including extensions.",
   "planning.openApiFull": "This table already has 256 rules.",
   "planning.openApiSuccess": "{count, plural, one {# route rule added} other {# route rules added}}",
+  "inspector.about": "About",
+  "stencil.education.doesHeading": "What it does",
+  "stencil.education.limitsHeading": "What limits it",
+  "stencil.education.fixHeading": "How to fix problems",
+  "stencil.education.genericService.does":
+    "Runs application code that handles incoming requests or messages and forwards results downstream.",
+  "stencil.education.genericService.limits":
+    "Throughput is bounded by replicas, concurrency per replica and latency (default: 1 replica × 4 slots / 250 ms = 16/s), plus any CPU/memory limits, queue cap and failure rate. Waiting on slow synchronous calls also holds caller slots.",
+  "stencil.education.genericService.fix":
+    "Add replicas, enable autoscaling, raise concurrency or reduce latency. If slow downstream calls hold slots, cache hot reads or add caller timeouts, queue caps or a circuit breaker.",
+  "stencil.education.awsApiGateway.does":
+    "Fronts HTTP and REST APIs, routing requests to backend services or functions by path and method.",
+  "stencil.education.awsApiGateway.limits":
+    "Bounded by its account rate quota (default preset: 10,000 req/s with 5,000 burst; excess requests are rejected), any per-endpoint quotas and transit latency (default 60 ms). Without quotas, concurrency is unlimited.",
+  "stencil.education.awsApiGateway.fix":
+    "Raise the configured quota or burst where your account allows, put a cache in front of hot GET routes or cut caller retries. Use route tables to split traffic across backends.",
+  "stencil.education.f5Bigip.does":
+    "Distributes incoming requests across backend services and skips down targets when health checks are enabled.",
+  "stencil.education.f5Bigip.limits":
+    "Bounded by its size preset throughput (Gbps and message size per active unit), HA mode (standalone, active-standby or active-active replicas), failover delay and transit latency. iRules and delayed probe detection are not simulated.",
+  "stencil.education.f5Bigip.fix":
+    "Pick a larger size preset or switch HA to active-active when the appliance saturates. If backend services are the bottleneck, scale those services instead.",
+  "stencil.education.awsSqs.does":
+    "Buffers work in a point-to-point queue so competing consumers each process one copy of a message.",
+  "stencil.education.awsSqs.limits":
+    "Drain rate is bounded by downstream consumer capacity. Failed deliveries wait for the redelivery delay (default 30 s) and retry indefinitely until a dead-letter route is connected (then 5 deliveries by default).",
+  "stencil.education.awsSqs.fix":
+    "Scale out consumers or reduce their latency to clear backlog. Connect a dead-letter queue so failing messages stop looping and are isolated for inspection.",
+  "stencil.education.kafkaTopic.does":
+    "Retains events in a partitioned log where every consumer group reads its own copy of each message.",
+  "stencil.education.kafkaTopic.limits":
+    "Bounded by partitions (default 3): at most one active replica per consumer group can read each partition, leaving extra replicas idle. On failure, consumers retry in place (default 10 deliveries), holding that partition before dead-lettering or skipping.",
+  "stencil.education.kafkaTopic.fix":
+    "Increase partitions when a consumer group has more replicas than partitions, speed up consumers to reduce lag and add a dead-letter route if poison messages must not be skipped.",
+  "stencil.education.postgres.does":
+    "Stores structured relational data and answers synchronous read and write queries from services.",
+  "stencil.education.postgres.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Server connection ceilings, query slots and lock contention are not enforced yet, though caller pools and timeouts still apply.",
+  "stencil.education.postgres.fix":
+    "Cache frequent reads in front of the database, set realistic query latency and configure caller timeouts, connection pools or circuit breakers so slow queries do not stall upstream threads.",
+  "stencil.education.redisCache.does":
+    "Keeps frequently read data in memory so applications can answer hot requests without hitting the database.",
+  "stencil.education.redisCache.limits":
+    "Adds configured latency (default 40 ms) with unlimited parallelism in this engine. With cache rules enabled, hit ratio depends on TTL, key count and popularity; a cold cache or simultaneous expiry sends miss bursts to the origin.",
+  "stencil.education.redisCache.fix":
+    "Extend TTL for stable data, enable one-fetch coalescing or serve-stale-while-refreshing to prevent stampedes and size the backing store to handle a cold-cache purge.",
+  "stencil.education.awsLambda.does":
+    "Runs serverless code per request or event without managing a fixed server fleet.",
+  "stencil.education.awsLambda.limits":
+    "Bounded by allocated concurrency (default account preset: 1,000 max in-flight, shared across functions in the same scope), latency (default 250 ms) and failure rate. Calls over the cap are rejected; cold starts are not simulated.",
+  "stencil.education.awsLambda.fix":
+    "Increase allocated concurrency, shorten execution latency or buffer bursty traffic behind a queue instead of invoking functions synchronously.",
+  "stencil.education.clientBrowser.does":
+    "Originates user requests from a web browser and drives simulated traffic into the system.",
+  "stencil.education.clientBrowser.limits":
+    "Controlled by its configured emission rate (default 2 msg/s) or a routed traffic mix, plus saved simulation traffic shapes (constant, ramp, spike or burst). Sources have no internal capacity limit.",
+  "stencil.education.clientBrowser.fix":
+    "Adjust the rate or traffic mix to match expected demand, or use Inputs & capacity to test higher traffic multiples and see which downstream component saturates first.",
+  "stencil.education.genericExternalApi.does":
+    "Represents a third-party HTTP API outside your system, called over Request connections and optional endpoints.",
+  "stencil.education.genericExternalApi.limits":
+    "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas; over-limit calls are rejected. Without quotas, its ceiling is unknown rather than unlimited.",
+  "stencil.education.genericExternalApi.fix":
+    "Enter the provider’s real quota and latency, cut outbound calls with caching or batching and add caller timeouts, backoff and circuit breakers. Scaling your own callers will not raise a vendor quota.",
 } as const;
 export default en;

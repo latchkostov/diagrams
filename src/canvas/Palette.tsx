@@ -4,6 +4,7 @@ import { currentObservationSource } from "../palette/observationSource";
 import { getNodeVariant } from "./nodes/variantRegistry";
 import { stencilLabel, stencilSubtitle, vendorLabel } from "../i18n/stencils";
 import { stencilDescription } from "../i18n/stencilDescriptions";
+import { stencilEducationSummary } from "../stencils/education";
 import { tRich } from "../i18n/rich";
 import { formatNumber } from "../i18n/number";
 import { categoryLabel, familyLabel } from "../i18n/chrome";
@@ -463,7 +464,7 @@ function PaletteItem(p: ItemProps) {
     <button
       className="palette-item"
       {...dragHandlers(p)}
-      title={`${stencilLabel(s)} (${vendorLabel(s.vendor)})\n${stencilDescription(s)}`}
+      title={`${stencilLabel(s)} (${vendorLabel(s.vendor)})\n${stencilEducationSummary(s, stencilDescription)}`}
       data-testid={`palette-item-${s.id}`}
       style={{ "--accent": s.accent } as CSSProperties}
     >

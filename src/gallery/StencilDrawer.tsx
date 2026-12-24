@@ -9,7 +9,9 @@ import {} from "../lib/categories";
 import { galleryRoleMeta as simRoleMeta } from "../i18n/galleryRoles";
 import { familyOf, getFamily } from "../lib/vendorFamilies";
 import { Icon } from "../components/Icon";
+import { StencilAbout } from "../components/StencilAbout";
 import { StencilIcon } from "../components/StencilIcon";
+import { hasStencilEducation } from "../stencils/educationIds";
 import { iconSource, roleExplained } from "./stencilInfo";
 
 const variantLabel: Record<NodeVariantId, () => string> = {
@@ -152,6 +154,13 @@ export function StencilDrawer({
             <p>{roleExplained[s.simRole]}</p>
           </div>
         </section>
+
+        {hasStencilEducation(s.id) && (
+          <section className="drawer-section" data-testid="drawer-about">
+            <h3>{t("inspector.about")}</h3>
+            <StencilAbout stencilId={s.id} testIdPrefix="drawer" />
+          </section>
+        )}
 
         <section className="drawer-section">
           <h3>{t("fileToast.details")}</h3>

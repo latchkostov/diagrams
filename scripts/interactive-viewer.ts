@@ -76,6 +76,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["the collaboration room UI", /[/\\]src[/\\]collab[/\\]room[/\\]RoomUi\.tsx$/],
   ["HTML export authoring", /[/\\]src[/\\]export[/\\]HtmlExportDialog\.tsx$/],
   ["the app embed loader", /[/\\]src[/\\]interop[/\\]embed[/\\]EmbedView\.tsx$/],
+  ["stencil education", /[/\\]src[/\\]stencils[/\\]education\.ts$/],
 ];
 
 /**
