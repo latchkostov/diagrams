@@ -9,6 +9,8 @@
 const ATTRIBUTES = new Set(["title", "aria-label", "placeholder", "alt", "label", "subtitle"]);
 const PROPERTIES = new Set(["title", "label", "desc", "text", "subtitle", "message", "placeholder"]);
 const WORDS = /\p{L}{2,}/u;
+/** A theme's `text: "#e8ecf4"` is a colour. */
+const COLOUR = /^#[\da-f]{3,8}$/i;
 
 /** The literal text of a string or template literal node (without placeholders); null for anything else. */
 function literalText(node) {
@@ -32,7 +34,7 @@ const rule = {
       context.report({ node, messageId: "literal", data: { text: text.trim().slice(0, 40) } });
     const check = (node, value) => {
       const text = literalText(value);
-      if (text !== null && WORDS.test(text)) report(value, text);
+      if (text !== null && WORDS.test(text) && !COLOUR.test(text)) report(value, text);
       else if (value?.type === "ConditionalExpression") {
         check(node, value.consequent);
         check(node, value.alternate);
