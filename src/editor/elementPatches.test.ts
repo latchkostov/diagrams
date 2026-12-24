@@ -69,6 +69,10 @@ describe("patchEdge", () => {
     expect(flow?.relation).toBeUndefined();
     expect(flow?.relationOrigin).toBe("explicit");
     expect(patchEdge(e, { label: "x" }).data?.relationOrigin).toBe("inferred");
+    expect(patchEdge(e, { relationOrigin: "explicit" }).data).toMatchObject({
+      relation: "config",
+      relationOrigin: "explicit",
+    });
   });
 
   it("moves an inferred consumer group with the target, never a chosen one", () => {

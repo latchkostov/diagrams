@@ -90,6 +90,11 @@ describe("patchBoundary", () => {
     expect(patched({ label: "New" })).toMatchObject({ label: "New", tone: "aws" });
     const inner = patchBoundary(scene(), "inner", { group: "" }, false, SIZE);
     expect(boundaryNode(inner, "inner")!.data.group).toBeUndefined();
+    const round = patchBoundary(scene(), "outer", { borderRadius: 12 }, false, SIZE);
+    const radius = (patch: Parameters<typeof patchBoundary>[2]) =>
+      boundaryNode(patchBoundary(round, "outer", patch, false, SIZE), "outer")!.data.borderRadius;
+    expect(radius({ label: "New" })).toBe(12);
+    expect(radius({ borderRadius: undefined })).toBeUndefined();
   });
 });
 
@@ -132,6 +137,14 @@ describe("boundary and zone conversion", () => {
     expect(bounded.some((n) => n.id === "zone")).toBe(false);
     expect(members(bounded)).toMatchObject({ free: "b", card: "inner", "group:inner": "outer" });
     expect(selected(bounded)).toEqual(["group:b"]);
+  });
+
+  it("rounds the zone a boundary becomes", () => {
+    const ns = scene();
+    const outer = { ...boundaryNode(ns, "outer")!, position: { x: 10.6, y: 20.4 }, width: 300.6, height: 200.4 };
+    const toZone = boundaryToZone(ns, outer, "z");
+    if (typeof toZone === "string") throw new Error(toZone);
+    expect(toZone(ns)[0]).toMatchObject({ position: { x: 11, y: 20 }, width: 301, height: 200 });
   });
 
   it("says why a boundary can't become a zone", () => {

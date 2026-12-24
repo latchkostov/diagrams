@@ -72,7 +72,7 @@ behind reduces the boundary to values.
   committing nothing, plans applied to staged edits, one history step per conversion, and the current node size.
 - `elementPatches.test.ts` and `edgeEdits.test.ts` cover cleared and omitted fields, position identity, chosen
   relationships, copied bends and re-inference in both directions.
-- 24 one-line mutations of the moved code and its call sites each fail a test.
+- 28 one-line mutations of the moved code and its call sites each fail a test.
 - A temporary differential run drove the old and new editors through 600,000 random operations on 24,000 diagrams,
   with staged edits and a lagging store. Nodes, edges, item identity, history calls, toasts, revisions and return
   values were identical.

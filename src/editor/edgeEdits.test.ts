@@ -153,6 +153,18 @@ describe("reinferEdges", () => {
     expect(back.edges[0].data).not.toHaveProperty("relationOrigin");
   });
 
+  it("still counts the stencil at the end that didn't change", () => {
+    const ends = [card("ci", "github-actions"), card("store", "generic.service")];
+    const deploy = [
+      edgeToFlow({ id: "ship", from: "ci", to: "store", relation: "deploy", relationOrigin: "inferred" }),
+    ];
+    // Config is what the new stencil alone would say; the pipeline at the other end keeps it a deployment.
+    expect(reinferEdges(ends, deploy, new Map([["store", "azure.app-config"]]))).toEqual({
+      edges: deploy,
+      changes: [],
+    });
+  });
+
   it("returns the same edges when no stencil really changes", () => {
     const same = new Map([["store", "generic.service"]]);
     for (const stencils of [new Map<string, string>(), same, new Map([["missing", "azure.app-config"]])])
