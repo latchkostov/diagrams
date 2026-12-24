@@ -268,7 +268,7 @@ export interface Call extends LogicalCall {
   outstanding: Set<string>;
   held: boolean;
   brokerHeld?: boolean;
-  /** Refused parts of its cohort that a paused caller's fallback answers once it resumes, at the dots they failed. */
+  /** Refused parts of its cohort, at the dots they failed, that wait for a paused caller to resume or end. */
   refused?: { edge: Edge; message: Message; cause: OutcomeKind; dots: number }[];
 }
 export interface Logical {

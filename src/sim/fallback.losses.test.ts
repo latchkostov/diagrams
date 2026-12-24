@@ -469,6 +469,49 @@ describe("a refused part is answered only by a caller that is there to answer", 
       }
     }
   });
+  // Pausing keeps a reply that arrives meanwhile, and a blocking caller that then goes down still completes on it
+  // (docs/backlog/2026-12-24-paused-caller-reply.md). Its refused part goes with the rest of its cohort.
+  it("a paused caller whose kept part replied completes its refused part with it, even going down", () => {
+    const shed = fallbackFixture({ wait: "blocking" });
+    Object.assign(props(shed, "reviews"), { concurrency: 1, latencyMs: 100, queue: { limit: 4 } });
+    shed.edges[1].props!.networkDelayMs = 50;
+    const e = start(shed, 10);
+    e.inject("source", 2);
+    e.step(20);
+    e.setNodeStatus("page", "paused");
+    e.step(3000);
+    expect(call(e)).toMatchObject({ failed: 6, fallback: 0 });
+    e.setNodeStatus("page", "down");
+    e.step(2000);
+    expect(read(e).nodes.page).toMatchObject({ processed: 20, failed: 0, degraded: 6 });
+    expect(call(e)).toMatchObject({ failed: 6, fallback: 6 });
+    expect(call(e).unanswered ?? 0).toBe(0);
+  });
+  it("and so does one whose retry a half-open breaker narrowed", () => {
+    for (const wait of ["blocking", "non-blocking"] as const) {
+      const d = fallbackFixture({
+        wait,
+        retry: { maxAttempts: 2, backoffMs: 200, strategy: "fixed", jitter: 0, retryOn: ["transient"] },
+        breaker: { minimumCalls: 1, openMs: 100, halfOpenCalls: 5 },
+      });
+      const e = start(d, 50);
+      e.setNodeStatus("reviews", "down");
+      e.inject("source", 1);
+      e.step(50);
+      e.setNodeStatus("page", "paused");
+      e.setNodeStatus("reviews", "up");
+      e.step(3000);
+      expect(call(e)).toMatchObject({ failed: 95, fallback: 0 });
+      e.setNodeStatus("page", "down");
+      e.step(2000);
+      // A non-blocking caller still had its own work to do after the reply, so it fails, and answers nothing.
+      const done = wait === "blocking";
+      expect(read(e).nodes.page).toMatchObject({ processed: done ? 50 : 0, failed: done ? 0 : 50 });
+      expect(read(e).nodes.page.degraded ?? 0).toBeCloseTo(done ? 45 : 0, 6);
+      expect(call(e).fallback).toBeCloseTo(done ? 45 : 0, 6);
+      expect(call(e).unanswered ?? 0).toBeCloseTo(done ? 0 : 45, 6);
+    }
+  });
   it("a background refresh has no reader, so nobody answers its refused part", () => {
     const d = cacheFixture();
     (props(d, "cache").cache as CacheTable) = {

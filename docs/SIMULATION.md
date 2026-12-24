@@ -1392,7 +1392,8 @@ itself: a cached value, a default, a page without its recommendations. The rules
   full queue or a half-open breaker refuses.
 - **Interruptions.** A reply after the timeout is late, whether the fallback has answered yet or not. A caller that
   goes down, or a draining replica past its grace period, never gives the answer; a paused one gives it when it
-  resumes, and not at all if it goes down first. The same goes for the refused part of a sampled cohort. A final failure left without an answer counts in `calls.unanswered`. Editing the setting rebuilds the run, like the other caller settings.
+  resumes, and not at all if it goes down first. The refused part of a sampled cohort waits out a pause too, and is then
+  answered exactly when its caller's work completes, so the connection and the node agree. A final failure left without an answer counts in `calls.unanswered`. Editing the setting rebuilds the run, like the other caller settings.
 - **Losses.** `dropped` is what a node lost, and everything reads that one number: the result line, the drill report,
   `lostTotal()`, badges, hover cards, Checks and expectations. Work dropped below a request sent under a fallback is
   lost only if no caller above it answers for it (`src/sim/covers.ts`):

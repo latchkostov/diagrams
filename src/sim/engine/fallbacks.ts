@@ -55,9 +55,10 @@ export function createFallbacks(
     answered(edge, dots);
   }
 
-  /** A final failure on a call with a fallback that nothing answers: not covered, or its caller ended first. */
-  function unanswered(edge: Edge, dots: number, cause: OutcomeKind): void {
-    if (!edge.fallback) return;
+  /** A final failure on a call with a fallback that nothing answers: not covered, or its caller ended first. A reader
+   * sharing another caller's fetch made no call of its own, so it has no `dots` to count. */
+  function unanswered(edge: Edge, dots: number | undefined, cause: OutcomeKind): void {
+    if (!edge.fallback || dots === undefined) return;
     edge.calls.unanswered = (edge.calls.unanswered ?? 0) + dots;
     if (cause === "deadline") edge.calls.unansweredTimeouts = (edge.calls.unansweredTimeouts ?? 0) + dots;
   }
@@ -84,20 +85,14 @@ export function createFallbacks(
     if (message.family.trace) step(message, "fallback", edge.from.id, { edge: edge.id, reason: cause });
   }
 
-  /** The refused parts a paused caller put off: answered now that it runs again, or not at all if its call failed. */
-  function settleParts(call: Call): void {
-    if (!call.refused) return;
-    const parts = call.refused;
-    call.refused = undefined;
-    for (const { edge, message, cause, dots } of parts)
-      if (call.node.status === "down" || call.attempt.outcome?.ok === false) unanswered(edge, dots, cause);
-      else answerPart(call, edge, message, cause, dots);
-  }
-
-  function answerPart(call: Call, edge: Edge, refused: Message, cause: OutcomeKind, dots: number): void {
-    count(edge, dots, sizeOf(refused));
-    degrade(call, call.branches.get(edge.id)!, sizeOf(refused) / branchBase(call, edge));
-    report(edge, refused, cause);
+  /** The refused parts of a call: answered with the rest of its cohort if its work `completes`, else not. */
+  function settleParts(call: Call, completes: boolean): void {
+    for (const { edge, message, cause, dots } of call.refused?.splice(0) ?? [])
+      if (completes) {
+        count(edge, dots, sizeOf(message));
+        degrade(call, call.branches.get(edge.id)!, sizeOf(message) / branchBase(call, edge));
+        report(edge, message, cause);
+      } else unanswered(edge, dots, cause);
   }
 
   function coverOf(work: Work, fallback: boolean): Cover | undefined {
@@ -111,7 +106,7 @@ export function createFallbacks(
      */
     function startFallback(call: Call, edge: Edge, cause: OutcomeKind, dots?: number): boolean {
       if (!answers(call, edge, cause)) {
-        if (dots !== undefined) unanswered(edge, dots, cause);
+        unanswered(edge, dots, cause);
         return false;
       }
       const branch = call.branches.get(edge.id)!;
@@ -152,8 +147,10 @@ export function createFallbacks(
     function refusedPart(call: Call, edge: Edge, refused: Message, cause: OutcomeKind): void {
       const dots = dotsOf(refused);
       if (!answers(call, edge, cause)) unanswered(edge, dots, cause);
-      else if (call.node.status === "paused") (call.refused ??= []).push({ edge, message: refused, cause, dots });
-      else answerPart(call, edge, refused, cause, dots);
+      else {
+        (call.refused ??= []).push({ edge, message: refused, cause, dots });
+        if (call.node.status !== "paused") settleParts(call, true);
+      }
     },
     /** A reply whose own work was partly answered by a fallback further down. */
     function degradedReply(call: Call, edge: Edge, share: number): void {
@@ -165,7 +162,7 @@ export function createFallbacks(
       const branch = call.branches.get(edge.id)!;
       if (branch.fallbackEvent === undefined) return;
       const event = removeDue(logical(), branch.fallbackEvent, logicalIndices())!;
-      if (branch.fallbackDots !== undefined) unanswered(edge, branch.fallbackDots, event.fallback!);
+      unanswered(edge, branch.fallbackDots, event.fallback!);
       branch.fallbackEvent = branch.fallbackDots = undefined;
       branch.state = "failed";
     },
@@ -174,7 +171,7 @@ export function createFallbacks(
       schedule({ ...event, end: Infinity });
     },
     function resumeFallbacks(call: Call): void {
-      settleParts(call);
+      settleParts(call, call.attempt.outcome?.ok !== false);
       for (const { fallbackEvent } of call.branches.values()) {
         const index = fallbackEvent === undefined ? undefined : logicalIndices().get(fallbackEvent);
         if (index === undefined || logical()[index].end !== Infinity) continue;

@@ -1883,7 +1883,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       return;
     }
     if (node.status === "paused") return;
-    settleParts(call);
     let ok = a.outcome!.ok;
     if (call.aside)
       for (const id of [...call.aside.keys()]) settleAside(call, faultEdges.get(id)!, false, settledCause(a));
@@ -1977,6 +1976,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       commitAttempt(attempt(node, work), ended(node));
       ok = false;
     }
+    settleParts(call, ok);
     wakeDelivery(work);
     if (retry !== "inplace") {
       // Direct expiry precedes admission; a propagated 504 can arrive after a

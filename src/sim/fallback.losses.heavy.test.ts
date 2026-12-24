@@ -584,48 +584,83 @@ it("only a miss has a reader to answer: a sampled cache's refreshes never count 
   expect(refused).toBeGreaterThan(5);
 });
 
+/**
+ * What became of each visit's refused calls, from its journey alone: whether the page completed the visit, how many of
+ * its calls (or parts of them) were finally refused, and how many of those its fallback answered.
+ */
+const refusals = (e: SimEngine) =>
+  e.tracer.recent().map(({ rootId }) => {
+    const { steps } = e.tracer.get(rootId)!;
+    const at = (node: string, ...kinds: string[]) => steps.filter((s) => s.node === node && kinds.includes(s.kind));
+    return {
+      done: at("page", "done").length > 0,
+      refused: at("reviews", "reject").length + at("page", "end").filter((s) => s.reason === "breaker open").length,
+      answered: at("page", "fallback").length,
+    };
+  });
+
 it("the refused part of a cohort is answered once, by a caller that runs, and only if it completes the rest", () => {
-  let waited = 0,
-    never = 0;
+  const seen = { resumed: 0, failed: 0, shedCompletedDown: 0, probedCompletedDown: 0 };
   fc.assert(
     fc.property(
-      fc.constantFrom(2, 4, 10),
+      fc.constantFrom(2, 4, 10, 50),
       fc.integer({ min: 1, max: 4 }),
       fc.integer({ min: 1, max: 6 }),
       fc.boolean(),
-      fc.integer({ min: 0, max: 20 }),
-      fc.integer({ min: 1, max: 30 }),
+      fc.integer({ min: 5, max: 40 }),
+      fc.integer({ min: 0, max: 10 }),
+      fc.integer({ min: 1, max: 200 }),
       fc.boolean(),
-      (scale, visits, limit, blocking, pauseAt, ticks, resumes) => {
-        const d = fallbackFixture({ wait: blocking ? "blocking" : "non-blocking" });
+      (scale, visits, limit, blocking, latency, pauseAt, ticks, resumes) => {
+        // At 50 a retry meets a half-open breaker, which lets a few of its requests through; below that a queue sheds.
+        const probes = scale === 50;
+        const d = fallbackFixture({
+          wait: blocking ? "blocking" : "non-blocking",
+          ...(probes && {
+            retry: { maxAttempts: 2, backoffMs: 200, strategy: "fixed", jitter: 0, retryOn: ["transient"] },
+            breaker: { minimumCalls: 1, openMs: 100, halfOpenCalls: limit },
+          }),
+        });
         const reviews = d.nodes.find((n) => n.id === "reviews")!;
-        reviews.props = { concurrency: 1, latencyMs: 400, jitter: 0, queue: { limit } };
+        // The kept part replies during some pauses, and after others.
+        reviews.props = { jitter: 0, latencyMs: latency * 10, ...(!probes && { concurrency: 1, queue: { limit } }) };
         d.edges[1].props!.networkDelayMs = 50;
         const e = engine(d, scale);
         const read = () => realSnapshot(e.snapshot());
-        e.inject("source", visits);
+        if (probes) e.setNodeStatus("reviews", "down");
+        e.inject("source", probes ? 1 : visits);
         e.step(pauseAt * 10);
         e.setNodeStatus("page", "paused");
+        e.setNodeStatus("reviews", "up");
         const before = read().edges.call.calls!;
         e.step(ticks * 10);
-        const paused = read().edges.call.calls!;
-        expect(paused.fallback).toBe(before.fallback);
-        const held = paused.failed - paused.fallback! - (paused.unanswered ?? 0);
+        expect(read().edges.call.calls!.fallback).toBe(before.fallback);
+        const held = refusals(e).some((v) => v.refused > v.answered);
         e.setNodeStatus("page", resumes ? "up" : "down");
         for (let i = 0; i < 100 && e.metrics().inSystem; i++) e.step(1000);
         const s = read();
         const { fallback = 0, unanswered = 0, failed } = s.edges.call.calls!;
+        const { degraded = 0 } = s.nodes.page;
         expect(s.inSystem).toBe(0);
-        expect(fallback + unanswered).toBeCloseTo(failed, 6);
+        // A probe is a second attempt: the first failed too, and is no final failure.
+        if (!probes) expect(fallback + unanswered).toBeCloseTo(failed, 6);
         expect(e.fallbackCalls("page") * scale).toBeCloseTo(fallback, 6);
-        if (resumes) {
+        // The connection and the node agree: a visit the page completed has no refused request without an answer.
+        const visited = refusals(e);
+        for (const v of visited) if (v.done) expect(v.answered).toBe(v.refused);
+        if (visited.every((v) => v.done)) {
           expect(unanswered).toBe(0);
-          expect(s.nodes.page.degraded ?? 0).toBeCloseTo(fallback, 6);
-          if (held > 0) waited++;
-        } else if (held > 0) never++;
+          expect(degraded).toBeCloseTo(fallback, 6);
+        }
+        if (resumes) expect(unanswered).toBe(0);
+        if (!held) return;
+        if (resumes) seen.resumed++;
+        else if (!visited.some((v) => v.done && v.refused)) seen.failed++;
+        else if (probes) seen.probedCompletedDown++;
+        else seen.shedCompletedDown++;
       },
     ),
-    { numRuns: propertyRuns(300) },
+    { numRuns: propertyRuns(1500) },
   );
-  expect(Math.min(waited, never)).toBeGreaterThan(5);
+  expect(Math.min(...Object.values(seen)), JSON.stringify(seen)).toBeGreaterThan(5);
 });
