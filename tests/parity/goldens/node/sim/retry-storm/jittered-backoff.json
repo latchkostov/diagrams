@@ -6,7 +6,7 @@
     "scale": 1,
     "multipliers": { "traffic": 1, "capacity": 1 },
     "expectations": [
-      { "id": "goodput", "label": "Shop goodput â‰¥ 270/s at the end", "status": "fail", "value": 5.60791827800683e-23 },
+      { "id": "goodput", "label": "Shop goodput ≥ 270/s at the end", "status": "fail", "value": 5.60791827800683e-23 },
       { "id": "backlog", "label": "Payments backlog < 100 at the end", "status": "fail", "value": 33485 },
       { "id": "amplification", "label": "Checkout attempts per request < 1.5 at the end", "status": "fail", "value": 2.9981502034776173 }
     ],

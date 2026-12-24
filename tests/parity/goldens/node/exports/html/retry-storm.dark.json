@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "345346d62d68c000d41bb0a43aa7c88b589db894d14b7647ac4fd9e851ef26aa", "bytes": 14758 },
+  "file": { "sha256": "bff60c06d3aba302e55d4819e4d7c3bc90dacb20a862a6effbc12f7b1528d15b", "bytes": 14754 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -98,7 +98,7 @@
           "expectations": [
             {
               "id": "goodput",
-              "label": "Shop goodput â‰¥ 270/s at the end",
+              "label": "Shop goodput ≥ 270/s at the end",
               "metric": { "node": "shop", "field": "goodput" },
               "op": ">=",
               "value": 270,
