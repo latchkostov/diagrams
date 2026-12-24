@@ -6712,6 +6712,7 @@ const en = {
   "liveView.eventIn": "in",
   "liveView.eventDrop": "drop",
   "liveView.eventBlocked": "blocked",
+  "liveView.eventFallback": "fallback",
   // The event log's lines: what happened at a node to one message, e.g. "Payments fail OrderPlaced #42". Write each as
   // a short log line in your language, with the verb form a log would use.
   "liveView.logInject": "{node} inject {message}",
@@ -6723,6 +6724,8 @@ const en = {
   "liveView.logDrop": "{node} drop {message}",
   "liveView.logReject": "{node} reject {message}",
   "liveView.logBlock": "{node} block {message}",
+  // A caller answered from its fallback because its call failed: the message is the caller's own.
+  "liveView.logFallback": "{node} fallback {message}",
   // A node's own event, without a message: "Payments status (paused)".
   "liveView.logStatus": "{node} status",
   "liveView.logStatusOf": "{node} status {message}",
@@ -6736,6 +6739,9 @@ const en = {
   "liveView.logStandby": "failing over to the standby ({left} of {total} units left)",
   // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
   "liveView.logCallRetry": "{name}: attempt {attempt}/{max} after {wait} ms, {reason}",
+  // Why a call to the node {name} failed, so that its caller answered from a fallback.
+  "liveView.logFallbackCause":
+    "{cause, select, down {{name}: it is down} upstream {{name}: a call it makes timed out} shed {{name}: it shed the request} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
   // The circuit breaker on the calls from one node to another.
   "liveView.logBreakerOpened": "{from} → {to} breaker opened",
   "liveView.logBreakerTesting": "{from} → {to} breaker testing",

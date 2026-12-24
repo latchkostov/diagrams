@@ -73,6 +73,15 @@ const SHAPES = [
   event("reject", "Orders reject OrderPlaced #42 (shed: queue full)", 42),
   event("reject", "Orders reject OrderPlaced #42 (shed: waited too long)", 42),
   event("block", "Orders block OrderPlaced #42 (deny rule to Payments (EU))", 42),
+  ...[
+    "it is down",
+    "a call it makes timed out",
+    "it shed the request",
+    "throttled",
+    "timed out",
+    "breaker open",
+    "failed",
+  ].map((why) => event("fallback", `Orders fallback GET /orders #42 (Reviews (EU): ${why})`, 42)),
   event("status", "Orders status (paused)"),
   event("status", "Orders status (up)"),
   event("status", "Orders status (down)"),
@@ -122,7 +131,13 @@ it("leaves no English in another language, only names and identifiers", async ()
 });
 
 it("reads the lines real runs write", () => {
-  for (const name of ["kafka-order-pipeline", "api-route-table", "cache-stampede", "azure-service-bus-integration"]) {
+  for (const name of [
+    "kafka-order-pipeline",
+    "api-route-table",
+    "cache-stampede",
+    "azure-service-bus-integration",
+    "optional-reviews",
+  ]) {
     const { events, names } = lines(name);
     const said = new Map(REASONS.map(([e, line]) => [reason(e.text), reason(line)]));
     for (const e of events) {
@@ -208,6 +223,8 @@ const piece = fc.constantFrom(
     "breaker opened",
     "breaker closed",
     "deny rule to",
+    "a call it makes timed out",
+    "fallback",
     "attempt 2/3 after 200 ms,",
     "3 deliveries",
     "timed out",
@@ -232,6 +249,7 @@ it("cuts a line at the right place whatever the names are", async () => {
     ["drop", () => "skipped after 5 deliveries; offset committed", true],
     ["reject", () => "route-not-found", true],
     ["block", (to) => `deny rule to ${to}`, true],
+    ["fallback", (to) => `${to}: a call it makes timed out`, true],
     ["status", () => "down", false],
     ["status", (to, from) => `${from} → ${to} breaker testing`, false],
     ["status", (to, from) => `${from} → ${to} breaker opened (62% failing over 10 s)`, false],

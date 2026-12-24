@@ -16,6 +16,7 @@ const KIND_LABEL: Record<string, string | (() => string)> = {
   deadletter: "DLQ",
   drop: msg("liveView.eventDrop"),
   block: msg("liveView.eventBlocked"),
+  fallback: msg("liveView.eventFallback"),
   status: "●",
 };
 const kindLabel = (kind: string) => {

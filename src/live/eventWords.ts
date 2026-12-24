@@ -17,6 +17,7 @@ const LINES: Record<SimEventKind, (values: { node: string; message: string }) =>
   drop: (v) => t("liveView.logDrop", v),
   reject: (v) => t("liveView.logReject", v),
   block: (v) => t("liveView.logBlock", v),
+  fallback: (v) => t("liveView.logFallback", v),
   status: (v) => t("liveView.logStatusOf", v),
 };
 
@@ -33,6 +34,17 @@ const STATUS: Record<string, () => string> = {
   "cache deploy": () => t("liveView.logCacheDeploy"),
 };
 
+/** Why a call's caller answered from its fallback (src/sim/engine/fallbacks.ts). */
+const CAUSES: Record<string, string> = {
+  "it is down": "down",
+  "a call it makes timed out": "upstream",
+  "it shed the request": "shed",
+  throttled: "quota",
+  "timed out": "timeout",
+  "breaker open": "breaker",
+  failed: "failed",
+};
+
 const detailed = (line: string, detail: string) => t("liveView.logDetail", { line, detail });
 
 /**
@@ -45,6 +57,12 @@ function detailWords(kind: SimEventKind, detail: string, label: string): string 
   if (kind === "block") {
     const rule = "deny rule to ";
     return detail.startsWith(rule) ? t("liveView.logDenyRule", { name: detail.slice(rule.length) }) : undefined;
+  }
+  if (kind === "fallback") {
+    m = /^(.*): (.*)$/s.exec(detail);
+    return m && Object.hasOwn(CAUSES, m[2])
+      ? t("liveView.logFallbackCause", { name: m[1], cause: CAUSES[m[2]] })
+      : undefined;
   }
   if (kind === "retry" && (m = /^(.*): attempt (\d+)\/(\d+) after ([\d.]+) ms, (timed out|\w+)$/s.exec(detail)))
     return t("liveView.logCallRetry", {
