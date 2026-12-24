@@ -503,7 +503,7 @@ export function viewerSwaps(root: string): Plugin {
           "{result && state.run?.drills && (\n          <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n          />\n        ) : null}",
           "",
         ],
-        "/src/sim/engine.ts": [
+        "/src/sim/engine/readouts.ts": [
           "    lostTotal() {\n      let lost = 0;\n      for (const node of nodes.values()) lost += node.dropped + node.shedLost;\n      return roundDots(lost);\n    },\n",
           "",
         ],
