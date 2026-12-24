@@ -4333,12 +4333,12 @@ const en = {
   "whatBreaks.aboutArrived":
     "A message has arrived when a store has it, when the last component on its way has handled it, or when a caller waiting for an answer gets one, from a cache or not. Dead letters, monitoring and topics nobody reads don't count.",
   "whatBreaks.aboutShare":
-    "100% is as much as normally arrives in {seconds, number} s, in all the places where traffic ends. Every arrival counts the same, so a busy log feed weighs more than a small checkout.",
+    "100% is all that the traffic of those {seconds, number} s normally delivers, in every place where traffic ends and however long it takes to get there. Every arrival counts the same, so a busy log feed weighs more than a small checkout.",
   "whatBreaks.aboutRank":
     "Ordered by the share that hadn't arrived when the run ended, then by messages lost, then by the slower recovery.",
   "whatBreaks.aboutLost": "Every copy and every retry counts as a message, so more can be lost than were sent.",
   "whatBreaks.aboutBaseline":
-    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. A message less than a second late is on time. Live rolls its own dice, so its counts can differ a little.",
+    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. A message less than a second late is on time. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
   "whatBreaks.aboutBaselineLoses":
     "Where messages are lost or held up even with nothing down, an outage also changes which ones get through. One that gets through in the place of another like it isn't counted as missing.",
   "whatBreaks.aboutLeftOut": "Sources, clients and monitoring aren't taken down.",

@@ -17,6 +17,8 @@ export interface Arrivals {
   counter(): (handled: HandledMessage) => number;
   /** Whether any place where traffic ends is on the way on from `node`, or from a caller that waits for it. */
   onTheWay(node: string, answers: boolean): boolean;
+  /** Whether what is at one component can still get to another, along whatever connections. */
+  leads(from: string, to: string): boolean;
 }
 
 type Graph = (id: string) => readonly CompiledEdge[];
@@ -104,6 +106,7 @@ export function arrivalsOf(ctx: CheckContext, traffic: Pick<Simulation, "traffic
   const way = reach(others.length ? others : sources, mainNext);
   const endless = endlessLoops(ctx, mainOut);
   const ends = (id: string) => ctx.role(id) === "store" || endless.has(id) || !mainOut(id).length;
+  const from = new Map<string, Set<string>>();
   const waitedOnBy = (id: string) => into(id).flatMap((e) => (e.sync && !e.dlq ? [e.from] : []));
 
   return {
@@ -128,5 +131,10 @@ export function arrivalsOf(ctx: CheckContext, traffic: Pick<Simulation, "traffic
     },
     onTheWay: (node, answers) =>
       [...reach(answers ? reach([node], waitedOnBy) : [node], mainNext)].some((id) => way.has(id) && ends(id)),
+    leads(id, to) {
+      let known = from.get(id);
+      if (!known) from.set(id, (known = reach([id], (at) => out(at).map((e) => e.to))));
+      return known.has(to);
+    },
   };
 }

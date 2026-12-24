@@ -39,7 +39,7 @@ export const whatBreaksOutcomes: OutageOutcome[] = [
     lost: 90,
     callers: ["Web", "App", "Kiosk", "Partner API", "Call centre", "Batch import", "Admin", "Support"],
   }),
-  outcome("email", { missing: 0, deadLettered: 12, refused: 7, recoveredMs: 2500 }),
+  outcome("email", { missing: 0.4, deadLettered: 12, refused: 7, recoveredMs: 2500 }),
   outcome("saga", { recoveredMs: 5000 }),
   outcome("stock", { recoveredMs: 4000 }),
 ];

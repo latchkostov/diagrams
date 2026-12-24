@@ -12,4 +12,5 @@ you save the simulation there.
 It uses the traffic on the diagram, or a saved simulation you pick. Try it on the Outbox and saga checkout example: a
 small relay takes most of the traffic with it, while the saga itself loses nothing.
 
-Both runs send the same messages with the same luck, so the numbers show what the outage changed, not chance.
+Both runs send the same messages with the same luck, so the numbers show what the outage changed, not chance. It is one
+run, though: a system near its limits can rank differently in another.

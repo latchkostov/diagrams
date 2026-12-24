@@ -33,29 +33,52 @@ caller waits has arrived when that caller has its answer, from a cache or not.**
 - **In a loop** messages never leave there's no last component, so each time round counts. Where some do leave, they
   arrive there.
 
-The percentage: each message is compared with itself, how often it arrived with nothing down and with the component
-down. What they're short of, added up, is a share of what normally arrives in 10 seconds. A gateway that fails over needs
-no rule of its own: the message still arrived. A component whose messages aren't on the way to any end (a dead-letter
-queue, a side topic) has no honest percentage: its row says **no share** and why, and still counts what was lost.
+**The percentage: of the messages that would have got to the component while it was down, how much of what they normally
+deliver didn't arrive. Each kind of message has its own answer, which counts for as much as that kind normally delivers;
+what others lose in a cascade is added, up to all of the kind.**
+
+So a branch that takes 60% of the traffic reads 60%, whether the way there takes 10 ms or 20 s and whether the traffic is
+steady, climbs or comes in a burst. A kind is a source, type and route, and whatever a share, a weight or a rule decided
+about the message. Which of several equal targets a load balancer picked isn't part of it: one of three equal servers is
+a third of its kind. A message that never comes is **held up** only if a copy still on its way can get there; otherwise
+it's lost.
+
+A gateway that fails over needs no rule of its own: the message still arrived. A component whose messages aren't on the
+way to any end (a dead-letter queue, a side topic) has no honest percentage: its row says **no share** and why, and
+still counts what was lost.
 
 ### The same luck in both runs
 
-Failures, shares of traffic, routes, work times, cached items and a load balancer's turns are random. Played twice, two
-runs differ by luck alone. So a sweep draws each of these from the message itself: its number, the place, and how many
-times it was decided there before (`src/checks/commonLuck.ts`). The same message has the same luck in both runs,
-whatever happens to the others, and what differs is the outage's doing. The engine takes this as an option, off
-everywhere else, so no other run changes. **Play this outage** in Live is such a run, with luck of its own, so its counts
-can differ a little from the row's.
+Failures, shares of traffic, routes, work times, cached items and turns are random. Played twice, two runs differ by luck
+alone. So a sweep draws each of these from the message itself: its number, which copy of it this is, the place, and how
+many times it was decided there before (`src/checks/commonLuck.ts`). The same message has the same luck in both runs,
+whatever happens to the others, and what differs is the outage's doing.
+
+No cursor, credit or running stream that messages share decides for any of them:
+
+- **Turns**, at a load balancer and between consumers of one queue, are dealt in blocks of 60 messages, evenly over the
+  targets, in an order shuffled for each block and place. (A step of a fixed size per message, even an irrational one of
+  its own for each balancer, still starved a target in 12 to 60 of 3,000 random diagrams with two balancers in a row.
+  Shuffled blocks starved none, and one in 3,000 with three.)
+- **A cache's shared and background fetches** have luck by the item and the second. Where a rule is too large to tell
+  items apart, it's by the message that started the fetch. What a fetch loses is never counted for a message.
+- **Copies** that meet again have luck by the way they took, so one keeps its own when the other is missing.
+
+The engine takes this as an option, off everywhere else, so no other run changes. The build leaves it out of what Live
+downloads (`src/sim/luck.ts`) and keeps it in workers, where the sweep runs.
+
+**One run.** The result is one run, and **Play this outage** in Live is another, with luck of its own. A system near its
+limit can rank differently in each, and the card says so under **How it's worked out**.
 
 Two things are left, and neither is luck:
 
 - **One second.** A message less than a second later than normal is on time. A run ends with some still on their way, and
   a queue that has caught up hands them out a few milliseconds sooner or later than it would have.
 - **One in the place of another.** Where the normal run already loses, turns away or holds up messages, an outage also
-  changes _which_ get through. Messages of the same source, type and route are the same to whoever sent them, so one
-  that normally doesn't get through and now does is taken off what its own kind is short of. Without this, an outage in
-  **Cache stampede** that leaves as many requests answered as before reads as 82% missing. It never happens where the
-  normal run gets everything through, and never between kinds.
+  changes _which_ get through. Messages of a kind are the same to whoever sent them, so one that normally doesn't get
+  through and now does makes up for one of its kind that no longer does, once. One that is only sooner makes up only for
+  one that is only later. Without this, an outage in **Cache stampede** that leaves as many requests answered as before
+  reads as 82% missing. It never happens where the normal run gets everything through, and never between kinds.
 
 Lost, dead-lettered and turned-away messages are counted per component, over its own normal run.
 
@@ -153,9 +176,11 @@ result then says so.
 ### Limits of the answer
 
 - It simulates the diagram: a fallback the diagram doesn't show isn't credited.
-- Shares still move a little with the seed, as the traffic itself does: over 10 seeds, 5 points or less for nearly every
-  component of the public examples. Where the normal run collapses by itself, the moment it does decides the numbers: in
-  **Cache stampede** they move by up to 70 points.
+- Shares still move a little with the seed, as the traffic itself does: over 10 seeds, 5 points or less for 229 of the
+  235 components measured in 27 public examples, and up to 11 for three more. Where the normal run collapses by itself,
+  the moment it does decides the numbers: in **Cache stampede** all three components move by 49 to 75 points.
+- What doesn't get to the end of a very long path within the run can't be seen missing: a store 20 s behind the
+  component that feeds it may read 0%, while that component reads its real share.
 - Counts are messages, copies and retries, so more can be lost than were sent.
 - Ends count by message, so a chatty one weighs more than a rare one: a busy log feed can outrank a small checkout.
 - Where the normal run collapses by itself, an outage that takes load off can cost little: in **Cache stampede** the crowd

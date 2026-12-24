@@ -53,7 +53,7 @@ export interface WhatBreaksViewProps {
 const share = (o: OutageOutcome) =>
   o.missing === null
     ? t("whatBreaks.noShare")
-    : shownShare(o)
+    : o.missing === 0 || shownShare(o)
       ? t("whatBreaks.missing", { percent: percent(o.missing) })
       : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) });
 
@@ -61,7 +61,7 @@ const share = (o: OutageOutcome) =>
 const shareShort = (o: OutageOutcome) =>
   o.missing === null
     ? t("whatBreaks.shareNone")
-    : shownShare(o)
+    : o.missing === 0 || shownShare(o)
       ? percent(o.missing)
       : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
 

@@ -526,6 +526,8 @@ export interface SimEngine {
   timeoutLosses(edges: ReadonlySet<string>): Record<string, number>;
   /** Message lineage: follow one message and its copies hop by hop. Its state is part of checkpoints. */
   readonly tracer: MessageTracer;
+  /** Where each copy still on its way is, or gets to next, by its message's number. Needs LUCK (luck.ts). */
+  whereabouts?: (see: (origin: number | undefined, node: string) => void) => void;
   replicaPage(nodeId: string, page?: number): import("./autoscaling").ReplicaRow[];
   /** A resource-enabled node's fleet counts and latest decision, without copying other state. */
   fleet(nodeId: string): import("./autoscaling").FleetReadout | undefined;
@@ -604,27 +606,46 @@ export interface HandledMessage {
 }
 
 /**
- * What a number decides: whether a message takes a connection, fails, how long it takes, which way it goes, which target
- * of a load balancer has its turn (spread evenly, as taking turns is), or which cached item it asks for.
+ * What a number decides: whether a message takes a connection, fails, how long it takes, which way it goes, which of
+ * several equal targets has its turn (spread evenly, as taking turns is), or which cached item it asks for.
  */
 export type LuckKind = "share" | "failure" | "time" | "route" | "turn" | "item";
 
+/** Who has the luck: a message its source sent (none for a cache's shared fetch), and which of its copies. */
+export interface Lucky {
+  family: { readonly origin?: number };
+  lane?: number;
+}
+
 /**
  * Common random numbers: every random decision about a message comes from the message itself and the place, not from
- * one running stream, so the same message has the same luck in two runs whatever happens to the others.
+ * a stream, a cursor or a credit it shares, so the same message has the same luck in two runs whatever happens to the
+ * others. It is told, too, what the decisions were and where messages are.
  */
 export interface MessageLuck {
   /** A message starts at a source: its number, the same in every run of the same traffic. */
-  born(family: { readonly alive: number; readonly parked: number }, node: string, type: string, route?: string): number;
-  /** 0 up to 1. `origin` is undefined for work no single message started (a cache's shared fetch). */
-  draw(origin: number | undefined, place: string, what: LuckKind): number;
+  born(
+    family: { readonly alive: number; readonly parked: number },
+    node: string,
+    type: string,
+    at: number,
+    route?: string,
+  ): number;
+  /** 0 up to 1. `visit` is how often this was decided before; without one, every call counts as the next. */
+  draw(who: Lucky, place: string, what: LuckKind, visit?: number): number;
+  /** The luck of its own that a copy taking the way `name` gets. */
+  lane(from: number | undefined, name: string): number;
+  /** What a share or a weight decided: whether this message takes that connection. */
+  chose(who: Lucky, connection: string, takes: boolean): void;
+  /** A copy got to a component. */
+  arrived(who: Lucky, node: string, at: number): void;
 }
 
 export interface EngineOptions {
   onLoss?: (loss: LossProvenance) => void;
-  /** Told of each message a component finishes handling, and where it goes next (What breaks first counts arrivals). */
+  /** Told of each message a component finishes handling, and where it goes next. Needs LUCK (luck.ts). */
   onHandled?: (handled: HandledMessage) => void;
-  /** Off by default: decisions come from the run's own stream, and gateways take turns. */
+  /** Off by default: decisions come from the run's own streams, and targets take turns. Needs LUCK (luck.ts). */
   luck?: MessageLuck;
   /** Optional per-step diagnostic; excluded from ordinary playback. */
   /** Test-only verify hooks (Vitest only; folded out of shipped builds with __TEST_ORACLES__). */

@@ -157,6 +157,26 @@ interface Normal {
   used: ReadonlySet<string>;
 }
 
+/** Plays the run with nothing down. What it gives back holds nothing of the run itself, which a worker needn't keep. */
+function* playNormal(
+  ctx: CheckContext,
+  ends: Arrivals,
+  { simulation, startMs }: Pick<OutagePlan, "simulation" | "startMs">,
+  outOfTime: () => boolean,
+): Generator<SweepStep, Normal | undefined, void> {
+  const watched = watch(ctx, ends, simulation, startMs);
+  if (!(yield* playThrough(watched, simulation.durationMs!, outOfTime))) return undefined;
+  const { run } = watched;
+  return {
+    account: watched.account(),
+    passed: new Set(run.state().expectations.flatMap((e) => (e.status === "pass" ? [e.id] : []))),
+    used: new Set(Object.values(run.engine.snapshot().edges).flatMap((e) => (e.delivered > 0 ? [e.id] : []))),
+  };
+}
+
+/** A whole percentage, or what there is below 1. */
+const whole = (percent: number) => (percent >= 1 ? Math.round(percent) : percent);
+
 /** Plays one component's outage and measures it against the run with nothing down. */
 function* playOutage(
   ctx: CheckContext,
@@ -169,25 +189,27 @@ function* playOutage(
   const endMs = plan.simulation.durationMs!;
   const watched = watch(ctx, ends, outageSimulation(plan, node));
   if (!(yield* playThrough(watched, endMs, outOfTime))) return undefined;
-  const { run, account } = watched;
+  const { run } = watched;
+  const account = watched.account();
   const usually = normal.account;
-  const { missing, waiting, recoveredMs } = damage(usually, account, plan);
+  const { missing, waiting, recoveredMs } = damage(usually, account, plan, node, ends.leads);
   /** What each component counts over its own normal run: what one place gains never hides what another lost. */
-  const extra = (of: (from: Account, id: string) => number) =>
-    ctx.diagram.nodes.reduce((sum, { id }) => sum + Math.max(0, of(account, id) - of(usually, id)), 0);
+  type Field = Parameters<typeof more>[1];
+  const more = (id: string, field: "lost" | "deadLettered" | "rejected" | "dropped" | "timedOut" | "shortCircuited") =>
+    account.totals.get(id)![field] - usually.totals.get(id)![field];
+  const extra = (field: Field) => ctx.diagram.nodes.reduce((sum, { id }) => sum + Math.max(0, more(id, field)), 0);
   const scale = run.state().scale ?? 1;
   const real = (dots: number) => (dots > SOME ? Math.max(1, Math.round(dots * scale)) : 0);
-  const worse = (id: string, ...fields: Parameters<Account["total"]>[1][]) =>
-    fields.reduce((sum, f) => sum + account.total(id, f) - usually.total(id, f), 0) > SOME;
+  const worse = (id: string, ...fields: Field[]) => fields.reduce((sum, field) => sum + more(id, field), 0) > SOME;
   // As the drill report: what the component drops is every caller's loss; a caller's own troubles name it alone.
   const callers = new Set(ctx.incoming(node).flatMap((e) => (!e.dlq && normal.used.has(e.id) ? [e.from] : [])));
   const hit = worse(node, "dropped");
   return {
     node,
-    missing: !missing && !ends.onTheWay(node, usually.answering.has(node)) ? null : missing && Math.round(missing),
-    lost: real(extra((from, id) => from.lostAt(id))),
-    deadLettered: real(extra((from, id) => from.total(id, "deadLettered"))),
-    refused: real(extra((from, id) => from.total(id, "rejected"))),
+    missing: !missing && !ends.onTheWay(node, usually.answering.has(node)) ? null : missing && whole(missing),
+    lost: real(extra("lost")),
+    deadLettered: real(extra("deadLettered")),
+    refused: real(extra("rejected")),
     waiting: real(waiting),
     callers: [...callers].filter((id) => hit || worse(id, "dropped", "timedOut", "shortCircuited")),
     recoveredMs,
@@ -212,20 +234,15 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
   if (startWork(traffic.simulation, ctx) > EVIDENCE_LIMITS.startWork) return "tooBig";
   try {
     const ends = arrivalsOf(ctx, traffic.simulation);
-    const watched = watch(ctx, ends, traffic.simulation);
-    if (!(yield* playThrough(watched, traffic.simulation.durationMs!, outOfTime))) return "time";
-    const { run, account } = watched;
-    const normal: Normal = {
-      account,
-      passed: new Set(run.state().expectations.flatMap((e) => (e.status === "pass" ? [e.id] : []))),
-      used: new Set(Object.values(run.engine.snapshot().edges).flatMap((e) => (e.delivered > 0 ? [e.id] : []))),
-    };
+    const normal = yield* playNormal(ctx, ends, traffic, outOfTime);
+    if (!normal) return "time";
+    const { totals } = normal.account;
     // Sources and clients are where traffic comes from, and monitoring only watches it: neither says what breaks.
     const components = diagram.nodes.filter((n) => {
       const role = ctx.role(n.id);
       return role !== "source" && role !== "none" && !isMonitoring(n.stencil);
     });
-    const busy = (id: string) => account.total(id, "processed");
+    const busy = (id: string) => totals.get(id)!.processed;
     const candidates = components
       .map((n) => n.id)
       .filter((id) => busy(id) > 0)
@@ -239,7 +256,7 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
       candidates,
       idle: quiet.filter((id) => !reached.has(id)),
       rare: quiet.filter((id) => reached.has(id)),
-      baselineLoses: diagram.nodes.some((n) => account.lostAt(n.id) > 0),
+      baselineLoses: [...totals.values()].some((of) => of.lost > 0),
     };
     yield { kind: "plan", plan };
     const of = opts.of ?? 1;

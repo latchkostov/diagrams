@@ -38,8 +38,8 @@ export interface OutagePlan {
 export interface OutageOutcome {
   node: string;
   /**
-   * Percent (0 to 100, whole) of a normal outage-length of traffic that hadn't arrived when the run ended: that the
-   * last component on its way hadn't handled (src/checks/arrivals.ts). Null: in this diagram, what goes by this
+   * Percent (whole, or what there is between 0 and 1) of what the traffic this met normally delivers that hadn't
+   * arrived when the run ended: that the last component on its way hadn't handled (src/checks/arrivals.ts). Null: in this diagram, what goes by this
    * component isn't on the way to such an end, so there's no share to give.
    */
   missing: number | null;
@@ -67,7 +67,7 @@ export const harmful = (o: OutageOutcome) =>
   shownShare(o) > 0;
 
 /** What the ranking compares: the share as the card shows it. No share ranks as the smallest. */
-export const shownShare = (o: OutageOutcome) => o.missing ?? 0;
+export const shownShare = (o: OutageOutcome) => (o.missing && o.missing >= SMALL_SHARE ? o.missing : 0);
 
 /**
  * Worst first: the larger missing share, then more messages lost, then the slower recovery, then the diagram's reading

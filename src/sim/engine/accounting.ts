@@ -1,3 +1,4 @@
+import { LUCK } from "../luck";
 import { STEP } from "../timing";
 import { createLatencyBudget, createLatencyRecorder, recordLatency } from "../latency";
 import { roundDots, roundCalls } from "../units";
@@ -205,7 +206,7 @@ export function createAccounting(
               : reason === "processing failed" && (node.faultRate !== undefined || node.scriptedFailure)
                 ? "fails"
                 : undefined,
-          ...(opts.luck && { origin: message.family.origin, at: time() }),
+          ...(LUCK && opts.luck && { origin: message.family.origin, at: time() }),
         };
       }
       let loss: Loss | undefined;

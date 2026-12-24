@@ -900,6 +900,8 @@ async function buildTemplate(root: string, plugins: PluginOption[]): Promise<{ h
       "import.meta.env.VITE_E2E": JSON.stringify(""),
       // Test-only engine oracles fold out (vite.config.ts).
       __TEST_ORACLES__: "false",
+      // Nor does it play What breaks first (src/sim/luck.ts).
+      __MESSAGE_LUCK__: "false",
       __BUILD_SHA__: JSON.stringify(""),
       // The public site's switches (src/lib/deployment.ts): the viewer has no links or AI of its own anyway.
       ...deploymentDefines({}),

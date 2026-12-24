@@ -453,6 +453,12 @@ describe("production bundle split", () => {
     // The worker draws the exact same implementation, already delivered in its own asset.
     expect(assets.some((asset) => /particleWorker-.*\.js$/.test(asset.fileName))).toBe(true);
   });
+  it("gives messages luck of their own in What breaks first's worker, and leaves the code for it out of Live", () => {
+    const worker = assets.find((asset) => /outageWorker-.*\.js$/.test(asset.fileName));
+    expect(String(worker?.source)).toContain(".whereabouts=");
+    const all = plain().chunks.filter((chunk) => /\bwhereabouts\b|\.luck\b/.test(chunk.code));
+    expect(all.map((chunk) => chunk.fileName)).toEqual([]);
+  });
   it("loads the cache runtime separately from Live and keeps it below 5 KiB gzip", () => {
     const b = plain();
     const cache = b.chunks.find((chunk) =>

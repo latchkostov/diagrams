@@ -60,6 +60,8 @@ export interface Message {
   family: Family;
   /** Request routing: the address this message carries (immutable, shared by copies and retries). */
   request?: CompiledRoute;
+  /** Which of its message's copies this is, whatever the others do (EngineOptions.luck). */
+  lane?: number;
 }
 export interface Group {
   offThread: number;

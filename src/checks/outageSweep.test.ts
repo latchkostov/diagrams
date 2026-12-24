@@ -1,48 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramEdge, DiagramFile, DiagramNode, Simulation } from "../model/types";
 import { createSimulationRun } from "../sim/simulation";
-import {
-  harmful,
-  outageOrder,
-  outageSimulation,
-  shownShare,
-  SWEEP_LIMITS,
-  type OutageOutcome,
-  type OutagePlan,
-} from "./outagePlan";
-import { outageStart, sweepOutages, type SweepOptions } from "./outageSweep";
+import { harmful, outageOrder, outageSimulation, shownShare, SWEEP_LIMITS, type OutageOutcome } from "./outagePlan";
+import { outageStart } from "./outageSweep";
 import cacheStampede from "../examples/cache-stampede.json";
 import sharedApiQuotas from "../examples/shared-api-quotas.json";
-import { arrivalsOf } from "./arrivals";
-import { buildContext } from "./context";
-import { damage, watch } from "./outageDamage";
+import { accounts, edge, fast, node, seeded, SEEDS, sweep } from "../test/outages";
 
 // What breaks first: each component down in turn, measured against the same run with nothing down. No millisecond
 // budgets: the clock is injected.
-
-const node = (id: string, stencil: string, props?: Record<string, unknown>): DiagramNode => ({
-  id,
-  stencil,
-  label: id,
-  x: 0,
-  y: 0,
-  ...(props ? { props } : {}),
-});
-const edge = (
-  from: string,
-  to: string,
-  kind: "sync" | "async" = "sync",
-  props?: DiagramEdge["props"],
-): DiagramEdge => ({
-  id: `${from}-${to}`,
-  from,
-  to,
-  kind,
-  ...(props ? { props } : {}),
-});
-
-/** Fast enough that nothing queues until something is down. */
-const fast = { latencyMs: 10, concurrency: 20 };
 
 /** A shop calls an API, which writes to a database and queues work for a worker with room to catch up. */
 const shop = (over: Partial<DiagramFile> = {}): DiagramFile => ({
@@ -59,55 +25,6 @@ const shop = (over: Partial<DiagramFile> = {}): DiagramFile => ({
   ...over,
 });
 
-/** The diagram's own rates as a simulation "s" with a seed of its own. */
-const seeded = (d: DiagramFile, seed: number): DiagramFile => ({
-  ...d,
-  simulations: [
-    {
-      id: "s",
-      title: "S",
-      seed,
-      durationMs: 30_000,
-      traffic: d.nodes.flatMap(({ id, props }) =>
-        typeof props?.ratePerSec === "number"
-          ? [{ id, node: id, shape: { kind: "constant", ratePerSec: props.ratePerSec, durationMs: 60_000 } } as const]
-          : [],
-      ),
-    },
-  ],
-});
-const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
-
-function sweep(d: DiagramFile, opts: SweepOptions = {}) {
-  const it = sweepOutages(d, { wallMs: Infinity, ...opts });
-  let plan: OutagePlan | undefined;
-  const outcomes: OutageOutcome[] = [];
-  for (;;) {
-    const next = it.next();
-    if (next.done)
-      return { plan: plan!, outcomes, end: next.value, by: (id: string) => outcomes.find((o) => o.node === id)! };
-    if (next.value.kind === "plan") plan = next.value.plan;
-    if (next.value.kind === "outcome") outcomes.push(next.value.outcome);
-  }
-}
-/** Only the plan, without taking anything down. */
-function planOf(d: DiagramFile, simulation?: string): OutagePlan {
-  for (const step of sweepOutages(d, { wallMs: Infinity, simulation })) if (step.kind === "plan") return step.plan;
-  throw new Error("Nothing to play");
-}
-/** Plays the plan's traffic, with or without an outage, and gives each message's account. */
-function player(d: DiagramFile, plan: OutagePlan) {
-  const ctx = buildContext(d);
-  const ends = arrivalsOf(ctx, plan.simulation);
-  return (simulation: Simulation) => {
-    const { run, read, account } = watch(ctx, ends, simulation);
-    for (let at = 0; at < plan.simulation.durationMs!;) {
-      run.step(500);
-      read((at += 500));
-    }
-    return account;
-  };
-}
 const ranked = (d: DiagramFile, outcomes: OutageOutcome[]) =>
   outcomes
     .filter(harmful)
@@ -154,6 +71,8 @@ describe("the order", () => {
     expect(
       order(outcome("a", { lost: 1 }), outcome("b", { missing: null, lost: 2 }), outcome("c", { missing: 1 })),
     ).toEqual(["c", "b", "a"]);
+    // Both say "under 1%".
+    expect(order(outcome("a", { missing: 0.8, lost: 1 }), outcome("b", { missing: 0.2, lost: 2 }))).toEqual(["b", "a"]);
   });
   it("never calls a component harmless while it isn't back to normal", () => {
     expect(harmful(outcome("a"))).toBe(false);
@@ -579,10 +498,8 @@ describe("the same luck in both runs", () => {
       ],
     );
     for (const seed of SEEDS) {
-      const plan = planOf(seeded(d, seed), "s");
-      const play = player(d, plan);
-      const normal = play(plan.simulation);
-      const missing = (id: string) => damage(normal, play(outageSimulation(plan, id)), plan).missing!;
+      const { harm } = accounts(seeded(d, seed), "s");
+      const missing = (id: string) => harm(id).missing!;
       // 14 and 6 of the 24 or so arrivals a second: a message can go both ways, or stay where it is.
       expect(Math.abs(missing("svcA") - 57)).toBeLessThanOrEqual(7);
       expect(Math.abs(missing("svcB") - 25)).toBeLessThanOrEqual(7);
@@ -668,28 +585,25 @@ describe("the same luck in both runs", () => {
       ],
     );
     for (const seed of SEEDS) {
-      const plan = planOf(seeded(d, seed), "s");
+      const { plan, play, normal, from, stories, harm } = accounts(seeded(d, seed), "s");
       expect(plan.baselineLoses).toBe(true);
-      const play = player(d, plan);
-      const normal = play(plan.simulation);
-      const lost = (of: typeof normal) => d.nodes.map(({ id }) => of.lostAt(id));
+      const lost = (of: typeof normal) => d.nodes.map(({ id }) => of.totals.get(id)!.lost);
 
       // Ridden out: not a message short, lost or waiting, whatever else fails.
-      const reporter = play(outageSimulation(plan, "reporter"));
-      expect(damage(normal, reporter, plan)).toEqual({ missing: 0, waiting: 0, recoveredMs: expect.any(Number) });
+      const reporter = play("reporter");
+      expect(harm("reporter", reporter)).toEqual({ missing: 0, waiting: 0, recoveredMs: expect.any(Number) });
       expect(lost(reporter)).toEqual(lost(normal));
 
       for (const [down, untouched] of [
         ["flaky", "shop"],
         ["orders", "bots"],
       ]) {
-        const now = play(outageSimulation(plan, down));
-        const theirs = normal.messages.flatMap(({ kind }, i) => (kind.includes(untouched) ? [i] : []));
+        const now = play(down);
+        const theirs = from(untouched);
         expect(theirs.length).toBeGreaterThan(200);
-        const story = (of: typeof now) => JSON.stringify(theirs.map((i) => [of.arrived[i], of.lost[i], of.done[i]]));
-        expect(story(now)).toBe(story(normal));
+        expect(stories(now, theirs)).toBe(stories(normal, theirs));
         const other = (id: string) => (down === "flaky" ? id.startsWith("orders") : ["flaky", "other"].includes(id));
-        for (const { id } of d.nodes) if (other(id)) expect(now.lostAt(id)).toBe(normal.lostAt(id));
+        for (const { id } of d.nodes) if (other(id)) expect(now.totals.get(id)!.lost).toBe(normal.totals.get(id)!.lost);
       }
     }
   }, 30_000);
@@ -712,11 +626,9 @@ describe("the same luck in both runs", () => {
         [edge("bots", "front"), edge("front", "gw"), edge("shop", "gw"), edge("gw", "a"), edge("gw", "b")],
         { planning },
       );
-      const plan = planOf(d);
-      const play = player(d, plan);
-      const normal = play(plan.simulation);
-      const now = play(outageSimulation(plan, "front"));
-      const shop = normal.messages.flatMap(({ kind }, i) => (kind.includes("shop") ? [i] : []));
+      const { play, normal, from } = accounts(d);
+      const now = play("front");
+      const shop = from("shop");
       const ways = (of: typeof now) => shop.map((i) => of.arrived[i]?.map((e) => e.node).join());
       expect(ways(normal)).toEqual(expect.arrayContaining(["a", "b"]));
       expect(ways(now)).toEqual(ways(normal));
@@ -813,7 +725,9 @@ describe("what counts as arrived", () => {
       { planning: { revision: "p3-w1" } as DiagramFile["planning"] },
     );
     const db = sweep(d).by("db");
-    expect(db.missing).toBeGreaterThanOrEqual(95);
+    // Those of the last half second or so get through on their second try.
+    expect(db.missing).toBeGreaterThanOrEqual(92);
+    expect(db.missing).toBeLessThan(100);
     expect(db.deadLettered).toBeGreaterThan(150);
   });
 

@@ -124,6 +124,13 @@ it("says why a row has no percentage, whatever else it has to say", async () => 
   expect(text("detail-events")).toContain("No percentage: in this diagram, its messages aren't on the way");
 });
 
+it("says 0% for exactly none, not under 1%", async () => {
+  const view = whatBreaksViews.find((v) => v.id === "complete")!.view as Extract<OutageView, { status: "done" }>;
+  await show({ ...view, outcomes: [{ ...whatBreaksOutcomes[4], missing: 0 }] });
+  expect(text("share-email")).toBe("0%");
+  expect(text("detail-email")).toContain("0% of the traffic didn't arrive");
+});
+
 it("says what a row's percentage is to a screen reader", async () => {
   await show("complete");
   const spoken = (id: string) => {

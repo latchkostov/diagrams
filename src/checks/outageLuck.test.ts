@@ -1,0 +1,331 @@
+import { describe, expect, it } from "vitest";
+import type { DiagramEdge, DiagramFile, DiagramNode, TrafficShape } from "../model/types";
+import { mulberry32 } from "../sim/rng";
+import { accounts, edge, node, seeded, SEEDS } from "../test/outages";
+
+// What must hold for any diagram What breaks first plays, on many that are made up here: an outage never changes what
+// becomes of a message it can't touch, and what a branch is said to carry is what it was drawn.
+
+/** What makes messages meet at the same component without one having to wait for another. */
+const FEATURES = {
+  "balancers in a row": "balancers",
+  "competing consumers": "consumers",
+  "caches that coalesce and refresh": "caches",
+  "copies that meet again": "copies",
+} as const;
+type Feature = (typeof FEATURES)[keyof typeof FEATURES];
+
+/**
+ * Two or three sources, each with a way of its own (a front, and what the features add) into what they share. Nothing
+ * ever queues, so all that a component on one way could change for the others is their luck.
+ */
+function madeUp(seed: number, features: readonly Feature[]): { diagram: DiagramFile; own: string[] } {
+  const next = mulberry32(seed);
+  const upTo = (n: number) => 1 + Math.floor(next() * n);
+  const has = (feature: Feature) => features.includes(feature);
+  const nodes: DiagramNode[] = [];
+  const edges: DiagramEdge[] = [];
+  const service = (id: string) =>
+    nodes.push(
+      node(id, "service.node", {
+        latencyMs: 5 * upTo(20),
+        concurrency: 1000,
+        jitter: 0.3,
+        failureRate: 0.1 * upTo(3),
+      }),
+    );
+  const policy = () => ({
+    ttlMs: 500 * upTo(6),
+    keys: 10 * upTo(20),
+    coalesce: next() < 0.7,
+    ...(next() < 0.7 ? { staleWhileRevalidateMs: 500 * upTo(4) } : {}),
+  });
+  const share = () => (next() < 0.5 ? undefined : { share: 0.3 + 0.1 * upTo(6) });
+
+  // What all of them share, from its way in to the stores.
+  let into = "hub";
+  service("hub");
+  edges.push(edge("hub", "hubDb"));
+  nodes.push(node("hubDb", "postgres"));
+  if (has("consumers")) {
+    into = "jobs";
+    nodes.push(node("jobs", "azure.service-bus.queue"));
+    edges.push(edge("jobs", "hub", "async"));
+    for (let i = upTo(3); i > 0; i--) {
+      service(`worker${i}`);
+      nodes.push(node(`db${i}`, "postgres"));
+      edges.push(edge("jobs", `worker${i}`, "async"), edge(`worker${i}`, `db${i}`, "sync", share()));
+    }
+  }
+  if (has("balancers"))
+    for (let i = 1 + upTo(2); i > 0; i--) {
+      nodes.push(node(`lb${i}`, "haproxy"));
+      service(`side${i}`);
+      edges.push(edge(`lb${i}`, into, into === "jobs" ? "async" : "sync"), edge(`lb${i}`, `side${i}`));
+      into = `lb${i}`;
+    }
+
+  const own: string[] = [];
+  const sources = 1 + upTo(2);
+  if (has("caches")) {
+    // One that all of them ask, each for items of its own.
+    const rules = Array.from({ length: sources }, (_, i) => ({
+      id: `rule${i}`,
+      label: `Rule ${i}`,
+      match: { types: [`Ask${i}`] },
+      policy: policy(),
+    }));
+    nodes.push(node("cdn", "generic.cdn", { cache: { rules } }));
+    edges.push(edge("cdn", into));
+    into = "cdn";
+  }
+  for (let i = 0; i < sources; i++) {
+    nodes.push(node(`web${i}`, "client.browser", { ratePerSec: 3 + upTo(5), emits: `Ask${i}` }));
+    service(`front${i}`);
+    edges.push(edge(`web${i}`, `front${i}`));
+    let last = `front${i}`;
+    const mine = [last];
+    if (has("copies")) {
+      for (const way of ["left", "right"]) {
+        service(`${way}${i}`);
+        edges.push(edge(last, `${way}${i}`, "async"), edge(`${way}${i}`, `join${i}`, "async", share()));
+        mine.push(`${way}${i}`);
+      }
+      service((last = `join${i}`));
+      mine.push(last);
+    }
+    if (has("caches")) {
+      nodes.push(node(`cache${i}`, "generic.cdn", { cache: { default: policy(), rules: [] } }));
+      edges.push(edge(last, `cache${i}`));
+      last = `cache${i}`;
+      mine.push(last);
+    }
+    edges.push(edge(last, into, last.startsWith("cache") || into !== "jobs" ? "sync" : "async"));
+    if (!i) own.push(...mine);
+  }
+  return {
+    diagram: seeded(
+      {
+        format: "diagrams/v1",
+        title: `Made up ${seed}`,
+        nodes,
+        edges,
+        ...(has("caches") ? { planning: { revision: "p3-w3" } as DiagramFile["planning"] } : {}),
+      },
+      seed,
+    ),
+    own,
+  };
+}
+
+describe("a component that can't touch a message gets exactly 0 for it, on 20 made-up diagrams", () => {
+  it.each([
+    ...Object.entries(FEATURES).map(([name, feature]) => [name, [feature]] as const),
+    ["all of these together", Object.values(FEATURES)] as const,
+  ])(
+    "with %s",
+    (_name, features) => {
+      let lost = 0;
+      for (const seed of SEEDS) {
+        const { diagram, own } = madeUp(seed, features);
+        const { play, normal, from, stories, harm } = accounts(diagram, "s");
+        const others = diagram.nodes.flatMap(({ id }) => (id.startsWith("web") && id !== "web0" ? from(id) : []));
+        expect(others.length).toBeGreaterThan(100);
+        lost += others.filter((i) => normal.lost[i]).length;
+        for (const down of [own[0], own[own.length - 1]]) {
+          const now = play(down);
+          expect(stories(now, others), `${diagram.title}, ${down}`).toBe(stories(normal, others));
+          expect(harm(down, now, others)).toEqual({ missing: 0, waiting: 0, recoveredMs: 0 });
+          // The outage itself is seen.
+          expect(harm(down, now).missing).toBeGreaterThan(1);
+        }
+      }
+      // They do run on luck: many are lost with nothing down.
+      expect(lost).toBeGreaterThan(200);
+    },
+    60_000,
+  );
+});
+
+describe("a cache's own fetches", () => {
+  it.each([
+    ["that requests share", { coalesce: true }],
+    ["in the background", { staleWhileRevalidateMs: 300 }],
+  ])(
+    "%s keep their luck once the outage is forgotten, however many it left out",
+    (_name, how) => {
+      for (const seed of SEEDS) {
+        // Asked for so rarely that no item stays fresh from the outage on.
+        const policy = { ttlMs: 500, keys: 100, popularity: "even", ...how };
+        const { plan, play, normal, stories } = accounts(
+          seeded(
+            {
+              format: "diagrams/v1",
+              title: "Cached",
+              nodes: [
+                node("web", "client.browser", { ratePerSec: 20 }),
+                node("front", "service.node", { latencyMs: 10, concurrency: 1000 }),
+                node("cache", "generic.cdn", { cache: { default: policy, rules: [] } }),
+                node("origin", "service.node", { latencyMs: 20, concurrency: 1000, failureRate: 0.4 }),
+                node("db", "postgres"),
+              ],
+              edges: [edge("web", "front"), edge("front", "cache"), edge("cache", "origin"), edge("origin", "db")],
+              planning: { revision: "p3-w3" } as DiagramFile["planning"],
+            },
+            seed,
+          ),
+          "s",
+        );
+        const later = normal.messages.flatMap(({ bornAt }, i) => (bornAt >= plan.startMs + 15_000 ? [i] : []));
+        expect(later.length).toBeGreaterThan(150);
+        expect(stories(play("front"), later)).toBe(stories(normal, later));
+      }
+    },
+    30_000,
+  );
+});
+
+describe("copies of one message that meet again", () => {
+  it("keep their own luck when one is missing", () => {
+    for (const seed of SEEDS) {
+      const { diagram } = madeUp(seed, ["copies"]);
+      const { play, normal, plan, from } = accounts(diagram, "s");
+      const met = from("web0").filter((i) => {
+        const { bornAt } = normal.messages[i];
+        return bornAt >= plan.startMs && bornAt < plan.startMs + 9000;
+      });
+      const arrived = (of: typeof normal) => met.map((i) => of.arrived[i]?.length ?? 0);
+      const withoutLeft = arrived(play("left0"));
+      const withoutRight = arrived(play("right0"));
+      // Each does what it always does: together they are the two that arrive when neither is.
+      expect(withoutLeft.map((count, i) => count + withoutRight[i])).toEqual(arrived(normal));
+      expect(Math.max(...withoutLeft)).toBe(1);
+    }
+  }, 30_000);
+});
+
+it("keeps nothing of a run but plain data", () => {
+  const { normal } = accounts(madeUp(1, ["copies"]).diagram, "s");
+  expect(structuredClone(normal)).toEqual(normal);
+});
+
+describe("a load balancer's targets", () => {
+  it("all get their share behind other balancers, on 20 made-up chains", () => {
+    for (const seed of SEEDS) {
+      const next = mulberry32(seed);
+      const nodes = [node("web", "client.browser", { ratePerSec: 40 })];
+      const edges: DiagramEdge[] = [];
+      const expected = new Map<string, number>();
+      let from = "web";
+      let part = 1;
+      const name = () => Math.floor(next() * 2 ** 32).toString(36);
+      for (let deep = 0; deep < 2; deep++) {
+        const lb = `lb-${name()}`;
+        nodes.push(node(lb, "haproxy"));
+        edges.push(edge(from, lb));
+        const width = 2 + Math.floor(next() * 3);
+        part /= width;
+        for (let i = deep ? 0 : 1; i < width; i++) {
+          const target = `target-${name()}`;
+          nodes.push(node(target, "service.node", { latencyMs: 10, concurrency: 1000 }));
+          edges.push(edge(lb, target));
+          expected.set(target, part);
+        }
+        from = lb;
+      }
+      const { normal } = accounts(seeded({ format: "diagrams/v1", title: `Chain ${seed}`, nodes, edges }, seed), "s");
+      const got = new Map<string, number>();
+      for (const list of normal.arrived) for (const e of list ?? []) got.set(e.node, (got.get(e.node) ?? 0) + 1);
+      const total = [...got.values()].reduce((a, b) => a + b, 0);
+      for (const [target, fair] of expected) {
+        expect(got.get(target), `chain ${seed}`).toBeGreaterThan(total * fair * 0.7);
+        expect(got.get(target), `chain ${seed}`).toBeLessThan(total * fair * 1.3);
+      }
+    }
+  }, 30_000);
+});
+
+describe("independent branches get the share they were drawn", () => {
+  const shapes: Record<string, TrafficShape> = {
+    steady: { kind: "constant", ratePerSec: 20, durationMs: 60_000 },
+    ramp: { kind: "ramp", stages: [{ durationMs: 30_000, targetRate: 60 }] },
+    burst: { kind: "burst", count: 500, atMs: 0, spreadMs: 4000 },
+  };
+  const planning = {
+    revision: "p3-a1",
+    requestRoutes: [{ id: "all", label: "All", address: { method: "GET", path: "/" } }],
+  } as DiagramFile["planning"];
+
+  /** Two ways on from "split", one of them slow: by shares, where a message can go both ways or none, or by weights. */
+  const branches = (by: "share" | "weight", slowMs: number, slow: number): DiagramFile => {
+    const props = (share: number) => (by === "share" ? { share } : undefined);
+    const targets = [
+      { edgeId: "split-slow", weight: slow * 100 },
+      { edgeId: "split-quick", weight: 100 - slow * 100 },
+    ];
+    return {
+      format: "diagrams/v1",
+      title: "Branches",
+      nodes: [
+        by === "share"
+          ? node("web", "client.browser", { ratePerSec: 1 })
+          : node("web", "client.browser", {
+              ratePerSec: 1,
+              trafficMix: { mode: "shares", entries: [{ routeId: "all", share: 1 }] },
+            }),
+        by === "share"
+          ? node("split", "service.node", { latencyMs: 5, concurrency: 1000 })
+          : node("split", "kong", {
+              latencyMs: 5,
+              routeTable: {
+                rules: [{ id: "all", label: "All", match: { path: { kind: "prefix", value: "/" } }, targets }],
+              },
+            }),
+        node("slow", "service.node", { latencyMs: slowMs, concurrency: 1000 }),
+        node("quick", "service.node", { latencyMs: 10, concurrency: 1000 }),
+        node("slowDb", "postgres"),
+        node("quickDb", "postgres"),
+      ],
+      edges: [
+        edge("web", "split"),
+        edge("split", "slow", "async", props(slow)),
+        edge("split", "quick", "async", props(1 - slow)),
+        edge("slow", "slowDb"),
+        edge("quick", "quickDb"),
+      ],
+      ...(by === "weight" ? { planning } : {}),
+    };
+  };
+
+  it.each([10, 1000, 5000, 12_000, 20_000].flatMap((ms) => Object.keys(shapes).map((shape) => [ms, shape] as const)))(
+    "over a path of %i ms, with %s traffic",
+    (slowMs, shape) => {
+      for (const [i, by] of (["share", "weight"] as const).entries()) {
+        const part = [0.6, 0.25][i];
+        const d = seeded(branches(by, slowMs, part), 3 + i, { web: shapes[shape] });
+        const { plan, normal, harm } = accounts(d, "s");
+        const back = plan.startMs + 10_000;
+        const sent = normal.messages.filter(({ bornAt }) => bornAt >= plan.startMs && bornAt < back);
+        const took = (to: string) => sent.filter(({ choices }) => choices.includes(`split-${to}`)).length;
+        const ways = { slow: took("slow"), quick: took("quick") };
+        // One that takes neither way ends at the split.
+        const none = sent.filter(({ choices }) => !choices.some((c) => !c.startsWith("!"))).length;
+        // The luck itself is fair...
+        const spread = 4 * Math.sqrt((part * (1 - part)) / sent.length);
+        expect(Math.abs(ways.slow / sent.length - part)).toBeLessThan(spread);
+        // ... and what is reported is that, whatever the path's length and the traffic's shape.
+        const meets = (id: string) =>
+          normal.arrived.some((list) => list?.some((e) => e.node === id && e.at > plan.startMs && e.at < back));
+        for (const way of ["slow", "quick"] as const) {
+          const drawn = (100 * ways[way]) / (ways.slow + ways.quick + none);
+          for (const id of [way, `${way}Db`]) {
+            // Nothing gets to the end of the longest path while it's down.
+            if (id === "slowDb" && !meets(id)) expect(harm(id).missing).toBe(0);
+            else expect(Math.abs(harm(id).missing! - drawn), `${by}, ${id}: ${drawn}`).toBeLessThan(5);
+          }
+        }
+      }
+    },
+    30_000,
+  );
+});

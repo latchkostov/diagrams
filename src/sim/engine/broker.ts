@@ -1,6 +1,7 @@
 import { Deque } from "../deque";
 import { hasServiceTime } from "../defaults";
 import { triggerFits } from "../../model/kedaBindings";
+import { LUCK } from "../luck";
 import { STEP } from "../timing";
 import { shareOut } from "../brokerDelivery";
 import { deliveryLimit } from "../retryPolicy";
@@ -9,7 +10,7 @@ import { sampledOwners } from "../sampledResources";
 import { allocateGroupReplicas } from "../topology";
 import type { BrokerMetric, ScalerTrigger } from "../keda";
 import type { Lineage } from "../lineage";
-import type { ParticleKind, SimEventKind, TraceStep, TraceStepKind } from "../types";
+import type { MessageLuck, ParticleKind, SimEventKind, TraceStep, TraceStepKind } from "../types";
 import {
   isBroker,
   resourceWork,
@@ -71,7 +72,10 @@ export function createBroker(
     code?: number,
     extra?: Partial<TraceStep>,
   ) => void,
+  luck: MessageLuck | undefined,
 ) {
+  const place = (broker: Node, group: Group) => JSON.stringify([broker.id, group.name]);
+
   /** A delivery waits at the node for one of its group's slots there. */
   function stage(group: Group, node: Node, work: Work): void {
     let queue = group.staged.get(node.id);
@@ -331,6 +335,7 @@ export function createBroker(
     const copies = fanOut(node, message, accepting.length);
     node.brokerPending += accepting.length;
     accepting.forEach((group, i) => {
+      if (LUCK && luck) copies[i].lane = luck.lane(copies[i].lane, place(node, group));
       group.pending.push(copies[i]);
       group.pendingUnits += dotsOf(copies[i]);
     });
@@ -407,6 +412,11 @@ export function createBroker(
   function planDelivery(broker: Node, group: Group, message: Message): DeliveryPart[] {
     const size = sizeOf(message),
       count = group.edges.length;
+    // With luck of its own, each delivery of a message has its own turn, whoever came before.
+    const first =
+      LUCK && luck && count > 1
+        ? Math.floor(luck.draw(message, place(broker, group), "turn", message.attempts) * count)
+        : group.cursor;
     const groupRoom = group.limit - (group.active - group.offThread) * scale();
     const rooms = new Map<Edge, number>();
     const roomOf = (edge: Edge) => {
@@ -418,7 +428,7 @@ export function createBroker(
     const most = size < 2 ? 1 : Math.floor(size + 1e-9);
     const picked: DeliveryPart[] = [];
     for (let offset = 0; offset < count && picked.length < most; offset++) {
-      const index = (group.cursor + offset) % count;
+      const index = (first + offset) % count;
       const edge = group.edges[index];
       if (cut(edge) || !accepts(edge, message)) continue;
       if (edge.deny) {

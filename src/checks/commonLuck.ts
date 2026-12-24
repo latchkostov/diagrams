@@ -1,16 +1,19 @@
-import type { LuckKind, MessageLuck } from "../sim/types";
+import type { Lucky, LuckKind, MessageLuck } from "../sim/types";
 
 // Common random numbers for What breaks first. Two runs of the same traffic, one with a component down, are only worth
 // comparing when the same message has the same luck in both: whether it fails somewhere, which way it goes, how long it
-// takes. So each decision is drawn from the message's own number, the place, and how many times it was decided there
-// before (a retry gets new luck), never from what happened to other messages.
+// takes. So each decision is drawn from the message's own number, which copy of it this is, the place, and how many
+// times it was decided there before (a retry gets new luck), never from what happened to other messages.
 
 /** A message as its source sent it. Sources send the same ones in every run, in the same order: that is its number. */
 export interface Sent {
   /** Its copies still on the way (the engine's own count, kept up to date). */
   family: { readonly alive: number; readonly parked: number };
-  /** Its source, type and route: messages of one kind are interchangeable to whoever sent them. */
+  /** Its source, type and route. */
   kind: string;
+  bornAt: number;
+  /** What shares and weights decided about it, the first time each did: the connections it takes, and doesn't ("!"). */
+  choices: string[];
 }
 
 /** 32 well-mixed bits from two (Murmur3's finalizer). */
@@ -29,31 +32,67 @@ function hash(text: string): number {
 }
 
 /**
- * Steps that spread a source's messages evenly over a load balancer's targets, with no message depending on another
- * (multiples of an irrational number, whole part left off). Several, so balancers in a row don't take the same turns.
+ * Turns are dealt in blocks: this many messages in a row, by number, get a turn each, spread evenly over the targets,
+ * in an order shuffled for that block and that place. So turns are even without any message depending on another, and
+ * no two load balancers ever keep pace. Divisible by 2 to 6 targets.
  */
-const STEPS = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31].map(Math.sqrt);
+const BLOCK = 60;
+
+function shuffled(seed: number): Uint8Array {
+  const order = Uint8Array.from({ length: BLOCK }, (_, i) => i);
+  for (let i = BLOCK - 1; i > 0; i--) {
+    const j = mix(seed, i) % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+interface Place {
+  bits: number;
+  /** How many times each copy was decided about there. */
+  visits: Map<number, number>;
+  blocks: Uint8Array[];
+}
 
 /** One run's luck, and the messages its sources sent, by number. */
-export function createLuck(seed: number): MessageLuck & { messages: readonly Sent[] } {
+export function createLuck(
+  seed: number,
+  arrived: MessageLuck["arrived"] = () => {},
+): MessageLuck & { messages: readonly Sent[] } {
   const messages: Sent[] = [];
-  /** By what is decided where: that place's own bits, and how many times each message was decided about there. */
-  const places: Partial<Record<LuckKind, Map<string, { bits: number; visits: number[] }>>> = {};
+  const places: Partial<Record<LuckKind, Map<string, Place>>> = {};
+  const names = new Map<string, number>();
+  const bitsOf = (name: string) => {
+    let bits = names.get(name);
+    if (bits === undefined) names.set(name, (bits = hash(name)));
+    return bits;
+  };
   return {
     messages,
-    born(family, node, type, route) {
-      return messages.push({ family, kind: JSON.stringify([node, type, route]) }) - 1;
+    arrived,
+    born(family, node, type, bornAt, route) {
+      return messages.push({ family, kind: JSON.stringify([node, type, route]), bornAt, choices: [] }) - 1;
     },
-    draw(origin, place, what) {
+    draw({ family: { origin = -1 }, lane = 0 }: Lucky, place, what, times) {
       const known = (places[what] ??= new Map());
       let here = known.get(place);
-      if (!here) known.set(place, (here = { bits: hash(`${what} ${place}`), visits: [] }));
-      // 0 is the work no single message started.
-      const message = origin === undefined ? 0 : origin + 1;
-      const visit = here.visits[message] ?? 0;
-      here.visits[message] = visit + 1;
-      if (what === "turn" && !visit) return (here.bits / 2 ** 32 + message * STEPS[here.bits % STEPS.length]) % 1;
-      return mix(mix(mix(seed, message), here.bits), visit) / 2 ** 32;
+      if (!here) known.set(place, (here = { bits: hash(`${what} ${place}`), visits: new Map(), blocks: [] }));
+      const who = mix(origin + 1, lane);
+      const visit = times ?? here.visits.get(who) ?? 0;
+      if (times === undefined) here.visits.set(who, visit + 1);
+      if (what === "turn" && !visit && origin >= 0) {
+        const block = Math.floor(origin / BLOCK);
+        const order = (here.blocks[block] ??= shuffled(mix(mix(seed, here.bits), block)));
+        return ((order[origin % BLOCK] + 0.5) / BLOCK + lane / 2 ** 32) % 1;
+      }
+      return mix(mix(mix(seed, who), here.bits), visit) / 2 ** 32;
+    },
+    // Never 0, which is a message no copy was made of.
+    lane: (from = 0, name) => mix(from, bitsOf(name)) || 1,
+    chose({ family: { origin } }, connection, takes) {
+      const choices = origin === undefined ? undefined : messages[origin].choices;
+      if (choices && !choices.includes(connection) && !choices.includes(`!${connection}`))
+        choices.push(takes ? connection : `!${connection}`);
     },
   };
 }

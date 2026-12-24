@@ -2,7 +2,7 @@ import type { Simulation } from "../model/types";
 import { createSimulationRun } from "../sim/simulation";
 import type { SimulationRun } from "../sim/types";
 import type { Arrivals } from "./arrivals";
-import { createLuck } from "./commonLuck";
+import { createLuck, type Sent } from "./commonLuck";
 import type { CheckContext } from "./context";
 import { OUTAGE_MS, type OutagePlan } from "./outagePlan";
 
@@ -20,7 +20,8 @@ const ON_TIME_MS = 1000;
 /** Anything less is rounding: a message can arrive, or be lost, in parts that never add up to quite one. */
 export const SOME = 1e-6;
 
-type Field = "deadLettered" | "rejected" | "dropped" | "timedOut" | "shortCircuited" | "processed";
+const FIELDS = ["deadLettered", "rejected", "dropped", "timedOut", "shortCircuited", "processed"] as const;
+type Field = (typeof FIELDS)[number];
 
 interface Event {
   at: number;
@@ -30,41 +31,69 @@ interface Event {
 
 type Lists = readonly (readonly Event[] | undefined)[];
 
-/** What a run did with each message its sources sent. */
+/** By message number: whether it ever got to a component, and if it was first there, even in part, in the outage's 10 s. */
+const [NEVER, EVER, MEETS] = [0, 1, 2];
+type Visitors = Uint8Array;
+
+/** What a run did with each message its sources sent. Plain data: it outlives the run, which can be let go. */
 export interface Account {
-  messages: readonly { kind: string }[];
-  /** By message number, as `lost` and `done`. */
+  messages: readonly Pick<Sent, "kind" | "bornAt" | "choices">[];
+  /** By message number, as `lost`, `done` and `still`. */
   arrived: Lists;
   lost: Lists;
   /** When none of its copies was on its way any more, to the next reading. Missing: some still were at the end. */
   done: readonly (number | undefined)[];
+  /** Where those that still were are, or get to next. */
+  still: readonly (ReadonlySet<string> | undefined)[];
+  /** By component, in a run asked for them. */
+  visitors: ReadonlyMap<string, Visitors>;
   /** Components whose callers wait for the answer. */
   answering: ReadonlySet<string>;
-  /** A component's own counter at the end. */
-  total(node: string, field: Field): number;
-  lostAt(node: string): number;
+  /** Each component's own counters at the end. */
+  totals: ReadonlyMap<string, Readonly<Record<Field | "lost", number>>>;
 }
 
-/** A run that keeps an account of its messages. Call `read` every SAMPLE_MS. */
+/** A run that keeps an account of its messages. Call `read` every SAMPLE_MS, and `account` at the end. */
 export function watch(
   ctx: CheckContext,
   ends: Arrivals,
   simulation: Simulation,
-): { run: SimulationRun; read(at: number): void; account: Account } {
-  const luck = createLuck(simulation.seed ?? 1);
+  /** When a component would go down: keeps the messages that would meet it. */
+  startMs?: number,
+): { run: SimulationRun; read(at: number): void; account(): Account } {
   const arrivals = ends.counter();
   const arrived: Event[][] = [];
   const lost: Event[][] = [];
   const lostAt = new Map<string, number>();
   const done: number[] = [];
+  const visitors = new Map<string, Visitors>();
   const answering = new Set<string>();
+  /** By component: when each message there now got there. */
+  const there = new Map<string, Map<number, number>>();
+  const luck = createLuck(simulation.seed ?? 1, ({ family: { origin } }, node, at) => {
+    if (origin === undefined || startMs === undefined) return;
+    let here = there.get(node);
+    if (!here) there.set(node, (here = new Map()));
+    if (!here.has(origin)) here.set(origin, at);
+  });
   const run = createSimulationRun(ctx.diagram, simulation, {
     luck,
     onHandled(h) {
       if (h.answers) answering.add(h.node);
       const times = arrivals(h);
-      if (times && h.origin !== undefined)
-        (arrived[h.origin] ??= []).push({ at: h.at, dots: h.dots * times, node: h.node });
+      const { origin, node, at } = h;
+      if (origin === undefined) return;
+      if (times) (arrived[origin] ??= []).push({ at, dots: h.dots * times, node });
+      const since = there.get(node)?.get(origin);
+      if (since === undefined) return;
+      there.get(node)!.delete(origin);
+      let of = visitors.get(node);
+      if (!of || of.length <= origin) {
+        const grown = new Uint8Array(2 * origin + 1024);
+        if (of) grown.set(of);
+        visitors.set(node, (of = grown));
+      }
+      of[origin] ||= at >= startMs! && since < startMs! + OUTAGE_MS ? MEETS : EVER;
     },
     onLoss({ origin, at = 0, node, dots }) {
       if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
@@ -86,14 +115,27 @@ export function watch(
         return false;
       });
     },
-    account: {
-      messages: luck.messages,
-      arrived,
-      lost,
-      done,
-      answering,
-      total: (node, field) => run.engine.measure({ node, field }) ?? 0,
-      lostAt: (node) => lostAt.get(node) ?? 0,
+    account() {
+      const still: Set<string>[] = [];
+      run.engine.whereabouts!((origin, node) => {
+        if (origin !== undefined) (still[origin] ??= new Set()).add(node);
+      });
+      const count = (node: string, field: Field) => run.engine.measure({ node, field }) ?? 0;
+      return {
+        messages: luck.messages.map(({ kind, bornAt, choices }) => ({ kind, bornAt, choices })),
+        arrived,
+        lost,
+        done,
+        still,
+        visitors,
+        answering,
+        totals: new Map(
+          ctx.diagram.nodes.map(({ id }) => {
+            const own = Object.fromEntries(FIELDS.map((field) => [field, count(id, field)])) as Record<Field, number>;
+            return [id, { ...own, lost: lostAt.get(id) ?? 0 }];
+          }),
+        ),
+      };
     },
   };
 }
@@ -110,19 +152,26 @@ function* lastOf(events: readonly Event[], dots: number): Generator<[reading: nu
   }
 }
 
-/** One message in one run: where it arrived, and when none of it was on its way any more (Infinity: some still was). */
+/** One message in one run: where it arrived, when none of it was on its way any more, and if some still was, where. */
 interface Trip {
   arrived: readonly Event[];
+  /** Infinity: some still was. */
   done: number;
+  still?: ReadonlySet<string>;
 }
+
+/** Whether what is at one component can still get to another. */
+type Leads = (from: string, to: string) => boolean;
 
 /**
  * From when to when `b` was behind `a`, the same message: something of it still on its way more than a second after
- * `a` had that done. A copy that never comes though the message is done was lost, or turned away: not behind.
+ * `a` had that done. A copy that never comes was lost, or turned away, unless one still on its way can get there:
+ * `due` is how much can.
  */
-function behind(a: Trip, b: Trip): { from: number; to: number } | undefined {
+function behind(a: Trip, b: Trip, leads: Leads): { from: number; to: number; due: number } {
   let from = Infinity;
   let to = 0;
+  let still = 0;
   const late = (due: number, at: number) => {
     if (at <= due + ON_TIME_MS) return;
     from = Math.min(from, due + ON_TIME_MS);
@@ -141,74 +190,169 @@ function behind(a: Trip, b: Trip): { from: number; to: number } | undefined {
       due -= part;
       e.dots -= part;
     }
-    if (due > SOME && b.done === Infinity) late(at, Infinity);
+    if (due > SOME && b.still && [...b.still].some((id) => leads(id, node))) {
+      late(at, Infinity);
+      still += due;
+    }
   }
-  return to ? { from, to } : undefined;
+  return { from, to, due: still };
 }
 
 /**
- * Messages of one kind: the same source, type and route. Where the normal run already turns some away, an outage
- * changes which of them get through, not only how many: one that does in the place of another is no harm. So what
- * a kind gains there is taken off what it's short of, and only there.
+ * Messages of one kind: the same source, type and route, and the same way wherever a share or a weight decides (their
+ * luck fixes that, so it's the same in both runs). Where the normal run already turns some away, an outage changes
+ * which of them get through, not only how many: one that does in the place of another is no harm. So what a kind gains
+ * there is taken off what it's short of, and only there. One that is only sooner makes up for one that is only later.
  */
 interface Kind {
-  /** What normally arrives of it while the component is down, and from then to the end. */
+  /** How many are sent while the component is down, and what arrives of them by the end. */
+  sent: number;
   usual: number;
-  since: number;
+  /** Of those that would first get to the component then: what arrives, how many aren't done, and what doesn't now. */
+  met: number;
+  metOpen: number;
+  metShort: number;
+  /** What arrives of all that ever get there, and of those that never do. */
+  ever: number;
+  never: number;
+  /** What one normally delivers: how many, and what arrived of them. Those done by the end, or all if none is. */
+  done: number;
+  delivered: number;
+  all: number;
+  arrived: number;
+  /** Short of altogether. */
   short: number;
-  gained: number;
+  /** Short of for good, and gained by those that normally never arrive. */
+  gone: number;
+  spared: number;
+  /** Short of at the end but on its way, and the other way round. */
+  later: number;
+  sooner: number;
   /** By reading: how many more are held up than one reading before, and how many more were lost, or were spared. */
-  held: Float64Array;
-  lost: Float64Array;
-  spared: Float64Array;
+  heldAt: Map<number, number>;
+  lostAt: Map<number, number>;
+  sparedAt: Map<number, number>;
 }
 
-/** What an outage did to each message, against the same message with nothing down. In dots, not yet to scale. */
-export function damage(normal: Account, now: Account, plan: Pick<OutagePlan, "simulation" | "startMs">) {
+const add = (to: Map<number, number>, reading: number, count: number) =>
+  to.set(reading, (to.get(reading) ?? 0) + count);
+
+/**
+ * What an outage of `node` did to each message, against the same message with nothing down.
+ *
+ * The share: of the messages that would have got to the component while it was down, how much of what they normally
+ * deliver didn't arrive. Each kind has its own answer, so a slow way there changes nothing, and weighs what it delivers
+ * of the traffic sent during the outage. What others lose, in a cascade, is added, up to all of the kind.
+ */
+export function damage(
+  normal: Account,
+  now: Account,
+  plan: Pick<OutagePlan, "simulation" | "startMs">,
+  node: string,
+  leads: Leads,
+) {
   const { startMs } = plan;
   const backMs = startMs + OUTAGE_MS;
   const endMs = plan.simulation.durationMs!;
   const last = endMs / SAMPLE_MS;
   const slack = ON_TIME_MS / SAMPLE_MS;
   const kinds = new Map<string, Kind>();
-  for (const [origin, { kind: name }] of normal.messages.entries()) {
-    let kind = kinds.get(name);
-    if (!kind) {
-      const counts = () => new Float64Array(last + 1);
-      kinds.set(
-        name,
-        (kind = { usual: 0, since: 0, short: 0, gained: 0, held: counts(), lost: counts(), spared: counts() }),
-      );
+  const kindOf = normal.messages.map(({ kind, choices }, origin) => {
+    // A run in which it got further knows more of its choices.
+    const name = [kind, ...new Set([...choices, ...now.messages[origin].choices])].sort().join("\n");
+    let known = kinds.get(name);
+    if (!known) {
+      known = {
+        sent: 0,
+        usual: 0,
+        met: 0,
+        metOpen: 0,
+        metShort: 0,
+        ever: 0,
+        never: 0,
+        done: 0,
+        delivered: 0,
+        all: 0,
+        arrived: 0,
+        short: 0,
+        gone: 0,
+        spared: 0,
+        later: 0,
+        sooner: 0,
+        heldAt: new Map(),
+        lostAt: new Map(),
+        sparedAt: new Map(),
+      };
+      kinds.set(name, known);
     }
+    return known;
+  });
+  const visitors = normal.visitors.get(node);
+
+  for (const [origin, kind] of kindOf.entries()) {
+    const { bornAt } = normal.messages[origin];
     const usually = normal.arrived[origin] ?? [];
     const arrivedNow = now.arrived[origin] ?? [];
     const all = sum(usually);
     const due = sum(usually, endMs - ON_TIME_MS);
     const got = sum(arrivedNow);
-    kind.usual += sum(usually, backMs) - sum(usually, startMs);
-    kind.since += all - sum(usually, startMs);
+    const isDone = normal.done[origin] !== undefined;
+    if (bornAt >= startMs && bornAt < backMs) {
+      kind.sent++;
+      kind.usual += due;
+    }
+    const visitor = visitors?.[origin] ?? NEVER;
+    if (visitor !== NEVER) kind.ever += all;
+    else if (isDone) kind.never += all;
+    // At the end some aren't done. Those short of something already count for all that one of their kind delivers.
+    if (visitor === MEETS) {
+      if (isDone) kind.met += due;
+      else if (due > got + SOME) kind.metOpen++;
+      kind.metShort += Math.max(0, due - got);
+    }
+    kind.all++;
+    kind.arrived += all;
+    if (isDone) {
+      kind.done++;
+      kind.delivered += all;
+    }
+
+    const trip = (of: Account): Trip => ({
+      arrived: of.arrived[origin] ?? [],
+      done: of.done[origin] ?? Infinity,
+      still: of.still[origin],
+    });
+    const before = trip(normal);
+    const after = trip(now);
+    const hold = (span: ReturnType<typeof behind>, count: number) => {
+      const first = Math.ceil(span.from / SAMPLE_MS);
+      if (first > last || first * SAMPLE_MS >= span.to) return;
+      add(kind.heldAt, first, count);
+      if (span.to <= endMs) add(kind.heldAt, Math.ceil(span.to / SAMPLE_MS), -count);
+    };
+    const nowBehind = behind(before, after, leads);
+    const usuallyBehind = behind(after, before, leads);
+    hold(nowBehind, 1);
+    if (got >= all - SOME) hold(usuallyBehind, -1);
+
     const lostBefore = normal.lost[origin] ?? [];
     const lostNow = now.lost[origin] ?? [];
-    // Only a message that normally doesn't get through (all the way) can take the place of one that now doesn't.
-    if (due > got + SOME) kind.short += due - got;
-    else if (got > all + SOME && (!all || lostBefore.length || normal.done[origin] === undefined))
-      kind.gained += got - all;
-
-    const before = { arrived: usually, done: normal.done[origin] ?? Infinity };
-    const after = { arrived: arrivedNow, done: now.done[origin] ?? Infinity };
-    const hold = (span: ReturnType<typeof behind>, count: number) => {
-      const first = span && Math.ceil(span.from / SAMPLE_MS);
-      if (!first || first > last || first * SAMPLE_MS >= span.to) return;
-      kind.held[first] += count;
-      if (span.to <= endMs) kind.held[Math.ceil(span.to / SAMPLE_MS)] -= count;
-    };
-    hold(behind(before, after), 1);
-    if (got >= all - SOME) hold(behind(after, before), -1);
+    if (due > got + SOME) {
+      const later = Math.min(due - got, nowBehind.due);
+      kind.later += later;
+      kind.gone += due - got - later;
+      kind.short += due - got;
+    } else if (got > all + SOME) {
+      const sooner = Math.min(got - all, usuallyBehind.due);
+      kind.sooner += sooner;
+      // Only a message that normally doesn't get through (all the way) can take the place of one that now doesn't.
+      if (!all || lostBefore.length) kind.spared += got - all - sooner;
+    }
 
     const extra = sum(lostNow) - sum(lostBefore);
     if (Math.abs(extra) <= SOME) continue;
     for (const [reading, dots] of lastOf(extra > 0 ? lostNow : lostBefore, Math.abs(extra)))
-      (extra > 0 ? kind.lost : kind.spared)[Math.min(last, reading)] += dots;
+      add(extra > 0 ? kind.lostAt : kind.sparedAt, Math.min(last, reading), dots);
   }
 
   let usual = 0;
@@ -217,16 +361,31 @@ export function damage(normal: Account, now: Account, plan: Pick<OutagePlan, "si
   /** The last reading at which something was still held up, or had just been lost. */
   let behindAt = 0;
   for (const kind of kinds.values()) {
-    const { held, lost, spared } = kind;
-    // A normal outage-length: those 10 s, or the average since, when the path is a slow one.
-    const length = Math.max(kind.usual, (kind.since * OUTAGE_MS) / (endMs - startMs));
-    usual += length;
-    missing += Math.min(length, Math.max(0, kind.short - kind.gained));
+    const { heldAt, lostAt, sparedAt } = kind;
+    const each = kind.done ? kind.delivered / kind.done : kind.arrived / kind.all;
+    // One in three of a kind gets to one of three equal targets.
+    const part = kind.ever && kind.ever / (kind.ever + kind.never);
+    const met = Math.max(kind.metShort, kind.met + each * kind.metOpen);
+    const weight = kind.sent ? each * kind.sent : part && met / part;
+    usual += weight;
+    const gone = Math.max(0, kind.gone - kind.spared);
+    const short = gone + Math.max(0, kind.later - kind.sooner - Math.max(0, kind.spared - kind.gone));
+    if (short > SOME) {
+      const own = met && (part * kind.metShort) / met;
+      const others = (kind.short - kind.metShort) / (kind.usual || kind.short);
+      missing += weight * Math.min(1, (own + others) * (short / kind.short));
+    }
     let more = 0;
     for (let i = 0; i <= last; i++) {
-      more += held[i];
-      const saved = spared.subarray(Math.max(0, i - slack), i + slack + 1).reduce((a, b) => a + b, 0);
-      if (more > 0 || lost[i] > saved + SOME) behindAt = i > behindAt ? i : behindAt;
+      more += heldAt.get(i) ?? 0;
+      // Each one spared makes up for one lost at about the same moment.
+      let left = lostAt.get(i) ?? 0;
+      for (let j = i - slack; j <= i + slack && left > 0; j++) {
+        const part = Math.min(left, sparedAt.get(j) ?? 0);
+        if (part) add(sparedAt, j, -part);
+        left -= part;
+      }
+      if (more > 0 || left > SOME) behindAt = i > behindAt ? i : behindAt;
     }
     waiting += Math.max(0, more);
   }
