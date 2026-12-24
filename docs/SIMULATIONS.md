@@ -237,3 +237,9 @@ puts them on the checks' findings. What a simulation loses on purpose (a node it
 own expectations count on) is reported as such, never as a finding: write an expectation of the loss (`dropped > 0`)
 when the loss is the story, and of none (`dropped == 0`) when it shouldn't happen. See
 `docs/research/architecture-checks.md`, "Batch 5: as built".
+
+## Each component down in turn: What breaks first
+
+`src/checks/outageSweep.ts` plays the diagram once with nothing down, then once per component with it down for 10 s, on
+the same seed and traffic, and reports each outage on top of the first run. The rules (which traffic, when the outage
+starts, the order, the limits) are in [the design note](design-review/2026-12-24-what-breaks-first.md).

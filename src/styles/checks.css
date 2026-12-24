@@ -500,6 +500,131 @@ div.check-row-head {
   line-height: 1.4;
 }
 
+/* What breaks first: the ranking gets more of the card than a simulations line, and scrolls inside it. */
+.checks-breaks {
+  max-height: min(56vh, 460px);
+}
+
+.checks-breaks-note,
+.checks-breaks-about {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.checks-breaks-about summary {
+  width: fit-content;
+  padding-block: 4px;
+  cursor: pointer;
+}
+
+.checks-breaks-about p {
+  margin: 0 0 4px;
+}
+
+.checks-breaks-traffic {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.checks-breaks-traffic select {
+  min-width: 0;
+  min-height: 24px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.checks-breaks-rows {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Says what the percentages are, over their column. */
+.checks-breaks-column {
+  text-align: end;
+}
+
+.checks-breaks-row {
+  border-top: 1px solid var(--line);
+  padding-block: 2px;
+}
+
+.checks-breaks-head {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 28px;
+  font-size: 12.5px;
+}
+
+.checks-breaks-head:hover {
+  background: var(--hover);
+}
+
+.checks-breaks-head strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.checks-breaks-number {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.checks-breaks-share {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.checks-breaks-detail {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 2px 2px 8px calc(1.6em + 8px);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.checks-breaks-detail ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checks-breaks-play {
+  height: auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.checks-breaks-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.checks-breaks-names > span {
+  flex-basis: 100%;
+}
+
 /* What the simulations counted here: set off from the message by a rule, as a quote of the run. */
 .check-evidence {
   display: grid;

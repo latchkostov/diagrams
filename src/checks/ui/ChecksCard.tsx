@@ -6,6 +6,7 @@ import type { CheckResult, Finding } from "../types";
 import { turnOn, unignore } from "./actions";
 import { FindingRow, type RowHost, type RowState } from "./FindingRow";
 import { SimulationsBar, type SimulationsHost } from "./SimulationsBar";
+import { WhatBreaks } from "./WhatBreaks";
 import { presentRule } from "../presentation";
 import { t, useLocale } from "../../i18n";
 import { useFallbackOnUnmount, useSurvivingCheckFocus } from "./survivingFocus";
@@ -104,6 +105,7 @@ export function ChecksCard(p: ChecksCardProps) {
   const [shown, setShown] = useState(PAGE);
   const [picked, setPicked] = useState<string | null>(null);
   const self = useRef<HTMLElement>(null);
+  const stopBreaks = useRef<(() => boolean) | null>(null);
   // A fix can remove several rows at once: focus goes on to a surviving row once the new rows exist.
   useSurvivingCheckFocus((el) => (self.current?.contains(el) ? self.current : null));
   const maxHeight = useMaxHeight(self, p.top);
@@ -186,8 +188,8 @@ export function ChecksCard(p: ChecksCardProps) {
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.defaultPrevented) return;
         e.stopPropagation();
-        // One level at a time: simulations playing stop first, then the card closes.
-        if (!p.simulations?.stop()) p.onClose();
+        // One level at a time: what's playing stops first, then the card closes.
+        if (!p.simulations?.stop() && !stopBreaks.current?.()) p.onClose();
       }}
     >
       {p.placement !== "dock" && (
@@ -235,6 +237,9 @@ export function ChecksCard(p: ChecksCardProps) {
       )}
       {/* One place in the tree, findings or none: a run that adds the first finding keeps focus on its link. */}
       {r && sims}
+      {r && p.simulations && r.ran.length > 0 && (
+        <WhatBreaks editor={p.editor} state={p.state} reveal={p.reveal} stopRef={stopBreaks} />
+      )}
       {filter && (
         <div className="checks-filter" data-testid="checks-filter">
           <strong>{p.state.name(filter) ?? filter}</strong>

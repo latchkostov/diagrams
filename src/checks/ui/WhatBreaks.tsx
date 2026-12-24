@@ -1,0 +1,395 @@
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { t, useLocale } from "../../i18n";
+import { formatList } from "../../i18n/list";
+import { formatNumber } from "../../i18n/number";
+import { notify } from "../../interop/ui/toast";
+import { isolate } from "../../live/bidi";
+import type { DiagramFile } from "../../model/types";
+import { paletteHost } from "../../palette/host";
+import { resolveNodeProps } from "../../sim/defaults";
+import { stencilRole } from "../../stencils/roles";
+import {
+  harmful,
+  OUTAGE_MS,
+  outageOrder,
+  outageSimulation,
+  shownShare,
+  SMALL_SHARE,
+  type OutageOutcome,
+} from "../outagePlan";
+import { outageRunsOf, type NoResult, type OutageView } from "../outageRuns";
+import { readingRank } from "../readingRank";
+import type { RowHost, RowState } from "./FindingRow";
+
+// What breaks first, in the Checks card, under Run simulations: one quiet link until it's asked for. It takes each
+// component down in turn (src/checks/outageSweep.ts, in workers) and lists them worst first, in words.
+
+const PAGE = 8;
+const NAMES = 6;
+
+const percent = (whole: number) => isolate(formatNumber(whole / 100, { style: "percent" }));
+const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
+
+export interface WhatBreaksViewProps {
+  view: OutageView;
+  /** The result isn't about the diagram as it is now. */
+  stale: boolean;
+  /** Saved simulations to pick from, and the traffic the next run uses (null: the diagram's own rates). */
+  simulations: readonly { id: string; title: string }[];
+  traffic: string | null;
+  /** The traffic the result used. */
+  used: string | null;
+  name(id: string): string;
+  rank(id: string): number;
+  onTraffic(id: string | null): void;
+  onRun(): void;
+  onStop(): void;
+  onSelect(id: string): void;
+  onPlay(id: string): void;
+}
+
+/** The outcome's sentences, most important first. */
+function words(o: OutageOutcome, name: (id: string) => string): { key: string; text: string }[] {
+  const callers = o.callers.slice(0, NAMES).map((id) => isolate(name(id)));
+  return [
+    ...(o.missing || o.lost || o.waiting || o.deadLettered
+      ? [
+          {
+            key: "missing",
+            text: shownShare(o)
+              ? t("whatBreaks.missing", { percent: percent(o.missing) })
+              : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) }),
+          },
+        ]
+      : []),
+    { key: "lost", text: t("whatBreaks.lost", { count: o.lost }) },
+    ...(o.deadLettered ? [{ key: "dead", text: t("whatBreaks.deadLettered", { count: o.deadLettered }) }] : []),
+    ...(o.waiting ? [{ key: "waiting", text: t("whatBreaks.waiting", { count: o.waiting }) }] : []),
+    {
+      key: "callers",
+      text: callers.length ? t("whatBreaks.callers", { names: formatList(callers) }) : t("whatBreaks.noCallers"),
+    },
+    ...o.failed.map((label, i) => ({
+      key: `failed-${i}`,
+      text: t("whatBreaks.failedExpectation", { label: isolate(label) }),
+    })),
+  ];
+}
+
+const recovery = (o: OutageOutcome, afterMs: number) =>
+  o.recoveredMs === null
+    ? t("whatBreaks.notRecovered", { seconds: seconds(afterMs) })
+    : o.recoveredMs === 0
+      ? t("whatBreaks.recoveredAtOnce")
+      : t("whatBreaks.recovered", { seconds: seconds(o.recoveredMs) });
+
+const nothing = (why: NoResult, saved: boolean) =>
+  why === "traffic"
+    ? saved
+      ? t("whatBreaks.noTrafficHere")
+      : t("whatBreaks.noTraffic")
+    : why === "tooBig"
+      ? t("whatBreaks.tooBig")
+      : why === "unsupported"
+        ? t("whatBreaks.unsupported")
+        : t("whatBreaks.failed");
+
+/** Arrow keys, Home and End move between the rows' heads, as in the findings below. */
+function onRowKeys(e: KeyboardEvent<HTMLOListElement>) {
+  if (!(e.target instanceof HTMLElement) || !e.target.hasAttribute("data-breaks-head")) return;
+  const heads = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-breaks-head]")];
+  const at = heads.indexOf(e.target);
+  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: heads.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  heads[Math.max(0, Math.min(heads.length - 1, to))].focus();
+}
+
+export function WhatBreaksView(p: WhatBreaksViewProps) {
+  useLocale();
+  const { view, stale } = p;
+  const id = useId();
+  const running = view.status === "running";
+  const status = ((): string => {
+    switch (view.status) {
+      case "idle":
+        return view.stopped === "edit" ? t("whatBreaks.edited") : view.stopped ? t("whatBreaks.stoppedEarly") : "";
+      case "running":
+        return view.total === undefined
+          ? t("whatBreaks.starting")
+          : t("whatBreaks.running", { done: view.done, total: view.total });
+      case "none":
+        return stale ? "" : nothing(view.why, p.used !== null);
+      case "done": {
+        const tried = { done: view.outcomes.length, total: view.plan.candidates.length };
+        if (stale) return view.early === "edit" ? t("whatBreaks.edited") : t("whatBreaks.stale");
+        if (p.traffic !== p.used) return t("whatBreaks.otherTraffic");
+        if (view.early === "time") return t("whatBreaks.outOfTime", tried);
+        if (view.early) return t("whatBreaks.stopped", tried);
+        return view.outcomes.some(harmful)
+          ? t("whatBreaks.done", { count: tried.done })
+          : t("whatBreaks.nothing", { count: tried.done });
+      }
+    }
+  })();
+  const label = running
+    ? t("whatBreaks.stop")
+    : view.status === "idle" || (view.status === "none" && stale)
+      ? t("whatBreaks.open")
+      : t("whatBreaks.again");
+  return (
+    <div className="checks-sims checks-breaks" data-testid="checks-breaks" data-status={view.status} data-stale={stale}>
+      <div className="checks-sims-row">
+        {/* No spinner: anything animated in this blurred card repaints the canvas behind it every frame. */}
+        <p className="checks-sims-text" role="status" aria-live="polite" data-testid="checks-breaks-status">
+          {status}
+        </p>
+        {/* One button that changes its words, so focus stays on it from the first run to Stop to Run again. */}
+        <button
+          type="button"
+          className="link-btn checks-sims-action"
+          data-testid={running ? "checks-breaks-stop" : "checks-breaks-run"}
+          title={running ? t("whatBreaks.stopHint") : t("whatBreaks.openHint")}
+          onClick={running ? p.onStop : p.onRun}
+        >
+          {label}
+        </button>
+      </div>
+      {(view.status === "done" || view.status === "none") && p.simulations.length > 0 && (
+        <label className="checks-breaks-traffic" htmlFor={id}>
+          {t("whatBreaks.traffic")}
+          <select
+            id={id}
+            data-testid="checks-breaks-traffic"
+            value={p.traffic === null ? "" : `sim:${p.traffic}`}
+            onChange={(e) => p.onTraffic(e.currentTarget.value ? e.currentTarget.value.slice(4) : null)}
+          >
+            <option value="">{t("whatBreaks.ownRates")}</option>
+            {p.simulations.map((s) => (
+              <option key={s.id} value={`sim:${s.id}`} dir="auto">
+                {s.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {view.status === "done" && <Result {...p} view={view} />}
+    </div>
+  );
+}
+
+function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "done" }> }) {
+  const { plan, outcomes } = p.view;
+  const [open, setOpen] = useState<string | null>();
+  const [shown, setShown] = useState(PAGE);
+  const order = outageOrder(p.rank);
+  const worst = outcomes.filter(harmful).sort(order);
+  const safe = outcomes.filter((o) => !harmful(o)).sort((a, b) => p.rank(a.node) - p.rank(b.node));
+  const tried = new Set(outcomes.map((o) => o.node));
+  // The worst one starts open: the first thing to read is what it costs, not where to click.
+  const expanded = open === undefined ? worst[0]?.node : open;
+  const saved = p.simulations.find((s) => s.id === p.used);
+  const afterMs = (plan.simulation.durationMs ?? 0) - plan.startMs - OUTAGE_MS;
+  return (
+    <>
+      <p className="checks-breaks-note" data-testid="checks-breaks-assumption">
+        {p.used === null
+          ? t("whatBreaks.assumeOwn", { seconds: OUTAGE_MS / 1000 })
+          : t("whatBreaks.assumeSaved", {
+              seconds: OUTAGE_MS / 1000,
+              start: seconds(plan.startMs),
+              simulation: isolate(saved?.title ?? plan.simulation.title),
+            })}
+      </p>
+      {worst.length > 0 && <p className="checks-breaks-note checks-breaks-column">{t("whatBreaks.shareTitle")}</p>}
+      {worst.length > 0 && (
+        // An explicit role keeps list semantics in Safari once list-style is none. The list only passes arrow keys on
+        // between its buttons.
+        // eslint-disable-next-line jsx-a11y/no-redundant-roles, jsx-a11y/no-noninteractive-element-interactions
+        <ol
+          role="list"
+          className="checks-breaks-rows"
+          aria-label={t("whatBreaks.ranking")}
+          data-testid="checks-breaks-rows"
+          onKeyDown={onRowKeys}
+        >
+          {worst.slice(0, shown).map((o, i) => (
+            <li key={o.node} className="checks-breaks-row" data-testid={`checks-breaks-row-${o.node}`}>
+              <button
+                type="button"
+                className="check-row-head checks-breaks-head"
+                data-breaks-head
+                data-testid={`checks-breaks-head-${o.node}`}
+                aria-expanded={o.node === expanded}
+                title={t("whatBreaks.select")}
+                onClick={() => {
+                  setOpen(o.node);
+                  p.onSelect(o.node);
+                }}
+              >
+                <span className="checks-breaks-number">{formatNumber(i + 1)}</span>
+                <strong>
+                  <bdi>{p.name(o.node)}</bdi>
+                </strong>
+                <span className="checks-breaks-share" data-testid={`checks-breaks-share-${o.node}`}>
+                  {shownShare(o) ? percent(o.missing) : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) })}
+                </span>
+              </button>
+              {o.node === expanded && (
+                <div className="checks-breaks-detail" data-testid={`checks-breaks-detail-${o.node}`}>
+                  <ul>
+                    {words(o, p.name).map((w) => (
+                      <li key={w.key}>{w.text}</li>
+                    ))}
+                    <li>{recovery(o, afterMs)}</li>
+                  </ul>
+                  <button
+                    type="button"
+                    className="btn checks-breaks-play"
+                    data-testid={`checks-breaks-play-${o.node}`}
+                    disabled={p.stale}
+                    title={p.stale ? t("whatBreaks.playStale") : t("whatBreaks.playHint")}
+                    onClick={() => p.onPlay(o.node)}
+                  >
+                    {t("whatBreaks.play")}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {worst.length > shown && (
+        <button
+          type="button"
+          className="link-btn checks-sims-action"
+          data-testid="checks-breaks-more"
+          onClick={() => setShown(shown + PAGE)}
+        >
+          {t("whatBreaks.more", { count: Math.min(PAGE, worst.length - shown) })}
+        </button>
+      )}
+      <Names {...p} testId="safe" label={t("whatBreaks.safe")} ids={safe.map((o) => o.node)} />
+      <Names
+        {...p}
+        testId="untried"
+        label={t("whatBreaks.untried")}
+        ids={plan.candidates.filter((node) => !tried.has(node))}
+      />
+      <Names {...p} testId="idle" label={t("whatBreaks.idle")} ids={plan.idle} />
+      <details className="checks-breaks-about">
+        <summary data-testid="checks-breaks-about">{t("whatBreaks.about")}</summary>
+        <p>{t("whatBreaks.aboutRank", { seconds: OUTAGE_MS / 1000 })}</p>
+        <p>{t("whatBreaks.aboutLost")}</p>
+        <p>{plan.baselineLoses ? t("whatBreaks.aboutBaselineLoses") : t("whatBreaks.aboutBaseline")}</p>
+        <p>{t("whatBreaks.aboutLeftOut")}</p>
+        {plan.cut && <p>{t("whatBreaks.aboutCut")}</p>}
+      </details>
+    </>
+  );
+}
+
+/** A short list of components in words, each a button that selects it. */
+function Names({
+  testId,
+  label,
+  ids,
+  name,
+  onSelect,
+}: Pick<WhatBreaksViewProps, "name" | "onSelect"> & { testId: string; label: string; ids: readonly string[] }) {
+  const [all, setAll] = useState(false);
+  if (!ids.length) return null;
+  const listed = all ? ids : ids.slice(0, NAMES);
+  return (
+    <div className="checks-breaks-names" data-testid={`checks-breaks-${testId}`}>
+      <span>{label}</span>
+      {listed.map((id): ReactNode => (
+        <button
+          key={id}
+          type="button"
+          className="check-chip"
+          data-testid={`checks-breaks-${testId}-${id}`}
+          title={t("whatBreaks.select")}
+          onClick={() => onSelect(id)}
+        >
+          <bdi>{name(id)}</bdi>
+        </button>
+      ))}
+      {ids.length > listed.length && (
+        <button
+          type="button"
+          className="link-btn"
+          data-testid={`checks-breaks-${testId}-more`}
+          onClick={() => setAll(true)}
+        >
+          {t("whatBreaks.more", { count: ids.length - listed.length })}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const sends = (diagram: DiagramFile) =>
+  diagram.nodes.some(
+    (n) => stencilRole(n.stencil) === "source" && (resolveNodeProps(diagram, n, {}).ratePerSec ?? 0) > 0,
+  );
+
+export function WhatBreaks({
+  editor,
+  state,
+  reveal,
+  stopRef,
+}: Pick<RowHost, "editor" | "reveal"> & {
+  state: RowState;
+  /** For the card's Esc: stops a sweep, true if one was running. */
+  stopRef: { current: (() => boolean) | null };
+}) {
+  const runs = outageRunsOf(editor);
+  const view = useSyncExternalStore(runs.subscribe, runs.get);
+  // The card gets a new `state` when the diagram changes and again when it has been checked: read it then, not while
+  // someone types.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const diagram = useMemo(() => editor.getDiagram(), [editor, state]);
+  const stale = useMemo(() => view.status !== "idle" && runs.isStale(diagram), [runs, diagram, view.status]);
+  const rank = readingRank(diagram);
+  const labels = useMemo(() => new Map(diagram.nodes.map((n) => [n.id, n.label.trim() || n.id])), [diagram]);
+  const running = view.status === "running";
+  useEffect(() => {
+    if (running && stale) runs.stop("edit");
+  }, [runs, running, stale]);
+  // Closing the card, or leaving editing, stops it: nothing plays where nobody can see it or stop it.
+  useEffect(() => {
+    stopRef.current = runs.stop;
+    return () => {
+      stopRef.current = null;
+      runs.stop();
+    };
+  }, [runs, stopRef]);
+  const simulations = diagram.simulations ?? [];
+  const name = (id: string) => labels.get(id) ?? state.name(id) ?? id;
+  return (
+    <WhatBreaksView
+      view={view}
+      stale={stale}
+      simulations={simulations}
+      traffic={runs.traffic(diagram, sends(diagram))}
+      used={runs.usedTraffic()}
+      name={name}
+      rank={rank}
+      onTraffic={(id) => runs.pick(id)}
+      onRun={() => {
+        // The diagram as it is at this moment: an edit since the last check counts.
+        const now = editor.getDiagram();
+        runs.start(now, runs.traffic(now, sends(now)));
+      }}
+      onStop={() => runs.stop()}
+      onSelect={(id) => reveal([id])}
+      onPlay={(id) => {
+        if (view.status !== "done" || runs.isStale(editor.getDiagram())) return;
+        const title = t("whatBreaks.simulation", { name: isolate(name(id)), seconds: OUTAGE_MS / 1000 });
+        const sim = outageSimulation(view.plan, id, title);
+        if (!paletteHost.runSimulation(sim.id, undefined, sim)) notify(t("whatBreaks.playUnavailable"));
+      }}
+    />
+  );
+}

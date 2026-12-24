@@ -1,7 +1,11 @@
+import type { Simulation } from "../model/types";
+
 /** A document-scoped launch owns one Live activation, independently of host publications. */
 export interface RunRequest {
   documentId: string | undefined;
   simulationId: string;
+  /** Plays this one, which isn't in the document: Live offers to save it, as it does its own drafts. */
+  draft?: Simulation;
 }
 
 export function createRunQueue() {

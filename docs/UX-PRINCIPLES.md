@@ -445,6 +445,10 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     Show approximate p95 for successful asynchronous deliveries only when both runs have complete
     measurement windows, equal durations and the same sampling scale.
     Switching the pair or destination reuses the completed results.
+  - **What breaks first?** (a quiet link under Run simulations) takes each component down in turn and lists the outages
+    worst first. It follows Run simulations: one button that changes its words, Esc stops before it closes the card, and
+    nothing goes in the file. Unlike the counts, a result stays readable after an edit, marked **This result is from
+    before your last edit**, with Play off. A ranking that isn't complete says so first and names what wasn't tried.
 - **Network devices** (routers, switches, firewalls, ADCs) are drawn as device glyphs, the vendor being the stencil's
   name and colour. A device's **Size** is a preset (branch, campus, data centre) named for the model it comes from,
   its boxes are **Units**, and **High availability** says how they work (Standalone, Active-standby pair, Active-active

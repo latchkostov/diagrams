@@ -1,0 +1,86 @@
+import type { Simulation } from "../model/types";
+
+// What breaks first, the parts both sides need: what the worker reports, and the one simulation it plays per component
+// (so Live can play the very same one). No engine import: the Checks card reads this on the main thread.
+
+/** How long each component is down, and how long the run goes on after it comes back, simulated. */
+export const OUTAGE_MS = 10_000;
+export const AFTER_MS = 15_000;
+/** Below this share of the normal traffic, a missing share says "under 5%": chance alone moves it that much. */
+export const SMALL_SHARE = 5;
+
+export const SWEEP_LIMITS = {
+  /** Wall-clock time for the whole sweep. Components not finished within it are named as not tried. */
+  wallMs: 60_000,
+  /** Simulated time a saved simulation plays, at most. */
+  simulatedMs: 60_000,
+} as const;
+
+/** What the sweep played, and against what. */
+export interface OutagePlan {
+  /** The traffic, with nothing down: a saved simulation without its own outages, or the diagram's own rates. */
+  simulation: Simulation;
+  /** When each component goes down. */
+  startMs: number;
+  /** The simulation is longer than the sweep plays: its end-of-run expectations aren't judged. */
+  cut: boolean;
+  /** Every component to take down, busiest first, so a sweep that ends early has tried the ones that matter most. */
+  candidates: string[];
+  /** Components no message reached: taking them down would show nothing. */
+  idle: string[];
+  /** The run with nothing down already loses messages; every count here is on top of those. */
+  baselineLoses: boolean;
+}
+
+/** What one component's outage did, on top of what the same run does with nothing down. Real messages. */
+export interface OutageOutcome {
+  node: string;
+  /** Percent (0 to 100, whole) of a normal outage-length of traffic that never reached the end of its path. */
+  missing: number;
+  lost: number;
+  deadLettered: number;
+  /** Still held up when the run ended. */
+  waiting: number;
+  callers: string[];
+  /** From coming back until nothing more was lost and nothing was held up; null: not by the end of the run. */
+  recoveredMs: number | null;
+  /** Saved expectations that hold with nothing down and fail with this down. */
+  failed: string[];
+}
+
+/** Lasting harm: messages lost, set aside or still held up at the end, or an expectation that no longer holds. */
+export const harmful = (o: OutageOutcome) => o.lost > 0 || o.deadLettered > 0 || o.waiting > 0 || o.failed.length > 0;
+
+/** What the ranking compares, and what the card shows: every share under 5% is the same share. */
+export const shownShare = (o: OutageOutcome) => (o.missing < SMALL_SHARE ? 0 : o.missing);
+
+/**
+ * Worst first: the larger missing share, then more messages lost, then the slower recovery, then the diagram's reading
+ * order (`rank`). Shares compare as they're shown, so a row never sits above another for a difference nobody can see.
+ */
+export function outageOrder(rank: (node: string) => number) {
+  const recovery = (o: OutageOutcome) => o.recoveredMs ?? Infinity;
+  return (a: OutageOutcome, b: OutageOutcome): number =>
+    shownShare(b) - shownShare(a) ||
+    b.lost - a.lost ||
+    (recovery(a) === recovery(b) ? 0 : recovery(b) - recovery(a)) ||
+    rank(a.node) - rank(b.node);
+}
+
+/** The simulation that takes `node` down once: what the sweep plays, and what Play opens in Live. */
+export function outageSimulation(
+  plan: Pick<OutagePlan, "simulation" | "startMs">,
+  node: string,
+  title = plan.simulation.title,
+): Simulation {
+  const step = (atMs: number, down: boolean) => ({
+    atMs,
+    action: { do: "fault", fault: { kind: "node", node, down }, drill: "dependency-outage" } as const,
+  });
+  return {
+    ...plan.simulation,
+    id: `outage-${node}`,
+    title,
+    timeline: [...(plan.simulation.timeline ?? []), step(plan.startMs, true), step(plan.startMs + OUTAGE_MS, false)],
+  };
+}

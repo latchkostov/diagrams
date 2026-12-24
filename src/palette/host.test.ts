@@ -59,7 +59,7 @@ it("a newer gallery request supersedes a palette run during session loading", ()
   expect(paletteHost.runSimulation("gallery-run")).toBe(true);
   const run = vi.fn();
   publish("session", { run });
-  expect(run.mock.calls).toEqual([["gallery-run"]]);
+  expect(run.mock.calls).toEqual([["gallery-run", undefined]]);
   expect(paletteHost.get().pendingRun).toBeNull();
 });
 it("a cancelled run cannot execute when its target publishes", () => {
@@ -93,4 +93,16 @@ it("host publications never activate Live; the matching owner activates once", (
   const run = vi.fn();
   publish("session", { run });
   expect(run).not.toHaveBeenCalled();
+});
+
+it("hands the session a simulation that isn't in the document", () => {
+  paletteHost.reset();
+  const goLive = vi.fn();
+  publish("live", { toggle: vi.fn(), goLive });
+  const draft = { id: "outage-api", title: "API down", traffic: [] };
+  expect(paletteHost.runSimulation(draft.id, undefined, draft)).toBe(true);
+  expect(goLive).toHaveBeenCalledTimes(1);
+  const run = vi.fn();
+  publish("session", { run });
+  expect(run.mock.calls).toEqual([["outage-api", draft]]);
 });

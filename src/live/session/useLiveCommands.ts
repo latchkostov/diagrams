@@ -25,9 +25,26 @@ export function useLiveCommands({
 }) {
   const { slowRef } = spotlight;
   const { getDiagram, simsRef, draftRef, setDraft, controller, setTrace, setPanel, setEvents, flash } = session;
+  const runDraft = useCallback(
+    (sim: Simulation) => {
+      if (controller.selectSimulation(sim) === "rejected") return;
+      const saved = simsRef.current.some((s) => s.id === sim.id && JSON.stringify(s) === JSON.stringify(sim));
+      setDraft(saved ? null : sim);
+      draftRef.current = saved ? null : sim;
+      setTrace(null);
+      controller.setTraffic(false);
+      setCapacityError(null);
+      controller.setPlaying(true);
+    },
+    // Session-owned refs and setters are stable; preserve the original dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [controller],
+  );
+
   const selectSimulation = useCallback(
-    (id: string | null) => {
+    (id: string | null, draft?: Simulation) => {
       if (slowRef.current?.session.active) return;
+      if (draft) return runDraft(draft);
       const sim = id
         ? draftRef.current?.id === id
           ? draftRef.current
@@ -41,7 +58,7 @@ export function useLiveCommands({
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [controller],
+    [controller, runDraft],
   );
 
   /**
@@ -58,22 +75,6 @@ export function useLiveCommands({
       setCapacityError(null);
       controller.selectSimulation(known);
       controller.setTraffic(false);
-    },
-    // Session-owned refs and setters are stable; preserve the original dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [controller],
-  );
-
-  const runDraft = useCallback(
-    (sim: Simulation) => {
-      if (controller.selectSimulation(sim) === "rejected") return;
-      const saved = simsRef.current.some((s) => s.id === sim.id && JSON.stringify(s) === JSON.stringify(sim));
-      setDraft(saved ? null : sim);
-      draftRef.current = saved ? null : sim;
-      setTrace(null);
-      controller.setTraffic(false);
-      setCapacityError(null);
-      controller.setPlaying(true);
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
