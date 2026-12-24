@@ -6455,5 +6455,153 @@ const en = {
     "Processed counts work at the selected destination. Retries and redeliveries can count again.",
   "checksCard.noShared": "No shared destination to compare.",
   "checksCard.firstEight": "Only the first eight eligible destinations per run are compared.",
+
+  // Live: the simulation editor (src/live/SimPanel.tsx). A simulation is saved traffic, a timeline and expectations.
+  // Field labels with "(s)" are in seconds, "(/s)" in messages per second.
+  "simPanel.title": "Simulations",
+  "simPanel.all": "All simulations",
+  "simPanel.edit": "Edit simulation",
+  "simPanel.new": "New simulation",
+  // Beside a simulation with changes that aren't saved yet.
+  "simPanel.unsaved": "unsaved",
+  "simPanel.picking":
+    "Click a node on the canvas for <b>{target, select, traffic {the traffic start} focus {the note's focus} other {this step}}</b>",
+  "simPanel.name": "Name this simulation",
+  "simPanel.traffic": "Traffic",
+  "simPanel.addTraffic": "Add traffic",
+  "simPanel.timeline": "Timeline",
+  "simPanel.timelineHint": "Notes, outages and changes over time",
+  "simPanel.expectations": "Expectations",
+  "simPanel.expectationsHint": "What must hold true",
+  "simPanel.addExpectation": "Add expectation",
+  "simPanel.detailsHint": "Description, seed and length",
+  "simPanel.descriptionHint": "What question does this answer?",
+  // The number that makes a random run repeatable.
+  "simPanel.seed": "Seed",
+  "simPanel.stopAfter": "Stop after (s)",
+  // Leave the field empty to stop when no message is left ("drains").
+  "simPanel.stopAfterHint": "Empty: when it drains",
+  "simPanel.id": "Id",
+  "simPanel.delete": "Delete this simulation (undoable)",
+  "simPanel.restart": "Restart this simulation",
+  "simPanel.play": "Play this simulation now",
+  // Buttons that play a simulation.
+  "simPanel.run": "Run",
+  "simPanel.runAgain": "Run again",
+  "simPanel.runName": "Run {name}",
+  // The bold part is the menu item liveActions.stormMenu.
+  "simPanel.empty":
+    "No simulations yet. Right-click a node and choose <b>Start a storm here…</b>, or create one from scratch.",
+  // One line: "2 traffic · 3 steps · 1 checks", what a simulation contains.
+  "simPanel.trafficCount": "{count, plural, one {{count} traffic} other {{count} traffic}}",
+  "simPanel.stepCount": "{count, plural, one {{count} steps} other {{count} steps}}",
+  "simPanel.checkCount": "{count, plural, one {{count} checks} other {{count} checks}}",
+  "simPanel.chooseNode": "Choose a node…",
+  // {name}: a node's id that is no longer in the diagram.
+  "simPanel.missing": "{name} (missing)",
+  "simPanel.pick": "Pick on the canvas",
+  "simPanel.trafficNumber": "Traffic {number}",
+  "simPanel.removeTraffic": "Remove traffic",
+  // The node where this traffic starts.
+  "simPanel.startsAt": "Starts at",
+  // Messages spread over this many seconds.
+  "simPanel.over": "Over (s)",
+  "simPanel.shapeTiming": "Shape and timing",
+  // The shape of traffic over time.
+  "simPanel.burst": "Burst",
+  "simPanel.constant": "Constant",
+  "simPanel.ramp": "Ramp",
+  "simPanel.spike": "Spike",
+  // The time it happens.
+  "simPanel.at": "At (s)",
+  "simPanel.rate": "Rate (/s)",
+  // The time it starts, then how long it lasts.
+  "simPanel.from": "From (s)",
+  "simPanel.for": "For (s)",
+  "simPanel.base": "Base (/s)",
+  "simPanel.peak": "Peak (/s)",
+  "simPanel.peakAt": "Peak at (s)",
+  "simPanel.peakFor": "Peak for (s)",
+  "simPanel.total": "Total (s)",
+  "simPanel.startRate": "Start rate (/s)",
+  // One stage of a ramp, with its two number fields: "[2] s to [40] /s", 2 seconds to reach 40 messages per second.
+  "simPanel.stage": "<time>time</time><unit>s to</unit><rate>rate</rate><unit>/s</unit>",
+  "simPanel.stageSeconds": "Stage seconds",
+  "simPanel.stageRate": "Target rate",
+  "simPanel.removeStage": "Remove stage",
+  "simPanel.addStage": "+ Stage",
+  "simPanel.burstSummary": "{count, plural, one {{count} messages} other {{count} messages}} over {time}",
+  "simPanel.constantSummary": "{rate}/s for {time}, from {start}",
+  // {rates}: "20/s → 40/s".
+  "simPanel.rampSummary": "Ramps from {rate}/s through {rates}",
+  "simPanel.spikeSummary": "{rate}/s with a {peak}/s spike at {time}",
+  "simPanel.sparkline": "Rate peaks at {rate}, about {count, plural, one {{total} messages} other {{total} messages}}",
+  "simPanel.sparkPeak": "peak {rate}",
+  "simPanel.sparkTotal": "≈ {count, plural, one {{total} messages} other {{total} messages}}",
+  // What a timeline step does. "Prop": one of a node's settings.
+  "simPanel.setStatus": "Set status",
+  "simPanel.changeProp": "Change prop",
+  "simPanel.inject": "Inject",
+  "simPanel.trace": "Trace a message",
+  // The unit after a number field: seconds.
+  "simPanel.seconds": "s",
+  "simPanel.time": "Time (s)",
+  "simPanel.action": "Action",
+  "simPanel.removeStep": "Remove step",
+  "simPanel.noteHint": "What should the audience notice?",
+  "simPanel.addFocusNode": "Add a focus node",
+  // Focus: the nodes a note points the audience at.
+  "simPanel.addFocus": "+ Focus…",
+  "simPanel.pickFocus": "Pick focus on the canvas",
+  "simPanel.pause": "Pause until the presenter continues",
+  "simPanel.targetNode": "Target node",
+  "simPanel.target": "Target",
+  "simPanel.status": "Status",
+  // A node's status: not running, holding its messages, or running.
+  "simPanel.down": "down",
+  "simPanel.paused": "paused",
+  "simPanel.up": "up",
+  "simPanel.property": "Property",
+  "simPanel.value": "Value",
+  "simPanel.type": "type",
+  "simPanel.expectationHint": "What must hold?",
+  "simPanel.liveValue": "Live value from the current run",
+  "simPanel.removeExpectation": "Remove expectation",
+  "simPanel.metricNode": "Metric node",
+  "simPanel.wholeSystem": "Whole system",
+  // A metric: messages in the whole system right now.
+  "simPanel.inSystem": "in system",
+  // Metrics an expectation compares: counts of messages at a node.
+  "simPanel.processed": "processed",
+  "simPanel.backlog": "backlog",
+  "simPanel.lag": "lag",
+  "simPanel.inFlight": "in flight",
+  "simPanel.failed": "failed",
+  "simPanel.deadLettered": "dead-lettered",
+  "simPanel.dropped": "dropped",
+  "simPanel.blocked": "blocked",
+  "simPanel.throughput": "throughput",
+  "simPanel.maxOfGroups": "max of groups",
+  "simPanel.comparison": "Comparison",
+  // When an expectation is checked.
+  "simPanel.when": "When",
+  "simPanel.atEnd": "at the end",
+  "simPanel.always": "always",
+  "simPanel.eventually": "eventually",
+  "simPanel.atTime": "at time",
+  // Where a problem is: "Traffic 1: Rate (/s)". {field} is one of the field labels above.
+  "simPanel.trafficField": "Traffic {number}: {field}",
+  "simPanel.timelineField": "Timeline {number}: {field}",
+  "simPanel.expectationField": "Expectation {number}: {field}",
+  "simPanel.stageSecondsNumber": "Stage {number} seconds",
+  "simPanel.stageRateNumber": "Stage {number} target rate (/s)",
+  "simPanel.missingNode":
+    "{what, select, start {Start} focus {Focus} target {Target} other {Metric}} node “{id}” isn't in this diagram.",
+  "simPanel.needsTitle": "Give the simulation a title.",
+  "simPanel.nothingSends": "Nothing sends messages yet. Add a traffic profile.",
+  "simPanel.sendsNothing": "This profile sends no messages.",
+  "simPanel.negativeTime": "Time must be zero or more.",
+  "simPanel.notANumber": "Value must be a number.",
+  "simPanel.sharedId": "Two traffic profiles share an id.",
 } as const;
 export default en;
