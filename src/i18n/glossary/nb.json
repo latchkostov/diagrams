@@ -37,7 +37,8 @@
     },
     "partition": {
       "use": "partisjon",
-      "match": ["partisjon"]
+      "match": ["partisjon"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "broker",
@@ -138,7 +139,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's kant"
     },

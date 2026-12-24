@@ -39,7 +39,8 @@
     },
     "partition": {
       "use": "skaidinys",
-      "match": ["skaidin"]
+      "match": ["skaidin"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "brokeris",
@@ -136,7 +137,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "jungtis, jungtys, jungčių. A boundary's edge is its kraštas."
     },
