@@ -34,7 +34,7 @@ test("ranks every outage, selects the component, plays it in Live and leaves the
   await part(page, "run").click();
   await swept(page);
 
-  // A small service nobody would put first takes everything with it; the saga itself only makes people wait.
+  // A small service nobody would put first takes most of it with it; the saga itself only makes people wait.
   await expect(part(page, "status")).toHaveText(/^Took down \d+ components, one at a time\.$/);
   await expect(part(page, "assumption")).toContainText("Each one down for 10 s, at the traffic on the diagram.");
   await expect(part(page, "rows")).toContainText(outageLabel);
@@ -45,7 +45,7 @@ test("ranks every outage, selects the component, plays it in Live and leaves the
   await relay.click();
   await expect(relay).toHaveAttribute("aria-expanded", "true");
   const id = String(await relay.getAttribute("data-testid")).replace("checks-breaks-head-", "");
-  await expect(part(page, `share-${id}`)).toContainText("100%");
+  await expect(part(page, `share-${id}`)).toContainText("87%");
   await expect(part(page, `detail-${id}`)).toContainText("messages lost");
   await expect(page.getByTestId(`node-${id}`)).toBeInViewport();
   await page.getByTestId("dock-tab-properties").click();
@@ -80,8 +80,11 @@ test("an edit marks the result out of date until Undo, and Run again renews it",
   const play = part(page, "rows").getByTestId(/^checks-breaks-play-/);
   await expect(play).toBeEnabled();
   await page.getByTestId("dock-tab-properties").click();
-  await page.getByTestId("inspector-field-label").fill("Relay");
-  await page.getByTestId("inspector-field-label").press("Tab");
+  const rename = async (label: string) => {
+    await page.getByTestId("inspector-field-label").fill(label);
+    await page.getByTestId("inspector-field-label").press("Tab");
+  };
+  await rename("Relay");
   await page.getByTestId("dock-tab-checks").click();
   await expect(part(page, "status")).toHaveText("This result is from before your last edit.");
   await expect(play).toBeDisabled();
@@ -89,7 +92,10 @@ test("an edit marks the result out of date until Undo, and Run again renews it",
   await expect(part(page, "status")).toHaveText(/^Took down/);
   await expect(play).toBeEnabled();
   await page.getByTestId("redo-button").click();
-  await expect(part(page, "status")).toHaveText("This result is from before your last edit.");
+  await page.getByTestId("dock-tab-properties").click();
+  await rename("Order relay");
+  await page.getByTestId("dock-tab-checks").click();
+  // Straight after two edits: the sweep is about the last one, and isn't stopped as if it were another.
   await part(page, "run").click();
   await expect(part(page, "status")).toHaveText(/^Took down/, { timeout: pageLoadTimeout() });
   await expect(part(page, "rows")).not.toContainText(outageLabel);
@@ -138,10 +144,21 @@ test("closing the card stops the sweep and keeps what it found", async ({ page }
   await openChecks(page);
   await part(page, "run").click();
   await expect(part(page, "status")).toHaveText(/^Taking components down: [1-9]/, { timeout: pageLoadTimeout() });
-  // The first Esc stops, the second closes.
+  // Closed while it runs, with nothing asked to stop first.
+  await page.getByTestId("dock-tab-properties").click();
+  await expect(page.getByTestId("checks-breaks")).toHaveCount(0);
+  await page.getByTestId("dock-tab-checks").click();
+  await expect(part(page, "status")).toHaveText(/^Stopped after/);
+});
+
+test("Esc on the canvas stops the sweep first, then closes the card", async ({ page }) => {
+  await gotoCanvas(page, "black-friday-commerce");
+  await openChecks(page);
+  await part(page, "run").click();
+  await expect(part(page, "status")).toHaveText(/^Taking components down: [1-9]/, { timeout: pageLoadTimeout() });
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press("Escape");
+  await expect(part(page, "status")).toHaveText(/^Stopped after/);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("checks-card")).toHaveCount(0);
-  await openChecks(page);
-  await expect(part(page, "status")).toHaveText(/^Stopped after/);
 });

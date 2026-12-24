@@ -4,6 +4,7 @@ import { formatList } from "../../i18n/list";
 import { formatNumber } from "../../i18n/number";
 import { notify } from "../../interop/ui/toast";
 import { isolate } from "../../live/bidi";
+import { uniqueSimId } from "../../live/storm";
 import type { DiagramFile } from "../../model/types";
 import { paletteHost } from "../../palette/host";
 import { resolveNodeProps } from "../../sim/defaults";
@@ -48,22 +49,31 @@ export interface WhatBreaksViewProps {
   onPlay(id: string): void;
 }
 
+/** The percentage as a sentence, or why there isn't one. */
+const share = (o: OutageOutcome) =>
+  o.missing === null
+    ? t("whatBreaks.noShare")
+    : shownShare(o)
+      ? t("whatBreaks.missing", { percent: percent(o.missing) })
+      : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) });
+
+/** The same in the column of percentages. */
+const shareShort = (o: OutageOutcome) =>
+  o.missing === null
+    ? t("whatBreaks.shareNone")
+    : shownShare(o)
+      ? percent(o.missing)
+      : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
+
 /** The outcome's sentences, most important first. */
 function words(o: OutageOutcome, name: (id: string) => string): { key: string; text: string }[] {
   const callers = o.callers.slice(0, NAMES).map((id) => isolate(name(id)));
+  if (o.callers.length > NAMES) callers.push(t("whatBreaks.callersRest", { count: o.callers.length - NAMES }));
   return [
-    ...(o.missing || o.lost || o.waiting || o.deadLettered
-      ? [
-          {
-            key: "missing",
-            text: shownShare(o)
-              ? t("whatBreaks.missing", { percent: percent(o.missing) })
-              : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) }),
-          },
-        ]
-      : []),
+    ...(o.missing || o.lost || o.waiting || o.deadLettered || o.refused ? [{ key: "missing", text: share(o) }] : []),
     { key: "lost", text: t("whatBreaks.lost", { count: o.lost }) },
     ...(o.deadLettered ? [{ key: "dead", text: t("whatBreaks.deadLettered", { count: o.deadLettered }) }] : []),
+    ...(o.refused ? [{ key: "refused", text: t("whatBreaks.refused", { count: o.refused }) }] : []),
     ...(o.waiting ? [{ key: "waiting", text: t("whatBreaks.waiting", { count: o.waiting }) }] : []),
     {
       key: "callers",
@@ -123,8 +133,12 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
       case "done": {
         const tried = { done: view.outcomes.length, total: view.plan.candidates.length };
         if (stale) return view.early === "edit" ? t("whatBreaks.edited") : t("whatBreaks.stale");
-        if (p.traffic !== p.used) return t("whatBreaks.otherTraffic");
+        if (p.traffic !== p.used)
+          return t("whatBreaks.otherTraffic", {
+            traffic: isolate(p.simulations.find((s) => s.id === p.traffic)?.title ?? t("whatBreaks.ownRates")),
+          });
         if (view.early === "time") return t("whatBreaks.outOfTime", tried);
+        if (view.early === "tooBig") return t("whatBreaks.tooBigEarly", tried);
         if (view.early) return t("whatBreaks.stopped", tried);
         return view.outcomes.some(harmful)
           ? t("whatBreaks.done", { count: tried.done })
@@ -231,9 +245,11 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
                 <strong>
                   <bdi>{p.name(o.node)}</bdi>
                 </strong>
-                <span className="checks-breaks-share" data-testid={`checks-breaks-share-${o.node}`}>
-                  {shownShare(o) ? percent(o.missing) : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) })}
+                {/* On its own a percentage says nothing: a screen reader hears the sentence. */}
+                <span className="checks-breaks-share" aria-hidden="true" data-testid={`checks-breaks-share-${o.node}`}>
+                  {shareShort(o)}
                 </span>
+                <span className="sr-only"> {share(o)}</span>
               </button>
               {o.node === expanded && (
                 <div className="checks-breaks-detail" data-testid={`checks-breaks-detail-${o.node}`}>
@@ -279,7 +295,9 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
       <Names {...p} testId="idle" label={t("whatBreaks.idle")} ids={plan.idle} />
       <details className="checks-breaks-about">
         <summary data-testid="checks-breaks-about">{t("whatBreaks.about")}</summary>
-        <p>{t("whatBreaks.aboutRank", { seconds: OUTAGE_MS / 1000 })}</p>
+        <p>{t("whatBreaks.aboutArrived")}</p>
+        <p>{t("whatBreaks.aboutShare", { seconds: OUTAGE_MS / 1000 })}</p>
+        <p>{t("whatBreaks.aboutRank")}</p>
         <p>{t("whatBreaks.aboutLost")}</p>
         <p>{plan.baselineLoses ? t("whatBreaks.aboutBaselineLoses") : t("whatBreaks.aboutBaseline")}</p>
         <p>{t("whatBreaks.aboutLeftOut")}</p>
@@ -334,37 +352,37 @@ const sends = (diagram: DiagramFile) =>
     (n) => stencilRole(n.stencil) === "source" && (resolveNodeProps(diagram, n, {}).ratePerSec ?? 0) > 0,
   );
 
+/** Filled while What breaks first shows: how the canvas stops it (Esc) and tells it of edits. */
+export interface SweepSlot {
+  current: { stop(): boolean; changed(): void } | null;
+}
+
 export function WhatBreaks({
   editor,
   state,
   reveal,
-  stopRef,
-}: Pick<RowHost, "editor" | "reveal"> & {
-  state: RowState;
-  /** For the card's Esc: stops a sweep, true if one was running. */
-  stopRef: { current: (() => boolean) | null };
-}) {
+  sweepRef,
+}: Pick<RowHost, "editor" | "reveal"> & { state: RowState; sweepRef: SweepSlot }) {
   const runs = outageRunsOf(editor);
   const view = useSyncExternalStore(runs.subscribe, runs.get);
-  // The card gets a new `state` when the diagram changes and again when it has been checked: read it then, not while
-  // someone types.
+  const stale = useSyncExternalStore(runs.subscribe, runs.shownStale);
+  // Names, order and the traffic to pick from: read again when the card gets a new `state` (the diagram changed, and
+  // again once it has been checked), not while someone types.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const diagram = useMemo(() => editor.getDiagram(), [editor, state]);
-  const stale = useMemo(() => view.status !== "idle" && runs.isStale(diagram), [runs, diagram, view.status]);
   const rank = readingRank(diagram);
   const labels = useMemo(() => new Map(diagram.nodes.map((n) => [n.id, n.label.trim() || n.id])), [diagram]);
-  const running = view.status === "running";
   useEffect(() => {
-    if (running && stale) runs.stop("edit");
-  }, [runs, running, stale]);
-  // Closing the card, or leaving editing, stops it: nothing plays where nobody can see it or stop it.
-  useEffect(() => {
-    stopRef.current = runs.stop;
+    // It may have changed while the card was closed.
+    runs.lookNow(editor.getDiagram);
+    sweepRef.current = { stop: () => runs.stop(), changed: () => runs.changed(editor.getDiagram) };
     return () => {
-      stopRef.current = null;
+      sweepRef.current = null;
+      runs.stopLooking();
+      // Closing the card, or leaving editing, stops it: nothing plays where nobody can see it or stop it.
       runs.stop();
     };
-  }, [runs, stopRef]);
+  }, [runs, editor, sweepRef]);
   const simulations = diagram.simulations ?? [];
   const name = (id: string) => labels.get(id) ?? state.name(id) ?? id;
   return (
@@ -385,9 +403,16 @@ export function WhatBreaks({
       onStop={() => runs.stop()}
       onSelect={(id) => reveal([id])}
       onPlay={(id) => {
-        if (view.status !== "done" || runs.isStale(editor.getDiagram())) return;
-        const title = t("whatBreaks.simulation", { name: isolate(name(id)), seconds: OUTAGE_MS / 1000 });
-        const sim = outageSimulation(view.plan, id, title);
+        const now = editor.getDiagram();
+        if (view.status !== "done" || runs.isStale(now)) return runs.lookNow(() => now);
+        const sim = outageSimulation(view.plan, id, {
+          // Saved from Live, it must not replace one saved before.
+          id: uniqueSimId(
+            `outage-${id}`,
+            (now.simulations ?? []).map((s) => s.id),
+          ),
+          title: t("whatBreaks.simulation", { name: name(id), seconds: OUTAGE_MS / 1000 }),
+        });
         if (!paletteHost.runSimulation(sim.id, undefined, sim)) notify(t("whatBreaks.playUnavailable"));
       }}
     />

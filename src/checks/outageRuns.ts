@@ -19,8 +19,12 @@ export type OutageView =
       plan: OutagePlan;
       outcomes: OutageOutcome[];
       /** Why it ended early: `outcomes` doesn't cover every candidate. */
-      early?: "stop" | "edit" | "time" | "failed";
+      early?: Early;
     };
+type Early = "stop" | "edit" | "time" | "tooBig" | "failed";
+
+/** How soon after an edit it's looked at: a drag or fast typing is many edits. */
+const LOOK_MS = 100;
 
 type Client = typeof import("./outageClient");
 
@@ -33,6 +37,8 @@ export class OutageRuns {
   private cancel: (() => void) | null = null;
   private plan: OutagePlan | null = null;
   private outcomes: OutageOutcome[] = [];
+  private stale = false;
+  private look: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly load: () => Promise<Client> = () => import("./outageClient")) {}
@@ -62,6 +68,27 @@ export class OutageRuns {
     this.show({ ...this.view });
   }
 
+  /** Whether the result shown is from before an edit, as of the last look. */
+  readonly shownStale = () => this.stale;
+
+  /** The diagram changed, or may have: soon, an edit a simulation would see stops a sweep or marks its result. */
+  changed(read: () => DiagramFile) {
+    if (this.view.status === "idle") return;
+    this.look ??= setTimeout(() => this.lookNow(read), LOOK_MS);
+  }
+  lookNow(read: () => DiagramFile) {
+    this.stopLooking();
+    if (this.view.status === "idle") return;
+    const stale = this.isStale(read());
+    if (stale === this.stale) return;
+    this.stale = stale;
+    if (!stale || !this.stop("edit")) this.show(this.view);
+  }
+  stopLooking() {
+    clearTimeout(this.look);
+    this.look = undefined;
+  }
+
   /** Whether `diagram` is no longer what the sweep, or the result, is about, as a simulation sees it. */
   isStale(diagram: DiagramFile): boolean {
     return this.basis !== null && this.basis !== basisOf(diagram, this.used);
@@ -71,6 +98,7 @@ export class OutageRuns {
     this.cancel?.();
     this.used = traffic;
     this.basis = basisOf(diagram, traffic);
+    this.stale = false;
     this.plan = null;
     this.outcomes = [];
     let stopped = false;
@@ -98,8 +126,8 @@ export class OutageRuns {
             end: (end) => {
               this.cancel = null;
               if (end === "complete") this.finish();
-              else if (end === "time" || end === "failed") this.finish(end);
-              else this.show({ status: "none", why: end });
+              else if (end === "traffic" || end === "unsupported") this.show({ status: "none", why: end });
+              else this.finish(end);
             },
           },
           { simulation: traffic ?? undefined },
@@ -126,7 +154,7 @@ export class OutageRuns {
     this.show({ status: "running", done: this.outcomes.length, total: this.plan?.candidates.length });
   }
 
-  private finish(early?: "stop" | "edit" | "time" | "failed") {
+  private finish(early?: Early) {
     const { plan, outcomes } = this;
     if (plan && outcomes.length)
       this.show({
@@ -138,8 +166,9 @@ export class OutageRuns {
       });
     else if (early === "stop" || early === "edit") {
       this.basis = null;
+      this.stale = false;
       this.show({ status: "idle", stopped: early });
-    } else this.show({ status: "none", why: early === "time" ? "tooBig" : "failed" });
+    } else this.show({ status: "none", why: early === "time" || early === "tooBig" ? "tooBig" : "failed" });
   }
 
   private show(view: OutageView) {

@@ -2136,21 +2136,22 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (work.via?.sync) travel(work.via, work.message, "reply", undefined, 0, code);
   }
 
-  function forward(node: Node, message: Message, decision?: RouteDecision, selected?: Edge[]): void {
+  /** Sends a handled message on; returns the connections it took. */
+  function forward(node: Node, message: Message, decision?: RouteDecision, selected?: Edge[]): Edge[] {
     if (decision && !selected) {
       // The router's table chose this connection on arrival: no round-robin, no fallback.
       deliver(decision.edge, { ...message, attempts: 0 }, "message", undefined, {
         rule: decision.rule,
         weight: decision.weight,
       });
-      return;
+      return [decision.edge];
     }
     if (!selected) message = rename(message, outputType(node.role, node.props.emits, message.type));
     const outgoing = selected ?? outputRoutes(node, message);
     // A node with nowhere to send (e.g. a final worker) is a terminal consumer, not a drop.
     if (!outgoing.length) {
       gone(node, message, "end", "consumed");
-      return;
+      return outgoing;
     }
     if (!selected && node.role === "gateway") {
       deliver(outgoing[0], { ...message, attempts: 0 }, "message");
@@ -2160,6 +2161,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         deliver(edge, !selected && edge.requestRoute ? addressed(copies[i], edge.requestRoute) : copies[i], "message"),
       );
     }
+    return outgoing;
   }
 
   /** Draw ordinary fan-out once, or choose one healthy gateway target in stable round-robin order. */
@@ -2505,15 +2507,20 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (work.attempt?.degraded) node.degraded = (node.degraded ?? 0) + dotsOf(work.message) * work.attempt.degraded;
     if (work.cache?.outcome === "hit" || work.cache?.outcome === "stale" || work.cache?.outcome === "coalesced") {
       gone(node, work.message, "end", "cached");
+      handled(node, work.message, []);
       return;
     }
-    if (work.injected && (node.role === "sink" || node.role === "store")) forward(node, work.message);
-    else if (node.role === "sink") gone(node, work.message, "end", "received");
-    else if (node.role === "store") {
+    if (work.injected && (node.role === "sink" || node.role === "store"))
+      handled(node, work.message, forward(node, work.message));
+    else if (node.role === "sink") {
+      gone(node, work.message, "end", "received");
+      handled(node, work.message, []);
+    } else if (node.role === "store") {
       // Outgoing async edges from a store model change feeds / CDC: each gets a copy.
       const feeds = node.outgoing.filter(
         (edge) => (!node.cache || !edge.sync) && accepts(edge, work.message, true, false),
       );
+      handled(node, work.message, feeds);
       if (!feeds.length) {
         gone(node, work.message, "end", "stored");
         return;
@@ -2524,7 +2531,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       // Output renaming happens before the call. Carry the completed path's timing
       // into that copy after its wait and continuation have finished.
       const output = work.outputMessage;
-      forward(
+      const to = forward(
         node,
         output && output !== work.message
           ? {
@@ -2537,7 +2544,17 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         work.route,
         work.outputs,
       );
+      handled(node, work.message, to);
     }
+  }
+
+  function handled(node: Node, message: Message, to: readonly Edge[]): void {
+    opts.onHandled?.({
+      node: node.id,
+      to: to.map((edge) => edge.id),
+      answers: message.returnCall !== undefined,
+      dots: dotsOf(message),
+    });
   }
 
   /** A dot this node's admission refused: counted rejected, acknowledged and answered, and its journey ends. */

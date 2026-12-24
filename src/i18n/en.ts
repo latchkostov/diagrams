@@ -4278,13 +4278,15 @@ const en = {
   "whatBreaks.stopped": "Stopped after {done, number} of {total, number} components: this ranking isn't complete.",
   "whatBreaks.outOfTime":
     "Out of time after {done, number} of {total, number} components: this ranking isn't complete.",
+  "whatBreaks.tooBigEarly":
+    "This traffic got too big to play after {done, number} of {total, number} components: this ranking isn't complete.",
   "whatBreaks.stoppedEarly": "Stopped before any component was tried.",
   "whatBreaks.edited": "Stopped: the diagram changed.",
   "whatBreaks.stale": "This result is from before your last edit.",
-  "whatBreaks.otherTraffic": "This result is for other traffic. Run again to use the traffic you picked.",
+  "whatBreaks.otherTraffic": "This result isn't for “{traffic}”. Run again to use it.",
   "whatBreaks.noTraffic":
     "No messages to lose yet. Add a source that sends to a component, or a simulation with traffic, then try again.",
-  "whatBreaks.noTrafficHere": "This traffic sends nothing to a component in its first minute. Pick other traffic.",
+  "whatBreaks.noTrafficHere": "This traffic sends nothing to a component in its first 45 seconds. Pick other traffic.",
   "whatBreaks.tooBig": "This traffic is too big to play here.",
   "whatBreaks.failed": "Couldn't play the outages.",
   "whatBreaks.unsupported": "This browser can't play the outages in the background.",
@@ -4299,12 +4301,17 @@ const en = {
   "whatBreaks.missing": "{percent} of the traffic didn't arrive",
   "whatBreaks.missingSmall": "Under {percent} of the traffic didn't arrive",
   "whatBreaks.shareSmall": "under {percent}",
+  "whatBreaks.shareNone": "no share",
+  "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
   "whatBreaks.lost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
   "whatBreaks.deadLettered":
     "{count, plural, one {# message went to a dead-letter queue} other {# messages went to a dead-letter queue}}",
+  "whatBreaks.refused":
+    "{count, plural, one {# message turned away by a rate limit} other {# messages turned away by a rate limit}}",
   "whatBreaks.waiting":
     "{count, plural, one {# message still held up at the end} other {# messages still held up at the end}}",
   "whatBreaks.callers": "Callers hit: {names}",
+  "whatBreaks.callersRest": "{count, number} more",
   "whatBreaks.noCallers": "No callers hit",
   "whatBreaks.recoveredAtOnce": "Back to normal as soon as it came back",
   "whatBreaks.recovered": "Back to normal {seconds} s after it came back",
@@ -4321,12 +4328,17 @@ const en = {
   "whatBreaks.untried": "Not tried:",
   "whatBreaks.idle": "Not tried, as no messages reach them:",
   "whatBreaks.about": "How it's worked out",
+  "whatBreaks.aboutArrived":
+    "A message has arrived when a store has it, when the last component on its way has handled it, or when a caller waiting for an answer gets one, from a cache or not. Dead letters, monitoring and topics nobody reads don't count.",
+  "whatBreaks.aboutShare":
+    "100% is as much as normally arrives in {seconds, number} s, in all the places where traffic ends.",
   "whatBreaks.aboutRank":
-    "Ordered by the share of a normal {seconds, number} s of traffic that hadn't reached the end of its path when the run ended, then by messages lost, then by the slower recovery.",
+    "Ordered by the share that hadn't arrived when the run ended, then by messages lost, then by the slower recovery.",
   "whatBreaks.aboutLost": "Every copy and every retry counts as a message, so more can be lost than were sent.",
-  "whatBreaks.aboutBaseline": "Everything is on top of the same traffic played with nothing down.",
+  "whatBreaks.aboutBaseline":
+    "Every component is compared with itself in the same traffic with nothing down, and the differences are added up. One that could be chance isn't counted.",
   "whatBreaks.aboutBaselineLoses":
-    "Some messages are lost even with nothing down. Those aren't counted here, and nor is a difference that could be chance.",
+    "Every component is compared with itself in the same traffic with nothing down, and the differences are added up. Some messages are lost even then: those aren't counted here, and nor is a difference that could be chance.",
   "whatBreaks.aboutLeftOut": "Sources, clients and monitoring aren't taken down.",
   "whatBreaks.aboutCut":
     "Only the first minute of this simulation is played, so its end-of-run expectations aren't checked.",

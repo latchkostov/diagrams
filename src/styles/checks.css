@@ -106,7 +106,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -500,9 +500,24 @@ div.check-row-head {
   line-height: 1.4;
 }
 
-/* What breaks first: the ranking gets more of the card than a simulations line, and scrolls inside it. */
+/*
+ * What breaks first: with a result, the card scrolls as one. A list scrolling inside the ranking's own box, above a
+ * findings list doing the same, leaves neither enough room on a phone or in a low window.
+ */
 .checks-breaks {
-  max-height: min(56vh, 460px);
+  max-height: none;
+  overflow: visible;
+}
+
+.checks-card:has(.checks-breaks:is([data-status="done"], [data-status="none"])) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.checks-card:has(.checks-breaks:is([data-status="done"], [data-status="none"])) > :is(.checks-list, .checks-sims) {
+  flex: none;
+  max-height: none;
+  overflow: visible;
 }
 
 .checks-breaks-note,
@@ -592,7 +607,8 @@ div.check-row-head {
   display: grid;
   justify-items: start;
   gap: 6px;
-  padding: 2px 2px 8px calc(1.6em + 8px);
+  padding-block: 2px 8px;
+  padding-inline: calc(1.6em + 8px) 2px;
   color: var(--text-2);
   font-size: 12px;
   line-height: 1.45;

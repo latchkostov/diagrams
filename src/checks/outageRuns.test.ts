@@ -52,7 +52,7 @@ describe("the runs behind the card", () => {
   });
 
   it("keeps what it found when stopped or out of time, and says it's partial", async () => {
-    for (const why of ["stop", "edit", "time", "failed"] as const) {
+    for (const why of ["stop", "edit", "time", "tooBig", "failed"] as const) {
       const s = setup();
       await s.start();
       s.on().plan(plan);
@@ -103,6 +103,42 @@ describe("the runs behind the card", () => {
     expect(s.runs.isStale({ ...d, simulations: d.simulations!.slice(1) })).toBe(true);
   });
 
+  it("looks soon after an edit, however many there are: a sweep stops, a result is marked and unmarked", async () => {
+    vi.useFakeTimers();
+    try {
+      const edited = diagram({ nodes: [{ ...diagram().nodes[0], props: { replicas: 3 } }] });
+      const s = setup();
+      const read = vi.fn(() => edited);
+      s.runs.changed(read);
+      vi.advanceTimersByTime(1000);
+      // Nothing to look at yet.
+      expect(read).not.toHaveBeenCalled();
+      await s.start();
+      s.on().plan(plan);
+      s.on().outcome(outcome("a"));
+      for (let i = 0; i < 9; i++) s.runs.changed(read);
+      vi.advanceTimersByTime(1000);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(s.halt).toHaveBeenCalled();
+      expect(s.runs.get()).toMatchObject({ status: "done", early: "edit" });
+      expect(s.runs.shownStale()).toBe(true);
+      s.runs.lookNow(() => diagram());
+      expect(s.runs.shownStale()).toBe(false);
+      s.runs.changed(read);
+      s.runs.stopLooking();
+      vi.advanceTimersByTime(1000);
+      expect(s.runs.shownStale()).toBe(false);
+      // A sweep of the diagram as it is now isn't stale, whatever was edited before.
+      s.runs.lookNow(read);
+      s.runs.start(edited, null);
+      expect(s.runs.shownStale()).toBe(false);
+      s.runs.lookNow(read);
+      expect(s.runs.get().status).toBe("running");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("uses the diagram's own traffic, else the first simulation, else what was picked", () => {
     const { runs } = setup();
     expect(runs.traffic(diagram(), true)).toBeNull();
@@ -151,6 +187,20 @@ describe("the workers", () => {
     // One ran out of time, so the whole isn't complete.
     expect(on.end.mock.calls).toEqual([["time"]]);
     expect(made.every((w) => w.terminate.mock.calls.length === 1)).toBe(true);
+  });
+
+  it("go on when one finds the traffic too big, before or after it made its plan", () => {
+    for (const planned of [true, false]) {
+      const { made, on } = start(2);
+      if (planned) made[0].send({ kind: "plan", plan });
+      made[0].send({ kind: "end", end: "tooBig" });
+      expect(on.end).not.toHaveBeenCalled();
+      made[1].send({ kind: "plan", plan });
+      made[1].send({ kind: "outcome", outcome: outcome("b") });
+      made[1].send({ kind: "end", end: "complete" });
+      expect(on.outcome).toHaveBeenCalledTimes(1);
+      expect(on.end.mock.calls).toEqual([["tooBig"]]);
+    }
   });
 
   it("stop at once, and nothing arrives after", () => {

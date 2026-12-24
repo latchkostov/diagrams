@@ -89,6 +89,7 @@ export function ChecksCardView({
       }}
       onClose={() => checksPanel.close()}
       simulations={{ view: state.evidence, run: store.runSimulations, stop: store.stopSimulations }}
+      sweepRef={store.sweep}
     />
   );
 }

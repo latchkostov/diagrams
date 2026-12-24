@@ -582,8 +582,21 @@ export interface SimEngine {
   reset(): void;
 }
 
+/** One message a component (not a broker) handled successfully. */
+export interface HandledMessage {
+  node: string;
+  /** The connections it goes on along; none where its path ends (a cached answer included). */
+  to: readonly string[];
+  /** It was a call: its caller waits for the answer, and goes on (or ends) when it has it. */
+  answers: boolean;
+  /** Sampled messages, as every counter. */
+  dots: number;
+}
+
 export interface EngineOptions {
   onLoss?: (loss: LossProvenance) => void;
+  /** Told of each message a component finishes handling, and where it goes next (What breaks first counts arrivals). */
+  onHandled?: (handled: HandledMessage) => void;
   /** Optional per-step diagnostic; excluded from ordinary playback. */
   /** Test-only verify hooks (Vitest only; folded out of shipped builds with __TEST_ORACLES__). */
   verifyResources?: (state: import("./resourceInvariants").ResourceState) => void;

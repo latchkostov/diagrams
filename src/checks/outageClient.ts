@@ -53,7 +53,7 @@ export function playOutages(diagram: DiagramFile, on: OutageEvents, opts: SweepC
     on.end(end);
   };
   // Each worker keeps the budget itself; this is for one that can't (a single tick that never ends).
-  const watchdog = setTimeout(() => finish(planned ? "time" : "tooBig"), wallMs + GRACE_MS);
+  const watchdog = setTimeout(() => finish("time"), wallMs + GRACE_MS);
   try {
     for (let part = 0; part < of; part++) {
       const worker = (opts.create ?? createWorker)();
@@ -69,8 +69,8 @@ export function playOutages(diagram: DiagramFile, on: OutageEvents, opts: SweepC
         else {
           ended.push(data.end);
           if (ended.length === of) finish(ended.find((end) => end !== "complete") ?? "complete");
-          // Nothing to play for one is nothing to play for all.
-          else if (data.end === "traffic" || (data.end === "tooBig" && !planned)) finish(data.end);
+          // Nothing to play for one is nothing to play for all. Any other end waits: the others may still find something.
+          else if (data.end === "traffic") finish(data.end);
         }
       };
       worker.onerror = (e) => {

@@ -242,4 +242,4 @@ when the loss is the story, and of none (`dropped == 0`) when it shouldn't happe
 
 `src/checks/outageSweep.ts` plays the diagram once with nothing down, then once per component with it down for 10 s, on
 the same seed and traffic, and reports each outage on top of the first run. The rules (which traffic, when the outage
-starts, the order, the limits) are in [the design note](design-review/2026-12-24-what-breaks-first.md).
+starts, what counts as arrived, what is luck, the order, the limits) are in [the design note](design-review/2026-12-24-what-breaks-first.md).

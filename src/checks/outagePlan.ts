@@ -35,10 +35,16 @@ export interface OutagePlan {
 /** What one component's outage did, on top of what the same run does with nothing down. Real messages. */
 export interface OutageOutcome {
   node: string;
-  /** Percent (0 to 100, whole) of a normal outage-length of traffic that never reached the end of its path. */
-  missing: number;
+  /**
+   * Percent (0 to 100, whole) of a normal outage-length of traffic that hadn't arrived when the run ended: that the
+   * last component on its way hadn't handled (src/checks/arrivals.ts). Null: in this diagram, what goes by this
+   * component isn't on the way to such an end, so there's no share to give.
+   */
+  missing: number | null;
   lost: number;
   deadLettered: number;
+  /** Turned away by a rate limit or a quota: not lost by the engine's count, and not arrived either. */
+  refused: number;
   /** Still held up when the run ended. */
   waiting: number;
   callers: string[];
@@ -48,11 +54,12 @@ export interface OutageOutcome {
   failed: string[];
 }
 
-/** Lasting harm: messages lost, set aside or still held up at the end, or an expectation that no longer holds. */
-export const harmful = (o: OutageOutcome) => o.lost > 0 || o.deadLettered > 0 || o.waiting > 0 || o.failed.length > 0;
+/** Lasting harm: messages lost, set aside, refused or still held up at the end, or an expectation that fails. */
+export const harmful = (o: OutageOutcome) =>
+  o.lost > 0 || o.deadLettered > 0 || o.refused > 0 || o.waiting > 0 || o.failed.length > 0 || shownShare(o) > 0;
 
-/** What the ranking compares, and what the card shows: every share under 5% is the same share. */
-export const shownShare = (o: OutageOutcome) => (o.missing < SMALL_SHARE ? 0 : o.missing);
+/** What the ranking compares: every share under 5% is the same share, as the card shows them. No share ranks as that. */
+export const shownShare = (o: OutageOutcome) => ((o.missing ?? 0) < SMALL_SHARE ? 0 : o.missing!);
 
 /**
  * Worst first: the larger missing share, then more messages lost, then the slower recovery, then the diagram's reading
@@ -71,7 +78,7 @@ export function outageOrder(rank: (node: string) => number) {
 export function outageSimulation(
   plan: Pick<OutagePlan, "simulation" | "startMs">,
   node: string,
-  title = plan.simulation.title,
+  { id = "outage", title = "" } = {},
 ): Simulation {
   const step = (atMs: number, down: boolean) => ({
     atMs,
@@ -79,7 +86,7 @@ export function outageSimulation(
   });
   return {
     ...plan.simulation,
-    id: `outage-${node}`,
+    id,
     title,
     timeline: [...(plan.simulation.timeline ?? []), step(plan.startMs, true), step(plan.startMs + OUTAGE_MS, false)],
   };

@@ -146,7 +146,9 @@ export class ChecksStore implements EvidenceSink {
   /** Plays the saved simulations (the card's Run simulations). */
   readonly runSimulations = () => this.simulations.start();
   /** Stops a run in flight: true if there was one. */
-  readonly stopSimulations = (): boolean => this.simulations.stop();
+  readonly stopSimulations = (): boolean => this.simulations.stop() || !!this.sweep.current?.stop();
+  /** What breaks first, while the card shows it: Esc stops it as it does the simulations, and edits reach it. */
+  readonly sweep: { current: { stop(): boolean; changed(): void } | null } = { current: null };
 
   private rebuild(stale: boolean) {
     const { result, diagram } = this.checked;
@@ -248,7 +250,10 @@ export function useChecks(opts: {
   }, [runs]);
   useEffect(() => runs.setRead(opts.read));
   useEffect(() => sims.setRead(opts.read));
-  useEffect(() => sims.setContent(content), [content, sims]);
+  useEffect(() => {
+    sims.setContent(content);
+    store.sweep.current?.changed();
+  }, [content, sims, store]);
   // Closing the card stops a run. Own this in the canvas, rather than the card's mount cleanup:
   // development StrictMode replays that cleanup when a command opens the card and starts a run together.
   useEffect(() => {

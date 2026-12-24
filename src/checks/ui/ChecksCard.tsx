@@ -6,7 +6,7 @@ import type { CheckResult, Finding } from "../types";
 import { turnOn, unignore } from "./actions";
 import { FindingRow, type RowHost, type RowState } from "./FindingRow";
 import { SimulationsBar, type SimulationsHost } from "./SimulationsBar";
-import { WhatBreaks } from "./WhatBreaks";
+import { WhatBreaks, type SweepSlot } from "./WhatBreaks";
 import { presentRule } from "../presentation";
 import { t, useLocale } from "../../i18n";
 import { useFallbackOnUnmount, useSurvivingCheckFocus } from "./survivingFocus";
@@ -34,6 +34,8 @@ export interface ChecksCardProps extends RowHost {
   onMount?(): void;
   /** Run simulations: absent where it doesn't apply. */
   simulations?: Omit<SimulationsHost, "name" | "reveal">;
+  /** Where What breaks first puts itself while it shows: `simulations.stop` stops it too, and edits reach it. */
+  sweepRef?: SweepSlot;
   selection?: {
     finding: string | null;
     element: string | null;
@@ -105,7 +107,6 @@ export function ChecksCard(p: ChecksCardProps) {
   const [shown, setShown] = useState(PAGE);
   const [picked, setPicked] = useState<string | null>(null);
   const self = useRef<HTMLElement>(null);
-  const stopBreaks = useRef<(() => boolean) | null>(null);
   // A fix can remove several rows at once: focus goes on to a surviving row once the new rows exist.
   useSurvivingCheckFocus((el) => (self.current?.contains(el) ? self.current : null));
   const maxHeight = useMaxHeight(self, p.top);
@@ -189,7 +190,7 @@ export function ChecksCard(p: ChecksCardProps) {
         if (e.key !== "Escape" || e.defaultPrevented) return;
         e.stopPropagation();
         // One level at a time: what's playing stops first, then the card closes.
-        if (!p.simulations?.stop() && !stopBreaks.current?.()) p.onClose();
+        if (!p.simulations?.stop()) p.onClose();
       }}
     >
       {p.placement !== "dock" && (
@@ -237,8 +238,8 @@ export function ChecksCard(p: ChecksCardProps) {
       )}
       {/* One place in the tree, findings or none: a run that adds the first finding keeps focus on its link. */}
       {r && sims}
-      {r && p.simulations && r.ran.length > 0 && (
-        <WhatBreaks editor={p.editor} state={p.state} reveal={p.reveal} stopRef={stopBreaks} />
+      {r && p.sweepRef && r.ran.length > 0 && (
+        <WhatBreaks editor={p.editor} state={p.state} reveal={p.reveal} sweepRef={p.sweepRef} />
       )}
       {filter && (
         <div className="checks-filter" data-testid="checks-filter">
