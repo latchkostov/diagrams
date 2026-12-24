@@ -8,9 +8,9 @@
 // and in `info.chunks` each chunk's biggest modules, so `pnpm bench:compare` can say what grew. Sizes are raw,
 // gzip (level 9, as scripts/bundle-budget.mjs measures) and brotli.
 //
-// Gates (bytes don't depend on the machine): the entry within scripts/bundle-budget.mjs's budget (read from that
-// file: one number, one place), and the startup JavaScript, the canvas's first view and the live session within
-// BUDGETS below (about 15% over what they measured, as the entry's budget is).
+// Gates (bytes don't depend on the machine): the startup JavaScript within scripts/startup-budget.mjs's budget, which
+// `pnpm size` checks too, and the canvas's first view and the live session within BUDGETS below (about 15% over what
+// they measured). The entry has no gate of its own: its code moves into shared chunks, and startup counts them all.
 
 import { build } from "vite";
 import fs from "node:fs";
@@ -21,25 +21,17 @@ import zlib from "node:zlib";
 import { Buffer } from "node:buffer";
 import { bundleBase } from "./bundle-base.mjs";
 import { bundleBudget, HEADROOM_FLOOR } from "./headroom.mjs";
+import { STARTUP_BUDGET, startupFiles } from "../startup-budget.mjs";
 
 const OUT = path.resolve(process.env.BENCH_OUT ?? path.join("tests", ".output", "bench"));
 
 /** Fixed gzip budgets. Low headroom schedules a dedicated trim PR; feature PRs do not raise limits. */
 const BUDGETS = {
-  // 154,224 B measured: the entry, React, React DOM and the diagram loader's chunks (20 files).
-  startup: 177_000,
   // 333,098 B measured: startup plus CanvasView and canvas-shared.
   canvasFirstView: 383_000,
   // 117,197 B measured: LiveSession and the 4 chunks of its own it imports (the engine, admission, the trace card).
   liveSession: 135_000,
 };
-
-const entryBudget = (() => {
-  const text = fs.readFileSync(path.resolve("scripts", "bundle-budget.mjs"), "utf8");
-  const m = /const BUDGET = ([\d_]+);/.exec(text);
-  if (!m) throw new Error("bundle.mjs: no BUDGET in scripts/bundle-budget.mjs");
-  return Number(m[1].replaceAll("_", ""));
-})();
 
 const gzip = (buf) => zlib.gzipSync(buf, { level: 9 }).length;
 const brotli = (buf) => zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
@@ -68,9 +60,7 @@ const output = (Array.isArray(result) ? result : [result]).flatMap((r) => r.outp
 const chunks = output.filter((o) => o.type === "chunk");
 const html = String(output.find((o) => o.type === "asset" && o.fileName === "index.html")?.source ?? "");
 const byFile = new Map(chunks.map((c) => [c.fileName, c]));
-const srcOf = (re) => [...html.matchAll(re)].map((m) => m[1].replace(/^\.\//, ""));
-const entryFile = srcOf(/<script\b[^>]*type="module"[^>]*\bsrc="([^"]+)"/g)[0];
-const preloaded = srcOf(/<link\b[^>]*rel="modulepreload"[^>]*href="([^"]+)"/g);
+const [entryFile, ...preloaded] = startupFiles(html);
 const closure = (from) => {
   const seen = new Set();
   for (const stack = [...from]; stack.length;) {
@@ -102,11 +92,11 @@ const add = (id, scenario, value, gate) =>
 const within = (value, limit, why) => ({ op: "<=", limit, pass: value <= limit, why });
 
 const entry = byFile.get(entryFile);
-add("entry/gzip", "entry", entry.sizes.gzip, within(entry.sizes.gzip, entryBudget, "scripts/bundle-budget.mjs"));
+add("entry/gzip", "entry", entry.sizes.gzip);
 add("entry/raw", "entry", entry.sizes.raw);
 add("entry/brotli", "entry", entry.sizes.brotli);
 const startupGzip = sum(startup, "gzip");
-add("startup/gzip", "startup", startupGzip, within(startupGzip, BUDGETS.startup, "entry and preloaded chunks"));
+add("startup/gzip", "startup", startupGzip, within(startupGzip, STARTUP_BUDGET, "scripts/startup-budget.mjs"));
 add("startup/raw", "startup", sum(startup, "raw"));
 add("startup/chunks", "startup", startup.size);
 const canvasGzip = sum(canvas, "gzip");
