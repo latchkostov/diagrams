@@ -219,7 +219,7 @@ describe("the editor around them", () => {
 });
 
 it("keeps the extracted modules free of React, toasts and the editor that commits their results", () => {
-  for (const name of ["arrangeNodes", "boundaryEdits", "elementPatches", "edgeEdits"]) {
+  for (const name of ["arrangeNodes", "boundaryEdits", "createNodes", "elementPatches", "edgeEdits"]) {
     const source = readFileSync(`src/editor/${name}.ts`, "utf8");
     const imports = [...source.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
     expect(imports.length).toBeGreaterThan(0);
