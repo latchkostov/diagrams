@@ -1,6 +1,7 @@
 import { animationFrames, fitDiagram, openInspectorLiveDetails } from "./fixtures";
 import { openLiveNodeDetails } from "./fixtures";
 import { pseudoText } from "../../src/i18n/pseudo";
+import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, gotoLive, waitForCameraIdle, waitForStableViewport, expectNoErrors } from "./fixtures";
 
@@ -215,7 +216,9 @@ for (const locale of ["en-XA", "ar"]) {
     await input.dispatchEvent("pointerup");
     await expect(page.getByTestId("live-clock")).toHaveAttribute("data-ms", "9400");
     await expect(page.getByTestId("live-run-result")).toContainText(
-      locale === "en-XA" ? pseudoText("No messages lost") : "No messages lost",
+      locale === "en-XA"
+        ? pseudoText("No messages lost")
+        : JSON.parse(readFileSync(`src/i18n/locales/${locale}.json`, "utf8"))["runResult.noLoss"],
     );
     await page.getByTestId("node-billing").hover();
     await openLiveNodeDetails(page, "billing", "latency", { settleCamera: true });
