@@ -10,36 +10,19 @@ import { useLayoutEffect, useState, type Dispatch, type SetStateAction } from "r
 import { createResourceValidator } from "../model/resourceValidation";
 import { createRoutingValidator, ROUTING_CONTEXT } from "../model/routingValidation";
 import { strippedTables } from "../model/routingTopology";
-import { newPlanningProps } from "../model/planning";
 import { useReactFlow, type ReactFlowInstance } from "@xyflow/react";
 import { flushSync } from "react-dom";
-import {
-  annotationToFlow,
-  edgeToFlow,
-  fromFlow,
-  groupAt,
-  groupToFlow,
-  nodeToFlow,
-  toFlow,
-  type DiagramMeta,
-} from "../canvas/convert";
-import { annotationIdBase, defaultSize, defaultText, isConnectable } from "../canvas/annotations";
+import { edgeToFlow, fromFlow, toFlow, type DiagramMeta } from "../canvas/convert";
+import { annotationIdBase, defaultSize, isConnectable } from "../canvas/annotations";
 import { ANNOTATION_LIMITS, annotationGeometryReason } from "../model/annotations";
 import { cloneAnnotation } from "./cloneAnnotation";
-import { foregroundLayerOrder } from "../model/layers";
 import { notify } from "../interop/ui/toast";
 import { isDependency, type DependencyRelation } from "../model/relations";
 import {
   boundsOf,
-  clearOffset,
-  pastAll,
   COPY_MARGIN,
-  isClear,
-  placeCopy,
   placeFree,
   findClearTranslation,
-  placeToward,
-  FLOW_GAP,
   isDownstream,
   towardOf,
   type Toward,
@@ -74,7 +57,6 @@ import {
   type FlowNode,
 } from "../canvas/types";
 import type { EdgeMark } from "../canvas/edgeMarks";
-import { getStencil } from "../stencils/registry";
 import { align, boundaryAround, distribute, spreadOverlaps, type Positions } from "./arrange";
 import {
   arrangementOperands,
@@ -97,6 +79,26 @@ import {
   toFront,
   withContents,
 } from "./arrangeNodes";
+import {
+  centredOn,
+  clearMove,
+  connectedSpot,
+  copiedData,
+  copiedSelection,
+  duplicateMove,
+  midpoint,
+  newAnnotation,
+  newCard,
+  obstaclesOf,
+  pastedIds,
+  pastedNodes,
+  pasteMove,
+  payloadBoxes,
+  selectedAnnotation,
+  selectionKey,
+  snap10,
+  stencilData,
+} from "./createNodes";
 import { expandSelection } from "./expandSelection";
 import { makePayload, mergeRoutes, parsePayload, remapPayload, type ClipboardPayload } from "./clipboard";
 import { hasEdgeRouting, hasNodeRouting } from "../model/requestRouting";
@@ -119,9 +121,6 @@ import { TUTORIAL_SLUG } from "../tutorials/sandbox";
 
 /** Internal clipboard, shared across diagrams in this tab. Mirrored to the system clipboard. */
 let clipboard: ClipboardPayload | null = null;
-
-const selectionKey = (sel: Partial<Selection>) =>
-  [...(sel.nodeIds ?? []), ...(sel.groupIds ?? []).map((g) => GROUP_PREFIX + g)].sort().join(" ");
 
 /** Relationships already explained by a toast in this session (each one is taught once). */
 const explained = new Set<DependencyRelation>();
@@ -229,7 +228,6 @@ export function useEditor(deps: EditorDeps & EditorState): EditorApi {
 
 /** Nodes and shapes take edges; texts, notes, zones and boundaries don't. */
 const takesEdges = (n: FlowNode) => isDiagram(n) || (isAnnotation(n) && isConnectable(n.data.kind));
-const snap10 = (v: number) => Math.round(v / 10) * 10;
 
 /** Conversions replace the focused item; return focus after its replacement renders. */
 function focusFlowNode(id: string) {
@@ -518,33 +516,10 @@ export function createEditor(
       r = { ...remapped, nodes: merged.nodes, edges: merged.edges };
       meta = { ...latest.meta, planning: { ...planning, requestRoutes: merged.routes } };
     }
-    const newGroups = new Set(r.groups.map((g) => g.id));
-    const groupNodes = r.groups.map((g) => ({ ...groupToFlow(g), selected: true }));
-    const all = [...ns, ...groupNodes];
-    const { width, height } = latest.nodeSize;
-    const nodes = r.nodes.map((n): DiagramFlowNode => {
-      const f = nodeToFlow(n);
-      const group = n.group && newGroups.has(n.group) ? n.group : groupAt(all, n.x + width / 2, n.y + height / 2);
-      return { ...f, data: { ...f.data, group }, selected: true };
-    });
-    const notes = (r.annotations ?? []).map((a) => ({ ...annotationToFlow(a), selected: true }));
-    const foreground = new Map([...nodes, ...notes.filter((n) => n.data.kind !== "zone")].map((n) => [n.id, n]));
-    // A copy landing in a boundary already there joins it, and the boundary grows to hold it (D12).
-    const joining = new Set(
-      [...nodes, ...notes].filter((n) => !(n.data.group && newGroups.has(n.data.group))).map((n) => n.id),
-    );
+    const { below, above, joining } = pastedNodes(r, ns, latest.nodeSize);
     if (
       !commitNodes(
-        (cur) =>
-          settled(
-            [
-              ...notes.filter((n) => n.data.kind === "zone"),
-              ...deselect(cur),
-              ...groupNodes,
-              ...foregroundLayerOrder(r).map((id) => foreground.get(id)!),
-            ],
-            joining,
-          ).nodes,
+        (cur) => settled([...below, ...deselect(cur), ...above], joining).nodes,
         (cur) => [...deselect(cur), ...r.edges.map(edgeToFlow)],
         undefined,
         meta,
@@ -554,27 +529,10 @@ export function createEditor(
     if (r.droppedTables?.length)
       notify(t("routing.tableNotCopied", { routers: r.droppedTables.join(", ") }), { kind: "info" });
     if (r.droppedCacheConditions) notify(t("cache.conditionNotCopied"), { kind: "info" });
-    const ids = new Map<string, string>();
-    p.nodes.forEach((n, i) => ids.set(n.id, r.nodes[i].id));
-    (p.annotations ?? []).forEach((a, i) => ids.set(a.id, r.annotations![i].id));
-    p.groups.forEach((g, i) => ids.set(GROUP_PREFIX + g.id, groupNodes[i].id));
-    return ids;
+    return pastedIds(p, r);
   };
 
-  /** A node's size on screen by flow id (nominal before React Flow has measured it). */
-  const sizeOf = (id: string, fallback: { width: number; height: number }) => {
-    const n = rf.getNode(id);
-    return {
-      width: n?.measured?.width ?? n?.width ?? fallback.width,
-      height: n?.measured?.height ?? n?.height ?? fallback.height,
-    };
-  };
-  /** The payload's boxes where they were copied from. */
-  const payloadBoxes = (p: ClipboardPayload): PlaceBox[] => [
-    ...p.nodes.map((n) => ({ x: n.x, y: n.y, ...sizeOf(n.id, latest.nodeSize) })),
-    ...(p.annotations ?? []).map((a) => ({ x: a.x, y: a.y, width: a.width, height: a.height })),
-    ...p.groups.map((g) => ({ x: g.x, y: g.y, width: g.width, height: g.height })),
-  ];
+  const boxesOf = (p: ClipboardPayload) => payloadBoxes(p, (id) => rf.getNode(id), latest.nodeSize);
   /** Ids in use: nodes, notes, boundaries and connections share one id space (validateDiagram). */
   const takenIds = () => {
     return new Set([
@@ -582,45 +540,15 @@ export function createEditor(
       ...currentEdges().map((e) => e.id),
     ]);
   };
-  /**
-   * What a copy stays off: cards, notes and shapes (not boundaries, zones or text, which things may sit
-   * on) and the drawn edges. `skip` leaves out the copy itself: its nodes and the edges between them.
-   */
-  const obstacles = (skip: ReadonlySet<string> = new Set()): PlaceBox[] => {
-    const own = new Set(
-      skip.size
-        ? rf
-            .getEdges()
-            .filter((e) => skip.has(e.source) && skip.has(e.target))
-            .map((e) => e.id)
-        : [],
-    );
-    return [
-      ...rf
-        .getNodes()
-        .filter((n) => !skip.has(n.id) && isSolid(n))
-        .map(box),
-      ...(deps().edgeMarks?.() ?? []).filter((m) => !m.edge || !own.has(m.edge)),
-    ];
-  };
-  /**
-   * The grid-snapped move that puts `b` clear of `others`, starting from the wanted move `d`: checked
-   * after snapping, and past everything when it isn't clear (never on top of anything).
-   */
-  const snappedClear = (b: PlaceBox, d: XY, others: readonly PlaceBox[]): XY => {
-    const snapped = { x: snap10(d.x), y: snap10(d.y) };
-    if (isClear({ ...b, x: b.x + snapped.x, y: b.y + snapped.y }, others)) return snapped;
-    const past = pastAll(b, others);
-    return { x: Math.ceil(past.x / 10) * 10, y: snap10(past.y) };
-  };
+  const edgeMarks = () => deps().edgeMarks?.() ?? [];
+  /** What a new or moved thing stays off; `skip` leaves out the moved things and the edges between them. */
+  const obstacles = (skip: ReadonlySet<string> = new Set()) =>
+    obstaclesOf(rf.getNodes(), skip.size ? rf.getEdges() : [], edgeMarks(), latest.nodeSize, skip);
+  /** No spot given (a click in the rail or the palette): the centre of the free place nearest the view's centre. */
+  const freeCentre = (size: { width: number; height: number }, ns: readonly FlowNode[]) =>
+    placeFree(deps().viewCenter(), size, [...ns.map(box), ...edgeMarks()]);
   /** The flow ids a selection covers: a boundary brings its members along (recursively). */
   const flowIdsOf = (sel: Partial<Selection>): Set<string> => expandSelection(sel, rf.getNodes()).flowIds;
-  /** The selection of the copies made of `sel` (`ids`: old flow id → new). */
-  const copiedSelection = (sel: Partial<Selection>, ids: Map<string, string>): Selection => ({
-    nodeIds: (sel.nodeIds ?? []).map((id) => ids.get(id) ?? id),
-    groupIds: (sel.groupIds ?? []).map((g) => ids.get(GROUP_PREFIX + g)?.slice(GROUP_PREFIX.length) ?? g),
-    edgeIds: [],
-  });
 
   const memberBoxes = (ns: readonly FlowNode[]) => membershipBoxes(ns, latest.nodeSize);
   const settled = (ns: FlowNode[], ids: ReadonlySet<string>) => settleInto(ns, ids, latest.nodeSize);
@@ -660,44 +588,13 @@ export function createEditor(
     }
   };
 
-  /**
-   * Where a node `size` goes beside `from` on `toward` side (default: downstream): one gap that way, stepping
-   * across past what's there, then (a crowded side) the nearest free place on the grid. Never on anything.
-   */
-  const spotBeside = (from: PlaceBox, toward: Toward | undefined, size: { width: number; height: number }) => {
-    const others = obstacles();
-    const dir = toward ?? towardOf(latest.meta.direction === "TB" ? "TB" : "LR");
-    const c = placeToward(from, size, others, dir, COPY_MARGIN, FLOW_GAP);
-    const at = { x: snap10(c.x - size.width / 2), y: snap10(c.y - size.height / 2), ...size };
-    const d = snappedClear(at, clearOffset(at, others), others);
-    return { ...at, x: at.x + d.x, y: at.y + d.y };
-  };
   const connectedPlan = (
     src: FlowNode,
     toward: Toward | undefined,
     destination: boolean | "shape" | "stencil",
     at?: XY,
-  ) => {
-    const from = box(src);
-    const size =
-      destination === true
-        ? { width: from.width, height: from.height }
-        : destination === "shape"
-          ? defaultSize.shape
-          : latest.nodeSize;
-    if (!at) return spotBeside(from, toward, size);
-    const dropped = { x: snap10(at.x - size.width / 2), y: snap10(at.y - size.height / 2), ...size };
-    // A short grow drag must still leave a visible connector, just like clicking the grow chip.
-    if (!isClear(dropped, [from], COPY_MARGIN)) {
-      const dx = at.x - (from.x + from.width / 2),
-        dy = at.y - (from.y + from.height / 2);
-      const side = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "right" : "left") : dy >= 0 ? "down" : "up";
-      return spotBeside(from, side, size);
-    }
-    const others = obstacles();
-    const move = snappedClear(dropped, clearOffset(dropped, others), others);
-    return { ...dropped, x: dropped.x + move.x, y: dropped.y + move.y };
-  };
+  ) =>
+    connectedSpot(box(src), destination, latest.nodeSize, obstacles(), toward ?? towardOf(latest.meta.direction), at);
   /**
    * A new edge from `a` to `b`, its relationship inferred from their stencils (an edge into Key Vault is a
    * secret dependency, one from a deploy pipeline a deploy), and a flow's kind too (a Request into a database, a
@@ -708,8 +605,9 @@ export function createEditor(
     a: { id: string; stencil?: string },
     b: { id: string; stencil?: string },
     existing: readonly DiagramFlowEdge[],
+    sides?: Parameters<typeof setEdgeSides>[1],
   ): DiagramFlowEdge => {
-    return {
+    const edge: DiagramFlowEdge = {
       // Its ends too: a node not yet in React Flow's store is in no other list.
       id: allocateId("e", new Set([...takenIds(), a.id, b.id, ...existing.map((e) => e.id)])),
       source: a.id,
@@ -717,6 +615,7 @@ export function createEditor(
       type: "flow",
       data: connectionDefaults(a, b, latest.meta.planning),
     };
+    return sides ? setEdgeSides(edge, sides) : edge;
   };
   const commitNodeEdit = (nodes: FlowNode[], stencils: ReadonlyMap<string, string>, merge?: string) => {
     const { edges, changes } = reinferEdges(currentNodes(), currentEdges(), stencils);
@@ -817,28 +716,13 @@ export function createEditor(
     },
 
     addNode: (stencilId, at) => {
-      const s = getStencil(stencilId);
-      const { width, height } = latest.nodeSize;
+      const data = stencilData(stencilId, latest.meta.planning);
       const ns = rf.getNodes();
-      // No spot given (a click in the rail or the palette): the free place nearest the view's centre.
-      const c =
-        at ?? placeFree(deps().viewCenter(), { width, height }, [...ns.map(box), ...(deps().edgeMarks?.() ?? [])]);
-      const id = allocateId(stencilIdBase(s.id), takenIds());
+      const c = at ?? freeCentre(latest.nodeSize, ns);
+      const id = allocateId(stencilIdBase(data.stencil), takenIds());
       // Its name, typed in the editor that may open next (quick-add, or Enter on it), joins the step that made it.
       beginCreation(`new:${id}`);
-      const node: DiagramFlowNode = {
-        id,
-        type: "diagram",
-        position: { x: snap10(c.x - width / 2), y: snap10(c.y - height / 2) },
-        selected: true,
-        data: {
-          stencil: s.id,
-          label: s.label,
-          sublabel: s.defaultSublabel,
-          group: groupAt(ns, c.x, c.y),
-          props: newPlanningProps(s.simRole, latest.meta.planning, s.id),
-        },
-      };
+      const node = newCard(id, data, centredOn(c, latest.nodeSize), ns, c);
       addSettled(node, deselect);
       return id;
     },
@@ -854,24 +738,14 @@ export function createEditor(
           : [];
       let at = wrapped.length ? boundaryAround(wrapped) : undefined;
       if (!at) {
-        // No spot given (a click in the rail or the palette): the free place nearest the view's centre,
-        // so it never lands on a node (notes and shapes would push edges around) or on the last one added.
-        const c = pointed ?? placeFree(deps().viewCenter(), size, [...ns.map(box), ...(deps().edgeMarks?.() ?? [])]);
+        // Without a spot it never lands on a node (notes and shapes would push edges around) or on the last one added.
+        const c = pointed ?? freeCentre(size, ns);
+        at = centredOn(c, size);
         // Text starts where you pointed (its first line under the cursor); the rest centre on it.
-        const x = kind === "text" && pointed ? c.x - 8 : c.x - size.width / 2;
-        at = { x: snap10(x), y: snap10(c.y - size.height / 2), ...size };
+        if (kind === "text" && pointed) at.x = snap10(c.x - 8);
       }
       const id = allocateId(annotationIdBase(kind), takenIds());
-      const node: AnnotationFlowNode = {
-        ...annotationToFlow({
-          id,
-          kind,
-          text: defaultText[kind],
-          ...at,
-          ...(kind === "shape" ? { shape: opts.shape ?? "rect" } : {}),
-        }),
-        selected: true,
-      };
+      const node = newAnnotation(id, kind, at, opts.shape);
       // Its editor opens first: the editor's mode says so before anyone can read the new annotation.
       if (kind !== "shape") deps().setEditing({ kind: "annotation", id });
       if (insertAnnotation(node, deselect)) return id;
@@ -965,8 +839,7 @@ export function createEditor(
         const n = rf.getNode(nodeId);
         return n && isDiagram(n) ? n.data.stencil : undefined;
       };
-      const made = newEdge({ id: from, stencil: stencilOf(from) }, { id: to, stencil: stencilOf(to) }, es);
-      const edge = sides ? setEdgeSides(made, sides) : made;
+      const edge = newEdge({ id: from, stencil: stencilOf(from) }, { id: to, stencil: stencilOf(to) }, es, sides);
       deps().setEdges((cur) => [...cur, edge]);
       explainEdge(edge);
       return edge.id;
@@ -1000,81 +873,43 @@ export function createEditor(
       const ns = currentNodes();
       const src = ns.find((n) => n.id === req.from);
       if (!src || !takesEdges(src)) return null;
-      const srcStencil = isDiagram(src) ? src.data.stencil : undefined;
-      const toward = req.toward ?? towardOf(latest.meta.direction === "TB" ? "TB" : "LR");
+      const toward = req.toward ?? towardOf(latest.meta.direction);
       const plan = connectedPlan(src, toward, req.clone ? true : req.shape ? "shape" : "stencil", req.at);
+
+      // The edge from what's known here (both stencils), not from React Flow's store, which won't have the
+      // new node until React commits: an edge into a new Key Vault is a secret dependency at once.
+      const connected = (id: string, stencil: string | undefined, existing: DiagramFlowEdge[]) => {
+        const ends = [
+          { id: src.id, stencil: isDiagram(src) ? src.data.stencil : undefined },
+          { id, stencil },
+        ];
+        const [a, b] = req.at || isDownstream(toward) ? ends : [ends[1], ends[0]];
+        return newEdge(a, b, existing, req.sourceSide && { sourceSide: req.sourceSide });
+      };
 
       if (req.shape || (req.clone && isAnnotation(src))) {
         if (!req.shape && (!isAnnotation(src) || src.data.kind !== "shape")) return null;
-        const size = plan;
-        const position = { x: plan.x, y: plan.y };
         const id = allocateId(annotationIdBase("shape"), takenIds());
-        const annotation =
+        const node =
           !req.shape && isAnnotation(src)
-            ? cloneAnnotation({ ...src.data, ...box(src), id: src.id }, { id, ...position, group: undefined })
-            : {
-                id,
-                kind: "shape" as const,
-                text: defaultText.shape,
-                ...position,
-                width: size.width,
-                height: size.height,
-                shape: req.shape,
-              };
-        const node: AnnotationFlowNode = { ...annotationToFlow(annotation), selected: true };
-        const ends = [
-          { id: src.id, stencil: srcStencil },
-          { id, stencil: undefined },
-        ];
-        const [fromEnd, toEnd] = req.at || isDownstream(toward) ? ends : [ends[1], ends[0]];
-        const made = newEdge(fromEnd, toEnd, currentEdges());
-        const edge = req.sourceSide ? setEdgeSides(made, { sourceSide: req.sourceSide }) : made;
+            ? selectedAnnotation(
+                cloneAnnotation(
+                  { ...src.data, ...box(src), id: src.id },
+                  { id, x: plan.x, y: plan.y, group: undefined },
+                ),
+              )
+            : newAnnotation(id, "shape", plan, req.shape);
+        const edge = connected(id, undefined, currentEdges());
         if (!insertAnnotation(node, (cur) => [...deselect(cur), edge])) return null;
         explainEdge(edge);
         return { id, edge: edge.id, merge: `new:${id}`, annotation: true };
       }
 
-      let data: DiagramFlowNode["data"];
-      let size = latest.nodeSize;
-      if (req.clone) {
-        if (!isDiagram(src)) return null;
-        const b = box(src);
-        size = { width: b.width, height: b.height };
-        data = { ...src.data, props: src.data.props && structuredClone(src.data.props) };
-        // The copy has only its new connection: a route table naming the original's connections can't come along.
-        if (data.props?.routeTable !== undefined) {
-          const props = { ...data.props };
-          delete props.routeTable;
-          data = { ...data, props };
-        }
-      } else {
-        const s = getStencil(req.stencil ?? "");
-        data = {
-          stencil: s.id,
-          label: s.label,
-          sublabel: s.defaultSublabel,
-          props: newPlanningProps(s.simRole, latest.meta.planning, s.id),
-        };
-      }
-      // Where: the drop point (a dropped connection, centred on it), else one gap beside the node that way.
-      const position = { x: plan.x, y: plan.y };
+      const data =
+        req.clone && isDiagram(src) ? copiedData(src.data) : stencilData(req.stencil ?? "", latest.meta.planning);
       const id = allocateId(stencilIdBase(data.stencil), takenIds());
-      const node: DiagramFlowNode = {
-        id,
-        type: "diagram",
-        position,
-        selected: true,
-        data: { ...data, group: groupAt(ns, position.x + size.width / 2, position.y + size.height / 2) },
-      };
-      // The edge from what's known here (both stencils), not from React Flow's store, which won't have the
-      // new node until React commits: an edge into a new Key Vault is a secret dependency at once.
-      const ends = [
-        { id: src.id, stencil: srcStencil },
-        { id, stencil: data.stencil },
-      ];
-      const [a, b] = req.at || isDownstream(toward) ? ends : [ends[1], ends[0]];
-      const made = newEdge(a, b, rf.getEdges());
-      const edge = req.sourceSide ? setEdgeSides(made, { sourceSide: req.sourceSide }) : made;
+      const node = newCard(id, data, plan, ns, { x: plan.x + plan.width / 2, y: plan.y + plan.height / 2 });
+      const edge = connected(id, data.stencil, rf.getEdges());
       const merge = `new:${id}`;
       beginCreation(merge);
       if (!addSettled(node, (cur) => [...deselect(cur), edge])) return null;
@@ -1087,32 +922,15 @@ export function createEditor(
       const a = e && rf.getNode(e.source);
       const b = e && rf.getNode(e.target);
       if (!e || !a || !b) return null;
-      const s = getStencil(stencilId);
+      const data = stencilData(stencilId, latest.meta.planning);
       const size = latest.nodeSize;
-      const ns = rf.getNodes();
       // Where it was dropped; from a menu, the free place nearest the middle of the two ends (the edge itself
       // doesn't count: it's about to go through the node).
-      const [ba, bb] = [box(a), box(b)];
-      const mid = {
-        x: (ba.x + ba.width / 2 + bb.x + bb.width / 2) / 2,
-        y: (ba.y + ba.height / 2 + bb.y + bb.height / 2) / 2,
-      };
-      const others = obstacles().filter((o) => (o as { edge?: string }).edge !== edgeId);
-      const c = at ?? placeFree(mid, size, others, { margin: COPY_MARGIN, step: 20, maxRings: 40 });
-      const id = allocateId(stencilIdBase(s.id), takenIds());
-      const node: DiagramFlowNode = {
-        id,
-        type: "diagram",
-        position: { x: snap10(c.x - size.width / 2), y: snap10(c.y - size.height / 2) },
-        selected: true,
-        data: {
-          stencil: s.id,
-          label: s.label,
-          sublabel: s.defaultSublabel,
-          group: groupAt(ns, c.x, c.y),
-          props: newPlanningProps(s.simRole, latest.meta.planning, s.id),
-        },
-      };
+      const others = obstacles().filter((o) => o.edge !== edgeId);
+      const c =
+        at ?? placeFree(midpoint(box(a), box(b)), size, others, { margin: COPY_MARGIN, step: 20, maxRings: 40 });
+      const id = allocateId(stencilIdBase(data.stencil), takenIds());
+      const node = newCard(id, data, centredOn(c, size), rf.getNodes(), c);
       const r = splitFlowEdge(es, edgeId, id, takenIds().add(id), allocateId);
       if (!r) return null;
       const merge = `new:${id}`;
@@ -1172,22 +990,10 @@ export function createEditor(
     },
     duplicate: (sel) => {
       const p = makePayload(diagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
-      const from = p && boundsOf(payloadBoxes(p));
+      const from = p && boundsOf(boxesOf(p));
       if (!p || !from) return;
-      const others = obstacles();
-      // Ctrl+D on the copy Ctrl+D just made: the same step again, or the gap chosen by moving the copy.
-      let offset: XY | null = null;
-      const last = lastDuplicate;
-      if (last && last.key === selectionKey(sel)) {
-        const step = { x: from.x - last.from.x, y: from.y - last.from.y };
-        const target = { ...from, x: snap10(from.x + step.x), y: snap10(from.y + step.y) };
-        if (isClear(target, others, COPY_MARGIN)) offset = step;
-      }
-      offset = snappedClear(
-        from,
-        offset ?? placeCopy(from, others, latest.meta.direction === "TB" ? "TB" : "LR"),
-        others,
-      );
+      const last = lastDuplicate?.key === selectionKey(sel) ? lastDuplicate.from : undefined;
+      const offset = duplicateMove(from, last, obstacles(), latest.meta.direction);
       const ids = insert(p, offset);
       if (!ids) return;
       const at = { ...from, x: from.x + offset.x, y: from.y + offset.y };
@@ -1208,8 +1014,7 @@ export function createEditor(
           .map(box),
       );
       if (!b) return;
-      const others = obstacles(ids);
-      const by = snappedClear(b, clearOffset(b, others), others);
+      const by = clearMove(b, obstacles(ids));
       if (by.x || by.y) moveTogether(ids, by);
     },
     align: (ids, mode) => {
@@ -1427,7 +1232,7 @@ export function createEditor(
     pastePayload: (p, at) => {
       // Private content keeps its privacy: the diagram it lands in becomes private, or it doesn't land.
       if (p.private && !api.isPrivate?.() && deps().makePrivate?.() === false) return;
-      const from = boundsOf(payloadBoxes(p));
+      const from = boundsOf(boxesOf(p));
       if (!from || ![from.x, from.y, from.width, from.height].every(Number.isFinite)) return;
       // Paste here (a spot given) puts the top-left there; Ctrl+V centres it on the pointer over the
       // canvas, else on the view's centre. Then it moves clear of what's already there, so a second
@@ -1435,10 +1240,7 @@ export function createEditor(
       const c = at ? null : (deps().pointer?.() ?? deps().viewCenter());
       const want = at ?? { x: c!.x - from.width / 2, y: c!.y - from.height / 2 };
       if (!Number.isFinite(want.x) || !Number.isFinite(want.y)) return;
-      const placed = { ...from, x: snap10(want.x), y: snap10(want.y) };
-      const others = obstacles();
-      const d = snappedClear(placed, clearOffset(placed, others), others);
-      if (insert(p, { x: placed.x + d.x - from.x, y: placed.y + d.y - from.y })) deps().reveal?.();
+      if (insert(p, pasteMove(from, want, obstacles()))) deps().reveal?.();
     },
     hasClipboard: () => clipboard !== null,
     isPrivate: () => deps().isPrivate?.() ?? false,
