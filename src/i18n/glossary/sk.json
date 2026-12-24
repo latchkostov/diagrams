@@ -12,6 +12,7 @@
     "topic": {
       "use": "téma",
       "match": ["tém"],
+      "except": ["stencil.rabbitmqExchangeDescription"],
       "note": "Microsoft's word; the colour theme is „motív“, so no clash."
     },
     "queue": {
@@ -79,7 +80,7 @@
     },
     "replica": {
       "use": "replika",
-      "match": ["replik"]
+      "match": ["replik", "replík"]
     },
     "load balancer": {
       "use": "vyrovnávač zaťaženia",

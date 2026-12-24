@@ -14,6 +14,7 @@
       "use": "топик",
       "match": ["топик"],
       "avoid": [" тема", " темы", " тему", " теме"],
+      "except": ["stencil.rabbitmqExchangeDescription"],
       "note": "As Yandex Cloud and Habr write; тема is Microsoft's word and also the colour theme. Avoid forms have a leading space so that «система» doesn't trip them."
     },
     "queue": {

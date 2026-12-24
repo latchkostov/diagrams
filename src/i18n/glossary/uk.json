@@ -14,6 +14,7 @@
       "use": "топік",
       "match": ["топік"],
       "avoid": [" тема", " теми", " тему", " темі"],
+      "except": ["stencil.rabbitmqExchangeDescription"],
       "note": "As dou.ua writes; тема is the colour theme. Avoid forms have a leading space so that «система» doesn't trip them."
     },
     "queue": {
