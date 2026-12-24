@@ -23,7 +23,7 @@ import {
   toFlow,
   type DiagramMeta,
 } from "../canvas/convert";
-import { annotationIdBase, defaultSize, defaultText, isConnectable, isObstacle } from "../canvas/annotations";
+import { annotationIdBase, defaultSize, defaultText, isConnectable } from "../canvas/annotations";
 import { ANNOTATION_LIMITS, annotationGeometryReason } from "../model/annotations";
 import { cloneAnnotation } from "./cloneAnnotation";
 import { foregroundLayerOrder } from "../model/layers";
@@ -35,7 +35,6 @@ import {
   pastAll,
   COPY_MARGIN,
   isClear,
-  overlaps,
   placeCopy,
   placeFree,
   findClearTranslation,
@@ -55,12 +54,10 @@ import {
   membersAfterResize,
   namedBy,
   patchBoundary,
-  rectOf,
   regroup,
   regroupBoundaries,
   settleInto,
   withGroup,
-  withRect,
   wrapInBoundary,
   zoneToBoundary,
 } from "./boundaryEdits";
@@ -75,27 +72,43 @@ import {
   type DiagramFlowEdge,
   type DiagramFlowNode,
   type FlowNode,
-  type GroupFlowNode,
 } from "../canvas/types";
 import type { EdgeMark } from "../canvas/edgeMarks";
 import { getStencil } from "../stencils/registry";
-import { align, boundaryAround, distribute, spreadOverlaps, type Box, type Positions } from "./arrange";
-import { arrangementSelection } from "./arrangementSelection";
+import { align, boundaryAround, distribute, spreadOverlaps, type Positions } from "./arrange";
+import {
+  arrangementOperands,
+  boxOf,
+  changedText,
+  gridNudge,
+  isBackdrop,
+  isSolid,
+  movedSince,
+  placeNodes,
+  placeTidied,
+  planTidy,
+  positionDeltas,
+  refitsOf,
+  resized,
+  selectionOf,
+  shiftNodes,
+  stepClear,
+  toBack,
+  toFront,
+  withContents,
+} from "./arrangeNodes";
 import { expandSelection } from "./expandSelection";
 import { makePayload, mergeRoutes, parsePayload, remapPayload, type ClipboardPayload } from "./clipboard";
 import { hasEdgeRouting, hasNodeRouting } from "../model/requestRouting";
 import { stencilIdBase, uniqueId } from "./ids";
 import { layeredLayout } from "./layout";
-import { planBoundaryRefits } from "./boundaryFit";
 import type { HistoryApi } from "./useHistory";
 import type { ArrangementOperands, EditorApi, EditorPrefs, NewNode, Selection, XY } from "./types";
 import { diagramDiff } from "./diagramDiff";
-import { nudgeOnGrid } from "../canvas/guides";
 import { validateDiagram } from "../interop/native";
 import type { DiagramFile } from "../model/types";
 import { planKeep } from "../canvas/membership";
 import { memberBoxes as membershipBoxes } from "../canvas/memberBoxes";
-import { tidyLayout } from "./tidy";
 import { carryWaypoints, resetMovedWaypoints } from "./routeCarry";
 import { choiceOf } from "./relationActions";
 import { dependencyVisibility } from "../canvas/dependencyVisibility";
@@ -214,8 +227,6 @@ export function useEditor(deps: EditorDeps & EditorState): EditorApi {
   return editor.api;
 }
 
-/** Things that sit at a place and can be arranged: nodes and annotations (not boundaries). */
-const isPlaced = (n: FlowNode): n is DiagramFlowNode | AnnotationFlowNode => n.type !== "boundary";
 /** Nodes and shapes take edges; texts, notes, zones and boundaries don't. */
 const takesEdges = (n: FlowNode) => isDiagram(n) || (isAnnotation(n) && isConnectable(n.data.kind));
 const snap10 = (v: number) => Math.round(v / 10) * 10;
@@ -285,13 +296,7 @@ export function createEditor(
     latest.setMeta(update);
   };
   const deps = () => ({ ...latest, setNodes, setEdges, setMeta });
-  const box = (n: FlowNode): Box => ({
-    id: n.id,
-    x: n.position.x,
-    y: n.position.y,
-    width: n.measured?.width ?? n.width ?? latest.nodeSize.width,
-    height: n.measured?.height ?? n.height ?? latest.nodeSize.height,
-  });
+  const box = (n: FlowNode) => boxOf(n, latest.nodeSize);
   const diagram = () => fromFlow(latest.meta, committed.getNodes(), committed.getEdges());
   const directMembers = (groupId: string): FlowNode[] => rf.getNodes().filter((n) => n.data.group === groupId);
 
@@ -467,79 +472,19 @@ export function createEditor(
       });
     }
   };
-  const positionDeltas = (pos: ReadonlyMap<string, XY>) => {
-    const moved = new Map<string, XY>();
-    for (const n of currentNodes()) {
-      const p = pos.get(n.id);
-      if (p && (p.x !== n.position.x || p.y !== n.position.y))
-        moved.set(n.id, { x: p.x - n.position.x, y: p.y - n.position.y });
-    }
-    return moved;
-  };
-  /** Arrangement operands are outermost selected subtrees, never their contained boxes. */
-  const arrangementBoxes = (selection: ArrangementOperands) => {
-    if (!("nodeIds" in selection)) {
-      const ids = new Set(selection);
-      return rf
-        .getNodes()
-        .filter((n) => ids.has(n.id) && isPlaced(n))
-        .map(box);
-    }
-    const nodes = rf.getNodes();
-    const operands = arrangementSelection(
-      selection,
-      nodes.filter(isGroup).map((g) => ({ id: g.data.groupId, group: g.data.group })),
-      nodes.filter((n) => !isGroup(n)).map((n) => ({ id: n.id, group: n.data.group })),
-    );
-    // The sole model-to-canvas boundary. Geometry and movement maps use canvas IDs from here on.
-    const selected = new Set([...operands.nodeIds, ...operands.groupIds.map((id) => GROUP_PREFIX + id)]);
-    return nodes.filter((n) => selected.has(n.id)).map(box);
-  };
+  const arrangementBoxes = (selection: ArrangementOperands) => arrangementOperands(rf.getNodes(), selection).map(box);
   const movePositions = (pos: Positions, reset = false) => {
     if (!pos.size) return 0;
-    const allNodes = currentNodes();
-    const groupDeltas = new Map<string, XY>();
-    for (const n of allNodes) {
-      if (isGroup(n)) {
-        const p = pos.get(n.id);
-        if (p && (p.x !== n.position.x || p.y !== n.position.y)) {
-          groupDeltas.set(n.data.groupId, { x: p.x - n.position.x, y: p.y - n.position.y });
-        }
-      }
-    }
-    const finalPos = new Map(pos);
-    if (groupDeltas.size) {
-      const groupMap = new Map(allNodes.filter(isGroup).map((g) => [g.data.groupId, g.data.group]));
-      // Cache misses too: stationary deep subtrees must not repeatedly scan shared ancestors.
-      const resolved = new Map<string, XY | undefined>(groupDeltas);
-      const findMovedGroupDelta = (groupId?: string): XY | undefined => {
-        let cur = groupId;
-        const path = new Set<string>();
-        while (cur && !resolved.has(cur) && !path.has(cur)) {
-          path.add(cur);
-          cur = groupMap.get(cur);
-        }
-        const delta = cur ? resolved.get(cur) : undefined;
-        for (const id of path) resolved.set(id, delta);
-        return delta;
-      };
-      for (const n of allNodes) {
-        if (!finalPos.has(n.id) && n.data.group) {
-          const delta = findMovedGroupDelta(n.data.group);
-          if (delta) {
-            finalPos.set(n.id, { x: n.position.x + delta.x, y: n.position.y + delta.y });
-          }
-        }
-      }
-    }
-    const resetCount = moveRoutes(positionDeltas(finalPos), reset);
-    deps().setNodes((ns) =>
-      ns.map((n) => {
-        const p = finalPos.get(n.id);
-        return p && (p.x !== n.position.x || p.y !== n.position.y) ? { ...n, position: p } : n;
-      }),
-    );
+    const ns = currentNodes();
+    const all = withContents(ns, pos);
+    const resetCount = moveRoutes(positionDeltas(ns, all), reset);
+    deps().setNodes((cur) => placeNodes(cur, all));
     return resetCount;
+  };
+  /** Moves the nodes `ids` together, with the lines between them. */
+  const moveTogether = (ids: ReadonlySet<string>, by: XY) => {
+    moveRoutes(new Map([...ids].map((id) => [id, by])));
+    deps().setNodes((cur) => shiftNodes(cur, ids, by));
   };
 
   /** Inserts a payload moved by `offset`, selected. Returns old flow id → new flow id (null: refused). */
@@ -653,7 +598,7 @@ export function createEditor(
     return [
       ...rf
         .getNodes()
-        .filter((n) => !skip.has(n.id) && (isDiagram(n) || (isAnnotation(n) && isObstacle(n.data.kind))))
+        .filter((n) => !skip.has(n.id) && isSolid(n))
         .map(box),
       ...(deps().edgeMarks?.() ?? []).filter((m) => !m.edge || !own.has(m.edge)),
     ];
@@ -826,10 +771,8 @@ export function createEditor(
     },
     ...elementReads(() => committed),
     getSelection: () => {
-      const ns = currentNodes();
       return {
-        nodeIds: ns.filter((n) => isPlaced(n) && n.selected).map((n) => n.id),
-        groupIds: ns.filter((n): n is GroupFlowNode => isGroup(n) && !!n.selected).map((n) => n.data.groupId),
+        ...selectionOf(currentNodes().filter((n) => n.selected)),
         edgeIds: currentEdges()
           .filter((e) => e.selected)
           .map((e) => e.id),
@@ -838,10 +781,8 @@ export function createEditor(
 
     select: setSelected,
     selectAll: () => {
-      const ns = rf.getNodes();
       setSelected({
-        nodeIds: ns.filter(isPlaced).map((n) => n.id),
-        groupIds: ns.filter(isGroup).map((n) => n.data.groupId),
+        ...selectionOf(rf.getNodes()),
         edgeIds: rf.getEdges().map((e) => e.id),
       });
     },
@@ -1257,14 +1198,7 @@ export function createEditor(
       const p = makePayload(diagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
       return (p && insert(p, { x: 0, y: 0 })) ?? new Map<string, string>();
     },
-    carryRoutes: (origins) => {
-      const moved = new Map<string, XY>();
-      for (const n of currentNodes()) {
-        const p = origins.get(n.id);
-        if (p) moved.set(n.id, { x: n.position.x - p.x, y: n.position.y - p.y });
-      }
-      moveRoutes(moved);
-    },
+    carryRoutes: (origins) => void moveRoutes(movedSince(currentNodes(), origins)),
     keepClear: (sel) => {
       const ids = flowIdsOf(sel);
       const b = boundsOf(
@@ -1275,12 +1209,8 @@ export function createEditor(
       );
       if (!b) return;
       const others = obstacles(ids);
-      const { x: dx, y: dy } = snappedClear(b, clearOffset(b, others), others);
-      if (!dx && !dy) return;
-      moveRoutes(new Map([...ids].map((id) => [id, { x: dx, y: dy }])));
-      deps().setNodes((cur) =>
-        cur.map((n) => (ids.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n)),
-      );
+      const by = snappedClear(b, clearOffset(b, others), others);
+      if (by.x || by.y) moveTogether(ids, by);
     },
     align: (ids, mode) => {
       const boxes = arrangementBoxes(ids);
@@ -1297,48 +1227,15 @@ export function createEditor(
       const ns = rf.getNodes();
       const picked = ns.filter((n): n is DiagramFlowNode => set.has(n.id) && isDiagram(n));
       if (picked.length < 2) return false;
-      // Only the nodes move: anything else selected (a note, a shape) stays put, so it's an obstacle too.
-      const moving = new Set(picked.map((n) => n.id));
-      const groups = groupRects(ns);
-      const members = memberBoxes(ns);
-      const stay = members.filter((m) => !moving.has(m.id));
-      const own = new Map(members.map((m) => [m.id, m.group]));
-      /** The boundaries' growth that keeps every tidied node in its own boundary there, or null. */
-      const fit = (pos: Positions) =>
-        planKeep(
-          picked.map((n) => ({ ...box(n), ...pos.get(n.id)!, group: own.get(n.id) })),
-          groups,
-          stay,
-        );
-      const pos = tidyLayout({
-        nodes: picked.map((n) => ({ ...box(n), label: n.data.label })),
-        edges: rf.getEdges().map((e) => ({ from: e.source, to: e.target, label: e.data?.label })),
-        direction: latest.meta.direction === "TB" ? "TB" : "LR",
-        // Everything else stays put, so the tidied nodes land clear of it (boundaries and zones are backdrops).
-        others: ns
-          .filter((n) => !moving.has(n.id) && (isDiagram(n) || (isAnnotation(n) && isObstacle(n.data.kind))))
-          .map(box),
-        // Members stay in their boundaries, which must be able to grow to hold them there.
-        accept: (p) => fit(p) !== null,
-      });
-      const grow = pos && fit(pos);
-      if (!pos || !grow) {
+      const plan = planTidy(ns, picked, rf.getEdges(), latest.meta.direction, latest.nodeSize);
+      if (!plan) {
         notify(t("chrome.couldnTFindRoomNothingMoved"));
         return false;
       }
-      // The positions and the boundaries' growth together, as planned: one undo step.
+      // One undo step.
       hint(`tidy:${Date.now()}`);
-      const resetCount = moveRoutes(positionDeltas(pos), true);
-      deps().setNodes((cur) =>
-        cur.map((n) => {
-          if (isGroup(n)) {
-            const r = grow.get(n.data.groupId);
-            return r ? withRect(n, r) : n;
-          }
-          const at = pos.get(n.id);
-          return at && (at.x !== n.position.x || at.y !== n.position.y) ? { ...n, position: at } : n;
-        }),
-      );
+      const resetCount = moveRoutes(positionDeltas(currentNodes(), plan.pos), true);
+      deps().setNodes((cur) => placeTidied(cur, plan));
       sayResetRoutes(resetCount);
       return true;
     },
@@ -1379,13 +1276,7 @@ export function createEditor(
           .map((e) => e.id),
       );
       const marks = (deps().edgeMarks?.() ?? []).filter((mark) => !mark.edge || !ownEdges.has(mark.edge));
-      const plan = planBoundaryTransfer(
-        memberBoxes(ns.filter((n) => isDiagram(n) || (isAnnotation(n) && isObstacle(n.data.kind)))),
-        groupRects(ns),
-        eligible,
-        groupId,
-        marks,
-      );
+      const plan = planBoundaryTransfer(memberBoxes(ns.filter(isSolid)), groupRects(ns), eligible, groupId, marks);
       if (!plan) {
         notify(t("chrome.couldnTFindRoomNothingMoved"));
         return false;
@@ -1397,10 +1288,9 @@ export function createEditor(
             cur.map((n) => {
               const at = plan.positions.get(n.id);
               if (at) return { ...withGroup(n, groupId), position: at };
-              const grow = isGroup(n) ? plan.growth.get(n.data.groupId) : undefined;
-              return grow ? withRect(n, grow) : n;
+              return resized(n, plan.growth);
             }),
-          (es) => carryWaypoints(es, positionDeltas(plan.positions)),
+          (es) => carryWaypoints(es, positionDeltas(currentNodes(), plan.positions)),
           {},
         )
       )
@@ -1439,7 +1329,7 @@ export function createEditor(
         commit: (ns, positions) =>
           commitNodes(
             () => ns,
-            (es) => carryWaypoints(es, positionDeltas(positions)),
+            (es) => carryWaypoints(es, positionDeltas(currentNodes(), positions)),
             {},
           ),
       });
@@ -1491,69 +1381,32 @@ export function createEditor(
       focusFlowNode(GROUP_PREFIX + id);
       return id;
     },
-    bringToFront: (ids) => {
-      const set = new Set(ids);
-      deps().setNodes((ns) => [...ns.filter((n) => !set.has(n.id)), ...ns.filter((n) => set.has(n.id))]);
-    },
-    sendToBack: (ids) => {
-      const set = new Set(ids);
-      // Behind the other nodes and annotations, never behind zones and boundaries (the backdrops).
-      const backdrop = (n: FlowNode) => isGroup(n) || (isAnnotation(n) && n.data.kind === "zone");
-      deps().setNodes((ns) => [
-        ...ns.filter((n) => backdrop(n) && set.has(n.id)),
-        ...ns.filter((n) => backdrop(n) && !set.has(n.id)),
-        ...ns.filter((n) => !backdrop(n) && set.has(n.id)),
-        ...ns.filter((n) => !backdrop(n) && !set.has(n.id)),
-      ]);
-    },
+    bringToFront: (ids) => deps().setNodes((ns) => toFront(ns, new Set(ids))),
+    sendToBack: (ids) => deps().setNodes((ns) => toBack(ns, new Set(ids))),
     moveSelection: (dx, dy) => {
       const ns = rf.getNodes();
-      const selGroups = ns.filter((n) => isGroup(n) && n.selected).map((n) => (n as GroupFlowNode).data.groupId);
-      const selNodes = ns.filter((n) => !isGroup(n) && n.selected).map((n) => n.id);
-      const { flowIds } = expandSelection({ groupIds: selGroups, nodeIds: selNodes }, ns);
-      if (!flowIds.size) return;
+      const ids = expandSelection(selectionOf(ns.filter((n) => n.selected)), ns).flowIds;
+      if (!ids.size) return;
       hint("nudge");
-      moveRoutes(new Map([...flowIds].map((id) => [id, { x: dx, y: dy }])));
-      deps().setNodes((cur) =>
-        cur.map((n) => (flowIds.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n)),
-      );
+      moveTogether(ids, { x: dx, y: dy });
     },
     nudge: (dx, dy, far) => {
       if (!deps().prefs.snap) return api.moveSelection(dx * (far ? 10 : 1), dy * (far ? 10 : 1));
-      const sel = rf.getNodes().filter((n) => n.selected);
-      if (!sel.length) return;
-      const x = Math.min(...sel.map((n) => n.position.x));
-      const y = Math.min(...sel.map((n) => n.position.y));
-      const step = far ? 50 : null;
-      api.moveSelection(nudgeOnGrid(x, dx, 10, step), nudgeOnGrid(y, dy, 10, step));
+      const by = gridNudge(rf.getNodes(), dx, dy, far);
+      if (by) api.moveSelection(by.x, by.y);
     },
     keepTextClear: (id, before) => {
       const ns = rf.getNodes();
-      const n = ns.find((x) => x.id === id);
-      if (!n || !isAnnotation(n) || n.data.kind !== "text") return null;
-      // Its own size first: the measure lags a box that just grew.
-      const b = rectOf(n);
-      if (before && b.x === before.x && b.y === before.y && b.width === before.width && b.height === before.height)
-        return null;
-      // Cards, notes, shapes and other text; not the backdrops (zones, boundaries) it may sit on.
-      const solid = ns
-        .filter((o) => o.id !== id && !isGroup(o) && !(isAnnotation(o) && o.data.kind === "zone"))
-        .map(box);
-      const marks = deps().edgeMarks?.() ?? [];
-      // Only what the growth newly covers (or touches): a text placed over something on purpose stays put.
-      const near = (r: PlaceBox, o: PlaceBox) =>
-        overlaps({ x: r.x - 4, y: r.y - 4, width: r.width + 8, height: r.height + 8 }, o);
-      const covers = (list: readonly PlaceBox[]) => list.some((o) => near(b, o) && !(before && near(before, o)));
-      const hit = covers(solid) ? "node" : covers(marks) ? "edge" : null;
-      if (!hit) return null;
-      const c = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-      const to = placeFree(c, b, [...solid, ...marks], { margin: 12, step: 10, maxRings: 40 });
-      if (to.x === c.x && to.y === c.y) return null;
+      const b = changedText(ns, id, before);
+      if (!b) return null;
+      // Cards, notes, shapes and other text; not the backdrops it may sit on.
+      const solid = ns.filter((n) => n.id !== id && !isBackdrop(n)).map(box);
+      const plan = stepClear(b, before, solid, deps().edgeMarks?.() ?? []);
+      if (!plan) return null;
       // Its own undo step, after the edit that grew it.
       hint("keep-text-clear");
-      const position = { x: Math.round(to.x - b.width / 2), y: Math.round(to.y - b.height / 2) };
-      deps().setNodes((cur) => cur.map((o) => (o.id === id ? { ...o, position } : o)));
-      return hit;
+      deps().setNodes((cur) => cur.map((o) => (o.id === id ? { ...o, position: plan.position } : o)));
+      return plan.hit;
     },
 
     copy: (sel) => {
@@ -1645,19 +1498,10 @@ export function createEditor(
         const d = diagram();
         const pos = layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction });
         const resetCount = movePositions(pos, true);
-        const moved = currentNodes();
-        const refits = planBoundaryRefits(
-          moved.filter(isGroup).map((n) => ({ ...box(n), id: n.data.groupId, group: n.data.group })),
-          moved.filter((n) => !isGroup(n)).map((n) => ({ ...box(n), group: n.data.group })),
-        );
+        const refits = refitsOf(currentNodes(), latest.nodeSize);
         if (refits.size) {
           hint();
-          deps().setNodes((ns) =>
-            ns.map((n) => {
-              const bounds = isGroup(n) ? refits.get(n.data.groupId) : undefined;
-              return bounds ? withRect(n, bounds) : n;
-            }),
-          );
+          deps().setNodes((ns) => ns.map((n) => resized(n, refits)));
         }
         sayResetRoutes(resetCount);
         deps().fit();
