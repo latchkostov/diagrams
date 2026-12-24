@@ -41,7 +41,8 @@
     "partition": {
       "use": "पार्टिशन",
       "keepEnglish": true,
-      "match": ["पार्टिशन", "partition"]
+      "match": ["पार्टिशन", "partition"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "ब्रोकर",
@@ -118,7 +119,12 @@
       "keepEnglish": true,
       "match": ["डायग्राम"],
       "note": "Developers say डायग्राम; Microsoft's आरेख is too formal for this UI.; Diagrams in these cloud errors is the existing folder name.",
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"]
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ]
     },
     "node": {
       "use": "नोड",
@@ -150,7 +156,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "The line between two nodes. In shortcuts.mouse.boundary 'edge' is the boundary's rim (किनारा)."
     },
