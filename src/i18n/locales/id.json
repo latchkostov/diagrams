@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "File di aplikasi Anda",
   "fileDialog.height": "Tinggi",
   "fileDialog.fitsTheDiagram": "Sesuai dengan diagram",
-  "fileDialog.live": "Hidup",
+  "fileDialog.live": "Live",
   "fileDialog.staticDiagram": "Statis diagram",
   "fileDialog.pasteADiagram": "Tempelkan diagram",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, diagram alur Mermaid, file docker-compose, manifes Kubernetes, dan AsyncAPI dokumen atau rencana Terraform (terraform show -json). Formatnya terdeteksi untuk Anda.",

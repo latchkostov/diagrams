@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Tệp trong ứng dụng của bạn",
   "fileDialog.height": "Chiều cao",
   "fileDialog.fitsTheDiagram": "Phù hợp với sơ đồ",
-  "fileDialog.live": "Sống",
+  "fileDialog.live": "Trực tiếp",
   "fileDialog.staticDiagram": "Tĩnh sơ đồ",
   "fileDialog.pasteADiagram": "Dán sơ đồ",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, sơ đồ Mermaid, tệp docker-compose, Kubernetes biểu hiện, AsyncAPI tài liệu hoặc kế hoạch Terraform (terraform show -json). Định dạng được phát hiện cho bạn.",

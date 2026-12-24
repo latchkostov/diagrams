@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Αρχείο στην εφαρμογή σας",
   "fileDialog.height": "Υψος",
   "fileDialog.fitsTheDiagram": "Ταιριάζει στο διάγραμμα",
-  "fileDialog.live": "Ζω",
+  "fileDialog.live": "Live",
   "fileDialog.staticDiagram": "Στατική διάγραμμα",
   "fileDialog.pasteADiagram": "Επικολλήστε ένα διάγραμμα",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, a Mermaidδιάγραμμα ροής, αdocker-composeαρχείο,Kubernetesεκδηλώνεται, anAsyncAPIέγγραφο ή αTerraformσχέδιο (terraform show -json). Η μορφή έχει εντοπιστεί για εσάς.",

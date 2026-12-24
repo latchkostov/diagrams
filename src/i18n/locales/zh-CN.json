@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "文件在您的应用程序中",
   "fileDialog.height": "高度",
   "fileDialog.fitsTheDiagram": "适合图表",
-  "fileDialog.live": "居住",
+  "fileDialog.live": "实时",
   "fileDialog.staticDiagram": "静态图表",
   "fileDialog.pasteADiagram": "粘贴图表",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON、draw.io XML、Mermaid 流程图、docker-compose 文件、Kubernetes 清单、AsyncAPI 文档或 Terraform 计划 (terraform show -json)。系统会为您检测到该格式。",

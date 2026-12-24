@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "앱의 파일",
   "fileDialog.height": "키",
   "fileDialog.fitsTheDiagram": "다이어그램에 적합",
-  "fileDialog.live": "살다",
+  "fileDialog.live": "라이브",
   "fileDialog.staticDiagram": "정적 다이어그램",
   "fileDialog.pasteADiagram": "다이어그램 붙여넣기",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, Mermaid 흐름도, docker-compose 파일, Kubernetes 매니페스트, AsyncAPI 문서 또는 Terraform 계획(terraform show -json). 형식이 감지되었습니다.",

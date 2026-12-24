@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Fil i appen din",
   "fileDialog.height": "Høyde",
   "fileDialog.fitsTheDiagram": "Passer til diagram",
-  "fileDialog.live": "Bo",
+  "fileDialog.live": "Live",
   "fileDialog.staticDiagram": "Statisk diagram",
   "fileDialog.pasteADiagram": "Lim inn en diagram",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, a Mermaidflytskjema, endocker-composefil,Kubernetesmanifesterer, enAsyncAPIdokument eller enTerraformplan (terraform show -json). Formatet blir oppdaget for deg.",

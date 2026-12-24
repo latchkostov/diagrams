@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "ไฟล์ในแอปของคุณ",
   "fileDialog.height": "ความสูง",
   "fileDialog.fitsTheDiagram": "เหมาะกับ ไดอะแกรม",
-  "fileDialog.live": "สด",
+  "fileDialog.live": "ไลฟ์",
   "fileDialog.staticDiagram": "คงที่ ไดอะแกรม",
   "fileDialog.pasteADiagram": "วาง ไดอะแกรม",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, ผังงาน Mermaid, ไฟล์ docker-compose, Kubernetes แสดง, และ AsyncAPI เอกสารหรือแผน Terraform (terraform show -json) ตรวจพบรูปแบบสำหรับคุณ",

@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Файл у вашій програмі",
   "fileDialog.height": "Висота",
   "fileDialog.fitsTheDiagram": "Підходить до діаграма",
-  "fileDialog.live": "Жити",
+  "fileDialog.live": "Наживо",
   "fileDialog.staticDiagram": "Статичний діаграма",
   "fileDialog.pasteADiagram": "Вставте діаграма",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, блок-схема Mermaid, файл docker-compose, маніфести Kubernetes, документ AsyncAPI або план Terraform (terraform show -json). Формат визначено для вас.",

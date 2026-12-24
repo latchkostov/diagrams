@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "קובץ באפליקציה שלך",
   "fileDialog.height": "גוֹבַה",
   "fileDialog.fitsTheDiagram": "מתאים לדיאגרמה",
-  "fileDialog.live": "לִחיוֹת",
+  "fileDialog.live": "Live",
   "fileDialog.staticDiagram": "סטטי דיאגרמה",
   "fileDialog.pasteADiagram": "הדבק דיאגרמה",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, a Mermaidתרשים זרימה, אdocker-composeקוֹבֶץ,Kubernetesמתגלה, אAsyncAPIמסמך או אTerraformתוכנית (terraform show -json). הפורמט מזוהה עבורך.",

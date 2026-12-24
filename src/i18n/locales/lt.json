@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Failas savo programoje",
   "fileDialog.height": "Aukštis",
   "fileDialog.fitsTheDiagram": "Tinka diagrama",
-  "fileDialog.live": "Tiesiogiai",
+  "fileDialog.live": "Live",
   "fileDialog.staticDiagram": "Statinis diagrama",
   "fileDialog.pasteADiagram": "Įklijuokite diagrama",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, a Mermaidstruktūrinė schema, adocker-composefailas,Kubernetespasireiškia, anAsyncAPIdokumentas arba aTerraformplanas (terraform show -json). Formatas aptiktas jums.",

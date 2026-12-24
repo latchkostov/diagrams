@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Soubor ve vaší aplikaci",
   "fileDialog.height": "Výška",
   "fileDialog.fitsTheDiagram": "Vhodné pro diagram",
-  "fileDialog.live": "Žít",
+  "fileDialog.live": "Živě",
   "fileDialog.staticDiagram": "Statické diagram",
   "fileDialog.pasteADiagram": "Vložte diagram",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, a Mermaidvývojový diagram, adocker-composesoubor,Kubernetesprojevuje, anAsyncAPIdokument nebo aTerraformplán (terraform show -json). Formát je detekován za vás.",

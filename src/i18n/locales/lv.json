@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Fails savā lietotnē",
   "fileDialog.height": "Augstums",
   "fileDialog.fitsTheDiagram": "Der diagramma",
-  "fileDialog.live": "Tiešraidē",
+  "fileDialog.live": "Live",
   "fileDialog.staticDiagram": "Statiskā diagramma",
   "fileDialog.pasteADiagram": "Ielīmējiet diagramma",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, a Mermaidblokshēma, adocker-composefails,Kubernetesizpaužas, anAsyncAPIdokuments vai aTerraformplāns (terraform show -json). Formāts jums ir noteikts.",

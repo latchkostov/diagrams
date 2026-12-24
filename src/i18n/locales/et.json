@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Fail oma rakenduses",
   "fileDialog.height": "Kõrgus",
   "fileDialog.fitsTheDiagram": "Sobib diagramm",
-  "fileDialog.live": "Otse",
+  "fileDialog.live": "Live",
   "fileDialog.staticDiagram": "Staatiline diagramm",
   "fileDialog.pasteADiagram": "Kleepige diagramm",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, a Mermaidvooskeem, adocker-composefail,Kubernetesavaldub, anAsyncAPIdokument või aTerraformplaan (terraform show -json). Vorming tuvastati teie jaoks.",

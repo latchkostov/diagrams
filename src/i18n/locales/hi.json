@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "अपने ऐप में फ़ाइल करें",
   "fileDialog.height": "ऊंचाई",
   "fileDialog.fitsTheDiagram": "डायग्राम में फिट बैठता है",
-  "fileDialog.live": "रहना",
+  "fileDialog.live": "लाइव",
   "fileDialog.staticDiagram": "स्टेटिक डायग्राम",
   "fileDialog.pasteADiagram": "एक डायग्राम चिपकाएँ",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, एक Mermaid फ़्लोचार्ट, एक docker-compose फ़ाइल, Kubernetes मैनिफ़ेस्ट, एक AsyncAPI दस्तावेज़ या Terraform योजना (terraform show -json)। आपके लिए प्रारूप का पता लगा लिया गया है.",

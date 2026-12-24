@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Tiedosto sovelluksessasi",
   "fileDialog.height": "Korkeus",
   "fileDialog.fitsTheDiagram": "Sopii kaavio",
-  "fileDialog.live": "Elää",
+  "fileDialog.live": "Live",
   "fileDialog.staticDiagram": "Staattinen kaavio",
   "fileDialog.pasteADiagram": "Liitä kaavio",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, a Mermaidvuokaavio, adocker-composetiedosto,Kubernetesilmenee, anAsyncAPIasiakirja tai aTerraformsuunnitelma (terraform show -json). Muoto on tunnistettu puolestasi.",

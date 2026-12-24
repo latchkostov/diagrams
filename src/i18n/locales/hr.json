@@ -745,7 +745,7 @@
   "fileDialog.fileInYourApp": "Datoteka u vašoj aplikaciji",
   "fileDialog.height": "Visina",
   "fileDialog.fitsTheDiagram": "Odgovara za dijagram",
-  "fileDialog.live": "Živjeti",
+  "fileDialog.live": "Uživo",
   "fileDialog.staticDiagram": "Statično dijagram",
   "fileDialog.pasteADiagram": "Zalijepite dijagram",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid": "Live Diagrams JSON, draw.io XML, dijagram toka Mermaid, datoteka docker-compose, manifesti Kubernetes, AsyncAPI dokument ili Terraform plan (terraform show -json). Format je otkriven umjesto vas.",
