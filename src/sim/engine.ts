@@ -3359,7 +3359,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
   }
 
-  /** Compiles a node's routing settings (load, or a live patch of trafficMix/routeTable): never per tick or message. */
   function refreshSourceRate(): void {
     sourceRate = 0;
     for (const node of nodes.values()) if (node.role === "source") sourceRate += node.props.ratePerSec;

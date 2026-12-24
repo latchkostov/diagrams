@@ -121,6 +121,7 @@ export function createGraph(
     }
   }
 
+  /** Compiles a node's routing settings (load, or a live patch of trafficMix/routeTable): never per tick or message. */
   function compileNodeRouting(node: Node): void {
     const planning = getPlanning(),
       routes = getRoutes();

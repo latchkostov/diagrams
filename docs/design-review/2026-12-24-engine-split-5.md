@@ -6,7 +6,7 @@ budget, progressive disclosure and Live interaction paths are unchanged.
 ### What moved
 
 `src/sim/engine/graph.ts` now builds the runtime nodes, edges and consumer groups, compiles their settings, and
-empties them on reset. `src/sim/engine.ts` goes from 4,288 to 3,958 lines.
+empties them on reset. `src/sim/engine.ts` goes from 4,288 to 3,957 lines.
 
 | From `src/sim/engine.ts` (`e2ba9932`)                   | In `graph.ts`                                     |
 | ------------------------------------------------------- | ------------------------------------------------- |
