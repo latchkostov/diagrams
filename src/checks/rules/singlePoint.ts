@@ -117,10 +117,19 @@ export const singlePoint: CheckRule = {
           message: busy
             ? `It's a single unit at ${Math.round(load.utilization * 100)}% of its throughput, and every request from ${who} goes through it: if it fails, ${who} get${entries.length === 1 ? "s" : ""} nothing. A standby unit keeps traffic flowing; more throughput needs a bigger size.`
             : `It's a single unit, and every request from ${who} goes through it: if it fails, ${who} get${entries.length === 1 ? "s" : ""} nothing.`,
+          words: {
+            kind: "single-point",
+            name,
+            entries: entries.map(ctx.name),
+            device: true,
+            ...(busy ? { busy: Math.round(load.utilization * 100) } : {}),
+            enough: true,
+          },
           rationale:
             "Network devices fail like any other box: a power supply, a crash, an upgrade. An active-standby pair keeps the path up while one unit is out.",
           fix: {
             label: "Make it an HA pair",
+            words: { kind: "ha-pair" },
             ops: [{ op: "update", target: node.id, props: { ha: "active-standby", replicas: 2 } }],
           },
         });
@@ -141,10 +150,19 @@ export const singlePoint: CheckRule = {
         message: busy
           ? `It runs 1 replica at ${Math.round(load.utilization * 100)}% of what it can handle, and every request from ${who} goes through it: if it stops or slows, ${who} get${entries.length === 1 ? "s" : ""} nothing.${enough ? "" : " More replicas alone can't bring it under its limit: it needs faster processing or more concurrency too."}`
           : `It runs 1 replica, and every request from ${who} goes through it: if it stops, ${who} get${entries.length === 1 ? "s" : ""} nothing.`,
+        words: {
+          kind: "single-point",
+          name,
+          entries: entries.map(ctx.name),
+          device: false,
+          ...(busy ? { busy: Math.round(load.utilization * 100) } : {}),
+          enough,
+        },
         rationale:
           "Redundancy is what turns one instance's availability into a service's: with two replicas, one can stop (a deploy, a crash, a node drained) while the other answers.",
         fix: {
           label: `Set replicas to ${to}`,
+          words: { kind: "replicas", to },
           ops: [{ op: "update", target: node.id, props: { replicas: to } }],
         },
       });

@@ -280,6 +280,7 @@ function computeRequestFindings(ctx: CheckContext): Finding[] {
           label: scale.label,
           short: typeof replicas === "number" && !brokers ? "Add replicas" : scale.label,
           ...(typeof replicas === "number" ? { requestLabel: { kind: "replicas" as const, value: replicas } } : {}),
+          words: scale.words,
           ...(brokers ? { brokerChanges: brokers } : {}),
           ops: scale.ops,
         });

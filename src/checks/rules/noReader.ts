@@ -36,9 +36,10 @@ export const noReader: CheckRule = {
           elements: [id, ...producers],
           title: `Dead letters pile up in ${name}`,
           message: `Nothing in the diagram reads or alerts on ${name}: failed messages stay there until someone looks.`,
+          words: { kind: "dead-letters-unread", broker: name },
           rationale:
             "A dead-letter queue has no automatic cleanup. Someone should be told when messages land there, and be able to replay them.",
-          fix: { label: "Add a reader…", choice },
+          fix: { label: "Add a reader…", words: { kind: "reader", name, id, deadLetters: true }, choice },
         });
       } else {
         // A topic or stream keeps what's published, read or not (lag is per consumer group, and it has none); a
@@ -59,13 +60,20 @@ export const noReader: CheckRule = {
             : keeps
               ? `${send} to ${name}, but nothing consumes it: it keeps every message, unread.`
               : `${send} to ${name}, but nothing consumes it: messages pile up.`,
+          words: {
+            kind: "no-reader",
+            broker: name,
+            producers: producers.map(ctx.name),
+            queue: !keeps,
+            denied: routes.length,
+          },
           rationale: subscription
             ? "No readers. Add a reader."
             : keeps
               ? "A topic keeps what's published until its retention ends, whether anything reads it or not. With no consumer group, nothing acts on its messages, and more partitions don't change that."
               : "A queue with producers and no consumers only grows. Every queue should have a consumer that takes its messages.",
           ...(subscription ? { brokerRationale: "no-reader" as const } : {}),
-          fix: { label: "Add a consumer…", choice },
+          fix: { label: "Add a consumer…", words: { kind: "reader", name, id, deadLetters: false }, choice },
         });
       }
     }

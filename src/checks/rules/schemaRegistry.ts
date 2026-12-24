@@ -80,7 +80,9 @@ export const schemaRegistry: CheckRule = {
     // Only while it fits the operation schema: one edit batch, and ids short enough to name.
     const safe = clients.every(fitsRef);
     const fix: CheckFix | undefined =
-      safe && ops.length <= MAX_BATCH ? { label: "Add Schema Registry", ops } : undefined;
+      safe && ops.length <= MAX_BATCH
+        ? { label: "Add Schema Registry", words: { kind: "add-registry" }, ops }
+        : undefined;
     const who = [
       producers.size ? `${listNames([...producers].map(ctx.name))} write${producers.size === 1 ? "s" : ""} it` : "",
       consumers.size ? `${listNames([...consumers].map(ctx.name))} read${consumers.size === 1 ? "s" : ""} it` : "",
@@ -98,6 +100,15 @@ export const schemaRegistry: CheckRule = {
         message:
           `${where} carr${topics.length === 1 ? "ies" : "y"} ${format}${who ? `; ${who}` : ""}. With no schema registry, consumers can't look up the schema a record was written with, and nothing checks that a new one is compatible.` +
           (fix ? "" : " That's too big a change for one step (an edit batch): add the registry by hand."),
+        words: {
+          kind: "schema-registry",
+          formats,
+          topic: first,
+          moreTopics: topics.length - 1,
+          writers: [...producers].map(ctx.name),
+          readers: [...consumers].map(ctx.name),
+          manual: !fix,
+        },
         rationale:
           "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that would break its readers. Without it, producers and consumers have to agree on schemas some other way.",
         ...(fix ? { fix } : {}),

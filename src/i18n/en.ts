@@ -6144,5 +6144,316 @@ const en = {
     "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas; over-limit calls are rejected. Without quotas, its ceiling is unknown rather than unlimited.",
   "stencil.education.genericExternalApi.fix":
     "Enter the provider’s real quota and latency, cut outbound calls with caching or batching and add caller timeouts, backoff and circuit breakers. Scaling your own callers will not raise a vendor quota.",
+  // Checks: findings of the rules in src/checks/rules, worded in src/checks/rulePresentation.ts. {name}, {broker},
+  // {service}, {path} and the like are names from the person's diagram; a list placeholder ("{consumers}") already
+  // reads "A", "A and B" or "A, B and 2 more".
+  "findings.namesMore": "{first}, {second} and {count, plural, one {{count} more} other {{count} more}}",
+  "findings.quoted": "“{name}”",
+  "findings.deadLetterName": "Failed messages are dropped",
+  "findings.deadLetterAbout":
+    "A message that keeps failing is redelivered up to the broker's delivery limit, then dropped unless there's a dead-letter route. Fires for a broker with consumers and no dead-letter route that takes their failed messages: a warning when a consumer can fail in this diagram, a suggestion for a queue. A broker that redelivers until a message expires (SQS, Pub/Sub) gets a warning when a consumer can fail; one with a built-in dead-letter queue (Service Bus) gets none.",
+  "findings.expireTitle": "Failed messages come back until they expire",
+  "findings.expire":
+    "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {broker} has no dead-letter queue: a message that always fails is received again{waits, select, true { every {wait}} other {}} until the broker's retention ends, taking consumer time on each try.",
+  "findings.expireWhy":
+    "Without a redrive policy the broker keeps redelivering a message its consumers can't handle. A dead-letter queue with a receive limit sets it aside to inspect and replay.",
+  "findings.skippedTitle": "Failed records are skipped",
+  "findings.skipped":
+    "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: records that fail {deliveries, plural, =1 {once} one {{deliveries} time} other {{deliveries} times}} are skipped and never processed.",
+  "findings.skippedWhy":
+    "A log can't take a record back: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay.",
+  "findings.lost":
+    "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: messages that run out of deliveries ({deliveries}) are lost.",
+  "findings.lostWhy":
+    "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.",
+  "findings.noDeadLetterTitle": "{broker} has no dead-letter queue",
+  "findings.someFailedTitle": "Some failed messages in {broker} are {skipped, select, true {skipped} other {dropped}}",
+  "findings.noDeadLetter":
+    "If {consumers} can't handle a message, it's {skipped, select, true {skipped} other {dropped}} after {deliveries, plural, one {{deliveries} delivery} other {{deliveries} deliveries}}{gap, select, none {} any {: {broker}'s dead-letter route doesn't take any message} other {: {broker}'s dead-letter route doesn't take {types}}}. A command queue is where losing messages hurts most.",
+  "findings.addDeadLetter": "Add dead-letter queue",
+  "findings.takeAll": "Send every failed message to {name}",
+  "findings.noReaderName": "Nobody reads a topic or queue",
+  "findings.noReaderAbout":
+    "A topic or queue that receives messages and has no consumer: a topic keeps every message unread, a queue's backlog only grows. Fires for a broker with incoming flows and no route out: a suggestion when it's a dead-letter queue.",
+  // Dead letters: failed messages set aside in a dead-letter queue.
+  "findings.pileUpTitle": "Dead letters pile up in {broker}",
+  "findings.pileUp":
+    "Nothing in the diagram reads or alerts on {broker}: failed messages stay there until someone looks.",
+  "findings.pileUpWhy":
+    "A dead-letter queue has no automatic cleanup. Someone should be told when messages land there, and be able to replay them.",
+  "findings.noReaderTitle": "Nobody reads {broker}",
+  "findings.noReaderDenied":
+    "{producers} {queue, select, true {{count, plural, one {sends} other {send}}} other {{count, plural, one {publishes} other {publish}}}} to {broker}, but its only {denied, plural, =1 {route out is a deny rule} one {routes out are deny rules} other {routes out are deny rules}}: every message is blocked, and nothing reads it.",
+  "findings.noReaderTopic":
+    "{producers} {count, plural, one {publishes} other {publish}} to {broker}, but nothing consumes it: it keeps every message, unread.",
+  "findings.noReaderQueue":
+    "{producers} {count, plural, one {sends} other {send}} to {broker}, but nothing consumes it: messages pile up.",
+  "findings.noReaderTopicWhy":
+    "A topic keeps what's published until its retention ends, whether anything reads it or not. With no consumer group, nothing acts on its messages, and more partitions don't change that.",
+  "findings.noReaderQueueWhy":
+    "A queue with producers and no consumers only grows. Every queue should have a consumer that takes its messages.",
+  "findings.addReader": "Add a reader…",
+  "findings.addConsumer": "Add a consumer…",
+  // {id}: the node's id in the file, shown as typed.
+  "findings.pickReader": "Pick what reads {name}, then add it and connect {id} to it.",
+  "findings.cycleName": "Requests go round in a circle",
+  "findings.cycleAbout":
+    "When requests go round in a circle, a slow call holds every service on the loop, and timeouts and retries multiply around it. Fires for every loop of requests (sync flows); messages and dependencies don't count.",
+  // {path}: the services in order, "A → B → A".
+  "findings.cycle":
+    "{path}: each waits for the next. A slow call holds all of them, and timeouts and retries multiply around the loop.",
+  "findings.cycleMany":
+    "{path}: each waits for the next ({count, plural, one {{count} services are on loops like this one} other {{count} services are on loops like this one}}). A slow call holds all of them, and timeouts and retries multiply around the loop.",
+  "findings.cycleWhy":
+    "A loop of synchronous requests is a distributed-monolith trait: none of the services can be deployed, scaled or fail on its own. Making one call a message breaks the loop.",
+  // {name}: a connection, by its label or "From → To". It becomes a message instead of a request that waits.
+  "findings.makeMessage": "Make {name} a message",
+  "findings.chainName": "Requests chained too deep",
+  "findings.chainAbout":
+    "Every service a request waits on must be up for it to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. Fires when requests go from service to service {count, plural, one {{count} or more times} other {{count} or more times}} in a row; calls from clients and gateways, and into stores, don't count.",
+  "findings.chainTitle": "{count, plural, one {{count} requests deep} other {{count} requests deep}}",
+  "findings.chain":
+    "{path}: each waits for the next, so all {count} must be up, and their latencies add up. Making the last call a message means {head} no longer waits for {tail}.",
+  "findings.chainWhy":
+    "Each synchronous hop multiplies availability and adds latency: a request succeeds only when every service it waits on does. Turning a call into a message lets the caller finish without waiting.",
+  "findings.databaseName": "A service uses another's database",
+  "findings.databaseAbout":
+    "Each service's data should be private to it and reached through its API: a second service using the same tables couples their deploys and schemas. Fires for a flow from a service into a database in a boundary that holds the service using it; warehouses, object storage and connectors don't count.",
+  "findings.databaseTitle": "{user} uses {owner}'s database",
+  "findings.database":
+    "{store} sits in {boundary} with {owner}, which uses it. {user}, outside {boundary}, goes to it directly: a change to its tables now has to ship in both.",
+  "findings.databaseInTitle": "{user} uses a database in {boundary}",
+  "findings.databaseIn":
+    "{store} is used by {owners} in {boundary}, and {user}, outside it, goes to it directly. If {boundary} is one team, ask its services instead; if it's a network, ignore this here.",
+  "findings.databaseWhy":
+    "Database per service: each service's data stays private to it and is reached only through its API. A second service using the same tables couples their deploys and schemas, so neither can change them alone.",
+  // Send the request to that service instead of to its database.
+  "findings.askInstead": "Ask {name} instead",
+  "findings.gatewayName": "A client goes around the gateway",
+  "findings.gatewayAbout":
+    "Traffic from outside should come in through a gateway or firewall that filters attacks and limits the rate. Fires for an outside client calling a service you run directly, when the diagram's other traffic comes in through a gateway; managed platforms with their own front door don't count.",
+  "findings.gatewayTitle": "{clients} {count, plural, one {calls} other {call}} {service} directly",
+  "findings.gateway":
+    "Traffic from outside comes in through {door}, but {clients} {count, plural, one {reaches} other {reach}} {service} around it: nothing in front of {service} filters attacks or limits the rate.",
+  "findings.gatewaySettings":
+    "Its direct connections carry settings (a filter, a message type, timing) or mix requests and messages, which a gateway in between would change: put one in front by hand.",
+  "findings.gatewayShared":
+    "Each gateway here also routes elsewhere, so this traffic would be shared out among its routes: put one in front by hand.",
+  "findings.gatewayWhy":
+    "Traffic from the internet should pass a gateway or web application firewall before it reaches a service: it terminates TLS, filters attacks, checks who's calling and limits the rate, in one place.",
+  "findings.goThrough": "Go through {name}",
+  "findings.putInFront": "Put {name} in front",
+  "findings.capacityName": "Can't keep up",
+  "findings.capacityAbout":
+    "A service or broker over 100% at the diagram's own rates has a backlog that only grows. Uses Show capacity's analysis at free-play rates (each source's rate), and reports the busiest service or broker.",
+  "findings.capacityTitle": "{name} can't keep up",
+  "findings.capacity":
+    "At the diagram's own rates{rates, select, own {} all { ({rate} per source)} other { (sources without a rate send {rate})}}, it gets {offered} and {handles, select, true {handles {capacity} ({percent})} other {can't handle any}}: {managed, select, true {{rejected} may be rejected.} other {its backlog only grows.}}",
+  "findings.capacityIdle":
+    "{idle, plural, one {{idle} of its {replicas} replicas sit idle} other {{idle} of its {replicas} replicas sit idle}}: a consumer group can't use more consumers than partitions.",
+  "findings.capacityEstimate": "A feedback loop didn't settle, so these are estimates.",
+  "findings.capacityWhy":
+    "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+  "findings.outageTitle": "{name} is {status, select, down {down} other {paused}}",
+  "findings.outage":
+    "It's saved {status, select, down {down} other {paused}}, so it handles nothing: {where, select, broker {messages wait in {brokers}} wait {messages wait} other {messages sent to it fail}} until it's back.",
+  "findings.outageWhy":
+    "A service saved down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
+  "findings.setReplicas": "Set replicas to {count}",
+  "findings.setPartitions": "Set {name} partitions to {count}",
+  "findings.setBoth": "Set replicas to {replicas} and {name} partitions to {partitions}",
+  // A network device's size, as its stencil offers them.
+  "findings.useSize": "Use the {size, select, branch {branch} campus {campus} other {data centre}} size ({model})",
+  "findings.singleName": "Every request goes through one replica",
+  "findings.singleAbout":
+    "A service or gateway with one replica that an entry point's every request goes through stops that entry when it stops. Fires when the diagram says it runs one replica, and as a warning when it's also {percent} busy or more at the diagram's own rates; managed gateways, serverless and async consumers don't count.",
+  "findings.singleTitle": "Every request goes through one {name}",
+  "findings.singleDevice":
+    "It's a single unit, and every request from {entries} goes through it: if it fails, {entries} {count, plural, one {gets} other {get}} nothing.",
+  "findings.singleDeviceBusy":
+    "It's a single unit at {busy} of its throughput, and every request from {entries} goes through it: if it fails, {entries} {count, plural, one {gets} other {get}} nothing. A standby unit keeps traffic flowing; more throughput needs a bigger size.",
+  "findings.singleDeviceWhy":
+    "Network devices fail like any other box: a power supply, a crash, an upgrade. An active-standby pair keeps the path up while one unit is out.",
+  "findings.makePair": "Make it an HA pair",
+  "findings.single":
+    "It runs 1 replica, and every request from {entries} goes through it: if it stops, {entries} {count, plural, one {gets} other {get}} nothing.",
+  "findings.singleBusy":
+    "It runs 1 replica at {busy} of what it can handle, and every request from {entries} goes through it: if it stops or slows, {entries} {count, plural, one {gets} other {get}} nothing.",
+  "findings.singleMore":
+    "More replicas alone can't bring it under its limit: it needs faster processing or more concurrency too.",
+  "findings.singleWhy":
+    "Redundancy is what turns one instance's availability into a service's: with two replicas, one can stop (a deploy, a crash, a node drained) while the other answers.",
+  // An identity a service signs in with (Azure's managed identity, AWS's IAM role, Google Cloud's service account).
+  "findings.identityName": "Services read secrets without an identity",
+  "findings.identityAbout":
+    "A service needs a credential to open a vault; stored with the service, it's one more secret. A workload identity (managed identity, IAM role, service account) needs none. Fires once per diagram, for services on a cloud with a Secret dependency and no Identity dependency; config stores and Kubernetes Secrets don't count.",
+  "findings.identityTitle":
+    "{count, plural, =1 {{services} reads secrets without an identity} one {{count} services read secrets without an identity} other {{count} services read secrets without an identity}}",
+  "findings.identity":
+    "{services} {count, plural, =1 {reads} one {read} other {read}} secrets from {stores}, but the diagram doesn't say what {count, plural, =1 {it signs} one {they sign} other {they sign}} in as. With {cloud, select, azure {a managed identity} aws {an IAM role} gcp {a service account} other {a workload identity}}, {count, plural, =1 {it gets} one {they get} other {they get}} in with no stored credential to leak or rotate.",
+  "findings.identityByHand": "That's too big a change for one step (an edit batch): add the identity by hand.",
+  "findings.identityShares":
+    "One for each service is too big a change for one step (an edit batch), so the fix adds one they share.",
+  "findings.identityWhy":
+    "A service needs a credential to open a vault, and one stored with the service is just one more secret. A workload identity (an Azure managed identity, an AWS IAM role, a Google Cloud service account) signs it in with nothing to store or rotate, and one per service gives each only the access it needs (least privilege).",
+  "findings.addIdentity":
+    "{cloud, select, azure {{count, plural, =1 {Add a managed identity} one {Add managed identities} other {Add managed identities}}} aws {{count, plural, =1 {Add an IAM role} one {Add IAM roles} other {Add IAM roles}}} gcp {{count, plural, =1 {Add a service account} one {Add service accounts} other {Add service accounts}}} other {{count, plural, =1 {Add a workload identity} one {Add workload identities} other {Add workload identities}}}}",
+  "findings.shareIdentity":
+    "{cloud, select, azure {Add one shared managed identity} aws {Add one shared IAM role} gcp {Add one shared service account} other {Add one shared identity per cloud}}",
+  "findings.oneIdentity": "One shared identity",
+  "findings.onePerCloud": "One shared per cloud",
+  "findings.registryName": "Avro or Protobuf without a schema registry",
+  "findings.registryAbout":
+    "Kafka's Avro and Protobuf serializers put a schema id from a registry in every record: without one, consumers can't decode them and nothing stops an incompatible schema change. Fires once per diagram, for Kafka topics whose content type or label says Avro or Protobuf when no schema registry is drawn.",
+  "findings.topicsMore": "{topic} and {count, plural, one {{count} more topic} other {{count} more topics}}",
+  // {formats}: Avro, Protobuf, or both. {topics}: a topic's name, or "orders and 2 more topics".
+  "findings.registryTitle": "{formats} on {topics}, but no schema registry",
+  "findings.registry":
+    "{topics} {count, plural, =1 {carries} one {carry} other {carry}} {formats}{clients, select, both {; {writers} {writerCount, plural, one {writes} other {write}} it and {readers} {readerCount, plural, one {reads} other {read}} it} writers {; {writers} {writerCount, plural, one {writes} other {write}} it} readers {; {readers} {readerCount, plural, one {reads} other {read}} it} other {}}. With no schema registry, consumers can't look up the schema a record was written with, and nothing checks that a new one is compatible.",
+  "findings.registryByHand": "That's too big a change for one step (an edit batch): add the registry by hand.",
+  "findings.registryWhy":
+    "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that would break its readers. Without it, producers and consumers have to agree on schemas some other way.",
+  // A product name (Confluent Schema Registry); the node it adds is called that.
+  "findings.addRegistry": "Add Schema Registry",
+  "findings.droppedName": "Messages are lost in a simulation",
+  "findings.droppedAbout":
+    "Run simulations plays the diagram's saved simulations and reports messages they lose that no other check explains. Only on demand, and never for losses a simulation causes on purpose: at a node it takes down or makes fail, or counts its own expectations name.",
+  "findings.droppedAtTitle": "Messages are lost at {broker}",
+  "findings.droppedAt":
+    "Messages {known, select, true {{consumers} kept failing} other {that kept failing}} ran out of deliveries and were lost: {cause, select, route {{broker}'s dead-letter route doesn't take them} self {{broker} is itself a dead-letter queue} other {{broker} has no dead-letter queue}}.",
+  "findings.droppedToTitle": "Failed {requests, select, true {requests} other {messages}} to {name} are lost",
+  "findings.droppedTo":
+    "{name} fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+  "findings.droppedWhy":
+    "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+  // Counts of messages. {simulation}: a saved simulation's title. "The first minute of" when its playback was cut at a minute.
+  "findings.evidenceDropped":
+    "{count, plural, one {# dropped} other {# dropped}} in {capped, select, true {the first minute of “{simulation}”} other {“{simulation}”}}",
+  "findings.evidenceUnread":
+    "{count, plural, one {# left unread} other {# left unread}} in {capped, select, true {the first minute of “{simulation}”} other {“{simulation}”}}",
+
+  // The Checks card.
+  "checksCard.warning": "Warning",
+  "checksCard.suggestion": "Suggestion",
+  "checksCard.warnings": "Warnings",
+  "checksCard.suggestions": "Suggestions",
+  "checksCard.select": "Select and show what it involves",
+  "checksCard.evidence": "In the simulations",
+  "checksCard.moreSimulations": "and {count, plural, one {{count} more simulation} other {{count} more simulations}}",
+  // A label before the names of the nodes and connections a finding is about.
+  "checksCard.involves": "Involves",
+  "checksCard.selectName": "Select {name}",
+  "checksCard.checkingChange": "Checking your change…",
+  "checksCard.more": "More: ignore, turn off, about",
+  "checksCard.moreDiagram": "More: turn off, about",
+  "checksCard.moreTip": "Ignore, turn off, about",
+  "checksCard.moreDiagramTip": "Turn off, about",
+  // "or" stands before other ways to make the same fix, each a button.
+  "checksCard.orInstead": "Or instead",
+  "checksCard.or": "or",
+  "checksCard.options": "Finding options",
+  // Ignore this finding for this node or connection only; "Turn off this check" stops the check in the whole diagram.
+  "checksCard.ignoreHere": "Ignore here…",
+  "checksCard.turnOff": "Turn off this check",
+  "checksCard.about": "About this check",
+  "checksCard.reason": "Why it's fine here (optional)",
+  "checksCard.ignore": "Ignore",
+  "checksCard.close": "Close checks",
+  "checksCard.checking": "Checking…",
+  "checksCard.warningCount": "{count, plural, one {{count} warning} other {{count} warnings}}",
+  "checksCard.suggestionCount": "{count, plural, one {{count} suggestion} other {{count} suggestions}}",
+  "checksCard.notListed": "{count, plural, one {{count} more not listed} other {{count} more not listed}}",
+  "checksCard.clean": "Nothing to check. {count, plural, one {{count} check ran} other {{count} checks ran}}.",
+  "checksCard.empty": "Nothing to check yet: add a node and its checks run as you draw.",
+  "checksCard.showMore": "Show {count} more of {total}",
+  "checksCard.ignoredCount": "{count, plural, one {{count} ignored} other {{count} ignored}}",
+  "checksCard.offCount": "{count, plural, one {{count} check off} other {{count} checks off}}",
+  "checksCard.aboutChecks": "About checks",
+  "checksCard.showAgain": "Show again",
+  "checksCard.turnOn": "Turn on",
+  "checksCard.all": "All checks",
+  "checksCard.fixFailed": "Couldn't apply the fix: {error}",
+  "checksCard.changed": "the diagram changed",
+  "checksCard.nothingToFix": "Nothing to fix: the diagram already changed.",
+  "checksCard.added": "Added {names}",
+  "checksCard.wholeDiagram": "This finding applies to the whole diagram and can't be ignored here.",
+  "checksCard.ignored": "Ignored here. It's kept in the file.",
+  "checksCard.shownAgain": "Shown again",
+  // {name}: a check's name.
+  "checksCard.isOff": "“{name}” is off for this diagram",
+  "checksCard.isOn": "“{name}” is on again",
+  // Run simulations: plays the diagram's saved simulations in the background to count lost messages.
+  "checksCard.run": "Run simulations",
+  "checksCard.runAgain": "Run again",
+  "checksCard.stop": "Stop",
+  "checksCard.runTip": "Play up to a minute of each saved simulation to check expectations and count lost messages",
+  "checksCard.stopTip": "Stop playing (Esc)",
+  "checksCard.playing": "Playing {index} of {total}: “{title}”…",
+  "checksCard.stoppedEdit": "Stopped: the diagram changed.",
+  "checksCard.stoppedFailed": "Couldn't play the simulations.",
+  "checksCard.stoppedTimeout": "Out of time: the simulations are too big to play here.",
+  "checksCard.stoppedUnsupported":
+    "This browser can't play them in the background, and the diagram is too big to play here.",
+  "checksCard.stopped": "Stopped.",
+  "checksCard.stale": "The diagram changed since the simulations played.",
+  "checksCard.allTooBig":
+    "The {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
+  "checksCard.allOutOfTime":
+    "Out of time: the {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
+  "checksCard.played": "Played {count, plural, one {# simulation} other {# simulations}}",
+  // Playback stops after a minute.
+  "checksCard.capped": "{count, plural, one {{count} stopped at a minute} other {{count} stopped at a minute}}",
+  "checksCard.allCapped": "each stopped at a minute",
+  "checksCard.counted": "counts on {count, plural, one {# finding} other {# findings}}",
+  "checksCard.noneLost": "no messages lost",
+  // Losses the simulation causes itself, by taking <node>a service</node> down or making it fail.
+  "checksCard.plannedDropped":
+    "On purpose: {count, plural, one {# dropped} other {# dropped}} at <node>{name}</node>, {why, select, down {which “{simulation}” takes down} fails {which “{simulation}” makes fail} other {as “{simulation}” expects}}.",
+  "checksCard.plannedUnread":
+    "On purpose: {count, plural, one {# left unread} other {# left unread}} in <node>{name}</node>, {why, select, down {which “{simulation}” takes down} fails {which “{simulation}” makes fail} other {as “{simulation}” expects}}.",
+  "checksCard.selectIt": "Select it",
+  "checksCard.morePlanned": "And {count, plural, one {{count} more} other {{count} more}} on purpose.",
+  "checksCard.oneTooBig": "“{title}” starts too much traffic to play here: not counted.",
+  "checksCard.manyTooBig":
+    "{count, plural, one {{count} start} other {{count} start}} too much traffic to play here: not counted.",
+  "checksCard.oneUnplayed": "Out of time before “{title}”: not counted.",
+  "checksCard.manyUnplayed":
+    "Out of time before {count, plural, one {{count} more} other {{count} more}}: not counted.",
+  // What a saved simulation says should happen; counts of expectations that held or didn't.
+  "checksCard.expectations": "Expectations",
+  "checksCard.passed": "{count, plural, one {{count} passed} other {{count} passed}}",
+  "checksCard.failed": "{count, plural, one {{count} failed} other {{count} failed}}",
+  "checksCard.unresolved": "{count, plural, one {{count} unresolved} other {{count} unresolved}}",
+  "checksCard.unmeasured": "{count, plural, one {{count} unresolved} other {{count} unresolved}} (no measurement)",
+  "checksCard.failedLabel": "Failed · <name>{label}</name>",
+  "checksCard.moreFailed": "{count, plural, one {{count} more failed} other {{count} more failed}}",
+  "checksCard.unfinished": "Unresolved · Checks stopped before this simulation finished.",
+  "checksCard.dotScale": "1 dot ≈ {count, plural, one {# messages} other {# messages}}",
+  // Compare two of the simulations that just played, A and B.
+  "checksCard.compare": "Compare runs",
+  "checksCard.runA": "Run A",
+  "checksCard.runB": "Run B",
+  "checksCard.destination": "Destination",
+  "checksCard.completed": "Completed simulations",
+  "checksCard.unavailable": "Unavailable",
+  "checksCard.time": "Time (s)",
+  "checksCard.perDot": "Messages / dot",
+  "checksCard.drops": "Drops at all nodes",
+  "checksCard.dropRate": "Drops at all nodes / s",
+  "checksCard.unread": "Unread at end",
+  "checksCard.processedRate": "Processed / s",
+  "checksCard.p95": "Approx. p95 latency (ms)",
+  "checksCard.samplingDiffers": "Sampling differs and can change the results.",
+  "checksCard.ratesNote":
+    "Rates include idle time. A failed request can count at several nodes and on each retry. Drops include planned losses and exclude admission rejections.",
+  "checksCard.latencyNote":
+    "About 95% of successful deliveries finished processing here within this time of being sent. Timing includes waits and retries but excludes animation travel and unfinished work.",
+  "checksCard.noLatencyNote":
+    "To compare p95, use an asynchronous path to a non-cache destination with samples covering both runs. Durations and messages per dot must match.",
+  "checksCard.unreadNote": "Unread counts cover brokers with no reader.",
+  "checksCard.processedNote":
+    "Processed counts work at the selected destination. Retries and redeliveries can count again.",
+  "checksCard.noShared": "No shared destination to compare.",
+  "checksCard.firstEight": "Only the first eight eligible destinations per run are compared.",
 } as const;
 export default en;

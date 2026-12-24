@@ -33,7 +33,7 @@ export async function applyFix(editor: EditorApi, finding: Finding, option?: str
       // Capacity chooses among the whole diagram's bottlenecks after deferring to diagnosed callers.
       requests = await awaitRequestChecks(current, finding.rule === "capacity" ? {} : { target: finding.target });
     } catch (error) {
-      notify(`Couldn't apply the fix: ${error instanceof Error ? error.message : "the diagram changed"}`, {
+      notify(t("checksCard.fixFailed", { error: error instanceof Error ? error.message : t("checksCard.changed") }), {
         kind: "error",
       });
       return false;
@@ -60,12 +60,12 @@ export async function applyFix(editor: EditorApi, finding: Finding, option?: str
       : (fresh?.fix?.options?.find((o) => o.label === option) ?? fresh?.fix?.options?.[optionIndex]);
   const ops = option === undefined ? fresh?.fix?.ops : chosen?.ops;
   if (!ops) {
-    notify("Nothing to fix: the diagram already changed.", { kind: "info" });
+    notify(t("checksCard.nothingToFix"), { kind: "info" });
     return false;
   }
   const result = applyOps(current, ops);
   if (!result.ok) {
-    notify(`Couldn't apply the fix: ${result.errors[0]?.error ?? "the diagram changed"}`, { kind: "error" });
+    notify(t("checksCard.fixFailed", { error: result.errors[0]?.error ?? t("checksCard.changed") }), { kind: "error" });
     return false;
   }
   const diff = editor.applyDiagram(result.diagram, { merge: `check:fix:${++seq}` });
@@ -79,19 +79,14 @@ export async function applyFix(editor: EditorApi, finding: Finding, option?: str
     editor.openInspector("autoscaling-target");
   }
   const added = diff.added.nodes.map((id) => result.diagram.nodes.find((n) => n.id === id)?.label).filter(Boolean);
-  const translated = !!fresh?.requestFinding || !!fresh?.resilienceFinding || !!fresh?.cacheFinding;
-  const displayed = fresh && translated ? presentFinding(fresh) : fresh;
-  const displayedOption = optionIndex;
-  const label = displayed?.fix?.options?.[displayedOption]?.label ?? displayed?.fix?.label ?? "";
-  const text = added.length
-    ? `Added ${added.join(", ")}`
-    : translated
-      ? t("waitChecks.done", { fix: label })
-      : `${chosen?.label ?? fresh!.fix!.label}: done`;
+  const displayed = fresh && presentFinding(fresh);
+  const label = displayed?.fix?.options?.[optionIndex]?.label ?? displayed?.fix?.label ?? "";
+  // The names in the file's order, joined as they always were.
+  const text = added.length ? t("checksCard.added", { names: added.join(", ") }) : t("waitChecks.done", { fix: label });
   notify(text, {
     kind: "success",
     action: {
-      label: translated ? t("shortcuts.undo") : "Undo",
+      label: t("shortcuts.undo"),
       run: () => editor.undo(),
       testId: "check-fix-undo",
       undoes: true,
@@ -109,12 +104,14 @@ function save(editor: EditorApi, next: DiagramChecks, text: string) {
   };
   // Each its own undo step: a tag of its own flushes whatever edit was pending before it.
   editor.updateMeta({ checks: checks.off || checks.ignore ? checks : undefined }, { merge: `check:settings:${++seq}` });
-  notify(text, { action: { label: "Undo", run: () => editor.undo(), testId: "check-settings-undo", undoes: true } });
+  notify(text, {
+    action: { label: t("shortcuts.undo"), run: () => editor.undo(), testId: "check-settings-undo", undoes: true },
+  });
 }
 
 export function ignoreFinding(editor: EditorApi, finding: Finding, reason: string) {
   if (finding.scope === "diagram" || !finding.target) {
-    notify("This finding applies to the whole diagram and can't be ignored here.", { kind: "info" });
+    notify(t("checksCard.wholeDiagram"), { kind: "info" });
     return false;
   }
   const c = checksOf(editor);
@@ -124,7 +121,7 @@ export function ignoreFinding(editor: EditorApi, finding: Finding, reason: strin
     ...(reason.trim() ? { reason: reason.trim().slice(0, 200) } : {}),
   };
   const ignore = [...(c.ignore ?? []).filter((i) => !(i.rule === entry.rule && i.target === entry.target)), entry];
-  save(editor, { ...c, ignore }, "Ignored here. It's kept in the file.");
+  save(editor, { ...c, ignore }, t("checksCard.ignored"));
   return true;
 }
 
@@ -133,16 +130,16 @@ export function unignore(editor: EditorApi, rule: string, target: string) {
   save(
     editor,
     { ...c, ignore: (c.ignore ?? []).filter((i) => !(i.rule === rule && i.target === target)) },
-    "Shown again",
+    t("checksCard.shownAgain"),
   );
 }
 
 export function turnOff(editor: EditorApi, rule: CheckRuleId, name: string) {
   const c = checksOf(editor);
-  save(editor, { ...c, off: [...new Set([...(c.off ?? []), rule])] }, `“${name}” is off for this diagram`);
+  save(editor, { ...c, off: [...new Set([...(c.off ?? []), rule])] }, t("checksCard.isOff", { name }));
 }
 
 export function turnOn(editor: EditorApi, rule: string, name: string) {
   const c = checksOf(editor);
-  save(editor, { ...c, off: (c.off ?? []).filter((r) => r !== rule) }, `“${name}” is on again`);
+  save(editor, { ...c, off: (c.off ?? []).filter((r) => r !== rule) }, t("checksCard.isOn", { name }));
 }

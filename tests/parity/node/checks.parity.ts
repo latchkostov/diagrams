@@ -130,10 +130,13 @@ describe("run simulations", () => {
       const evidence = collectEvidence(diagram, { now: () => 0 });
       const merged = withEvidence(runChecks(diagram), evidence, diagram.checks);
       expectGolden(`evidence/${slug}.json`, {
-        // Keep both the simulation IDs used for lookup and the file order used by the pickers.
-        evidence: evidence.outcomeSummaries
-          ? { ...evidence, outcomeSummaries: [...evidence.outcomeSummaries] }
-          : evidence,
+        evidence: {
+          ...evidence,
+          // `words` repeats the finding for the UI to translate (src/checks/words.ts); its English is recorded here.
+          dropped: evidence.dropped.map((f) => ({ ...f, words: undefined })),
+          // Keep both the simulation IDs used for lookup and the file order used by the pickers.
+          ...(evidence.outcomeSummaries ? { outcomeSummaries: [...evidence.outcomeSummaries] } : {}),
+        },
         planned: merged.planned,
         counted: merged.counted,
         findings: merged.result.findings.map((f) => ({

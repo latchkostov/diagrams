@@ -71,6 +71,7 @@ describe("single-point on a network device", () => {
       expect(finding.message).toContain("It's a single unit");
       expect(finding.fix).toEqual({
         label: "Make it an HA pair",
+        words: { kind: "ha-pair" },
         ops: [{ op: "update", target: "fw", props: { ha: "active-standby", replicas: 2 } }],
       });
       const fixed = applyOps(d, finding.fix!.ops!);
