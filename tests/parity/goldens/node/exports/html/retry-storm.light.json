@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "613a90e0dfd6baaccfbb5e78152850dd06437d7714ee184f634bbca118cf2348", "bytes": 23605 },
+  "file": { "sha256": "8d012f2297b8cc3744dabe78a96b9847a422550490905a021fcd3c76a7402e61", "bytes": 23585 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -106,7 +106,7 @@
           "expectations": [
             {
               "id": "goodput",
-              "label": "Shop goodput â‰¥ 270/s at the end",
+              "label": "Shop goodput ≥ 270/s at the end",
               "metric": { "node": "shop", "field": "goodput" },
               "op": ">=",
               "value": 270,
@@ -178,7 +178,7 @@
           "expectations": [
             {
               "id": "goodput",
-              "label": "Shop goodput â‰¥ 270/s at the end",
+              "label": "Shop goodput ≥ 270/s at the end",
               "metric": { "node": "shop", "field": "goodput" },
               "op": ">=",
               "value": 270,
@@ -258,7 +258,7 @@
           "expectations": [
             {
               "id": "goodput",
-              "label": "Shop goodput â‰¥ 270/s at the end",
+              "label": "Shop goodput ≥ 270/s at the end",
               "metric": { "node": "shop", "field": "goodput" },
               "op": ">=",
               "value": 270,
@@ -339,7 +339,7 @@
           "expectations": [
             {
               "id": "goodput",
-              "label": "Shop goodput â‰¥ 270/s at the end",
+              "label": "Shop goodput ≥ 270/s at the end",
               "metric": { "node": "shop", "field": "goodput" },
               "op": ">=",
               "value": 270,
@@ -403,7 +403,7 @@
           "expectations": [
             {
               "id": "goodput",
-              "label": "Shop goodput â‰¥ 270/s at the end",
+              "label": "Shop goodput ≥ 270/s at the end",
               "metric": { "node": "shop", "field": "goodput" },
               "op": ">=",
               "value": 270,

@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "56df51ce9b4c9ada286152c76f486de187206cdd09b96fbcb158c9eae0e237d4",
-    "bytes": 25407,
+    "sha256": "bc87a7bd782cb2c75f9be8e77d23215995b9ca1db5d9a45acf33dc9148430fb5",
+    "bytes": 25387,
     "inlined": { "client.user": "client-user c8aa1007847a06e5", "generic.service": "generic-service 6ec0da29f56c9e80", "generic.topic": "generic-topic 7f5daeea368c1577" }
   },
   "readBack": [
@@ -120,7 +120,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
@@ -201,7 +201,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
@@ -290,7 +290,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
@@ -380,7 +380,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
@@ -453,7 +453,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,

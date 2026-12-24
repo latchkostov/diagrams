@@ -8,8 +8,8 @@
       { "id": "shed-load", "title": "Shed load at Payments", "playedMs": 60000, "capped": false }
     ],
     "expectationSummaries": [
-      { "id": "three-quick-retries", "title": "Three quick retries", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 0, "failed": 3, "pending": 0, "failedLabels": ["Shop goodput â‰¥ 270/s at the end", "Payments backlog < 100 at the end", "Checkout attempts per request < 1.5 at the end"] },
-      { "id": "jittered-backoff", "title": "Jittered backoff", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 0, "failed": 3, "pending": 0, "failedLabels": ["Shop goodput â‰¥ 270/s at the end", "Payments backlog < 100 at the end", "Checkout attempts per request < 1.5 at the end"] },
+      { "id": "three-quick-retries", "title": "Three quick retries", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 0, "failed": 3, "pending": 0, "failedLabels": ["Shop goodput ≥ 270/s at the end", "Payments backlog < 100 at the end", "Checkout attempts per request < 1.5 at the end"] },
+      { "id": "jittered-backoff", "title": "Jittered backoff", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 0, "failed": 3, "pending": 0, "failedLabels": ["Shop goodput ≥ 270/s at the end", "Payments backlog < 100 at the end", "Checkout attempts per request < 1.5 at the end"] },
       { "id": "retry-budget", "title": "A retry budget", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "circuit-breaker", "title": "A circuit breaker", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] },
       { "id": "shed-load", "title": "Shed load at Payments", "playedMs": 60000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }

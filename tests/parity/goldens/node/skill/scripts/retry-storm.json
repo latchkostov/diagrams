@@ -8,7 +8,7 @@
   "shareLink": {
     "status": 0,
     "prefix": "https://www.livediagrams.dev/#d=",
-    "decoded": { "sha256": "662dbbd8b28f6d44132a70bdfe8005c758bd04242323c59c4bb62d005f35949f", "bytes": 12435 },
+    "decoded": { "sha256": "8a5df29caf8dbd20e67b10f9d17cb4fd7c9acc67d9de4de8f32d330115cce4aa", "bytes": 12415 },
     "sameAsFile": true,
     "warned": false
   },
@@ -131,7 +131,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
@@ -212,7 +212,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
@@ -301,7 +301,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
@@ -391,7 +391,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
@@ -464,7 +464,7 @@
             "expectations": [
               {
                 "id": "goodput",
-                "label": "Shop goodput â‰¥ 270/s at the end",
+                "label": "Shop goodput ≥ 270/s at the end",
                 "metric": { "node": "shop", "field": "goodput" },
                 "op": ">=",
                 "value": 270,
