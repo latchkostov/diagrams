@@ -4,8 +4,8 @@ import type { SimEvent, SimEventKind } from "../sim/types";
 import { reasonWords } from "../trace/lossWords";
 
 // The event log's lines, for people. The engine writes each event as one plain English line ("Payments fail
-// OrderPlaced #42 (attempt 2)"), the same on every machine; this reads its parts back and says them in the reader's
-// language. A line it can't read stays as the engine wrote it.
+// OrderPlaced #42 (attempt 2)"), the same on every machine; this reads its parts back and says them as people read a log
+// ("Payments: failed OrderPlaced #42 (attempt 2)"), in their language. A line it can't read stays as the engine wrote it.
 
 const LINES: Record<SimEventKind, (values: { node: string; message: string }) => string> = {
   inject: (v) => t("liveView.logInject", v),
@@ -114,7 +114,7 @@ function words(e: SimEvent, label: string): string {
   if (e.messageId === undefined) {
     if (e.kind !== "status" || !/^\(.*\)$/s.test(rest)) return e.text;
     const detail = rest.slice(1, -1);
-    return detailed(t("liveView.logStatus", { node }), detailWords("status", detail, label) ?? detail);
+    return t("liveView.logState", { node, detail: detailWords("status", detail, label) ?? detail });
   }
   // "OrderPlaced #42", then perhaps its detail in brackets. A type or another node's name may hold " #42" too: the last
   // one followed by a detail the engine writes is it, else the last one of all.

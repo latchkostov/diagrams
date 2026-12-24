@@ -3333,7 +3333,7 @@ const en = {
   "trouble.kept": "Messages wait in it until a consumer takes them: {count} so far, and rising.",
   "trouble.lag": "{name} is falling behind: lag {count} and rising",
   "trouble.lagAnnounce": "{name} is falling behind",
-  "trouble.readers": "{names} {count, plural, one {doesn't} other {don't}} keep up with it.",
+  "trouble.readers": "{names} {count, plural, =1 {doesn't} other {don't}} keep up with it.",
   "trouble.consumers": "Its consumers don't keep up with it.",
   "trouble.waiting": "Messages wait in {names} until it's back.",
   "trouble.waitingCount": "Messages wait in {names} until it's back ({count} so far).",
@@ -3830,17 +3830,22 @@ const en = {
     "When a call finally fails, the caller answers for itself: a cached value, a default, or a page without this part. Right for optional data, wrong for taking a payment.",
   "fallback.latency": "Time to answer",
   "fallback.latencyHint": "Added after the time the call already took. A timeout and a breaker keep that short.",
+  // On a connection. {calls} is its other counts, already in words: "12 calls/s · fallback 40%".
   "fallback.pill": "{calls} · fallback {percent}",
   "fallback.pillOnly": "Fallback {percent}",
   "fallback.pillOpen": "● Open · fallback {percent} · {seconds} s",
+  // {title} is one or two whole sentences about the calls. {from} is the caller's name.
   "fallback.pillTitle":
     "{title} {from} answered {count, plural, one {# call} other {# calls}} from a fallback in the last 10 seconds.",
+  // How a request ended, and the label before a count: "Answered from a fallback: 12".
   "fallback.answered": "Answered from a fallback",
+  // A request that was answered, but not with the full answer.
   "fallback.degraded": "Degraded",
   "fallback.verdict": "Handling {rate}; {count, number} so far with an answer from a fallback.",
   "fallback.callsVerdict":
     "{count, plural, one {# call} other {# calls}} answered from a fallback in the last 10 seconds; none left unanswered.",
   "fallback.metric": "degraded (answered from a fallback)",
+  // {reason} is one of the clauses of fallback.reason: "Reviews timed out".
   "fallback.trace": "answered from a fallback: {reason}",
   "fallback.beat": "{name} · answered from a fallback: {reason}",
   "fallback.note": "Answered from a fallback: {reason}",
@@ -6215,11 +6220,11 @@ const en = {
     "A dead-letter queue has no automatic cleanup. Someone should be told when messages land there, and be able to replay them.",
   "findings.noReaderTitle": "Nobody reads {broker}",
   "findings.noReaderDenied":
-    "{producers} {queue, select, true {{count, plural, one {sends} other {send}}} other {{count, plural, one {publishes} other {publish}}}} to {broker}, but its only {denied, plural, =1 {route out is a deny rule} one {routes out are deny rules} other {routes out are deny rules}}: every message is blocked, and nothing reads it.",
+    "{producers} {queue, select, true {{count, plural, =1 {sends} other {send}}} other {{count, plural, =1 {publishes} other {publish}}}} to {broker}, but its only {denied, plural, =1 {route out is a deny rule} other {routes out are deny rules}}: every message is blocked, and nothing reads it.",
   "findings.noReaderTopic":
-    "{producers} {count, plural, one {publishes} other {publish}} to {broker}, but nothing consumes it: it keeps every message, unread.",
+    "{producers} {count, plural, =1 {publishes} other {publish}} to {broker}, but nothing consumes it: it keeps every message, unread.",
   "findings.noReaderQueue":
-    "{producers} {count, plural, one {sends} other {send}} to {broker}, but nothing consumes it: messages pile up.",
+    "{producers} {count, plural, =1 {sends} other {send}} to {broker}, but nothing consumes it: messages pile up.",
   "findings.noReaderTopicWhy":
     "A topic keeps what's published until its retention ends, whether anything reads it or not. With no consumer group, nothing acts on its messages, and more partitions don't change that.",
   "findings.noReaderQueueWhy":
@@ -6264,9 +6269,9 @@ const en = {
   "findings.gatewayName": "A client goes around the gateway",
   "findings.gatewayAbout":
     "Traffic from outside should come in through a gateway or firewall that filters attacks and limits the rate. Fires for an outside client calling a service you run directly, when the diagram's other traffic comes in through a gateway; managed platforms with their own front door don't count.",
-  "findings.gatewayTitle": "{clients} {count, plural, one {calls} other {call}} {service} directly",
+  "findings.gatewayTitle": "{clients} {count, plural, =1 {calls} other {call}} {service} directly",
   "findings.gateway":
-    "Traffic from outside comes in through {door}, but {clients} {count, plural, one {reaches} other {reach}} {service} around it: nothing in front of {service} filters attacks or limits the rate.",
+    "Traffic from outside comes in through {door}, but {clients} {count, plural, =1 {reaches} other {reach}} {service} around it: nothing in front of {service} filters attacks or limits the rate.",
   "findings.gatewaySettings":
     "Its direct connections carry settings (a filter, a message type, timing) or mix requests and messages, which a gateway in between would change: put one in front by hand.",
   "findings.gatewayShared":
@@ -6301,16 +6306,16 @@ const en = {
     "A service or gateway with one replica that an entry point's every request goes through stops that entry when it stops. Fires when the diagram says it runs one replica, and as a warning when it's also {percent} busy or more at the diagram's own rates; managed gateways, serverless and async consumers don't count.",
   "findings.singleTitle": "Every request goes through one {name}",
   "findings.singleDevice":
-    "It's a single unit, and every request from {entries} goes through it: if it fails, {entries} {count, plural, one {gets} other {get}} nothing.",
+    "It's a single unit, and every request from {entries} goes through it: if it fails, {entries} {count, plural, =1 {gets} other {get}} nothing.",
   "findings.singleDeviceBusy":
-    "It's a single unit at {busy} of its throughput, and every request from {entries} goes through it: if it fails, {entries} {count, plural, one {gets} other {get}} nothing. A standby unit keeps traffic flowing; more throughput needs a bigger size.",
+    "It's a single unit at {busy} of its throughput, and every request from {entries} goes through it: if it fails, {entries} {count, plural, =1 {gets} other {get}} nothing. A standby unit keeps traffic flowing; more throughput needs a bigger size.",
   "findings.singleDeviceWhy":
     "Network devices fail like any other box: a power supply, a crash, an upgrade. An active-standby pair keeps the path up while one unit is out.",
   "findings.makePair": "Make it an HA pair",
   "findings.single":
-    "It runs 1 replica, and every request from {entries} goes through it: if it stops, {entries} {count, plural, one {gets} other {get}} nothing.",
+    "It runs 1 replica, and every request from {entries} goes through it: if it stops, {entries} {count, plural, =1 {gets} other {get}} nothing.",
   "findings.singleBusy":
-    "It runs 1 replica at {busy} of what it can handle, and every request from {entries} goes through it: if it stops or slows, {entries} {count, plural, one {gets} other {get}} nothing.",
+    "It runs 1 replica at {busy} of what it can handle, and every request from {entries} goes through it: if it stops or slows, {entries} {count, plural, =1 {gets} other {get}} nothing.",
   "findings.singleMore":
     "More replicas alone can't bring it under its limit: it needs faster processing or more concurrency too.",
   "findings.singleWhy":
@@ -6341,7 +6346,7 @@ const en = {
   // {formats}: Avro, Protobuf, or both. {topics}: a topic's name, or "orders and 2 more topics".
   "findings.registryTitle": "{formats} on {topics}, but no schema registry",
   "findings.registry":
-    "{topics} {count, plural, =1 {carries} one {carry} other {carry}} {formats}{clients, select, both {; {writers} {writerCount, plural, one {writes} other {write}} it and {readers} {readerCount, plural, one {reads} other {read}} it} writers {; {writers} {writerCount, plural, one {writes} other {write}} it} readers {; {readers} {readerCount, plural, one {reads} other {read}} it} other {}}. With no schema registry, consumers can't look up the schema a record was written with, and nothing checks that a new one is compatible.",
+    "{topics} {count, plural, =1 {carries} other {carry}} {formats}{clients, select, both {; {writers} {writerCount, plural, =1 {writes} other {write}} it and {readers} {readerCount, plural, =1 {reads} other {read}} it} writers {; {writers} {writerCount, plural, =1 {writes} other {write}} it} readers {; {readers} {readerCount, plural, =1 {reads} other {read}} it} other {}}. With no schema registry, consumers can't look up the schema a record was written with, and nothing checks that a new one is compatible.",
   "findings.registryByHand": "That's too big a change for one step (an edit batch): add the registry by hand.",
   "findings.registryWhy":
     "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that would break its readers. Without it, producers and consumers have to agree on schemas some other way.",
@@ -6397,15 +6402,16 @@ const en = {
   "checksCard.notListed": "{count, plural, one {{count} more not listed} other {{count} more not listed}}",
   "checksCard.clean": "Nothing to check. {count, plural, one {{count} check ran} other {{count} checks ran}}.",
   "checksCard.empty": "Nothing to check yet: add a node and its checks run as you draw.",
-  "checksCard.showMore": "Show {count} more of {total}",
+  "checksCard.showMore": "{count, plural, one {Show {count} more of {total}} other {Show {count} more of {total}}}",
   "checksCard.ignoredCount": "{count, plural, one {{count} ignored} other {{count} ignored}}",
   "checksCard.offCount": "{count, plural, one {{count} check off} other {{count} checks off}}",
   "checksCard.aboutChecks": "About checks",
   "checksCard.showAgain": "Show again",
   "checksCard.turnOn": "Turn on",
   "checksCard.all": "All checks",
-  "checksCard.fixFailed": "Couldn't apply the fix: {error}",
-  "checksCard.changed": "the diagram changed",
+  // {error} is the reason, a sentence in English.
+  "checksCard.fixNotApplied": "Couldn't apply the fix. Try again, or make the change by hand.",
+  "checksCard.fixOvertaken": "Couldn't apply the fix: the diagram changed.",
   "checksCard.nothingToFix": "Nothing to fix: the diagram already changed.",
   "checksCard.added": "Added {names}",
   "checksCard.wholeDiagram": "This finding applies to the whole diagram and can't be ignored here.",
@@ -6436,6 +6442,7 @@ const en = {
   // Playback stops after a minute.
   "checksCard.capped": "{count, plural, one {{count} stopped at a minute} other {{count} stopped at a minute}}",
   "checksCard.allCapped": "each stopped at a minute",
+  // Part of a line, "Played 2 simulations · counts on 3 findings": that many findings now show how many messages were lost.
   "checksCard.counted": "counts on {count, plural, one {# finding} other {# findings}}",
   "checksCard.noneLost": "no messages lost",
   // Losses the simulation causes itself, by taking <node>a service</node> down or making it fail.
@@ -6447,7 +6454,7 @@ const en = {
   "checksCard.morePlanned": "And {count, plural, one {{count} more} other {{count} more}} on purpose.",
   "checksCard.oneTooBig": "“{title}” starts too much traffic to play here: not counted.",
   "checksCard.manyTooBig":
-    "{count, plural, one {{count} start} other {{count} start}} too much traffic to play here: not counted.",
+    "{count, plural, one {{count} starts too much traffic to play here: not counted.} other {{count} start too much traffic to play here: not counted.}}",
   "checksCard.oneUnplayed": "Out of time before “{title}”: not counted.",
   "checksCard.manyUnplayed":
     "Out of time before {count, plural, one {{count} more} other {{count} more}}: not counted.",
@@ -6460,7 +6467,7 @@ const en = {
   "checksCard.failedLabel": "Failed · <name>{label}</name>",
   "checksCard.moreFailed": "{count, plural, one {{count} more failed} other {{count} more failed}}",
   "checksCard.unfinished": "Unresolved · Checks stopped before this simulation finished.",
-  "checksCard.dotScale": "1 dot ≈ {count, plural, one {# messages} other {# messages}}",
+  "checksCard.dotScale": "1 dot ≈ {count, plural, one {# message} other {# messages}}",
   // Compare two of the simulations that just played, A and B.
   "checksCard.compare": "Compare runs",
   "checksCard.runA": "Run A",
@@ -6524,10 +6531,11 @@ const en = {
   // The bold part is the menu item liveActions.stormMenu.
   "simPanel.empty":
     "No simulations yet. Right-click a node and choose <b>Start a storm here…</b>, or create one from scratch.",
-  // One line: "2 traffic · 3 steps · 1 checks", what a simulation contains.
-  "simPanel.trafficCount": "{count, plural, one {{count} traffic} other {{count} traffic}}",
-  "simPanel.stepCount": "{count, plural, one {{count} steps} other {{count} steps}}",
-  "simPanel.checkCount": "{count, plural, one {{count} checks} other {{count} checks}}",
+  // One line, what a simulation contains: "2 traffic profiles · 3 steps · 1 check". Steps are on its timeline; a check
+  // is one of its expectations.
+  "simPanel.trafficCount": "{count, plural, one {{count} traffic profile} other {{count} traffic profiles}}",
+  "simPanel.stepCount": "{count, plural, one {{count} step} other {{count} steps}}",
+  "simPanel.checkCount": "{count, plural, one {{count} check} other {{count} checks}}",
   "simPanel.chooseNode": "Choose a node…",
   // {name}: a node's id that is no longer in the diagram.
   "simPanel.missing": "{name} (missing)",
@@ -6557,19 +6565,28 @@ const en = {
   "simPanel.total": "Total (s)",
   "simPanel.startRate": "Start rate (/s)",
   // One stage of a ramp, with its two number fields: "[2] s to [40] /s", 2 seconds to reach 40 messages per second.
+  // One stage of a ramp, with its two number fields: "[2] s to [40] /s". Put the words, and the fields, in your order.
   "simPanel.stage": "<time>time</time><unit>s to</unit><rate>rate</rate><unit>/s</unit>",
+  // How traffic arrives over time: a burst, a constant rate, a ramp or a spike. Not a geometric shape.
+  "simPanel.trafficShape": "Shape",
+  // A node's setting that a step of the simulation changes. A failure rate of 0.05 is 5%.
+  "simPanel.propertyName":
+    "{key, select, latencyMs {Latency (ms)} concurrency {Concurrency} failureRate {Failure rate (0 to 1)} partitions {Partitions} ratePerSec {Rate (/s)} other {Max deliveries}}",
   "simPanel.stageSeconds": "Stage seconds",
   "simPanel.stageRate": "Target rate",
   "simPanel.removeStage": "Remove stage",
   "simPanel.addStage": "+ Stage",
-  "simPanel.burstSummary": "{count, plural, one {{count} messages} other {{count} messages}} over {time}",
-  "simPanel.constantSummary": "{rate}/s for {time}, from {start}",
+  "simPanel.burstSummary": "{count, plural, one {{count} message over {time}} other {{count} messages over {time}}}",
+  // {rate}, {peak} and each of {rates} come with their unit: "20/s".
+  "simPanel.constantSummary": "{rate} for {time}, from {start}",
   // {rates}: "20/s → 40/s".
-  "simPanel.rampSummary": "Ramps from {rate}/s through {rates}",
-  "simPanel.spikeSummary": "{rate}/s with a {peak}/s spike at {time}",
-  "simPanel.sparkline": "Rate peaks at {rate}, about {count, plural, one {{total} messages} other {{total} messages}}",
+  "simPanel.rampSummary": "Ramps from {rate} through {rates}",
+  "simPanel.spikeSummary": "{rate} with a {peak} spike at {time}",
+  // {total} is {count} as shown ("1.2k").
+  "simPanel.sparkline":
+    "{count, plural, one {Rate peaks at {rate}, about {total} message} other {Rate peaks at {rate}, about {total} messages}}",
   "simPanel.sparkPeak": "peak {rate}",
-  "simPanel.sparkTotal": "≈ {count, plural, one {{total} messages} other {{total} messages}}",
+  "simPanel.sparkTotal": "≈ {count, plural, one {{total} message} other {{total} messages}}",
   // What a timeline step does. "Prop": one of a node's settings.
   "simPanel.setStatus": "Set status",
   "simPanel.changeProp": "Change prop",
@@ -6595,6 +6612,7 @@ const en = {
   "simPanel.up": "up",
   "simPanel.property": "Property",
   "simPanel.value": "Value",
+  // In an empty box, for a message's type.
   "simPanel.type": "type",
   "simPanel.expectationHint": "What must hold?",
   "simPanel.liveValue": "Live value from the current run",
@@ -6641,6 +6659,7 @@ const en = {
   "liveView.replaySlow": "Replay the slow motion from the start",
   // Play it again from the start (a recorded slow motion).
   "liveView.replay": "Replay",
+  // Playback, like the button of a video player. Pausing a service is liveView.pauseNode.
   "liveView.pause": "Pause",
   "liveView.play": "Play",
   "liveView.playAgain": "Play again",
@@ -6681,24 +6700,28 @@ const en = {
   "liveView.simulations": "Simulations…",
   // Menu command: send messages into a node by hand.
   "liveView.inject": "Inject",
-  "liveView.injectMessages": "{count, plural, one {1 message} other {{count} messages}}",
+  "liveView.injectMessages": "{count, plural, one {{count} message} other {{count} messages}}",
   "liveView.injectCustom": "Custom…",
   "liveView.traceFromHere": "Trace next message from here",
   "liveView.slowFromHere": "Watch one message in slow motion from here",
   // A storm: a sudden burst of messages.
   "liveView.stormHere": "Start a storm here…",
   "liveView.behaviour": "Behaviour",
+  // Stop a node from taking messages (they wait), and let it go on.
+  "liveView.pauseNode": "Pause",
   "liveView.resume": "Resume",
   // Network devices in a pair or cluster: take one unit out of service.
   "liveView.failActive": "Fail the active unit",
   "liveView.failOne": "Fail one unit",
   "liveView.restoreUnits": "Bring back every unit ({count})",
   "liveView.concurrency": "Concurrency",
-  "liveView.workers": "{count, plural, one {1 worker} other {{count} workers}}",
+  "liveView.workers": "{count, plural, one {{count} worker} other {{count} workers}}",
   "liveView.showNodeEvents": "Show events for this node",
   "liveView.saveTweaks": "Save live changes to diagram",
   "liveView.highlightPath": "Highlight this path",
-  "liveView.injectSources": "Inject {count} at every entry point",
+  // {count} messages.
+  "liveView.injectSources":
+    "{count, plural, one {Inject {count} at every entry point} other {Inject {count} at every entry point}}",
   "liveView.replayTrace": "Slow motion: replay this trace",
   "liveView.endTrace": "End trace",
   "liveView.events": "Events",
@@ -6715,30 +6738,34 @@ const en = {
   "liveView.eventDrop": "drop",
   "liveView.eventBlocked": "blocked",
   "liveView.eventFallback": "fallback",
-  // The event log's lines: what happened at a node to one message, e.g. "Payments fail OrderPlaced #42". Write each as
-  // a short log line in your language, with the verb form a log would use.
-  "liveView.logInject": "{node} inject {message}",
-  "liveView.logDeliver": "{node} deliver {message}",
-  "liveView.logProcess": "{node} process {message}",
-  "liveView.logFail": "{node} fail {message}",
-  "liveView.logRetry": "{node} retry {message}",
-  "liveView.logDeadLetter": "{node} deadletter {message}",
-  "liveView.logDrop": "{node} drop {message}",
-  "liveView.logReject": "{node} reject {message}",
-  "liveView.logBlock": "{node} block {message}",
-  // A caller answered from its fallback because its call failed: the message is the caller's own.
-  "liveView.logFallback": "{node} fallback {message}",
-  // A node's own event, without a message: "Payments status (paused)".
-  "liveView.logStatus": "{node} status",
-  "liveView.logStatusOf": "{node} status {message}",
+  // The event log's lines: what happened at a node to one message, "Payments: received OrderPlaced #42". Keep {node}, a
+  // colon, then a short form that agrees with neither name: their gender and number aren't known. Where a participle
+  // would have to agree, use a noun or an impersonal form ("reception of", "se recibió").
+  "liveView.logInject": "{node}: injected {message}",
+  "liveView.logDeliver": "{node}: received {message}",
+  "liveView.logProcess": "{node}: processed {message}",
+  "liveView.logFail": "{node}: failed {message}",
+  "liveView.logRetry": "{node}: retried {message}",
+  "liveView.logDeadLetter": "{node}: dead-lettered {message}",
+  "liveView.logDrop": "{node}: dropped {message}",
+  "liveView.logReject": "{node}: rejected {message}",
+  "liveView.logBlock": "{node}: blocked {message}",
+  // A call from {node} failed, so it answered {message} with something it already had: a cached value or a default.
+  "liveView.logFallback": "{node}: answered {message} from a fallback",
+  // A node's own event: "Payments: paused". {detail} is one of the lines below, from liveView.logStandby on.
+  "liveView.logState": "{node}: {detail}",
+  // A limit one message ran into: "Payments: OrderPlaced #42 (call depth limit)".
+  "liveView.logStatusOf": "{node}: {message}",
   // A log line and its reason or details.
   "liveView.logDetail": "{line} ({detail})",
-  // Details of a log line, in brackets after it.
+  // Details of a log line: in brackets after it, or after a node's name and a colon.
   "liveView.logAttempt": "attempt {count}",
-  "liveView.logDeliveries": "{count, plural, other {{count} deliveries}}",
-  "liveView.logDeliveriesKept": "{count, plural, other {{count} deliveries; built-in dead-letter queue}}",
+  "liveView.logDeliveries": "{count, plural, one {{count} delivery} other {{count} deliveries}}",
+  "liveView.logDeliveriesKept":
+    "{count, plural, one {{count} delivery; built-in dead-letter queue} other {{count} deliveries; built-in dead-letter queue}}",
   "liveView.logDenyRule": "deny rule to {name}",
-  "liveView.logStandby": "failing over to the standby ({left} of {total} units left)",
+  "liveView.logStandby":
+    "{left, plural, one {failing over to the standby ({left} of {total} units left)} other {failing over to the standby ({left} of {total} units left)}}",
   // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
   "liveView.logCallRetry": "{name}: attempt {attempt}/{max} after {wait} ms, {reason}",
   // Why a call to the node {name} failed, so that its caller answered from a fallback.
@@ -6756,7 +6783,7 @@ const en = {
   "liveView.logOpenCalls": "open call limit reached",
   "liveView.logCachePurge": "cache purge",
   "liveView.logCacheDeploy": "cache deploy",
-  // A node's state: working, stopped, or paused.
+  // A node's state, after its name: working, stopped, or paused.
   "liveView.logUp": "up",
   "liveView.logDown": "down",
   "liveView.logPaused": "paused",
@@ -6792,8 +6819,11 @@ const en = {
   // Send the messages over this many seconds.
   "liveView.spreadOver": "Spread over (s)",
   "liveView.expectations": "Expectations",
-  "liveView.expectationsHold": "Expectations: {passed} of {total} hold. Show each",
-  "liveView.expectationsFailed": "Expectations: {passed} of {total} hold, some failed. Show each",
+  // "Show each" is what the button does: it opens the list.
+  "liveView.expectationsHold":
+    "{passed, plural, one {Expectations: {passed} of {total} holds. Show each} other {Expectations: {passed} of {total} hold. Show each}}",
+  "liveView.expectationsFailed":
+    "{passed, plural, one {Expectations: {passed} of {total} holds, some failed. Show each} other {Expectations: {passed} of {total} hold, some failed. Show each}}",
   // One expectation read aloud: "Everything arrives: holds, now 120".
   "liveView.expectationState":
     "{state, select, pass {{name}: holds, now {value}} fail {{name}: failed, now {value}} other {{name}: pending, now {value}}}",
@@ -6806,16 +6836,18 @@ const en = {
   "liveView.pausedHint": "Paused: messages wait here",
   "liveView.paused": "paused",
   "liveView.blockedHint": "Blocked by a deny rule: on purpose, not lost",
-  // Badges under a node: how many messages, in very little room. {count} is short, like "1.2k".
-  "liveView.blockedCount": "<b>{count}</b> blocked",
-  "liveView.queuedCount": "<b>{count}</b> queued",
-  "liveView.lagCount": "<b>{count}</b> lag",
-  "liveView.unreadCount": "Nobody reads this yet · <b>{count}</b> kept",
+  // Badges under a node: how many messages, in very little room. {shown} is {count} as shown, like "1.2k".
+  "liveView.blockedCount": "{count, plural, one {<b>{shown}</b> blocked} other {<b>{shown}</b> blocked}}",
+  "liveView.queuedCount": "{count, plural, one {<b>{shown}</b> queued} other {<b>{shown}</b> queued}}",
+  "liveView.lagCount": "{count, plural, one {<b>{shown}</b> lag} other {<b>{shown}</b> lag}}",
+  "liveView.unreadCount":
+    "{count, plural, one {Nobody reads this yet · <b>{shown}</b> kept} other {Nobody reads this yet · <b>{shown}</b> kept}}",
   "liveView.failingOver": "failing over",
   // Replicas with nothing to do: "3/6 idle".
-  "liveView.idleCount": "<b>{idle}/{replicas}</b> idle",
+  "liveView.idleCount": "{idle, plural, one {<b>{idle}/{replicas}</b> idle} other {<b>{idle}/{replicas}</b> idle}}",
   // Heading of a note when the simulation has no title.
   "liveView.note": "Note",
+  // Beside the Continue button.
   "liveView.orPressSpace": "or press <kbd>Space</kbd>",
   "liveView.slowLoadingHint": "Live is paused until slow motion is ready. Esc goes back to live.",
   "liveView.slowLoading": "Loading slow motion…",
@@ -6845,7 +6877,8 @@ const en = {
   "liveView.beatQueued": "queued in {name}",
   // A topic or stream adds the message at the end of its log.
   "liveView.beatAppended": "appended to {name}",
-  "liveView.beatDeadLettered": "{count, plural, other {Dead-lettered after {count} attempts}}",
+  "liveView.beatDeadLettered":
+    "{count, plural, one {Dead-lettered after {count} attempt} other {Dead-lettered after {count} attempts}}",
   "liveView.beatDeadLetterKept":
     "{count, plural, one {Dead-lettered after {count} delivery · kept in the broker's dead-letter queue} other {Dead-lettered after {count} deliveries · kept in the broker's dead-letter queue}}",
   "liveView.beatDeadLetterKeptUnknown": "Dead-lettered after ? deliveries · kept in the broker's dead-letter queue",
@@ -6856,8 +6889,10 @@ const en = {
   "liveView.endedKept": "Kept in {name}, unread",
   "liveView.endedWaiting": "Still waiting at {name}",
   "liveView.endedLag": "Still waiting at {name} · lag {count, number}",
-  "liveView.endedQueued": "Still waiting at {name} · {count, number} queued",
-  "liveView.endedBehind": "Still waiting at {name} · {count, number} waiting",
+  "liveView.endedQueued":
+    "{count, plural, one {Still waiting at {name} · {count, number} queued} other {Still waiting at {name} · {count, number} queued}}",
+  "liveView.endedBehind":
+    "{count, plural, one {Still waiting at {name} · {count, number} waiting} other {Still waiting at {name} · {count, number} waiting}}",
   "liveView.copies": "{count, plural, one {{count} copy} other {{count} copies}}",
   "liveView.writes": "{count, plural, one {{count} write} other {{count} writes}}",
   // The capacity heat map: how busy a node is, for screen readers.
@@ -6874,16 +6909,21 @@ const en = {
   // "82% · 4.1k/s of 5k/s": how much of its capacity it uses.
   "capacityView.usage": "{percent} · {rate} of {capacity}",
   // Names of queues and topics.
-  "capacityView.two": "{first} and {second}",
-  "capacityView.namesMore": "{name} and {count} more",
+  "capacityView.namesMore": "{count, plural, one {{name} and {count} more} other {{name} and {count} more}}",
   // A change to make: "Payments 2 → 5 replicas".
-  "capacityView.replicas": "{name} {from} → {to} replicas",
-  "capacityView.partitions": "{name} {from} → {to} partitions",
+  "capacityView.replicas": "{to, plural, one {{name} {from} → {to} replica} other {{name} {from} → {to} replicas}}",
+  // A network device's bigger size, by its product name: "Edge firewall → campus size (PA-3440)".
+  "capacityView.size": "{name} → {size, select, branch {branch} campus {campus} other {data centre}} size ({model})",
+  // A network device's throughput.
+  "capacityView.gbps": "{name} {from} → {to} Gbps",
+  "capacityView.partitions":
+    "{to, plural, one {{name} {from} → {to} partition} other {{name} {from} → {to} partitions}}",
   // {first} and {second} are changes, like "Payments 2 → 5 replicas".
-  "capacityView.fixMore": "{first}, {second} and {count} more",
+  "capacityView.fixMore":
+    "{count, plural, one {{first}, {second} and {count} more} other {{first}, {second} and {count} more}}",
   "capacityView.outage": "{state, select, down {{name} is down} other {{name} is paused}}",
   "capacityView.outages":
-    "{state, select, down {{name} and {count} more are down} paused {{name} and {count} more are paused} other {{name} and {count} more are down or paused}}",
+    "{count, plural, one {{state, select, down {{name} and {count} more are down} paused {{name} and {count} more are paused} other {{name} and {count} more are down or paused}}} other {{state, select, down {{name} and {count} more are down} paused {{name} and {count} more are paused} other {{name} and {count} more are down or paused}}}}",
   // A consumer is down, so its messages stay in the queue or topic they came from.
   "capacityView.waitBack": "Messages wait in {brokers} until it's back.",
   // {messages} is a count so far, like "49" or "1.2k".
@@ -6906,12 +6946,15 @@ const en = {
   "capacityView.waitsUnread": "Messages wait in it until a consumer takes them.",
   "capacityView.stuck": "{name} can't keep up at all",
   "capacityView.stuckDetail": "Its consumers can't take any of its messages.",
-  "capacityView.idle": "{name}: {idle} of {total} replicas idle",
+  "capacityView.idle":
+    "{total, plural, one {{name}: {idle} of {total} replica idle} other {{name}: {idle} of {total} replicas idle}}",
   "capacityView.idleDetail": "A consumer group can't use more consumers than partitions. {text}",
   "capacityView.over": "{name} is over capacity",
   "capacityView.near": "{name} is near capacity",
-  "capacityView.overMore": "{name} and {count} more are over capacity",
-  "capacityView.nearMore": "{name} and {count} more are near capacity",
+  "capacityView.overMore":
+    "{count, plural, one {{name} and {count} more are over capacity} other {{name} and {count} more are over capacity}}",
+  "capacityView.nearMore":
+    "{count, plural, one {{name} and {count} more are near capacity} other {{name} and {count} more are near capacity}}",
   "capacityView.busy": "{name} is busy",
   "capacityView.busyDetail": "{text}. Still some headroom.",
   "capacityView.healthy": "Healthy: every service has headroom",
@@ -6972,7 +7015,7 @@ const en = {
   "capacityPanel.servicesHint": "Replicas are pods; latency is the time to handle one message",
   "capacityPanel.brokers": "Topics & queues",
   "capacityPanel.showBusiest": "Show the busiest only",
-  "capacityPanel.showAll": "Show all ({count} more)",
+  "capacityPanel.showAll": "{count, plural, one {Show all ({count} more)} other {Show all ({count} more)}}",
   "capacityPanel.footnote":
     "Planning estimate at peak rates. Gateways and databases aren't capacity-limited in this simulation.",
   "capacityPanel.resetHint": "Back to the saved values",
@@ -7001,11 +7044,18 @@ const en = {
   "capacityPanel.useWholeAny": "Use a whole number from {min} to a finite value.",
   "capacityPanel.useNumber": "Use from {min} to {max}.",
   "capacityPanel.useNumberAny": "Use from {min} to a finite value.",
-  // Buttons that lower and raise a number. {what} names it: "payments replicas", "orders partitions".
-  "capacityPanel.fewer": "Fewer {what}",
-  "capacityPanel.more": "More {what}",
+  // Buttons that lower and raise a number, by the node's name. A broker calls its partitions shards (Kinesis),
+  // subscriptions (Service Bus) or bindings (RabbitMQ).
+  "capacityPanel.fewerReplicas": "Fewer {name} replicas",
+  "capacityPanel.moreReplicas": "More {name} replicas",
+  "capacityPanel.fewerPartitions":
+    "{kind, select, shards {Fewer {name} shards} subscriptions {Fewer {name} subscriptions} bindings {Fewer {name} bindings} other {Fewer {name} partitions}}",
+  "capacityPanel.morePartitions":
+    "{kind, select, shards {More {name} shards} subscriptions {More {name} subscriptions} bindings {More {name} bindings} other {More {name} partitions}}",
   // A field's name for screen readers: a node's name and what the field sets.
   "capacityPanel.replicasOf": "{name} Replicas",
+  "capacityPanel.partitionsOf":
+    "{kind, select, shards {{name} Shards} subscriptions {{name} Subscriptions} bindings {{name} Bindings} other {{name} Partitions}}",
   "capacityPanel.latencyOf": "{name} Latency",
   "capacityPanel.failuresOf": "{name} Failures",
   "capacityPanel.parallelOf": "{name} Parallel",
@@ -7013,7 +7063,9 @@ const en = {
   "capacityPanel.onFailureOf": "{name} On failure",
   "capacityPanel.failures": "Failures",
   // {capacity} is a multiplier: "4 replicas with Capacity × 0.5".
-  "capacityPanel.replicasWith": "{count, plural, other {{count} replicas with Capacity × {capacity}.}}",
+  // "Capacity" is the label of a control on this panel; {capacity} is a number, like 1.5.
+  "capacityPanel.replicasWith":
+    "{count, plural, one {{count} replica with Capacity × {capacity}.} other {{count} replicas with Capacity × {capacity}.}}",
   "capacityPanel.advancedHint": "parallel work, jitter, retries",
   // How many messages one replica handles at the same time; "each" is the unit after the number.
   "capacityPanel.parallel": "Parallel",
@@ -7061,7 +7113,8 @@ const en = {
   "capacityPanel.checkThrottles": "<bdi>{name}</bdi> throttles <bdi>{route}</bdi>",
   "capacityPanel.checkUnaddressed": "unaddressed traffic",
   "capacityPanel.checkPartial": "Some limits could not be assessed.",
-  "capacityPanel.checkMore": "{count} more",
+  // Opens the rest of the list.
+  "capacityPanel.checkMore": "{count, plural, one {{count} more} other {{count} more}}",
   "capacityPanel.checkBasis":
     "Uses peak rates and current replicas. Tests the current setting and higher slider stops. Excludes future events, bursts and scaling changes.",
   "capacityPanel.growth": "Project traffic growth",
@@ -7098,7 +7151,8 @@ const en = {
   // One hop is one move between two nodes.
   "traceCard.hops": "{count, plural, one {{count} hop} other {{count} hops}}",
   "traceCard.retries": "{count, plural, one {{count} retry} other {{count} retries}}",
-  "traceCard.moreCopies": "+{count} more",
+  // More copies of the message.
+  "traceCard.moreCopies": "{count, plural, one {+{count} more} other {+{count} more}}",
   "traceCard.moreCopiesHint": "Slow motion shows four copies leaving together; the list has them all",
   "traceCard.hopList": "Hops",
   "traceCard.joined": "Joined in flight: earlier hops weren't recorded.",
@@ -7112,7 +7166,8 @@ const en = {
   // The lines under a node's name in the trace, in lower case: what happened to the message there.
   "traceCard.sent": "sent {type}",
   "traceCard.attemptsFailed": "attempts {first}–{last} failed",
-  "traceCard.deadLettered": "{count, plural, other {dead-lettered after {count} deliveries}}",
+  "traceCard.deadLettered":
+    "{count, plural, one {dead-lettered after {count} delivery} other {dead-lettered after {count} deliveries}}",
   "traceCard.deadLetteredUnknown": "dead-lettered after ? deliveries",
   "traceCard.dropped": "dropped: {reason}",
   "traceCard.denied": "blocked by a deny rule",
@@ -7121,11 +7176,13 @@ const en = {
   // The message changed its type on the way: "from Orders · as OrderPaid".
   "traceCard.renamed": "as {type}",
   // Tooltip of a hop: where its time went, "From Orders: waited 0.20 s, processed 0.05 s".
+  // How a step's time was spent. {parts} is a list of the three below that apply.
   "traceCard.breakdown": "From {name}: {parts}",
   "traceCard.waited": "waited {time}",
   "traceCard.processed": "processed {time}",
   "traceCard.travelled": "travelled {time}",
   // Before a hop's own words, for screen readers.
+  // Said by screen readers before a row of the list: "Play from here: +0.4 s Order service from Storefront".
   "traceCard.playFrom": "Play from here:",
   // The sequence diagram of a traced message.
   // Under a sequence diagram's title, after its summary: tracing began while the message was on its way; its journey was
@@ -7138,15 +7195,17 @@ const en = {
   "traceCard.seqDeadLetter": "{type} (dead letter)",
   "traceCard.seqAttempt": "✕ attempt {count} failed",
   "traceCard.seqAttempts": "✕ attempts {first}–{last} failed",
-  "traceCard.seqDeadLettered": "{count, plural, other {Dead-lettered after {count} deliveries}}",
+  "traceCard.seqDeadLettered":
+    "{count, plural, one {Dead-lettered after {count} delivery} other {Dead-lettered after {count} deliveries}}",
   "traceCard.seqDeadLetteredUnknown": "Dead-lettered after ? deliveries",
   "traceCard.seqDropped": "Dropped: {reason}",
   // The line under the title: "2.41 s end to end · 3 copies · 2 retries · dead-lettered".
   "traceCard.seqTotal": "{time} end to end",
   "traceCard.seqTotalSoFar": "{time} end to end so far",
   "traceCard.seqWasDeadLettered": "dead-lettered",
-  "traceCard.seqWasDropped": "{count} dropped",
-  "traceCard.seqWasBlocked": "{count} blocked by a deny rule",
+  "traceCard.seqWasDropped": "{count, plural, one {{count} dropped} other {{count} dropped}}",
+  "traceCard.seqWasBlocked":
+    "{count, plural, one {{count} blocked by a deny rule} other {{count} blocked by a deny rule}}",
   // Where the time went between two steps. {time} and {waited} are like "0.45 s".
   "traceCard.gapLater": "{time} later",
   "traceCard.gapRetrying": "{time} at {name}: failing and retrying",
@@ -7213,12 +7272,14 @@ const en = {
   "node.noteHint": "Double-click to write",
   "node.unknownStencil": 'Unknown stencil "{stencil}"',
   "node.growHint": "Add the next node ({combo}). Drag to connect",
-  "node.annotationText": "{kind, select, text {Text text} note {Note text} zone {Zone text} other {Shape text}}",
+  // The name of the box where the text of a note, a zone, a shape or a text on the canvas is typed.
+  "node.annotationText": "{kind, select, text {Text} note {Note text} zone {Zone text} other {Shape text}}",
   "edge.dragStart": "Drag to start this edge from another node",
   "edge.dragEnd": "Drag onto another node",
-  // Configuration settings read over a connection; {secret} of them are secrets.
+  // Configuration settings read over a connection. "2 secret": {secret} of them are secret, an adjective.
   "edge.settings": "{count, plural, one {{count} setting} other {{count} settings}}",
-  "edge.settingsSecret": "{count, plural, one {{count} setting} other {{count} settings}} · {secret} secret",
+  "edge.settingsSecret":
+    "{count, plural, one {{count} setting} other {{count} settings}} · {secret, plural, one {{secret} secret} other {{secret} secret}}",
   "shared.diagramTitle": "{title} (shared)",
   // The page shown when a view crashes.
   "common.crashed":
@@ -7239,7 +7300,7 @@ const en = {
     "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
   "storage.unreadable": "That diagram couldn't be read.",
   "storage.retiredEdits":
-    "{count, plural, one {Your edits to \"{title}\", an example that has been replaced, couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.} other {Your edits to {count} examples that have been replaced couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.}}",
+    "{count, plural, =1 {Your edits to \"{title}\", an example that has been replaced, couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.} other {Your edits to {count} examples that have been replaced couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.}}",
   "storage.downloadEdits": "Download edits",
   // A diagram embedded in another web page.
   "embed.exampleFailed": "Couldn't load that example. Check your connection and reload.",
@@ -7272,7 +7333,7 @@ const en = {
   "dependencyCard.deny": "Firewall rule: deny. What's routed here is blocked",
   // Read after a setting's name by screen readers.
   "dependencyCard.secret": "(secret)",
-  "dependencyCard.more": "+{count} more",
+  "dependencyCard.more": "{count, plural, one {+{count} more} other {+{count} more}}",
   // Follows a lock icon: what the lock beside a setting means.
   "dependencyCard.reference": "= a secret reference, resolved from a secret store",
   "inspector.relationStartup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
@@ -7289,7 +7350,8 @@ const en = {
   "inspector.markdownEmpty": "Click to edit…",
   // A connection whose label opens the settings it carries.
   "edge.showSettings": "{label}: show settings",
-  // A mark on a run's timeline: a scripted step on a node ({node} is its id).
+  // A mark on a run's timeline: a scripted step on the node {node}. Its status or a setting changes, messages are sent
+  // in, or one is traced.
   "planning.markerStep": "{kind, select, status {status} props {props} inject {inject} trace {trace} other {}}: {node}",
 } as const;
 export default en;

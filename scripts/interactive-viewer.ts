@@ -668,7 +668,7 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     stub: () =>
       'const EMPTY = {}; export const PRIVACY_REQUEST = "diagrams:privacy-request"; export const usePrivacyFlags = () => EMPTY;',
   },
-  // A file is English: what the engine writes already is what people read (eventWords.test.ts checks they agree).
+  // A file is English, and its event log shows the engine's own lines.
   {
     name: "event log translation",
     path: "/src/live/eventWords.ts",

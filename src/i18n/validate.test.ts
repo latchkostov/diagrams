@@ -34,6 +34,20 @@ describe("errors", () => {
     expect(kinds(r)).toEqual(["placeholders a", "tags b", "placeholders c"]);
   });
 
+  it("a number English writes plainly can choose a plural", () => {
+    for (const a of ["Up to {n, number} selected", "Up to {n} selected"]) {
+      const pl = (m: string) =>
+        validateLocale({ locale: "pl", english: { a }, messages: { a: m }, glossary: GLOSSARY });
+      expect(pl("{n, plural, one {#} few {#} many {#} other {#}}").errors).toEqual([]);
+      const number = "{n, number}";
+      expect(pl(`{n, plural, one {${number}} few {${number}} many {${number}} other {${number}}}`).errors).toEqual([]);
+      expect(pl("{n, plural, one {#} other {#}}").errors[0].message).toMatch(/needs few, many in pl/);
+    }
+    // And the other way round: a plural that writes its number out is still a plural.
+    const en = { a: "{n, plural, one {# diagram} other {# diagrams}}" };
+    expect(kinds(check(en, { a: "{n, plural, one {{n, number} диаграма} other {{n, number} диаграми}}" }))).toEqual([]);
+  });
+
   it("plurals need every form the language uses, and none it doesn't", () => {
     const en = { a: "{n, plural, one {# diagram} other {# diagrams}}" };
     const pl = (m: string) => validateLocale({ locale: "pl", english: en, messages: { a: m }, glossary: GLOSSARY });

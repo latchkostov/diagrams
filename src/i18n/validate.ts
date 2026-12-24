@@ -157,13 +157,15 @@ export function validateLocale(opts: {
     else
       for (const [name, kind] of want) {
         const here = have.get(name)!;
-        // Same kind; a plain argument and a number are interchangeable, and a language with one plural form (Japanese,
-        // Chinese, Korean…) may write a plural's number plainly.
+        // Same kind; a plain argument and a number are interchangeable. A number may choose a plural that English has no
+        // need of ("3/6 idle"), and a language with one plural form (Japanese, Chinese, Korean…) may write a plural's
+        // number plainly.
         const plain = (k: string) => k === "arg" || k === "number";
         const ok =
           here === kind ||
           (plain(here) && plain(kind)) ||
           (here === "arg" && kind === "plural" && needed.length === 1) ||
+          (kind === "number" && here === "plural") ||
           (kind === "arg" && here !== "arg");
         if (!ok) error(key, "placeholders", `{${name}} is ${here} here, ${kind} in English`);
       }

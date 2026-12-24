@@ -1,0 +1,9 @@
+## Clearer wording in Live view
+
+- Counts read correctly at one: "1 step", "1 check", "1 delivery", "1 traffic profile".
+- The event log reads as sentences do: "Payments: received OrderPlaced #42", not "Payments deliver OrderPlaced #42".
+- A mark on the timeline names its node, not the node's id.
+- A step that changes a setting lists settings by name, "Latency (ms)" and not `latencyMs`.
+- When a Checks fix can't be applied, the message says what to do next.
+
+AI agents still get the same reports.

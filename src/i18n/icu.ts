@@ -196,8 +196,10 @@ export function parse(message: string): Part[] {
 export function argsOf(parts: Part[], out = new Map<string, string>()): Map<string, string> {
   for (const p of parts) {
     if (p.type === "arg") out.set(p.name, out.get(p.name) ?? "arg");
-    else if (p.type === "number") out.set(p.name, "number");
-    else if (p.type === "plural") {
+    else if (p.type === "number") {
+      // Written out inside its own plural, it's still that plural.
+      if (!/plural|ordinal/.test(out.get(p.name) ?? "")) out.set(p.name, "number");
+    } else if (p.type === "plural") {
       out.set(p.name, p.ordinal ? "selectordinal" : "plural");
       for (const o of Object.values(p.options)) argsOf(o, out);
     } else if (p.type === "select") {
