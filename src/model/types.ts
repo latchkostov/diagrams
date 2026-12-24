@@ -78,6 +78,8 @@ export interface DiagramFile {
   private?: boolean;
   /** Architecture checks a person turned off or ignored for this diagram (docs/research/architecture-checks.md). */
   checks?: DiagramChecks;
+  /** Prices a person typed for the monthly cost hints (docs/COST.md). The app ships none and looks none up. */
+  prices?: import("./prices").DiagramPrices;
 }
 
 // ---------- Architecture checks ----------

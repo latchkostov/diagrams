@@ -6,6 +6,7 @@ import { migrate, validateDiagram } from "../../interop/native";
 import { DIAGRAM_FORMAT } from "../../model/types";
 import { checkBudget } from "../validation";
 import { diagramDiff, structuralText } from "../../model/diagramDiff";
+import { diffSummary } from "../../model/diffSummary";
 import { getStencil, FALLBACK_STENCIL } from "../../stencils/registry";
 import {
   applyOps,
@@ -262,7 +263,7 @@ export function planSteps(current: DiagramFile, steps: readonly TurnStep[]): Tur
     ok: true,
     next,
     hasChanges: d.hasChanges,
-    summary: d.summary,
+    summary: diffSummary(d),
     changed: [...new Set(plans.flatMap((p) => p.changed))].filter(
       (id) => next.nodes.some((n) => n.id === id) || next.edges.some((e) => e.id === id) || d.added.ids.includes(id),
     ),

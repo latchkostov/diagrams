@@ -148,6 +148,12 @@ const file: Required<DiagramFile> = {
   annotations: [annotation],
   layerOrder: ["shape", "api", "config"],
   private: true,
+  prices: {
+    currency: "EUR",
+    asOf: "2026-12-24",
+    note: "Examples.",
+    stencils: { "aws.sqs": { requests: { price: 0.5, per: 1_000_000 } } },
+  },
   checks: { off: ["capacity"], ignore: [{ rule: "dead-letter", target: "api", reason: "Retries forever" }] },
 };
 

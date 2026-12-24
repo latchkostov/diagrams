@@ -742,6 +742,14 @@ export function drawioPageToDiagram(page: DrawioPage, fallbackTitle = "Imported 
       warnings.push("Check settings in this file couldn't be read and were dropped.");
     }
   }
+  if (meta.dg_prices) {
+    // Validated with the rest of the file (validateDiagram).
+    try {
+      diagram.prices = JSON.parse(meta.dg_prices);
+    } catch {
+      warnings.push("Prices in this file couldn't be read and were dropped.");
+    }
+  }
   if (meta.dg_layer_order) {
     try {
       const order = filterLayerOrder(JSON.parse(meta.dg_layer_order), diagram);

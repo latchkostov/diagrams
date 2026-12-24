@@ -1,0 +1,449 @@
+import { describe, expect, it } from "vitest";
+import type { DiagramEdge, DiagramFile, DiagramNode, Simulation } from "../model/types";
+import autoscalingBasics from "../examples/autoscaling-basics.json";
+import { validateDiagram } from "../interop/native";
+import { MONTH_HOURS, MONTH_SECONDS, costReport, steadyRate, termValue, type CostReport } from "./usage";
+
+type N = [id: string, stencil: string, props?: Record<string, unknown>];
+type E = [from: string, to: string, extra?: Partial<DiagramEdge>];
+const file = (nodes: N[], edges: E[], extra: Partial<DiagramFile> = {}): DiagramFile => ({
+  format: "diagrams/v1",
+  title: "Costs",
+  nodes: nodes.map(([id, stencil, props], i): DiagramNode => ({
+    id,
+    stencil,
+    label: id,
+    x: i * 200,
+    y: 0,
+    ...(props ? { props } : {}),
+  })),
+  edges: edges.map(([from, to, more], i) => ({ id: `e${i}`, from, to, kind: "sync", ...more })),
+  ...extra,
+});
+const planned = (revision: string): Partial<DiagramFile> => ({
+  format: "diagrams/v2",
+  planning: { revision } as DiagramFile["planning"],
+});
+const row = (r: CostReport, id: string) => r.rows.find((x) => x.id === id)!;
+const line = (r: CostReport, id: string, driver: string) => row(r, id).lines.find((l) => l.driver === driver)!;
+const quantity = (r: CostReport, id: string, driver: string) => line(r, id, driver)?.quantity;
+const perSecond = (r: CostReport, id: string, driver: string) => quantity(r, id, driver)! / MONTH_SECONDS;
+const source = (rate: number): N => ["app", "client.browser", { ratePerSec: rate }];
+const sim = (more: Partial<Simulation>): Simulation => ({ id: "s", title: "S", traffic: [], ...more });
+
+describe("monthly quantities", () => {
+  it("counts a function's requests and GB-seconds from its rate, time and memory", () => {
+    const d = file(
+      [source(40), ["fn", "aws.lambda", { latencyMs: 200, costInputs: { memoryMB: 512 } }]],
+      [["app", "fn"]],
+    );
+    const r = costReport(d);
+    expect(MONTH_SECONDS).toBe(2_628_000);
+    expect(quantity(r, "fn", "requests")).toBeCloseTo(40 * MONTH_SECONDS, 3);
+    expect(perSecond(r, "fn", "gbSeconds")).toBeCloseTo(40 * 0.2 * 0.5, 9);
+    expect(line(r, "fn", "gbSeconds").terms[0].steps.map((s) => s.kind)).toEqual(["rate", "seconds", "duration", "gb"]);
+  });
+
+  it("never assumes a function's memory", () => {
+    const r = costReport(file([source(40), ["fn", "aws.lambda"]], [["app", "fn"]]));
+    expect(line(r, "fn", "gbSeconds")).toMatchObject({ unknown: "memoryMB" });
+    expect(line(r, "fn", "gbSeconds").quantity).toBeUndefined();
+  });
+
+  it("says there's no traffic instead of showing zero", () => {
+    const r = costReport(file([["fn", "aws.lambda", { costInputs: { memoryMB: 512 } }]], []));
+    expect(r.traffic).toBe(false);
+    expect(row(r, "fn").lines.map((l) => [l.quantity, l.unknown])).toEqual([
+      [undefined, "noTraffic"],
+      [undefined, "noTraffic"],
+    ]);
+  });
+
+  it("says so when messages go round a loop that never settles, and still counts machines", () => {
+    const d = file(
+      [source(5), ["a", "aws.lambda"], ["b", "service.node", { replicas: 3 }]],
+      [
+        ["app", "a", { kind: "async" }],
+        ["a", "b", { kind: "async" }],
+        ["b", "a", { kind: "async" }],
+      ],
+    );
+    const r = costReport(d);
+    expect(line(r, "a", "requests")).toMatchObject({ unknown: "loop" });
+    expect(quantity(r, "b", "instanceHours")).toBe(3 * MONTH_HOURS);
+  });
+
+  it("counts a component once, with the traffic of every route into it", () => {
+    const d = file(
+      [source(30), ["one", "aws.api-gateway"], ["two", "aws.api-gateway"], ["svc", "service.node", { replicas: 2 }]],
+      [
+        ["app", "one"],
+        ["app", "two"],
+        ["one", "svc"],
+        ["two", "svc"],
+      ],
+    );
+    const r = costReport(d);
+    expect(r.rows.map((x) => x.id)).toEqual(["one", "two", "svc"]);
+    expect(perSecond(r, "one", "requests")).toBeCloseTo(30, 9);
+    expect(perSecond(r, "two", "requests")).toBeCloseTo(30, 9);
+    expect(quantity(r, "svc", "instanceHours")).toBe(2 * MONTH_HOURS);
+  });
+
+  it("adds two gateways' requests at the store behind them", () => {
+    const d = file(
+      [source(30), ["one", "aws.api-gateway"], ["two", "aws.api-gateway"], ["db", "aws.dynamodb"]],
+      [
+        ["app", "one"],
+        ["app", "two"],
+        ["one", "db"],
+        ["two", "db"],
+      ],
+    );
+    expect(perSecond(costReport(d), "db", "operations")).toBeCloseTo(60, 9);
+  });
+
+  it("splits a store's operations only once its share of writes is known", () => {
+    const at = (writePercent?: number) =>
+      costReport(
+        file([source(10), ["db", "aws.dynamodb", { costInputs: { writePercent } }]], [["app", "db"]]),
+      ).rows[0].lines.map((l) => [l.driver, l.quantity! / MONTH_SECONDS]);
+    expect(at()).toEqual([["operations", 10]]);
+    expect(at(20).map(([id]) => id)).toEqual(["reads", "writes"]);
+    expect(at(20)[1][1]).toBeCloseTo(2, 9);
+  });
+
+  it("shows callers' retries as attempts", () => {
+    const d = file(
+      [source(10), ["api", "service.node", { failureRate: 0.5, latencyMs: 1 }], ["gw", "aws.api-gateway"]],
+      [
+        ["app", "gw"],
+        [
+          "gw",
+          "api",
+          {
+            props: { caller: { retry: { maxAttempts: 3, backoffMs: 10, strategy: "fixed", retryOn: ["transient"] } } },
+          },
+        ],
+        ["api", "db"],
+      ],
+      planned("p3-w2"),
+    );
+    d.nodes.push({ id: "db", stencil: "aws.dynamodb", label: "db", x: 0, y: 0 });
+    const db = line(costReport(d), "db", "operations");
+    const attempts = db.terms[0].steps.find((s) => s.kind === "attempts");
+    expect(attempts?.value).toBeCloseTo(1.75, 6);
+    expect(db.terms[0].steps[0].value).toBeCloseTo(db.quantity! / MONTH_SECONDS / 1.75, 6);
+  });
+
+  it("counts what cache hits save at the store, not at the cache", () => {
+    const policy = { ttlMs: 60_000, keys: 10 };
+    const d = file(
+      [
+        source(100),
+        ["cdn", "generic.cdn", { cache: { rules: [], default: policy } }],
+        ["s3", "aws.s3", { latencyMs: 10 }],
+      ],
+      [
+        ["app", "cdn"],
+        ["cdn", "s3"],
+      ],
+      planned("p3-w3"),
+    );
+    const r = costReport(d);
+    expect(perSecond(r, "cdn", "requests")).toBeCloseTo(100, 6);
+    expect(perSecond(r, "s3", "operations")).toBeGreaterThan(0);
+    expect(perSecond(r, "s3", "operations")).toBeLessThan(5);
+  });
+});
+
+describe("queues, topics and streams", () => {
+  const queue = (stencil: string, reader: Record<string, unknown>, broker: Record<string, unknown> = {}) =>
+    file(
+      [source(10), ["q", stencil, broker], ["fn", "aws.lambda", { latencyMs: 100, ...reader }]],
+      [
+        ["app", "q", { kind: "async" }],
+        ["q", "fn", { kind: "async" }],
+      ],
+    );
+
+  it("bills three operations for a message: send, receive and delete", () => {
+    const r = costReport(queue("aws.sqs", {}));
+    expect(perSecond(r, "q", "operations")).toBeCloseTo(30, 9);
+    expect(line(r, "q", "operations").terms.map((t) => t.kind)).toEqual(["sent", "received", "settled"]);
+  });
+
+  it("takes ten messages at a time: a tenth of the receives, deletes and invocations, the same work", () => {
+    const r = costReport(queue("aws.sqs", { costInputs: { batch: 10, memoryMB: 1024 } }));
+    expect(perSecond(r, "q", "operations")).toBeCloseTo(10 + 1 + 1, 9);
+    expect(perSecond(r, "fn", "requests")).toBeCloseTo(1, 9);
+    expect(perSecond(r, "fn", "gbSeconds")).toBeCloseTo(10 * 0.1, 9);
+  });
+
+  it("never receives more than the vendor's ten messages a call", () => {
+    const r = costReport(queue("aws.sqs", { costInputs: { batch: 1000 } }));
+    expect(perSecond(r, "q", "operations")).toBeCloseTo(12, 9);
+    expect(perSecond(r, "fn", "requests")).toBeCloseTo(0.01, 9);
+  });
+
+  it("only batches what comes from a queue", () => {
+    const d = queue("aws.sqs", { costInputs: { batch: 10 } });
+    d.edges.push({ id: "direct", from: "app", to: "fn", kind: "sync" });
+    const r = costReport(d);
+    expect(perSecond(r, "fn", "requests")).toBeCloseTo(10 + 1, 9);
+  });
+
+  it("counts bigger messages once per 64 kB", () => {
+    const r = costReport(queue("aws.sqs", {}, { messageKB: 100 }));
+    expect(perSecond(r, "q", "operations")).toBeCloseTo(20 + 20 + 10, 9);
+    expect(row(r, "q").notes).not.toContain("sizeAssumed");
+    expect(row(costReport(queue("aws.sqs", {})), "q").notes).toContain("sizeAssumed");
+  });
+
+  it("counts failed deliveries again, and what reaches the dead-letter queue", () => {
+    const d = queue("azure.service-bus.queue", { failureRate: 0.5 }, { maxDeliveryCount: 3 });
+    d.nodes.push({ id: "dead", stencil: "azure.service-bus.queue", label: "dead", x: 0, y: 0 });
+    d.edges.push({ id: "dlq", from: "q", to: "dead", kind: "async", props: { dlq: true } });
+    const r = costReport(d);
+    const deliveries = 1 + 0.5 + 0.25;
+    expect(perSecond(r, "q", "operations")).toBeCloseTo(10 + 10 * deliveries * 2, 9);
+    expect(perSecond(r, "fn", "requests")).toBeCloseTo(10 * deliveries, 9);
+    expect(perSecond(r, "dead", "operations")).toBeCloseTo(10 * 0.125, 9);
+    expect(row(r, "dead").notes).toContain("deadLetters");
+  });
+
+  it("says a message that always fails and is never dead-lettered has no steady number", () => {
+    const d = { ...queue("aws.sqs", { failureRate: 1 }, { deadLetter: "redrive" }), ...planned("p4") };
+    expect(line(costReport(d), "q", "operations")).toMatchObject({ unknown: "neverSettles" });
+  });
+
+  it("bills each subscription of a Service Bus topic, and only the publish of an SNS topic read by SQS", () => {
+    const fan = (stencil: string, to: string) =>
+      costReport(
+        file(
+          [source(10), ["t", stencil], ["a", to], ["b", to]],
+          [
+            ["app", "t", { kind: "async" }],
+            ["t", "a", { kind: "async" }],
+            ["t", "b", { kind: "async" }],
+          ],
+        ),
+      );
+    expect(perSecond(fan("azure.service-bus.topic", "service.node"), "t", "operations")).toBeCloseTo(10 + 20 + 20, 9);
+    expect(row(fan("aws.sns", "aws.sqs"), "t").lines.map((l) => l.driver)).toEqual(["requests"]);
+    expect(perSecond(fan("aws.sns", "service.node"), "t", "deliveries")).toBeCloseTo(20, 9);
+  });
+
+  it("bills a stream's shards whether or not anything flows", () => {
+    const r = costReport(file([["k", "aws.kinesis", { partitions: 4 }]], []));
+    expect(quantity(r, "k", "shardHours")).toBe(4 * MONTH_HOURS);
+    expect(line(r, "k", "events").unknown).toBe("noTraffic");
+  });
+
+  it("needs a message size before it counts Pub/Sub's volume", () => {
+    const at = (messageKB?: number) =>
+      costReport(
+        file(
+          [source(10), ["t", "gcp.pubsub", { messageKB }], ["a", "service.node"]],
+          [
+            ["app", "t", { kind: "async" }],
+            ["t", "a", { kind: "async" }],
+          ],
+        ),
+      );
+    expect(line(at(), "t", "gb").unknown).toBe("messageKB");
+    expect(quantity(at(100), "t", "gb")).toBeCloseTo(2 * 10 * MONTH_SECONDS * 1e-4, 6);
+  });
+});
+
+describe("instances and autoscaling", () => {
+  // The public example's two fleets: a CPU policy with a minimum of one, and a queue policy that sleeps at zero.
+  const props = (id: string) =>
+    structuredClone(autoscalingBasics.nodes.find((n) => n.id === id)!.props) as Record<string, unknown>;
+  const scaled = (id: string, rate: number, range: { minReplicas?: number; maxReplicas?: number } = {}) => {
+    const p = props(id) as { autoscaling: { controller: object } };
+    p.autoscaling.controller = {
+      ...p.autoscaling.controller,
+      ...range,
+      ...(range.minReplicas ? { initialReplicas: range.minReplicas } : {}),
+    };
+    return file(
+      [source(rate), ["render-requests", "kafka.topic", { partitions: 12 }], ["svc", "service.go", { ...p }]],
+      [
+        ["app", "render-requests", { kind: "async" }],
+        ["render-requests", "svc", { kind: "async", props: { group: "renders" } }],
+      ],
+      planned("p3-a1"),
+    );
+  };
+  const replicas = (d: DiagramFile) => quantity(costReport(d), "svc", "instanceHours")! / MONTH_HOURS;
+
+  it("counts what autoscaling settles at, between its limits", () => {
+    // 40 ms of CPU a message against 70% of 500 millicores: 35 messages a second need four.
+    expect(replicas(scaled("image-workers", 35))).toBe(4);
+    expect(replicas(scaled("image-workers", 1000))).toBe(6);
+    expect(replicas(scaled("image-workers", 1, { minReplicas: 3 }))).toBe(3);
+    expect(row(costReport(scaled("image-workers", 35)), "svc").notes).toEqual(["autoscaled"]);
+    expect(row(costReport(scaled("image-workers", 1000)), "svc").notes).toEqual(["overloaded", "autoscaled"]);
+  });
+
+  it("follows a queue policy up from a minimum of zero", () => {
+    expect(replicas(scaled("render-workers", 1))).toBe(1);
+    expect(replicas(scaled("render-workers", 40))).toBe(3);
+    expect(row(costReport(scaled("render-workers", 1)), "svc").notes).toEqual(["autoscaled", "scalesToZero"]);
+  });
+
+  it("scales to zero hours when nothing arrives, and says why", () => {
+    const d = scaled("render-workers", 5);
+    d.edges = [];
+    expect(replicas(d)).toBe(0);
+    expect(row(costReport(d), "svc").notes).toContain("scalesToZero");
+  });
+
+  it("counts CPU and memory hours once they're set", () => {
+    const r = costReport(scaled("image-workers", 1, { minReplicas: 2 }));
+    expect(quantity(r, "svc", "vcpuHours")).toBe(2 * MONTH_HOURS * 0.5);
+    expect(quantity(r, "svc", "gbHours")).toBe(2 * MONTH_HOURS * 0.25);
+  });
+});
+
+describe("saved simulations", () => {
+  const d = file(
+    [source(1), ["svc", "service.node", { replicas: 2 }], ["db", "aws.dynamodb"]],
+    [
+      ["app", "svc"],
+      ["svc", "db"],
+    ],
+  );
+  const constant = { kind: "constant", ratePerSec: 50, durationMs: 1000 } as const;
+
+  it("follows a simulation's rates, multipliers and replicas", () => {
+    const r = costReport(
+      d,
+      sim({
+        traffic: [{ id: "t", node: "app", shape: constant }],
+        multipliers: { traffic: 2 },
+        setup: { props: { svc: { replicas: 5 } } },
+      }),
+    );
+    expect(quantity(r, "svc", "instanceHours")).toBe(5 * MONTH_HOURS);
+    expect(perSecond(r, "db", "operations")).toBeCloseTo(100, 9);
+    expect(r.shaped).toBe(false);
+  });
+
+  it("reads a spike as its base, a ramp as where it ends and a burst as nothing steady", () => {
+    expect(steadyRate({ kind: "spike", baseRate: 5, peakRate: 500, atMs: 0, peakMs: 10, durationMs: 100 })).toBe(5);
+    expect(steadyRate({ kind: "ramp", startRate: 1, stages: [{ targetRate: 9, durationMs: 10 }] })).toBe(9);
+    expect(steadyRate({ kind: "burst", count: 100, spreadMs: 10 })).toBe(0);
+    const burst = sim({ traffic: [{ id: "t", node: "app", shape: { kind: "burst", count: 100, spreadMs: 10 } }] });
+    const r = costReport(d, burst);
+    expect(r).toMatchObject({ shaped: true, traffic: false });
+    expect(line(r, "db", "operations").unknown).toBe("noTraffic");
+  });
+
+  it("counts everything up, whatever a simulation breaks", () => {
+    const traffic = [{ id: "t", node: "app", shape: constant }];
+    const r = costReport(d, sim({ traffic, setup: { status: { svc: "down" } } }));
+    expect(perSecond(r, "db", "operations")).toBeCloseTo(50, 9);
+  });
+});
+
+describe("prices", () => {
+  const dated = { currency: "EUR", asOf: "2026-12-24" };
+  const gateways = (extra: Partial<DiagramFile>, own?: Record<string, unknown>) =>
+    file(
+      [source(10), ["a", "aws.api-gateway"], ["b", "aws.api-gateway", own ? { costInputs: { prices: own } } : {}]],
+      [
+        ["app", "a"],
+        ["app", "b"],
+      ],
+      extra,
+    );
+  const price = (value: number) => ({ requests: { price: value, per: 1_000_000 } });
+  const month = (10 * MONTH_SECONDS) / 1_000_000;
+
+  it("has no money at all until a price is typed", () => {
+    const r = costReport(gateways({}));
+    expect(r).toMatchObject({ missing: 2 });
+    expect(r.total).toBeUndefined();
+    expect(r.currency).toBeUndefined();
+  });
+
+  it("prices every component of a kind with one price", () => {
+    const r = costReport(gateways({ prices: { ...dated, stencils: { "aws.api-gateway": price(2) } } }));
+    expect(r).toMatchObject({ currency: "EUR", asOf: "2026-12-24", missing: 0 });
+    expect(r.total).toBeCloseTo(2 * month * 2, 6);
+  });
+
+  it("tells a price of 0 from no price", () => {
+    const free = costReport(gateways({ prices: { ...dated, stencils: { "aws.api-gateway": price(0) } } }));
+    expect(free).toMatchObject({ total: 0, missing: 0 });
+    expect(row(free, "a").cost).toBe(0);
+    const none = costReport(gateways({ prices: { ...dated, stencils: { "aws.sqs": price(0) } } }));
+    expect(none.total).toBeUndefined();
+    expect(none.missing).toBe(2);
+  });
+
+  it("uses a price's own unit, whatever this version quotes", () => {
+    const per = { requests: { price: 2, per: 1000 } };
+    const r = costReport(gateways({ prices: { ...dated, stencils: { "aws.api-gateway": per } } }));
+    expect(row(r, "a").cost).toBeCloseTo(month * 1000 * 2, 6);
+  });
+
+  it("lets one component have its own price, and dates the total by the oldest price in it", () => {
+    const own = { for: "aws.api-gateway", currency: "EUR", asOf: "2025-01-31", drivers: price(5) };
+    const r = costReport(gateways({ prices: { ...dated, stencils: { "aws.api-gateway": price(2) } } }, own));
+    expect(r.total).toBeCloseTo(month * 7, 6);
+    expect(r.asOf).toBe("2025-01-31");
+    expect(line(r, "b", "requests").from).toBe("own");
+  });
+
+  it("never adds two currencies: a pasted card's prices stay out of the total", () => {
+    const own = { for: "aws.api-gateway", currency: "USD", asOf: "2026-01-31", drivers: price(5) };
+    const r = costReport(gateways({ prices: { ...dated, stencils: { "aws.api-gateway": price(2) } } }, own));
+    expect(r.total).toBeCloseTo(month * 2, 6);
+    expect(r).toMatchObject({ currency: "EUR", missing: 1, asOf: "2026-12-24" });
+    expect(row(r, "b")).toMatchObject({ currency: "USD" });
+    expect(row(r, "b").cost).toBeCloseTo(month * 5, 6);
+  });
+
+  it("ignores a component's own price once it's another kind of component", () => {
+    const own = { for: "aws.sqs", currency: "EUR", asOf: "2026-01-31", drivers: price(5) };
+    const r = costReport(gateways({ prices: { ...dated, stencils: { "aws.api-gateway": price(2) } } }, own));
+    expect(row(r, "b").stale).toEqual(own);
+    expect(row(r, "b").cost).toBeCloseTo(month * 2, 6);
+  });
+
+  it("counts a component with only some of its prices as missing", () => {
+    const d = file([source(10), ["fn", "aws.lambda", { costInputs: { memoryMB: 128 } }]], [["app", "fn"]], {
+      prices: { ...dated, stencils: { "aws.lambda": price(1) } },
+    });
+    expect(costReport(d)).toMatchObject({ missing: 1 });
+    expect(costReport(d).total).toBeCloseTo(month, 6);
+  });
+});
+
+const examples = import.meta.glob<unknown>("../examples/*.json", { eager: true, import: "default" });
+describe("every public example", () => {
+  it.each(Object.entries(examples))("adds up in %s", (_, json) => {
+    const parsed = validateDiagram(structuredClone(json));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const d = parsed.diagram;
+    for (const s of [undefined, ...(d.simulations ?? [])]) {
+      const r = costReport(d, s);
+      expect(r.rows.length + r.notCounted.length).toBe(d.nodes.length);
+      for (const { lines, notes, id } of r.rows) {
+        expect(lines.length, id).toBeGreaterThan(0);
+        for (const l of lines) {
+          if (l.quantity === undefined) {
+            expect(l.unknown, `${id} ${l.driver}`).toBeDefined();
+            continue;
+          }
+          expect(Number.isFinite(l.quantity), id).toBe(true);
+          expect(l.terms.reduce((sum, t) => sum + termValue(t), 0)).toBeCloseTo(l.quantity, 3);
+          if (l.quantity === 0) expect(notes).toContain("scalesToZero");
+        }
+      }
+    }
+  });
+});

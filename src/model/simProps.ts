@@ -4,6 +4,7 @@ import { checkJsonSchema, type JsonSchema } from "./jsonSchema";
 import type { NodeSimProps, EdgeSimProps } from "../sim/types";
 import { apiSchema, endpointsSchema, callerSchema, checkEndpoints, checkApi } from "./admissionSchema";
 import { SIM_LIMITS } from "./simLimits";
+import { costInputsSchema } from "./prices";
 import {
   checkRouteTable,
   checkTrafficMix,
@@ -49,6 +50,7 @@ export const queueSchema: JsonSchema = {
   },
 };
 export const nodeProperties = {
+  costInputs: costInputsSchema,
   cache: cacheSchema,
   queue: queueSchema,
   resources: resourcesSchema,

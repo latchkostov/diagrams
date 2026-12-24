@@ -253,6 +253,8 @@ export interface RouteCounts {
 
 /** Per-node tunables. Read from DiagramNode.props on load; can be changed live via setNodeProps. */
 export interface NodeSimProps {
+  /** What the monthly cost hints can't read off the diagram (src/cost/). Playback ignores it. */
+  costInputs?: import("../model/prices").CostInputs;
   cache?: import("../model/caching").CacheTable;
   queue?: QueuePolicy;
   resources?: import("../model/autoscaling").ComputeResources;

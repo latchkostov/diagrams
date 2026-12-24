@@ -180,3 +180,79 @@ describe("describeDiagram", () => {
     expect(() => describeDiagram(d, { focus: ["zzzzz"] })).toThrow("Unknown reference");
   });
 });
+
+describe("monthly use", () => {
+  const d: DiagramFile = {
+    format: "diagrams/v1",
+    title: "Costs",
+    nodes: [
+      { id: "app", stencil: "client.browser", label: "App", x: 0, y: 0, props: { ratePerSec: 10 } },
+      { id: "gw", stencil: "aws.api-gateway", label: "API", x: 200, y: 0 },
+      { id: "fn", stencil: "aws.lambda", label: "Orders", x: 400, y: 0 },
+    ],
+    edges: [
+      { id: "a", from: "app", to: "gw", kind: "sync" },
+      { id: "b", from: "gw", to: "fn", kind: "sync" },
+    ],
+    simulations: [
+      {
+        id: "busy",
+        title: "Busy day",
+        traffic: [{ id: "t", node: "app", shape: { kind: "constant", ratePerSec: 100, durationMs: 1000 } }],
+      },
+    ],
+  };
+
+  it("is only worked out when asked for", () => {
+    expect(describeDiagram(d)).not.toContain("monthly");
+    expect(JSON.parse(describeDiagram(d, { format: "json" }))).not.toHaveProperty("monthlyUse");
+  });
+
+  it("gives each component's quantities and says what it can't know", () => {
+    const { monthlyUse } = JSON.parse(describeDiagram(d, { format: "json", cost: true }));
+    expect(monthlyUse).toMatchObject({
+      hoursPerMonth: 730,
+      components: [
+        { id: "gw", monthly: { requests: 26_280_000 } },
+        { id: "fn", monthly: { requests: 26_280_000 }, unknown: { gbSeconds: "memoryMB" } },
+      ],
+      notCounted: ["app"],
+    });
+    expect(monthlyUse).not.toHaveProperty("total");
+    expect(describeDiagram(d, { cost: true })).toContain("no prices in this file");
+  });
+
+  it("follows a saved simulation, and refuses one that isn't there", () => {
+    expect(describeDiagram(d, { cost: "Busy day" })).toContain('"requests":262800000');
+    expect(() => describeDiagram(d, { cost: "Quiet day" })).toThrow("No saved simulation");
+  });
+
+  it("totals only with the person's prices, dated", () => {
+    const prices = {
+      currency: "EUR",
+      asOf: "2026-12-01",
+      stencils: { "aws.api-gateway": { requests: { price: 1, per: 1_000_000 } } },
+    };
+    const text = describeDiagram({ ...d, prices }, { cost: true });
+    expect(text).toContain("about 26.28 EUR (prices the person typed, from 2026-12-01; 1 components");
+  });
+
+  it("stays within the line limit, before the rest of the description", () => {
+    const many = {
+      ...d,
+      nodes: Array.from({ length: 60 }, (_, i) => ({
+        id: `q${i}`,
+        stencil: "aws.sqs",
+        label: `Q${i}`,
+        x: i * 200,
+        y: 0,
+      })),
+      edges: [],
+      simulations: undefined,
+    };
+    const lines = describeDiagram(many, { cost: true, limit: 20 }).split("\n");
+    expect(lines.length).toBeLessThanOrEqual(20);
+    expect(lines[1]).toContain("monthly use");
+    expect(lines.join("\n")).toContain("more; use focus for one component");
+  });
+});
