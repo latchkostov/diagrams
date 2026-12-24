@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { withCatalogs } from "../i18n/surfaces";
 import { holdInput } from "../lib/inputHold";
 import {
   useCallback,
@@ -1032,7 +1033,7 @@ export function useInterop({
         const id = getDiagramIdentity(slug);
         const stillCurrent = () =>
           getDiagramIdentity(openSlug.current) === id && isLocalOnly(getPrivacyFlags(openSlug.current));
-        void import("../ai/ui/clearOnPrivate").then(
+        void withCatalogs(["ai"], import("../ai/ui/clearOnPrivate")).then(
           (m) => m.offerToClearConversation(id, shown, stillCurrent),
           () => {},
         );

@@ -7,58 +7,25 @@ import type { Stencil } from "../model/types";
  */
 export type FamilyId = "azure" | "aws" | "gcp" | "streaming" | "oss" | "saas" | "network" | "generic" | "other";
 
+/** Names and descriptions: familyLabel (src/i18n/chrome.ts) and familyHint (src/i18n/galleryChrome.ts). */
 export interface Family {
   id: FamilyId;
-  label: string;
-  /** Short label for tight spaces (the canvas palette). */
-  short: string;
   /** Identifying dot colour. */
   hue: string;
-  hint: string;
 }
 
 export const FAMILIES: readonly Family[] = [
-  { id: "azure", label: "Azure", short: "Azure", hue: "#0078D4", hint: "Azure services and Microsoft products" },
-  { id: "aws", label: "AWS", short: "AWS", hue: "#FF9900", hint: "Amazon Web Services" },
-  { id: "gcp", label: "Google Cloud", short: "GCP", hue: "#4285F4", hint: "Google Cloud services" },
-  {
-    id: "streaming",
-    label: "Kafka & streaming",
-    short: "Streaming",
-    hue: "#7C3AED",
-    hint: "Kafka, Pulsar, RabbitMQ, NATS, CDC and stream processors",
-  },
-  {
-    id: "oss",
-    label: "Open source",
-    short: "Open source",
-    hue: "#10B981",
-    hint: "Databases, runtimes, orchestration and tooling you can self-host",
-  },
-  {
-    id: "saas",
-    label: "SaaS",
-    short: "SaaS",
-    hue: "#E5484D",
-    hint: "Hosted platforms: data, observability, identity, payments, messaging and AI APIs",
-  },
-  {
-    id: "generic",
-    label: "Generic & clients",
-    short: "Generic",
-    hue: "#64748B",
-    hint: "Vendor-neutral shapes, people, devices and partners",
-  },
+  { id: "azure", hue: "#0078D4" },
+  { id: "aws", hue: "#FF9900" },
+  { id: "gcp", hue: "#4285F4" },
+  { id: "streaming", hue: "#7C3AED" },
+  { id: "oss", hue: "#10B981" },
+  { id: "saas", hue: "#E5484D" },
+  { id: "generic", hue: "#64748B" },
   // Last of the named families: a narrow window folds the last ones into the Vendor menu first, and Generic & clients
   // (people, devices, plain shapes) is wanted in more diagrams than on-prem network gear.
-  {
-    id: "network",
-    label: "Network vendors",
-    short: "Network",
-    hue: "#0E7490",
-    hint: "Routers, switches, firewalls and load balancers: Cisco, Juniper, Palo Alto, Fortinet, F5 and more",
-  },
-  { id: "other", label: "Other", short: "Other", hue: "#8A94A6", hint: "Vendors without a family yet" },
+  { id: "network", hue: "#0E7490" },
+  { id: "other", hue: "#8A94A6" },
 ];
 
 const VENDOR_FAMILY: Record<string, FamilyId> = {

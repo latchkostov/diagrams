@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { Stencil } from "../model/types";
 import { FALLBACK_STENCIL, getStencil, stencils } from "../stencils/registry";
 import { nodeVariants, type NodeVariantId } from "../canvas/nodes/variantRegistry";
+import { LOOK_NAMES } from "./look";
 
 import type { NodeState } from "./nodeStates";
 
@@ -87,7 +88,7 @@ export function NodeMatrix({
       {variants.map((v) => (
         <section key={v} className="lab-section" data-testid={`lab-node-variant-${v}`}>
           <h3 className="lab-section-title">
-            {nodeVariants[v].label} <span>{v}</span>
+            {LOOK_NAMES[v]} <span>{v}</span>
           </h3>
           <div className="lab-matrix">
             {stencilIds.map((id) => {
@@ -164,7 +165,7 @@ export function NodePlayground(p: {
   return (
     <div className="lab-grid lab-grid-lg">
       {variants.map((v) => (
-        <NodeCell key={v} variant={v} spec={spec} caption={nodeVariants[v].label} testId={`lab-playground-${v}`} />
+        <NodeCell key={v} variant={v} spec={spec} caption={LOOK_NAMES[v]} testId={`lab-playground-${v}`} />
       ))}
     </div>
   );

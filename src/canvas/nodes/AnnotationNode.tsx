@@ -22,6 +22,7 @@ import { ANNOTATION_LIMITS, annotationSize, annotationText } from "../../model/a
 import type { AnnotationKind } from "../../model/types";
 import { resolveAnnotationColor, isConnectable, isOpenShape, isObstacle, minSize } from "../annotations";
 import { MarkdownView } from "../../components/markdown/lazy";
+import { t, useLocale } from "../../i18n";
 import { AnnotationEditor } from "./AnnotationEditor";
 import { geometrySnapshot, subscribeGeometry, isDefaultShape, loadShapeGeometry } from "../shapes/geometry";
 import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
@@ -50,6 +51,7 @@ function AnnotationNodeImpl({
   positionAbsoluteX,
   positionAbsoluteY,
 }: NodeProps<AnnotationFlowNode>) {
+  useLocale();
   const { editing, setEditing, settleText, annotationCommands } = useDiagram();
   const connectPort = useConnectPort(id);
   const { updateNode, deleteElements } = useReactFlow<FlowNode>();
@@ -175,7 +177,7 @@ function AnnotationNodeImpl({
       {supportsMarkdown && data.text.trim() ? (
         <MarkdownView text={data.text} />
       ) : (
-        data.text || (kind === "note" ? <span className="ann-placeholder">Double-click to write</span> : null)
+        data.text || (kind === "note" ? <span className="ann-placeholder">{t("node.noteHint")}</span> : null)
       )}
     </div>
   );

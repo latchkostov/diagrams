@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { DiagramFile } from "../model/types";
 import type { NodeStatus, SimSnapshot } from "../sim/types";
-import { simRoleMeta } from "../lib/simRoles";
+import { galleryRoleMeta as simRoleMeta } from "../i18n/galleryRoles";
 import { createScenarioRun, loadCreateEngine, type CreateEngine, type ScenarioRun } from "./scenarioRunner";
 import type { Scenario } from "./types";
 

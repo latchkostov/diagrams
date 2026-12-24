@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Icon } from "../../components/Icon";
 import type { EditorApi } from "../../editor/types";
 import { t } from "../../i18n";
-import { edgeSettings, settingsSummary, type ConfigSetting } from "../../model/relations";
+import { settingsWords } from "../../i18n/chrome";
+import { edgeSettings, type ConfigSetting } from "../../model/relations";
 import { MAX_SETTINGS_TEXT, parseSettings, parseSettingsEditor, settingsText } from "../../model/settingsInput";
 import type { DiagramFlowEdge } from "../types";
 import { Section } from "./fields";
@@ -29,7 +30,7 @@ export function SettingsEditor({ edge, editor }: { edge: DiagramFlowEdge; editor
       { settings: next.length ? next : undefined },
       mergeTag ? { merge: mergeTag } : undefined,
     );
-  const summary = settingsSummary(settings);
+  const summary = settingsWords(settings);
   return (
     <Section
       title={t("inspector.settings")}

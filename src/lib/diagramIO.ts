@@ -2,6 +2,7 @@ import { DIAGRAM_FORMAT, type DiagramFile } from "../model/types";
 import { examples, getLoadedExample } from "../examples";
 import { RETIRED_EXAMPLES } from "../examples/retired";
 import { parseNative, preserveUnknown, validateDiagram } from "../interop/native";
+import { t } from "../i18n/core";
 import { notify } from "../interop/ui/toast";
 import { safeStorage } from "./storage";
 import { diagramThumb, isThumb, type Thumb } from "./thumbnail";
@@ -951,18 +952,15 @@ export function warnIfNearlyFull(): boolean {
   const { ratio } = storageUsage();
   if (ratio < NEARLY_FULL) return false;
   fullWarned = true;
-  notify(
-    `Your diagrams use ${Math.min(100, Math.round(ratio * 100))}% of this browser's storage. Delete or export ones you don't need, so new edits can be saved.`,
-    {
-      kind: "error",
-      duration: 12_000,
-      action: {
-        label: "Your diagrams",
-        run: () => window.dispatchEvent(new Event(OPEN_LIBRARY)),
-        testId: "storage-warning-open",
-      },
+  notify(t("storage.nearlyFull", { percent: `${Math.min(100, Math.round(ratio * 100))}%` }), {
+    kind: "error",
+    duration: 12_000,
+    action: {
+      label: t("start.yourDiagrams"),
+      run: () => window.dispatchEvent(new Event(OPEN_LIBRARY)),
+      testId: "storage-warning-open",
     },
-  );
+  });
   return true;
 }
 
@@ -1004,23 +1002,20 @@ function retiredCopySlug(slug: string, raw: string): string {
 /** When Your diagrams can't take them, the edits stay where they are and one notice offers them all as downloads. */
 function offerRetiredEdits(failed: readonly DiagramFile[]): void {
   const titles = failed.map((d) => d.title.trim() || UNTITLED);
-  notify(
-    `${failed.length === 1 ? `Your edits to "${titles[0]}", an example that has been replaced,` : `Your edits to ${failed.length} examples that have been replaced`} couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.`,
-    {
-      kind: "error",
-      duration: 60_000,
-      action: {
-        label: "Download edits",
-        testId: "retired-edits-download",
-        run: () =>
-          void import("../interop/files").then(({ downloadText }) =>
-            failed.forEach((d, i) =>
-              downloadText(JSON.stringify(d, null, 2), `${titles[i]}.diagram.json`, "application/json"),
-            ),
+  notify(t("storage.retiredEdits", { count: failed.length, title: titles[0] }), {
+    kind: "error",
+    duration: 60_000,
+    action: {
+      label: t("storage.downloadEdits"),
+      testId: "retired-edits-download",
+      run: () =>
+        void import("../interop/files").then(({ downloadText }) =>
+          failed.forEach((d, i) =>
+            downloadText(JSON.stringify(d, null, 2), `${titles[i]}.diagram.json`, "application/json"),
           ),
-      },
+        ),
     },
-  );
+  });
 }
 
 /** The adopted copy holds exactly these edits, at least as private, and Your diagrams lists it: only then may the source go. */

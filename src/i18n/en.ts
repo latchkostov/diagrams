@@ -7158,5 +7158,71 @@ const en = {
   "recorder.busy":
     "Recording didn't start: the browser couldn't capture this tab. Close other screen recordings and try again.",
   "recorder.notStarted": "Recording didn't start. Try again, or use your system's screen recorder.",
+
+  // The canvas's own hints. {combo} is a keyboard shortcut, {stencil} an id.
+  "node.noteHint": "Double-click to write",
+  "node.unknownStencil": 'Unknown stencil "{stencil}"',
+  "node.growHint": "Add the next node ({combo}). Drag to connect",
+  "node.annotationText": "{kind, select, text {Text text} note {Note text} zone {Zone text} other {Shape text}}",
+  "edge.dragStart": "Drag to start this edge from another node",
+  "edge.dragEnd": "Drag onto another node",
+  // Configuration settings read over a connection; {secret} of them are secrets.
+  "edge.settings": "{count, plural, one {{count} setting} other {{count} settings}}",
+  "edge.settingsSecret": "{count, plural, one {{count} setting} other {{count} settings}} · {secret} secret",
+  "shared.diagramTitle": "{title} (shared)",
+  // The page shown when a view crashes.
+  "common.crashed":
+    "Something went wrong in {view, select, gallery {the stencil library} canvas {the diagram} lab {the Lab} other {the tutorials}}.",
+  "common.crashedDownload":
+    "Part of the app couldn't be downloaded. This usually happens after an update: reloading fixes it.",
+  "common.crashedDiagram":
+    "Your other diagrams are safe. If this one keeps failing, its saved edits may be the cause: clearing them restores the original.",
+  "common.crashedOther": "Try again, or open the stencil library.",
+  "common.reload": "Reload",
+  "common.clearSavedEdits": "Clear saved edits for this diagram",
+  "common.openStencils": "Open stencils",
+  "storage.nearlyFull":
+    "Your diagrams use {percent} of this browser's storage. Delete or export ones you don't need, so new edits can be saved.",
+  "storage.retiredEdits":
+    "{count, plural, one {Your edits to \"{title}\", an example that has been replaced, couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.} other {Your edits to {count} examples that have been replaced couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.}}",
+  "storage.downloadEdits": "Download edits",
+  // A diagram embedded in another web page.
+  "embed.exampleFailed": "Couldn't load that example. Check your connection and reload.",
+  "embed.noExample": "There's no example called “{name}”.",
+  "embed.noDiagram": "This embed doesn't say which diagram to show. Copy the embed code again from File ▸ Share….",
+  "embed.openCopy": "Open an editable copy in {app}",
+  "embed.locked": "This diagram is password-protected.",
+  "embed.enterPassword": "Enter password",
+  "embed.madeWith": "Made with Live Diagrams",
+  "embed.hostOnly": "This viewer shows a diagram supplied by the page that embeds it. Open that page instead.",
+  "embed.waiting": "Waiting for the diagram…",
+  // The tooltip of a dotted dependency line: its kind, then what the service it starts from does with the other end
+  // ("Secret · reads secrets").
+  "dependencyCard.config": "Config · reads config",
+  "dependencyCard.secrets": "Secret · reads secrets",
+  "dependencyCard.identity": "Identity · gets tokens from",
+  "dependencyCard.telemetry": "Telemetry · sends telemetry to",
+  "dependencyCard.deploy": "Deploys · deploys to",
+  "dependencyCard.startup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
+  "dependencyCard.appConfig": "Each app resolves these with its own identity; App Configuration never calls Key Vault.",
+  "dependencyCard.parameterStore":
+    "Parameter Store passes these through to Secrets Manager; the caller still needs access to the secret.",
+  "dependencyCard.references": "Entries in the config store reference these secrets.",
+  // Read after a setting's name by screen readers.
+  "dependencyCard.secret": "(secret)",
+  "dependencyCard.more": "+{count} more",
+  // Follows a lock icon: what the lock beside a setting means.
+  "dependencyCard.reference": "= a secret reference, resolved from a secret store",
+  "inspector.relationStartup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
+  "inspector.relationIdentity": "Who it authenticates as. No messages flow here in Live.",
+  "inspector.relationTelemetry": "Logs, metrics and traces. No messages flow here in Live.",
+  "inspector.relationDeploy": "Changes it: CI/CD, IaC, GitOps. No messages flow here in Live.",
+  "inspector.relationDepends": "Needed to start or connect. No messages flow here in Live.",
+  // The two tabs of a description's text box: the formatted text, and writing it.
+  "inspector.markdownPreview": "Preview",
+  "inspector.markdownEdit": "Edit",
+  // A mark on a run's timeline: a traffic profile stops, or a scripted step on a node ({node} is its id).
+  "planning.trafficEnds": "{name} ends",
+  "planning.markerStep": "{kind, select, status {status} props {props} inject {inject} trace {trace} other {}}: {node}",
 } as const;
 export default en;

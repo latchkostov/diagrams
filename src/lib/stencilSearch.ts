@@ -3,7 +3,7 @@ import type { Stencil } from "../model/types";
 import { rankMatches, scoreToken, scoreTokens, searchWords, tokenize, type SearchText } from "./stencilSearchCore";
 export { tokenize } from "./stencilSearchCore";
 import { categoryLabel } from "./categories";
-import { familyOf, getFamily } from "./vendorFamilies";
+import { familyOf, type FamilyId } from "./vendorFamilies";
 
 /**
  * Stencil search shared by the gallery and the canvas palette. Matches label, vendor, id, sim role,
@@ -337,6 +337,19 @@ export const STENCIL_ALIASES: Record<string, readonly string[]> = {
   "netscaler.adc": ["netscaler", "citrix", "citrix adc", "mpx", "sdx", "vpx", "load balancer", "adc", "gslb"],
 };
 
+/** The palette's vendor families, as English search words. */
+const FAMILY_WORDS: Record<FamilyId, string> = {
+  azure: "Azure",
+  aws: "AWS",
+  gcp: "Google Cloud",
+  streaming: "Kafka & streaming",
+  oss: "Open source",
+  saas: "SaaS",
+  generic: "Generic & clients",
+  network: "Network vendors",
+  other: "Other",
+};
+
 type Indexed = SearchText;
 
 const index = new WeakMap<Stencil, Indexed>();
@@ -355,7 +368,7 @@ function indexed(s: Stencil): Indexed {
     s.simRole === "none" ? "decorative" : "",
     // Ordinary traffic sources are clients; the renamed category must not make a browser an external API.
     s.category === "clients" && s.simRole === "source" ? "Clients" : categoryLabel[s.category],
-    getFamily(familyOf(s)).label,
+    FAMILY_WORDS[familyOf(s)],
     s.defaultSublabel ?? "",
     ...terms,
   ];

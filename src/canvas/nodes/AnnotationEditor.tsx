@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ANNOTATION_LIMITS, annotationText } from "../../model/annotations";
 import type { AnnotationKind } from "../../model/types";
-import { kindLabel } from "../annotations";
+import { t } from "../../i18n";
 import { useSelectOnMount } from "../../components/useSelectOnMount";
 import { editKeyAction, refocusAfterEdit } from "../../components/editKeys";
 import { lazyComponent } from "../../lib/lazyLoad";
@@ -63,8 +63,8 @@ export function AnnotationEditor({
         onKeyDown={onKey}
         onBlur={finish}
         onDoubleClick={(e) => e.stopPropagation()}
-        placeholder={kind === "zone" ? "Zone name" : "Write something"}
-        aria-label={`${kindLabel[kind]} text`}
+        placeholder={kind === "zone" ? t("inspector.zoneName") : t("inspector.writeSomething")}
+        aria-label={t("node.annotationText", { kind })}
         name="annotation-text"
         spellCheck
         data-markdown-input={supportsMarkdown ? "" : undefined}

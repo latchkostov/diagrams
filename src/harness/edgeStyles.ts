@@ -1,9 +1,5 @@
 /** Edge path styles. "smoothstep" (shown as Orthogonal) routes around nodes; bezier and straight draw direct curves. */
-export const edgeStyles = [
-  { id: "smoothstep", label: "Orthogonal" },
-  { id: "bezier", label: "Bezier" },
-  { id: "straight", label: "Straight" },
-] as const;
+export const edgeStyles = [{ id: "smoothstep" }, { id: "bezier" }, { id: "straight" }] as const;
 
 export type EdgeStyle = (typeof edgeStyles)[number]["id"];
 export const DEFAULT_EDGE_STYLE: EdgeStyle = "smoothstep";

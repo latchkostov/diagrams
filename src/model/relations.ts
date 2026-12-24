@@ -40,54 +40,32 @@ export interface RelationMeta {
   implicit: string;
   /** One line for the menu row's hint / tooltip. */
   hint: string;
-  /** How a sentence names it ("Secret dependency"). */
-  noun: string;
-  /** Why it carries nothing in Live, where that's not obvious (the tooltip and the inspector). */
-  why?: string;
 }
-
-/** Config and secrets are read at startup and refreshed: never per request, so the simulation sends nothing. */
-const READ_AT_STARTUP = "Read at startup and refreshed, not on every request, so no messages flow over it.";
 
 export const RELATION_META: Record<DependencyRelation, RelationMeta> = {
   config: {
     label: "Config",
     implicit: "reads config",
     hint: "Settings it loads, then refreshes",
-    noun: "Config dependency",
-    why: READ_AT_STARTUP,
   },
   secret: {
     label: "Secret",
     implicit: "reads secrets",
     hint: "Secrets it loads, then refreshes",
-    noun: "Secret dependency",
-    why: READ_AT_STARTUP,
   },
   identity: {
     label: "Identity",
     implicit: "gets tokens from",
     hint: "Who it authenticates as",
-    noun: "Identity dependency",
   },
   telemetry: {
     label: "Telemetry",
     implicit: "sends telemetry to",
     hint: "Logs, metrics and traces",
-    noun: "Telemetry",
   },
-  deploy: { label: "Deploys", implicit: "deploys to", hint: "Changes it: CI/CD, IaC, GitOps", noun: "Deployment" },
-  depends: { label: "Depends on", implicit: "depends on", hint: "Needed to start or connect", noun: "Dependency" },
+  deploy: { label: "Deploys", implicit: "deploys to", hint: "Changes it: CI/CD, IaC, GitOps" },
+  depends: { label: "Depends on", implicit: "depends on", hint: "Needed to start or connect" },
 };
-
-/** The inspector's line on a dependency: why no messages flow over it. */
-export const relationNote = (relation: DependencyRelation): string =>
-  RELATION_META[relation].why ?? `${RELATION_META[relation].hint}. No messages flow here in Live.`;
-
-/** "Secret", or "Message" / "Request" for a flow. */
-export function relationLabel(relation: EdgeRelation, kind?: "async" | "sync"): string {
-  return relation === "flow" ? (kind === "sync" ? "Request" : "Message") : RELATION_META[relation].label;
-}
 
 /** "reads secrets", or "request" / "message" for a flow (the words edge aria labels always used). */
 export function implicitLabel(relation: EdgeRelation, kind?: "async" | "sync"): string {

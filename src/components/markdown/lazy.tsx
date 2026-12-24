@@ -1,3 +1,4 @@
+import { withCatalogs } from "../../i18n/surfaces";
 import { useEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { lazyComponent, loadOnce } from "../../lib/lazyLoad";
@@ -43,4 +44,6 @@ export function MarkdownView({ text, className, testId }: MarkdownViewProps) {
   );
 }
 
-export const MarkdownEditor = lazyComponent(() => import("./MarkdownEditor").then((m) => m.MarkdownEditor));
+export const MarkdownEditor = lazyComponent(() =>
+  withCatalogs(["inspector"], import("./MarkdownEditor")).then((m) => m.MarkdownEditor),
+);

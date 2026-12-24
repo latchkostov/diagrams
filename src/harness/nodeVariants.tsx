@@ -6,14 +6,13 @@
  * `size` is the nominal box, used to centre nodes dropped from the palette.
  */
 export interface NodeVariant {
-  label: string;
   size: { width: number; height: number };
 }
 
 export const nodeVariants = {
-  card: { label: "Card", size: { width: 220, height: 72 } },
-  compact: { label: "Compact", size: { width: 180, height: 40 } },
-  iconOnly: { label: "Icon", size: { width: 64, height: 64 } },
+  card: { size: { width: 220, height: 72 } },
+  compact: { size: { width: 180, height: 40 } },
+  iconOnly: { size: { width: 64, height: 64 } },
 } satisfies Record<string, NodeVariant>;
 
 export type NodeVariantId = keyof typeof nodeVariants;

@@ -7,9 +7,9 @@ import { isFanOut, relationDropdownItems } from "./edgeChoices";
 import { Dropdown } from "../../components/Dropdown";
 import { Icon } from "../../components/Icon";
 import { RELATION_CHOICES, applyChoice, choiceOf, relationIcon } from "../../editor/relationActions";
-import { t } from "../../i18n";
+import { msg, t } from "../../i18n";
 import { brokerSpec } from "../../model/brokers";
-import { relationNote, relationOf, isDependency } from "../../model/relations";
+import { relationOf, isDependency, type DependencyRelation } from "../../model/relations";
 import { EdgeLiveDetails } from "../../planning/EdgeLiveDetails";
 import { EdgeRouteFields } from "../../planning/lazy";
 import { groupLabel } from "../../stencils/brokerVocabulary";
@@ -65,6 +65,16 @@ const CallWaitFields = defineLazySurface({
   export: "skip",
   retryToast: true,
 });
+
+/** Why no messages flow over a dependency in Live. */
+const RELATION_NOTES: Record<DependencyRelation, () => string> = {
+  config: msg("inspector.relationStartup"),
+  secret: msg("inspector.relationStartup"),
+  identity: msg("inspector.relationIdentity"),
+  telemetry: msg("inspector.relationTelemetry"),
+  deploy: msg("inspector.relationDeploy"),
+  depends: msg("inspector.relationDepends"),
+};
 
 export function EdgePanel({ edge, editor, nodeLabel, meta, readDiagram }: InspectorProps & { edge: DiagramFlowEdge }) {
   const interaction = useInteraction();
@@ -241,7 +251,7 @@ export function EdgePanel({ edge, editor, nodeLabel, meta, readDiagram }: Inspec
         )}
         {!flow && (
           <p className="insp-note" data-testid="inspector-relation-note">
-            {relationNote(relation)}
+            {RELATION_NOTES[relation]()}
           </p>
         )}
       </Section>

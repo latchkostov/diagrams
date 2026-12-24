@@ -16,7 +16,6 @@ export type { NodeVariantId } from "../../harness/nodeVariants";
  * `size` is the nominal box, used to centre nodes dropped from the palette.
  */
 export interface NodeVariant {
-  label: string;
   Component: ComponentType<NodeBodyProps>;
   size: { width: number; height: number };
 }

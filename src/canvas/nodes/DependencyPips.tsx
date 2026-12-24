@@ -3,7 +3,9 @@ import type { ReactFlowState } from "@xyflow/react";
 import { useGraphStore } from "../useGraphStore";
 import { Icon } from "../../components/Icon";
 import { useKeyboardFocusOn, useTooltip } from "../../components/useTooltip";
-import { RELATION_META, type DependencyRelation } from "../../model/relations";
+import type { DependencyRelation } from "../../model/relations";
+import { t } from "../../i18n";
+import { relationLabel } from "../../i18n/chrome";
 import { pipsByNode } from "./dependencyRows";
 import { relationIcon } from "../../editor/relationActions";
 import type { DiagramFlowEdge, DiagramNodeData } from "../types";
@@ -43,7 +45,7 @@ function DependencyPipsImpl({ id }: { id: string }) {
         className="dn-pips nodrag nopan"
         tabIndex={-1}
         {...tooltip.trigger}
-        aria-label="Show dependencies"
+        aria-label={t("view.dependencies")}
         aria-describedby={tooltip.open ? `node-dependencies-${id}` : undefined}
         data-testid={`node-pips-${id}`}
         data-count={rows.length}
@@ -86,7 +88,7 @@ function DependencyCard({
       id={`node-dependencies-${id}`}
       data-testid={`node-dependencies-${id}`}
     >
-      <div className="fe-card-head">Dependencies</div>
+      <div className="fe-card-head">{t("menu.dependencies")}</div>
       <ul>
         {rows.map((r, i) => (
           <li key={i} data-testid={`node-dependency-${id}-${i}`}>
@@ -94,7 +96,7 @@ function DependencyCard({
               <Icon name={relationIcon(r.relation)} size={11} />
             </span>
             <span>
-              {RELATION_META[r.relation].label} · {labels[i]}
+              {relationLabel[r.relation]} · {labels[i]}
             </span>
           </li>
         ))}

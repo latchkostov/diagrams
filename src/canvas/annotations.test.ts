@@ -250,7 +250,6 @@ describe("annotation colors", () => {
     expect(ANNOTATION_COLOR_IDS[0]).toBe("white");
     expect(ANNOTATION_COLOR_IDS[1]).toBe("neutral");
     expect(ANNOTATION_COLORS.white).toEqual({
-      label: "White",
       hex: "#F8FAFC",
       fill: "#FFFFFF",
     });

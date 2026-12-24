@@ -38,11 +38,13 @@ export const catalogBuckets = {
     "passwordLink",
     "privateDialog",
     "clear",
+    "embed",
   ],
   shortcuts: ["shortcuts"],
   // Edit together: the room chip, its panels and prompts.
   collab: ["collab", "workspaceRoom"],
-  selection: ["selection"],
+  // The canvas's small extras: the selection dialogs, and what a dependency's tooltip lists.
+  selection: ["selection", "dependencyCard"],
   ai: ["ai"],
   // Never in the app's catalogs: pages and apps with their own bundles. The Confluence app is English-only.
   standalone: ["staticAuth", "staticSkill", "viewerForge"],

@@ -20,9 +20,9 @@ describe("groupByTheme", () => {
     expect(sections[0].items.map((x) => x.slug)).toEqual(["u1", "u2"]);
   });
 
-  it("identifies a section by its theme id, with the label only for display", () => {
+  it("identifies a section by its theme id", () => {
     const [section] = groupByTheme([item("s", "streaming")], (x) => x.theme);
-    expect(section.theme).toEqual({ id: "streaming", label: "Event streaming" });
+    expect(section.theme).toEqual({ id: "streaming" });
     expect(section.theme).toBe(themeInfo("streaming"));
   });
 });

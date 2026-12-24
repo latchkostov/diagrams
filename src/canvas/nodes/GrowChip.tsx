@@ -4,6 +4,7 @@ import type { Side } from "../../model/types";
 import { CHIP_ORDER, freeSide, type Rect } from "./chipPlacement";
 import { sidePosition } from "../edges/routing";
 import { useDiagram } from "../DiagramContext";
+import { t } from "../../i18n";
 import { formatCombo } from "../../editor/shortcuts";
 import { createGrowEdgesEqual } from "./growEdges";
 
@@ -62,7 +63,7 @@ export function GrowChip({ id, x, y }: { id: string; x: number; y: number }) {
       className="grow-chip"
       data-side={side}
       data-testid={`grow-chip-${id}`}
-      title={`Add the next node (${combo}). Drag to connect`}
+      title={t("node.growHint", { combo })}
       // The keyboard way is Alt+arrow (the node's own keys); the chip is for the pointer.
       aria-hidden
       onClick={(e) => {

@@ -1,3 +1,4 @@
+import { withCatalogs } from "../../i18n/surfaces";
 import { loadOnce } from "../../lib/lazyLoad";
 const listeners = new Set<() => void>();
 export const edgeDetailsSnapshot = () => edgeDetails;
@@ -8,7 +9,7 @@ export const subscribeEdgeDetails = (listener: () => void) => {
 
 export let edgeDetails: typeof import("./SettingsCard") | undefined;
 export const loadEdgeDetails = loadOnce(async () => {
-  edgeDetails = await import("./SettingsCard");
+  edgeDetails = await withCatalogs(["selection"], import("./SettingsCard"));
   for (const listener of listeners) listener();
   return edgeDetails;
 });

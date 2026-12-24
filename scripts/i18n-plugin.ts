@@ -127,6 +127,9 @@ const coreMessages = new Set<Key>([
   "inspector.addDescription",
   "inspector.auto",
   "inspector.connection",
+  // A note's or a zone's text, written on the canvas itself.
+  "inspector.zoneName",
+  "inspector.writeSomething",
   "inspector.copied",
   "inspector.copyId",
   "inspector.copyIdValue",
@@ -495,13 +498,15 @@ function isNameOnly(parent: Node | undefined, key: string): boolean {
  * Only calls of the bindings imported from src/i18n count, under whatever local name (`import { t as tr }`); a
  * method `other.t("x")`, a string or a comment never does. What the build can't rewrite is an error, reported through
  * `onError` (the build fails): a key that isn't a string literal, a key English hasn't, a message with tags passed to
- * t or msg, or t passed around as a value. Undefined when the module has nothing to rewrite.
+ * t or msg, or t passed around as a value. Undefined when the module has nothing to rewrite. `englishOnly` (bundles
+ * without catalogs) leaves the English itself where t() was: there's no language to look up.
  */
 export function rewriteCalls(
   code: string,
   numbered: Set<Key>,
   onError: (message: string) => void,
   id = "",
+  englishOnly = false,
 ): string | undefined {
   if (!/i18n|\.\/(?:index|core|rich)/.test(code)) return undefined;
   const inside = /[/\\]src[/\\]i18n[/\\]/.test(id);
@@ -522,7 +527,8 @@ export function rewriteCalls(
         onError(`Import t, msg and tRich by name from "${source}": the build rewrites their calls`);
       if (spec.type !== "ImportSpecifier") continue;
       const imported = (spec.imported as Node).name as string;
-      if (API.has(imported)) local.set((spec.local as Node).name as string, imported);
+      if (API.has(imported) || (englishOnly && imported === "getLocale"))
+        local.set((spec.local as Node).name as string, imported);
     }
   }
   if (!local.size) return undefined;
@@ -536,6 +542,10 @@ export function rewriteCalls(
       const fn = local.get(name);
       if (!fn || shadowed(name)) return;
       callees.add(node.callee);
+      if (fn === "getLocale") {
+        edits.push({ start: node.start, end: node.end, text: '"en"' });
+        return;
+      }
       const args = node.arguments as Node[];
       const first = args[0];
       if (!first || first.type !== "Literal" || typeof first.value !== "string") {
@@ -553,7 +563,14 @@ export function rewriteCalls(
         onError(`"${k}" has tags: render it with tRich, not ${fn} (${id})`);
         return;
       }
-      if (args.length === 1 && fn !== "tRich" && byText(k, numbered))
+      if (englishOnly && fn === "t") {
+        const compiled = english.get(k)!;
+        if (compiled.startsWith('"')) edits.push({ start: node.start, end: node.end, text: compiled });
+        else if (args.length === 1) edits.push({ start: node.start, end: node.end, text: `(${compiled})({})` });
+        else {
+          edits.push({ start: node.start, end: args[1].start, text: `(${compiled})(` });
+        }
+      } else if (args.length === 1 && fn !== "tRich" && byText(k, numbered))
         edits.push({ start: node.start, end: node.end, text: `${name}${template(en[k])}` });
       else if (args.length === 1)
         edits.push({ start: node.start, end: node.end, text: `${name}(${n},${english.get(k)})` });
@@ -563,6 +580,7 @@ export function rewriteCalls(
     if (
       node.type === "Identifier" &&
       local.has(node.name as string) &&
+      local.get(node.name as string) !== "getLocale" &&
       !valuesAllowed &&
       !shadowed(node.name as string)
     ) {
@@ -687,7 +705,7 @@ export function i18n(options: I18nOptions = {}): Plugin {
     transform(code, id) {
       if (id.startsWith("\0") || id.includes("node_modules") || !/\.[cm]?[jt]sx?(?:\?|$)/.test(id)) return;
       // After TypeScript and JSX are compiled away (no enforce: "pre"): the calls are read from the module's syntax tree.
-      const out = rewriteCalls(code, numbered, (message) => this.error(message), id);
+      const out = rewriteCalls(code, numbered, (message) => this.error(message), id, options.catalogs === false);
       return out === undefined ? undefined : { code: out, map: null };
     },
     // A catalog edited in the dev server: if it changes which messages are numbered, every call site changes too.

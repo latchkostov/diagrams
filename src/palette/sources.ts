@@ -2,6 +2,8 @@ import { stencilLabel, vendorLabel } from "../i18n/stencils";
 import type { ActionContext, ActionRegistry, EditorMode, MenuItem, MenuNode } from "../editor/actions";
 import type { EditorApi, Selection } from "../editor/types";
 import type { Stencil } from "../model/types";
+import { exampleThemeLabel } from "../examples/gallery";
+import type { ExampleTheme } from "../examples/themes";
 import { scoreStencil } from "../lib/stencilDisplaySearch";
 import { tokens } from "./fuzzy";
 import type { CanvasHost, LiveHost, SessionHost } from "./host";
@@ -23,7 +25,7 @@ export interface DiagramOption {
   /** "examples" for the built-in ones; anything else is the user's own. */
   group: string;
   /** An example's theme, e.g. { label: "Data & AI" }. */
-  theme?: { label: string };
+  theme?: { id: ExampleTheme };
 }
 
 export interface SourceInput {
@@ -376,11 +378,13 @@ export function collectCommands(input: SourceInput): Command[] {
       hint:
         d.group === "examples"
           ? d.theme
-            ? t("chrome.exampleValue", { theme: d.theme.label })
+            ? t("chrome.exampleValue", { theme: exampleThemeLabel(d.theme.id) })
             : t("chrome.example")
           : t("chrome.yourDiagram"),
       keywords:
-        d.group === "examples" ? `open example ${d.theme?.label.toLowerCase() ?? ""}`.trim() : "open your diagram mine",
+        d.group === "examples"
+          ? `open example ${d.theme ? exampleThemeLabel(d.theme.id).toLowerCase() : ""}`.trim()
+          : "open your diagram mine",
       run: () => input.openDiagram(d.slug),
     });
   }
