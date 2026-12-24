@@ -7,12 +7,9 @@ import { t } from "../i18n";
 import { kindLabel, relationNoun } from "../i18n/chrome";
 import { annotationGeometryMessage, relationChangeMessage } from "./editMessages";
 import { useLayoutEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { createResourceValidator } from "../model/resourceValidation";
-import { createRoutingValidator, ROUTING_CONTEXT } from "../model/routingValidation";
-import { strippedTables } from "../model/routingTopology";
 import { useReactFlow, type ReactFlowInstance } from "@xyflow/react";
 import { flushSync } from "react-dom";
-import { edgeToFlow, fromFlow, toFlow, type DiagramMeta } from "../canvas/convert";
+import { edgeToFlow, toFlow, type DiagramMeta } from "../canvas/convert";
 import { annotationIdBase, defaultSize, isConnectable } from "../canvas/annotations";
 import { ANNOTATION_LIMITS, annotationGeometryReason } from "../model/annotations";
 import { cloneAnnotation } from "./cloneAnnotation";
@@ -99,6 +96,7 @@ import {
   snap10,
   stencilData,
 } from "./createNodes";
+import { createTransactions } from "./transactions";
 import { expandSelection } from "./expandSelection";
 import { makePayload, mergeRoutes, parsePayload, remapPayload, type ClipboardPayload } from "./clipboard";
 import { hasEdgeRouting, hasNodeRouting } from "../model/requestRouting";
@@ -214,7 +212,7 @@ export interface EditorDeps {
   flushSave?: (diagram: DiagramFile) => void;
 }
 
-type EditorState = Pick<ReactFlowInstance<FlowNode, DiagramFlowEdge>, "getNodes" | "getEdges">;
+export type EditorState = Pick<ReactFlowInstance<FlowNode, DiagramFlowEdge>, "getNodes" | "getEdges">;
 
 export function useEditor(deps: EditorDeps & EditorState): EditorApi {
   const rf = useReactFlow<FlowNode, DiagramFlowEdge>();
@@ -242,188 +240,35 @@ function focusFlowNode(id: string) {
 export function createEditor(
   rf: ReactFlowInstance<FlowNode, DiagramFlowEdge>,
   initialDeps: EditorDeps,
-  committed: EditorState = rf,
+  initialState: EditorState = rf,
   commandsChanged: () => void = () => {},
 ) {
-  let latest = initialDeps;
-  let version = { identity: {}, revision: 0 };
-  const documentEdited = () => {
-    version = { ...version, revision: version.revision + 1 };
-  };
-  const allocateId: typeof uniqueId = (base, taken) => latest.newId?.(base) ?? uniqueId(base, taken);
-  // Document scheduling belongs to the editor. A waiting layout has not edited history yet:
-  // Undo cancels it instead of undoing an earlier edit and laying out that restored document.
-  let waitingLayout: { cancel?: () => void } | undefined;
-  const cancelLayout = () => {
-    if (!waitingLayout) return false;
-    const waiting = waitingLayout;
-    waitingLayout = undefined;
-    waiting.cancel?.();
-    commandsChanged();
-    return true;
-  };
-  // Stage editor updates in call order: React's node/edge queues may commit independently later.
-  let stagedNodes: FlowNode[] | undefined;
-  let stagedEdges: DiagramFlowEdge[] | undefined;
-  // Read the controlled canvas state: React Flow's store catches up in a passive effect, so it can
-  // still hold the previous name/connection when a render ends the batch. Public getters also clone.
-  const currentNodes = () => stagedNodes ?? committed.getNodes();
-  const currentEdges = () => stagedEdges ?? committed.getEdges();
-  const setNodes = (update: Parameters<EditorDeps["setNodes"]>[0], documentEdit = true) => {
-    if (documentEdit) {
-      cancelLayout();
-      documentEdited();
-    }
-    const current = currentNodes();
-    stagedNodes = typeof update === "function" ? update(current) : update;
-    latest.setNodes(stagedNodes);
-  };
-  const setEdges = (update: Parameters<EditorDeps["setEdges"]>[0], documentEdit = true) => {
-    if (documentEdit) {
-      cancelLayout();
-      documentEdited();
-    }
-    const current = currentEdges();
-    stagedEdges = typeof update === "function" ? update(current) : update;
-    latest.setEdges(stagedEdges);
-  };
-  const setMeta: EditorDeps["setMeta"] = (update) => {
-    documentEdited();
-    // Expose our writes to Live immediately; keep functional updates for React's queued edits.
-    latest = { ...latest, meta: typeof update === "function" ? update(latest.meta) : update };
-    latest.setMeta(update);
-  };
-  const deps = () => ({ ...latest, setNodes, setEdges, setMeta });
-  const box = (n: FlowNode) => boxOf(n, latest.nodeSize);
-  const diagram = () => fromFlow(latest.meta, committed.getNodes(), committed.getEdges());
+  const {
+    getDocumentVersion,
+    getDiagram,
+    documentEdited,
+    latest,
+    state,
+    deps,
+    handover,
+    currentNodes,
+    currentEdges,
+    currentDiagram,
+    commitNodes,
+    commitEdges,
+    commitMeta,
+    setSelected,
+    hint,
+    beginCreation,
+    explainModelRequired,
+    cancelLayout,
+    layoutWaiting,
+    layoutWhenMeasured,
+  } = createTransactions(initialDeps, initialState, commandsChanged);
+  const allocateId: typeof uniqueId = (base, taken) => latest().newId?.(base) ?? uniqueId(base, taken);
+  const box = (n: FlowNode) => boxOf(n, latest().nodeSize);
   const directMembers = (groupId: string): FlowNode[] => rf.getNodes().filter((n) => n.data.group === groupId);
 
-  const validateResources = createResourceValidator();
-  const validateRouting = createRoutingValidator();
-  const explainModelRequired = () =>
-    notify(t("autoscaling.modelRequired"), {
-      action: {
-        label: t("autoscaling.upgrade"),
-        testId: "toast-model-upgrade",
-        run: () => {
-          setSelected({});
-          deps().openInspector("autoscaling-upgrade-preview");
-        },
-      },
-    });
-  /**
-   * A route table's target taken away by an edit (a deleted or reconnected connection or service) is refused, never
-   * silently widened: the toast says so and offers to remove those targets in the same step (a rule left with nothing
-   * goes, an empty Default becomes Reject 404). `retry` re-runs the edit with the repaired tables.
-   */
-  const explainRouting = (candidate: Parameters<typeof validateRouting>[0], error: string, retry?: () => void) => {
-    const stripped = retry ? strippedTables(candidate, ROUTING_CONTEXT) : undefined;
-    if (!stripped) {
-      notify(error, { kind: "error" });
-      return;
-    }
-    const routers = [...stripped.tables.keys()].map((id) => candidate.nodes.find((n) => n.id === id)?.label || id);
-    notify(t("routing.targetsGone", { routers: routers.join(", "), rules: stripped.rules }), {
-      kind: "error",
-      action: {
-        get label() {
-          return t("routing.removeTargets");
-        },
-        // Re-run against the document as it is when clicked (later edits stay), repairing its tables then.
-        run: () => retry!(),
-        testId: "toast-routing-repair",
-      },
-    });
-  };
-  const routingDoc = (nodes: FlowNode[], edges: DiagramFlowEdge[], meta: DiagramMeta) => ({
-    ...meta,
-    nodes: nodes.filter(isDiagram).map((n) => ({
-      id: n.id,
-      stencil: n.data.stencil,
-      label: n.data.label,
-      sublabel: n.data.sublabel,
-      props: n.data.props,
-      x: 0,
-      y: 0,
-    })),
-    edges: edges.map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data })),
-  });
-  /** The candidate with its lost route-table targets removed (nodes and saved simulations), for the repair. */
-  const repaired = (nodes: FlowNode[], edges: DiagramFlowEdge[], meta: DiagramMeta) => {
-    const stripped = strippedTables(routingDoc(nodes, edges, meta), ROUTING_CONTEXT);
-    if (!stripped) return { nodes, meta };
-    return {
-      nodes: nodes.map((n) =>
-        isDiagram(n) && stripped.tables.has(n.id)
-          ? { ...n, data: { ...n.data, props: { ...n.data.props, routeTable: stripped.tables.get(n.id) } } }
-          : n,
-      ),
-      meta: stripped.simulations ? { ...meta, simulations: stripped.simulations } : meta,
-    };
-  };
-  const acceptNodes = (nodes: FlowNode[], edges = currentEdges(), meta = latest.meta, retry?: () => void): boolean => {
-    const candidate = routingDoc(nodes, edges, meta);
-    const resourceError = validateResources(candidate);
-    const routingError = resourceError ? undefined : validateRouting(candidate);
-    if (routingError) {
-      explainRouting(candidate, routingError, retry);
-      return false;
-    }
-    const error = resourceError;
-    if (!error) return true;
-    if (error === t("autoscaling.modelRequired")) explainModelRequired();
-    else notify(error);
-    return false;
-  };
-  /** One preflight and queued transaction boundary for every insertion, including its edges. */
-  const commitNodes = (
-    update: (nodes: FlowNode[]) => FlowNode[],
-    updateEdges: (edges: DiagramFlowEdge[]) => DiagramFlowEdge[],
-    opts?: { merge?: string },
-    meta?: DiagramMeta,
-    /** The route-table repair: remove the targets this edit takes away, from the document as it is now. */
-    repair = false,
-  ): boolean => {
-    const current = currentNodes();
-    let candidate = update(current);
-    const edges = updateEdges(currentEdges());
-    if (repair) {
-      const fixed = repaired(candidate, edges, meta ?? latest.meta);
-      candidate = fixed.nodes;
-      if (fixed.meta !== (meta ?? latest.meta)) meta = fixed.meta;
-    }
-    const retry = repair ? undefined : () => void commitNodes(update, updateEdges, opts, meta, true);
-    if (!acceptNodes(candidate, edges, meta, retry)) return false;
-    // Metadata the insertion needs (request routes it brought) lands in the same step.
-    if (meta && meta !== latest.meta) setMeta(meta);
-    if (opts) deps().history.hint(opts.merge);
-    setNodes(candidate);
-    setEdges(edges);
-    return true;
-  };
-  const hint = (merge?: string) => {
-    cancelLayout();
-    deps().history.hint(merge);
-  };
-  const commitEdges = (update: (edges: DiagramFlowEdge[]) => DiagramFlowEdge[], merge?: string) => {
-    const candidate = update(currentEdges());
-    const retry = () =>
-      void commitNodes((nodes) => nodes, update, merge === undefined ? undefined : { merge }, undefined, true);
-    if (!acceptNodes(currentNodes(), candidate, undefined, retry)) return false;
-    deps().history.hint(merge);
-    setEdges(candidate);
-    return true;
-  };
-  /**
-   * Opens the creation transaction of a node about to be added (`new:<id>`): the node, its edge and the name
-   * typed in its editor are one undo step, however long the naming takes (useHistory's `begin`).
-   */
-  const beginCreation = (merge: string) => {
-    cancelLayout();
-    const h = deps().history;
-    if (h.begin) h.begin(merge);
-    else h.hint(merge);
-  };
   /**
    * This editor's last Ctrl+D: the box it copied (`from`), where the copy went (`at`) and the copy's
    * selection. Ctrl+D again on that copy repeats the step, or the gap the person chose by moving the copy
@@ -431,29 +276,11 @@ export function createEditor(
    */
   let lastDuplicate: { key: string; from: PlaceBox; at: PlaceBox } | null = null;
 
-  const setSelected = (sel: Partial<Selection>) => {
-    const nodes = new Set(sel.nodeIds ?? []);
-    const groups = new Set(sel.groupIds ?? []);
-    const edges = new Set(sel.edgeIds ?? []);
-    setNodes(
-      (ns) =>
-        ns.map((n) => {
-          const want = isGroup(n) ? groups.has(n.data.groupId) : nodes.has(n.id);
-          return !!n.selected === want ? n : { ...n, selected: want };
-        }),
-      false,
-    );
-    setEdges(
-      (es) => es.map((e) => (!!e.selected === edges.has(e.id) ? e : { ...e, selected: edges.has(e.id) })),
-      false,
-    );
-  };
-
   const moveRoutes = (moved: ReadonlyMap<string, XY>, reset = false) => {
     const edges = currentEdges();
     const next = reset ? resetMovedWaypoints(edges, new Set(moved.keys())) : carryWaypoints(edges, moved);
     if (next === edges) return 0;
-    setEdges(next);
+    deps().setEdges(next);
     return reset ? edges.reduce((n, e, i) => n + (e !== next[i] ? 1 : 0), 0) : 0;
   };
   const sayResetRoutes = (count: number) => {
@@ -487,7 +314,7 @@ export function createEditor(
 
   /** Inserts a payload moved by `offset`, selected. Returns old flow id → new flow id (null: refused). */
   const insert = (p: ClipboardPayload, offset: XY): Map<string, string> | null => {
-    if (revisionAtLeast(p.planning?.revision, "p3-a1") && !revisionAtLeast(latest.meta.planning?.revision, "p3-a1")) {
+    if (revisionAtLeast(p.planning?.revision, "p3-a1") && !revisionAtLeast(latest().meta.planning?.revision, "p3-a1")) {
       explainModelRequired();
       return null;
     }
@@ -507,16 +334,16 @@ export function createEditor(
       remapped.nodes.some((n) => hasNodeRouting(n.props)) ||
       remapped.edges.some((e) => hasEdgeRouting(e.props));
     if (routed) {
-      const planning = latest.meta.planning;
+      const planning = latest().meta.planning;
       if (!planning || !revisionAtLeast(planning.revision, "p3-a1")) {
         explainModelRequired();
         return null;
       }
       const merged = mergeRoutes(planning.requestRoutes ?? [], remapped);
       r = { ...remapped, nodes: merged.nodes, edges: merged.edges };
-      meta = { ...latest.meta, planning: { ...planning, requestRoutes: merged.routes } };
+      meta = { ...latest().meta, planning: { ...planning, requestRoutes: merged.routes } };
     }
-    const { below, above, joining } = pastedNodes(r, ns, latest.nodeSize);
+    const { below, above, joining } = pastedNodes(r, ns, latest().nodeSize);
     if (
       !commitNodes(
         (cur) => settled([...below, ...deselect(cur), ...above], joining).nodes,
@@ -532,7 +359,7 @@ export function createEditor(
     return pastedIds(p, r);
   };
 
-  const boxesOf = (p: ClipboardPayload) => payloadBoxes(p, (id) => rf.getNode(id), latest.nodeSize);
+  const boxesOf = (p: ClipboardPayload) => payloadBoxes(p, (id) => rf.getNode(id), latest().nodeSize);
   /** Ids in use: nodes, notes, boundaries and connections share one id space (validateDiagram). */
   const takenIds = () => {
     return new Set([
@@ -543,15 +370,15 @@ export function createEditor(
   const edgeMarks = () => deps().edgeMarks?.() ?? [];
   /** What a new or moved thing stays off; `skip` leaves out the moved things and the edges between them. */
   const obstacles = (skip: ReadonlySet<string> = new Set()) =>
-    obstaclesOf(rf.getNodes(), skip.size ? rf.getEdges() : [], edgeMarks(), latest.nodeSize, skip);
+    obstaclesOf(rf.getNodes(), skip.size ? rf.getEdges() : [], edgeMarks(), latest().nodeSize, skip);
   /** No spot given (a click in the rail or the palette): the centre of the free place nearest the view's centre. */
   const freeCentre = (size: { width: number; height: number }, ns: readonly FlowNode[]) =>
     placeFree(deps().viewCenter(), size, [...ns.map(box), ...edgeMarks()]);
   /** The flow ids a selection covers: a boundary brings its members along (recursively). */
   const flowIdsOf = (sel: Partial<Selection>): Set<string> => expandSelection(sel, rf.getNodes()).flowIds;
 
-  const memberBoxes = (ns: readonly FlowNode[]) => membershipBoxes(ns, latest.nodeSize);
-  const settled = (ns: FlowNode[], ids: ReadonlySet<string>) => settleInto(ns, ids, latest.nodeSize);
+  const memberBoxes = (ns: readonly FlowNode[]) => membershipBoxes(ns, latest().nodeSize);
+  const settled = (ns: FlowNode[], ids: ReadonlySet<string>) => settleInto(ns, ids, latest().nodeSize);
   /** Adds `node` (selected, the rest deselected), settled into the boundary around it (grown to hold it). */
   const addSettled = (node: FlowNode, edges: (cur: DiagramFlowEdge[]) => DiagramFlowEdge[]) =>
     commitNodes((cur) => settled([...deselect(cur), node], new Set([node.id])).nodes, edges);
@@ -594,7 +421,14 @@ export function createEditor(
     destination: boolean | "shape" | "stencil",
     at?: XY,
   ) =>
-    connectedSpot(box(src), destination, latest.nodeSize, obstacles(), toward ?? towardOf(latest.meta.direction), at);
+    connectedSpot(
+      box(src),
+      destination,
+      latest().nodeSize,
+      obstacles(),
+      toward ?? towardOf(latest().meta.direction),
+      at,
+    );
   /**
    * A new edge from `a` to `b`, its relationship inferred from their stencils (an edge into Key Vault is a
    * secret dependency, one from a deploy pipeline a deploy), and a flow's kind too (a Request into a database, a
@@ -613,7 +447,7 @@ export function createEditor(
       source: a.id,
       target: b.id,
       type: "flow",
-      data: connectionDefaults(a, b, latest.meta.planning),
+      data: connectionDefaults(a, b, latest().meta.planning),
     };
     return sides ? setEdgeSides(edge, sides) : edge;
   };
@@ -647,15 +481,15 @@ export function createEditor(
         api.updateEdge(edge.id, { relation: undefined }, { merge: `inference:flow:${edge.id}` }),
       );
     // A tutorial's sandbox teaches this itself (src/tutorials).
-    else if (edge.data?.kind === "sync" && latest.slug !== TUTORIAL_SLUG)
+    else if (edge.data?.kind === "sync" && latest().slug !== TUTORIAL_SLUG)
       explainRequest(() => api.updateEdge(edge.id, { kind: "async" }, { merge: `inference:kind:${edge.id}` }));
   };
 
   let namingSequence = 0;
   const api: EditorApi = {
-    getDocumentVersion: () => version,
-    getDiagram: diagram,
-    undoTarget: () => (waitingLayout ? undefined : deps().history.top()),
+    getDocumentVersion,
+    getDiagram,
+    undoTarget: () => (layoutWaiting() ? undefined : deps().history.top()),
     applyDiagram: (next, opts) => {
       const checked = validateDiagram(next);
       if (!checked.ok) throw new Error(checked.error);
@@ -668,7 +502,7 @@ export function createEditor(
       flushSync(() => deps().history.replace(toFlow(checked.diagram), opts?.merge, toFlow(before), opts?.resetHistory));
       return diff;
     },
-    ...elementReads(() => committed),
+    ...elementReads(state),
     getSelection: () => {
       return {
         ...selectionOf(currentNodes().filter((n) => n.selected)),
@@ -716,13 +550,13 @@ export function createEditor(
     },
 
     addNode: (stencilId, at) => {
-      const data = stencilData(stencilId, latest.meta.planning);
+      const data = stencilData(stencilId, latest().meta.planning);
       const ns = rf.getNodes();
-      const c = at ?? freeCentre(latest.nodeSize, ns);
+      const c = at ?? freeCentre(latest().nodeSize, ns);
       const id = allocateId(stencilIdBase(data.stencil), takenIds());
       // Its name, typed in the editor that may open next (quick-add, or Enter on it), joins the step that made it.
       beginCreation(`new:${id}`);
-      const node = newCard(id, data, centredOn(c, latest.nodeSize), ns, c);
+      const node = newCard(id, data, centredOn(c, latest().nodeSize), ns, c);
       addSettled(node, deselect);
       return id;
     },
@@ -812,17 +646,11 @@ export function createEditor(
     },
     updateGroup: (id, patch, opts) => {
       hint(opts?.merge);
-      deps().setNodes((ns) => patchBoundary(ns, id, patch, opts?.adopt, latest.nodeSize));
+      deps().setNodes((ns) => patchBoundary(ns, id, patch, opts?.adopt, latest().nodeSize));
     },
     updateMeta: (patch, opts) => {
       if (!validDocumentation(patch.description, DOCUMENTATION_LIMITS.maxDiagramLength)) return;
-      if (
-        ("planning" in patch || "simulations" in patch) &&
-        !acceptNodes(currentNodes(), currentEdges(), { ...latest.meta, ...patch })
-      )
-        return;
-      hint(opts?.merge);
-      setMeta((meta) => ({ ...meta, ...patch }));
+      commitMeta(patch, opts?.merge);
     },
     connect: (from, to, sides) => {
       if (from === to) return null;
@@ -873,7 +701,7 @@ export function createEditor(
       const ns = currentNodes();
       const src = ns.find((n) => n.id === req.from);
       if (!src || !takesEdges(src)) return null;
-      const toward = req.toward ?? towardOf(latest.meta.direction);
+      const toward = req.toward ?? towardOf(latest().meta.direction);
       const plan = connectedPlan(src, toward, req.clone ? true : req.shape ? "shape" : "stencil", req.at);
 
       // The edge from what's known here (both stencils), not from React Flow's store, which won't have the
@@ -906,7 +734,7 @@ export function createEditor(
       }
 
       const data =
-        req.clone && isDiagram(src) ? copiedData(src.data) : stencilData(req.stencil ?? "", latest.meta.planning);
+        req.clone && isDiagram(src) ? copiedData(src.data) : stencilData(req.stencil ?? "", latest().meta.planning);
       const id = allocateId(stencilIdBase(data.stencil), takenIds());
       const node = newCard(id, data, plan, ns, { x: plan.x + plan.width / 2, y: plan.y + plan.height / 2 });
       const edge = connected(id, data.stencil, rf.getEdges());
@@ -922,8 +750,8 @@ export function createEditor(
       const a = e && rf.getNode(e.source);
       const b = e && rf.getNode(e.target);
       if (!e || !a || !b) return null;
-      const data = stencilData(stencilId, latest.meta.planning);
-      const size = latest.nodeSize;
+      const data = stencilData(stencilId, latest().meta.planning);
+      const size = latest().nodeSize;
       // Where it was dropped; from a menu, the free place nearest the middle of the two ends (the edge itself
       // doesn't count: it's about to go through the node).
       const others = obstacles().filter((o) => o.edge !== edgeId);
@@ -989,11 +817,11 @@ export function createEditor(
       deps().setEditing(null);
     },
     duplicate: (sel) => {
-      const p = makePayload(diagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
+      const p = makePayload(getDiagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
       const from = p && boundsOf(boxesOf(p));
       if (!p || !from) return;
       const last = lastDuplicate?.key === selectionKey(sel) ? lastDuplicate.from : undefined;
-      const offset = duplicateMove(from, last, obstacles(), latest.meta.direction);
+      const offset = duplicateMove(from, last, obstacles(), latest().meta.direction);
       const ids = insert(p, offset);
       if (!ids) return;
       const at = { ...from, x: from.x + offset.x, y: from.y + offset.y };
@@ -1001,7 +829,7 @@ export function createEditor(
       deps().reveal?.();
     },
     duplicateInPlace: (sel) => {
-      const p = makePayload(diagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
+      const p = makePayload(getDiagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
       return (p && insert(p, { x: 0, y: 0 })) ?? new Map<string, string>();
     },
     carryRoutes: (origins) => void moveRoutes(movedSince(currentNodes(), origins)),
@@ -1032,7 +860,7 @@ export function createEditor(
       const ns = rf.getNodes();
       const picked = ns.filter((n): n is DiagramFlowNode => set.has(n.id) && isDiagram(n));
       if (picked.length < 2) return false;
-      const plan = planTidy(ns, picked, rf.getEdges(), latest.meta.direction, latest.nodeSize);
+      const plan = planTidy(ns, picked, rf.getEdges(), latest().meta.direction, latest().nodeSize);
       if (!plan) {
         notify(t("chrome.couldnTFindRoomNothingMoved"));
         return false;
@@ -1054,7 +882,7 @@ export function createEditor(
       deps().setNodes(regroupBoundaries(rf.getNodes(), ids));
     },
     adoptAfterResize: (groupId) => {
-      const r = membersAfterResize(rf.getNodes(), groupId, latest.nodeSize);
+      const r = membersAfterResize(rf.getNodes(), groupId, latest().nodeSize);
       if (!r.group.size) return { adopted: [], released: [] };
       deps().setNodes((cur) => regroup(cur, r.group));
       return { adopted: r.adopted, released: r.released };
@@ -1215,7 +1043,7 @@ export function createEditor(
     },
 
     copy: (sel) => {
-      const p = makePayload(diagram(), sel.nodeIds ?? [], sel.groupIds ?? [], api.isPrivate?.());
+      const p = makePayload(getDiagram(), sel.nodeIds ?? [], sel.groupIds ?? [], api.isPrivate?.());
       if (!p) return;
       clipboard = p;
       navigator.clipboard?.writeText(JSON.stringify(p, null, 2)).catch(() => {});
@@ -1252,8 +1080,8 @@ export function createEditor(
       cancelLayout();
       deps().history.redo();
     },
-    canUndo: (historyAvailable = deps().history.canUndo) => !!waitingLayout || historyAvailable,
-    canRedo: (historyAvailable = deps().history.canRedo) => !waitingLayout && historyAvailable,
+    canUndo: (historyAvailable = deps().history.canUndo) => layoutWaiting() || historyAvailable,
+    canRedo: (historyAvailable = deps().history.canRedo) => !layoutWaiting() && historyAvailable,
 
     fitView: () => deps().fit(),
     zoomTo100: () => deps().zoom100?.(),
@@ -1291,53 +1119,29 @@ export function createEditor(
     },
     doneNaming: (tag) => {
       deps().history.end(tag);
-      deps().flushSave?.(fromFlow(latest.meta, currentNodes(), currentEdges()));
+      deps().flushSave?.(currentDiagram());
     },
     openInspector: (field) => deps().openInspector(field),
     showShortcuts: () => deps().showShortcuts(),
-    autoLayout: () => {
-      const run = () => {
-        const d = diagram();
+    autoLayout: () =>
+      layoutWhenMeasured(() => {
+        const d = getDiagram();
         const pos = layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction });
         const resetCount = movePositions(pos, true);
-        const refits = refitsOf(currentNodes(), latest.nodeSize);
+        const refits = refitsOf(currentNodes(), latest().nodeSize);
         if (refits.size) {
           hint();
           deps().setNodes((ns) => ns.map((n) => resized(n, refits)));
         }
         sayResetRoutes(resetCount);
         deps().fit();
-      };
-      cancelLayout();
-      const before = JSON.stringify(fromFlow(latest.meta, currentNodes(), currentEdges()));
-      const waiting: NonNullable<typeof waitingLayout> = {};
-      waitingLayout = waiting;
-      commandsChanged();
-      const ready = () => {
-        if (waitingLayout !== waiting) return;
-        waitingLayout = undefined;
-        commandsChanged();
-        // Replacements and gestures can also originate outside EditorApi (reset, drag).
-        if (JSON.stringify(diagram()) !== before) return;
-        run();
-      };
-      if (deps().afterMeasured) waiting.cancel = deps().afterMeasured!(ready);
-      else ready();
-    },
+      }),
   };
   return {
     api,
-    updateDeps: (flow: ReactFlowInstance<FlowNode, DiagramFlowEdge>, next: EditorDeps, state = committed) => {
-      if (next.slug !== latest.slug || next.documentId !== latest.documentId)
-        version = { identity: {}, revision: version.revision + 1 };
-      // History keys include remote room projections and Undo/Redo, but exclude transient live state.
-      else if (next.documentKey !== latest.documentKey) documentEdited();
-      if (next.slug !== latest.slug) cancelLayout();
+    updateDeps: (flow: ReactFlowInstance<FlowNode, DiagramFlowEdge>, next: EditorDeps, state?: EditorState) => {
+      handover(next, state);
       rf = flow;
-      latest = next;
-      committed = state;
-      stagedNodes = undefined;
-      stagedEdges = undefined;
     },
   };
 }

@@ -81,3 +81,73 @@ as commands use it.
 - In this order: count the revision, cancel the layout for another slug, take the new store, props and state, drop
   staged edits. Without a new state, the editor keeps the one it has.
 - The `api` object and its members are the same for the editor's whole life. They always read the newest props.
+
+### What moved
+
+`src/editor/useEditor.ts` goes from 1,343 to 1,147 lines. The new module is `src/editor/transactions.ts` (279 lines):
+`createTransactions` holds the state, as `HistoryController` does for history, and the editor's commands drive it.
+
+| From `src/editor/useEditor.ts` (`2d1dc871`)                           | Now in `transactions.ts`                                    |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `latest`, `version`, staged cards and lines, the state's reads        | private; read with `latest()`, `state()` and the rest below |
+| `currentNodes`, `currentEdges`, `deps`, `diagram`, `documentEdited`   | the same names; `diagram` is `getDiagram` outside           |
+| `setNodes`, `setEdges`, `setMeta`                                     | private; commands reach them through `deps()`               |
+| `setSelected`                                                         | the same name                                               |
+| Validators, `acceptNodes`, `explainRouting`, `routingDoc`, `repaired` | private; `repaired` is inside `commitNodes`, its one caller |
+| `commitNodes`, `commitEdges`, `hint`, `beginCreation`                 | the same names                                              |
+| The check, step and write of `updateMeta`                             | `commitMeta`                                                |
+| `waitingLayout`, `cancelLayout`, and the waiting part of `autoLayout` | `cancelLayout`, `layoutWaiting`, `layoutWhenMeasured`       |
+| The body of `updateDeps`                                              | `handover`                                                  |
+| The document saved after naming and the one an Auto-layout remembers  | `currentDiagram`                                            |
+
+- **No stale copies.** The props, state and version change during the editor's life, so the factory returns functions
+  for them, never values. Destructuring them is safe. The two arguments of `createEditor` that are only right at the
+  start are called `initialDeps` and `initialState`.
+- **A selection can't pass for an edit.** The flag that makes a write "not a document edit" is now private to the
+  factory, with `setSelected` as its only user.
+
+### What stayed
+
+- **`rf`, React Flow's store:** the core never reads it. Only commands do, so `updateDeps` replaces it after the
+  handover, and it can't be mistaken for the state.
+- **`applyDiagram`, `undo`, `redo`, `canUndo` and `canRedo`:** each is one short sequence of the core's functions and
+  a history call.
+- **`moveRoutes`, `movePositions`, `insert`, `insertAnnotation`, `commitNodeEdit`:** sequences of a command: which
+  toast, which step, what happens on a refusal.
+- **`lastDuplicate`, the clipboard and the "explained once" flags:** state of single commands, not of the document.
+
+### Rejected alternatives
+
+- **A class like `HistoryController`:** its methods would need binding before a command could pass them on, and their
+  names can't be shortened in the bundle, which had 151 B left.
+- **A getter for `latest`:** `const { latest } = core` would silently keep the first props.
+- **One `replace` in the core for `applyDiagram`:** it would need the history, the diff and `flushSync` for one caller.
+
+### Guards
+
+- 67 of 106 one-line mutations of the core passed every unit test before this split. The first test commit adds
+  `transactions.test.ts` (52 tests), which passes on the old editor too. Afterwards four mutations pass.
+- Invariants that no unit test covered: the order of cancelling, announcing and writing; one revision per write; that
+  the setter gets the result; what a refused edit leaves alone; the whole route-table repair and the upgrade offer; the
+  order of metadata, history step, cards and lines; that naming ends before the save; an Auto-layout asked for twice,
+  staged just before, or overtaken by another change; and most of the handover.
+- 125 one-line mutations of the new module and its call sites: 121 fail a test. The other four change nothing: a card's
+  second line is passed to checks that can't refuse because of it, two pure updates can run in either order, a
+  repaired edit has nothing left to repair, and no command passes the metadata that is already there.
+- A temporary differential run drove the old and new editors through 267,840 random commands on 11,160 diagrams, with
+  staged edits, a lagging state and store, peers' edits, late and repeated layout answers, clicks on old toasts,
+  replacements, commands inside setters and callbacks, and handovers of every kind. Documents, identity, versions,
+  toasts, history calls and their order, and return values were identical. The run of split 3 (150,626 creations,
+  copies, pastes and moves) was identical too.
+
+### Sizes
+
+The canvas closure goes from 370,561 to 370,692 B gzip, and to 370,681 B with the cleanup below, under its unchanged
+370,712 B budget. The interface between the two files costs more than the move saves: `commitMeta`, `currentDiagram` and
+the inlined `repaired` won part of it back. The viewer bundle and skill ZIP are unchanged.
+
+### Cleanup and follow-up
+
+- `lastDuplicate` no longer stores where the copy went: nothing ever read it. `useEditor.ts` ends at 1,146 lines.
+- `addNode` returns an id even when the card is refused:
+  [backlog](../backlog/2026-12-24-add-node-refused-id.md).
