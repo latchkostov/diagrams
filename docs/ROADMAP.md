@@ -45,10 +45,40 @@ The October plan below this section is out of date. This table records where eac
 | P10, capacity and growth      | Shipped: before and after (#486), traffic limits (#489), growth (#498), compare runs (#492, #499), expectations (#488) and Sale day (#501).                                                                                                                                                                                                                                                        |
 | P5, P8–P9, P11, P12           | P5 is partial (58 vendor stencils in #251, five admission presets). P11 v1 is done: p50/p95/p99 are measured (#171), comparable (#499), and p50/p95 budgets report at run end with hop attribution and Checks evidence. P8 first ten entries are done (About in the inspector and stencil drawer, edit-mode hover card, library cards and palette tooltips). P9 families and P12 have not started. |
 | C4 multi-level views          | Not started.                                                                                                                                                                                                                                                                                                                                                                                       |
-| Languages                     | Partial. About 4,310 of 5,323 strings are translated per language: everything except about 1,000 tutorial strings. Labels and stencils are reviewed; older sentences are not.                                                                                                                                                                                                                      |
+| Languages                     | Partial. About 4,060 of 5,028 strings are translated per language: everything except about 960 tutorial strings. All app text is reviewed; the older tutorial steps are not.                                                                                                                                                                                                                       |
 | Integrations                  | Shipped: the Claude plugin, published in the directory (#220, #441, #443, #452); the Confluence Forge app, on the Atlassian Marketplace (#214–#223, #449); the Data Center macro (#184); the embeddable viewer (#188); self-hosting (S1–S5).                                                                                                                                                       |
 
 Also shipped and never on this roadmap: caching (#427–#445, #467), the tutorial curriculum (#398–#438), the workbench shell (#358, #359), connection shaping (#248–#283), message types (#247–#312), sampling accuracy (#226–#238), and security hardening (#244, #274, #440, #448).
+
+## Features next, in order · 2026-12-24
+
+The owner's direction: once the last `useEditor.ts` split lands, refactoring stops and features come first. Split a
+file further only when a feature needs it. This list sets the order. The numbered list below it keeps the details of
+the items it names, and its small follow-ups (P4c, latency budgets, stencil education) fill the gaps between features.
+
+1. **What breaks first?** (new) Take each component down in turn, in the background, and rank them by the damage: what
+   stops arriving, how much is lost, how long recovery takes and which saved expectations fail. Shade the canvas by
+   impact, and let each row play its outage live. It builds on the node outage fault, the drill report and the worker
+   behind **Run simulations**, and it answers a design review's first question without setting anything up.
+2. **Caller fallbacks and an outage example** (item 2 below). A caller that answers from a cached value or a default
+   while its dependency is down. This is the fix that "What breaks first?" most often needs to suggest.
+3. **Cost hints** (item 8 below, P12). Show the cost drivers: requests, GB-seconds and units. Prices are optional, typed
+   by the user and dated.
+4. **C4 multi-level views** (item 9 below). Zoom from the system to its containers and components, with one live run
+   behind every level. The largest item here, and the second-largest gap in the
+   [comparison with other tools](research/competitive-landscape.md).
+5. **Draw it from real traces** (new). Open an exported OpenTelemetry or Jaeger JSON file and get a diagram of the
+   services that really called each other, with measured rates, durations and error rates filled in. The file is read on
+   this device and never uploaded, like the other imports.
+6. **Your own traffic** (new). Drop in a CSV of time and requests per second, and a source plays that day at a chosen
+   speed. Traffic already supports ramps in stages, so the curve becomes ordinary, editable stages.
+7. **Compare two versions** (new). Open two versions of a diagram and see what was added, removed or changed, on the
+   canvas and as a list, with settings included. For design reviews, and for checking what an agent did.
+8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. History uses
+   the comparison from item 7.
+9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
+   it with the real editor, saved expectations decide whether it holds, and a link shares it. It reuses the tutorial
+   runner and the cost hints.
 
 ## Next, in order · 2026-12-23
 
@@ -60,7 +90,7 @@ Each item ships with a showcase example, a release note and a UX review, as befo
 4. **P8: stencil education, first ten entries.** Done for the first ten stencils (`generic.service`, `aws.api-gateway`, `f5.bigip`, `aws.sqs`, `kafka.topic`, `postgres`, `redis.cache`, `aws.lambda`, `client.browser`, `generic.external-api`, plus vendor stencils inheriting from them): what each component does, what limits it in the simulation, and how to fix problems, rendered in the existing Inspector About disclosure, stencil library drawer, edit-mode node hover card, library cards and palette tooltips with no new chrome. Still to do: the rest of the catalogue (P9 families) and optional key concepts / curated links ([backlog](backlog/2026-12-23-stencil-education-followups.md)).
 5. **Refactoring round, part 2.** Engine splits 1–5 landed (`sim/engine.ts` is now 3,957 lines after extracting `graph.ts`). All 4 `useEditor.ts` splits landed (boundary edits, element patches, arrangement, creation and clipboard, transaction core; now 1,146 lines; [plan](design-review/2026-12-24-use-editor-split-1.md)). Still to do: one derived-state layer between configuration and live metrics. Guarded by the parity harness and the benchmarks.
 6. **Your diagrams.** Persisting local file handles in IndexedDB across sessions (`livediagrams-handles-v1`, lazy-loaded, session-bound, with Save As fallback on denied or stale handles) is done. Moving library documents from `localStorage` to IndexedDB was deferred to the [backlog](backlog/2026-10-17-your-diagrams.md) after review of draft PR #516 uncovered P0 data-loss races in async write-through caching and migration ([review findings](backlog/2026-12-23-library-idb-documents.md)).
-7. **Languages.** All app text outside the tutorials is translated into all 37 languages. Every label and stencil has been checked in context. Still to do: review the 672 older sentences per language ([backlog](backlog/2026-12-24-review-older-translations.md)), then translate the remaining tutorial strings (about 1,000 per language).
+7. **Languages.** All app text outside the tutorials is translated into all 37 languages. Every label, stencil and sentence has been checked in context. Still to do: translate the remaining tutorial strings (about 960 per language) and review the 650 older ones ([backlog](backlog/2026-12-24-review-older-translations.md)).
 8. **P12: cost hints.** Rough, dated and optional monthly cost drivers per component, built on P10's capacity estimates.
 9. **C4 multi-level views** ([research](research/c4-views.md)): the model, drill-down, editing across levels, roll-up and Structurizr and Mermaid export.
 10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server, then a version history.
