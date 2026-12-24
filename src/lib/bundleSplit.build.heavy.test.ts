@@ -150,6 +150,12 @@ const NOT_WITH_CANVAS = NOT_AT_STARTUP.filter(
     ].includes(what),
 );
 
+/**
+ * Neither can read a constant too early: Live's implementation with Rolldown's re-export of it for import(), and
+ * the entry, whose own code is only the preload polyfill, with the shell. Don't add one that holds our modules.
+ */
+const HARMLESS_CYCLES = ["LiveSession + LiveSession", "index + shell-runtime"];
+
 interface Build {
   chunks: Rollup.OutputChunk[];
   assets: Rollup.OutputAsset[];
@@ -306,7 +312,29 @@ const liveChunk = (b: Build = plain()) => {
   return live;
 };
 
+/** Chunks that import each other statically, by name: one of them runs before what it reads from the other exists. */
+function cycles(b: Build): string[] {
+  const reach = new Map(
+    b.chunks.map((c) => [
+      c,
+      closure(
+        c.imports.map((name) => chunkIn(b, name)),
+        b,
+      ),
+    ]),
+  );
+  const found = b.chunks
+    .filter((c) => reach.get(c)!.has(c))
+    .map((c) => [...reach.get(c)!].filter((other) => reach.get(other)!.has(c)).map((other) => other.name));
+  return [...new Set(found.map((names) => names.sort().join(" + ")))].sort();
+}
+
 describe("production bundle split", () => {
+  it("has no chunks that import each other", () => {
+    // A module that several chunk groups need, and that no group names, lands in whichever chunk Rolldown picks. When
+    // that one also imports from the group, a constant is read before it's set, and only the built app crashes.
+    for (const build of [plain(), rooms]) expect(cycles(build)).toEqual(HARMLESS_CYCLES);
+  });
   it("keeps viewport transitions without unused DOM transition helpers", () => {
     for (const build of [plain(), rooms]) {
       const modules = bundled(closure([canvasChunk(build)], build)).map((id) => id.replaceAll("\\", "/"));

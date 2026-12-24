@@ -86,8 +86,8 @@ test("the panel follows a what-if and says how much it changed", async ({ page }
 test("one component's month is under its capacity in the inspector", async ({ page }) => {
   await gotoCanvas(page, EXAMPLE);
   await goToNode(page, "status");
-  await page.getByTestId("node-cost-toggle").click();
-  const cost = page.getByTestId("node-cost");
+  await page.getByTestId("inspector-cost-toggle").click();
+  const cost = page.getByTestId("inspector-cost");
   await expect(cost.getByTestId("cost-of-status")).toContainText("$");
   await cost.getByTestId("cost-setting-memoryMB").click();
   await cost.getByTestId("cost-set-memoryMB").fill("1024");

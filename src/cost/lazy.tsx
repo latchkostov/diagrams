@@ -62,7 +62,7 @@ export const NodeCostSection = ({ id, ...props }: Props & { id: string }) => {
   const node = props.diagram.nodes.find((n) => n.id === id);
   return node && showsCost(node.stencil) ? (
     <section className="insp-section">
-      <Disclosure testId="node-cost">
+      <Disclosure testId="inspector-cost">
         <Row {...props} id={id} />
       </Disclosure>
     </section>
