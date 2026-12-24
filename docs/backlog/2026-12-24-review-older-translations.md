@@ -3,7 +3,6 @@
 The first language batches (#88, #96, #99, #100 and #103) translated many short labels without their context. Each is
 a real word, so `pnpm i18n check` passes, but it is the wrong one:
 
-- `fileDialog.live` ("Live") is the verb "to live" in Italian, Russian, Korean and others.
 - `password.show` ("Show") is a performance in Spanish; Czech and Finnish still show English.
 - `fileDialog.open` ("Open") reads "is open" instead of the action in Polish, Greek and others.
 - `htmlExport.light` ("Light") is a lamp in Indonesian and "not heavy" in Finnish.
