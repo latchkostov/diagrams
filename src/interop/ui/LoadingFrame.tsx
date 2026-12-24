@@ -47,11 +47,11 @@ export function LoadingFrame({
       }
     >
       {failed ? (
-        <p role="alert" data-testid="lazy-dialog-error">
+        <p key="error" role="alert" data-testid="lazy-dialog-error">
           {t("fileDialog.loadFailed")}
         </p>
       ) : (
-        <p role="status" className="ix-lazy-status" data-testid="lazy-dialog-loading">
+        <p key="loading" role="status" className="ix-lazy-status" data-testid="lazy-dialog-loading">
           {t("common.loading")}
         </p>
       )}

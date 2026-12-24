@@ -31,7 +31,8 @@ interface Options<P> {
   placeholder: { size?: CSSProperties; testId?: string; render?: Placeholder<P> };
   focus: { field?: string; restoreTo?: string; panel?: string };
   export: "await" | "skip";
-  retryToast: true;
+  /** False only for a dialog whose own frame offers Retry: a toast would be a second one. */
+  retryToast: boolean;
 }
 export type LazySurface<P> = LazyComponent<P> & {
   ensureLoaded(): Promise<ComponentType<P>>;
@@ -59,9 +60,12 @@ export function defineLazySurface<P extends object>(options: Options<P>): LazySu
   const reload = () => {
     if (clients.size) void ensureLoaded().catch(() => {});
   };
-  const retry = () => retryFailed(restoreFocus);
+  const retry = () => {
+    retryFailed(restoreFocus);
+    reload();
+  };
   const report = () => {
-    if (!clients.size || reported) return;
+    if (!options.retryToast || !clients.size || reported) return;
     reported = true;
     loadFailed(reload, restoreFocus);
   };
@@ -119,6 +123,10 @@ export function defineLazySurface<P extends object>(options: Options<P>): LazySu
     // Reopening is a fresh attempt, including after a failed preload or an expired failure toast.
     useEffect(() => {
       void ensureLoaded().catch(() => {});
+      // Nobody shows it any more: its failure, and the toast if that was the last one, go with it.
+      return () => {
+        if (!clients.size) loadRecovered(reload);
+      };
     }, []);
     useEffect(() => {
       if (state !== first && state.value === "failed" && machine.state.value === "failed") report();

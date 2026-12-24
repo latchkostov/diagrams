@@ -81,7 +81,12 @@ A review of the failure paths found these, all fixed with a browser test:
   They now stay, with Retry unavailable while it tries. The shortcuts sheet, Select area and the sequence diagram had
   loading frames of their own; they use the same one now, so the sheet's loses its keyboard icon and the sequence
   diagram's gains Close.
-- **A room link or a reloaded room tab has a Retry.** It goes on with that room. It never starts a new one.
+- **Rooms have a Retry, and it repeats what failed last.** A link opens that room, a reloaded tab goes back to its own
+  room, and Edit together starts a new one. A link that has since left the address opens nothing.
+- **Dismissing the toast gives up a room.** Someone asked for it once, so a Retry for something else later must not open
+  a dialog over their work. A part that is still on screen stays listed, because it is still missing.
+- **A toast goes when nothing on screen needs it.** Closing Checks, or a dialog that failed, takes its toast along.
+  Select area and the sequence diagram offer Retry in their own frame only, not in a toast as well.
 - **Lab names follow the language.** They were read once as the Lab loaded, before its catalogs. The build check now
   rejects that pattern anywhere in the app.
 

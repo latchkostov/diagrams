@@ -68,7 +68,10 @@ function AnnotationNodeImpl({
       void Promise.all([
         loadShapeAttachments(),
         ...(isDefaultShape(data.shape ?? "rect") ? [] : [loadShapeGeometry()]),
-      ]).catch(() => active && loadFailed(load));
+      ]).then(
+        () => loadRecovered(load),
+        () => active && loadFailed(load),
+      );
     load();
     return () => {
       active = false;

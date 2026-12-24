@@ -103,9 +103,10 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
   useEffect(() => {
     if (!loadRooms || view === "lab") return;
     let active = true;
-    // Another Retry goes on with the room this page was opening, never a new one instead.
-    const again = () => (roomEntryPending() ? enter() : start());
-    const load = (then: (m: RoomsModule) => unknown) =>
+    /** What failed last, for Retry: a link never becomes a new room, nor a new room the one this tab was in. */
+    let again: (() => void) | undefined;
+    const settle = () => again && loadRecovered(again);
+    const load = (then: (m: RoomsModule) => unknown, retry: () => void) =>
       void loadRooms().then(
         (m) => {
           if (!active) return;
@@ -115,16 +116,17 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
           });
           setRooms(m);
           then(m);
-          if (!roomInAddress()) loadRecovered(again);
+          if (!roomInAddress()) settle();
         },
         () => {
           if (!active) return;
           setResuming(false);
-          loadFailed(again);
+          settle();
+          loadFailed((again = retry), undefined, true);
         },
       );
-    const start = () => load((m) => m.room.requestStart());
-    const enter = () =>
+    const start = (): void => load((m) => m.room.requestStart(), start);
+    const enter = (): void =>
       load(async (m) => {
         // On a Retry your copy was showing: it steps back for the room again.
         setResuming(roomTabPending());
@@ -134,10 +136,10 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
         } finally {
           setResuming(false);
         }
-      });
+      }, enter);
     if (roomEntryPending()) enter();
     const onAddress = () => {
-      if (roomInAddress()) load((m) => m.room.readAddress());
+      if (roomInAddress()) load((m) => m.room.readAddress(), enter);
     };
     window.addEventListener("hashchange", onAddress);
     window.addEventListener(EDIT_TOGETHER, start);
@@ -145,7 +147,7 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
       active = false;
       window.removeEventListener("hashchange", onAddress);
       window.removeEventListener(EDIT_TOGETHER, start);
-      loadRecovered(again);
+      settle();
     };
   }, [view]);
   const snapshot = useSyncExternalStore(

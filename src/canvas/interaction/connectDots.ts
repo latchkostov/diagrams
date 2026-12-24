@@ -4,7 +4,7 @@ import type { AnnotationKind } from "../../model/types";
 import type { DiagramFlowEdge, FlowNode } from "../types";
 import type { Point } from "../geometry/rect";
 import { connectHitAt, connectTarget, type ConnectTarget } from "../gestures";
-import { loadFailed, loadOnce } from "../../lib/lazyLoad";
+import { loadFailed, loadOnce, loadRecovered } from "../../lib/lazyLoad";
 
 // A connection's or a reconnect's target, with its dots. The dots' resolver (connectTarget.ts) is its own chunk,
 // downloaded as soon as an editable canvas is up and again when a gesture needs it. Until it arrives (or if it
@@ -26,7 +26,10 @@ const load = loadOnce(() =>
 /** Starts the dots' download; `gesture`: one is starting now and needs them, so a failure is said, with Retry. */
 export function requestDots(gesture = false) {
   if (resolver) return;
-  load().catch(() => gesture && loadFailed(retryDots));
+  load().then(
+    () => loadRecovered(retryDots),
+    () => gesture && loadFailed(retryDots),
+  );
 }
 const retryDots = () => requestDots(true);
 

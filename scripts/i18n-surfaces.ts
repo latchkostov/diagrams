@@ -100,8 +100,11 @@ export function readModule(file: string, source: string, exists: (file: string) 
     list && t.isArrayLiteralExpression(list) ? list.elements.filter(t.isStringLiteralLike).map((e) => e.text) : [];
   /** Catalogs awaited together with the import() calls being visited. */
   let guard: string[] | undefined;
-  /** How many functions, methods and accessors enclose the node being visited. */
+  /** How many functions, methods and accessors enclose the node being visited, not counting those that run at once. */
   let depth = 0;
+  /** Functions that run where they are written: `(() => ...)()` and the callback of `list.map(...)`. */
+  const immediate = new Set<TS.Node>();
+  const RUNS_NOW = /^(map|flatMap|forEach|filter|reduce|find|some|every|sort|from)$/;
   const visit = (node: TS.Node) => {
     if (t.isImportDeclaration(node)) {
       const clause = node.importClause;
@@ -129,6 +132,10 @@ export function readModule(file: string, source: string, exists: (file: string) 
         out.keys.push(first.text);
         if (!depth && !later.has(callee.text)) (out.early ??= []).push(first.text);
       }
+      const called = t.isParenthesizedExpression(callee) ? callee.expression : callee;
+      if (t.isFunctionLike(called)) immediate.add(called);
+      if (t.isPropertyAccessExpression(callee) && RUNS_NOW.test(callee.name.text))
+        node.arguments.filter(t.isFunctionLike).forEach((fn) => immediate.add(fn));
       const name = t.isIdentifier(callee) ? callee.text : t.isPropertyAccessExpression(callee) ? callee.name.text : "";
       if (!runtime && READY.has(name)) out.declares.push(...literals(first));
       if (!runtime && name === GUARD) {
@@ -139,7 +146,9 @@ export function readModule(file: string, source: string, exists: (file: string) 
         return;
       }
     }
-    const inner = t.isFunctionLike(node) || t.isPropertyDeclaration(node);
+    const inner = t.isPropertyDeclaration(node)
+      ? !node.modifiers?.some((m) => m.kind === t.SyntaxKind.StaticKeyword)
+      : t.isFunctionLike(node) && !immediate.has(node);
     if (inner) depth++;
     t.forEachChild(node, visit);
     if (inner) depth--;

@@ -35,6 +35,9 @@ export type LazyComponent<P> = ((props: P) => ReactNode) & {
 /** What starts each failed download again, and the toasts that said so. */
 const failures = new Set<() => void>();
 const notices: number[] = [];
+/** The failures of something a person asked for once: they go with the last toast, unlike a part still on screen. */
+const asked = new Set<() => void>();
+let raised = 0;
 
 /**
  * Starts every failed download again: only one toast shows at a time, so any Retry stands for all of them. `focus`
@@ -49,20 +52,27 @@ export function retryFailed(focus?: () => void) {
 
 /**
  * Says a download failed, in a toast with Retry: the way back ships with the app, not what failed. `retry` stays
- * listed, whichever toast is showing, until a Retry runs it or `loadRecovered` drops it. `focus` is for this toast's own Retry.
+ * listed, whichever toast is showing, until a Retry runs it or `loadRecovered` drops it. `focus` is for this toast's own
+ * Retry. `once`: someone asked for it (a room to open), so dismissing the toast, or letting it expire, drops it too: a
+ * Retry for something else later must not bring it back.
  */
-export function loadFailed(retry: () => void, focus?: () => void) {
+export function loadFailed(retry: () => void, focus?: () => void, once?: boolean) {
   failures.add(retry);
+  if (once) asked.add(retry);
+  const turn = ++raised;
   notices.push(
     notify(t("ai.loadFailed"), {
       kind: "error",
       action: { label: t("common.retry"), run: () => retryFailed(focus), testId: "lazy-load-retry" },
+      // Replaced by another failure's toast, whose Retry stands for this one too: nothing is given up.
+      onDismiss: () => turn === raised && asked.forEach(loadRecovered),
     }),
   );
 }
 
 /** `retry`'s download started again or isn't wanted any more. The toast goes with the last one. */
 export function loadRecovered(retry: () => void) {
+  asked.delete(retry);
   if (failures.delete(retry) && !failures.size) for (const id of notices.splice(0)) toasts.dismiss(id);
 }
 

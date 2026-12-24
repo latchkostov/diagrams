@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { toast } from "../interop/ui/toastRuntime";
-import { lazyComponent, loadFailed, loadRecovered } from "./lazyLoad";
+import { lazyComponent, loadFailed, loadRecovered, type LoadStatus, type Placeholder } from "./lazyLoad";
 import { defineLazySurface } from "./lazySurface";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -93,4 +93,94 @@ it("takes the toast away with a component that nobody shows any more", async () 
   expect(toast.current).not.toBeNull();
   await act(() => root.render(null));
   expect(toast.current).toBeNull();
+});
+
+it("gives up something asked for once when its toast is dismissed, but not a part still on screen", () => {
+  const [start, part, later] = [vi.fn(), vi.fn(), vi.fn()];
+  loadFailed(part);
+  loadFailed(start, undefined, true);
+  toast.dismiss(toast.current!.id);
+  loadFailed(later);
+  toast.current!.action!.run();
+  expect(start).not.toHaveBeenCalled();
+  expect(part).toHaveBeenCalledTimes(1);
+  expect(later).toHaveBeenCalledTimes(1);
+});
+
+it("keeps something asked for once while another failure's toast stands for it", () => {
+  const [start, part] = [vi.fn(), vi.fn()];
+  loadFailed(start, undefined, true);
+  loadFailed(part);
+  toast.current!.action!.run();
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(part).toHaveBeenCalledTimes(1);
+  // Dismissing the toast that stood for both gives it up as well.
+  loadFailed(start, undefined, true);
+  loadFailed(part);
+  toast.dismiss(toast.current!.id);
+  loadFailed(part);
+  toast.current!.action!.run();
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(part).toHaveBeenCalledTimes(2);
+});
+
+type SurfaceId = "edge.message-tip" | "canvas.selection-area";
+const surface = (id: SurfaceId, load: () => Promise<() => React.ReactNode>, frame?: Placeholder<object>) =>
+  defineLazySurface({
+    id,
+    load,
+    placeholder: frame ? { render: frame } : {},
+    focus: {},
+    export: "skip",
+    retryToast: !frame,
+  });
+
+it("takes a surface's toast away with the last place that shows it", async () => {
+  const [markers, card] = [download("markers"), download("card")];
+  const Markers = surface("edge.message-tip", markers.load);
+  const Card = lazyComponent(card.load);
+  const show = (first: boolean, second: boolean) =>
+    act(() =>
+      root.render(
+        <>
+          {first && <Markers key="1" />}
+          {second && <Markers key="2" />}
+          {first && <Card />}
+        </>,
+      ),
+    );
+  await show(true, true);
+  await act(async () => markers.attempts[0].reject());
+  await act(async () => card.attempts[0].reject());
+  await show(false, true);
+  expect(toast.current?.action?.testId).toBe("lazy-load-retry");
+  await show(false, false);
+  expect(toast.current).toBeNull();
+  // Nothing is left behind for a later Retry.
+  const other = vi.fn();
+  loadFailed(other);
+  await act(async () => toast.current!.action!.run());
+  expect(other).toHaveBeenCalledTimes(1);
+  expect(markers.attempts).toHaveLength(1);
+});
+
+it("a surface whose own frame offers Retry raises no toast, and its Retry stands for other failures too", async () => {
+  const markers = download("markers");
+  let status: LoadStatus | undefined;
+  const Markers = surface("canvas.selection-area", markers.load, (_props, now) => {
+    status = now;
+    return null;
+  });
+  await act(() => root.render(<Markers />));
+  await act(async () => markers.attempts[0].reject());
+  expect(status?.failed).toBe(true);
+  expect(toast.current).toBeNull();
+  const other = vi.fn();
+  loadFailed(other);
+  await act(async () => status!.retry());
+  expect(markers.attempts).toHaveLength(2);
+  expect(other).toHaveBeenCalledTimes(1);
+  expect(toast.current).toBeNull();
+  await act(async () => markers.attempts[1].resolve());
+  expect(shown("markers")).toBe(true);
 });

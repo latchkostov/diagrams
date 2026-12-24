@@ -44,6 +44,21 @@ it("rejects a message outside core that is read as its module loads", () => {
   expect(earlyKeyViolations(new Map([["src/a/presets.tsx", m]]), bucketOf)).toHaveLength(2);
 });
 
+it("reads a static field, an immediate function and a list callback as part of the module's load", () => {
+  const m = readModule(
+    "src/a/presets.tsx",
+    [
+      'import { t } from "../i18n";',
+      'class A { static title = t("a.static"); own = t("a.own"); static later = () => t("a.later"); }',
+      'const now = (() => t("a.now"))();',
+      'const list = ids.map((id) => ({ id, title: t("a.mapped"), get label() { return t("a.getter"); } }));',
+      'const render = () => ids.map(() => t("a.rendered"));',
+    ].join("\n"),
+    () => false,
+  );
+  expect(m.early).toEqual(["a.static", "a.now", "a.mapped"]);
+});
+
 // R-5361b25fac: planning controls render "Advanced", and planning waits only for the simulation catalog.
 it("keeps labels shared by planning, inspector and Live controls in core", () => {
   const modules = new Map(sources);

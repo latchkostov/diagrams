@@ -21,3 +21,12 @@ it("the surviving retry recovers all required modules from separate edges", asyn
   expect(vi.mocked(loadShapedRoutes).mock.calls.length).toBe(shapes + 1);
   expect(vi.mocked(loadEdgeDetails).mock.calls.length).toBe(details + 1);
 });
+
+it("a later edge's download takes the failure's toast away", async () => {
+  state.online = false;
+  requireEdgeModules(true, true);
+  await vi.waitFor(() => expect(toast.current?.action?.testId).toBe("lazy-load-retry"));
+  state.online = true;
+  requireEdgeModules(false, false);
+  await vi.waitFor(() => expect(toast.current).toBeNull());
+});

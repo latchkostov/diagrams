@@ -194,7 +194,7 @@ const SelectionAreaDialog = defineLazySurface({
   placeholder: { render: loadingDialog(() => tr("rail.select")) },
   focus: {},
   export: "skip",
-  retryToast: true,
+  retryToast: false,
 });
 
 const nodeTypes: NodeTypes = canvasNodeTypes;

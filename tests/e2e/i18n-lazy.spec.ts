@@ -717,6 +717,95 @@ for (const part of ["catalog", "code"] as const) {
   });
 }
 
+test("de: a room link that has gone from the address is given up on Retry, not turned into a new room", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("diagrams.locale", "de");
+    window.__collabEndpoints = { trackers: [], iceServers: [] };
+  });
+  const held = await holdChunk(page, catalog("de", "collab"));
+  held.fail = true;
+  await page.goto(`./?view=canvas&example=kafka-order-pipeline#room=v1.0.${"A".repeat(43)}`);
+  const retry = page.getByTestId("lazy-load-retry");
+  await expect(retry).toBeVisible();
+  await page.evaluate(() => (location.hash = ""));
+  const again = await holdChunk(page, catalog("de", "collab"));
+  await retry.click();
+  await expect.poll(again.requested).toBe(true);
+  const loaded = page.waitForResponse((r) => /collab/.test(r.url()) && r.ok());
+  again.release();
+  await loaded;
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByTestId("room-start-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("room-join-dialog")).toHaveCount(0);
+  // The rooms code is up: asking for one now opens it at once.
+  await page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+  await expect(page.getByTestId("room-start-dialog")).toBeVisible();
+});
+
+test("de: asking for a new room after a reloaded tab's room failed starts a new one on Retry", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("diagrams.locale", "de");
+    window.__collabEndpoints = { trackers: [], iceServers: [] };
+  });
+  await openCanvas(page);
+  const ask = () => page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+  await ask();
+  await page.getByTestId("room-start-confirm").click();
+  await page.getByTestId("room-started-done").click();
+  await expect(page.getByTestId("room-chip")).toBeVisible();
+  const held = await holdChunk(page, catalog("de", "collab"));
+  held.fail = true;
+  await page.reload();
+  const toast = page.getByTestId("toast");
+  const retry = page.getByTestId("lazy-load-retry");
+  await expect(retry).toBeVisible();
+  const first = (await toast.getAttribute("data-toast-id")) ?? "";
+  await ask();
+  await expect(toast).not.toHaveAttribute("data-toast-id", first);
+  held.fail = false;
+  held.release();
+  await retry.click();
+  await expect(page.getByTestId("room-start-dialog")).toBeVisible();
+  await expect(page.getByTestId("room-chip")).toHaveCount(0);
+});
+
+test("de: a dismissed room request stays dismissed when Retry brings something else back", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagrams.locale", "de"));
+  await openCanvas(page);
+  const rooms = await holdChunk(page, catalog("de", "collab"));
+  const checks = await holdChunk(page, catalog("de", "checks"));
+  rooms.fail = checks.fail = true;
+  const retry = page.getByTestId("lazy-load-retry");
+  await page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+  await expect(retry).toBeVisible();
+  await page.getByTestId("toast-dismiss").click();
+  await expect(retry).toHaveCount(0);
+  await page.getByTestId("checks-count").click();
+  await expect(retry).toBeVisible();
+  rooms.fail = checks.fail = false;
+  rooms.release();
+  checks.release();
+  await retry.click();
+  await expect(page.getByTestId("checks-card")).toBeVisible();
+  await expect(page.getByTestId("room-start-dialog")).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+});
+
+for (const id of ["canvas.selection-area", "live.sequence"] as const)
+  test(`${id} offers Retry once, in its own frame, and leaves nothing behind when closed`, async ({ page }) => {
+    const held = await holdChunk(page, surfaceChunk(id));
+    held.fail = true;
+    held.release();
+    await openSurface(page, id);
+    await expect(page.getByTestId("lazy-dialog-retry")).toBeVisible();
+    await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("lazy-dialog")).toHaveCount(0);
+    await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+  });
+
 // The presets are listed as the module loads, beside the catalogs that translate them.
 test("the Lab names its presets in the language on screen, and follows a switch", async ({ page }) => {
   const names = {

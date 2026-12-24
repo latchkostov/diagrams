@@ -16,3 +16,4 @@ Confluence lists it under.
 
 If part of the app can't be downloaded, one **Retry** now brings back everything that failed, and a loading dialog keeps
 the keyboard while it tries again. Room links and reloaded rooms offer **Retry** too, and go on with the same room.
+Dismiss the message, and nothing opens later on its own.
