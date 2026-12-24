@@ -1640,7 +1640,7 @@
   "library.aClickAddsAfterBValueBConnectedDragTo": "Ein Klick fügt nach <b>{name}</b>, verbunden. Ziehen Sie, um es an einer beliebigen Stelle zu platzieren.",
   "chrome.rounded": "Abgerundet",
   "chrome.valueAPlainShapeForWhenNoStencilFits": "{shape}: eine schlichte Form für den Fall, dass kein Schablone passt",
-  "chrome.addValue": "{name} hinzufügen",
+  "chrome.addValue": "Hinzufügen {name}",
   "chrome.goLiveToReplayValueOtherValueSavedSimulations": "Live zur Wiedergabe {count, plural, one {Es ist gespeichert Simulation} other {Es ist {count} gespeichert Simulation}}",
   "chrome.goLiveToWatchMessagesFlow": "Live, um den Fluss von Nachricht zu beobachten",
   "chrome.requestTheCallerWaitsForAReply": "Anfrage: Der Anrufer wartet auf eine Antwort",
