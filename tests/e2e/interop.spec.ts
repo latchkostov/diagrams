@@ -158,8 +158,12 @@ async function importNative(page: Page, title = NATIVE.title) {
 }
 
 async function saveFile(page: Page) {
+  const before = await page.evaluate(() => window.__fs?.writes.length ?? 0);
   await openFile(page);
   await page.getByTestId("file-save").click();
+  // Save first looks up a remembered file (lazily), so wait for this save's write, not an earlier toast.
+  if (await page.evaluate(() => !!window.__fs))
+    await expect.poll(() => page.evaluate(() => window.__fs.writes.length)).toBeGreaterThan(before);
   await expect(page.getByTestId("toast")).toHaveAttribute("data-kind", "success");
 }
 
@@ -511,7 +515,9 @@ test.describe("interop review regressions", () => {
     expect(state.writes[1].name).toBe("saved-1.json");
   });
 
-  test("rejected writes and permissions show errors without a success toast", async ({ page }) => {
+  test("rejected writes show errors without a success toast; a denied permission falls back to Save as", async ({
+    page,
+  }) => {
     await fakeFileSystem(page);
     await gotoCanvas(page, publicExamples[0].slug);
     await importNative(page);
@@ -534,9 +540,10 @@ test.describe("interop review regressions", () => {
       window.__fs.denyPermission = true;
     });
     await page.keyboard.press("ControlOrMeta+s");
-    await expect(page.getByTestId("toast")).toHaveAttribute("data-kind", "error");
-    await expect(page.getByTestId("toast")).toContainText("wasn't granted");
-    expect(await page.evaluate(() => window.__fs.writes.length)).toBe(1);
+    // The remembered file is forgotten and Save as picks a new one instead of failing.
+    await expect.poll(() => page.evaluate(() => window.__fs.pickerCalls)).toBe(2);
+    await expect.poll(() => page.evaluate(() => window.__fs.writes.length)).toBe(2);
+    expect(await page.evaluate(() => window.__fs.writes[1].name)).toBe("saved-2.json");
   });
 
   test("a gallery New diagram never writes to A's handle", async ({ page }) => {

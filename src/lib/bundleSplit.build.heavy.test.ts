@@ -121,6 +121,7 @@ const NOT_AT_STARTUP: [string, RegExp][] = [
   ["the architecture checks", /[/\\]src[/\\]checks[/\\]/],
   ["the AI panel", /[/\\]src[/\\]ai[/\\]ui[/\\]AiPanel\.tsx$/],
   ["the command palette's search", /[/\\]src[/\\]palette[/\\]PaletteDialog\.tsx$/],
+  ["persisted file handles", /[/\\]src[/\\](?:lib[/\\]fileHandleStore|interop[/\\]fileHandle)\.ts$/],
   ["the stencil search index", /[/\\]src[/\\]lib[/\\]stencil(?:Display)?Search\.ts$/],
   ["the canvas", /[/\\]src[/\\]canvas[/\\]CanvasView\.tsx$/],
   ["React Flow", /[/\\]@xyflow[/\\]/],

@@ -87,6 +87,7 @@ const FORBIDDEN: [string, RegExp][] = [
     "the example registry and thumbnails",
     /[/\\]src[/\\](?:examples[/\\]index|lib[/\\]exampleConversations|lib[/\\]thumbnail)\.ts$/,
   ],
+  ["persisted file handles", /[/\\]src[/\\](?:lib[/\\]fileHandleStore|interop[/\\]fileHandle)\.ts$/],
 ];
 
 /**
