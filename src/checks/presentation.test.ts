@@ -80,8 +80,6 @@ const node = (id: string, stencil: string, more: Partial<DiagramNode> = {}): Dia
   label: id,
   x: 0,
   y: 0,
-  w: 120,
-  h: 60,
   ...more,
 });
 const edge = (from: string, to: string, more: object = {}) => ({ id: `${from}-${to}`, from, to, ...more });

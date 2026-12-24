@@ -10,7 +10,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 
 `service.go`, `kafka.topic`, `service.java`, `redis.cache`, `aws.sqs`, `aws.lambda`, `client.browser`, `service.node`, `postgres`, `aws.dynamodb`, `service.python`, `generic.webhook`, `aws.s3`, `client.mobile`, `generic.external-api`, `azure.service-bus.queue`, `generic.service`, `kafka.connect`, `client.team`, `service.dotnet`, `generic.batch-job`, `aws.ecs`, `cisco.isr`, `stripe`, `azure.functions`, `client.user`, `flink`, `grafana`, `snowflake`, `aws.eventbridge`
 
-## undefined
+## Azure
 
 - `azure.service-bus.queue`: Service Bus Queue (queue). Also: sb, asb, servicebus, dlq
 - `azure.service-bus.topic`: Service Bus Topic (topic). Also: sb, asb, servicebus, subscription
@@ -42,7 +42,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 - `microsoft-fabric`: Microsoft Fabric (store). Also: fabric, onelake, lakehouse, power bi
 - `entra-id`: Microsoft Entra ID (none). Also: aad, azure ad, active directory, oauth
 
-## undefined
+## AWS
 
 - `aws.sqs`: Amazon SQS (queue). Also: simple queue service, fifo
 - `aws.sns`: Amazon SNS (topic). Also: simple notification service, pubsub, fanout, notification
@@ -70,7 +70,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 - `aws.ses`: Amazon SES (sink). Also: email, ses, notifications
 - `aws.bedrock`: Amazon Bedrock (processor). Also: llm, ai, model, inference
 
-## undefined
+## Google Cloud
 
 - `gcp.pubsub`: Pub/Sub (topic). Also: pubsub, pub sub, google
 - `gcp.dataflow`: Dataflow (processor). Also: beam, apache beam, etl, pipeline
@@ -94,7 +94,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 - `firebase.fcm`: Firebase Cloud Messaging (sink). Also: push, fcm, notifications
 - `google.gemini`: Google Gemini API (processor). Also: llm, ai, model, gemini
 
-## undefined
+## Kafka & streaming
 
 - `kafka.topic`: Kafka Topic (topic). Also: log, event stream, confluent
 - `kafka.cluster`: Kafka Cluster (none). Also: broker, brokers, confluent
@@ -113,7 +113,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 - `activemq.queue`: ActiveMQ (queue). Also: amqp, jms, artemis, queue
 - `redpanda.topic`: Redpanda (stream). Also: kafka, stream, broker
 
-## undefined
+## Open source
 
 - `redis.stream`: Redis Stream (stream). Also: xadd, stream
 - `redis.cache`: Redis Cache (store). Also: cache, kv, key value, memcache
@@ -176,7 +176,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 - `unleash`: Unleash (none). Also: feature flags, feature toggle, config
 - `jenkins`: Jenkins (source). Also: ci, cd, pipeline, deploy
 
-## undefined
+## SaaS
 
 - `vercel`: Vercel (processor). Also: nextjs, next.js, edge, frontend
 - `netlify`: Netlify (processor). Also: jamstack, edge, frontend, hosting
@@ -240,7 +240,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 - `circleci`: CircleCI (source). Also: ci, cd, pipeline, deploy
 - `mistral.api`: Mistral AI API (processor). Also: llm, ai, model, inference
 
-## undefined
+## Generic & clients
 
 - `load-balancer`: Load Balancer (gateway). Also: lb, balancer
 - `generic.cdn`: CDN (gateway). Also: edge, cache, cloudfront, akamai
@@ -294,7 +294,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 - `client.swiftui`: SwiftUI (iOS) (source). Also: swift, swift ui, ios, iphone
 - `client.compose`: Jetpack Compose (Android) (source). Also: jetpack, kotlin, android, app
 
-## undefined
+## Network vendors
 
 - `cisco.isr`: Cisco ISR (gateway). Also: isr, router, 3825, 3845
 - `cisco.catalyst`: Cisco Catalyst (gateway). Also: catalyst, c9200, c9300, c9500
