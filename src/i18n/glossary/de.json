@@ -124,6 +124,11 @@
     "retry": {
       "use": "Wiederholung",
       "match": ["wiederhol", "erneut"],
+      "except": [
+        "tutorials.retryStorm.runGoal",
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified"
+      ],
       "note": "The Retry button: Erneut versuchen"
     },
     "diagram": {
@@ -163,7 +168,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.title",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheStampede.summary",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.cdnCache.offloadHint"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's Rand, not a connection"
     },
@@ -191,6 +215,7 @@
     "present": {
       "use": "Präsentieren",
       "match": ["präsent"],
+      "except": ["tutorials.readANode.eventsDoneV2"],
       "note": "Präsentieren (button), Präsentation (the mode)"
     },
     "embed": {
@@ -228,7 +253,13 @@
     "checks": {
       "use": "Prüfungen",
       "match": ["prüfung"],
-      "avoid": ["Fehler", "Probleme"]
+      "avoid": ["Fehler", "Probleme"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "Anmerkung",
@@ -242,6 +273,7 @@
     "binding": {
       "use": "Binding",
       "match": ["Bindings", "Binding"],
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "firewall": {
