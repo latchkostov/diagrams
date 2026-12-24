@@ -18,3 +18,7 @@ Follow-ups:
 - **Hover-to-About link:** consider an optional "About…" jump from a pinned node
   hover card to the inspector's About disclosure if user research shows people
   want a direct shortcut from hover.
+- **Quoted defaults drift:** the `limits` texts quote engine defaults (250 ms
+  latency, 4 slots, 3 partitions, 30 s redelivery, 10,000 req/s quota). Add a test
+  that reads those values from `src/sim/defaults.ts` and the presets and fails
+  when a quoted number no longer matches, or format the numbers from the defaults.
