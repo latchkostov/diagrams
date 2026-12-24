@@ -25,6 +25,8 @@ export interface HoverProblem {
 }
 export interface HoverSummary {
   problems: HoverProblem[];
+  /** Answers came from a fallback lately: not healthy, and no alarm by itself. */
+  degraded?: boolean;
   vitals: HoverFact[];
   facts: HoverFact[];
   sections: { key: string; label: string; summary: string }[];
@@ -76,7 +78,10 @@ export function nodeSummary(
   const busy = s.threads ? s.threads.working + s.threads.waiting : 0;
   const exhausted = !!s.threads && busy > 0 && Number.isFinite(s.threads.slots) && busy >= s.threads.slots;
   const recent = currentHealth(s);
-  const timeouts = calls.reduce((n, c) => n + currentHealth(c).timedOut, 0);
+  // Only what no fallback answered: a caller that kept answering has nothing to attend to.
+  const timeouts = calls.reduce((n, c) => n + currentHealth(c).unansweredTimeouts, 0);
+  const breakers = calls.filter((c) => currentHealth(c).breaker);
+  const breakerAnswered = breakers.length > 0 && breakers.every(allAnswered);
   const requests = calls.reduce((n, c) => n + (c.windowRequests ?? 0), 0);
   const attempts = calls.reduce((n, c) => n + (c.windowAttempts ?? 0), 0);
   const retries = calls.reduce((n, c) => n + (c.windowRetried ?? 0), 0);
@@ -90,9 +95,10 @@ export function nodeSummary(
     ...(timeouts > 0 && {
       timeout: { key: "timeout", text: t("hover.timeoutVerdict", { count: timeouts }), severe: true },
     }),
-    ...(calls.some((c) => currentHealth(c).breaker) && {
-      breaker: { key: "breaker", text: t("health.breakerAttention") },
-    }),
+    ...(breakers.length > 0 &&
+      !breakerAnswered && {
+        breaker: { key: "breaker", text: t("health.breakerAttention") },
+      }),
     ...(exhausted && {
       threads: { key: "threads", text: t("hover.threadsVerdict", { count: formatCount(busy) }), severe: true },
     }),
@@ -170,6 +176,7 @@ export function nodeSummary(
     ...(s.deadLettered > 0
       ? [{ key: "deadLettered", label: t("hover.deadLettered"), value: formatCount(s.deadLettered) }]
       : []),
+    ...(breakerAnswered ? [{ key: "breaker", label: t("health.breakerAttention"), value: "" }] : []),
     ...(s.degraded ? [{ key: "degraded", label: t("fallback.degraded"), value: formatCount(s.degraded) }] : []),
     {
       key: "processed",
@@ -217,8 +224,11 @@ export function nodeSummary(
       label: t("cache.heading"),
       summary: cacheReadout(s) ? t("cache.summary", { ...cacheReadout(s)!, mode: "compact" }) : t("cache.noCacheable"),
     });
-  return { problems, vitals, facts, sections };
+  return { problems, degraded: recent.degraded > 0, vitals, facts, sections };
 }
+
+/** A fallback answered every call that failed lately. */
+const allAnswered = (c: EdgeSimState["calls"]) => currentHealth(c).answered > 0 && !currentHealth(c).unanswered;
 
 /**
  * What a connection's card describes. `request`: an active call whose caller waits (requests that wait, p3-w1 on):
@@ -250,30 +260,32 @@ export function requestSummary(
 ): HoverSummary {
   const ratio = (c?.windowRequests ?? 0) > 0 ? (c?.windowAttempts ?? 0) / c!.windowRequests! : 1;
   const recent = currentHealth(c);
-  const problems: HoverProblem[] = [
-    ...(breaker?.state === "open"
+  const answered = allAnswered(c);
+  const gate: HoverProblem[] =
+    breaker?.state === "open"
       ? [
           {
             key: "breaker",
             text: t("hover.breakerOpenVerdict", { seconds: Math.ceil(breaker.remainingMs / 1000) }),
-            severe: true,
+            severe: !answered,
           },
         ]
-      : []),
-    // Current breaker state leads failures in the recent simulation-time window.
-    ...(breaker?.state === "half-open"
-      ? [
-          {
-            key: "breaker",
-            text: t("hover.breakerTestingVerdict", { settled: breaker.probesSettled, probes: breaker.probes }),
-          },
-        ]
-      : []),
-    ...(recent.timedOut
-      ? [{ key: "timeout", text: t("hover.timeoutVerdict", { count: recent.timedOut }), severe: true }]
-      : []),
-    ...(recent.failed > recent.timedOut
-      ? [{ key: "failed", text: t("hover.failedVerdict", { count: recent.failed - recent.timedOut }) }]
+      : breaker?.state === "half-open"
+        ? [
+            {
+              key: "breaker",
+              text: t("hover.breakerTestingVerdict", { settled: breaker.probesSettled, probes: breaker.probes }),
+            },
+          ]
+        : [];
+  const timedOut = recent.unansweredTimeouts;
+  const problems: HoverProblem[] = [
+    // Current breaker state leads failures in the recent simulation-time window. With every call answered from a
+    // fallback it is only a fact.
+    ...(answered ? [] : gate),
+    ...(timedOut ? [{ key: "timeout", text: t("hover.timeoutVerdict", { count: timedOut }), severe: true }] : []),
+    ...(recent.unanswered > timedOut
+      ? [{ key: "failed", text: t("hover.failedVerdict", { count: recent.unanswered - timedOut }) }]
       : []),
     ...(c && retryPressure(c)
       ? [{ key: "retry", text: t("hover.retryVerdict", { ratio: ratio.toFixed(1) }), severe: true }]
@@ -281,6 +293,7 @@ export function requestSummary(
   ];
   return {
     problems,
+    degraded: recent.answered > 0,
     vitals: [
       {
         key: "requests",
@@ -297,6 +310,10 @@ export function requestSummary(
     ],
     facts: [
       ...problems.slice(1).map((p) => ({ key: p.key, label: p.text, value: "", bad: p.severe })),
+      ...(answered ? gate.map((p) => ({ key: p.key, label: p.text, value: "" })) : []),
+      ...(recent.answered > 0 && !answered
+        ? [{ key: "answered", label: t("fallback.answered"), value: formatCount(recent.answered) }]
+        : []),
       { key: "held", label: blocking ? t("hover.holds") : t("hover.frees"), value: formatCount(c?.held ?? 0) },
     ],
     sections: [
@@ -324,6 +341,7 @@ export function flowSummary(kind: "flow" | "dependency", s: EdgeSimState | undef
 }
 
 export function requestHealthy(c: EdgeSimState["calls"], breaker: BreakerView | undefined, blocking: boolean): string {
+  if (allAnswered(c)) return t("fallback.callsVerdict", { count: Math.round(currentHealth(c).answered) });
   if (breaker?.state === "closed")
     return callsSucceeding(c) ? t("health.callsSucceeding") : t("resilience.closedState");
   return blocking ? t("hover.holds") : t("hover.frees");

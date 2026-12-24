@@ -3,7 +3,8 @@ import { removeDue } from "../dueHeap";
 import { fallbackCovers, fallbackDelay } from "../fallback";
 import { recordRetryWindow, type OutcomeKind } from "../retryPolicy";
 import type { SimEventKind, TraceStep, TraceStepKind } from "../types";
-import type { Call, Edge, Logical, Message, Node } from "./model";
+import type { Cover } from "../covers";
+import type { Call, Edge, Logical, Message, Node, Work } from "./model";
 
 /** Event-log wording, English like the engine's other events. The trace carries the cause itself. */
 const REASONS: Partial<Record<OutcomeKind, string>> = {
@@ -23,7 +24,6 @@ const REASONS: Partial<Record<OutcomeKind, string>> = {
  */
 export function createFallbacks(
   time: () => number,
-  calls: () => ReadonlyMap<number, Call>,
   logical: () => Logical[],
   logicalIndices: () => Map<number, number>,
   nextLogical: () => number,
@@ -52,32 +52,25 @@ export function createFallbacks(
   function count(edge: Edge, dots: number, units: number): void {
     edge.calls.fallback = (edge.calls.fallback ?? 0) + dots;
     recordRetryWindow(edge.retry!.window, time(), "fallback", units);
+    answered(edge, dots);
   }
 
-  /** Work an answer made good: dropped below `edge`, but no request lost it. */
-  function recover(edge: Edge, loss: { dots: number }): void {
-    edge.from.recovered = (edge.from.recovered ?? 0) + loss.dots;
-    loss.dots = 0;
+  /** A final failure on a call with a fallback that nothing answers: not covered, or its caller ended first. */
+  function unanswered(edge: Edge, dots: number): void {
+    if (edge.fallback) edge.calls.unanswered = (edge.calls.unanswered ?? 0) + dots;
   }
 
-  /** Offers dropped work to every fallback up the chain of calls it was dropped under. */
-  function lostBelow(message: Message, via: Edge | undefined, dots: number): void {
-    const loss = { dots };
-    while (loss.dots && via?.sync && message.returnCall !== undefined) {
-      const call = calls().get(message.returnCall);
-      const branch = call?.branches.get(via.id);
-      if (!call || !branch) return;
-      // One that already answered (a timeout, then work it no longer waits for) makes it good at once.
-      if (via.fallback && branch.degraded === 1) recover(via, loss);
-      else if (via.fallback) (branch.losses ??= []).push(loss);
-      message = call.work.message;
-      via = call.work.via;
-    }
+  function answered(edge: Edge, dots: number): void {
+    edge.from.fallbacks = (edge.from.fallbacks ?? 0) + dots;
   }
 
   function report(edge: Edge, message: Message, cause: OutcomeKind): void {
     log("fallback", edge.from, message, `${edge.to.label}: ${REASONS[cause] ?? "failed"}`);
     if (message.family.trace) step(message, "fallback", edge.from.id, { edge: edge.id, reason: cause });
+  }
+
+  function coverOf(work: Work, fallback: boolean): Cover | undefined {
+    return fallback ? (work.cover ??= { up: [work.message.cover], losses: [] }) : work.message.cover;
   }
 
   return [
@@ -93,8 +86,10 @@ export function createFallbacks(
         call.attempt.outcome ||
         call.node.status === "down" ||
         (flight && !flight.waiters.length)
-      )
+      ) {
+        if (dots !== undefined) unanswered(edge, dots);
         return false;
+      }
       const branch = call.branches.get(edge.id)!;
       // A deadline can expire while the call still waits for a connection.
       cancelPending(edge, call.id);
@@ -121,10 +116,10 @@ export function createFallbacks(
     },
     function answerFallback(call: Call, edge: Edge, cause: OutcomeKind): void {
       const branch = call.branches.get(edge.id)!;
-      if (branch.fallbackDots !== undefined)
-        count(edge, branch.fallbackDots, sizeOf(branch.represented === undefined ? call.work.message : branch));
-      for (const loss of branch.losses ?? []) recover(edge, loss);
-      branch.fallbackEvent = branch.fallbackDots = branch.losses = undefined;
+      // A reader sharing another caller's fetch made no call here to count, but its caller did answer it.
+      if (branch.fallbackDots === undefined) answered(edge, dotsOf(call.work.message));
+      else count(edge, branch.fallbackDots, sizeOf(branch.represented === undefined ? call.work.message : branch));
+      branch.fallbackEvent = branch.fallbackDots = undefined;
       degrade(call, branch, 1);
       report(edge, call.work.message, cause);
     },
@@ -141,13 +136,26 @@ export function createFallbacks(
       const size = branch.represented ?? sizeOf(call.work.message);
       degrade(call, branch, share * Math.min(1, size / branchBase(call, edge)));
     },
-    lostBelow,
     function cancelFallback(call: Call, edge: Edge): void {
       const branch = call.branches.get(edge.id)!;
       if (branch.fallbackEvent === undefined) return;
       removeDue(logical(), branch.fallbackEvent, logicalIndices());
+      if (branch.fallbackDots !== undefined) unanswered(edge, branch.fallbackDots);
       branch.fallbackEvent = branch.fallbackDots = undefined;
       branch.state = "failed";
     },
+    /** An answer due while its caller is paused waits, still cancellable, until the caller resumes. */
+    function pauseFallback(event: Logical): void {
+      schedule({ ...event, end: Infinity });
+    },
+    function resumeFallbacks(call: Call): void {
+      for (const { fallbackEvent } of call.branches.values()) {
+        const index = fallbackEvent === undefined ? undefined : logicalIndices().get(fallbackEvent);
+        if (index === undefined || logical()[index].end !== Infinity) continue;
+        schedule({ ...removeDue(logical(), fallbackEvent!, logicalIndices())!, end: time() });
+      }
+    },
+    /** The cover a request on `edge` goes out under: its caller's own if the request has a fallback. */
+    coverOf,
   ] as const;
 }

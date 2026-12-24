@@ -66,11 +66,10 @@ export function createReadouts(
     },
     lostTotal() {
       let lost = 0;
-      for (const node of nodes.values()) lost += node.dropped + node.shedLost - (node.recovered ?? 0);
+      for (const node of nodes.values()) lost += node.dropped + node.shedLost;
       return roundDots(lost);
     },
-    fallbackCalls: (nodeId) =>
-      roundDots(nodes.get(nodeId)?.outgoing.reduce((sum, edge) => sum + (edge.calls.fallback ?? 0), 0) ?? 0),
+    fallbackCalls: (nodeId) => roundDots(nodes.get(nodeId)?.fallbacks ?? 0),
     measure(metric) {
       if ("system" in metric) return inSystem();
       const node = nodes.get(metric.node);

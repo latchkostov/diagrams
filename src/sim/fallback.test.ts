@@ -429,7 +429,7 @@ describe("a caller interrupted during the fallback's time", () => {
     e.setNodeStatus("page", "paused");
     e.step(1000);
     expect(read(e).nodes.source.processed).toBe(0);
-    expect(call(e).fallback).toBe(3);
+    expect(call(e).fallback).toBe(0);
     e.setNodeStatus("page", "up");
     e.step(500);
     expect(read(e).nodes.source).toMatchObject({ processed: 3, degraded: 3 });
@@ -664,11 +664,14 @@ it("counts nothing as lost that a fallback answered, however deep it was dropped
     e.step(2000);
     return { lost: e.lostTotal(), dropped: Object.values(read(e).nodes).reduce((sum, n) => sum + n.dropped, 0) };
   };
-  // Each hop of an unanswered chain drops its message; the nodes' own counters keep every one of them.
+  // Each hop of an unanswered chain loses its message. Each node's own counter says the same as the total.
   expect(run(false, false)).toEqual({ lost: 40, dropped: 40 });
-  expect(run(true, false)).toEqual({ lost: 0, dropped: 20 });
-  expect(run(false, true)).toEqual({ lost: 0, dropped: 10 });
-  expect(run(true, true)).toEqual({ lost: 0, dropped: 10 });
+  for (const [shallow, deep] of [
+    [true, false],
+    [false, true],
+    [true, true],
+  ])
+    expect(run(shallow, deep)).toEqual({ lost: 0, dropped: 0 });
 });
 
 it("makes a loss good once when a caller times out and answers before the fallback below it does", () => {

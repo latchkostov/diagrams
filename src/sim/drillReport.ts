@@ -16,7 +16,8 @@ export interface DrillWindow {
    * dropped under a call its caller then answered from a fallback isn't lost.
    */
   lost: number;
-  /** Callers sending into the fault whose messages it lost, or whose own calls timed out or were short-circuited. */
+  /** Callers sending into the fault whose messages it lost, or whose own calls timed out, were short-circuited or were
+   * answered from a fallback. */
   callers: string[];
   /**
    * Callers that kept answering from a fallback, and how many requests each completed degraded (real units), until
@@ -76,7 +77,8 @@ export function createDrillRecorder(
     engine.measure({ node, field }) ?? 0;
   // Zero means no request finished (no sync calls, before p3-w1, or a total outage): no reading.
   const p95 = () => Math.max(0, ...sources.map((node) => read(node, "p95"))) || undefined;
-  const trouble = (node: string) => read(node, "dropped") + read(node, "timedOut") + read(node, "shortCircuited");
+  const trouble = (node: string) =>
+    read(node, "dropped") + read(node, "timedOut") + read(node, "shortCircuited") + engine.fallbackCalls(node);
   const hitDropped = (hit: readonly string[]) => hit.reduce((sum, node) => sum + read(node, "dropped"), 0);
   const flow = diagram.edges.filter((e) => !e.relation || e.relation === "flow");
   const withFallback = [

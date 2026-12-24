@@ -92,7 +92,8 @@ export interface NodeSimState {
   failed: number;
   /** Messages this node (as a broker) moved to its dead-letter path. */
   deadLettered: number;
-  /** Messages dropped because they had nowhere to go (node down, no DLQ, etc.). */
+  /** Messages lost here because they had nowhere to go (node down, no DLQ, etc.). Work dropped below a caller that then
+   * completed on its fallback was not lost, and is never counted. */
   dropped: number;
   /** Arrival losses while down, separately from exhausted broker deliveries. */
   outageDropped?: number;
@@ -161,6 +162,8 @@ export interface RetryCallCounts {
   windowSucceeded: number;
   /** Calls the caller's fallback answered; only on a connection that has one. */
   fallback: number;
+  /** Final failures its fallback didn't answer: nothing it covers, or the caller ended first. Absent until the first. */
+  unanswered?: number;
   windowFallback: number;
 }
 
@@ -387,6 +390,7 @@ export type TraceStepKind =
   | "fallback" // caller `node` answered a failed call from its fallback; `reason` is the call's outcome kind
   | "deadletter" // broker `node` gave up after `attempt` deliveries and sent it to its DLQ edge
   | "drop" // lost at `node` (down, no route); `reason` says why
+  | "recover" // not lost after all: a caller above completed on its fallback, so an earlier drop or reject at `node` cost no request
   | "block" // stopped at `node` by a deny rule on its way out: on purpose, never a loss
   | "reject" // refused admission: no processing attempt, retry or caller cascade
   | "park" // kept at `node`: a broker with no consumers (a dead-letter queue)
@@ -532,8 +536,8 @@ export interface SimEngine {
   metrics(): { time: number; inSystem: number; pendingInjections: number };
   /** Read a sampled metric without copying node or rendering state. Runner expectations convert it. */
   measure(metric: Expectation["metric"]): number | undefined;
-  /** Messages lost anywhere so far, sampled units: drops plus shed asynchronous work (as the run
-   * result counts), less what was dropped under a call its caller then answered from a fallback. */
+  /** Messages lost anywhere so far, sampled units: every node's `dropped` plus shed asynchronous work, as the run
+   * result counts. */
   lostTotal(): number;
   /** Bounded real-unit read of one tracked item, independent of display herd selection. */
   observeCacheItem(

@@ -21,7 +21,7 @@ export interface ResilienceState {
     attempt?: Pick<Attempt, "degraded" | "outcome">;
   }>;
   logical: readonly { id: number; retry?: boolean; fallback?: string }[];
-  nodes?: Iterable<{ degraded?: number; processed: number; dropped: number; recovered?: number }>;
+  nodes?: Iterable<{ degraded?: number; processed: number; undecided?: number }>;
   budgetDecisions: readonly {
     requests: number;
     retried: number;
@@ -45,11 +45,16 @@ export function assertResilienceInvariants(state: ResilienceState): void {
   const events = new Set(state.logical.filter((e) => e.retry).map((e) => e.id));
   const answers = new Set(state.logical.filter((e) => e.fallback).map((e) => e.id));
   let backingOff = 0;
+  const held = new Map<string, number>();
   for (const call of state.calls) {
     // F2: a cohort can't be more than wholly degraded, and is at least as degraded as each of its branches.
     const degraded = call.attempt?.degraded ?? 0;
     check(degraded >= 0 && degraded <= 1, "F2 degraded share");
     for (const [id, branch] of call.branches) {
+      if (branch.held) {
+        check(call.outstanding?.has(id) !== false, "R7 finished branch holds");
+        held.set(id, (held.get(id) ?? 0) + branch.held.dots);
+      }
       check((branch.degraded ?? 0) <= degraded, "F2 branch share");
       // F1: a branch its fallback is answering has exactly one answer on its way, and holds no other wait.
       if (branch.fallbackEvent !== undefined) {
@@ -69,16 +74,13 @@ export function assertResilienceInvariants(state: ResilienceState): void {
     }
   }
   check(answers.size === 0, "F1 orphan fallback answer");
-  let dropped = 0,
-    recovered = 0;
   for (const node of state.nodes ?? []) {
     // F3: a degraded completion is a completion.
     check((node.degraded ?? 0) <= node.processed + 1e-7, "F3 degraded without completing");
-    dropped += node.dropped;
-    recovered += node.recovered ?? 0;
+    // F5: dropped work waits for a caller only while one is still running; an idle system has decided every loss.
+    const undecided = node.undecided ?? 0;
+    check(state.inSystem ? undecided >= -1e-7 : Math.abs(undecided) < 1e-7, "F5 undecided loss");
   }
-  // F5: only dropped work can be recovered by an answer.
-  check(recovered >= 0 && recovered <= dropped + 1e-7, "F5 recovered more than was dropped");
   check(events.size === 0, "R6 orphan retry event");
   for (const gate of state.breakerDispatches) {
     check(gate.state !== "open", "R3 dispatch while open");
@@ -92,16 +94,23 @@ export function assertResilienceInvariants(state: ResilienceState): void {
     const allowance = Math.max((gate.budget.minPerSec ?? 10) * 10, (gate.budget.percent / 100) * gate.requests);
     check(gate.retried + gate.units <= allowance + 1e-8, "R2 retry budget");
   }
+  // R7: each edge's held gauge is what its open branches hold, no more and no less.
+  for (const edge of edges.values())
+    check(Math.abs(edge.calls.held - (held.get(edge.id) ?? 0)) < 1e-7, "R7 held gauge");
   for (const edge of edges.values())
     if (edge.retry) {
       const c = edge.calls;
       check(Math.abs(c.requests! + c.retried! - c.attempts! - c.shortCircuited!) < 1e-7, "R5 conservation");
       check(c.backingOff! >= -1e-8, "R6 negative backoff");
       // F4: only a finally failed call is answered by a fallback: every retry had a failure of its own.
-      if (edge.fallback) check(c.fallback! <= c.failed - c.retried! + 1e-7, "F4 fallback without a final failure");
+      const settled = (c.fallback ?? 0) + (c.unanswered ?? 0);
+      if (edge.fallback) check(settled <= c.failed - c.retried! + 1e-7, "F4 fallback without a final failure");
       else check(c.fallback === undefined, "F4 fallback without a policy");
       if (!state.inSystem) {
         check(c.backingOff === 0 && c.held === 0, "R6 idle holds");
+        // F4: once idle, every final failure was answered or counted as unanswered.
+        if (edge.fallback)
+          check(Math.abs(settled - c.failed + c.retried!) < 1e-7, "F4 a final failure neither answered nor not");
         check(!edge.breaker?.state.inFlight, "R6 idle probes");
       }
     }

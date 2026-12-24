@@ -1385,17 +1385,30 @@ itself: a cached value, a default, a page without its recommendations. The rules
 - **Sampling.** Degradation travels as a share of the cohort. When a half-open breaker lets three of ten through, or a
   queue sheds six of ten, the refused part is answered at its real size while the rest goes on.
 - **Caches.** A fallback's answer is never stored. When a shared fetch fails, each waiting reader answers from its own
-  caller's fallback, or fails without one; a shared fetch is one call on the connection however many requests it
-  answers. A cache in front of a service doesn't store a reply that was wholly degraded. A failed cache lookup that has
+  caller's fallback, or fails without one. A shared fetch is one call on the connection however many requests it
+  answers, so its other readers' answers are not in `calls.fallback`: that would put a share of its calls above 100%.
+  They are in the reading node's `degraded`, and in `fallbackCalls()`, which the drill report names callers by. A cache in front of a service doesn't store a reply that was wholly degraded. A failed cache lookup that has
   a fallback has its answer, so the origin isn't asked. A background refresh has nobody to answer, so it just fails.
 - **Interruptions.** A reply after the timeout is late, whether the fallback has answered yet or not. A caller that
   goes down, or a draining replica past its grace period, never gives the answer; a paused one gives it when it
-  resumes. Editing the setting rebuilds the run, like the other caller settings.
-- **Losses.** Work dropped below a call that a fallback then answered stays in each node's `dropped`, but
-  `lostTotal()`, which the drill report reads, leaves it out. Each loss is made good at most once.
+  resumes, and not at all if it goes down first. A final failure left without an answer counts in `calls.unanswered`. Editing the setting rebuilds the run, like the other caller settings.
+- **Losses.** `dropped` is what a node lost, and everything reads that one number: the result line, the drill report,
+  `lostTotal()`, badges, hover cards, Checks and expectations. Work dropped below a request sent under a fallback is
+  lost only if no caller above it answers for it (`src/sim/covers.ts`):
+  - every message below such a request shares a record of the caller's work. When that work completes, by the fallback,
+    a retry or a reply, nothing dropped below it was lost. When it fails, for this call or another, its losses go to
+    the request it was itself working on, and count as lost once no caller is left. Work handed on by a message, not a
+    request, is nobody's to answer for;
+  - the record outlives the call, so work dropped after the caller timed out and moved on is decided the same way;
+  - a fetch several readers share is lost unless every one of them was answered;
+  - until a caller has completed or failed, the loss is undecided and in no count, so nothing shows it and takes it
+    back. The event log and the trace still show each drop when it happens; a `recover` step in the trace says when a
+    caller made it good.
 
 Invariants F1–F5 (`resilienceInvariants.ts`) hold one pending answer per waiting branch, shares between 0 and 1,
-degraded no greater than completed, answers no greater than final failures, and recovered work no greater than dropped.
+degraded no greater than completed, every final failure either answered or counted as unanswered once idle, and no
+undecided loss in an idle system. R7 holds each connection's held gauge to what its open branches hold. A property test
+(`fallback.losses.heavy.test.ts`) decides every loss a second time from the recorded journeys and compares each node.
 No check recommends a fallback: it is right for optional data and wrong for taking a payment, and only the person knows
 which one a call is.
 

@@ -17,6 +17,7 @@ import type { RetryWindow, ClassifiedOutcome, OutcomeKind } from "../retryPolicy
 import type { RetryPolicy, BreakerPolicy, FallbackPolicy } from "../../model/admission";
 import type { BreakerState } from "../breaker";
 import type { NodeStatus, ParticleKind } from "../types";
+import type { Cover } from "../covers";
 
 export interface Message {
   /**
@@ -44,6 +45,8 @@ export interface Message {
   callAttempt?: number;
   returnCall?: number;
   callDepth?: number;
+  /** Set on every message sent, at any depth, below a request with a fallback (covers.ts). */
+  cover?: Cover;
   visualAt?: number;
   workMs: number;
   travelMs: number;
@@ -115,6 +118,8 @@ export interface Work extends ExecutionWork<Group> {
   /** Owns its preceding thread while awaiting the ordinary continuation phase. */
   resumeAtAdmission?: boolean;
   waitingCall?: number;
+  /** Shared by the requests this work's current attempt sent under a fallback (covers.ts). */
+  cover?: Cover;
   outputs?: Edge[];
   outputMessage?: Message;
   workedAt?: number;
@@ -221,8 +226,10 @@ export interface Node {
   blocked: number;
   /** Dots completed with a fallback's answer. Absent until the first. */
   degraded?: number;
-  /** Dots dropped below this node's calls that its fallbacks then answered, so no request lost them. */
-  recovered?: number;
+  /** Dots this node's callers' fallbacks answered, a shared fetch's readers included. Absent until the first. */
+  fallbacks?: number;
+  /** Dots dropped here while a caller above them can still answer: in `dropped` only once none did. */
+  undecided?: number;
   shedLost: number;
   shed: number;
   rejected: number;
@@ -260,8 +267,6 @@ export interface Call extends LogicalCall {
   work: Work;
   outstanding: Set<string>;
   held: boolean;
-  /** Dots each held blocking branch added to its edge's held gauge, released as charged across scale edits. */
-  heldDots?: number;
   brokerHeld?: boolean;
 }
 export interface Logical {
@@ -420,6 +425,7 @@ class WorkRecord implements Work {
   residentWeight: Work["residentWeight"] = undefined;
   resumeAtAdmission: Work["resumeAtAdmission"] = undefined;
   waitingCall: Work["waitingCall"] = undefined;
+  cover: Work["cover"] = undefined;
   outputs: Work["outputs"] = undefined;
   outputMessage: Work["outputMessage"] = undefined;
   workedAt: Work["workedAt"] = undefined;

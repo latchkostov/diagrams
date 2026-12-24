@@ -50,9 +50,9 @@ export interface LogicalBranch {
   /** The fallback's answer on its way, and the dots it will count (absent for a reader sharing another's fetch). */
   fallbackEvent?: number;
   fallbackDots?: number;
-  /** Work dropped anywhere below this call so far: not lost once its fallback answers. Each record is shared by
-   * the whole chain of calls above the drop, and emptied by the first to answer. */
-  losses?: { dots: number }[];
+  /** What this blocking branch added to its edge's held gauge (dots) and its caller's `waitingOn` (requests),
+   * released once, as charged. A reader waiting on another caller's fetch holds neither. */
+  held?: { dots: number; weight: number };
   /** The share of this branch's requests a fallback answered. */
   degraded?: number;
   expiresAt: number;

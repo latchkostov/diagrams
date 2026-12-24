@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramFile, Simulation } from "../model/types";
+import { cacheAsideFixture } from "../lab/cacheAsideFixture";
 import { createSimulationRun } from "./simulation";
 
 const diagram = (): DiagramFile => ({
@@ -119,6 +120,50 @@ describe("drill report: callers answering from a fallback", () => {
     // Unanswered, each request counted as lost by the database, the service and the shop.
     expect(window.fallback).toEqual([{ node: "api", requests: plain.lost / 3 }]);
     expect(state.expectations).toEqual([]);
+  });
+
+  it("reads a fallback only the simulation turns on, and names a service that shares another's fetch", () => {
+    const simulation = {
+      ...drill(outage),
+      setup: { edges: { [diagram().edges[1].id]: { caller: { fallback: {} } } } },
+    };
+    const [window] = finish(createSimulationRun(protectedShop({}), simulation)).drills!;
+    expect(window).toMatchObject({ lost: 0, callers: ["api"] });
+    expect(window.fallback).toEqual([{ node: "api", requests: expect.any(Number) as number }]);
+
+    const shared = cacheAsideFixture();
+    const cache = shared.nodes.find((n) => n.id === "cache")!;
+    cache.props!.cache = { rules: [], default: { ttlMs: 500, keys: 1, coalesce: true } };
+    const copy = (id: string, patch: object) => ({
+      ...structuredClone(shared.edges.find((e) => e.id === id)!),
+      ...patch,
+    });
+    const caller = shared.edges.find((e) => e.id === "fetch")!.props!.caller as object;
+    Object.assign(caller, { fallback: {} });
+    shared.nodes.push({ ...structuredClone(shared.nodes[1]), id: "other", label: "Search" });
+    shared.edges.push(
+      copy("input", { id: "input2", to: "other" }),
+      copy("lookup", { id: "lookup2", from: "other" }),
+      copy("fetch", {
+        id: "fetch2",
+        from: "other",
+        props: { travelMs: 10, caller: { ...caller, onMiss: "lookup2" } },
+      }),
+    );
+    const both = finish(
+      createSimulationRun(shared, {
+        id: "s",
+        title: "s",
+        seed: 7,
+        durationMs: 6000,
+        traffic: [{ id: "t", node: "source", shape: { kind: "constant", ratePerSec: 20, durationMs: 6000 } }],
+        timeline: [{ atMs: 0, action: { do: "fault", fault: { kind: "node", node: "database", down: true } } }],
+      }),
+    );
+    const degraded = (node: string) => Math.round(both.drills![0].fallback!.find((f) => f.node === node)!.requests);
+    expect(degraded("service")).toBeGreaterThan(50);
+    expect(degraded("other")).toBeGreaterThan(50);
+    expect(both.drills![0].lost).toBe(0);
   });
 
   it("keeps counting while an open breaker outlasts the restore, without calling it a slow recovery", () => {

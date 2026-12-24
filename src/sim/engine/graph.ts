@@ -359,7 +359,8 @@ export function createGraph(
       node.timeoutLosses.clear();
       node.blocked = 0;
       if (node.degraded) node.degraded = 0;
-      if (node.recovered) node.recovered = 0;
+      if (node.fallbacks) node.fallbacks = 0;
+      node.undecided = undefined;
       node.shedLost = 0;
       node.shed = 0;
       node.rejected = 0;

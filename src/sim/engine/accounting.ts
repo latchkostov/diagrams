@@ -17,6 +17,7 @@ import type {
 } from "../types";
 import { type Node, type Edge, type Message } from "./model";
 import type { Lineage } from "../lineage";
+import { claim, settleCover, type Cover, type Loss } from "../covers";
 
 export interface AccountingQueries {
   countRoute(route: CompiledRoute): RouteCounts;
@@ -27,8 +28,6 @@ export interface AccountingQueries {
   recordEvent(event: SimEvent): void;
   dotsOf(message?: { represented?: number }): number;
   waits(): boolean;
-  /** A message dropped on its way up a chain of calls: a fallback above it may still answer. */
-  lostBelow(message: Message, via: Edge, dots: number): void;
 }
 
 export function createAccounting(
@@ -44,7 +43,6 @@ export function createAccounting(
   latencyBudget: AccountingQueries["latencyBudget"],
   dotsOf: AccountingQueries["dotsOf"],
   waits: AccountingQueries["waits"],
-  lostBelow: AccountingQueries["lostBelow"],
 ) {
   /**
    * 1 - Math.exp(-STEP / 1000) as V8 computes it, written out: Math.exp may differ in the last bit between JS
@@ -87,6 +85,7 @@ export function createAccounting(
     kind: "end" | "drop" | "block" | "reject" | "deadletter",
     reason: string,
     extra?: Partial<TraceStep>,
+    loss?: Loss,
   ): void {
     remove();
     message.family.alive--;
@@ -99,10 +98,26 @@ export function createAccounting(
         countRoute(message.request).completed += dotsOf(credit);
       }
     }
-    if (message.family.trace) {
-      if (kind !== "deadletter") step(message, kind, node.id, { reason, ...extra });
-      lineage.settle(message.family);
+    const traced = message.family.trace;
+    if (traced && kind !== "deadletter") step(message, kind, node.id, { reason, ...extra });
+    // A refused request is no loss, but its trace still says when a fallback above answered for it.
+    if (traced && kind === "reject" && message.cover) loss = { node, message, dots: 0, claims: 1 };
+    if (loss) claim(loss, message.cover, decide);
+    if (traced) lineage.settle(message.family);
+  }
+
+  /** What became of dropped work: `dropped` counts only what no caller answered for (covers.ts). */
+  function decide(loss: Loss, lost: boolean): void {
+    const { node, message, dots, timeoutOrigin } = loss;
+    if (loss.undecided) node.undecided = (node.undecided ?? 0) - dots;
+    if (!lost) {
+      if (message.family.trace) step(message, "recover", node.id);
+      return;
     }
+    if (timeoutOrigin) node.timeoutLosses.set(timeoutOrigin, (node.timeoutLosses.get(timeoutOrigin) ?? 0) + dots);
+    node.dropped += dots;
+    if (loss.outage) node.outageDropped += dots;
+    if (loss.report) opts.onLoss?.(loss.report);
   }
 
   /** A fan-out copy with its own id, in the same family (its parent keeps the original id). */
@@ -162,10 +177,7 @@ export function createAccounting(
     gone,
     function drop(node: Node, message: Message, reason: string, via?: Edge, timeoutOrigin?: string): void {
       const units = dotsOf(message);
-      if (timeoutOrigin) node.timeoutLosses.set(timeoutOrigin, (node.timeoutLosses.get(timeoutOrigin) ?? 0) + units);
-      node.dropped += units;
-      if (via?.sync) lostBelow(message, via, units);
-      if (reason === "node down") node.outageDropped += units;
+      const loss: Loss = { node, message, dots: units, claims: 1, outage: reason === "node down", timeoutOrigin };
       if (opts.onLoss) {
         const boundary = node.outages.values().next().value;
         const fault =
@@ -178,7 +190,7 @@ export function createAccounting(
                 : reason === "processing failed" && node.faultRate !== undefined
                   ? { kind: "fail" as const, node: node.id, rate: node.faultRate as 0.1 | 0.5 }
                   : undefined;
-        opts.onLoss({
+        loss.report = {
           node: node.id,
           connection: via?.id,
           reason,
@@ -190,16 +202,24 @@ export function createAccounting(
               : reason === "processing failed" && (node.faultRate !== undefined || node.scriptedFailure)
                 ? "fails"
                 : undefined,
-        });
+        };
+      }
+      if (message.cover) {
+        loss.undecided = true;
+        node.undecided = (node.undecided ?? 0) + units;
       }
       log("drop", node, message, reason);
-      gone(node, message, "drop", reason);
+      gone(node, message, "drop", reason, undefined, loss);
     } /** A deny rule on `edge` stops the message at its source: blocked on purpose, not lost. */,
     function block(message: Message, edge: Edge, extra?: Partial<TraceStep>): void {
       const node = edge.from;
       node.blocked += dotsOf(message);
       log("block", node, message, `deny rule to ${edge.to.label}`);
       gone(node, message, "block", "deny rule", extra);
+    },
+    /** The work that sent requests under this cover ended: `done` when it completed. */
+    function endCover(cover: Cover | undefined, done: boolean): void {
+      settleCover(cover, done, decide);
     },
     function finishTickMetrics(node: Node): void {
       node.throughput += EWMA_ALPHA * ((node.completedThisStep * 1000) / STEP - node.throughput);

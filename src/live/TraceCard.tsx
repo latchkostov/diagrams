@@ -77,6 +77,7 @@ function journeyStatus(
       title: `Nobody reads ${at.label || at.id}: ${queue ? "it waits there for a consumer" : "it keeps the message"}`,
     };
   }
+  if (j.fallbacks) return { key: "done", label: t("fallback.degraded"), title: t("fallback.answered") };
   return { key: "done", label: "Done" };
 }
 
@@ -419,7 +420,7 @@ function Hop({
   const tone =
     row.kind === "fail" || row.kind === "redeliver"
       ? "warn"
-      : row.kind === "deadletter" || row.kind === "dlq" || row.kind === "drop"
+      : row.kind === "deadletter" || row.kind === "dlq" || (row.kind === "drop" && !row.recovered)
         ? "danger"
         : "plain";
   let main: string;
@@ -495,7 +496,7 @@ function Hop({
     <>
       <span className="tr-time mono">{formatOffset(row.t)}</span>
       <span
-        className={`tr-dot is-${row.kind}`}
+        className={`tr-dot is-${row.recovered ? "rejected" : row.kind}`}
         style={tone === "plain" ? { background: look?.color ?? messageColor(row.type) } : undefined}
         data-marker={look?.marker}
         aria-hidden

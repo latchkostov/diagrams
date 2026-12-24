@@ -47,3 +47,40 @@ it.each([
 ])("words the cause %s", (cause, words) => {
   expect(plain(fallbackReason("call", cause, fallbackFixture()))).toBe(words);
 });
+
+it("a request its fallback answered ends degraded, not dropped or rejected, in every view of its journey", () => {
+  const run = (edit: (d: ReturnType<typeof fallbackFixture>) => void) => {
+    const diagram = fallbackFixture();
+    edit(diagram);
+    const trace = traceOnce(diagram, { from: "source" })!;
+    const stencils = new Map(diagram.nodes.map((n) => [n.id, n.stencil]));
+    const script = buildScript({ trace, diagram, roleOf: (id) => stencilRole(stencils.get(id) ?? "") });
+    return {
+      journey: buildJourney(trace, diagram),
+      sequence: buildSequence(trace, diagram),
+      ending: script.beats.at(-1)!,
+    };
+  };
+  const failing = (d: ReturnType<typeof fallbackFixture>) => (d.nodes[2].props!.failureRate = 1);
+  const throttled = (d: ReturnType<typeof fallbackFixture>) => {
+    d.nodes[2].stencil = "generic.external-api";
+    d.nodes[2].props = { jitter: 0, api: { latencyMs: 400, maxInFlight: 0 } };
+  };
+  const dropped = run(failing);
+  expect(dropped.journey).toMatchObject({ done: true, dropped: 0, fallbacks: 1 });
+  expect(dropped.journey.rows.find((r) => r.kind === "drop")).toMatchObject({ node: "reviews", recovered: true });
+  expect(plain(dropped.sequence.summary)).toMatch(/ · Answered from a fallback$/);
+  expect(dropped.sequence.items).toContainEqual(expect.objectContaining({ over: "reviews", tone: "neutral" }));
+  expect(plain(dropped.ending.caption!)).toMatch(/^Answered from a fallback · /);
+  const rejected = run(throttled);
+  expect(rejected.journey.rejected).toBeUndefined();
+  expect(rejected.journey.fallbacks).toBe(1);
+  expect(plain(rejected.ending.caption!)).toMatch(/^Answered from a fallback · /);
+  // Without the fallback the same journey is lost, as before.
+  const lost = run((d) => {
+    failing(d);
+    delete d.edges[1].props!.caller;
+  });
+  expect(lost.journey.dropped).toBe(3);
+  expect(lost.sequence.summary).toContain("3 dropped");
+});

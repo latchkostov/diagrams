@@ -182,6 +182,16 @@ it("the pill says how much the fallback answers, while calls fail and while the 
     const breaker = { state: "open", remainingMs: 2400, probes: 3, probesSettled: 0 };
     await render({ windowFallback: 5, windowSucceeded: 0, breaker });
     expect(plain()).toContain("● Open · fallback 100% · 3 s");
+    const alarm = () => host.querySelector(".lv-pill-glyph.is-loss") !== null;
+    expect(alarm()).toBe(true);
+    // Nothing is left unanswered, so an open breaker is no alarm.
+    await render({ windowFallback: 5, windowSucceeded: 0, breaker, unanswered: 0 });
+    expect(plain()).toContain("● Open · fallback 100% · 3 s");
+    expect(alarm()).toBe(false);
+    // After the outage only the share is left to say.
+    await render({ windowFallback: 5, windowSucceeded: 0, held: 0, inFlight: 0, unanswered: 0 });
+    expect(plain()).toBe("↗ Fallback 100%");
+    await render({ windowFallback: 5, windowSucceeded: 0, breaker });
     expect(host.querySelector('[data-testid="call-pill-call"]')?.getAttribute("aria-label")).toMatch(
       /answered 5 calls from a fallback/,
     );

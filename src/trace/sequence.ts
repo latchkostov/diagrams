@@ -77,6 +77,7 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
   const t0 = trace.startedAt;
   const items: (SequenceArrow | SequenceNote)[] = [];
   const failed = new Map<number, number>();
+  const drops = new Map<number, SequenceNote>();
   let streak: { note: SequenceNote; id: number; first: number } | undefined;
 
   trace.steps.forEach((step: TraceStep) => {
@@ -134,7 +135,14 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
         tone: "danger",
       });
     } else if (step.kind === "drop") {
-      items.push({ kind: "note", t, over: step.node!, text: `Dropped: ${step.reason ?? "lost"}`, tone: "danger" });
+      const text = `Dropped: ${step.reason ?? "lost"}`;
+      const note: SequenceNote = { kind: "note", t, over: step.node!, text, tone: "danger" };
+      drops.set(step.id, note);
+      items.push(note);
+    } else if (step.kind === "recover") {
+      // A caller above answered for it: what happened here stays, without the alarm.
+      const note = drops.get(step.id);
+      if (note) note.tone = "neutral";
     } else if (step.kind === "reject") {
       items.push({ kind: "note", t, over: step.node!, text: tRejected(), tone: "neutral" });
     } else if (step.kind === "block") {
@@ -183,6 +191,7 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
     journey.retries ? `${journey.retries} ${journey.retries === 1 ? "retry" : "retries"}` : "",
     journey.deadLettered ? "dead-lettered" : "",
     journey.dropped ? `${journey.dropped} dropped` : "",
+    journey.fallbacks ? t("fallback.answered") : "",
     journey.blocked ? `${journey.blocked} blocked by a deny rule` : "",
   ].filter(Boolean);
 

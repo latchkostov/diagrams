@@ -3801,12 +3801,15 @@ const en = {
   "fallback.latency": "Time to answer",
   "fallback.latencyHint": "Added after the time the call already took. A timeout and a breaker keep that short.",
   "fallback.pill": "{calls} · fallback {percent}",
+  "fallback.pillOnly": "Fallback {percent}",
   "fallback.pillOpen": "● Open · fallback {percent} · {seconds} s",
   "fallback.pillTitle":
     "{title} {from} answered {count, plural, one {# call} other {# calls}} from a fallback in the last 10 seconds.",
   "fallback.answered": "Answered from a fallback",
   "fallback.degraded": "Degraded",
   "fallback.verdict": "Handling {rate}; {count, number} so far with an answer from a fallback.",
+  "fallback.callsVerdict":
+    "{count, plural, one {# call} other {# calls}} answered from a fallback in the last 10 seconds; none left unanswered.",
   "fallback.metric": "degraded (answered from a fallback)",
   "fallback.trace": "answered from a fallback: {reason}",
   "fallback.beat": "{name} · answered from a fallback: {reason}",

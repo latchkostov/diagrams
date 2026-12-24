@@ -6,6 +6,9 @@ import type { HoverSummary } from "./hoverSummary";
 import { cardSections } from "./hoverSections";
 import { verdictSection } from "./verdictSection";
 
+const mark = ({ problems: [problem], degraded }: HoverSummary) =>
+  problem ? (problem.severe ? "⊗" : "△") : degraded ? "◐" : "✓";
+
 export function HoverStatus({ summary }: { summary: HoverSummary }) {
   const problem = summary.problems[0];
   return (
@@ -14,8 +17,8 @@ export function HoverStatus({ summary }: { summary: HoverSummary }) {
       data-testid="hover-status"
       title={t("health.window", { seconds: HEALTH_WINDOW_MS / 1000 })}
     >
-      <span aria-hidden>{problem ? (problem.severe ? "⊗" : "△") : "✓"}</span>{" "}
-      {problem ? t("hover.attention") : t("hover.healthy")}
+      <span aria-hidden>{mark(summary)}</span>{" "}
+      {problem ? t("hover.attention") : summary.degraded ? t("fallback.degraded") : t("hover.healthy")}
     </span>
   );
 }
@@ -23,7 +26,7 @@ export function HoverVerdict({ summary, healthy }: { summary: HoverSummary; heal
   const problem = summary.problems[0];
   return (
     <p className="hover-verdict" data-testid="hover-verdict">
-      <span aria-hidden>{problem ? (problem.severe ? "⊗" : "△") : "✓"}</span>
+      <span aria-hidden>{mark(summary)}</span>
       <span>{problem?.text ?? healthy}</span>
     </p>
   );

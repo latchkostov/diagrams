@@ -157,7 +157,7 @@ export function NodeBadges({
     if (!calls) continue;
     const queued = ui.controller.queuedCalls(e.id);
     const herd = e.kind === "sync" ? cacheHerd(state.snapshot.nodes[e.from] ?? {}, state.snapshot.scale) : undefined;
-    const timedOut = currentHealth(calls).timedOut;
+    const { unanswered, unansweredTimeouts: timedOut } = currentHealth(calls);
     if (
       !(breaker && breaker.state !== "closed") &&
       !(calls.held || calls.inFlight || timedOut || retryPressure(calls) || queued || calls.windowFallback)
@@ -168,6 +168,7 @@ export function NodeBadges({
       id: e.id,
       ...calls,
       timedOut,
+      unanswered,
       breaker,
       herd:
         herd?.edge === e.id

@@ -53,6 +53,8 @@ export interface JourneyRow {
   attempt?: number;
   /** fail: the last of several back-to-back failed attempts folded into this row. */
   lastAttempt?: number;
+  /** drop / rejected: a caller above answered from a fallback and completed, so no request was lost here. */
+  recovered?: boolean;
   /** drop: why. fallback: what the call on `edge` failed with. */
   reason?: string;
   /** This row belongs to a fan-out copy, not the original message. */
@@ -85,6 +87,9 @@ export interface Journey {
   failures: number;
   deadLettered: number;
   dropped: number;
+  /** Calls answered from their caller's fallback; absent when none was. The drops and refusals those made good are in
+   * neither count. */
+  fallbacks?: number;
   /** Copies a deny rule stopped (on purpose: not in `dropped`). */
   blocked: number;
   rejected?: number;
@@ -122,7 +127,8 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
     deadLettered = 0,
     dropped = 0,
     blocked = 0,
-    rejected = 0;
+    rejected = 0,
+    fallbacks = 0;
   const kept: string[] = [];
 
   const visit = (id: number, node: string, t: number): Visit => {
@@ -301,6 +307,7 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
         break;
       case "fallback":
         // The caller answered for itself, so its work goes on: never a loss or a failure of its own.
+        fallbacks++;
         rows.push({
           key,
           kind: "fallback",
@@ -313,6 +320,15 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
           copy,
         });
         break;
+      case "recover": {
+        const row = [...rows].reverse().find((r) => r.id === step.id && (r.kind === "drop" || r.kind === "rejected"));
+        if (!row || row.recovered) break;
+        row.recovered = true;
+        if (row.kind === "drop") dropped--;
+        else rejected--;
+        rowOf.set(i, row.key);
+        break;
+      }
       case "park":
         if (step.node && !kept.includes(step.node)) kept.push(step.node);
         break;
@@ -343,6 +359,7 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
     failures,
     deadLettered,
     dropped,
+    ...(fallbacks ? { fallbacks } : {}),
     blocked,
     ...(rejected ? { rejected } : {}),
     kept,

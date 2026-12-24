@@ -27,6 +27,8 @@ export interface ActiveCall {
   held: number;
   inFlight: number;
   timedOut?: number;
+  /** Recent failures that neither a retry nor a fallback made good. */
+  unanswered?: number;
   queued?: number;
   pool?: number;
   from?: string;
@@ -82,7 +84,20 @@ export const CallPills = memo(
       ]);
     }, [nodes, routes, style, direction, captions, hideDependencies, readoutScale, presenting]);
     const labels = calls.map(
-      ({ id, held, inFlight, timedOut, queued = 0, pool, from = "", to = "", breaker, herd, ...retry }) => {
+      ({
+        id,
+        held,
+        inFlight,
+        timedOut,
+        unanswered = 1,
+        queued = 0,
+        pool,
+        from = "",
+        to = "",
+        breaker,
+        herd,
+        ...retry
+      }) => {
         const amplification = (retry.windowRequests ?? 0) > 0 ? (retry.windowAttempts ?? 0) / retry.windowRequests! : 1;
         const failures = callFailureRate(retry);
         const percent = failures.available ? isolate(`${Math.round(100 * failures.rate)}%`) : "—";
@@ -113,7 +128,13 @@ export const CallPills = memo(
           fallback
             ? {
                 ...pill,
-                text: text === pill.text ? t("fallback.pill", { calls: text, percent: fallback }) : text,
+                text:
+                  text !== pill.text
+                    ? text
+                    : // Nothing is on its way any more: the share is all there is to say.
+                      text === label.text && !timedOut && !held && !inFlight && !queued
+                      ? t("fallback.pillOnly", { percent: fallback })
+                      : t("fallback.pill", { calls: text, percent: fallback }),
                 title: t("fallback.pillTitle", { title: pill.title, from, count: answered }),
               }
             : pill;
@@ -139,7 +160,8 @@ export const CallPills = memo(
           return withFallback(
             {
               ...label,
-              timedOut: breaker.state === "open" ? 1 : 0,
+              // Open is no alarm while a fallback answers everything it refuses.
+              timedOut: breaker.state === "open" && !(fallback && !unanswered) ? 1 : 0,
               text:
                 breaker.state === "open"
                   ? t("resilience.breakerOpen", { seconds: Math.ceil(breaker.remainingMs / 1000) })
@@ -247,6 +269,7 @@ export const CallPills = memo(
         c.held === b.calls[i].held &&
         c.inFlight === b.calls[i].inFlight &&
         c.timedOut === b.calls[i].timedOut &&
+        (c.unanswered === 0) === (b.calls[i].unanswered === 0) &&
         c.queued === b.calls[i].queued &&
         c.pool === b.calls[i].pool &&
         c.from === b.calls[i].from &&

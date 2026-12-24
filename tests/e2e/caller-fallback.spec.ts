@@ -93,8 +93,12 @@ test("during an outage the call pill says how much the fallback answers", async 
   await seek(page, 0.5);
   await expect(pill).toContainText(/fallback .*\d+%/);
   await expect(pill).toHaveAccessibleName(/from a fallback in the last 10 seconds/);
+  await expect(pill).not.toContainText("✕");
   await openLiveNodeDetails(page, "page", "threads");
   await expect(page.getByTestId("calls-fallback-read-reviews")).toContainText(/Answered from a fallback: \d+/);
+  // Every call was answered, so the card says how many instead of raising an alarm.
+  await expect(page.getByTestId("hover-status")).toHaveText(/Degraded/);
+  await expect(page.getByTestId("hover-verdict")).toContainText(/\d+ so far with an answer from a fallback/);
   expectNoErrors(consoleErrors);
 });
 
