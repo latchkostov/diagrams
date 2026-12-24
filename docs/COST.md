@@ -5,8 +5,8 @@ component drives the bill, and what a change does to it. It works without any pr
 
 ## What it counts
 
-The rates come from the capacity analysis (`src/sim/capacity.ts`), the same one behind the rest of the panel, so
-retries, fan-out, cache hits, shares and dead letters count. A month is 730 hours: the numbers say what would be used
+The rates, retries, instances and warnings come from the analysis behind **Show capacity**
+(`src/sim/capacityPlanning.ts`), so the two agree, and retries, fan-out, cache hits and shares count. A month is 730 hours: the numbers say what would be used
 **if this traffic ran all month**. Spikes count at their base rate, ramps at their last stage, bursts not at all.
 Instances are the diagram's replicas, or what autoscaling settles at for this traffic.
 
@@ -15,7 +15,15 @@ why (no traffic, a loop, a memory size nobody typed). It never shows 0 for "don'
 
 A function is billed until it returns, so the time its calls take counts too: the response time of gateways and
 stores, and of services behind them. That holds for calls that don't block a thread, and in files whose planning
-revision doesn't play waiting.
+revision doesn't play waiting. Only this billed time uses those response times: Show capacity leaves out how long plain
+gateways and stores take, so its warnings don't count them either
+([to fix for both](backlog/2026-12-24-show-capacity-gaps.md)). Where a vendor bills a run for at least so long, a run is
+a whole batch.
+
+**Dead letters** are arrivals like any other (Show capacity doesn't follow them yet). What fails every delivery moves along the dead-letter connection, and
+whatever comes next is counted: the queue's own receives, a function that reads it, that queue's dead-letter queue in
+turn, or the way back into the main queue. Each row shows them on a line of their own, **Dead-lettered**. A way back
+that lets every message through again never settles, and the row says so.
 
 A row says **More arrives than it can handle** without being opened, and a queue, topic or stream says it of its readers:
 its number counts traffic that wouldn't be served. Machines billed by the hour cost the same either way, so they don't

@@ -52,7 +52,7 @@ const drivers = {
 };
 const dated = {
   currency: { type: "string", pattern: "^[A-Z]{3}$" },
-  asOf: { type: "string", pattern: "^\\d{4}-[01]\\d-[0-3]\\d$" },
+  asOf: { type: "string", pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
 };
 export const pricesSchema = object(["currency", "asOf", "stencils"], {
   ...dated,

@@ -242,6 +242,13 @@ export interface CapacityOptions {
   topology?: import("./topology").CompiledTopology;
   /** Current eligible fleet, only for resource-enabled live nodes. Omitted means configured initial capacity. */
   readyReplicas?: Readonly<Record<string, number>>;
+  /** Told what a broker hands along each connection, it can `send` more: Monthly use's dead letters (src/cost/usage.ts). */
+  onDelivery?: (
+    edge: CompiledEdge,
+    message: { type: string; route?: CompiledRoute },
+    rate: number,
+    send: (edge: CompiledEdge, type: string, rate: number, route?: CompiledRoute) => void,
+  ) => void;
   /** Node statuses right now (a live run's chaos), overriding the setup's and the diagram's. */
   status?: Readonly<Record<string, NodeStatus | undefined>>;
 }
@@ -377,7 +384,7 @@ export function analyzeCapacity(
   }
   const baseIterationCap = iterationBound(
     entries.keys(),
-    compiled.edges.filter((edge) => !edge.deny && !edge.dlq),
+    compiled.edges.filter((edge) => !edge.deny && (options.onDelivery || !edge.dlq)),
   );
   // A budget's per-second floor depends on aggregate logical demand on the
   // connection, shared by every traffic class. Allow its next-pass feedback.
@@ -621,6 +628,7 @@ export function analyzeCapacity(
     edges: CompiledEdge[];
     multiplicity: Map<string, number>;
     destinations: string[];
+    traffic: TrafficClass;
     version: number;
     shares: number[];
   }
@@ -671,6 +679,7 @@ export function analyzeCapacity(
     for (let i = 0; i < edges.length; i++) {
       const value = blocked ? Math.min(rate / accepted, plan.shares[i]) : rate * plan.shares[i];
       add(next, edges[i].to, destinations[i], value, edges[i]);
+      options.onDelivery?.(edges[i], plan.traffic, value, send.bind(null, next));
     }
   }
 
@@ -696,6 +705,7 @@ export function analyzeCapacity(
       const plan: BrokerPlan = {
         ...match,
         destinations: match.edges.map((edge) => along(edge, edge.emits ?? traffic.type, traffic.route)),
+        traffic,
         version: -1,
         shares: [],
       };

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { DiagramEdge, DiagramFile, DiagramNode, Simulation } from "../model/types";
 import autoscalingBasics from "../examples/autoscaling-basics.json";
 import { validateDiagram } from "../interop/native";
+import { analyzePlanningCapacity } from "../sim/capacityPlanning";
+import { workingText } from "./format";
 import { RULED_STENCILS, RULES_READ, costRule } from "./rules";
 import { MONTH_HOURS, MONTH_SECONDS, costReport, steadyRate, termValue, type CostReport } from "./usage";
 
@@ -43,7 +45,12 @@ describe("monthly quantities", () => {
     expect(MONTH_SECONDS).toBe(2_628_000);
     expect(quantity(r, "fn", "requests")).toBeCloseTo(40 * MONTH_SECONDS, 3);
     expect(perSecond(r, "fn", "gbSeconds")).toBeCloseTo(40 * 0.2 * 0.5, 9);
-    expect(line(r, "fn", "gbSeconds").terms[0].steps.map((s) => s.kind)).toEqual(["rate", "seconds", "duration", "gb"]);
+    expect(line(r, "fn", "gbSeconds").terms[0].steps.map((s) => s.kind)).toEqual([
+      "rate",
+      "seconds",
+      "duration",
+      "memory",
+    ]);
   });
 
   it("never assumes a function's memory", () => {
@@ -213,6 +220,247 @@ describe("a function that waits", () => {
       ],
     );
     expect(line(r, "fn", "gbSeconds").unknown).toBe("loop");
+  });
+});
+
+describe("a call back on a type that never comes", () => {
+  // fn asks svc on A; svc would call fn back on B, which nothing sends.
+  const ring = (back: string, extra: Partial<DiagramFile> = {}) =>
+    file(
+      [
+        ["app", "client.browser", { ratePerSec: 10, messageType: "A" }],
+        ["fn", "aws.lambda", { latencyMs: 50, costInputs: { memoryMB: 512 } }],
+        ["svc", "service.node", { latencyMs: 100, concurrency: 100 }],
+      ],
+      [
+        ["app", "fn"],
+        ["fn", "svc", { props: { filter: ["A"] } }],
+        ["svc", "fn", { props: { filter: [back] } }],
+      ],
+      extra,
+    );
+
+  it.each([undefined, "p3-w1", "p4"])("isn't a loop (planning %s)", (revision) => {
+    const r = costReport(ring("B", revision ? planned(revision) : {}));
+    expect(quantity(r, "fn", "requests")).toBeCloseTo(26_280_000, 3);
+    expect(quantity(r, "fn", "gbSeconds")).toBeCloseTo(1_971_000, 3);
+  });
+
+  it("is one when the type does come", () => {
+    expect(line(costReport(ring("A")), "fn", "gbSeconds").unknown).toBe("loop");
+  });
+});
+
+describe("a function billed for at least so long a run", () => {
+  const app: N = ["app", "client.browser", { ratePerSec: 10 }];
+  const fn = (latencyMs: number, batch?: number): N => [
+    "fn",
+    "azure.functions",
+    { latencyMs, costInputs: { memoryMB: 1024, batch } },
+  ];
+  const one = (latencyMs: number, batch?: number) =>
+    costReport(
+      file(
+        [app, ["q", "azure.service-bus.queue"], fn(latencyMs, batch)],
+        [
+          ["app", "q", { kind: "async" }],
+          ["q", "fn", { kind: "async" }],
+        ],
+      ),
+    );
+
+  it("counts the minimum once a run, not once a message", () => {
+    const enough = one(20, 10);
+    expect(quantity(enough, "fn", "gbSeconds")).toBeCloseTo(525_600, 3);
+    expect(row(enough, "fn").notes).not.toContain("leastTime");
+    const short = one(5, 10);
+    expect(quantity(short, "fn", "gbSeconds")).toBeCloseTo(262_800, 3);
+    expect(row(short, "fn").notes).toContain("leastTime");
+    expect(line(short, "fn", "gbSeconds").terms.map((t) => workingText(t.steps))).toEqual([
+      "10/s × 2.628 million seconds ÷ 10 at a time × 100 ms × 1 GB",
+    ]);
+    expect(quantity(one(5), "fn", "gbSeconds")).toBeCloseTo(2_628_000, 3);
+  });
+
+  it("counts each kind of run by itself when brokers and callers differ", () => {
+    // Ten at a time from the queue, one at a time from Event Grid's push and from the browser.
+    const r = costReport(
+      file(
+        [app, ["q", "azure.service-bus.queue"], ["push", "aws.sns"], fn(5, 10)],
+        [
+          ["app", "q", { kind: "async" }],
+          ["app", "push", { kind: "async" }],
+          ["app", "fn"],
+          ["q", "fn", { kind: "async" }],
+          ["push", "fn", { kind: "async" }],
+        ],
+      ),
+    );
+    expect(quantity(r, "fn", "gbSeconds")).toBeCloseTo(262_800 + 2 * 2_628_000, 3);
+    expect(line(r, "fn", "gbSeconds").terms).toHaveLength(3);
+    // At 20 ms the batches run for 200 ms and only the single ones are short.
+    const d = structuredClone([app, fn(20, 10)]);
+    const mixed = costReport(
+      file(
+        [...d, ["q", "azure.service-bus.queue"]],
+        [
+          ["app", "q", { kind: "async" }],
+          ["app", "fn"],
+          ["q", "fn", { kind: "async" }],
+        ],
+      ),
+    );
+    expect(quantity(mixed, "fn", "gbSeconds")).toBeCloseTo(525_600 + 2_628_000, 3);
+  });
+});
+
+describe("dead letters", () => {
+  // SQS gives up after three deliveries; the function fails half of them, so an eighth of 10/s is left.
+  const base = (nodes: N[], edges: E[], rate = 10) =>
+    file(
+      [
+        ["app", "client.browser", { ratePerSec: rate }],
+        ["q", "aws.sqs", { maxDeliveryCount: 3 }],
+        ["fn", "aws.lambda", { failureRate: 0.5, latencyMs: 100 }],
+        ...nodes,
+      ],
+      [["app", "q", { kind: "async" }], ["q", "fn", { kind: "async" }], ...edges],
+    );
+  const dead: Partial<DiagramEdge> = { kind: "async", props: { dlq: true } };
+
+  it.each([
+    ["aws.sns", "requests"],
+    ["aws.lambda", "requests"],
+    ["aws.s3", "operations"],
+    ["aws.sqs", "operations"],
+  ])("arrive at %s like any other message", (stencil, driver) => {
+    const r = costReport(base([["end", stencil]], [["q", "end", dead]]));
+    expect(quantity(r, "end", driver)).toBeCloseTo(3_285_000, 3);
+    expect(line(r, "end", driver).terms.map((t) => t.kind)).toEqual(["deadLettered"]);
+    expect(row(r, "end").notes).toContain("deadLetters");
+  });
+
+  it("are told apart from what else arrives there", () => {
+    const d = base(
+      [["end", "aws.lambda", { latencyMs: 100, costInputs: { memoryMB: 1024 } }]],
+      [
+        ["q", "end", dead],
+        ["app", "end"],
+      ],
+    );
+    const r = costReport(d);
+    for (const [driver, each] of [
+      ["requests", 1],
+      ["gbSeconds", 0.1],
+    ] as const)
+      expect(line(r, "end", driver).terms.map((t) => [t.kind, termValue(t) / MONTH_SECONDS / each])).toEqual([
+        ["all", expect.closeTo(10, 9)],
+        ["deadLettered", expect.closeTo(1.25, 9)],
+      ]);
+  });
+
+  it("reach what reads the dead-letter queue, and that queue's own dead-letter queue", () => {
+    const r = costReport(
+      base(
+        [
+          ["dead", "aws.sqs", { maxDeliveryCount: 2 }],
+          ["again", "aws.lambda", { failureRate: 0.5 }],
+          ["last", "aws.sqs"],
+          ["db", "aws.dynamodb"],
+        ],
+        [
+          ["q", "dead", dead],
+          ["dead", "again", { kind: "async" }],
+          ["again", "db"],
+          ["dead", "last", dead],
+        ],
+      ),
+    );
+    // 1.25 in, delivered 1.5 times each, three quarters of them deleted.
+    expect(perSecond(r, "dead", "operations")).toBeCloseTo(1.25 * (1 + 1.5 + 0.75), 9);
+    expect(perSecond(r, "again", "requests")).toBeCloseTo(1.25 * 1.5, 9);
+    expect(perSecond(r, "db", "operations")).toBeCloseTo(1.25, 9);
+    expect(perSecond(r, "last", "operations")).toBeCloseTo(1.25 / 4, 9);
+  });
+
+  it("are received and deleted again by a reader that works", () => {
+    const r = costReport(
+      base(
+        [
+          ["dead", "aws.sqs"],
+          ["again", "aws.lambda"],
+        ],
+        [
+          ["q", "dead", dead],
+          ["dead", "again", { kind: "async" }],
+        ],
+      ),
+    );
+    expect(quantity(r, "dead", "operations")).toBeCloseTo(9_855_000, 3);
+    expect(quantity(r, "again", "requests")).toBeCloseTo(3_285_000, 3);
+  });
+
+  const back = (failureRate: number) => {
+    const d = base(
+      [
+        ["dead", "aws.sqs"],
+        ["redrive", "aws.lambda"],
+      ],
+      [
+        ["q", "dead", dead],
+        ["dead", "redrive", { kind: "async" }],
+        ["redrive", "q", { kind: "async" }],
+      ],
+    );
+    d.nodes[2].props!.failureRate = failureRate;
+    return costReport(d);
+  };
+  it("settle when they go back into the main queue", () => {
+    // x = 10 + x/8.
+    expect(perSecond(back(0.5), "redrive", "requests")).toBeCloseTo(10 / 7, 6);
+    expect(line(back(0.5), "q", "operations").terms[0].steps[0].value).toBeCloseTo(80 / 7, 6);
+  });
+  it("have no number when every one of them comes back", () => {
+    for (const id of ["q", "dead"]) expect(line(back(1), id, "operations").unknown, id).toBe("loop");
+  });
+
+  it("stay where a filter or a deny rule stops them", () => {
+    for (const props of [
+      { dlq: true, filter: ["other"] },
+      { dlq: true, deny: true },
+    ]) {
+      const r = costReport(base([["end", "aws.sqs"]], [["q", "end", { kind: "async", props }]]));
+      expect(line(r, "end", "operations").unknown).toBe("noTraffic");
+    }
+  });
+});
+
+describe("what Show capacity says", () => {
+  // 10 a second, 50 ms, five at a time: 10% busy. The store's 500 ms isn't in that, only in the bill.
+  const d = file(
+    [
+      source(10),
+      ["fn", "aws.lambda", { latencyMs: 50, api: { maxInFlight: 5 }, costInputs: { memoryMB: 1024 } }],
+      ["db", "aws.dynamodb", { latencyMs: 500 }],
+    ],
+    [
+      ["app", "fn"],
+      ["fn", "db"],
+    ],
+    planned("p3-w1"),
+  );
+  it("is what the warnings go by", () => {
+    const shown = analyzePlanningCapacity(
+      d,
+      sim({ traffic: [{ id: "t", node: "app", shape: { kind: "constant", ratePerSec: 10, durationMs: 1000 } }] }),
+    );
+    expect(shown.nodes.fn.capacity).toBeCloseTo(100, 6);
+    const r = costReport(d);
+    expect(row(r, "fn").notes).toEqual(["waits"]);
+    expect(perSecond(r, "fn", "gbSeconds")).toBeCloseTo(10 * 0.55, 9);
+    d.nodes[0].props = { ratePerSec: 101 };
+    expect(row(costReport(d), "fn").notes).toContain("overloaded");
+    d.nodes[0].props = { ratePerSec: 10 };
   });
 });
 
@@ -447,6 +695,15 @@ describe("saved simulations", () => {
     expect(r.shaped).toBe(false);
   });
 
+  it("multiplies databases and balancers as it does services", () => {
+    const all = file(
+      ["service.node", "aws.aurora", "load-balancer"].map((stencil, i): N => ["n" + i, stencil, { replicas: 2 }]),
+      [],
+    );
+    const r = costReport(all, sim({ multipliers: { capacity: 3 } }));
+    expect(r.rows.map((x) => quantity(r, x.id, "instanceHours"))).toEqual(all.nodes.map(() => 6 * MONTH_HOURS));
+  });
+
   it("keeps a component's other cost inputs when it changes one", () => {
     const prices = {
       for: "aws.lambda",
@@ -577,6 +834,7 @@ describe("every public example", () => {
             continue;
           }
           expect(Number.isFinite(l.quantity), id).toBe(true);
+          expect(l.terms.length, id).toBeGreaterThan(0);
           expect(l.terms.reduce((sum, t) => sum + termValue(t), 0)).toBeCloseTo(l.quantity, 3);
           if (l.quantity === 0 && inputs.writePercent === undefined) expect(notes).toContain("scalesToZero");
         }

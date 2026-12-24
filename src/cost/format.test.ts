@@ -116,13 +116,27 @@ describe("typed amounts", () => {
   });
 
   it("reads a pasted price with its currency, and refuses another currency's", () => {
-    for (const text of ["$0.20", "0.20 $", "US$0.20", "USD 0.20", "0.20 usd", " $ 0.20 "])
+    for (const text of [
+      "$0.20",
+      "0.20 $",
+      "US$0.20",
+      "USD 0.20",
+      "0.20 usd",
+      " $ 0.20 ",
+      "0.20 US$",
+      "0,20 $US",
+      "$US 0.20",
+    ])
       expect(parseAmount(text, "USD"), text).toBe(0.2);
     expect(parseAmount("$2e-7", "USD")).toBe(2e-7);
     expect(parseAmount("0,20 €", "EUR")).toBe(0.2);
     for (const text of ["€0.20", "0.20 EUR", "£0.20", "CA$0.20"]) {
       expect(parseAmount(text, "USD"), text).toBeUndefined();
       expect(inOtherCurrency(text, "USD"), text).toBe(true);
+    }
+    for (const text of ["0.20 US$", "0,20 $US", "US$0.20", "$US 0,20", "$0.20", "0.20 USD"]) {
+      expect(parseAmount(text, "EUR"), text).toBeUndefined();
+      expect(inOtherCurrency(text, "EUR"), text).toBe(true);
     }
     for (const text of ["$0.20", "abc", "$", "1.2.3"]) expect(inOtherCurrency(text, "USD"), text).toBe(false);
   });
@@ -140,6 +154,13 @@ describe("typed amounts", () => {
     for (const text of ["", "abc", "-1", "e6", "1e", "1e6e6", "1.2.3", "$5", "1,23,4.5", ".", "Infinity"])
       expect(parseAmount(text), text).toBeUndefined();
   });
+});
+
+it("names memory in steps of 1,024 as its price list does, and a small one in MB", () => {
+  const text = (kind: "memory" | "gib" | "gb", value: number) => workingText([{ kind, value }]);
+  expect([0.5, 0.125, 1 / 1024].map((n) => text("memory", n))).toEqual(["0.5 GB", "0.125 GB", "1 MB"]);
+  expect([2, 0.25, 1 / 1024].map((n) => text("gib", n))).toEqual(["2 GiB", "0.25 GiB", "1 MiB"]);
+  expect([2, 0.0005].map((n) => text("gb", n))).toEqual(["2 GB", "500 kB"]);
 });
 
 it("writes a working that multiplies out", () => {

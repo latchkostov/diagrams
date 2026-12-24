@@ -1,6 +1,7 @@
 import { narrationSubject } from "./narrationSubject";
 import { hasCacheRules } from "../model/caching";
 import { defineLazySurface } from "../lib/lazySurface";
+import { lazyComponent } from "../lib/lazyLoad";
 import { createPortal } from "react-dom";
 import { activateDock } from "../canvas/inspector/dockActions";
 import { workbenchDock } from "../canvas/inspector/dockState";
@@ -30,7 +31,6 @@ const TroubleCallout = defineLazySurface({
 });
 import { CapacityPanel } from "./lazyCapacityPanel";
 import { CapacityAnalysis } from "./lazyCapacityAnalysis";
-import { RouteLegend } from "./RouteLegend";
 import { ControlBar } from "./ControlBar";
 const EventLog = defineLazySurface({
   id: "live.events",
@@ -140,6 +140,9 @@ export interface SessionProps extends LiveViewProps {
   /** Reports this session to a page that drives it from outside (null when it ends). */
   onSession?: (session: LiveSessionHandle | null) => void;
 }
+
+/** Only a drawing with request routes has a legend to load. */
+const RouteLegend = lazyComponent(() => import("./RouteLegend").then((m) => m.RouteLegend));
 
 const CacheSession = defineLazySurface<SessionProps>({
   id: "live.cache",
@@ -436,9 +439,10 @@ export function RunningLiveSession({
 
   useEffect(() => planningHost.publish(ui), [ui]);
 
+  const requestRoutes = controller.currentDiagram.planning?.requestRoutes;
   const view = (
     <LiveContext.Provider value={ui}>
-      {!capturing && <RouteLegend routes={controller.currentDiagram.planning?.requestRoutes ?? []} />}
+      {!capturing && requestRoutes?.length ? <RouteLegend routes={requestRoutes} /> : null}
       {showCapacity && !capacityOpen && <CapacityAnalysis panel={false} onClose={closeCapacity} />}
       {loop}
       <ViewportPortal>

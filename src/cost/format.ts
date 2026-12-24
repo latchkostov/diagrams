@@ -65,8 +65,9 @@ function withoutCurrency(text: string, currency: string): string {
           .find((p) => p.type === "currency")?.value ?? "",
     ),
   );
-  // "US$", "CA$": the country before a sign several currencies share.
-  const names = [currency, ...signs.map(withoutMarks), ...signs.map((s) => currency.slice(0, 2) + withoutMarks(s))]
+  // "US$", "CA$", or "$US" as French has it: the country beside a sign several currencies share.
+  const country = currency.slice(0, 2);
+  const names = [currency, ...signs.map(withoutMarks).flatMap((s) => [s, country + s, s + country])]
     .filter(Boolean)
     .sort((a, b) => b.length - a.length);
   for (const name of names) {
@@ -79,7 +80,12 @@ function withoutCurrency(text: string, currency: string): string {
 /** True when it's another currency's sign or code that keeps this from being a price in `currency`. */
 export const inOtherCurrency = (text: string, currency: string): boolean =>
   parseAmount(text, currency) === undefined &&
-  parseAmount(withoutMarks(text).replace(/^(?:\p{L}{0,3}\p{Sc}|\p{L}{3})|(?:\p{Sc}|\p{L}{3})$/gu, "")) !== undefined;
+  parseAmount(
+    withoutMarks(text).replace(
+      /^(?:\p{L}{0,3}\p{Sc}\p{L}{0,3}|\p{L}{3})|(?:\p{L}{0,3}\p{Sc}\p{L}{0,3}|\p{L}{3})$/gu,
+      "",
+    ),
+  ) !== undefined;
 
 /**
  * A number as people type or paste it: any script's digits, the language's own separators or plain ones, "1e-6", and
@@ -249,8 +255,12 @@ function stepText({ kind, value }: Step): string {
     case "duration":
       return formatDuration(value * 1000);
     case "gb":
-    case "gib":
       return value < 0.001 ? t("cost.stepKb", { value: factor(value * 1e6) }) : t("cost.stepGb", { value: n });
+    // Memory comes in steps of 1,024, whatever a vendor calls them.
+    case "memory":
+      return value < 0.1 ? t("cost.stepMb", { value: factor(value * 1024) }) : t("cost.stepGb", { value: n });
+    case "gib":
+      return value < 0.1 ? t("cost.stepMib", { value: factor(value * 1024) }) : t("cost.stepGib", { value: n });
     case "tib":
       return t("cost.stepKb", { value: factor(value * KB_PER_TIB) });
     case "replicas":
