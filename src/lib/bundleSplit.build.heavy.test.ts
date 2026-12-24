@@ -217,6 +217,17 @@ it("keeps readouts' internal ports out of shipped property names", () => {
     );
 });
 
+it("keeps the graph module's internal ports out of shipped property names", () => {
+  const graph = chunks.filter((chunk) =>
+    Object.keys(chunk.modules).some((id) => /[/\\]sim[/\\]engine[/\\]graph\.ts$/.test(id)),
+  );
+  expect(graph.length).toBeGreaterThan(0);
+  for (const chunk of graph)
+    expect(chunk.code).not.toMatch(
+      /\b(?:compileCaches|compileNodeRouting|buildNodes|connectNodes|resetNodes|resetEdges|loadCacheRuntime|travelByConsumer|initializeFleet):/,
+    );
+});
+
 it("minifies private Live controller and renderer member names", () => {
   const code = chunks.map((chunk) => chunk.code).join("\n");
   for (const member of [
