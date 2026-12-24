@@ -81,6 +81,19 @@ function words(o: OutageOutcome, name: (id: string) => string): { key: string; t
       key: "callers",
       text: callers.length ? t("whatBreaks.callers", { names: formatList(callers) }) : t("whatBreaks.noCallers"),
     },
+    ...(o.fallback.length
+      ? [
+          {
+            key: "fallback",
+            text: t("whatBreaks.fallback", {
+              names: o.fallback
+                .slice(0, NAMES)
+                .map((f) => t("whatBreaks.fallbackCaller", { name: isolate(name(f.node)), count: f.requests }))
+                .join("; "),
+            }),
+          },
+        ]
+      : []),
     ...o.failed.map((label, i) => ({
       key: `failed-${i}`,
       text: t("whatBreaks.failedExpectation", { label: isolate(label) }),
@@ -293,7 +306,18 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
           {t("whatBreaks.more", { count: Math.min(PAGE, worst.length - shown) })}
         </button>
       )}
-      <Names {...p} testId="safe" label={t("whatBreaks.safe")} ids={safe.map((o) => o.node)} />
+      <Names
+        {...p}
+        testId="safe"
+        label={t("whatBreaks.safe")}
+        ids={safe.flatMap((o) => (o.fallback.length ? [] : [o.node]))}
+      />
+      <Names
+        {...p}
+        testId="fallback"
+        label={t("whatBreaks.fallbackOnly")}
+        ids={safe.flatMap((o) => (o.fallback.length ? [o.node] : []))}
+      />
       <Names
         {...p}
         testId="untried"

@@ -50,6 +50,8 @@ export interface OutageOutcome {
   /** Still held up when the run ended. */
   waiting: number;
   callers: string[];
+  /** Callers that answered from a fallback, and how many requests more that completed. They count as arrived. */
+  fallback: { node: string; requests: number }[];
   /** From coming back until nothing more was lost and nothing was held up; null: not by the end of the run. */
   recoveredMs: number | null;
   /** Saved expectations that hold with nothing down and fail with this down. */

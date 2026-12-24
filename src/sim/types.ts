@@ -603,6 +603,8 @@ export interface HandledMessage {
   at: number;
   /** Which message it descends from, with `luck`. */
   origin?: number;
+  /** The share of it a fallback answered, here or further down. */
+  degraded: number;
 }
 
 /**

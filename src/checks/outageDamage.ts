@@ -20,13 +20,15 @@ const ON_TIME_MS = 1000;
 /** Anything less is rounding: a message can arrive, or be lost, in parts that never add up to quite one. */
 export const SOME = 1e-6;
 
-const FIELDS = ["deadLettered", "rejected", "dropped", "timedOut", "shortCircuited", "processed"] as const;
+const FIELDS = ["deadLettered", "rejected", "dropped", "timedOut", "shortCircuited", "processed", "degraded"] as const;
 type Field = (typeof FIELDS)[number];
 
 interface Event {
   at: number;
   dots: number;
   node: string;
+  /** The share of the job a fallback answered: what didn't get to the stores on its way was answered all the same. */
+  degraded?: number;
 }
 
 type Lists = readonly (readonly Event[] | undefined)[];
@@ -49,8 +51,8 @@ export interface Account {
   visitors: ReadonlyMap<string, Visitors>;
   /** Components whose callers wait for the answer. */
   answering: ReadonlySet<string>;
-  /** Each component's own counters at the end. */
-  totals: ReadonlyMap<string, Readonly<Record<Field | "lost", number>>>;
+  /** Each component's own counters at the end, and how many of its calls its fallbacks answered. */
+  totals: ReadonlyMap<string, Readonly<Record<Field | "lost" | "fallback", number>>>;
 }
 
 /** A run that keeps an account of its messages. Call `read` every SAMPLE_MS, and `account` at the end. */
@@ -83,7 +85,9 @@ export function watch(
       const times = arrivals(h);
       const { origin, node, at } = h;
       if (origin === undefined) return;
-      if (times) (arrived[origin] ??= []).push({ at, dots: h.dots * times, node });
+      const { degraded } = h;
+      if (times || (degraded && !h.answers))
+        (arrived[origin] ??= []).push({ at, dots: h.dots * times, node, ...(degraded && { degraded }) });
       const since = there.get(node)?.get(origin);
       if (since === undefined) return;
       there.get(node)!.delete(origin);
@@ -124,7 +128,8 @@ export function watch(
       return {
         messages: luck.messages.map(({ kind, bornAt, choices }) => ({ kind, bornAt, choices })),
         arrived,
-        lost,
+        // Reported once it's known that no caller answered for it, which can be later than it was dropped.
+        lost: lost.map((events) => events.sort((a, b) => a.at - b.at)),
         done,
         still,
         visitors,
@@ -132,7 +137,7 @@ export function watch(
         totals: new Map(
           ctx.diagram.nodes.map(({ id }) => {
             const own = Object.fromEntries(FIELDS.map((field) => [field, count(id, field)])) as Record<Field, number>;
-            return [id, { ...own, lost: lostAt.get(id) ?? 0 }];
+            return [id, { ...own, lost: lostAt.get(id) ?? 0, fallback: run.engine.fallbackCalls(id) }];
           }),
         ),
       };
@@ -142,6 +147,22 @@ export function watch(
 
 const sum = (events: readonly Event[], until = Infinity) =>
   events.reduce((all, e) => (e.at <= until ? all + e.dots : all), 0);
+
+/**
+ * One message's arrivals, where a fallback counts for what it answered: a job that passes work on arrives in each store
+ * that answered it on the way, as many as in the other run.
+ */
+function answered(events: readonly Event[] = [], other: readonly Event[] = []): readonly Event[] {
+  if (!events.some((e) => e.degraded)) return events;
+  const at = (node: string, of: readonly Event[]) => sum(of.filter((e) => e.node === node));
+  const seen = new Set<string>();
+  return events.map((e) => {
+    if (!e.degraded || seen.has(e.node)) return e;
+    seen.add(e.node);
+    const short = Math.max(0, at(e.node, other) - at(e.node, events));
+    return { ...e, dots: e.dots + short * e.degraded };
+  });
+}
 
 /** The last `dots` of a message's losses, by the reading that first shows them. */
 function* lastOf(events: readonly Event[], dots: number): Generator<[reading: number, dots: number]> {
@@ -242,7 +263,8 @@ const add = (to: Map<number, number>, reading: number, count: number) =>
  *
  * The share: of the messages that would have got to the component while it was down, how much of what they normally
  * deliver didn't arrive. Each kind has its own answer, so a slow way there changes nothing, and weighs what it delivers
- * of the traffic sent during the outage. What others lose, in a cascade, is added, up to all of the kind.
+ * of the traffic sent during the outage. What others lose (in a cascade, or because they come by a second time) is
+ * added, up to all of the kind.
  */
 export function damage(
   normal: Account,
@@ -291,8 +313,8 @@ export function damage(
 
   for (const [origin, kind] of kindOf.entries()) {
     const { bornAt } = normal.messages[origin];
-    const usually = normal.arrived[origin] ?? [];
-    const arrivedNow = now.arrived[origin] ?? [];
+    const usually = answered(normal.arrived[origin], now.arrived[origin]);
+    const arrivedNow = answered(now.arrived[origin], normal.arrived[origin]);
     const all = sum(usually);
     const due = sum(usually, endMs - ON_TIME_MS);
     const got = sum(arrivedNow);
@@ -317,13 +339,13 @@ export function damage(
       kind.delivered += all;
     }
 
-    const trip = (of: Account): Trip => ({
-      arrived: of.arrived[origin] ?? [],
+    const trip = (of: Account, arrived: readonly Event[]): Trip => ({
+      arrived,
       done: of.done[origin] ?? Infinity,
       still: of.still[origin],
     });
-    const before = trip(normal);
-    const after = trip(now);
+    const before = trip(normal, usually);
+    const after = trip(now, arrivedNow);
     const hold = (span: ReturnType<typeof behind>, count: number) => {
       const first = Math.ceil(span.from / SAMPLE_MS);
       if (first > last || first * SAMPLE_MS >= span.to) return;

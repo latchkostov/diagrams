@@ -4,6 +4,7 @@ import { createSimulationRun } from "../sim/simulation";
 import { harmful, outageOrder, outageSimulation, shownShare, SWEEP_LIMITS, type OutageOutcome } from "./outagePlan";
 import { outageStart } from "./outageSweep";
 import cacheStampede from "../examples/cache-stampede.json";
+import optionalReviews from "../examples/optional-reviews.json";
 import sharedApiQuotas from "../examples/shared-api-quotas.json";
 import { accounts, edge, fast, node, seeded, SEEDS, sweep } from "../test/outages";
 
@@ -39,6 +40,7 @@ const outcome = (id: string, o: Partial<OutageOutcome> = {}): OutageOutcome => (
   refused: 0,
   waiting: 0,
   callers: [],
+  fallback: [],
   recoveredMs: 0,
   failed: [],
   ...o,
@@ -698,6 +700,76 @@ describe("held up, back to normal and harmless are one question", () => {
     const steady = sweep(d).by("steady");
     expect(steady.recoveredMs).toBeNull();
     expect(steady.waiting).toBeGreaterThan(20);
+  });
+});
+
+describe("an outage a fallback answers for", () => {
+  it("loses nothing, and says who answered instead", () => {
+    const d = structuredClone(optionalReviews as unknown as DiagramFile);
+    const without = sweep(d, { simulation: "timeout-breaker" });
+    const answered = sweep(d, { simulation: "fallback" });
+    expect(without.by("reviews")).toMatchObject({ missing: 100, fallback: [], callers: ["page"] });
+    expect(without.by("reviews").lost).toBeGreaterThan(300);
+    // 40 a second for 10 s, and a few more while the breaker is still open.
+    const { fallback, ...reviews } = answered.by("reviews");
+    expect(reviews).toMatchObject({ missing: 0, lost: 0, waiting: 0, recoveredMs: 0, callers: ["page"] });
+    expect(harmful(answered.by("reviews"))).toBe(false);
+    expect(fallback).toEqual([{ node: "page", requests: expect.any(Number) }]);
+    expect(fallback[0].requests).toBeGreaterThanOrEqual(400);
+    expect(fallback[0].requests).toBeLessThan(500);
+    // What has no fallback still costs every page.
+    expect(ranked(d, without.outcomes)).toEqual(["catalog", "reviews", "page"]);
+    expect(ranked(d, answered.outcomes)).toEqual(["catalog", "page"]);
+    for (const id of ["catalog", "page"]) expect(answered.by(id)).toMatchObject({ missing: 100, fallback: [] });
+  });
+
+  // An order is saved, its customer looked up, and the parcel booked later.
+  const orders = (fallback?: { latencyMs: number }, kind: "sync" | "async" = "async") =>
+    file(
+      [
+        client("web", 20),
+        service("api"),
+        node("ordersDb", "postgres"),
+        service("customers"),
+        node("customersDb", "postgres"),
+        node("parcels", "azure.service-bus.queue"),
+        service("courier"),
+      ],
+      [
+        edge("web", "api", kind),
+        edge("api", "ordersDb"),
+        edge("api", "customers", "sync", { caller: { deadlineMs: 500, ...(fallback && { fallback }) } }),
+        edge("customers", "customersDb"),
+        edge("api", "parcels", "async"),
+        edge("parcels", "courier", "async"),
+      ],
+      { planning: { revision: "p3-w2" } as DiagramFile["planning"] },
+    );
+
+  it("counts as arrived in the stores further down as well, when the job goes on", () => {
+    const answered = sweep(orders({ latencyMs: 5 }));
+    const without = sweep(orders());
+    for (const id of ["customers", "customersDb"]) {
+      expect(answered.by(id)).toMatchObject({ missing: 0, lost: 0, waiting: 0 });
+      expect(answered.by(id).fallback.map((f) => f.node)).toEqual(["api"]);
+      expect(without.by(id).missing).toBeGreaterThan(95);
+      expect(without.by(id).fallback).toEqual([]);
+    }
+    // It answers for the call itself, not for one that failed further down.
+    expect(answered.by("customers").callers).toEqual(["api"]);
+    expect(answered.by("ordersDb").missing).toBeGreaterThan(95);
+  });
+
+  it("is seen once per message, where the request started", () => {
+    const d = orders({ latencyMs: 5 }, "sync");
+    const { plan, normal, play } = accounts(d);
+    const now = play("customers");
+    const at = (of: typeof now) => of.arrived.map((list) => list?.filter((e) => e.node === "web").length ?? 0);
+    expect(Math.max(...at(normal), ...at(now))).toBe(1);
+    const degraded = now.arrived.flatMap((list) => list?.filter((e) => e.degraded) ?? []);
+    expect(degraded.length).toBeGreaterThanOrEqual(195);
+    expect(degraded.filter((e) => e.node !== "web" || e.at < plan.startMs)).toEqual([]);
+    expect(now.lost.flat()).toEqual([]);
   });
 });
 

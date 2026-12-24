@@ -45,7 +45,7 @@ test("ranks every outage, selects the component, plays it in Live and leaves the
   await relay.click();
   await expect(relay).toHaveAttribute("aria-expanded", "true");
   const id = String(await relay.getAttribute("data-testid")).replace("checks-breaks-head-", "");
-  await expect(part(page, `share-${id}`)).toContainText("95%");
+  await expect(part(page, `share-${id}`)).toContainText("93%");
   await expect(part(page, `detail-${id}`)).toContainText("messages lost");
   await expect(page.getByTestId(`node-${id}`)).toBeInViewport();
   await page.getByTestId("dock-tab-properties").click();

@@ -4326,12 +4326,15 @@ const en = {
   "whatBreaks.select": "Select it",
   "whatBreaks.more": "{count, plural, one {Show # more} other {Show # more}}",
   "whatBreaks.safe": "Nothing lost, and caught up by the end:",
+  "whatBreaks.fallbackOnly": "Nothing lost, but some answers came from a fallback:",
+  "whatBreaks.fallback": "Answered from a fallback: {names}",
+  "whatBreaks.fallbackCaller": "{name}, {count, plural, one {# request} other {# requests}}",
   "whatBreaks.untried": "Not tried:",
   "whatBreaks.rare": "Not tried, as too few messages reach them to show up in this run:",
   "whatBreaks.idle": "Not tried, as no messages reach them:",
   "whatBreaks.about": "How it's worked out",
   "whatBreaks.aboutArrived":
-    "A message has arrived when a store has it, when the last component on its way has handled it, or when a caller waiting for an answer gets one, from a cache or not. Dead letters, monitoring and topics nobody reads don't count.",
+    "A message has arrived when a store has it, when the last component on its way has handled it, or when a caller waiting for an answer gets one, from a cache or a fallback too. Dead letters, monitoring and topics nobody reads don't count.",
   "whatBreaks.aboutShare":
     "100% is all that the traffic of those {seconds, number} s normally delivers, in every place where traffic ends and however long it takes to get there. Every arrival counts the same, so a busy log feed weighs more than a small checkout.",
   "whatBreaks.aboutRank":

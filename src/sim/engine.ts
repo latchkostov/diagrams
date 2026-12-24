@@ -151,9 +151,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   const maxParticles = Number.isFinite(opts.maxParticles) ? Math.max(0, Math.floor(opts.maxParticles!)) : 1500;
   let randomState = mulberry32(seed);
   let randomCalls = 0;
-  /** One random decision about `message` at `place`: the run's stream, or its own luck (opts.luck). */
-  const random = (message: Message, place: string, what: LuckKind) => {
-    if (LUCK && opts.luck) return opts.luck.draw(message, place, what);
+  /** For onHandled: the connections the last message sent on (forward) took. */
+  let took: readonly Edge[] = [];
+  const random = () => {
     randomCalls++;
     return randomState();
   };
@@ -548,10 +548,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       message.request,
       !!edge.from.cache,
     );
-    if (share >= 1 || share <= 0) return share > 0;
-    const takes = random(message, edge.id, "share") < share;
-    if (LUCK) opts.luck?.chose(message, edge.id, takes);
-    return takes;
+    if (LUCK && opts.luck && share > 0 && share < 1) {
+      const takes = opts.luck.draw(message, edge.id, "share") < share;
+      opts.luck.chose(message, edge.id, takes);
+      return takes;
+    }
+    return share >= 1 || (share > 0 && random() < share);
   }
 
   function rename(message: Message, type: string | undefined): Message {
@@ -661,8 +663,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   function latency(node: Node, message: Message): number {
     if (!node.props.latencyMs) return 0;
-    const { jitter } = node.props;
-    return node.props.latencyMs * (1 + (jitter ? (random(message, node.id, "time") * 2 - 1) * jitter : 0));
+    return (
+      node.props.latencyMs *
+      (1 +
+        (node.props.jitter
+          ? ((LUCK && opts.luck ? opts.luck.draw(message, node.id, "time") : random()) * 2 - 1) * node.props.jitter
+          : 0))
+    );
   }
 
   function slots(node: Node): number {
@@ -1680,7 +1687,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (policy.jitter) {
       const draw = drawStream(retry.stream ?? streamSeed(seed, edge.id, "retry"));
       retry.stream = draw.state;
-      u = LUCK && opts.luck ? random(message, edge.id, "time") : draw.value;
+      u = LUCK && opts.luck ? opts.luck.draw(message, edge.id, "time") : draw.value;
     }
     const delay = backoffDelay(policy, branch.attempt!, u);
     if (event.timeout && branch.state === "sent") edge.calls.ambiguous! += dotsOf(sized);
@@ -2146,22 +2153,23 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (work.via?.sync) travel(work.via, work.message, "reply", undefined, 0, code);
   }
 
-  /** Sends a handled message on; returns the connection or connections it took. */
-  function forward(node: Node, message: Message, decision?: RouteDecision, selected?: Edge[]): Edge | Edge[] {
+  function forward(node: Node, message: Message, decision?: RouteDecision, selected?: Edge[]): void {
     if (decision && !selected) {
       // The router's table chose this connection on arrival: no round-robin, no fallback.
       deliver(decision.edge, { ...message, attempts: 0 }, "message", undefined, {
         rule: decision.rule,
         weight: decision.weight,
       });
-      return decision.edge;
+      if (LUCK) took = [decision.edge];
+      return;
     }
     if (!selected) message = rename(message, outputType(node.role, node.props.emits, message.type));
     const outgoing = selected ?? outputRoutes(node, message);
     // A node with nowhere to send (e.g. a final worker) is a terminal consumer, not a drop.
     if (!outgoing.length) {
       gone(node, message, "end", "consumed");
-      return outgoing;
+      if (LUCK) took = outgoing;
+      return;
     }
     if (!selected && node.role === "gateway") {
       deliver(outgoing[0], { ...message, attempts: 0 }, "message");
@@ -2171,7 +2179,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         deliver(edge, !selected && edge.requestRoute ? addressed(copies[i], edge.requestRoute) : copies[i], "message"),
       );
     }
-    return outgoing;
+    if (LUCK) took = outgoing;
   }
 
   /** Draw ordinary fan-out once, or choose one healthy gateway target in stable round-robin order. */
@@ -2186,7 +2194,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const pool = healthy.length ? healthy : outgoing;
     if (LUCK && opts.luck) {
       // Its own turn, whoever came before; only when that target is out does it take another.
-      const pick = (from: Edge[], what: LuckKind) => from[Math.floor(random(message, node.id, what) * from.length)];
+      const { draw } = opts.luck;
+      const pick = (from: Edge[], what: LuckKind) => from[Math.floor(draw(message, node.id, what) * from.length)];
       const own = pick(outgoing, "turn");
       return [pool.includes(own) ? own : pick(pool, "route")];
     }
@@ -2352,7 +2361,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     if (
       (node.role === "processor" || node.props.admission || node.faultRate !== undefined) &&
-      random(work.message, node.id, "failure") < (node.faultRate ?? work.errorRate ?? node.props.failureRate)
+      (LUCK && opts.luck ? opts.luck.draw(work.message, node.id, "failure") : random()) <
+        (node.faultRate ?? work.errorRate ?? node.props.failureRate)
     ) {
       settleWork(node, work, "error");
       return;
@@ -2531,7 +2541,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     // Its caller has its answer. What goes on from here (published, fanned out, dead-lettered later) is nobody's wait.
     if (work.message.cover) work.message.cover = (work.outputMessage ?? work.message).cover = undefined;
     if (isBroker(node)) {
-      handled(node, work.message);
+      if (LUCK) handled(node, work);
       publish(node, work.message);
       return;
     }
@@ -2539,20 +2549,21 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (work.attempt?.degraded) node.degraded = (node.degraded ?? 0) + dotsOf(work.message) * work.attempt.degraded;
     if (work.cache?.outcome === "hit" || work.cache?.outcome === "stale" || work.cache?.outcome === "coalesced") {
       gone(node, work.message, "end", "cached");
-      handled(node, work.message);
+      if (LUCK) handled(node, work);
       return;
     }
-    if (work.injected && (node.role === "sink" || node.role === "store"))
-      handled(node, work.message, forward(node, work.message));
-    else if (node.role === "sink") {
+    if (work.injected && (node.role === "sink" || node.role === "store")) {
+      forward(node, work.message);
+      if (LUCK) handled(node, work, took);
+    } else if (node.role === "sink") {
       gone(node, work.message, "end", "received");
-      handled(node, work.message);
+      if (LUCK) handled(node, work);
     } else if (node.role === "store") {
       // Outgoing async edges from a store model change feeds / CDC: each gets a copy.
       const feeds = node.outgoing.filter(
         (edge) => (!node.cache || !edge.sync) && accepts(edge, work.message, true, false),
       );
-      handled(node, work.message, feeds);
+      if (LUCK) handled(node, work, feeds);
       if (!feeds.length) {
         gone(node, work.message, "end", "stored");
         return;
@@ -2563,7 +2574,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       // Output renaming happens before the call. Carry the completed path's timing
       // into that copy after its wait and continuation have finished.
       const output = work.outputMessage;
-      const to = forward(
+      forward(
         node,
         output && output !== work.message
           ? {
@@ -2576,24 +2587,25 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         work.route,
         work.outputs,
       );
-      handled(node, work.message, to);
+      if (LUCK) handled(node, work, took);
     }
   }
 
-  function handled(node: Node, message: Message, to: Edge | readonly Edge[] = []): void {
-    if (!LUCK || !opts.onHandled) return;
+  function handled(node: Node, { message, attempt }: Work, to: readonly Edge[] = []): void {
+    if (!opts.onHandled) return;
     const answers = message.returnCall !== undefined;
     let job: Message | undefined = message;
     while (job?.returnCall !== undefined) job = calls.get(job.returnCall)?.work.message;
     opts.onHandled({
       node: node.id,
-      to: "id" in to ? [to.id] : to.map((edge) => edge.id),
+      to: to.map((edge) => edge.id),
       id: message.id,
       answers,
       job: job?.id,
       dots: dotsOf(message),
       at: time,
       origin: message.family.origin,
+      degraded: attempt?.degraded ?? 0,
     });
   }
 
@@ -2856,7 +2868,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       work.remaining =
         outcome.latencyMs *
         (node.slowFactor ?? 1) *
-        (1 + (random(work.message, node.id, "time") * 2 - 1) * node.props.jitter);
+        (1 +
+          ((LUCK && opts.luck ? opts.luck.draw(work.message, node.id, "time") : random()) * 2 - 1) * node.props.jitter);
     if (ledger.get<Group>(work.thread)) work.workSegment = true;
     return true;
   }
@@ -2895,7 +2908,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         !!work.via?.sync,
         time,
         sizeOf(work.message),
-        LUCK && opts.luck ? (what, rule) => random(work.message, JSON.stringify([node.id, rule]), what) : undefined,
+        ...(LUCK && opts.luck
+          ? [(what: LuckKind, rule: string) => opts.luck!.draw(work.message, JSON.stringify([node.id, rule]), what)]
+          : []),
       );
       if (work.via?.asideLookup) work.cache.aside = true;
       if (work.message.family.trace) step(work.message, "cache", node.id, { cache: cacheTrace(node, work) });
@@ -2970,7 +2985,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const state = node.streams.get(action.key) ?? streamSeed(seed, node.id, action.key);
       const draw = drawStream(state);
       node.streams.set(action.key, draw.state);
-      index = pickWeighted(weights, LUCK && opts.luck ? random(message, node.id, "route") : draw.value);
+      index = pickWeighted(weights, LUCK && opts.luck ? opts.luck.draw(message, node.id, "route") : draw.value);
       if (LUCK) opts.luck?.chose(message, eligible[index].id, true);
     }
     const edge = eligible[index];
@@ -3638,7 +3653,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     deliver,
     drop,
     travel,
-    LUCK ? opts.luck : undefined,
+    ...(LUCK ? [opts.luck] : []),
   );
   const [
     initializeFleet,

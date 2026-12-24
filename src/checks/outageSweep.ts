@@ -195,8 +195,10 @@ function* playOutage(
   const { missing, waiting, recoveredMs } = damage(usually, account, plan, node, ends.leads);
   /** What each component counts over its own normal run: what one place gains never hides what another lost. */
   type Field = Parameters<typeof more>[1];
-  const more = (id: string, field: "lost" | "deadLettered" | "rejected" | "dropped" | "timedOut" | "shortCircuited") =>
-    account.totals.get(id)![field] - usually.totals.get(id)![field];
+  const more = (
+    id: string,
+    field: "lost" | "deadLettered" | "rejected" | "dropped" | "timedOut" | "shortCircuited" | "degraded" | "fallback",
+  ) => account.totals.get(id)![field] - usually.totals.get(id)![field];
   const extra = (field: Field) => ctx.diagram.nodes.reduce((sum, { id }) => sum + Math.max(0, more(id, field)), 0);
   const scale = run.state().scale ?? 1;
   const real = (dots: number) => (dots > SOME ? Math.max(1, Math.round(dots * scale)) : 0);
@@ -211,8 +213,11 @@ function* playOutage(
     deadLettered: real(extra("deadLettered")),
     refused: real(extra("rejected")),
     waiting: real(waiting),
-    callers: [...callers].filter((id) => hit || worse(id, "dropped", "timedOut", "shortCircuited")),
+    callers: [...callers].filter((id) => hit || worse(id, "dropped", "timedOut", "shortCircuited", "fallback")),
     recoveredMs,
+    fallback: ctx.diagram.nodes.flatMap(({ id }) =>
+      worse(id, "fallback") ? [{ node: id, requests: real(more(id, "degraded")) }] : [],
+    ),
     failed: run
       .state()
       .expectations.filter((e) => e.status === "fail" && normal.passed.has(e.id))

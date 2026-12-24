@@ -72,7 +72,7 @@ export function createBroker(
     code?: number,
     extra?: Partial<TraceStep>,
   ) => void,
-  luck: MessageLuck | undefined,
+  luck?: MessageLuck,
 ) {
   const place = (broker: Node, group: Group) => JSON.stringify([broker.id, group.name]);
 
@@ -413,10 +413,10 @@ export function createBroker(
     const size = sizeOf(message),
       count = group.edges.length;
     // With luck of its own, each delivery of a message has its own turn, whoever came before.
-    const first =
+    const own =
       LUCK && luck && count > 1
         ? Math.floor(luck.draw(message, place(broker, group), "turn", message.attempts) * count)
-        : group.cursor;
+        : undefined;
     const groupRoom = group.limit - (group.active - group.offThread) * scale();
     const rooms = new Map<Edge, number>();
     const roomOf = (edge: Edge) => {
@@ -428,7 +428,7 @@ export function createBroker(
     const most = size < 2 ? 1 : Math.floor(size + 1e-9);
     const picked: DeliveryPart[] = [];
     for (let offset = 0; offset < count && picked.length < most; offset++) {
-      const index = (first + offset) % count;
+      const index = ((LUCK && own !== undefined ? own : group.cursor) + offset) % count;
       const edge = group.edges[index];
       if (cut(edge) || !accepts(edge, message)) continue;
       if (edge.deny) {

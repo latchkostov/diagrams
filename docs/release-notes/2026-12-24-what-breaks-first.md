@@ -5,7 +5,7 @@ simulations: each component is taken down for 10 seconds in the background, and 
 
 Each one says how much of the traffic didn't arrive where it was going (an answer from a cache counts, a dead letter
 doesn't), how many messages were lost, which callers were hit, how long
-recovery took and which saved expectations no longer hold. Components whose outage loses nothing are named too. Select
+recovery took and which saved expectations no longer hold. An answer from a caller's fallback counts as arrived, and the row says who gave it. Components whose outage loses nothing are named too. Select
 a row to find the component, or choose **Play this outage** to watch it in Live. Nothing is added to the diagram unless
 you save the simulation there.
 

@@ -9,6 +9,7 @@ export const whatBreaksNames: Record<string, string> = {
   email: "Email provider",
   saga: "Checkout saga",
   stock: "Inventory service",
+  reviews: "Reviews",
   events: "Order events",
   replay: "Replay tool",
   archive: "Archive job",
@@ -25,6 +26,7 @@ const outcome = (node: string, o: Partial<OutageOutcome> = {}): OutageOutcome =>
   refused: 0,
   waiting: 0,
   callers: [],
+  fallback: [],
   recoveredMs: 0,
   failed: [],
   ...o,
@@ -33,7 +35,7 @@ const outcome = (node: string, o: Partial<OutageOutcome> = {}): OutageOutcome =>
 export const whatBreaksOutcomes: OutageOutcome[] = [
   outcome("orders", { missing: 100, lost: 720, callers: ["saga"] }),
   outcome("relay", { missing: 100, lost: 710, callers: ["orders"], failed: ["Every order is confirmed"] }),
-  outcome("payments", { missing: 40, waiting: 180, recoveredMs: null }),
+  outcome("payments", { missing: 40, waiting: 180, recoveredMs: null, fallback: [{ node: "saga", requests: 60 }] }),
   outcome("events", {
     missing: null,
     lost: 90,
@@ -42,6 +44,7 @@ export const whatBreaksOutcomes: OutageOutcome[] = [
   outcome("email", { missing: 0.4, deadLettered: 12, refused: 7, recoveredMs: 2500 }),
   outcome("saga", { recoveredMs: 5000 }),
   outcome("stock", { recoveredMs: 4000 }),
+  outcome("reviews", { fallback: [{ node: "Web", requests: 400 }] }),
 ];
 
 const plan: OutagePlan = {
@@ -73,7 +76,7 @@ export const whatBreaksViews: { id: string; view: OutageView; stale?: boolean }[
     view: {
       status: "done",
       plan: { ...plan, candidates: ["saga", "stock"], idle: [], rare: [] },
-      outcomes: whatBreaksOutcomes.slice(5),
+      outcomes: whatBreaksOutcomes.slice(5, 7),
     },
   },
   { id: "no-traffic", view: { status: "none", why: "traffic" } },

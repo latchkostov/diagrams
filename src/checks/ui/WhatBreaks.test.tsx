@@ -71,7 +71,7 @@ it("says how far it is, with Stop, and shows no ranking yet", async () => {
 
 it("lists the worst first, opens the worst, and says each harm in words", async () => {
   const p = await show("complete");
-  expect(text("status")).toBe("Took down 7 components, one at a time.");
+  expect(text("status")).toBe("Took down 8 components, one at a time.");
   expect(text("assumption")).toContain("Each one down for 10 s, at the traffic on the diagram.");
   expect(rows()).toEqual(["orders", "relay", "payments", "events", "email"]);
   expect(text("detail-orders")).toContain("100% of the traffic didn't arrive");
@@ -84,6 +84,7 @@ it("lists the worst first, opens the worst, and says each harm in words", async 
   expect(text("detail-relay")).toContain("Expectation no longer met: Every order is confirmed");
   await click("head-payments");
   expect(text("detail-payments")).toContain("180 messages still held up at the end");
+  expect(text("detail-payments")).toContain("Answered from a fallback: Checkout saga, 60 requests");
   expect(text("detail-payments")).toContain("Not back to normal 15 s after it came back");
   await click("head-events");
   expect(text("share-events")).toBe("no share");
@@ -97,7 +98,8 @@ it("lists the worst first, opens the worst, and says each harm in words", async 
   expect(text("detail-email")).toContain("Back to normal 2.5 s after it came back");
   await click("play-email");
   expect(p.onPlay).toHaveBeenCalledWith("email");
-  expect(text("safe")).toContain("Nothing lost, and caught up by the end:Checkout sagaInventory service");
+  expect(text("safe")).toBe("Nothing lost, and caught up by the end:Checkout sagaInventory service");
+  expect(text("fallback")).toBe("Nothing lost, but some answers came from a fallback:Reviews");
   expect(text("idle")).toBe("Not tried, as no messages reach them:Replay tool");
   expect(text("rare")).toBe("Not tried, as too few messages reach them to show up in this run:Archive job");
   expect(at("untried")).toBeNull();
@@ -144,13 +146,13 @@ it("says what a row's percentage is to a screen reader", async () => {
 
 it("never presents a partial ranking as complete, and names what wasn't tried", async () => {
   await show("stopped");
-  expect(text("status")).toBe("Stopped after 3 of 7 components: this ranking isn't complete.");
+  expect(text("status")).toBe("Stopped after 3 of 8 components: this ranking isn't complete.");
   expect(text("untried")).toContain("Order eventsEmail providerCheckout sagaInventory service");
   const view = whatBreaksViews.find((v) => v.id === "stopped")!.view;
   await show({ ...view, early: "time" } as OutageView);
-  expect(text("status")).toBe("Out of time after 3 of 7 components: this ranking isn't complete.");
+  expect(text("status")).toBe("Out of time after 3 of 8 components: this ranking isn't complete.");
   await show("too-big");
-  expect(text("status")).toBe("This traffic got too big to play after 1 of 7 components: this ranking isn't complete.");
+  expect(text("status")).toBe("This traffic got too big to play after 1 of 8 components: this ranking isn't complete.");
 });
 
 it("marks a result from before an edit, and doesn't play it", async () => {
@@ -190,7 +192,7 @@ it("picks other traffic, and says the result isn't for it", async () => {
   await show("complete", { simulations, traffic: null, used: "s1" });
   expect(text("status")).toBe("This result isn't for “As on the diagram”. Run again to use it.");
   await show("complete", { simulations, traffic: "s1", used: "s1" });
-  expect(text("status")).toBe("Took down 7 components, one at a time.");
+  expect(text("status")).toBe("Took down 8 components, one at a time.");
   expect(text("assumption")).toContain("5 s into “Rush”, without that simulation's own outages");
 });
 

@@ -24,6 +24,12 @@ queue is for. "Held up at the end", "not back to normal" and that list are one q
 caller waits has arrived when that caller has its answer, from a cache or not.** From that:
 
 - **Dead letters** haven't arrived, whatever reads the dead-letter queue, unless something sends them back.
+- **An answer from a fallback** has arrived, and what was dropped below that call isn't lost: the same meaning of "lost"
+  as the run result and the drill report. So a component whose callers have a fallback ranks below one whose callers
+  don't. The card doesn't hide that something was missing: the row says who answered and how many requests that
+  completed, and a component that costs nothing else is listed under **Nothing lost, but some answers came from a
+  fallback**, not among the harmless ones. In **A page without its reviews**, Reviews takes 100% of the pages with it
+  without a fallback and 0% with one; the Catalogue, which no fallback covers, takes 100% either way.
 - **Copies for monitoring**, and copies on a topic nobody reads, are beside the way. What only leads to monitoring is
   part of it: the job that fills a dashboard, and the topic only that job reads. A topic that is all a message goes to
   is where it ends, also when only monitoring reads it.
@@ -35,7 +41,7 @@ caller waits has arrived when that caller has its answer, from a cache or not.**
 
 **The percentage: of the messages that would have got to the component while it was down, how much of what they normally
 deliver didn't arrive. Each kind of message has its own answer, which counts for as much as that kind normally delivers;
-what others lose in a cascade is added, up to all of the kind.**
+what others lose (in a cascade, or because they come by a second time) is added, up to all of the kind.**
 
 So a branch that takes 60% of the traffic reads 60%, whether the way there takes 10 ms or 20 s and whether the traffic is
 steady, climbs or comes in a burst. A kind is a source, type and route, and whatever a share, a weight or a rule decided
@@ -137,25 +143,26 @@ Rejected:
   callers that had something to send.
 - When the traffic loses messages with nothing down, one muted line above the list says so. Without it, a small share
   beside thousands of lost messages looks broken.
-- A row's percentage is read out as a sentence ("95% of the traffic didn't arrive").
-- Showcase: **Outbox and saga checkout**. The Outbox relay takes 95% of the traffic with it; the Checkout saga, in the
+- A row's percentage is read out as a sentence ("93% of the traffic didn't arrive").
+- Showcase: **Outbox and saga checkout**. The Outbox relay takes 93% of the traffic with it; the Checkout saga, in the
   middle of the drawing, loses nothing. Every state is in the Lab under **What breaks first**.
 
 ### Sizes
 
-Gzip bytes in the production build, against master at e86db229:
+Gzip bytes in the production build, against master at 658070a9:
 
 | Part                    |  Before |   After |   Limit |
 | ----------------------- | ------: | ------: | ------: |
-| Startup                 | 164,608 | 164,622 | 177,000 |
-| Opening the canvas      | 370,173 | 370,228 | 370,712 |
-| Opening Live            | 126,374 | 126,759 | 128,856 |
-| Checks card (on demand) |   9,166 |  13,995 |       – |
-| Sweep client (on click) |       – |     681 |       – |
-| Sweep worker (on click) |       – | 135,075 |       – |
+| Startup                 | 164,720 | 164,718 | 177,000 |
+| Opening the canvas      | 370,278 | 370,308 | 370,712 |
+| Opening Live            | 128,796 | 128,814 | 128,856 |
+| Checks card (on demand) |   9,166 |  14,175 |       – |
+| Sweep client (on click) |       – |     679 |       – |
+| Sweep worker (on click) |       – | 138,943 |       – |
 
-The canvas pays 55 bytes, for handing Live a draft and for Esc and edits reaching the sweep. Live pays 385, for the
-engine's option. The text is in the lazy `checks` catalogue.
+The canvas pays for handing Live a draft and for Esc and edits reaching the sweep. Live pays 18 bytes: the engine passes
+the message along where it works out how long the work takes. Everything else about luck is left out of that build, and a
+test checks it. The text is in the lazy `checks` catalogue.
 
 ### Timings
 
@@ -167,15 +174,17 @@ On a 32-thread desktop that other work was sharing (Black Friday on the producti
 | Black Friday commerce (60, largest public) |         47 |    45–57 s |            10–11 s |
 | Generated, 300 nodes                       |        235 |       31 s |               11 s |
 
-These are from the version before messages were compared one by one. Timed side by side on the same desktop, busier by
-then, Black Friday took 14.2, 14.3 and 20.2 s before and 16.7, 14.6 and 30.0 s after in Chromium; one worker took 41 s.
+These are from the version before messages were compared one by one. Since then a sweep takes a few percent longer: six
+of Black Friday's outages took 6.1–6.7 s before and 6.6–7.5 s after, side by side. A worker keeps about 11 MB of the run
+with nothing down, where it kept 65 MB when it held on to that run's engine.
 
 A computer with fewer than six threads gets one worker, so these two large diagrams can run out of time there. The
 result then says so.
 
 ### Limits of the answer
 
-- It simulates the diagram: a fallback the diagram doesn't show isn't credited.
+- It simulates the diagram: a fallback the diagram doesn't show isn't credited. A call that a limit turned away counts
+  as turned away also when a fallback then answered.
 - Shares still move a little with the seed, as the traffic itself does: over 10 seeds, 5 points or less for 229 of the
   235 components measured in 27 public examples, and up to 11 for three more. Where the normal run collapses by itself,
   the moment it does decides the numbers: in **Cache stampede** all three components move by 49 to 75 points.
