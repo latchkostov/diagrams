@@ -99,8 +99,8 @@
     },
     "retry": {
       "use": "kartoti",
-      "match": ["kartot", "dar kartą"],
-      "note": "The button is Kartoti, as Microsoft; running text bandyti dar kartą."
+      "match": ["kartot", "kartojim", "dar kartą"],
+      "note": "The button is Kartoti, as Microsoft; running text bandyti dar kartą or kartojimas."
     },
     "diagram": {
       "use": "diagrama",
