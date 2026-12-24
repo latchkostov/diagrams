@@ -75,6 +75,7 @@ export function HostEmbedView() {
           type: "error",
           ...(id === undefined ? {} : { id }),
           code: "rate_limited",
+          // eslint-disable-next-line local/no-literal-ui-text -- the protocol's error, for the page's developer
           message: "Too many messages: slow down and try again.",
         });
       }

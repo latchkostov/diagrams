@@ -284,6 +284,7 @@ export function TraceCard({
             </span>
           )}
           {journey.deadLettered > 0 && (
+            // eslint-disable-next-line local/no-literal-ui-text -- a technical name
             <span className="tr-chip is-danger" data-testid="trace-dlq">
               DLQ
             </span>

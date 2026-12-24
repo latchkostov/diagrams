@@ -134,9 +134,11 @@ export function SequenceDialog({
       footer={
         <>
           <button className="btn" onClick={() => void exportSequence("svg")} data-testid="sequence-download-svg">
+            {/* eslint-disable-next-line local/no-literal-ui-text -- a file format's name */}
             <Glyph name="download" size={14} /> SVG
           </button>
           <button className="btn" onClick={() => void exportSequence("png")} data-testid="sequence-download-png">
+            {/* eslint-disable-next-line local/no-literal-ui-text -- a file format's name */}
             <Glyph name="image" size={14} /> PNG
           </button>
           <span className="ix-grow" />

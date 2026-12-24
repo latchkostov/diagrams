@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Diagram labels in these fixtures are test inputs, not UI copy. */
 import { expect, it, vi } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { mobileApi } from "./catalog/mobileApi";

@@ -42,6 +42,7 @@ export interface RelationMeta {
   hint: string;
 }
 
+/* eslint-disable local/no-literal-ui-text -- words diagram imports match; relationLabel (src/i18n/chrome.ts) is for people */
 export const RELATION_META: Record<DependencyRelation, RelationMeta> = {
   config: {
     label: "Config",
@@ -66,6 +67,7 @@ export const RELATION_META: Record<DependencyRelation, RelationMeta> = {
   deploy: { label: "Deploys", implicit: "deploys to", hint: "Changes it: CI/CD, IaC, GitOps" },
   depends: { label: "Depends on", implicit: "depends on", hint: "Needed to start or connect" },
 };
+/* eslint-enable local/no-literal-ui-text */
 
 /** "reads secrets", or "request" / "message" for a flow (the words edge aria labels always used). */
 export function implicitLabel(relation: EdgeRelation, kind?: "async" | "sync"): string {

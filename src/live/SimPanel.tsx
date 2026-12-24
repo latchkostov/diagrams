@@ -401,6 +401,7 @@ export function SimPanel({
                         "check",
                         list.map((x) => x.id),
                       ),
+                      // eslint-disable-next-line local/no-literal-ui-text -- an expectation's label, saved in the diagram
                       label: "Everything arrives",
                       metric: sink ? { node: sink, field: "processed" } : { system: "inSystem" },
                       op: sink ? ">=" : "==",

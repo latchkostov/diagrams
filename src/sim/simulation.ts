@@ -174,6 +174,7 @@ export function createSimulationRun(
     const window = trafficWindow(profile.shape),
       label = profile.label ?? profile.id;
     markers.push({ atMs: window.startMs, kind: "traffic", label });
+    // eslint-disable-next-line local/no-literal-ui-text -- the run's record; markerWords says it for people
     if (window.endMs !== window.startMs) markers.push({ atMs: window.endMs, kind: "traffic", label: `${label} ends` });
   }
   markers.sort((a, b) => a.atMs - b.atMs);

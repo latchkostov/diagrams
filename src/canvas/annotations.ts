@@ -39,6 +39,7 @@ export const ANNOTATION_COLORS: Record<AnnotationColor, { hex: string; fill: str
 };
 
 export const defaultColor: Record<AnnotationKind, AnnotationColor> = {
+  // eslint-disable-next-line local/no-literal-ui-text -- a colour's id
   text: "neutral",
   note: "yellow",
   zone: "blue",
@@ -60,6 +61,7 @@ export const minSize: Record<AnnotationKind, { width: number; height: number }> 
   shape: { width: 40, height: 30 },
 };
 
+// eslint-disable-next-line local/no-literal-ui-text -- a new annotation's text, saved in the diagram
 export const defaultText: Record<AnnotationKind, string> = { text: "Text", note: "", zone: "Zone", shape: "" };
 
 /**

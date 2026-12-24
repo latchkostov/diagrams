@@ -112,6 +112,7 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
                   {t("hover.cpu")}: {Math.round(s.resources.cpuRequestPct ?? s.resources.cpuAllocatedPct ?? 0)}%
                 </p>
                 <p>
+                  {/* eslint-disable-next-line local/no-literal-ui-text -- a unit's symbol */}
                   {t("hover.memory")}: {formatCount(s.resources.memoryMiB)} MiB
                 </p>
               </>

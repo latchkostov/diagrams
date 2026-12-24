@@ -1,5 +1,5 @@
-// local/no-literal-ui-text: no hard-coded words people read, in the areas converted to i18n (eslint.config.js lists
-// them; docs/I18N.md). Words go through t("key") (src/i18n). It flags:
+// local/no-literal-ui-text: no hard-coded words people read, in any of src (eslint.config.js lists the exceptions;
+// docs/I18N.md). Words go through t("key") (src/i18n). It flags:
 //   - JSX text with letters: <span>Save</span>
 //   - text attributes: title, aria-label, placeholder, alt, label, subtitle
 //   - text properties of objects (menu rows, toasts): title, label, desc, text, subtitle, message, placeholder

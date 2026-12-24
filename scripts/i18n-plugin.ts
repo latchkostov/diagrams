@@ -564,7 +564,7 @@ export function rewriteCalls(
         return;
       }
       if (englishOnly && fn === "t") {
-        const compiled = english.get(k)!;
+        const compiled = english.get(k) ?? "";
         if (compiled.startsWith('"')) edits.push({ start: node.start, end: node.end, text: compiled });
         else if (args.length === 1) edits.push({ start: node.start, end: node.end, text: `(${compiled})({})` });
         else {

@@ -22,6 +22,7 @@ export interface RecordingType {
   label: string;
 }
 
+/* eslint-disable local/no-literal-ui-text -- file formats' names */
 /** Preference order: WebM (VP9, then VP8), then H.264 MP4 where WebM can't be recorded (Safari). */
 export const RECORDING_TYPES: readonly RecordingType[] = [
   { mime: "video/webm;codecs=vp9", ext: "webm", label: "WebM (VP9)" },
@@ -30,6 +31,7 @@ export const RECORDING_TYPES: readonly RecordingType[] = [
   { mime: "video/mp4;codecs=avc1", ext: "mp4", label: "MP4 (H.264)" },
   { mime: "video/mp4", ext: "mp4", label: "MP4" },
 ];
+/* eslint-enable local/no-literal-ui-text */
 
 /** The first type the browser's MediaRecorder can write, or null when it can't write any of them. */
 export function pickRecordingType(isTypeSupported: (mime: string) => boolean): RecordingType | null {
@@ -46,7 +48,9 @@ export function pickRecordingType(isTypeSupported: (mime: string) => boolean): R
 /** The extension and words for what the recorder actually wrote (it can differ from what was asked). */
 export function describeMime(mime: string): Pick<RecordingType, "ext" | "label"> {
   const m = mime.toLowerCase();
+  // eslint-disable-next-line local/no-literal-ui-text -- file formats' names
   if (m.includes("mp4")) return { ext: "mp4", label: /avc1|h264/.test(m) ? "MP4 (H.264)" : "MP4" };
+  // eslint-disable-next-line local/no-literal-ui-text -- file formats' names
   return { ext: "webm", label: m.includes("vp9") ? "WebM (VP9)" : m.includes("vp8") ? "WebM (VP8)" : "WebM" };
 }
 

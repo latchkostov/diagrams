@@ -636,6 +636,7 @@ export class ParticleRenderer {
       colors.set(f.id, f.color);
       reqs.push({
         id: f.id,
+        // eslint-disable-next-line local/no-literal-ui-text -- a technical name, drawn by a worker
         text: f.kind === "retry" ? `${f.type} ↺` : f.kind === "dlq" ? `${f.type} → DLQ` : f.type,
         x: f.x,
         y: f.y,

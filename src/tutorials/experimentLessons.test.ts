@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Deliberate near-miss test input. */
 import { describe, expect, it } from "vitest";
 import { LiveController } from "../live/controller";
 import { experimentDefinition, experimentPractice, resourcePractice } from "../lab/simulationPractice";

@@ -18,7 +18,6 @@ it("joins upgrade consequences by node id when two CDNs share a name", async () 
   diagram.planning!.revision = "p3-w2";
   diagram.nodes.push(
     { ...diagram.nodes[1], id: "other-cache", props: {} },
-    // eslint-disable-next-line local/no-literal-ui-text -- authored node label in the regression diagram
     { ...diagram.nodes[2], id: "other-origin", label: "Unaffected service" },
   );
   diagram.edges.push({ id: "other-fetch", from: "other-cache", to: "other-origin", kind: "sync" });
