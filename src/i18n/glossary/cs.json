@@ -34,7 +34,8 @@
     },
     "partition": {
       "use": "oddíl",
-      "match": ["oddíl", "partici"]
+      "match": ["oddíl", "partici"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "broker",
@@ -134,7 +135,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the border of a boundary (okraj), not a connection."
     },
@@ -189,7 +192,8 @@
     },
     "capacity": {
       "use": "kapacita",
-      "match": ["kapacit"]
+      "match": ["kapacit"],
+      "except": ["collab.serverFull"]
     },
     "checks": {
       "use": "kontroly",
