@@ -1,0 +1,219 @@
+/* Monthly use: the capacity panel's section, and one component's rows in the inspector. */
+.cost {
+  display: grid;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.cost p {
+  margin: 0;
+  line-height: 1.45;
+}
+.cost-lead,
+.cost-foot,
+.cost-working {
+  color: var(--text-3);
+}
+.cost-total {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.cost-total strong {
+  font-size: 15px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.cost-missing {
+  color: var(--text-2);
+}
+.cost-compare label,
+.cost-prices label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cost-compare select {
+  flex: 0 1 60%;
+  min-inline-size: 0;
+}
+.cost-rows h5 {
+  margin: 4px 0 2px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-3);
+}
+.cost-row {
+  padding-block: 8px;
+}
+.cost-row + .cost-row {
+  border-block-start: 1px solid var(--line);
+}
+.cost-row + h5 {
+  margin-block-start: 12px;
+}
+.cost-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cost-row-head strong {
+  margin-inline-start: auto;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cost-name {
+  min-inline-size: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.cost-name {
+  cursor: pointer;
+}
+button.cost-name:hover {
+  text-decoration: underline;
+}
+.cost-how {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.cost-row-head .cost-name:only-of-type + .cost-how,
+.cost-name + .cost-how {
+  margin-inline-start: auto;
+}
+.cost-how:hover {
+  background: var(--surface-3);
+}
+[dir="rtl"] .cost-how svg {
+  transform: rotate(180deg);
+}
+.cost-how[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.cost-row dl {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+}
+.cost-line {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 10px;
+  align-items: baseline;
+}
+.cost-line dt {
+  color: var(--text-3);
+}
+.cost-line dd {
+  grid-column: 3;
+  margin: 0;
+  text-align: end;
+}
+.cost-line .cost-price {
+  grid-column: 1 / -1;
+}
+/* Nothing typed yet: the offer sits beside the name, so an unpriced list stays one line per quantity. */
+.cost-line .cost-price:has(> .cost-add) {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: start;
+}
+.cost-quantity {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.cost-change {
+  margin-inline-start: 6px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.cost .link-btn {
+  min-block-size: 24px;
+  font: inherit;
+}
+.cost-add {
+  color: var(--text-3);
+}
+.cost-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-block: 4px;
+}
+.cost-form > input:first-child {
+  flex: 0 1 92px;
+  min-inline-size: 64px;
+}
+.cost input.cost-currency {
+  flex: none;
+  inline-size: 60px;
+  text-transform: uppercase;
+}
+.cost-form small,
+.cost-bad {
+  flex-basis: 100%;
+}
+.cost-bad {
+  color: var(--danger);
+}
+.cost-working:not([hidden]) {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding-block-start: 6px;
+}
+.cost-working bdi {
+  color: var(--text-2);
+}
+.cost-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+}
+.cost-own {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cost-prices,
+.cost-foot {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.cost-prices label,
+.cost-foot .readout-disclosure {
+  inline-size: 100%;
+}
+.cost-prices input[type="date"] {
+  flex: none;
+  inline-size: 140px;
+}
+.cost-foot ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}

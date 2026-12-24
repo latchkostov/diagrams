@@ -162,7 +162,9 @@ const valueKey = (value: unknown) =>
       ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
       : item,
   );
-const propsKey = (props: Record<string, unknown> | undefined) => valueKey(props ?? {}) ?? "{}";
+/** What the run takes from a node. What it would cost to run isn't part of running it. */
+const propsKey = ({ costInputs: _, ...props }: Record<string, unknown> = {}) => valueKey(props) ?? "{}";
+const billingKey = (d: DiagramFile) => valueKey([d.prices, d.nodes.map((n) => n.props?.costInputs)]);
 
 export interface ControllerOptions extends Pick<EngineOptions, "roleOf" | "maxParticles"> {
   /** Seed for free play; saved simulations use their own. Default 7. */
@@ -1575,7 +1577,7 @@ export class LiveController {
       const k = propsKey(node.props);
       if (this.#nodeProps.get(node.id) === k) continue;
       const before = JSON.parse(this.#nodeProps.get(node.id) ?? "{}") as Record<string, unknown>;
-      const after = node.props ?? {};
+      const { costInputs: _, ...after } = node.props ?? {};
       // Keys a simulation's setup (or the panel) overrides keep their override.
       const covered = (this.#sim ? this.#sim.setup?.props?.[node.id] : this.#freeApplied[node.id]) ?? {};
       const delta = Object.fromEntries(
@@ -1592,7 +1594,10 @@ export class LiveController {
     }
     if (!patched) {
       this.engine.setNodePropsBatch(patches);
+      const billed = billingKey(next) !== billingKey(this.#diagram);
       this.#diagram = next;
+      // Monthly use reads prices from here, also while the run is paused.
+      if (billed) this.publish();
       return "none";
     }
     const nodes = Object.fromEntries(

@@ -1,0 +1,22 @@
+{
+  "autoLayout": {
+    "LR": { "phones": [40, 40], "api": [400, 40], "status": [760, 40], "orders": [1120, 40] },
+    "TB": { "phones": [40, 40], "api": [40, 200], "status": [40, 360], "orders": [40, 520] }
+  },
+  "tidy": { "phones": [0, 180], "api": [320, 180], "status": [640, 180], "orders": [960, 180] },
+  "arrange": {
+    "alignLeft": { "phones": [0, 180], "api": [0, 180], "status": [0, 180], "orders": [0, 180] },
+    "alignMiddle": { "phones": [0, 180], "api": [320, 180], "status": [640, 180], "orders": [960, 180] },
+    "distributeH": { "phones": [0, 180], "api": [320, 180], "status": [640, 180], "orders": [960, 180] },
+    "distributeV": { "phones": [0, 180], "api": [320, 180], "status": [640, 180], "orders": [960, 180] },
+    "spreadH": { "phones": [0, 180], "api": [320, 180], "status": [640, 180], "orders": [960, 180] },
+    "boundaryAround": { "x": -40, "y": 116, "width": 1260, "height": 176 }
+  },
+  "skillLayout": {
+    "laidOut": true,
+    "fitted": [],
+    "placedNotes": [],
+    "nodes": { "phones": [40, 40], "api": [400, 40], "status": [760, 40], "orders": [1120, 40] },
+    "groups": {}
+  }
+}

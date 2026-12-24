@@ -1,7 +1,9 @@
+import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { DiagramEdge, DiagramFile, DiagramNode, Simulation } from "../model/types";
 import autoscalingBasics from "../examples/autoscaling-basics.json";
 import { validateDiagram } from "../interop/native";
+import { RULED_STENCILS, RULES_READ, costRule } from "./rules";
 import { MONTH_HOURS, MONTH_SECONDS, costReport, steadyRate, termValue, type CostReport } from "./usage";
 
 type N = [id: string, stencil: string, props?: Record<string, unknown>];
@@ -432,7 +434,7 @@ describe("every public example", () => {
     for (const s of [undefined, ...(d.simulations ?? [])]) {
       const r = costReport(d, s);
       expect(r.rows.length + r.notCounted.length).toBe(d.nodes.length);
-      for (const { lines, notes, id } of r.rows) {
+      for (const { lines, notes, id, inputs } of r.rows) {
         expect(lines.length, id).toBeGreaterThan(0);
         for (const l of lines) {
           if (l.quantity === undefined) {
@@ -441,9 +443,20 @@ describe("every public example", () => {
           }
           expect(Number.isFinite(l.quantity), id).toBe(true);
           expect(l.terms.reduce((sum, t) => sum + termValue(t), 0)).toBeCloseTo(l.quantity, 3);
-          if (l.quantity === 0) expect(notes).toContain("scalesToZero");
+          if (l.quantity === 0 && inputs.writePercent === undefined) expect(notes).toContain("scalesToZero");
         }
       }
     }
+  });
+});
+
+describe("the rules table in planning-model.md", () => {
+  const doc = fs.readFileSync("docs/research/planning-model.md", "utf8");
+  it.each(RULED_STENCILS)("lists %s with its source and the day it was read", (id) => {
+    const row = doc.split("\n").find((l) => l.startsWith("|") && l.split("|")[1].includes("`" + id + "`"));
+    expect(row).toBeDefined();
+    const { source } = costRule(id)!;
+    if (source) expect(row).toContain(`(${source})`);
+    expect(doc).toContain(`**${RULES_READ}**`);
   });
 });

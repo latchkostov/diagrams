@@ -44,6 +44,21 @@ second (p95 reaches 6.2 s), a timeout and breaker fail the first (467 views lost
 with 467 pages sent without reviews. Reviews slows down rather than going down: a component that is down refuses at
 once, which would leave the timeout nothing to do. Its Checks findings for lost views come from the second run.
 
+## Long polling
+
+Open **Browse examples → Cloud apps → Long polling: fewer requests, bigger bill**. Phones ask whether an order has
+changed. Does asking a tenth as often cost less?
+
+1. In Live, choose **Ask every few seconds** and open **Inputs & capacity → Monthly use**. 400 requests a second come
+   to about $3,420 a month at the example's prices. The API is the biggest cost.
+2. Choose **Hold each question for ten seconds**. Requests fall to 40 a second and the API's cost falls with them. The
+   total rises to about $5,570. Set **Compare with** to the first run: $2,150 more.
+3. Open the arrow beside **Order status**. Each call now lasts ten seconds, and a function is billed for the time it
+   waits: 40/s × 2.628 million seconds × 10 sec × 0.5 GB.
+4. Click any price and type your own. The prices in the file are round example numbers, not any vendor's.
+
+The example assumes one read of the table per question. A real long poll may read more often while it waits.
+
 ## Caching examples
 
 **A cache stampede** shows an expiry herd within ten seconds. Its five same-seed runs compare TTL only,

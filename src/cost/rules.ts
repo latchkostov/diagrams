@@ -242,6 +242,9 @@ export function costRule(stencil: string): CostRule | undefined {
   return family && Object.hasOwn(FAMILY_RULES, family) ? FAMILY_RULES[family] : undefined;
 }
 
+/** The inspector offers Monthly use here: there's a rule, or there's one for its generic kind and it says so. */
+export const showsCost = (stencil: string): boolean => !!(costRule(stencil) ?? costRule(baseStencilId(stencil)));
+
 /** Every stencil with a rule of its own, for the docs table and its test. */
 export const RULED_STENCILS = Object.keys(RULES);
 

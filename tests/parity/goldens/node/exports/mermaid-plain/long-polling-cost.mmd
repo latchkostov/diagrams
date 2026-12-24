@@ -1,0 +1,11 @@
+---
+title: Long polling: fewer requests, bigger bill
+---
+flowchart LR
+  phones(["Customer phones"])
+  api["Orders API"]
+  status["Order status<br/>512 MB"]
+  orders[("Orders")]
+  phones --> api
+  api --> status
+  status --> orders

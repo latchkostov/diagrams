@@ -12,6 +12,7 @@ export const catalogBuckets = {
     "threads",
     "broker",
     "planning",
+    "cost",
     "cache",
     "cacheChecks",
     "workspaceChecks",

@@ -160,7 +160,6 @@ import { useSurfaceCatalogs } from "../i18n/useSurfaceCatalogs";
 import type { SelectionCommand, SelectionTarget } from "../editor/selectionCommands";
 import { lazyComponent } from "../lib/lazyLoad";
 import { loadingDialog } from "../interop/ui/loadingDialog";
-import { CopyNotice } from "./CopyNotice";
 import {
   CameraContext,
   FIT,
@@ -175,6 +174,12 @@ import {
 import type { EditorRoom } from "../editor/room";
 import { remoteTargetRemoved } from "../editor/remoteSnapshot";
 import { targetRemoved } from "./menus/menuTargets";
+
+/** Said once, after an example was copied: nothing on the canvas waits for it. */
+const CopyNotice = lazyComponent(
+  () => import("./CopyNotice").then((m) => m.CopyNotice),
+  () => null,
+);
 
 /**
  * The keyboard shortcuts sheet (?) loads when it's first opened: it isn't part of the canvas's first view. Until it
@@ -1385,6 +1390,7 @@ function CanvasInner({
             presenting={presenting}
             simulations={meta.simulations}
             planning={meta.planning}
+            prices={meta.prices}
             privateDiagram={privacy !== null}
             documentId={documentId}
             onLiveChange={onLiveChange}

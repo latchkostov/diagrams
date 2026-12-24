@@ -245,8 +245,9 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       notes: [...notes],
       inputs,
       ...(costs.length ? { cost: costs.reduce((a, b) => a + b, 0) } : {}),
+      // None of something costs nothing, whatever its price would be.
       complete: rule.bills.some((bill) =>
-        bill.every((id) => lines.some((l) => l.driver === id && l.cost !== undefined)),
+        bill.every((id) => lines.some((l) => l.driver === id && (l.cost !== undefined || l.quantity === 0))),
       ),
       ...(usable ? { currency: usable.currency } : {}),
       ...(own && !usable ? { stale: own } : {}),

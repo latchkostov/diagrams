@@ -56,6 +56,8 @@ import { LiveIcon } from "./icons";
 import { partitionsNotes } from "./capacityWords";
 import { TrafficCheck, type Workload } from "./TrafficCheck";
 import { CacheDerivations } from "../planning/CacheDerivations";
+import { MonthlyUseSection } from "../cost/lazy";
+import type { EditorApi } from "../editor/types";
 import { usePanelEscape } from "./usePanelEscape";
 import type { ElementHandle } from "../canvas/interaction/types";
 
@@ -83,6 +85,8 @@ interface Props {
   view: CapacityView;
   workload: Workload;
   onClose: () => void;
+  /** Prices and selection in Monthly use; omitted where nothing can be edited. */
+  editor?: EditorApi;
   /** Undoable fix; omitted where nothing can be edited. */
   onApplyFix?: (fix: CapacityFix) => void;
   /** Writes the inputs (simulation or diagram); omitted where nothing can be saved (the Lab). */
@@ -118,6 +122,7 @@ export const CapacityPanel = memo(function CapacityPanel({
   onAddConsumer,
   disabledHint,
   opener,
+  editor,
 }: Props) {
   const locale = useLocale();
   const [before, pin] = useState<Pick<NodeHeat, "id" | "label" | "utilization"> | null>(null);
@@ -345,6 +350,11 @@ export const CapacityPanel = memo(function CapacityPanel({
             </section>
           </fieldset>
           <TrafficCheck workload={workload} />
+          <MonthlyUseSection
+            diagram={workload[0]}
+            simulation={workload[1]}
+            editor={disabledHint ? undefined : editor}
+          />
           <fieldset className="cap-edit-fields" disabled={!!disabledHint} title={disabledHint}>
             {rows.entries.length > 0 && (
               <Group

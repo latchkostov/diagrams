@@ -10,6 +10,7 @@ import { CacheDerivations } from "./CacheDerivations";
 import { planningHost } from "./host";
 import { t, useLocale } from "../i18n";
 import { PlanningConnections } from "./PlanningConnections";
+import { NodeCostSection } from "../cost/lazy";
 import { LiveDetails } from "./LiveDetails";
 import { formatRate } from "../i18n/format";
 
@@ -214,6 +215,7 @@ export function NodePlanning({
         </section>
       )}
       <PlanningConnections configured={configured} id={id} />
+      {d && <NodeCostSection key={`cost:${id}`} diagram={d} simulation={configured.sim} id={id} editor={editor} />}
       {d && <CacheDerivations diagram={d} state={state} id={id} />}
       {!configuredOnly && observed && d && (
         <LiveDetails
