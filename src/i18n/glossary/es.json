@@ -35,7 +35,8 @@
     },
     "partition": {
       "use": "partición",
-      "match": ["partici"]
+      "match": ["partici"],
+      "except": ["fault.link"]
     },
     "broker": {
       "use": "broker",
@@ -96,7 +97,12 @@
     "diagram": {
       "use": "diagrama",
       "match": ["diagrama"],
-      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan"],
+      "except": [
+        "cloud.dropboxFileMissing",
+        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
+        "planning.formatRequired",
+        "planning.upgradePreview"
+      ],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {
@@ -128,7 +134,9 @@
         "stencil.ciscoIsrDescription",
         "stencil.subtitleEdgeRouter",
         "stencil.juniperMxDescription",
-        "stencil.clientIotDescription"
+        "stencil.clientIotDescription",
+        "examples.blackFridaySummary",
+        "cache.originLine"
       ],
       "note": "The boundary's 'edge' in shortcuts.mouse.boundary is its border (borde)."
     },
