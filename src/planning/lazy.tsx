@@ -1,11 +1,10 @@
 import { lazyComponent, loadOnce } from "../lib/lazyLoad";
 import { t } from "../i18n";
+import { withCatalogs } from "../i18n/surfaces";
 
 const loadPlanning = loadOnce(() =>
-  import("./ui").then(async (m) => {
-    await m.planningWhenReady();
-    return m;
-  }),
+  // Every planning control renders its own words and the inspector's: rates, routes, the "how it's worked out" lines.
+  withCatalogs(["simulation", "inspector"], import("./ui")),
 );
 export const NodePlanning = lazyComponent(
   () => loadPlanning().then((m) => m.NodePlanning),

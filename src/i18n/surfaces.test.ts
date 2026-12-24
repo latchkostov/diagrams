@@ -87,6 +87,40 @@ it("waits for a newly used catalog during a language switch", async () => {
   expect(state.c).toEqual({ shell: "Deutsch", lesson: "Lektion", settings: "Einstellungen" });
 });
 
+it("asks for a surface's code and catalogs at once, and settles only with both", async () => {
+  vi.stubGlobal("navigator", { languages: ["de"], language: "de" });
+  await start();
+  const { withCatalogs } = await import("./surfaces");
+  const held = deferred();
+  loaders.de.mockReturnValueOnce(held.promise);
+  let code!: (panel: string) => void;
+  const load = withCatalogs(["simulation"], new Promise<string>((resolve) => (code = resolve)));
+  const seen = outcome(load);
+  // The catalog is requested while the code is still downloading.
+  await vi.waitFor(() => expect(loaders.de).toHaveBeenCalledOnce());
+  code("Panel");
+  await new Promise((r) => setTimeout(r, 0));
+  expect(seen.settled).toBeUndefined();
+  held.resolve({ default: { settings: "Einstellungen" } });
+  await expect(load).resolves.toBe("Panel");
+  expect(state.c).toEqual({ shell: "Deutsch", settings: "Einstellungen" });
+});
+it("fails with either half, and asks for a failed catalog again", async () => {
+  vi.stubGlobal("navigator", { languages: ["de"], language: "de" });
+  await start();
+  const { withCatalogs } = await import("./surfaces");
+  loaders.de.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ default: { settings: "Einstellungen" } });
+  await expect(withCatalogs(["simulation"], Promise.resolve("Panel"))).rejects.toThrow("offline");
+  await expect(withCatalogs(["simulation"], Promise.reject(new Error("no code")))).rejects.toThrow("no code");
+  await expect(withCatalogs(["simulation"], Promise.resolve("Panel"))).resolves.toBe("Panel");
+});
+it("waits for no catalog in English", async () => {
+  const { withCatalogs } = await import("./surfaces");
+  await expect(withCatalogs(["simulation"], Promise.resolve("Panel"))).resolves.toBe("Panel");
+  expect(loaders.de).not.toHaveBeenCalled();
+  expect(usedCatalogs.has("simulation")).toBe(true);
+});
+
 // R-772d092ba0: a surface waiting on the old language's catalog follows the switch and ignores its obsolete failure.
 const outcome = (promise: Promise<unknown>) => {
   const seen: { settled?: "resolved" | "rejected" } = {};

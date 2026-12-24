@@ -1,5 +1,5 @@
 import { coreCatalogs as catalogs, surfaceCatalogs, reviewed } from "virtual:i18n/catalogs";
-import { catalogsReady, markInstalled, resetInstalled, usedCatalogs, type SurfaceCatalog } from "./surfaces";
+import { catalogsReady, installs, usedCatalogs, type SurfaceCatalog } from "./surfaces";
 import { safeStorage } from "../lib/storage";
 import { LOCALE_KEY, state, type Catalog } from "./index";
 
@@ -12,6 +12,12 @@ export { available, browserLocale, chosenLocale, isRtl, resolveLocale } from "./
 /** Whether a person has checked this language's translation (the rest say they're machine-translated). */
 export const isReviewed = (code: string) => code === "en" || reviewed.includes(code);
 
+/** These buckets are in the catalog on screen. */
+function markInstalled(locale: string, buckets: Iterable<SurfaceCatalog>): void {
+  for (const bucket of buckets) installs.done.add(`${locale}/${bucket}`);
+  installs.version++;
+}
+
 /**
  * Switches the language: `<html lang dir>`, the catalog (core plus the surface `buckets` merged into it), and every
  * component that shows text re-renders.
@@ -19,7 +25,8 @@ export const isReviewed = (code: string) => code === "en" || reviewed.includes(c
 export function setLocale(code: string, messages?: Catalog, buckets: Iterable<SurfaceCatalog> = []): void {
   state.l = code;
   state.c = messages;
-  resetInstalled(code, buckets);
+  installs.done.clear();
+  markInstalled(code, buckets);
   state.a = code === "en" ? undefined : relativeAgo(code);
   const root = document.documentElement;
   root.lang = code;
@@ -96,6 +103,7 @@ export async function loadSurfaceCatalogs(buckets: readonly SurfaceCatalog[]): P
     const additions = messages.filter((_messages, i) => !catalogsReady([buckets[i]], code));
     if (additions.length) state.c = Object.assign({}, state.c, ...additions);
     markInstalled(code, buckets);
+    installs.listeners.forEach((f) => f());
     return;
   }
 }

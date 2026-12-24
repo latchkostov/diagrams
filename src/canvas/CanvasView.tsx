@@ -155,7 +155,7 @@ import type { ViewerAttribution } from "../export/viewer/options";
 /** A room's cursor is sent at most this often (src/collab/limits.ts, cursorIntervalMs; the canvas doesn't import it). */
 const COLLAB_CURSOR_MS = 67;
 import { t as tr, useLocale } from "../i18n";
-import { surfaceCatalogs } from "../i18n/surfaces";
+import { surfaceCatalogs, withCatalogs } from "../i18n/surfaces";
 import { useSurfaceCatalogs } from "../i18n/useSurfaceCatalogs";
 import type { SelectionCommand, SelectionTarget } from "../editor/selectionCommands";
 import { lazyComponent } from "../lib/lazyLoad";
@@ -181,7 +181,11 @@ import { targetRemoved } from "./menus/menuTargets";
  * arrives (or if its download fails) a dialog of the same name stands in: Esc and Close dismiss it, Retry tries again.
  */
 const ShortcutsDialog = lazyComponent(
-  () => import("../components/ShortcutsDialog").then((m) => m.shortcutsWhenReady()),
+  () =>
+    withCatalogs(
+      ["shortcuts", "selection"],
+      import("../components/ShortcutsDialog").then((m) => m.ShortcutsDialog),
+    ),
   ({ onClose }, status) => <ShortcutsShell onClose={onClose} status={status} />,
 );
 const SelectionAreaDialog = defineLazySurface({

@@ -48,12 +48,13 @@ import { loadingDialog, preloadDialogs } from "./interop/ui/lazyDialogs";
 import { CommandPalette } from "./palette/CommandPalette";
 import { paletteHost } from "./palette/host";
 import { cancelNavigationWorkOutside } from "./lib/observations";
-import { lazyComponent, LOAD_FAILED, loadOnce, whenIdle, type LoadStatus } from "./lib/lazyLoad";
+import { lazyComponent, loadOnce, whenIdle, type LoadStatus } from "./lib/lazyLoad";
 import { EDIT_TOGETHER, roomEntryPending, roomInAddress, roomTabPending } from "./lib/roomEntry";
 import { AiMount } from "./ai/ui/AiMount";
 import { unseen } from "./ai/ui/unseen";
 import { AI_PANEL } from "./lib/deployment";
 import { t, useLocale } from "./i18n";
+import { withCatalogs } from "./i18n/surfaces";
 import { tutorialRoute } from "./tutorials/route";
 import "./styles/interop.css";
 
@@ -83,7 +84,7 @@ declare const __DEPLOYMENT_COLLAB__: boolean;
 type RoomsModule = typeof import("./collab/room");
 const loadRooms =
   import.meta.env.DEV || import.meta.env.VITE_E2E === "1" || __DEPLOYMENT_COLLAB__
-    ? loadOnce(() => import("./collab/room"))
+    ? loadOnce(() => withCatalogs(["collab"], import("./collab/room")))
     : undefined;
 const noRoomSubscribe = () => () => {};
 const noRoomSnapshot = () => undefined;
@@ -115,7 +116,7 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
         },
         () => {
           setResuming(false);
-          notify(LOAD_FAILED, { kind: "error" });
+          notify(t("ai.loadFailed"), { kind: "error" });
         },
       );
     if (roomEntryPending())

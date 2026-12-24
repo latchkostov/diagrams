@@ -2,6 +2,7 @@ import { lazyComponent } from "../../lib/lazyLoad";
 import { loadingDialog } from "./loadingDialog";
 import { LINKS_OFF_MESSAGE } from "../../lib/deployment";
 import { t } from "../../i18n";
+import { withCatalogs } from "../../i18n/surfaces";
 
 export { loadingDialog };
 
@@ -20,54 +21,106 @@ const LINKS = __DEPLOYMENT_SHARE_LINKS__;
 const linksOff = () => Promise.reject(new Error(LINKS_OFF_MESSAGE));
 
 export const ShareDialog = lazyComponent(
-  LINKS ? () => import("./dialogs").then((m) => m.shareWhenReady()) : linksOff,
+  LINKS
+    ? () =>
+        withCatalogs(
+          ["exports"],
+          import("./dialogs").then((m) => m.ShareDialog),
+        )
+    : linksOff,
   loadingDialog(() => t("fileDialog.shareLink")),
 );
 export const EmbedDialog = lazyComponent(
-  () => import("./dialogs").then((m) => m.embedWhenReady()),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./dialogs").then((m) => m.EmbedDialog),
+    ),
   loadingDialog(() => t("fileDialog.embedCode")),
 );
 /** File ▸ Share…: every way out, safest first; each of its rows opens one of the dialogs here, or saves the file. */
 export const ShareChooserDialog = lazyComponent(
-  () => import("./ShareChooser").then((m) => m.shareChooserWhenReady()),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./ShareChooser").then((m) => m.ShareChooser),
+    ),
   loadingDialog(() => t("share.title")),
 );
 export const ImageDialog = lazyComponent(
-  () => import("./dialogs").then((m) => m.imageWhenReady()),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./dialogs").then((m) => m.ImageDialog),
+    ),
   loadingDialog(() => t("fileDialog.exportImage")),
 );
 export const PasteDialog = lazyComponent(
-  () => import("./dialogs").then((m) => m.PasteDialog),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./dialogs").then((m) => m.PasteDialog),
+    ),
   loadingDialog(() => t("fileDialog.pasteADiagram")),
 );
 export const OpenLinkDialog = lazyComponent(
-  () => import("./dialogs").then((m) => m.OpenLinkDialog),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./dialogs").then((m) => m.OpenLinkDialog),
+    ),
   loadingDialog(() => t("fileDialog.openAShareLink")),
 );
 export const PagesDialog = lazyComponent(
-  () => import("./dialogs").then((m) => m.PagesDialog),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./dialogs").then((m) => m.PagesDialog),
+    ),
   loadingDialog(() => t("fileDialog.chooseAPage")),
 );
 export const PrivacyDialog = lazyComponent(
-  () => import("./dialogs").then((m) => m.PrivacyDialog),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./dialogs").then((m) => m.PrivacyDialog),
+    ),
   loadingDialog(() => t("privateDialog.title")),
 );
 export const ClearDeviceDialog = lazyComponent(
-  () => import("./dialogs").then((m) => m.ClearDeviceDialog),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./dialogs").then((m) => m.ClearDeviceDialog),
+    ),
   loadingDialog(() => t("clear.loadingTitle")),
 );
 /** File ▸ Export as ▸ Interactive HTML… (src/export): the template itself downloads only when it opens. */
 export const HtmlExportDialog = lazyComponent(
-  () => import("../../export/HtmlExportDialog").then((m) => m.htmlWhenReady()),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("../../export/HtmlExportDialog").then((m) => m.HtmlExportDialog),
+    ),
   loadingDialog(() => t("htmlExport.interactiveHTML")),
 );
 /** Password links: the dialogs and the strength hint. */
 export const PasswordLinkDialog = lazyComponent(
-  LINKS ? () => import("./passwordDialogs").then((m) => m.passwordLinkWhenReady()) : linksOff,
+  LINKS
+    ? () =>
+        withCatalogs(
+          ["exports"],
+          import("./passwordDialogs").then((m) => m.PasswordLinkDialog),
+        )
+    : linksOff,
   loadingDialog(() => t("passwordLink.linkWithPassword")),
 );
 export const UnlockDialog = lazyComponent(
-  () => import("./passwordDialogs").then((m) => m.unlockWhenReady()),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./passwordDialogs").then((m) => m.UnlockDialog),
+    ),
   loadingDialog(() => t("passwordLink.thisDiagramIsPasswordprotected")),
 );
 /** The Import report: with the first infrastructure import (it brings the stencil search and the AI swap). */
@@ -77,7 +130,11 @@ export const ImportReportDialog = lazyComponent(
 );
 /** Only cloud providers use the in-app file list, so it loads with the first one opened. */
 export const StorageFilesDialog = lazyComponent(
-  () => import("./StorageDialog").then((m) => m.storageWhenReady()),
+  () =>
+    withCatalogs(
+      ["exports"],
+      import("./StorageDialog").then((m) => m.StorageFilesDialog),
+    ),
   (props, status) => loadingDialog<typeof props>(props.label)(props, status),
 );
 

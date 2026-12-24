@@ -6,6 +6,7 @@ import { test, expect, gotoCanvas, STORAGE_KEYS, waitForStableViewport } from ".
 import { holdChunk } from "./chunk";
 import { openSurface } from "./lazy-surface-helpers";
 import { catalogRequest as catalog } from "../../scripts/e2e-catalog";
+import { catalogBuckets, surfaceBuckets, type SurfaceCatalog } from "../../src/i18n/bucketManifest";
 
 const translations = (code: string) =>
   JSON.parse(readFileSync(`src/i18n/locales/${code}.json`, "utf8")) as Record<string, string>;
@@ -13,7 +14,7 @@ const translations = (code: string) =>
 for (const code of ["de", "ar", "ru"]) {
   test(`${code}: first canvas renders while every optional catalog is held`, async ({ page }) => {
     await page.addInitScript((locale) => localStorage.setItem("diagrams.locale", locale), code);
-    const held = await holdChunk(page, catalog(code, "tutorials|tutorialTitles|stencils|simulation|exports|ai"));
+    const held = await holdChunk(page, catalog(code, surfaceBuckets.join("|")));
     try {
       await gotoCanvas(page, "kafka-order-pipeline");
       const words = JSON.parse(readFileSync(`src/i18n/locales/${code}.json`, "utf8")) as Record<string, string>;
@@ -28,6 +29,9 @@ for (const code of ["de", "ar", "ru"]) {
       await page.keyboard.press("Escape");
       await page.getByTestId("node-orders").click();
       await expect(page.getByTestId("dock-tab-ai")).toContainText(words["ai.aI"]);
+      // Naming a node waits for no catalog: the fields' own labels come with the shell.
+      await expect(page.getByTestId("inspector-field-label")).toBeVisible();
+      await expect(page.getByTestId("inspector")).toContainText(words["inspector.stencil"]);
     } finally {
       held.release();
     }
@@ -349,3 +353,187 @@ for (const [from, to] of [
     }
   });
 }
+
+// The areas that left core (docs/I18N.md): each opens with its text, or shows its placeholder until the text is in.
+
+/** Records every text and label the page ever shows, so a flash of English counts even if it's gone a frame later. */
+async function recordText(page: Page) {
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    (window as unknown as { __seenText: Set<string> }).__seenText = seen;
+    const read = (node: Node) => {
+      const at = node instanceof Element ? node : node.parentElement;
+      if (at?.closest('[data-testid="boot"]')) return;
+      if (node.nodeType === Node.TEXT_NODE) seen.add((node.nodeValue ?? "").trim());
+      if (!(node instanceof Element)) return;
+      for (const name of ["aria-label", "title", "placeholder"]) seen.add(node.getAttribute(name)?.trim() ?? "");
+      node.childNodes.forEach(read);
+    };
+    new MutationObserver((records) => {
+      for (const r of records)
+        if (r.type === "childList") r.addedNodes.forEach(read);
+        else read(r.target);
+    }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+}
+/** The English of a catalog's messages (or its raw keys) that the page showed although the language translates them. */
+async function untranslated(page: Page, code: string, bucket: SurfaceCatalog) {
+  const words = translations(code);
+  const native = new Set(Object.values(words));
+  const english = Object.entries(en as Record<string, string>)
+    .filter(([key]) => (catalogBuckets[bucket] as readonly string[]).includes(key.split(".")[0]))
+    .filter(([key, text]) => words[key] && !native.has(text))
+    .flatMap(([key, text]) => [key, text]);
+  return page.evaluate((candidates) => {
+    const { __seenText: seen } = window as unknown as { __seenText: Set<string> };
+    return candidates.filter((text) => seen.has(text));
+  }, english);
+}
+
+interface MovedSurface {
+  name: string;
+  bucket: SurfaceCatalog;
+  open(page: Page): Promise<void>;
+  /** What stands in while it loads; none: nothing shows yet. */
+  pending?: string;
+  retry: string;
+  retryKey?: keyof typeof en;
+  ready: string;
+  /** Messages of its catalog that it shows as text. */
+  keys: (keyof typeof en)[];
+}
+const openCanvas = async (page: Page) => {
+  await gotoCanvas(page, "kafka-order-pipeline");
+  await waitForStableViewport(page);
+};
+const moved: MovedSurface[] = [
+  {
+    name: "edge inspector",
+    bucket: "inspector",
+    open: (page) => openSurface(page, "inspector.edge"),
+    pending: "inspector-edge-loading",
+    retry: "inspector-edge-retry",
+    retryKey: "hover.retry",
+    ready: "inspector-reverse",
+    keys: ["inspector.relationship"],
+  },
+  {
+    name: "shortcuts sheet",
+    bucket: "shortcuts",
+    open: async (page) => {
+      await openCanvas(page);
+      await page.getByTestId("canvas-wrap").focus();
+      await page.keyboard.press("?");
+    },
+    pending: "lazy-dialog-loading",
+    retry: "lazy-dialog-retry",
+    ready: "shortcuts-dialog",
+    keys: ["shortcuts.nudge", "shortcuts.group.clipboard"],
+  },
+  {
+    name: "paste dialog",
+    bucket: "exports",
+    open: async (page) => {
+      await openCanvas(page);
+      await page.getByTestId("file-button").click();
+      await page.getByTestId("file-import-from").click();
+      await page.getByTestId("import-paste").click();
+    },
+    pending: "lazy-dialog-loading",
+    retry: "lazy-dialog-retry",
+    ready: "paste-dialog",
+    keys: ["fileDialog.readClipboard", "fileDialog.import"],
+  },
+  {
+    name: "Checks card",
+    bucket: "checks",
+    open: (page) => openSurface(page, "canvas.check-markers"),
+    retry: "lazy-load-retry",
+    ready: "checks-card",
+    keys: [],
+  },
+];
+for (const code of ["de", "ar"]) {
+  const words = translations(code);
+  for (const surface of moved)
+    test(`${code}: the ${surface.name} never shows English while its catalog is held, and Retry recovers it`, async ({
+      page,
+    }) => {
+      await page.addInitScript((locale) => localStorage.setItem("diagrams.locale", locale), code);
+      await recordText(page);
+      const held = await holdChunk(page, catalog(code, surface.bucket));
+      try {
+        await surface.open(page);
+        await expect.poll(held.requested).toBe(true);
+        if (surface.pending) await expect(page.getByTestId(surface.pending)).toContainText(words["common.loading"]);
+        await expect(page.getByTestId(surface.ready)).toHaveCount(0);
+        held.fail = true;
+        held.release();
+        const retry = page.getByTestId(surface.retry).first();
+        await expect(retry).toHaveText(words[surface.retryKey ?? "common.retry"]);
+        await expect(page.getByTestId(surface.ready)).toHaveCount(0);
+        held.fail = false;
+        await retry.click();
+        await expect(page.getByTestId(surface.ready)).toBeVisible();
+        for (const key of surface.keys) {
+          expect(words[key], key).not.toBe(en[key]);
+          await expect(page.getByText(words[key], { exact: true }).first()).toBeAttached();
+        }
+        expect(await untranslated(page, code, surface.bucket)).toEqual([]);
+      } finally {
+        held.release();
+      }
+    });
+
+  test(`${code}: Edit together waits for its catalog, says when it failed, and starts when asked again`, async ({
+    page,
+  }) => {
+    await page.addInitScript((locale) => localStorage.setItem("diagrams.locale", locale), code);
+    await page.addInitScript(() => {
+      window.__collabEndpoints = { trackers: [], iceServers: [] };
+    });
+    await recordText(page);
+    const held = await holdChunk(page, catalog(code, "collab"));
+    const start = () => page.evaluate(() => window.dispatchEvent(new Event("diagrams:edit-together")));
+    try {
+      await openCanvas(page);
+      expect(held.requested()).toBe(false);
+      await start();
+      await expect.poll(held.requested).toBe(true);
+      await expect(page.getByTestId("room-start-dialog")).toHaveCount(0);
+      held.fail = true;
+      held.release();
+      await expect(page.getByTestId("toast")).toContainText(words["ai.loadFailed"]);
+      held.fail = false;
+      await start();
+      await expect(page.getByTestId("room-start-dialog")).toContainText(words["collab.startLead"]);
+      expect(await untranslated(page, code, "collab")).toEqual([]);
+    } finally {
+      held.release();
+    }
+  });
+}
+
+test("a language switch translates an open edge inspector in place", async ({ page }) => {
+  await openSurface(page, "inspector.edge");
+  await expect(page.getByTestId("inspector-reverse")).toBeVisible();
+  const inspector = page.getByTestId("inspector");
+  await expect(inspector).toContainText(en["inspector.relationship"]);
+  for (const code of ["de", "ar"]) {
+    await chooseLanguage(page, code);
+    const words = translations(code);
+    await expect(inspector).toContainText(words["inspector.relationship"]);
+    await expect(inspector).not.toContainText(en["inspector.relationship"]);
+  }
+});
+
+test("English downloads no catalog when these surfaces open", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => {
+    if (/(?:\/assets\/|virtual:i18n\/catalog\/)[a-z]{2}(?:-[A-Za-z]+)?-(?:core|inspector|simulation)\b/.test(r.url()))
+      requests.push(r.url());
+  });
+  await openSurface(page, "inspector.edge");
+  await expect(page.getByTestId("inspector-reverse")).toBeVisible();
+  expect(requests).toEqual([]);
+});

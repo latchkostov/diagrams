@@ -103,7 +103,128 @@ const coreMessages = new Set<Key>([
   "tutorials.examplesLink",
   "tutorials.openTutorials",
   "tutorials.exampleChip",
+  // The inspector's shell: its tabs, resize handle, selection summary and stencil picker, and the canvas's own menus.
+  "inspector.about",
+  "inspector.boundary",
+  "inspector.changeStencil",
+  "inspector.diagram",
+  "inspector.edge",
+  "inspector.hideInspector",
+  "inspector.inspector",
+  "inspector.node",
+  "inspector.nodes",
+  "inspector.resize",
+  "inspector.resizeHint",
+  "inspector.searchStencils",
+  "inspector.selectedCount",
+  "inspector.showInspector",
+  "inspector.simulation",
+  "inspector.widthValue",
+  "resilience.addBreaker",
+  "resilience.removeBreaker",
+  "routing.addMix",
+  "routing.addRoutes",
+  // The node's name, subtitle and stencil: the field that takes the first key after a pick never waits for a catalog.
+  "inspector.addDescription",
+  "inspector.auto",
+  "inspector.connection",
+  "inspector.copied",
+  "inspector.copyId",
+  "inspector.copyIdValue",
+  "inspector.description",
+  "inspector.eGReserveStock",
+  "inspector.label",
+  "inspector.none",
+  "inspector.remove",
+  "inspector.sideBottom",
+  "inspector.sideLeft",
+  "inspector.sideRight",
+  "inspector.sideTop",
+  "inspector.stencil",
+  "inspector.stencilValue",
+  "inspector.subtitle",
+  "inspector.writeSomething",
+  // What the canvas says itself: an edge's message tip, and edits that touch routes.
+  "messageTypes.hover",
+  "messageTypes.noMessages",
+  "routing.removeTargets",
+  "routing.tableNotCopied",
+  "routing.targetsGone",
+  // Tutorials show these words too, in the many languages that haven't translated the tutorials' own copies.
+  "resilience.on",
+  "shortcuts.mouse.rightClick",
+  // Edit together in the command palette, and what the canvas says when someone else removes what you're editing.
+  "collab.controlRemoved",
+  "collab.palette",
+  "collab.paletteKeywords",
+  "collab.targetRemoved",
+  // An example's feature chip.
+  "resilience.gallery",
+  // Commands named after their shortcut, in menus, tooltips and toasts, and the sheet's title while it downloads.
+  "shortcuts.copy",
+  "shortcuts.cut",
+  "shortcuts.duplicate",
+  "shortcuts.group.edit",
+  "shortcuts.mouse.altDrag.does",
+  "shortcuts.paste",
+  "shortcuts.redo",
+  "shortcuts.selectAll",
+  "shortcuts.selectEdgeIn",
+  "shortcuts.selectEdgeOut",
+  "shortcuts.selectNext",
+  "shortcuts.selectPrev",
+  "shortcuts.title",
+  "shortcuts.undo",
+  "shortcuts.zoom100",
+  "shortcuts.zoomSelection",
+  // The File dialogs' titles, and what stands in for a surface that is loading or failed to.
+  "clear.loadingTitle",
+  "fileDialog.chooseAPage",
+  "fileDialog.embedCode",
+  "fileDialog.exportImage",
+  "fileDialog.loadFailed",
+  "fileDialog.openAShareLink",
+  "fileDialog.pasteADiagram",
+  "fileDialog.shareLink",
+  "passwordLink.linkWithPassword",
+  "passwordLink.thisDiagramIsPasswordprotected",
+  "privateDialog.title",
+  // File and view controls outside the dialogs, dropping a file, and errors a link or a saved file can open with.
+  "fileDialog.alwaysPrivate",
+  "fileDialog.dropHint",
+  "fileDialog.dropToOpen",
+  "fileDialog.live",
+  "fileDialog.makeNotPrivate",
+  "fileDialog.makePrivate",
+  "fileDialog.open",
+  "fileDialog.permissionToSaveValue0WasntGranted",
+  "fileDialog.pngOrSvg",
+  "fileDialog.private",
+  "fileDialog.savedFileUnavailable",
+  "password.show",
+  "passwordLink.damaged",
+  "passwordLink.newer",
+  "passwordLink.tooLong",
 ]);
+/** Keys that a surface other than their namespace's renders: they follow it. */
+const elsewhere: Partial<Record<Key, CatalogBucket>> = {
+  "cache.conditionNotCopied": "selection",
+  // The sheet's row for reordering routes.
+  "routing.shortcutReorder": "shortcuts",
+  // Live's traces name the route a request took, and its run comparison counts what protections did.
+  "routing.default": "simulation",
+  "routing.noTarget": "simulation",
+  "routing.notFound": "simulation",
+  "routing.ruleNamed": "simulation",
+  "routing.ruleNumber": "simulation",
+  "routing.splitShare": "simulation",
+  "routing.unaddressed": "simulation",
+  "resilienceChecks.shedMetric": "simulation",
+  "resilienceChecks.shortCircuitedMetric": "simulation",
+  // Both the inspector and Checks say when the message types can't all be known.
+  "messageTypes.incomplete": "simulation",
+  "messageTypes.timelineIncomplete": "simulation",
+};
 // Tutorial discovery outside the tutorials: command titles and their search words.
 const tutorialTitleMessages = new Set<string>(["tutorials.command", "tutorials.paletteKeywords"]);
 // Simulation-only inspector copy follows the fields; identity and dock chrome remain in core.
@@ -125,7 +246,6 @@ const simulationPrefixes = [
   "inspector.howManyConsumers",
 ];
 export function catalogBucket(key: string): CatalogBucket {
-  if (key === "cache.conditionNotCopied") return "selection";
   const namespace = key.split(".")[0];
   const matches = Object.entries(catalogBuckets).filter(([, prefixes]) =>
     (prefixes as readonly string[]).includes(namespace),
@@ -134,6 +254,8 @@ export function catalogBucket(key: string): CatalogBucket {
     throw new Error(`Catalog key must belong to exactly one bucket: ${key} (${matches.length})`);
   if (coreMessages.has(key as Key) || (namespace === "stencil" && /(?:Name$|^stencil\.(?:subtitle|vendor))/.test(key)))
     return "core";
+  const other = elsewhere[key as Key];
+  if (other) return other;
   if (/^tutorials\.[^.]+\.title$/.test(key) || tutorialTitleMessages.has(key)) return "tutorialTitles";
   if (simulationPrefixes.some((prefix) => key.startsWith(prefix))) return "simulation";
   return matches[0][0] as CatalogBucket;
@@ -229,7 +351,7 @@ export function compileCatalog(
   const messages: Partial<Record<Key, string>> = code === PSEUDO_LOCALE ? {} : readCatalog(code, dir);
   const entries: string[] = [];
   for (const key of keys) {
-    if (!key.startsWith(prefix) || (excludeStandalone && /^(?:staticAuth|staticSkill)\./.test(key))) continue;
+    if (!key.startsWith(prefix) || (excludeStandalone && catalogBucket(key) === "standalone")) continue;
     if (bucket && catalogBucket(key) !== bucket) continue;
     let compiled: string;
     try {

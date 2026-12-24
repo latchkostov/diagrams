@@ -29,7 +29,42 @@ it("keeps labels shared by planning, inspector and Live controls in core", () =>
   );
   expect(planning.length).toBeGreaterThan(0);
   expect(catalogBucket("ai.advanced")).toBe("core");
-  expect(modules.get("src/planning/ui.ts")?.declares).toEqual(["simulation"]);
+  expect(modules.get("src/planning/lazy.tsx")?.guarded).toEqual([
+    { file: "src/planning/ui.ts", catalogs: ["simulation", "inspector"] },
+  ]);
+});
+
+// The areas that left core: each surface's text arrives with its code, on the import that loads it.
+it.each([
+  ["src/canvas/inspector/simulationLoaders.ts", "src/canvas/inspector/EdgePanel.tsx", "inspector"],
+  ["src/canvas/inspector/simulationLoaders.ts", "src/canvas/inspector/MultiPanel.tsx", "inspector"],
+  ["src/canvas/inspector/lazyNodeSettings.tsx", "src/canvas/inspector/NodeSettings.tsx", "inspector"],
+  ["src/canvas/Inspector.tsx", "src/canvas/inspector/GroupPanel.tsx", "inspector"],
+  ["src/canvas/Inspector.tsx", "src/canvas/inspector/AnnotationPanel.tsx", "inspector"],
+  ["src/canvas/Inspector.tsx", "src/canvas/inspector/DiagramPanel.tsx", "inspector"],
+  ["src/planning/lazy.tsx", "src/planning/ui.ts", "inspector"],
+  ["src/canvas/checks/checksLoaders.ts", "src/checks/ui/ChecksCard.tsx", "checks"],
+  ["src/canvas/checks/checksLoaders.ts", "src/canvas/checks/ChecksMarkers.tsx", "checks"],
+  ["src/interop/ui/lazyDialogs.tsx", "src/interop/ui/dialogs.tsx", "exports"],
+  ["src/interop/ui/lazyDialogs.tsx", "src/interop/ui/passwordDialogs.tsx", "exports"],
+  ["src/canvas/CanvasView.tsx", "src/components/ShortcutsDialog.tsx", "shortcuts"],
+  ["src/App.tsx", "src/collab/room/index.ts", "collab"],
+])("fails when %s loads %s without the %s catalog", (loader, surface, bucket) => {
+  const modules = readSources(process.cwd());
+  const m = modules.get(loader)!;
+  expect(m.guarded?.filter((edge) => edge.file === surface).length).toBeGreaterThan(0);
+  const guarded = m.guarded!.map((edge) =>
+    edge.file === surface ? { ...edge, catalogs: edge.catalogs.filter((c) => c !== bucket) } : edge,
+  );
+  modules.set(loader, { ...m, guarded });
+  const violations = surfaceKeyViolations(modules, APP_ENTRIES, bucketOf).filter((v) => v.bucket === bucket);
+  expect(violations.some((v) => v.via.includes(loader) && v.via.includes(surface))).toBe(true);
+});
+
+it("keeps the node's name, subtitle and stencil fields free of any optional catalog", () => {
+  const modules = readSources(process.cwd());
+  for (const file of ["NodeIdentity.tsx", "fields.tsx"])
+    for (const key of modules.get(`src/canvas/inspector/${file}`)!.keys) expect(catalogBucket(key), key).toBe("core");
 });
 
 const graph = (modules: Record<string, Partial<SourceModule>>) =>
@@ -70,6 +105,44 @@ it("guarantees only what every path declares: a shared module reached from start
   expect(violation).toMatchObject({ file: "lookup", ready: [], via: ["main", "menu", "lookup"] });
   modules.get("menu")!.declares = ["simulation"];
   expect(surfaceKeyViolations(modules, ["main"], (k) => buckets[k])).toEqual([]);
+});
+
+it("credits withCatalogs to its own import, not to the module that calls it or its other imports", () => {
+  const modules = graph({
+    main: { keys: ["shell.open"], dynamic: ["other"], guarded: [{ file: "panel", catalogs: ["simulation"] }] },
+    panel: { keys: ["sim.rate"], imports: ["fields"] },
+    fields: { keys: ["sim.rate"] },
+    other: {},
+  });
+  expect(surfaceKeyViolations(modules, ["main"], (k) => buckets[k])).toEqual([]);
+  modules.get("main")!.keys.push("sim.rate");
+  modules.get("other")!.imports.push("fields");
+  expect(surfaceKeyViolations(modules, ["main"], (k) => buckets[k])).toMatchObject([
+    { file: "fields", key: "sim.rate", ready: [], via: ["main", "other", "fields"] },
+    { file: "main", key: "sim.rate", ready: [], via: ["main"] },
+  ]);
+});
+
+it("reads renamed imports and the catalogs awaited with an import()", () => {
+  const files = new Set(["src/a/b.ts", "src/a/c.tsx", "src/a/f.ts"]);
+  const m = readModule(
+    "src/a/b.ts",
+    [
+      'import { t as tr, msg as later } from "../i18n";',
+      'import { t as other } from "./c";',
+      'tr("renamed.key"); later("renamed.later"); other("not.a.message");',
+      'const load = () => withCatalogs(["simulation", "ai"], import("./f").then((m) => m.Panel));',
+      'const bare = () => import("./c");',
+    ].join("\n"),
+    (file) => files.has(file),
+  );
+  expect(m).toEqual({
+    keys: ["renamed.key", "renamed.later"],
+    declares: [],
+    imports: ["src/a/c.tsx"],
+    dynamic: ["src/a/c.tsx"],
+    guarded: [{ file: "src/a/f.ts", catalogs: ["simulation", "ai"] }],
+  });
 });
 
 it("reads keys, literal declarations and runtime imports, not types or comments", () => {

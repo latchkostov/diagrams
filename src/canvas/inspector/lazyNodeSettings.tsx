@@ -1,14 +1,15 @@
 import { defineLazySurface } from "../../lib/lazySurface";
 import { t } from "../../i18n";
-import { surfaceCatalogs } from "../../i18n/surfaces";
+import { withCatalogs } from "../../i18n/surfaces";
 
 // Naming stays eager: its ownership must precede the first key after a menu pick.
 export const NodeSettings = defineLazySurface({
   id: "inspector.node-settings",
-  load: async () => {
-    const [m] = await Promise.all([import("./NodeSettings"), surfaceCatalogs(["simulation"])]);
-    return m.NodeSettings;
-  },
+  load: () =>
+    withCatalogs(
+      ["simulation", "inspector"],
+      import("./NodeSettings").then((m) => m.NodeSettings),
+    ),
   placeholder: {
     render: (_props, { failed }) => (
       <div data-testid="inspector.node-settings-loading" aria-busy={!failed}>

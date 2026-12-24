@@ -22,6 +22,7 @@ import { InteractionContext, useInteractionOrLocal } from "./interaction";
 
 import { PanelUnavailable } from "./inspector/PanelUnavailable";
 import { loadMultiPanel } from "./inspector/simulationLoaders";
+import { withCatalogs } from "../i18n/surfaces";
 export { PanelUnavailable } from "./inspector/PanelUnavailable";
 
 /**
@@ -48,7 +49,11 @@ const EdgePanel = defineLazySurface({
 });
 const GroupPanel = defineLazySurface({
   id: "inspector.group",
-  load: () => import("./inspector/GroupPanel").then((m) => m.GroupPanel),
+  load: () =>
+    withCatalogs(
+      ["inspector"],
+      import("./inspector/GroupPanel").then((m) => m.GroupPanel),
+    ),
   placeholder: {
     render: pending((p: { group: { id: string } }) => p.group.id),
   },
@@ -58,7 +63,11 @@ const GroupPanel = defineLazySurface({
 });
 const AnnotationPanel = defineLazySurface({
   id: "inspector.annotation",
-  load: () => import("./inspector/AnnotationPanel").then((m) => m.AnnotationPanel),
+  load: () =>
+    withCatalogs(
+      ["inspector"],
+      import("./inspector/AnnotationPanel").then((m) => m.AnnotationPanel),
+    ),
   placeholder: { render: pending() },
   focus: {},
   export: "skip",
@@ -66,7 +75,11 @@ const AnnotationPanel = defineLazySurface({
 });
 const DiagramPanel = defineLazySurface({
   id: "inspector.diagram",
-  load: () => import("./inspector/DiagramPanel").then((m) => m.DiagramPanel),
+  load: () =>
+    withCatalogs(
+      ["inspector"],
+      import("./inspector/DiagramPanel").then((m) => m.DiagramPanel),
+    ),
   placeholder: { render: pending() },
   focus: {},
   export: "skip",

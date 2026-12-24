@@ -135,7 +135,8 @@ function canvasChunks() {
         grew = false;
         for (const id of lazy) {
           const onlyFromCanvas = info(id)?.dynamicImporters.every((by) => withCanvas.has(by));
-          if (withCanvas.has(id) || !(lab(id) || onlyFromCanvas)) continue;
+          // Startup's modules never join (another module may still import() one): waiting for them would never end.
+          if (withCanvas.has(id) || initial.has(id) || !(lab(id) || onlyFromCanvas)) continue;
           for (const dep of reach([id])) if (!initial.has(dep)) withCanvas.add(dep);
           grew = true;
         }
