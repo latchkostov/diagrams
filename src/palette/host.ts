@@ -39,7 +39,7 @@ export interface CanvasHost {
    * Adds a stencil as one undoable edit: at the viewport centre, or, when exactly one node is
    * selected, next to it (downstream) and connected from it. Returns the new node id.
    */
-  addStencil(stencilId: string): string;
+  addStencil(stencilId: string): string | null;
   /** Opens a searchable insertion menu at the canvas centre. */
   openPicker?(menu: Pick<MenuState, "label" | "testId" | "searchable" | "items">): void;
 }

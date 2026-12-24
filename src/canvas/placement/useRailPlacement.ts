@@ -82,13 +82,16 @@ export function useRailPlacement(
     const after = editGestures ? dropNodeAt(e.clientX, e.clientY) : null;
     controller.placing();
     // Onto a node: after it, connected (as a rail click does with it selected).
-    if (after && editor.createConnected({ from: after.id, stencil: id })) return revealSelection();
+    if (after) {
+      if (editor.createConnected({ from: after.id, stencil: id })) revealSelection();
+      return;
+    }
     const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     // Held over an edge: in between, where it was dropped.
-    if (into && !(e.ctrlKey || e.metaKey) && editor.insertNode(into, id, at)) return;
+    if (into && !(e.ctrlKey || e.metaKey) && editor.getEdge(into)) return void editor.insertNode(into, id, at);
     // Anywhere else: where it was dropped, moved clear if it landed on something.
     const made = editor.addNode(id, at);
-    requestAnimationFrame(() => editor.keepClear({ nodeIds: [made] }));
+    if (made) requestAnimationFrame(() => editor.keepClear({ nodeIds: [made] }));
   };
   return [onRailDragOver, endRailDrop, onDrop] as const;
 }

@@ -468,13 +468,12 @@ describe("creating", () => {
     expect(h.api.insertNode("app-kong", "kafka.topic")).toBeNull();
     expect(h.api.createConnected({ from: "app", stencil: "kafka.topic" })).toBeNull();
     expect(h.api.createConnected({ from: "app", shape: "doc" })).toBeNull();
-    // Only a shape's step is closed again.
-    expect(h.log.filter((l) => !l.startsWith("id") && l !== "marks")).toEqual([
-      "begin new:topic#1",
-      "begin new:topic#3",
-      "begin new:shape#5",
-      "end new:shape#5",
-    ]);
+    expect(h.api.addNode("kafka.topic")).toBeNull();
+    expect(h.api.addNamed("kafka.topic", { x: 0, y: 0 })).toBeNull();
+    expect(h.api.addStencil("kafka.topic")).toBeNull();
+    expect(h.api.addAnnotation("shape")).toBeNull();
+    // No step is opened for them, and nothing is written.
+    expect(h.log.filter((l) => !l.startsWith("id") && l !== "marks" && l !== "centre")).toEqual([]);
     expect(h.nodes()).toBe(h.start);
   });
 
@@ -551,7 +550,7 @@ describe("creating", () => {
 
   it("splits a staged line around a staged card, never around a note", () => {
     const h = lagging();
-    const id = h.api.addNode("kafka.topic", { x: 1000, y: 0 });
+    const id = h.api.addNode("kafka.topic", { x: 1000, y: 0 })!;
     h.log.length = 0;
     expect(h.api.insertIntoEdge("ab", id)).toBe(true);
     expect(h.log).toEqual(["id e", "hint", "edges"]);
@@ -905,7 +904,7 @@ describe("the clipboard", () => {
     const h = (await tab())(file(), { newId: undefined, isPrivate: () => hidden, makePrivate });
     const pasted = h.api.paste({ x: 1000, y: 1000 });
     h.api.deleteElements({ nodeIds: ["b"] });
-    const id = h.api.addNode("kafka.topic", { x: 3000, y: 0 });
+    const id = h.api.addNode("kafka.topic", { x: 3000, y: 0 })!;
     hidden = true;
     answer(JSON.stringify(clip({ nodes: [card(id, 0, 0)], private: true })));
     await pasted;

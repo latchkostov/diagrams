@@ -92,7 +92,7 @@ export function useCanvasHost(
       // the new node takes focus once drawn, so Enter names it and Alt+arrow grows the flow from it.
       addStencil: (stencilId) => {
         const id = editor.addStencil(stencilId);
-        focus?.(id, true);
+        if (id) focus?.(id, true);
         return id;
       },
     });

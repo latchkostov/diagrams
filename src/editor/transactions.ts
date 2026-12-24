@@ -12,10 +12,25 @@ import {
   type FlowNode,
 } from "../canvas/types";
 import { createResourceValidator } from "../model/resourceValidation";
-import { createRoutingValidator, ROUTING_CONTEXT } from "../model/routingValidation";
-import { strippedTables } from "../model/routingTopology";
+import { createRoutingValidator } from "../model/routingValidation";
+import type { RefusedEdit, Repair } from "./routingRepair";
 import type { Selection } from "./types";
 import type { EditorDeps, EditorState } from "./useEditor";
+
+/** The cards and lines as the route-table rules read them. */
+export const routingDoc = (nodes: FlowNode[], edges: DiagramFlowEdge[], meta: DiagramMeta) => ({
+  ...meta,
+  nodes: nodes.filter(isDiagram).map((n) => ({
+    id: n.id,
+    stencil: n.data.stencil,
+    label: n.data.label,
+    sublabel: n.data.sublabel,
+    props: n.data.props,
+    x: 0,
+    y: 0,
+  })),
+  edges: edges.map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data })),
+});
 
 export function createTransactions(initialDeps: EditorDeps, committed: EditorState, commandsChanged: () => void) {
   let latest = initialDeps;
@@ -101,49 +116,36 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
         },
       },
     });
-  /**
-   * A route table's target taken away by an edit (a deleted or reconnected connection or service) is refused, never
-   * silently widened: the toast says so and offers to remove those targets in the same step (a rule left with nothing
-   * goes, an empty Default becomes Reject 404). `retry` re-runs the edit with the repaired tables.
-   */
-  const explainRouting = (candidate: Parameters<typeof validateRouting>[0], error: string, retry?: () => void) => {
-    const stripped = retry ? strippedTables(candidate, ROUTING_CONTEXT) : undefined;
-    if (!stripped) {
-      notify(error, { kind: "error" });
-      return;
+  /** A command runs whole again when a refusal's repair is accepted: `again` if running it twice isn't the same. */
+  let running: (() => unknown) | undefined;
+  const command = <T>(run: () => T, again: () => unknown = run): T => {
+    const outer = running;
+    running ??= again;
+    try {
+      return run();
+    } finally {
+      running = outer;
     }
-    const routers = [...stripped.tables.keys()].map((id) => candidate.nodes.find((n) => n.id === id)?.label || id);
-    notify(t("routing.targetsGone", { routers: routers.join(", "), rules: stripped.rules }), {
-      kind: "error",
-      action: {
-        get label() {
-          return t("routing.removeTargets");
-        },
-        // Re-run against the document as it is when clicked (later edits stay), repairing its tables then.
-        run: () => retry!(),
-        testId: "toast-routing-repair",
-      },
-    });
   };
-  const routingDoc = (nodes: FlowNode[], edges: DiagramFlowEdge[], meta: DiagramMeta) => ({
-    ...meta,
-    nodes: nodes.filter(isDiagram).map((n) => ({
-      id: n.id,
-      stencil: n.data.stencil,
-      label: n.data.label,
-      sublabel: n.data.sublabel,
-      props: n.data.props,
-      x: 0,
-      y: 0,
-    })),
-    edges: edges.map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data })),
-  });
-  const acceptNodes = (nodes: FlowNode[], edges: DiagramFlowEdge[], meta = latest.meta, retry?: () => void) => {
+  /** The repair the person accepted, for the first commit of the command that runs again. */
+  let accepted: Repair | undefined;
+  /**
+   * The canvas is gone: another diagram is open, which a refused edit was never about. The version's identity can't
+   * say so, since the first edit of an example makes it a copy, with the same canvas and history.
+   */
+  let closed = false;
+  const close = () => {
+    closed = true;
+  };
+  const acceptNodes = (nodes: FlowNode[], edges: DiagramFlowEdge[], meta = latest.meta, refused?: RefusedEdit) => {
     const candidate = routingDoc(nodes, edges, meta);
     const error = validateResources(candidate);
     const routingError = error ? undefined : validateRouting(candidate);
     if (routingError) {
-      explainRouting(candidate, routingError, retry);
+      const refuse = () => notify(routingError, { kind: "error" });
+      // The offer to repair the tables loads with the first of these refusals.
+      if (refused) import("./routingRepair").then((m) => m.offerRepair(candidate, refused) || refuse(), refuse);
+      else refuse();
       return false;
     }
     if (!error) return true;
@@ -151,36 +153,46 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     else notify(error);
     return false;
   };
-  /** One preflight and queued transaction boundary for every insertion, including its edges. */
+  /**
+   * One preflight and queued transaction boundary for every change of cards or lines. `step` names its history step,
+   * or opens it (`creates`: a new card's step stays open for its name), and only once the change is accepted.
+   */
   const commitNodes = (
     update: (nodes: FlowNode[]) => FlowNode[],
     updateEdges: (edges: DiagramFlowEdge[]) => DiagramFlowEdge[],
-    opts?: { merge?: string },
+    step?: { merge?: string; creates?: boolean },
     meta?: DiagramMeta,
-    /** The route-table repair: remove the targets this edit takes away, from the document as it is now. */
-    repair = false,
   ): boolean => {
-    const current = currentNodes();
-    let candidate = update(current);
-    const edges = updateEdges(currentEdges());
-    if (repair) {
-      // On the cards and in saved simulations.
-      const stripped = strippedTables(routingDoc(candidate, edges, meta ?? latest.meta), ROUTING_CONTEXT);
-      const tables = stripped?.tables;
-      if (tables)
-        candidate = candidate.map((n) =>
-          isDiagram(n) && tables.has(n.id)
-            ? { ...n, data: { ...n.data, props: { ...n.data.props, routeTable: tables.get(n.id) } } }
-            : n,
-        );
-      if (stripped?.simulations) meta = { ...(meta ?? latest.meta), simulations: stripped.simulations };
+    const agreed = accepted;
+    accepted = undefined;
+    const nodes = currentNodes();
+    const lines = currentEdges();
+    let candidate = update(nodes);
+    const edges = updateEdges(lines);
+    if (agreed) {
+      const repaired = agreed(nodes, lines, candidate, edges, meta ?? latest.meta);
+      if (!repaired) return false;
+      [candidate, meta] = repaired;
     }
-    const retry = repair ? undefined : () => void commitNodes(update, updateEdges, opts, meta, true);
-    if (!acceptNodes(candidate, edges, meta, retry)) return false;
+    const again = running ?? (() => commitNodes(update, updateEdges, step));
+    const rerun = (repair: Repair) => {
+      if (closed) return false;
+      accepted = repair;
+      try {
+        again();
+        return true;
+      } finally {
+        accepted = undefined;
+      }
+    };
+    if (!acceptNodes(candidate, edges, meta, { nodes, edges: lines, rerun })) return false;
     // Metadata the insertion needs (request routes it brought) lands in the same step.
     if (meta && meta !== latest.meta) setMeta(meta);
-    if (opts) latest.history.hint(opts.merge);
-    setNodes(candidate);
+    const h = latest.history;
+    if (step?.creates && h.begin) h.begin(step.merge!);
+    // An accepted repair is a step of its own, whatever was typed just before it.
+    else if (step || agreed) h.hint(agreed ? `repair:${version.revision}` : step!.merge);
+    if (candidate !== nodes) setNodes(candidate);
     setEdges(edges);
     return true;
   };
@@ -188,15 +200,8 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     cancelLayout();
     latest.history.hint(merge);
   };
-  const commitEdges = (update: (edges: DiagramFlowEdge[]) => DiagramFlowEdge[], merge?: string) => {
-    const candidate = update(currentEdges());
-    const retry = () =>
-      void commitNodes((nodes) => nodes, update, merge === undefined ? undefined : { merge }, undefined, true);
-    if (!acceptNodes(currentNodes(), candidate, undefined, retry)) return false;
-    latest.history.hint(merge);
-    setEdges(candidate);
-    return true;
-  };
+  const commitEdges = (update: (edges: DiagramFlowEdge[]) => DiagramFlowEdge[], merge?: string) =>
+    commitNodes((nodes) => nodes, update, { merge });
   /** Only planning and saved simulations can break the cards' rules; titles and the rest are never checked. */
   const commitMeta = (patch: Partial<DiagramMeta>, merge?: string) => {
     if (
@@ -207,17 +212,6 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     hint(merge);
     setMeta((meta) => ({ ...meta, ...patch }));
   };
-  /**
-   * Opens the creation transaction of a node about to be added (`new:<id>`): the node, its edge and the name
-   * typed in its editor are one undo step, however long the naming takes (useHistory's `begin`).
-   */
-  const beginCreation = (merge: string) => {
-    cancelLayout();
-    const h = latest.history;
-    if (h.begin) h.begin(merge);
-    else h.hint(merge);
-  };
-
   /**
    * Runs `run` once every card has its size, unless the layout is cancelled or the document is no longer the one it
    * was asked for.
@@ -249,6 +243,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     if (next.slug !== latest.slug) cancelLayout();
     latest = next;
     committed = state;
+    closed = false;
     stagedNodes = undefined;
     stagedEdges = undefined;
   };
@@ -262,6 +257,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     state: () => committed,
     deps,
     handover,
+    close,
     currentNodes,
     currentEdges,
     currentDiagram,
@@ -270,7 +266,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     commitMeta,
     setSelected,
     hint,
-    beginCreation,
+    command,
     explainModelRequired,
     cancelLayout,
     layoutWaiting: () => !!waitingLayout,

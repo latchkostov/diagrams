@@ -307,6 +307,7 @@ const en = {
   "tutorials.saved": "Saved a copy to Your diagrams",
   "tutorials.openCopy": "Open",
   "tutorials.saveFailed": "Couldn’t save a copy. Free some browser storage and try again.",
+  "route.editOvertaken": "The diagram has changed since, so that edit wasn't made. Try it again.",
   "route.shapedLinesReset":
     "{count, plural, one {# shaped line went back to automatic} other {# shaped lines went back to automatic}}",
   "workspaceInspector.replicaSummary": "{replicas, plural, one {# replica} other {# replicas}} × {slots} slots",

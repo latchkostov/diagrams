@@ -13,6 +13,7 @@ import {
   expect,
   gotoCanvas,
   gotoLive,
+  pinLibrary,
   pauseClock,
   waitForStableViewport,
   waitForStableBox,
@@ -634,6 +635,53 @@ test("the repair re-runs the refused edit against the document as it is when cli
     .poll(async () => (await savedDiagram(page)).edges.find((e) => e.id === "kong-search")?.relation)
     .toBe("depends");
   await expect.poll(async () => (await table(page))?.rules.map((r) => r.id)).toEqual(["orders"]);
+});
+
+test("a stencil change let through later keeps what was done meanwhile, and is one step to undo", async ({ page }) => {
+  await seed(page, routingFixture());
+  await gotoCanvas(page, slug);
+  await waitForStableViewport(page);
+  const node = async (id: string) => (await savedDiagram(page)).nodes.find((n) => n.id === id);
+  const count = async () => (await savedDiagram(page)).nodes.length;
+  await pinLibrary(page);
+  await waitForStableViewport(page);
+  // Nothing can send to a ConfigMap, and a rule of the gateway sends to Orders: refused, with the repair offered.
+  await page.getByTestId("node-orders").click();
+  await page.getByTestId("inspector-field-stencil").click();
+  await page.getByTestId("stencil-picker-search").fill("configmap");
+  await page.getByTestId("context-menu-item-pick-stencil:k8s.configmap").click();
+  await expect(page.getByTestId("toast-routing-repair")).toBeVisible();
+  expect((await node("orders"))?.stencil).toBe("generic.service");
+
+  // Meanwhile a new name and a new card, right before the click.
+  await page.getByTestId("node-search").click();
+  await page.getByTestId("inspector-field-label").fill("Finder");
+  await expect.poll(async () => (await node("search"))?.label).toBe("Finder");
+  // Nothing selected: the card comes without a connection, whose own message would replace the offer.
+  await page.getByTestId("node-search").click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("palette-after")).toHaveCount(0);
+  await page.getByTestId("palette-search").fill("redis cache");
+  await page.getByTestId("palette-item-redis.cache").click();
+  await expect(page.getByTestId(/^node-cache/)).toHaveCount(1);
+  await page.getByTestId("toast-routing-repair").click();
+
+  await expect.poll(async () => (await node("orders"))?.stencil).toBe("k8s.configmap");
+  const kept = async () => [(await node("search"))?.label, await count()];
+  const targets = async () => (await table(page))?.rules.flatMap((r) => r.targets.map((x) => x.edgeId));
+  expect(await kept()).toEqual(["Finder", 6]);
+  expect(await targets()).toEqual(["kong-canary", "kong-search"]);
+  await expect(page.getByTestId(/^node-cache/)).toHaveCount(1);
+
+  // One step: Undo gives back the stencil and the table together, as they were just before the click.
+  await page.getByTestId("undo-button").click();
+  await expect.poll(async () => (await node("orders"))?.stencil).toBe("generic.service");
+  expect(await kept()).toEqual(["Finder", 6]);
+  expect(await table(page)).toEqual(ROUTING_TABLE);
+  await page.getByTestId("redo-button").click();
+  await expect.poll(async () => (await node("orders"))?.stencil).toBe("k8s.configmap");
+  expect(await kept()).toEqual(["Finder", 6]);
+  expect(await targets()).toEqual(["kong-canary", "kong-search"]);
 });
 
 test("Live: the Routes legend in words, refusals counted, a traced 404 explained", async ({ page }) => {

@@ -2,12 +2,13 @@
 
 This internal extraction adds no controls, terminology, inspector fields, UI messages or examples. The chrome
 budget, progressive disclosure and editing behaviour are unchanged. The plan and the audit are in
-[split 1](2026-12-24-use-editor-split-1.md).
+[split 1](2026-12-24-use-editor-split-1.md). Two old bugs it found in refused edits were fixed right after it, and the
+invariants below describe the fixed code: see "Refused edits, fixed" at the end.
 
 ### Invariants
 
 Written down from the code before anything moved. `src/editor/transactions.test.ts` checks each of them on the editor
-as commands use it.
+as commands use it, and `src/editor/routingRepair.test.ts` the repair.
 
 **The three copies of the document**
 
@@ -29,6 +30,7 @@ as commands use it.
 - Every document write of cards, of lines or of metadata adds one revision, before the setter is called. A commit of
   cards and lines adds two; with metadata, three. A replacement adds one, before the history is called.
 - A selection, a refused edit and a replacement by an equal document add none, and the version stays the same object.
+  An equal replacement with `resetHistory: true` does add one: the history starts over.
 - A version that was read is never changed afterwards.
 - A handover adds exactly one revision when the slug, document id or document key changed, and none otherwise. Another
   slug or document id also makes a new identity; another key alone keeps it.
@@ -38,8 +40,9 @@ as commands use it.
 | Edit                                                               | Calls, in order                                                     |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
 | Cards (with lines) that name a history step                        | metadata if it changed, `history.hint`, cards, lines                |
-| Insertions and deletions                                           | metadata if it changed, cards, lines; no history call               |
-| A new card or annotation                                           | cancel the layout, `history.begin` (else `hint`), as above          |
+| Pastes, copies, deletions, moves into a boundary                   | metadata if it changed, cards, lines; no history call               |
+| A new card or annotation                                           | `history.begin` (else `hint`), cards, lines                         |
+| A refused edit, once its repair is accepted                        | the same with a step of its own, `repair:<revision>`                |
 | Lines                                                              | `history.hint`, lines                                               |
 | Boundary, annotation and metadata edits, conversions, nudges, Tidy | cancel the layout, `history.hint`, lines that move along, the write |
 | Aligning, stacking, grouping, a new line                           | lines that move along, the write; no history call                   |
@@ -52,9 +55,9 @@ as commands use it.
 **A waiting layout**
 
 - Cancelling forgets it first, then calls its cancel callback, then tells the canvas that Undo and Redo changed.
-- Every write of cards or lines cancels it. For a card or line edit that is after `history.hint`; for the rest the
-  table's explicit cancel comes first. Writing metadata alone doesn't cancel it: a paste that brings routes cancels it
-  with its cards.
+- Every write of cards or lines cancels it. For a card or line edit and a new card that is after the history call; for
+  the rest the table's explicit cancel comes first. `updateMeta` cancels it too, before its history call. Only the
+  core's own metadata write doesn't: a paste that brings routes cancels it with its cards.
 - A replacement cancels it even when it changes nothing, but not when it is invalid.
 - A selection, a refused edit and another document id or key leave it waiting. Another slug cancels it, while the
   editor still has the old props.
@@ -67,12 +70,19 @@ as commands use it.
 
 - Resources are checked before routing, and only the first problem is shown.
 - A refused edit writes nothing, makes no history call, adds no revision, cancels nothing and keeps what is staged.
-  A step opened before it (a new card's) stays open; a new annotation ends its own.
-- A connection that a route table needs is refused with an offer to remove it from the table. The offer runs the edit
-  again on the document at the click, repairs its tables and saved simulations, and keeps the edit's own history step
-  and metadata. A repaired edit offers no second repair.
-- Exception, kept as it was: a card edit (stencil, label, group) runs again with the cards and lines computed at the
-  refusal, so the repair undoes edits made in between.
+  That includes new cards and annotations: their step opens once they are accepted. One exception, since it isn't
+  checked here: `convertGroupToZone` cancels the layout and names its step before it finds out that the boundary can't
+  become a zone.
+- A connection that a route table needs is refused with an offer to remove it from the table.
+- **The rule for that offer: a repair works from the document as it is at the click.** The whole command runs again,
+  from reading the document to allocating ids, and its first commit takes the lost targets out of the tables and saved
+  simulations. Nothing computed at the refusal is written. The rule lives in one place: a command that computes
+  anything from the document before it commits is wrapped in `command` (`transactions.ts`), and `commitNodes` runs
+  the outermost command again. A bare `commitNodes(update, ...)` with functional updates needs no wrapper.
+- An accepted repair is an Undo step of its own, or the new card's step.
+- It makes no change, and says so, when it would overwrite something changed since the refusal, or when nothing is left
+  to do. When the tables would lose something else than the offer named, it is refused again with a new offer. Once the
+  canvas is gone for another diagram, it does nothing.
 - Metadata that is refused has no such offer.
 - Resources the model doesn't allow lead to the model's upgrade, which clears the selection first.
 
@@ -149,5 +159,16 @@ the inlined `repaired` won part of it back. The viewer bundle and skill ZIP are 
 ### Cleanup and follow-up
 
 - `lastDuplicate` no longer stores where the copy went: nothing ever read it. `useEditor.ts` ends at 1,146 lines.
-- `addNode` returns an id even when the card is refused:
-  [backlog](../backlog/2026-12-24-add-node-refused-id.md).
+
+### Refused edits, fixed
+
+- **The repair undid later edits.** After a refusal, "Remove from route table" ran a card edit again with the cards and
+  lines of the refusal, so everything done in between was lost. The same was true of reconnecting a line, inserting a
+  card into one, putting a loose card on one, and moving cards into a boundary. Copies and pastes brought back old
+  metadata, and a new card could take an id that another card had by then. All of them now follow the rule above.
+- **A refused card still had an id.** `addNode` returned it, so the Capacity panel named, connected and announced a
+  card that didn't exist. `addNode`, `addNamed` and `addStencil` now return `null`, and their callers stop there. A
+  stencil dropped on a card or a line that is refused is no longer added loose instead.
+- **What it loads.** The offer and the repair are in `src/editor/routingRepair.ts`, which loads with the first such
+  refusal, as the toasts themselves do. If it can't be loaded, the refusal still says what is wrong, without the offer.
+  The canvas closure is 370,236 B, 445 B less than before the fix.

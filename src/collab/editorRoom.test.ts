@@ -395,8 +395,8 @@ it("keeps creation, connection and names in one scoped step across a remote upda
 
 it("gives concurrent creates, boundaries, annotations and pasted references session-unique ids", async () => {
   const { A, B, settle } = await setup();
-  const madeA = A.api.addNode("service.go"),
-    madeB = B.api.addNode("service.go");
+  const madeA = A.api.addNode("service.go")!,
+    madeB = B.api.addNode("service.go")!;
   expect(madeA).not.toBe(madeB);
   const remounted = new CollaborativeEditorRoom(A.room.session, () => ({}));
   expect(remounted.newId("service")).not.toBe(A.room.newId("service"));
@@ -454,7 +454,7 @@ it.each(["new", "existing"])("concurrent %s-node splits on different edges retai
   if (mode === "new") {
     ids = [A.api.insertNode("web-api", "service.go")!.id, B.api.insertNode("orders-db", "service.go")!.id];
   } else {
-    ids = [A.api.addNode("service.go"), B.api.addNode("service.go")];
+    ids = [A.api.addNode("service.go")!, B.api.addNode("service.go")!];
     A.flush();
     B.flush();
     await settle();
