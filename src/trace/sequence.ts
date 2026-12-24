@@ -5,6 +5,7 @@ import { t } from "../i18n";
 // time went. Pure data; `toMermaid` and `toSvg` render it.
 
 import type { MessageTrace, TraceStep } from "../sim/types";
+import { fallbackReason } from "./fallbackWords";
 import { buildJourney, edgeIndex, formatDuration, type DiagramLike, type Journey } from "./journey";
 
 export interface Participant {
@@ -138,6 +139,9 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
       items.push({ kind: "note", t, over: step.node!, text: tRejected(), tone: "neutral" });
     } else if (step.kind === "block") {
       items.push({ kind: "note", t, over: step.node!, text: "Blocked by a deny rule", tone: "neutral" });
+    } else if (step.kind === "fallback") {
+      const text = tFallback(fallbackReason(step.edge, step.reason, diagram));
+      items.push({ kind: "note", t, over: step.node!, text, tone: "neutral" });
     }
   });
 
@@ -220,3 +224,4 @@ function explainGap(journey: Journey, next: SequenceItem, from: number, labels: 
 }
 
 const tRejected = () => t("admission.rejected");
+const tFallback = (reason: string) => t("fallback.note", { reason });

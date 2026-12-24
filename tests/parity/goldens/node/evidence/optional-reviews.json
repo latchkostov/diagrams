@@ -1,0 +1,121 @@
+{
+  "evidence": {
+    "played": [
+      { "id": "no-protection", "title": "No protection", "playedMs": 25000, "capped": false },
+      { "id": "timeout-breaker", "title": "Timeout and breaker", "playedMs": 25000, "capped": false },
+      { "id": "fallback", "title": "Timeout, breaker and fallback", "playedMs": 25000, "capped": false }
+    ],
+    "expectationSummaries": [
+      { "id": "no-protection", "title": "No protection", "playedMs": 25000, "scale": 1, "total": 2, "complete": true, "passed": 1, "failed": 1, "pending": 0, "failedLabels": ["95% of pages arrive within a second"] },
+      { "id": "timeout-breaker", "title": "Timeout and breaker", "playedMs": 25000, "scale": 1, "total": 2, "complete": true, "passed": 1, "failed": 1, "pending": 0, "failedLabels": ["Every visitor gets a page"] },
+      { "id": "fallback", "title": "Timeout, breaker and fallback", "playedMs": 25000, "scale": 1, "total": 3, "complete": true, "passed": 3, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
+    "outcomeSummaries": [
+      [
+        "no-protection",
+        {
+          "id": "no-protection",
+          "title": "No protection",
+          "playedMs": 25000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "catalog", "label": "Catalogue", "processed": 998 },
+            { "id": "reviews", "label": "Reviews", "processed": 990 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "timeout-breaker",
+        {
+          "id": "timeout-breaker",
+          "title": "Timeout and breaker",
+          "playedMs": 25000,
+          "scale": 1,
+          "dropped": 934,
+          "destinations": [
+            { "id": "catalog", "label": "Catalogue", "processed": 998 },
+            { "id": "reviews", "label": "Reviews", "processed": 605 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "fallback",
+        {
+          "id": "fallback",
+          "title": "Timeout, breaker and fallback",
+          "playedMs": 25000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [
+            { "id": "catalog", "label": "Catalogue", "processed": 998 },
+            { "id": "reviews", "label": "Reviews", "processed": 605 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
+    "unplayed": [],
+    "tooBig": [],
+    "losses": [
+      { "simulation": "Timeout and breaker", "node": "visitors", "broker": false, "what": "dropped", "count": 467, "expects": "none" },
+      { "simulation": "Timeout and breaker", "node": "page", "broker": false, "what": "dropped", "count": 467 }
+    ],
+    "dropped": [
+      {
+        "id": "dropped:visitors",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "visitors",
+        "elements": ["visitors"],
+        "title": "Failed messages to Visitors are lost",
+        "message": "Visitors fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      },
+      {
+        "id": "dropped:page",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "page",
+        "elements": ["page"],
+        "title": "Failed requests to Product page are lost",
+        "message": "Product page fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      }
+    ]
+  },
+  "planned": [],
+  "counted": 2,
+  "findings": [
+    {
+      "id": "dropped:visitors",
+      "rule": "dropped",
+      "severity": "suggestion",
+      "target": "visitors",
+      "elements": ["visitors"],
+      "evidence": [{ "simulation": "Timeout and breaker", "what": "dropped", "count": 467 }],
+      "evidenceText": ["467 dropped in “Timeout and breaker”"]
+    },
+    {
+      "id": "dropped:page",
+      "rule": "dropped",
+      "severity": "suggestion",
+      "target": "page",
+      "elements": ["page"],
+      "evidence": [{ "simulation": "Timeout and breaker", "what": "dropped", "count": 467 }],
+      "evidenceText": ["467 dropped in “Timeout and breaker”"]
+    }
+  ],
+  "agentReport": {
+    "findings": [
+      { "id": "dropped:visitors", "rule": "dropped", "severity": "suggestion", "title": "Failed messages to Visitors are lost", "message": "Visitors fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.", "targets": ["visitors"], "evidence": ["467 dropped in “Timeout and breaker”"] },
+      { "id": "dropped:page", "rule": "dropped", "severity": "suggestion", "title": "Failed requests to Product page are lost", "message": "Product page fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.", "targets": ["page"], "evidence": ["467 dropped in “Timeout and breaker”"] }
+    ],
+    "summary": "0 warnings, 2 suggestions.",
+    "simulations": "Played 3 saved simulations (at most 60 s each)."
+  }
+}

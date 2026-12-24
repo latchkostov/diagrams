@@ -193,6 +193,7 @@ const BY_THEME: Record<string, string[]> = {
     "blocking-call",
     "cache-stampede",
     "retry-storm",
+    "optional-reviews",
     "slow-payment-provider",
     "scale-on-busy-threads",
     "outbox-saga-checkout",

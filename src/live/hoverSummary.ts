@@ -170,6 +170,7 @@ export function nodeSummary(
     ...(s.deadLettered > 0
       ? [{ key: "deadLettered", label: t("hover.deadLettered"), value: formatCount(s.deadLettered) }]
       : []),
+    ...(s.degraded ? [{ key: "degraded", label: t("fallback.degraded"), value: formatCount(s.degraded) }] : []),
     {
       key: "processed",
       label: s.role === "source" ? t("hover.sent") : t("hover.processed"),

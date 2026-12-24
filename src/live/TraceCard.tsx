@@ -19,6 +19,7 @@ import type { LiveTrace } from "./controller";
 import { LiveIcon } from "./icons";
 import { TRACE_CARD_FOOTPRINT } from "./traceCardLayout";
 import { cacheTraceWords } from "../trace/cacheWords";
+import { fallbackReason } from "../trace/fallbackWords";
 
 export interface TraceCardProps {
   trace: LiveTrace;
@@ -312,6 +313,7 @@ export function TraceCard({
           <Hop
             key={row.key}
             row={row}
+            diagram={diagram}
             name={name}
             words={words}
             current={slowmo ? slowmo.row === row.key : undefined}
@@ -397,6 +399,7 @@ function CloseButton({ onClose, slowmo = false }: { onClose(): void; slowmo?: bo
 
 function Hop({
   row,
+  diagram,
   name,
   words,
   current,
@@ -404,6 +407,7 @@ function Hop({
   onSeek,
 }: {
   row: JourneyRow;
+  diagram: DiagramFile;
   name: (id: string | undefined) => string;
   /** Request routing: the address, the router's rule and split, in words. */
   words?: RouteWords;
@@ -443,6 +447,10 @@ function Hop({
     case "rejected":
       main = name(row.node);
       sub = words?.refusal(row.reason) ?? t("admission.rejected");
+      break;
+    case "fallback":
+      main = name(row.node);
+      sub = t("fallback.trace", { reason: fallbackReason(row.edge, row.reason, diagram) });
       break;
     case "blocked":
       main = name(row.node);

@@ -96,7 +96,11 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
       focusClaim={props.focusClaim}
       presenting={ui.presenting}
       summary={summary}
-      healthy={t("hover.healthyVerdict", { rate: formatRate(s.throughput) })}
+      healthy={
+        s.degraded
+          ? t("fallback.verdict", { rate: formatRate(s.throughput), count: Math.round(s.degraded) })
+          : t("hover.healthyVerdict", { rate: formatRate(s.throughput) })
+      }
     >
       {(section) =>
         section === "resources" ? (

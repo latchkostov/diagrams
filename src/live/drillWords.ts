@@ -24,6 +24,13 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
     callers: window.callers.length
       ? t("fault.reportCallers", { names: window.callers.map((id) => isolate(label(id))).join(", ") })
       : t("fault.reportNoCallers"),
+    fallback:
+      window.fallback &&
+      t("fault.reportFallback", {
+        names: window.fallback
+          .map((f) => t("fault.reportFallbackCaller", { name: isolate(label(f.node)), count: Math.round(f.requests) }))
+          .join("; "),
+      }),
     latency:
       window.p95Before === undefined || window.p95During === undefined
         ? undefined

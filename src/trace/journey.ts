@@ -20,7 +20,8 @@ export interface Visit {
   left?: number;
 }
 
-export type HopKind = "origin" | "hop" | "redeliver" | "dlq" | "fail" | "deadletter" | "drop" | "blocked" | "rejected";
+export type HopKind =
+  "origin" | "hop" | "redeliver" | "dlq" | "fail" | "deadletter" | "drop" | "blocked" | "rejected" | "fallback";
 
 export interface JourneyRow {
   backoffMs?: number;
@@ -52,7 +53,7 @@ export interface JourneyRow {
   attempt?: number;
   /** fail: the last of several back-to-back failed attempts folded into this row. */
   lastAttempt?: number;
-  /** drop: why. */
+  /** drop: why. fallback: what the call on `edge` failed with. */
   reason?: string;
   /** This row belongs to a fan-out copy, not the original message. */
   copy: boolean;
@@ -297,6 +298,20 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
         // A deny rule's block is its own outcome: on purpose, never counted with the losses.
         blocked++;
         rows.push({ key, kind: "blocked", t, id: step.id, type: step.type, node: step.node!, copy });
+        break;
+      case "fallback":
+        // The caller answered for itself, so its work goes on: never a loss or a failure of its own.
+        rows.push({
+          key,
+          kind: "fallback",
+          t,
+          id: step.id,
+          type: step.type,
+          node: step.node!,
+          edge: step.edge,
+          reason: step.reason,
+          copy,
+        });
         break;
       case "park":
         if (step.node && !kept.includes(step.node)) kept.push(step.node);

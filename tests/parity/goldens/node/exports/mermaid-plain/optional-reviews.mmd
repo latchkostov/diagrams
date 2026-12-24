@@ -1,0 +1,11 @@
+---
+title: A page without its reviews
+---
+flowchart LR
+  visitors(["Visitors<br/>40 pages / s"])
+  page["Product page<br/>40 threads"]
+  catalog[("Catalogue<br/>Every page needs it")]
+  reviews["Reviews<br/>A page can go without it"]
+  visitors -->|"View a product"| page
+  page --> catalog
+  page --> reviews

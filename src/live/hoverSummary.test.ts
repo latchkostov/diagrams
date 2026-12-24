@@ -270,3 +270,10 @@ it("docked vitals keep backlog distinct from active work and use the topic's kep
     bad: false,
   });
 });
+
+it("a caller answering from a fallback says how many, first among its facts, without calling it a problem", () => {
+  const s = node({ throughput: 40, processed: 990, degraded: 467 });
+  const summary = nodeSummary(s, [], false);
+  expect(summary.problems).toEqual([]);
+  expect(summary.facts[0]).toMatchObject({ key: "degraded", value: "467" });
+});

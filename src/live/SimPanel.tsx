@@ -135,6 +135,12 @@ const FIELDS: { value: MetricField; label: string }[] = [
     },
   },
   {
+    value: "degraded",
+    get label() {
+      return translate("fallback.metric");
+    },
+  },
+  {
     value: "shortCircuited",
     get label() {
       return translate("resilienceChecks.shortCircuitedMetric");

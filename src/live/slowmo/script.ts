@@ -10,6 +10,7 @@ import { messageColor } from "../../sim/colors";
 import type { MessageTrace, TraceStep } from "../../sim/types";
 import { buildJourney, formatDuration, type DiagramLike } from "../../trace/journey";
 import { routeWords } from "../../trace/routeWords";
+import { fallbackReason } from "../../trace/fallbackWords";
 import { cacheTraceWords } from "../../trace/cacheWords";
 
 import { PACING } from "./pacing";
@@ -687,6 +688,13 @@ export function buildScript(input: ScriptInput): SlowScript {
           flushReplies(tr, tr.ready, tr.real);
           tr.ended = true;
         }
+        break;
+      }
+      case "fallback": {
+        atNode(tr, "process", processDwell(0), r, r, {
+          caption: t("fallback.beat", { name: name(tr.node), reason: fallbackReason(s.edge, s.reason, diagram) }),
+          rowKey: rowOf.get(i),
+        });
         break;
       }
       case "drop": {
