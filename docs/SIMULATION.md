@@ -1388,19 +1388,26 @@ itself: a cached value, a default, a page without its recommendations. The rules
   caller's fallback, or fails without one. A shared fetch is one call on the connection however many requests it
   answers, so its other readers' answers are not in `calls.fallback`: that would put a share of its calls above 100%.
   They are in the reading node's `degraded`, and in `fallbackCalls()`, which the drill report names callers by. A cache in front of a service doesn't store a reply that was wholly degraded. A failed cache lookup that has
-  a fallback has its answer, so the origin isn't asked. A background refresh has nobody to answer, so it just fails.
+  a fallback has its answer, so the origin isn't asked. A background refresh has nobody to answer, so it just fails, as does the part of it a
+  full queue or a half-open breaker refuses.
 - **Interruptions.** A reply after the timeout is late, whether the fallback has answered yet or not. A caller that
   goes down, or a draining replica past its grace period, never gives the answer; a paused one gives it when it
-  resumes, and not at all if it goes down first. A final failure left without an answer counts in `calls.unanswered`. Editing the setting rebuilds the run, like the other caller settings.
+  resumes, and not at all if it goes down first. The same goes for the refused part of a sampled cohort. A final failure left without an answer counts in `calls.unanswered`. Editing the setting rebuilds the run, like the other caller settings.
 - **Losses.** `dropped` is what a node lost, and everything reads that one number: the result line, the drill report,
   `lostTotal()`, badges, hover cards, Checks and expectations. Work dropped below a request sent under a fallback is
   lost only if no caller above it answers for it (`src/sim/covers.ts`):
   - every message below such a request shares a record of the caller's work. When that work completes, by the fallback,
     a retry or a reply, nothing dropped below it was lost. When it fails, for this call or another, its losses go to
-    the request it was itself working on, and count as lost once no caller is left. Work handed on by a message, not a
-    request, is nobody's to answer for;
+    the request it was itself working on, and count as lost once no caller is left;
+  - a node that finishes a request has answered its caller, and the record ends there. What goes on from it is nobody's
+    to answer for: messages it sends, a store's change feed, and everything a broker accepted, whether its connections
+    are drawn as requests or not, up to its delivery limit and dead letters;
   - the record outlives the call, so work dropped after the caller timed out and moved on is decided the same way;
-  - a fetch several readers share is lost unless every one of them was answered;
+  - a fetch several readers share is lost unless every one of them was answered, request by request: a drop below one
+    of a miss's origins is answered by a reader whose own request to that origin has a fallback. Another service has
+    other connections, and any of them without a fallback would fail it, so it answers only if all of them have one;
+  - a reader that is itself working for the shared fetch (the origin reads the same item back) has no say in what the
+    fetch lost: it waits for that very fetch. The readers outside it decide, and with none the work is lost;
   - until a caller has completed or failed, the loss is undecided and in no count, so nothing shows it and takes it
     back. The event log and the trace still show each drop when it happens; a `recover` step in the trace says when a
     caller made it good.

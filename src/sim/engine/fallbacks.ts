@@ -56,8 +56,23 @@ export function createFallbacks(
   }
 
   /** A final failure on a call with a fallback that nothing answers: not covered, or its caller ended first. */
-  function unanswered(edge: Edge, dots: number): void {
-    if (edge.fallback) edge.calls.unanswered = (edge.calls.unanswered ?? 0) + dots;
+  function unanswered(edge: Edge, dots: number, cause: OutcomeKind): void {
+    if (!edge.fallback) return;
+    edge.calls.unanswered = (edge.calls.unanswered ?? 0) + dots;
+    if (cause === "deadline") edge.calls.unansweredTimeouts = (edge.calls.unansweredTimeouts ?? 0) + dots;
+  }
+
+  /** Whether the caller's fallback answers this failure: one it covers, for a caller that is still there to answer,
+   * and not a background refresh, which has no reader. */
+  function answers(call: Call, edge: Edge, cause: OutcomeKind): boolean {
+    const flight = call.work.cacheFlight;
+    return (
+      !!edge.fallback &&
+      fallbackCovers(cause) &&
+      !call.attempt.outcome &&
+      call.node.status !== "down" &&
+      (!flight || flight.waiters.length > 0)
+    );
   }
 
   function answered(edge: Edge, dots: number): void {
@@ -67,6 +82,22 @@ export function createFallbacks(
   function report(edge: Edge, message: Message, cause: OutcomeKind): void {
     log("fallback", edge.from, message, `${edge.to.label}: ${REASONS[cause] ?? "failed"}`);
     if (message.family.trace) step(message, "fallback", edge.from.id, { edge: edge.id, reason: cause });
+  }
+
+  /** The refused parts a paused caller put off: answered now that it runs again, or not at all if its call failed. */
+  function settleParts(call: Call): void {
+    if (!call.refused) return;
+    const parts = call.refused;
+    call.refused = undefined;
+    for (const { edge, message, cause, dots } of parts)
+      if (call.node.status === "down" || call.attempt.outcome?.ok === false) unanswered(edge, dots, cause);
+      else answerPart(call, edge, message, cause, dots);
+  }
+
+  function answerPart(call: Call, edge: Edge, refused: Message, cause: OutcomeKind, dots: number): void {
+    count(edge, dots, sizeOf(refused));
+    degrade(call, call.branches.get(edge.id)!, sizeOf(refused) / branchBase(call, edge));
+    report(edge, refused, cause);
   }
 
   function coverOf(work: Work, fallback: boolean): Cover | undefined {
@@ -79,15 +110,8 @@ export function createFallbacks(
      * failure to its caller: nothing covers it, the caller itself is down, or a background refresh has no reader.
      */
     function startFallback(call: Call, edge: Edge, cause: OutcomeKind, dots?: number): boolean {
-      const flight = call.work.cacheFlight;
-      if (
-        !edge.fallback ||
-        !fallbackCovers(cause) ||
-        call.attempt.outcome ||
-        call.node.status === "down" ||
-        (flight && !flight.waiters.length)
-      ) {
-        if (dots !== undefined) unanswered(edge, dots);
+      if (!answers(call, edge, cause)) {
+        if (dots !== undefined) unanswered(edge, dots, cause);
         return false;
       }
       const branch = call.branches.get(edge.id)!;
@@ -100,7 +124,7 @@ export function createFallbacks(
       branch.fallbackEvent = nextLogical();
       schedule({
         id: branch.fallbackEvent,
-        end: time() + fallbackDelay(edge.fallback),
+        end: time() + fallbackDelay(edge.fallback!),
         edge,
         call: call.id,
         ok: true,
@@ -123,12 +147,13 @@ export function createFallbacks(
       degrade(call, branch, 1);
       report(edge, call.work.message, cause);
     },
-    /** Part of a cohort was refused while the rest went on: that part is answered at its real size, now. */
+    /** Part of a cohort was refused while the rest went on: that part is answered at its real size, now or, like the
+     * whole call's answer, once a paused caller resumes. */
     function refusedPart(call: Call, edge: Edge, refused: Message, cause: OutcomeKind): void {
-      if (!edge.fallback) return;
-      count(edge, dotsOf(refused), sizeOf(refused));
-      degrade(call, call.branches.get(edge.id)!, sizeOf(refused) / branchBase(call, edge));
-      report(edge, refused, cause);
+      const dots = dotsOf(refused);
+      if (!answers(call, edge, cause)) unanswered(edge, dots, cause);
+      else if (call.node.status === "paused") (call.refused ??= []).push({ edge, message: refused, cause, dots });
+      else answerPart(call, edge, refused, cause, dots);
     },
     /** A reply whose own work was partly answered by a fallback further down. */
     function degradedReply(call: Call, edge: Edge, share: number): void {
@@ -139,8 +164,8 @@ export function createFallbacks(
     function cancelFallback(call: Call, edge: Edge): void {
       const branch = call.branches.get(edge.id)!;
       if (branch.fallbackEvent === undefined) return;
-      removeDue(logical(), branch.fallbackEvent, logicalIndices());
-      if (branch.fallbackDots !== undefined) unanswered(edge, branch.fallbackDots);
+      const event = removeDue(logical(), branch.fallbackEvent, logicalIndices())!;
+      if (branch.fallbackDots !== undefined) unanswered(edge, branch.fallbackDots, event.fallback!);
       branch.fallbackEvent = branch.fallbackDots = undefined;
       branch.state = "failed";
     },
@@ -149,13 +174,27 @@ export function createFallbacks(
       schedule({ ...event, end: Infinity });
     },
     function resumeFallbacks(call: Call): void {
+      settleParts(call);
       for (const { fallbackEvent } of call.branches.values()) {
         const index = fallbackEvent === undefined ? undefined : logicalIndices().get(fallbackEvent);
         if (index === undefined || logical()[index].end !== Infinity) continue;
         schedule({ ...removeDue(logical(), fallbackEvent!, logicalIndices())!, end: time() });
       }
     },
-    /** The cover a request on `edge` goes out under: its caller's own if the request has a fallback. */
+    settleParts,
+    /** The cover a request goes out under: its caller's own if the request has a fallback. */
     coverOf,
+    /**
+     * What a caller answers for below a shared fetch, by the fetch's request. Readers in the fetching service send the
+     * same requests, so each counts by its own connection's fallback. Another service has other connections, and any
+     * of them without a fallback would fail its request: it answers only if all of them have one.
+     */
+    function readerCover(work: Work, requests: Edge[]) {
+      return (id: string) =>
+        coverOf(
+          work,
+          !!(requests.find((edge) => edge.id === id) ?? requests.find((e) => !e.fallback) ?? requests[0]).fallback,
+        );
+    },
   ] as const;
 }

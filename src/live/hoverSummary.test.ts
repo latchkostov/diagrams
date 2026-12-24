@@ -283,14 +283,16 @@ describe("a caller whose calls fail while a fallback answers", () => {
   type Calls = NonNullable<EdgeSimState["calls"]>;
   const breaker = { state: "open", remainingMs: 2400 } as EdgeSimState["breaker"];
   /** Ten seconds of ten failed calls a second, of which the fallback answered `answered`. */
-  const watch = (answered: number, open = false) => {
+  const watch = (answered: number, open = false, timeouts = true) => {
     const health = new HealthWindow();
     let s = node(),
       calls = {} as Calls;
     for (let i = 0; i <= 10; i++) {
       s = node({ processed: i * answered, degraded: i * answered, throughput: 10 });
       calls = { held: 0, inFlight: 0, late: 0, failed: i * 10, timedOut: i * 10, retried: 0, succeeded: 0 } as Calls;
-      Object.assign(calls, { fallback: i * answered, unanswered: i * (10 - answered) });
+      const unanswered = i * (10 - answered);
+      Object.assign(calls, { fallback: i * answered, windowFallback: i * answered });
+      Object.assign(calls, { unanswered, unansweredTimeouts: timeouts ? unanswered : 0 });
       const edges = { call: { calls, ...(open ? { breaker } : {}) } };
       health.observe({ time: i * 1000, nodes: { api: s }, edges }, 1);
     }
@@ -321,6 +323,26 @@ describe("a caller whose calls fail while a fallback answers", () => {
     for (const summary of [node, call])
       expect(summary.problems[0]).toMatchObject({ key: "timeout", severe: true, text: "30 requests timed out." });
     expect(keys(call.facts)).toContain("answered");
+  });
+
+  it("never calls another failure a timeout because answered calls timed out", () => {
+    const { node, call } = watch(7, false, false);
+    expect(keys(call.problems)).toEqual(["failed"]);
+    expect(keys(node.problems)).not.toContain("timeout");
+  });
+
+  it("counts the answers the call pill counts, whenever the window is read", () => {
+    const health = new HealthWindow();
+    let calls = {} as Calls;
+    for (const [time, fallback, windowFallback] of [
+      [0, 0, 0],
+      [9_500, 67, 67],
+      [10_400, 67, 27],
+    ]) {
+      calls = { held: 0, inFlight: 0, late: 0, failed: fallback, timedOut: 0, fallback, windowFallback } as Calls;
+      health.observe({ time, nodes: {}, edges: { call: { calls } } }, 1);
+    }
+    expect(requestHealthy(calls, undefined, false)).toMatch(/^27 calls answered from a fallback/);
   });
 
   it("changes nothing for a connection without a fallback", () => {

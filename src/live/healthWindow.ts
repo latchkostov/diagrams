@@ -70,8 +70,8 @@ const callCounts = (c: EdgeSimState["calls"]) => [
   c?.failed ?? 0,
   c?.timedOut ?? 0,
   c?.succeeded ?? 0,
-  c?.fallback ?? 0,
   c?.unanswered ?? 0,
+  c?.unansweredTimeouts ?? 0,
 ];
 
 /** One bounded history per Live controller, shared by cards, badges, Properties and trouble announcements.
@@ -127,15 +127,15 @@ export class HealthWindow {
       const before = oldest?.edges[id];
       const failed = delta(e.calls.failed, before?.[0]);
       const timedOut = delta(e.calls.timedOut, before?.[1]);
-      const answered = delta(e.calls.fallback ?? 0, before?.[3]);
-      const unanswered = e.calls.fallback === undefined ? failed : delta(e.calls.unanswered ?? 0, before?.[4]);
+      const covered = e.calls.fallback !== undefined;
       readings.set(e.calls, {
         ...neutral,
         failed,
         timedOut,
-        answered,
-        unanswered,
-        unansweredTimeouts: Math.min(timedOut, unanswered),
+        // The call pill's own count, so the two never disagree about the same ten seconds.
+        answered: e.calls.windowFallback ?? 0,
+        unanswered: covered ? delta(e.calls.unanswered ?? 0, before?.[3]) : failed,
+        unansweredTimeouts: covered ? delta(e.calls.unansweredTimeouts ?? 0, before?.[4]) : timedOut,
         succeeded: delta(e.calls.succeeded ?? 0, before?.[2]),
         breaker: !!e.breaker && e.breaker.state !== "closed",
       });

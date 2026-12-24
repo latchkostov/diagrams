@@ -1,14 +1,15 @@
 import type { Call, Edge } from "../engine/model";
 import type { CacheLookup, NodeCache } from "./cacheState";
 import type { CacheRuntime } from "./cacheBridge";
-import type { Cover } from "../covers";
+import { joinCover, shareCovers, type Cover } from "../covers";
 
 export interface AsideLease {
   owner: Call;
   waiting: number;
   waiters: Map<AsideFetch, { call: Call; edge: Edge }>;
-  /** The shared fetch's own cover: what drops below it is lost unless every reader is answered. */
-  cover?: Cover;
+  /** The shared fetch's own cover for each of its requests: what drops below one is lost unless every reader is
+   * answered for it. */
+  covers?: Map<string, Cover>;
 }
 export interface AsideFetch {
   cache: NodeCache;
@@ -23,8 +24,8 @@ export interface AsideFetch {
   causes?: Map<string, import("../retryPolicy").OutcomeKind>;
   /** The share of the fetched value that came from a fallback further down. */
   degraded?: number;
-  /** Its lease's cover, on the fetch that sends the requests. */
-  cover?: Cover;
+  /** Its lease's covers, on the fetch that sends the requests. */
+  covers?: Map<string, Cover>;
 }
 
 /** A lease belongs to an item, not to a caller thread or a sampled cohort. */
@@ -35,8 +36,9 @@ export function prepareAside(
   size: number,
   now: number,
   runtime: CacheRuntime,
-  edges?: Edge[],
-  cover?: Cover,
+  edges: Edge[] | undefined,
+  /** What this caller answers for below the shared fetch's request on a connection. */
+  coverFor: (id: string) => Cover | undefined,
 ): "send" | "wait" | "skip" {
   const { cache, lookup } = response;
   if (lookup.outcome === "hit" || lookup.outcome === "stale") return "skip";
@@ -62,10 +64,10 @@ export function prepareAside(
       fetch.waiting = true;
       lease.waiters.set(fetch, { call, edge });
       lease.waiting += size;
-      lease.cover?.up.push(cover);
+      lease.covers?.forEach((cover: Cover, id: string) => joinCover(cover, coverFor(id)));
     } else {
-      if (cover) fetch.cover = { up: [cover], losses: [] };
-      leases.set(key, { owner: call, waiters: new Map(), waiting: size - 1, cover: fetch.cover });
+      fetch.covers = shareCovers(edges ?? [edge], coverFor);
+      leases.set(key, { owner: call, waiters: new Map(), waiting: size - 1, covers: fetch.covers });
       fetch.size = 1;
       if (edges) for (const origin of edges) call.branches.get(origin.id)!.represented = 1;
       else call.branches.get(edge.id)!.represented = 1;

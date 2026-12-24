@@ -2,6 +2,7 @@ import { createWork } from "./engine/model";
 import { cacheEnabled } from "../model/caching";
 import { requireCacheRuntime, type CacheRuntime } from "./cache/cacheBridge";
 import { prepareAside, finishAside, type AsideFetch } from "./cache/cacheAside";
+import { joinCover, shareCovers } from "./covers";
 import { createResources } from "./engine/resources";
 import { createBroker } from "./engine/broker";
 import { createExecutionReservations } from "./executionReservations";
@@ -490,7 +491,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     extra?: Partial<TraceStep>,
   ): void {
     if (waits() && !edge.sync)
-      message = { ...message, returnCall: undefined, callDepth: undefined, callAttempt: undefined, cover: undefined };
+      message = { ...message, returnCall: undefined, callDepth: undefined, callAttempt: undefined };
     if (edge.deny) {
       block(message, edge, extra);
       if (waits() && message.returnCall !== undefined)
@@ -1264,13 +1265,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       work.cache.rule?.policy.coalesce
     ) {
       const cache = work.cacheOwner!;
-      (cache.leases ??= new Map()).set(work.cacheFlight.key, {
-        owner: call,
-        waiting: 0,
-        waiters: new Map(),
-        cover: work.message.cover,
-      });
-      const fetch: AsideFetch = { cache, lookup: work.cache, size: sizeOf(work.message), key: work.cacheFlight.key };
+      const covers = shareCovers(requests, readerCover(work, requests));
+      (cache.leases ??= new Map()).set(work.cacheFlight.key, { owner: call, waiting: 0, waiters: new Map(), covers });
+      const { key } = work.cacheFlight;
+      const fetch: AsideFetch = { cache, lookup: work.cache, size: sizeOf(work.message), key, covers };
       if (requests.length > 1) {
         fetch.edges = requests;
         fetch.pending = requests.length;
@@ -1305,7 +1303,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           time,
           cacheRuntime!,
           undefined,
-          coverOf(work, !!edge.fallback),
+          readerCover(work, [edge]),
         );
       else startCallBranch(call, edge, message, admissibleActive);
     return true;
@@ -1326,7 +1324,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       width: ledger.get(work.thread)?.weight ?? message.width,
       returnCall: call.id,
       callDepth: depth,
-      cover: call.aside?.get(edge.id)?.cover ?? coverOf(work, !!edge.fallback),
+      cover: call.aside?.get(edge.id)?.covers?.get(edge.id) ?? coverOf(work, !!edge.fallback),
       ...(edge.retry ? { callAttempt: 1 } : {}),
     };
     if (edge.retry) {
@@ -1384,7 +1382,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const real = ok && degraded < 1 && !fetch.causes?.has(edge.id);
     const waiters = finishAside(call, edge, real, time, cacheRuntime);
     // Every reader is known now: what dropped below the shared fetch is theirs to answer for.
-    if (!(fetch.pending! > 0)) endCover(fetch.cover, false);
+    if (!(fetch.pending! > 0)) {
+      const flight = call.work.cacheFlight;
+      fetch.covers?.forEach((cover) => {
+        // A failed refresh that nobody waited for was no reader itself.
+        if (flight && !flight.waiters.length && fetch.failed) cover.up.shift();
+        endCover(cover, false);
+      });
+    }
     for (const waiter of waiters) {
       if (waiter.call.attempt.outcome) continue;
       const origins = waiter.call.aside!.get(waiter.edge.id)!.edges ?? [waiter.edge];
@@ -1439,9 +1444,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             time,
             cacheRuntime!,
             matching.length > 1 ? matching.map((item) => item.edge) : undefined,
-            coverOf(
+            readerCover(
               call.work,
-              matching.some((item) => !!item.edge.fallback),
+              matching.map((item) => item.edge),
             ),
           )
         : event.fallback
@@ -1717,7 +1722,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       width: ledger.get(call.work.thread)?.weight ?? call.work.message.width,
       returnCall: call.id,
       callDepth: call.depth,
-      cover: call.aside?.get(edge.id)?.cover ?? coverOf(call.work, !!edge.fallback),
+      cover: call.aside?.get(edge.id)?.covers?.get(edge.id) ?? coverOf(call.work, !!edge.fallback),
       callAttempt: timing.attempt,
     };
     // A narrowed branch's retry still completes its caller's whole cohort's route.
@@ -1832,7 +1837,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     cancelFallback,
     pauseFallback,
     resumeFallbacks,
+    settleParts,
     coverOf,
+    readerCover,
   ] = createFallbacks(
     getTime,
     () => logical,
@@ -1876,6 +1883,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       return;
     }
     if (node.status === "paused") return;
+    settleParts(call);
     let ok = a.outcome!.ok;
     if (call.aside)
       for (const id of [...call.aside.keys()]) settleAside(call, faultEdges.get(id)!, false, settledCause(a));
@@ -2407,7 +2415,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       work.cache.outcome = "coalesced";
       if (work.message.family.trace) step(work.message, "cache", node.id, { cache: cacheTrace(node, work) });
       fetch.cacheFlight!.waiters.push(work);
-      fetch.message.cover?.up.push(work.message.cover);
+      if (fetch.message.cover) joinCover(fetch.message.cover, work.message.cover);
       fetch.cacheFlight!.waiting += sizeOf(work.message);
       cacheRuntime!.invalidateSummary(cache);
       if (fetch.waitingCall === undefined && !beginCall(node, fetch)) {
@@ -2487,6 +2495,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     acknowledge(node, work);
     answer(work, true);
+    // Its caller has its answer. What goes on from here (published, fanned out, dead-lettered later) is nobody's wait.
+    if (work.message.cover) work.message.cover = (work.outputMessage ?? work.message).cover = undefined;
     if (isBroker(node)) {
       publish(node, work.message);
       return;

@@ -268,6 +268,8 @@ export interface Call extends LogicalCall {
   outstanding: Set<string>;
   held: boolean;
   brokerHeld?: boolean;
+  /** Refused parts of its cohort that a paused caller's fallback answers once it resumes, at the dots they failed. */
+  refused?: { edge: Edge; message: Message; cause: OutcomeKind; dots: number }[];
 }
 export interface Logical {
   cacheReply?: { cache: import("../cache/cacheState").NodeCache; lookup: import("../cache/cacheState").CacheLookup };

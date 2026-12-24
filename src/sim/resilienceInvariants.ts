@@ -106,6 +106,7 @@ export function assertResilienceInvariants(state: ResilienceState): void {
       const settled = (c.fallback ?? 0) + (c.unanswered ?? 0);
       if (edge.fallback) check(settled <= c.failed - c.retried! + 1e-7, "F4 fallback without a final failure");
       else check(c.fallback === undefined, "F4 fallback without a policy");
+      check((c.unansweredTimeouts ?? 0) <= Math.min(c.unanswered ?? 0, c.timedOut) + 1e-7, "F4 unanswered timeouts");
       if (!state.inSystem) {
         check(c.backingOff === 0 && c.held === 0, "R6 idle holds");
         // F4: once idle, every final failure was answered or counted as unanswered.

@@ -30,6 +30,7 @@ const node = (d: DiagramFile, id: string) => d.nodes.find((n) => n.id === id)!;
 const props = (d: DiagramFile, id: string) => node(d, id).props as NodeSimProps;
 const callerOf = (d: DiagramFile, id: string) =>
   (d.edges.find((e) => e.id === id)!.props as unknown as { caller: Caller }).caller;
+const call = (e: SimEngine, id = "call") => read(e).edges[id].calls!;
 const dropped = (e: SimEngine) =>
   Object.fromEntries(
     Object.values(read(e).nodes)
@@ -262,5 +263,230 @@ describe("a paused caller", () => {
         e.restore(cp);
       }
     }
+  });
+});
+
+describe("a reader that is itself working for the shared fetch has no say in what the fetch lost", () => {
+  const caller = { deadlineMs: 100 };
+  /** The origin reads the item back through the same cache, and so waits for its own fetch until it times out. */
+  const readThrough = (outer: Caller, back: Caller) => {
+    const d = cacheFixture();
+    (props(d, "cache").cache as CacheTable) = { rules: [], default: { ttlMs: 60000, keys: 1, coalesce: true } };
+    Object.assign(node(d, "origin"), { stencil: "generic.service", props: { latencyMs: 10, jitter: 0 } });
+    d.edges[0].props = { travelMs: 10, caller: { ...caller, ...outer } };
+    d.edges[1].props = { travelMs: 10, caller };
+    d.edges.push({
+      id: "back",
+      from: "origin",
+      to: "cache",
+      kind: "sync",
+      props: { travelMs: 10, caller: { ...caller, ...back } },
+    });
+    return d;
+  };
+  const aside = (outer: Caller, back: Caller) => {
+    const d = cacheAsideFixture();
+    (props(d, "cache").cache as CacheTable).default = { ttlMs: 60000, keys: 1, coalesce: true };
+    Object.assign(callerOf(d, "fetch"), caller, outer);
+    Object.assign(node(d, "database"), { stencil: "generic.service", props: { latencyMs: 10, jitter: 0 } });
+    d.nodes.push({ id: "store", stencil: "generic.database", label: "Store", x: 900, y: 220, props: {} });
+    d.edges.push(
+      { id: "db-lookup", from: "database", to: "cache", kind: "sync", props: { travelMs: 10, caller } },
+      {
+        id: "db-fetch",
+        from: "database",
+        to: "store",
+        kind: "sync",
+        props: { travelMs: 10, caller: { ...caller, onMiss: "db-lookup", ...back } },
+      },
+    );
+    return d;
+  };
+  for (const [name, build, origin] of [
+    ["read-through", readThrough, "origin"],
+    ["cache-aside", aside, "database"],
+  ] as const)
+    it.each([
+      [{ fallback: {} }, {}],
+      [{ fallback: {} }, { fallback: { latencyMs: 0 } }],
+      [{}, { fallback: { latencyMs: 0 } }],
+    ] as [Caller, Caller][])(`${name}: %j outside, %j inside`, (outer, back) => {
+      const e = start(build(outer, back));
+      e.inject("source", 1);
+      e.step(2000);
+      const s = read(e);
+      expect(s.inSystem).toBe(0);
+      // The reader outside decides: its fallback answered for everything, or nobody did.
+      const answered = "fallback" in outer;
+      expect(s.nodes.source.processed).toBe(answered ? 1 : 0);
+      if (answered) expect(dropped(e)).toEqual({});
+      else expect(e.lostTotal()).toBeGreaterThan(0);
+      // With a fallback of its own the origin finishes late, so it dropped nothing itself.
+      expect(s.nodes[origin].dropped).toBe(answered || "fallback" in back ? 0 : 1);
+    });
+});
+
+describe("work a broker accepted has left its caller", () => {
+  const published = (kind: "async" | "sync", dlq?: "async" | "sync" | "built-in") => {
+    const d = fallbackFixture();
+    Object.assign(node(d, "reviews"), {
+      stencil: "generic.queue",
+      props: { maxDeliveryCount: 2, ...(dlq === "built-in" ? { deadLetter: "built-in" } : {}) },
+    });
+    d.nodes.push({
+      id: "worker",
+      stencil: "generic.service",
+      label: "Worker",
+      x: 900,
+      y: 180,
+      props: { failureRate: 1, latencyMs: 10, jitter: 0, retryBackoffMs: 100 },
+    });
+    d.edges.push({ id: "deliver", from: "reviews", to: "worker", kind, props: { travelMs: 10 } });
+    if (dlq && dlq !== "built-in") {
+      d.nodes.push({ id: "dlq", stencil: "generic.queue", label: "DLQ", x: 900, y: 400, props: {} });
+      d.edges.push({ id: "dead", from: "reviews", to: "dlq", kind: dlq, props: { travelMs: 10, dlq: true } });
+    }
+    return d;
+  };
+  it.each(["async", "sync"] as const)("delivered over a connection drawn %s", (kind) => {
+    const e = start(published(kind));
+    e.inject("source", 5);
+    e.step(3000);
+    expect(read(e).nodes.page).toMatchObject({ processed: 5 });
+    expect(read(e).nodes.page.degraded ?? 0).toBe(0);
+    expect([e.lostTotal(), dropped(e)]).toEqual([5, { reviews: 5 }]);
+  });
+  it.each(["async", "sync"] as const)("a dead-letter connection drawn %s whose queue is down", (kind) => {
+    const e = start(published("async", kind));
+    e.setNodeStatus("dlq", "down");
+    e.inject("source", 5);
+    e.step(3000);
+    expect(dropped(e)).toEqual({ dlq: 5 });
+  });
+  it("but what the broker never accepted is still the caller's to answer for", () => {
+    const e = start(published("async"));
+    e.setNodeStatus("reviews", "down");
+    e.inject("source", 5);
+    e.step(3000);
+    expect(read(e).nodes.page).toMatchObject({ processed: 5, degraded: 5 });
+    expect(dropped(e)).toEqual({});
+  });
+});
+
+describe("a shared fetch with several requests is answered connection by connection", () => {
+  const retry = { maxAttempts: 3, backoffMs: 100, strategy: "fixed", retryOn: ["transient"] } as Caller["retry"];
+  const twoOrigins = (first: Caller, second: Caller) => {
+    const d = cacheAsideFixture();
+    (props(d, "cache").cache as CacheTable).default = { ttlMs: 60000, keys: 1, coalesce: true };
+    Object.assign(callerOf(d, "fetch"), first);
+    d.nodes.push({ ...structuredClone(node(d, "database")), id: "db2", label: "Prices" });
+    d.edges.push({
+      id: "fetch2",
+      from: "service",
+      to: "db2",
+      kind: "sync",
+      props: { travelMs: 10, caller: { wait: "blocking", onMiss: "lookup", ...second } },
+    });
+    return d;
+  };
+  const retried = (d: DiagramFile, readers = 1) => {
+    const e = start(d);
+    e.setNodeStatus("db2", "down");
+    e.inject("source", readers);
+    e.step(80);
+    e.setNodeStatus("db2", "up");
+    e.step(2000);
+    expect(read(e).nodes.source).toMatchObject({ processed: readers });
+    expect(read(e).nodes.source.degraded ?? 0).toBe(0);
+    return dropped(e);
+  };
+  it.each([1, 3])("a retried drop below the one without a fallback is lost (%i readers)", (readers) => {
+    expect(retried(twoOrigins({ fallback: {} }, { retry }), readers)).toEqual({ db2: 1 });
+    expect(retried(twoOrigins({}, { retry, fallback: {} }), readers)).toEqual({});
+  });
+  it("another service answers only if all of its own connections have a fallback", () => {
+    for (const other of [true, false]) {
+      const d = twoOrigins({ fallback: {} }, { retry, fallback: {} });
+      d.nodes.push({ ...structuredClone(node(d, "service")), id: "other", label: "Search" });
+      d.edges.push(
+        { ...structuredClone(d.edges[0]), id: "input2", to: "other" },
+        { ...structuredClone(d.edges[1]), id: "lookup2", from: "other" },
+      );
+      for (const [id, fallback] of [
+        ["other-fetch", true],
+        ["other-fetch2", other],
+      ] as const)
+        d.edges.push({
+          id,
+          from: "other",
+          to: id === "other-fetch" ? "database" : "db2",
+          kind: "sync",
+          props: { travelMs: 10, caller: { onMiss: "lookup2", ...(fallback ? { fallback: {} } : {}) } },
+        });
+      const e = start(d);
+      e.setNodeStatus("db2", "down");
+      e.inject("source", 1);
+      e.step(80);
+      e.setNodeStatus("db2", "up");
+      e.step(2000);
+      expect(read(e).nodes.other.processed).toBe(1);
+      expect(dropped(e)).toEqual(other ? {} : { db2: 1 });
+    }
+  });
+});
+
+describe("a refused part is answered only by a caller that is there to answer", () => {
+  const shedding = () => {
+    const d = fallbackFixture({ wait: "blocking" });
+    Object.assign(props(d, "reviews"), { concurrency: 1, latencyMs: 400, queue: { limit: 4 } });
+    // The refusal comes back while the caller is already paused.
+    d.edges[1].props!.networkDelayMs = 50;
+    return d;
+  };
+  it("a paused caller answers it when it resumes, and never once it goes down", () => {
+    for (const status of ["up", "down"] as const) {
+      const e = start(shedding(), 10);
+      e.inject("source", 2);
+      e.step(20);
+      expect(call(e).requests).toBe(20);
+      e.setNodeStatus("page", "paused");
+      e.step(200);
+      const refused = call(e).failed;
+      expect(refused).toBeGreaterThan(0);
+      expect(refused).toBeLessThan(20);
+      expect(call(e)).toMatchObject({ fallback: 0 });
+      expect(call(e).unanswered ?? 0).toBe(0);
+      const cp = e.checkpoint();
+      for (let replay = 0; replay < 2; replay++) {
+        e.setNodeStatus("page", status);
+        if (status === "up") expect(call(e).fallback).toBeCloseTo(refused, 6);
+        e.step(20000);
+        expect(read(e).inSystem).toBe(0);
+        expect(call(e).fallback).toBeCloseTo(status === "up" ? refused : 0, 6);
+        expect(e.fallbackCalls("page") * 10).toBeCloseTo(call(e).fallback!, 6);
+        expect(read(e).nodes.page.processed).toBeCloseTo(status === "up" ? 20 : 0, 6);
+        e.restore(cp);
+      }
+    }
+  });
+  it("a background refresh has no reader, so nobody answers its refused part", () => {
+    const d = cacheFixture();
+    (props(d, "cache").cache as CacheTable) = {
+      rules: [],
+      default: { ttlMs: 200, keys: 1000, popularity: "typical", staleWhileRevalidateMs: 60000 },
+    };
+    Object.assign(node(d, "origin"), { stencil: "generic.service" });
+    Object.assign(props(d, "origin"), { concurrency: 1, latencyMs: 300, queue: { limit: 1 } });
+    d.edges[1].props = { travelMs: 10, caller: { fallback: {} } };
+    const e = start(d, 10);
+    e.setTraffic(true);
+    e.step(3000);
+    e.setTraffic(false);
+    e.step(60000);
+    const c = call(e, "fetch");
+    expect(c.unanswered).toBeGreaterThan(0);
+    // Only misses have a reader to answer.
+    expect(e.fallbackCalls("cache") * 10).toBeCloseTo(c.fallback!, 6);
+    expect(c.fallback).toBeLessThanOrEqual(read(e).nodes.cache.cache!.misses);
   });
 });

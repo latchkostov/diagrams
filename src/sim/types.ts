@@ -164,6 +164,8 @@ export interface RetryCallCounts {
   fallback: number;
   /** Final failures its fallback didn't answer: nothing it covers, or the caller ended first. Absent until the first. */
   unanswered?: number;
+  /** Those of them that were this connection's own timeouts. */
+  unansweredTimeouts?: number;
   windowFallback: number;
 }
 
