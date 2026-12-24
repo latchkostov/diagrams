@@ -852,6 +852,18 @@ describe("the downloadable skill", () => {
     expect(html).toContain(".readout-disclosure");
     expect(modules.some((id) => id.endsWith("/src/styles/inspector-layout.css"))).toBe(false);
     expect(modules.some((id) => id.endsWith("/src/styles/readout.css"))).toBe(true);
+    expect(
+      modules.filter((id) =>
+        /\/src\/(?:components\/(?:markdown\/(?:MarkdownEditor\.tsx|markdownKeys\.ts)|ShortcutsShell\.tsx)|canvas\/(?:nodes\/(?:AnnotationEditor|AnnotationFormatting)\.tsx|PresenceLayer\.tsx|presence\.css|menus\/useCanvasMenus\.ts|placement\/(?:useCanvasEditCommands|useRailPlacement)\.ts|PresentFullscreen\.tsx|CopyNotice\.tsx|chrome\/(?:PrivateBadge|CanvasControls)\.tsx|checks\/(?:checksPanel|useBelow)\.ts|document\/useCanvasDocument\.ts)|live\/(?:session\/(?:useLiveContextMenu\.ts|EditCapacity\.tsx)|liveActions\.ts|Inject(?:Dialog|Loading|Frame)\.tsx|cacheOriginMenu\.ts|TroubleDownloadError\.tsx|SimPanelFrame\.tsx)|editor\/(?:actions|cachePolicy)\.ts|ai\/ui\/dock\.ts|palette\/(?:host|canvasHost)\.ts|lib\/(?:diagramIO|usePrivacy|exampleConversations|thumbnail)\.ts|examples\/index\.ts)$/.test(
+          id,
+        ),
+      ),
+    ).toEqual([]);
+    for (const adapter of ["readOnlyDocument.ts", "canvasControls.tsx"])
+      expect(
+        modules.some((id) => id.endsWith(`/src/export/viewer/${adapter}`)),
+        adapter,
+      ).toBe(true);
     expect((await zipSkill(withFresh(readSkill(), releasedFiles(root, html)))).length).toBeLessThan(835_000 - 6_144);
   }, 30_000);
   it("saves at least 6 KiB by excluding unreachable editor CSS, with every skill file retained", async () => {
