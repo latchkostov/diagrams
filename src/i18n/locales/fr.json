@@ -4050,6 +4050,7 @@
   "tutorials.loadShedding.capGoal": "Quittez En direct. Double-cliquez sur API, ouvrez simulation, puis Avancé · file d’attente. Réglez la limite file d’attente sur 10 et appuyez sur Tab.",
   "tutorials.loadShedding.capDone": "L'API conserve désormais au maximum 10 requêtes en attente et en refuse les nouvelles lorsqu'elles sont pleines.",
   "tutorials.loadShedding.boundedTitle": "Répéter le pic",
+  "tutorials.loadShedding.boundedGoal": "Activez En direct, choisissez Traffic spike, puis faites un clic droit sur Client et choisissez Inject, puis de nouveau 100. Survolez API pour voir délestées augmenter tandis que sa file d’attente reste au maximum à 10.",
   "tutorials.loadShedding.boundedDone": "Les requêtes excédentaires sont refusées tandis que l'attente file d’attente reste limitée.",
   "tutorials.loadShedding.title": "Délestage",
   "tutorials.loadShedding.summary": "Injectez un pic, limitez l'API file d’attente et observez le refus des requêtes excédentaires.",

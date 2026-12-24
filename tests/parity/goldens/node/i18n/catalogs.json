@@ -91,7 +91,7 @@
   },
   "bg": {
     "messages": 5315,
-    "fallback": 1006,
+    "fallback": 1003,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "be21a15fe0c2",
@@ -167,7 +167,7 @@
       "toast": "0a5ebf1e3e0f",
       "topbar": "dbefc69135ec",
       "trouble": "f3dc4b4bc62d",
-      "tutorials": "d08ef7656168",
+      "tutorials": "b008a9ec850c",
       "view": "584e25e11a7c",
       "viewerForge": "10bfafc5cd73",
       "waitChecks": "38d4b2d71682",
@@ -181,7 +181,7 @@
   },
   "cs": {
     "messages": 5315,
-    "fallback": 1011,
+    "fallback": 1008,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "cdac78f5eabc",
@@ -257,7 +257,7 @@
       "toast": "e993087053e2",
       "topbar": "997f6b0fa264",
       "trouble": "0090d55b51e1",
-      "tutorials": "1bee0f36f090",
+      "tutorials": "ab6586ba50ba",
       "view": "0ad0289db97f",
       "viewerForge": "b47394f99e25",
       "waitChecks": "164beb6eef39",
@@ -271,7 +271,7 @@
   },
   "da": {
     "messages": 5315,
-    "fallback": 988,
+    "fallback": 985,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "30c366fbcaa3",
@@ -347,7 +347,7 @@
       "toast": "2cd60a96f1d8",
       "topbar": "cabde7ae8cde",
       "trouble": "74d4dec25c8d",
-      "tutorials": "db0b9f95457c",
+      "tutorials": "52ddd3f4b857",
       "view": "81799e312a30",
       "viewerForge": "60e1f054d177",
       "waitChecks": "968775cea1ef",
@@ -361,7 +361,7 @@
   },
   "de": {
     "messages": 5315,
-    "fallback": 997,
+    "fallback": 996,
     "areas": {
       "admission": "1a47f9728567",
       "ai": "857638035ad7",
@@ -437,7 +437,7 @@
       "toast": "cf650b9202a0",
       "topbar": "cd9cc0259bbd",
       "trouble": "b3bbf0495a34",
-      "tutorials": "6135a7991c74",
+      "tutorials": "7d771348e8e6",
       "view": "9c266495cfb8",
       "viewerForge": "91b5e13faba1",
       "waitChecks": "e1726d44cbd0",
@@ -451,7 +451,7 @@
   },
   "el": {
     "messages": 5315,
-    "fallback": 1004,
+    "fallback": 1001,
     "areas": {
       "admission": "3445a9a0b888",
       "ai": "c7556c1b9ccf",
@@ -527,7 +527,7 @@
       "toast": "fe7117138c3b",
       "topbar": "a2409c158506",
       "trouble": "612772d736b9",
-      "tutorials": "e60b7bb04bda",
+      "tutorials": "12b0b30b12cf",
       "view": "9768da1398c2",
       "viewerForge": "507ccbae868d",
       "waitChecks": "75ba196291b1",
@@ -631,7 +631,7 @@
   },
   "es": {
     "messages": 5315,
-    "fallback": 1016,
+    "fallback": 1015,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "5f18f254b452",
@@ -707,7 +707,7 @@
       "toast": "28f6d08c4ee4",
       "topbar": "78bdea724ab6",
       "trouble": "3200ec6ff9ac",
-      "tutorials": "d25c72b9266f",
+      "tutorials": "556075db7c0e",
       "view": "ca61fccea3e0",
       "viewerForge": "3c2e73274278",
       "waitChecks": "c198fd37c964",
@@ -721,7 +721,7 @@
   },
   "et": {
     "messages": 5315,
-    "fallback": 1010,
+    "fallback": 1007,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "d66d3769adc9",
@@ -797,7 +797,7 @@
       "toast": "14529cef276a",
       "topbar": "9866bed63dd2",
       "trouble": "0c5c02e49de9",
-      "tutorials": "29c83d8123e9",
+      "tutorials": "73308250e91a",
       "view": "1ca5fe8e446d",
       "viewerForge": "6f5dc7648f28",
       "waitChecks": "e726f4e16b86",
@@ -901,7 +901,7 @@
   },
   "fr": {
     "messages": 5315,
-    "fallback": 1008,
+    "fallback": 1007,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "3e8904f509aa",
@@ -977,7 +977,7 @@
       "toast": "d6820c3e1cbf",
       "topbar": "26c0ce0fa3ab",
       "trouble": "6982cc710925",
-      "tutorials": "13567c0b3462",
+      "tutorials": "5ad44aa1ac94",
       "view": "80a8faf01d71",
       "viewerForge": "33d12cb928cc",
       "waitChecks": "0a4609eb6eb9",
@@ -991,7 +991,7 @@
   },
   "he": {
     "messages": 5315,
-    "fallback": 1016,
+    "fallback": 1013,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "1c4de3ee24a5",
@@ -1067,7 +1067,7 @@
       "toast": "c1330a74cfc4",
       "topbar": "5a44d80c3c13",
       "trouble": "e1d14801be00",
-      "tutorials": "dba9788a52e9",
+      "tutorials": "c9945365e444",
       "view": "cd31b0f75835",
       "viewerForge": "01a2f4a0edf2",
       "waitChecks": "d95eb8431f06",
@@ -1081,7 +1081,7 @@
   },
   "hi": {
     "messages": 5315,
-    "fallback": 1012,
+    "fallback": 1009,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "c2134710abdb",
@@ -1157,7 +1157,7 @@
       "toast": "1ef90045ca71",
       "topbar": "34ceed57d926",
       "trouble": "be88db1ca550",
-      "tutorials": "1b99910ac238",
+      "tutorials": "83f9b7f3ce55",
       "view": "461573e69e61",
       "viewerForge": "94911a30738c",
       "waitChecks": "580710b6cdce",
@@ -1171,7 +1171,7 @@
   },
   "hr": {
     "messages": 5315,
-    "fallback": 995,
+    "fallback": 992,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "41b8c5bd02f8",
@@ -1247,7 +1247,7 @@
       "toast": "7604a29313d0",
       "topbar": "9f7b612472e5",
       "trouble": "eae48c02243f",
-      "tutorials": "193e8534a4c0",
+      "tutorials": "6edf9e916e5a",
       "view": "370fba9f2e1d",
       "viewerForge": "d1cec4d3a7be",
       "waitChecks": "e9f866cad881",
@@ -1261,7 +1261,7 @@
   },
   "hu": {
     "messages": 5315,
-    "fallback": 989,
+    "fallback": 986,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "999015b453fc",
@@ -1337,7 +1337,7 @@
       "toast": "e8a8095e9ecb",
       "topbar": "3c7d62fcb42e",
       "trouble": "05a2f79aa168",
-      "tutorials": "408c83a6d1ad",
+      "tutorials": "8c92c7d839bc",
       "view": "720ee6692d5f",
       "viewerForge": "acfbe44397c0",
       "waitChecks": "df095b51eb8a",
@@ -1351,7 +1351,7 @@
   },
   "id": {
     "messages": 5315,
-    "fallback": 1010,
+    "fallback": 1007,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "7508253d3643",
@@ -1427,7 +1427,7 @@
       "toast": "99d5d5449e6b",
       "topbar": "a4296b4e4f78",
       "trouble": "ab06beb1a896",
-      "tutorials": "a310f6c281e0",
+      "tutorials": "76dfb74bbfde",
       "view": "53c962267399",
       "viewerForge": "d4b58593e784",
       "waitChecks": "f9464a59df9c",
@@ -1531,7 +1531,7 @@
   },
   "ja": {
     "messages": 5315,
-    "fallback": 988,
+    "fallback": 985,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "16916e4a6466",
@@ -1607,7 +1607,7 @@
       "toast": "fa8438ec7ca5",
       "topbar": "1f590f5a6ae0",
       "trouble": "6818bed8685e",
-      "tutorials": "6576c9ad86b3",
+      "tutorials": "145e9927f7dd",
       "view": "41683011b4a8",
       "viewerForge": "73a00ce23bdc",
       "waitChecks": "77259cdfbe32",
@@ -1621,7 +1621,7 @@
   },
   "ko": {
     "messages": 5315,
-    "fallback": 965,
+    "fallback": 962,
     "areas": {
       "admission": "d3d7f9d5b362",
       "ai": "b9713b0ebc36",
@@ -1697,7 +1697,7 @@
       "toast": "b3f5dac8bbff",
       "topbar": "4aa2acdefe38",
       "trouble": "abda9bb7a7bd",
-      "tutorials": "ceb33b920919",
+      "tutorials": "90768bf529b3",
       "view": "a524e7670a1d",
       "viewerForge": "160c1aefc815",
       "waitChecks": "4278fd57b1ff",
@@ -1711,7 +1711,7 @@
   },
   "lt": {
     "messages": 5315,
-    "fallback": 1025,
+    "fallback": 1022,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "a60d18c72aca",
@@ -1787,7 +1787,7 @@
       "toast": "a8990687af90",
       "topbar": "65d5f1a22203",
       "trouble": "541dd080f20c",
-      "tutorials": "01caa29823d4",
+      "tutorials": "f726885e8d04",
       "view": "bd0f81625b77",
       "viewerForge": "43740a49d7d4",
       "waitChecks": "9eaebf8247b4",
@@ -1801,7 +1801,7 @@
   },
   "lv": {
     "messages": 5315,
-    "fallback": 1021,
+    "fallback": 1018,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "7abcc8e0fca5",
@@ -1877,7 +1877,7 @@
       "toast": "82242a71b911",
       "topbar": "ca074b665a12",
       "trouble": "3e5786c2b1a4",
-      "tutorials": "708ba1121f20",
+      "tutorials": "8b36f53ec444",
       "view": "26dec6cefd4d",
       "viewerForge": "15514e94c67e",
       "waitChecks": "2942a9675020",
@@ -1891,7 +1891,7 @@
   },
   "nb": {
     "messages": 5315,
-    "fallback": 1000,
+    "fallback": 997,
     "areas": {
       "admission": "372ad7583632",
       "ai": "1f5a7dd90494",
@@ -1967,7 +1967,7 @@
       "toast": "fb4f9f2b98a3",
       "topbar": "d4b7f2bd2ee8",
       "trouble": "753ec904c5b6",
-      "tutorials": "e130d6dc8f3f",
+      "tutorials": "600087439fea",
       "view": "e8ed4c3e2cfe",
       "viewerForge": "41becdf49577",
       "waitChecks": "857ba306876e",
@@ -2161,7 +2161,7 @@
   },
   "pt-BR": {
     "messages": 5315,
-    "fallback": 1012,
+    "fallback": 1011,
     "areas": {
       "admission": "80b80421b480",
       "ai": "b57520cd63f8",
@@ -2237,7 +2237,7 @@
       "toast": "8d1df23bee4f",
       "topbar": "299ad6afe7d8",
       "trouble": "db629b6af13e",
-      "tutorials": "575d82217b2f",
+      "tutorials": "f5ee73bb6de6",
       "view": "78c66bf35c24",
       "viewerForge": "28ad3957fa21",
       "waitChecks": "ce76df14ef1a",
@@ -2251,7 +2251,7 @@
   },
   "pt-PT": {
     "messages": 5315,
-    "fallback": 1012,
+    "fallback": 1011,
     "areas": {
       "admission": "836540e9f861",
       "ai": "167d28101953",
@@ -2327,7 +2327,7 @@
       "toast": "f3099adf934c",
       "topbar": "55cc68c96d9f",
       "trouble": "faff4926bb63",
-      "tutorials": "84e531b41530",
+      "tutorials": "72e8014b365c",
       "view": "91a652688523",
       "viewerForge": "e83dfe57b46b",
       "waitChecks": "7f6471efdb94",
@@ -2341,7 +2341,7 @@
   },
   "ro": {
     "messages": 5315,
-    "fallback": 990,
+    "fallback": 989,
     "areas": {
       "admission": "1c6e742d6bc4",
       "ai": "f38c1acb0afa",
@@ -2417,7 +2417,7 @@
       "toast": "df2c7b894de1",
       "topbar": "b468dce1cb21",
       "trouble": "3f1d6e5ac4f3",
-      "tutorials": "7b62b40b4cbf",
+      "tutorials": "e875f3968286",
       "view": "7a5365f6d38a",
       "viewerForge": "993fbff0735c",
       "waitChecks": "71680a76fc32",
@@ -2431,7 +2431,7 @@
   },
   "ru": {
     "messages": 5315,
-    "fallback": 1029,
+    "fallback": 1026,
     "areas": {
       "admission": "be7b004e3743",
       "ai": "419829673723",
@@ -2507,7 +2507,7 @@
       "toast": "215d3b2fd79f",
       "topbar": "2902968f8171",
       "trouble": "23cd4a68045c",
-      "tutorials": "fada3bba7a8b",
+      "tutorials": "87f96b2796db",
       "view": "25d7e0addfa3",
       "viewerForge": "1cf8fa3b191e",
       "waitChecks": "33298174c4f6",
@@ -2521,7 +2521,7 @@
   },
   "sk": {
     "messages": 5315,
-    "fallback": 1017,
+    "fallback": 1014,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "b584a1750e62",
@@ -2597,7 +2597,7 @@
       "toast": "dca23bb33c7d",
       "topbar": "430b5d834fe7",
       "trouble": "2bef5a5e7ae9",
-      "tutorials": "0fcfdc7a93d8",
+      "tutorials": "5ca1c70ef455",
       "view": "0aa61ce55954",
       "viewerForge": "78d7e9c35161",
       "waitChecks": "bec09341c0ed",
@@ -2611,7 +2611,7 @@
   },
   "sl": {
     "messages": 5315,
-    "fallback": 998,
+    "fallback": 995,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "844c5fe53eda",
@@ -2687,7 +2687,7 @@
       "toast": "0de88b626a96",
       "topbar": "3950ab3a6255",
       "trouble": "56cec8adef9e",
-      "tutorials": "6c232c4f9ec4",
+      "tutorials": "3377164c0b63",
       "view": "6fb21d2e1c8e",
       "viewerForge": "f34ef1b68d23",
       "waitChecks": "6892cbdf07b4",
@@ -2701,7 +2701,7 @@
   },
   "sr-Latn": {
     "messages": 5315,
-    "fallback": 1010,
+    "fallback": 1007,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "571bcb1e2693",
@@ -2777,7 +2777,7 @@
       "toast": "c22a8030e3ca",
       "topbar": "0144bfe1aef3",
       "trouble": "e34b70389721",
-      "tutorials": "2d8d7b1d1595",
+      "tutorials": "27fcdea9f61b",
       "view": "40a3a35f1d53",
       "viewerForge": "8c6729ba0ece",
       "waitChecks": "06c734b8f230",
@@ -2791,7 +2791,7 @@
   },
   "sv": {
     "messages": 5315,
-    "fallback": 996,
+    "fallback": 993,
     "areas": {
       "admission": "c7400d8445d5",
       "ai": "488379e2ee77",
@@ -2867,7 +2867,7 @@
       "toast": "cb9a986cdd88",
       "topbar": "741650b06efd",
       "trouble": "3664967b7a2c",
-      "tutorials": "bd31dd3afdb1",
+      "tutorials": "6a3a1158184f",
       "view": "b969f3f3b733",
       "viewerForge": "b439c6b24d66",
       "waitChecks": "585d41c4c5a3",
@@ -2881,7 +2881,7 @@
   },
   "th": {
     "messages": 5315,
-    "fallback": 1023,
+    "fallback": 1020,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "25e5a5758e0a",
@@ -2957,7 +2957,7 @@
       "toast": "e370bc85b885",
       "topbar": "616145b83262",
       "trouble": "521e0a8b5dcf",
-      "tutorials": "d64d17196b1f",
+      "tutorials": "80ba752de3df",
       "view": "24a0b35079e8",
       "viewerForge": "6d9ed127e071",
       "waitChecks": "4870f1afb0a3",
@@ -2971,7 +2971,7 @@
   },
   "tr": {
     "messages": 5315,
-    "fallback": 1015,
+    "fallback": 1012,
     "areas": {
       "admission": "98f66806864d",
       "ai": "2c45c177a3eb",
@@ -3047,7 +3047,7 @@
       "toast": "2b2acb02c4a4",
       "topbar": "e36918eef669",
       "trouble": "07377a5d7986",
-      "tutorials": "cf4509bef3be",
+      "tutorials": "535c461a0f85",
       "view": "581204ffb774",
       "viewerForge": "93b32584b2c9",
       "waitChecks": "eb37e4d4ad40",
@@ -3241,7 +3241,7 @@
   },
   "zh-CN": {
     "messages": 5315,
-    "fallback": 1005,
+    "fallback": 1002,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "3ef50488a156",
@@ -3317,7 +3317,7 @@
       "toast": "9f596e1c51cd",
       "topbar": "68882424f948",
       "trouble": "3c59d071bb2b",
-      "tutorials": "8f652570d729",
+      "tutorials": "2c2424e0ca0a",
       "view": "513660a908ec",
       "viewerForge": "fcc36c7f1d67",
       "waitChecks": "17db39629b96",
@@ -3331,7 +3331,7 @@
   },
   "zh-TW": {
     "messages": 5315,
-    "fallback": 1007,
+    "fallback": 1004,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "aa167b14e4aa",
@@ -3407,7 +3407,7 @@
       "toast": "de2550be422e",
       "topbar": "0c815c0f43a5",
       "trouble": "fb2f8ee862c9",
-      "tutorials": "0182d022c120",
+      "tutorials": "541592d0b676",
       "view": "d21359af73e2",
       "viewerForge": "49c52ac838e9",
       "waitChecks": "063172a170e1",

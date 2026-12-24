@@ -4053,6 +4053,7 @@
   "tutorials.loadShedding.capGoal": "Verlasse Live. Doppelklicken Sie auf API, öffnen Sie Simulation, dann Erweitert · Queue. Stellen Sie den Queue-Grenzwert auf 10 ein und drücken Sie Tab.",
   "tutorials.loadShedding.capDone": "Die API behält jetzt maximal 10 wartende Anfragen und lehnt neue ab, wenn sie voll sind.",
   "tutorials.loadShedding.boundedTitle": "Wiederholen Sie den Spike",
+  "tutorials.loadShedding.boundedGoal": "Wechseln Sie zu Live, wählen Sie Traffic spike, rechtsklicken Sie auf Client und wählen Sie Inject, dann wieder 100. Bewegen Sie die Maus über API: abgeworfen steigt, während die wartende Queue höchstens 10 bleibt.",
   "tutorials.loadShedding.boundedDone": "Überzählige Anfragen werden abgelehnt, während der wartende Queue begrenzt bleibt.",
   "tutorials.loadShedding.title": "Lastabwurf",
   "tutorials.loadShedding.summary": "Fügen Sie einen Spike ein, binden Sie die API Queue und beobachten Sie, wie überschüssige Anfragen abgelehnt werden.",

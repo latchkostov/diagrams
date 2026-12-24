@@ -4065,6 +4065,7 @@
   "tutorials.loadShedding.capGoal": "Lăsați Trăi. Faceți dublu clic pe API, deschideți simulare, apoi Avansat · coadă. Setați limita coadă la 10 și apăsați Tab.",
   "tutorials.loadShedding.capDone": "API-ul păstrează acum cel mult 10 solicitări în așteptare și refuză altele noi când este plin.",
   "tutorials.loadShedding.boundedTitle": "Repetați vârful",
+  "tutorials.loadShedding.boundedGoal": "Treceți în modul Live, alegeți Traffic spike, apoi faceți clic dreapta pe Client și alegeți Inject, apoi din nou 100. Treceți cu mouse-ul peste API pentru a vedea cum crește eliminate în timp ce coada de așteptare rămâne la cel mult 10.",
   "tutorials.loadShedding.boundedDone": "Solicitările în exces sunt refuzate în timp ce așteptarea coadă rămâne limitată.",
   "tutorials.loadShedding.title": "Reducerea sarcinii",
   "tutorials.loadShedding.summary": "Injectați un vârf, legați API-ul coadă și urmăriți ca solicitările în exces sunt refuzate.",

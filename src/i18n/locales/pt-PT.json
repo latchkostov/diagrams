@@ -4046,6 +4046,7 @@
   "tutorials.loadShedding.capGoal": "Saia de Vivo. Clique duas vezes em API, abra simulação e depois Avançado · fila. Defina o limite de fila para 10 e pressione Tab.",
   "tutorials.loadShedding.capDone": "A API agora mantém no máximo 10 solicitações em espera e recusa novas quando cheias.",
   "tutorials.loadShedding.boundedTitle": "Repita o pico",
+  "tutorials.loadShedding.boundedGoal": "Entre no modo Em direto, escolha Traffic spike, clique com o botão direito em Cliente e escolha Inject e depois 100 novamente. Passe o cursor sobre API para ver descartados subir enquanto a fila de espera fica no máximo em 10.",
   "tutorials.loadShedding.boundedDone": "Solicitações em excesso são recusadas enquanto o fila em espera permanece limitado.",
   "tutorials.loadShedding.title": "Rejeição de carga",
   "tutorials.loadShedding.summary": "Injete um pico, vincule a API fila e observe as solicitações em excesso serem recusadas.",

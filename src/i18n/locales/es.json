@@ -4040,6 +4040,7 @@
   "tutorials.loadShedding.capGoal": "Dejar Vivir. Haga doble clic en API, abra simulación, luego Avanzado · cola. Establezca el límite cola en 10 y presione Tab.",
   "tutorials.loadShedding.capDone": "La API ahora mantiene como máximo 10 solicitudes en espera y rechaza nuevas cuando está llena.",
   "tutorials.loadShedding.boundedTitle": "Repetir el pico",
+  "tutorials.loadShedding.boundedGoal": "Active En vivo, seleccione Traffic spike, haga clic derecho en Cliente y elija Inject y luego 100 otra vez. Pase el cursor sobre API para ver subir descartadas mientras su cola de espera queda como máximo en 10.",
   "tutorials.loadShedding.boundedDone": "Las solicitudes en exceso se rechazan mientras el cola en espera permanece limitado.",
   "tutorials.loadShedding.title": "Deslastre de carga",
   "tutorials.loadShedding.summary": "Inyecte un pico, vincule la API cola y observe cómo se rechazan las solicitudes excesivas.",
