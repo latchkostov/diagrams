@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { toast } from "../interop/ui/toastRuntime";
+import { openModalLayer } from "./modalLayers";
 import { lazyComponent, loadFailed, loadRecovered, type LoadStatus, type Placeholder } from "./lazyLoad";
 import { defineLazySurface } from "./lazySurface";
 
@@ -122,6 +123,36 @@ it("keeps something asked for once while another failure's toast stands for it",
   toast.current!.action!.run();
   expect(start).toHaveBeenCalledTimes(1);
   expect(part).toHaveBeenCalledTimes(2);
+});
+
+it("keeps something asked for once while its own toast waits behind a dialog", () => {
+  const [start, part] = [vi.fn(), vi.fn()];
+  loadFailed(start, undefined, true);
+  const page = toast.current!;
+  const close = openModalLayer(host, { feedback: host });
+  loadFailed(part);
+  // The dialog's own failure is dismissed; the page's toast, and its Retry, come back when the dialog closes.
+  toast.dismiss(toast.layered[0].toast.id);
+  close();
+  expect(toast.current?.id).toBe(page.id);
+  toast.current!.action!.run();
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(part).toHaveBeenCalledTimes(1);
+  expect(toast.current).toBeNull();
+});
+
+it("keeps something asked for once while a second failure waits behind the toast in use", () => {
+  const [start, part] = [vi.fn(), vi.fn()];
+  loadFailed(start, undefined, true);
+  const first = toast.current!;
+  toast.contact("pointer", true, first.id);
+  loadFailed(part);
+  expect(toast.current?.id).toBe(first.id);
+  toast.contact("pointer", false, first.id);
+  expect(toast.current?.id).not.toBe(first.id);
+  toast.current!.action!.run();
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(part).toHaveBeenCalledTimes(1);
 });
 
 type SurfaceId = "edge.message-tip" | "canvas.selection-area";

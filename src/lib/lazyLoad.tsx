@@ -37,7 +37,8 @@ const failures = new Set<() => void>();
 const notices: number[] = [];
 /** The failures of something a person asked for once: they go with the last toast, unlike a part still on screen. */
 const asked = new Set<() => void>();
-let raised = 0;
+/** Toasts with a Retry that can still be reached: showing, or waiting behind another one or an open dialog. */
+let reachable = 0;
 
 /**
  * Starts every failed download again: only one toast shows at a time, so any Retry stands for all of them. `focus`
@@ -59,13 +60,13 @@ export function retryFailed(focus?: () => void) {
 export function loadFailed(retry: () => void, focus?: () => void, once?: boolean) {
   failures.add(retry);
   if (once) asked.add(retry);
-  const turn = ++raised;
+  // Counted first: this toast may replace the last one, whose Retry it then stands for, so nothing is given up.
+  reachable++;
   notices.push(
     notify(t("ai.loadFailed"), {
       kind: "error",
       action: { label: t("common.retry"), run: () => retryFailed(focus), testId: "lazy-load-retry" },
-      // Replaced by another failure's toast, whose Retry stands for this one too: nothing is given up.
-      onDismiss: () => turn === raised && asked.forEach(loadRecovered),
+      onDismiss: () => --reachable || asked.forEach(loadRecovered),
     }),
   );
 }
