@@ -191,6 +191,16 @@ describe("graph module boundary", () => {
     expect(capped()).toBe(1);
     expect(engine.snapshot()).toMatchObject({ time: 0, inSystem: 0, nodes: { caller: { processed: 0 } } });
     expect(engine.snapshot().routes!.fast).toEqual({ sent: 0, rejected: 0, completed: 0 });
+
+    // Injections take turns through the mix, and the last run stops with the pool in use: neither may carry over.
+    engine.setNodeProps("source", { trafficMix: mix(0.6, 0.4) });
+    const rerun = () => {
+      engine.reset();
+      engine.inject("source", 1);
+      return play(engine, 500);
+    };
+    const first = rerun();
+    expect(rerun()).toEqual(first);
   });
 
   it("reconfigures one cache in place across restore", () => {
