@@ -181,7 +181,7 @@ it.each(["de", "ar", "en-XA"])("%s: cached actions and metadata resolve at displ
   // The SSR-based palette tests use this hook too; no component-specific locale mock is needed.
   expect(renderToStaticMarkup(<FirstRunHint simulations={2} onDismiss={() => {}} />)).not.toContain("Dismiss tip");
   if (code === "de")
-    expect(stencilScore(getStencil("postgres"), "Hinzufügen PostgreSQL")).toBe(
+    expect(stencilScore(getStencil("postgres"), "PostgreSQL hinzufügen")).toBe(
       stencilScore(getStencil("postgres"), "add PostgreSQL"),
     );
 });
