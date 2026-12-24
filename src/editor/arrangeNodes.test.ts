@@ -75,6 +75,8 @@ describe("what an arrangement works on", () => {
     expect(pick(["card", "text", "free"], ["inner"])).toEqual(["free", "group:inner", "text"]);
     expect(pick(["card", "text", "free"], ["outer", "inner"])).toEqual(["free", "group:outer"]);
     expect(pick([], ["group:inner"])).toEqual([]);
+    // A boundary is an operand only as a boundary, never by its canvas id among the nodes.
+    expect(pick(["free", "group:inner"], [])).toEqual(["free"]);
   });
 
   it("takes plain ids as nodes and annotations, never boundaries", () => {
@@ -277,6 +279,9 @@ describe("tidying", () => {
     const next = placeTidied(ns, { pos, grow });
     expect(at(next, "group:g").width).toBe(grow.get("g")!.width);
     expect(at(next, "b").position).toBe(pos.get("b"));
+    // The first card is already where the plan puts it.
+    expect(pos.get("a")).toEqual({ x: 20, y: 60 });
+    expect(at(next, "a")).toBe(at(ns, "a"));
     // Boxed in on every side: a card in no boundary lies along each one.
     const wall = (id: string, x: number, y: number) => ({ id, x, y });
     const walls = [
@@ -366,6 +371,9 @@ describe("a text that grew", () => {
     expect(stepClear(b, undefined, [], [near])!.hit).toBe("edge");
     expect(stepClear(b, undefined, [near], [near])!.hit).toBe("node");
     expect(stepClear(b, undefined, [{ ...near, x: 105 }], [{ ...above, y: 25 }])).toBeNull();
+    const before = { x: -54.5, y: 0, width: 50, height: 20 };
+    const under = { x: 0, y: -24.5, width: 50, height: 20 };
+    expect(stepClear(b, undefined, [before, under], [])).toBeNull();
   });
 
   it("stays over what it covered before", () => {
@@ -386,6 +394,10 @@ describe("a text that grew", () => {
   it("looks as far as 400 px, and stays when nowhere near is free", () => {
     const tall = { x: -5000, y: -290, width: 10_000, height: 600 };
     expect(Math.abs(stepClear(b, undefined, [tall], [])!.position.y)).toBeGreaterThan(300);
+    // Open only upwards: 400 px is the last step tried.
+    const wall = (y: number) => ({ x: -5000, y, width: 10_000, height: 9000 });
+    expect(stepClear(b, undefined, [wall(-365)], [])!.position).toEqual({ x: 0, y: -400 });
+    expect(stepClear(b, undefined, [wall(-375)], [])).toBeNull();
     expect(stepClear(b, undefined, [{ x: -5000, y: -5000, width: 10_000, height: 10_000 }], [])).toBeNull();
   });
 });
@@ -572,6 +584,99 @@ describe("the editor around them", () => {
     // The tidy leaves this card where the store has it: its line is reset only if a staged edit had moved it.
     expect([reset(true), reset(false)]).toEqual([true, false]);
   });
+
+  it("selects all and moves the selection as the store has them, not what React has yet to commit", () => {
+    const h = lagging(bent());
+    const id = h.api.addNode("service.go", { x: 3000, y: 3000 });
+    const edge = h.api.connect("free", "note");
+    h.api.selectAll();
+    const selection = h.api.getSelection();
+    expect(selection.nodeIds).toContain("free");
+    expect(selection.nodeIds).not.toContain(id);
+    expect(selection.edgeIds).toEqual(["e"]);
+    expect(edge).not.toBeNull();
+
+    const m = lagging(file());
+    m.start.forEach((n) => (n.selected = n.id === "free"));
+    m.api.select({ nodeIds: ["note"] });
+    m.api.moveSelection(10, 0);
+    expect(at(m.nodes(), "free").position).toEqual({ x: 1010, y: 100 });
+    expect(at(m.nodes(), "note").position).toEqual({ x: 1000, y: 400 });
+  });
+
+  it("looks for a clear place from the store, whatever is staged", () => {
+    const d = file();
+    d.annotations = [{ id: "wall", kind: "note", text: "", x: 1050, y: 100, width: 100, height: 50 }];
+    const h = lagging(d);
+    h.start.forEach((n) => (n.selected = n.id === "free"));
+    h.api.moveSelection(5000, 0);
+    h.api.keepClear({ nodeIds: ["free"] });
+    // Clear already where it is staged, but not in the store: it is moved by what the store needs.
+    expect(at(h.nodes(), "free").position).not.toEqual({ x: 6000, y: 100 });
+
+    const added = lagging(d);
+    added.api.addNode("service.go", { x: 200, y: 175 });
+    const before = added.nodes();
+    added.api.keepClear({ nodeIds: ["card"] });
+    expect(added.nodes()).toBe(before);
+  });
+
+  it("lets a text lie under a card, but moves a grown text off another text", () => {
+    const d = file();
+    d.nodes = [d.nodes[1]];
+    d.annotations = [
+      { id: "text", kind: "text", text: "Text", x: 1010, y: 110, width: 120, height: 40 },
+      { id: "other", kind: "text", text: "Other", x: 1110, y: 110, width: 120, height: 40 },
+    ];
+    const h = lagging(d);
+    h.api.keepClear({ nodeIds: ["free"] });
+    expect(h.log).toEqual(["marks"]);
+    const texts = lagging({ ...d, nodes: [] });
+    expect(texts.api.keepTextClear("text", { x: 1010, y: 110, width: 40, height: 40 })).toBe("node");
+  });
+
+  it("compares a grown text's box in the store, not a staged one", () => {
+    const d = file();
+    const box = { x: 700, y: 110, width: 120, height: 40 };
+    d.annotations = [{ id: "text", kind: "text", text: "Text", ...box }];
+    const h = lagging(d);
+    h.api.updateAnnotation("text", { x: 1010 });
+    expect(h.api.keepTextClear("text", box)).toBeNull();
+  });
+
+  it("tidies by the lines in the store, not by one still staged", () => {
+    const d = file();
+    d.groups = [];
+    d.annotations = [];
+    d.nodes = ["a", "b"].map((id, i) => ({ id, stencil: "service.go", label: id, x: i * 10, y: i * 10 }));
+    const tidied = (connected: "file" | "staged" | "no") => {
+      const h = lagging({ ...d, edges: connected === "file" ? [{ id: "ab", from: "a", to: "b" }] : [] });
+      if (connected === "staged") h.api.connect("a", "b");
+      h.api.tidy(["a", "b"]);
+      return places(h.nodes());
+    };
+    expect(tidied("file")).not.toEqual(tidied("no"));
+    expect(tidied("staged")).toEqual(tidied("no"));
+  });
+
+  it.each(["transferBoundary", "moveIntoBoundary"] as const)(
+    "%s takes staged cards, and their lines from their staged places",
+    async (command) => {
+      const d = file();
+      d.edges = [{ id: "loop", from: "free", to: "free", waypoints: [{ x: 1000, y: 100 }] }];
+      const h = lagging(d, { announceSelection: () => {} });
+      h.start.forEach((n) => (n.selected = n.id === "free"));
+      h.api.moveSelection(70, 30);
+      h.api.updateNode("free", { label: "Renamed" });
+      const added = h.api.addNode("service.go", { x: 1070, y: 230 });
+      expect(await h.api[command](["free", added], "outer")).toBe(true);
+      const free = at(h.nodes(), "free");
+      expect(free.data).toMatchObject({ label: "Renamed", group: "outer" });
+      expect(at(h.nodes(), added).data.group).toBe("outer");
+      // The bend started on the card's corner and stays there.
+      expect(h.edges()[0].data!.waypoints).toEqual([free.position]);
+    },
+  );
 
   it("arranges at the card size of the moment", () => {
     const h = lagging(file());
