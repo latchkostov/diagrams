@@ -94,11 +94,16 @@ describe("where new things go", () => {
     // 16 px is kept: room for the step, but not for its margin.
     expect(duplicateMove(from, { x: -300, y: 0 }, [from, box(415, 0)])).toEqual({ x: 140, y: 0 });
     expect(duplicateMove(from, { x: -300, y: 0 }, [from, box(416, 0)])).toEqual({ x: 300, y: 0 });
+    // The room is measured where the copy lands, on the grid: 304 lands at 300, which leaves enough.
+    expect(duplicateMove(from, { x: -304, y: 0 }, [box(417, 0)])).toEqual({ x: 300, y: 0 });
+    expect(duplicateMove(from, { x: 0, y: -304 }, [box(0, 367)])).toEqual({ x: 0, y: 300 });
   });
 
   it("puts a paste's corner on the grid at the wanted place, or the nearest clear one", () => {
     expect(pasteMove(box(13, 7), { x: 204, y: 96 }, [])).toEqual({ x: 187, y: 93 });
     expect(pasteMove(box(13, 7), { x: 204, y: 96 }, [box(200, 130)])).toEqual({ x: 187, y: 53 });
+    // Beside something tall it goes sideways.
+    expect(pasteMove(box(0, 0), { x: 200, y: 100 }, [box(280, -2000, 100, 4000)])).toEqual({ x: 160, y: 100 });
   });
 
   it("connects one gap along the wanted side, at the size of what is made", () => {
@@ -114,6 +119,9 @@ describe("where new things go", () => {
     // Its margin counts too: a card 10 px below the spot sends it on.
     expect(connectedSpot(from, "stencil", SIZE, [from, box(460, 180)], "right")).toEqual(box(460, 300));
     expect(connectedSpot(from, "stencil", SIZE, [from, box(460, 190)], "right")).toEqual(box(460, 120));
+    // A side full for as far as it steps: the nearest clear place, past what fills it.
+    const wall = box(200, -2000, 200, 4000);
+    expect(connectedSpot(box(0, 0), "stencil", SIZE, [box(0, 0), wall], "right")).toEqual(box(420, 1080));
   });
 
   it("connects at a drop, but a short drag grows the side it leaves by", () => {
@@ -369,6 +377,7 @@ describe("creating", () => {
     // Text starts under the pointer; the rest centre on it.
     expect(place("text", { atPointer: true })).toEqual(box(1000, 590, 200, 30));
     expect(place("text", { at: { x: 508, y: 15 } })).toEqual(box(500, 0, 200, 30));
+    expect(place("text", { at: { x: 511, y: 15 } })).toEqual(box(500, 0, 200, 30));
     expect(place("note", { atPointer: true })).toEqual(box(900, 540, 200, 120));
     expect(place("text")).toEqual(box(2900, 2990, 200, 30));
     // Unlike a card, an annotation keeps off what is only staged.
@@ -405,6 +414,13 @@ describe("creating", () => {
     expect(h.api.addAnnotation("shape", far)).toBeNull();
     expect(h.log).toEqual(["id shape"]);
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives a new card the planning model's first values, alone or in a line", () => {
+    const h = lagging({ ...file(), planning: { revision: "p1" } });
+    const id = h.api.addNode("generic.worker")!;
+    const made = h.api.insertNode("ab", "generic.worker")!;
+    for (const x of [id, made.id]) expect(dataOf(h.nodes(), x).props).toMatchObject({ preset: "processor-lesson" });
   });
 
   it("connects a card: place, its id, its line's id, one step", () => {
@@ -531,9 +547,9 @@ describe("creating", () => {
     // 16 px clear, in steps of 20.
     expect(at(other.nodes(), "topic#1").position).toEqual({ x: 250, y: -60 });
     // It looks as far as 800 px.
-    const wide = lagging(file(), { edgeMarks: () => [box(-5000, -300, 10_000, 5000)] });
+    const wide = lagging(file(), { edgeMarks: () => [box(-5000, -700, 10_000, 5000)] });
     wide.api.insertNode("ab", "kafka.topic");
-    expect(at(wide.nodes(), "topic#1").position).toEqual({ x: 250, y: -380 });
+    expect(at(wide.nodes(), "topic#1").position).toEqual({ x: 250, y: -780 });
     const dropped = lagging();
     dropped.api.insertNode("ab", "kafka.topic", { x: 100, y: 1100 });
     expect(at(dropped.nodes(), "topic#1")).toMatchObject({ position: { x: 50, y: 1080 }, data: { group: "g" } });
