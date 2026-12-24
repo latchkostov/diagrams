@@ -809,8 +809,10 @@ export function viewerSwaps(root: string): Plugin {
         // Keep pointer capture and autoscroll prevention, which also serve the read-only pan gesture.
         const start = code.indexOf("  const [spaceHeld, setSpaceHeld] = useState(false);");
         const end = code.indexOf("  // The middle button pans", start);
-        if (start < 0 || end < start) this.error("interactive viewer: authoring pan modifiers changed");
-        return `${code.slice(0, start)}${code.slice(end)}`.replace("  return spaceHeld;", "  return false;");
+        const held = "  return spaceHeld;";
+        if (start < 0 || end < start || !code.includes(held, end))
+          this.error("interactive viewer: authoring pan modifiers changed");
+        return `${code.slice(0, start)}${code.slice(end)}`.replace(held, "  return false;");
       }
       if (!own(id, "/src/live/liveRenderer.ts")) return null;
       const pick = 'return canRenderInWorker() ? "worker" : "main";';

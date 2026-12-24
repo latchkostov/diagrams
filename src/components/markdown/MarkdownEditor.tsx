@@ -116,7 +116,7 @@ export function MarkdownEditor({
           </button>
         </div>
         <span className="md-editor-shortcut-hint">
-          {!showPreview ? "Ctrl+B bold · Ctrl+I italic · Ctrl+K link" : "Click to edit"}
+          {!showPreview ? t("inspector.markdownKeys") : t("inspector.markdownClick")}
         </span>
       </div>
 
@@ -168,7 +168,7 @@ export function MarkdownEditor({
             {hasContent ? (
               <MarkdownView text={value} />
             ) : (
-              <span className="md-editor-placeholder">{placeholder || "Click to edit…"}</span>
+              <span className="md-editor-placeholder">{placeholder || t("inspector.markdownEmpty")}</span>
             )}
           </div>
         )}

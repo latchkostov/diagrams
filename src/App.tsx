@@ -269,7 +269,7 @@ function MainApp() {
       () => active && setLoadedSlug(targetSlug),
       () => {
         if (!active) return;
-        notify("Couldn't load that example. Check your connection and try again, or reload the app.", {
+        notify(t("start.exampleFailed"), {
           kind: "error",
         });
         setLoadedSlug(slug);
@@ -433,7 +433,7 @@ function MainApp() {
 
   // ---------------------------------------------------------------- Your diagrams (the library)
 
-  const failed = (what: string, err: unknown) => {
+  const failed = (what: string, err?: unknown) => {
     const words = libraryMessages;
     const reason =
       what === "save"
@@ -453,7 +453,7 @@ function MainApp() {
     setLibraryError(null);
     if (target !== slug || !canvasRef.current) return true;
     if (writeAutosave(target, canvasRef.current.getDiagram(), canvasIdentity)) return true;
-    failed("save", new Error("Storage is full or blocked. Save or export this diagram before continuing."));
+    failed("save");
     return false;
   };
   const titleOf = (target: string) => library.entries.find((e) => e.slug === target)?.title ?? UNTITLED;
@@ -507,7 +507,7 @@ function MainApp() {
       }
 
       const restore = () => {
-        if (!undo()) return failed("restore", new Error("The browser's storage is full."));
+        if (!undo()) return failed("restore");
         setLibraryUndo(null);
         setLibraryError(null);
         if (wasOpen) setUrl({ view: "canvas", example: target, present: false });
@@ -525,7 +525,7 @@ function MainApp() {
     try {
       openDiagram(target.diagram);
     } catch (err) {
-      notify(`Couldn't open it. ${err instanceof Error ? err.message : String(err)}`, { kind: "error" });
+      notify(t("start.openFailed", { error: err instanceof Error ? err.message : String(err) }), { kind: "error" });
     }
   };
   const presenting = url.view === "canvas" && url.present;
@@ -675,7 +675,7 @@ function MainApp() {
       <div className="live-transport-mount" data-testid="live-transport-mount" ref={setTransport} />
       <div className="sr-only" role="status" data-testid="example-loading">
         {url.view === "canvas" && waitingForExample
-          ? `Loading ${examples.find((e) => e.slug === targetSlug)?.title ?? "the example"}…`
+          ? t("start.loadingExample", { name: examples.find((e) => e.slug === targetSlug)?.title ?? targetSlug })
           : ""}
       </div>
       {examplesOpen && (

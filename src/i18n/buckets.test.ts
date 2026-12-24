@@ -68,6 +68,7 @@ const AWAITING = new Set([
   "liveView.freePlay",
   "liveView.restart",
   "inspector.markdownPreview",
+  "view.capacity",
 ]);
 
 it("keeps a borrowed translation in core or in the borrower's own catalog", () => {

@@ -221,6 +221,8 @@ const elsewhere: Partial<Record<Key, CatalogBucket>> = {
   "routing.ruleNumber": "simulation",
   "routing.splitShare": "simulation",
   "routing.unaddressed": "simulation",
+  // The frame Live shows while the recorder downloads, or after that failed.
+  "recorder.title": "liveView",
   "resilienceChecks.shedMetric": "simulation",
   "resilienceChecks.shortCircuitedMetric": "simulation",
   // Both the inspector and Checks say when the message types can't all be known.

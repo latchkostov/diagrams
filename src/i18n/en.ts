@@ -654,6 +654,9 @@ const en = {
   "inspector.selectedCount": "{count, plural, one {# selected} other {# selected}}",
   "inspector.stencilValue": "Stencil: {stencil} ({vendor}). Change stencil",
   "inspector.inertValue": "{field} {value} is kept in the file, but {why}, so it doesn't change the run.",
+  // The end of "…, but {why}, so it doesn't change the run".
+  "inspector.inertGateway": "a gateway takes any number of messages at once in the simulation",
+  "inspector.inertSink": "a sink finishes each message the moment it arrives",
   "inspector.inertGroup":
     "Consumer group “{group}” is kept in the file, but only edges out of a topic or stream have groups, so it doesn't change the run.",
   "inspector.suggestRelation": "Looks like a {relation} dependency, not a flow.",
@@ -721,6 +724,12 @@ const en = {
   "fileToast.privateLink": "Private diagrams can't be shared as links. Export Interactive HTML instead.",
   "fileToast.linksOff": "Share links are turned off here. Export Interactive HTML instead.",
   "fileToast.linkOpenOff": "Opening shared links is turned off here. Ask for the diagram file instead.",
+  "fileToast.shareDamaged":
+    "This share link is damaged or incomplete. Ask for the link again, and make sure it was copied in full.",
+  "fileToast.shareTooLarge":
+    "This share link's diagram is too large. It expands to more than {size}, which is too large to open.",
+  "fileToast.shareUnreadable": "This share link doesn't contain a readable diagram.",
+  "fileToast.shareRefused": "This share link's diagram can't be opened: {error}",
   "passwordLink.tooLong": "This share link is too long to open.",
   "passwordLink.newer":
     "This link was made by a newer version of Live Diagrams. Reload the page to update, then open the link again.",
@@ -1276,6 +1285,10 @@ const en = {
   "view.edge.smoothstep": "Orthogonal",
   "view.edge.bezier": "Bezier",
   "view.edge.straight": "Straight",
+  // View menu: the heat map, and the list of likely problems.
+  "view.capacity": "Show capacity",
+  "view.capacityDesc": "Colour services by how busy they are",
+  "view.checksDesc": "Likely design problems, with fixes",
   "view.dependencies": "Show dependencies",
   "view.dependenciesDesc": "Config, secret, identity and other dotted edges",
   "view.language": "Language…",
@@ -1360,6 +1373,10 @@ const en = {
   "start.about": "<b>Live Diagrams</b> is a free, open-source diagram tool that runs in your browser.",
   "start.privacy": "Privacy",
   "start.terms": "Terms",
+  "start.exampleFailed": "Couldn't load that example. Check your connection and try again, or reload the app.",
+  "start.openFailed": "Couldn't open it. {error}",
+  // Said by screen readers while an example downloads.
+  "start.loadingExample": "Loading {name}…",
   "start.recentDetail": "{count, plural, one {# node} other {# nodes}} · edited {ago}",
   "share.title": "Share",
   "share.subtitle": "Safest first. Each says who can open what it makes.",
@@ -1740,6 +1757,10 @@ const en = {
   "menu.fitView": "Fit view",
   "menu.selectSomethingFirst": "Select something first",
   "menu.capacity": "Capacity",
+  // Commands: play the diagram's saved simulations for Checks, and why there's nothing to check on an empty canvas.
+  "menu.runSimulations": "Run simulations",
+  "menu.stopSimulations": "Stop simulations",
+  "menu.nothingToCheck": "Add something to check first",
   "menu.dependencies": "Dependencies",
   "menu.diagramProperties": "Diagram properties",
   "menu.editSubtitle": "Edit subtitle",
@@ -2078,6 +2099,9 @@ const en = {
   "chrome.exampleValue": "Example · {theme}",
   "chrome.example": "Example",
   "chrome.yourDiagram": "Your diagram",
+  // Said by screen readers when the arrow keys find no connection, or nothing on that side, to go to.
+  "canvas.noEdges": "{name} has no {side, select, out {outgoing} other {incoming}} edges.",
+  "canvas.nothingThere": "Nothing {side, select, right {to the right} left {to the left} up {above} other {below}}.",
   "canvas.addAConnectedNode": "Add a connected node",
   "canvas.addANode": "Add a node…",
   "canvas.addANodeText": "Add a node",
@@ -6743,6 +6767,19 @@ const en = {
   "liveView.shedWaited": "shed: waited too long",
   // Admission turned it away: too many at once.
   "liveView.refusedConcurrency": "concurrency",
+  // Why a gateway or an API refused a message, in lower case, in brackets after a line of the event log.
+  "liveView.refusedRoute": "no route matches",
+  "liveView.refusedTarget": "no eligible connection",
+  "liveView.refusedEndpoint": "unknown endpoint",
+  "liveView.refusedData": "invalid admission data",
+  "liveView.refusedSharedQuota": "conflicting shared quota",
+  "liveView.refusedAllocation": "unknown shared allocation",
+  // The API's limits count this unit, but nothing says how much of it one call uses.
+  "liveView.refusedCost":
+    "{unit, select, tokens {unknown token cost} inputTokens {unknown input token cost} outputTokens {unknown output token cost} costPoints {unknown cost in points} other {unknown byte cost}}",
+  // Over a limit: {quota} is its name, then what it counts.
+  "liveView.refusedQuota":
+    "{unit, select, requests {{quota}: requests} tokens {{quota}: tokens} inputTokens {{quota}: input tokens} outputTokens {{quota}: output tokens} costPoints {{quota}: cost points} other {{quota}: bytes}}",
   "liveView.injectAt": "Inject at <strong>{name}</strong>",
   // Send the messages over this many seconds.
   "liveView.spreadOver": "Spread over (s)",
@@ -7083,6 +7120,11 @@ const en = {
   // Before a hop's own words, for screen readers.
   "traceCard.playFrom": "Play from here:",
   // The sequence diagram of a traced message.
+  // Under a sequence diagram's title, after its summary: tracing began while the message was on its way; its journey was
+  // too long to record whole.
+  "traceCard.seqPartial": "joined in flight",
+  "traceCard.seqTruncated": "cut short (very long journey)",
+  "traceCard.seqAlt": "Sequence diagram: {title}, {summary}",
   "traceCard.seqReply": "reply",
   "traceCard.seqBack": "back to the broker after attempt {count}",
   "traceCard.seqDeadLetter": "{type} (dead letter)",
@@ -7183,11 +7225,18 @@ const en = {
   "common.openStencils": "Open stencils",
   "storage.nearlyFull":
     "Your diagrams use {percent} of this browser's storage. Delete or export ones you don't need, so new edits can be saved.",
+  "storage.full":
+    "The browser's storage for this site is full or blocked, so the diagram couldn't be kept. Delete diagrams you don't need (File → Your diagrams…) or export this one to keep it.",
+  "storage.editsNotSaved":
+    "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
+  "storage.unreadable": "That diagram couldn't be read.",
   "storage.retiredEdits":
     "{count, plural, one {Your edits to \"{title}\", an example that has been replaced, couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.} other {Your edits to {count} examples that have been replaced couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.}}",
   "storage.downloadEdits": "Download edits",
   // A diagram embedded in another web page.
   "embed.exampleFailed": "Couldn't load that example. Check your connection and reload.",
+  "embed.private":
+    "This diagram is private, so it can't be shown in an embed. Ask its owner for an Interactive HTML file instead.",
   "embed.noExample": "There's no example called “{name}”.",
   "embed.noDiagram": "This embed doesn't say which diagram to show. Copy the embed code again from File ▸ Share….",
   "embed.openCopy": "Open an editable copy in {app}",
@@ -7208,6 +7257,11 @@ const en = {
   "dependencyCard.parameterStore":
     "Parameter Store passes these through to Secrets Manager; the caller still needs access to the secret.",
   "dependencyCard.references": "Entries in the config store reference these secrets.",
+  // The headings of the card that lists the settings a connection carries.
+  "dependencyCard.settingsHead": "Settings read",
+  "dependencyCard.secretsHead": "Secret references",
+  // The tooltip of a connection that a firewall rule blocks.
+  "dependencyCard.deny": "Firewall rule: deny. What's routed here is blocked",
   // Read after a setting's name by screen readers.
   "dependencyCard.secret": "(secret)",
   "dependencyCard.more": "+{count} more",
@@ -7221,8 +7275,13 @@ const en = {
   // The two tabs of a description's text box: the formatted text, and writing it.
   "inspector.markdownPreview": "Preview",
   "inspector.markdownEdit": "Edit",
-  // A mark on a run's timeline: a traffic profile stops, or a scripted step on a node ({node} is its id).
-  "planning.trafficEnds": "{name} ends",
+  // Beside those tabs: what the keys do while editing, or that a click starts editing.
+  "inspector.markdownKeys": "Ctrl+B bold · Ctrl+I italic · Ctrl+K link",
+  "inspector.markdownClick": "Click to edit",
+  "inspector.markdownEmpty": "Click to edit…",
+  // A connection whose label opens the settings it carries.
+  "edge.showSettings": "{label}: show settings",
+  // A mark on a run's timeline: a scripted step on a node ({node} is its id).
   "planning.markerStep": "{kind, select, status {status} props {props} inject {inject} trace {trace} other {}}: {node}",
 } as const;
 export default en;

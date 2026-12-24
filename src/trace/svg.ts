@@ -2,6 +2,7 @@
 // downloaded, so what you see is what you export. Pure (no DOM): colours come from a theme built
 // from the design tokens, and text widths from an optional measure function.
 
+import { t as words } from "../i18n/core";
 import { messageColor } from "../sim/colors";
 import { formatOffset } from "./journey";
 import type { ArrowStyle, SequenceArrow, SequenceModel } from "./sequence";
@@ -273,7 +274,7 @@ export function toSvg(model: SequenceModel, theme: SequenceTheme, measure: Measu
 
   const head = [
     `<text x="${PAD}" y="${PAD + 14}" font-family="${esc(t.font)}" font-size="15" font-weight="650" fill="${t.text}">${esc(model.title)}</text>`,
-    `<text x="${PAD}" y="${PAD + 36}" font-family="${esc(t.font)}" font-size="12" fill="${t.text2}">${esc(model.summary)}${model.partial ? " · joined in flight" : ""}${model.truncated ? " · cut short (very long journey)" : ""}</text>`,
+    `<text x="${PAD}" y="${PAD + 36}" font-family="${esc(t.font)}" font-size="12" fill="${t.text2}">${esc(model.summary)}${esc((model.partial ? ` · ${words("traceCard.seqPartial")}` : "") + (model.truncated ? ` · ${words("traceCard.seqTruncated")}` : ""))}</text>`,
   ];
   const lifelines = xs.map(
     (x, i) =>
@@ -285,7 +286,7 @@ export function toSvg(model: SequenceModel, theme: SequenceTheme, measure: Measu
       `<text x="${n(x)}" y="${n(boxTop + BOX_H / 2 + 0.5)}" font-family="${esc(t.font)}" font-size="12.5" font-weight="600" fill="${t.text}" text-anchor="middle" dominant-baseline="middle">${esc(labels[i])}</text></g>`,
   );
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(`Sequence diagram: ${model.title}, ${model.summary}`)}" data-testid="sequence-svg" data-theme="${t.name}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(words("traceCard.seqAlt", { title: model.title, summary: model.summary }))}" data-testid="sequence-svg" data-theme="${t.name}">`,
     `<rect width="${width}" height="${height}" fill="${t.background}"/>`,
     ...head,
     ...lifelines,

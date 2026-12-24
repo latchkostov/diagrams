@@ -2,15 +2,21 @@
 // docs/I18N.md). Words go through t("key") (src/i18n). It flags:
 //   - JSX text with letters: <span>Save</span>
 //   - text attributes: title, aria-label, placeholder, alt, label, subtitle
-//   - text properties of objects (menu rows, toasts): title, label, desc, text, subtitle, message, placeholder
+//   - text properties of objects (menu rows, toasts): title, label, desc, text, subtitle, message, placeholder,
+//     aria-label
+//   - what a component shows from an expression: <span>{open ? "Hide" : "Show"}</span>
+//   - what a toast or a screen reader says: notify("Saved"), toast.error("…"), announce("…")
+// Words in a variable first (const TIP = "…") aren't seen.
 // Names that are the same in every language (brands, file formats) can stay, with a disable comment that says why:
 //   // eslint-disable-next-line local/no-literal-ui-text -- a product name
 
 const ATTRIBUTES = new Set(["title", "aria-label", "placeholder", "alt", "label", "subtitle"]);
-const PROPERTIES = new Set(["title", "label", "desc", "text", "subtitle", "message", "placeholder"]);
+const PROPERTIES = new Set(["title", "label", "desc", "text", "subtitle", "message", "placeholder", "aria-label"]);
+/** `notify("…")` and `announce("…")`, by name; `toast`'s own, by method. */
+const SPEAKERS = new Set(["notify", "announce"]);
+const TOASTS = new Set(["info", "success", "error", "busy"]);
 const WORDS = /\p{L}{2,}/u;
-/** A theme's `text: "#e8ecf4"` is a colour. */
-const COLOUR = /^#[\da-f]{3,8}$/i;
+const COLOUR = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
 
 /** The literal text of a string or template literal node (without placeholders); null for anything else. */
 function literalText(node) {
@@ -19,6 +25,11 @@ function literalText(node) {
   if (node.type === "TemplateLiteral") return node.quasis.map((q) => q.value.cooked ?? "").join(" ");
   return null;
 }
+
+/** A theme's `text: "#e8ecf4"` is a colour: in an object with other colours, never on its own ("#add" is a word too). */
+const isThemeColour = (property) =>
+  COLOUR.test(literalText(property.value) ?? "") &&
+  property.parent.properties.some((p) => p !== property && COLOUR.test(literalText(p.value) ?? ""));
 
 const rule = {
   meta: {
@@ -34,7 +45,7 @@ const rule = {
       context.report({ node, messageId: "literal", data: { text: text.trim().slice(0, 40) } });
     const check = (node, value) => {
       const text = literalText(value);
-      if (text !== null && WORDS.test(text) && !COLOUR.test(text)) report(value, text);
+      if (text !== null && WORDS.test(text)) report(value, text);
       else if (value?.type === "ConditionalExpression") {
         check(node, value.consequent);
         check(node, value.alternate);
@@ -53,7 +64,23 @@ const rule = {
       Property(node) {
         const key =
           node.key.type === "Identifier" ? node.key.name : node.key.type === "Literal" ? node.key.value : null;
-        if (typeof key === "string" && PROPERTIES.has(key)) check(node, node.value);
+        if (typeof key === "string" && PROPERTIES.has(key) && !isThemeColour(node)) check(node, node.value);
+      },
+      JSXExpressionContainer(node) {
+        // A choice between words. A lone literal in braces, {"Kubernetes"}, is a name written that way on purpose.
+        if (node.parent.type !== "JSXAttribute" && /^(Conditional|Logical)Expression$/.test(node.expression.type))
+          check(node, node.expression);
+      },
+      CallExpression(node) {
+        const { callee } = node;
+        const speaks =
+          callee.type === "Identifier"
+            ? SPEAKERS.has(callee.name)
+            : callee.type === "MemberExpression" &&
+              callee.object.type === "Identifier" &&
+              callee.object.name === "toast" &&
+              TOASTS.has(callee.property.name);
+        if (speaks) check(node, node.arguments[0]);
       },
     };
   },

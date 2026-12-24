@@ -132,7 +132,7 @@ export function SimPanel({
   onEditCommand,
   opener,
 }: Props) {
-  useLocale();
+  const locale = useLocale();
   const ui = useLive();
   const interaction = useInteraction();
   const diagram = ui.diagram();
@@ -152,14 +152,17 @@ export function SimPanel({
   const timelineRef = useRef<HTMLDetailsElement>(null);
   const saved = sim ? ui.simulations.find((s) => s.id === sim.id) : undefined;
   const dirty = !!sim && (!saved || JSON.stringify(saved) !== JSON.stringify(sim));
-  const warnings = useMemo(() => (sim ? simulationWarnings(sim, diagram) : []), [sim, diagram]);
-  const types = useMemo(() => knownMessageTypes(diagram), [diagram]);
-  const fieldErrors = useMemo(() => (sim ? simulationFieldErrors(sim, diagram) : []), [sim, diagram]);
-  const invalidFields = useMemo(() => new Set(fieldErrors.map((error) => error.field)), [fieldErrors]);
+  // `locale`: these say their problems in the language on screen.
+  /* eslint-disable react-hooks/exhaustive-deps */
+  const warnings = useMemo(() => (sim ? simulationWarnings(sim, diagram) : []), [sim, diagram, locale]);
+  const fieldErrors = useMemo(() => (sim ? simulationFieldErrors(sim, diagram) : []), [sim, diagram, locale]);
   const invalid = useMemo(
     () => (sim ? (fieldErrors[0]?.text ?? simulationProblem(sim) ?? faultTimelineProblem(diagram, sim)) : undefined),
     [sim, diagram, fieldErrors],
   );
+  /* eslint-enable react-hooks/exhaustive-deps */
+  const types = useMemo(() => knownMessageTypes(diagram), [diagram]);
+  const invalidFields = useMemo(() => new Set(fieldErrors.map((error) => error.field)), [fieldErrors]);
 
   usePickNode(picker, () => setPicker(null));
   // Esc cancels a node pick first, then closes the panel.
@@ -902,17 +905,22 @@ function TrafficCard({ index, profile: p, diagram, types, warnings, onChange, on
           {translate("simPanel.shapeTiming")}
         </summary>
         <div className="lv-seg" role="radiogroup" aria-label={translate("inspector.shape")}>
-          {SHAPES.map((k) => (
-            <button
-              key={k.kind}
-              role="radio"
-              aria-checked={s.kind === k.kind}
-              className={s.kind === k.kind ? "is-on" : undefined}
-              onClick={() => s.kind !== k.kind && set({ shape: defaultShape(k.kind, s) })}
-              data-testid={`${t}-kind-${k.kind}`}
-            >
-              {k.label()}
-            </button>
+          {/* In pairs: long words go two by two, never three and one. */}
+          {[SHAPES.slice(0, 2), SHAPES.slice(2)].map((pair) => (
+            <div key={pair[0].kind} role="presentation">
+              {pair.map((k) => (
+                <button
+                  key={k.kind}
+                  role="radio"
+                  aria-checked={s.kind === k.kind}
+                  className={s.kind === k.kind ? "is-on" : undefined}
+                  onClick={() => s.kind !== k.kind && set({ shape: defaultShape(k.kind, s) })}
+                  data-testid={`${t}-kind-${k.kind}`}
+                >
+                  {k.label()}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
         <div className="lv-shape">

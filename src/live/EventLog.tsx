@@ -29,7 +29,7 @@ export function EventLog({ state }: { state: LiveState }) {
   const ui = useLive();
   const nodeId = ui.events.nodeId;
   const d = ui.controller.currentDiagram;
-  const labels = useMemo(() => new Map(d.nodes.map((n) => [n.id, n.label || n.id])), [d]);
+  const labels = useMemo(() => new Map(d.nodes.map((n) => [n.id, n.label])), [d]);
   const rows = useMemo(() => {
     const list = nodeId ? state.snapshot.events.filter((e) => e.nodeId === nodeId) : state.snapshot.events;
     return list.slice(-120).reverse();
@@ -73,20 +73,18 @@ export function EventLog({ state }: { state: LiveState }) {
       <ol className="mono" data-testid="live-events-list">
         {rows.length === 0 && (
           <li className="lv-events-empty">
-            {nodeId ? t("liveView.noEventsAt", { name: labels.get(nodeId) ?? nodeId }) : t("liveView.noEvents")}
+            {nodeId ? t("liveView.noEventsAt", { name: labels.get(nodeId) || nodeId }) : t("liveView.noEvents")}
           </li>
         )}
         {rows.map((e, i) => {
-          const line = e.cache ? cacheTraceWords(e.cache, e.nodeId, d) : eventWords(e, locale);
+          const line = e.cache ? cacheTraceWords(e.cache, e.nodeId, d) : eventWords(e, locale, labels.get(e.nodeId));
           return (
             <li key={`${e.time}-${e.messageId ?? ""}-${e.kind}-${i}`} className={`ev-${e.kind}`} data-node={e.nodeId}>
               <span className="lv-ev-time">{(e.time / 1000).toFixed(2)}</span>
               <span className="lv-ev-kind" data-testid="live-event-kind">
                 {e.kind === "reject" ? t("admission.rejected") : kindLabel(e.kind)}
               </span>
-              <span className="lv-ev-text" title={line}>
-                {line}
-              </span>
+              <span className="lv-ev-text">{line}</span>
             </li>
           );
         })}

@@ -4,7 +4,7 @@ import { useGraphStore } from "../useGraphStore";
 import { Icon } from "../../components/Icon";
 import { useKeyboardFocusOn, useTooltip } from "../../components/useTooltip";
 import type { DependencyRelation } from "../../model/relations";
-import { t } from "../../i18n";
+import { t, useLocale } from "../../i18n";
 import { relationLabel } from "../../i18n/chrome";
 import { pipsByNode } from "./dependencyRows";
 import { relationIcon } from "../../editor/relationActions";
@@ -34,6 +34,7 @@ function DependencyPipsImpl({ id }: { id: string }) {
   // Not a Tab stop of its own (the canvas is one): the list opens when the node is reached from the keyboard.
   const nodeFocused = useKeyboardFocusOn(rows.length ? `.react-flow__node[data-id="${CSS.escape(id)}"]` : null);
   const tooltip = useTooltip(nodeFocused);
+  useLocale();
   if (!rows.length) return null;
   const labels = JSON.parse(encodedLabels) as string[];
   const kinds = [...new Set(rows.map((r) => r.relation))];

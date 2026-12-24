@@ -32,9 +32,10 @@ registerEditorRequestChecks();
 
 // This page takes part in Clear everything on this device (the exported HTML viewer, its own entry, doesn't).
 startStorageLifecycle();
+const language = startI18n();
 // Inside the storage lifecycle, so a device clear in another tab can't be undone by a late recovery: edits saved
 // under a retired example's slug become one of your diagrams.
-void adoptRetiredExampleEdits();
+void adoptRetiredExampleEdits(language);
 
 const render = () =>
   createRoot(document.getElementById("root")!).render(
@@ -46,7 +47,6 @@ const render = () =>
   );
 // In English at once; in another language once its catalog is in (in English if it can't be had). Meanwhile the view
 // the address asks for downloads too, so the language doesn't hold it up: the stencil library, else the canvas.
-const language = startI18n();
 if (language) {
   if (new URLSearchParams(window.location.search).get("view") === "gallery")
     void import("./gallery/GalleryView").catch(() => {});

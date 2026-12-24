@@ -6,7 +6,7 @@ import { activateDock } from "../canvas/inspector/dockActions";
 import { workbenchDock } from "../canvas/inspector/dockState";
 import { boundaryRestoreHint } from "../model/faultWords";
 import { ViewportPortal, useStoreApi } from "@xyflow/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useCameraController } from "../canvas/camera";
 import { InteractionContext, useInteractionOrLocal } from "../canvas/interaction";
 import type { DiagramFlowEdge, FlowNode } from "../canvas/types";
@@ -91,7 +91,7 @@ import { useLiveKeyboard } from "./session/useLiveKeyboard";
 import { useLivePanelLayout, useLiveSessionBridge, useLiveSessionState } from "./session/useLiveSessionState";
 import { useSlowTraceCard, useTraceActions, useTraceSlowMotion, useTraceSpotlight } from "./session/useTraceSpotlight";
 import { SlowCaption } from "./slowmo/SlowBar";
-import { SequenceLoading } from "./SequenceLoading";
+import { RecorderLoading, SequenceLoading } from "./SequenceLoading";
 // The modal frame owns focus, Escape and Retry while the sequence writer loads.
 const SequenceDialog = defineLazySurface({
   id: "live.sequence",
@@ -105,8 +105,22 @@ const SequenceDialog = defineLazySurface({
   export: "skip",
   retryToast: false,
 });
-// Record video's code (its dialogs, capture and WebM fix-up) loads just after the session is up, not with it.
-type RecorderView = typeof import("./record/Recorder").Recorder;
+// Record video's code (its dialogs, capture and WebM fix-up) loads just after the session is up, not with it. Asked for
+// before it's in, or after its download failed, it shows the modal frame above, with Retry.
+const Recorder = defineLazySurface({
+  id: "live.recorder",
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./record/Recorder").then((m) => m.Recorder),
+    ),
+  placeholder: {
+    render: ({ dispatch }, status) => <RecorderLoading onClose={() => dispatch({ type: "close" })} status={status} />,
+  },
+  focus: {},
+  export: "skip",
+  retryToast: false,
+});
 
 import type { LiveSessionHandle, LiveViewProps } from "./LiveView";
 import type { Simulation } from "../model/types";
@@ -256,16 +270,9 @@ export function RunningLiveSession({
   );
 
   const { rec, dispatchRec, capturing } = useLiveRecordingState();
-  const [Recorder, setRecorder] = useState<RecorderView | null>(null);
-  useEffect(() => {
-    let mounted = true;
-    void withCatalogs(["livePanels"], import("./record/Recorder")).then(
-      (m) => mounted && setRecorder(() => m.Recorder),
-    );
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  // Once in, it stays mounted: it holds the take, whose phases come and go.
+  const recorderReady = useSyncExternalStore(Recorder.subscribe, () => Recorder.getSnapshot().value === "loaded");
+  useEffect(() => Recorder.preload(), []);
 
   const motion = useTraceSlowMotion({ session, spotlight, store, camera, presenting, capturing });
   const { slow, slowMotionTrace } = motion;
@@ -602,7 +609,7 @@ export function RunningLiveSession({
           onClose={() => setSequence(null)}
         />
       )}
-      {Recorder && (
+      {(recorderReady || rec.phase !== "idle") && (
         <Recorder
           rec={rec}
           dispatch={dispatchRec}

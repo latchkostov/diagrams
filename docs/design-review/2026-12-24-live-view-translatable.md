@@ -10,8 +10,11 @@ running simulations. The only plain English left was the diagram's own text, uni
 **Changed for longer words**
 
 - The simulation editor's shape tabs (Burst, Constant, Ramp, Spike) share the row equally while the words fit. A longer
-  word used to wrap onto the fields below; now its tab takes the room it needs.
-- A line in the event log was cut with no way to read the rest. It now shows in full on hover.
+  word used to wrap onto the fields below; now its tab takes the room it needs, and on a phone the tabs go two by two.
+- A line in the event log was cut with no way to read the rest. It now wraps, so the keyboard and touch can read it too.
+  When every line wraps the list shows about eight messages at a time instead of thirteen; it scrolls, and the filter narrows it to one node.
+- In Arabic and Hebrew the event log reads right to left. It stays on the canvas's left, since a traced message's card
+  is on the right.
 
 **Kept**
 
@@ -19,5 +22,10 @@ running simulations. The only plain English left was the diagram's own text, uni
 - Slow motion keeps its place and timing when the language changes; only the words are replaced.
 - The event log keeps a line it doesn't recognise as the engine wrote it, rather than guess.
 
-**Left:** what a screen reader hears about the canvas itself is still English
+- A trouble notice isn't announced again when only the language changes, and a dismissed one stays dismissed.
+- "Record video…" opens a dialog at once: it says that the recorder is loading, or that it couldn't be loaded, with Retry.
+
+**Left:** the traced message's card and the notices over the canvas still read left to right in Arabic and Hebrew
+([backlog](../backlog/2026-12-24-live-cards-right-to-left.md)); some errors from files and the AI panel are English
+([backlog](../backlog/2026-12-24-untranslated-errors.md)); what a screen reader hears about the canvas itself is still English
 ([backlog](../backlog/2026-12-24-canvas-spoken-names.md)).

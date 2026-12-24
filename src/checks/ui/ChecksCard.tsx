@@ -362,6 +362,7 @@ export function TargetFindings({
   host: RowHost & { open(): void };
   state: RowState;
 }) {
+  useLocale();
   const { id, diagram, result } = target;
   const [scoped, setScoped] = useState<{
     id: string;
@@ -458,6 +459,7 @@ export function InspectorFindings({
   host: RowHost & { open(): void };
   state: RowState;
 }) {
+  useLocale();
   const self = useRef<HTMLDivElement>(null);
   // A new result can remove the focused finding and the one focus moved on to: focus goes to a survivor, or, when
   // the whole group goes, to the inspector's body (which stays), never the page.

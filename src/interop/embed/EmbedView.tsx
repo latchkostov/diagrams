@@ -11,7 +11,7 @@ import { UnlockDialog } from "../ui/lazyDialogs";
 import { Glyph } from "../ui/glyphs";
 import { notify } from "../ui/toast";
 import { lazyComponent } from "../../lib/lazyLoad";
-import { BRAND_NAME, LINK_OPEN, LINK_OPEN_OFF_MESSAGE } from "../../lib/deployment";
+import { BRAND_NAME, LINK_OPEN } from "../../lib/deployment";
 
 /** `?embed=1&host=1`: the page that embeds the viewer supplies the diagram (./HostEmbedView, its own chunk). */
 const HOST = new URLSearchParams(window.location.search).get("host") === "1";
@@ -38,10 +38,8 @@ type State =
  * A diagram marked private never shows in a link embed: no app makes such a link (Private diagrams get none), so one
  * was made by hand or before the diagram turned private, and an embed puts it in someone's page for anyone to see.
  */
-const PRIVATE_EMBED_MESSAGE =
-  "This diagram is private, so it can't be shown in an embed. Ask its owner for an Interactive HTML file instead.";
 const embeddable = (diagram: DiagramFile, ready: State): State =>
-  diagram.private ? { status: "error", message: PRIVATE_EMBED_MESSAGE } : ready;
+  diagram.private ? { status: "error", message: t("embed.private") } : ready;
 
 function resolve(): Promise<State> {
   const params = new URLSearchParams(window.location.search);
@@ -49,7 +47,7 @@ function resolve(): Promise<State> {
   const token = encryptedPayloadFromHash(window.location.hash);
   // A copy deployed without opening links (src/lib/deployment.ts) shows examples only.
   if (!LINK_OPEN && (token || sharePayloadFromHash(window.location.hash)))
-    return Promise.resolve({ status: "error", message: LINK_OPEN_OFF_MESSAGE });
+    return Promise.resolve({ status: "error", message: t("fileToast.linkOpenOff") });
   if (token) {
     try {
       parseEncrypted(token);

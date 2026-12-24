@@ -26,7 +26,6 @@ export function SettingsCard({
   x: number;
   y: number;
 }) {
-  const heading = relation === "secret" ? "Secret references" : "Settings read";
   useLocale();
   const scale = useReadableScale();
   return (
@@ -44,7 +43,9 @@ export function SettingsCard({
       id={`edge-settings-${id}`}
       data-testid={`edge-settings-${id}`}
     >
-      <div className="fe-card-head">{heading}</div>
+      <div className="fe-card-head">
+        {relation === "secret" ? t("dependencyCard.secretsHead") : t("dependencyCard.settingsHead")}
+      </div>
       <ul>
         {settings.slice(0, 24).map((s, i) => (
           <li key={s.key} data-testid={`edge-setting-${id}-${i}`} data-secret={s.secret ? "1" : undefined}>
@@ -110,7 +111,7 @@ export function denyPoint(points: readonly { x: number; y: number }[]) {
   return total > 0 ? pointAlong(points, Math.min(34, total / 3) / total).point : undefined;
 }
 
-export const denyTip = "Firewall rule: deny. What's routed here is blocked";
+export const denyTip = () => t("dependencyCard.deny");
 
 export function DenyMarker({ id, x, y }: { id: string; x: number; y: number }) {
   return (

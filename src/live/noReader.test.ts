@@ -102,13 +102,15 @@ describe("the live banner and heat map", () => {
 
 describe("badge and hover-card words", () => {
   it.each([
-    [{ role: "queue" }, "297 queued"],
-    [{ role: "queue", noConsumer: true }, "297 queued"],
-    [{ role: "topic" }, "297 lag"],
-    [{ role: "topic", noConsumer: true }, "Nobody reads this yet · 297 kept"],
-    [{ role: "stream", noConsumer: true }, "Nobody reads this yet · 297 kept"],
+    [{ role: "queue" }, "@ queued"],
+    [{ role: "queue", noConsumer: true }, "@ queued"],
+    [{ role: "topic" }, "@ lag"],
+    [{ role: "topic", noConsumer: true }, "Nobody reads this yet · @ kept"],
+    [{ role: "stream", noConsumer: true }, "Nobody reads this yet · @ kept"],
   ])("%o", (s, words) =>
-    expect(renderToStaticMarkup(createElement("p", null, heldCount(s, "297"))).replace(/<[^>]*>/g, "")).toBe(words),
+    expect(renderToStaticMarkup(createElement("p", null, heldCount(s, "297")))).toBe(
+      `<p>${words.replace("@", '<b class="mono">297</b>')}</p>`,
+    ),
   );
 
   it("the engine says which brokers have no consumer: a topic with none has no lag at all", () => {

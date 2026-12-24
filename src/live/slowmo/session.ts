@@ -59,8 +59,15 @@ export interface SlowState {
 }
 
 export interface SlowEnv {
-  /** Builds the script for a recorded journey (it needs the screen's geometry). */
-  build(trace: MessageTrace, waiting?: { lag(nodeId: string): number | undefined }): SlowScript;
+  /**
+   * Builds the script for a recorded journey (it needs the screen's geometry). `said`: the script on screen, built
+   * again only for its words.
+   */
+  build(
+    trace: MessageTrace,
+    waiting?: { lag(nodeId: string): number | undefined },
+    said?: Pick<SlowScript, "reduced">,
+  ): SlowScript;
   /** Yields between look-ahead slices (requestAnimationFrame by default). Returns a cancel. */
   schedule?(work: () => void): () => void;
   /**
@@ -276,7 +283,8 @@ export class SlowMotion {
   reword(): void {
     const { script, trace } = this.#state;
     if (!script || !trace) return;
-    const { beats, summary } = this.#env.build(trace, this.#waiting);
+    const { beats, summary } = this.#env.build(trace, this.#waiting, script);
+    if (beats.length !== script.beats.length) return; // Another journey's words are worse than the old language's.
     this.#send({
       type: "reworded",
       script: {

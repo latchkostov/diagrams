@@ -4,7 +4,7 @@ import type { RowHost } from "../../checks/ui/FindingRow";
 import { checksPanel } from "./checksPanel";
 import { defineLazySurface } from "../../lib/lazySurface";
 import { loadChecksMarkers, loadChecksUi } from "./checksLoaders";
-import { t } from "../../i18n";
+import { t, useLocale } from "../../i18n";
 const ChecksMarkers = defineLazySurface({
   id: "canvas.check-markers",
   load: loadChecksMarkers,
@@ -21,15 +21,19 @@ import { findingOrder, selectedFinding } from "./findingOrder";
 
 const ChecksCard = lazyComponent(() => loadChecksUi().then((m) => m.ChecksCard));
 /** In the inspector: a failed download says so in place, with Retry (another surface may own the page's toast). */
-const findingsFallback = (_props: unknown, { failed, retry }: { failed: boolean; retry(): void }) =>
-  failed ? (
+function FindingsFailed({ retry }: { retry(): void }) {
+  useLocale();
+  return (
     <p className="insp-note" role="alert" data-testid="inspector-findings-failed">
       {t("fileDialog.loadFailed")}{" "}
       <button type="button" className="link-btn" onClick={retry} data-testid="inspector-findings-retry">
         {t("common.retry")}
       </button>
     </p>
-  ) : null;
+  );
+}
+const findingsFallback = (_props: unknown, { failed, retry }: { failed: boolean; retry(): void }) =>
+  failed ? <FindingsFailed retry={retry} /> : null;
 const InspectorFindings = lazyComponent(() => loadChecksUi().then((m) => m.InspectorFindings), findingsFallback);
 const TargetFindings = lazyComponent(() => loadChecksUi().then((m) => m.TargetFindings), findingsFallback);
 

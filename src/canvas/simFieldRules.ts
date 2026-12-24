@@ -1,3 +1,4 @@
+import { msg } from "../i18n/core";
 import { revisionAtLeast } from "../model/revisions";
 import type { SimRole, PlanningModel } from "../model/types";
 import { brokerSpec } from "../model/brokers";
@@ -26,16 +27,16 @@ export const SIM_FIELDS_BY_ROLE: Record<SimRole, SimKey[]> = {
 };
 
 /** Fields a role has no use for, with why (the end of "…, but {why}, so it doesn't change the run"). */
-const INERT_BY_ROLE: Partial<Record<SimRole, Partial<Record<SimKey, string>>>> = {
-  gateway: { concurrency: "a gateway takes any number of messages at once in the simulation" },
-  sink: { latencyMs: "a sink finishes each message the moment it arrives" },
+const INERT_BY_ROLE: Partial<Record<SimRole, Partial<Record<SimKey, () => string>>>> = {
+  gateway: { concurrency: msg("inspector.inertGateway") },
+  sink: { latencyMs: msg("inspector.inertSink") },
 };
 
 /** The node's props that are set but can't change the run for its role, in a stable order. */
 export function inertNodeProps(role: SimRole, props: Record<string, unknown>): { key: SimKey; why: string }[] {
   return Object.entries(INERT_BY_ROLE[role] ?? {})
     .filter(([key]) => props[key] !== undefined)
-    .map(([key, why]) => ({ key: key as SimKey, why }));
+    .map(([key, why]) => ({ key: key as SimKey, why: why() }));
 }
 
 /**

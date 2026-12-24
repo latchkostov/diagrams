@@ -160,16 +160,18 @@ export function createSimulationRun(
   const checkpoints = new WeakMap<SimulationRunCheckpoint, () => void>();
   let epoch = 0;
   const timeline = [...(simulation.timeline ?? [])].sort((a, b) => a.atMs - b.atMs);
-  const markers: TimelineMarker[] = timeline.map((step) => ({
-    atMs: step.atMs,
-    kind: step.action.do,
-    label:
-      step.action.do === "note"
-        ? step.action.text
-        : step.action.do === "fault"
-          ? faultLabel(step.action.fault, step.action.drill, diagram)
-          : `${step.action.do}: ${step.action.node}`,
-  }));
+  const markers: TimelineMarker[] = timeline.map(({ atMs, action }) =>
+    action.do === "fault"
+      ? // Its words are read when they're shown, so they follow the reader's language while the run goes on.
+        Object.freeze({
+          atMs,
+          kind: action.do,
+          get label() {
+            return faultLabel(action.fault, action.drill, diagram);
+          },
+        })
+      : { atMs, kind: action.do, label: action.do === "note" ? action.text : `${action.do}: ${action.node}` },
+  );
   for (const profile of simulation.traffic) {
     const window = trafficWindow(profile.shape),
       label = profile.label ?? profile.id;
@@ -503,7 +505,7 @@ export function createSimulationRun(
       waiting,
       note: note ? { ...note, focus: [...note.focus] } : undefined,
       expectations: expectations.map((e) => ({ ...e })),
-      markers: markers.map((marker) => ({ ...marker })),
+      markers: markers.map((marker) => (marker.kind === "fault" ? marker : { ...marker })),
       ...(drills && { drills: drills.report() }),
     }),
     resume(): void {

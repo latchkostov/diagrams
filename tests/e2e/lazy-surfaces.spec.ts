@@ -131,7 +131,8 @@ test("live.note: exported SVG excludes awaited narration", async ({ page }) => {
 });
 
 /** Dialogs: the loading frame offers Retry itself, so no toast does. */
-const framed = (id: LazySurfaceId) => id === "live.sequence" || id === "canvas.selection-area";
+const framed = (id: LazySurfaceId) =>
+  id === "live.sequence" || id === "live.recorder" || id === "canvas.selection-area";
 
 async function retrySurface(page: Page, id: LazySurfaceId) {
   await page.getByTestId(framed(id) ? "lazy-dialog-retry" : "lazy-load-retry").focus();
