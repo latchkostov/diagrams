@@ -21,6 +21,8 @@ export interface Attempt<Message = unknown> {
   call?: LogicalCall;
   outcome?: Readonly<AttemptOutcome>;
   committed: boolean;
+  /** The share (0..1) of its cohort answered by a fallback, here or further down. Absent: none. */
+  degraded?: number;
   res: { thread?: number; request?: number };
 }
 
@@ -40,11 +42,19 @@ export interface LogicalBranch {
   represented?: number;
   attemptStartedAt?: number;
   countedAt?: number;
-  state: "queued" | "sent" | "replied" | "failed" | "timedOut" | "backoff";
+  state: "queued" | "sent" | "replied" | "failed" | "timedOut" | "backoff" | "fallback";
   attempt?: number;
   retryEvent?: number;
   /** Dots this backoff added to its edge's backingOff gauge, released as charged. */
   backoffDots?: number;
+  /** The fallback's answer on its way, and the dots it will count (absent for a reader sharing another's fetch). */
+  fallbackEvent?: number;
+  fallbackDots?: number;
+  /** Work dropped anywhere below this call so far: not lost once its fallback answers. Each record is shared by
+   * the whole chain of calls above the drop, and emptied by the first to answer. */
+  losses?: { dots: number }[];
+  /** The share of this branch's requests a fallback answered. */
+  degraded?: number;
   expiresAt: number;
   deadlineEvent?: number;
   pool?: number;

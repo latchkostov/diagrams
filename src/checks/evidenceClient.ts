@@ -54,6 +54,8 @@ const GRACE_MS = 5_000;
 
 export interface PlayOptions {
   wallMs?: number;
+  /** Keep each run's fault windows (check_diagram's `drills`). */
+  drills?: boolean;
   /** Tests: no worker, as in a browser without one. */
   worker?: false;
   /** Tests: the clock and timer the run is held to. */
@@ -92,7 +94,13 @@ export function playSimulations(
         if (stopped) return;
         const now = opts.now ?? (() => performance.now());
         // A tick at a time: the clock is read between ticks, so a slice ends within one tick of its 6 ms.
-        const it = gatherEvidence(diagram, { wallMs, now, sliceTicks: 1, startWork: MAIN_THREAD_START_WORK });
+        const it = gatherEvidence(diagram, {
+          wallMs,
+          now,
+          sliceTicks: 1,
+          startWork: MAIN_THREAD_START_WORK,
+          drills: opts.drills,
+        });
         const slice = () => {
           if (stopped) return;
           const until = now() + SLICE_MS;
@@ -139,7 +147,7 @@ export function playSimulations(
       halt();
       if (!stopped) onMainThread();
     };
-    const request: EvidenceRequest = { diagram, wallMs };
+    const request: EvidenceRequest = { diagram, wallMs, drills: opts.drills };
     worker.postMessage(request);
   });
   return {

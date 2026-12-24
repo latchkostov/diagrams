@@ -54,3 +54,14 @@ it("describe's blocking hold includes expected retry attempts and backoff", () =
   d.edges.find((e) => e.id === "pay")!.props!.caller = { wait: "blocking", deadlineMs: 300 };
   expect(hold).toBeGreaterThan(read().nodes.find((n: { id: string }) => n.id === "checkout").requestsWait.holdMs);
 });
+
+it("describe names a call's fallback only when it has one, with its default time", () => {
+  const d = structuredClone(storm) as DiagramFile;
+  const pay = d.edges.find((e) => e.id === "pay")!;
+  const read = () =>
+    JSON.parse(describeDiagram(d, { format: "json" })).edges.find((e: { id: string }) => e.id === "pay").resilience;
+  expect(read()).not.toHaveProperty("fallback");
+  pay.props = { ...pay.props, caller: { ...(pay.props!.caller as object), fallback: {} } };
+  expect(read().fallback).toEqual({ latencyMs: 5 });
+  expect(describeDiagram(d)).toContain('"fallback":{"latencyMs":5}');
+});

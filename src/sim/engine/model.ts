@@ -14,7 +14,7 @@ import type { CompiledMatch, CompiledMix, CompiledRoute, CompiledTable } from ".
 import type { QuotaRequirement } from "../admission";
 import type { CallPolicy } from "../callPolicy";
 import type { RetryWindow, ClassifiedOutcome, OutcomeKind } from "../retryPolicy";
-import type { RetryPolicy, BreakerPolicy } from "../../model/admission";
+import type { RetryPolicy, BreakerPolicy, FallbackPolicy } from "../../model/admission";
 import type { BreakerState } from "../breaker";
 import type { NodeStatus, ParticleKind } from "../types";
 
@@ -106,7 +106,7 @@ export interface Work extends ExecutionWork<Group> {
   queuedUnits?: number;
   /** A join's continuation is a fresh attempt. It carries the join's settled cause explicitly and replies
    * with it, unless the continuation itself is ended first (an outage or a termination). */
-  continuation?: { ok: boolean; cpuMs: number; cause: OutcomeKind };
+  continuation?: { ok: boolean; cpuMs: number; cause: OutcomeKind; degraded?: number };
   /** Pre-w2 reply code (and w2 without retry policies), as it always propagated. Never a classification. */
   failureCode?: number;
   timeoutOrigin?: string;
@@ -219,6 +219,10 @@ export interface Node {
   timeoutLosses: Map<string, number>;
   /** Stopped by a deny rule on an outgoing connection (on purpose, so never `dropped`). */
   blocked: number;
+  /** Dots completed with a fallback's answer. Absent until the first. */
+  degraded?: number;
+  /** Dots dropped below this node's calls that its fallbacks then answered, so no request lost them. */
+  recovered?: number;
   shedLost: number;
   shed: number;
   rejected: number;
@@ -263,6 +267,10 @@ export interface Call extends LogicalCall {
 export interface Logical {
   cacheReply?: { cache: import("../cache/cacheState").NodeCache; lookup: import("../cache/cacheState").CacheLookup };
   outcome?: ClassifiedOutcome;
+  /** A caller's fallback answering its call: what the call failed with. */
+  fallback?: OutcomeKind;
+  /** The share of a successful reply's requests that a fallback further down answered. */
+  degraded?: number;
   backoffMs?: number;
   retry?: boolean;
   callAttempt?: number;
@@ -286,6 +294,7 @@ export interface Edge {
   asideLookup?: boolean;
   priority?: import("../types").QueuePriority;
   breaker?: { policy: BreakerPolicy; state: BreakerState };
+  fallback?: FallbackPolicy;
   policy?: CallPolicy;
   poolUsed: number;
   poolPending: { id: number; end: number; call: Call; message: Message; admissibleActive: number }[];

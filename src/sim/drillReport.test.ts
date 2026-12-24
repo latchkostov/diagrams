@@ -100,3 +100,54 @@ describe("drill report", () => {
     expect(finish(createSimulationRun(diagram(), drill(outage))).drills).toEqual(first);
   });
 });
+
+describe("drill report: callers answering from a fallback", () => {
+  const protectedShop = (caller: Record<string, unknown>) => {
+    const d = diagram();
+    d.planning!.revision = "p3-w2";
+    d.edges[1].props = { caller };
+    return d;
+  };
+
+  it("says who kept answering and how many requests, next to what was lost", () => {
+    const [plain] = finish(createSimulationRun(protectedShop({}), drill(outage))).drills!;
+    expect(plain).not.toHaveProperty("fallback");
+    expect(plain.lost).toBeGreaterThan(70);
+    const state = finish(createSimulationRun(protectedShop({ fallback: {} }), drill(outage)));
+    const [window] = state.drills!;
+    expect(window).toMatchObject({ lost: 0, recoveredMs: 0, callers: ["api"] });
+    // Unanswered, each request counted as lost by the database, the service and the shop.
+    expect(window.fallback).toEqual([{ node: "api", requests: plain.lost / 3 }]);
+    expect(state.expectations).toEqual([]);
+  });
+
+  it("keeps counting while an open breaker outlasts the restore, without calling it a slow recovery", () => {
+    const d = protectedShop({ fallback: {}, breaker: { minimumCalls: 5, openMs: 5000 } });
+    const run = createSimulationRun(d, drill(outage, 16_000));
+    const degraded: number[] = [];
+    for (let guard = 0; !run.state().done && guard < 10_000; guard++) {
+      run.step(100);
+      degraded.push(run.engine.measure({ node: "api", field: "degraded" }) ?? 0);
+    }
+    const [window] = run.state().drills!;
+    expect(window).toMatchObject({ lost: 0, recoveredMs: 0 });
+    // The breaker opened at about 2.3 s and again after its test calls at 7.3 s, past the restore at 6 s.
+    expect(window.fallback).toEqual([{ node: "api", requests: degraded.at(-1)! }]);
+    expect(window.fallback![0].requests).toBeGreaterThan(degraded[59]);
+  });
+
+  it("replays the same fallback counts after a checkpoint taken inside the window, at any scale", () => {
+    for (const scale of [1, 10]) {
+      const run = createSimulationRun(protectedShop({ fallback: {}, breaker: { minimumCalls: 5 } }), {
+        ...drill(outage),
+        scale,
+      });
+      for (let i = 0; i < 35; i++) run.step(100);
+      const checkpoint = run.checkpoint();
+      const expected = finish(run).drills;
+      run.restore(checkpoint);
+      expect(finish(run).drills).toEqual(expected);
+      expect(expected![0].fallback![0].requests).toBeGreaterThan(70);
+    }
+  });
+});

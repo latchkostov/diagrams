@@ -13,13 +13,15 @@ import { registerScenarioPlanner } from "../../lib/scenarioPlanner";
 
 const play = vi.hoisted(() => ({
   runs: [] as { resolve: (e: Evidence) => void; cancel: ReturnType<typeof vi.fn> }[],
+  options: [] as unknown[],
   started: undefined as (() => void) | undefined,
 }));
 vi.mock("../../checks/evidenceClient", async (actual) => {
   const real = await actual<typeof import("../../checks/evidenceClient")>();
   return {
     ...real,
-    playSimulations: () => {
+    playSimulations: (_diagram: unknown, _progress: unknown, options: unknown) => {
+      play.options.push(options);
       let resolve!: (e: Evidence) => void;
       let reject!: (e: Error) => void;
       const done = new Promise<Evidence>((res, rej) => {
@@ -101,6 +103,20 @@ describe("check_diagram with simulations: true, while they play", () => {
     play.runs[0].resolve(EVIDENCE);
     const out = JSON.parse(await text(call));
     expect(out.findings[0]).toMatchObject({ id: "dead-letter:q", evidence: ["7 dropped in “Bad batch”"] });
+  });
+
+  it("asks the player for fault windows only with drills: true, which plays them too", async () => {
+    const { tool } = setup();
+    const plain = await started(tool);
+    play.runs[0].resolve(EVIDENCE);
+    await text(plain);
+    expect(play.options.at(-1)).toEqual({ drills: undefined });
+    const began = new Promise<void>((resolve) => (play.started = resolve));
+    const reply = tool.execute({ drills: true });
+    await began;
+    play.runs[1].resolve(EVIDENCE);
+    await text({ reply });
+    expect(play.options.at(-1)).toEqual({ drills: true });
   });
 
   it("says nothing about the diagram if it was made Private (or AI tools turned off) meanwhile", async () => {

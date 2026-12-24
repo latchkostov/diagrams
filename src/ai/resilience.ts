@@ -8,6 +8,7 @@ import { retryIdempotency } from "../sim/resiliencePresets";
 import { compileWaitingPlan, waitingPlan } from "../sim/waitingPlan";
 import { expectedRetries } from "../sim/retryPolicy";
 import { BREAKER_DEFAULTS } from "../sim/breaker";
+import { FALLBACK_LATENCY_MS } from "../sim/fallback";
 
 /** Both describe formats use the same executed policy and steady-state solver as capacity planning. */
 export function describeResilience(d: DiagramFile, topology: CompiledTopology, analysis?: CapacityAnalysis) {
@@ -37,6 +38,8 @@ export function describeResilience(d: DiagramFile, topology: CompiledTopology, a
         idempotent: retryIdempotency(retry, methods.get(String(e.props?.requestRouteId ?? ""))),
         budget: retry?.budget ?? null,
         breaker: caller?.breaker ? { ...BREAKER_DEFAULTS, ...caller.breaker } : null,
+        // Only when it's set: a call without one simply fails.
+        ...(caller?.fallback ? { fallback: { latencyMs: FALLBACK_LATENCY_MS, ...caller.fallback } } : {}),
         priority: e.props?.priority ?? "normal",
         amplification: {
           steady: expected

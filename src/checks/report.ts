@@ -3,6 +3,8 @@ import type { CheckRuleId } from "../model/checks";
 import type { CheckResult, CheckSeverity, Finding } from "./types";
 import { summarize } from "./run";
 import type { Evidence, PlannedLoss } from "./evidence";
+import { faultTarget, type Fault } from "../model/faults";
+import type { DrillWindow } from "../sim/drillReport";
 import { evidenceText } from "./evidenceMerge";
 
 // check_diagram's output for agents: the findings with their fixes as edit_diagram ops, always under the
@@ -25,6 +27,8 @@ const MORE_ROOM = 120;
 /** A finding's simulation counts, and the line saying what was played. */
 const MAX_EVIDENCE = 3;
 const MAX_SIMULATIONS = 300;
+/** Characters of drill windows a report carries: three runs of one drill fit. */
+const MAX_DRILLS = 750;
 
 export interface AgentFinding {
   cacheFinding?: Finding["cacheFinding"];
@@ -51,12 +55,32 @@ export interface AgentFixOption {
   ops: DiagramOp[];
 }
 
+/** One fault window of a saved simulation. Counts are real messages; elements are ids. */
+export interface AgentDrill {
+  simulation: string;
+  fault: Fault["kind"];
+  target: string;
+  fromSec: number;
+  /** Absent when it held to the end of the run. */
+  toSec?: number;
+  lost: number;
+  callers?: string[];
+  /** Requests each caller completed degraded, answering from a fallback. */
+  fallback?: Record<string, number>;
+  p95Ms?: { before: number; during: number };
+  /** How long losses went on after the restore; null when they had not stopped. */
+  recoveredSec?: number | null;
+}
+
 export interface AgentReport {
   notChecked?: CheckResult["notChecked"];
   findings: AgentFinding[];
   summary: string;
   /** With `simulations: true`: what was played, and what was lost on purpose (never a finding). */
   simulations?: string;
+  /** With `drills: true`: each fault window of the runs that finished, in file order, to compare drills by. */
+  drills?: AgentDrill[];
+  moreDrills?: number;
   more?: string;
   hint?: string;
 }
@@ -126,6 +150,43 @@ function bounded(f: Finding): AgentFinding {
   };
 }
 
+const seconds = (ms: number) => Math.round(ms / 100) / 10;
+
+function drill(simulation: string, w: DrillWindow): AgentDrill {
+  return {
+    simulation: clip(simulation, MAX_OPTION),
+    fault: w.fault.kind,
+    target: clip(faultTarget(w.fault), MAX_OPTION),
+    fromSec: seconds(w.startMs),
+    ...(w.endMs === undefined ? {} : { toSec: seconds(w.endMs) }),
+    lost: Math.round(w.lost),
+    ...(w.callers.length ? { callers: w.callers.slice(0, MAX_EVIDENCE).map((id) => clip(id, MAX_OPTION)) } : {}),
+    ...(w.fallback
+      ? {
+          fallback: Object.fromEntries(
+            w.fallback.slice(0, MAX_EVIDENCE).map((f) => [clip(f.node, MAX_OPTION), Math.round(f.requests)]),
+          ),
+        }
+      : {}),
+    ...(w.p95Before === undefined || w.p95During === undefined
+      ? {}
+      : { p95Ms: { before: Math.round(w.p95Before), during: Math.round(w.p95During) } }),
+    ...(w.recoveredMs === undefined ? {} : { recoveredSec: w.recoveredMs === null ? null : seconds(w.recoveredMs) }),
+  };
+}
+
+/** The windows that fit, whole and in file order. */
+function drills(e: Evidence): Pick<AgentReport, "drills" | "moreDrills"> {
+  const all = [...(e.outcomeSummaries?.values() ?? [])].flatMap((o) => (o.drills ?? []).map((w) => drill(o.title, w)));
+  let room = MAX_DRILLS;
+  const cut = all.findIndex((window) => (room -= size(window) + 1) < 0);
+  const kept = cut < 0 ? all : all.slice(0, cut);
+  return {
+    ...(kept.length ? { drills: kept } : {}),
+    ...(kept.length < all.length ? { moreDrills: all.length - kept.length } : {}),
+  };
+}
+
 /** "Played 2 saved simulations (at most 60 s each). On purpose, not findings: 96 dropped at alb-us in …." */
 function playedLine(e: Evidence, planned: readonly PlannedLoss[]): string {
   const n = e.played.length;
@@ -174,7 +235,9 @@ export function agentReport(
     ...(result.notChecked ? { notChecked: result.notChecked } : {}),
     findings: [],
     summary: summarize(result),
-    ...(simulations ? { simulations: playedLine(simulations.evidence, simulations.planned) } : {}),
+    ...(simulations
+      ? { simulations: playedLine(simulations.evidence, simulations.planned), ...drills(simulations.evidence) }
+      : {}),
   };
   if (listed.some((f) => f.fix?.ops))
     report.hint =

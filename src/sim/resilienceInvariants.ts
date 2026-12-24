@@ -1,5 +1,5 @@
 import type { RetryPolicy } from "../model/admission";
-import type { LogicalBranch } from "./attempt";
+import type { Attempt, LogicalBranch } from "./attempt";
 import type { EdgeSimState } from "./types";
 
 export interface ResilienceState {
@@ -11,10 +11,17 @@ export interface ResilienceState {
     id: string;
     retry?: { policy: RetryPolicy };
     breaker?: { state: { inFlight: number } };
+    fallback?: object;
     calls: NonNullable<EdgeSimState["calls"]>;
   }>;
-  calls: Iterable<{ branches: ReadonlyMap<string, LogicalBranch> }>;
-  logical: readonly { id: number; retry?: boolean }[];
+  calls: Iterable<{
+    branches: ReadonlyMap<string, LogicalBranch>;
+    outstanding?: ReadonlySet<string>;
+    node?: { status: string };
+    attempt?: Pick<Attempt, "degraded" | "outcome">;
+  }>;
+  logical: readonly { id: number; retry?: boolean; fallback?: string }[];
+  nodes?: Iterable<{ degraded?: number; processed: number; dropped: number; recovered?: number }>;
   budgetDecisions: readonly {
     requests: number;
     retried: number;
@@ -36,9 +43,22 @@ export function assertResilienceInvariants(state: ResilienceState): void {
   }
   const edges = new Map([...state.edges].map((e) => [e.id, e]));
   const events = new Set(state.logical.filter((e) => e.retry).map((e) => e.id));
+  const answers = new Set(state.logical.filter((e) => e.fallback).map((e) => e.id));
   let backingOff = 0;
-  for (const call of state.calls)
+  for (const call of state.calls) {
+    // F2: a cohort can't be more than wholly degraded, and is at least as degraded as each of its branches.
+    const degraded = call.attempt?.degraded ?? 0;
+    check(degraded >= 0 && degraded <= 1, "F2 degraded share");
     for (const [id, branch] of call.branches) {
+      check((branch.degraded ?? 0) <= degraded, "F2 branch share");
+      // F1: a branch its fallback is answering has exactly one answer on its way, and holds no other wait.
+      if (branch.fallbackEvent !== undefined) {
+        check(answers.delete(branch.fallbackEvent), "F1 missing fallback answer");
+        check(branch.state === "fallback" && !!edges.get(id)?.fallback, "F1 fallback state");
+        check(call.outstanding?.has(id) !== false && !call.attempt?.outcome, "F1 answered twice");
+        check(call.node?.status !== "down", "F1 fallback of a down caller");
+        check(branch.deadlineEvent === undefined && !branch.breakerPermit, "F1 fallback holds its attempt");
+      } else check(branch.state !== "fallback" || !call.outstanding?.has(id), "F1 stuck fallback");
       const policy = edges.get(id)?.retry?.policy;
       if (!policy) continue;
       check(branch.attempt! >= 1 && branch.attempt! <= Math.min(10, policy.maxAttempts), "R1 attempts");
@@ -47,6 +67,18 @@ export function assertResilienceInvariants(state: ResilienceState): void {
         check(branch.retryEvent !== undefined && events.delete(branch.retryEvent), "R6 missing retry event");
       } else check(branch.retryEvent === undefined, "R6 stale retry event");
     }
+  }
+  check(answers.size === 0, "F1 orphan fallback answer");
+  let dropped = 0,
+    recovered = 0;
+  for (const node of state.nodes ?? []) {
+    // F3: a degraded completion is a completion.
+    check((node.degraded ?? 0) <= node.processed + 1e-7, "F3 degraded without completing");
+    dropped += node.dropped;
+    recovered += node.recovered ?? 0;
+  }
+  // F5: only dropped work can be recovered by an answer.
+  check(recovered >= 0 && recovered <= dropped + 1e-7, "F5 recovered more than was dropped");
   check(events.size === 0, "R6 orphan retry event");
   for (const gate of state.breakerDispatches) {
     check(gate.state !== "open", "R3 dispatch while open");
@@ -65,6 +97,9 @@ export function assertResilienceInvariants(state: ResilienceState): void {
       const c = edge.calls;
       check(Math.abs(c.requests! + c.retried! - c.attempts! - c.shortCircuited!) < 1e-7, "R5 conservation");
       check(c.backingOff! >= -1e-8, "R6 negative backoff");
+      // F4: only a finally failed call is answered by a fallback: every retry had a failure of its own.
+      if (edge.fallback) check(c.fallback! <= c.failed - c.retried! + 1e-7, "F4 fallback without a final failure");
+      else check(c.fallback === undefined, "F4 fallback without a policy");
       if (!state.inSystem) {
         check(c.backingOff === 0 && c.held === 0, "R6 idle holds");
         check(!edge.breaker?.state.inFlight, "R6 idle probes");

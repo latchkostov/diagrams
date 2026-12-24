@@ -730,7 +730,7 @@ export function viewerSwaps(root: string): Plugin {
           "",
         ],
         "/src/sim/engine/readouts.ts": [
-          "    lostTotal() {\n      let lost = 0;\n      for (const node of nodes.values()) lost += node.dropped + node.shedLost;\n      return roundDots(lost);\n    },\n",
+          "    lostTotal() {\n      let lost = 0;\n      for (const node of nodes.values()) lost += node.dropped + node.shedLost - (node.recovered ?? 0);\n      return roundDots(lost);\n    },\n    fallbackCalls: (nodeId) =>\n      roundDots(nodes.get(nodeId)?.outgoing.reduce((sum, edge) => sum + (edge.calls.fallback ?? 0), 0) ?? 0),\n",
           "",
         ],
       };

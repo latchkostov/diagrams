@@ -27,6 +27,8 @@ export interface AccountingQueries {
   recordEvent(event: SimEvent): void;
   dotsOf(message?: { represented?: number }): number;
   waits(): boolean;
+  /** A message dropped on its way up a chain of calls: a fallback above it may still answer. */
+  lostBelow(message: Message, via: Edge, dots: number): void;
 }
 
 export function createAccounting(
@@ -42,6 +44,7 @@ export function createAccounting(
   latencyBudget: AccountingQueries["latencyBudget"],
   dotsOf: AccountingQueries["dotsOf"],
   waits: AccountingQueries["waits"],
+  lostBelow: AccountingQueries["lostBelow"],
 ) {
   /**
    * 1 - Math.exp(-STEP / 1000) as V8 computes it, written out: Math.exp may differ in the last bit between JS
@@ -161,6 +164,7 @@ export function createAccounting(
       const units = dotsOf(message);
       if (timeoutOrigin) node.timeoutLosses.set(timeoutOrigin, (node.timeoutLosses.get(timeoutOrigin) ?? 0) + units);
       node.dropped += units;
+      if (via?.sync) lostBelow(message, via, units);
       if (reason === "node down") node.outageDropped += units;
       if (opts.onLoss) {
         const boundary = node.outages.values().next().value;
@@ -220,6 +224,7 @@ export function createAccounting(
                   windowAttempts: w.attempts / scale,
                   windowRetried: w.retried / scale,
                   windowSucceeded: w.succeeded / scale,
+                  ...(edge.fallback ? { windowFallback: w.fallback / scale } : {}),
                 }
               : edge.calls,
           );

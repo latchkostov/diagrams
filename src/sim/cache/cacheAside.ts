@@ -16,6 +16,10 @@ export interface AsideFetch {
   edges?: Edge[];
   pending?: number;
   failed?: true;
+  /** Origins of this shared fetch that its caller answered from a fallback, with what failed them. */
+  causes?: Map<string, import("../retryPolicy").OutcomeKind>;
+  /** The share of the fetched value that came from a fallback further down. */
+  degraded?: number;
 }
 
 /** A lease belongs to an item, not to a caller thread or a sampled cohort. */

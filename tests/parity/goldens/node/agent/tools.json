@@ -1597,6 +1597,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -3067,7 +3077,8 @@
             "description": "Only these checks (default: all): dead-letter (failed messages are dropped), no-reader (nobody reads a topic or queue), sync-cycle (requests go round in a circle), message-loop (a message type is forwarded around a processor cycle; retries and broker redelivery excluded), sync-chain (requests chained too deep), shared-database (a service uses another's database), entry-gateway (a client goes around the gateway), capacity (a service can't keep up at the diagram's rates), blocked-threads (waiting calls exhaust threads), scaling-blind (CPU scaling misses waiting threads), call-timeout (an outside or model API call has no deadline), retry-backoff (retries arrive in waves), retry-budget (unbounded added load), retry-idempotency (unsafe repeated side effects), retry-layers (more than tenfold amplification), call-breaker (failing dependency without a breaker), queue-limit (work outlives the caller), retry-storm (up to three configured-rate slowdown probes; only one replay-proven fix; skipped calls in notChecked.retryStorm), cache-stampede (harmful hot-item expiry; replay-proven policy and options), cache-cold-start (origin overload without recovery within 10 s of purge), cache-ttl-short (low reuse; replay-confirmed longer lifetime), cache-method (non-GET/HEAD requests never store); Cold cache probes: at most three caching nodes, hard purge at 5 s, replay to 20 s at configured rates; skipped caches in notChecked.cache; single-point (every request goes through one replica), secret-identity (services read secrets without an identity), schema-registry (Avro or Protobuf on Kafka without a schema registry), dropped (messages a saved simulation loses that no other check explains; only with simulations: true, and never with a fix)."
           },
           "include": { "type": "string", "enum": ["warnings", "all"], "default": "all", "description": "warnings: likely real problems only; all: suggestions too." },
-          "simulations": { "type": "boolean", "default": false, "description": "Also play the diagram's saved simulations (each at most 60 s of simulated time, all within about 15 s) and report the messages they lose: counts on findings, and dropped findings. Losses a simulation causes on purpose aren't findings." }
+          "simulations": { "type": "boolean", "default": false, "description": "Also play the diagram's saved simulations (each at most 60 s of simulated time, all within about 15 s) and report the messages they lose: counts on findings, and dropped findings. Losses a simulation causes on purpose aren't findings." },
+          "drills": { "type": "boolean", "default": false, "description": "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery), to compare runs." }
         },
         "$defs": {
           "Ref": { "type": "string", "minLength": 1, "maxLength": 200, "description": "An element: id from describe_diagram (preferred), a key set earlier in this call, an exact label, 'label (sublabel)', or for a connection 'From -> To'." },
@@ -4636,6 +4647,16 @@
                           "openMs": { "type": "number", "minimum": 0, "maximum": 600000 },
                           "halfOpenCalls": { "type": "integer", "minimum": 1, "maximum": 10000 }
                         }
+                      }
+                    ]
+                  },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
                       }
                     ]
                   },
@@ -7644,6 +7665,16 @@
                           "openMs": { "type": "number", "minimum": 0, "maximum": 600000 },
                           "halfOpenCalls": { "type": "integer", "minimum": 1, "maximum": 10000 }
                         }
+                      }
+                    ]
+                  },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
                       }
                     ]
                   },
@@ -10826,6 +10857,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -12397,7 +12438,7 @@
               "properties": {
                 "label": { "type": "string" },
                 "node": { "$ref": "#/$defs/Ref", "description": "Omit with metric 'inSystem'." },
-                "metric": { "type": "string", "enum": ["hitRatio", "originOffload", "originFetches", "itemFetches", "p95", "p50", "processed", "backlog", "inFlight", "failed", "timedOut", "retried", "shortCircuited", "shed", "amplification", "goodput", "threadsBusy", "threadsWaiting", "deadLettered", "dropped", "blocked", "rejected", "throughput", "lag", "inSystem"] },
+                "metric": { "type": "string", "enum": ["hitRatio", "originOffload", "originFetches", "itemFetches", "p95", "p50", "processed", "backlog", "inFlight", "failed", "timedOut", "retried", "shortCircuited", "degraded", "shed", "amplification", "goodput", "threadsBusy", "threadsWaiting", "deadLettered", "dropped", "blocked", "rejected", "throughput", "lag", "inSystem"] },
                 "op": { "type": "string", "enum": ["<", "<=", "==", ">=", ">"] },
                 "value": { "type": "number" },
                 "when": { "type": "string", "enum": ["always", "eventually", "end"], "default": "end" }
@@ -13972,6 +14013,16 @@
                           "openMs": { "type": "number", "minimum": 0, "maximum": 600000 },
                           "halfOpenCalls": { "type": "integer", "minimum": 1, "maximum": 10000 }
                         }
+                      }
+                    ]
+                  },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
                       }
                     ]
                   },
@@ -16982,6 +17033,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -19982,6 +20043,16 @@
                           "openMs": { "type": "number", "minimum": 0, "maximum": 600000 },
                           "halfOpenCalls": { "type": "integer", "minimum": 1, "maximum": 10000 }
                         }
+                      }
+                    ]
+                  },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
                       }
                     ]
                   },

@@ -1,5 +1,6 @@
 import { resolveApiBehaviour } from "./admissionPolicy";
 import { compileCacheConfiguration } from "./cache/cacheAnalysis";
+import { fallbackDelay } from "./fallback";
 import { classifyOutcome, expectedRetries } from "./retryPolicy";
 import type { RetryPolicy } from "../model/admission";
 import { revisionAtLeast } from "../model/revisions";
@@ -42,9 +43,12 @@ export function compileWaitingPlan(
       policy: CallPolicy;
       edge: string;
       retry?: RetryPolicy;
+      /** The fallback's own time, where one answers failed calls. */
+      fallbackMs?: number;
       onMiss?: string;
     }[]
   >();
+  const resilient = revisionAtLeast(diagram.planning?.revision, "p3-w2");
   for (const node of diagram.nodes) remaining.set(node.id, 0);
   for (const edge of topology.edges) {
     if (!activeCall(roles.get(edge.from)!, edge, caching.has(edge.from))) continue;
@@ -60,7 +64,8 @@ export function compileWaitingPlan(
         caching.has(inputs.get(onMiss(inputs.get(edge.id)!) ?? "")?.to ?? "")
           ? onMiss(inputs.get(edge.id)!)
           : undefined,
-      retry: revisionAtLeast(diagram.planning?.revision, "p3-w2") ? caller?.retry : undefined,
+      retry: resilient ? caller?.retry : undefined,
+      fallbackMs: resilient && caller?.fallback ? fallbackDelay(caller.fallback) : undefined,
       node: edge.from,
       delay: 2 * Math.max(0, delay),
       endpoint: edge.endpointId,
@@ -133,9 +138,8 @@ export function waitingPlan(
       );
       let duration = outcome.responseMs;
       let poolDuration = duration;
-      if (parent.retry) {
-        const retryClass = classifyOutcome(outcome.timedOut ? "deadline" : "error").class!;
-        const p = parent.retry.retryOn.includes(retryClass)
+      let failure =
+        parent.retry || parent.fallbackMs !== undefined
           ? outcome.failed
             ? 1
             : ((props.admission
@@ -145,11 +149,18 @@ export function waitingPlan(
                   ).errorRate
                 : undefined) ?? props.failureRate)
           : 0;
+      if (parent.retry) {
+        const retryClass = classifyOutcome(outcome.timedOut ? "deadline" : "error").class!;
+        const p = parent.retry.retryOn.includes(retryClass) ? failure : 0;
         const expected = expectedRetries(parent.retry, p, requestRates[parent.edge] ?? Infinity);
         amplification.set(parent.edge, { policy: parent.retry, probability: p });
         poolDuration *= expected.attempts;
         duration = duration * expected.attempts + expected.backoffMs;
+        // Each retry follows a failed attempt, so the other failures are the calls that finally failed.
+        failure -= (expected.attempts - 1) * (1 - failure);
       }
+      // The fallback answers what finally fails, after its own time; the time already spent stays spent.
+      if (parent.fallbackMs !== undefined) duration += failure * parent.fallbackMs;
       const share = parent.onMiss ? (missShares[parent.edge] ?? 1) : 1;
       const poolShare = parent.onMiss ? (fetchShares[parent.edge] ?? share) : 1;
       if (parent.policy.pool)
@@ -160,7 +171,8 @@ export function waitingPlan(
             (parent.policy.pool * 1000) / Math.max(1e-9, Math.max(10, poolDuration) * poolShare),
           ),
         );
-      if (outcome.failed) failures.set(parent.node, Math.min(failures.get(parent.node) ?? Infinity, duration));
+      if (outcome.failed && parent.fallbackMs === undefined)
+        failures.set(parent.node, Math.min(failures.get(parent.node) ?? Infinity, duration));
       edgeResponses.set(parent.edge, duration);
       if (parent.onMiss) {
         const branches = deferred.get(parent.node) ?? [];

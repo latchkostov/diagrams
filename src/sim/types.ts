@@ -98,6 +98,8 @@ export interface NodeSimState {
   outageDropped?: number;
   /** Messages a deny rule on one of this node's outgoing connections stopped. On purpose: not a loss. */
   blocked?: number;
+  /** Requests completed with a fallback's answer, from this node's own calls or further down. Not lost, not healthy. */
+  degraded?: number;
   /** Admission refusals (including throttling), separate from processing failures and losses. */
   /** Cumulative queue refusals; current attention belongs to the shared Live health window. */
   shed?: number;
@@ -157,6 +159,9 @@ export interface RetryCallCounts {
   windowAttempts: number;
   windowRetried: number;
   windowSucceeded: number;
+  /** Calls the caller's fallback answered; only on a connection that has one. */
+  fallback: number;
+  windowFallback: number;
 }
 
 export interface EdgeSimState {
@@ -170,7 +175,17 @@ export interface EdgeSimState {
 }
 
 export type SimEventKind =
-  "inject" | "deliver" | "process" | "fail" | "retry" | "deadletter" | "drop" | "block" | "reject" | "status";
+  | "inject"
+  | "deliver"
+  | "process"
+  | "fail"
+  | "retry"
+  | "fallback"
+  | "deadletter"
+  | "drop"
+  | "block"
+  | "reject"
+  | "status";
 
 export interface SimEvent {
   cache?: CacheTrace;
@@ -316,6 +331,8 @@ export interface EdgeSimProps {
     retry?: import("../model/admission").RetryPolicy;
     /** null explicitly disables an inherited diagram breaker in a saved simulation. */
     breaker?: import("../model/admission").BreakerPolicy | null;
+    /** From p3-w2: answers a call that finally failed. null disables an inherited one in a saved simulation. */
+    fallback?: import("../model/admission").FallbackPolicy | null;
     poolConnections?: number;
   };
   /** Log consumer group, pub/sub subscription or exchange binding name. Each name receives a copy; readers sharing a name compete. Queues always compete; DLQ routes never subscribe. Default = edge id. */
@@ -367,6 +384,7 @@ export type TraceStepKind =
   | "done" // `node` finished it (a broker appended it to its log)
   | "fail" // `node` failed attempt `attempt`
   | "retry" // broker `node` will redeliver it (delivery `attempt` failed)
+  | "fallback" // caller `node` answered a failed call from its fallback; `reason` is the call's outcome kind
   | "deadletter" // broker `node` gave up after `attempt` deliveries and sent it to its DLQ edge
   | "drop" // lost at `node` (down, no route); `reason` says why
   | "block" // stopped at `node` by a deny rule on its way out: on purpose, never a loss
@@ -493,6 +511,8 @@ export interface SimEngine {
    * patch), read without changing playback or its snapshot format; undefined when autoscaling is off.
    */
   replicaBounds(nodeId: string): { min: number; max: number; multiplier: number } | undefined;
+  /** Sampled calls this node answered from its own fallbacks. */
+  fallbackCalls(nodeId: string): number;
   /** Sampled terminal losses caused by the named timeout edges, including propagated failures. */
   timeoutLosses(edges: ReadonlySet<string>): Record<string, number>;
   /** Message lineage: follow one message and its copies hop by hop. Its state is part of checkpoints. */
@@ -512,7 +532,8 @@ export interface SimEngine {
   metrics(): { time: number; inSystem: number; pendingInjections: number };
   /** Read a sampled metric without copying node or rendering state. Runner expectations convert it. */
   measure(metric: Expectation["metric"]): number | undefined;
-  /** Messages lost anywhere so far, sampled units: drops plus shed asynchronous work (as the run result counts). */
+  /** Messages lost anywhere so far, sampled units: drops plus shed asynchronous work (as the run
+   * result counts), less what was dropped under a call its caller then answered from a fallback. */
   lostTotal(): number;
   /** Bounded real-unit read of one tracked item, independent of display herd selection. */
   observeCacheItem(

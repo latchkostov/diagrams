@@ -57,6 +57,7 @@ export function snapshotDigest(snapshot: SimSnapshot, draws: number): number {
     hash = mixText(hash, id);
     hash = mixText(hash, node.status);
     for (const key of COUNTERS) hash = mixNumber(hash, node[key]);
+    if (node.degraded) hash = mixNumber(hash, node.degraded);
     for (const [group, lag] of Object.entries(node.lag)) hash = mixNumber(mixText(hash, group), lag);
   }
   return hash >>> 0;
