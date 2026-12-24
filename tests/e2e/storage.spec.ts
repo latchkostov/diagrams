@@ -34,6 +34,26 @@ async function gotoWithTestStorage(page: Page, slug = publicExamples[0].slug) {
   await expect(page.getByTestId("canvas-view")).toBeVisible();
 }
 
+/** The device files remembered in IndexedDB (src/lib/fileHandleStore.ts). Never creates the database. */
+const rememberedFiles = (page: Page) =>
+  page.evaluate(async () => {
+    const name = "livediagrams-handles-v1";
+    if (!(await indexedDB.databases()).some((db) => db.name === name)) return [];
+    return new Promise<string[]>((resolve, reject) => {
+      const open = indexedDB.open(name);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const all = db.transaction("fileHandles").objectStore("fileHandles").getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => {
+          db.close();
+          resolve((all.result as { name: string }[]).map((record) => record.name));
+        };
+      };
+    });
+  });
+
 async function setTitle(page: Page, title: string) {
   await page.getByTestId("inspector-toggle").click();
   await page.getByTestId("inspector-field-title").fill(title);
@@ -260,6 +280,9 @@ test.describe("storage providers", () => {
     await expect(page.getByTestId("toast")).toContainText("Saved to persisted.diagram.json");
     await expect(page.getByTestId("save-status")).toHaveText("Saved to this device · just now");
     expect(await page.evaluate(() => (window as unknown as { __pickerCalls: number }).__pickerCalls)).toBe(1);
+
+    // Save doesn't wait for the handle to be stored, so a reload straight after the toast could beat that write.
+    await expect.poll(() => rememberedFiles(page)).toEqual(["persisted.diagram.json"]);
 
     // Reload the page: the handle restores lazily from IndexedDB without prompting for permission on load.
     await page.reload();

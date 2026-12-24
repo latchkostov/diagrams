@@ -1,8 +1,7 @@
 import { elementReads } from "./elementReads";
-import { editMessageProps } from "../model/messageRules";
 import { DOCUMENTATION_LIMITS, validDocumentation } from "../model/documentation";
 import { revisionAtLeast } from "../model/revisions";
-import { connectionProps, connectionDefaults } from "../model/connectionDefaults";
+import { connectionDefaults } from "../model/connectionDefaults";
 import { changeNodeStencil } from "../model/changeNodeStencil";
 import { t } from "../i18n";
 import { kindLabel, relationNoun } from "../i18n/chrome";
@@ -24,26 +23,12 @@ import {
   toFlow,
   type DiagramMeta,
 } from "../canvas/convert";
-import {
-  annotationIdBase,
-  defaultSize,
-  defaultText,
-  isConnectable,
-  isObstacle,
-  textSizePx,
-} from "../canvas/annotations";
-import {
-  ANNOTATION_LIMITS,
-  annotationGeometryReason,
-  annotationSize,
-  annotationCoordinate,
-  annotationText,
-} from "../model/annotations";
+import { annotationIdBase, defaultSize, defaultText, isConnectable, isObstacle } from "../canvas/annotations";
+import { ANNOTATION_LIMITS, annotationGeometryReason } from "../model/annotations";
 import { cloneAnnotation } from "./cloneAnnotation";
 import { foregroundLayerOrder } from "../model/layers";
 import { notify } from "../interop/ui/toast";
-import { isDependency, relationOf, type DependencyRelation } from "../model/relations";
-import { reinferRelations } from "../stencils/relations";
+import { isDependency, type DependencyRelation } from "../model/relations";
 import {
   boundsOf,
   clearOffset,
@@ -61,17 +46,37 @@ import {
   type Toward,
   type Box as PlaceBox,
 } from "../canvas/placement";
-import { reconnectEdge, splitFlowEdge, setEdgeSides } from "./edgeEdits";
+import { reconnectEdge, reinferEdges, splitFlowEdge, setEdgeSides } from "./edgeEdits";
+import {
+  boundaryNode,
+  boundaryToZone,
+  dissolveBoundary,
+  groupRects,
+  membersAfterResize,
+  namedBy,
+  patchBoundary,
+  rectOf,
+  regroup,
+  regroupBoundaries,
+  settleInto,
+  withGroup,
+  withRect,
+  wrapInBoundary,
+  zoneToBoundary,
+} from "./boundaryEdits";
+import { deselect, patchAnnotation, patchEdge, patchEdgeProps, patchNode, patchNodeProps } from "./elementPatches";
 import type { InlineEdit, RenameTarget } from "../canvas/DiagramContext";
 import {
   GROUP_PREFIX,
+  isAnnotationNode as isAnnotation,
+  isDiagramNode as isDiagram,
+  isGroupNode as isGroup,
   type AnnotationFlowNode,
   type DiagramFlowEdge,
   type DiagramFlowNode,
   type FlowNode,
   type GroupFlowNode,
 } from "../canvas/types";
-import { toneLabel } from "../canvas/groupTones";
 import type { EdgeMark } from "../canvas/edgeMarks";
 import { getStencil } from "../stencils/registry";
 import { align, boundaryAround, distribute, spreadOverlaps, type Box, type Positions } from "./arrange";
@@ -87,22 +92,13 @@ import type { ArrangementOperands, EditorApi, EditorPrefs, NewNode, Selection, X
 import { diagramDiff } from "./diagramDiff";
 import { nudgeOnGrid } from "../canvas/guides";
 import { validateDiagram } from "../interop/native";
-import type { AnnotationColor, DiagramAnnotation, DiagramFile, GroupTone } from "../model/types";
-import { isHexColor } from "../model/colors";
-import { membershipAfterResize, planKeep, settleMembership, type MemberBox, type Rect } from "../canvas/membership";
+import type { DiagramFile } from "../model/types";
+import { planKeep } from "../canvas/membership";
 import { memberBoxes as membershipBoxes } from "../canvas/memberBoxes";
 import { tidyLayout } from "./tidy";
 import { carryWaypoints, resetMovedWaypoints } from "./routeCarry";
 import { choiceOf } from "./relationActions";
 import { dependencyVisibility } from "../canvas/dependencyVisibility";
-import {
-  planBoundaryAdoption,
-  selectionSubtreeIds,
-  planBoundaryDrop,
-  parentBoundary,
-  type GroupBox,
-  type HierarchyElementBox,
-} from "../model/groupHierarchy";
 import { TUTORIAL_SLUG } from "../tutorials/sandbox";
 
 // The EditorApi implementation over React Flow state. Built once per canvas; reads the latest
@@ -218,26 +214,11 @@ export function useEditor(deps: EditorDeps & EditorState): EditorApi {
   return editor.api;
 }
 
-const isDiagram = (n: FlowNode): n is DiagramFlowNode => n.type === "diagram";
-const isGroup = (n: FlowNode): n is GroupFlowNode => n.type === "boundary";
-const isAnnotation = (n: FlowNode): n is AnnotationFlowNode => n.type === "annotation";
 /** Things that sit at a place and can be arranged: nodes and annotations (not boundaries). */
 const isPlaced = (n: FlowNode): n is DiagramFlowNode | AnnotationFlowNode => n.type !== "boundary";
 /** Nodes and shapes take edges; texts, notes, zones and boundaries don't. */
 const takesEdges = (n: FlowNode) => isDiagram(n) || (isAnnotation(n) && isConnectable(n.data.kind));
 const snap10 = (v: number) => Math.round(v / 10) * 10;
-
-function withoutUndefined<T extends Record<string, unknown>>(o: T): T | undefined {
-  const out = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
-  return Object.keys(out).length ? out : undefined;
-}
-
-function withGroup(n: FlowNode, group: string | undefined): FlowNode {
-  if (isDiagram(n)) return { ...n, data: { ...n.data, group } };
-  if (isAnnotation(n)) return { ...n, data: { ...n.data, group } };
-  if (isGroup(n)) return { ...n, data: { ...n.data, group } };
-  return n;
-}
 
 /** Conversions replace the focused item; return focus after its replacement renders. */
 function focusFlowNode(id: string) {
@@ -613,13 +594,13 @@ export function createEditor(
           settled(
             [
               ...notes.filter((n) => n.data.kind === "zone"),
-              ...cur.map((n) => (n.selected ? { ...n, selected: false } : n)),
+              ...deselect(cur),
               ...groupNodes,
               ...foregroundLayerOrder(r).map((id) => foreground.get(id)!),
             ],
             joining,
           ).nodes,
-        (cur) => [...cur.map((e) => (e.selected ? { ...e, selected: false } : e)), ...r.edges.map(edgeToFlow)],
+        (cur) => [...deselect(cur), ...r.edges.map(edgeToFlow)],
         undefined,
         meta,
       )
@@ -696,53 +677,11 @@ export function createEditor(
     edgeIds: [],
   });
 
-  /** Boundaries as rects (their own size first: a resize sets it before React Flow measures it). */
-  const groupRects = (ns: readonly FlowNode[]): GroupBox[] =>
-    ns.filter(isGroup).map((n) => ({
-      id: n.data.groupId,
-      x: n.position.x,
-      y: n.position.y,
-      width: n.width ?? n.measured?.width ?? 0,
-      height: n.height ?? n.measured?.height ?? 0,
-      group: n.data.group,
-    }));
-  const memberBoxes = (ns: readonly FlowNode[]): MemberBox[] => membershipBoxes(ns, latest.nodeSize);
-  /**
-   * Nodes `ids` (at their new places) settled into boundaries (D12): each one in the boundary around its
-   * centre, and that boundary grown to hold it when it pokes out (never onto another boundary or a node that
-   * isn't a member). Returns the nodes as they should be, and the members each boundary lost.
-   */
-  const settled = (ns: FlowNode[], ids: ReadonlySet<string>) => {
-    const all = memberBoxes(ns);
-    const moving = all.filter((m) => ids.has(m.id));
-    if (!moving.length) return { nodes: ns, left: new Map<string, string[]>() };
-    const s = settleMembership(
-      moving,
-      groupRects(ns),
-      all.filter((m) => !ids.has(m.id)),
-    );
-    let changed = false;
-    const nodes = ns.map((n): FlowNode => {
-      if ((isDiagram(n) || isAnnotation(n)) && s.group.has(n.id)) {
-        const group = s.group.get(n.id);
-        if (group === n.data.group) return n;
-        changed = true;
-        return withGroup(n, group);
-      }
-      const r = isGroup(n) ? s.grow.get(n.data.groupId) : undefined;
-      if (!r) return n;
-      changed = true;
-      return { ...n, position: { x: r.x, y: r.y }, width: r.width, height: r.height };
-    });
-    return { nodes: changed ? nodes : ns, left: s.left };
-  };
+  const memberBoxes = (ns: readonly FlowNode[]) => membershipBoxes(ns, latest.nodeSize);
+  const settled = (ns: FlowNode[], ids: ReadonlySet<string>) => settleInto(ns, ids, latest.nodeSize);
   /** Adds `node` (selected, the rest deselected), settled into the boundary around it (grown to hold it). */
   const addSettled = (node: FlowNode, edges: (cur: DiagramFlowEdge[]) => DiagramFlowEdge[]) =>
-    commitNodes(
-      (cur) =>
-        settled([...cur.map((n) => (n.selected ? { ...n, selected: false } : n)), node], new Set([node.id])).nodes,
-      edges,
-    );
+    commitNodes((cur) => settled([...deselect(cur), node], new Set([node.id])).nodes, edges);
   /** Every annotation insert uses the staged count and persistence geometry before opening history. */
   const insertAnnotation = (node: AnnotationFlowNode, edges: (cur: DiagramFlowEdge[]) => DiagramFlowEdge[]) => {
     if (currentNodes().filter(isAnnotation).length >= ANNOTATION_LIMITS.maxAnnotations) {
@@ -763,51 +702,10 @@ export function createEditor(
     const merge = `new:${node.id}`;
     beginCreation(merge);
     const inserted =
-      node.data.kind === "zone"
-        ? commitNodes((cur) => [node, ...cur.map((n) => (n.selected ? { ...n, selected: false } : n))], edges)
-        : addSettled(node, edges);
+      node.data.kind === "zone" ? commitNodes((cur) => [node, ...deselect(cur)], edges) : addSettled(node, edges);
     if (!inserted) deps().history.end?.(merge);
     return inserted;
   };
-  /** One function for every annotation patch (one or many). */
-  const patchAnnotation = (
-    n: AnnotationFlowNode,
-    patch: Partial<Omit<DiagramAnnotation, "id">>,
-  ): AnnotationFlowNode => {
-    const data = { ...n.data };
-    if ("text" in patch) data.text = annotationText(patch.text ?? "");
-    if ("color" in patch) data.color = patch.color;
-    if ("textSize" in patch) data.textSize = patch.textSize;
-    if ("group" in patch) data.group = patch.group || undefined;
-    if ("shape" in patch && data.kind === "shape") data.shape = patch.shape;
-    if ("borderRadius" in patch) data.borderRadius = patch.borderRadius;
-    const kind = patch.kind ?? data.kind;
-    data.kind = kind;
-    if (kind !== "shape") data.shape = undefined;
-    let width = patch.width ?? n.width;
-    let height = patch.height ?? n.height;
-    // Text has no frame to fill: a new text size scales its box with the type, so a one-line
-    // title stays one line (instead of wrapping and spilling out of a box sized for 14px).
-    if (kind === "text" && "textSize" in patch && patch.width === undefined && patch.height === undefined) {
-      const r = textSizePx[data.textSize ?? "m"] / textSizePx[n.data.textSize ?? "m"];
-      if (r !== 1 && width && height) {
-        width = Math.round(width * r);
-        height = Math.round(height * r);
-      }
-    }
-    return {
-      ...n,
-      data,
-      connectable: isConnectable(kind),
-      position: {
-        x: annotationCoordinate(patch.x ?? n.position.x),
-        y: annotationCoordinate(patch.y ?? n.position.y),
-      },
-      width: annotationSize(width ?? 1),
-      height: annotationSize(height ?? 1),
-    };
-  };
-
   const readSystemClipboard = async (): Promise<ClipboardPayload | null> => {
     try {
       const text = await navigator.clipboard?.readText();
@@ -875,42 +773,8 @@ export function createEditor(
       data: connectionDefaults(a, b, latest.meta.planning),
     };
   };
-  /**
-   * Nodes whose stencil changed (id -> new stencil): their edges' relationships follow, in the same undo step
-   * (src/stencils/relations.ts, reinferRelations), and a toast says what changed, with Undo. A flow drawn into a
-   * generic node that then became App Configuration turns Config, so no requests go through it in Live.
-   */
-  const inferEdges = (
-    nodes: readonly FlowNode[],
-    flowEdges: DiagramFlowEdge[],
-    stencils: ReadonlyMap<string, string>,
-  ) => {
-    const unchanged = { edges: flowEdges, changes: [] as ReturnType<typeof reinferRelations> };
-    if (!stencils.size) return unchanged;
-    const current = new Map(nodes.filter(isDiagram).map((n) => [n.id, n.data.stencil]));
-    const changed = new Set(
-      [...stencils].filter(([id, st]) => current.has(id) && current.get(id) !== st).map(([id]) => id),
-    );
-    if (!changed.size) return unchanged;
-    const edges = flowEdges.map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data }));
-    const changes = reinferRelations(edges, (id) => stencils.get(id) ?? current.get(id), changed);
-    if (!changes.length) return unchanged;
-    const to = new Map(changes.map((c) => [c.id, c.to]));
-    const update = (es: DiagramFlowEdge[]) =>
-      es.map((e) => {
-        const relation = to.get(e.id);
-        if (relation === undefined) return e;
-        const data = { kind: "async" as const, ...e.data };
-        if (relation === "flow") {
-          delete data.relation;
-          delete data.relationOrigin;
-        } else Object.assign(data, { relation, relationOrigin: "inferred" });
-        return { ...e, data };
-      });
-    return { edges: update(flowEdges), changes };
-  };
   const commitNodeEdit = (nodes: FlowNode[], stencils: ReadonlyMap<string, string>, merge?: string) => {
-    const { edges, changes } = inferEdges(currentNodes(), currentEdges(), stencils);
+    const { edges, changes } = reinferEdges(currentNodes(), currentEdges(), stencils);
     if (
       !commitNodes(
         () => nodes,
@@ -1034,7 +898,7 @@ export function createEditor(
           props: newPlanningProps(s.simRole, latest.meta.planning, s.id),
         },
       };
-      addSettled(node, (cur) => cur.map((e) => (e.selected ? { ...e, selected: false } : e)));
+      addSettled(node, deselect);
       return id;
     },
 
@@ -1069,7 +933,7 @@ export function createEditor(
       };
       // Its editor opens first: the editor's mode says so before anyone can read the new annotation.
       if (kind !== "shape") deps().setEditing({ kind: "annotation", id });
-      if (insertAnnotation(node, (cur) => cur.map((e) => (e.selected ? { ...e, selected: false } : e)))) return id;
+      if (insertAnnotation(node, deselect)) return id;
       if (kind !== "shape") deps().setEditing(null);
       return null;
     },
@@ -1101,19 +965,7 @@ export function createEditor(
       const update = (ns: FlowNode[]) =>
         ns.map((n) =>
           set.has(n.id) && isDiagram(n)
-            ? {
-                ...n,
-                data: {
-                  ...n.data,
-                  props: withoutUndefined({
-                    ...n.data.props,
-                    ...editMessageProps(
-                      typeof patch === "function" ? patch(n.data.props ?? {}, n.id) : patch,
-                      n.data.props ?? {},
-                    ),
-                  }),
-                },
-              }
+            ? patchNodeProps(n, typeof patch === "function" ? patch(n.data.props ?? {}, n.id) : patch)
             : n,
         );
       commitNodes(update, (edges) => edges, { merge: opts?.merge });
@@ -1131,105 +983,21 @@ export function createEditor(
     },
     updateNode: (id, patch, opts) => {
       if (!validDocumentation(patch.description)) return;
-      const nodes = currentNodes().map((n) => {
-        if (n.id !== id || !isDiagram(n)) return n;
-        const data = patch.stencil ? changeNodeStencil(n.data, patch.stencil) : { ...n.data };
-        if ("label" in patch) data.label = patch.label ?? "";
-        if ("sublabel" in patch) data.sublabel = patch.sublabel || undefined;
-        if ("description" in patch) data.description = patch.description || undefined;
-        if ("group" in patch) data.group = patch.group || undefined;
-        if ("props" in patch)
-          data.props = patch.props && withoutUndefined(editMessageProps(patch.props, n.data.props ?? {}));
-        const x = patch.x ?? n.position.x;
-        const y = patch.y ?? n.position.y;
-        const position = x === n.position.x && y === n.position.y ? n.position : { x, y };
-        return { ...n, data, position };
-      });
+      const nodes = currentNodes().map((n) => (n.id === id && isDiagram(n) ? patchNode(n, patch) : n));
       commitNodeEdit(nodes, new Map(patch.stencil ? [[id, patch.stencil]] : []), opts?.merge);
     },
     setNodeProps: (id, patch, opts) => api.setNodesProps([id], patch, opts),
     updateEdge: (id, patch, opts) => api.updateEdges([id], patch, opts),
     updateEdges: (ids, patch, opts) => {
       const targets = new Set(ids);
-      commitEdges(
-        (es) =>
-          es.map((e) => {
-            if (!targets.has(e.id)) return e;
-            const data = { kind: "async" as const, ...e.data };
-            if ("label" in patch) data.label = patch.label || undefined;
-            if ("kind" in patch) data.kind = patch.kind ?? "async";
-            if ("relation" in patch) {
-              // A relationship someone picks (the menu, Make it a flow) is theirs, even when it's the one it already had
-              // (Request on a Message, Config on an inferred Config): a stencil change never re-infers it.
-              data.relation = isDependency(patch) ? relationOf(patch) : undefined;
-              data.relationOrigin = patch.relationOrigin ?? "explicit";
-            } else if ("relationOrigin" in patch) data.relationOrigin = patch.relationOrigin;
-            if ("sourceSide" in patch) data.sourceSide = patch.sourceSide;
-            if ("targetSide" in patch) data.targetSide = patch.targetSide;
-            if ("waypoints" in patch)
-              data.waypoints = patch.waypoints?.length ? structuredClone(patch.waypoints) : undefined;
-            if ("props" in patch) data.props = patch.props && withoutUndefined(patch.props);
-            return {
-              ...e,
-              source: patch.from ?? e.source,
-              target: patch.to ?? e.target,
-              data:
-                patch.to && data.props?.groupOrigin === "inferred"
-                  ? { ...data, props: { ...data.props, group: patch.to } }
-                  : data,
-            };
-          }),
-        opts?.merge,
-      );
+      commitEdges((es) => es.map((e) => (targets.has(e.id) ? patchEdge(e, patch) : e)), opts?.merge);
     },
     setEdgeProps: (id, patch, opts) => {
-      commitEdges(
-        (es) =>
-          es.map((e) =>
-            e.id === id
-              ? {
-                  ...e,
-                  data: {
-                    kind: "async" as const,
-                    ...e.data,
-                    props: withoutUndefined(connectionProps(e.data?.props, patch)),
-                  },
-                }
-              : e,
-          ),
-        opts?.merge,
-      );
+      commitEdges((es) => es.map((e) => (e.id === id ? patchEdgeProps(e, patch) : e)), opts?.merge);
     },
     updateGroup: (id, patch, opts) => {
       hint(opts?.merge);
-      deps().setNodes((ns) => {
-        const nextNodes = ns.map((n) => {
-          if (!isGroup(n) || n.data.groupId !== id) return n;
-          return {
-            ...n,
-            position: { x: patch.x ?? n.position.x, y: patch.y ?? n.position.y },
-            width: patch.width ?? n.width,
-            height: patch.height ?? n.height,
-            data: {
-              ...n.data,
-              label: patch.label ?? n.data.label,
-              tone: "tone" in patch ? (patch.tone ?? "neutral") : n.data.tone,
-              group: "group" in patch ? patch.group || undefined : n.data.group,
-              borderRadius: "borderRadius" in patch ? patch.borderRadius : n.data.borderRadius,
-            },
-          };
-        });
-        const shouldAdopt =
-          opts?.adopt ??
-          (patch.x === undefined && patch.y === undefined && (patch.width !== undefined || patch.height !== undefined));
-        if (shouldAdopt) {
-          const r = membershipAfterResize(id, memberBoxes(nextNodes.filter(isDiagram)), groupRects(nextNodes));
-          if (r.group.size) {
-            return nextNodes.map((n) => (r.group.has(n.id) ? withGroup(n, r.group.get(n.id)) : n));
-          }
-        }
-        return nextNodes;
-      });
+      deps().setNodes((ns) => patchBoundary(ns, id, patch, opts?.adopt, latest.nodeSize));
     },
     updateMeta: (patch, opts) => {
       if (!validDocumentation(patch.description, DOCUMENTATION_LIMITS.maxDiagramLength)) return;
@@ -1320,8 +1088,7 @@ export function createEditor(
         const [fromEnd, toEnd] = req.at || isDownstream(toward) ? ends : [ends[1], ends[0]];
         const made = newEdge(fromEnd, toEnd, currentEdges());
         const edge = req.sourceSide ? setEdgeSides(made, { sourceSide: req.sourceSide }) : made;
-        if (!insertAnnotation(node, (cur) => [...cur.map((e) => (e.selected ? { ...e, selected: false } : e)), edge]))
-          return null;
+        if (!insertAnnotation(node, (cur) => [...deselect(cur), edge])) return null;
         explainEdge(edge);
         return { id, edge: edge.id, merge: `new:${id}`, annotation: true };
       }
@@ -1369,8 +1136,7 @@ export function createEditor(
       const edge = req.sourceSide ? setEdgeSides(made, { sourceSide: req.sourceSide }) : made;
       const merge = `new:${id}`;
       beginCreation(merge);
-      if (!addSettled(node, (cur) => [...cur.map((e) => (e.selected ? { ...e, selected: false } : e)), edge]))
-        return null;
+      if (!addSettled(node, (cur) => [...deselect(cur), edge])) return null;
       explainEdge(edge);
       return { id, edge: edge.id, merge };
     },
@@ -1410,7 +1176,7 @@ export function createEditor(
       if (!r) return null;
       const merge = `new:${id}`;
       beginCreation(merge);
-      if (!addSettled(node, () => r.edges.map((x) => (x.selected ? { ...x, selected: false } : x)))) return null;
+      if (!addSettled(node, () => deselect(r.edges))) return null;
       return { id, edge: null, merge };
     },
     nameNew: (make, fallback) => {
@@ -1567,7 +1333,7 @@ export function createEditor(
         cur.map((n) => {
           if (isGroup(n)) {
             const r = grow.get(n.data.groupId);
-            return r ? { ...n, position: { x: r.x, y: r.y }, width: r.width, height: r.height } : n;
+            return r ? withRect(n, r) : n;
           }
           const at = pos.get(n.id);
           return at && (at.x !== n.position.x || at.y !== n.position.y) ? { ...n, position: at } : n;
@@ -1583,17 +1349,12 @@ export function createEditor(
       return left;
     },
     settleBoundaryMembership: (ids) => {
-      const ns = rf.getNodes();
-      const plan = planBoundaryDrop(new Set(ids), groupRects(ns));
-      deps().setNodes((cur) =>
-        cur.map((n) => (isGroup(n) && plan.has(n.data.groupId) ? withGroup(n, plan.get(n.data.groupId)) : n)),
-      );
+      deps().setNodes(regroupBoundaries(rf.getNodes(), ids));
     },
     adoptAfterResize: (groupId) => {
-      const ns = rf.getNodes();
-      const r = membershipAfterResize(groupId, memberBoxes(ns.filter(isDiagram)), groupRects(ns));
+      const r = membersAfterResize(rf.getNodes(), groupId, latest.nodeSize);
       if (!r.group.size) return { adopted: [], released: [] };
-      deps().setNodes((cur) => cur.map((n) => (r.group.has(n.id) ? withGroup(n, r.group.get(n.id)) : n)));
+      deps().setNodes((cur) => regroup(cur, r.group));
       return { adopted: r.adopted, released: r.released };
     },
     selectionTool: (command) => deps().selectionTool?.(command) ?? false,
@@ -1637,7 +1398,7 @@ export function createEditor(
               const at = plan.positions.get(n.id);
               if (at) return { ...withGroup(n, groupId), position: at };
               const grow = isGroup(n) ? plan.growth.get(n.data.groupId) : undefined;
-              return grow ? { ...n, position: { x: grow.x, y: grow.y }, width: grow.width, height: grow.height } : n;
+              return grow ? withRect(n, grow) : n;
             }),
           (es) => carryWaypoints(es, positionDeltas(plan.positions)),
           {},
@@ -1684,42 +1445,18 @@ export function createEditor(
       });
     },
     groupNodes: (ids, tone = "neutral") => {
-      const set = new Set(ids);
-      const isSelected = (n: FlowNode) =>
-        set.has(n.id) || (isGroup(n) && (set.has(n.data.groupId) || set.has(GROUP_PREFIX + n.data.groupId)));
+      const picked = namedBy(ids);
       const ns = rf.getNodes();
-      const nodes = ns.filter(isSelected);
+      const nodes = ns.filter(picked);
       if (!nodes.length) return null;
       const id = allocateId("boundary", takenIds());
-      const label = tone in toneLabel ? toneLabel[tone as GroupTone] : t("chrome.untitledBoundary");
-      const bounds = boundaryAround(nodes.map(box));
-      const existingGroups = groupRects(ns);
-      const selectedGroupIds = new Set(nodes.filter(isGroup).map((g) => g.data.groupId));
-      const allSelectedAndDescendants = selectionSubtreeIds(selectedGroupIds, existingGroups);
-      const outerGroup = parentBoundary(
-        bounds,
-        existingGroups.filter((g) => !allSelectedAndDescendants.has(g.id)),
-      );
-      const group = groupToFlow({ id, label, tone, group: outerGroup, ...bounds });
-      deps().setNodes((cur): FlowNode[] => [
-        { ...group, selected: true },
-        ...cur.map((n): FlowNode => {
-          const next =
-            isSelected(n) && (!n.data.group || !allSelectedAndDescendants.has(n.data.group)) ? withGroup(n, id) : n;
-          return next.selected ? { ...next, selected: false } : next;
-        }),
-      ]);
+      deps().setNodes(wrapInBoundary(ns, picked, boundaryAround(nodes.map(box)), id, tone));
       deps().rename({ kind: "group", id });
       return id;
     },
     ungroup: (groupId) => {
-      const targetGroup = rf.getNodes().find((n): n is GroupFlowNode => isGroup(n) && n.data.groupId === groupId);
-      const parentGroup = targetGroup?.data.group;
-      deps().setNodes((ns): FlowNode[] =>
-        ns
-          .filter((n) => !(isGroup(n) && n.data.groupId === groupId))
-          .map((n): FlowNode => (n.data.group === groupId ? withGroup(n, parentGroup) : n)),
-      );
+      const parent = boundaryNode(rf.getNodes(), groupId)?.data.group;
+      deps().setNodes((ns) => dissolveBoundary(ns, groupId, parent));
     },
     deleteGroupWithContents: (groupId) => {
       const { groupIds, nodeIds } = expandSelection({ groupIds: [groupId] }, rf.getNodes());
@@ -1732,114 +1469,25 @@ export function createEditor(
     convertGroupToZone: (groupId, opts) => {
       hint(opts?.merge);
       const ns = rf.getNodes();
-      const groupNode = ns.find((n): n is GroupFlowNode => isGroup(n) && n.data.groupId === groupId);
-      if (!groupNode) return null;
+      const boundary = boundaryNode(ns, groupId);
+      if (!boundary) return null;
       const id = allocateId("zone", takenIds());
-      const w = groupNode.width ?? groupNode.measured?.width ?? 0;
-      const h = groupNode.height ?? groupNode.measured?.height ?? 0;
-      if (groupNode.data.label.length > ANNOTATION_LIMITS.maxAnnotationText) {
-        notify(t("edit.annotationTextLimit", { limit: ANNOTATION_LIMITS.maxAnnotationText }), { kind: "error" });
+      const change = boundaryToZone(ns, boundary, id);
+      if (typeof change === "string") {
+        notify(change, { kind: "error" });
         return null;
       }
-      if (ns.filter(isAnnotation).length >= ANNOTATION_LIMITS.maxAnnotations) {
-        notify(t("edit.annotationLimit", { limit: ANNOTATION_LIMITS.maxAnnotations }), { kind: "error" });
-        return null;
-      }
-      const geometryError = annotationGeometryReason({ ...groupNode.position, width: w, height: h });
-      if (geometryError) {
-        notify(annotationGeometryMessage(geometryError), { kind: "error" });
-        return null;
-      }
-      const tone = groupNode.data.tone;
-      const toneToColor: Record<string, AnnotationColor> = {
-        azure: "blue",
-        aws: "yellow",
-        gcp: "green",
-        k8s: "purple",
-        onprem: "neutral",
-        neutral: "neutral",
-      };
-      const color = isHexColor(tone) ? tone : (toneToColor[tone] ?? "blue");
-      const parentGroup = groupNode.data.group;
-      const zoneNode = annotationToFlow({
-        id,
-        kind: "zone",
-        text: groupNode.data.label,
-        x: Math.round(groupNode.position.x),
-        y: Math.round(groupNode.position.y),
-        width: Math.round(w),
-        height: Math.round(h),
-        color,
-        group: parentGroup,
-        borderRadius: groupNode.data.borderRadius,
-      });
-      deps().setNodes((cur): FlowNode[] => [
-        { ...zoneNode, selected: true },
-        ...cur
-          .filter((n) => !(isGroup(n) && n.data.groupId === groupId))
-          .map((n): FlowNode => {
-            const next = n.data.group === groupId ? withGroup(n, parentGroup) : n;
-            return next.selected ? { ...next, selected: false } : next;
-          }),
-      ]);
+      deps().setNodes(change);
       focusFlowNode(id);
       return id;
     },
     convertZoneToBoundary: (zoneId, opts) => {
       hint(opts?.merge);
       const ns = rf.getNodes();
-      const zoneNode = ns.find(
-        (n): n is AnnotationFlowNode => isAnnotation(n) && n.id === zoneId && n.data.kind === "zone",
-      );
-      if (!zoneNode) return null;
+      const zone = ns.filter(isAnnotation).find((n) => n.id === zoneId && n.data.kind === "zone");
+      if (!zone) return null;
       const id = allocateId("boundary", takenIds());
-      const zw = zoneNode.width ?? zoneNode.measured?.width ?? 0;
-      const zh = zoneNode.height ?? zoneNode.measured?.height ?? 0;
-      const zoneBox: Rect = {
-        x: zoneNode.position.x,
-        y: zoneNode.position.y,
-        width: zw,
-        height: zh,
-      };
-      const existingGroups = groupRects(ns);
-      const elements: HierarchyElementBox[] = membershipBoxes(ns).filter((n) => n.id !== zoneId);
-      const adoption = planBoundaryAdoption({
-        bounds: zoneBox,
-        existingGroups,
-        elements,
-        requestedParentId: zoneNode.data.group,
-      });
-      const zoneColor = zoneNode.data.color;
-      const colorToTone: Record<string, GroupTone> = {
-        blue: "azure",
-        yellow: "aws",
-        green: "gcp",
-        purple: "k8s",
-      };
-      const tone = isHexColor(zoneColor) ? zoneColor : (colorToTone[zoneColor ?? ""] ?? "neutral");
-      const groupNode = groupToFlow({
-        id,
-        label: zoneNode.data.text || t("chrome.untitledBoundary"),
-        tone,
-        group: adoption.outerGroupId,
-        x: Math.round(zoneNode.position.x),
-        y: Math.round(zoneNode.position.y),
-        width: Math.round(zw),
-        height: Math.round(zh),
-        borderRadius: zoneNode.data.borderRadius,
-      });
-      const adoptedGroupIds = new Set(adoption.adoptedGroupIds);
-      const adoptedElementIds = new Set(adoption.adoptedElementIds);
-      deps().setNodes((cur): FlowNode[] => [
-        { ...groupNode, selected: true },
-        ...cur
-          .filter((n) => n.id !== zoneId)
-          .map((n): FlowNode => {
-            const next =
-              (isGroup(n) && adoptedGroupIds.has(n.data.groupId)) || adoptedElementIds.has(n.id) ? withGroup(n, id) : n;
-            return next.selected ? { ...next, selected: false } : next;
-          }),
-      ]);
+      deps().setNodes(zoneToBoundary(ns, zone, id));
       focusFlowNode(GROUP_PREFIX + id);
       return id;
     },
@@ -1884,12 +1532,7 @@ export function createEditor(
       const n = ns.find((x) => x.id === id);
       if (!n || !isAnnotation(n) || n.data.kind !== "text") return null;
       // Its own size first: the measure lags a box that just grew.
-      const b = {
-        x: n.position.x,
-        y: n.position.y,
-        width: n.width ?? n.measured?.width ?? 0,
-        height: n.height ?? n.measured?.height ?? 0,
-      };
+      const b = rectOf(n);
       if (before && b.x === before.x && b.y === before.y && b.width === before.width && b.height === before.height)
         return null;
       // Cards, notes, shapes and other text; not the backdrops (zones, boundaries) it may sit on.
@@ -2012,9 +1655,7 @@ export function createEditor(
           deps().setNodes((ns) =>
             ns.map((n) => {
               const bounds = isGroup(n) ? refits.get(n.data.groupId) : undefined;
-              return bounds
-                ? { ...n, position: { x: bounds.x, y: bounds.y }, width: bounds.width, height: bounds.height }
-                : n;
+              return bounds ? withRect(n, bounds) : n;
             }),
           );
         }
