@@ -463,3 +463,13 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
     expect(disabled.load(startStub!)).toContain("loadSurfaceCatalogs");
   });
 });
+
+it("has no message that nothing shows", () => {
+  // Every language translates, checks and downloads each message, so one left behind by a rewrite costs 38 times.
+  const named = new Set<string>();
+  for (const file of fs.globSync("{src,integrations,scripts,services}/**/*.{ts,tsx,mjs}", {
+    exclude: ["**/node_modules/**", "**/dist*/**", "**/private/**", "**/*.{test,spec}.*", "src/i18n/en.ts"],
+  }))
+    for (const [, key] of fs.readFileSync(file, "utf8").matchAll(/["'`]([\w.]+)["'`]/g)) named.add(key);
+  expect(Object.keys(en).filter((key) => !named.has(key))).toEqual([]);
+});

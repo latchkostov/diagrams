@@ -303,7 +303,6 @@ const en = {
   "tutorials.startCard": "New here? Take the 3-minute tutorial",
   "tutorials.shortcuts": "Learn with tutorials",
   "tutorials.command": "Tutorial: {title}",
-  "tutorials.next": "Next tutorial",
   "tutorials.saveCopy": "Save a copy to Your diagrams",
   "tutorials.saved": "Saved a copy to Your diagrams",
   "tutorials.openCopy": "Open",
@@ -424,31 +423,18 @@ const en = {
   "viewerForge.tooLarge": "Choose a Diagram file no larger than 8 MB.",
   "viewerForge.missingSimulation":
     "The selected simulation is no longer in this attachment. Edit the macro to choose another simulation or Free play.",
-  "viewerForge.attachment": "Page attachment",
-  "viewerForge.choose": "Choose a .diagram.json attachment…",
-  "viewerForge.upload": "Upload a new attachment",
-  "viewerForge.replace": "Replace selected attachment",
-  "viewerForge.uploadHelp":
-    "Uploads are saved to the page immediately, even if you cancel this configuration. Replacing creates a new attachment version. Restore earlier versions in Confluence’s attachment history.",
   "viewerForge.file": "Diagram file (.diagram.json)",
-  "viewerForge.uploaded": "Attachment saved to the page.",
   "viewerForge.uploadError":
     "Confluence could not save the attachment ({status}). Check that you can edit this page and add attachments.",
   "viewerForge.simulation": "Simulation",
   "viewerForge.freePlay": "Free play",
-  "viewerForge.height": "Height",
-  "viewerForge.autoHeight": "Automatic",
-  "viewerForge.heightHelp":
-    "Automatic fits the diagram to the column width, between 480 and 900 px. Fixed heights stay fixed.",
   "viewerForge.maximise": "Maximise diagram",
   "viewerForge.close": "Close diagram",
   "viewerForge.modalError": "Confluence could not maximise the diagram. Try again.",
-  "viewerForge.heightPixels": "{height} px",
   "viewerForge.theme": "Theme",
   "viewerForge.autoTheme": "Follow Confluence",
   "viewerForge.light": "Light",
   "viewerForge.dark": "Dark",
-  "viewerForge.save": "Save",
   "viewerForge.cancel": "Cancel",
   "viewerForge.saveError": "Confluence could not save the macro settings. Try again.",
   "viewerForge.partialSaveError":
@@ -576,13 +562,7 @@ const en = {
   "inspector.toSide": "To side",
   "inspector.travelTime": "Travel time",
   "inspector.timeAMessageSpendsOnThisEdgeAt1x": "Time a message spends on this edge at 1x",
-  "inspector.filter": "Filter",
-  "inspector.allMessageTypes": "all message types",
-  "inspector.onlyTheseMessageTypesTravelThisEdgeTrailingWildcard":
-    'Only these message types travel this edge; trailing * wildcard, e.g. "Order*"',
-  "inspector.renameTo": "Rename to",
   "inspector.unchanged": "unchanged",
-  "inspector.renameMessagesAsTheyLeaveAlongThisEdge": "Rename messages as they leave along this edge",
   "inspector.remove": "Remove",
   "inspector.apply": "Apply",
   "inspector.keepItAFlow": "Keep it a flow",
@@ -918,7 +898,6 @@ const en = {
   "fileDialog.permissionToSaveValue0WasntGranted": "Permission to save “{value0}” wasn't granted.",
   "fileDialog.savedFileUnavailable": "“{value0}” could no longer be found or opened. Save again to choose a file.",
   "fileToast.openADiagramOnTheCanvasFirst": "Open a diagram on the canvas first.",
-  "fileToast.renderingValue0": "Rendering {value0}…",
   "fileToast.exportingImage": "Exporting {format}…",
   "collab.connectionFailed": "Could not connect to this room. Check your connection or try again.",
   "collab.fileFallback": "You can send a diagram file instead. Your edits stay on this page.",
@@ -1062,7 +1041,6 @@ const en = {
     "Required scaling sources and consumer-group routes are included automatically, even outside the selected boundaries.",
   "importDetail.scalingSourceOmitted":
     "Scaling was not imported: its broker or consumer-group route is missing. Include them and import again, or choose a supported preset.",
-  "importReport.boundariesDrawn": "Boundaries ({drawn, number} of {total, plural, one {# drawn} other {# drawn}})",
   "importReport.pickLede":
     "It has {count, plural, one {# nodes} other {# nodes}}, more than a diagram reads well, so only some boundaries are drawn. The ones with the most flows come first; tick others to draw them as a new diagram.",
   "importReport.groupCounts":
@@ -1192,9 +1170,6 @@ const en = {
     "Node “{id}” uses an unsupported preset revision. Reload Live Diagrams; no defaults were substituted.",
   "planning.delayInvalid": "Connection “{id}” needs a finite nonnegative networkDelayMs up to {limit, number}.",
   "planning.connections": "Connections",
-  "planning.consumes": "Consumes {name}",
-  "planning.publishes": "Publishes to {name}",
-  "planning.calls": "Calls {name}",
   "planning.group": "Group: {name}",
   "planning.filter": "Filter: {types}",
   "planning.emits": "Emits: {type}",
@@ -1207,7 +1182,6 @@ const en = {
   "planning.analysisLimit":
     "Throughput explanation is unavailable for this diagram. Simplify the diagram or reduce its consumer groups to see it.",
   "planning.heading": "Throughput explained",
-  "planning.liveDetails": "Live details",
   "workspaceLive.waiting": "Waiting for the first second of traffic",
   "workspaceLive.lastTenSeconds": "Last 10 seconds",
   "workspaceLive.latency": "p50 {p50} · p95 {p95}",
@@ -1220,8 +1194,6 @@ const en = {
   "workspaceLive.blocked": "Blocked",
   "workspaceLive.deadLettered": "Moved to dead-letter queue",
   "workspaceLive.noFailures": "No failures, losses or rejections",
-  "planning.liveCounters":
-    "Throughput {throughput}; processed {processed}; waiting {waiting}; in flight {inFlight}; failed attempts {failed}; dead-lettered {deadLettered}; dropped {dropped}; blocked by a deny rule {blocked}.",
   "planning.liveLag": "Group {group} ({consumers}): {lag} waiting.",
   "planning.configured": "Configured estimate · editable assumptions",
   "planning.summary":
@@ -1243,11 +1215,6 @@ const en = {
     "{name} is {status, select, down {down} paused {paused} other {unavailable}}. Configured demand is {offered}; processing capacity is zero until it resumes.",
   "planning.slowMotion": "Exit slow motion (Esc) first",
   "planning.apply": "Apply capacity fix",
-  "planning.fixPreview": "{name}: {from} → {to} ({setting})",
-  "planning.replicas": "replicas",
-  "planning.partitions": "partitions",
-  "planning.size": "device size",
-  "planning.gbps": "Gbps",
   "planning.noReader":
     "{name} receives {rate}, but nobody reads it. Messages stay unread; increasing partitions will not add a reader.",
   "planning.noQueueReader": "{name} receives {rate}, but nobody reads it. Messages wait for a consumer.",
@@ -1267,8 +1234,6 @@ const en = {
   "planning.current":
     "Planning revision p1. Lesson values are assumptions; store slots and physical delay are metadata until their model ships.",
   "planning.preview": "Preview model upgrade",
-  "planning.upgradePreview":
-    "{count, plural, one {# node} other {# nodes}} will keep today's capacity and retry policy. Defaults will be pinned; connection groups, relationships and saved simulations stay as authored. The file becomes diagrams/v2, which older readers reject. Undo restores legacy playback.",
   "planning.upgradeNode": "{name}: {before} → {after}",
   "planning.unlimited": "no modeled limit",
   "planning.upgrade": "Upgrade and pin defaults",
@@ -1295,8 +1260,6 @@ const en = {
   "topbar.examples": "Examples",
   "topbar.present": "Present",
   "topbar.presentTitle": "Present: the diagram alone, for meetings (Esc to leave)",
-  "topbar.toLight": "Switch to light theme",
-  "topbar.toDark": "Switch to dark theme",
   "topbar.lightTheme": "Light theme",
   "topbar.darkTheme": "Dark theme",
   "view.menu": "View options",
@@ -1386,8 +1349,6 @@ const en = {
   "start.yourDiagrams": "Your diagrams",
   "start.all": "{count, plural, other {All #}}",
   "start.examples": "Examples",
-  "start.fewer": "Fewer",
-  "start.allExamples": "All examples",
   "start.featured": "Featured examples",
   "start.importHint": "Drop a docker-compose, Kubernetes, AsyncAPI or Terraform plan here.",
   "start.blank": "Start blank",
@@ -1496,10 +1457,7 @@ const en = {
   "shortcuts.text.doneEnter": "Done, back to the canvas (a text or note: new line)",
   "shortcuts.text.nextField": "Next field (Label, then Subtitle)",
   "shortcuts.text.doneEsc": "Done, back to the canvas; {undo} takes it back",
-  "shortcuts.text.enter": "Save (a text or note: new line)",
   "shortcuts.text.modEnter": "Save a text or note",
-  "shortcuts.text.tab": "Next field (label, subtitle), then save",
-  "shortcuts.text.esc": "Save and close; {undo} takes it back",
   "shortcuts.file.open": "Open a file from this device",
   "shortcuts.file.save": "Save (back to where the diagram came from)",
   "shortcuts.file.saveAs": "Save to this device as a new file",
@@ -1515,8 +1473,6 @@ const en = {
   "shortcuts.mouse.doubleProperties.does": "Rename in the inspector, name selected; nodes in Live open Properties",
   "shortcuts.mouse.doubleText": "Double-click a text, note or zone",
   "shortcuts.mouse.doubleText.does": "Edit its text in place",
-  "shortcuts.mouse.doubleNode": "Double-click node / edge",
-  "shortcuts.mouse.doubleNode.does": "Rename / edit label",
   "shortcuts.mouse.drag": "Drag on the canvas",
   "shortcuts.mouse.drag.does": "Select what the box touches; {shift} adds",
   "shortcuts.mouse.modDrag": "{ctrl} / ⌘ + drag on the canvas",
@@ -1556,7 +1512,6 @@ const en = {
   "shortcuts.mouse.insert.does": "Drop to insert it there",
   "shortcuts.mouse.dragNode": "Drag a node",
   "shortcuts.mouse.dragNode.does": "Lines up with others and equal gaps",
-  "shortcuts.mouse.free": "{ctrl} / ⌘ while dragging",
   "shortcuts.mouse.freePlatform": "{modifier} while dragging",
   "shortcuts.mouse.free.does": "Move freely, no snapping",
   "shortcuts.mouse.altDrag": "{alt} + drag",
@@ -1817,11 +1772,8 @@ const en = {
   "menu.removeBoundary": "Remove boundary",
   "menu.deleteBoundaryAndNodes": "Delete boundary and nodes",
   "menu.noMatches": "No matches",
-  "library.showStencils": "Show stencils",
-  "library.recentlyUsedStencils": "Recently used stencils",
   "library.findAStencil": "Find a stencil",
   "library.clearSearch": "Clear search",
-  "library.hideStencils": "Hide stencils",
   "library.showStencilsFromOneFamily": "Show stencils from one family",
   "library.stencilFamily": "Stencil family",
   "library.enterAddsTheFirst": "Enter adds the first",
@@ -2121,7 +2073,6 @@ const en = {
   "canvas.addAConnectedNode": "Add a connected node",
   "canvas.addANode": "Add a node…",
   "canvas.addANodeText": "Add a node",
-  "canvas.keyboardShortcuts": "Keyboard shortcuts (?)",
   "canvas.discardYourEditsToThisDiagramUndoable": "Discard your edits to this diagram (undoable)",
   "canvas.editedReset": " Edited, reset",
   "canvas.thisDiagramIsEmpty": "This diagram is empty",
@@ -2147,7 +2098,6 @@ const en = {
   "camera.custom": "Custom",
   "camera.requests": "Requests",
   "camera.dig": "Select a service, or a zone name, to focus",
-  "camera.aggregate": "{name} · {count, plural, one {# service} other {# services}}",
   "camera.more": "+{count} more",
   "chrome.zoomIn": "Zoom in",
   "chrome.zoomOut": "Zoom out",
@@ -2247,7 +2197,6 @@ const en = {
   "broker.groupHint": "Same name: competing readers.",
   "broker.fanout": "One copy per named route.",
   "broker.current": "p2",
-  "broker.upgradePreview": "p2: broker allocation may change. Compare below; Undo restores the previous model.",
   "broker.exportLoss": "Legacy export changes broker allocation.",
   "broker.wrapper": "Infrastructure. Model traffic on a topic.",
   "broker.named": "{kind}: {name}",
@@ -2698,7 +2647,6 @@ const en = {
   "examples.empty": "No examples match. Try another search or feature.",
   "examples.run": "Run it",
   "examples.openNamed": "Open {title}",
-  "examples.runNamed": "Run {title}",
   "examples.partitions": "Partitions",
   "examples.rateLimits": "Rate limits",
   "examples.networkDevices": "Network devices",
@@ -2712,11 +2660,9 @@ const en = {
   "tutorials.handoff.chapterComplete": "Chapter {chapter} complete",
   "tutorials.handoff.chapterProgress": "Chapter {chapter} · {done} of {total}",
   "tutorials.handoff.sealEarned": "Seal earned: {name}",
-  "tutorials.handoff.next": "Next · {number} · {minutes} min",
   "tutorials.handoff.start": "Start {number}",
   "tutorials.handoff.pickChapter": "Pick another chapter",
   "tutorials.handoff.stay": "Stay on this diagram",
-  "tutorials.syllabus.overall": "{done} of {total} lessons · {seals} of 7 seals",
   "tutorials.syllabus.seals": "Seals",
   "tutorials.syllabus.more": "More tutorial options",
   "tutorials.syllabus.startHere": "Start here: {number}",
@@ -2743,15 +2689,12 @@ const en = {
   "tutorials.syllabus.review": "Review",
   "tutorials.syllabus.sealEarned": "Seal earned",
   "tutorials.syllabus.notEarned": "Not yet earned",
-  "tutorials.syllabus.sealsIntro":
-    "One for each chapter you finish, and one for the whole syllabus. Earned quietly; kept in this browser.",
   "tutorials.syllabus.earnedCount": "{count} of 7 earned",
   "tutorials.syllabus.whole": "The whole syllabus",
   "tutorials.syllabus.earnedDate": "Earned {date}",
   "tutorials.syllabus.notYet": "Not yet · {done} of {total}",
   "tutorials.syllabus.sealName": "{name}: {status}",
   "tutorials.syllabus.chapterCriterion": "Finish all {count} lessons in Chapter {chapter}.",
-  "tutorials.syllabus.wholeCriterion": "Finish all {count} lessons.",
   "tutorials.syllabus.sealsLegend":
     "A seal is solid once earned and dashed until then. A lesson with a new version asks to be redone, but an earned seal keeps its date.",
   "tutorials.syllabus.reset": "Reset progress…",
@@ -2778,7 +2721,6 @@ const en = {
   "tutorials.syllabus.blurbStudies": "Open-ended designs against real constraints.",
   "tutorials.section": "Tutorials",
   "tutorials.exampleChip": "Tutorial",
-  "tutorials.exampleChipNamed": "Tutorial: {title}",
   "tutorials.learnRetries": "Learn: retries, 4 min",
   "tutorials.learnWaiting": "Learn: waiting threads, 4 min",
   "tutorials.tutorial": "Tutorial",
@@ -2790,8 +2732,6 @@ const en = {
   "tutorials.trackResilience": "Resilience",
   "tutorials.trackStudies": "Design studies",
   "tutorials.start": "Start",
-  "tutorials.startNamed": "Start {title}",
-  "tutorials.completed": "Completed",
   "tutorials.resume": "Continue from step {step}",
   "tutorials.startOver": "Start over",
   "tutorials.stepOf": "Step {step} of {total}",
@@ -2810,21 +2750,13 @@ const en = {
   "tutorials.finished": "Tutorial complete",
   "tutorials.done": "Done",
   "tutorials.announceStep": "Step {step} of {total}: {title}. {goal}",
-  "tutorials.announceFinished": "Tutorial complete. {text}",
   "tutorials.loading": "Loading the tutorial…",
   "tutorials.examplesLink": "New here? Learn by doing, a few minutes at a time.",
   "tutorials.openTutorials": "Open Tutorials",
   "tutorials.paletteKeywords": "tutorials learn",
   "tutorials.viewIntro":
     "Short, guided lessons, each on a practice diagram of its own: your diagrams stay as they are.",
-  "tutorials.overall": "{done} of {total} completed",
-  "tutorials.trackProgress": "{done} of {total} done",
-  "tutorials.comingSoon": "More tutorials are coming to this track.",
-  "tutorials.levelMeta": "Level {level} · {minutes, plural, one {# minute} other {# minutes}}",
   "tutorials.continue": "Continue",
-  "tutorials.continueNamed": "Continue {title}",
-  "tutorials.startAgain": "Start again",
-  "tutorials.inProgress": "In progress: step {step} of {total}",
   "tutorials.youWill": "What you'll do",
   "tutorials.notNow": "Not now",
   "tutorials.nearMiss": "Almost: this tutorial expects the name <b>{expected}</b> (you typed “{typed}”).",
@@ -2835,8 +2767,6 @@ const en = {
   "tutorials.finishUp": "Nearly there: press Enter, or click away, to finish.",
   "tutorials.unknown": "There's no tutorial called “{id}”.",
   "tutorials.mobileApi.title": "A mobile app talks to an API",
-  "tutorials.mobileApi.summary":
-    "Place a mobile app and the API it calls, connect them, then go live and watch requests flow.",
   "tutorials.mobileApi.diagramTitle": "My first live diagram",
   "tutorials.mobileApi.apiName": "Orders API",
   "tutorials.mobileApi.addAppTitle": "Add a mobile app",
@@ -2848,13 +2778,6 @@ const en = {
     "A click adds the stencil in the middle of the canvas. You can also drag it where you want it.",
   "tutorials.mobileApi.addAppDone": "That's your client: it starts the requests.",
   "tutorials.mobileApi.addApiTitle": "Add the API it calls",
-  "tutorials.mobileApi.addApiGoal":
-    "Select the Mobile App, click the + beside it and pick Service. Quick-add opens with Service already found: press Enter.",
-  "tutorials.mobileApi.addApiTipPick": "Press Enter, or click Service",
-  "tutorials.mobileApi.addApiTipPlus": "Click + to add what comes next",
-  "tutorials.mobileApi.addApiTipNode": "Click your Mobile App to select it",
-  "tutorials.mobileApi.addApiHint": "The + shows only on a selected node. Alt+→ does the same from the keyboard.",
-  "tutorials.mobileApi.addApiDone": "A service is anything that handles requests: an API, a backend, a worker.",
   "tutorials.mobileApi.connectTitle": "Connect them",
   "tutorials.mobileApi.connectGoal": "Drag from the dot on the Mobile App's right side onto the service.",
   "tutorials.mobileApi.connectTip": "Drag from this dot onto the service",
@@ -2881,23 +2804,17 @@ const en = {
   "tutorials.mobileApi.watchTip": "Hover for its numbers",
   "tutorials.mobileApi.watchHint":
     "The badge under a node is its throughput. Hovering shows what it handled, what failed and how long it took.",
-  "tutorials.mobileApi.finish":
-    "You drew a client and the API it calls, and watched requests flow. Next, see how a bigger system behaves under load.",
   "tutorials.mobileApi.example": "Open the Kafka order pipeline",
   "tutorials.webhooks.title": "Webhooks survive an outage",
-  "tutorials.webhooks.summary": "Run an outage, follow its narration and read an expectation.",
   "tutorials.webhooks.runTitle": "Run the outage simulation",
   "tutorials.webhooks.runGoal": "Press Live, then pick “Database outage, then replay” in the simulation picker.",
   "tutorials.webhooks.runDone": "A saved simulation replays the same traffic and faults with its saved seed.",
   "tutorials.webhooks.noteTitle": "Read the paused note",
-  "tutorials.webhooks.noteGoal": "Wait for the narration to pause, read the note, then press Continue.",
   "tutorials.webhooks.noteDone": "A paused note gives you time to read before the simulation carries on.",
   "tutorials.webhooks.expectTitle": "Watch an expectation pass",
   "tutorials.webhooks.expectGoal": "Watch the “Webhooks are parked, not dropped” expectation chip turn green.",
   "tutorials.webhooks.expectDone": "Expectation chips check the outcome of a simulation as it runs.",
-  "tutorials.webhooks.finish": "You ran a saved outage, continued its narration and saw its expectation pass.",
   "tutorials.fanout.title": "Filter a notification channel",
-  "tutorials.fanout.summary": "Watch an SMS outage, then choose which Message reaches its queue.",
   "tutorials.fanout.runTitle": "Run the SMS outage",
   "tutorials.fanout.runGoal": "Press Live, then pick “SMS provider outage” in the simulation picker.",
   "tutorials.fanout.runDone": "Each notification channel has its own queue and sending capacity.",
@@ -2907,10 +2824,7 @@ const en = {
   "tutorials.fanout.filterTitle": "Filter the SMS connection",
   "tutorials.fanout.filterGoal":
     "Double-click the router's connection to the SMS queue, open Messages, then pick {messageType} under Only pass.",
-  "tutorials.fanout.filterDone": "Only pass limits a connection to the Message types you select.",
-  "tutorials.fanout.finish": "You watched one channel wait and added a Message filter to its connection.",
   "tutorials.partitions.title": "Partitions limit consumers",
-  "tutorials.partitions.summary": "Read idle consumers, set six partitions and rerun the comparison.",
   "tutorials.partitions.idleTitle": "Read idle consumers",
   "tutorials.partitions.idleGoal":
     "Hover over the Kafka consumers and read how many replicas are idle. Press Done when you have read it.",
@@ -2920,12 +2834,8 @@ const en = {
     "Double-click the Kafka topic, open Simulation, set Partitions to 6, then press Enter.",
   "tutorials.partitions.editDone": "More partitions let more replicas in the same consumer group work at once.",
   "tutorials.partitions.rerunTitle": "Rerun with more partitions",
-  "tutorials.partitions.rerunGoal":
-    "Pick “Give every reader a partition” in the simulation picker and read its narration.",
   "tutorials.partitions.rerunDone": "A saved simulation applies its own setup: this one uses eight partitions.",
-  "tutorials.partitions.finish": "You changed one partition count and reran the comparison.",
   "tutorials.outbox.title": "Trace an outbox and saga",
-  "tutorials.outbox.summary": "Trace a checkout Message, then watch the declined-payment simulation.",
   "tutorials.outbox.traceTitle": "Trace a Message",
   "tutorials.outbox.traceGoal": "Press Live, open Live ⋯, pick Trace a message, then Next message.",
   "tutorials.outbox.traceDone": "Trace a message follows one Message through its journey.",
@@ -2935,13 +2845,8 @@ const en = {
   "tutorials.outbox.readGoal": "Read the paused note, press Continue, then press Done to move on.",
   "tutorials.outbox.happyDone": "The saved happy path shows the same checkout with repeatable traffic.",
   "tutorials.outbox.declineTitle": "Watch compensation",
-  "tutorials.outbox.declineGoal":
-    "Pick “Declines and flaky payments” in the simulation picker, then read its paused note.",
   "tutorials.outbox.declineDone": "A simulation's narration shows where a saga compensates for a declined payment.",
-  "tutorials.outbox.finish": "You followed a Message and found the compensation point in a saved simulation.",
   "tutorials.dependencies2.title": "Document a secret setting",
-  "tutorials.dependencies2.summary": "Add a setting to a Config dependency and mark it secret.",
-  "tutorials.dependencies2.setting": "Notifications:Token",
   "tutorials.dependencies2.showTitle": "Show Dependencies",
   "tutorials.dependencies2.showGoal": "Right-click the canvas, open Show and turn on Dependencies.",
   "tutorials.dependencies2.addTitle": "Add a setting",
@@ -2950,7 +2855,6 @@ const en = {
   "tutorials.dependencies2.secretTitle": "Mark the setting secret",
   "tutorials.dependencies2.secretGoal": "Click the unlocked icon beside {setting} to mark it secret.",
   "tutorials.dependencies2.secretDone": "A locked setting documents a secret reference without storing its value.",
-  "tutorials.dependencies2.finish": "You added a setting and marked its secret reference on the Config connection.",
   "routing.tableHeading": "Route table",
   "routing.mixHeading": "Traffic mix",
   "routing.dormantTable":
@@ -3145,8 +3049,6 @@ const en = {
   "autoscaling.why": "Wants {raw, number}; desired {desired, number}. Next evaluation: {next} s.",
   "autoscaling.reason":
     "{reason, select, target {Target} tolerance {Within tolerance} missing {Missing or unready samples: keeping capacity} stabilization {Keeping the rolling recommendation} policy {Limited by scaling policy} max {Maximum reached} override {Fixed override; resume autoscaling to continue} other {Unknown}}",
-  "autoscaling.configured":
-    "Initial capacity: {initial}/s · At maximum: {max}/s (before partitions and quotas). Startup: {startup} s.",
   "autoscaling.needed":
     "Target requires {count, number}; maximum {max, number}. Verify startup and other limits before raising the maximum.",
   "autoscaling.baselineRisk": "Baseline memory exceeds the target. More replicas cannot reduce it.",
@@ -3240,8 +3142,6 @@ const en = {
   "cache.allRules": "All rules",
   "cache.ruleRange": "Rules {from}–{to}",
   "cache.hardPurge": "Empty the cache",
-  "cache.purgeReason": "Show as",
-  "cache.purgeMode": "Purge mode",
   "cache.needsRules": "needs cache rules",
   "cache.purgeHint": "Instant. In-flight fetches still return; there is nothing to clear.",
   "cache.softPurgeHint": "Without a stale window, soft purge empties the cache too.",
@@ -3475,7 +3375,6 @@ const en = {
   "autoscaling.planFixMax": "Raise maximum to {to, number}",
   "autoscaling.planFixMin": "Set minimum to {to, number}",
   "autoscaling.planFixPartitions": "Set {name} partitions to {to, number}",
-  "autoscaling.planLive": "Scenario sizing",
   "autoscaling.taskMemoryTarget": "Memory target (% of task memory)",
   "autoscaling.scaleOutThreshold": "Scale-out threshold",
   "autoscaling.lbRequired":
@@ -3699,10 +3598,8 @@ const en = {
   "collab.connecting": "Connecting…",
   "collab.offline": "Offline · changes are in memory",
   "collab.loadFailed": "Could not open the Lab room. Reload to try again.",
-  "collab.corrupt": "A damaged local copy was removed. Rejoin a peer to recover it.",
   "collab.damagedRecovery":
     "A damaged local copy was found. Some changes may be missing. Rejoin a peer or save a file copy.",
-  "collab.storageUnavailable": "Could not save on this device. Keep this page open and save a file copy.",
   "collab.labOnly":
     "Lab only: an invented room over a local test transport. Keep the recovery link to reopen your local copy or connect another tab. Local copies expire after 30 days; the oldest are evicted past 16 rooms or 64 MiB. Room keys are never stored by the app.",
   "fault.droppedCount": "{count, plural, one {# message dropped} other {# messages dropped}}",
@@ -3786,11 +3683,8 @@ const en = {
   "fault.boundary": "Boundary outage",
   "fault.link": "Link partition",
   "fault.magnitude": "Magnitude",
-  "fault.invalidTarget": "Fault target “{target}” is missing or cannot take this fault.",
   "examples.faultDrills": "Fault drills",
   "fault.chooseTarget": "Fault target “{target}” is unavailable. Choose an available target or remove this step.",
-  "fault.unavailablePresets":
-    "Some fault presets are unavailable. Add a boundary for Zone outage, connect nodes in different boundaries for Region connectivity, add a data store or outside dependency for Dependency outage, or add a node for Slow dependency and Error spike.",
   "fault.slowCommand": "Fault › Slow down › {factor}×",
   "fault.failCommand": "Fault › Fail › {rate}%",
   "fault.workBudget": "Fault timeline affects too many nodes. Remove repeated outages or use smaller boundaries.",
@@ -3856,9 +3750,6 @@ const en = {
   "resilience.upgradeOther": "Calls with breakers or queue limits: none.",
   "resilience.keepOff": "Keep saved retries off (1 attempt)",
   "resilience.exportLoss": "Retries, circuit breakers and queue limits stop running.",
-  "resilience.closed": "Closed",
-  "resilience.open": "Open",
-  "resilience.testing": "Testing",
   "resilience.breakerSummary": "Breaker: {state} · {percent} of {count, number} settled attempts failed since restart",
   "resilience.breakerSummaryUnavailable": "Breaker: {state} · settled failure rate —",
   "resilience.breakerTitleUnavailable": "{from} → {to}: settled failure rate —",
@@ -3868,8 +3759,6 @@ const en = {
   "resilience.removeBreaker": "Remove the circuit breaker",
   "resilience.breakerHint": "Fails calls fast while the callee keeps failing, then lets a few through to test it.",
   "resilience.breakerDetails": "Breaker details",
-  "resilience.breakerDefaults":
-    "Shared across replicas. Resilience4j defaults shortened for short runs: 50% failures over 10 s, at least 20 calls, open 5 s, then 5 test calls.",
   "resilience.failurePercent": "Opens at",
   "resilience.windowMs": "Window",
   "resilience.minimumCalls": "Minimum calls",
@@ -3903,8 +3792,6 @@ const en = {
   "resilience.off": "Off",
   "resilience.attempts": "{count, plural, one {# attempt} other {# attempts}}",
   "resilience.retriesHint": "Each attempt has its own timeout. Retries add load when the callee is already struggling.",
-  "resilience.details": "Retry details",
-  "resilience.advanced": "Advanced",
   "resilience.backoff": "Wait before retrying",
   "resilience.growth": "Increase the wait",
   "resilience.fixed": "Fixed",
@@ -3969,8 +3856,6 @@ const en = {
   "threads.timeoutHint": "How long this call waits for a reply. A timeout fails the caller; downstream work continues.",
   "threads.addTimeout": "Add a timeout",
   "threads.pillTimeout": "✕ {count, number} timed out",
-  "threads.timeoutCount": "Timed out: {count, number}",
-  "threads.lateCount": "Late replies discarded: {count, number}",
   "threads.busyMetric": "threads busy",
   "threads.waitingMetric": "threads waiting",
   "waitChecks.blockedName": "Runs out of threads",
@@ -3999,13 +3884,11 @@ const en = {
   "examples.paymentTimeoutSummary": "A slow provider: compare timeouts and pools while order status keeps working",
   "threads.holdAction": "Hold a thread while waiting",
   "threads.simulation": "Simulation",
-  "threads.callAdvanced": "Call settings · Advanced",
   "threads.pool": "Connection pool",
   "threads.uncapped": "No cap",
   "threads.poolHint":
     "Maximum calls in flight. Extra calls queue: Holds a thread keeps the thread; Frees the thread releases it. Waiting calls still use memory.",
   "examples.busySummary": "Compare CPU scaling, busy-thread scaling and freeing threads",
-  "examples.poolSummary": "Forty payment connections: protect order-status work by freeing threads",
   "threads.replyHandling": "Reply handling time",
   "threads.replyHint": "A reply takes a thread again, ahead of new work, and uses 10% of the work's CPU cost.",
   "threads.inFlight":
@@ -4033,8 +3916,6 @@ const en = {
   "hover.healthy": "Healthy",
   "hover.resolved": "No longer reported",
   "hover.attention": "Needs attention",
-  "hover.down": "Down",
-  "hover.paused": "Paused",
   "hover.card": "{name} · Live details",
   "hover.edge": "{from} → {to}",
   "hover.pin": "Enter or click to pin",
@@ -4058,14 +3939,12 @@ const en = {
   "hover.lossVerdict": "{count, plural, one {# message lost.} other {# messages lost.}}",
   "hover.failedVerdict":
     "{count, plural, one {# processing attempt failed; retries may recover.} other {# processing attempts failed; retries may recover.}}",
-  "hover.failures": "Failed attempts",
   "hover.memoryVerdict": "Memory demand exceeds the configured limit.",
   "hover.rejectedVerdict":
     "{count, plural, one {# request refused by admission limits.} other {# requests refused by admission limits.}}",
   "hover.unreadVerdict": "Nobody reads this yet: published messages are kept.",
   "hover.failoverVerdict": "Failing over: traffic waits for the standby.",
   "hover.pausedVerdict": "Paused: work resumes when this node is restored.",
-  "hover.waitingVerdict": "{count, plural, one {# message waiting.} other {# messages waiting.}}",
   "hover.healthyVerdict": "Handling {rate}; no failures or losses recorded.",
   "hover.throughput": "Throughput",
   "hover.p95": "p95",
@@ -4103,7 +3982,6 @@ const en = {
   "hover.goodput": "Goodput",
   "hover.retries": "Retries",
   "hover.timeouts": "Timeouts",
-  "hover.connections": "Connections",
   "hover.noSamples": "No completed samples yet",
   "hover.workingWaiting": "{working} working · {waiting} waiting",
   "hover.waitingOn": "{count} waiting on {name}",
@@ -4184,10 +4062,8 @@ const en = {
   "tutorials.coach.upArrow": "Up arrow",
   "tutorials.coach.downArrow": "Down arrow",
   "tutorials.coach.noHint": "Another way: {route}",
-  "tutorials.quickAdd.summary": "Use quick-add and Alt+arrow to build a connected flow.",
   "tutorials.quickAdd.diagramTitle": "Quick-add practice",
   "tutorials.quickAdd.apiName": "Web API",
-  "tutorials.quickAdd.finish": "Double-click adds at a spot; Alt+arrow grows a flow and Alt+Shift+arrow copies.",
   "tutorials.quickAdd.addAppTitle": "Add a browser",
   "tutorials.quickAdd.addAppGoal": "Double-click empty canvas, type “{query}” in quick-add, then press Enter.",
   "tutorials.quickAdd.addAppDone": "Quick-add puts recent stencils first.",
@@ -4199,24 +4075,18 @@ const en = {
   "tutorials.quickAdd.nameApiDone": "A connected pick opens its name in the property sheet.",
   "tutorials.quickAdd.growDbTitle": "Add PostgreSQL",
   "tutorials.quickAdd.growDbGoal": "Select {name}, press Alt+→, pick PostgreSQL, then press Enter.",
-  "tutorials.quickAdd.growDbDone": "Alt+Shift+arrow copies the selected node one gap away.",
   "tutorials.dotsAndSides.title": "Connect from a dot, and reconnect an end",
-  "tutorials.dotsAndSides.summary": "Choose connection sides, then move an existing end.",
   "tutorials.dotsAndSides.diagramTitle": "Connection practice",
   "tutorials.dotsAndSides.appName": "Web Browser",
   "tutorials.dotsAndSides.aName": "Service A",
   "tutorials.dotsAndSides.bName": "Service B",
-  "tutorials.dotsAndSides.finish":
-    "Each end chooses its side independently. Reconnect moves an end and keeps its meaning.",
   "tutorials.dotsAndSides.connectTitle": "Connect to the body",
   "tutorials.dotsAndSides.connectGoal": "Drag the browser’s right dot onto the body of Service A.",
   "tutorials.dotsAndSides.connectDone":
     "A dot fixes the starting side; a body drop picks the other side automatically.",
   "tutorials.dotsAndSides.sideTitle": "Fix the top side",
-  "tutorials.dotsAndSides.sideGoal": "Drag the browser’s right dot onto Service A’s top dot.",
   "tutorials.dotsAndSides.sideDone": "Dropping on a dot fixes that end’s side without adding another connection.",
   "tutorials.dotsAndSides.reconnectTitle": "Reconnect the end",
-  "tutorials.dotsAndSides.reconnectGoal": "Select the connection, then drag its round target end onto Service B.",
   "tutorials.dotsAndSides.reconnectDone": "Reconnect keeps the connection’s label, relationship and settings.",
   "tutorials.insertOnEdge.title": "Put a gateway between them",
   "tutorials.insertOnEdge.summary": "Insert an API gateway into an existing Request.",
@@ -4234,16 +4104,12 @@ const en = {
   "tutorials.insertOnEdge.nameGoal": "In Label, type “{name}”, then press Enter.",
   "tutorials.insertOnEdge.nameDone": "The inserted node and its name share one undo step.",
   "tutorials.propertySheet.title": "Name, subtitle and a description",
-  "tutorials.propertySheet.summary": "Use the property sheet to document a service.",
   "tutorials.propertySheet.diagramTitle": "Property sheet practice",
   "tutorials.propertySheet.apiName": "Service",
   "tutorials.propertySheet.paymentsName": "Payments",
   "tutorials.propertySheet.subtitleValue": "Node.js",
   "tutorials.propertySheet.descriptionValue": "Accepts payments and records their status.",
-  "tutorials.propertySheet.finish":
-    "Double-click, F2 or Enter opens the property sheet; Label, Subtitle and Description tell the story.",
   "tutorials.propertySheet.openTitle": "Open the property sheet",
-  "tutorials.propertySheet.openGoal": "Double-click Service to open the property sheet with Label selected.",
   "tutorials.propertySheet.openDone": "Double-click, F2 and Enter open the same property sheet.",
   "tutorials.propertySheet.nameTitle": "Name the service",
   "tutorials.propertySheet.nameGoal": "In Label, type “{name}”, then press Enter.",
@@ -4252,7 +4118,6 @@ const en = {
   "tutorials.propertySheet.subtitleGoal": "In Subtitle, type “{name}”, then press Enter.",
   "tutorials.propertySheet.subtitleDone": "Subtitle adds a second line without changing the stencil.",
   "tutorials.propertySheet.descriptionTitle": "Describe the service",
-  "tutorials.propertySheet.descriptionGoal": "In Description, write what Payments does.",
   "tutorials.propertySheet.descriptionDone": "Description keeps longer notes with the node and supports Markdown.",
   "tutorials.requestVsMessage.title": "Make the call a Message",
   "tutorials.requestVsMessage.summary": "Draw a Message, then change a Request and watch traffic continue.",
@@ -4307,19 +4172,14 @@ const en = {
   "tutorials.boundaries.fitTip": "Right-click the boundary label and pick Fit to contents, then click Done.",
   "tutorials.boundaries.fitDone": "Fit to contents trims unused space around the members.",
   "tutorials.annotate.title": "Titles, notes and zones",
-  "tutorials.annotate.summary": "Document a diagram with annotations that never carry traffic.",
-  "tutorials.annotate.finish": "Annotations explain your diagram. A zone is not a boundary: nodes never belong to it.",
   "tutorials.annotate.diagramTitle": "Drawing practice",
   "tutorials.annotate.titleTitle": "Add a title",
-  "tutorials.annotate.titleGoal": "{annotate} → {tool}. Type your text, then press {escape}.",
   "tutorials.annotate.titleTip": "{annotate} → {tool}. Type your text, then press {escape}.",
   "tutorials.annotate.titleDone": "Text puts a title or caption directly on the canvas.",
   "tutorials.annotate.noteTitle": "Add a note",
-  "tutorials.annotate.noteGoal": "{annotate} → {tool}. Type your text, then press {escape}.",
   "tutorials.annotate.noteTip": "{annotate} → {tool}. Type your text, then press {escape}.",
   "tutorials.annotate.noteDone": "Notes explain a decision without changing Live.",
   "tutorials.annotate.zoneTitle": "Mark a zone",
-  "tutorials.annotate.zoneGoal": "{annotate} → {tool}. Press {escape}.",
   "tutorials.annotate.zoneTip": "{annotate} → {tool}. Press {escape}.",
   "tutorials.annotate.zoneDone": "A zone is only a visual region: nothing belongs to it.",
   "tutorials.annotate.titleText": "Checkout overview",
@@ -4357,30 +4217,16 @@ const en = {
   "tutorials.arrange.tidyTip": "Right-click a selected service and pick Tidy up, then click Done.",
   "tutorials.arrange.tidyDone": "Tidy up arranges only the selection and leaves other things in place.",
   "tutorials.commandPalette.title": "Everything from Ctrl+K",
-  "tutorials.commandPalette.finishAdd": "Click Service 1 to finish adding the topic.",
-  "tutorials.commandPalette.summary": "Add a Kafka topic and find it again through the command palette.",
-  "tutorials.commandPalette.finish": "Ctrl+K finds actions, stencils and nodes by name.",
   "tutorials.commandPalette.diagramTitle": "Drawing practice",
   "tutorials.commandPalette.service1": "Service 1",
   "tutorials.commandPalette.service2": "Service 2",
   "tutorials.commandPalette.addTitle": "Add from Ctrl+K",
-  "tutorials.commandPalette.addGoal": "Press Ctrl+K, search for {query}, pick {command}, then click {anchor}.",
-  "tutorials.commandPalette.addTip": "Press Ctrl+K, search for {query}, pick {command}, then click {anchor}.",
   "tutorials.commandPalette.addDone": "Ctrl+K finds stencils as well as actions.",
   "tutorials.commandPalette.gotoTitle": "Go to a node",
   "tutorials.commandPalette.gotoGoal": "Press Ctrl+K, search for {query}, then pick the topic’s name.",
   "tutorials.commandPalette.gotoTip": "Press Ctrl+K, search for {query}, then pick the topic’s name.",
   "tutorials.commandPalette.gotoDone": "Choosing a node in Ctrl+K selects it and brings it into view.",
-  "tutorials.sharePresent.title": "Present, then share privately",
-  "tutorials.sharePresent.summary": "Present a diagram, return with Escape, and explore private sharing.",
-  "tutorials.sharePresent.finish":
-    "Use Interactive HTML for a file you control. Your practice diagram stays unsaved unless you choose Save a copy or Save as.",
-  "tutorials.sharePresent.diagramTitle": "Drawing practice",
-  "tutorials.sharePresent.service1": "Service 1",
-  "tutorials.sharePresent.service2": "Service 2",
   "tutorials.sharePresent.presentTitle": "Present the diagram",
-  "tutorials.sharePresent.presentGoal":
-    "Click Present to hide editing controls. Press Escape when you are ready to return.",
   "tutorials.sharePresent.presentTip":
     "Click Present to hide editing controls. Press Escape when you are ready to return.",
   "tutorials.sharePresent.presentDone": "Present hides editing controls so the diagram reads clearly in a meeting.",
@@ -4389,8 +4235,6 @@ const en = {
   "tutorials.sharePresent.leaveTip": "Press Escape to leave Present and return to this tutorial.",
   "tutorials.sharePresent.leaveDone": "Escape returns you to editing the same diagram.",
   "tutorials.sharePresent.shareTitle": "Choose private sharing",
-  "tutorials.sharePresent.shareGoal":
-    "Open File and choose Share. Interactive HTML is the safest first row: a file you control, with an optional password.",
   "tutorials.sharePresent.shareTip":
     "Open File and choose Share. Interactive HTML is the safest first row: a file you control, with an optional password.",
   "tutorials.sharePresent.shareDone": "Share offers Interactive HTML first; opening Share saves and sends nothing.",
@@ -4463,7 +4307,6 @@ const en = {
     "Probes up to three retried Requests at configured rates: slow the callee fivefold at 5 s, clear at 10 s, replay to 30 s. Offers only the first cumulative fix proven to recover.",
   // Building blocks: tutorial batch 04.
   "tutorials.apiGateway.title": "Route a mobile app through a gateway",
-  "tutorials.apiGateway.summary": "Build one entry point for Orders and Users, then watch traffic reach both.",
   "tutorials.apiGateway.runName": "Gateway traffic",
   "tutorials.apiGateway.ordersName": "Orders",
   "tutorials.apiGateway.usersName": "Users",
@@ -4478,8 +4321,6 @@ const en = {
     "Select the gateway, click its +, pick Service, name it {name} and press Enter.",
   "tutorials.apiGateway.addOrdersDone": "Orders is connected behind the gateway.",
   "tutorials.apiGateway.addUsersTitle": "Add Users",
-  "tutorials.apiGateway.addUsersGoal":
-    "Select the gateway again, click its +, pick Service, name it {name} and press Enter.",
   "tutorials.apiGateway.addUsersDone": "Both services share the gateway as their entry point.",
   "tutorials.apiGateway.liveTitle": "Go Live",
   "tutorials.apiGateway.liveGoal":
@@ -4488,11 +4329,8 @@ const en = {
   "tutorials.apiGateway.watchTitle": "Watch both services",
   "tutorials.apiGateway.watchGoal": "Watch until Orders and Users have each processed at least 5 requests.",
   "tutorials.apiGateway.watchDone": "The gateway distributes requests across the two services.",
-  "tutorials.apiGateway.finish":
-    "You built a gateway with two services. Here it distributes requests; the route-table example shows how an address chooses a service.",
   "tutorials.apiGateway.example": "Open the API route-table example",
   "tutorials.kafkaTopic.title": "Every consumer group gets every message",
-  "tutorials.kafkaTopic.summary": "Connect two consumers to a Kafka topic and watch both receive the stream.",
   "tutorials.kafkaTopic.runName": "Topic traffic",
   "tutorials.kafkaTopic.appName": "Shop app",
   "tutorials.kafkaTopic.producerName": "Order service",
@@ -4514,13 +4352,9 @@ const en = {
     "Click Live, choose Topic traffic in Simulations, then turn on Continuous traffic under More (⋯).",
   "tutorials.kafkaTopic.liveDone": "The saved simulation keeps the same seed on every run.",
   "tutorials.kafkaTopic.watchTitle": "Watch both groups",
-  "tutorials.kafkaTopic.watchGoal": "Watch until Billing and Email have each processed at least 10 messages.",
   "tutorials.kafkaTopic.watchDone": "Every consumer group gets every message; workers within one group share its copy.",
-  "tutorials.kafkaTopic.finish":
-    "Billing and Email each received the stream because they belong to different consumer groups.",
   "tutorials.kafkaTopic.example": "Open the Kafka order pipeline",
   "tutorials.queueWorkers.title": "A queue shares the work",
-  "tutorials.queueWorkers.summary": "Add a second worker to an SQS queue and see each message go to one worker.",
   "tutorials.queueWorkers.runName": "Queue traffic",
   "tutorials.queueWorkers.producerName": "Job producer",
   "tutorials.queueWorkers.queueName": "Jobs",
@@ -4533,14 +4367,9 @@ const en = {
     "Click Live, choose Queue traffic in Simulations, then turn on Continuous traffic under More (⋯).",
   "tutorials.queueWorkers.liveDone": "Jobs sends each message to one of its workers.",
   "tutorials.queueWorkers.watchTitle": "Count the shared work",
-  "tutorials.queueWorkers.watchGoal":
-    "Watch until each worker has processed at least 5 messages and their total matches the queue’s deliveries.",
   "tutorials.queueWorkers.watchDone":
     "Each message goes to one worker: the workers’ processed counts add up to the queue’s deliveries.",
-  "tutorials.queueWorkers.finish":
-    "A queue shares work. Adding a worker divides the stream instead of copying it to both workers.",
   "tutorials.cacheAside.title": "A cache in front of a database",
-  "tutorials.cacheAside.summary": "Use message shares to stand in for an 80% cache hit ratio.",
   "tutorials.cacheAside.runName": "Cache traffic",
   "tutorials.cacheAside.appName": "Shop app",
   "tutorials.cacheAside.apiName": "API",
@@ -4548,12 +4377,6 @@ const en = {
   "tutorials.cacheAside.addRedisTitle": "Add Redis",
   "tutorials.cacheAside.addRedisGoal": "Select API, click its +, pick Redis Cache and press Enter.",
   "tutorials.cacheAside.addRedisDone": "The API now has a connection to Redis as well as PostgreSQL.",
-  "tutorials.cacheAside.shareTitle": "Set the message shares",
-  "tutorials.cacheAside.shareGoal":
-    "On API → Redis, set Simulation ▸ Share of messages to 80%; on API → PostgreSQL, set it to 20%.",
-  "tutorials.cacheAside.shareHint":
-    "Select Redis, then press Ctrl+Alt+[ to select its incoming connection. Open Simulation in the inspector. Repeat from PostgreSQL for its connection.",
-  "tutorials.cacheAside.shareDone": "Shares are independent, so set both: 80% to Redis and 20% to PostgreSQL.",
   "tutorials.cacheAside.liveTitle": "Go Live",
   "tutorials.cacheAside.liveGoal":
     "Click Live, choose Cache traffic in Simulations, then turn on Continuous traffic under More (⋯).",
@@ -4563,10 +4386,7 @@ const en = {
     "Watch until Redis has processed at least 10 requests and PostgreSQL has processed fewer than Redis.",
   "tutorials.cacheAside.watchDone":
     "The cache is not simulated as hits and misses; the message shares stand in for the hit ratio.",
-  "tutorials.cacheAside.finish":
-    "Redis handled more requests than PostgreSQL. This is a share-based sketch of an 80% hit ratio, not a simulation of cache lookups or misses.",
   "tutorials.loadBalancer.title": "Three replicas behind a load balancer",
-  "tutorials.loadBalancer.summary": "Give a service three replicas, reduce it to two and watch it keep working.",
   "tutorials.loadBalancer.runName": "Replica traffic",
   "tutorials.loadBalancer.appName": "Shop app",
   "tutorials.loadBalancer.lbName": "Load balancer",
@@ -4580,14 +4400,11 @@ const en = {
     "Click Live, choose Replica traffic in Simulations, then turn on Continuous traffic under More (⋯).",
   "tutorials.loadBalancer.liveDone": "The load balancer sends requests to the replicated service.",
   "tutorials.loadBalancer.faultTitle": "Remove one replica",
-  "tutorials.loadBalancer.faultGoal": "Double-click Order service and lower Replicas to 2 in its Simulation section.",
   "tutorials.loadBalancer.faultDone":
     "Take down stops the whole node; lowering Replicas stands in for losing one instance.",
   "tutorials.loadBalancer.watchTitle": "Watch it keep working",
   "tutorials.loadBalancer.watchGoal": "Watch Order service process at least 10 more requests with two replicas.",
   "tutorials.loadBalancer.watchDone": "The remaining replicas continue processing requests after capacity is reduced.",
-  "tutorials.loadBalancer.finish":
-    "The service processed more requests with two replicas. Replicas share one node here; lowering their count models a capacity loss, not a per-replica Fault.",
   "tutorials.apiGateway.addHint":
     "If the + is outside the canvas, click Fit view (Shift+1), then click the selected node’s +.",
   "tutorials.kafkaTopic.addHint":
@@ -4597,28 +4414,15 @@ const en = {
   "tutorials.cacheAside.addHint":
     "If the + is outside the canvas, click Fit view (Shift+1), then click the selected node’s +.",
   "tutorials.whereTimeGoes.title": "Where the time goes",
-  "tutorials.whereTimeGoes.summary": "Read Billing latency and compare time spent waiting with time spent working.",
-  "tutorials.whereTimeGoes.finish":
-    "Latency includes waiting, work and travel. A fast operation can still sit in a long queue.",
   "tutorials.whereTimeGoes.runTitle": "Run Slow Billing drill",
-  "tutorials.whereTimeGoes.runGoal": "Go Live, then pick Slow Billing drill in Simulations.",
-  "tutorials.whereTimeGoes.runDone":
-    "The drill slows Billing, then restores it so you can compare its latency windows.",
   "tutorials.whereTimeGoes.p95Title": "Read Billing p95",
-  "tutorials.whereTimeGoes.p95Goal": "Hover Billing and watch p95 rise above 1,050 ms during the slowdown.",
-  "tutorials.whereTimeGoes.p95Done": "p95 describes the slower end of the sampled requests, rather than the average.",
   "tutorials.whereTimeGoes.compareTitle": "Compare waiting and working",
   "tutorials.whereTimeGoes.compareGoal":
     "Keep Billing’s readout open after it is restored. Watch the backlog clear before examining its latency breakdown.",
   "tutorials.whereTimeGoes.breakdownTitle": "Read the Latency breakdown",
-  "tutorials.whereTimeGoes.breakdownGoal":
-    "Hover Billing and click Latency to expand it. Compare Waiting with Working, then click Done when you have finished reading.",
   "tutorials.whereTimeGoes.compareDone":
     "Restored work is fast again, but requests still spend more time waiting in the backlog.",
   "tutorials.threadsBlock.title": "A blocking call holds threads",
-  "tutorials.threadsBlock.summary": "Free the caller’s thread while a Request waits for its reply.",
-  "tutorials.threadsBlock.finish":
-    "Freeing a thread while waiting leaves room for other work; the Request still waits for its reply.",
   "tutorials.threadsBlock.runTitle": "Run the blocking call",
   "tutorials.threadsBlock.runGoal": "Go Live, then pick Threads held: CPU says all is well in Simulations.",
   "tutorials.threadsBlock.runDone": "The caller holds threads while the partner replies, even when CPU use is low.",
@@ -4626,60 +4430,33 @@ const en = {
   "tutorials.threadsBlock.waitGoal": "Hover Decision service and watch its waiting threads rise above zero.",
   "tutorials.threadsBlock.waitDone": "A waiting thread cannot start another piece of work.",
   "tutorials.threadsBlock.freeTitle": "Free the thread",
-  "tutorials.threadsBlock.freeGoal":
-    "Click Live to return to editing. Right-click the Request to Partner scoring API. Pick Simulation, then Free the thread while waiting.",
-  "tutorials.threadsBlock.freeDone":
-    "Frees the thread changes how the caller waits without changing the Request into a Message.",
   "tutorials.threadsBlock.rerunTitle": "Run Free the thread while waiting",
-  "tutorials.threadsBlock.rerunGoal": "Pick Free the thread while waiting in Simulations.",
   "tutorials.threadsBlock.rerunDone": "The same seeded comparison runs with off-thread waiting.",
   "tutorials.threadsBlock.resultTitle": "Watch work without waiting threads",
   "tutorials.threadsBlock.resultGoal":
     "Hover Decision service. Watch completions rise while waiting threads stay at zero.",
-  "tutorials.threadsBlock.resultDone": "Requests complete while waiting calls leave the caller’s threads free.",
   "tutorials.timeoutsPools.title": "Timeouts and connection pools",
-  "tutorials.timeoutsPools.summary": "Limit how long a slow provider holds a call, then cap its connections.",
-  "tutorials.timeoutsPools.finish":
-    "A timeout bounds a call’s wait. A connection pool bounds simultaneous calls to a dependency.",
   "tutorials.timeoutsPools.runTitle": "Run No timeouts",
   "tutorials.timeoutsPools.runGoal":
     "Go Live, then pick No timeouts in Simulations. Watch Checkout fill with waiting calls.",
   "tutorials.timeoutsPools.runDone": "A slow payment provider can hold Checkout’s threads and delay unrelated work.",
-  "tutorials.timeoutsPools.timeoutTitle": "Set Timeout to 600 ms",
   "tutorials.timeoutsPools.timeoutGoal":
     "Click Live to return to editing. Double-click the Request from Checkout to Payment provider. In Simulation, set Timeout to 600 ms.",
   "tutorials.timeoutsPools.timeoutDone":
     "A 600 ms timeout releases the caller’s wait even if the provider replies later.",
   "tutorials.timeoutsPools.timeoutRunTitle": "Run A 600 ms timeout",
-  "tutorials.timeoutsPools.timeoutRunGoal": "Pick A 600 ms timeout in Simulations and watch payments fail fast.",
-  "tutorials.timeoutsPools.timeoutRunDone":
-    "A bounded wait trades slow payment success for prompt failure and room for other work.",
-  "tutorials.timeoutsPools.poolTitle": "Set Connection pool to 40",
   "tutorials.timeoutsPools.poolGoal":
     "Click Live to return to editing. In the Request’s Simulation settings, open Pool & reply handling and set Connection pool to 40.",
   "tutorials.timeoutsPools.poolDone":
     "The pool caps connections to this provider independently of Checkout’s thread count.",
   "tutorials.timeoutsPools.poolRunTitle": "Run the pool comparison",
-  "tutorials.timeoutsPools.poolRunGoal": "Pick Threads freed while waiting for the pool in Simulations.",
-  "tutorials.timeoutsPools.poolRunDone":
-    "This run frees threads while waiting for forty connections, so order-status work can continue.",
   "tutorials.autoscaling.title": "Scale on busy threads",
-  "tutorials.autoscaling.summary": "Use a busy-thread signal when waiting calls keep CPU use low.",
-  "tutorials.autoscaling.finish":
-    "A scaling signal should reflect the resource that limits the work; CPU can miss waiting threads.",
   "tutorials.autoscaling.runTitle": "Run the busy-thread comparison",
   "tutorials.autoscaling.runGoal": "Go Live, then pick Scale on busy threads in Simulations.",
   "tutorials.autoscaling.runDone": "This run scales on busy threads, including threads held by waiting calls.",
   "tutorials.autoscaling.scaleTitle": "Choose Busy threads",
-  "tutorials.autoscaling.scaleGoal":
-    "Double-click Decision service. Open Simulation, then Advanced, and set Metric to Busy threads (modelled custom metric).",
-  "tutorials.autoscaling.scaleDone": "The diagram now scales on busy threads as well as the saved comparison run.",
   "tutorials.autoscaling.growTitle": "Watch replicas grow",
-  "tutorials.autoscaling.growGoal": "Hover Decision service and watch replicas rise above the initial four.",
-  "tutorials.autoscaling.growDone": "Waiting threads create demand for more replicas even when CPU is quiet.",
   "tutorials.scaleToZero.title": "Scale to zero",
-  "tutorials.scaleToZero.summary": "Compare a quiet timetable API with the morning rush.",
-  "tutorials.scaleToZero.finish": "An idle API can have zero replicas; new demand must wait for capacity to start.",
   "tutorials.scaleToZero.runTitle": "Run Quiet Sunday",
   "tutorials.scaleToZero.runGoal": "Go Live, then pick A quiet Sunday in Simulations.",
   "tutorials.scaleToZero.runDone": "The quiet run starts without a running instance.",
@@ -4692,11 +4469,8 @@ const en = {
   "tutorials.backlogLag.title": "Backlog and lag",
   "tutorials.backlogLag.summary":
     "Watch an unread queue build a backlog, then add a consumer from the Trouble callout.",
-  "tutorials.backlogLag.finish":
-    "A consumer keeps backlog bounded when it completes work faster than the producer adds it.",
   "tutorials.backlogLag.producer": "Job producer",
   "tutorials.backlogLag.queue": "Jobs",
-  "tutorials.backlogLag.worker": "Slow worker",
   "tutorials.backlogLag.runName": "Queue practice",
   "tutorials.backlogLag.liveTitle": "Start continuous traffic",
   "tutorials.backlogLag.liveGoal": "Go Live, pick Queue practice, then turn on Continuous traffic in More.",
@@ -4711,8 +4485,6 @@ const en = {
   "tutorials.ratesAndInputs.rateTitle": "Set the Rate",
   "tutorials.ratesAndInputs.rateDone": "Rate is the number of requests the client sends each second.",
   "tutorials.ratesAndInputs.liveTitle": "Run practice traffic",
-  "tutorials.ratesAndInputs.liveGoal": "Click Live, then pick Practice traffic to send six requests per second.",
-  "tutorials.ratesAndInputs.liveDone": "A saved seed makes the client’s traffic repeatable.",
   "tutorials.ratesAndInputs.inputsGoal": "Click Inputs in the Live bar.",
   "tutorials.ratesAndInputs.inputsTitle": "Open Inputs",
   "tutorials.ratesAndInputs.inputsDone":
@@ -4720,56 +4492,37 @@ const en = {
   "tutorials.ratesAndInputs.trafficGoal": "Set Traffic × to 3 in Inputs. Use the slider’s arrow keys for each choice.",
   "tutorials.ratesAndInputs.trafficTitle": "Multiply the traffic",
   "tutorials.ratesAndInputs.trafficDone": "Traffic × 3 multiplies the client’s six requests per second to eighteen.",
-  "tutorials.ratesAndInputs.watchGoal": "Hover Service and watch it process at least 30 requests.",
   "tutorials.ratesAndInputs.watchTitle": "Watch processed requests",
   "tutorials.ratesAndInputs.watchDone": "Processed counts work completed by the service.",
   "tutorials.ratesAndInputs.title": "Rates and Inputs",
-  "tutorials.ratesAndInputs.summary": "Set a source rate, multiply traffic and watch the service work.",
-  "tutorials.ratesAndInputs.finish": "Source Rate edits the diagram; Inputs tries a multiplier for the current run.",
   "tutorials.readANode.liveGoal": "Click Live, then pick Black Friday: 2,000 orders/s in the Simulations picker.",
   "tutorials.readANode.liveTitle": "Run the saved simulation",
   "tutorials.readANode.liveDone": "A saved simulation gives this run repeatable traffic and a seed.",
-  "tutorials.readANode.readoutGoal": "Hover Order service to open its Live readings.",
   "tutorials.readANode.readoutTitle": "Read the node",
-  "tutorials.readANode.readoutDone": "A node’s hover card explains its traffic, work and waiting.",
-  "tutorials.readANode.eventsGoal": "Open More in the Live bar, then click Event log.",
   "tutorials.readANode.eventsTitle": "Open the event log",
-  "tutorials.readANode.eventsDone": "The event log lists what happened during this run.",
   "tutorials.readANode.title": "Read a node",
-  "tutorials.readANode.summary": "Read a Live hover card and open the event log.",
-  "tutorials.readANode.finish": "Hover for a node’s readings; open the event log to follow what happened.",
   "tutorials.capacity.liveGoal": "Click Live, then pick Three times the orders in the Simulations picker.",
   "tutorials.capacity.liveTitle": "Run the saved simulation",
   "tutorials.capacity.liveDone": "A saved simulation gives this run repeatable traffic and a seed.",
   "tutorials.capacity.overlayGoal": "Open View, then click Show capacity.",
   "tutorials.capacity.overlayTitle": "Show capacity",
-  "tutorials.capacity.overlayDone": "Show capacity compares incoming work with the capacity available.",
   "tutorials.capacity.backlogGoal": "Hover Payment jobs and watch a backlog form.",
   "tutorials.capacity.backlogTitle": "See the backlog",
   "tutorials.capacity.backlogDone": "Work queues when traffic exceeds the payment worker’s capacity.",
-  "tutorials.capacity.fixGoal": "Read the bottleneck callout that appears automatically, then click Apply fix.",
   "tutorials.capacity.fixTitle": "Apply the fix",
-  "tutorials.capacity.fixDone": "Apply fix adds the capacity suggested by the bottleneck calculation.",
   "tutorials.capacity.drainGoal": "Hover Payment jobs and watch its backlog drain to zero.",
   "tutorials.capacity.drainTitle": "Watch the backlog fall",
   "tutorials.capacity.drainDone": "With enough capacity, the waiting work can catch up.",
   "tutorials.capacity.title": "Capacity",
-  "tutorials.capacity.summary": "Find a bottleneck, apply its suggested fix and watch the queue drain.",
-  "tutorials.capacity.finish": "Compare traffic with capacity, then verify the effect of a fix in Live.",
   "tutorials.traceSlowmo.liveGoal": "Click Live, then pick Black Friday: 2,000 orders/s in the Simulations picker.",
   "tutorials.traceSlowmo.liveTitle": "Run the saved simulation",
   "tutorials.traceSlowmo.liveDone": "A saved simulation gives this run repeatable traffic and a seed.",
-  "tutorials.traceSlowmo.slowmoGoal": "Right-click Storefront and pick Watch one message in slow motion.",
   "tutorials.traceSlowmo.slowmoGoalV2":
     "Pause Live and restart the saved run. Right-click Storefront and pick Watch one message in slow motion; its look-ahead records the journey while Live stays held.",
   "tutorials.traceSlowmo.slowmoTitle": "Watch one message",
-  "tutorials.traceSlowmo.slowmoDone": "Slow motion follows one message while it owns the camera.",
-  "tutorials.traceSlowmo.finishedGoal": "Watch until the slow-motion journey finishes.",
   "tutorials.traceSlowmo.finishedTitle": "Finish the journey",
   "tutorials.traceSlowmo.finishedDone": "A finished journey shows the complete path that message took.",
   "tutorials.traceSlowmo.title": "Trace in slow motion",
-  "tutorials.traceSlowmo.summary": "Follow one message from a node through its complete journey.",
-  "tutorials.traceSlowmo.finish": "Slow motion makes a single message’s journey visible, one hop at a time.",
   "tutorials.savedSimulations.liveGoal": "Click Live, then pick Narrated retries in the Simulations picker.",
   "tutorials.savedSimulations.liveTitle": "Run the saved simulation",
   "tutorials.savedSimulations.liveDone": "A saved simulation gives this run repeatable traffic and a seed.",
@@ -4779,14 +4532,8 @@ const en = {
   "tutorials.savedSimulations.continueGoal": "Click Continue on the narration note.",
   "tutorials.savedSimulations.continueTitle": "Continue the run",
   "tutorials.savedSimulations.continueDone": "Continue resumes the same saved run from its paused note.",
-  "tutorials.savedSimulations.expectationGoal":
-    "Pick 8× speed in the Live bar, then read the goodput expectation when this run ends.",
   "tutorials.savedSimulations.expectationTitle": "Read an expectation",
-  "tutorials.savedSimulations.expectationDone":
-    "An expectation reports met or failed; either result tells you what the run proved.",
   "tutorials.savedSimulations.title": "Saved simulations",
-  "tutorials.savedSimulations.summary": "Run a saved simulation, continue a note and read its expectations.",
-  "tutorials.savedSimulations.finish": "Saved simulations combine repeatable traffic, narration and expectations.",
   "tutorials.faults.liveGoal": "Click Live, then pick Zone outage: health checks in the Simulations picker.",
   "tutorials.faults.liveTitle": "Run the saved simulation",
   "tutorials.faults.liveDone": "A saved simulation gives this run repeatable traffic and a seed.",
@@ -4797,8 +4544,6 @@ const en = {
   "tutorials.faults.restoreTitle": "Restore the node",
   "tutorials.faults.restoreDone": "Restore clears the node’s outage without editing the diagram.",
   "tutorials.faults.title": "Try a Fault",
-  "tutorials.faults.summary": "Take a zone’s node down, then restore it.",
-  "tutorials.faults.finish": "Faults let you try an outage and recovery in the current Live run.",
   "tutorials.authorADrill.clientName": "Client",
   "tutorials.authorADrill.serviceName": "Service",
   "tutorials.authorADrill.dbName": "Database",
@@ -4810,25 +4555,15 @@ const en = {
   "tutorials.authorADrill.openTitle": "Open Simulations",
   "tutorials.authorADrill.openDone": "Simulations stores scripted runs with traffic, faults and expectations.",
   "tutorials.authorADrill.drillName": "Practice Drill",
-  "tutorials.authorADrill.saveGoal":
-    "Click All simulations, then New simulation. Open Timeline and pick Slow dependency in Add step. Click Save.",
   "tutorials.authorADrill.saveTitle": "Save a fault step",
-  "tutorials.authorADrill.saveDone": "A Drill is a saved simulation with a fault step.",
-  "tutorials.authorADrill.runGoal":
-    "Close the simulation editor, then select your saved Drill in the Simulations picker in the Live bar.",
   "tutorials.authorADrill.runTitle": "Run your Drill",
-  "tutorials.authorADrill.runDone": "Selecting your saved Drill plays its fault step against this diagram.",
   "tutorials.authorADrill.title": "Author a Drill",
-  "tutorials.authorADrill.summary": "Save a simulation with a fault step, then run it.",
-  "tutorials.authorADrill.finish": "Save fault steps as a Drill so you can replay the same experiment.",
   "tutorials.retryStorm.title": "A retry storm",
   "tutorials.retryStorm.summary": "See how three quick attempts keep a healthy service overloaded.",
   "tutorials.retryStorm.runTitle": "Run three quick retries",
   "tutorials.retryStorm.runGoal": "Watch Three quick retries in the Simulations picker.",
   "tutorials.retryStorm.runDone": "This saved run repeats the same slowdown with the same seed.",
   "tutorials.retryStorm.waitTitle": "Watch work waiting",
-  "tutorials.retryStorm.waitGoal":
-    "Hover Checkout and notice that a Request waits for a reply, even with non-blocking calls.",
   "tutorials.retryStorm.waitDone":
     "Non-blocking calls free Checkout’s threads while it waits; a timeout still leaves the callee’s work running.",
   "tutorials.retryStorm.failedTitle": "Watch failed attempts",
@@ -4838,9 +4573,7 @@ const en = {
   "tutorials.retryStorm.expectTitle": "Read the backlog expectation",
   "tutorials.retryStorm.expectGoal": "Watch the backlog expectation at the end. Pick 8× in Speed to play faster.",
   "tutorials.retryStorm.expectDone": "The backlog expectation fails even after the slowdown has cleared.",
-  "tutorials.retryStorm.finish": "Quick retries can keep a service overloaded after the original problem has gone.",
   "tutorials.backoffBudget.title": "Backoff and a retry budget",
-  "tutorials.backoffBudget.summary": "Compare jitter alone with a cap on extra attempts.",
   "tutorials.backoffBudget.backoffTitle": "Wait before retrying",
   "tutorials.backoffBudget.backoffGoal":
     "Select the Payments connection, open Simulation and Retry timing, and set Wait before retrying to 100 ms.",
@@ -4849,25 +4582,17 @@ const en = {
   "tutorials.backoffBudget.budgetGoal": "Open Retry budget and turn Retry budget on at 20%.",
   "tutorials.backoffBudget.budgetDone": "A retry budget caps extra calls rather than retrying every failed request.",
   "tutorials.backoffBudget.jitterTitle": "Run jittered backoff",
-  "tutorials.backoffBudget.jitterGoal": "Go Live and pick Jittered backoff in Simulations.",
   "tutorials.backoffBudget.jitterDone":
     "This run supplies exponential backoff and full jitter, without a retry budget.",
   "tutorials.backoffBudget.jitterExpectTitle": "See what jitter leaves behind",
-  "tutorials.backoffBudget.jitterExpectGoal":
-    "Watch the backlog expectation at the end. Pick 8× in Speed to play faster.",
   "tutorials.backoffBudget.jitterExpectDone": "Jitter spreads retries, but the backlog expectation still fails.",
   "tutorials.backoffBudget.runBudgetTitle": "Run the retry budget",
   "tutorials.backoffBudget.runBudgetGoal": "Pick A retry budget in Simulations.",
   "tutorials.backoffBudget.runBudgetDone": "This run uses the same seed and slowdown with a 20% retry budget.",
   "tutorials.backoffBudget.compareTitle": "Compare the expectations",
-  "tutorials.backoffBudget.compareGoal":
-    "Watch the backlog and goodput expectations at the end. Pick 8× in Speed to play faster.",
   "tutorials.backoffBudget.compareDone":
     "With the budget, the queue drains and goodput recovers: both expectations pass.",
-  "tutorials.backoffBudget.finish":
-    "Backoff spreads attempts; a retry budget limits how many extra attempts can compete with new work.",
   "tutorials.circuitBreaker.title": "A circuit breaker",
-  "tutorials.circuitBreaker.summary": "Stop failing calls, test recovery, and let traffic through again.",
   "tutorials.circuitBreaker.enableTitle": "Turn the breaker on",
   "tutorials.circuitBreaker.enableGoal":
     "Select the Payments connection, open Simulation, and pick On for Circuit breaker.",
@@ -4876,17 +4601,12 @@ const en = {
   "tutorials.circuitBreaker.runGoal": "Go Live and pick A circuit breaker in Simulations.",
   "tutorials.circuitBreaker.runDone": "The saved run slows Payments, then restores it with the same seed each time.",
   "tutorials.circuitBreaker.openTitle": "Watch the breaker open",
-  "tutorials.circuitBreaker.openGoal": "Hover the Payments connection and watch for Open.",
   "tutorials.circuitBreaker.openDone": "An open breaker fails calls fast so abandoned work can drain.",
   "tutorials.circuitBreaker.testingTitle": "Watch it test recovery",
-  "tutorials.circuitBreaker.testingGoal": "Keep watching the Payments connection for Testing.",
   "tutorials.circuitBreaker.testingDone":
     "Testing admits a few calls before deciding whether the callee has recovered.",
   "tutorials.circuitBreaker.closedTitle": "Watch it close again",
-  "tutorials.circuitBreaker.closedGoal": "Watch for Closed after recovery. Pick 8× in Speed to play faster.",
   "tutorials.circuitBreaker.closedDone": "Successful test calls close the breaker and ordinary traffic resumes.",
-  "tutorials.circuitBreaker.finish":
-    "A breaker gives a struggling dependency room to recover, then tests it before reopening traffic.",
   "tutorials.rateLimit.quotaTitle": "Set a 10-per-second quota",
   "tutorials.rateLimit.quotaGoal": "Double-click Rate Limiter, open Simulation and set Rate limit to 10 requests/s.",
   "tutorials.rateLimit.quotaDone": "The quota now admits 10 requests per second from the 20-per-second partner.",
@@ -4903,7 +4623,6 @@ const en = {
   "tutorials.sharedApiQuotas.summary": "Compare a shared token budget with an independent payment rate limit.",
   "tutorials.sharedApiQuotas.runTitle": "Run the launch burst",
   "tutorials.sharedApiQuotas.runGoal": "Go Live and pick Assistant launch burst in Simulations.",
-  "tutorials.sharedApiQuotas.runDone": "Two model endpoints spend the same fictional project budget.",
   "tutorials.sharedApiQuotas.sharedTitle": "Read the shared refusals",
   "tutorials.sharedApiQuotas.sharedGoal": "Hover Answer model and watch Rejected rise above zero.",
   "tutorials.sharedApiQuotas.sharedDone":
@@ -4918,8 +4637,6 @@ const en = {
   "tutorials.sharedApiQuotas.servedGoal": "Hover Answer model and wait for Processed to reach 4 with Rejected at zero.",
   "tutorials.sharedApiQuotas.servedDone":
     "The smaller batch completes within both the shared token and local request budgets.",
-  "tutorials.sharedApiQuotas.finish":
-    "Shared quotas count work across endpoints; independent APIs keep their own budgets.",
   "tutorials.rateLimit.title": "A rate limit",
   "tutorials.rateLimit.summary": "Send 20 requests per second through a 10-per-second quota and watch refusals.",
   "tutorials.rateLimit.partnerName": "Partner client",
@@ -4932,9 +4649,6 @@ const en = {
     "The saved run sends 20 requests per second into a limiter with a 10-per-second quota.",
   "tutorials.rateLimit.rejectedTitle": "Watch requests refused",
   "tutorials.rateLimit.rejectedGoal": "Hover Rate Limiter and watch Rejected reach at least 10.",
-  "tutorials.rateLimit.rejectedDone":
-    "Requests over the available quota receive 429 replies instead of reaching the API.",
-  "tutorials.rateLimit.finish": "A rate quota refuses excess requests before they consume the API’s capacity.",
   "tutorials.healthChecks.title": "Health checks",
   "tutorials.healthChecks.summary": "Compare a zone outage with and without health checks at the load balancer.",
   "tutorials.healthChecks.withoutTitle": "Run without health checks",
@@ -4952,11 +4666,8 @@ const en = {
     "Hover Entry load balancer and watch the run finish: zone a keeps serving with at most one dropped request.",
   "tutorials.healthChecks.protectionDone":
     "Health checks avoid the down zone while the surviving zone carries the traffic.",
-  "tutorials.healthChecks.finish":
-    "Health checks keep new requests away from a down target; the surviving targets still need enough capacity.",
   "tutorials.healthChecks.example": "Explore the zone outage Drill",
   "tutorials.deadLetters.title": "Dead letters",
-  "tutorials.deadLetters.summary": "Watch poison messages reach a dead-letter queue and set their delivery limit.",
   "tutorials.deadLetters.runTitle": "Run poison messages",
   "tutorials.deadLetters.runGoal": "Click Live, then pick Poison invoices in Simulations.",
   "tutorials.deadLetters.runDone": "This seeded run makes every ledger attempt fail so commands need redelivery.",
@@ -4967,23 +4678,13 @@ const en = {
   "tutorials.deadLetters.maxTitle": "Set Max deliveries",
   "tutorials.deadLetters.maxGoal":
     "Double-click invoice.commands, open Simulation in Properties, set Max deliveries to 3, then press Tab.",
-  "tutorials.deadLetters.maxDone":
-    "Max deliveries limits attempts before a poison message is moved to the dead-letter queue.",
-  "tutorials.deadLetters.finish":
-    "Dead letters retain poison messages for investigation after their delivery limit is exhausted.",
   "tutorials.scaleToZero.coldTitle": "Watch an instance start",
-  "tutorials.scaleToZero.coldGoal": "Hover the timetable API as demand arrives and watch Starting rise above zero.",
-  "tutorials.scaleToZero.coldDone":
-    "Starting instances are the cold-start signal here: new demand waits for them to become ready.",
   "tutorials.deadLetters.replayTitle": "Plan a replay",
-  "tutorials.deadLetters.replayGoal":
-    "Investigate the poison message and fix its cause before replaying it in a real system. This editor has no dead-letter replay action. Click Done to continue.",
   "tutorials.deadLetters.replayDone":
     "A replay is an explicit recovery decision after investigating and fixing the cause.",
   "tutorials.savedSimulations.runName": "Narrated retries",
   "tutorials.savedSimulations.checkoutName": "Checkout",
   "tutorials.savedSimulations.paymentsName": "Payments",
-  "tutorials.savedSimulations.expectationLabel": "Client goodput at the end",
   "tutorials.savedSimulations.pauseNote":
     "Payments is failing some calls. Watch Checkout retry, then Continue to let Payments recover and evaluate goodput.",
   "tutorials.loadShedding.liveTitle": "Start the practice run",
@@ -5011,10 +4712,7 @@ const en = {
   "tutorials.loadShedding.backlogGoal":
     "Hover API and watch its backlog grow while requests wait for the slow database.",
   "tutorials.loadShedding.backlogDone": "A slow dependency holds work in flight while new arrivals queue behind it.",
-  "tutorials.loadShedding.finish":
-    "A bounded queue refuses excess requests so a traffic spike cannot grow waiting work without limit.",
   "tutorials.studyCheckout.title": "Design study: checkout at tenfold traffic",
-  "tutorials.studyCheckout.summary": "Keep orders durable through a rush while respecting a payment partner’s quota.",
   "tutorials.studyCheckout.storefront": "Storefront",
   "tutorials.studyCheckout.checkout": "Checkout",
   "tutorials.studyCheckout.payments": "Payments partner",
@@ -5023,32 +4721,14 @@ const en = {
   "tutorials.studyCheckout.quotaRun": "Partner quota",
   "tutorials.studyCheckout.noDrops": "No checkout drops",
   "tutorials.studyCheckout.rushTitle": "Survive tenfold traffic",
-  "tutorials.studyCheckout.rushGoal":
-    "Make Checkout pass No checkout drops in the Traffic × 10 simulation, with at least 20 requests processed.",
-  "tutorials.studyCheckout.rushHint":
-    "Compare Checkout’s work and waiting time with its available slots; Simulation in Properties lets you change its fleet.",
-  "tutorials.studyCheckout.rushDone":
-    "Enough capacity keeps the rush from overflowing Checkout’s waiting queue; this run allows 100 partner requests per second.",
   "tutorials.studyCheckout.ordersTitle": "Keep orders durable",
-  "tutorials.studyCheckout.ordersGoal":
-    "Keep Checkout’s Request to Orders DB and add a Message to a Kafka topic with a Java Service consumer for order events.",
-  "tutorials.studyCheckout.ordersHint":
-    "Separate committing an order from delivering its event; quick-add can extend the event path.",
   "tutorials.studyCheckout.ordersDone":
     "The database and event path sketch an outbox; the real service must commit the order and outbox row in one transaction.",
   "tutorials.studyCheckout.quotaTitle": "Respect the partner’s quota",
-  "tutorials.studyCheckout.quotaGoal":
-    "Run Partner quota: Payments partner must process at least 10 requests with at most 1 rejected after four simulated seconds.",
-  "tutorials.studyCheckout.quotaHint":
-    "The partner allows 10 requests per second and takes 200 ms to reply; inspect the Request’s Connection pool under Simulation.",
   "tutorials.studyCheckout.quotaDone":
     "A bounded connection pool paces partner calls; extra work waits upstream and still needs a capacity plan.",
-  "tutorials.studyCheckout.finish":
-    "Compare your capacity, outbox and partner protection with the reference design. Which queues absorb the rush, and which calls still wait?",
   "tutorials.studyCheckout.reference": "Open the reference design",
   "tutorials.studyDispatch.title": "Design study: dinner-rush dispatch",
-  "tutorials.studyDispatch.summary":
-    "Bound courier-ping backlog and explore the partition ceiling on dispatch consumers.",
   "tutorials.studyDispatch.couriers": "Courier pings",
   "tutorials.studyDispatch.pings": "Location topic",
   "tutorials.studyDispatch.dispatcher": "Dispatcher",
@@ -5056,56 +4736,28 @@ const en = {
   "tutorials.studyDispatch.partitionsRun": "More partitions",
   "tutorials.studyDispatch.bounded": "Backlog bounded",
   "tutorials.studyDispatch.rushTitle": "Handle the dinner rush",
-  "tutorials.studyDispatch.rushGoal":
-    "Pass Backlog bounded in Dinner rush while Dispatcher processes at least 10 pings.",
-  "tutorials.studyDispatch.rushHint":
-    "A replica can only work on partitions assigned to it; compare the topic’s partitions with the fleet in Simulation properties.",
   "tutorials.studyDispatch.rushDone":
     "More active consumers can keep incoming pings from accumulating behind the topic.",
   "tutorials.studyDispatch.fixTitle": "Fix the partition ceiling",
-  "tutorials.studyDispatch.fixGoal":
-    "Use at least four Dispatcher replicas, give Location topic at least as many partitions, and pass Backlog bounded in More partitions.",
-  "tutorials.studyDispatch.fixHint": "An unassigned consumer adds no capacity; change the topic as well as the fleet.",
   "tutorials.studyDispatch.fixDone": "Partitions bound useful consumer parallelism within a consumer group.",
-  "tutorials.studyDispatch.finish":
-    "Compare the partition and scaling choices with the reference design; what happens when a fleet grows beyond its topic?",
   "tutorials.studyDispatch.reference": "Open the reference design",
   "tutorials.studyPayments.title": "Design study: safe payments",
-  "tutorials.studyPayments.summary":
-    "Model an outbox, safe retries, a PSP brownout and a dead-letter path for poison disputes.",
   "tutorials.studyPayments.checkout": "Checkout",
   "tutorials.studyPayments.payments": "Payments",
   "tutorials.studyPayments.psp": "PSP",
   "tutorials.studyPayments.brownoutRun": "PSP brownout",
   "tutorials.studyPayments.poisonRun": "Poison disputes",
   "tutorials.studyPayments.disputeType": "DisputeOpened",
-  "tutorials.studyPayments.safeTitle": "Never double-charge",
-  "tutorials.studyPayments.safeGoal":
-    "Add a Kafka topic and Java Service consumer after Payments for its outbox, and set Idempotent to Yes on the PSP Request.",
-  "tutorials.studyPayments.safeHint":
-    "A durable event path and safe retry semantics solve different problems; inspect Retry safety on the PSP Request.",
   "tutorials.studyPayments.safeDone":
     "Idempotent declares safe retries in this model; production consumers must deduplicate, and the outbox must share the payment transaction.",
   "tutorials.studyPayments.brownoutTitle": "Survive a PSP brownout",
-  "tutorials.studyPayments.brownoutGoal":
-    "Give the PSP Request a positive Timeout of at most 250 ms and a Circuit breaker, then watch it open in PSP brownout.",
-  "tutorials.studyPayments.brownoutHint":
-    "Slow replies occupy callers; a timeout bounds each wait and a breaker stops repeated calls during the brownout.",
   "tutorials.studyPayments.brownoutDone":
     "Timeouts end long waits and an open breaker fails fast while the PSP recovers.",
   "tutorials.studyPayments.poisonTitle": "Dead-letter poison disputes",
-  "tutorials.studyPayments.poisonGoal":
-    "Add an SQS dead-letter path from the topic, set the Java Service’s Failure rate to 1, and run Poison disputes until a dead-lettered dispute reaches the queue.",
-  "tutorials.studyPayments.poisonHint":
-    "A second ordinary consumer receives every event; mark the topic-to-queue connection as Dead-letter path instead.",
   "tutorials.studyPayments.poisonDone":
     "After the delivery limit, the broker parks poison disputes on its dead-letter path for investigation.",
-  "tutorials.studyPayments.finish":
-    "Compare your outbox, idempotency contract, breaker and poison-message path with the reference design. How would you reconcile an uncertain PSP reply?",
   "tutorials.studyPayments.reference": "Open the reference design",
   "tutorials.studyFanout.title": "Design study: notification fan-out",
-  "tutorials.studyFanout.summary":
-    "Deliver one event through email, SMS and push while respecting three provider limits.",
   "tutorials.studyFanout.source": "Notification events",
   "tutorials.studyFanout.events": "Notification router",
   "tutorials.studyFanout.emailSender": "Email sender",
@@ -5119,31 +4771,15 @@ const en = {
   "tutorials.studyFanout.emailDuringOutage": "Email delivers while SMS is down",
   "tutorials.studyFanout.pushDuringOutage": "Push delivers while SMS is down",
   "tutorials.studyFanout.limitsTitle": "Respect all three provider limits",
-  "tutorials.studyFanout.limitsGoal":
-    "Email allows 4 requests/s, SMS 2 and push 6. Run Provider limits and deliver through every channel with Rejected at 0.",
-  "tutorials.studyFanout.limitsHint":
-    "On each sender-to-provider Request, open Simulation ▸ Advanced and set Connection pool to 1. The providers take 250, 500 and 200 ms per request.",
   "tutorials.studyFanout.limitsDone": "A separate connection pool paces each provider without raising its quota.",
   "tutorials.studyFanout.queuesTitle": "Give each channel its own dead-letter path",
-  "tutorials.studyFanout.queuesGoal":
-    "Insert a queue before each sender, make its incoming connection a Message, and add a separate dead-letter queue with Max deliveries set to 2 on the main queue.",
-  "tutorials.studyFanout.queuesHint":
-    "Use Insert node on each router-to-sender Request: pick Queue, SQS and Service Bus Queue. Add another of each after its queue and mark that connection Dead-letter path.",
   "tutorials.studyFanout.queuesDone":
     "Separate queues isolate waiting work, and a dead-letter path preserves messages that exhaust delivery attempts.",
   "tutorials.studyFanout.outageTitle": "Survive the SMS outage",
-  "tutorials.studyFanout.outageGoal":
-    "Run SMS outage. Email and push must keep delivering, failed SMS messages must reach their DLQ, and SMS must deliver again after recovery.",
-  "tutorials.studyFanout.outageHint":
-    "SMS goes down at 1 s and returns at 4 s. Watch its queue and DLQ while the other channels carry on; all provider Rejected counts must stay at 0.",
   "tutorials.studyFanout.outageDone":
     "One provider's outage stays in its channel; exhausted messages remain available for investigation.",
-  "tutorials.studyFanout.finish":
-    "Compare your queues, connection pools and dead-letter paths with the reference. How would you investigate and replay the parked SMS messages?",
   "tutorials.studyFanout.reference": "Open the notification reference",
   "tutorials.studyRag.title": "Design study: a RAG latency budget",
-  "tutorials.studyRag.summary":
-    "Answer within a 2-second p95 budget, cache repeated questions and keep answering during reindexing.",
   "tutorials.studyRag.questions": "Questions",
   "tutorials.studyRag.embeddings": "RAG service and embeddings",
   "tutorials.studyRag.index": "Vector search",
@@ -5151,32 +4787,16 @@ const en = {
   "tutorials.studyRag.questionsRun": "Repeated questions",
   "tutorials.studyRag.reindexRun": "Reindex under load",
   "tutorials.studyRag.budgetTitle": "Answer within 2 seconds p95",
-  "tutorials.studyRag.budgetGoal":
-    "Run Repeated questions and bring Questions' p95 within 2,000 ms while the answer model completes requests.",
-  "tutorials.studyRag.budgetHint":
-    "Open Answer model ▸ Simulation and set Latency to 1,000 ms. Questions' p95 includes the embeddings, vector search and model Requests it waits for.",
   "tutorials.studyRag.budgetDone":
     "The waiting caller's p95 measures the whole downstream answer path, not just its own processing time.",
   "tutorials.studyRag.cacheTitle": "Cache repeated questions",
-  "tutorials.studyRag.samplingGoal":
-    "Add a Redis cache after RAG service and embeddings. Set Share to 80% on its cache Request and 20% on both its vector-search and answer-model Requests. Each Request is sampled independently.",
-  "tutorials.studyRag.samplingHint":
-    "Use quick-add to pick Redis. Edit Share under Simulation on all three outgoing Requests. A question can reach any combination of destinations, including none.",
   "tutorials.studyRag.samplingDone":
     "Share independently samples each outgoing Request. These percentages approximate reduced downstream traffic; they do not connect cache misses to retrieval and model calls.",
   "tutorials.studyRag.reindexTitle": "Survive the reindex",
-  "tutorials.studyRag.sampledReindexGoal":
-    "Run Reindex under load: vector search becomes 5× slower. Keep p95 within 2,000 ms, complete cache and model Requests, and finish without failures.",
-  "tutorials.studyRag.sampledReindexHint":
-    "Set Vector search ▸ Simulation ▸ Latency to 50 ms to reserve reindex headroom. The seeded run keeps the 5× Fault active on independently sampled search Requests.",
   "tutorials.studyRag.sampledReindexDone":
     "Search headroom keeps the sampled workload within its latency budget during reindexing. Its p95 measures independently sampled Requests, not correlated cache hit and miss paths or answer quality.",
-  "tutorials.studyRag.sampledFinish":
-    "Compare the reference's retrieval and ingestion paths. How would you model correlated cache hits and misses, then measure hit rate, answer latency and quality in a real system?",
   "tutorials.studyRag.reference": "Open the RAG reference",
   "tutorials.studyCells.title": "Design study: bookings in cells",
-  "tutorials.studyCells.summary":
-    "Split one large booking service into cells, contain a bad deploy and evacuate a region.",
   "tutorials.studyCells.travellers": "Travellers",
   "tutorials.studyCells.global": "Global routing",
   "tutorials.studyCells.east": "East region entry",
@@ -5184,27 +4804,13 @@ const en = {
   "tutorials.studyCells.deployRun": "Bad cell deploy",
   "tutorials.studyCells.evacuateRun": "Evacuate East",
   "tutorials.studyCells.splitTitle": "Split the service into cells",
-  "tutorials.studyCells.splitGoal":
-    "Add a Java Service after East region entry. Put Bookings and the Java Service in separate boundaries so each cell has its own service.",
-  "tutorials.studyCells.splitHint":
-    "Pick Java Service in quick-add. Select each service separately and use Add boundary (Ctrl/⌘+G). Keep both Requests from the regional entry.",
   "tutorials.studyCells.splitDone":
     "Each cell owns its service; regional routing distributes requests without making one cell call another.",
   "tutorials.studyCells.deployTitle": "Contain a bad deploy",
-  "tutorials.studyCells.deployGoal":
-    "Run Bad cell deploy. Bookings must fail requests in its cell while every service in the neighbouring cell keeps processing with Failed at 0.",
-  "tutorials.studyCells.deployHint":
-    "The seeded Fault makes Bookings fail at 1 s. Compare both cells' counters after 5 s; zero failures only count when the neighbour also processes traffic.",
   "tutorials.studyCells.deployDone": "Independent cells contain a bad build's failures to the cell that received it.",
   "tutorials.studyCells.evacuateTitle": "Evacuate a region",
-  "tutorials.studyCells.evacuateGoal":
-    "Add a Load Balancer after Global routing, then a Go Service in its own boundary. Run Evacuate East and keep bookings flowing in the new region without failures or drops.",
-  "tutorials.studyCells.evacuateHint":
-    "Pick Load Balancer, then Go Service in quick-add. Add a boundary around the Go Service. Global routing's health checks avoid East region entry when it goes down at 1 s.",
   "tutorials.studyCells.evacuateDone":
     "A healthy second region with spare capacity takes bookings when the first region's entry goes down.",
-  "tutorials.studyCells.finish":
-    "Compare the reference's regional entries and complete cells. What storage, replication and capacity would each of your simplified cells need before a real evacuation?",
   "tutorials.studyCells.reference": "Open the cell-based bookings reference",
   "workbench.checkDiagram": "Check diagram",
   "workbench.systemTheme": "Match system",
@@ -5433,7 +5039,6 @@ const en = {
   "planning.sequence.details": "Sequence details",
   "planning.sequence.participants": "Participants",
   "planning.sequence.timing": "Messages and timing",
-  "planning.sequence.arrow": "{from} → {to}: {label} ({style}), arrives {until}{detail}",
   "tutorials.resourceHeadroom.title": "Explain a capacity ceiling",
   "tutorials.resourceHeadroom.summary":
     "Explain why a CPU-limited image worker queues work, then replay with more capacity. This separates assumptions from observations; first try Capacity. About four minutes.",
@@ -5664,9 +5269,6 @@ const en = {
     "Read Poster workers at the paused note. Starting is 1 and Ready is 0: the requested worker cannot consume yet.",
   "tutorials.scaleOnBacklog.startingDone":
     "Starting records capacity still booting. The broker keeps the jobs until a consumer is ready.",
-  "tutorials.scaleOnBacklog.readyTitle": "Let workers become ready",
-  "tutorials.scaleOnBacklog.readyGoal":
-    "Press the narration’s Continue. At the next pause, read Poster workers: Ready is 3 and work has completed.",
   "tutorials.scaleOnBacklog.readyDone":
     "Ready workers now process jobs. Maximum 6 is a bound, not six active consumers.",
   "tutorials.scaleOnBacklog.ceilingTitle": "Find the partition ceiling",

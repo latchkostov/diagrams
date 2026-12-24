@@ -89,12 +89,7 @@
     },
     "diagram": {
       "use": "diagrama",
-      "except": [
-        "cloud.dropboxFileMissing",
-        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
-        "planning.formatRequired",
-        "planning.upgradePreview"
-      ],
+      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan", "planning.formatRequired"],
       "note": "Diagrams in these cloud errors is the existing folder name."
     },
     "node": {

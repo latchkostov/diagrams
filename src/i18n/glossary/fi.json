@@ -32,8 +32,7 @@
         "tutorials.partitions.editDone",
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
-        "tutorials.kafkaTopic.watchDone",
-        "tutorials.kafkaTopic.finish"
+        "tutorials.kafkaTopic.watchDone"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -117,12 +116,7 @@
       "use": "kaavio",
       "match": ["kaavio"],
       "note": "Microsoft's (Visio's) Finnish word.; Diagrams in these cloud errors is the existing folder name.",
-      "except": [
-        "cloud.dropboxFileMissing",
-        "cloud.oneDriveRefusedToActionLiveDiagramsCan",
-        "planning.formatRequired",
-        "planning.upgradePreview"
-      ]
+      "except": ["cloud.dropboxFileMissing", "cloud.oneDriveRefusedToActionLiveDiagramsCan", "planning.formatRequired"]
     },
     "node": {
       "use": "solmu",
