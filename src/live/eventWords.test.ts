@@ -190,7 +190,13 @@ it("leaves no English in another language, only names and identifiers", async ()
 });
 
 it("reads the lines real runs write: none stays as the engine wrote it", () => {
-  for (const name of ["kafka-order-pipeline", "api-route-table", "cache-stampede", "azure-service-bus-integration"]) {
+  for (const name of [
+    "kafka-order-pipeline",
+    "api-route-table",
+    "cache-stampede",
+    "azure-service-bus-integration",
+    "optional-reviews",
+  ]) {
     const { events, names } = lines(name);
     for (const e of events) if (!e.cache) expect(eventWords(e, "en", names.get(e.nodeId)), e.text).not.toBe(e.text);
   }
