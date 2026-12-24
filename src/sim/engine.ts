@@ -12,7 +12,7 @@ import { shiftWorkDeadlines, createCpuPartBudget, ownsCpu, cancelCpu } from "./r
 import { resourceBudgetExceeded, MAX_LIFECYCLE_REPLICAS } from "../model/resourceBudget";
 import { validateAllocationActions } from "./allocation";
 import { t } from "../i18n/core";
-import { createFleet, configureConcurrency, fleetReadout, resourceReadout, replicaPage } from "./autoscaling";
+import { createFleet, configureConcurrency, fleetReadout, resourceReadout } from "./autoscaling";
 import { controllerSyncMs, replicaRange } from "../model/resourceRuntime";
 import { shiftCloud } from "./cloudScalers";
 import type { DiagramFile } from "../model/types";
@@ -104,6 +104,7 @@ import type {
 } from "./types";
 import { createCheckpoints } from "./engine/checkpoint";
 import { createAccounting } from "./engine/accounting";
+import { createReadouts, queueBacklog, responseLatency } from "./engine/readouts";
 import {
   isBroker,
   liveWork,
@@ -221,10 +222,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (node.cache)
         node.frees = node.outgoing.filter((e) => callEligible(node.role, e, true)).every((e) => !e.policy?.blocking);
     }
-  }
-  /** Completed response times are authoritative for cache nodes everywhere. */
-  function responseLatency(node: Node) {
-    return node.cache?.latency ?? node.latency;
   }
   /** Load and cache activation share the same capabilities, preserving live retry/breaker state. */
   function initializeCall(edge: Edge, cache: boolean): void {
@@ -378,6 +375,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         : threadOccupancy(node) * scale;
   const memoryRequests = (node: Node) => (callerReservations(node) ? node.requestWeight : residentRequests(node));
 
+  const getTime = () => time;
+  const getScale = () => scale;
+  const getCapacityMultiplier = () => capacityMultiplier;
+
   const [
     executionAdmissibleActive,
     usesLedger,
@@ -394,8 +395,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   ] = createExecutionReservations<Group, Node>(
     ledger,
     () => admission,
-    () => scale,
-    () => time,
+    getScale,
+    getTime,
     waits,
     callerReservations,
     // A settled wait's lag to its node's next admission phase. Ordinary-clock arrivals admit
@@ -453,7 +454,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   const groupsByConsumer = new Map<string, Group[]>();
   const metricGroups = new Map<string, Map<string, Group>>();
   const lineage = createLineage({
-    time: () => time,
+    time: getTime,
     find(test) {
       for (const trip of trips)
         if (test(trip.message))
@@ -525,7 +526,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       inSystem--;
     },
     countRoute,
-    () => time,
+    getTime,
     () => latencyBudget,
     dotsOf,
     waits,
@@ -822,14 +823,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   function resumeLater(node: Node, work: Work): void {
     node.resumeUnits += work.queuedUnits = dotsOf(work.message);
     node.resume.push(work);
-  }
-
-  /** Dots queued at a node (pending, continuations and staged deliveries), or its fullest broker group: the one
-   * backlog that measure() and frames report. */
-  function queueBacklog(node: Node): number {
-    let backlog = node.pendingUnits + node.resumeUnits + node.stagedUnits;
-    for (const group of node.groups) backlog = Math.max(backlog, group.pendingUnits);
-    return roundDots(backlog);
   }
 
   /** Invisible decoration owns counts only, never messages or their connected graph. */
@@ -3638,8 +3631,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     groupsByConsumer,
     metricGroups,
     lineage,
-    () => scale,
-    () => capacityMultiplier,
+    getScale,
+    getCapacityMultiplier,
     (id) => compiled.restricted.has(id),
     dotsOf,
     sizeOf,
@@ -3676,9 +3669,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     nodes,
     groupsByConsumer,
     ledger,
-    () => time,
-    () => scale,
-    () => capacityMultiplier,
+    getTime,
+    getScale,
+    getCapacityMultiplier,
     () => seed,
     () => partBudget,
     () => nextLogical++,
@@ -3822,86 +3815,20 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     },
     checkpoint,
     restore,
-    effectiveProps: (nodeId) => structuredClone(nodes.get(nodeId)?.rawProps ?? {}),
+    ...createReadouts(
+      nodes,
+      faultEdges,
+      getTime,
+      getScale,
+      getCapacityMultiplier,
+      waits,
+      threadOccupancy,
+      () => inSystem,
+      () => cacheRuntime,
+    ),
     configuration: () =>
       (configuration ??= Object.fromEntries([...nodes].map(([id, node]) => [id, structuredClone(node.rawProps)]))),
     metrics: () => ({ time, inSystem, pendingInjections: injections.length }),
-    fleet(nodeId) {
-      const n = nodes.get(nodeId);
-      return n?.fleet && n.props.resources ? fleetReadout(n.fleet) : undefined;
-    },
-    threadUsage(nodeId) {
-      const node = nodes.get(nodeId);
-      return waits() && node?.waits
-        ? { working: node.threadWeight.work / scale, waiting: node.threadWeight.wait / scale }
-        : undefined;
-    },
-    replicaPage(nodeId, page) {
-      const n = nodes.get(nodeId);
-      return n?.fleet && n.props.resources ? replicaPage(n.fleet, n.props.resources, time, scale, page) : [];
-    },
-    lostTotal() {
-      let lost = 0;
-      for (const node of nodes.values()) lost += node.dropped + node.shedLost;
-      return roundDots(lost);
-    },
-    measure(metric) {
-      if ("system" in metric) return inSystem;
-      const node = nodes.get(metric.node);
-      if (!node) return undefined;
-      if (metric.field === "p95" || metric.field === "p50") {
-        const recorder =
-          node.cache || node.role === "source" ? responseLatency(node) : (node.responseLatency ?? node.latency);
-        return recorder ? latencyMetrics(recorder)[metric.field] : 0;
-      }
-      if (metric.field === "originFetches") return (node.cache?.counts.fetches ?? 0) / scale;
-      if (metric.field === "itemFetches") return node.cache ? cacheRuntime!.itemFetches(node.cache) / scale : 0;
-      if (metric.field === "hitRatio" || metric.field === "originOffload") {
-        const window = node.cache && cacheRuntime!.window(node.cache, time);
-        return metric.field === "hitRatio"
-          ? window && window.hits + window.misses
-            ? (100 * window.hits) / (window.hits + window.misses)
-            : 0
-          : window?.requests
-            ? 100 * (1 - window.fetches / window.requests)
-            : 0;
-      }
-      if (metric.field === "inFlight") return threadOccupancy(node);
-      // Counters read as reports do, to 1e-9 dots, so a partial dot's exact total meets an expectation.
-      if (metric.field === "timedOut")
-        return roundDots(node.outgoing.reduce((sum, edge) => sum + edge.calls.timedOut, 0));
-      if (metric.field === "retried")
-        return roundDots(node.outgoing.reduce((sum, edge) => sum + (edge.calls.retried ?? 0), 0));
-      if (metric.field === "shortCircuited")
-        return roundDots(node.outgoing.reduce((sum, edge) => sum + (edge.calls.shortCircuited ?? 0), 0));
-      if (metric.field === "amplification") {
-        let requests = 0,
-          attempts = 0;
-        for (const edge of node.outgoing)
-          if (edge.retry) {
-            const w = retryWindow(edge.retry.window, time);
-            requests += w.requests;
-            attempts += w.attempts;
-          }
-        return requests ? attempts / requests : 1;
-      }
-      if (metric.field === "goodput") return node.throughput;
-      if (metric.field === "threadsWaiting") return waits() && node.waits ? node.threadWeight.wait / scale : 0;
-      if (metric.field === "threadsBusy")
-        return waits() && node.waits ? (node.threadWeight.work + node.threadWeight.wait) / scale : 0;
-      if (metric.field === "backlog") return queueBacklog(node);
-      if (metric.field === "lag") {
-        if (metric.group !== undefined)
-          return roundDots(
-            node.groups.find((group) => group.name === metric.group)?.pendingUnits ??
-              (node.role === "queue" && metric.group === "queue" && !node.groups.length ? node.pendingUnits : 0),
-          );
-        let lag = node.role === "queue" && !node.groups.length ? node.pendingUnits : 0;
-        for (const group of node.groups) lag = Math.max(lag, group.pendingUnits);
-        return roundDots(lag);
-      }
-      return metric.field === "throughput" ? node.throughput : roundDots(node[metric.field]);
-    },
     load(diagram: DiagramFile, startingCacheRates): void {
       if (resourceBudgetExceeded(diagram)) throw new Error(t("autoscaling.budget", { limit: MAX_LIFECYCLE_REPLICAS }));
       faultIndex = faultTopology(diagram);
@@ -4207,23 +4134,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
       return frame;
     },
-    timeoutLosses(expected) {
-      return Object.fromEntries(
-        [...nodes].map(([id, node]) => [
-          id,
-          [...node.timeoutLosses].reduce((sum, [edge, count]) => sum + (expected.has(edge) ? count : 0), 0),
-        ]),
-      );
-    },
-    queuedCalls(edgeId: string): number {
-      return faultEdges.get(edgeId)?.poolPending.length ?? 0;
-    },
-    replicaBounds(nodeId) {
-      const a = nodes.get(nodeId)?.props.autoscaling;
-      if (a?.mode !== "on") return undefined;
-      const { min, max } = replicaRange(a.controller, capacityMultiplier);
-      return { min, max, multiplier: capacityMultiplier };
-    },
     snapshot: () => accountingSnapshot(engine.frame(), time, scale, eventHead),
     inject(nodeId, count, options = {}): void {
       const node = nodes.get(nodeId);
@@ -4335,10 +4245,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       setNodePropsBatch({ [nodeId]: patch });
     },
     setNodePropsBatch,
-    observeCacheItem(nodeId, rule, item) {
-      const cache = nodes.get(nodeId)?.cache;
-      return cache && cacheRuntime!.observeItem(cache, rule, item);
-    },
     setCacheRates(rates) {
       for (const node of nodes.values()) if (node.cache) cacheRuntime!.updateExpected(node.cache, rates[node.id] ?? {});
     },

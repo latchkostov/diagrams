@@ -205,6 +205,17 @@ it("keeps checkpoint graph slot labels out of shipped property names", () => {
     expect(/\b(?:echoExpiries|echoByTime|drawnTrips|logicalIndices):/.test(chunk.code)).toBe(false);
 });
 
+it("keeps readouts' internal ports out of shipped property names", () => {
+  const readouts = chunks.filter((chunk) =>
+    Object.keys(chunk.modules).some((id) => /[/\\]sim[/\\]engine[/\\]readouts\.ts$/.test(id)),
+  );
+  expect(readouts.length).toBeGreaterThan(0);
+  for (const chunk of readouts)
+    expect(chunk.code).not.toMatch(
+      /\b(?:faultEdges|capacityMultiplier|threadOccupancy|cacheRuntime|queueBacklog|responseLatency):/,
+    );
+});
+
 it("minifies private Live controller and renderer member names", () => {
   const code = chunks.map((chunk) => chunk.code).join("\n");
   for (const member of [
