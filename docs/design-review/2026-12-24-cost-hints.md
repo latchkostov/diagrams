@@ -21,7 +21,12 @@ or is computed until it's opened.
 - **One price per kind** is the default, and the form says so when it covers several components. The exception for one
   component is a checkbox behind the row's arrow.
 - **"About", a date and what's missing** stay beside the total, so a copied screenshot carries them.
-- **Never mixing currencies.** A component priced in another currency is shown and left out of the total, in words.
+- **Never mixing currencies.** A component priced in another currency is shown and left out of the total, in words. A
+  pasted price may carry the list's own sign ("$0.20"); another currency's is refused by name.
+- **Said without opening the row:** that more arrives than a component, or a queue's readers, can handle. The number
+  counts traffic that wouldn't be served, so it belongs beside it. How the number is worked out stays behind the arrow.
+- **The keyboard stays in the row** when a missing value is typed: the button that asked for it is gone by then, so focus
+  goes to the row's arrow.
 
 **Checked:** light and dark, 375 px, Arabic and right-to-left, typing prices with the keyboard only (focus returns to the
 price), and the Lab preset **Monthly use** (no

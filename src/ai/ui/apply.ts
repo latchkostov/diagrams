@@ -57,6 +57,7 @@ export interface DiagramDiff {
   removed: { nodes: number; edges: number; groups: number; annotations: number };
   updated: number;
   meta: boolean;
+  prices: boolean;
   changed: string[];
 }
 
@@ -74,6 +75,7 @@ export function diffDiagrams(before: DiagramFile, after: DiagramFile): DiagramDi
     removed: counts(d.removed),
     updated: d.updated.count,
     meta: d.metaChanged,
+    prices: d.pricesChanged,
     changed: [...d.added.ids, ...d.updated.ids],
   };
 }
@@ -94,6 +96,7 @@ export function summarize(diff: DiagramDiff): string {
   if (r.annotations) parts.push(`−${plural(r.annotations, "note")}`);
   if (diff.updated) parts.push(`${diff.updated} changed`);
   if (diff.meta && !parts.length) parts.push("title or direction changed");
+  if (diff.prices) parts.push("prices changed");
   return parts.length ? parts.join(", ") : "no changes";
 }
 

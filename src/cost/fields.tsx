@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { t } from "../i18n";
-import { parseAmount } from "./format";
+import { inOtherCurrency, parseAmount } from "./format";
 
 /** Codes offered while typing; any three-letter code is accepted. */
 const COMMON = ["USD", "EUR", "GBP", "JPY", "INR", "CAD", "AUD", "CHF", "SEK", "BRL", "PLN", "KRW", "CNY", "MXN"];
@@ -61,6 +61,7 @@ export function AmountForm({
   initial,
   min = 0,
   max = 1e9,
+  currency,
   children,
   onSave,
   onClose,
@@ -70,13 +71,15 @@ export function AmountForm({
   initial: string;
   min?: number;
   max?: number;
+  /** A price's currency: its own sign may be typed along, another's is refused. */
+  currency?: string;
   children?: ReactNode;
   onSave: (value: number | undefined) => void;
   /** `byKey`: Enter or Escape closed it, so the keyboard needs somewhere to be. */
   onClose: (byKey: boolean) => void;
 }) {
   const [text, setText] = useState(initial);
-  const [bad, setBad] = useState(false);
+  const [bad, setBad] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const error = useId();
@@ -86,10 +89,13 @@ export function AmountForm({
   }, []);
   const save = (leaving = false) => {
     if (done.current) return;
-    const value = text.trim() ? parseAmount(text) : undefined;
+    const value = text.trim() ? parseAmount(text, currency) : undefined;
     if (text.trim() && (value === undefined || value < min || value > max)) {
       // Leaving a half-typed amount drops it, as Escape does; Enter says what's wrong.
-      if (!leaving) return setBad(true);
+      if (!leaving)
+        return setBad(
+          currency && inOtherCurrency(text, currency) ? t("cost.wrongCurrency", { currency }) : t("cost.notANumber"),
+        );
     } else if (text !== initial) onSave(value);
     done.current = true;
     onClose(!leaving);
@@ -122,14 +128,14 @@ export function AmountForm({
         className="insp-input"
         data-testid={testId}
         aria-label={label}
-        aria-invalid={bad}
+        aria-invalid={!!bad}
         aria-describedby={bad ? error : undefined}
         inputMode="decimal"
         autoComplete="off"
         value={text}
         onChange={(e) => {
           setText(e.currentTarget.value);
-          setBad(false);
+          setBad("");
         }}
       />
       {children}
@@ -139,7 +145,7 @@ export function AmountForm({
       </button>
       {bad && (
         <span id={error} role="alert" className="cost-bad" data-testid={`${testId}-error`}>
-          {t("cost.notANumber")}
+          {bad}
         </span>
       )}
     </form>

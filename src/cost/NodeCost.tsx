@@ -23,13 +23,14 @@ export function NodeCost({
   const report = useMemo(() => costReport(diagram, simulation), [diagram, simulation]);
   const row = report.rows.find((r) => r.id === id);
   if (!row) return <p data-testid="cost-not-counted">{t("cost.notCountedHere")}</p>;
-  const asOf = row.currency || row.inputs.prices ? row.inputs.prices?.asOf : report.asOf;
+  const own = row.stale ? undefined : row.inputs.prices;
+  const asOf = (own ?? diagram.prices)?.asOf;
   return (
     <div className="cost">
       <p className="cost-lead">
         {t("cost.lead")} {report.shaped && t("cost.steady")}
       </p>
-      <CostRowView key={id} row={row} diagram={diagram} editor={editor} alone />
+      <CostRowView key={id} row={row} shared={report.currency} diagram={diagram} editor={editor} alone />
       {row.cost !== undefined && asOf && (
         <p className="cost-lead" data-testid="cost-dated">
           {t("cost.asOf", { date: formatDay(asOf) })}

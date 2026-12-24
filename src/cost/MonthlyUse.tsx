@@ -25,21 +25,24 @@ interface Props {
 /** The panel's Monthly use: what each component would use in a month, and what that costs once prices are typed. */
 export function MonthlyUse({ diagram, simulation, editor }: Props) {
   useLocale();
-  const [opened, setOpened] = useState({ diagram, simulation });
+  const [opened] = useState({ diagram, simulation });
   const [against, setAgainst] = useState("");
   const report = useMemo(() => costReport(diagram, simulation), [diagram, simulation]);
   const others = diagram.simulations ?? [];
   const other = others.find((s) => s.id === against);
   // The same count for what it's compared with, at today's prices: a price just typed isn't a change to the design.
-  const before = useMemo(
+  // A slider moves only this side, so the other one isn't counted again at each step.
+  const untouched = !other && opened.diagram === diagram && opened.simulation === simulation;
+  const then = useMemo(
     () =>
-      other
-        ? costReport(diagram, other)
-        : opened.diagram === diagram && opened.simulation === simulation
-          ? report
+      untouched
+        ? undefined
+        : other
+          ? costReport(diagram, other)
           : costReport(repriced(opened.diagram, diagram), opened.simulation),
-    [other, opened, diagram, simulation, report],
+    [untouched, other, opened, diagram],
   );
+  const before = then ?? report;
   const rowsBefore = useMemo(() => new Map(before.rows.map((r) => [r.id, r])), [before]);
   const groups = useMemo(() => arrange(report), [report]);
 
@@ -61,10 +64,7 @@ export function MonthlyUse({ diagram, simulation, editor }: Props) {
             className="insp-input"
             data-testid="cost-compare"
             value={other ? against : ""}
-            onChange={(e) => {
-              if (!e.currentTarget.value) setOpened({ diagram, simulation });
-              setAgainst(e.currentTarget.value);
-            }}
+            onChange={(e) => setAgainst(e.currentTarget.value)}
           >
             <option value="">{t("cost.sinceOpened")}</option>
             {others.map((s) => (
@@ -84,6 +84,7 @@ export function MonthlyUse({ diagram, simulation, editor }: Props) {
               key={`row:${row.id}`}
               row={row}
               before={rowsBefore.get(row.id)}
+              shared={report.currency}
               diagram={diagram}
               editor={editor}
             />

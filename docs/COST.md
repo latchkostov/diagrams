@@ -13,6 +13,14 @@ Instances are the diagram's replicas, or what autoscaling settles at for this tr
 Each row can show its working: `40/s × 2.628 million seconds × 3 attempts`. When a number can't be known the row says
 why (no traffic, a loop, a memory size nobody typed). It never shows 0 for "don't know".
 
+A function is billed until it returns, so the time its calls take counts too: the response time of gateways and
+stores, and of services behind them. That holds for calls that don't block a thread, and in files whose planning
+revision doesn't play waiting.
+
+A row says **More arrives than it can handle** without being opened, and a queue, topic or stream says it of its readers:
+its number counts traffic that wouldn't be served. Machines billed by the hour cost the same either way, so they don't
+say it.
+
 How each kind of component is billed, with the vendor page and the day it was read, is in
 [planning-model.md](research/planning-model.md#p12-in-detail-how-each-component-is-billed). A component without a rule
 is listed under **not counted**.
@@ -28,6 +36,10 @@ quotes for the unit shown (per 1,000,000 requests, each instance hour) and press
 component of the same kind. **Prices I type here are for this component only** makes an exception for one.
 
 - The total says "about", the day the prices were typed (the oldest one), and how many components aren't fully priced.
+  A component is fully priced when every line its vendor bills has a price. A CDN needs one for the GB it sends, once a
+  message size is set. An SNS topic that only feeds SQS and Lambda needs none for deliveries: those are free.
+- Quantities are in the unit of the vendor's page (per vCPU-second for Cloud Run, per vCPU-hour for Fargate, per TiB for
+  Pub/Sub), so type the price as it's printed. A pasted "$0.20" or "1e-6" reads too. Another currency's sign doesn't.
 - A price of 0 is a price. An empty field removes it.
 - Changing the currency relabels the numbers. Nothing is converted.
 - A component whose own prices are in another currency is shown but never added to the total.
@@ -58,7 +70,9 @@ Everything is optional. A file without prices is unchanged, byte for byte.
 `inputTokens`, `outputTokens`, and its own `prices` (with `for`, the stencil they were typed for). Edit together treats
 `prices` as one value: if two people type a price in the same moment, the later edit wins.
 
-Prices travel with the file: exports, share links and rooms carry them. Agents read the same rows with
+Prices travel with the file: exports, share links and rooms carry them. Mermaid is the exception: like every other
+property of a component, `costInputs` (memory, batch sizes, a component's own prices) isn't in a Mermaid file, while the
+diagram's price list is. A simulation's setup can change one cost input of a component and keeps its others. Agents read the same rows with
 `describe_diagram`'s `cost` option and write prices with `set_meta`.
 
 ## In the code
@@ -72,4 +86,5 @@ Prices travel with the file: exports, share links and rooms carry them. Agents r
 | `src/cost/MonthlyUse.tsx`, `NodeCost.tsx` | The panel's section and the inspector's                   |
 
 To add a rule: read the vendor's own page, add it to `rules.ts` with its source, add the row to planning-model.md, and
-test one number worked out by hand. No amounts of money go in the code.
+add a bill worked out by hand to `bills.test.ts`, with the price as the page quotes it. No amounts of money go in the
+code.

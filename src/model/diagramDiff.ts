@@ -15,14 +15,16 @@ export interface DiagramDiff {
   moved: ChangeSet;
   hasChanges: boolean;
   removed: ChangeSet;
+  /** The diagram's own fields, but for its prices. */
   metaChanged: boolean;
+  pricesChanged: boolean;
 }
 /** The lists a diagram's elements live in, in the order changes name them. */
 export const FIELDS = ["nodes", "edges", "groups", "annotations", "simulations"] as const;
 const empty = () =>
   ({ count: 0, ids: [], ...Object.fromEntries(FIELDS.map((field) => [field, []])) }) as unknown as ChangeSet;
 /** Everything about the diagram itself that an edit can change. */
-const meta = (d: DiagramFile) => [d.title, d.description, d.direction, d.format, d.planning, d.prices];
+const meta = (d: DiagramFile) => [d.title, d.description, d.direction, d.format, d.planning];
 
 export function diagramDiff(before: DiagramFile, after: DiagramFile): DiagramDiff {
   const added = empty(),
@@ -53,6 +55,7 @@ export function diagramDiff(before: DiagramFile, after: DiagramFile): DiagramDif
     removed,
     moved,
     metaChanged,
+    pricesChanged: structuralText(before.prices) !== structuralText(after.prices),
     hasChanges: structuralText(before) !== structuralText(after),
   };
 }

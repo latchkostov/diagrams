@@ -50,7 +50,7 @@ describe("prices in the file", () => {
   });
 
   it("counts a changed price as a change to the diagram", () => {
-    expect(diagramDiff(diagram(), diagram({ prices }))).toMatchObject({ hasChanges: true, metaChanged: true });
+    expect(diagramDiff(diagram(), diagram({ prices }))).toMatchObject({ hasChanges: true, pricesChanged: true });
   });
 
   it.each([

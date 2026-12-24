@@ -19,8 +19,11 @@ it("the example prices everything it counts", () => {
 it("asks a tenth as often and costs more, because the function is billed while it waits", () => {
   expect(cost(long, "api")).toBeCloseTo(cost(short, "api") / 10, 6);
   expect(cost(long, "status")).toBeGreaterThan(5 * cost(short, "status"));
-  expect(short.total!).toBeCloseTo(3417, -2);
-  expect(long.total!).toBeCloseTo(5571, -2);
+  // By hand, for 1,051.2 and 105.12 million questions of 55 ms and 10,005 ms (5 ms of it waiting for the table):
+  // $2 a million at the API, $0.50 at the function and at the table, and $0.00001 a GB-second for half a GB.
+  expect(short.total!).toBeCloseTo(1051.2 * (2 + 0.5 + 0.5) + 1051.2e6 * 0.055 * 0.5 * 0.00001, 6);
+  expect(long.total!).toBeCloseTo(105.12 * (2 + 0.5 + 0.5) + 105.12e6 * 10.005 * 0.5 * 0.00001, 6);
+  expect([short.total!, long.total!].map((n) => n.toFixed(2))).toEqual(["3442.68", "5573.99"]);
   expect(short.rows.reduce((a, b) => (a.cost! > b.cost! ? a : b)).id).toBe("api");
   expect(long.rows.reduce((a, b) => (a.cost! > b.cost! ? a : b)).id).toBe("status");
 });

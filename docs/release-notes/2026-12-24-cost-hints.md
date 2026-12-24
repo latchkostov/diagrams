@@ -1,7 +1,7 @@
 ## Monthly use: what a design would cost to run
 
 Open **Inputs & capacity** in Live and expand **Monthly use** to see what each component would use if this traffic ran
-all month: requests, GB-seconds, instance hours, operations, tokens. The inspector shows the same for the selected
+all month: requests, GB-seconds, instance hours, operations, tokens, in the units the vendor's price page uses. The inspector shows the same for the selected
 component. Every number can show how it was worked out, and says so when it can't be known.
 
 Prices are optional and yours. Click **Add price**, type what your vendor quotes, press Enter. One price serves every
@@ -17,4 +17,5 @@ and Undo. A file without them doesn't change. Agents can read monthly use with `
 set prices with `set_meta`. Details: `docs/COST.md`.
 
 A price or cost setting changed during a run no longer counts as a change to the run. The list of file types in the
-drop target and the "copied" notice now load when they're first shown, which made room for this in the canvas.
+drop target now loads when it's first shown, and so does the code that keeps the "copied" notice clear of the bars. That
+made room for this in the canvas.

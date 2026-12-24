@@ -18,10 +18,13 @@ export type DriverId =
   | "instanceHours"
   | "vcpuHours"
   | "gbHours"
+  | "vcpuSeconds"
+  | "gibSeconds"
   | "shardHours"
   | "unitHours"
   | "events"
   | "gb"
+  | "tib"
   | "inputTokens"
   | "outputTokens";
 
@@ -42,15 +45,25 @@ const MILLION = 1_000_000;
 
 export interface CostRule {
   kind: CostKind;
-  /** The quantities shown, each with how many a price is for (per million, per 10,000, per 1 hour). */
+  /** The quantities shown, each in the unit the vendor's page quotes and with how many of it a price is for. */
   drivers: Partial<Record<DriverId, number>>;
-  /** Sets of drivers that each make a whole bill; prices for all of one set price the component. */
+  /**
+   * Drivers that make a whole bill. With one set, the lines shown are the bill: each needs a price, and a line that
+   * isn't there (deliveries nobody pays for) asks for nothing. With several, the vendor sells it several ways, and
+   * the prices for all of one set price the component.
+   */
   bills: DriverId[][];
-  /** Payload each billed operation covers, in kB: bigger messages count more than once. */
+  /** Payload each billed operation covers, in the vendor's KB (1,024 bytes): bigger messages count more than once. */
   chunkKB?: number;
   /** One receive (and one delete) may carry this many messages. Default 1. */
   receiveBatch?: number;
   deleteBatch?: number;
+  /** What one receive carries at most, all its messages together, in KB of 1,024 bytes. */
+  receiveKB?: number;
+  /** Hands each reader one message at a time, whatever batch the reader could take. */
+  single?: true;
+  /** A call is billed as at least this long. */
+  leastMs?: number;
   /** Billed calls after a message is received: every delivery is settled, or only a handled one is deleted. */
   settles?: "delivery" | "success";
   /** Topics: what counts besides publishing. `outside` = deliveries to anything but the vendor's queues and functions. */
@@ -78,11 +91,17 @@ const TOPIC: CostRule = {
 };
 const GATEWAY: CostRule = { kind: "gateway", drivers: perMillion("requests"), bills: [["requests"]] };
 const BALANCER: CostRule = { kind: "balancer", drivers: { instanceHours: 1 }, bills: [["instanceHours"]] };
-const CDN: CostRule = { kind: "cdn", drivers: { requests: 10_000, gb: 1 }, bills: [["requests", "gb"], ["requests"]] };
+const CDN: CostRule = { kind: "cdn", drivers: { requests: 10_000, gb: 1 }, bills: [["requests", "gb"]] };
 const SERVICE: CostRule = {
   kind: "service",
   drivers: { instanceHours: 1, vcpuHours: 1, gbHours: 1 },
   bills: [["instanceHours"], ["vcpuHours", "gbHours"]],
+};
+/** Containers sold by the second: the instance itself has no price once its size is known. */
+const CONTAINERS: CostRule = {
+  kind: "service",
+  drivers: { instanceHours: 1, vcpuSeconds: 1, gibSeconds: 1 },
+  bills: [["instanceHours"], ["vcpuSeconds", "gibSeconds"]],
 };
 const DATABASE: CostRule = {
   kind: "database",
@@ -105,12 +124,13 @@ const azure = (path: string) => `https://azure.microsoft.com/en-us/pricing/detai
 
 const RULES: Readonly<Record<string, CostRule>> = {
   "aws.lambda": { ...FUNCTION, source: aws("lambda") },
-  "azure.functions": { ...FUNCTION, source: azure("functions") },
+  "azure.functions": { ...FUNCTION, leastMs: 100, source: azure("functions") },
 
   "aws.sqs": {
     ...QUEUE,
     chunkKB: 64,
     receiveBatch: 10,
+    receiveKB: 1024,
     deleteBatch: 10,
     settles: "success",
     source: aws("sqs"),
@@ -133,6 +153,7 @@ const RULES: Readonly<Record<string, CostRule>> = {
     bills: [["requests", "deliveries"]],
     chunkKB: 64,
     delivers: "outside",
+    single: true,
     source: aws("sns"),
   },
   "aws.eventbridge": {
@@ -140,12 +161,13 @@ const RULES: Readonly<Record<string, CostRule>> = {
     drivers: perMillion("events"),
     bills: [["events"]],
     chunkKB: 64,
+    single: true,
     source: aws("eventbridge"),
   },
   "gcp.pubsub": {
     kind: "topic",
-    drivers: { gb: 1 },
-    bills: [["gb"]],
+    drivers: { tib: 1 },
+    bills: [["tib"]],
     delivers: "volume",
     source: "https://cloud.google.com/pubsub/pricing",
   },
@@ -187,8 +209,8 @@ const RULES: Readonly<Record<string, CostRule>> = {
   "azure.front-door": { ...CDN, source: azure("frontdoor") },
 
   "aws.ecs": { ...SERVICE, source: aws("fargate") },
-  "gcp.cloud-run": { ...SERVICE, source: "https://cloud.google.com/run/pricing" },
-  "azure.container-apps": { ...SERVICE, source: azure("container-apps") },
+  "gcp.cloud-run": { ...CONTAINERS, source: "https://cloud.google.com/run/pricing" },
+  "azure.container-apps": { ...CONTAINERS, source: azure("container-apps") },
 
   "aws.aurora": { ...DATABASE, source: aws("rds/aurora") },
   "gcp.cloud-sql": { ...DATABASE, source: "https://cloud.google.com/sql/pricing" },
@@ -249,4 +271,7 @@ export const showsCost = (stencil: string): boolean => !!(costRule(stencil) ?? c
 export const RULED_STENCILS = Object.keys(RULES);
 
 /** How many units a price for this driver is for, unless the price itself says otherwise. */
-export const unitOf = (stencil: string, driver: string): number => costRule(stencil)?.drivers[driver as DriverId] ?? 1;
+export function unitOf(stencil: string, driver: string): number {
+  const drivers = costRule(stencil)?.drivers;
+  return drivers && Object.hasOwn(drivers, driver) ? drivers[driver as DriverId]! : 1;
+}

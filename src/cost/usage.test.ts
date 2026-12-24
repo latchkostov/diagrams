@@ -159,6 +159,105 @@ describe("monthly quantities", () => {
   });
 });
 
+describe("a function that waits", () => {
+  // 10 a second, 50 ms of its own work, 512 MB: 657,000 GB-seconds if it never waited.
+  const gbSeconds = (ms: number) => 10 * MONTH_SECONDS * (ms / 1000) * 0.5;
+  const fn: N = ["fn", "aws.lambda", { latencyMs: 50, costInputs: { memoryMB: 512 } }];
+  const waits = (nodes: N[], edges: E[], extra: Partial<DiagramFile> = {}) =>
+    costReport(file([source(10), fn, ...nodes], [["app", "fn"], ...edges], extra));
+
+  it.each([undefined, "p3-a1", "p3-w1", "p4"])("is billed while a slow store answers (planning %s)", (revision) => {
+    const extra = revision ? planned(revision) : {};
+    const alone = waits([], [], extra);
+    expect(quantity(alone, "fn", "gbSeconds")).toBeCloseTo(657_000, 3);
+    expect(row(alone, "fn").notes).toEqual([]);
+    const r = waits([["db", "aws.dynamodb", { latencyMs: 500 }]], [["fn", "db"]], extra);
+    expect(gbSeconds(550)).toBeCloseTo(7_227_000, 3);
+    expect(quantity(r, "fn", "gbSeconds")).toBeCloseTo(7_227_000, 3);
+    expect(row(r, "fn").notes).toEqual(["waits"]);
+  });
+
+  it("is billed for a gateway's time and the service's behind it", () => {
+    const r = waits(
+      [
+        ["gw", "aws.api-gateway", { latencyMs: 30 }],
+        ["svc", "service.node", { latencyMs: 200, concurrency: 100 }],
+      ],
+      [
+        ["fn", "gw"],
+        ["gw", "svc"],
+      ],
+      planned("p3-w1"),
+    );
+    expect(quantity(r, "fn", "gbSeconds")).toBeCloseTo(gbSeconds(50 + 30 + 200), 3);
+  });
+
+  it("is billed until it returns when the call doesn't hold a thread", () => {
+    const free = { props: { caller: { wait: "free", replyMs: 10 } } };
+    const r = waits([["db", "aws.dynamodb", { latencyMs: 500 }]], [["fn", "db", free]], planned("p3-w1"));
+    // The reply takes 10 ms of work of its own.
+    expect(quantity(r, "fn", "gbSeconds")).toBeCloseTo(gbSeconds(50 + 500 + 10), 3);
+  });
+
+  it("isn't billed for a message it only sends on", () => {
+    const r = waits([["q", "aws.sqs"]], [["fn", "q", { kind: "async" }]], planned("p3-w1"));
+    expect(quantity(r, "fn", "gbSeconds")).toBeCloseTo(657_000, 3);
+  });
+
+  it("has no number when functions wait for each other in a ring", () => {
+    const r = waits(
+      [["b", "aws.lambda", { latencyMs: 5 }]],
+      [
+        ["fn", "b"],
+        ["b", "fn"],
+      ],
+    );
+    expect(line(r, "fn", "gbSeconds").unknown).toBe("loop");
+  });
+});
+
+describe("more than it can handle", () => {
+  const slow = { latencyMs: 1000, concurrency: 1, replicas: 1 };
+  it("is said of a function and of the queue it reads, not of machines paid by the hour", () => {
+    const d = file(
+      [source(10), ["q", "aws.sqs"], ["fn", "aws.lambda", slow], ["svc", "service.node", slow]],
+      [
+        ["app", "q", { kind: "async" }],
+        ["q", "fn", { kind: "async" }],
+        ["app", "svc", { kind: "async" }],
+      ],
+    );
+    const r = costReport(d);
+    expect(row(r, "q").notes).toContain("readersBehind");
+    expect(row(r, "fn").notes).toContain("overloaded");
+    expect(row(r, "svc").notes).toEqual([]);
+    d.nodes[0].props = { ratePerSec: 0.5 };
+    for (const id of ["q", "fn", "svc"]) expect(row(costReport(d), id).notes).not.toContain("overloaded");
+    expect(row(costReport(d), "q").notes).not.toContain("readersBehind");
+  });
+
+  it("is said of a gateway and a store with a limit of their own", () => {
+    const admission = (amount: number) => ({
+      api: { quotas: [{ id: "q", unit: "requests", amount, windowMs: 1000, algorithm: "token-bucket" }] },
+    });
+    const limited = (limit: number) =>
+      costReport(
+        file(
+          [source(10), ["gw", "aws.api-gateway", admission(limit)], ["db", "aws.dynamodb", admission(limit)]],
+          [
+            ["app", "gw"],
+            ["app", "db"],
+          ],
+          planned("p3-w1"),
+        ),
+      );
+    for (const id of ["gw", "db"]) {
+      expect(row(limited(5), id).notes, id).toContain("overloaded");
+      expect(row(limited(50), id).notes, id).not.toContain("overloaded");
+    }
+  });
+});
+
 describe("queues, topics and streams", () => {
   const queue = (stencil: string, reader: Record<string, unknown>, broker: Record<string, unknown> = {}) =>
     file(
@@ -236,6 +335,21 @@ describe("queues, topics and streams", () => {
     expect(perSecond(fan("aws.sns", "service.node"), "t", "deliveries")).toBeCloseTo(20, 9);
   });
 
+  it("shows messages taken at a time and billed parts as two factors", () => {
+    const r = costReport(queue("aws.sqs", { costInputs: { batch: 10 } }, { messageKB: 100 }));
+    const received = line(r, "q", "operations").terms.find((t) => t.kind === "received")!;
+    // Ten of 100 kB are a million bytes: sixteen parts of 65,536.
+    expect(received.steps.slice(2)).toEqual([
+      { kind: "batch", value: 10 },
+      { kind: "chunks", value: 16 },
+    ]);
+  });
+
+  it.each(["aws.sns", "aws.eventbridge"])("%s hands a function one message at a time, whatever its batch", (topic) => {
+    const r = costReport(queue(topic, { costInputs: { batch: 10 } }));
+    expect(perSecond(r, "fn", "requests")).toBeCloseTo(10, 9);
+  });
+
   it("bills a stream's shards whether or not anything flows", () => {
     const r = costReport(file([["k", "aws.kinesis", { partitions: 4 }]], []));
     expect(quantity(r, "k", "shardHours")).toBe(4 * MONTH_HOURS);
@@ -253,8 +367,8 @@ describe("queues, topics and streams", () => {
           ],
         ),
       );
-    expect(line(at(), "t", "gb").unknown).toBe("messageKB");
-    expect(quantity(at(100), "t", "gb")).toBeCloseTo(2 * 10 * MONTH_SECONDS * 1e-4, 6);
+    expect(line(at(), "t", "tib").unknown).toBe("messageKB");
+    expect(quantity(at(100), "t", "tib")).toBeCloseTo((2 * 10 * MONTH_SECONDS * 100_000) / 2 ** 40, 9);
   });
 });
 
@@ -286,7 +400,7 @@ describe("instances and autoscaling", () => {
     expect(replicas(scaled("image-workers", 1000))).toBe(6);
     expect(replicas(scaled("image-workers", 1, { minReplicas: 3 }))).toBe(3);
     expect(row(costReport(scaled("image-workers", 35)), "svc").notes).toEqual(["autoscaled"]);
-    expect(row(costReport(scaled("image-workers", 1000)), "svc").notes).toEqual(["overloaded", "autoscaled"]);
+    expect(row(costReport(scaled("image-workers", 1000)), "svc").notes).toEqual(["autoscaled"]);
   });
 
   it("follows a queue policy up from a minimum of zero", () => {
@@ -331,6 +445,27 @@ describe("saved simulations", () => {
     expect(quantity(r, "svc", "instanceHours")).toBe(5 * MONTH_HOURS);
     expect(perSecond(r, "db", "operations")).toBeCloseTo(100, 9);
     expect(r.shaped).toBe(false);
+  });
+
+  it("keeps a component's other cost inputs when it changes one", () => {
+    const prices = {
+      for: "aws.lambda",
+      currency: "EUR",
+      asOf: "2026-12-24",
+      drivers: { requests: { price: 1, per: 1 } },
+    };
+    const fn = file(
+      [source(10), ["q", "aws.sqs"], ["fn", "aws.lambda", { costInputs: { memoryMB: 512, batch: 5, prices } }]],
+      [
+        ["app", "q", { kind: "async" }],
+        ["q", "fn", { kind: "async" }],
+      ],
+    );
+    const r = costReport(fn, sim({ setup: { props: { fn: { costInputs: { memoryMB: 1024 } } } } }));
+    expect(row(r, "fn").inputs).toEqual({ memoryMB: 1024, batch: 5, prices });
+    // Free play's own rates: a simulation without traffic.
+    expect(perSecond(r, "fn", "requests")).toBeCloseTo(2, 9);
+    expect(line(r, "fn", "requests").from).toBe("own");
   });
 
   it("reads a spike as its base, a ramp as where it ends and a burst as nothing steady", () => {

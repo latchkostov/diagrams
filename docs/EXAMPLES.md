@@ -50,9 +50,9 @@ Open **Browse examples → Cloud apps → Long polling: fewer requests, bigger b
 changed. Does asking a tenth as often cost less?
 
 1. In Live, choose **Ask every few seconds** and open **Inputs & capacity → Monthly use**. 400 requests a second come
-   to about $3,420 a month at the example's prices. The API is the biggest cost.
+   to about $3,440 a month at the example's prices. The API is the biggest cost.
 2. Choose **Hold each question for ten seconds**. Requests fall to 40 a second and the API's cost falls with them. The
-   total rises to about $5,570. Set **Compare with** to the first run: $2,150 more.
+   total rises to about $5,570. Set **Compare with** to the first run: $2,130 more.
 3. Open the arrow beside **Order status**. Each call now lasts ten seconds, and a function is billed for the time it
    waits: 40/s × 2.628 million seconds × 10 sec × 0.5 GB.
 4. Click any price and type your own. The prices in the file are round example numbers, not any vendor's.

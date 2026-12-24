@@ -1,22 +1,27 @@
 import type { DiagramFile, DiagramNode, Simulation, TrafficShape } from "../model/types";
 import type { CostInputs, NodePrices, UnitPrice } from "../model/prices";
-import type { NodeCapacity } from "../sim/capacity";
-import { analyzePlanningCapacity } from "../sim/capacityPlanning";
+import { revisionAtLeast } from "../model/revisions";
+import { analyzeCapacity, type NodeCapacity } from "../sim/capacity";
 import { resolveProps } from "../sim/defaults";
 import { deliveryLimit } from "../sim/retryPolicy";
 import { resolvedTiming } from "../sim/timing";
 import { compileTopology, deadLetterRoutes, simulationEdges } from "../sim/topology";
 import type { NodeSimProps, NodeStatus } from "../sim/types";
+import { waitingPlan } from "../sim/waitingPlan";
 import { stencilRole } from "../stencils/roles";
 import { costRule, type CostKind, type CostRule, type DriverId } from "./rules";
 
 // What a diagram would use in a month, in the quantities cloud bills are made of. Every rate comes from the
 // capacity analysis (src/sim/capacity.ts) with each simulation's traffic held steady; this file only multiplies.
+// Gateways and stores answer in the time the diagram gives them, as in playback: a function is billed while it waits.
 // Pure: the panel, the inspector and describe_diagram read the same report.
 
 /** How cloud price lists turn an hourly price into a month's. */
 export const MONTH_HOURS = 730;
 export const MONTH_SECONDS = MONTH_HOURS * 3600;
+/** The diagram's kB are 1,000 bytes. Vendors' steps of "64 KB" are 1,024 each, and a TiB is 2^40 bytes. */
+const KIB = 1.024;
+export const KB_PER_TIB = 2 ** 40 / 1000;
 
 export type StepKind =
   | "rate"
@@ -29,6 +34,7 @@ export type StepKind =
   | "chunks"
   | "duration"
   | "gb"
+  | "tib"
   | "replicas"
   | "shards"
   | "units"
@@ -62,7 +68,17 @@ export interface CostLine {
   from?: "kind" | "own";
   cost?: number;
 }
-export type CostNote = "overloaded" | "autoscaled" | "scalesToZero" | "sizeAssumed" | "deadLetters" | "waits";
+export type CostNote =
+  | "overloaded"
+  | "readersBehind"
+  | "autoscaled"
+  | "scalesToZero"
+  | "sizeAssumed"
+  | "deadLetters"
+  | "waits"
+  | "leastTime";
+/** The numbers count traffic that wouldn't be served, so a row says these without being opened. */
+export const WARNINGS: ReadonlySet<CostNote> = new Set(["overloaded", "readersBehind"]);
 export interface CostRow {
   id: string;
   label: string;
@@ -74,7 +90,7 @@ export interface CostRow {
   inputs: CostInputs;
   /** The month's cost in `currency`, once any line has a price. */
   cost?: number;
-  /** Every driver of a whole bill has a price and a quantity. */
+  /** Every line the vendor bills has a price and a quantity. */
   complete: boolean;
   /** This component's own prices are in another currency than the diagram's, so the total leaves it out. */
   currency?: string;
@@ -126,7 +142,16 @@ const deliveriesOf = (f: number, limit: number) => (f >= 1 ? limit : (1 - f ** l
 
 export function costReport(diagram: DiagramFile, simulation?: Simulation | null): CostReport {
   const chosen = simulation ?? FREE_PLAY;
-  const props = (n: DiagramNode): NodeSimProps => ({ ...n.props, ...chosen.setup?.props?.[n.id] });
+  // A simulation that sets one cost input keeps the component's others.
+  const props = (n: DiagramNode): NodeSimProps => {
+    const setup = chosen.setup?.props?.[n.id];
+    const base = n.props as NodeSimProps | undefined;
+    return {
+      ...base,
+      ...setup,
+      ...(base?.costInputs && setup?.costInputs ? { costInputs: { ...base.costInputs, ...setup.costInputs } } : {}),
+    };
+  };
   let sim = steady(chosen);
   const status: Record<string, NodeStatus> = Object.fromEntries(diagram.nodes.map((n) => [n.id, "up"]));
   // Free play has no traffic of its own: every source sends at its own rate, as Live view plays it.
@@ -145,12 +170,13 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
           },
         })),
     };
-  const analysis = analyzePlanningCapacity(diagram, sim, { status });
+  const analyze = (d: DiagramFile, s: Simulation) => analyzeCapacity(d, s, { status, unlimitedService: true });
+  const analysis = analyze(diagram, sim);
   // The same analysis with every caller's retries off, to say how much of a rate is attempts.
   const effective = simulationEdges(diagram, sim);
   const retry = (e: DiagramFile["edges"][number]) => (e.props?.caller as { retry?: unknown } | undefined)?.retry;
   const calm = effective.edges.some(retry)
-    ? analyzePlanningCapacity(
+    ? analyze(
         {
           ...effective,
           edges: effective.edges.map((e) =>
@@ -160,13 +186,18 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
           ),
         },
         { ...sim, setup: { ...sim.setup, edges: undefined } },
-        { status },
       )
     : analysis;
 
   const topology = compileTopology(effective);
   const dlq = deadLetterRoutes(topology);
   const byId = new Map(diagram.nodes.map((n) => [n.id, n]));
+  // Waiting for a reply changes what a thread can do only from p3-w1. A bill counts it whatever the file's revision.
+  let older: ReturnType<typeof waitingPlan>["nodes"] | undefined;
+  const waiting = () =>
+    (older ??= revisionAtLeast(diagram.planning?.revision, "p3-w1")
+      ? new Map()
+      : waitingPlan({ ...effective, planning: { ...effective.planning, revision: "p3-w1" } }, analysis.resolved).nodes);
   const inputsOf = (id: string): CostInputs => props(byId.get(id)!).costInputs ?? {};
 
   /** Failed deliveries: a broker delivers again, which the analysis leaves out of the reader's rate. */
@@ -186,6 +217,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     const broker = analysis.nodes[node.id];
     if (broker.role !== "queue" && broker.role !== "topic" && broker.role !== "stream") continue;
     const list: Delivery[] = [];
+    const single = costRule(node.stencil)?.single;
     const limit = deliveryLimit({ props: analysis.resolved[node.id], dlq: dlq.get(node.id) });
     for (const edge of topology.outgoing.get(node.id) ?? []) {
       const rate = analysis.connections[edge.id] ?? 0;
@@ -201,7 +233,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
         attempts,
         deliveries: inPlace ? 1 : attempts,
         handled: 1 - dead,
-        batch: Math.max(1, inputsOf(edge.to).batch ?? 1),
+        batch: single ? 1 : Math.max(1, inputsOf(edge.to).batch ?? 1),
       };
       list.push(delivery);
       incoming.set(edge.to, [...(incoming.get(edge.to) ?? []), delivery]);
@@ -245,9 +277,12 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       notes: [...notes],
       inputs,
       ...(costs.length ? { cost: costs.reduce((a, b) => a + b, 0) } : {}),
-      // None of something costs nothing, whatever its price would be.
       complete: rule.bills.some((bill) =>
-        bill.every((id) => lines.some((l) => l.driver === id && (l.cost !== undefined || l.quantity === 0))),
+        bill.every((id) => {
+          const l = lines.find((l) => l.driver === id);
+          // None of something costs nothing, whatever its price would be.
+          return l ? l.cost !== undefined || l.quantity === 0 : rule.bills.length === 1;
+        }),
       ),
       ...(usable ? { currency: usable.currency } : {}),
       ...(own && !usable ? { stale: own } : {}),
@@ -294,15 +329,19 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       ...(own && offered / own > 1.0005 ? [{ kind: "attempts" as const, value: offered / own }] : []),
     ];
     if (own && arrivals.length === 2) arrivals[0] = { kind: "rate", value: offered };
-    // An autoscaled fleet is measured at its largest, not at the size it starts from.
-    const most = n.resourcePlan?.max === undefined ? n.capacity : n.resourcePlan.maxCapacity;
-    if (n.role === "processor" && offered > most * 1.0005) notes.add("overloaded");
-    const kb = raw.messageKB;
-    const chunks: Step[] = [];
-    if (rule.chunkKB) {
-      if (kb === undefined) notes.add("sizeAssumed");
-      else if (kb > rule.chunkKB) chunks.push({ kind: "chunks", value: Math.ceil(kb / rule.chunkKB) });
+    // Machines cost the same however much arrives; everything else counts traffic that wouldn't be served.
+    if (!["service", "balancer", "database"].includes(rule.kind)) {
+      const read = deliveries.get(node.id);
+      if (!read && overloaded(n)) notes.add("overloaded");
+      if (read?.some((d) => overloaded(analysis.nodes[d.to]))) notes.add("readersBehind");
     }
+    const kb = raw.messageKB;
+    if (rule.chunkKB && kb === undefined) notes.add("sizeAssumed");
+    /** Billed parts of a call that carries this many messages. */
+    const partsOf = (messages = 1) =>
+      kb === undefined || !rule.chunkKB ? 1 : Math.max(1, Math.ceil((kb * messages) / (rule.chunkKB * KIB) - 1e-9));
+    const parts = partsOf();
+    const chunks: Step[] = parts > 1 ? [{ kind: "chunks", value: parts }] : [];
     const out: CostLine[] = [];
     const say = (driver: DriverId, terms: Term[]) => {
       const unknown: Unknown | undefined = !analysis.converged
@@ -330,34 +369,37 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
 
     if (rule.kind === "function") {
       // A batch is one invocation; only what comes from a queue, topic or stream is batched.
-      const fromBrokers = (incoming.get(node.id) ?? []).reduce((sum, d) => sum + d.rate * d.attempts, 0);
-      const size = Math.max(1, inputs.batch ?? 1);
       const messages = offered + again;
-      const calls = messages - fromBrokers + fromBrokers / size;
-      const batch: Step[] = size > 1 && fromBrokers > 0 ? [{ kind: "batch", value: messages / calls }] : [];
+      const saved = (incoming.get(node.id) ?? []).reduce((sum, d) => sum + d.rate * d.attempts * (1 - 1 / d.batch), 0);
+      const batch: Step[] = saved > 0 ? [{ kind: "batch", value: messages / (messages - saved) }] : [];
       say("requests", all(...redelivered, ...batch));
       if (inputs.memoryMB === undefined) needs("gbSeconds", "memoryMB");
       else {
-        const ms = n.waits?.threadHoldMs ?? resolvedTiming(resolved).workMs;
-        if (n.waits && n.waits.callMs > 0) notes.add("waits");
-        say(
-          "gbSeconds",
-          all(...redelivered, { kind: "duration", value: ms / 1000 }, { kind: "gb", value: inputs.memoryMB / 1024 }),
-        );
+        // Billed until it returns: its own work and every reply it waits for, whether or not a thread is held.
+        const own = n.waits ?? waiting().get(node.id);
+        const ms = own?.memoryResidenceMs ?? resolvedTiming(resolved).workMs;
+        if (own && ms > own.workMs) notes.add("waits");
+        if (!Number.isFinite(ms)) out.push({ driver: "gbSeconds", unknown: "loop", terms: [] });
+        else {
+          const least = rule.leastMs ?? 0;
+          if (ms < least) notes.add("leastTime");
+          const time: Step = { kind: "duration", value: Math.max(ms, least) / 1000 };
+          say("gbSeconds", all(...redelivered, time, { kind: "gb", value: inputs.memoryMB / 1024 }));
+        }
       }
     } else if (rule.kind === "service" || rule.kind === "balancer" || rule.kind === "database") {
       const replicas = steadyReplicas(n, resolved.replicas, notes);
       if (replicas === undefined) out.push({ driver: "instanceHours", unknown: "loop", terms: [] });
       else {
         const count: Step = { kind: "replicas", value: replicas };
-        hours("instanceHours", [count, hour]);
-        if (rule.kind === "service") {
-          const r = raw.resources;
-          const cpu = r?.cpuRequestMilli ?? r?.cpuLimitMilli;
-          const memory = r?.memoryRequestMiB ?? r?.memoryLimitMiB;
-          if (cpu) hours("vcpuHours", [count, hour, { kind: "vcpu", value: cpu / 1000 }]);
-          if (memory) hours("gbHours", [count, hour, { kind: "gib", value: memory / 1024 }]);
-        }
+        const r = rule.kind === "service" ? raw.resources : undefined;
+        const cpu = r?.cpuRequestMilli ?? r?.cpuLimitMilli;
+        const memory = r?.memoryRequestMiB ?? r?.memoryLimitMiB;
+        const bySecond = !!rule.drivers.vcpuSeconds;
+        const time = bySecond ? month : hour;
+        if (!(bySecond && cpu && memory)) hours("instanceHours", [count, hour]);
+        if (cpu) hours(bySecond ? "vcpuSeconds" : "vcpuHours", [count, time, { kind: "vcpu", value: cpu / 1000 }]);
+        if (memory) hours(bySecond ? "gibSeconds" : "gbHours", [count, time, { kind: "gib", value: memory / 1024 }]);
       }
       // Operations are what the database does, shown beside its hours: most plans don't bill them.
       if (rule.kind === "database" && offered > 0) operations();
@@ -371,10 +413,11 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
         terms.push({ kind: "deadLettered", steps: [{ kind: "rate", value: arrived }, month, ...chunks] });
       }
       const size = (d: Delivery, most = 1) => Math.min(d.batch, most);
+      // Ten big messages don't fit in one receive, and what fits is billed by its size together.
+      const fit = kb && rule.receiveKB ? Math.max(1, Math.floor((rule.receiveKB * KIB) / kb + 1e-9)) : Infinity;
       const received = read.map((d) => {
-        const batch = size(d, rule.receiveBatch);
-        const perCall = kb === undefined || !rule.chunkKB ? 1 : Math.ceil((kb * batch) / rule.chunkKB);
-        return { ...d, per: d.deliveries, batch: batch / perCall };
+        const batch = Math.min(size(d, rule.receiveBatch), fit);
+        return { ...d, per: d.deliveries, batch, parts: partsOf(batch) };
       });
       const settled = read.map((d) => ({
         ...d,
@@ -386,12 +429,12 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       say("operations", terms);
     } else if (rule.kind === "topic") {
       const read = deliveries.get(node.id) ?? [];
-      const each = read.map((d) => ({ ...d, per: d.deliveries, batch: 1 }));
+      const each = read.map((d) => ({ ...d, per: d.deliveries, batch: 1, parts }));
       if (rule.delivers === "volume") {
-        if (kb === undefined) needs("gb", "messageKB");
+        if (kb === undefined) needs("tib", "messageKB");
         else {
-          const size: Step = { kind: "gb", value: kb / 1e6 };
-          say("gb", [
+          const size: Step = { kind: "tib", value: kb / KB_PER_TIB };
+          say("tib", [
             { kind: "published", steps: [...arrivals, size] },
             ...calls("delivered", "deliveries", each).map((t) => ({ ...t, steps: [...t.steps, size] })),
           ]);
@@ -399,12 +442,14 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       } else if (rule.delivers === "operations") {
         const received = calls("delivered", "deliveries", each);
         // A subscription's reader takes a message and then settles it: two operations where the vendor counts both.
-        const settled = rule.settles ? calls("settled", "deliveries", each) : [];
-        say("operations", [
-          { kind: "published", steps: [...arrivals, ...chunks] },
-          ...[...received].map((t) => ({ ...t, steps: [...t.steps, ...chunks] })),
-          ...settled,
-        ]);
+        const settled = rule.settles
+          ? calls(
+              "settled",
+              "deliveries",
+              each.map((d) => ({ ...d, parts: 1 })),
+            )
+          : [];
+        say("operations", [{ kind: "published", steps: [...arrivals, ...chunks] }, ...received, ...settled]);
       } else {
         say(rule.delivers === "outside" ? "requests" : "events", all(...chunks));
         if (rule.delivers === "outside") {
@@ -441,22 +486,28 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       say("writes", all({ kind: "share", value: writes }));
     }
     /** Billed calls to readers. Readers that work alike share a line of the working. */
-    function calls(kind: TermKind, factor: StepKind, readers: (Delivery & { per: number })[]): Term[] {
-      const alike = new Map<string, { rate: number; per: number; batch: number }>();
-      for (const d of readers) {
-        const key = `${d.per}/${d.batch}`;
-        alike.set(key, { rate: (alike.get(key)?.rate ?? 0) + d.rate, per: d.per, batch: d.batch });
+    function calls(kind: TermKind, factor: StepKind, readers: (Delivery & { per: number; parts?: number })[]): Term[] {
+      const alike = new Map<string, { rate: number; per: number; batch: number; parts: number }>();
+      for (const { rate, per, batch, parts = 1 } of readers) {
+        const key = `${per}/${batch}/${parts}`;
+        alike.set(key, { rate: (alike.get(key)?.rate ?? 0) + rate, per, batch, parts });
       }
-      return [...alike.values()].map(({ rate, per, batch }) => ({
+      return [...alike.values()].map(({ rate, per, batch, parts }) => ({
         kind,
         steps: [
           { kind: "rate", value: rate },
           month,
           ...(Math.abs(per - 1) > 1e-9 ? [{ kind: factor, value: per }] : []),
           ...(Math.abs(batch - 1) > 1e-9 ? [{ kind: "batch" as const, value: batch }] : []),
+          ...(parts > 1 ? [{ kind: "chunks" as const, value: parts }] : []),
         ],
       }));
     }
+  }
+
+  /** An autoscaled fleet is measured at its largest, not at the size it starts from. */
+  function overloaded(n: NodeCapacity): boolean {
+    return n.offered > (n.resourcePlan?.max === undefined ? n.capacity : n.resourcePlan.maxCapacity) * 1.0005;
   }
 
   /** Instances once autoscaling settles; the diagram's count otherwise. */

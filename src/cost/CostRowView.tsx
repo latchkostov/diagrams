@@ -20,8 +20,8 @@ import {
   unknownText,
   workingText,
 } from "./format";
-import { unitOf, type DriverId } from "./rules";
-import type { CostLine, CostRow, Need } from "./usage";
+import { costRule, unitOf, type DriverId } from "./rules";
+import { WARNINGS, type CostLine, type CostRow, type Need } from "./usage";
 
 /** The numbers a component can be given: its own cost inputs, or a setting the simulation already has. */
 type Setting = Exclude<keyof CostInputs, "prices"> | "messageKB" | "ingestUnits";
@@ -63,7 +63,7 @@ function settingsOf(row: CostRow, readsBroker: boolean): Setting[] {
     case "queue":
     case "topic":
     case "cdn":
-      return row.rule.chunkKB || row.rule.drivers.gb ? ["messageKB"] : [];
+      return row.rule.chunkKB || row.rule.drivers.gb || row.rule.drivers.tib ? ["messageKB"] : [];
     case "stream":
       return row.rule.drivers.unitHours ? ["ingestUnits", "messageKB"] : ["messageKB"];
     case "database":
@@ -82,12 +82,15 @@ type Editing = { price: DriverId } | { setting: Setting } | null;
 export function CostRowView({
   row,
   before,
+  shared,
   diagram,
   editor,
   alone = false,
 }: {
   row: CostRow;
   before?: CostRow;
+  /** The total's currency, which a row priced in another one stays out of. */
+  shared?: string;
   diagram: DiagramFile;
   editor?: EditorApi;
   /** In the inspector: the component is already named and selected. */
@@ -97,16 +100,26 @@ export function CostRowView({
   const [own, setOwn] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
   const root = useRef<HTMLDivElement>(null);
-  /** The button the open form replaced, by test id: focus goes back to it. */
-  const back = useRef<string>(undefined);
+  /** The button the open form replaced, by test id, until focus is back on something that stays. */
+  const back = useRef<{ id: string; given?: boolean }>(undefined);
   useLayoutEffect(() => {
-    if (editing || !back.current) return;
-    const ids = [back.current, back.current.replace("cost-need-", "cost-setting-")];
-    for (const id of ids) root.current?.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.focus();
+    const opener = back.current;
+    if (editing || !opener) return;
+    const find = (id: string) => root.current?.querySelector<HTMLElement>(`[data-testid="${CSS.escape(id)}"]`);
+    const button = find(opener.id);
+    if (button) {
+      if (!opener.given) button.focus();
+      opener.given = true;
+      // "Set memory" goes once the value is set, which in Live is a moment after the form closes.
+      if (!opener.id.startsWith("cost-need-")) back.current = undefined;
+      return;
+    }
     back.current = undefined;
-  }, [editing]);
+    if (document.activeElement && document.activeElement !== document.body) return;
+    (find(opener.id.replace("cost-need-", "cost-setting-")) ?? find(`cost-how-${row.id}`))?.focus();
+  }, [editing, row]);
   const close = (opener: string) => (byKey: boolean) => {
-    if (byKey) back.current = opener;
+    if (byKey) back.current = { id: opener };
     setEditing(null);
   };
   const [currency, setCurrency] = useState(diagram.prices?.currency ?? "USD");
@@ -114,11 +127,10 @@ export function CostRowView({
   const money = row.currency ?? diagram.prices?.currency ?? row.inputs.prices?.currency ?? currency;
   const hasOwn = !!row.inputs.prices && !row.stale;
   const same = diagram.nodes.filter((n) => n.stencil === row.stencil).length;
-  const readsBroker = diagram.edges.some(
-    (e) =>
-      e.to === row.id &&
-      ["queue", "topic", "stream"].includes(stencilRole(diagram.nodes.find((n) => n.id === e.from)?.stencil ?? "")),
-  );
+  const readsBroker = diagram.edges.some((e) => {
+    const from = e.to === row.id && diagram.nodes.find((n) => n.id === e.from)?.stencil;
+    return from && ["queue", "topic", "stream"].includes(stencilRole(from)) && !costRule(from)?.single;
+  });
   const inputsNow = () =>
     editor?.getDiagram().nodes.find((n) => n.id === row.id)?.props?.costInputs as CostInputs | undefined;
 
@@ -238,6 +250,7 @@ export function CostRowView({
                   <AmountForm
                     testId="cost-price-input"
                     label={t("cost.priceFor", { driver: name, unit: perUnits(unitFor(row, line)) })}
+                    currency={money}
                     initial={
                       line.price
                         ? formatNumber(line.price.price, { useGrouping: false, maximumFractionDigits: 15 })
@@ -265,20 +278,17 @@ export function CostRowView({
                         type="button"
                         className="link-btn"
                         data-testid={`cost-price-${line.driver}`}
+                        aria-label={t("cost.changePriceFor", {
+                          price: priceText(line.price, money),
+                          driver: name,
+                          name: row.label || row.id,
+                        })}
                         onClick={() => setEditing({ price: line.driver })}
                       >
-                        {t("cost.price", {
-                          price: formatPrice(line.price.price, money),
-                          unit: perUnits(line.price.per),
-                        })}
+                        {priceText(line.price, money)}
                       </button>
                     ) : (
-                      <span data-testid={`cost-price-${line.driver}`}>
-                        {t("cost.price", {
-                          price: formatPrice(line.price.price, money),
-                          unit: perUnits(line.price.per),
-                        })}
-                      </span>
+                      <span data-testid={`cost-price-${line.driver}`}>{priceText(line.price, money)}</span>
                     )}
                   </>
                 ) : (
@@ -299,9 +309,16 @@ export function CostRowView({
           );
         })}
       </dl>
-      {row.currency && diagram.prices && (
+      {row.notes
+        .filter((note) => WARNINGS.has(note))
+        .map((note) => (
+          <p key={note} className="cost-missing" data-testid={`cost-note-${note}`}>
+            {noteText(note, row.rule)}
+          </p>
+        ))}
+      {row.currency && shared && (
         <p className="cost-missing" data-testid="cost-foreign">
-          {t("cost.otherCurrency", { own: row.currency, shared: diagram.prices.currency })}
+          {t("cost.otherCurrency", { own: row.currency, shared })}
         </p>
       )}
       {row.stale && (
@@ -320,11 +337,13 @@ export function CostRowView({
                 </p>
               )),
             )}
-            {row.notes.map((note) => (
-              <p key={note} data-testid={`cost-note-${note}`}>
-                {noteText(note, row.rule.chunkKB)}
-              </p>
-            ))}
+            {row.notes
+              .filter((note) => !WARNINGS.has(note))
+              .map((note) => (
+                <p key={note} data-testid={`cost-note-${note}`}>
+                  {noteText(note, row.rule)}
+                </p>
+              ))}
             {editor &&
               settingsOf(row, readsBroker)
                 // One the numbers can't do without is asked for in its own line above.
@@ -385,4 +404,6 @@ export function CostRowView({
   );
 }
 
+const priceText = (price: NonNullable<CostLine["price"]>, currency: string) =>
+  t("cost.price", { price: formatPrice(price.price, currency), unit: perUnits(price.per) });
 const unitFor = (row: CostRow, line: CostLine) => line.price?.per ?? unitOf(row.stencil, line.driver);

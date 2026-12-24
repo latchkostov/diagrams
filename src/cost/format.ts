@@ -1,7 +1,7 @@
 import { getLocale, t } from "../i18n";
 import { formatDate, formatDuration, formatNumber, formatPercent } from "../i18n/format";
-import type { DriverId, CostKind } from "./rules";
-import type { CostNote, Step, TermKind, Unknown } from "./usage";
+import type { CostKind, CostRule, DriverId } from "./rules";
+import { KB_PER_TIB, type CostNote, type Step, type TermKind, type Unknown } from "./usage";
 
 // Quantities, money and the working behind them, in words. Everything goes through Intl, so digits, separators,
 // currency signs and "million" are each language's own.
@@ -30,32 +30,70 @@ export function formatMoney(n: number, currency: string): string {
   return formatNumber(n, money);
 }
 
-/** A typed price, exactly as typed: 0.0000166667 keeps every figure. */
+/** A typed price: at least the currency's own decimals ("$0.50"), and every figure of a longer one (0.0000166667). */
 export const formatPrice = (n: number, currency: string): string =>
-  formatNumber(n, { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 15 });
+  formatNumber(n, { style: "currency", currency, maximumFractionDigits: 15 });
 
 /** "24 Dec 2026", or the file's own text when the calendar has no such day. */
 export function formatDay(day: string): string {
   const [y, m, d] = day.split("-").map(Number);
-  const at = new Date(y, m - 1, d);
+  // Date(99, …) would be 1999.
+  const at = new Date(2000, 0);
+  at.setFullYear(y, m - 1, d);
   if (at.getMonth() !== m - 1) return day;
   return formatDate(at, { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** Any script's digits as 0-9: a pasted price needn't be in the app's language. */
+const plainDigits = (text: string) =>
+  text.replace(/\p{Nd}/gu, (c) => {
+    const at = c.codePointAt(0)!;
+    // Unicode keeps each script's digits together, from zero to nine.
+    let zero = at;
+    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+    return String((at - zero) % 10);
+  });
+const withoutMarks = (text: string) => text.replace(/[\u200e\u200f\u061c]/g, "").trim();
+
+/** A pasted price without its currency's own sign or code. Another currency's sign stays, so it isn't a number. */
+function withoutCurrency(text: string, currency: string): string {
+  const signs = [getLocale(), "en"].flatMap((locale) =>
+    (["symbol", "narrowSymbol"] as const).map(
+      (currencyDisplay) =>
+        new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay })
+          .formatToParts(1)
+          .find((p) => p.type === "currency")?.value ?? "",
+    ),
+  );
+  // "US$", "CA$": the country before a sign several currencies share.
+  const names = [currency, ...signs.map(withoutMarks), ...signs.map((s) => currency.slice(0, 2) + withoutMarks(s))]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    if (text.toUpperCase().startsWith(name.toUpperCase())) return text.slice(name.length);
+    if (text.toUpperCase().endsWith(name.toUpperCase())) return text.slice(0, -name.length);
+  }
+  return text;
+}
+
+/** True when it's another currency's sign or code that keeps this from being a price in `currency`. */
+export const inOtherCurrency = (text: string, currency: string): boolean =>
+  parseAmount(text, currency) === undefined &&
+  parseAmount(withoutMarks(text).replace(/^(?:\p{L}{0,3}\p{Sc}|\p{L}{3})|(?:\p{Sc}|\p{L}{3})$/gu, "")) !== undefined;
+
 /**
- * A number as people type it: the language's own digits and separators, or plain ones. "1.234,5" and "1,234.5" both
- * read; one lone separator before exactly three digits is thousands only where the language writes thousands so. Indian grouping ("10,00,000") reads too.
+ * A number as people type or paste it: any script's digits, the language's own separators or plain ones, "1e-6", and
+ * the sign of `currency` when there is one. "1.234,5" and "1,234.5" both read; one lone separator before exactly three
+ * digits is thousands only where the language writes thousands so. Indian grouping ("10,00,000") reads too.
  */
-export function parseAmount(text: string): number | undefined {
-  const locale = getLocale();
-  const parts = new Intl.NumberFormat(locale, { useGrouping: true }).formatToParts(12345.6);
+export function parseAmount(text: string, currency?: string): number | undefined {
+  const parts = new Intl.NumberFormat(getLocale(), { useGrouping: true }).formatToParts(12345.6);
   const group = parts.find((p) => p.type === "group")?.value;
-  const digits = [...new Intl.NumberFormat(locale, { useGrouping: false }).format(9876543210)].reverse();
-  const plain = [...text]
-    .map((c) => (digits.includes(c) ? String(digits.indexOf(c)) : c))
-    .join("")
-    .replace(/٫/g, ".")
-    .replace(/[\s\u00a0\u202f'’٬]/g, "");
+  const typed = plainDigits(withoutMarks(text));
+  const [, amount, power = "0"] = /^(.*?)(?:e([+\-−]?\d{1,3}))?$/is.exec(
+    (currency ? withoutCurrency(typed, currency) : typed).trim(),
+  )!;
+  const plain = amount.replace(/٫/g, ".").replace(/[\s\u00a0\u202f'’٬]/g, "");
   if (!/^[\d.,]+$/.test(plain) || !/\d/.test(plain)) return undefined;
   const marks = plain.match(/[.,]/g) ?? [];
   const last = marks.at(-1);
@@ -77,7 +115,7 @@ export function parseAmount(text: string): number | undefined {
       return undefined;
     normal = `${whole.replace(/[.,]/g, "") || "0"}.${rest || "0"}`;
   }
-  const n = Number(normal);
+  const n = Number(`${normal}e${power.replace("−", "-")}`);
   return Number.isFinite(n) ? n : undefined;
 }
 
@@ -101,6 +139,10 @@ export function driverName(driver: DriverId, kind: CostKind): string {
       return t("cost.vcpuHours");
     case "gbHours":
       return t("cost.gbHours");
+    case "vcpuSeconds":
+      return t("cost.vcpuSeconds");
+    case "gibSeconds":
+      return t("cost.gibSeconds");
     case "shardHours":
       return t("cost.shardHours");
     case "unitHours":
@@ -109,6 +151,8 @@ export function driverName(driver: DriverId, kind: CostKind): string {
       return t("cost.events");
     case "gb":
       return t("cost.gb");
+    case "tib":
+      return t("cost.tib");
     case "inputTokens":
       return t("cost.inputTokens");
     case "outputTokens":
@@ -162,10 +206,12 @@ export function unknownText(unknown: Unknown): string {
   }
 }
 
-export function noteText(note: CostNote, chunkKB = 0): string {
+export function noteText(note: CostNote, { chunkKB = 0, leastMs = 0 }: Pick<CostRule, "chunkKB" | "leastMs">): string {
   switch (note) {
     case "overloaded":
       return t("cost.noteOverloaded");
+    case "readersBehind":
+      return t("cost.noteReadersBehind");
     case "autoscaled":
       return t("cost.noteAutoscaled");
     case "scalesToZero":
@@ -176,6 +222,8 @@ export function noteText(note: CostNote, chunkKB = 0): string {
       return t("cost.noteDeadLetters");
     case "waits":
       return t("cost.noteWaits");
+    case "leastTime":
+      return t("cost.noteLeastTime", { time: formatDuration(leastMs) });
   }
 }
 
@@ -203,6 +251,8 @@ function stepText({ kind, value }: Step): string {
     case "gb":
     case "gib":
       return value < 0.001 ? t("cost.stepKb", { value: factor(value * 1e6) }) : t("cost.stepGb", { value: n });
+    case "tib":
+      return t("cost.stepKb", { value: factor(value * KB_PER_TIB) });
     case "replicas":
       return t("cost.stepInstances", { count: value });
     case "shards":

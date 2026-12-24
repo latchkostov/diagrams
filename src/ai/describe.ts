@@ -194,8 +194,18 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
           }
         : {}),
       ...(analysis?.routeDemand ? { routeDemand: analysis.routeDemand } : {}),
-      ...(cost ? { monthlyUse: { ...cost, components: cost.components.slice(0, limit) } } : {}),
-      truncated: nodes.length + edges.length + groups.length + notes.length + sims.length > limit,
+      ...(cost
+        ? {
+            monthlyUse: {
+              ...cost,
+              components: cost.components.slice(0, limit),
+              notCounted: cost.notCounted.slice(0, limit),
+            },
+          }
+        : {}),
+      truncated:
+        nodes.length + edges.length + groups.length + notes.length + sims.length > limit ||
+        (!!cost && Math.max(cost.components.length, cost.notCounted.length) > limit),
     });
   }
   const lines = [
@@ -205,7 +215,7 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
   if (!types.complete) lines.push("Message type propagation incomplete: work budget reached.");
   // Asked for by name, so it comes first, in at most half the lines.
   if (cost) {
-    const facts = [...costLines(cost)];
+    const facts = [...costLines(cost, limit)];
     const shown = facts.slice(0, Math.ceil(limit / 2));
     lines.push(...shown);
     if (shown.length < facts.length) lines.push(`  … ${facts.length - shown.length} more; use focus for one component`);

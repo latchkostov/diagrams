@@ -33,12 +33,18 @@ export function costFacts(d: DiagramFile, simulation?: Simulation, only?: Readon
 }
 
 /** One line for the whole diagram and one per component, so a caller's line limit bounds it. */
-export function* costLines(facts: ReturnType<typeof costFacts>): Generator<string> {
+export function* costLines(facts: ReturnType<typeof costFacts>, limit = Infinity): Generator<string> {
   const total =
     "total" in facts
       ? `about ${facts.total} ${facts.currency} (prices the person typed, from ${facts.pricesAsOf}; ${facts.componentsWithoutFullPrice} components without a full price)`
       : "no prices in this file";
   yield `monthly use for ${JSON.stringify(facts.for)} if its steady traffic ran all month (${MONTH_HOURS} h): ${total}; storage, network without a message size, free allowances, discounts, tax and support aren't counted`;
   for (const { id, ...rest } of facts.components) yield `  ${JSON.stringify(id)} ${JSON.stringify(rest)}`;
-  if (facts.notCounted.length) yield `  not counted: ${facts.notCounted.map((id) => JSON.stringify(id)).join(", ")}`;
+  const { notCounted } = facts;
+  const more = notCounted.length > limit ? ` … ${notCounted.length - limit} more` : "";
+  if (notCounted.length)
+    yield `  not counted: ${notCounted
+      .slice(0, limit)
+      .map((id) => JSON.stringify(id))
+      .join(", ")}${more}`;
 }

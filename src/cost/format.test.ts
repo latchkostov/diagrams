@@ -3,7 +3,16 @@ import { available } from "../i18n/preferences";
 import { state } from "../i18n/core";
 import { formatNumber } from "../i18n/format";
 import type { DiagramFile } from "../model/types";
-import { formatDay, formatMoney, formatPrice, formatQuantity, parseAmount, perUnits, workingText } from "./format";
+import {
+  formatDay,
+  formatMoney,
+  formatPrice,
+  formatQuantity,
+  inOtherCurrency,
+  parseAmount,
+  perUnits,
+  workingText,
+} from "./format";
 import { costTable } from "./table";
 import { costReport, MONTH_SECONDS } from "./usage";
 
@@ -46,7 +55,9 @@ describe("quantities and money", () => {
 
   it("shows a typed price with every figure", () => {
     expect(formatPrice(0.0000166667, "USD")).toBe("$0.0000166667");
-    expect(formatPrice(2, "USD")).toBe("$2");
+    // The currency's own decimals at least: "$0.5" reads like a typo.
+    expect([2, 0.5, 0.125].map((n) => formatPrice(n, "USD"))).toEqual(["$2.00", "$0.50", "$0.125"]);
+    expect(formatPrice(2, "JPY")).toBe("¥2");
     expect(perUnits(1)).toBe("each");
     expect(perUnits(1e6)).toBe("per 1,000,000");
   });
@@ -54,6 +65,8 @@ describe("quantities and money", () => {
   it("reads a day as that day in every time zone, and keeps text that is no day", () => {
     expect(formatDay("2026-12-24")).toMatch(/24/);
     expect(formatDay("2026-02-31")).toBe("2026-02-31");
+    expect(formatDay("0099-12-24")).not.toContain("1999");
+    expect(formatDay("0099-12-24")).toContain("99");
   });
 });
 
@@ -74,7 +87,9 @@ describe("in every language", () => {
 
 describe("typed amounts", () => {
   it("reads both ways of writing thousands and decimals", () => {
-    expect(["1,234.5", "1.234,5", "1 234,5", "1'234.5"].map(parseAmount)).toEqual([1234.5, 1234.5, 1234.5, 1234.5]);
+    expect(["1,234.5", "1.234,5", "1 234,5", "1'234.5"].map((text) => parseAmount(text))).toEqual([
+      1234.5, 1234.5, 1234.5, 1234.5,
+    ]);
     expect(parseAmount("1,234")).toBe(1234);
     expect(parseAmount("0,234")).toBe(0.234);
     expect(parseAmount(".5")).toBe(0.5);
@@ -83,8 +98,46 @@ describe("typed amounts", () => {
     expect(parseAmount("1,234")).toBe(1.234);
   });
 
+  it("reads any script's digits in every language", () => {
+    for (const locale of available) {
+      state.l = locale;
+      expect(
+        ["٠٫٥", "۰٫۵", "०.५", "１２"].map((text) => parseAmount(text)),
+        locale,
+      ).toEqual([0.5, 0.5, 0.5, 12]);
+      expect(parseAmount("١٬٢٣٤٫٥"), locale).toBe(1234.5);
+    }
+  });
+
+  it("reads powers of ten, as a price list or a sheet writes slivers", () => {
+    expect(["1e-6", "1.66667E-5", "2,5e−3", "1e6"].map((text) => parseAmount(text))).toEqual([
+      0.000001, 0.0000166667, 0.0025, 1_000_000,
+    ]);
+  });
+
+  it("reads a pasted price with its currency, and refuses another currency's", () => {
+    for (const text of ["$0.20", "0.20 $", "US$0.20", "USD 0.20", "0.20 usd", " $ 0.20 "])
+      expect(parseAmount(text, "USD"), text).toBe(0.2);
+    expect(parseAmount("$2e-7", "USD")).toBe(2e-7);
+    expect(parseAmount("0,20 €", "EUR")).toBe(0.2);
+    for (const text of ["€0.20", "0.20 EUR", "£0.20", "CA$0.20"]) {
+      expect(parseAmount(text, "USD"), text).toBeUndefined();
+      expect(inOtherCurrency(text, "USD"), text).toBe(true);
+    }
+    for (const text of ["$0.20", "abc", "$", "1.2.3"]) expect(inOtherCurrency(text, "USD"), text).toBe(false);
+  });
+
+  it.each(available)("%s: reads back a price as the app shows it", (locale) => {
+    state.l = locale;
+    for (const currency of ["USD", "EUR", "JPY", "INR"])
+      for (const n of [0.5, 2, 1234.5, 0.0000166667]) {
+        const text = formatPrice(n, currency);
+        expect(parseAmount(text, currency), text).toBe(n);
+      }
+  });
+
   it("refuses what isn't one number", () => {
-    for (const text of ["", "abc", "-1", "1e6", "1.2.3", "$5", "1,23,4.5", ".", "Infinity"])
+    for (const text of ["", "abc", "-1", "e6", "1e", "1e6e6", "1.2.3", "$5", "1,23,4.5", ".", "Infinity"])
       expect(parseAmount(text), text).toBeUndefined();
   });
 });

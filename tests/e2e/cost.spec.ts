@@ -21,10 +21,10 @@ test("the design with a tenth of the requests costs more, and the panel says why
   await expect(page.getByTestId("cost-dated")).toHaveText("Prices typed Dec 24, 2026");
 
   await page.getByTestId("cost-compare").selectOption("short-polling");
-  await expect(page.getByTestId("cost-total-change")).toHaveText("$2,150 more (63%)");
+  await expect(page.getByTestId("cost-total-change")).toHaveText("$2,130 more (62%)");
   const status = page.getByTestId("cost-line-status-gbSeconds");
   await expect(status.getByTestId("cost-quantity")).toHaveText("526 million");
-  await expect(status.getByTestId("cost-change")).toHaveText("+499 million");
+  await expect(status.getByTestId("cost-change")).toHaveText("+497 million");
 
   // The biggest cost is first, and says how it was worked out.
   await expect(page.locator("[data-testid^='cost-row-']").first()).toHaveAttribute("data-testid", "cost-row-status");
@@ -117,3 +117,16 @@ for (const locale of ["en", "ar"])
     );
     expect(wide).toEqual([]);
   });
+
+test("a missing value is typed in its closed row, and the keyboard stays there", async ({ page }) => {
+  await openMonthlyUse(page, UNPRICED);
+  const need = page.getByTestId("cost-need-memoryMB").first();
+  const row = page.locator("[data-testid^='cost-row-']").filter({ has: need }).first();
+  const id = ((await row.getAttribute("data-testid")) ?? "").replace("cost-row-", "");
+  await need.click();
+  await page.getByTestId("cost-set-memoryMB").fill("٢٥٦");
+  await page.getByTestId("cost-set-memoryMB").press("Enter");
+  await expect(page.getByTestId(`cost-line-${id}-gbSeconds`).getByTestId("cost-quantity")).toBeVisible();
+  await expect(page.getByTestId(`cost-how-${id}`)).toBeFocused();
+  await expect(page.getByTestId(`cost-how-${id}`)).toHaveAttribute("aria-expanded", "false");
+});

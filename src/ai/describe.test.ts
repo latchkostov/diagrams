@@ -255,4 +255,23 @@ describe("monthly use", () => {
     expect(lines[1]).toContain("monthly use");
     expect(lines.join("\n")).toContain("more; use focus for one component");
   });
+
+  it("cuts the components it doesn't count too, and says the answer was cut", () => {
+    const nodes = Array.from({ length: 30 }, (_, i) => ({
+      id: `u${i}`,
+      stencil: "client.browser",
+      label: `U${i}`,
+      x: i * 200,
+      y: 0,
+    }));
+    const many = { ...d, nodes, edges: [], simulations: undefined };
+    const json = (limit: number) => JSON.parse(describeDiagram(many, { format: "json", cost: true, limit }));
+    expect(json(20).monthlyUse.notCounted).toHaveLength(20);
+    expect(json(20).truncated).toBe(true);
+    expect(json(100).truncated).toBe(false);
+    expect(describeDiagram(many, { cost: true, limit: 20 })).toContain("… 10 more");
+    // One line in focus can still leave more than the limit uncounted.
+    const priced = { ...many, nodes: [...nodes.slice(0, 2)] };
+    expect(JSON.parse(describeDiagram(priced, { format: "json", cost: true, limit: 2 })).truncated).toBe(false);
+  });
 });
