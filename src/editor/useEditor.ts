@@ -220,6 +220,7 @@ export function useEditor(deps: EditorDeps & EditorState): EditorApi {
   const [editor] = useState(() => createEditor(rf, deps, deps, () => invalidateCommands((n) => n + 1)));
   useLayoutEffect(() => {
     editor.updateDeps(rf, deps, deps);
+    return editor.close;
   });
   return editor.api;
 }
@@ -251,6 +252,7 @@ export function createEditor(
     state,
     deps,
     handover,
+    close,
     currentNodes,
     currentEdges,
     currentDiagram,
@@ -259,7 +261,7 @@ export function createEditor(
     commitMeta,
     setSelected,
     hint,
-    beginCreation,
+    command,
     explainModelRequired,
     cancelLayout,
     layoutWaiting,
@@ -283,17 +285,18 @@ export function createEditor(
     deps().setEdges(next);
     return reset ? edges.reduce((n, e, i) => n + (e !== next[i] ? 1 : 0), 0) : 0;
   };
+  const undoAction = (testId: string) => ({
+    get label() {
+      return t("ai.undo");
+    },
+    run: () => api.undo(),
+    testId,
+    undoes: true,
+  });
   const sayResetRoutes = (count: number) => {
     if (count) {
       notify(t("route.shapedLinesReset", { count }), {
-        action: {
-          get label() {
-            return t("ai.undo");
-          },
-          run: () => api.undo(),
-          testId: "route-reset-undo",
-          undoes: true,
-        },
+        action: undoAction("route-reset-undo"),
       });
     }
   };
@@ -379,10 +382,12 @@ export function createEditor(
 
   const memberBoxes = (ns: readonly FlowNode[]) => membershipBoxes(ns, latest().nodeSize);
   const settled = (ns: FlowNode[], ids: ReadonlySet<string>) => settleInto(ns, ids, latest().nodeSize);
+  /** The step of a new card or annotation: its name, typed in the editor that may open next, joins it. */
+  const creation = (id: string) => ({ merge: `new:${id}`, creates: true });
   /** Adds `node` (selected, the rest deselected), settled into the boundary around it (grown to hold it). */
   const addSettled = (node: FlowNode, edges: (cur: DiagramFlowEdge[]) => DiagramFlowEdge[]) =>
-    commitNodes((cur) => settled([...deselect(cur), node], new Set([node.id])).nodes, edges);
-  /** Every annotation insert uses the staged count and persistence geometry before opening history. */
+    commitNodes((cur) => settled([...deselect(cur), node], new Set([node.id])).nodes, edges, creation(node.id));
+  /** Every annotation insert uses the staged count and persistence geometry. */
   const insertAnnotation = (node: AnnotationFlowNode, edges: (cur: DiagramFlowEdge[]) => DiagramFlowEdge[]) => {
     if (currentNodes().filter(isAnnotation).length >= ANNOTATION_LIMITS.maxAnnotations) {
       notify(t("edit.annotationInsertLimit", { limit: ANNOTATION_LIMITS.maxAnnotations }), { kind: "error" });
@@ -399,12 +404,9 @@ export function createEditor(
       );
       return false;
     }
-    const merge = `new:${node.id}`;
-    beginCreation(merge);
-    const inserted =
-      node.data.kind === "zone" ? commitNodes((cur) => [node, ...deselect(cur)], edges) : addSettled(node, edges);
-    if (!inserted) deps().history.end?.(merge);
-    return inserted;
+    return node.data.kind === "zone"
+      ? commitNodes((cur) => [node, ...deselect(cur)], edges, creation(node.id))
+      : addSettled(node, edges);
   };
   const readSystemClipboard = async (): Promise<ClipboardPayload | null> => {
     try {
@@ -451,28 +453,23 @@ export function createEditor(
     };
     return sides ? setEdgeSides(edge, sides) : edge;
   };
-  const commitNodeEdit = (nodes: FlowNode[], stencils: ReadonlyMap<string, string>, merge?: string) => {
-    const { edges, changes } = reinferEdges(currentNodes(), currentEdges(), stencils);
-    if (
-      !commitNodes(
-        () => nodes,
-        () => edges,
-        { merge },
-      )
-    )
-      return;
-    if (!changes.length) return;
-    notify(relationChangeMessage(changes), {
-      action: {
-        get label() {
-          return t("ai.undo");
-        },
-        run: () => api.undo(),
-        testId: "relation-reinfer-undo",
-        undoes: true,
-      },
+  /** Changes the cards `ids`, and the relationships of their lines if they become a `stencil`. */
+  const commitNodeEdit = (
+    ids: readonly string[],
+    change: (n: DiagramFlowNode) => FlowNode,
+    stencil?: string,
+    merge?: string,
+  ) =>
+    command(() => {
+      const stencils = new Map(stencil ? ids.map((id) => [id, stencil]) : []);
+      const { edges, changes } = reinferEdges(currentNodes(), currentEdges(), stencils);
+      const update = (ns: FlowNode[]) => ns.map((n) => (ids.includes(n.id) && isDiagram(n) ? change(n) : n));
+      if (!commitNodes(update, () => edges, { merge })) return;
+      if (!changes.length) return;
+      notify(relationChangeMessage(changes), {
+        action: undoAction("relation-reinfer-undo"),
+      });
     });
-  };
   /** The first time a relationship is inferred, a toast says what it means (with a way back to a flow). */
   const explainEdge = (edge: DiagramFlowEdge) => {
     const relation = edge.data?.relation;
@@ -489,6 +486,7 @@ export function createEditor(
   const api: EditorApi = {
     getDocumentVersion,
     getDiagram,
+    asOne: command,
     undoTarget: () => (layoutWaiting() ? undefined : deps().history.top()),
     applyDiagram: (next, opts) => {
       const checked = validateDiagram(next);
@@ -546,46 +544,45 @@ export function createEditor(
 
     addNamed: (stencilId, at) => {
       const id = api.addNode(stencilId, at);
-      return { id, edge: null, merge: `new:${id}` };
+      return id === null ? null : { id, edge: null, merge: `new:${id}` };
     },
 
-    addNode: (stencilId, at) => {
-      const data = stencilData(stencilId, latest().meta.planning);
-      const ns = rf.getNodes();
-      const c = at ?? freeCentre(latest().nodeSize, ns);
-      const id = allocateId(stencilIdBase(data.stencil), takenIds());
-      // Its name, typed in the editor that may open next (quick-add, or Enter on it), joins the step that made it.
-      beginCreation(`new:${id}`);
-      const node = newCard(id, data, centredOn(c, latest().nodeSize), ns, c);
-      addSettled(node, deselect);
-      return id;
-    },
+    addNode: (stencilId, at) =>
+      command(() => {
+        const data = stencilData(stencilId, latest().meta.planning);
+        const ns = rf.getNodes();
+        const c = at ?? freeCentre(latest().nodeSize, ns);
+        const id = allocateId(stencilIdBase(data.stencil), takenIds());
+        const node = newCard(id, data, centredOn(c, latest().nodeSize), ns, c);
+        return addSettled(node, deselect) ? id : null;
+      }),
 
-    addAnnotation: (kind, opts = {}) => {
-      const size = defaultSize[kind];
-      const ns = currentNodes();
-      const pointed = opts.at ?? (opts.atPointer ? deps().pointer?.() : undefined);
-      // A zone added with things selected marks them: it's drawn around them, with room for its label.
-      const wrapped =
-        kind === "zone" && opts.aroundSelection !== false
-          ? ns.filter((n) => n.selected && !(isAnnotation(n) && n.data.kind === "zone")).map(box)
-          : [];
-      let at = wrapped.length ? boundaryAround(wrapped) : undefined;
-      if (!at) {
-        // Without a spot it never lands on a node (notes and shapes would push edges around) or on the last one added.
-        const c = pointed ?? freeCentre(size, ns);
-        at = centredOn(c, size);
-        // Text starts where you pointed (its first line under the cursor); the rest centre on it.
-        if (kind === "text" && pointed) at.x = snap10(c.x - 8);
-      }
-      const id = allocateId(annotationIdBase(kind), takenIds());
-      const node = newAnnotation(id, kind, at, opts.shape);
-      // Its editor opens first: the editor's mode says so before anyone can read the new annotation.
-      if (kind !== "shape") deps().setEditing({ kind: "annotation", id });
-      if (insertAnnotation(node, deselect)) return id;
-      if (kind !== "shape") deps().setEditing(null);
-      return null;
-    },
+    addAnnotation: (kind, opts = {}) =>
+      command(() => {
+        const size = defaultSize[kind];
+        const ns = currentNodes();
+        const pointed = opts.at ?? (opts.atPointer ? deps().pointer?.() : undefined);
+        // A zone added with things selected marks them: it's drawn around them, with room for its label.
+        const wrapped =
+          kind === "zone" && opts.aroundSelection !== false
+            ? ns.filter((n) => n.selected && !(isAnnotation(n) && n.data.kind === "zone")).map(box)
+            : [];
+        let at = wrapped.length ? boundaryAround(wrapped) : undefined;
+        if (!at) {
+          // Without a spot it never lands on a node (notes and shapes would push edges around) or on the last one added.
+          const c = pointed ?? freeCentre(size, ns);
+          at = centredOn(c, size);
+          // Text starts where you pointed (its first line under the cursor); the rest centre on it.
+          if (kind === "text" && pointed) at.x = snap10(c.x - 8);
+        }
+        const id = allocateId(annotationIdBase(kind), takenIds());
+        const node = newAnnotation(id, kind, at, opts.shape);
+        // Its editor opens first: the editor's mode says so before anyone can read the new annotation.
+        if (kind !== "shape") deps().setEditing({ kind: "annotation", id });
+        if (insertAnnotation(node, deselect)) return id;
+        if (kind !== "shape") deps().setEditing(null);
+        return null;
+      }),
     updateAnnotation: (id, patch, opts) => {
       hint(opts?.merge);
       deps().setNodes((ns) => ns.map((n) => (n.id === id && isAnnotation(n) ? patchAnnotation(n, patch) : n)));
@@ -599,16 +596,17 @@ export function createEditor(
       hint(opts?.merge);
       deps().setNodes((ns) => ns.map((n) => (set.has(n.id) && isAnnotation(n) ? patchAnnotation(n, patch) : n)));
     },
-    updateNodes: (ids, patch, opts) => {
-      const set = new Set(ids);
-      const nodes = currentNodes().map((n) => {
-        if (!set.has(n.id) || !isDiagram(n)) return n;
-        const data = patch.stencil ? changeNodeStencil(n.data, patch.stencil) : { ...n.data };
-        if ("group" in patch) data.group = patch.group || undefined;
-        return data.stencil === n.data.stencil && data.group === n.data.group ? n : { ...n, data };
-      });
-      commitNodeEdit(nodes, new Map(patch.stencil ? ids.map((id) => [id, patch.stencil!]) : []), opts?.merge);
-    },
+    updateNodes: (ids, patch, opts) =>
+      commitNodeEdit(
+        ids,
+        (n) => {
+          const data = patch.stencil ? changeNodeStencil(n.data, patch.stencil) : { ...n.data };
+          if ("group" in patch) data.group = patch.group || undefined;
+          return data.stencil === n.data.stencil && data.group === n.data.group ? n : { ...n, data };
+        },
+        patch.stencil,
+        opts?.merge,
+      ),
     setNodesProps: (ids, patch, opts) => {
       const set = new Set(ids);
       const update = (ns: FlowNode[]) =>
@@ -631,9 +629,8 @@ export function createEditor(
       );
     },
     updateNode: (id, patch, opts) => {
-      if (!validDocumentation(patch.description)) return;
-      const nodes = currentNodes().map((n) => (n.id === id && isDiagram(n) ? patchNode(n, patch) : n));
-      commitNodeEdit(nodes, new Map(patch.stencil ? [[id, patch.stencil]] : []), opts?.merge);
+      if (validDocumentation(patch.description))
+        commitNodeEdit([id], (n) => patchNode(n, patch), patch.stencil, opts?.merge);
     },
     setNodeProps: (id, patch, opts) => api.setNodesProps([id], patch, opts),
     updateEdge: (id, patch, opts) => api.updateEdges([id], patch, opts),
@@ -697,75 +694,72 @@ export function createEditor(
       if (!n || !takesEdges(n)) return null;
       return connectedPlan(n, toward, destination);
     },
-    createConnected: (req) => {
-      const ns = currentNodes();
-      const src = ns.find((n) => n.id === req.from);
-      if (!src || !takesEdges(src)) return null;
-      const toward = req.toward ?? towardOf(latest().meta.direction);
-      const plan = connectedPlan(src, toward, req.clone ? true : req.shape ? "shape" : "stencil", req.at);
+    createConnected: (req) =>
+      command(() => {
+        const ns = currentNodes();
+        const src = ns.find((n) => n.id === req.from);
+        if (!src || !takesEdges(src)) return null;
+        const toward = req.toward ?? towardOf(latest().meta.direction);
+        const plan = connectedPlan(src, toward, req.clone ? true : req.shape ? "shape" : "stencil", req.at);
 
-      // The edge from what's known here (both stencils), not from React Flow's store, which won't have the
-      // new node until React commits: an edge into a new Key Vault is a secret dependency at once.
-      const connected = (id: string, stencil: string | undefined, existing: DiagramFlowEdge[]) => {
-        const ends = [
-          { id: src.id, stencil: isDiagram(src) ? src.data.stencil : undefined },
-          { id, stencil },
-        ];
-        const [a, b] = req.at || isDownstream(toward) ? ends : [ends[1], ends[0]];
-        return newEdge(a, b, existing, req.sourceSide && { sourceSide: req.sourceSide });
-      };
+        // The edge from what's known here (both stencils), not from React Flow's store, which won't have the
+        // new node until React commits: an edge into a new Key Vault is a secret dependency at once.
+        const connected = (id: string, stencil: string | undefined, existing: DiagramFlowEdge[]) => {
+          const ends = [
+            { id: src.id, stencil: isDiagram(src) ? src.data.stencil : undefined },
+            { id, stencil },
+          ];
+          const [a, b] = req.at || isDownstream(toward) ? ends : [ends[1], ends[0]];
+          return newEdge(a, b, existing, req.sourceSide && { sourceSide: req.sourceSide });
+        };
 
-      if (req.shape || (req.clone && isAnnotation(src))) {
-        if (!req.shape && (!isAnnotation(src) || src.data.kind !== "shape")) return null;
-        const id = allocateId(annotationIdBase("shape"), takenIds());
-        const node =
-          !req.shape && isAnnotation(src)
-            ? selectedAnnotation(
-                cloneAnnotation(
-                  { ...src.data, ...box(src), id: src.id },
-                  { id, x: plan.x, y: plan.y, group: undefined },
-                ),
-              )
-            : newAnnotation(id, "shape", plan, req.shape);
-        const edge = connected(id, undefined, currentEdges());
-        if (!insertAnnotation(node, (cur) => [...deselect(cur), edge])) return null;
+        if (req.shape || (req.clone && isAnnotation(src))) {
+          if (!req.shape && (!isAnnotation(src) || src.data.kind !== "shape")) return null;
+          const id = allocateId(annotationIdBase("shape"), takenIds());
+          const node =
+            !req.shape && isAnnotation(src)
+              ? selectedAnnotation(
+                  cloneAnnotation(
+                    { ...src.data, ...box(src), id: src.id },
+                    { id, x: plan.x, y: plan.y, group: undefined },
+                  ),
+                )
+              : newAnnotation(id, "shape", plan, req.shape);
+          const edge = connected(id, undefined, currentEdges());
+          if (!insertAnnotation(node, (cur) => [...deselect(cur), edge])) return null;
+          explainEdge(edge);
+          return { id, edge: edge.id, merge: `new:${id}`, annotation: true };
+        }
+
+        const data =
+          req.clone && isDiagram(src) ? copiedData(src.data) : stencilData(req.stencil ?? "", latest().meta.planning);
+        const id = allocateId(stencilIdBase(data.stencil), takenIds());
+        const node = newCard(id, data, plan, ns, { x: plan.x + plan.width / 2, y: plan.y + plan.height / 2 });
+        const edge = connected(id, data.stencil, rf.getEdges());
+        if (!addSettled(node, (cur) => [...deselect(cur), edge])) return null;
         explainEdge(edge);
-        return { id, edge: edge.id, merge: `new:${id}`, annotation: true };
-      }
-
-      const data =
-        req.clone && isDiagram(src) ? copiedData(src.data) : stencilData(req.stencil ?? "", latest().meta.planning);
-      const id = allocateId(stencilIdBase(data.stencil), takenIds());
-      const node = newCard(id, data, plan, ns, { x: plan.x + plan.width / 2, y: plan.y + plan.height / 2 });
-      const edge = connected(id, data.stencil, rf.getEdges());
-      const merge = `new:${id}`;
-      beginCreation(merge);
-      if (!addSettled(node, (cur) => [...deselect(cur), edge])) return null;
-      explainEdge(edge);
-      return { id, edge: edge.id, merge };
-    },
-    insertNode: (edgeId, stencilId, at) => {
-      const es = currentEdges();
-      const e = es.find((x) => x.id === edgeId);
-      const a = e && rf.getNode(e.source);
-      const b = e && rf.getNode(e.target);
-      if (!e || !a || !b) return null;
-      const data = stencilData(stencilId, latest().meta.planning);
-      const size = latest().nodeSize;
-      // Where it was dropped; from a menu, the free place nearest the middle of the two ends (the edge itself
-      // doesn't count: it's about to go through the node).
-      const others = obstacles().filter((o) => o.edge !== edgeId);
-      const c =
-        at ?? placeFree(midpoint(box(a), box(b)), size, others, { margin: COPY_MARGIN, step: 20, maxRings: 40 });
-      const id = allocateId(stencilIdBase(data.stencil), takenIds());
-      const node = newCard(id, data, centredOn(c, size), rf.getNodes(), c);
-      const r = splitFlowEdge(es, edgeId, id, takenIds().add(id), allocateId);
-      if (!r) return null;
-      const merge = `new:${id}`;
-      beginCreation(merge);
-      if (!addSettled(node, () => deselect(r.edges))) return null;
-      return { id, edge: null, merge };
-    },
+        return { id, edge: edge.id, merge: `new:${id}` };
+      }),
+    insertNode: (edgeId, stencilId, at) =>
+      command(() => {
+        const es = currentEdges();
+        const e = es.find((x) => x.id === edgeId);
+        const a = e && rf.getNode(e.source);
+        const b = e && rf.getNode(e.target);
+        if (!e || !a || !b) return null;
+        const data = stencilData(stencilId, latest().meta.planning);
+        const size = latest().nodeSize;
+        // Where it was dropped; from a menu, the free place nearest the middle of the two ends (the edge itself
+        // doesn't count: it's about to go through the node).
+        const others = obstacles().filter((o) => o.edge !== edgeId);
+        const c =
+          at ?? placeFree(midpoint(box(a), box(b)), size, others, { margin: COPY_MARGIN, step: 20, maxRings: 40 });
+        const id = allocateId(stencilIdBase(data.stencil), takenIds());
+        const node = newCard(id, data, centredOn(c, size), rf.getNodes(), c);
+        const r = splitFlowEdge(es, edgeId, id, takenIds().add(id), allocateId);
+        if (!r) return null;
+        return addSettled(node, () => deselect(r.edges)) ? { id, edge: null, merge: `new:${id}` } : null;
+      }),
     nameNew: (make, fallback) => {
       const name = deps().nameNew;
       if (name) name(make, fallback);
@@ -779,25 +773,25 @@ export function createEditor(
     },
     addStencil: (stencilId) => {
       const from = api.stencilAnchor();
-      const made = from ? api.createConnected({ from, stencil: stencilId }) : null;
-      const id = made?.id ?? api.addNode(stencilId);
+      const id = from ? api.createConnected({ from, stencil: stencilId })?.id : api.addNode(stencilId);
+      if (!id) return null;
       deps().reveal?.();
       return id;
     },
-    reconnectEdge: (edgeId, end, nodeId, side) => {
-      const target = currentNodes().find((n) => n.id === nodeId);
-      if (!target || !takesEdges(target)) return false;
-      const next = reconnectEdge(currentEdges(), edgeId, end, nodeId, side);
-      if (!next) return false;
-      return commitEdges(() => next);
-    },
-    insertIntoEdge: (edgeId, nodeId) => {
-      const n = currentNodes().find((n) => n.id === nodeId);
-      if (!n || !takesEdges(n)) return false;
-      const r = splitFlowEdge(currentEdges(), edgeId, nodeId, takenIds(), allocateId);
-      if (!r) return false;
-      return commitEdges(() => r.edges);
-    },
+    reconnectEdge: (edgeId, end, nodeId, side) =>
+      command(() => {
+        const target = currentNodes().find((n) => n.id === nodeId);
+        if (!target || !takesEdges(target)) return false;
+        const next = reconnectEdge(currentEdges(), edgeId, end, nodeId, side);
+        return !!next && commitEdges(() => next);
+      }),
+    insertIntoEdge: (edgeId, nodeId) =>
+      command(() => {
+        const n = currentNodes().find((n) => n.id === nodeId);
+        if (!n || !takesEdges(n)) return false;
+        const r = splitFlowEdge(currentEdges(), edgeId, nodeId, takenIds(), allocateId);
+        return !!r && commitEdges(() => r.edges);
+      }),
 
     deleteElements: (sel) => {
       const nodeIds = new Set(sel.nodeIds ?? []);
@@ -816,20 +810,29 @@ export function createEditor(
         return;
       deps().setEditing(null);
     },
-    duplicate: (sel) => {
-      const p = makePayload(getDiagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
-      const from = p && boundsOf(boxesOf(p));
-      if (!p || !from) return;
-      const last = lastDuplicate?.key === selectionKey(sel) ? lastDuplicate.from : undefined;
-      const offset = duplicateMove(from, last, obstacles(), latest().meta.direction);
-      const ids = insert(p, offset);
-      if (!ids) return;
-      lastDuplicate = { key: selectionKey(copiedSelection(sel, ids)), from };
-      deps().reveal?.();
-    },
+    duplicate: (sel) =>
+      command(() => {
+        const p = makePayload(getDiagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
+        const from = p && boundsOf(boxesOf(p));
+        if (!p || !from) return;
+        const last = lastDuplicate?.key === selectionKey(sel) ? lastDuplicate.from : undefined;
+        const offset = duplicateMove(from, last, obstacles(), latest().meta.direction);
+        const ids = insert(p, offset);
+        if (!ids) return;
+        lastDuplicate = { key: selectionKey(copiedSelection(sel, ids)), from };
+        deps().reveal?.();
+      }),
     duplicateInPlace: (sel) => {
       const p = makePayload(getDiagram(), sel.nodeIds ?? [], sel.groupIds ?? []);
-      return (p && insert(p, { x: 0, y: 0 })) ?? new Map<string, string>();
+      // Copies made in place are about to be dragged: once refused, a repair puts them beside the originals.
+      return (
+        (p &&
+          command(
+            () => insert(p, { x: 0, y: 0 }),
+            () => api.duplicate(sel),
+          )) ??
+        new Map<string, string>()
+      );
     },
     carryRoutes: (origins) => void moveRoutes(movedSince(currentNodes(), origins)),
     keepClear: (sel) => {
@@ -891,80 +894,84 @@ export function createEditor(
     transferBoundary: async (ids, groupId) => {
       const focused = deps().focusedNode?.();
       const { planBoundaryTransfer } = await import("./boundaryTransfer");
-      const ns = currentNodes();
-      const eligible = ns
-        .filter(isDiagram)
-        .filter((n) => ids.includes(n.id))
-        .map((n) => n.id);
-      const moving = new Set(
-        ns
+      return command(() => {
+        const ns = currentNodes();
+        const eligible = ns
           .filter(isDiagram)
-          .filter((n) => eligible.includes(n.id) && n.data.group !== groupId)
-          .map((n) => n.id),
-      );
-      const ownEdges = new Set(
-        currentEdges()
-          .filter((e) => moving.has(e.source) && moving.has(e.target))
-          .map((e) => e.id),
-      );
-      const marks = (deps().edgeMarks?.() ?? []).filter((mark) => !mark.edge || !ownEdges.has(mark.edge));
-      const plan = planBoundaryTransfer(memberBoxes(ns.filter(isSolid)), groupRects(ns), eligible, groupId, marks);
-      if (!plan) {
-        notify(t("chrome.couldnTFindRoomNothingMoved"));
-        return false;
-      }
-      if (!plan.positions.size) return true;
-      if (
-        !commitNodes(
-          (cur) =>
-            cur.map((n) => {
-              const at = plan.positions.get(n.id);
-              if (at) return { ...withGroup(n, groupId), position: at };
-              return resized(n, plan.growth);
-            }),
-          (es) => carryWaypoints(es, positionDeltas(currentNodes(), plan.positions)),
-          {},
+          .filter((n) => ids.includes(n.id))
+          .map((n) => n.id);
+        const moving = new Set(
+          ns
+            .filter(isDiagram)
+            .filter((n) => eligible.includes(n.id) && n.data.group !== groupId)
+            .map((n) => n.id),
+        );
+        const ownEdges = new Set(
+          currentEdges()
+            .filter((e) => moving.has(e.source) && moving.has(e.target))
+            .map((e) => e.id),
+        );
+        const marks = (deps().edgeMarks?.() ?? []).filter((mark) => !mark.edge || !ownEdges.has(mark.edge));
+        const plan = planBoundaryTransfer(memberBoxes(ns.filter(isSolid)), groupRects(ns), eligible, groupId, marks);
+        if (!plan) {
+          notify(t("chrome.couldnTFindRoomNothingMoved"));
+          return false;
+        }
+        if (!plan.positions.size) return true;
+        if (
+          !commitNodes(
+            (cur) =>
+              cur.map((n) => {
+                const at = plan.positions.get(n.id);
+                if (at) return { ...withGroup(n, groupId), position: at };
+                return resized(n, plan.growth);
+              }),
+            (es) => carryWaypoints(es, positionDeltas(currentNodes(), plan.positions)),
+            {},
+          )
         )
-      )
-        return false;
-      const selection = api.getSelection();
-      const selected = selection.nodeIds.length + selection.edgeIds.length + selection.groupIds.length;
-      const text = groupId
-        ? t("menu.selectionAddedBoundary", {
-            count: plan.positions.size,
-            name: api.getGroup(groupId)?.label || t("chrome.untitledBoundary"),
-            selection: t("ai.selected", { count: selected }),
-          })
-        : t("menu.selectionRemovedBoundary", {
-            count: plan.positions.size,
-            selection: t("ai.selected", { count: selected }),
-          });
-      deps().announceSelection?.(text);
-      notify(text, {
-        action: { label: t("shortcuts.undo"), run: () => api.undo(), undoes: true, testId: "toast-undo-boundary" },
+          return false;
+        const selection = api.getSelection();
+        const selected = selection.nodeIds.length + selection.edgeIds.length + selection.groupIds.length;
+        const text = groupId
+          ? t("menu.selectionAddedBoundary", {
+              count: plan.positions.size,
+              name: api.getGroup(groupId)?.label || t("chrome.untitledBoundary"),
+              selection: t("ai.selected", { count: selected }),
+            })
+          : t("menu.selectionRemovedBoundary", {
+              count: plan.positions.size,
+              selection: t("ai.selected", { count: selected }),
+            });
+        deps().announceSelection?.(text);
+        notify(text, {
+          action: { label: t("shortcuts.undo"), run: () => api.undo(), undoes: true, testId: "toast-undo-boundary" },
+        });
+        const reveal = focused && selection.nodeIds.includes(focused) ? focused : selection.nodeIds[0];
+        if (reveal) deps().reveal?.(reveal);
+        return true;
       });
-      const reveal = focused && selection.nodeIds.includes(focused) ? focused : selection.nodeIds[0];
-      if (reveal) deps().reveal?.(reveal);
-      return true;
     },
     moveIntoBoundary: async (ids, groupId, options) => {
       const { placeBoundaryMembers } = await import("./boundaryPlacement");
       if (options?.signal?.aborted) return false;
-      return placeBoundaryMembers(currentNodes(), ids, groupId, {
-        groups: groupRects,
-        members: memberBoxes,
-        box,
-        obstacles,
-        fit: planKeep,
-        search: findClearTranslation,
-        withGroup,
-        commit: (ns, positions) =>
-          commitNodes(
-            () => ns,
-            (es) => carryWaypoints(es, positionDeltas(currentNodes(), positions)),
-            {},
-          ),
-      });
+      return command((): boolean =>
+        placeBoundaryMembers(currentNodes(), ids, groupId, {
+          groups: groupRects,
+          members: memberBoxes,
+          box,
+          obstacles,
+          fit: planKeep,
+          search: findClearTranslation,
+          withGroup,
+          commit: (ns, positions) =>
+            commitNodes(
+              () => ns,
+              (es) => carryWaypoints(es, positionDeltas(currentNodes(), positions)),
+              {},
+            ),
+        }),
+      );
     },
     groupNodes: (ids, tone = "neutral") => {
       const picked = namedBy(ids);
@@ -1067,7 +1074,12 @@ export function createEditor(
       const c = at ? null : (deps().pointer?.() ?? deps().viewCenter());
       const want = at ?? { x: c!.x - from.width / 2, y: c!.y - from.height / 2 };
       if (!Number.isFinite(want.x) || !Number.isFinite(want.y)) return;
-      if (insert(p, pasteMove(from, want, obstacles()))) deps().reveal?.();
+      const by = pasteMove(from, want, obstacles());
+      command(
+        () => insert(p, by) && deps().reveal?.(),
+        // Run again, it lands beside what came since; private content still makes the diagram private first.
+        () => api.pastePayload(p, want),
+      );
     },
     hasClipboard: () => clipboard !== null,
     isPrivate: () => deps().isPrivate?.() ?? false,
@@ -1138,6 +1150,7 @@ export function createEditor(
   };
   return {
     api,
+    close,
     updateDeps: (flow: ReactFlowInstance<FlowNode, DiagramFlowEdge>, next: EditorDeps, state?: EditorState) => {
       handover(next, state);
       rf = flow;

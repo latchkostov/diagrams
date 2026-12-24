@@ -151,34 +151,36 @@ export function useCapacityEntry({
    * connected to it (one undoable edit), then the cursor in its rate field.
    */
   const addEntry = useCallback(
-    (targetId: string) => {
-      if (!editor) return;
-      const target = editor.getNode(targetId);
-      if (!target) return;
-      // The palette's collision-aware placement, upstream: never on top of a node already there.
-      const boxes = [...store.getState().nodeLookup.values()]
-        .filter((n) => n.type === "diagram" && !n.hidden)
-        .map((n) => ({
-          id: n.id,
-          x: n.internals.positionAbsolute.x,
-          y: n.internals.positionAbsolute.y,
-          width: n.measured.width ?? 220,
-          height: n.measured.height ?? 72,
-        }));
-      const from = boxes.find((b) => b.id === targetId) ?? { x: target.x, y: target.y, width: 220, height: 72 };
-      const direction = editor.getDiagram().direction === "TB" ? "TB" : "LR";
-      const at = placeNextTo(from, { width: from.width, height: from.height }, boxes, direction, "upstream");
-      // Same tick: the history debounce records the node, its label and its edge as one undo step.
-      const stencil = ENTRY_STENCILS.find((x) => stencilRole(x) === "source") ?? ENTRY_STENCILS[0];
-      const id = editor.addNode(stencil, at);
-      editor.updateNode(id, { label: t("liveSession.incomingTraffic"), sublabel: undefined });
-      editor.connect(id, targetId);
-      flash(t("liveSession.addedEntry", { name: target.label || target.id }));
-      // Bring the new node into view beside the panel, once it's measured.
-      camera.dispatch({ type: "live.added", panel: true });
-      // The panel lists it once the session picks up the edit; then the rate field takes the cursor (row L4).
-      interaction.dispatch({ type: "panel.field", panel: "capacity-panel", field: `capacity-rate-${id}` });
-    },
+    (targetId: string) =>
+      editor?.asOne(() => {
+        const target = editor.getNode(targetId);
+        if (!target) return;
+        // The palette's collision-aware placement, upstream: never on top of a node already there.
+        const boxes = [...store.getState().nodeLookup.values()]
+          .filter((n) => n.type === "diagram" && !n.hidden)
+          .map((n) => ({
+            id: n.id,
+            x: n.internals.positionAbsolute.x,
+            y: n.internals.positionAbsolute.y,
+            width: n.measured.width ?? 220,
+            height: n.measured.height ?? 72,
+          }));
+        const from = boxes.find((b) => b.id === targetId) ?? { x: target.x, y: target.y, width: 220, height: 72 };
+        const direction = editor.getDiagram().direction === "TB" ? "TB" : "LR";
+        const at = placeNextTo(from, { width: from.width, height: from.height }, boxes, direction, "upstream");
+        // Same tick: the history debounce records the node, its label and its edge as one undo step.
+        const stencil = ENTRY_STENCILS.find((x) => stencilRole(x) === "source") ?? ENTRY_STENCILS[0];
+        const id = editor.addNode(stencil, at);
+        // Refused: the editor said why. Nothing to name, connect or point at.
+        if (!id) return;
+        editor.updateNode(id, { label: t("liveSession.incomingTraffic"), sublabel: undefined });
+        editor.connect(id, targetId);
+        flash(t("liveSession.addedEntry", { name: target.label || target.id }));
+        // Bring the new node into view beside the panel, once it's measured.
+        camera.dispatch({ type: "live.added", panel: true });
+        // The panel lists it once the session picks up the edit; then the rate field takes the cursor (row L4).
+        interaction.dispatch({ type: "panel.field", panel: "capacity-panel", field: `capacity-rate-${id}` });
+      }),
     [editor, store, flash, camera, interaction],
   );
 

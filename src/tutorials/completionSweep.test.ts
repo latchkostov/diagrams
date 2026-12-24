@@ -542,6 +542,7 @@ function sandbox(
           (e) => !edgeIds.includes(e.id) && !nodeIds.includes(e.from) && !nodeIds.includes(e.to),
         ),
       }),
+    asOne: <T>(run: () => T) => run(),
     addNode(stencil: string): string {
       return editor.addStencil(stencil);
     },

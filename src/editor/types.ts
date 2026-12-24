@@ -93,13 +93,19 @@ export interface EditorApi {
    * it's untagged, there's nothing to undo, or an edit is still pending.
    */
   undoTarget(): string | undefined;
-  /** Adds a node centred on `at` (flow coords; default = view centre). Returns its id. */
-  addNode(stencilId: string, at?: XY): string;
+  /**
+   * Runs several edits that are one command (a card, its name and its connection). If the document refuses the
+   * first and the person accepts the repair it offers, all of them run again. So stop when an edit returns nothing:
+   * once a later one went through, only the refused edit runs again.
+   */
+  asOne<T>(run: () => T): T;
+  /** Adds a node centred on `at` (flow coords; default = view centre). Returns its id; null when it was refused. */
+  addNode(stencilId: string, at?: XY): string | null;
   /**
    * Quick-add on empty canvas: adds a node centred on `at`, tagged so naming it joins the add's undo step (as
    * createConnected's node is).
    */
-  addNamed(stencilId: string, at: XY): NewNode;
+  addNamed(stencilId: string, at: XY): NewNode | null;
   updateNode(id: string, patch: Partial<Omit<DiagramNode, "id">>, opts?: EditOptions): void;
   /** Shallow-merges node props; `undefined` values delete keys. */
   setNodeProps(id: string, patch: Record<string, unknown>, opts?: EditOptions): void;
@@ -167,7 +173,7 @@ export interface EditorApi {
    * The stencil rail and Ctrl+K: with exactly one node selected (one that takes edges), the stencil goes
    * after it, connected; otherwise it goes to the free place nearest the view's centre. Returns its id.
    */
-  addStencil(stencilId: string): string;
+  addStencil(stencilId: string): string | null;
   /** The single selected node a new stencil would follow (rail and Ctrl+K), if any. */
   stencilAnchor(): string | undefined;
   /** Moves one end of an edge onto another node, keeping its label, relationship and settings. */

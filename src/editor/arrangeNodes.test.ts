@@ -668,7 +668,7 @@ describe("the editor around them", () => {
       h.start.forEach((n) => (n.selected = n.id === "free"));
       h.api.moveSelection(70, 30);
       h.api.updateNode("free", { label: "Renamed" });
-      const added = h.api.addNode("service.go", { x: 1070, y: 230 });
+      const added = h.api.addNode("service.go", { x: 1070, y: 230 })!;
       expect(await h.api[command](["free", added], "outer")).toBe(true);
       const free = at(h.nodes(), "free");
       expect(free.data).toMatchObject({ label: "Renamed", group: "outer" });

@@ -113,6 +113,11 @@ let toast: MockInstance<typeof toasts.notify>;
 beforeEach(() => void (toast = vi.spyOn(toasts, "notify").mockImplementation(() => 0)));
 afterEach(() => vi.restoreAllMocks());
 const said = () => toast.mock.calls.map(([text]) => text);
+/** A route table's refusal is said by code that loads with the first one. */
+const refusals = async (count: number) => {
+  await vi.dynamicImportSettled();
+  expect(toast).toHaveBeenCalledTimes(count);
+};
 const lastToast = () => toast.mock.calls.at(-1)![1];
 const click = () => lastToast()!.action!.run();
 
@@ -130,14 +135,17 @@ describe("the document version", () => {
     expect(first.revision).toBe(0);
   });
 
-  it("isn't changed by a selection, an equal replacement or a refused edit", () => {
+  it("isn't changed by a selection, an equal replacement or a refused edit", async () => {
     const h = open(routingFixture());
     const first = h.version();
     h.api.select({ nodeIds: ["kong"], edgeIds: ["app-kong"] });
     h.api.deleteElements({ edgeIds: ["kong-orders"] });
     h.api.applyDiagram(h.api.getDiagram());
-    expect(toast).toHaveBeenCalledOnce();
+    await refusals(1);
     expect(h.version()).toBe(first);
+    // An equal replacement that starts the history over does count.
+    h.api.applyDiagram(h.api.getDiagram(), { resetHistory: true });
+    expect(h.version()).toEqual({ identity: first.identity, revision: 1 });
   });
 });
 
@@ -153,7 +161,7 @@ describe("the calls an edit makes", () => {
     expect(h.since(() => h.api.updateEdge("ab", { label: "y" }))).toEqual(["hint @3", "edges @4"]);
     expect(h.since(() => h.api.updateGroup("g", { label: "G" }, { merge: "m" }))).toEqual(["hint m @4", "nodes @5"]);
     expect(h.since(() => h.api.updateMeta({ title: "T" }, { merge: "m" }))).toEqual(["hint m @5", "meta @6"]);
-    // An insertion leaves the history call to whoever opened its step.
+    // A deletion or a paste names no step.
     expect(h.since(() => h.api.deleteElements({ nodeIds: ["c"] }))).toEqual(["nodes @7", "edges @8"]);
     expect(h.since(() => h.api.addNode("service.go"))[0]).toMatch(/^begin new:.* @8$/);
     expect(h.since(() => h.api.select({ nodeIds: ["a"] }))).toEqual(["nodes @10", "edges @10"]);
@@ -161,7 +169,11 @@ describe("the calls an edit makes", () => {
 
   it("selects without touching what is selected already, or isn't", () => {
     const h = open();
+    const picked = () => [...h.wrote.nodes, ...h.wrote.edges].filter((x) => x.selected).map((x) => x.id);
+    h.api.select({ nodeIds: ["b"], groupIds: ["g"], edgeIds: ["ab"] });
+    expect(picked()).toEqual([at(h.wrote.nodes, "group:g").id, "b", "ab"]);
     h.api.select({ nodeIds: ["a"], edgeIds: ["ab"] });
+    expect(picked()).toEqual(["a", "ab"]);
     const { nodes, edges } = h.wrote;
     h.api.select({ nodeIds: ["a", "b"], edgeIds: ["ab"] });
     expect(h.wrote.nodes.map((n, i) => n === nodes[i])).toEqual([true, true, false, true]);
@@ -256,6 +268,33 @@ describe("staged edits", () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
+  it("are what new saved simulations are checked against, cards and lines alike", () => {
+    const simulated = (table: RouteTable) => ({
+      simulations: [{ id: "s", title: "S", traffic: [], setup: { props: { kong: { routeTable: table } } } }],
+    });
+    const h = open(routingFixture());
+    // The new line isn't on the canvas yet, but a table may already name it.
+    const id = h.api.connect("kong", "app")!;
+    const table: RouteTable = { rules: [], default: { targets: [{ edgeId: id, weight: 1 }] } };
+    expect(h.since(() => h.api.updateMeta(simulated(table)))).toEqual(["hint @1", "meta @2"]);
+    // Nor is the new card, which a simulation may already set up.
+    const g = open(routingFixture());
+    const extra = g.api.addNode("kong")!;
+    const line = g.api.connect(extra, "app")!;
+    const own: RouteTable = { rules: [], default: { targets: [{ edgeId: line, weight: 1 }] } };
+    const [sim] = simulated(own).simulations;
+    const simulations = [{ ...sim, setup: { props: { [extra]: { routeTable: own } } } }];
+    g.api.updateMeta({ simulations });
+    expect(g.api.getDiagram().simulations).toEqual(simulations);
+    // Gone in the edit just made: refused, though the canvas still shows it.
+    const s = open(routingFixture());
+    s.api.setNodeProps("kong", { routeTable: undefined });
+    s.api.deleteElements({ edgeIds: ["kong-orders"] });
+    toast.mockClear();
+    expect(s.since(() => s.api.updateMeta(simulated(structuredClone(ROUTING_TABLE))))).toEqual([]);
+    expect(toast).toHaveBeenCalledOnce();
+  });
+
   it("start from the canvas's own state, not from React Flow's store behind it", () => {
     const late = file();
     late.nodes[0].label = "late";
@@ -288,6 +327,18 @@ describe("staged edits", () => {
     expect(titles).toEqual(["Second"]);
   });
 
+  it("include a line's edit made inside the write of another", () => {
+    let writes = 0;
+    let saved!: DiagramFile;
+    const h = open(file(), {
+      setEdges: () => void (writes++ || h.api.updateEdge("ab", { sourceSide: "top" })),
+      flushSave: (d: DiagramFile) => void (saved = d),
+    });
+    h.api.updateEdge("ab", { label: "calls" });
+    h.api.doneNaming("tag");
+    expect(saved.edges).toMatchObject([{ label: "calls", sourceSide: "top" }]);
+  });
+
   it("include an edit made inside the write of another", () => {
     let saved!: DiagramFile;
     let writes = 0;
@@ -300,12 +351,12 @@ describe("staged edits", () => {
     expect(saved.groups).toMatchObject([{ label: "Named", tone: "blue" }]);
   });
 
-  it("survive a refusal", () => {
+  it("survive a refusal", async () => {
     const h = open(routingFixture());
     h.api.updateNode("app", { label: "App" });
     h.api.updateEdge("app-kong", { label: "uses" });
     h.api.deleteElements({ edgeIds: ["kong-orders"] });
-    expect(toast).toHaveBeenCalledOnce();
+    await refusals(1);
     h.api.updateNode("search", { label: "Find" });
     expect([labelOf(h.wrote.nodes, "app"), labelOf(h.wrote.nodes, "search")]).toEqual(["App", "Find"]);
     expect(lined(h.wrote.edges, "app-kong")).toBe("uses");
@@ -328,6 +379,7 @@ describe("a waiting layout", () => {
   it("is announced once it can be cancelled, and starts over when asked for again", () => {
     const h = open();
     expect(h.since(() => h.api.autoLayout())).toEqual(["changed @0*", "measure @0*"]);
+    expect(h.api.canRedo(true)).toBe(false);
     expect(h.api.undoTarget()).toBeUndefined();
     expect(h.since(() => h.api.autoLayout())).toEqual(["cancel @0", "changed @0", "changed @0*", "measure @0*"]);
     expect(h.since(h.measures[0])).toEqual([]);
@@ -359,12 +411,12 @@ describe("a waiting layout", () => {
     expect(h.since(h.measures[0])).toEqual([]);
   });
 
-  it("is cancelled by a new card before its step opens", () => {
+  it("is cancelled by a new card once that is accepted, before the write", () => {
     const h = waiting();
     expect(h.since(() => h.api.addNode("service.go"))).toEqual([
+      expect.stringMatching(/^begin new:.* @0\*$/),
       "cancel @0",
       "changed @0",
-      expect.stringMatching(/^begin new:.* @0$/),
       "nodes @1",
       "edges @2",
     ]);
@@ -382,12 +434,13 @@ describe("a waiting layout", () => {
     ]);
   });
 
-  it("goes on through a selection, a refused edit and an invalid replacement", () => {
+  it("goes on through a selection, a refused edit and an invalid replacement", async () => {
     const h = waiting(routingFixture());
     expect(h.since(() => h.api.select({ nodeIds: ["kong"] }))).toEqual(["nodes @0*", "edges @0*"]);
     expect(h.since(() => h.api.deleteElements({ edgeIds: ["kong-orders"] }))).toEqual([]);
     expect(h.since(() => h.api.updateEdge("kong-orders", { relation: "depends" }))).toEqual([]);
-    expect(toast).toHaveBeenCalledTimes(2);
+    // The offer loads later: by then only the last of them is news.
+    await refusals(1);
     expect(h.since(() => expect(() => h.api.applyDiagram({} as DiagramFile)).toThrow())).toEqual([]);
     h.hand(undefined);
     expect(h.since(h.measures[0]).at(-1)).toMatch(/^fit/);
@@ -397,6 +450,13 @@ describe("a waiting layout", () => {
     const h = waiting();
     h.api.undo();
     expect(h.since(() => h.api.undo())).toEqual(["undo @0"]);
+  });
+
+  it("lays out nothing while the canvas is missing an edit made before it", () => {
+    const h = open();
+    h.api.updateNode("a", { label: "A2" });
+    h.api.autoLayout();
+    expect(h.since(h.measures[0])).toEqual(["changed @2"]);
   });
 
   it("lays out the edits made just before it, once the canvas has them", () => {
@@ -428,9 +488,10 @@ describe("a refused edit", () => {
   const tableOf = (ns: readonly FlowNode[]) => (at(ns, "kong") as DiagramFlowNode).data.props?.routeTable as RouteTable;
   const targets = (table: RouteTable) => table.rules.flatMap((r) => r.targets.map((x) => x.edgeId));
 
-  it("changes nothing, says which router needs the connection, and offers to take it out of the table", () => {
+  it("changes nothing, says which router needs the connection, and offers to take it out of the table", async () => {
     const h = open(routingFixture());
     expect(h.since(() => h.api.deleteElements({ edgeIds: ["kong-search"] }))).toEqual([]);
+    await refusals(1);
     expect(said()).toEqual([translate("routing.targetsGone", { routers: "Gateway", rules: 1 })]);
     expect(lastToast()).toMatchObject({
       kind: "error",
@@ -439,41 +500,45 @@ describe("a refused edit", () => {
     const unnamed = routingFixture();
     unnamed.nodes[1].label = "";
     open(unnamed).api.deleteElements({ edgeIds: ["kong-search"] });
+    await refusals(2);
     expect(said()[1]).toBe(translate("routing.targetsGone", { routers: "kong", rules: 1 }));
   });
 
-  it("is repaired against the document as it is at the click, keeping edits made since", () => {
+  it("is repaired in a step of its own, with the edits made since", async () => {
     const h = open(routingFixture());
     h.api.deleteElements({ edgeIds: ["kong-orders"] });
+    await refusals(1);
     h.api.updateNode("app", { label: "Later" });
     h.api.updateEdge("app-kong", { label: "later" });
-    expect(h.since(click)).toEqual(["nodes @4", "edges @5"]);
+    expect(h.since(click)).toEqual(["hint repair:3 @3", "nodes @4", "edges @5"]);
     expect(targets(tableOf(h.wrote.nodes))).toEqual(["kong-canary", "kong-search"]);
     expect((at(h.wrote.nodes, "kong") as DiagramFlowNode).data.props).toMatchObject({ latencyMs: 5, jitter: 0 });
     expect(h.wrote.edges.map((e) => e.id)).toEqual(["app-kong", "kong-canary", "kong-search"]);
     expect([labelOf(h.wrote.nodes, "app"), lined(h.wrote.edges, "app-kong")]).toEqual(["Later", "later"]);
   });
 
-  it.each([undefined, "m"])("repairs a line's edit in the step it asked for (%s)", (merge) => {
+  it.each([undefined, "m"])("doesn't repair a line's edit into the step it was typed in (%s)", async (merge) => {
     const h = open(routingFixture());
     h.api.updateEdge("kong-orders", { relation: "depends" }, { merge });
-    h.api.updateEdge("app-kong", { label: "later" });
-    expect(h.since(click)).toEqual([...(merge ? ["hint m @1"] : []), "nodes @2", "edges @3"]);
+    await refusals(1);
+    h.api.updateEdge("app-kong", { label: "later" }, { merge });
+    expect(h.since(click)).toEqual(["hint repair:1 @1", "nodes @2", "edges @3"]);
     expect(at(h.wrote.edges, "kong-orders").data?.relation).toBe("depends");
     expect(lined(h.wrote.edges, "app-kong")).toBe("later");
     expect(targets(tableOf(h.wrote.nodes))).toEqual(["kong-canary", "kong-search"]);
   });
 
-  it("repairs saved simulations with the cards: metadata, then the step, then cards and lines", () => {
+  it("repairs saved simulations with the cards: metadata, then the step, then cards and lines", async () => {
     const h = open(simulated());
     h.api.updateNode("orders", { stencil: "k8s.configmap" }, { merge: "m" });
-    expect(h.since(click)).toEqual(["meta @1", "hint m @1", "nodes @2", "edges @3"]);
+    await refusals(1);
+    expect(h.since(click)).toEqual(["meta @1", "hint repair:1 @1", "nodes @2", "edges @3"]);
     const saved = h.api.getDiagram().simulations![0].setup!.props!.kong.routeTable as RouteTable;
     expect(targets(saved)).toEqual(["kong-canary", "kong-search"]);
     expect(targets(tableOf(h.wrote.nodes))).toEqual(["kong-canary", "kong-search"]);
   });
 
-  it("keeps the routes a paste brings when the repair lets it through, next to repaired simulations", () => {
+  it("keeps the routes a paste brings when the repair lets it through, next to repaired simulations", async () => {
     // A peer deleted the connection: the table still names it here.
     const d = simulated();
     const h = open({ ...d, edges: d.edges.filter((e) => e.id !== "kong-orders") });
@@ -481,7 +546,8 @@ describe("a refused edit", () => {
     other.planning!.requestRoutes!.push({ id: "extra", address: { method: "PUT", path: "/extra" } });
     other.nodes[0].props!.trafficMix = { mode: "shares", entries: [{ routeId: "extra", share: 1 }] };
     expect(h.since(() => h.api.pastePayload(makePayload(other, ["app"])!))).toEqual([]);
-    expect(h.since(click)).toEqual(["meta @1", "nodes @2", "edges @3"]);
+    await refusals(1);
+    expect(h.since(click)).toEqual(["meta @1", "hint repair:1 @1", "nodes @2", "edges @3"]);
     const read = h.api.getDiagram();
     expect(read.planning!.requestRoutes!.map((r) => r.address.path)).toContain("/extra");
     expect(targets(read.simulations![0].setup!.props!.kong.routeTable as RouteTable)).not.toContain("kong-orders");
@@ -564,6 +630,23 @@ describe("a handover of new props", () => {
     const next = { ...file(), title: "Other" };
     expect(g.since(() => g.hand(next, { slug: "second" }))).toEqual(["changed @1"]);
     expect(titles).toEqual(["First"]);
+    // What was staged is there for it too, and the canvas still has what it had.
+    const seen: unknown[] = [];
+    const s = open(file(), {
+      afterMeasured: () => () => {
+        const { nodes } = s.api.getDiagram();
+        s.api.doneNaming("tag");
+        seen.push(nodes[0].label);
+      },
+      flushSave: (d: DiagramFile) => void seen.push(d.nodes[0].label, d.edges[0].label),
+    });
+    s.api.updateNode("a", { label: "A2" });
+    s.api.updateEdge("ab", { label: "calls" });
+    s.api.autoLayout();
+    const other = file();
+    other.nodes[0].label = "other";
+    s.hand(other, { slug: "second" });
+    expect(seen).toEqual(["A2", "calls", "A"]);
     expect(g.api.getDiagram().title).toBe("Other");
   });
 
