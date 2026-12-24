@@ -14,6 +14,7 @@
     "topic": {
       "use": "tema",
       "match": ["tem"],
+      "except": ["stencil.rabbitmqExchangeDescription"],
       "note": "As the research table; the colour theme is written „režim“ to avoid the clash."
     },
     "queue": {
@@ -205,7 +206,7 @@
     },
     "import": {
       "use": "uvezi",
-      "match": ["uvoz", "uvez"]
+      "match": ["uvoz", "uvez", "uvest"]
     },
     "private": {
       "use": "privatan",

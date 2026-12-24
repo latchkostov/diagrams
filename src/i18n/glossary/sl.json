@@ -14,6 +14,7 @@
     "topic": {
       "use": "tema",
       "match": ["tem"],
+      "except": ["stencil.rabbitmqExchangeDescription"],
       "note": "As the research table; the colour theme is written „način“ to avoid the clash."
     },
     "queue": {
@@ -173,7 +174,7 @@
     },
     "export": {
       "use": "izvozi",
-      "match": ["izvoz", "izvož"]
+      "match": ["izvoz", "izvož", "izvaž"]
     },
     "import": {
       "use": "uvozi",

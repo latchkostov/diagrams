@@ -27,7 +27,7 @@
     },
     "consumer group": {
       "use": "tüketici grubu",
-      "match": ["tüketici grub", "consumer group"]
+      "match": ["tüketici grub", "tüketici grup", "consumer group"]
     },
     "producer": {
       "use": "üretici",
