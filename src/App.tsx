@@ -116,7 +116,8 @@ function useRooms(view: View, page: { navigate(slug: string): void; capture(slug
           });
           setRooms(m);
           then(m);
-          if (!roomInAddress()) settle();
+          // The download is here, whoever asked: nothing is left to retry.
+          settle();
         },
         () => {
           if (!active) return;
