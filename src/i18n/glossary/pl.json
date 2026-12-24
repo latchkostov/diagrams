@@ -13,7 +13,7 @@
     "topic": {
       "use": "topic",
       "keepEnglish": true,
-      "match": ["topic"],
+      "match": ["topic", "topik"],
       "avoid": ["temat"],
       "note": "Polish Kafka developers write topic (ten topic, topiki); temat is Microsoft's machine-like rendering."
     },
