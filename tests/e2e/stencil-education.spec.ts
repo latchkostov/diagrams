@@ -125,13 +125,30 @@ test("a failed About download leaves the rest of the drawer working, and Retry b
   await page.getByTestId("gallery-search").fill("aws.sqs");
   await page.getByTestId("stencil-tile-aws.sqs").click();
   await expect(page.getByTestId("drawer-about-loading")).toHaveAttribute("aria-busy", "false");
-  await expect(page.getByTestId("drawer-about-loading")).toHaveText(german["fileDialog.loadFailed"]);
+  await expect(page.getByTestId("drawer-about-loading")).toContainText(german["fileDialog.loadFailed"]);
   await expect(page.getByTestId("drawer-add")).toBeEnabled();
+  await page.getByTestId("drawer-about-retry").scrollIntoViewIfNeeded();
+  await shot(page, "drawer-about-failed");
 
   about.fail = false;
   about.release();
-  await page.getByTestId("lazy-load-retry").click();
+  await page.getByTestId("drawer-about-retry").click();
   await expect(page.getByTestId("drawer-about-limits")).toContainText(german["stencil.education.awsSqs.limits"]);
+});
+
+test("a guide reads in its own direction in a right-to-left language", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagrams.locale", "ar"));
+  await page.goto("./?view=gallery");
+  const limits = page.getByTestId("drawer-about-limits");
+  const direction = () => limits.evaluate((el) => getComputedStyle(el.lastElementChild!).direction);
+  await page.getByTestId("gallery-search").fill("aws.sqs");
+  await page.getByTestId("stencil-tile-aws.sqs").click();
+  await expect(limits).toBeVisible();
+  expect(await direction()).toBe("rtl");
+  await shot(page, "drawer-ar-translated");
+  // Text without a translation is English: its full stops belong at the end of the line.
+  await limits.evaluate((el) => (el.lastElementChild!.textContent = "English text."));
+  expect(await direction()).toBe("ltr");
 });
 
 test("the inspector and the drawer show a stencil's guide; tiles, tooltips and hover cards keep its own description", async ({
