@@ -271,7 +271,7 @@ it("shares no view of a summary, and doesn't move one", async () => {
     const watch = new WatchTogether(session, roster("creator"), room(), notices);
     await settle();
     vi.advanceTimersByTime(1_000);
-    const view = () => presence.findLast((p) => "view" in p)?.view;
+    const view = () => presence.filter((p) => "view" in p).at(-1)?.view;
     expect(view()).toEqual({ x: 400, y: 300, zoom: 1 });
     collapse(true);
     expect(view()).toBeUndefined();
