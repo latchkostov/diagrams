@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import type { useTooltip } from "../../components/useTooltip";
 import type { DependencyRelation } from "../../model/relations";
 import { msg, t, useLocale } from "../../i18n";
-import { settingsWords } from "../../i18n/chrome";
+import { settingsWords } from "../../i18n/settingsWords";
 import { Icon } from "../../components/Icon";
 import { useReadableScale } from "../useReadableScale";
 

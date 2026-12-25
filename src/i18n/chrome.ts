@@ -1,7 +1,7 @@
 import { t } from "./index";
 import type { AnnotationColor, AnnotationKind, AnnotationShape, StencilCategory } from "../model/types";
 import type { GroupTone } from "../canvas/types";
-import type { ConfigSetting, DependencyRelation } from "../model/relations";
+import type { DependencyRelation } from "../model/relations";
 import type { FamilyId } from "../lib/vendorFamilies";
 export const categoryLabel: Record<StencilCategory, string> = {
   get messaging() {
@@ -293,11 +293,3 @@ export const familyLabel: Record<FamilyId, string> = {
     return t("chrome.other");
   },
 };
-
-/** "4 settings · 2 secret", "1 setting", or undefined when there are none. */
-export function settingsWords(settings: readonly ConfigSetting[]): string | undefined {
-  const count = settings.length;
-  const secret = settings.filter((s) => s.secret).length;
-  if (!count) return undefined;
-  return secret ? t("edge.settingsSecret", { count, secret }) : t("edge.settings", { count });
-}

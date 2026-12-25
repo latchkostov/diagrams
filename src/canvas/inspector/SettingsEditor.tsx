@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Icon } from "../../components/Icon";
 import type { EditorApi } from "../../editor/types";
 import { t } from "../../i18n";
-import { settingsWords } from "../../i18n/chrome";
+import { settingsWords } from "../../i18n/settingsWords";
 import { edgeSettings, type ConfigSetting } from "../../model/relations";
 import { MAX_SETTINGS_TEXT, parseSettings, parseSettingsEditor, settingsText } from "../../model/settingsInput";
 import type { DiagramFlowEdge } from "../types";
