@@ -176,4 +176,52 @@ test("shows what one AI change did, from the conversation", async ({ page }) => 
   await expect(page.getByTestId("compare-list")).toContainText("refunds");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("ai-turn-0-compare")).toBeFocused();
+
+  // The same change, from the File menu.
+  await openChooser(page);
+  await page.getByTestId("compare-with-ai").click();
+  await expect(page.getByTestId("compare-older")).toContainText("before the last AI edit");
+  await expect(page.getByTestId("compare-count-added")).toHaveText("1 added");
+});
+
+test("compares with one of Your diagrams, the one edited last as the newer", async ({ page }) => {
+  await openShop(page);
+  const later = { ...shopBefore, title: "Shop, simpler" };
+  await page.getByTestId("import-input").setInputFiles(file("simpler.diagram.json", JSON.stringify(later)));
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-cache")).toBeVisible();
+  await openChooser(page);
+  await page
+    .getByTestId(/^compare-diagram-/)
+    .first()
+    .click();
+  await expect(page.getByTestId("compare-older")).toContainText("Online shop");
+  await expect(page.getByTestId("compare-newer")).toContainText("Shop, simpler (now)");
+  await expect(page.getByTestId("compare-mark-cache")).toHaveAttribute("data-status", "added");
+  await page.getByTestId("compare-another").click();
+  await expect(page.getByTestId("compare-chooser")).toBeVisible();
+});
+
+test("compares with the file as last saved, read again from the device", async ({ page }) => {
+  await page.addInitScript((text) => {
+    const handle = {
+      kind: "file",
+      name: "shop.diagram.json",
+      getFile: () => Promise.resolve(new File([text], "shop.diagram.json", { type: "application/json" })),
+      queryPermission: () => Promise.resolve("granted"),
+    };
+    Object.defineProperty(window, "showOpenFilePicker", {
+      configurable: true,
+      value: () => Promise.resolve([handle]),
+    });
+  }, JSON.stringify(shopAfter));
+  await gotoCanvas(page, "new");
+  await page.getByTestId("file-button").click();
+  await page.getByTestId("file-open").click();
+  await page.getByTestId("canvas-wrap").getByTestId("node-email").click();
+  await page.keyboard.press("Delete");
+  await savedCurrentDiagram(page);
+  await openChooser(page);
+  await page.getByTestId("compare-with-saved").click();
+  await expect(page.getByTestId("compare-older")).toContainText("as last saved");
+  await expect(page.getByTestId("compare-mark-email")).toHaveAttribute("data-status", "removed");
 });
