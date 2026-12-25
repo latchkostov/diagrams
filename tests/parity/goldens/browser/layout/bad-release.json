@@ -1,0 +1,32 @@
+{
+  "autoLayout": {
+    "viewport": "translate(44.1688px, 254px) scale(1.25)",
+    "nodes": {
+      "shoppers": { "kind": "node", "box": "translate(40px, 100px) 220×72", "text": "Shoppers 60 orders / s" },
+      "checkout": { "kind": "node", "box": "translate(403.73px, 100px) 220×72", "text": "Checkout 5 instances" },
+      "stock": { "kind": "node", "box": "translate(763.73px, 40px) 220×72", "text": "Stock Holds the items" },
+      "orders-db": { "kind": "node", "box": "translate(763.73px, 160px) 220×72", "text": "Orders One row per order" }
+    },
+    "edges": { "place": "M260,136 L403.7,136", "reserve": "M623.7,129 L683.7,129 Q693.7,129 693.7,119 L693.7,86 Q693.7,76 703.7,76 L763.7,76", "save": "M623.7,143 L683.7,143 Q693.7,143 693.7,153 L693.7,186 Q693.7,196 703.7,196 L763.7,196" },
+    "labels": {
+      "place": { "style": "transform: translate(-50%, -50%) translate(325.865px, 136px); --fe-w: 95.72999999999999px; --fe-h: 22px;", "text": "Place an order" },
+      "reserve": { "style": "transform: translate(-50%, -50%) translate(659.73px, 129px); --fe-w: 60.769999999999996px; --fe-h: 22px;", "text": "Reserve" },
+      "save": { "style": "transform: translate(-50%, -50%) translate(721.73px, 196px); --fe-w: 44.11px; --fe-h: 22px;", "text": "Save" }
+    }
+  },
+  "tidy": {
+    "viewport": "translate(-102px, 254px) scale(1.25)",
+    "nodes": {
+      "shoppers": { "kind": "node", "box": "translate(0px, 60px) 220×72", "text": "Shoppers 60 orders / s" },
+      "checkout": { "kind": "node", "box": "translate(364px, 60px) 220×72", "text": "Checkout 5 instances" },
+      "stock": { "kind": "node", "box": "translate(724px, 0px) 220×72", "text": "Stock Holds the items" },
+      "orders-db": { "kind": "node", "box": "translate(724px, 120px) 220×72", "text": "Orders One row per order" }
+    },
+    "edges": { "place": "M220,96 L364,96", "reserve": "M584,89 L644,89 Q654,89 654,79 L654,46 Q654,36 664,36 L724,36", "save": "M584,103 L644,103 Q654,103 654,113 L654,146 Q654,156 664,156 L724,156" },
+    "labels": {
+      "place": { "style": "transform: translate(-50%, -50%) translate(286px, 96px); --fe-w: 95.72999999999999px; --fe-h: 22px;", "text": "Place an order" },
+      "reserve": { "style": "transform: translate(-50%, -50%) translate(620px, 89px); --fe-w: 60.769999999999996px; --fe-h: 22px;", "text": "Reserve" },
+      "save": { "style": "transform: translate(-50%, -50%) translate(682px, 156px); --fe-w: 44.11px; --fe-h: 22px;", "text": "Save" }
+    }
+  }
+}
