@@ -152,7 +152,8 @@ export async function saveWithPicker(
 export function downloadBlob(
   blob: Blob,
   name: string,
-  source: ObservationSource | undefined = currentObservationSource(),
+  /** null: not one of the exports a tutorial waits for (the review report). */
+  source: ObservationSource | null | undefined = currentObservationSource(),
 ): void {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

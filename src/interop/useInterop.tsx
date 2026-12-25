@@ -96,6 +96,7 @@ import {
   StorageFilesDialog,
   UnlockDialog,
 } from "./ui/lazyDialogs";
+import { ReportDialog } from "../report/lazyReportDialog";
 import { TrafficDialog } from "../traffic/lazyTrafficDialog";
 import type { EmbedScope } from "./ui/ShareChooser";
 import { DropOverlay } from "./ui/DropOverlay";
@@ -165,6 +166,8 @@ type DialogState =
   | { kind: "image" }
   /** Interactive HTML: the diagram as it was when the dialog opened. */
   | { kind: "html"; diagram: DiagramFile }
+  /** The review report: about the diagram as it was when the dialog opened. */
+  | { kind: "review"; diagram: DiagramFile; name: string; version: unknown }
   /** Turning Private off for `source`, the document it was opened for (it closes if another one opens). */
   | { kind: "privacy"; source: string }
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
@@ -509,6 +512,13 @@ export function useInterop({
 
   /** Interactive HTML (src/export): every diagram, Private ones too, like a file saved to this device. */
   const openHtmlExport = () => attempt("html", () => setDialog({ kind: "html", diagram: current() }));
+
+  /** The review report (src/report), made on this device like every export here. */
+  const openReport = () =>
+    attempt("html", () => {
+      const d = current();
+      setDialog({ kind: "review", diagram: d, name: baseName(d), version: canvasRef.current?.getDocumentVersion() });
+    });
 
   /**
    * Share links and embeds: the one gate, asked every time a link is about to be made, copied, shown or
@@ -1153,6 +1163,7 @@ export function useInterop({
     exportImage: (kind: "png" | "svg", opts: ImageExportOptions = {}) => exportImage(kind, opts),
     openImageOptions: () => setDialog({ kind: "image" }),
     openHtmlExport,
+    openReport,
     openShareChooser,
     openCompare: () => void openCompare(),
     exportDrawio,
@@ -1317,6 +1328,14 @@ export function useInterop({
         />
       )}
       {dialog?.kind === "html" && <HtmlExportDialog diagram={dialog.diagram} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "review" && (
+        <ReportDialog
+          diagram={dialog.diagram}
+          baseName={dialog.name}
+          unchanged={() => canvasRef.current?.getDocumentVersion() === dialog.version}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {SHARE_LINKS && dialog?.kind === "share" && (
         <ShareDialog
           diagram={dialog.diagram}

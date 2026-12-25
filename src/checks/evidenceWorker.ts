@@ -9,6 +9,7 @@ export interface EvidenceRequest {
   diagram: DiagramFile;
   wallMs?: number;
   drills?: boolean;
+  results?: boolean;
 }
 export type EvidenceMessage =
   | { type: "progress"; index: number; total: number; title: string }
@@ -23,7 +24,8 @@ const scope = self as unknown as WorkerScope;
 
 scope.onmessage = (e) => {
   try {
-    const evidence = collectEvidence(e.data.diagram, { wallMs: e.data.wallMs, drills: e.data.drills }, (step) => {
+    const { diagram, ...options } = e.data;
+    const evidence = collectEvidence(diagram, options, (step) => {
       if (step.kind === "simulation")
         scope.postMessage({ type: "progress", index: step.index, total: step.total, title: step.title });
     });

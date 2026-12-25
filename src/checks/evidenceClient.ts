@@ -56,6 +56,8 @@ export interface PlayOptions {
   wallMs?: number;
   /** Keep each run's fault windows (check_diagram's `drills`). */
   drills?: boolean;
+  /** Keep each expectation's own result (the review report). */
+  results?: boolean;
   /** Tests: no worker, as in a browser without one. */
   worker?: false;
   /** Tests: the clock and timer the run is held to. */
@@ -100,6 +102,7 @@ export function playSimulations(
           sliceTicks: 1,
           startWork: MAIN_THREAD_START_WORK,
           drills: opts.drills,
+          results: opts.results,
         });
         const slice = () => {
           if (stopped) return;
@@ -147,7 +150,7 @@ export function playSimulations(
       halt();
       if (!stopped) onMainThread();
     };
-    const request: EvidenceRequest = { diagram, wallMs, drills: opts.drills };
+    const request: EvidenceRequest = { diagram, wallMs, drills: opts.drills, results: opts.results };
     worker.postMessage(request);
   });
   return {

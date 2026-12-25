@@ -32,6 +32,7 @@ export const catalogBuckets = {
   // The File dialogs: share, embed, export, paste, passwords, Private diagram and Clear everything.
   exports: [
     "htmlExport",
+    "report",
     "imageDialog",
     "storageDialog",
     "share",

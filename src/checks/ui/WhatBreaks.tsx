@@ -1,24 +1,23 @@
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { t, useLocale } from "../../i18n";
-import { formatList } from "../../i18n/list";
 import { formatNumber } from "../../i18n/number";
 import { notify } from "../../interop/ui/toast";
 import { isolate } from "../../live/bidi";
 import { uniqueSimId } from "../../live/storm";
-import type { DiagramFile } from "../../model/types";
 import { paletteHost } from "../../palette/host";
-import { resolveNodeProps } from "../../sim/defaults";
-import { stencilRole } from "../../stencils/roles";
+import { harmful, OUTAGE_MS, outageOrder, outageSimulation } from "../outagePlan";
+import { outageRunsOf, type OutageView } from "../outageRuns";
 import {
-  harmful,
-  OUTAGE_MS,
-  outageOrder,
-  outageSimulation,
-  shownShare,
-  SMALL_SHARE,
-  type OutageOutcome,
-} from "../outagePlan";
-import { outageRunsOf, type NoResult, type OutageView } from "../outageRuns";
+  endedEarly,
+  NAMES,
+  noOutages,
+  outageAssumption,
+  outageRecovery,
+  outageShare,
+  outageShareShort,
+  outageWords,
+  sendsTraffic,
+} from "../outageWords";
 import { readingRank } from "../readingRank";
 import type { RowHost, RowState } from "./FindingRow";
 
@@ -26,11 +25,6 @@ import type { RowHost, RowState } from "./FindingRow";
 // component down in turn (src/checks/outageSweep.ts, in workers) and lists them worst first, in words.
 
 const PAGE = 8;
-const NAMES = 6;
-
-const percent = (whole: number) => isolate(formatNumber(whole / 100, { style: "percent" }));
-const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
-
 export interface WhatBreaksViewProps {
   view: OutageView;
   /** The result isn't about the diagram as it is now. */
@@ -48,78 +42,6 @@ export interface WhatBreaksViewProps {
   onSelect(id: string): void;
   onPlay(id: string): void;
 }
-
-/** The percentage as a sentence, or why there isn't one. */
-const share = (o: OutageOutcome) =>
-  o.missing === null
-    ? t("whatBreaks.noShare")
-    : o.missing === 0 || shownShare(o)
-      ? t("whatBreaks.missing", { percent: percent(o.missing) })
-      : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) });
-
-/** The same in the column of percentages. */
-const shareShort = (o: OutageOutcome) =>
-  o.missing === null
-    ? t("whatBreaks.shareNone")
-    : o.missing === 0 || shownShare(o)
-      ? percent(o.missing)
-      : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
-
-/** The outcome's sentences, most important first. */
-function words(o: OutageOutcome, name: (id: string) => string): { key: string; text: string }[] {
-  const callers = o.callers.slice(0, NAMES).map((id) => isolate(name(id)));
-  if (o.callers.length > NAMES) callers.push(t("whatBreaks.callersRest", { count: o.callers.length - NAMES }));
-  // So few that it's back to normal: they are only on their way.
-  const waiting = o.recoveredMs === null ? o.waiting : 0;
-  return [
-    ...(o.missing !== 0 || o.lost || waiting || o.deadLettered || o.refused
-      ? [{ key: "missing", text: share(o) }]
-      : []),
-    { key: "lost", text: t("whatBreaks.lost", { count: o.lost }) },
-    ...(o.deadLettered ? [{ key: "dead", text: t("whatBreaks.deadLettered", { count: o.deadLettered }) }] : []),
-    ...(o.refused ? [{ key: "refused", text: t("whatBreaks.refused", { count: o.refused }) }] : []),
-    ...(waiting ? [{ key: "waiting", text: t("whatBreaks.waiting", { count: waiting }) }] : []),
-    {
-      key: "callers",
-      text: callers.length ? t("whatBreaks.callers", { names: formatList(callers) }) : t("whatBreaks.noCallers"),
-    },
-    ...(o.fallback.length
-      ? [
-          {
-            key: "fallback",
-            text: t("whatBreaks.fallback", {
-              names: o.fallback
-                .slice(0, NAMES)
-                .map((f) => t("whatBreaks.fallbackCaller", { name: isolate(name(f.node)), count: f.requests }))
-                .join("; "),
-            }),
-          },
-        ]
-      : []),
-    ...o.failed.map((label, i) => ({
-      key: `failed-${i}`,
-      text: t("whatBreaks.failedExpectation", { label: isolate(label) }),
-    })),
-  ];
-}
-
-const recovery = (o: OutageOutcome, afterMs: number) =>
-  o.recoveredMs === null
-    ? t("whatBreaks.notRecovered", { seconds: seconds(afterMs) })
-    : o.recoveredMs === 0
-      ? t("whatBreaks.recoveredAtOnce")
-      : t("whatBreaks.recovered", { seconds: seconds(o.recoveredMs) });
-
-const nothing = (why: NoResult, saved: boolean) =>
-  why === "traffic"
-    ? saved
-      ? t("whatBreaks.noTrafficHere")
-      : t("whatBreaks.noTraffic")
-    : why === "tooBig"
-      ? t("whatBreaks.tooBig")
-      : why === "unsupported"
-        ? t("whatBreaks.unsupported")
-        : t("whatBreaks.failed");
 
 /** Arrow keys, Home and End move between the rows' heads, as in the findings below. */
 function onRowKeys(e: KeyboardEvent<HTMLOListElement>) {
@@ -150,17 +72,14 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
           ? t("whatBreaks.starting")
           : t("whatBreaks.running", { done: view.done, total: view.total });
       case "none":
-        return stale ? "" : p.traffic !== p.used ? otherTraffic() : nothing(view.why, p.used !== null);
+        return stale ? "" : p.traffic !== p.used ? otherTraffic() : noOutages(view.why, p.used !== null);
       case "done": {
-        const tried = { done: view.outcomes.length, total: view.plan.candidates.length };
         if (stale) return view.early === "edit" ? t("whatBreaks.edited") : t("whatBreaks.stale");
         if (p.traffic !== p.used) return otherTraffic();
-        if (view.early === "time") return t("whatBreaks.outOfTime", tried);
-        if (view.early === "tooBig") return t("whatBreaks.tooBigEarly", tried);
-        if (view.early) return t("whatBreaks.stopped", tried);
+        if (view.early) return endedEarly(view);
         return view.outcomes.some(harmful)
-          ? t("whatBreaks.done", { count: tried.done })
-          : t("whatBreaks.nothing", { count: tried.done });
+          ? t("whatBreaks.done", { count: view.outcomes.length })
+          : t("whatBreaks.nothing", { count: view.outcomes.length });
       }
     }
   })();
@@ -221,17 +140,10 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
   // The worst one starts open: the first thing to read is what it costs, not where to click.
   const expanded = open === undefined ? worst[0]?.node : open;
   const saved = p.simulations.find((s) => s.id === p.used);
-  const afterMs = (plan.simulation.durationMs ?? 0) - plan.startMs - OUTAGE_MS;
   return (
     <>
       <p className="checks-breaks-note" data-testid="checks-breaks-assumption">
-        {p.used === null
-          ? t("whatBreaks.assumeOwn", { seconds: OUTAGE_MS / 1000 })
-          : t("whatBreaks.assumeSaved", {
-              seconds: OUTAGE_MS / 1000,
-              start: seconds(plan.startMs),
-              simulation: isolate(saved?.title ?? plan.simulation.title),
-            })}
+        {outageAssumption(plan, p.used === null ? null : (saved?.title ?? plan.simulation.title))}
       </p>
       {/* One or the other: with both, that the percentages are rough is what matters for reading them. */}
       {plan.baselinePilesUp && worst.length > 0 ? (
@@ -277,17 +189,17 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
                 </strong>
                 {/* On its own a percentage says nothing: a screen reader hears the sentence. */}
                 <span className="checks-breaks-share" aria-hidden="true" data-testid={`checks-breaks-share-${o.node}`}>
-                  {shareShort(o)}
+                  {outageShareShort(o)}
                 </span>
-                <span className="sr-only"> {share(o)}</span>
+                <span className="sr-only"> {outageShare(o)}</span>
               </button>
               {o.node === expanded && (
                 <div className="checks-breaks-detail" data-testid={`checks-breaks-detail-${o.node}`}>
                   <ul>
-                    {words(o, p.name).map((w) => (
+                    {outageWords(o, p.name).map((w) => (
                       <li key={w.key}>{w.text}</li>
                     ))}
-                    <li>{recovery(o, afterMs)}</li>
+                    <li>{outageRecovery(o, plan)}</li>
                   </ul>
                   <button
                     type="button"
@@ -390,11 +302,6 @@ function Names({
   );
 }
 
-const sends = (diagram: DiagramFile) =>
-  diagram.nodes.some(
-    (n) => stencilRole(n.stencil) === "source" && (resolveNodeProps(diagram, n, {}).ratePerSec ?? 0) > 0,
-  );
-
 /** Filled while What breaks first shows: how the canvas stops it (Esc) and tells it of edits. */
 export interface SweepSlot {
   current: { stop(): boolean; changed(): void } | null;
@@ -433,7 +340,7 @@ export function WhatBreaks({
       view={view}
       stale={stale}
       simulations={simulations}
-      traffic={runs.traffic(diagram, sends(diagram))}
+      traffic={runs.traffic(diagram, sendsTraffic(diagram))}
       used={runs.usedTraffic()}
       name={name}
       rank={rank}
@@ -441,7 +348,7 @@ export function WhatBreaks({
       onRun={() => {
         // The diagram as it is at this moment: an edit since the last check counts.
         const now = editor.getDiagram();
-        runs.start(now, runs.traffic(now, sends(now)));
+        runs.start(now, runs.traffic(now, sendsTraffic(now)));
       }}
       onStop={() => runs.stop()}
       onSelect={(id) => reveal([id])}

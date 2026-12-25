@@ -34,6 +34,8 @@ export interface ImageOptions {
   onProgress?: (done: number) => void;
   /** Escape pressed while the export runs (its owner cancels it). */
   onEscape?: () => void;
+  /** False behind a dialog, which already keeps every key and click from the canvas and has a Cancel of its own. */
+  holdInput?: false;
   /** Throws when the captured document identity or edit revision changes. */
   check?: () => void;
 }
@@ -162,7 +164,7 @@ async function captureDiagramImage(kind: "png" | "svg", opts: ImageOptions, view
   let defsClone: SVGElement | undefined;
   let unselect = () => {};
   const paint = new SvgPaint();
-  const releaseInput = holdInput(opts.onEscape);
+  const releaseInput = opts.holdInput === false ? () => {} : holdInput(opts.onEscape);
   let slicer: import("./imageClone").Slicer | undefined;
   try {
     await unlessCancelled(

@@ -1,0 +1,119 @@
+/* The review report's dialog (src/report/ReportDialog.tsx). The report itself has its own styles, inside its file. */
+.report {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 20px;
+  min-height: 0;
+}
+.report-actions {
+  display: contents;
+}
+.report-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.report-sections {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.report-sections legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.report-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+.report-section .ix-check {
+  min-height: 28px;
+}
+.report-section .ix-check:has(:disabled) {
+  color: var(--text-3);
+}
+.report-section > span {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.report-section > .is-failed {
+  color: var(--danger);
+}
+.report-traffic {
+  display: grid;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.report-note,
+.report-status {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.report-note {
+  color: var(--text-2);
+}
+.report-status {
+  font-weight: 600;
+}
+.report-preview {
+  height: min(620px, calc(100vh - 230px));
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+}
+.report-preview:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.report-preview iframe {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  border: 0;
+  /* It's for reading here: a link in it would open inside the frame. */
+  pointer-events: none;
+}
+
+@media (max-width: 800px) {
+  .report {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The dialog scrolls as one: a scroll area inside another is a trap for a thumb. */
+  .report-preview {
+    height: auto;
+    overflow: visible;
+  }
+}
+@media (max-width: 600px) {
+  /* Two even rows of two. The ✕ above closes it. */
+  .report-actions {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .report-actions .btn {
+    justify-content: center;
+    white-space: normal;
+  }
+  .report-actions > :is(.report-close, .ix-grow) {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .report-section .ix-check,
+  .report-section .link-btn {
+    min-height: 44px;
+  }
+}
