@@ -1,6 +1,6 @@
 {
   "autoLayout": {
-    "LR": { "visitors": [40, 100], "entry": [400, 100], "api-a": [766, 40], "api-b": [766, 160], "orders-a": [1126, 40], "orders-b": [1126, 160] },
+    "LR": { "visitors": [40, 230], "entry": [400, 230], "api-a": [806, 104], "orders-a": [1166, 104], "api-b": [806, 384], "orders-b": [1166, 384] },
     "TB": { "visitors": [180, 40], "entry": [180, 200], "api-a": [40, 360], "api-b": [330, 360], "orders-a": [40, 520], "orders-b": [330, 520] }
   },
   "tidy": { "visitors": [20, 180], "entry": [380, 180], "api-a": [746, 120], "orders-a": [1106, 120], "api-b": [746, 240], "orders-b": [1106, 240] },

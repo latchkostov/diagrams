@@ -10,8 +10,8 @@
     "nodes": [
       { "id": "orders", "stencil": "generic.service", "label": "Order service", "x": 800, "y": 224, "group": "g_team" },
       { "id": "db", "stencil": "generic.database", "label": "orders-db", "x": 1161.38, "y": 224, "group": "g_team" },
-      { "id": "web", "stencil": "generic.service", "label": "Storefront", "x": 80, "y": 104 },
-      { "id": "app", "stencil": "client.mobile", "label": "Mobile app", "x": 80, "y": 224 },
+      { "id": "web", "stencil": "generic.service", "label": "Storefront", "x": 80, "y": 224 },
+      { "id": "app", "stencil": "client.mobile", "label": "Mobile app", "x": 80, "y": 104 },
       { "id": "gw", "stencil": "generic.service", "label": "Commerce gateway", "sublabel": "TLS · /api", "x": 440, "y": 224 },
       { "id": "billing", "stencil": "generic.service", "label": "Billing", "x": 80, "y": 344 }
     ],

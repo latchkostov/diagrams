@@ -1,7 +1,7 @@
 {
   "autoLayout": {
-    "LR": { "visitors": [40, 40], "probes": [40, 160], "router": [400, 100], "firewall": [800, 100], "admin": [1162, 40], "adc": [1162, 160], "switch": [1536, 100], "app": [1936, 100], "database": [2296, 100] },
-    "TB": { "visitors": [40, 40], "probes": [360, 40], "router": [200, 200], "firewall": [200, 360], "adc": [40, 520], "admin": [360, 520], "switch": [200, 680], "app": [200, 840], "database": [200, 1000] }
+    "LR": { "visitors": [40, 90], "probes": [40, 260], "router": [400, 180], "admin": [1616, 320], "firewall": [840, 194], "adc": [1202, 194], "switch": [1656, 104], "app": [2056, 104], "database": [2416, 104] },
+    "TB": { "visitors": [110, 40], "probes": [430, 40], "router": [250, 200], "admin": [480, 784], "firewall": [270, 424], "adc": [260, 584], "switch": [80, 848], "app": [100, 1008], "database": [100, 1168] }
   },
   "tidy": { "visitors": [40, 40], "probes": [360, 40], "router": [200, 200], "firewall": [200, 360], "adc": [40, 520], "switch": [200, 680], "app": [200, 840], "database": [200, 1000], "admin": [360, 520] },
   "arrange": {

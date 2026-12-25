@@ -77,7 +77,6 @@ export function layoutImport(diagram: DiagramFile): DiagramFile {
   return fewestCrossings(
     allOrders(lines).map((order) => () => layoutWith(diagram, order)),
     (d) => ({ ...d, nodes: d.nodes.map((n) => ({ id: n.id, ...boxOf(n) })) }),
-    lines,
     ROUTED_ONCE,
   )!;
 }

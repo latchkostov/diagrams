@@ -10,7 +10,7 @@ import { layoutDiagram } from "../../ai/skill/layout";
 import { fitGroups } from "../../ai/place";
 import { toFlow } from "../../canvas/convert";
 import { collapseAll, createProjection } from "../../canvas/summary/project";
-import { autoLayout } from "../../editor/layouts";
+import { autoLayout, pictureOf } from "../../editor/layouts";
 import { tidyLayout } from "../../editor/tidy";
 import { importFiles, type ImportFile } from "../../interop/formats";
 import type { DiagramFile } from "../../model/types";
@@ -56,7 +56,7 @@ function views(name: string, d: DiagramFile, add: (view: string, name: string, r
   if (nodes.length < 80) for (const g of d.groups ?? []) collapse("one collapsed", `${name}/${g.id}`, [g.id]);
   const [auto, autoMs] = timed(() => autoLayout(d));
   add("auto-layout", name, { ...measureDiagram(moved(d, auto)), ms: autoMs });
-  const [tidy, tidyMs] = timed(() => tidyLayout({ nodes: sized(d), edges: d.edges, direction }));
+  const [tidy, tidyMs] = timed(() => tidyLayout({ nodes: sized(d), edges: d.edges, direction, picture: pictureOf(d) }));
   if (tidy) add("tidy up", name, { ...measureDiagram(moved(d, tidy)), ms: tidyMs });
   const [skill, skillMs] = timed(() => layoutDiagram(structuredClone(d), { force: true }));
   if (skill.ok) add("agents", name, { ...measureDiagram(skill.diagram as unknown as DiagramFile), ms: skillMs });

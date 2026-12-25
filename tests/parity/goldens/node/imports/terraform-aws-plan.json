@@ -97,7 +97,7 @@
       ],
       "nodes": [
         { "id": "order-events", "stencil": "aws.sns", "label": "order-events", "x": 40, "y": 540 },
-        { "id": "orders-queue", "stencil": "aws.sqs", "label": "orders-queue", "x": 880, "y": 290 },
+        { "id": "orders-queue", "stencil": "aws.sqs", "label": "orders-queue", "x": 880, "y": 410 },
         { "id": "orders-dlq", "stencil": "aws.sqs", "label": "orders-dlq", "x": 1240, "y": 350 },
         { "id": "orders", "stencil": "generic.service", "label": "orders", "sublabel": "aws_sqs_queue_policy", "x": 40, "y": 932 },
         { "id": "orders_queue", "stencil": "generic.service", "label": "orders_queue", "sublabel": "aws_sns_topic_subscription", "x": 348, "y": 932 },
@@ -122,7 +122,7 @@
         { "id": "analytics", "stencil": "aws.lambda", "label": "analytics", "sublabel": "×2", "x": 480, "y": 164, "group": "boundary-module.streaming" },
         { "id": "analytics-2", "stencil": "generic.service", "label": "analytics", "sublabel": "aws_lambda_event_source_mapping · ×2", "x": 80, "y": 224, "group": "boundary-module.streaming" },
         { "id": "nightly-rollup", "stencil": "generic.scheduler", "label": "nightly-rollup", "sublabel": "cron(0 2 * * ? *)", "x": 40, "y": 780 },
-        { "id": "ext-audit.example.com", "stencil": "generic.external-api", "label": "audit.example.com", "x": 880, "y": 410 }
+        { "id": "ext-audit.example.com", "stencil": "generic.external-api", "label": "audit.example.com", "x": 880, "y": 290 }
       ],
       "edges": [
         { "id": "e1", "from": "nightly-rollup", "to": "orders-projector", "kind": "async" },

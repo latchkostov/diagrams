@@ -1,20 +1,7 @@
 {
   "autoLayout": {
-    "LR": {
-      "app": [40, 160],
-      "gateway": [400, 160],
-      "command-handler": [760, 100],
-      "query-api": [760, 220],
-      "event-store": [1139.3600000000001, 160],
-      "publisher": [1499.3600000000001, 40],
-      "balance-proj": [1499.3600000000001, 160],
-      "statement-proj": [1499.3600000000001, 280],
-      "integration-topic": [1880.3600000000001, 40],
-      "balances-db": [1880.3600000000001, 160],
-      "statements": [1880.3600000000001, 280],
-      "fraud": [2261.36, 160]
-    },
-    "TB": { "app": [350, 40], "gateway": [350, 200], "command-handler": [200, 360], "query-api": [510, 360], "event-store": [350, 520], "publisher": [40, 680], "balance-proj": [350, 680], "statement-proj": [670, 680], "integration-topic": [40, 840], "balances-db": [350, 840], "statements": [670, 840], "fraud": [350, 1000] }
+    "LR": { "app": [40, 300], "gateway": [400, 300], "publisher": [1579, 560], "integration-topic": [2421, 300], "fraud": [2781, 300], "command-handler": [800, 314], "event-store": [1179.3600000000001, 314], "query-api": [1619, 224], "balances-db": [2000, 164], "statements": [2000, 284], "balance-proj": [1619, 104], "statement-proj": [1619, 344] },
+    "TB": { "app": [520, 40], "gateway": [520, 200], "publisher": [990, 784], "integration-topic": [520, 1208], "fraud": [500, 1368], "command-handler": [520, 424], "event-store": [520, 584], "query-api": [350, 848], "balances-db": [210, 1008], "statements": [500, 1008], "balance-proj": [80, 848], "statement-proj": [620, 848] }
   },
   "tidy": { "app": [40, 160], "gateway": [400, 160], "command-handler": [760, 100], "event-store": [1139, 160], "publisher": [1499, 40], "integration-topic": [1880, 40], "query-api": [760, 220], "balances-db": [1880, 160], "statements": [1880, 280], "balance-proj": [1499, 160], "statement-proj": [1499, 280], "fraud": [2261, 160] },
   "arrange": {
@@ -29,7 +16,7 @@
     "laidOut": true,
     "fitted": ["write", "read"],
     "placedNotes": [],
-    "nodes": { "app": [40, 160], "gateway": [400, 160], "command-handler": [760, -20], "event-store": [1139, -40], "publisher": [1499, -40], "integration-topic": [1880, -40], "query-api": [760, 220], "balances-db": [1880.3600000000001, 160], "statements": [1880.3600000000001, 280], "balance-proj": [1499.3600000000001, 160], "statement-proj": [1499.3600000000001, 280], "fraud": [2261.36, 160] },
-    "groups": { "write": [720, -104, 679, 196], "read": [720, 96, 1441, 296] }
+    "nodes": { "app": [40, 300], "gateway": [400, 300], "command-handler": [800, 314], "event-store": [1179.3600000000001, 314], "publisher": [1579, 560], "integration-topic": [2421, 300], "query-api": [1619, 224], "balances-db": [2000, 164], "statements": [2000, 284], "balance-proj": [1619, 104], "statement-proj": [1619, 344], "fraud": [2781, 300] },
+    "groups": { "write": [760, 250, 679, 176], "read": [1579, 40, 702, 416] }
   }
 }

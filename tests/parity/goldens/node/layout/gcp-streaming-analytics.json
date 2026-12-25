@@ -1,7 +1,7 @@
 {
   "autoLayout": {
-    "LR": { "looker": [40, 40], "app": [40, 160], "collector": [415.55, 100], "pubsub-topic": [789.55, 100], "dataflow": [1160.8899999999999, 40], "raw-archive": [1160.8899999999999, 160], "bigquery": [1541.8899999999999, 40], "dead-letters": [1541.8899999999999, 160], "dead-bucket": [1901.8899999999999, 100] },
-    "TB": { "app": [40, 40], "looker": [340, 40], "collector": [190, 200], "pubsub-topic": [190, 360], "dataflow": [40, 520], "raw-archive": [340, 520], "dead-letters": [40, 680], "bigquery": [340, 680], "dead-bucket": [190, 840] }
+    "LR": { "app": [40, 150], "collector": [455.55, 224], "pubsub-topic": [829.55, 164], "dataflow": [1200.8899999999999, 104], "raw-archive": [1200.8899999999999, 224], "bigquery": [1581.8899999999999, 104], "looker": [455.55, 104], "dead-letters": [1581.8899999999999, 224], "dead-bucket": [1941.8899999999999, 164] },
+    "TB": { "app": [220, 40], "collector": [80, 264], "pubsub-topic": [220, 424], "dataflow": [80, 584], "raw-archive": [370, 584], "bigquery": [360, 744], "looker": [370, 264], "dead-letters": [90, 744], "dead-bucket": [220, 904] }
   },
   "tidy": { "app": [40, 240], "collector": [416, 180], "pubsub-topic": [790, 180], "dataflow": [1161, 120], "raw-archive": [1161, 240], "bigquery": [1542, 120], "looker": [40, 120], "dead-letters": [1542, 240], "dead-bucket": [1902, 180] },
   "arrange": {
@@ -16,7 +16,7 @@
     "laidOut": true,
     "fitted": ["gcp"],
     "placedNotes": [],
-    "nodes": { "app": [40, 320], "collector": [415.55, 100], "pubsub-topic": [789.55, 100], "dataflow": [1160.8899999999999, 40], "raw-archive": [1160.8899999999999, 160], "bigquery": [1541.8899999999999, 40], "looker": [40, 40], "dead-letters": [1541.8899999999999, 160], "dead-bucket": [1901.8899999999999, 100] },
-    "groups": { "gcp": [0, -24, 2162, 296] }
+    "nodes": { "app": [40, 150], "collector": [455.55, 224], "pubsub-topic": [829.55, 164], "dataflow": [1200.8899999999999, 104], "raw-archive": [1200.8899999999999, 224], "bigquery": [1581.8899999999999, 104], "looker": [455.55, 104], "dead-letters": [1581.8899999999999, 224], "dead-bucket": [1941.8899999999999, 164] },
+    "groups": { "gcp": [416, 40, 1786, 296] }
   }
 }

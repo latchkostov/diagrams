@@ -15,9 +15,9 @@
       { "id": "segments_topic", "stencil": "client.user", "label": "customer-segments.v1", "sublabel": "key: customerId", "x": 3158.52, "y": 344, "group": "g_kafka" },
       { "id": "raw", "stencil": "kafka.topic", "label": "Raw tables", "sublabel": "RAW.KAFKA_* · VARIANT", "x": 1647.31, "y": 404, "group": "g_snowflake" },
       { "id": "marts", "stencil": "generic.database", "label": "Marts", "sublabel": "Segments · revenue · orders", "x": 2403.52, "y": 344, "group": "g_snowflake" },
-      { "id": "billing_webhooks", "stencil": "generic.webhook", "label": "Billing webhooks", "sublabel": "Stripe · invoice.paid", "x": 80, "y": 104 },
-      { "id": "storefront", "stencil": "client.mobile", "label": "Storefront", "sublabel": "Web and mobile checkout", "x": 80, "y": 464 },
-      { "id": "accounts_db", "stencil": "generic.database", "label": "Accounts database", "sublabel": "OLTP · logical replication", "x": 80, "y": 584 },
+      { "id": "billing_webhooks", "stencil": "generic.webhook", "label": "Billing webhooks", "sublabel": "Stripe · invoice.paid", "x": 80, "y": 224 },
+      { "id": "storefront", "stencil": "client.mobile", "label": "Storefront", "sublabel": "Web and mobile checkout", "x": 80, "y": 344 },
+      { "id": "accounts_db", "stencil": "generic.database", "label": "Accounts database", "sublabel": "OLTP · logical replication", "x": 80, "y": 464 },
       { "id": "segment_cache", "stencil": "generic.database", "label": "Segment cache", "sublabel": "customerId → segments", "x": 3942.35, "y": 344 },
       { "id": "webhook_receiver", "stencil": "generic.webhook", "label": "Webhook receiver", "sublabel": "Verify signature · ack 200", "x": 481.36, "y": 224 },
       { "id": "checkout", "stencil": "generic.service", "label": "Checkout service", "sublabel": "Commits order · publishes", "x": 481.36, "y": 344 },
@@ -27,9 +27,9 @@
       { "id": "schema_registry", "stencil": "kafka.schema-registry", "label": "Schema registry", "sublabel": "Avro · backward compatible", "x": 1647.31, "y": 284 },
       { "id": "snowpipe", "stencil": "snowflake.snowpipe", "label": "Snowflake connector", "sublabel": "Snowpipe Streaming", "x": 1278.26, "y": 344 },
       { "id": "reverse_etl", "stencil": "generic.reverse-etl", "label": "Reverse ETL", "sublabel": "Hightouch · diffs only", "x": 2796.52, "y": 344 },
-      { "id": "airflow", "stencil": "dbt", "label": "Airflow", "sublabel": "dbt build · every 15 min", "x": 80, "y": 224 },
+      { "id": "airflow", "stencil": "dbt", "label": "Airflow", "sublabel": "dbt build · every 15 min", "x": 80, "y": 104 },
       { "id": "dbt", "stencil": "dbt", "label": "dbt models", "sublabel": "Incremental models", "x": 2034.31, "y": 344 },
-      { "id": "bi", "stencil": "tableau", "label": "Revenue dashboards", "sublabel": "Tableau · live", "x": 80, "y": 344 }
+      { "id": "bi", "stencil": "tableau", "label": "Revenue dashboards", "sublabel": "Tableau · live", "x": 80, "y": 584 }
     ],
     "edges": [
       { "id": "e1-billing_webhooks-webhook_receiver", "from": "billing_webhooks", "to": "webhook_receiver", "label": "HTTPS · signed", "kind": "sync" },

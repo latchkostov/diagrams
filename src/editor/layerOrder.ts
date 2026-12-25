@@ -11,6 +11,7 @@ export const ORDERS = CARD.length;
 const ROW = 0.05;
 /** Pairs of lines compared at most: about 5 ms. */
 const WORK = 250_000;
+/** How many crossings worse a component's walk may get on the way to a better place. */
 const REACH = 5;
 /** With more lines than this even listing the pairs takes too long. */
 const LINES = 1500;

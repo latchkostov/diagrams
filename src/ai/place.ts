@@ -76,7 +76,6 @@ export function placeNew(
         ...(d.annotations ?? []).filter((a) => isObstacle(a.kind)),
       ],
     }),
-    edges.length,
     ROUTED_ONCE,
   )!;
 }
@@ -132,8 +131,10 @@ function placeWith(
     }
     return result;
   };
-  if (positions) nodes = nodes.map((n) => ({ ...n, ...positions(nodes).get(n.id) }));
-  else {
+  if (positions) {
+    const at = positions(nodes);
+    nodes = nodes.map((n) => ({ ...n, ...at.get(n.id) }));
+  } else {
     const boxes: Box[] = [
       ...nodes.filter((n) => !fresh.has(n.id)).map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),
       ...(diagram.annotations ?? []),

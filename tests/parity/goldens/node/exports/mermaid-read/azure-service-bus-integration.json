@@ -10,7 +10,7 @@
     "nodes": [
       { "id": "apim", "stencil": "client.partner", "label": "Partner API", "sublabel": "/v1/invoices · JWT validation", "x": 479, "y": 284, "group": "g_azure" },
       { "id": "ingest", "stencil": "generic.service", "label": "Invoice intake", "sublabel": "Validate · normalize · publish", "x": 879, "y": 284, "group": "g_azure" },
-      { "id": "invoices", "stencil": "generic.service", "label": "invoices", "sublabel": "InvoiceAccepted · session: tenantId", "x": 1295.28, "y": 104, "group": "g_azure" },
+      { "id": "invoices", "stencil": "generic.service", "label": "invoices", "sublabel": "InvoiceAccepted · session: tenantId", "x": 1295.28, "y": 224, "group": "g_azure" },
       { "id": "approval_sub", "stencil": "generic.service", "label": "approval-workflow", "sublabel": "Subscription · amount > 10000", "x": 1711.1399999999999, "y": 224, "group": "g_azure" },
       { "id": "posting_sub", "stencil": "generic.service", "label": "ledger-posting", "sublabel": "Subscription · all accepted invoices", "x": 1711.1399999999999, "y": 344, "group": "g_azure" },
       { "id": "workflow", "stencil": "generic.service", "label": "Invoice approval", "sublabel": "Finance approval workflow", "x": 2111.14, "y": 164, "group": "g_azure" },
@@ -18,7 +18,7 @@
       { "id": "commands", "stencil": "generic.service", "label": "invoice.commands", "sublabel": "PostInvoice · session: tenantId", "x": 2492.14, "y": 224, "group": "g_azure" },
       { "id": "dlq", "stencil": "generic.service", "label": "invoice.commands DLQ", "sublabel": "$DeadLetterQueue · operator replay", "x": 2892.14, "y": 224, "group": "g_azure" },
       { "id": "cosmos", "stencil": "generic.database", "label": "Invoice ledger", "sublabel": "Partition key: /tenantId", "x": 3292.14, "y": 284, "group": "g_azure" },
-      { "id": "blob", "stencil": "generic.database", "label": "Invoice originals", "sublabel": "invoices-raw · immutable archive", "x": 1295.28, "y": 224, "group": "g_azure" },
+      { "id": "blob", "stencil": "generic.database", "label": "Invoice originals", "sublabel": "invoices-raw · immutable archive", "x": 1295.28, "y": 104, "group": "g_azure" },
       { "id": "vault", "stencil": "azure.managed-identity", "label": "Integration secrets", "sublabel": "ERP credentials · managed identity", "x": 1295.28, "y": 344, "group": "g_azure" },
       { "id": "insights", "stencil": "generic.service", "label": "Integration telemetry", "sublabel": "Trace by invoiceId · DLQ alerts", "x": 1295.28, "y": 464, "group": "g_azure" },
       { "id": "approval_dlq", "stencil": "generic.service", "label": "approval-workflow DLQ", "sublabel": "$DeadLetterQueue", "x": 2111.14, "y": 284, "group": "g_azure" },

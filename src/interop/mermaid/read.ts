@@ -540,7 +540,6 @@ function layout(nodes: DiagramNode[], edges: DiagramEdge[], groups: DiagramGroup
       edges,
       direction,
     }),
-    edges.length,
     ROUTED_ONCE,
   )!;
   picked.nodes.forEach((n, i) => Object.assign(nodes[i], n));

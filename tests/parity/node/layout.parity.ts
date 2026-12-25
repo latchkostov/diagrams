@@ -1,9 +1,9 @@
 import * as geometry from "../../../src/canvas/geometry/shaped";
 // Layout and routing on estimated card sizes (the browser tier pins them on measured ones): auto-layout in both
-// directions, Tidy, the arrange commands, the agents' and skill's layout, and every edge's route in each style.
+// directions (the command itself, boundaries and all), Tidy, the arrange commands, the agents' and skill's layout, and every edge's route in each style.
 import { describe, it } from "vitest";
 import type { DiagramFile } from "../../../src/model/types";
-import { layeredLayout } from "../../../src/editor/layout";
+import { autoLayout, pictureOf } from "../../../src/editor/layouts";
 import { tidyLayout } from "../../../src/editor/tidy";
 import { align, boundaryAround, distribute, spreadOverlaps } from "../../../src/editor/arrange";
 import { estimateCardSize } from "../../../src/canvas/nodes/size";
@@ -71,10 +71,12 @@ describe("layout", () => {
       const skill = layoutDiagram(structuredClone(diagram), { force: true });
       expectGolden(`layout/${slug}.json`, {
         autoLayout: {
-          LR: positions(layeredLayout({ nodes: b, edges, direction: "LR" })),
-          TB: positions(layeredLayout({ nodes: b, edges, direction: "TB" })),
+          LR: positions(autoLayout({ ...diagram, direction: "LR" })),
+          TB: positions(autoLayout({ ...diagram, direction: "TB" })),
         },
-        tidy: positions(tidyLayout({ nodes: b, edges, direction: diagram.direction ?? "LR" })),
+        tidy: positions(
+          tidyLayout({ nodes: b, edges, direction: diagram.direction ?? "LR", picture: pictureOf(diagram) }),
+        ),
         arrange: {
           alignLeft: positions(align(b, "left")),
           alignMiddle: positions(align(b, "middle")),

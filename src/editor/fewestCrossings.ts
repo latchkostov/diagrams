@@ -77,27 +77,28 @@ export function follow({ nodes, groups = [], edges, direction }: Picture, routed
 const costOf = (f: Followed) => (f.crossings + f.tangled + f.strangers) * CROSSING + f.length;
 
 /**
- * The best of the layouts `candidates` makes; those that return nothing are out. Straight lines pick the most
- * promising, and the router, when there are few enough lines, has the last word. What is tried depends on how many
- * lines there are, never on the clock: everyone gets the same picture.
+ * The best of the layouts `candidates` makes, or nothing when there is no room for the first. Straight lines pick the
+ * most promising, and the router, when there are few enough lines, has the last word. What is tried depends on how
+ * many lines there are, never on the clock: everyone gets the same picture.
  */
 export function fewestCrossings<T>(
   candidates: readonly (() => T | null)[],
   picture: (layout: T) => Picture,
-  lines: number,
   budget = ROUTED,
 ): T | null {
   const first = candidates[0]();
-  if (lines < 2 && first !== null) return first;
+  if (first === null) return first;
+  const start = picture(first);
+  const lines = start.edges.length;
+  if (lines < 2) return first;
   const others = candidates.slice(1).flatMap((make) => {
     const layout = make();
     return layout === null ? [] : [{ layout, drawn: picture(layout) }];
   });
-  if (first === null) return others[0]?.layout ?? null;
-  const tries = Math.floor(budget / Math.max(1, lines)) - 1;
+  const tries = Math.floor(budget / lines) - 1;
   const cheap = others.map((o) => ({ ...o, cost: costOf(follow(o.drawn, false)) })).sort((a, b) => a.cost - b.cost);
   const routed = tries > 0;
-  const before = follow(picture(first), routed);
+  const before = follow(start, routed);
   let [best, least] = [first, costOf(before)];
   for (const { layout, drawn } of routed ? cheap.slice(0, tries) : cheap) {
     const now = follow(drawn, routed);
