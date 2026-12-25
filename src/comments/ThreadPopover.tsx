@@ -15,23 +15,24 @@ import type { EdgeRoute } from "../canvas/geometry/router";
 import { useInteraction } from "../canvas/interaction/context";
 import { Icon } from "../components/Icon";
 import { formatCombo } from "../editor/shortcuts";
-import type { EditorApi } from "../editor/types";
 import { getLocale, t } from "../i18n";
 import { formatAgo } from "../i18n/relativeTime";
+import { copyText } from "../interop/ui/copyText";
+import { notify } from "../interop/ui/toast";
 import { usePhone } from "../lib/usePhone";
 import { cleanName, COMMENT_LIMITS } from "../model/comments";
 import type { CommentMessage, CommentThread } from "../model/types";
-import { addReply, addThread, changeText, removeMessage, reopen, resolve } from "./commands";
+import { addReply, addThread, changeText, removeMessage, reopen, resolve, type Desk } from "./commands";
 import { pieces } from "./links";
 import { commentName, draftKey, draftStore, mine, useLocalComments } from "./local";
 import { besidePlace, coveredBy, markPlace, type MarkItem } from "./marks";
+import { isolate } from "./names";
 import type { ThreadPlace } from "./threads";
 
 export interface PopoverProps {
   spot: CommentSpot;
   /** What it's called, for its heading. */
   title: string;
-
   /** What to stand beside; undefined when that's gone. */
   on: MarkItem["on"] | undefined;
   /** The threads it shows, and how many resolved ones this thing also has. */
@@ -39,12 +40,17 @@ export interface PopoverProps {
   resolved: readonly string[];
   /** Where a new thread goes; undefined when there's no place for one. */
   place: ThreadPlace | undefined;
-  editor: EditorApi;
+  /** What it was about is gone: what was typed can still go to the diagram as a whole. */
+  gone: boolean;
+  /** Whether comments can be written here, not only read. */
+  write: boolean;
+  desk: Desk;
   documentId: string;
   alias: string | undefined;
   routes: ReadonlyMap<string, EdgeRoute>;
 }
 
+const isRtl = () => document.documentElement.dir === "rtl";
 const touch = () => window.matchMedia("(pointer: coarse)").matches;
 
 /** Comment text: plain, its web addresses linked, each person's own writing direction kept. */
@@ -64,6 +70,13 @@ export function CommentText({ text }: { text: string }) {
   );
 }
 
+/** Who says they wrote it. Not having said is set apart from a name anyone could have typed. */
+export const AuthorName = ({ by }: { by: string | undefined }) => (
+  <bdi className={by ? "comment-by" : "comment-by is-nameless"} data-testid="comment-author">
+    {by || t("comments.noName")}
+  </bdi>
+);
+
 const Ago = ({ at }: { at: string }) => (
   <time dateTime={at} title={new Date(at).toLocaleString(getLocale(), { dateStyle: "long", timeStyle: "short" })}>
     {formatAgo(Date.parse(at))}
@@ -81,6 +94,7 @@ function Composer({
   documentId,
   draft,
   spot,
+  about,
   alias,
   label,
   action,
@@ -92,8 +106,10 @@ function Composer({
   documentId: string;
   /** The draft's key. */
   draft: string;
-  /** A new thread's place: its marker waits there. */
+  /** Where it goes: its marker, or its row in the list, waits there. */
   spot?: CommentSpot;
+  /** What that's called. */
+  about?: string;
   alias: string | undefined;
   label: string;
   action: string;
@@ -112,6 +128,12 @@ function Composer({
   const [missing, setMissing] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const renaming = useRef(false);
+  useEffect(() => {
+    // The button that was pressed gave way to the field.
+    if (renaming.current) nameField.current?.focus();
+    renaming.current = false;
+  }, [naming]);
   const id = useId();
   const left = COMMENT_LIMITS.text - text.length;
   const editing = start !== undefined;
@@ -156,11 +178,17 @@ function Composer({
         aria-label={label}
         placeholder={label}
         aria-describedby={left <= 200 ? `${id}-left` : undefined}
-        onChange={(e) => draftStore.set(documentId, draft, e.target.value, spot, editing)}
+        onChange={(e) => draftStore.set(documentId, draft, e.target.value, spot, about)}
         data-testid="comment-input"
       />
       {left <= 200 && (
-        <span className="comment-note" id={`${id}-left`} data-testid="comment-left">
+        // Said aloud only at the very end: a count at every key would talk over the typing.
+        <span
+          className="comment-note"
+          id={`${id}-left`}
+          aria-live={left <= 20 ? "polite" : "off"}
+          data-testid="comment-left"
+        >
           {t("comments.left", { count: left })}
         </span>
       )}
@@ -210,12 +238,13 @@ function Composer({
       </div>
       {!editing && !asks && (
         <p className="comment-note" data-testid="comment-as">
-          {t("comments.as", { name: by })}{" "}
+          {t("comments.as", { name: isolate(by) })}{" "}
           {!alias && (
             <button
               type="button"
               className="link-btn"
               onClick={() => {
+                renaming.current = true;
                 setName(by);
                 setNaming(true);
               }}
@@ -232,19 +261,22 @@ function Composer({
 
 function Message({
   message: m,
+  thread,
   own,
-  editor,
+  desk,
   documentId,
   onGone,
 }: {
   message: CommentMessage;
+  thread: string;
+  /** Written here, and still to be changed. */
   own: boolean;
-  editor: EditorApi;
+  desk: Desk;
   documentId: string;
   /** Its focused control went: the conversation takes the focus. */
   onGone(): void;
 }) {
-  const draft = `edit:${m.id}`;
+  const draft = `edit:${thread}:${m.id}`;
   const [editing, setEditing] = useState(false);
   if (m.deleted)
     return (
@@ -252,7 +284,6 @@ function Message({
         {t("comments.wasDeleted")}
       </li>
     );
-  const name = m.by || t("comments.noName");
   const open = own && (editing || draftStore.get(documentId, draft) !== undefined);
   const done = () => {
     setEditing(false);
@@ -262,9 +293,7 @@ function Message({
   return (
     <li className="comment-message" data-testid="comment-message" data-message={m.id}>
       <div className="comment-meta">
-        <strong dir="auto" data-testid="comment-author">
-          {name}
-        </strong>
+        <AuthorName by={m.by} />
         <Ago at={m.time} />
         {m.edited && <span data-testid="comment-edited">{t("comments.edited")}</span>}
         {own && !open && (
@@ -283,7 +312,7 @@ function Message({
               className="link-btn"
               aria-label={t("comments.deleteNamed", { text: m.text!.slice(0, 40) })}
               onClick={() => {
-                removeMessage(editor, m.id);
+                removeMessage(desk, thread, m.id);
                 onGone();
               }}
               data-testid="comment-delete"
@@ -304,7 +333,7 @@ function Message({
             start={m.text}
             onCancel={done}
             onSend={(text) => {
-              if (text.trim() !== m.text) changeText(editor, m.id, text);
+              if (text.trim() !== m.text && !changeText(desk, thread, m.id, text)) return false;
               done();
               return true;
             }}
@@ -322,14 +351,16 @@ function Answer({
   thread: th,
   alone,
   alias,
-  editor,
+  about,
+  desk,
   documentId,
   onResolve,
 }: {
   thread: CommentThread;
   alone: boolean;
   alias: string | undefined;
-  editor: EditorApi;
+  about: string;
+  desk: Desk;
   documentId: string;
   onResolve(): void;
 }) {
@@ -356,10 +387,12 @@ function Answer({
     <Composer
       documentId={documentId}
       draft={draft}
+      spot={{ thread: th.id }}
+      about={about}
       alias={alias}
       label={t("comments.replyLabel")}
       action={t("comments.reply")}
-      onSend={(text, by) => addReply(editor, th.id, text, by)}
+      onSend={(text, by) => addReply(desk, th.id, text, by)}
     >
       {button}
     </Composer>
@@ -375,7 +408,7 @@ function Focused({ children }: { children: ReactNode }) {
 }
 
 export function ThreadPopover(props: PopoverProps) {
-  const { spot, title, on, threads, resolved, place, editor, documentId, alias, routes } = props;
+  const { spot, title, on, threads, resolved, place, gone, write, desk, documentId, alias, routes } = props;
   const phone = usePhone();
   const panel = useRef<HTMLDivElement>(null);
   const interaction = useInteraction();
@@ -388,6 +421,7 @@ export function ThreadPopover(props: PopoverProps) {
   const [another, setAnother] = useState(() => threads.length > 0 && draftStore.get(documentId, key) !== undefined);
   const own = useMemo(() => mine.ids(), [threads]); // eslint-disable-line react-hooks/exhaustive-deps -- Read again with each new message.
   const fresh = !threads.length;
+  const draftName = draftStore.waiting(documentId).find((d) => d.key === key)?.name;
 
   const opener = useRef<HTMLElement | null>(null);
   const close = () => {
@@ -442,13 +476,16 @@ export function ThreadPopover(props: PopoverProps) {
   const listOpen = !!useCommentsPanel().list;
   const at = useStore(
     (s: ReactFlowState) => {
-      const covered = coveredBy(listOpen, document.documentElement.dir === "rtl", s.width);
+      const covered = coveredBy(listOpen, isRtl(), s.width);
       const box = on === undefined ? undefined : anchorBox(s, routes, on);
       return besidePlace(box, size, { width: s.width, height: s.height }, covered);
     },
     (a, b) => a.x === b.x && a.y === b.y,
   );
-  const target = useStore((s: ReactFlowState) => (on === undefined ? undefined : markPlace(s, routes, on)), samePlace);
+  const target = useStore(
+    (s: ReactFlowState) => (on === undefined ? undefined : markPlace(s, routes, on, isRtl())),
+    samePlace,
+  );
   // On a phone it covers the top of the canvas: what it's about moves clear of it.
   useEffect(() => {
     if (!phone || !target) return;
@@ -456,6 +493,59 @@ export function ThreadPopover(props: PopoverProps) {
     camera?.goTo({ x: target.x, y: target.y - panel.current!.offsetHeight / 2 / zoom });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only as it opens; afterwards the canvas is the person's.
   }, []);
+
+  const more = "target" in spot && !gone && !fresh && !another;
+  const composer = (place: ThreadPlace) => (
+    <Composer
+      key="new"
+      documentId={documentId}
+      draft={key}
+      spot={spot}
+      about={gone ? draftName : title}
+      alias={alias}
+      label={t("comments.newLabel")}
+      action={gone ? t("comments.sendWhole") : t("comments.send")}
+      onSend={(text, by) => {
+        const id = addThread(desk, place, text, by);
+        if (!id) return false;
+        setAnother(false);
+        // A place has no other name than its thread, nor has what's gone.
+        if (gone || !("target" in spot)) {
+          draftStore.drop(documentId, key);
+          commentsPanel.show({ thread: id });
+        }
+        return true;
+      }}
+    >
+      {gone && (
+        <>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              void copyText(draftStore.get(documentId, key) ?? "").then((ok) =>
+                notify(ok ? t("comments.copied") : t("comments.copyFailed"), ok ? undefined : { kind: "error" }),
+              );
+            }}
+            data-testid="comment-copy"
+          >
+            {t("comments.copy")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              draftStore.drop(documentId, key);
+              close();
+            }}
+            data-testid="comment-discard"
+          >
+            {t("comments.discard")}
+          </button>
+        </>
+      )}
+    </Composer>
+  );
 
   const toPanel = () => panel.current?.focus({ preventScroll: true });
   // The box that was written in went (the comment is a thread now): the keyboard stays here.
@@ -500,7 +590,7 @@ export function ThreadPopover(props: PopoverProps) {
           <section key={th.id} className="comment-section" data-testid="comment-section" data-thread={th.id}>
             {th.status?.resolved && (
               <p className="comment-note" data-testid="comment-resolved-by">
-                {th.status.by ? t("comments.resolvedBy", { name: th.status.by }) : t("comments.resolvedTag")}{" "}
+                {th.status.by ? t("comments.resolvedBy", { name: isolate(th.status.by) }) : t("comments.resolvedTag")}{" "}
                 <Ago at={th.status.time} />
               </p>
             )}
@@ -510,51 +600,42 @@ export function ThreadPopover(props: PopoverProps) {
                   <Message
                     key={m.id}
                     message={m}
-                    own={own.has(m.id)}
-                    editor={editor}
+                    thread={th.id}
+                    own={write && own.has(m.id)}
+                    desk={desk}
                     documentId={documentId}
                     onGone={toPanel}
                   />
                 ))}
               </ol>
             </div>
-            <Answer
-              thread={th}
-              alone={threads.length === 1}
-              alias={alias}
-              editor={editor}
-              documentId={documentId}
-              onResolve={() => {
-                if (th.status?.resolved) return reopen(editor, th.id, author);
-                resolve(editor, th.id, author);
-                if (threads.length === 1) close();
-                else toPanel();
-              }}
-            />
+            {write && (
+              <Answer
+                thread={th}
+                alone={threads.length === 1}
+                alias={alias}
+                about={title}
+                desk={desk}
+                documentId={documentId}
+                onResolve={() => {
+                  if (th.status?.resolved) return void reopen(desk, th.id, author);
+                  if (!resolve(desk, th.id, author)) return;
+                  if (threads.length === 1) close();
+                  else toPanel();
+                }}
+              />
+            )}
           </section>
         ))}
-        {place && (fresh || another) && (
-          <Composer
-            key="new"
-            documentId={documentId}
-            draft={key}
-            spot={spot}
-            alias={alias}
-            label={t("comments.newLabel")}
-            action={t("comments.send")}
-            onSend={(text, by) => {
-              const id = addThread(editor, place, text, by);
-              if (!id) return false;
-              setAnother(false);
-              // A place has no other name than its thread.
-              if (!("target" in spot)) commentsPanel.show({ thread: id });
-              return true;
-            }}
-          />
+        {gone && (
+          <p className="comment-note comment-lost" data-testid="comment-lost">
+            {t("comments.lost")}
+          </p>
         )}
-        {("target" in spot ? !fresh && !another : false) || resolved.length > 0 ? (
+        {write && place && (fresh || another) && (another ? <Focused>{composer(place)}</Focused> : composer(place))}
+        {(write && more) || resolved.length > 0 ? (
           <div className="comment-more">
-            {"target" in spot && !fresh && !another && (
+            {write && more && (
               <button type="button" className="link-btn" onClick={() => setAnother(true)} data-testid="comment-another">
                 {t("comments.another")}
               </button>
@@ -590,6 +671,7 @@ function anchorBox(s: ReactFlowState, routes: ReadonlyMap<string, EdgeRoute>, on
     const width = (n.measured?.width ?? n.width ?? 0) * zoom;
     return { x: tx + x * zoom, y: ty + y * zoom, width, height: (n.measured?.height ?? n.height ?? 0) * zoom };
   }
-  const at = markPlace(s, routes, on);
-  return at && { x: tx + at.x * zoom - 13, y: ty + at.y * zoom - 13, width: 26, height: 26 };
+  const at = markPlace(s, routes, on, isRtl());
+  // The marker itself, beside where it points.
+  return at && { x: tx + at.x * zoom - (isRtl() ? 26 : 0), y: ty + at.y * zoom - 26, width: 26, height: 26 };
 }

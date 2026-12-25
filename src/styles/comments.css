@@ -1,6 +1,9 @@
 /* Review comments (src/comments/): their markers, a conversation and the list. Loaded with them. */
 
+/* It stands on the outer corner of its thing and points at it, so it covers nothing there. */
 .comment-marker {
+  --mark-x: 0;
+  --mark-y: -100%;
   position: absolute;
   inset: 0 auto auto 0;
   z-index: 1002;
@@ -18,6 +21,10 @@
   pointer-events: auto;
   cursor: pointer;
 }
+[dir="rtl"] .comment-marker {
+  --mark-x: -100%;
+  border-radius: 13px 13px 3px;
+}
 .comment-marker:hover {
   filter: brightness(1.12);
 }
@@ -34,12 +41,32 @@
   display: grid;
   place-items: center;
 }
+/* Cards are tiles hardly bigger than a marker here: a dot on the corner. */
+.is-far .comment-marker {
+  --mark-x: -50%;
+  --mark-y: -50%;
+  min-width: 11px;
+  height: 11px;
+  padding: 0;
+  border-radius: 50%;
+}
+.is-far .comment-marker-ink {
+  display: none;
+}
+.is-far .comment-marker::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
 /* A fingertip's room, without looking bigger. */
 @media (pointer: coarse) {
   .comment-marker::after {
     content: "";
     position: absolute;
     inset: -9px;
+  }
+  .is-far .comment-marker::after {
+    inset: -17px;
   }
 }
 
@@ -74,8 +101,9 @@
   width: auto;
   max-height: calc(60% - 16px);
 }
+/* Clear of the zoom controls below it. */
 .comments-list {
-  inset-block: 8px;
+  inset-block: 8px 64px;
   inset-inline-start: 8px;
   width: min(320px, calc(100% - 16px));
 }
@@ -119,7 +147,8 @@
 .comment-section + .comment-composer {
   border-block-start: 1px solid var(--line-strong);
 }
-.comment-section > .comment-note {
+.comment-section > .comment-note,
+.comment-scroll > .comment-lost {
   margin: 10px 14px 0;
 }
 .comment-message {
@@ -137,12 +166,19 @@
   color: var(--text-3);
   font-size: 12px;
 }
-.comment-meta strong {
+.comment-by {
   min-width: 0;
   color: var(--text);
-  font-size: 13px;
   font-weight: 620;
   overflow-wrap: anywhere;
+}
+.comment-by.is-nameless {
+  color: var(--text-3);
+  font-weight: 400;
+  font-style: italic;
+}
+.comment-meta .comment-by {
+  font-size: 13px;
 }
 .comment-own {
   display: inline-flex;
@@ -328,6 +364,9 @@
     width: 44px;
     height: 44px;
   }
+  .comment-actions .btn,
+  .comment-name input,
+  .comment-row,
   .comment-thread .link-btn,
   .comments-list .link-btn,
   .comments-done > summary {

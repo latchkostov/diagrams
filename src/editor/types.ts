@@ -51,6 +51,8 @@ export interface EditOptions {
    * undo step. Use it for per-keystroke edits, e.g. `inspector:node:${id}:label`.
    */
   merge?: string;
+  /** An undo step of its own, never one with an edit just before or after it, and recorded by the time this returns. */
+  alone?: boolean;
   /** Whether resizing a boundary should apply membership rules and adopt/release nodes. */
   adopt?: boolean;
 }

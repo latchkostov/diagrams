@@ -48,6 +48,9 @@ export class CollaborativeEditorRoom implements EditorRoom {
   get alias() {
     return this.session.me.alias;
   }
+  get canEdit() {
+    return this.session.canEdit;
+  }
 
   /** Presence for the canvas: peers' selections and pointers, and this person's (session.ts bounds and paces them). */
   readonly presence: RoomPresence = {

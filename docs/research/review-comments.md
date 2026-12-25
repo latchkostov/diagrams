@@ -95,28 +95,37 @@ whatever the device's clock says.
 nothing else about the person. Anyone can type any name, and the app says so where it's asked for. "Your own" comments,
 the ones that can be edited and deleted, are those written on this device: their ids are remembered here, not in the file.
 
+**Who may write.** In a room, people who can only view it read comments and see nothing to write with. When a room doesn't
+take a comment, the text stays where it was typed.
+
+**Not sent yet.** What's typed is kept with the diagram until it's sent or discarded, as long as the page is open: through
+clicks elsewhere, other diagrams, and an example becoming one's own copy. If its component is deleted meanwhile, it can
+still be sent as a comment on the whole diagram.
+
 **Undo.** Commenting, editing, resolving and deleting are undo steps, each on its own. In a room they aren't: see above.
 
 ## Which ways out carry comments
 
-| Way out                                | Comments                                      | Why                                                                           |
-| -------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
-| Diagram file, saving, cloud, live room | Yes                                           | It's the diagram itself. The file can also be downloaded without.             |
-| Share link, password link              | Yes, with a visible "Include comments" choice | Sending it for review is the point.                                           |
-| Link made by an AI agent               | No                                            | Nobody saw the choice.                                                        |
-| Embed, Interactive HTML                | No                                            | They're for an audience, often public.                                        |
-| SVG, PNG                               | No                                            |                                                                               |
-| History of AI changes, on the device   | No                                            | A deleted comment would stay in it.                                           |
-| Compare two versions, its copied list  | No                                            | They're about the diagram, not in it, and the list is made to be pasted.      |
-| Mermaid, draw.io                       | No                                            | Other apps would show or drop them unpredictably. The result says so.         |
-| AI panel and agent tools               | No; the text isn't sent                       | Comments can be candid, and they're data an agent would read as instructions. |
+| Way out                                | Comments                                      | Why                                                                                                           |
+| -------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Diagram file, saving, cloud, live room | Yes                                           | It's the diagram itself. The file can also be downloaded without, and saving to the cloud says they go along. |
+| Share link, password link              | Yes, with a visible "Include comments" choice | Sending it for review is the point.                                                                           |
+| Link made by an AI agent               | No                                            | Nobody saw the choice.                                                                                        |
+| Embed, Interactive HTML                | No                                            | They're for an audience, often public.                                                                        |
+| SVG, PNG                               | No                                            |                                                                                                               |
+| History of AI changes, on the device   | No                                            | A deleted comment would stay in it.                                                                           |
+| Compare two versions, its copied list  | No                                            | They're about the diagram, not in it, and the list is made to be pasted.                                      |
+| Mermaid, draw.io                       | No                                            | Other apps would show or drop them unpredictably. The result says so.                                         |
+| AI panel and agent tools               | No; the text isn't sent                       | Comments can be candid, and they're data an agent would read as instructions.                                 |
 
 Read-only views leave them out rather than showing them: a visitor can't answer there, and nobody would expect to publish
 them.
 
 ## Collapsed boundaries
 
-A thread on something inside a collapsed boundary counts on its card. The card's count opens the list for that boundary.
+A thread on something inside a collapsed boundary counts on its card, and one on a connection that's drawn together with
+others counts on that line. The count opens the list of just those. A place on the canvas means nothing while boundaries
+are collapsed, so comments on places have no marker then, and a new one is about the whole diagram.
 
 ## Left out
 

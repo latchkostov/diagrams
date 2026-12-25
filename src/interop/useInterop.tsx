@@ -14,7 +14,7 @@ import {
 import type { ExportResult } from "./exportResult";
 import type { ImportResult } from "./importResult";
 import type { DiagramFile } from "../model/types";
-import { withoutComments } from "../model/comments";
+import { commentCount, withoutComments } from "../model/comments";
 import type { CanvasHandle } from "../canvas/CanvasView";
 import type { View } from "../lib/urlState";
 import {
@@ -417,9 +417,11 @@ export function useInterop({
         toast.success(withCommentsNote(nativeExported(d.nodes.length, d.edges.length), all, comments)),
       );
     });
+  /** Whether the open diagram has comments anyone can read. */
+  const hasComments = () => commentCount(canvasRef.current?.getDiagram().comments) > 0;
   /** What was exported, and that the comments aren't in it. */
   const exportedWithout = (text: string, d: DiagramFile) =>
-    toast.success(d.comments ? `${text} ${t("exportToast.noComments")}` : text);
+    toast.success(commentCount(d.comments) ? `${text} ${t("exportToast.noComments")}` : text);
 
   const exportImage = (kind: "png" | "svg", opts: ImageExportOptions = {}) =>
     attempt({ action: "image", name: kind.toUpperCase() }, async (_, writer) => {
@@ -637,7 +639,7 @@ export function useInterop({
 
   /** Save to a cloud provider: over the file this diagram is bound to there, or (`asNew`) a new file. */
   const saveToCloud = (info: ProviderInfo, asNew = false) =>
-    attempt({ action: "saveProvider", name: info.label }, async () => {
+    attempt({ action: "saveProvider", name: info.label }, async (notify) => {
       const source = slug;
       if (!canSaveToCloud(privacyState(source))) {
         toast.error(t("fileToast.privateDiagramsArentSavedToValue0Save", { value0: info.label }), {
@@ -691,10 +693,10 @@ export function useInterop({
         !!owner &&
         bind(owner.slug, { providerId: info.id, ref: file.ref, name: file.name, savedAt: Date.now() }, owner.identity);
       const url = file.url;
-      toast.success(
-        bound
-          ? t("fileToast.savedToValue0AsValue1", { value0: info.label, value1: file.name })
-          : t("fileToast.savedValue0ToValue1AsValue2The", { value0: d.title, value1: info.label, value2: file.name }),
+      const saved = bound
+        ? t("fileToast.savedToValue0AsValue1", { value0: info.label, value1: file.name })
+        : t("fileToast.savedValue0ToValue1AsValue2The", { value0: d.title, value1: info.label, value2: file.name });
+      const options =
         url && /^https:\/\//.test(url)
           ? {
               action: {
@@ -703,8 +705,11 @@ export function useInterop({
                 testId: `toast-open-${info.id}`,
               },
             }
-          : undefined,
-      );
+          : undefined;
+      // Whoever can open the folder can read them.
+      if (commentCount(d.comments))
+        notify(({ withCommentsNote }) => toast.success(withCommentsNote(saved, d, true), options));
+      else toast.success(saved, options);
     });
 
   /** Ctrl+S: back to wherever this diagram came from / was last saved, else ask. */
@@ -1158,7 +1163,7 @@ export function useInterop({
     exportSnapshot: current,
     exportNative: () => exportNative(),
     /** Whether the open diagram has review comments, and the file without them. */
-    hasComments: () => !!canvasRef.current?.getDiagram().comments,
+    hasComments,
     exportWithoutComments: () => exportNative(false),
     exportPng: (opts: ImageExportOptions = {}) => exportImage("png", opts),
     exportSvg: () => exportImage("svg"),
@@ -1312,7 +1317,7 @@ export function useInterop({
             void exportNative();
           }}
           onFileWithoutComments={
-            canvasRef.current?.getDiagram().comments
+            hasComments()
               ? () => {
                   setDialog(null);
                   void exportNative(false);

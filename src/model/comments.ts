@@ -54,15 +54,16 @@ export const cleanName = (v: unknown, max: number) =>
   typeof v === "string" ? cleanLabel(v.slice(0, max * 8).replace(/[\p{Cf}\p{DI}\u2800]/gu, ""), max) : "";
 
 const MAX_TIME = 253402300799999;
-/** `at` as the format writes a time: never past the year 9999, which couldn't be read back. */
-export const commentTime = (at: number) => new Date(Math.min(at, MAX_TIME)).toISOString();
+/** `at` as the format writes a time: never before 1970 or past the year 9999, which couldn't be read back. */
+export const commentTime = (at: number) => new Date(Math.max(0, Math.min(at, MAX_TIME))).toISOString();
 /** A time as the format writes it, or undefined for one no date is. */
 function isoTime(v: unknown): string | undefined {
   const at = typeof v === "string" && v.length < 40 ? Date.parse(v) : NaN;
   return at >= 0 && at <= MAX_TIME ? commentTime(at) : undefined;
 }
 
-const byTimeThenId = (a: { time: string; id: string }, b: { time: string; id: string }) =>
+/** The order of messages in a thread. */
+export const byTimeThenId = (a: { time: string; id: string }, b: { time: string; id: string }) =>
   a.time < b.time ? -1 : a.time > b.time ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 /** The order of threads in a file: by their first message. */
 export const threadOrder = (a: CommentThread, b: CommentThread) =>

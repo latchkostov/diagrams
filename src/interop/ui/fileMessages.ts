@@ -1,7 +1,7 @@
 import { formatBytes } from "../../i18n/format";
 import { LIMITS } from "../native";
 import { t } from "../../i18n";
-import { shownThreads } from "../../model/comments";
+import { commentCount } from "../../model/comments";
 import type { DiagramFile } from "../../model/types";
 
 /** Failure text loads only after an operation fails; pickers still open directly from the gesture. */
@@ -24,7 +24,7 @@ export const nativeExported = (nodes: number, edges: number) =>
 
 /** A file's message, with what became of the diagram's review comments when it has any. */
 export function withCommentsNote(text: string, d: DiagramFile, included: boolean): string {
-  const count = shownThreads(d.comments).reduce((n, th) => n + th.messages.length, 0);
+  const count = commentCount(d.comments);
   if (!count) return text;
   return `${text} ${included ? t("exportToast.withComments", { count }) : t("exportToast.noComments")}`;
 }

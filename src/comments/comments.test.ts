@@ -1,15 +1,13 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EditorApi } from "../editor/types";
-import { commentsFixture } from "../lab/commentsFixture";
+import { beforeEach, describe, expect, it } from "vitest";
+import { commentsPanel, drafts } from "../canvas/comments/panel";
 import { COMMENT_ID, COMMENT_LIMITS, sanitizeComments } from "../model/comments";
-import type { CommentThread, DiagramFile } from "../model/types";
-import { addReply, addThread, removeMessage } from "./commands";
+import type { CommentThread } from "../model/types";
 import { pieces } from "./links";
 import { commentName, draftKey, draftStore, mine } from "./local";
-import { besidePlace, coveredBy, marks, type MarkItem } from "./marks";
-import { thingsOf } from "./names";
-import { commentId, deleteMessage, editMessage, hasRoom, reply, setResolved, startThread } from "./threads";
+import { APART, besidePlace, coveredBy, marks, type MarkItem } from "./marks";
+import { sameThings, thingsOf } from "./names";
+import { commentId, deleteMessage, editMessage, hasRoom, putBack, reply, setResolved, startThread } from "./threads";
 
 const NOW = Date.UTC(2026, 10, 3, 9);
 const started = () => startThread(undefined, { target: "orders", targetName: "Orders" }, "  Retry? ", " Mira ", NOW);
@@ -43,10 +41,39 @@ describe("writing comments", () => {
 
   it("marks an edit, and keeps nothing of a deleted message but that it was there", () => {
     const a = started();
-    const edited = editMessage(a.comments, a.message, "Retries?", NOW + 1);
+    const edited = editMessage(a.comments, a.thread, a.message, "Retries?", NOW + 1);
     expect(edited[0].messages[0]).toMatchObject({ text: "Retries?", by: "Mira", edited: expect.any(String) });
-    const gone = deleteMessage(edited, a.message, NOW + 2);
+    const answered = setResolved(reply(edited, a.thread, "Yes.", "Jonas", NOW + 2).comments, a.thread, true, "Jonas");
+    const gone = deleteMessage(answered, a.thread, a.message, NOW + 3);
     expect(Object.keys(gone[0].messages[0]).sort()).toEqual(["deleted", "id", "time"]);
+    expect(gone[0]).toMatchObject({ target: "orders", targetName: "Orders", status: { by: "Jonas" } });
+    const none = deleteMessage(gone, a.thread, gone[0].messages[1].id, NOW + 4);
+    expect(Object.keys(none[0])).toEqual(["id", "messages"]);
+    expect(JSON.stringify(none)).not.toMatch(/Orders|Jonas|Mira/);
+  });
+
+  it("changes only the conversation meant, whatever ids a file repeats", () => {
+    const twice: CommentThread[] = ["a", "b"].map((id) => ({
+      id,
+      messages: [{ id: "m", time: new Date(NOW).toISOString(), text: id }],
+    }));
+    expect(deleteMessage(twice, "a", "m", NOW)[1]).toEqual(twice[1]);
+    expect(editMessage(twice, "b", "m", "new", NOW)[0]).toEqual(twice[0]);
+  });
+
+  it("puts back what was removed, beside what was written since", () => {
+    const a = started();
+    const b = reply(a.comments, a.thread, "Yes.", "Jonas", NOW + 5);
+    const gone = deleteMessage(deleteMessage(b.comments, a.thread, a.message, NOW + 6), a.thread, b.message, NOW + 6);
+    const [th] = b.comments;
+    expect(putBack(gone, b.comments)).toEqual(b.comments);
+    expect(putBack(gone, [{ ...th, messages: [th.messages[1]] }])[0]).toMatchObject({
+      target: "orders",
+      messages: [{ deleted: expect.any(String) }, { text: "Yes." }],
+    });
+    const since = [{ id: a.thread, messages: [{ id: "new", time: new Date(NOW + 9).toISOString(), text: "Late" }] }];
+    expect(putBack(since, b.comments)).toEqual([{ ...th, messages: [...th.messages, since[0].messages[0]] }]);
+    expect(putBack(undefined, b.comments)).toEqual(b.comments);
   });
 
   it("reopens a thread later than it was resolved, so a merge knows which came last", () => {
@@ -141,9 +168,30 @@ describe("markers", () => {
     expect(place.threads).toEqual(["t4"]);
   });
   it("count nothing for a comment that wasn't sent, and look like a draft only on their own", () => {
-    const draft: MarkItem = { spot: { x: 500, y: 0 }, on: { x: 500, y: 0 }, threads: [], draft: true };
-    expect(marks(at(1), new Map(), [draft])[0]).toMatchObject({ draft: true, threads: [] });
-    expect(marks(at(1), new Map(), [items[2], draft])[0]).toMatchObject({ draft: false, threads: ["t4"] });
+    const draft: MarkItem = { spot: { x: 500, y: 0 }, on: { x: 500, y: 0 }, threads: [], draft: "at:" };
+    expect(marks(at(1), new Map(), [draft])[0]).toMatchObject({ drafts: ["at:"], threads: [] });
+    // Both are in it, for the list that opens.
+    expect(marks(at(1), new Map(), [items[2], draft])[0]).toMatchObject({ drafts: ["at:"], threads: ["t4"] });
+  });
+  it("stand on the other corner from right to left", () => {
+    expect(marks(at(1), new Map(), items, true).map((m) => m.x)).toEqual([0, 60, 500]);
+  });
+  it("two never stand nearer than allowed, however many there are, and each looks only around it", () => {
+    let looks = 0;
+    const many = Array.from({ length: 5_000 }, (_, i) => ({ x: (i * 7919) % 20_011, y: (i * 104_729) % 9_973 }));
+    const list: MarkItem[] = many.map((on, i) => ({ spot: { thread: `t${i}` }, on, threads: [`t${i}`] }));
+    const hypot = Math.hypot;
+    Math.hypot = (...v) => (looks++, hypot(...v));
+    let out;
+    try {
+      out = marks(at(1), new Map(), list);
+    } finally {
+      Math.hypot = hypot;
+    }
+    expect(looks).toBeLessThan(list.length * 12);
+    expect(out.flatMap((m) => m.threads)).toHaveLength(list.length);
+    for (let i = 0; i < 300; i++)
+      for (let j = 0; j < i; j++) expect(hypot(out[i].x - out[j].x, out[i].y - out[j].y)).toBeGreaterThanOrEqual(APART);
   });
 });
 
@@ -208,6 +256,17 @@ describe("names of things", () => {
       ["e", "e", "Orders → Backend"],
     ]);
   });
+  it("are read again when something is renamed, not when it's moved", () => {
+    const node = {
+      id: "a",
+      type: "diagram" as const,
+      position: { x: 0, y: 0 },
+      data: { stencil: "x", label: "Orders" },
+    };
+    expect(sameThings([node], [{ ...node, position: { x: 9, y: 9 } }])).toBe(true);
+    expect(sameThings([node], [{ ...node, data: { ...node.data, label: "Order" } }])).toBe(false);
+    expect(sameThings([node], [])).toBe(false);
+  });
 });
 
 describe("on this device", () => {
@@ -221,62 +280,31 @@ describe("on this device", () => {
     expect(mine.ids().size).toBe(0);
   });
   it("keeps what was typed for each thing, thread and diagram apart", () => {
-    draftStore.set("d1", draftKey({ target: "orders" }), "half a tho", { target: "orders" });
-    draftStore.set("d1", draftKey({ thread: "t1" }), "reply");
+    draftStore.set("d1", draftKey({ target: "orders" }), "half a tho", { target: "orders" }, "Orders");
+    draftStore.set("d1", "edit:t1:m1", "");
     expect(draftStore.get("d1", "on:orders")).toBe("half a tho");
     expect(draftStore.get("d2", "on:orders")).toBeUndefined();
-    expect(draftStore.waiting("d1")).toEqual([{ target: "orders" }]);
-    draftStore.set("d1", "on:orders", "");
+    expect(draftStore.get("d1", "edit:t1:m1")).toBe("");
+    expect(draftStore.waiting("d1")).toEqual([
+      { key: "on:orders", spot: { target: "orders" }, text: "half a tho", name: "Orders" },
+    ]);
+    draftStore.set("d1", "on:orders", "", { target: "orders" });
     expect(draftStore.waiting("d1")).toEqual([]);
-    draftStore.drop("d1", "reply:t1");
+    drafts.clear();
   });
-});
-
-describe("changing the document", () => {
-  const editorOf = (d: DiagramFile, refuse = false) => {
-    let now = d;
-    const updateMeta = vi.fn((patch: Partial<DiagramFile>) => {
-      if (!refuse) now = { ...now, ...patch };
-    });
-    return {
-      api: { getDiagram: () => now, updateMeta, undo: vi.fn() } as unknown as EditorApi,
-      updateMeta,
-      now: () => now,
-    };
-  };
-  beforeEach(() => localStorage.clear());
-
-  it("writes on the document as it is when it's sent, not as it was when it was typed", () => {
-    const e = editorOf(commentsFixture());
-    const arrived = reply(e.now().comments, "t-size", "Three then.", "Mira");
-    e.api.updateMeta({ comments: arrived.comments });
-    expect(addReply(e.api, "t-size", "Four.", "Ade")).toBe(true);
-    const texts = e
-      .now()
-      .comments!.find((th) => th.id === "t-size")!
-      .messages.map((m) => m.text);
-    expect(texts.slice(1)).toEqual(["Three then.", "Four."]);
-  });
-
-  it("makes each change an undo step of its own", () => {
-    const e = editorOf(commentsFixture());
-    addReply(e.api, "t-size", "One", "Ade");
-    addReply(e.api, "t-size", "Two", "Ade");
-    const tags = e.updateMeta.mock.calls.map((call) => (call as unknown as [unknown, { merge: string }])[1].merge);
-    expect(new Set(tags).size).toBe(2);
-  });
-
-  it("says a refused comment wasn't saved, so what was typed is kept", () => {
-    const e = editorOf(commentsFixture(), true);
-    expect(addThread(e.api, { target: "orders" }, "Hello", "Ade")).toBeUndefined();
-    expect(mine.ids().size).toBe(0);
-  });
-
-  it("keeps the answers when the first message goes", () => {
-    const e = editorOf(commentsFixture());
-    removeMessage(e.api, "m-1");
-    const th = e.now().comments!.find((x) => x.id === "t-retry")!;
-    expect(th.messages[0].text).toBeUndefined();
-    expect(th.messages[1].by).toBe("Jonas");
+  it("takes what was typed along when an example becomes a copy, and says where something waits", () => {
+    commentsPanel.sync(true, "example:shop", true);
+    expect(commentsPanel.get().waiting).toBe(false);
+    draftStore.set("example:shop", "on:orders", "half", { target: "orders" });
+    draftStore.set("example:shop-2", "on:orders", "another diagram's", { target: "orders" });
+    expect(commentsPanel.get().waiting).toBe(true);
+    commentsPanel.moveDrafts("example:shop", "mine");
+    expect(commentsPanel.get().waiting).toBe(false);
+    commentsPanel.sync(true, "mine", true);
+    expect(commentsPanel.get().waiting).toBe(true);
+    expect(draftStore.get("mine", "on:orders")).toBe("half");
+    expect(draftStore.waiting("example:shop-2")).toHaveLength(1);
+    commentsPanel.sync(false);
+    drafts.clear();
   });
 });

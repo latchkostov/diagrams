@@ -388,7 +388,7 @@ const commentActions: Action[] = [
     icon: "comment",
     shortcut: shortcutKeys("add-comment"),
     keywords: "comment review feedback discuss reply thread",
-    when: () => commentsPanel.get().on,
+    when: () => commentsPanel.get().write,
     run: (ctx) => commentsPanel.show({ target: (ctx.nodeId ?? ctx.edgeId ?? ctx.groupId)! }),
   },
   {
@@ -399,7 +399,7 @@ const commentActions: Action[] = [
     icon: "comment",
     shortcut: shortcutKeys("add-comment"),
     keywords: "comment review feedback discuss thread",
-    when: () => commentsPanel.get().on,
+    when: () => commentsPanel.get().write,
     run: (ctx) =>
       ctx.surface === "palette" ? commentsPanel.showFor(ctx.editor.getSelection()) : commentsPanel.show(ctx.point),
   },

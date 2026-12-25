@@ -40,6 +40,8 @@ export function useStandaloneCamera(room?: number) {
       revealTarget: () => null,
       centerTarget: () => null,
       goToTarget(base, id) {
+        // Only things are gone to here, never a bare place.
+        if (typeof id !== "string") return null;
         const edge = store.getState().edgeLookup.get(id);
         // Never closer than it was, beyond a readable size; as far out as a big boundary needs.
         return show(new Set(edge ? [edge.source, edge.target] : [id]), Math.min(1.25, Math.max(base.zoom, 0.9)));

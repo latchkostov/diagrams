@@ -8,10 +8,12 @@ As soon as a diagram has comments, **Comments** in the tool rail lists them all,
 someone deleted stay in that list, and Undo puts everything back.
 
 There's no account and no server: comments are saved in the diagram's file. Send the file or a link, and a colleague
-answers in their copy and sends it back. When you edit together, comments appear for everyone like any other change.
+answers in their copy and sends it back. When you edit together, comments appear for everyone like any other change; people who can
+only view a room can read them. A comment deleted in a room is deleted for everyone, so Ctrl+Z doesn't bring it back there,
+but the message's **Undo** does.
 
 Comments can be frank, so you decide who gets them. A link asks whether to include them, and the file can be downloaded
-without. Embeds, Interactive HTML, pictures, Mermaid, draw.io and the AI panel never get them.
+without. When you save to the cloud, a message says that they go along. Embeds, Interactive HTML, pictures, Mermaid, draw.io and the AI panel never get them.
 
 Your name is typed once and kept on this device. Anyone can type any name, so it shows who says they wrote something, not
 who did.

@@ -1,24 +1,28 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useSyncExternalStore } from "react";
 import type { EditorApi } from "../../editor/types";
 import type { EditorRoom } from "../../editor/room";
 import { withCatalogs } from "../../i18n/surfaces";
 import { defineLazySurface } from "../../lib/lazySurface";
 import { shownThreads } from "../../model/comments";
 import type { CommentThread } from "../../model/types";
+import type { Summary } from "../summary/project";
 import type { DiagramFlowEdge, FlowNode } from "../types";
-import { commentsPanel, useCommentsPanel } from "./panel";
+import { commentsPanel, useCommentsUsed } from "./panel";
 
 export interface CommentsProps {
   comments: CommentThread[] | undefined;
-  /** The document's own nodes and connections, whatever of them is drawn. */
+  /**
+   * The document's own nodes and connections, whatever of them is drawn. None until there are comments or one is begun:
+   * they change with every key typed in a name, and a diagram without comments has no work with them.
+   */
   nodes: FlowNode[];
   edges: DiagramFlowEdge[];
   editor: EditorApi;
   documentId: string;
   /** The room this is edited in: people comment under the name they have there. */
-  room?: Pick<EditorRoom, "alias">;
-  /** What's drawn in place of a thing (a flow id) while a boundary around it is collapsed. */
-  drawnAs?: (flowId: string) => string;
+  room?: Pick<EditorRoom, "alias" | "canEdit" | "presence">;
+  /** What's drawn while boundaries are collapsed. */
+  summary?: Pick<Summary, "cardOf" | "drawnAs"> | null;
 }
 
 const CommentsLayer = defineLazySurface<CommentsProps>({
@@ -34,15 +38,19 @@ const CommentsLayer = defineLazySurface<CommentsProps>({
   retryToast: true,
 });
 
+const never = () => () => {};
+
 /** The diagram's review comments. Nothing loads until there's an open one, or someone asks for them. */
 export const CommentsHost = memo(function CommentsHost({ on, ...props }: CommentsProps & { on: boolean }) {
-  const panel = useCommentsPanel();
-  const [used, setUsed] = useState(false);
+  // What was typed here and not sent counts too, also after coming back.
+  const used = useCommentsUsed();
+  const { room, documentId } = props;
+  const write = useSyncExternalStore(room?.presence?.subscribe ?? never, () => room?.canEdit !== false);
   const shown = shownThreads(props.comments);
   const unresolved = shown.filter((t) => !t.status?.resolved).length;
-  useEffect(() => commentsPanel.sync(on, shown.length, unresolved), [on, shown.length, unresolved]);
+  useEffect(() => {
+    commentsPanel.sync(on, documentId, write, shown.length, unresolved);
+  }, [on, documentId, write, shown.length, unresolved]);
   useEffect(() => () => commentsPanel.sync(false), []);
-  // Once opened it stays, so what was typed and not sent keeps its marker.
-  if (panel.open && !used) setUsed(true);
-  return on && (unresolved || used || panel.list) ? <CommentsLayer key={props.documentId} {...props} /> : null;
+  return on && (unresolved || used) ? <CommentsLayer {...props} /> : null;
 });

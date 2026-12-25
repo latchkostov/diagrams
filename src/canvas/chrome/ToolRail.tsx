@@ -182,7 +182,7 @@ export function ToolRail({ view, onView }: { view: View; onView: (view: View) =>
         </>,
         !checks.available,
       )}
-      {comments.total > 0 &&
+      {(comments.total > 0 || (comments.waiting && !comments.open)) &&
         item(
           "rail-comments",
           t("workbench.comments"),

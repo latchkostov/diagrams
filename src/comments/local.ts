@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { safeStorage } from "../lib/storage";
 import { cleanName, COMMENT_LIMITS } from "../model/comments";
-import type { CommentSpot } from "../canvas/comments/panel";
+import { commentsPanel, drafts, type CommentSpot } from "../canvas/comments/panel";
 
 // What this device keeps about comments: the name to write under, which messages were written here (so only those can
 // be edited and deleted), and what was typed and not sent yet. None of it goes into a file. The name isn't proof of who
@@ -45,31 +45,39 @@ export const mine = {
   add: (id: string) => safeStorage.setItem(MINE, JSON.stringify([...readMine(), id].slice(-MAX_MINE))),
 };
 
-/** Something typed and not sent. `spot` is set for a new thread: its marker shows where it waits. */
-interface Draft {
+/** A draft for somewhere: a new comment, or an answer. */
+export interface Waiting {
+  key: string;
+  spot: CommentSpot;
   text: string;
-  spot?: CommentSpot;
+  /** What its thing was called when it was typed. */
+  name?: string;
 }
-const drafts = new Map<string, Draft>();
 const at = (documentId: string, key: string) => `${documentId}\n${key}`;
+const draftsChanged = () => {
+  commentsPanel.drafted();
+  changed();
+};
 export const draftStore = {
   /** What was typed; undefined when nothing was. */
   get: (documentId: string, key: string) => drafts.get(at(documentId, key))?.text,
-  /** `empty`: an emptied text is kept too (while editing, it isn't the same as nothing typed). */
-  set(documentId: string, key: string, text: string, spot?: CommentSpot, empty = false) {
-    if (text.trim() || empty) drafts.set(at(documentId, key), { text, spot });
+  /** Without `spot` (editing), an emptied text is kept too: it isn't the same as nothing typed. */
+  set(documentId: string, key: string, text: string, spot?: CommentSpot, name?: string) {
+    if (text.trim() || !spot) drafts.set(at(documentId, key), { text, spot, name });
     else if (text) drafts.set(at(documentId, key), { text });
     else drafts.delete(at(documentId, key));
-    changed();
+    draftsChanged();
   },
   drop(documentId: string, key: string) {
-    if (drafts.delete(at(documentId, key))) changed();
+    if (drafts.delete(at(documentId, key))) draftsChanged();
   },
-  /** Where new threads wait in this diagram. */
-  waiting: (documentId: string): CommentSpot[] =>
-    [...drafts].flatMap(([key, d]) => (d.spot && key.startsWith(`${documentId}\n`) ? [d.spot] : [])),
+  /** What waits to be sent in this diagram. */
+  waiting: (documentId: string): Waiting[] =>
+    [...drafts].flatMap(([k, { spot, text, name }]) =>
+      spot && k.startsWith(`${documentId}\n`) ? { key: k.slice(documentId.length + 1), spot, text, name } : [],
+    ),
 };
 
 /** The draft typed at `spot`: a reply in a thread, or a new one. All places on the canvas share one: M elsewhere takes it along. */
 export const draftKey = (spot: CommentSpot) =>
-  "target" in spot ? `on:${spot.target}` : "thread" in spot ? `reply:${spot.thread}` : "place";
+  "target" in spot ? `on:${spot.target}` : "thread" in spot ? `re:${spot.thread}` : "x" in spot ? "at:" : "whole:";

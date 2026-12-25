@@ -13,7 +13,15 @@ export function commentsFixture(): DiagramFile {
     groups: [{ id: "backend", label: "Backend", x: 300, y: -20, width: 600, height: 330 }],
     nodes: [
       { id: "shop", stencil: "generic.service", label: "Web shop", x: 0, y: 120 },
-      { id: "orders", stencil: "generic.service", label: "Orders", x: 340, y: 120, group: "backend" },
+      {
+        id: "orders",
+        stencil: "generic.service",
+        label: "Orders",
+        description: "Takes every order.",
+        x: 340,
+        y: 120,
+        group: "backend",
+      },
       { id: "stock", stencil: "generic.service", label: "Stock", x: 680, y: 40, group: "backend" },
       { id: "db", stencil: "postgres", label: "Orders DB", x: 680, y: 200, group: "backend" },
     ],

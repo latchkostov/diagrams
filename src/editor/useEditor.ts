@@ -672,7 +672,10 @@ export function createEditor(
     },
     updateMeta: (patch, opts) => {
       if (!validDocumentation(patch.description, DOCUMENTATION_LIMITS.maxDiagramLength)) return;
-      commitMeta(patch, opts?.merge);
+      const save = () => commitMeta(patch, opts?.merge);
+      const { alone } = latest().history;
+      if (opts?.alone && alone) alone(save);
+      else save();
     },
     connect: (from, to, sides) => {
       if (from === to) return null;

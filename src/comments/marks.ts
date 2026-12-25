@@ -2,6 +2,7 @@ import type { ReactFlowState } from "@xyflow/react";
 import type { CommentSpot } from "../canvas/comments/panel";
 import type { EdgeRoute } from "../canvas/geometry/router";
 import { pointAlong } from "../canvas/geometry/path";
+import { isSummaryCard } from "../canvas/types";
 
 /** Something to mark: the open threads on one thing or place, or a new comment waiting to be sent. */
 export interface MarkItem {
@@ -9,7 +10,8 @@ export interface MarkItem {
   /** The flow id of what it's on, or its place. */
   on: string | { x: number; y: number };
   threads: readonly string[];
-  draft?: boolean;
+  /** The waiting comment's key. */
+  draft?: string;
 }
 
 export interface Mark {
@@ -17,74 +19,80 @@ export interface Mark {
   x: number;
   y: number;
   /** More than one thing's: the marker stands for all of them. */
-  spots: readonly CommentSpot[];
-  threads: readonly string[];
-  draft: boolean;
+  spots: CommentSpot[];
+  threads: string[];
+  drafts: string[];
 }
 
 /** Markers nearer than this on screen (px) become one. */
 export const APART = 32;
+/** Below this zoom cards are plain tiles, not much bigger than a marker: a dot on the corner has to do. */
+export const DOTS_BELOW = 0.3;
+const DOTS_APART = 20;
 
-/** Where a thing's marker goes: the top corner of what it's on, just above a connection's middle, or the place. */
+/**
+ * Where a marker points: the end corner of what it's on, just above a connection's middle, or the place. It stands
+ * outside that corner, so it covers nothing of the thing: not its description's sign, nor what Checks puts there.
+ */
 export function markPlace(
   s: Pick<ReactFlowState, "nodeLookup" | "transform">,
   routes: ReadonlyMap<string, EdgeRoute>,
   on: MarkItem["on"],
+  rtl: boolean,
 ): { x: number; y: number } | undefined {
-  if (typeof on !== "string") return on;
+  if (typeof on !== "string") return { x: on.x, y: on.y };
   const n = s.nodeLookup.get(on);
   if (n) {
     const w = n.measured?.width ?? n.width;
-    return n.hidden || !w ? undefined : { x: n.internals.positionAbsolute.x + w, y: n.internals.positionAbsolute.y };
+    const { x, y } = n.internals.positionAbsolute;
+    const zoom = s.transform[2];
+    // A collapsed boundary's + is on that corner (12 px of it above the card): the marker goes above that.
+    const above = isSummaryCard(n) ? (zoom < DOTS_BELOW ? 19 : 13) / Math.min(1, zoom) : 0;
+    return n.hidden || !w ? undefined : { x: rtl ? x : x + w, y: y - above };
   }
   const route = routes.get(on);
   if (!route?.points.length) return undefined;
   const { x, y } = pointAlong(route.points, 0.5).point;
-  return { x, y: y - (route.label?.height ?? 0) / 2 - 14 / s.transform[2] };
+  return { x, y: y - (route.label?.height ?? 0) / 2 - 2 / s.transform[2] };
 }
 
-/** The markers to draw at this zoom. The nearer things get on screen, the more of them share one with their count. */
+/**
+ * The markers to draw at this zoom. The nearer things get on screen, the more of them share one with their count. Each
+ * looks only at those around it, so many cost no more each than a few.
+ */
 export function marks(
   s: Pick<ReactFlowState, "nodeLookup" | "transform">,
   routes: ReadonlyMap<string, EdgeRoute>,
   items: readonly MarkItem[],
+  rtl = false,
 ): Mark[] {
   const zoom = s.transform[2];
+  const apart = (zoom < DOTS_BELOW ? DOTS_APART : APART) / zoom;
   const out: Mark[] = [];
-  const placed = items
-    .flatMap((item) => {
-      const at = markPlace(s, routes, item.on);
-      return at ? [{ ...at, item }] : [];
-    })
-    .sort((a, b) => a.y - b.y || a.x - b.x);
-  for (const { x, y, item } of placed) {
-    const near = out.find((m) => Math.hypot(m.x - x, m.y - y) * zoom < APART);
-    if (near) {
-      near.spots = [...near.spots, item.spot];
-      near.threads = [...near.threads, ...item.threads];
-      near.draft = near.draft && !!item.draft;
-    } else {
+  const cells = new Map<string, Mark[]>();
+  for (const item of items) {
+    const at = markPlace(s, routes, item.on, rtl);
+    if (!at) continue;
+    const [cx, cy] = [Math.floor(at.x / apart), Math.floor(at.y / apart)];
+    let near: Mark | undefined;
+    for (let dx = -1; dx <= 1 && !near; dx++)
+      for (let dy = -1; dy <= 1 && !near; dy++)
+        near = cells.get(`${cx + dx},${cy + dy}`)?.find((m) => Math.hypot(m.x - at.x, m.y - at.y) < apart);
+    if (!near) {
       const id = typeof item.on === "string" ? item.on : (item.threads[0] ?? "new");
-      out.push({ id, x, y, spots: [item.spot], threads: item.threads, draft: !!item.draft });
+      near = { id, ...at, spots: [], threads: [], drafts: [] };
+      out.push(near);
+      const cell = `${cx},${cy}`;
+      const list = cells.get(cell);
+      if (list) list.push(near);
+      else cells.set(cell, [near]);
     }
+    near.spots.push(item.spot);
+    near.threads.push(...item.threads);
+    if (item.draft !== undefined) near.drafts.push(item.draft);
   }
   return out;
 }
-
-export const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
-  a.length === b.length &&
-  a.every((m, i) => {
-    const o = b[i];
-    return (
-      m.id === o.id &&
-      m.x === o.x &&
-      m.y === o.y &&
-      m.draft === o.draft &&
-      m.spots.length === o.spots.length &&
-      m.threads.length === o.threads.length &&
-      m.threads.every((t, j) => t === o.threads[j])
-    );
-  });
 
 export interface Size {
   width: number;

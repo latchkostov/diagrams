@@ -8411,6 +8411,8 @@ const en = {
   // diagram's file. "Resolved" means dealt with; "open" means not yet.
   "comments.title": "Comments",
   "comments.empty": "No comments yet. Right-click something and choose Comment, or select it and press M.",
+  // The same list for someone who can only read.
+  "comments.none": "No comments.",
   // {count} is all comments of the diagram; the list was showing some of them.
   "comments.showAll": "Show all {count}",
   "comments.resolvedCount": "Resolved ({count})",
@@ -8419,8 +8421,6 @@ const en = {
     "Comments are saved in the diagram's file. A shared link includes them unless you leave them out. Pictures and embeds never show them.",
   "comments.removeAll": "Remove all comments",
   "comments.removedAll": "All comments removed",
-  // One line of the list: who wrote it, then the start of what they wrote.
-  "comments.saidBy": "{name}: {text}",
   "comments.replies": "{count, plural, one {# reply} other {# replies}}",
   // A comment someone typed and didn't send. A short label.
   "comments.draft": "Not sent",
@@ -8429,6 +8429,15 @@ const en = {
   "comments.onDiagram": "The whole diagram",
   // {name} is a component that was deleted; its comments are kept.
   "comments.gone": "{name} (deleted)",
+  "comments.goneUnnamed": "Something deleted",
+  // Above a comment someone was still typing when the component it's about was deleted. The buttons under it: send it
+  // as a comment on the whole diagram, copy its text, or throw it away.
+  "comments.lost": "What this was about was deleted. You haven't sent your comment yet.",
+  "comments.sendWhole": "Comment on the diagram",
+  "comments.copy": "Copy",
+  "comments.discard": "Discard comment",
+  "comments.copied": "Comment copied",
+  "comments.copyFailed": "Couldn't copy. Select the text and copy it yourself.",
   // Said when a component with {count} comments was deleted.
   "comments.kept":
     "{count, plural, one {# comment stays in the list of comments} other {# comments stay in the list of comments}}",
@@ -8437,6 +8446,7 @@ const en = {
   "comments.marker": "{name}: {count, plural, one {# open comment} other {# open comments}}",
   "comments.markerSeveral": "{count, plural, one {# open comment here} other {# open comments here}}",
   "comments.markerDraft": "{name}: a comment you haven't sent",
+  "comments.markerDrafts": "{count, plural, one {# comment you haven't sent} other {# comments you haven't sent}}",
   "comments.messages": "This conversation",
   "comments.newLabel": "Write a comment",
   "comments.replyLabel": "Reply",

@@ -1,12 +1,16 @@
 import { annotationTitle } from "../canvas/annotations";
 import { GROUP_PREFIX, type DiagramFlowEdge, type FlowNode } from "../canvas/types";
 
+/** A name inside a sentence of the app's: whichever way it's written, it turns nothing around it. */
+export const isolate = (name: string) => `\u2068${name}\u2069`;
+
 /** A thing comments can be on. */
 export interface Thing {
   /** Its id in React Flow (a boundary's has a prefix). */
   flowId: string;
   name: string;
-  edge?: true;
+  /** A connection's start (a flow id). */
+  from?: string;
 }
 
 /** Every thing of the diagram by its element id, with the name people know it by. */
@@ -26,8 +30,12 @@ export function thingsOf(nodes: readonly FlowNode[], edges: readonly DiagramFlow
   for (const e of edges)
     out.set(e.id, {
       flowId: e.id,
-      edge: true,
+      from: e.source,
       name: e.data?.label?.trim().split("\n")[0] || `${end(e.source)} → ${end(e.target)}`,
     });
   return out;
 }
+
+/** Whether both show the same things under the same names: true all through a drag, which only moves them. */
+export const sameThings = (a: readonly FlowNode[], b: readonly FlowNode[]) =>
+  a === b || (a.length === b.length && a.every((n, i) => n.id === b[i].id && n.data === b[i].data));

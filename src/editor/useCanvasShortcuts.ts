@@ -197,7 +197,7 @@ export function useCanvasShortcuts(
           editor.addAnnotation("text", { atPointer: true });
           break;
         case "add-comment":
-          if (e.repeat || !commentsPanel.get().on) return;
+          if (e.repeat || !commentsPanel.get().write) return;
           handled();
           commentsPanel.showFor(sel);
           break;

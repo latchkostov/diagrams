@@ -2,9 +2,6 @@
 
 Left out of the first version ([plan](../research/review-comments.md)).
 
-- **Collapsed boundaries.** When they land, pass `CommentsHost` (`src/canvas/comments/CommentsHost.tsx`) its `drawnAs`: the
-  flow id that stands for a hidden thing (`summary.cardOf`, `summary.drawnAs`). Markers then count on the card, and
-  opening it lists the threads inside. Add a browser test.
 - Merge the comments of two copies: all threads and messages by id, the later edit and status, a deletion wins. Belongs
   with Compare two versions.
 - Version history, the second half of the feature.

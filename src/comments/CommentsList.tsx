@@ -5,19 +5,22 @@ import { commentsPanel, type CommentSpot } from "../canvas/comments/panel";
 import { useInteraction } from "../canvas/interaction/context";
 import { Icon } from "../components/Icon";
 import { actionRegistry } from "../editor/actions";
-import type { EditorApi } from "../editor/types";
 import { t } from "../i18n";
 import { formatAgo } from "../i18n/relativeTime";
 import { usePhone } from "../lib/usePhone";
 import { saidIn } from "../model/comments";
 import type { CommentThread } from "../model/types";
-import { removeAll } from "./commands";
-import { draftKey, draftStore, useLocalComments } from "./local";
+import { removeAll, type Desk } from "./commands";
+import { draftKey, draftStore, useLocalComments, type Waiting } from "./local";
 import { coveredBy } from "./marks";
+import { AuthorName } from "./ThreadPopover";
 
 const SAVE_WITHOUT = "file.export-without-comments";
 const lastTime = (th: CommentThread) => th.messages.at(-1)!.time;
-const byLatest = (a: CommentThread, b: CommentThread) => (lastTime(a) < lastTime(b) ? 1 : -1);
+const byLatest = (a: CommentThread, b: CommentThread) => {
+  const [x, y] = [lastTime(a), lastTime(b)];
+  return x === y ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : x < y ? 1 : -1;
+};
 
 /** All threads, open ones first: what's to be done, also for things that are gone or hidden. */
 export function CommentsList({
@@ -26,7 +29,8 @@ export function CommentsList({
   titleOf,
   placeOf,
   waiting,
-  editor,
+  desk,
+  write,
   documentId,
 }: {
   threads: readonly CommentThread[];
@@ -34,8 +38,10 @@ export function CommentsList({
   titleOf(spot: CommentSpot): string;
   /** Where a thread's marker is, if it has one. */
   placeOf(spot: CommentSpot): { x: number; y: number } | undefined;
-  waiting: readonly CommentSpot[];
-  editor: EditorApi;
+  waiting: readonly Waiting[];
+  desk: Desk;
+  /** Whether they can be written here, not only read. */
+  write: boolean;
   documentId: string;
 }) {
   useLocalComments();
@@ -47,6 +53,7 @@ export function CommentsList({
   const opener = useRef<HTMLElement | null>(null);
   const heading = useId();
   const listed = threads.filter((th) => !only || only.includes(th.id)).sort(byLatest);
+  const unsent = waiting.filter((d) => !only || only.includes(d.key));
   const open = listed.filter((th) => !th.status?.resolved);
   const done = listed.filter((th) => th.status?.resolved);
   const save = actionRegistry.list().find((a) => a.id === SAVE_WITHOUT);
@@ -100,7 +107,7 @@ export function CommentsList({
             <time dateTime={lastTime(th)}>{formatAgo(Date.parse(lastTime(th)))}</time>
           </span>
           <span className="comment-row-text" dir="auto">
-            {said[0].by ? t("comments.saidBy", { name: said[0].by, text: said[0].text! }) : said[0].text}
+            <AuthorName by={said[0].by} /> {said[0].text}
           </span>
           {(said.length > 1 || draftStore.get(documentId, draftKey({ thread: th.id }))) && (
             <span className="comment-row-tags">
@@ -155,31 +162,25 @@ export function CommentsList({
         </button>
       </div>
       <div className="comment-scroll">
-        {!listed.length && !waiting.length && (
+        {!listed.length && !unsent.length && (
           <p className="comment-empty" data-testid="comments-empty">
-            {t("comments.empty")}
+            {write ? t("comments.empty") : t("comments.none")}
           </p>
         )}
         <ul>
-          {!only &&
-            waiting.map((spot) => (
-              <li key={draftKey(spot)}>
-                <button
-                  type="button"
-                  className="comment-row"
-                  onClick={() => goTo(spot)}
-                  data-testid="comment-row-draft"
-                >
-                  <span className="comment-row-head">
-                    <strong dir="auto">{titleOf(spot)}</strong>
-                    <span className="comment-tag">{t("comments.draft")}</span>
-                  </span>
-                  <span className="comment-row-text" dir="auto">
-                    {draftStore.get(documentId, draftKey(spot))}
-                  </span>
-                </button>
-              </li>
-            ))}
+          {unsent.map(({ key, spot, text }) => (
+            <li key={key}>
+              <button type="button" className="comment-row" onClick={() => goTo(spot)} data-testid="comment-row-draft">
+                <span className="comment-row-head">
+                  <strong dir="auto">{titleOf(spot)}</strong>
+                  <span className="comment-tag">{t("comments.draft")}</span>
+                </span>
+                <span className="comment-row-text" dir="auto">
+                  {text}
+                </span>
+              </button>
+            </li>
+          ))}
           {open.map(row)}
         </ul>
         {done.length > 0 && (
@@ -198,23 +199,27 @@ export function CommentsList({
             <button
               type="button"
               className="link-btn"
-              onClick={() => save.run?.({ target: "canvas", selection: editor.getSelection(), editor })}
+              onClick={() =>
+                save.run?.({ target: "canvas", selection: desk.editor.getSelection(), editor: desk.editor })
+              }
               data-testid="comments-save-without"
             >
               {t("file.saveWithoutComments")}
             </button>
           )}
-          <button
-            type="button"
-            className="link-btn is-danger"
-            onClick={() => {
-              removeAll(editor);
-              panel.current?.focus();
-            }}
-            data-testid="comments-remove-all"
-          >
-            {t("comments.removeAll")}
-          </button>
+          {write && (
+            <button
+              type="button"
+              className="link-btn is-danger"
+              onClick={() => {
+                removeAll(desk);
+                panel.current?.focus();
+              }}
+              data-testid="comments-remove-all"
+            >
+              {t("comments.removeAll")}
+            </button>
+          )}
         </div>
       )}
     </div>
