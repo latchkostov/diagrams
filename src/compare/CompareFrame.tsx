@@ -143,7 +143,8 @@ export function CompareFrame({
 
   // The modal keeps its keys from the page (and from React's own handlers above it), so this listens on the panel.
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // In an open menu a letter goes to the choice that starts with it.
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).matches("select")) return;
     const inList = !!list.current?.contains(e.target as Node);
     const key = e.key.toLowerCase();
     if (key === "n" || (inList && key === "arrowdown")) step(1);

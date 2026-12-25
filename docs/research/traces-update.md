@@ -16,18 +16,22 @@ differs and applies what was chosen. All of it loads when a trace file is opened
 - The comparison is the one Compare versions has: the drawing with its marks, the list beside it, N and P, copy and PNG.
   The list is grouped by what it means, and each row and each group has a checkbox:
 
-  | Group                    | At first | What it holds                                                                    |
-  | ------------------------ | -------- | -------------------------------------------------------------------------------- |
-  | **New in these traces**  | ticked   | Services, stores, queues and calls the diagram doesn't have                      |
-  | **Measurements**         | ticked   | Rates, times, errors, shares and instances that moved, old → new                 |
-  | **Changed by hand**      | not      | The same, where someone changed what the last traces measured; and simulations   |
-  | **Too close to call**    | not      | Differences that chance or too few requests explain, with the counts             |
-  | **Not in these traces**  | not      | Components and connections the file doesn't mention. Ticking one removes it      |
+  | Group                   | At first | What it holds                                                                  |
+  | ----------------------- | -------- | ------------------------------------------------------------------------------ |
+  | **New in these traces** | ticked   | Services, stores, queues and calls the diagram doesn't have                    |
+  | **Measurements**        | ticked   | Rates, times, errors, shares and instances that moved, old → new               |
+  | **Changed by hand**     | not      | The same, where someone changed what the last traces measured; and simulations |
+  | **Not in these traces** | not      | Components and connections the file doesn't mention. Ticking one removes it    |
+  | **Too close to call**   | not      | Differences that chance or too few requests explain, with the counts           |
+
+  New ones start without a tick when there are more of them than the diagram has components (and more than ten): most of
+  such a file is about something else. Over 300 aren't offered at all, and the view points to **New diagram**.
+  What is too close to call is marked on the drawing only once it's ticked or looked at.
 
 - Above the list: the period the file covers, how many requests and traces, and what sampling means for the rates.
 - **Matches** (the other half of the side panel) lists each name in the file with the component it was matched to and
   why. Each can be changed: another component, **New component**, or **Leave it out**.
-- **Update diagram** applies the ticked rows as one undo step. A toast says what was done, with Undo.
+- **Take over 9 changes** applies the ticked rows as one undo step. A toast says what was done, with Undo.
 - The same file again: "These traces match the diagram. There's nothing to take over."
 
 ## Matching
@@ -35,7 +39,8 @@ differs and applies what was chosen. All of it loads when a trace file is opened
 One name in the file goes to one component at most, and one component to one name. In this order, each step only for
 what is left and only when exactly one candidate fits on both sides:
 
-1. **What an import or an earlier update wrote** (`props.traced`, below). A component renamed since still matches.
+1. **What an import or an earlier update wrote** (`props.traced`, below): the name it wrote down, then the id it made
+   from the name. A component renamed since still matches.
 2. **An import from before this feature** has no such note. Its description says that it was drawn from traces, and its
    ids are made from the traces' names, so the ids count there. In any other diagram an id proves nothing.
 3. **The name**, without case, spaces, dashes, dots and underscores; then also without a "service" or "svc" ending and a
@@ -45,27 +50,28 @@ what is left and only when exactly one candidate fits on both sides:
 4. **Its connections**, only for what the traces don't name: **Users**, whose name the import made up, is the one source
    that leads to the same service; a Redis called by the same service is the one Redis there. The row says so.
 
-Several candidates of one name are told apart by the boundary named like the service's namespace, then by matched
-neighbours. If that doesn't decide it, nobody guesses.
+Several candidates of one name are told apart by the boundary named like the service's namespace, then by their product
+(a Redis and a PostgreSQL both called "orders"), then by matched neighbours. If that doesn't decide it, nobody guesses.
 
 What could be the same but isn't certain is **suggested**, never applied: one name inside the other ("orders",
 "orders-api"), or the same matched neighbours under another name. It shows above the list with one button, **Same
 component**.
 
-| Case                                       | What happens                                                                                          |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| The same name twice                        | Boundary, then neighbours. Otherwise it is left out until a person picks one: a third would be wrong  |
-| A copy of an imported component            | Both carry the note. The one whose id is the original's wins, otherwise as above                      |
-| A renamed service                          | New, and the old one "not in these traces", with a suggestion when their connections are the same     |
-| A service split in two                     | Both are new, with a suggestion for the old one. Matching one keeps its place; the other is new       |
-| Two databases drawn as one                 | Left out: the diagram has it, and its numbers can't be split                                          |
-| In a boundary, nested or collapsed         | Matched like any other. The comparison shows everything expanded; the diagram stays collapsed         |
-| A gateway the traces don't show            | A call the diagram draws through unmatched parts isn't new, and those parts aren't "not in the traces" |
-| **Untraced callers**, **Users**            | Not added when what they call already has a caller in the diagram: that's who they stand for          |
-| Dependencies, and parts joined only by them | Traces can't show a Key Vault being read, so they're never called missing                             |
+| Case                                        | What happens                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| The same name twice                         | Boundary, then neighbours. Otherwise it is left out until a person picks one: a third would be wrong   |
+| A copy of an imported component             | Both carry the note. The one whose id is the original's wins, otherwise as above                       |
+| A renamed service                           | New, and the old one "not in these traces", with a suggestion when their connections are the same      |
+| A service split in two                      | Both are new, with a suggestion for the old one. Matching one keeps its place; the other is new        |
+| Two databases drawn as one                  | Left out: the diagram has it, and its numbers can't be split                                           |
+| In a boundary, nested or collapsed          | Matched like any other. The comparison shows everything expanded; the diagram stays collapsed          |
+| A gateway the traces don't show             | A call the diagram draws through unmatched parts isn't new, and those parts aren't "not in the traces" |
+| **Untraced callers**, **Users**             | Not added when what they call already has a caller in the diagram: that's who they stand for           |
+| Dependencies, and parts joined only by them | Traces can't show a Key Vault being read, so they're never called missing                              |
 
-**When to ask.** A component with the import's note, or at least two services matched by name, or half the file's
-services. One "api" among six isn't a match.
+**When to ask.** At least two of the file's services are in the diagram, or one when the file has no more than two. One
+"api" among six isn't a match. The command (**Newer traces…**) says so when nothing matches, and offers a new diagram
+or matching by hand.
 
 ## Differences
 
@@ -112,7 +118,8 @@ One optional setting on components and connections that traces measured:
 "props": { "latencyMs": 18, "failureRate": 0.02, "traced": { "calls": 420, "set": { "latencyMs": 18, "failureRate": 0.02 } } }
 ```
 
-- `set`: the settings as measured. `calls`: how many requests they rest on.
+- `set`: the settings as measured. `calls`: how many requests they rest on. When only some of a component's numbers are
+  taken over, it stays the smaller of the two counts, so a later file isn't believed too easily.
 - `as`: the traces' name, only when the id doesn't say it already (a match a person made, a hand-drawn component).
 
 It holds nothing the diagram doesn't show already, apart from `as`, which passed the import's [name filter](trace-import.md).

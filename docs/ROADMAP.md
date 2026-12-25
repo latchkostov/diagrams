@@ -67,8 +67,9 @@ against the real one.
 5. **What breaks first?, second round.** Take down a whole boundary (a zone, a cluster, a system) or one connection, shade
    the canvas by impact, and give agents the ranking
    ([follow-ups](backlog/2026-12-24-what-breaks-first-followups.md)).
-6. **Newer traces on the same diagram.** Open a newer trace file on a diagram you already have: keep its layout, see what
-   changed and choose what to take over ([follow-ups](backlog/2026-12-24-traces-import.md)).
+6. **Newer traces on the same diagram.** **Done:** open a newer trace file on a diagram you already have, see what changed
+   and choose what to take over; its layout, names and simulations stay ([plan](research/traces-update.md),
+   [follow-ups](backlog/2026-12-25-newer-traces.md)).
 7. **More ways to roll out.** Roll back on slowness too, more steps for a canary, and a report for a deployment made by
    hand ([follow-ups](backlog/2026-12-25-deployments.md)).
 8. **Fewer crossings** when boundaries are collapsed, and in tidy layouts

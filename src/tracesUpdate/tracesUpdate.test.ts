@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { LIMITS, parseNative, serializeNative } from "../interop/native";
 import { importTraces } from "../interop/traces/import";
 import { readTraces } from "../interop/traces/graph";
 import { SHOP, systemTraces, type Call, type TracedSystem } from "../lab/systemTraces";
+import { prng } from "../lab/generators";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { matchParts, overlap, type Choice } from "./match";
 import { applyRows, picksOf, planUpdate, tick, type Plan, type Row } from "./plan";
@@ -168,7 +169,11 @@ describe("a changed system", () => {
     const boxes = after.nodes.map(boxOf);
     boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
     expect(node(after, "reviews").x).toBeGreaterThan(node(after, "storefront").x);
-    expect(node(after, "catalog").props).toMatchObject({ latencyMs: 60, traced: { calls: 2400 } });
+    expect(node(after, "catalog").props).toMatchObject({
+      latencyMs: 60,
+      // Its jitter still rests on the first file.
+      traced: { calls: 1200, set: { latencyMs: 60, jitter: 0.2 } },
+    });
     expect(after.description).toMatch(
       /^Updated from 2,400 traces .* covering 60 seconds\. Rates allow for sampling\.$/,
     );
@@ -274,6 +279,18 @@ describe("matching a diagram drawn by hand", () => {
     const chosen = matchParts(d, graph, new Map([[key, { node: "n10" }]]));
     expect(chosen.of.get(key)).toEqual({ is: "matched", node: "n10", by: "you" });
     expect(matchParts(d, graph, new Map([[key, "out"]])).of.get(key)).toEqual({ is: "out" });
+  });
+
+  it("tells stores of one name apart by their product, and a service from the callers of its name", () => {
+    const entry: Call = {
+      to: "users",
+      calls: [
+        { to: "redis", db: "main", ms: 2 },
+        { to: "postgresql", db: "main", ms: 9 },
+      ],
+    };
+    const matching = matchParts(imported(text({ entry })), graphOf({ entry }));
+    expect(matching.parts.map((p) => matching.of.get(p.key)!.is)).toEqual(matching.parts.map(() => "matched"));
   });
 
   it("tells two of one name apart by the boundary named like their namespace, collapsed or nested", () => {
@@ -433,4 +450,87 @@ describe("files as they come", () => {
       expect(() => compare(d, { seed: 2 }).usual()).not.toThrow();
     }
   });
+});
+
+describe("any system, any choice", () => {
+  /** A made-up system, and what became of it: calls dropped, renamed, slower, failing, new. */
+  const systems = (random: () => number): [Call, Call] => {
+    const names = ["Order API", "order-api-v2", "orders", "cart", "users", "imported", "constructor", "db", "a/b"];
+    const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)];
+    const grow = (depth: number): Call => ({
+      to: pick(names),
+      ms: 1 + Math.floor(random() * 50),
+      fails: random() < 0.3 ? 0.2 : 0,
+      share: random() < 0.3 ? 0.5 : 1,
+      calls: depth
+        ? Array.from({ length: Math.floor(random() * 4) }, () =>
+            random() < 0.3
+              ? { to: pick(["redis", "postgresql"]), db: pick(["main", "orders"]), ms: 2 }
+              : grow(depth - 1),
+          )
+        : [],
+    });
+    const change = (c: Call): Call => ({
+      ...c,
+      ...(random() < 0.2 && !c.db ? { to: pick(names) } : {}),
+      ...(random() < 0.3 ? { ms: 90 } : {}),
+      calls: [
+        ...(c.calls ?? []).filter(() => random() > 0.2).map(change),
+        ...(random() < 0.2 && !c.db ? [grow(1)] : []),
+      ],
+    });
+    const before = grow(3);
+    return [before, change(before)];
+  };
+
+  it.each(Array.from({ length: 60 }, (_, i) => i + 1))(
+    "system %i keeps what's there and stays a valid file",
+    (seed) => {
+      const random = prng(seed);
+      const [before, after] = systems(random);
+      const d = imported(text({ entry: before, requests: 70, seconds: 30, seed }));
+      for (const n of d.nodes) if (random() < 0.2) n.props = { ...n.props, latencyMs: 1234 };
+      const graph = readTraces(text({ entry: after, requests: 90, seconds: 30, seed: seed + 100 }));
+      const matching = matchParts(d, graph);
+      // One part, one component.
+      const taken = [...matching.of.values()].flatMap((m) => (m.is === "matched" ? [m.node] : []));
+      expect(new Set(taken).size).toBe(taken.length);
+      const { rows } = planUpdate(d, graph, matching);
+      expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+      let picked: ReadonlySet<string> = picksOf(rows);
+      for (const r of rows) if (random() < 0.4) picked = tick(rows, picked, [r.key], random() < 0.5);
+      const chosen = rows.filter((r) => picked.has(r.key));
+      for (const r of chosen) for (const need of r.needs) expect(picked.has(need)).toBe(true);
+      const next = applyRows(d, graph, chosen);
+      const read = parseNative(serializeNative(next));
+      expect(read).toMatchObject({ ok: true, warnings: [] });
+      const gone = new Set(chosen.flatMap((r) => (r.change.do === "remove" ? [r.change.id] : [])));
+      for (const n of d.nodes)
+        if (gone.has(n.id)) expect(node(next, n.id)).toBeUndefined();
+        else expect(node(next, n.id)).toMatchObject({ x: n.x, y: n.y, label: n.label, stencil: n.stencil });
+      const added = next.nodes.filter((n) => !d.nodes.some((old) => old.id === n.id));
+      for (const a of added) for (const b of next.nodes) if (a !== b) expect(overlaps(boxOf(a), boxOf(b))).toBe(false);
+      if (chosen.length === rows.length) return;
+      // Nothing else changed than what was ticked.
+      const again = planUpdate(next, graph, matchParts(next, graph)).rows.map((r) => r.key);
+      for (const r of chosen) if (r.group === "measured") expect(again).not.toContain(r.key);
+    },
+  );
+});
+
+it("writes nothing of the file to the console, nor into the diagram what the import leaves out", () => {
+  const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m));
+  const secret = "jane.doe@example.org";
+  const entry = changedShop((shop, call) => {
+    call("payments").to = secret;
+    shop.calls!.push({ to: "203.0.113.7", ms: 5 });
+  });
+  const { usual, plan, matching } = compare(drawn(), { seed: 3, entry });
+  const said = JSON.stringify([usual(), plan.rows, matching.parts.map((p) => p.label)]);
+  expect(said).not.toContain("jane.doe");
+  expect(said).not.toContain("203.0.113.7");
+  for (const spy of spies) {
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  }
 });

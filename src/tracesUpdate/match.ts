@@ -192,6 +192,8 @@ export function matchParts(
           const group = flows.nodes.get(id)?.group;
           return space !== undefined && group !== undefined && boundary.get(group) === plainName(space) ? 1 : 0;
         };
+        const sameProduct = (k: string, id: string) =>
+          baseStencilId(byKey.get(k)!.stencil) === baseStencilId(flows.nodes.get(id)!.stencil) ? 1 : 0;
         const alone = nodes.length === 1 && wanted.get(nodes[0])!.length === 1 ? nodes[0] : undefined;
         const decided = (score: (k: string, id: string) => number) => {
           const node = nodes.length === 1 ? nodes[0] : best(nodes, (id) => score(key, id));
@@ -199,7 +201,7 @@ export function matchParts(
           const rivals = wanted.get(node)!;
           return rivals.length === 1 || best(rivals, (k) => score(k, node)) === key ? node : undefined;
         };
-        const node = alone ?? decided(inNamespace) ?? decided(shared);
+        const node = alone ?? decided(inNamespace) ?? decided(sameProduct) ?? decided(shared);
         if (node === undefined) continue;
         claim(key, node, by);
         could.delete(key);
@@ -233,18 +235,26 @@ export function matchParts(
     settle();
   };
 
-  // 1. What an import or an update wrote. A copy of a component has another id, so without `as` it claims nothing.
+  // 1. What an import or an update wrote: the traces' own name, else the id made from it. A copy of a component has
+  // another id, so without `as` it claims nothing.
   const imported = ALIKE.sentence.test(now.description ?? "");
+  // Renamed or not, its kind may have been changed by hand: a store never turned into a service, though.
+  const byNote = (p: Part, n: DiagramNode, kind: Kind | undefined) =>
+    p.madeUp ? kind === "source" : goesWith(p.kind, kind) || (!!tracedOf(n.props) && kind === undefined);
   tier(
     "import",
-    (p) => [...namesOf(p.c).map((name) => `=${name}`), `#${idOf(p.label)}`],
+    (p) => namesOf(p.c),
+    (n) => [tracedOf(n.props)?.as],
+    byNote,
+  );
+  tier(
+    "import",
+    (p) => [idOf(p.label)],
     (n) => {
       const traced = tracedOf(n.props);
-      if (traced?.as) return [`=${traced.as}`];
-      return traced || imported ? [`#${n.id}`] : [];
+      return !traced?.as && (traced || imported) ? [n.id] : [];
     },
-    // Renamed or not, its kind may have been changed by hand: a store never turned into a service, though.
-    (p, n, kind) => goesWith(p.kind, kind) || (!!tracedOf(n.props) && kind === undefined),
+    byNote,
   );
   // 2. The name as it is, then without what says only its kind or version.
   const byName = (p: Part, _n: DiagramNode, kind: Kind | undefined) => !p.madeUp && goesWith(p.kind, kind);

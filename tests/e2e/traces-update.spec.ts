@@ -3,7 +3,7 @@ import { shopTraces } from "../../src/lab/shopTraces";
 import { lastWeek, thisWeek } from "../../src/lab/newerShop";
 import { SHOP, systemTraces } from "../../src/lab/systemTraces";
 import { expectNoViolations } from "./a11y-helpers";
-import { MOD } from "./ai-helpers";
+import { MOD, must } from "./ai-helpers";
 import { expect, expectNoErrors, gotoCanvas, publicExamples, savedCurrentDiagram, test } from "./fixtures";
 
 // Newer traces on the open diagram (docs/research/traces-update.md): the question, the comparison, taking changes over
@@ -30,6 +30,8 @@ async function openNewer(page: Page) {
   await expect(page.getByTestId("compare-view")).toBeVisible();
 }
 
+const propsOf = (d: Awaited<ReturnType<typeof savedCurrentDiagram>>, id: string) =>
+  must(d.nodes.find((n) => n.id === id)?.props);
 const places = async (page: Page) =>
   Object.fromEntries((await savedCurrentDiagram(page)).nodes.map((n) => [n.id, [n.x, n.y]]));
 
@@ -62,7 +64,7 @@ test("a newer file is compared, and what's ticked is taken over as one step", as
   await expect(page.getByTestId("compare-pick-group-new")).toHaveJSProperty("indeterminate", true);
   await page.getByTestId("compare-pick-nodes:orders").uncheck();
   const apply = page.getByTestId("traces-update-apply");
-  const count = Number(/\d+/.exec(await apply.innerText())![0]);
+  const count = Number(must(/\d+/.exec(await apply.innerText()))[0]);
   await apply.click();
   await expect(page.getByTestId("compare-view")).toHaveCount(0);
   await expect(page.getByTestId("toast")).toContainText(`${count} changes taken over from`);
@@ -71,19 +73,17 @@ test("a newer file is compared, and what's ticked is taken over as one step", as
 
   const after = await savedCurrentDiagram(page);
   for (const [id, place] of Object.entries(before)) {
-    const n = after.nodes.find((x) => x.id === id)!;
+    const n = must(after.nodes.find((x) => x.id === id));
     expect([n.x, n.y]).toEqual(place);
   }
-  expect(after.nodes.find((n) => n.id === "catalog")!.props!.latencyMs).toBe(60);
-  expect(after.nodes.find((n) => n.id === "orders")!.props!.failureRate).toBe(0.019);
+  expect(propsOf(after, "catalog").latencyMs).toBe(60);
+  expect(propsOf(after, "orders").failureRate).toBe(0.019);
   expect(after.description).toMatch(/^Updated from 2,400 traces/);
 
   // One step back is all of it.
   await page.getByTestId("traces-update-undo").click();
   await expect(page.getByTestId("node-reviews")).toHaveCount(0);
-  await expect
-    .poll(async () => (await savedCurrentDiagram(page)).nodes.find((n) => n.id === "catalog")!.props!.latencyMs)
-    .toBe(20.6);
+  await expect.poll(async () => propsOf(await savedCurrentDiagram(page), "catalog").latencyMs).toBe(20.6);
   expect(logged.filter((text) => /reviews|storefront|this-week/.test(text))).toEqual([]);
   expectNoErrors(consoleErrors);
 });
@@ -143,8 +143,7 @@ test("matches can be corrected, by keyboard too", async ({ page, consoleErrors }
 
 test("a renamed service is suggested, and keeps its place and name once a person says so", async ({ page }) => {
   await openShop(page);
-  const entry = structuredClone(SHOP);
-  Object.assign(entry.calls![1].calls![1], { to: "billing", ms: 90 });
+  const entry = JSON.parse(JSON.stringify(SHOP).replace('"payments","ms":40', '"billing","ms":90')) as typeof SHOP;
   await openFile(page, "renamed.json", systemTraces({ entry, seed: 3 }));
   await page.getByTestId("traces-update-update").click();
   await expect(page.getByTestId("traces-update-hint")).toContainText(/Is \W*billing\W* in the traces your \W*payments/);

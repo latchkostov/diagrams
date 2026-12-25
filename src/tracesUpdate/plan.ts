@@ -426,7 +426,9 @@ function followed(s: Simulation, { rates, times }: Extract<Change, { do: "follow
 
 // ---------------------------------------------------------------- applying
 
-function withValues<T extends DiagramNode | DiagramEdge>(item: T, c: Extract<Change, { do: "set" }>): T {
+type SetChange = Extract<Change, { do: "set" }>;
+
+function withValues<T extends DiagramNode | DiagramEdge>(item: T, c: SetChange): T {
   const props: Record<string, unknown> = { ...item.props };
   const traced = tracedOf(props) ?? {};
   const set = { ...traced.set };
@@ -440,7 +442,10 @@ function withValues<T extends DiagramNode | DiagramEdge>(item: T, c: Extract<Cha
     }
   }
   const as = c.as ?? traced.as;
-  props.traced = { ...(as ? { as } : {}), calls: c.calls, ...(Object.keys(set).length ? { set } : {}) };
+  // What wasn't taken over still rests on the requests before. One number is kept for all, so the more careful one.
+  const older = Object.keys(traced.set ?? {}).some((path) => !c.values.some((v) => v.path === path));
+  const calls = older && traced.calls ? Math.min(traced.calls, c.calls) : c.calls;
+  props.traced = { ...(as ? { as } : {}), calls, ...(Object.keys(set).length ? { set } : {}) };
   const { label: _label, ...rest } = item;
   if (c.label === undefined) return { ...item, props };
   return { ...rest, ...(c.label ? { label: c.label } : {}), props } as T;
@@ -453,10 +458,16 @@ function changed(d: DiagramFile, rows: readonly { change: Change }[]): DiagramFi
     changes.filter((c): c is Extract<Change, { do: K }> => c.do === what);
   const removed = { nodes: new Set<string>(), edges: new Set<string>() };
   for (const c of pick("remove")) removed[c.of].add(c.id);
-  const sets = { nodes: new Map<string, Change[]>(), edges: new Map<string, Change[]>() };
-  for (const c of pick("set")) sets[c.of].set(c.id, [...(sets[c.of].get(c.id) ?? []), c]);
-  const update = <T extends DiagramNode | DiagramEdge>(item: T, of: "nodes" | "edges"): T =>
-    (sets[of].get(item.id) ?? []).reduce((at, c) => withValues(at, c as Extract<Change, { do: "set" }>), item);
+  // All that's set of one thing at once: its note says what all of it rests on.
+  const sets = { nodes: new Map<string, SetChange>(), edges: new Map<string, SetChange>() };
+  for (const c of pick("set")) {
+    const was = sets[c.of].get(c.id);
+    sets[c.of].set(c.id, was ? { ...was, ...c, values: [...was.values, ...c.values] } : c);
+  }
+  const update = <T extends DiagramNode | DiagramEdge>(item: T, of: "nodes" | "edges"): T => {
+    const c = sets[of].get(item.id);
+    return c ? withValues(item, c) : item;
+  };
 
   const here = new Set([...d.nodes, ...d.edges, ...(d.groups ?? []), ...(d.annotations ?? [])].map((x) => x.id));
   const kept = d.nodes.filter((n) => !removed.nodes.has(n.id));
