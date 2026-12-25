@@ -4374,7 +4374,7 @@ const en = {
   "whatBreaks.playUnavailable": "Live isn't available here.",
   "whatBreaks.simulation": "{name} down for {seconds, number} s",
   "whatBreaks.select": "Select it",
-  // {count} more outages of the ranking.
+  // {count} more of a list: of outages in the ranking, or of components.
   "whatBreaks.more": "{count, plural, one {Show # more} other {Show # more}}",
   "whatBreaks.safe": "Nothing lost, and caught up by the end:",
   "whatBreaks.fallbackOnly": "Nothing lost, but some answers came from a fallback:",
@@ -6219,6 +6219,7 @@ const en = {
     "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.",
   "findings.noDeadLetterTitle": "{broker} has no dead-letter queue",
   "findings.someFailedTitle": "Some failed messages in {broker} are {skipped, select, true {skipped} other {dropped}}",
+  // {consumers} is one name or several ("Billing and Shipping"): a sentence without them as its subject fits both.
   "findings.noDeadLetter":
     "If {consumers} can't handle a message, it's {skipped, select, true {skipped} other {dropped}} after {deliveries, plural, one {{deliveries} delivery} other {{deliveries} deliveries}}{gap, select, none {} any {: {broker}'s dead-letter route doesn't take any message} other {: {broker}'s dead-letter route doesn't take {types}}}. A command queue is where losing messages hurts most.",
   "findings.addDeadLetter": "Add dead-letter queue",
@@ -6253,6 +6254,7 @@ const en = {
   // {path}: the services in order, "A → B → A".
   "findings.cycle":
     "{path}: each waits for the next. A slow call holds all of them, and timeouts and retries multiply around the loop.",
+  // {count} is 2 or more.
   "findings.cycleMany":
     "{path}: each waits for the next ({count, plural, one {{count} services are on loops like this one} other {{count} services are on loops like this one}}). A slow call holds all of them, and timeouts and retries multiply around the loop.",
   "findings.cycleWhy":
@@ -6262,6 +6264,7 @@ const en = {
   "findings.chainName": "Requests chained too deep",
   "findings.chainAbout":
     "Every service a request waits on must be up for it to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. Fires when requests go from service to service {count, plural, one {{count} or more times} other {{count} or more times}} in a row; calls from clients and gateways, and into stores, don't count.",
+  // {count} is 3 or more. In the next message it counts the services in {path}.
   "findings.chainTitle": "{count, plural, one {{count} requests deep} other {{count} requests deep}}",
   "findings.chain":
     "{path}: each waits for the next, so all {count} must be up, and their latencies add up. Making the last call a message means {head} no longer waits for {tail}.",
@@ -6300,6 +6303,7 @@ const en = {
   "findings.capacityTitle": "{name} can't keep up",
   "findings.capacity":
     "At the diagram's own rates{rates, select, own {} all { ({rate} per source)} other { (sources without a rate send {rate})}}, it gets {offered} and {handles, select, true {handles {capacity} ({percent})} other {can't handle any}}: {managed, select, true {{rejected} may be rejected.} other {its backlog only grows.}}",
+  // {replicas} is a number too, and it decides nothing here: put it where no word has to agree with it.
   "findings.capacityIdle":
     "{idle, plural, one {{idle} of its {replicas} replicas sits idle} other {{idle} of its {replicas} replicas sit idle}}: a consumer group can't use more consumers than partitions.",
   "findings.capacityEstimate": "A feedback loop didn't settle, so these are estimates.",
@@ -6341,14 +6345,14 @@ const en = {
   "findings.identityTitle":
     "{count, plural, =1 {{services} reads secrets without an identity} one {{count} services read secrets without an identity} other {{count} services read secrets without an identity}}",
   "findings.identity":
-    "{services} {count, plural, =1 {reads} one {read} other {read}} secrets from {stores}, but the diagram doesn't say what {count, plural, =1 {it signs} one {they sign} other {they sign}} in as. With {cloud, select, azure {a managed identity} aws {an IAM role} gcp {a service account} other {a workload identity}}, {count, plural, =1 {it gets} one {they get} other {they get}} in with no stored credential to leak or rotate.",
+    "{services} {count, plural, =1 {reads} other {read}} secrets from {stores}, but the diagram doesn't say what {count, plural, =1 {it signs} other {they sign}} in as. With {cloud, select, azure {a managed identity} aws {an IAM role} gcp {a service account} other {a workload identity}}, {count, plural, =1 {it gets} other {they get}} in with no stored credential to leak or rotate.",
   "findings.identityByHand": "That's too big a change for one step (an edit batch): add the identity by hand.",
   "findings.identityShares":
     "One for each service is too big a change for one step (an edit batch), so the fix adds one they share.",
   "findings.identityWhy":
     "A service needs a credential to open a vault, and one stored with the service is just one more secret. A workload identity (an Azure managed identity, an AWS IAM role, a Google Cloud service account) signs it in with nothing to store or rotate, and one per service gives each only the access it needs (least privilege).",
   "findings.addIdentity":
-    "{cloud, select, azure {{count, plural, =1 {Add a managed identity} one {Add managed identities} other {Add managed identities}}} aws {{count, plural, =1 {Add an IAM role} one {Add IAM roles} other {Add IAM roles}}} gcp {{count, plural, =1 {Add a service account} one {Add service accounts} other {Add service accounts}}} other {{count, plural, =1 {Add a workload identity} one {Add workload identities} other {Add workload identities}}}}",
+    "{cloud, select, azure {{count, plural, =1 {Add a managed identity} other {Add managed identities}}} aws {{count, plural, =1 {Add an IAM role} other {Add IAM roles}}} gcp {{count, plural, =1 {Add a service account} other {Add service accounts}}} other {{count, plural, =1 {Add a workload identity} other {Add workload identities}}}}",
   "findings.shareIdentity":
     "{cloud, select, azure {Add one shared managed identity} aws {Add one shared IAM role} gcp {Add one shared service account} other {Add one shared identity per cloud}}",
   "findings.oneIdentity": "One shared identity",
@@ -6414,7 +6418,7 @@ const en = {
   "checksCard.warningCount": "{count, plural, one {{count} warning} other {{count} warnings}}",
   "checksCard.suggestionCount": "{count, plural, one {{count} suggestion} other {{count} suggestions}}",
   "checksCard.notListed": "{count, plural, one {{count} more not listed} other {{count} more not listed}}",
-  "checksCard.clean": "Nothing to check. {count, plural, one {{count} check ran} other {{count} checks ran}}.",
+  "checksCard.clean": "Nothing found. {count, plural, one {{count} check ran} other {{count} checks ran}}.",
   "checksCard.empty": "Nothing to check yet: add a node and its checks run as you draw.",
   "checksCard.showMore": "{count, plural, one {Show {count} more of {total}} other {Show {count} more of {total}}}",
   "checksCard.ignoredCount": "{count, plural, one {{count} ignored} other {{count} ignored}}",
@@ -6448,10 +6452,10 @@ const en = {
     "This browser can't play them in the background, and the diagram is too big to play here.",
   "checksCard.stopped": "Stopped.",
   "checksCard.stale": "The diagram changed since the simulations played.",
-  "checksCard.allTooBig":
-    "The {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
+  // {count} simulations, never shown as a number.
+  "checksCard.allTooBig": "The {count, plural, =1 {simulation is} other {simulations are}} too big to play here.",
   "checksCard.allOutOfTime":
-    "Out of time: the {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
+    "Out of time: the {count, plural, =1 {simulation is} other {simulations are}} too big to play here.",
   "checksCard.played": "Played {count, plural, one {# simulation} other {# simulations}}",
   // {count} simulations: each is played for a minute at most.
   "checksCard.capped": "{count, plural, one {{count} stopped at a minute} other {{count} stopped at a minute}}",
@@ -6545,7 +6549,7 @@ const en = {
   "simPanel.run": "Run",
   "simPanel.runAgain": "Run again",
   "simPanel.runName": "Run {name}",
-  // The bold part is the menu item liveActions.stormMenu.
+  // The bold part is the menu item liveView.stormHere.
   "simPanel.empty":
     "No simulations yet. Right-click a node and choose <b>Start a storm here…</b>, or create one from scratch.",
   // One line, what a simulation contains: "2 traffic profiles · 3 steps · 1 check". Steps are on its timeline; a check
@@ -6783,6 +6787,7 @@ const en = {
   "liveView.logDeliveriesKept":
     "{count, plural, one {{count} delivery; built-in dead-letter queue} other {{count} deliveries; built-in dead-letter queue}}",
   "liveView.logDenyRule": "deny rule to {name}",
+  // {left} is how many units still have to move, of {total}.
   "liveView.logStandby":
     "{left, plural, one {failing over to the standby ({left} of {total} units left)} other {failing over to the standby ({left} of {total} units left)}}",
   // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
@@ -6815,6 +6820,7 @@ const en = {
   "liveView.lostLimit": "delivery limit; no DLQ edge",
   "liveView.lostSkipped":
     "{count, plural, one {skipped after {count} delivery; offset committed} other {skipped after {count} deliveries; offset committed}}",
+  // The cache's own request to its origin for something it doesn't hold; not a client reading from the cache.
   "liveView.lostCacheFetch": "cache fetch",
   "liveView.lostRefreshOrigin": "cache refresh has no origin",
   "liveView.lostFetchOrigin": "cache fetch has no origin",
@@ -7145,7 +7151,7 @@ const en = {
   "capacityPanel.growthInvalid": "Enter at least 0.01%.",
   "capacityPanel.growthResult":
     "{count, plural, one {Traffic grows from {start} to at least {target} in {count} month.} other {Traffic grows from {start} to at least {target} in {count} months.}}",
-  "capacityPanel.growthNone": "This result can’t be projected.",
+  "capacityPanel.growthNone": "This result can't be projected.",
   "capacityPanel.growthChecking": "Checking traffic limits…",
   "capacityPanel.growthAgain": "Check traffic limits again to update the projection.",
   "capacityPanel.growthBasis":
@@ -7297,7 +7303,7 @@ const en = {
   "node.annotationText": "{kind, select, text {Text} note {Note text} zone {Zone text} other {Shape text}}",
   "edge.dragStart": "Drag to start this edge from another node",
   "edge.dragEnd": "Drag onto another node",
-  // Configuration settings read over a connection. "2 secret": {secret} of them are secret, an adjective.
+  // On a connection's label: the configuration settings read over it. "2 secret": {secret} of them are secret, an adjective.
   "edge.settings": "{count, plural, one {{count} setting} other {{count} settings}}",
   "edge.settingsSecret":
     "{count, plural, one {{count} setting} other {{count} settings}} · {secret, plural, one {{secret} secret} other {{secret} secret}}",
@@ -7320,6 +7326,7 @@ const en = {
   "storage.editsNotSaved":
     "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
   "storage.unreadable": "That diagram couldn't be read.",
+  // {title} is only there for exactly one, so it belongs in =1 alone.
   "storage.retiredEdits":
     "{count, plural, =1 {Your edits to \"{title}\", an example that has been replaced, couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.} other {Your edits to {count} examples that have been replaced couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.}}",
   "storage.downloadEdits": "Download edits",

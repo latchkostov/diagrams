@@ -132,7 +132,7 @@ it("projects only higher tested settings and never reruns the planner for growth
     expect(scan).toHaveBeenCalledTimes(5);
     flushSync(() => host.querySelector("details")!.dispatchEvent(new Event("toggle")));
     draw(1, "unavailable", 3);
-    expect(growth()?.textContent).toContain("can’t be projected");
+    expect(growth()?.textContent).toContain("can't be projected");
     const check = () => flushSync(() => host.querySelector("button")!.click());
     check();
     expect(growth()?.textContent).toContain("Check traffic limits again");
