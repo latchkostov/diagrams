@@ -127,6 +127,45 @@ describe("add_pattern", () => {
     expect(diagram.edges.filter((e) => e.from === "web").map((e) => e.to)).toEqual([results[0].id]);
   });
 
+  it("stays out of a boundary that would have to grow over its neighbour, as on the canvas", () => {
+    const walled = (gap: number): DiagramFile => {
+      const d = shop();
+      d.groups = [
+        { ...d.groups![0], width: 320, height: 160 },
+        { id: "next", label: "Next", tone: "neutral", x: 280 + gap, y: -60, width: 320, height: 160 },
+      ];
+      Object.assign(d.nodes[1], { x: 320 + gap, group: "next" });
+      // Nothing above or below either.
+      const wall = [-240, 160].flatMap((y) => [-300, 0, 300, 600].map((x) => ({ x, y })));
+      d.nodes.push(
+        ...[...wall, { x: -340, y: 0 }].map((at, i) => ({
+          ...{ id: `w${i}`, stencil: "generic.service", label: `Wall ${i}`, ...at },
+        })),
+      );
+      return d;
+    };
+    for (const pattern of ids)
+      for (const gap of [40, 1000]) {
+        const before = walled(gap);
+        const { diagram, results } = run(
+          before,
+          { op: "add_pattern", pattern, from: "Web shop" },
+          { op: "add_pattern", pattern, from: "Web shop" },
+        );
+        clear(diagram);
+        const [core, next] = diagram.groups!;
+        expect(overlaps(core, next), `${pattern}: one boundary over the other`).toBe(false);
+        const added = new Set(results.flatMap((r) => r.added!.map((n) => n.id)));
+        for (const n of diagram.nodes) {
+          const box = { ...n, ...estimateCardSize(n.label, n.sublabel) };
+          for (const g of [core, next])
+            if (n.group !== g.id) expect(overlaps(g, box), `${g.id} over ${n.id}`).toBe(false);
+          if (!added.has(n.id)) expect(n).toEqual(before.nodes.find((o) => o.id === n.id));
+        }
+        expect(next).toEqual(before.groups![1]);
+      }
+  });
+
   it("can be renamed and connected in the same batch", () => {
     const { diagram } = run(
       shop(),

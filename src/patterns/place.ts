@@ -3,9 +3,9 @@
 
 import { edgeFromFlow, edgeToFlow, nodeToFlow } from "../canvas/convert";
 import { memberBoxes } from "../canvas/memberBoxes";
-import { groupAtPoint, growToHold, growthBlocked, type MemberBox, type Rect } from "../canvas/membership";
+import { groupAtPoint } from "../canvas/membership";
 import { estimateCardSize } from "../canvas/nodes/size";
-import { boundsOf, findClearTranslation, FLOW_GAP, overlaps, pastAll, type Box } from "../canvas/placement";
+import { boundsOf, FLOW_GAP, type Box } from "../canvas/placement";
 import {
   isAnnotationNode,
   isDiagramNode,
@@ -19,6 +19,7 @@ import type { Piece, PieceCanvas, XY } from "../editor/types";
 import type { DiagramNode } from "../model/types";
 import { PATTERNS, spot as slot, type PatternId, type PatternShape } from "./catalog";
 import { firstPart, freshPattern, joined, joinOf, type Ends, type Join } from "./join";
+import { locate, type Spot } from "./spot";
 
 /** Where to add it: after a component, into a connection, or at a point. Nothing: a free place in the view. */
 export interface PatternTarget {
@@ -26,8 +27,6 @@ export interface PatternTarget {
   into?: string;
   at?: XY;
 }
-/** Room kept around a pattern (flow px): more than a copy's, since it reads as one thing. */
-const MARGIN = 30;
 
 const cardOf = (nodes: readonly FlowNode[], id: string | undefined) =>
   nodes.filter(isDiagramNode).find((n) => n.id === id);
@@ -56,82 +55,6 @@ export interface PatternJoin {
   edge?: DiagramFlowEdge;
   ends: Ends;
   how: Join;
-}
-
-/** The boundaries grown to hold `unit`, from `home` outwards; null when one would reach something that isn't its own. */
-function hold(home: string, unit: Rect, nodes: readonly FlowNode[], members: readonly MemberBox[]) {
-  const groups = groupRects(nodes);
-  const byId = new Map(groups.map((g) => [g.id, g]));
-  const grown = new Map<string, Rect>();
-  let inside = unit;
-  for (let id: string | undefined = home; id; id = byId.get(id)?.group) {
-    const g = byId.get(id);
-    if (!g || grown.has(id)) break;
-    const rect = growToHold(g, inside);
-    if (!rect) break;
-    if (growthBlocked(g, rect, groups, members, grown)) return null;
-    grown.set(id, rect);
-    inside = rect;
-  }
-  return grown;
-}
-
-/** Every boundary around `home`, itself included. */
-function around(home: string, groups: readonly { id: string; group?: string }[]) {
-  const ids = new Set<string>();
-  for (let id: string | undefined = home; id && !ids.has(id); id = groups.find((g) => g.id === id)?.group) ids.add(id);
-  return ids;
-}
-
-/** How far it moves, the boundary it goes into and what has to grow for that. */
-interface Spot {
-  by: XY;
-  home?: string;
-  grown?: Map<string, Rect>;
-}
-/**
- * How far the pattern's `boxes` move, together, from where they're wanted, and the boundary they end up in. In `home`
- * when it, or it grown, can hold the whole pattern; else clear of every boundary. Never on anything, never half in.
- */
-function locate(
-  boxes: readonly Box[],
-  home: string | undefined,
-  nodes: readonly FlowNode[],
-  obstacles: readonly Box[],
-  nodeSize: PieceCanvas["nodeSize"],
-): Spot {
-  const unit = boundsOf(boxes)!;
-  const groups = groupRects(nodes);
-  const solid: Box[] = [
-    ...obstacles,
-    ...nodes.filter((n) => isAnnotationNode(n) && n.data.kind === "text").map((n) => rectOf(n)),
-  ];
-  if (home) {
-    const own = around(home, groups);
-    const members = memberBoxes(nodes, nodeSize);
-    const holds: { grown?: Map<string, Rect> | null } = {};
-    const by = findClearTranslation(boxes, [...solid, ...groups.filter((g) => !own.has(g.id))], {
-      margin: MARGIN,
-      accept: (d) => {
-        const at = { ...unit, x: unit.x + d.x, y: unit.y + d.y };
-        // Right beside or in it: a boundary doesn't stretch across empty canvas to reach a pattern.
-        const box = groups.find((g) => g.id === home)!;
-        const reach = {
-          x: box.x - FLOW_GAP,
-          y: box.y - FLOW_GAP,
-          width: box.width + FLOW_GAP * 2,
-          height: box.height + FLOW_GAP * 2,
-        };
-        return overlaps(at, reach) && !!(holds.grown = hold(home, at, nodes, members));
-      },
-    });
-    if (by && holds.grown) return { by, home, grown: holds.grown };
-  }
-  const others = [...solid, ...groups];
-  const by = findClearTranslation(boxes, others, { margin: MARGIN, step: 40 });
-  if (by) return { by };
-  const past = pastAll(unit, others);
-  return { by: { x: Math.ceil(past.x / 10) * 10, y: 0 } };
 }
 
 const snap = (v: number) => Math.round(v / 10) * 10;
@@ -208,12 +131,11 @@ export function placePattern(
     // A connection it goes into is drawn anew, so its line is no obstacle.
     const redrawn = join?.how.way === "into" ? join.edge?.id : undefined;
     const obstacles = canvas.obstacles.filter((o) => !o.edge || o.edge !== redrawn);
+    const text = nodes.filter((n) => isAnnotationNode(n) && n.data.kind === "text").map((n) => rectOf(n));
     spot = locate(
       boxes.map((b) => ({ ...b, x: b.x + by.x, y: b.y + by.y })),
       home,
-      nodes,
-      obstacles,
-      nodeSize,
+      { groups: groupRects(nodes), members: memberBoxes(nodes, nodeSize), solid: [...obstacles, ...text] },
     );
     by.x += spot.by.x;
     by.y += spot.by.y;

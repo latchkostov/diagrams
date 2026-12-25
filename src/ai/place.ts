@@ -2,19 +2,11 @@ import type { DiagramFile } from "../model/types";
 import { layeredLayout } from "../editor/layout";
 import { createBoundaryRefitter, planBoundaryRefits } from "../editor/boundaryFit";
 import { estimateCardSize } from "../canvas/nodes/size";
-import {
-  boundsOf,
-  findClearTranslation,
-  FLOW_GAP,
-  overlaps,
-  pastAll,
-  placeFree,
-  placeNextTo,
-  type Box,
-} from "../canvas/placement";
+import { boundsOf, FLOW_GAP, overlaps, placeFree, placeNextTo, type Box } from "../canvas/placement";
 import type { LayoutMode } from "./index";
 import { indexGroupAncestry, sanitizeGroupParents } from "../model/groupHierarchy";
 import { boundaryAround } from "../editor/arrange";
+import { locate } from "../patterns/spot";
 
 export function fitGroupToContents(diagram: DiagramFile, groupId: string): DiagramFile {
   return fitGroups(diagram, new Set([groupId]));
@@ -110,6 +102,8 @@ export function placeNew(
       ...(diagram.annotations ?? []),
     ];
     const placed = new Set<string>();
+    // As they'll be once they hold what's placed in them.
+    let held = groups;
     for (const unit of units) {
       const cards = unit.map((id) => nodeById.get(id)!);
       const box = boundsOf(cards.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })))!;
@@ -123,8 +117,13 @@ export function placeNew(
           ? { x: from.x - x, y: from.y + size!.height + FLOW_GAP - box.y }
           : { x: from.x + size!.width + FLOW_GAP - box.x, y: from.y - y };
       const at = { ...box, x: box.x + want.x, y: box.y + want.y };
-      const occupied = [...boxes, ...foreignGroups(cards[0])];
-      const by = findClearTranslation([at], occupied, { step: 40 }) ?? pastAll(at, occupied);
+      // In the boundary of what it joins if that can hold it without reaching a neighbour, else clear of every one.
+      const members = nodes
+        .filter((n) => !fresh.has(n.id) || placed.has(n.id))
+        .map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
+      const { by, home, grown } = locate([at], cards[0].group, { groups: held, members, solid: boxes });
+      if (!home) for (const n of cards) delete n.group;
+      if (grown?.size) held = held.map((g) => ({ ...g, ...grown.get(g.id) }));
       for (const n of cards) {
         n.x = Math.round(n.x + want.x + by.x);
         n.y = Math.round(n.y + want.y + by.y);

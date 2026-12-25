@@ -403,7 +403,6 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
           const drawn = freshPattern(op.pattern, next.direction ?? "LR", allIds());
           const { nodes, edges } = joined(op.pattern, drawn, ends, join, next.planning);
           const group = !end || end.group === start?.group ? start?.group : undefined;
-          if (group && nodes.length) touched.add(group);
           if (edge) {
             next.edges = next.edges.filter((e) => e !== edge);
             index.remove(edge.id);
