@@ -538,7 +538,7 @@ describe("production bundle split", () => {
     for (const { fileName, source } of plain().assets) {
       const code = String(source);
       // engine.ts's own words, which no build renames.
-      if (!fileName.endsWith(".js") || !code.includes("continuous traffic budget reached")) continue;
+      if (!/^assets\/.*\.js$/.test(fileName) || !code.includes("continuous traffic budget reached")) continue;
       plays.push(fileName.replace(/^assets\/|-[\w-]{8}\.js$/g, ""));
       for (const runtime of ["Cache", "Scaling"]) {
         // The guard throws while its variable is empty. What fills it (installCacheRuntime) is only there if something
