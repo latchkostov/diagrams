@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 6623,
-    "fallback": 1336,
+    "messages": 6734,
+    "fallback": 1440,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "0ddbb1f214f3",
@@ -28,7 +28,7 @@
       "embed": "796f352db2c5",
       "embedDialog": "d0691ff8bf05",
       "examples": "2f5310a49ebb",
-      "export": "8f62ba864643",
+      "export": "9ee07fef6d02",
       "exportToast": "b2947a892c29",
       "fallback": "08a5e8e5b96f",
       "fault": "774406510be2",
@@ -68,6 +68,7 @@
       "privateDialog": "a0d98567a0a1",
       "rail": "2d60437a20fa",
       "recorder": "c234476ac29e",
+      "report": "b236bd0d91ba",
       "resilience": "5158704cf1ca",
       "resilienceChecks": "206fc608c150",
       "routing": "d21e82365182",
@@ -105,8 +106,8 @@
     }
   },
   "bg": {
-    "messages": 6623,
-    "fallback": 1443,
+    "messages": 6734,
+    "fallback": 1547,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "fd803aca6701",
@@ -133,7 +134,7 @@
       "embed": "de33c08740e0",
       "embedDialog": "23e35c95e645",
       "examples": "5cba0dbe1452",
-      "export": "873425fdfb56",
+      "export": "936d9d58471c",
       "exportToast": "cfe7cd79b934",
       "fallback": "28c46becb61e",
       "fault": "0387825fb13e",
@@ -173,6 +174,7 @@
       "privateDialog": "765a680c8f16",
       "rail": "4e059c9e5e02",
       "recorder": "1e0ac32a5278",
+      "report": "f18a9741edf3",
       "resilience": "237388e0a470",
       "resilienceChecks": "fda908b5c6c7",
       "routing": "4a5e5f072717",
@@ -210,8 +212,8 @@
     }
   },
   "cs": {
-    "messages": 6623,
-    "fallback": 1446,
+    "messages": 6734,
+    "fallback": 1550,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "fa013e4b12f6",
@@ -238,7 +240,7 @@
       "embed": "f033c7d0a35e",
       "embedDialog": "e1a41a8094c5",
       "examples": "e4059a2ce626",
-      "export": "ec63dd4cc61f",
+      "export": "9e4aa5897380",
       "exportToast": "f1e9b83b49f1",
       "fallback": "260ab8c8e3cb",
       "fault": "f2c80e6766bf",
@@ -278,6 +280,7 @@
       "privateDialog": "66645342ed17",
       "rail": "1257309b1908",
       "recorder": "0856ae632237",
+      "report": "d839b1f5610d",
       "resilience": "a42db0ca28a7",
       "resilienceChecks": "87bcfdac8163",
       "routing": "381b88b2971b",
@@ -315,8 +318,8 @@
     }
   },
   "da": {
-    "messages": 6623,
-    "fallback": 1427,
+    "messages": 6734,
+    "fallback": 1531,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "44416cf29c60",
@@ -343,7 +346,7 @@
       "embed": "2d5c697ea426",
       "embedDialog": "0cff0f969d98",
       "examples": "1180f5bd1eaf",
-      "export": "7775847bfdb9",
+      "export": "976285f836c8",
       "exportToast": "58beb4c3988a",
       "fallback": "2b0ad697aa12",
       "fault": "34c47840604d",
@@ -383,6 +386,7 @@
       "privateDialog": "6d7417d25da5",
       "rail": "fda9b83e7b3d",
       "recorder": "7eb046d41e1c",
+      "report": "0628b103e363",
       "resilience": "a9848195c1c0",
       "resilienceChecks": "35886f4dd04b",
       "routing": "2715c30345c0",
@@ -420,8 +424,8 @@
     }
   },
   "de": {
-    "messages": 6623,
-    "fallback": 1439,
+    "messages": 6734,
+    "fallback": 1543,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "4cc5dc4a55b9",
@@ -448,7 +452,7 @@
       "embed": "f8b274f94f60",
       "embedDialog": "eeb48e4916a5",
       "examples": "0d1166cfafaf",
-      "export": "c88881f30ca3",
+      "export": "d4b812a159fb",
       "exportToast": "f87c5f559067",
       "fallback": "e50d1aef3842",
       "fault": "53689a1a10f7",
@@ -488,6 +492,7 @@
       "privateDialog": "8fd96bedffcd",
       "rail": "671c803c3f08",
       "recorder": "c2f718a5ccee",
+      "report": "1e030d899339",
       "resilience": "289cbe39a99a",
       "resilienceChecks": "ae944342448e",
       "routing": "7a550bede4e1",
@@ -525,8 +530,8 @@
     }
   },
   "el": {
-    "messages": 6623,
-    "fallback": 1443,
+    "messages": 6734,
+    "fallback": 1547,
     "areas": {
       "admission": "59b2fbc9b913",
       "ai": "fe0675142afb",
@@ -553,7 +558,7 @@
       "embed": "b2992423e209",
       "embedDialog": "77d392d4c569",
       "examples": "cf46753e7e71",
-      "export": "f80f9018eec0",
+      "export": "3c116825ff22",
       "exportToast": "abc86271e7b4",
       "fallback": "4b53dba6ca0c",
       "fault": "ef9390b8c85c",
@@ -593,6 +598,7 @@
       "privateDialog": "0331c95b30df",
       "rail": "4caee5a22563",
       "recorder": "68ce43b0cb27",
+      "report": "9dfc298fa72a",
       "resilience": "8dc94905d659",
       "resilienceChecks": "e5b0d0f0c155",
       "routing": "80bfe06dde40",
@@ -630,7 +636,7 @@
     }
   },
   "en-XA": {
-    "messages": 6623,
+    "messages": 6734,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -658,7 +664,7 @@
       "embed": "a70149b913ef",
       "embedDialog": "bbb623ced8f1",
       "examples": "d49c154d8b76",
-      "export": "7dcec77ae0ab",
+      "export": "56defc1696e2",
       "exportToast": "eab39d317988",
       "fallback": "d93f4a65da27",
       "fault": "1343ab977972",
@@ -698,6 +704,7 @@
       "privateDialog": "afd4833caf48",
       "rail": "9f674ef11d04",
       "recorder": "815ce40176db",
+      "report": "d22b89dafd1a",
       "resilience": "13716396f467",
       "resilienceChecks": "c6a1ad251601",
       "routing": "4c7fb57d0faf",
@@ -735,8 +742,8 @@
     }
   },
   "es": {
-    "messages": 6623,
-    "fallback": 1454,
+    "messages": 6734,
+    "fallback": 1558,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "0fde170317b6",
@@ -763,7 +770,7 @@
       "embed": "3103949f12df",
       "embedDialog": "c3fb5645ffef",
       "examples": "120f30cff695",
-      "export": "cf812d1fbf30",
+      "export": "480f2e3d69f4",
       "exportToast": "3cd14b717eed",
       "fallback": "6cff1f4e6ea1",
       "fault": "bc8f5973e0ab",
@@ -803,6 +810,7 @@
       "privateDialog": "d40318dca761",
       "rail": "3e6fbade3502",
       "recorder": "5468d6f5267f",
+      "report": "a33cba565019",
       "resilience": "03ab42ad8a39",
       "resilienceChecks": "aeb83097bce1",
       "routing": "5027939e65fc",
@@ -840,8 +848,8 @@
     }
   },
   "et": {
-    "messages": 6623,
-    "fallback": 1446,
+    "messages": 6734,
+    "fallback": 1550,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "65689a7d8136",
@@ -868,7 +876,7 @@
       "embed": "5b388fe1d860",
       "embedDialog": "d0b3cf67a340",
       "examples": "687929aee096",
-      "export": "a22a964a34fc",
+      "export": "62493e21b5be",
       "exportToast": "8542fbf23fab",
       "fallback": "a4b309093e14",
       "fault": "ae26ec654029",
@@ -908,6 +916,7 @@
       "privateDialog": "782ac252575b",
       "rail": "cd43b30d3c98",
       "recorder": "b0e0512a9fc4",
+      "report": "9b7088fe18a3",
       "resilience": "f18ae7d9a39e",
       "resilienceChecks": "a4deb93e0e82",
       "routing": "8b7a8dfc3370",
@@ -945,8 +954,8 @@
     }
   },
   "fi": {
-    "messages": 6623,
-    "fallback": 1449,
+    "messages": 6734,
+    "fallback": 1553,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "7491a5839993",
@@ -973,7 +982,7 @@
       "embed": "0828ddff27f9",
       "embedDialog": "ec7f5b6efb04",
       "examples": "27fac53da3bf",
-      "export": "d29aa7cab823",
+      "export": "fca6ab876afd",
       "exportToast": "e46743ce5018",
       "fallback": "c130ed341211",
       "fault": "4c0eeeb78146",
@@ -1013,6 +1022,7 @@
       "privateDialog": "c2b541055603",
       "rail": "32991bbbf071",
       "recorder": "6ee854ac3ab8",
+      "report": "823c689e70ae",
       "resilience": "4d1c47e2b8d8",
       "resilienceChecks": "0152a852f916",
       "routing": "eea6d2d27cef",
@@ -1050,8 +1060,8 @@
     }
   },
   "fr": {
-    "messages": 6623,
-    "fallback": 1449,
+    "messages": 6734,
+    "fallback": 1553,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "3c677d42fc63",
@@ -1078,7 +1088,7 @@
       "embed": "1062f093ea43",
       "embedDialog": "1a166b081ace",
       "examples": "f68245b3581a",
-      "export": "0d71168fbefd",
+      "export": "efcda78f3119",
       "exportToast": "0b9d91030ed5",
       "fallback": "0f89ba0a51f5",
       "fault": "74e03b4886e5",
@@ -1118,6 +1128,7 @@
       "privateDialog": "892a96ae5d8d",
       "rail": "699224beaca3",
       "recorder": "e737215016b7",
+      "report": "11dbe63ed334",
       "resilience": "471cb94cd859",
       "resilienceChecks": "7de1200aad6c",
       "routing": "717ee701876d",
@@ -1155,8 +1166,8 @@
     }
   },
   "he": {
-    "messages": 6623,
-    "fallback": 1452,
+    "messages": 6734,
+    "fallback": 1556,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "777499fa101e",
@@ -1183,7 +1194,7 @@
       "embed": "c7f590853381",
       "embedDialog": "615d03c08869",
       "examples": "7a0a4cfdb57d",
-      "export": "39f9c0dae60c",
+      "export": "a47a3feb93d4",
       "exportToast": "15aaa562fd50",
       "fallback": "ac0c228ef671",
       "fault": "7dcbcd766c9b",
@@ -1223,6 +1234,7 @@
       "privateDialog": "f0525e4ad705",
       "rail": "3fbc3de81395",
       "recorder": "5bd5d97c2cb3",
+      "report": "c2406a6a9056",
       "resilience": "d23d250669db",
       "resilienceChecks": "3d351aa176ef",
       "routing": "f7cbc9061ff8",
@@ -1260,8 +1272,8 @@
     }
   },
   "hi": {
-    "messages": 6623,
-    "fallback": 1444,
+    "messages": 6734,
+    "fallback": 1548,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "a6ca68aa0e87",
@@ -1288,7 +1300,7 @@
       "embed": "a8746291c1b1",
       "embedDialog": "bcb0def41805",
       "examples": "12fe6a100347",
-      "export": "7e2b5c1d554e",
+      "export": "28fada29e194",
       "exportToast": "a38ac812ea8f",
       "fallback": "adcc23a36963",
       "fault": "d26db783de69",
@@ -1328,6 +1340,7 @@
       "privateDialog": "1d49be5e1e74",
       "rail": "320cf2f30e8e",
       "recorder": "03282e5dc588",
+      "report": "6e2449d0938a",
       "resilience": "97e16edf0ee9",
       "resilienceChecks": "975b2a43e043",
       "routing": "c6a8bee3c76b",
@@ -1365,8 +1378,8 @@
     }
   },
   "hr": {
-    "messages": 6623,
-    "fallback": 1434,
+    "messages": 6734,
+    "fallback": 1538,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "453a5fa3f54f",
@@ -1393,7 +1406,7 @@
       "embed": "fa58fe72b75f",
       "embedDialog": "7cc2d9090613",
       "examples": "cdb1e64cf6e5",
-      "export": "66dc70ad18d4",
+      "export": "79eb99c1d5ea",
       "exportToast": "cc511e3616d2",
       "fallback": "8ef8ca3e5ad9",
       "fault": "cadaac9005e5",
@@ -1433,6 +1446,7 @@
       "privateDialog": "9bdc5f172070",
       "rail": "c7bbfa56ded2",
       "recorder": "ba2397443954",
+      "report": "f68c0557b9a8",
       "resilience": "2e8b7c3ca634",
       "resilienceChecks": "3856b970eb83",
       "routing": "55675541cfff",
@@ -1470,8 +1484,8 @@
     }
   },
   "hu": {
-    "messages": 6623,
-    "fallback": 1428,
+    "messages": 6734,
+    "fallback": 1532,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "127b72a800f6",
@@ -1498,7 +1512,7 @@
       "embed": "9270988cfee0",
       "embedDialog": "3f1eda5c360a",
       "examples": "87e0af1a2a4e",
-      "export": "4b1d0acc7524",
+      "export": "ca71e164031f",
       "exportToast": "68d4a941eb9d",
       "fallback": "9bc3efb27e32",
       "fault": "f6d8fe454cdf",
@@ -1538,6 +1552,7 @@
       "privateDialog": "1583c2764b38",
       "rail": "e472ed78d040",
       "recorder": "d3dc3abf2ffb",
+      "report": "28824a822540",
       "resilience": "51df5545b101",
       "resilienceChecks": "831a8ddc24e1",
       "routing": "44e3ebd1540a",
@@ -1575,8 +1590,8 @@
     }
   },
   "id": {
-    "messages": 6623,
-    "fallback": 1446,
+    "messages": 6734,
+    "fallback": 1550,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "2d149b1de3e8",
@@ -1603,7 +1618,7 @@
       "embed": "393e0cd9e264",
       "embedDialog": "957964bd9ad3",
       "examples": "ca5c6536e1d2",
-      "export": "95b0debdff34",
+      "export": "1255fd7560d0",
       "exportToast": "2d241853cbde",
       "fallback": "9003d6792342",
       "fault": "c542167c0a87",
@@ -1643,6 +1658,7 @@
       "privateDialog": "9834b93348a4",
       "rail": "65ae171b01bd",
       "recorder": "5e3793de3100",
+      "report": "0c330b85bb21",
       "resilience": "7d6280f3ce96",
       "resilienceChecks": "0f61bf38f202",
       "routing": "8b040c9713d9",
@@ -1680,8 +1696,8 @@
     }
   },
   "it": {
-    "messages": 6623,
-    "fallback": 1435,
+    "messages": 6734,
+    "fallback": 1539,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "c923dde95c33",
@@ -1708,7 +1724,7 @@
       "embed": "0e1b67c1be4c",
       "embedDialog": "a32df90d191e",
       "examples": "c139ba3467f1",
-      "export": "77a0b09d2088",
+      "export": "d101906be30a",
       "exportToast": "6e2f59abd361",
       "fallback": "7de36c125b86",
       "fault": "d8504436b786",
@@ -1748,6 +1764,7 @@
       "privateDialog": "e2a28450e3ba",
       "rail": "a324c86b47c2",
       "recorder": "e8d0a08e9e13",
+      "report": "c663593cbe84",
       "resilience": "fcbaea7da97f",
       "resilienceChecks": "88f923fefca6",
       "routing": "ad4bcd228f42",
@@ -1785,8 +1802,8 @@
     }
   },
   "ja": {
-    "messages": 6623,
-    "fallback": 1431,
+    "messages": 6734,
+    "fallback": 1535,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "6de34932bb90",
@@ -1813,7 +1830,7 @@
       "embed": "89bf698e5f3c",
       "embedDialog": "66d587cefd3e",
       "examples": "ed6773fb2fe1",
-      "export": "178322b20916",
+      "export": "e187ac3d931c",
       "exportToast": "894084319d07",
       "fallback": "681d1e90c281",
       "fault": "fc2c02ca5bc9",
@@ -1853,6 +1870,7 @@
       "privateDialog": "8aa3a33f6046",
       "rail": "a893e36dcfd5",
       "recorder": "e06554716de5",
+      "report": "b3f46c62b97b",
       "resilience": "7523e45cc449",
       "resilienceChecks": "0bd2293f0290",
       "routing": "ddcc20be721e",
@@ -1890,8 +1908,8 @@
     }
   },
   "ko": {
-    "messages": 6623,
-    "fallback": 1416,
+    "messages": 6734,
+    "fallback": 1520,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "000d7ae78f96",
@@ -1918,7 +1936,7 @@
       "embed": "c85e06e85944",
       "embedDialog": "2049c4bc9b2d",
       "examples": "fe23edf0293f",
-      "export": "60028c353707",
+      "export": "7e5f5e29baaa",
       "exportToast": "d7c190587c08",
       "fallback": "66fe9c46b61c",
       "fault": "8347079b81e9",
@@ -1958,6 +1976,7 @@
       "privateDialog": "fad117a7be0a",
       "rail": "4403c59c0bc8",
       "recorder": "6bdbeacd8817",
+      "report": "e2af05e729ca",
       "resilience": "83c2dced17f2",
       "resilienceChecks": "03c6d9c975f1",
       "routing": "66c8c33a4b91",
@@ -1995,8 +2014,8 @@
     }
   },
   "lt": {
-    "messages": 6623,
-    "fallback": 1461,
+    "messages": 6734,
+    "fallback": 1565,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "c88dcb05385c",
@@ -2023,7 +2042,7 @@
       "embed": "7c637ff72420",
       "embedDialog": "991e287d3932",
       "examples": "91abb9eedaaf",
-      "export": "4a0953db6b32",
+      "export": "579bc3326c36",
       "exportToast": "ad7190709057",
       "fallback": "16b470341807",
       "fault": "78e105eeff75",
@@ -2063,6 +2082,7 @@
       "privateDialog": "3c0173846935",
       "rail": "250eb44f5495",
       "recorder": "6892b18a5e1a",
+      "report": "37b6f79d8d34",
       "resilience": "cf4bb0ae5146",
       "resilienceChecks": "5a002a510b11",
       "routing": "41d7a8c17dd3",
@@ -2100,8 +2120,8 @@
     }
   },
   "lv": {
-    "messages": 6623,
-    "fallback": 1456,
+    "messages": 6734,
+    "fallback": 1560,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "f537152dd1ac",
@@ -2128,7 +2148,7 @@
       "embed": "be7deb0d7de2",
       "embedDialog": "d5059e39c31f",
       "examples": "15ac9b284483",
-      "export": "e447d8f23e02",
+      "export": "0197f9c22bb3",
       "exportToast": "a064d2668229",
       "fallback": "7716f907d261",
       "fault": "7bcd7cf8908d",
@@ -2168,6 +2188,7 @@
       "privateDialog": "5393d396d08b",
       "rail": "37240aaeb5a2",
       "recorder": "fbdcbfeff361",
+      "report": "22ffad0938f0",
       "resilience": "f471005c2227",
       "resilienceChecks": "e23d00834c34",
       "routing": "c4e6888f6889",
@@ -2205,8 +2226,8 @@
     }
   },
   "nb": {
-    "messages": 6623,
-    "fallback": 1437,
+    "messages": 6734,
+    "fallback": 1541,
     "areas": {
       "admission": "372ad7583632",
       "ai": "329a7f542ecd",
@@ -2233,7 +2254,7 @@
       "embed": "53f8622651e7",
       "embedDialog": "333d1852a537",
       "examples": "6a6dc0204c6b",
-      "export": "b2e1305fc0b7",
+      "export": "4c224a2d079b",
       "exportToast": "d15c466faf9d",
       "fallback": "ba09030f262f",
       "fault": "b023db030c13",
@@ -2273,6 +2294,7 @@
       "privateDialog": "f4c964b7d536",
       "rail": "79781c6dd153",
       "recorder": "016f8b79d0f2",
+      "report": "8445fe42192f",
       "resilience": "e137d12bfd8f",
       "resilienceChecks": "7b45bdafaab6",
       "routing": "68a4ce326e66",
@@ -2310,8 +2332,8 @@
     }
   },
   "nl": {
-    "messages": 6623,
-    "fallback": 1439,
+    "messages": 6734,
+    "fallback": 1543,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "d3754b7430c7",
@@ -2338,7 +2360,7 @@
       "embed": "07335345cad7",
       "embedDialog": "f47c1063253c",
       "examples": "b15de1307efd",
-      "export": "ad1f19aea825",
+      "export": "df307a4e0d5c",
       "exportToast": "134494ab2e58",
       "fallback": "2fe9fd8f8e88",
       "fault": "13a66fcd3a91",
@@ -2378,6 +2400,7 @@
       "privateDialog": "746422cd4f71",
       "rail": "43e9b748be65",
       "recorder": "0e79be081910",
+      "report": "4d2899f79a6d",
       "resilience": "260cdc4e9088",
       "resilienceChecks": "c30a8b09bebe",
       "routing": "a14e9c994198",
@@ -2415,8 +2438,8 @@
     }
   },
   "pl": {
-    "messages": 6623,
-    "fallback": 1453,
+    "messages": 6734,
+    "fallback": 1557,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "27a04cdadfa7",
@@ -2443,7 +2466,7 @@
       "embed": "9e1235f16aaf",
       "embedDialog": "2e39dab9729a",
       "examples": "620f8331a975",
-      "export": "cb6352e3a71b",
+      "export": "2d9b11f65361",
       "exportToast": "f64694893f85",
       "fallback": "199560f33f1b",
       "fault": "fc4c602733aa",
@@ -2483,6 +2506,7 @@
       "privateDialog": "8205bbf8774a",
       "rail": "8e3d4dd2269a",
       "recorder": "317d2badb56a",
+      "report": "a8a8552394bf",
       "resilience": "b1c2e34e74e0",
       "resilienceChecks": "3fc57c5e80f1",
       "routing": "4b16544c97cb",
@@ -2520,8 +2544,8 @@
     }
   },
   "pt-BR": {
-    "messages": 6623,
-    "fallback": 1451,
+    "messages": 6734,
+    "fallback": 1555,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "2c87b3991e13",
@@ -2548,7 +2572,7 @@
       "embed": "535874bbc775",
       "embedDialog": "08629ee06b10",
       "examples": "151f76cd3ae5",
-      "export": "5ab79ada3301",
+      "export": "3cb281bec8eb",
       "exportToast": "fb148241f5ba",
       "fallback": "5c66ed459140",
       "fault": "f5a7e967c131",
@@ -2588,6 +2612,7 @@
       "privateDialog": "7140a0411411",
       "rail": "0d6a273684ef",
       "recorder": "1a45aa7c2cf3",
+      "report": "702dca9a35db",
       "resilience": "0981b7c5d0cd",
       "resilienceChecks": "dd67e251cfc1",
       "routing": "8962f55d20e9",
@@ -2625,8 +2650,8 @@
     }
   },
   "pt-PT": {
-    "messages": 6623,
-    "fallback": 1451,
+    "messages": 6734,
+    "fallback": 1555,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "e66542dd1f4c",
@@ -2653,7 +2678,7 @@
       "embed": "2d4f9e1b483a",
       "embedDialog": "bce2f183ee4f",
       "examples": "fd82da997f70",
-      "export": "e6c33e80454a",
+      "export": "242e3fb8e50a",
       "exportToast": "51840431b00e",
       "fallback": "6184971b5980",
       "fault": "5bfcb133dd2f",
@@ -2693,6 +2718,7 @@
       "privateDialog": "807ced27a39f",
       "rail": "47813c4b7586",
       "recorder": "f85ec7488533",
+      "report": "20d1138fa7e7",
       "resilience": "23940e13fd90",
       "resilienceChecks": "5d15e4014d36",
       "routing": "d0e94f6b71ab",
@@ -2730,8 +2756,8 @@
     }
   },
   "ro": {
-    "messages": 6623,
-    "fallback": 1432,
+    "messages": 6734,
+    "fallback": 1536,
     "areas": {
       "admission": "814853f645fb",
       "ai": "b6e202d44694",
@@ -2758,7 +2784,7 @@
       "embed": "beaea67116f8",
       "embedDialog": "ed49bf2d7fec",
       "examples": "34c7a1110a77",
-      "export": "96bf496aedef",
+      "export": "a7fa559e6117",
       "exportToast": "1ef430dba99f",
       "fallback": "0424518f089a",
       "fault": "2a1b96b2478d",
@@ -2798,6 +2824,7 @@
       "privateDialog": "98afeef7c9bb",
       "rail": "80f4756a9547",
       "recorder": "18254b213a25",
+      "report": "f48b4871deb0",
       "resilience": "33b2ad6b41a7",
       "resilienceChecks": "e12b00966bde",
       "routing": "d26b1c055a02",
@@ -2835,8 +2862,8 @@
     }
   },
   "ru": {
-    "messages": 6623,
-    "fallback": 1462,
+    "messages": 6734,
+    "fallback": 1566,
     "areas": {
       "admission": "63f3caf225f6",
       "ai": "c10393c97156",
@@ -2863,7 +2890,7 @@
       "embed": "3b13aa87d42b",
       "embedDialog": "727520c50fe0",
       "examples": "55e6bfd43b3d",
-      "export": "25937f5d7750",
+      "export": "edb6a5d581a6",
       "exportToast": "1c70a39d30cb",
       "fallback": "53735934317e",
       "fault": "1b97d32db07d",
@@ -2903,6 +2930,7 @@
       "privateDialog": "c231593539bf",
       "rail": "8a3c1f6f1a33",
       "recorder": "00fbb1680c19",
+      "report": "f0f6ba9e0575",
       "resilience": "d4937dfed607",
       "resilienceChecks": "08ac9de1c566",
       "routing": "3f5e08361692",
@@ -2940,8 +2968,8 @@
     }
   },
   "sk": {
-    "messages": 6623,
-    "fallback": 1453,
+    "messages": 6734,
+    "fallback": 1557,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "b165e3bd0c12",
@@ -2968,7 +2996,7 @@
       "embed": "4142375e100c",
       "embedDialog": "d9c7aa15019d",
       "examples": "2073ccf333e4",
-      "export": "5a9404e4ff75",
+      "export": "86ff798e7be8",
       "exportToast": "47c64e98b65b",
       "fallback": "994977835404",
       "fault": "8ccf0dbb1dcf",
@@ -3008,6 +3036,7 @@
       "privateDialog": "5b3a0ad9b570",
       "rail": "1028b7ec65a7",
       "recorder": "f8ccc8318b91",
+      "report": "d619010f4bc7",
       "resilience": "1658b1710f76",
       "resilienceChecks": "701d3e9b8af1",
       "routing": "13adcd728b6e",
@@ -3045,8 +3074,8 @@
     }
   },
   "sl": {
-    "messages": 6623,
-    "fallback": 1438,
+    "messages": 6734,
+    "fallback": 1542,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "629804406cdf",
@@ -3073,7 +3102,7 @@
       "embed": "489ee795b42f",
       "embedDialog": "250f45994e76",
       "examples": "b70b7192dae4",
-      "export": "6d982cc4ff43",
+      "export": "9a1edb00927b",
       "exportToast": "4032aef88aee",
       "fallback": "aef608998989",
       "fault": "7bee76b213dc",
@@ -3113,6 +3142,7 @@
       "privateDialog": "a6f5d93c2dee",
       "rail": "e013b4d1e5cd",
       "recorder": "5c99fbad1989",
+      "report": "58486218ba62",
       "resilience": "5e188422b916",
       "resilienceChecks": "cf14ad56c77c",
       "routing": "b388c1058034",
@@ -3150,8 +3180,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 6623,
-    "fallback": 1446,
+    "messages": 6734,
+    "fallback": 1550,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "dff7e7e38955",
@@ -3178,7 +3208,7 @@
       "embed": "47ee992367f2",
       "embedDialog": "fb89b43076af",
       "examples": "6410d468adcf",
-      "export": "d5f6cb7a7b5d",
+      "export": "99b147462191",
       "exportToast": "17a6389ec7ab",
       "fallback": "69dc5e36b029",
       "fault": "c942f26491c1",
@@ -3218,6 +3248,7 @@
       "privateDialog": "c20fe3f96bf2",
       "rail": "d5f150945fbd",
       "recorder": "0a426f8f40b2",
+      "report": "32ff50d61860",
       "resilience": "206dd1d4c5fd",
       "resilienceChecks": "947d3aa92b4f",
       "routing": "750261165467",
@@ -3255,8 +3286,8 @@
     }
   },
   "sv": {
-    "messages": 6623,
-    "fallback": 1435,
+    "messages": 6734,
+    "fallback": 1539,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "b92dd0ca486a",
@@ -3283,7 +3314,7 @@
       "embed": "8f60b7a81e51",
       "embedDialog": "a95935c37b91",
       "examples": "a277d5766631",
-      "export": "044072cba5a5",
+      "export": "73693b1ef13e",
       "exportToast": "8b977cccb819",
       "fallback": "e89e5a86430e",
       "fault": "86d7f196aae5",
@@ -3323,6 +3354,7 @@
       "privateDialog": "2c11225bfaf2",
       "rail": "4e9103856814",
       "recorder": "57fafa6113da",
+      "report": "4ef79109139b",
       "resilience": "7655d80c6c2e",
       "resilienceChecks": "2d4ddab4638a",
       "routing": "06a6e069c5c4",
@@ -3360,8 +3392,8 @@
     }
   },
   "th": {
-    "messages": 6623,
-    "fallback": 1458,
+    "messages": 6734,
+    "fallback": 1562,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "2c333a73d47a",
@@ -3388,7 +3420,7 @@
       "embed": "b5acfc553851",
       "embedDialog": "87dee6f9f6d0",
       "examples": "aebfec4add6b",
-      "export": "422c403346bd",
+      "export": "215bd7856766",
       "exportToast": "f41d9213075d",
       "fallback": "345fb5f6f165",
       "fault": "0b146914c40a",
@@ -3428,6 +3460,7 @@
       "privateDialog": "9d3fee36e3f5",
       "rail": "4bdb3d012214",
       "recorder": "d1e7d3b0ec0e",
+      "report": "0b724219c134",
       "resilience": "1fbffccf4974",
       "resilienceChecks": "b0dfbace0369",
       "routing": "a7ebce7918f9",
@@ -3465,8 +3498,8 @@
     }
   },
   "tr": {
-    "messages": 6623,
-    "fallback": 1455,
+    "messages": 6734,
+    "fallback": 1559,
     "areas": {
       "admission": "98f66806864d",
       "ai": "bee924802bfa",
@@ -3493,7 +3526,7 @@
       "embed": "ed91f4acb16c",
       "embedDialog": "7e66a6e3e258",
       "examples": "b01b60416d4a",
-      "export": "4d9caca40257",
+      "export": "db9e791e96be",
       "exportToast": "54733c167555",
       "fallback": "b0bf8f1e26d4",
       "fault": "02b886ee4a55",
@@ -3533,6 +3566,7 @@
       "privateDialog": "6bceb4d2542a",
       "rail": "cd4d8dceb1fd",
       "recorder": "6d969f395620",
+      "report": "4efec878a9fe",
       "resilience": "d1a530451ecd",
       "resilienceChecks": "7dd077cee7bd",
       "routing": "d89c47be6d43",
@@ -3570,8 +3604,8 @@
     }
   },
   "uk": {
-    "messages": 6623,
-    "fallback": 1446,
+    "messages": 6734,
+    "fallback": 1550,
     "areas": {
       "admission": "11ff783d9d8f",
       "ai": "817fae2e915c",
@@ -3598,7 +3632,7 @@
       "embed": "a6e0f9189f3a",
       "embedDialog": "7df183042213",
       "examples": "1bb9bf451c41",
-      "export": "eb984ffa39d7",
+      "export": "1bfe0ea67078",
       "exportToast": "21d184f89a91",
       "fallback": "e79a214f3d65",
       "fault": "389949991ab3",
@@ -3638,6 +3672,7 @@
       "privateDialog": "41d5d1755b63",
       "rail": "e685918b63c5",
       "recorder": "049355c6cbf0",
+      "report": "9d4b2daaad46",
       "resilience": "f2709420f7d1",
       "resilienceChecks": "a52fa32a9b0b",
       "routing": "50ca2f400de1",
@@ -3675,8 +3710,8 @@
     }
   },
   "vi": {
-    "messages": 6623,
-    "fallback": 1449,
+    "messages": 6734,
+    "fallback": 1553,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "836a633de816",
@@ -3703,7 +3738,7 @@
       "embed": "210212eac247",
       "embedDialog": "cebaefa349d8",
       "examples": "f1496c6dd1e8",
-      "export": "9e3f13138bda",
+      "export": "df1d9734403e",
       "exportToast": "a0466652e7b1",
       "fallback": "32fc6748a0d7",
       "fault": "cef3fa552a92",
@@ -3743,6 +3778,7 @@
       "privateDialog": "e583a12d5828",
       "rail": "69b0dedc1ffd",
       "recorder": "5134a92e7afc",
+      "report": "4c96c482c341",
       "resilience": "699ca84744f9",
       "resilienceChecks": "e39eb66185e0",
       "routing": "9e87b1a0ff63",
@@ -3780,8 +3816,8 @@
     }
   },
   "zh-CN": {
-    "messages": 6623,
-    "fallback": 1444,
+    "messages": 6734,
+    "fallback": 1548,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "17700815269c",
@@ -3808,7 +3844,7 @@
       "embed": "fdb15030690a",
       "embedDialog": "1032d3200a25",
       "examples": "241d732565e4",
-      "export": "6d3ea7a0978b",
+      "export": "a6debc3aa1eb",
       "exportToast": "0927ab14567c",
       "fallback": "72bcc90c63f7",
       "fault": "e8e0307352f2",
@@ -3848,6 +3884,7 @@
       "privateDialog": "3ea3ef3da3e0",
       "rail": "1762aae8ab4d",
       "recorder": "b490c172edf2",
+      "report": "e4c2fd3a3fd6",
       "resilience": "711aea30ef54",
       "resilienceChecks": "e96d81763986",
       "routing": "1448a8e0fd53",
@@ -3885,8 +3922,8 @@
     }
   },
   "zh-TW": {
-    "messages": 6623,
-    "fallback": 1445,
+    "messages": 6734,
+    "fallback": 1549,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "b17e6dbc9b2c",
@@ -3913,7 +3950,7 @@
       "embed": "02f1be461cff",
       "embedDialog": "dc81bc1ec3f6",
       "examples": "a88a04395087",
-      "export": "0f4233d70a8e",
+      "export": "72e636d0cd9b",
       "exportToast": "98fef6b1b138",
       "fallback": "ed0633eae18b",
       "fault": "e18859365c7c",
@@ -3953,6 +3990,7 @@
       "privateDialog": "b495d627fd6b",
       "rail": "de14a1d40f50",
       "recorder": "9748e76e5a5c",
+      "report": "16edcf64d871",
       "resilience": "b739705bf64b",
       "resilienceChecks": "62d24a4abed0",
       "routing": "0c53887b14ba",
