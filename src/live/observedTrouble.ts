@@ -640,9 +640,13 @@ export function noteEnded(current: readonly Trouble[], memory: TroubleMemory, wa
   for (const key of memory.shown) if (!keys.has(key) && (warm || key.startsWith("down:"))) memory.ended.add(key);
 }
 
-/** The worst cause not dismissed and not over after being shown in this run. Reads the memory only. */
+/**
+ * The worst cause not dismissed and not over after being shown in this run. A stampede comes back with every expiry, for
+ * a second or two: its confirmed fix (`cache`) is offered each time, or missing one herd would lose it for the run.
+ * Reads the memory only.
+ */
 export function selectTrouble(current: readonly Trouble[], memory: TroubleMemory): Trouble | undefined {
-  return current.find((t) => !memory.dismissed.has(t.key) && !memory.ended.has(t.key));
+  return current.find((t) => !memory.dismissed.has(t.key) && (t.action.kind === "cache" || !memory.ended.has(t.key)));
 }
 
 /**

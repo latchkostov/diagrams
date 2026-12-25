@@ -167,7 +167,10 @@ it("offers no unconfirmed fix for refused, incomplete, over-budget or too-short 
       budget: { work: 2000000, messages: { remaining: 0 } },
     }),
   ).toBeUndefined();
-  expect(confirmedCacheFix({ context: c, node: "cdn", rule: "launch", time: 39000 })).toBeUndefined();
+  // Nine seconds hold one expiry after the first herd that can be judged, not two.
+  const short = context();
+  short.origin.simulation.durationMs = 9000;
+  expect(confirmedCacheFix({ context: short, node: "cdn", rule: "launch", time: 6000 })).toBeUndefined();
   const spy = vi.spyOn(headless, "createHeadlessRun").mockImplementation(() => {
     throw new Error("refused");
   });
