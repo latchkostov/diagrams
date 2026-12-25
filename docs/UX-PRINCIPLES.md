@@ -248,6 +248,9 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   to it; nothing ever replaces another. A blank **New diagram** joins it on its first edit. The
   built-in ones are **Examples**; the **Stencils** tab is the catalogue.
 - In Your diagrams: **Rename**, **Duplicate** and **Delete** (undoable), the same names everywhere.
+- **Versions** are earlier states of one of your diagrams, kept in this browser (File ▸ Versions ▸). Looking at one is the
+  comparison with now; **Restore this version** is one Undo step and keeps what it replaces. A version is **kept** by the app
+  and **saved** by a person. Private diagrams have none.
 - A simulation's scripted events are its **Timeline** (not "Story & chaos").
 - **Inputs** (the live bar button) opens the **Inputs & capacity** panel: how much traffic enters
   (**entry points**, in msg/s) and how big things are (replicas, partitions). **Show capacity** (C,

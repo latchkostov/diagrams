@@ -56,6 +56,11 @@
   white-space: nowrap;
 }
 
+.cmp-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .cmp-versions {
   flex: 1;
   min-inline-size: 0;
@@ -541,6 +546,15 @@
     order: 1;
     flex-basis: 100%;
     justify-content: flex-start;
+  }
+  .cmp-actions {
+    order: 1;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+  }
+  .cmp-actions .btn {
+    flex: 1;
+    justify-content: center;
   }
   .cmp-versions p {
     flex: 0 1 auto;
