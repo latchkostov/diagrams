@@ -4153,8 +4153,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   drawCounters.set(engine, () => randomCalls);
   if (LUCK)
     engine.whereabouts = (see) => {
-      for (const { message, edge, kind } of trips)
-        if (kind !== "reply") see(message.family.origin, (kind === "retry" ? edge.from : edge.to).id);
+      for (const { message, edge, kind, echo } of trips)
+        if (!echo && kind !== "reply") see(message.family.origin, (kind === "retry" ? edge.from : edge.to).id);
+      for (const { message, edge } of logical) if (message) see(message.family.origin, edge!.to.id);
       for (const node of nodes.values()) {
         for (const { message } of liveWork(node, groupsByConsumer)) see(message.family.origin, node.id);
         for (const group of node.groups) for (const { family } of group.pending) see(family.origin, node.id);

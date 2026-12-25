@@ -107,8 +107,16 @@ describe("one message against itself", () => {
       );
     };
     // The share and the count don't round them off.
-    expect(many(2, 29_500)).toEqual({ missing: expect.closeTo(1), waiting: 2, recoveredMs: 0 });
+    expect(many(1, 29_500)).toEqual({ missing: expect.closeTo(0.5), waiting: 1, recoveredMs: 0 });
     expect(many(3, 29_500)).toEqual({ missing: expect.closeTo(1.5), waiting: 3, recoveredMs: null });
+    // At one per cent the share says so, and so does this.
+    const exact = Array.from({ length: 100 }, (_, i) => at(i ? 10_000 : 29_500));
+    expect(
+      harm(
+        exact,
+        exact.map((s, i) => (i ? s : {})),
+      ),
+    ).toEqual({ missing: expect.closeTo(1), waiting: 1, recoveredMs: null });
     // Late is late.
     expect(many(1, 28_000)).toEqual({ missing: expect.closeTo(0.5), waiting: 1, recoveredMs: null });
   });
@@ -147,6 +155,11 @@ describe("one message against itself", () => {
     expect(against([at(8000), { ...parts, done: 8500 }])).toEqual(nothing);
     expect(against([{ arrived: [8000] }, parts])).toEqual(nothing);
     expect(against([parts, { arrived: [8000] }])).toEqual(nothing);
+  });
+
+  it("is back to normal when the last late one has arrived, however shortly before the end", () => {
+    expect(against([at(25_000), at(29_930)])).toEqual({ missing: 0, waiting: 0, recoveredMs: 14_500 });
+    expect(against([at(25_000), { lost: [29_930], done: 30_000 }]).recoveredMs).toBeNull();
   });
 
   it("isn't back to normal while the outage still loses messages", () => {
@@ -298,6 +311,20 @@ describe("the share", () => {
     const part = harm([...first, ...later], [...gone(first, 5), ...later]).missing!;
     expect(harm([...first, ...later], [...gone(first, 5), ...gone(later, 2)]).missing).toBeGreaterThan(part);
     expect(harm([...first, ...later], [...gone(first, 10), ...gone(later, 10)]).missing).toBeCloseTo(100);
+  });
+
+  it("weighs what others lose by the traffic, also where little of it arrives by the end", () => {
+    const passing = (s: Story): Story => ({ ...s, kind: "others", meets: false });
+    const open = Array.from({ length: 10 }, () => passing({}));
+    // Two sent before, of whom one gets there then, on a second pass, and is lost: one for ten sent.
+    const before = [passing({ ...at(20_000), born: 1000 }), passing({ ...at(20_000), born: 1000 })];
+    expect(harm([...before, ...open], [passing({ born: 1000, done: 20_000 }), before[1], ...open]).missing).toBeCloseTo(
+      10,
+    );
+    // Of ten sent then that are all lost, only five can be seen missing by the end.
+    const sent = Array.from({ length: 5 }, () => passing(at(25_000)));
+    const lost = Array.from({ length: 10 }, () => passing({ done: 9000 }));
+    expect(harm([...sent, ...open.slice(5)], lost).missing).toBeCloseTo(100);
   });
 
   it("counts a message that isn't done at the end for all that one of its kind delivers", () => {

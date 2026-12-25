@@ -270,6 +270,8 @@ interface Kind {
   arrived: number;
   /** Short of altogether. */
   short: number;
+  /** Of that, by messages sent while the component is down that wouldn't first get to it then. */
+  sentShort: number;
   /** Short of for good, and gained by those that normally never arrive. */
   gone: number;
   spared: number;
@@ -357,6 +359,7 @@ export function damage(
         all: 0,
         arrived: 0,
         short: 0,
+        sentShort: 0,
         gone: 0,
         spared: 0,
         held: new Map(),
@@ -386,7 +389,8 @@ export function damage(
     const all = sum(usually.arrived);
     const got = sum(today.arrived);
     const isDone = normal.done[origin] !== undefined;
-    if (bornAt >= startMs && bornAt < backMs) {
+    const sentThen = bornAt >= startMs && bornAt < backMs;
+    if (sentThen) {
       kind.sent++;
       kind.usual += all;
     }
@@ -405,7 +409,7 @@ export function damage(
       if (isDone) kind.met += all;
       else if (all > got + SOME) kind.metOpen++;
       kind.metShort += Math.max(0, all - got);
-    }
+    } else if (sentThen && all > got + SOME) kind.sentShort += all - got;
     kind.all++;
     kind.arrived += all;
     if (isDone) {
@@ -457,6 +461,8 @@ export function damage(
   let sent = 0;
   /** The last reading at which something was still late, or had just been lost. */
   let behindAt = 0;
+  /** Whether something is late at the end, or was lost in the last second. */
+  let stillBehind = false;
   for (const kind of kinds.values()) {
     const { held, lateAt, lostAt, sparedAt } = kind;
     const each = kind.done ? kind.delivered / kind.done : kind.arrived / kind.all;
@@ -475,7 +481,11 @@ export function damage(
     const short = gone + Math.max(0, heldUp - Math.max(0, kind.spared - kind.gone));
     if (short > SOME) {
       const own = met && (part * kind.metShort) / met;
-      const others = (kind.short - kind.metShort) / (kind.usual || kind.short);
+      // Of those sent while it's down, only what normally arrives by the end can be seen missing. What those sent
+      // before or after are short of (by a second pass, say) has no such limit: it's out of all that traffic delivers.
+      const others =
+        (kind.sentShort && kind.sentShort / kind.usual) +
+        Math.max(0, kind.short - kind.metShort - kind.sentShort) / weight;
       missing += weight * Math.min(1, (own + others) * (short / kind.short));
     }
     let more = 0;
@@ -488,7 +498,8 @@ export function damage(
         if (part) add(sparedAt, j, -part);
         left -= part;
       }
-      if (more > 0 || left > SOME) behindAt = i > behindAt ? i : behindAt;
+      if (more > 0 || left > SOME) behindAt = Math.max(behindAt, i);
+      stillBehind ||= (more > 0 && i === last) || (left > SOME && i > last - slack);
     }
   }
   const behindMs = behindAt * SAMPLE_MS;
@@ -497,6 +508,6 @@ export function damage(
     missing: usual ? (100 * missing) / usual : null,
     /** Messages still held up at the end, less those that normally are. */
     waiting,
-    recoveredMs: waiting > FEW * sent || behindMs > endMs - ON_TIME_MS ? null : Math.max(0, behindMs - backMs),
+    recoveredMs: (waiting && waiting >= FEW * sent) || stillBehind ? null : Math.max(0, behindMs - backMs),
   };
 }
