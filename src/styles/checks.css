@@ -869,3 +869,112 @@ div.check-row-head {
   scroll-snap-align: start;
   scroll-margin-block-start: 57px;
 }
+
+/* ---- what breaks first, on the canvas (src/canvas/checks/OutageMarkers.tsx) ---- */
+
+.outage-marks {
+  --band: 4px;
+  --shade: 45%;
+  direction: ltr;
+  pointer-events: none;
+}
+.outage-marks [data-level="2"] {
+  --band: 7px;
+  --shade: 60%;
+}
+.outage-marks [data-level="3"] {
+  --band: 10px;
+  --shade: 78%;
+}
+.outage-marks [data-level="4"] {
+  --band: 13px;
+  --shade: 95%;
+}
+/* Behind everything on the canvas: the band shows around a thing, never over its words. */
+.outage-band {
+  --wide: calc(var(--band) * max(1, 0.55 / var(--rf-zoom, 1)));
+  --ink: color-mix(in oklab, var(--danger) var(--shade), var(--board));
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -3;
+  box-sizing: content-box;
+  margin: calc(-1 * var(--wide)) 0 0 calc(-1 * var(--wide));
+  border: var(--wide) solid var(--ink);
+  border-radius: calc(var(--radius-l) + var(--wide));
+}
+.outage-band[data-open] {
+  outline: calc(2px * max(1, 0.55 / var(--rf-zoom, 1))) solid var(--text);
+  outline-offset: calc(2px * max(1, 0.55 / var(--rf-zoom, 1)));
+}
+svg.outage-band {
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  outline: 0;
+  overflow: visible;
+}
+.outage-band path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: calc(2 * var(--wide));
+  stroke-linejoin: round;
+}
+.outage-tag {
+  --tag-x: -8px;
+  --tag-y: -72%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1001;
+  transform-origin: 0 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px 0 3px;
+  border: 1.5px solid var(--danger);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 650 11.5px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.outage-tag b {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--danger) 16%, var(--surface));
+  font-weight: 700;
+}
+.outage-tag[data-shape="card"] {
+  --tag-y: -28%;
+}
+.outage-tag[data-shape="line"] {
+  --tag-x: -50%;
+  --tag-y: calc(-100% - 6px);
+}
+.outage-tag[data-open] {
+  z-index: 1002;
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+.outage-tag[data-open] b {
+  background: var(--surface);
+  color: var(--text);
+}
+.outage-more {
+  opacity: 0.8;
+}
+.is-far .outage-tag:not([data-open]) {
+  padding-right: 3px;
+}
+.is-far .outage-tag:not([data-open]) span {
+  display: none;
+}

@@ -1,4 +1,4 @@
-// What breaks first, off the main thread: plays one share of the components (src/checks/outageSweep.ts) and posts each
+// What breaks first, off the main thread: plays one share of the outages (src/checks/outageSweep.ts) and posts each
 // outcome as it finishes, so a sweep that is stopped keeps what it has. The client stops it by terminating it.
 
 import type { DiagramFile } from "../model/types";
@@ -6,7 +6,7 @@ import { sweepOutages, type SweepEnd, type SweepOptions, type SweepStep } from "
 
 export interface OutageRequest {
   diagram: DiagramFile;
-  options: Pick<SweepOptions, "simulation" | "wallMs" | "part" | "of">;
+  options: Omit<SweepOptions, "now">;
 }
 export type OutageMessage =
   Exclude<SweepStep, { kind: "slice" }> | { kind: "end"; end: SweepEnd } | { kind: "error"; error: string };

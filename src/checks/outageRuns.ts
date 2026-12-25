@@ -1,6 +1,15 @@
 import type { DiagramFile } from "../model/types";
 import { simulationContent } from "../sim/simulationContent";
-import type { OutageOutcome, OutagePlan } from "./outagePlan";
+import {
+  outagesTried,
+  targetKey,
+  targetOf,
+  targetsOf,
+  type OutageKind,
+  type OutageOutcome,
+  type OutagePlan,
+  type OutageTarget,
+} from "./outagePlan";
 
 // What breaks first, for the Checks card: the sweep in flight and the last result, kept for as long as the canvas is
 // (closing the card, or playing an outage in Live, keeps the result). In memory only, never in the file. An edit a
@@ -12,16 +21,34 @@ export type NoResult = "traffic" | "tooBig" | "failed" | "unsupported";
 export type OutageView =
   | { status: "idle"; stopped?: "stop" | "edit" }
   /** `total` is known once the run with nothing down has played. */
-  | { status: "running"; done: number; total?: number }
+  /** `done` and `total` are of components; `more` of the boundaries and connections after them. */
+  | {
+      status: "running";
+      done: number;
+      total?: number;
+      more?: { done: number; total: number };
+      only?: OutageTarget;
+    }
   | { status: "none"; why: NoResult }
   | {
       status: "done";
       plan: OutagePlan;
       outcomes: OutageOutcome[];
-      /** Why it ended early: `outcomes` doesn't cover every candidate. */
+      /** Why it ended early: `outcomes` doesn't cover everything the plan has. */
       early?: Early;
+      /** The one target that was asked for, when no message reaches it. */
+      nothing?: OutageTarget;
     };
-type Early = "stop" | "edit" | "time" | "tooBig" | "failed";
+/** `only`: one target was asked for, and the others weren't tried. */
+type Early = "stop" | "edit" | "time" | "tooBig" | "failed" | "only";
+
+/** Which of the rankings shows, and the outage that is open in it: undefined is the worst one. */
+export interface OutageFocus {
+  kind: OutageKind;
+  open?: string | null;
+  /** Chosen on the canvas: its row has to come into view. */
+  onCanvas?: boolean;
+}
 
 /** How soon after an edit it's looked at: a drag or fast typing is many edits. */
 const LOOK_MS = 100;
@@ -37,11 +64,17 @@ export class OutageRuns {
   private cancel: (() => void) | null = null;
   private plan: OutagePlan | null = null;
   private outcomes: OutageOutcome[] = [];
+  private only: OutageTarget | undefined;
+  private focused: OutageFocus = { kind: "component" };
   private stale = false;
   private look: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly load: () => Promise<Client> = () => import("./outageClient")) {}
+  /** `componentsOnly`: for the review report, whose table is about components. */
+  constructor(
+    private readonly load: () => Promise<Client> = () => import("./outageClient"),
+    private readonly componentsOnly = false,
+  ) {}
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -61,6 +94,15 @@ export class OutageRuns {
   }
   /** The traffic the sweep in flight, or the last result, used. */
   readonly usedTraffic = () => this.used;
+
+  readonly focus = (): OutageFocus => this.focused;
+  /** Shows an outage's row, or another of the rankings. */
+  readonly focusOn = (focus: OutageFocus) => {
+    const { kind, open } = this.focused;
+    if (kind === focus.kind && open === focus.open) return;
+    this.focused = focus;
+    this.show(this.view);
+  };
 
   pick(id: string | null) {
     this.picked = id ?? OWN;
@@ -94,13 +136,33 @@ export class OutageRuns {
     return this.basis !== null && this.basis !== basisOf(diagram, this.used);
   }
 
-  start(diagram: DiagramFile, traffic: string | null) {
+  /** Whether there's more to try than the result has, on the same diagram and traffic. */
+  canContinue(diagram: DiagramFile, traffic: string | null): boolean {
+    const { view } = this;
+    return (
+      view.status === "done" &&
+      view.early !== undefined &&
+      view.early !== "tooBig" &&
+      traffic === this.used &&
+      !this.isStale(diagram)
+    );
+  }
+
+  /** Tries everything, or `only` one target. What a result for the same diagram and traffic already has is kept. */
+  start(diagram: DiagramFile, traffic: string | null, only?: OutageTarget) {
     this.cancel?.();
+    const goesOn = traffic === this.used && !this.isStale(diagram) && (only || this.canContinue(diagram, traffic));
     this.used = traffic;
     this.basis = basisOf(diagram, traffic);
     this.stale = false;
-    this.plan = null;
-    this.outcomes = [];
+    this.only = only;
+    if (!goesOn) {
+      this.plan = null;
+      this.outcomes = [];
+      this.focused = { kind: "component" };
+    }
+    if (only) this.focused = { kind: only.kind, open: only.id };
+    const done = this.outcomes.map((o) => targetKey(targetOf(o)));
     let stopped = false;
     let halt = () => {};
     const cancel = () => {
@@ -108,7 +170,7 @@ export class OutageRuns {
       halt();
     };
     this.cancel = cancel;
-    this.show({ status: "running", done: 0 });
+    this.progress();
     this.load().then(
       (client) => {
         if (stopped) return;
@@ -120,7 +182,8 @@ export class OutageRuns {
               this.progress();
             },
             outcome: (outcome) => {
-              this.outcomes.push(outcome);
+              // A new list: what shows is worked out again for each.
+              this.outcomes = [...this.outcomes, outcome];
               this.progress();
             },
             end: (end) => {
@@ -130,7 +193,11 @@ export class OutageRuns {
               else this.finish(end);
             },
           },
-          { simulation: traffic ?? undefined },
+          {
+            simulation: traffic ?? undefined,
+            ...(only ? { only } : done.length ? { done } : {}),
+            ...(this.componentsOnly && { componentsOnly: true }),
+          },
         );
       },
       () => {
@@ -151,18 +218,23 @@ export class OutageRuns {
   };
 
   private progress() {
-    this.show({ status: "running", done: this.outcomes.length, total: this.plan?.candidates.length });
+    const { plan, only, outcomes } = this;
+    const { more, ...tried } = plan ? outagesTried(plan, outcomes) : { done: outcomes.length };
+    this.show({ status: "running", ...tried, ...(more?.total && { more }), ...(only && { only }) });
   }
 
   private finish(early?: Early) {
-    const { plan, outcomes } = this;
-    if (plan && outcomes.length)
+    const { plan, outcomes, only } = this;
+    const tried = new Set(outcomes.map((o) => targetKey(targetOf(o))));
+    if (only && !early) early = "only";
+    if (plan && (outcomes.length || early === "only"))
       this.show({
         status: "done",
         plan,
         outcomes,
         // The last outcome can arrive just before a Stop: then nothing was left out.
-        ...(early && outcomes.length < plan.candidates.length ? { early } : {}),
+        ...(early && targetsOf(plan).some((target) => !tried.has(targetKey(target))) ? { early } : {}),
+        ...(only && early === "only" && !tried.has(targetKey(only)) ? { nothing: only } : {}),
       });
     else if (early === "stop" || early === "edit") {
       this.basis = null;

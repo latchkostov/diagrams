@@ -111,7 +111,7 @@ export function buildSimulation(diagram: DiagramFile, spec: SimulationSpec): Sim
           ? { ...f, edge: resolveRef(diagram, f.edge) }
           : { ...f, node: nodeRef(f.node) };
     if (fault.kind === "link" && !canCutLink(diagram, fault.edge))
-      throw new Error("Cut link needs a flow between two boundaries.");
+      throw new Error("Cut link needs a flow; a dependency carries no messages.");
     timeline.push({
       atMs: step.atSec * 1000,
       action: { do: "fault", fault, ...(step.drill ? { drill: step.drill } : {}) },

@@ -33,6 +33,8 @@ export interface Loss {
   outage?: boolean;
   timeoutOrigin?: string;
   report?: LossProvenance;
+  /** Turned away, not dropped: how much, for a run that is told when a caller answered for it. */
+  refused?: number;
 }
 
 type Decide = (loss: Loss, lost: boolean) => void;

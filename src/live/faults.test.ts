@@ -35,9 +35,7 @@ describe("fault targets", () => {
     };
     expect(c.selectSimulation(sim)).toBe("selected");
     const next = structuredClone(d);
-    next.nodes.forEach((n) => {
-      n.group = "zone-a";
-    });
+    next.edges = next.edges.filter((e) => e.id !== "request");
     expect(c.updateDiagram(next)).toBe("reloaded");
     expect(c.getState().resourceError).toContain("available fault target");
     c.setPlaying(true);
@@ -70,7 +68,10 @@ describe("fault targets", () => {
     for (let i = 0; i < 50; i++) expect(faultTargets(d, "link")).toBe(targets);
     expect(reads).toBe(first);
     const changed = { ...d, nodes: d.nodes.map((n) => ({ ...n, group: "zone-a" })) };
-    expect(faultTargets(changed, "link")).toEqual([]);
+    // Any flow can be cut; lost connectivity between regions is about those that cross from one to another.
+    expect(faultTargets(changed, "link")).toHaveLength(4000);
+    expect(drillTargets("region-connectivity", changed)).toEqual([]);
+    expect(drillTargets("region-connectivity", d)).toHaveLength(4000);
   });
 
   it("keeps a stable diagram until the editor's document version changes", () => {

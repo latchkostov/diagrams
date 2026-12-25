@@ -2301,6 +2301,11 @@ const en = {
   "menu.runSimulations": "Run simulations",
   "menu.stopSimulations": "Stop simulations",
   "menu.nothingToCheck": "Add something to check first",
+  // Commands: which outage does the most harm, ranked in Checks; then for one component or boundary, and for one
+  // connection (its messages stop getting through). Keep them short: they are menu items.
+  "menu.whatBreaks": "What breaks first?",
+  "menu.whatBreaksDown": "What breaks if this goes down?",
+  "menu.whatBreaksCut": "What breaks if this is cut?",
   "menu.dependencies": "Dependencies",
   "menu.diagramProperties": "Diagram properties",
   "menu.editSubtitle": "Edit subtitle",
@@ -4941,6 +4946,30 @@ const en = {
     "Out of time after {done, number} of {total, number} components: this ranking isn't complete.",
   "whatBreaks.tooBigEarly":
     "This traffic got too big to play after {done, number} of {total, number} components: this ranking isn't complete.",
+  // Under a result that isn't complete: goes on with what wasn't tried.
+  "whatBreaks.rest": "Try the rest",
+  "whatBreaks.restHint": "Keeps these results and goes on with what wasn't tried",
+  // The switch between the three rankings.
+  "whatBreaks.kinds": "What goes down",
+  "whatBreaks.components": "Components",
+  "whatBreaks.boundaries": "Boundaries",
+  "whatBreaks.connections": "Connections",
+  // {name}: a component, a boundary, or a connection ("Orders API → Payments").
+  "whatBreaks.runningOne": "Playing the outage of “{name}”…",
+  "whatBreaks.runningMore":
+    "Every component tried. Boundaries and connections: {done, number} of {total, number} tried…",
+  // After whatBreaks.done or whatBreaks.nothing, as a sentence of its own.
+  "whatBreaks.alsoTried":
+    "Also tried {count, plural, one {# boundary or connection} other {# boundaries and connections}}.",
+  "whatBreaks.only": "Only “{name}” was tried.",
+  "whatBreaks.onlyNothing": "No messages reach “{name}” in this run, so its outage shows nothing.",
+  "whatBreaks.someTried": "{done, number} of {total, number} tried: this ranking isn't complete.",
+  "whatBreaks.moreStopped":
+    "Stopped. Every component was tried, and {done, number} of {total, number} boundaries and connections.",
+  "whatBreaks.moreOutOfTime":
+    "Out of time. Every component was tried, and {done, number} of {total, number} boundaries and connections.",
+  "whatBreaks.moreTooBig":
+    "This traffic got too big to play. Every component was tried, and {done, number} of {total, number} boundaries and connections.",
   "whatBreaks.stoppedEarly": "Stopped before any component was tried.",
   "whatBreaks.edited": "Stopped: the diagram changed.",
   "whatBreaks.stale": "This result is from before your last edit.",
@@ -4990,6 +5019,18 @@ const en = {
   // A component in the ranking, with the boundary it's in: "PSP router, in Payments". Shown when the boundary is
   // collapsed, or when another component has the same name.
   "whatBreaks.inBoundary": "{name}, in {boundary}",
+  // A connection in the ranking, by the components at its two ends.
+  "whatBreaks.connection": "{from} → {to}",
+  // The same with its own label, when several connect the same two.
+  "whatBreaks.connectionLabelled": "{from} → {to}: {label}",
+  "whatBreaks.simulationCut": "{name} cut for {seconds, number} s",
+  // In a boundary that went down: what sends the traffic, and other companies' services.
+  "whatBreaks.keeps": "Kept going: {names}",
+  "whatBreaks.sameAsTarget": "Cutting these does about the same as an outage of what they lead to:",
+  "whatBreaks.beyondBoundaries":
+    "{count, plural, one {# less busy boundary wasn't tried.} other {# less busy boundaries weren't tried.}}",
+  "whatBreaks.beyondConnections":
+    "{count, plural, one {# less busy connection wasn't tried.} other {# less busy connections weren't tried.}}",
   "whatBreaks.simulation": "{name} down for {seconds, number} s",
   "whatBreaks.select": "Select it",
   // {count} more of a list: of outages in the ranking, or of components.
@@ -5014,6 +5055,10 @@ const en = {
   "whatBreaks.aboutBaselineLoses":
     "Where messages are lost or held up even with nothing down, an outage also changes which ones get through. One that gets through in the place of another like it isn't counted as missing.",
   "whatBreaks.aboutLeftOut": "Sources, clients and monitoring aren't taken down.",
+  "whatBreaks.aboutBoundaries":
+    "A boundary goes down with everything in it, also in boundaries inside it. Sources and clients keep sending, and somebody else's services keep going unless the boundary holds nothing else. Not in the list: boundaries with fewer than two components that messages reach, with the same ones as a boundary inside them, or with all of your components.",
+  "whatBreaks.aboutConnections":
+    "Nothing gets across a cut connection, in either direction, and nobody is told: a caller waits until its own time limit, if it has one. Not in the list: the only way into a component, unless a caller waits for its answer, as that component's outage says the same.",
   "whatBreaks.aboutCut":
     "Only the first minute of this simulation is played, so its end-of-run expectations aren't checked.",
   "resilienceChecks.why":

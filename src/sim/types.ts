@@ -650,8 +650,12 @@ export interface MessageLuck {
   lane(from: number | undefined, name: string): number;
   /** What a share or a weight decided: whether this message takes that connection. */
   chose(who: Lucky, connection: string, takes: boolean): void;
-  /** A copy got to a component. */
-  arrived(who: Lucky, node: string, at: number): void;
+  /** A copy leaves along a connection, unless that is cut. */
+  left(who: Lucky, connection: string, at: number): void;
+  /** A copy got to a component, along a connection unless it started there. */
+  arrived(who: Lucky, node: string, at: number, via?: string): void;
+  /** What a component's limit had turned away was answered from a caller's fallback after all. */
+  answered(node: string, dots: number): void;
 }
 
 export interface EngineOptions {

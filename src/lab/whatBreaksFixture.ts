@@ -13,6 +13,11 @@ export const whatBreaksNames: Record<string, string> = {
   events: "Order events",
   replay: "Replay tool",
   archive: "Archive job",
+  "zone-a": "Zone A",
+  core: "Payments core",
+  "saga-to-payments": "Checkout saga → Payment service",
+  "web-to-orders": "Web → Orders database",
+  "relay-to-events": "Outbox relay → Order events: OrderPlaced",
   ...Object.fromEntries(
     ["Web", "App", "Kiosk", "Partner API", "Call centre", "Batch import", "Admin", "Support"].map((n) => [n, n]),
   ),
@@ -54,9 +59,30 @@ const plan: OutagePlan = {
   candidates: whatBreaksOutcomes.map((o) => o.node),
   idle: ["replay"],
   rare: ["archive"],
+  boundaries: [],
+  connections: [],
+  beyond: { boundaries: 0, connections: 0 },
   baselineLoses: false,
   baselinePilesUp: false,
 };
+
+/** After the components: whole boundaries, one with something that keeps going, and connections that were cut. */
+const whole: OutagePlan = {
+  ...plan,
+  boundaries: ["zone-a", "core"],
+  connections: ["saga-to-payments", "web-to-orders", "relay-to-events"],
+  beyond: { boundaries: 0, connections: 9 },
+};
+const cut = (node: string, from: string, to: string, o: Partial<OutageOutcome>) =>
+  outcome(node, { connection: { from, to }, ...o });
+const wholeOutcomes: OutageOutcome[] = [
+  ...whatBreaksOutcomes,
+  outcome("zone-a", { missing: 100, lost: 1430, callers: ["Web"], boundary: { down: ["orders", "relay"], keeps: [] } }),
+  outcome("core", { missing: 41, lost: 60, boundary: { down: ["payments", "stock"], keeps: ["email"] } }),
+  cut("saga-to-payments", "saga", "payments", { missing: 12, lost: 30, callers: ["saga"], recoveredMs: 900 }),
+  cut("web-to-orders", "Web", "orders", { missing: 99, lost: 700, callers: ["Web"] }),
+  cut("relay-to-events", "relay", "events", {}),
+];
 
 export const whatBreaksViews: { id: string; view: OutageView; stale?: boolean }[] = [
   { id: "running", view: { status: "running", done: 3, total: 7 } },
@@ -88,5 +114,11 @@ export const whatBreaksViews: { id: string; view: OutageView; stale?: boolean }[
       outcomes: whatBreaksOutcomes.slice(5, 7),
     },
   },
+  { id: "whole", view: { status: "done", plan: whole, outcomes: wholeOutcomes } },
+  {
+    id: "more-stopped",
+    view: { status: "done", plan: whole, outcomes: wholeOutcomes.slice(0, 9), early: "stop" },
+  },
+  { id: "only", view: { status: "done", plan: whole, outcomes: wholeOutcomes.slice(8, 9), early: "only" } },
   { id: "no-traffic", view: { status: "none", why: "traffic" } },
 ];

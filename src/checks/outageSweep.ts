@@ -1,21 +1,37 @@
 import "../sim/cache/cacheRuntime";
 import { emptyInputs, freePlayScale } from "../live/playbackInputs";
 import { DEFAULT_SEED } from "../live/storm";
+import { boundaryAncestors, boundaryParents, faultTopology } from "../model/faultRuntime";
 import type { DiagramFile, Simulation, TrafficShape } from "../model/types";
 import { sourceTraffic } from "../sim/capacityInputs";
 import { WorkBudgetError } from "../sim/engine";
 import { estimateTotalMs, trafficRateAt, trafficWindow } from "../sim/simulation";
+import type { CompiledEdge } from "../sim/topology";
 import type { SimulationRun } from "../sim/types";
+import { familyOf } from "../stencils/profileFamilies";
 import { arrivalsOf, isMonitoring, type Arrivals } from "./arrivals";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { damage, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
-import { AFTER_MS, OUTAGE_MS, outageSimulation, SWEEP_LIMITS, type OutageOutcome, type OutagePlan } from "./outagePlan";
+import {
+  AFTER_MS,
+  MOST,
+  OUTAGE_MS,
+  outageSimulation,
+  SWEEP_LIMITS,
+  targetKey,
+  targetsOf,
+  type BoundaryMembers,
+  type OutageOutcome,
+  type OutagePlan,
+  type OutageTarget,
+} from "./outagePlan";
 
 // What breaks first (docs/design-review/2026-12-24-what-breaks-first.md): plays the diagram once with nothing down,
 // then once per component with that component down for 10 s, on the same seed and traffic, and reports what each outage
-// did on top of the first run. Both runs give each message the same luck, so it's compared with itself
+// did on top of the first run. Whole boundaries and single connections come after the components (docs/design-review/
+// 2026-12-25-what-breaks-second-round.md). Both runs give each message the same luck, so it's compared with itself
 // (outageDamage.ts); what counts as arrived is in arrivals.ts. Pure and deterministic: the numbers never depend on the
 // machine, on how many workers share the components, or on when the clock runs out; only which components were tried
 // does.
@@ -32,6 +48,12 @@ export interface SweepOptions {
   simulation?: string;
   now?: () => number;
   wallMs?: number;
+  /** Only this one: a component, a boundary or a connection. */
+  only?: OutageTarget;
+  /** Those another sweep has tried (targetKey): not again. */
+  done?: readonly string[];
+  /** Components alone, without boundaries and connections. */
+  componentsOnly?: boolean;
   /** This sweep's share of the components, when several workers split them: every `of`-th from `part`. */
   part?: number;
   of?: number;
@@ -85,11 +107,10 @@ export function outageStart(sim: Simulation): number | undefined {
   return best.at;
 }
 
+type Traffic = Omit<OutagePlan, "candidates" | "idle" | "rare" | "boundaries" | "connections" | "beyond">;
+
 /** The traffic to play, with nothing down. A saved simulation's own outages, notes and traces are left out. */
-function baseline(
-  diagram: DiagramFile,
-  id: string | undefined,
-): Omit<OutagePlan, "candidates" | "idle" | "rare"> | undefined {
+function baseline(diagram: DiagramFile, id: string | undefined): Traffic | undefined {
   const saved = id === undefined ? undefined : diagram.simulations?.find((s) => s.id === id);
   const { status: _status, ...setup } = saved?.setup ?? {};
   const base: Simulation = saved
@@ -187,11 +208,11 @@ function growing(run: SimulationRun, endMs: number) {
   };
 }
 
-/** The run with nothing down: its account, the expectations that hold, and the connections that carried a message. */
+/** The run with nothing down: its account, the expectations that hold, and how much each connection carried. */
 interface Normal {
   account: Account;
   passed: ReadonlySet<string>;
-  used: ReadonlySet<string>;
+  used: ReadonlyMap<string, number>;
   pilesUp: boolean;
 }
 
@@ -200,9 +221,10 @@ function* playNormal(
   ctx: CheckContext,
   ends: Arrivals,
   { simulation, startMs }: Pick<OutagePlan, "simulation" | "startMs">,
+  connections: readonly CompiledEdge[],
   outOfTime: () => boolean,
 ): Generator<SweepStep, Normal | undefined, void> {
-  const watched = watch(ctx, ends, simulation, startMs);
+  const watched = watch(ctx, ends, simulation, startMs, connections);
   const { run } = watched;
   const endMs = simulation.durationMs!;
   const queues = growing(run, endMs);
@@ -216,50 +238,130 @@ function* playNormal(
         queues.at(id) && ends.onTheWay(id, account.answering.has(id)) && !(isBroker(ctx, id) && !ctx.routes(id).length),
     ),
     passed: new Set(run.state().expectations.flatMap((e) => (e.status === "pass" ? [e.id] : []))),
-    used: new Set(Object.values(run.engine.snapshot().edges).flatMap((e) => (e.delivered > 0 ? [e.id] : []))),
+    used: new Map(
+      Object.values(run.engine.snapshot().edges).flatMap((e) => (e.delivered > 0 ? [[e.id, e.delivered]] : [])),
+    ),
   };
 }
 
 /** A whole percentage, or what there is below 1. */
 const whole = (percent: number) => (percent >= 1 ? Math.round(percent) : percent);
 
-/** Plays one component's outage and measures it against the run with nothing down. */
+/** Components that aren't taken down: sources and clients are where traffic comes from, and the rest isn't simulated. */
+const sends = (ctx: CheckContext, id: string) => ["source", "none"].includes(ctx.role(id));
+/** Somebody else's service: it doesn't stop because a zone of yours does. */
+const isElsewhere = (stencil: string) => ["external-api", "model-api"].includes(familyOf(stencil) ?? "");
+
+/** What goes down with each boundary, and what keeps going. */
+function boundaryMembers(ctx: CheckContext): Map<string, BoundaryMembers> {
+  const { members, ranges } = faultTopology(ctx.diagram);
+  return new Map(
+    [...ranges].map(([id, { start, end }]) => {
+      const inside = members.slice(start, end).filter((node) => ctx.role(node) !== "none");
+      const own = inside.filter((node) => !sends(ctx, node));
+      const mine = own.filter((node) => !isElsewhere(ctx.nodes.get(node)!.stencil));
+      // One that holds only somebody else's services asks what happens when those stop.
+      const down = new Set(mine.length ? mine : own);
+      return [id, { down: [...down], keeps: inside.filter((node) => !down.has(node)) }];
+    }),
+  );
+}
+
+/**
+ * The boundaries worth taking down: not one with fewer than two of the components messages reach (that component's own
+ * outage says it), nor with the same ones as a boundary inside it, nor with all there are of your own.
+ */
+function worthwhile(
+  ctx: CheckContext,
+  all: ReadonlyMap<string, BoundaryMembers>,
+  candidates: readonly string[],
+): string[] {
+  const parents = boundaryParents(ctx.diagram);
+  const tried = new Set(candidates);
+  const yours = candidates.filter((id) => !isElsewhere(ctx.nodes.get(id)!.stencil));
+  const innermost = new Map<string, { id: string; depth: number }>();
+  for (const [id, { down }] of all) {
+    const hit = down.filter((node) => tried.has(node));
+    const inIt = new Set(hit);
+    if (hit.length < 2 || yours.every((node) => inIt.has(node))) continue;
+    const key = hit.sort().join("\n");
+    const depth = boundaryAncestors(parents, id).length;
+    const other = innermost.get(key);
+    if (!other || depth > other.depth) innermost.set(key, { id, depth });
+  }
+  return [...innermost.values()].map(({ id }) => id);
+}
+
+/** Connections whose cut may tell something: not those to dead-letter queues, nor those that feed monitoring. */
+const cuttable = (ctx: CheckContext) =>
+  ctx.topology.edges.filter((e) => !e.dlq && !e.deny && !isMonitoring(ctx.nodes.get(e.to)!.stencil));
+
+/** The busiest, at most as many as a sweep tries. */
+function busiest(ids: readonly string[], busy: (id: string) => number, rank: (id: string) => number) {
+  const sorted = [...ids].sort((a, b) => busy(b) - busy(a) || rank(a) - rank(b));
+  return { ids: sorted.slice(0, MOST), beyond: Math.max(0, sorted.length - MOST) };
+}
+
+type Down = Pick<OutageOutcome, "node" | "boundary" | "connection">;
+
+/** Plays one outage and measures it against the run with nothing down. */
 function* playOutage(
   ctx: CheckContext,
   ends: Arrivals,
   plan: OutagePlan,
   normal: Normal,
-  node: string,
+  outage: Down,
   outOfTime: () => boolean,
 ): Generator<SweepStep, OutageOutcome | undefined, void> {
   const endMs = plan.simulation.durationMs!;
-  const watched = watch(ctx, ends, outageSimulation(plan, node));
+  const { node, boundary, connection } = outage;
+  const watched = watch(ctx, ends, outageSimulation(plan, outage));
   if (!(yield* playThrough(watched, endMs, outOfTime))) return undefined;
   const { run } = watched;
   const account = watched.account();
   const usually = normal.account;
-  const { missing, waiting, recoveredMs } = damage(usually, account, plan, node, ends.leads);
+  const down = boundary?.down ?? (connection ? [] : [node]);
+  const { missing, waiting, recoveredMs } = damage(
+    usually,
+    account,
+    plan,
+    connection ? { id: node, ...connection } : down,
+    ends.leads,
+  );
   /** What each component counts over its own normal run: what one place gains never hides what another lost. */
   type Field = Parameters<typeof more>[1];
   const more = (
     id: string,
     field: "lost" | "deadLettered" | "rejected" | "dropped" | "timedOut" | "shortCircuited" | "degraded" | "fallback",
   ) => account.totals.get(id)![field] - usually.totals.get(id)![field];
-  const extra = (field: Field) => ctx.diagram.nodes.reduce((sum, { id }) => sum + Math.max(0, more(id, field)), 0);
+  const isDown = new Set(down);
+  // What monitoring in a boundary misses is a copy, as when nothing reads it.
+  const counted = ctx.diagram.nodes.filter(({ id, stencil }) => !(isDown.has(id) && isMonitoring(stencil)));
+  const extra = (field: Field) => counted.reduce((sum, { id }) => sum + Math.max(0, more(id, field)), 0);
   const scale = run.state().scale ?? 1;
   const real = (dots: number) => (dots > SOME ? Math.max(1, Math.round(dots * scale)) : 0);
   const worse = (id: string, ...fields: Field[]) => fields.reduce((sum, field) => sum + more(id, field), 0) > SOME;
   // As the drill report: what the component drops is every caller's loss; a caller's own troubles name it alone.
-  const callers = new Set(ctx.incoming(node).flatMap((e) => (!e.dlq && normal.used.has(e.id) ? [e.from] : [])));
-  const hit = worse(node, "dropped");
+  const into = connection
+    ? [{ from: connection.from, to: connection.to }]
+    : down.flatMap((id) => ctx.incoming(id).filter((e) => !e.dlq && normal.used.has(e.id) && !isDown.has(e.from)));
+  const callers = new Set(into.map((e) => e.from));
+  const dropping = new Set(into.flatMap((e) => (worse(e.to, "dropped") ? [e.from] : [])));
+  // Whether anything that goes by here still has a place to arrive: for a call, also in the caller that waits for it.
+  const by = connection
+    ? [ctx.edges.get(node)!.kind === "sync" && usually.answering.has(connection.to) ? connection.from : connection.to]
+    : down;
+  const onTheWay = by.some((id) => ends.onTheWay(id, usually.answering.has(id)));
   return {
-    node,
-    missing: !missing && !ends.onTheWay(node, usually.answering.has(node)) ? null : missing && whole(missing),
+    ...outage,
+    missing: !missing && !onTheWay ? null : missing && whole(missing),
     lost: real(extra("lost")),
     deadLettered: real(extra("deadLettered")),
     refused: real(extra("rejected")),
     waiting: real(waiting),
-    callers: [...callers].filter((id) => hit || worse(id, "dropped", "timedOut", "shortCircuited", "fallback")),
+    callers: [...callers].filter(
+      (id) => dropping.has(id) || worse(id, "dropped", "timedOut", "shortCircuited", "fallback"),
+    ),
     recoveredMs,
     fallback: ctx.diagram.nodes.flatMap(({ id }) =>
       worse(id, "fallback") ? [{ node: id, requests: real(more(id, "degraded")) }] : [],
@@ -272,7 +374,7 @@ function* playOutage(
 }
 
 /**
- * Takes each component down in turn. Yields the plan (after the run with nothing down), then each component's outcome
+ * Takes each component down in turn, then whole boundaries, then cuts connections. Yields the plan (after the run with nothing down), then each component's outcome
  * as it finishes, busiest first, and slices between them; a caller that stops pulling has stopped it.
  */
 export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Generator<SweepStep, SweepEnd, void> {
@@ -285,14 +387,12 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
   if (startWork(traffic.simulation, ctx) > EVIDENCE_LIMITS.startWork) return "tooBig";
   try {
     const ends = arrivalsOf(ctx, traffic.simulation);
-    const normal = yield* playNormal(ctx, ends, traffic, outOfTime);
+    const connections = opts.componentsOnly ? [] : cuttable(ctx);
+    const normal = yield* playNormal(ctx, ends, traffic, connections, outOfTime);
     if (!normal) return "time";
-    const { totals } = normal.account;
-    // Sources and clients are where traffic comes from, and monitoring only watches it: neither says what breaks.
-    const components = diagram.nodes.filter((n) => {
-      const role = ctx.role(n.id);
-      return role !== "source" && role !== "none" && !isMonitoring(n.stencil);
-    });
+    const { totals, answering } = normal.account;
+    // Monitoring only watches the traffic: like what sends it, it says nothing about what breaks.
+    const components = diagram.nodes.filter((n) => !sends(ctx, n.id) && !isMonitoring(n.stencil));
     const busy = (id: string) => totals.get(id)!.processed;
     const candidates = components
       .map((n) => n.id)
@@ -302,19 +402,50 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
     // Sampled, a trickle may not show at all: too few to try isn't the same as none.
     const quiet = components.map((n) => n.id).filter((id) => !busy(id));
     const reached = reachedBy(ctx, traffic.simulation);
+    const members = opts.componentsOnly ? new Map<string, BoundaryMembers>() : boundaryMembers(ctx);
+    const place = new Map([...members.keys()].map((id, i) => [id, i]));
+    const boundaries = busiest(
+      worthwhile(ctx, members, candidates),
+      (id) => members.get(id)!.down.reduce((sum, node) => sum + busy(node), 0),
+      (id) => place.get(id)!,
+    );
+    const ways = new Map<string, number>();
+    const used = connections.filter((e) => normal.used.has(e.id));
+    for (const { to } of used) ways.set(to, (ways.get(to) ?? 0) + 1);
+    // Cutting the only way in is that component's outage, unless a caller waits for an answer that now never comes.
+    const cuts = busiest(
+      used.flatMap((e) => (ways.get(e.to)! > 1 || (e.sync && answering.has(e.to)) ? [e.id] : [])),
+      (id) => normal.used.get(id)!,
+      ctx.rank,
+    );
     const plan: OutagePlan = {
       ...traffic,
       candidates,
       idle: quiet.filter((id) => !reached.has(id)),
       rare: quiet.filter((id) => reached.has(id)),
+      boundaries: boundaries.ids,
+      connections: cuts.ids,
+      beyond: { boundaries: boundaries.beyond, connections: cuts.beyond },
       baselineLoses: [...totals.values()].some((of) => of.lost > 0),
       baselinePilesUp: normal.pilesUp,
     };
     yield { kind: "plan", plan };
-    const of = opts.of ?? 1;
-    for (const [i, node] of candidates.entries()) {
-      if (i % of !== (opts.part ?? 0)) continue;
-      const outcome = yield* playOutage(ctx, ends, plan, normal, node, outOfTime);
+    const { only, part = 0, of = 1 } = opts;
+    const done = new Set(opts.done);
+    /** What to play for a target; nothing when no message reaches it. */
+    const outageOf = ({ kind, id }: OutageTarget): Down[] => {
+      if (kind === "component") return candidates.includes(id) ? [{ node: id }] : [];
+      if (kind === "connection") {
+        const e = used.find((e) => e.id === id);
+        return e ? [{ node: id, connection: { from: e.from, to: e.to } }] : [];
+      }
+      const boundary = members.get(id);
+      return boundary?.down.some((node) => candidates.includes(node)) ? [{ node: id, boundary }] : [];
+    };
+    const targets = only ? [only] : targetsOf(plan).filter((target) => !done.has(targetKey(target)));
+    for (const [i, outage] of targets.flatMap(outageOf).entries()) {
+      if (i % of !== part) continue;
+      const outcome = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime);
       if (!outcome) return "time";
       yield { kind: "outcome", outcome };
     }

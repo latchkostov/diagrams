@@ -13,6 +13,7 @@ import { t, useLocale } from "../../i18n";
 import type { InsideOf } from "../summary/inside";
 import type { Summary } from "../summary/project";
 import { onSummary } from "./onSummary";
+import { OutageMarkers } from "./OutageMarkers";
 
 // Only the selected finding gets numbered tags. Other findings share one count badge per element.
 // Positions follow flow space; ink and hit targets hold their screen size. Checks alone mounts this layer.
@@ -105,21 +106,24 @@ export function ChecksMarkers({ store, summary }: { store: ChecksStore; summary?
   const numbers = useMemo(() => new Map(ordered.map((finding, index) => [finding.id, index + 1])), [ordered]);
   const selected = selectedFinding(ordered, selection.finding, selection.element, store.inside());
   return (
-    <DrawnMarkers
-      byElement={byElement}
-      hot={hot}
-      selected={selected?.id ?? null}
-      numbers={numbers}
-      summary={summary}
-      onSelect={(id) => {
-        checksPanel.open();
-        store.selection.select(id);
-      }}
-      onFilter={(id, inside) => {
-        checksPanel.open();
-        store.selection.filter(id, inside);
-      }}
-    />
+    <>
+      <OutageMarkers summary={summary} />
+      <DrawnMarkers
+        byElement={byElement}
+        hot={hot}
+        selected={selected?.id ?? null}
+        numbers={numbers}
+        summary={summary}
+        onSelect={(id) => {
+          checksPanel.open();
+          store.selection.select(id);
+        }}
+        onFilter={(id, inside) => {
+          checksPanel.open();
+          store.selection.filter(id, inside);
+        }}
+      />
+    </>
   );
 }
 

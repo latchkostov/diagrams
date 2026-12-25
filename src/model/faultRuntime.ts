@@ -40,14 +40,11 @@ export function boundaryAncestors(
   return [...seen];
 }
 
-/** Partitions apply only to flows crossing two distinct, declared boundaries. */
+/** Any flow can be cut: a dependency carries no messages. */
 export function canCutLink(diagram: DiagramFile, id: string): boolean {
   const edge = diagram.edges.find((e) => e.id === id);
-  if (!edge || isDependency(edge)) return false;
-  const from = diagram.nodes.find((n) => n.id === edge.from)?.group;
-  const to = diagram.nodes.find((n) => n.id === edge.to)?.group;
-  const groups = new Set(diagram.groups?.map((g) => g.id));
-  return !!from && !!to && from !== to && groups.has(from) && groups.has(to);
+  const has = (node: string) => diagram.nodes.some((n) => n.id === node);
+  return !!edge && !isDependency(edge) && has(edge.from) && has(edge.to);
 }
 
 /** DFS intervals index all descendants in linear space, including deeply nested boundaries. */
@@ -88,14 +85,7 @@ export function faultTopology(diagram: DiagramFile) {
   for (const id of children.get(undefined) ?? []) visit(id);
   for (const id of parents.keys()) if (!ranges.has(id)) visit(id);
   const links = new Map(
-    diagram.edges
-      .filter((e) => {
-        if (isDependency(e)) return false;
-        const from = nodes.get(e.from)?.group,
-          to = nodes.get(e.to)?.group;
-        return !!from && !!to && from !== to && parents.has(from) && parents.has(to);
-      })
-      .map((e) => [e.id, e]),
+    diagram.edges.filter((e) => !isDependency(e) && nodes.has(e.from) && nodes.has(e.to)).map((e) => [e.id, e]),
   );
   return { nodes, members, ranges, links };
 }

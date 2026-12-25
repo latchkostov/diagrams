@@ -5,7 +5,17 @@ import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
 import { resolveNodeProps } from "../sim/defaults";
 import { stencilRole } from "../stencils/roles";
-import { OUTAGE_MS, shownShare, SMALL_SHARE, type OutageOutcome, type OutagePlan } from "./outagePlan";
+import {
+  OUTAGE_MS,
+  outagesTried,
+  shownShare,
+  SMALL_SHARE,
+  targetOf,
+  type OutageKind,
+  type OutageOutcome,
+  type OutagePlan,
+  type OutageTarget,
+} from "./outagePlan";
 import type { NoResult, OutageView } from "./outageRuns";
 
 // What breaks first, in words: the Checks card and the review report say the same about the same outage.
@@ -33,6 +43,26 @@ export function outageBoundary(diagram: DiagramFile, cardOf: (id: string) => str
   };
 }
 
+/** What a target is called: a component or a boundary by its name, a connection by its two ends. */
+export function outageNames(diagram: DiagramFile) {
+  const nodes = new Map(diagram.nodes.map((n) => [n.id, n.label.trim() || n.id]));
+  const boundaries = new Map(diagram.groups?.map((g) => [g.id, g.label.trim() || t("chrome.untitledBoundary")]));
+  const edges = new Map(diagram.edges.map((e) => [e.id, e]));
+  const between = new Map<string, number>();
+  const ends = (e: { from: string; to: string }) => JSON.stringify([e.from, e.to]);
+  for (const e of edges.values()) between.set(ends(e), (between.get(ends(e)) ?? 0) + 1);
+  return (id: string, kind: OutageKind = "component"): string => {
+    if (kind === "boundary") return boundaries.get(id) ?? id;
+    const e = kind === "connection" ? edges.get(id) : undefined;
+    if (!e) return nodes.get(id) ?? id;
+    const [from, to] = [e.from, e.to].map((id) => isolate(nodes.get(id) ?? id));
+    const label = between.get(ends(e))! > 1 ? e.label?.trim() : undefined;
+    return label
+      ? t("whatBreaks.connectionLabelled", { from, to, label: isolate(label) })
+      : t("whatBreaks.connection", { from, to });
+  };
+}
+
 /** "Orders API", or "Orders API, in Payments". */
 export const outageHead = (name: string, boundary?: string) =>
   boundary === undefined ? name : t("whatBreaks.inBoundary", { name: isolate(name), boundary: isolate(boundary) });
@@ -55,8 +85,11 @@ export const outageShareShort = (o: OutageOutcome) =>
 
 /** The outcome's sentences, most important first. */
 export function outageWords(o: OutageOutcome, name: (id: string) => string): { key: string; text: string }[] {
-  const callers = o.callers.slice(0, NAMES).map((id) => isolate(name(id)));
-  if (o.callers.length > NAMES) callers.push(t("whatBreaks.callersRest", { count: o.callers.length - NAMES }));
+  const some = (ids: readonly string[]) => {
+    const names = ids.slice(0, NAMES).map((id) => isolate(name(id)));
+    return ids.length > NAMES ? [...names, t("whatBreaks.callersRest", { count: ids.length - NAMES })] : names;
+  };
+  const callers = some(o.callers);
   // So few that it's back to normal: they are only on their way.
   const waiting = o.recoveredMs === null ? o.waiting : 0;
   return [
@@ -83,6 +116,9 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
             }),
           },
         ]
+      : []),
+    ...(o.boundary?.keeps.length
+      ? [{ key: "keeps", text: t("whatBreaks.keeps", { names: formatList(some(o.boundary.keeps)) }) }]
       : []),
     ...o.failed.map((label, i) => ({
       key: `failed-${i}`,
@@ -113,9 +149,24 @@ export const noOutages = (why: NoResult, saved: boolean) =>
         ? t("whatBreaks.unsupported")
         : t("whatBreaks.failed");
 
-/** A sweep that ended before every component was tried. */
-export function endedEarly(view: Extract<OutageView, { status: "done" }>): string {
-  const tried = { done: view.outcomes.length, total: view.plan.candidates.length };
+/** A sweep that ended before everything was tried. `name`: what the one target it was asked for is called. */
+export function endedEarly(
+  view: Extract<OutageView, { status: "done" }>,
+  name: (target: OutageTarget) => string = ({ id }) => id,
+): string {
+  const { more, ...tried } = outagesTried(view.plan, view.outcomes);
+  if (view.early === "only") {
+    const [one] = view.outcomes;
+    if (view.nothing) return t("whatBreaks.onlyNothing", { name: isolate(name(view.nothing)) });
+    return view.outcomes.length === 1
+      ? t("whatBreaks.only", { name: isolate(name(targetOf(one))) })
+      : t("whatBreaks.someTried", { done: tried.done + more.done, total: tried.total + more.total });
+  }
+  if (tried.done === tried.total) {
+    if (view.early === "time") return t("whatBreaks.moreOutOfTime", more);
+    if (view.early === "tooBig") return t("whatBreaks.moreTooBig", more);
+    return t("whatBreaks.moreStopped", more);
+  }
   if (view.early === "time") return t("whatBreaks.outOfTime", tried);
   if (view.early === "tooBig") return t("whatBreaks.tooBigEarly", tried);
   return t("whatBreaks.stopped", tried);

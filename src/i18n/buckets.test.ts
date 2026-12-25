@@ -81,6 +81,7 @@ const AWAITING = new Set<string>([
   "challenge.part.checkout",
   "challenge.part.payments",
   "challenge.part.orders",
+  "menu.whatBreaks",
   "report.simulations",
   "report.connections",
   "report.labelled",

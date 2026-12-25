@@ -503,6 +503,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       message = { ...message, returnCall: undefined, callDepth: undefined, callAttempt: undefined };
     // Copies of one message get luck of their own. Which of its equal targets a gateway picks changes nothing.
     if (LUCK && opts.luck && edge.from.role !== "gateway") message.lane = opts.luck.lane(message.lane, edge.id);
+    if (LUCK && !edge.deny && !cut(edge)) opts.luck?.left(message, edge.id, time);
     if (edge.deny) {
       block(message, edge, extra);
       if (waits() && message.returnCall !== undefined)
@@ -3099,7 +3100,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
 
   function arrive(node: Node, work: Work): void {
-    if (LUCK) opts.luck?.arrived(work.message, node.id, time);
+    if (LUCK) opts.luck?.arrived(work.message, node.id, time, work.via?.id);
     if (waits() && work.via?.sync) work.responseAt ??= time;
     work.admissibleActive = node.activeMs;
     // Pushed requests (not broker deliveries) for request-rate scalers; real units.

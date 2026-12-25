@@ -1,4 +1,5 @@
 import type { Simulation } from "../model/types";
+import type { CompiledEdge } from "../sim/topology";
 import { createSimulationRun } from "../sim/simulation";
 import type { SimulationRun } from "../sim/types";
 import type { Arrivals } from "./arrivals";
@@ -37,9 +38,10 @@ interface Visits {
   first: Uint16Array;
   /** The last time it got there or was handled there. */
   last: Uint16Array;
-  /** Whether it was there, or got there first, while the component would be down: 1. 2: it had been handled before. */
+  /** 1: it first got there while the component would be down. THERE: it was there already. 2: it had been handled before. */
   met: Uint8Array;
 }
+const THERE = 3;
 /** The reading that first shows what happens at a time. */
 const readingOf = (ms: number) => Math.max(1, Math.ceil(ms / SAMPLE_MS));
 
@@ -55,6 +57,8 @@ export interface Account {
   still: readonly (ReadonlySet<string> | undefined)[];
   /** By component, in a run asked for them. */
   visits: ReadonlyMap<string, Readonly<Visits>>;
+  /** By connection, likewise: from when a message leaves along it until it's handled. */
+  ways: ReadonlyMap<string, Readonly<Visits>>;
   /** Components whose callers wait for the answer. */
   answering: ReadonlySet<string>;
   /** Each component's own counters at the end, and how many of its calls its fallbacks answered. */
@@ -66,8 +70,10 @@ export function watch(
   ctx: CheckContext,
   ends: Arrivals,
   simulation: Simulation,
-  /** When a component would go down: keeps the messages that would meet it. */
+  /** When a component would go down: keeps the messages that would meet it, */
   startMs?: number,
+  /** or would meet a cut in one of these. */
+  connections: readonly CompiledEdge[] = [],
 ): { run: SimulationRun; read(at: number): void; account(): Account } {
   const arrivals = ends.counter();
   const arrived: Event[][] = [];
@@ -75,24 +81,40 @@ export function watch(
   const lostAt = new Map<string, number>();
   const done: number[] = [];
   const visits = new Map<string, Visits>();
+  const ways = new Map<string, Visits>();
+  const watched = new Set(connections.map((e) => e.id));
+  const into = new Map<string, CompiledEdge[]>();
+  for (const e of connections) into.set(e.to, [...(into.get(e.to) ?? []), e]);
   const answering = new Set<string>();
-  /** Notes that a message is at a component. */
-  const seenAt = (node: string, origin: number, at: number): Visits => {
-    let of = visits.get(node);
+  const refusedThenAnswered = new Map<string, number>();
+  const isDown = (at: number) => startMs !== undefined && at >= startMs && at < startMs + OUTAGE_MS;
+  /** Notes that a message is at a component, or on a connection. */
+  const seenAt = (seen: Map<string, Visits>, node: string, origin: number, at: number): Visits => {
+    let of = seen.get(node);
     if (!of || of.met.length <= origin) {
       const size = 2 * origin + 1024;
       const grown = { first: new Uint16Array(size), last: new Uint16Array(size), met: new Uint8Array(size) };
       if (of) for (const key of ["first", "last", "met"] as const) grown[key].set(of[key]);
-      visits.set(node, (of = grown));
+      seen.set(node, (of = grown));
     }
     of.last[origin] = readingOf(at);
     of.first[origin] ||= of.last[origin];
     return of;
   };
-  const luck = createLuck(simulation.seed ?? 1, ({ family: { origin } }, node, at) => {
-    if (origin === undefined || startMs === undefined) return;
-    const { met } = seenAt(node, origin, at);
-    if (at >= startMs && at < startMs + OUTAGE_MS) met[origin] ||= 1;
+  const luck = createLuck(simulation.seed ?? 1, {
+    arrived({ family: { origin } }, node, at, via) {
+      if (origin === undefined || startMs === undefined) return;
+      const { met } = seenAt(visits, node, origin, at);
+      if (!isDown(at)) return;
+      met[origin] ||= 1;
+      if (via !== undefined && watched.has(via)) seenAt(ways, via, origin, at).met[origin] ||= 1;
+    },
+    left({ family: { origin } }, way, at) {
+      if (origin === undefined || !watched.has(way)) return;
+      const { met } = seenAt(ways, way, origin, at);
+      if (isDown(at)) met[origin] ||= 1;
+    },
+    answered: (node, dots) => refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots),
   });
   const run = createSimulationRun(ctx.diagram, simulation, {
     luck,
@@ -104,7 +126,12 @@ export function watch(
       const { degraded } = h;
       if (times || (degraded && !h.answers))
         (arrived[origin] ??= []).push({ at, dots: h.dots * times, node, ...(degraded && { degraded }) });
-      if (startMs !== undefined) seenAt(node, origin, at).met[origin] ||= 2;
+      if (startMs === undefined) return;
+      seenAt(visits, node, origin, at).met[origin] ||= 2;
+      for (const e of into.get(node) ?? []) {
+        const way = ways.get(e.id);
+        if (way?.first[origin]) way.met[origin] ||= 2;
+      }
     },
     onLoss({ origin, at = 0, node, dots }) {
       if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
@@ -122,7 +149,7 @@ export function watch(
       if (at === startMs)
         run.engine.whereabouts!((origin, node) => {
           const of = visits.get(node);
-          if (origin !== undefined && of?.first[origin]) of.met[origin] ||= 1;
+          if (origin !== undefined && of?.first[origin]) of.met[origin] ||= THERE;
         });
       for (; seen < luck.messages.length; seen++) open.push(seen);
       open = open.filter((origin) => {
@@ -146,10 +173,13 @@ export function watch(
         done,
         still,
         visits,
+        ways,
         answering,
         totals: new Map(
           ctx.diagram.nodes.map(({ id }) => {
             const own = Object.fromEntries(FIELDS.map((field) => [field, count(id, field)])) as Record<Field, number>;
+            // A call that a limit turned away, and its caller then answered from a fallback, is no harm.
+            own.rejected -= refusedThenAnswered.get(id) ?? 0;
             return [id, { ...own, lost: lostAt.get(id) ?? 0, fallback: run.engine.fallbackCalls(id) }];
           }),
         ),
@@ -259,6 +289,8 @@ interface Kind {
   met: number;
   metOpen: number;
   metShort: number;
+  /** The same of those that were in one of several components when they went down together. */
+  there: { met: number; metOpen: number; metShort: number };
   /** Those that get there, those that no longer can, and the rest: at the end they still might. */
   ever: Ones;
   never: Ones;
@@ -320,7 +352,27 @@ const add = (to: Map<number, number>, reading: number, count: number) =>
   to.set(reading, (to.get(reading) ?? 0) + count);
 
 /**
- * What an outage of `node` did to each message, against the same message with nothing down.
+ * The visits to several components, as if they were one: a message meets their outage when that's when it first gets to
+ * any of them. One that had been handled in one of them before, and gets to another now, comes by a second time.
+ */
+function together(all: readonly Readonly<Visits>[]): Readonly<Visits> | undefined {
+  if (all.length < 2) return all[0];
+  const size = Math.max(...all.map(({ met }) => met.length));
+  const one: Visits = { first: new Uint16Array(size), last: new Uint16Array(size), met: new Uint8Array(size) };
+  for (const { first, last, met } of all)
+    for (let i = 0; i < met.length; i++) {
+      if (!first[i]) continue;
+      const sooner = !one.first[i] || first[i] < one.first[i];
+      if (sooner || (first[i] === one.first[i] && met[i] === 1)) one.met[i] = met[i];
+      if (sooner) one.first[i] = first[i];
+      one.last[i] = Math.max(one.last[i], last[i]);
+    }
+  return one;
+}
+
+/**
+ * What an outage (of a component, of several together, or of a connection) did to each message, against the same message
+ * with nothing down.
  *
  * The share: of the messages that would have got to the component while it was down, how much of what they normally
  * deliver didn't arrive. Each kind has its own answer, so a slow way there changes nothing, and weighs what it delivers
@@ -331,7 +383,7 @@ export function damage(
   normal: Account,
   now: Account,
   plan: Pick<OutagePlan, "simulation" | "startMs">,
-  node: string,
+  target: string | readonly string[] | Pick<CompiledEdge, "id" | "from">,
   leads: Leads,
 ) {
   const { startMs } = plan;
@@ -351,6 +403,7 @@ export function damage(
         met: 0,
         metOpen: 0,
         metShort: 0,
+        there: { met: 0, metOpen: 0, metShort: 0 },
         ever: ones(),
         never: ones(),
         unknown: ones(),
@@ -371,9 +424,14 @@ export function damage(
     }
     return known;
   });
-  const visits = normal.visits.get(node);
+  const parts = typeof target === "string" ? [target] : "from" in target ? undefined : target;
+  const visits = parts
+    ? together(parts.flatMap((id) => normal.visits.get(id) ?? []))
+    : normal.ways.get((target as CompiledEdge).id);
+  const starts = parts ?? [(target as CompiledEdge).from];
+  const leadsThere = (from: string) => starts.some((id) => leads(from, id));
   /** What each message was seen at on the way to it. */
-  const before = [...normal.visits].flatMap(([id, { last }]) => (id !== node && leads(id, node) ? [last] : []));
+  const before = [...normal.visits].flatMap(([id, { last }]) => (!parts?.includes(id) && leadsThere(id) ? [last] : []));
 
   const trip = (of: Account, other: Account, origin: number): Trip => ({
     arrived: answered(of.arrived[origin], other.arrived[origin]),
@@ -395,7 +453,7 @@ export function damage(
       kind.usual += all;
     }
     const first = visits?.first[origin];
-    const might = !first && !isDone && [...(usually.still ?? [])].some((id) => leads(id, node));
+    const might = !first && !isDone && [...(usually.still ?? [])].some(leadsThere);
     const known = first ? kind.ever : might ? kind.unknown : kind.never;
     // It was clear that it doesn't when it left the last place on the way there.
     const clear = first || (might ? last : before.reduce((at, seen) => Math.max(at, seen[origin] ?? 0), 0));
@@ -405,10 +463,13 @@ export function damage(
       known.delivered += all;
     }
     // At the end some aren't done. Those short of something already count for all that one of their kind delivers.
-    if (visits?.met[origin] === 1) {
-      if (isDone) kind.met += all;
-      else if (all > got + SOME) kind.metOpen++;
-      kind.metShort += Math.max(0, all - got);
+    const met = visits?.met[origin];
+    if (met === 1 || met === THERE) {
+      // Several components can hold as much as gets to them meanwhile, half done: that's no part of what gets to them.
+      const those = met === THERE && parts && parts.length > 1 ? kind.there : kind;
+      if (isDone) those.met += all;
+      else if (all > got + SOME) those.metOpen++;
+      those.metShort += Math.max(0, all - got);
     } else if (sentThen && all > got + SOME) kind.sentShort += all - got;
     kind.all++;
     kind.arrived += all;
@@ -468,6 +529,8 @@ export function damage(
     const each = kind.done ? kind.delivered / kind.done : kind.arrived / kind.all;
     // One in three of a kind gets to one of three equal targets.
     const part = partOf(kind, each);
+    // When nothing more gets there, what was there is all that meets the outage.
+    if (!kind.met && !kind.metOpen) Object.assign(kind, kind.there);
     const met = Math.max(kind.metShort, kind.met + each * kind.metOpen);
     const weight = kind.sent ? each * kind.sent : part && met / part;
     usual += weight;

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { whatBreaksNames, whatBreaksOutcomes, whatBreaksViews } from "../../lab/whatBreaksFixture";
 import type { DiagramFile } from "../../model/types";
 import { paletteHost } from "../../palette/host";
+import { useOutageMarks, type OutageMarks } from "../outageMarks";
+import { checksPanel } from "../../canvas/checks/checksPanel";
 import { outageRunsOf, type OutageView } from "../outageRuns";
 import { setLocale } from "../../i18n/load";
 import { catalogs } from "virtual:i18n/catalogs";
@@ -88,7 +90,7 @@ it("lists the worst first, opens the worst, and says each harm in words", async 
   expect(text("detail-orders")).toContain("Callers hit: Checkout saga");
   expect(text("detail-orders")).toContain("Back to normal as soon as it came back");
   await click("head-relay");
-  expect(p.onSelect).toHaveBeenCalledWith("relay");
+  expect(p.onSelect).toHaveBeenCalledWith("relay", "component");
   expect(at("detail-orders")).toBeNull();
   expect(text("detail-relay")).toContain("Expectation no longer met: Every order is confirmed");
   await click("head-payments");
@@ -106,14 +108,14 @@ it("lists the worst first, opens the worst, and says each harm in words", async 
   expect(text("detail-email")).toContain("12 messages went to a dead-letter queue");
   expect(text("detail-email")).toContain("Back to normal 2.5 s after it came back");
   await click("play-email");
-  expect(p.onPlay).toHaveBeenCalledWith("email");
+  expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ node: "email" }));
   expect(text("safe")).toBe("Nothing lost, and caught up by the end:Checkout sagaInventory service");
   expect(text("fallback")).toBe("Nothing lost, but some answers came from a fallback:Reviews");
   expect(text("idle")).toBe("Not tried, as no messages reach them:Replay tool");
   expect(text("rare")).toBe("Not tried, as too few messages reach them to show up in this run:Archive job");
   expect(at("untried")).toBeNull();
   await click("safe-saga");
-  expect(p.onSelect).toHaveBeenLastCalledWith("saga");
+  expect(p.onSelect).toHaveBeenLastCalledWith("saga", "component");
 });
 
 it("says in plain sight when the traffic loses messages by itself", async () => {
@@ -255,6 +257,50 @@ it("shows a long ranking a page at a time", async () => {
   expect(text("more")).toBe("Show 3 more");
   await click("more");
   expect(rows()).toHaveLength(11);
+});
+
+it("lists boundaries and connections beside the components, with their own words", async () => {
+  await show("whole");
+  expect(text("status")).toBe("Took down 8 components, one at a time. Also tried 5 boundaries and connections.");
+  const kind = (id: string) => act(() => at(`kinds-${id}`).click());
+  expect(rows()[0]).toBe("orders");
+  await kind("boundary");
+  expect(rows()).toEqual(["a", "core"]);
+  expect(text("detail-zone-a")).toContain("1,430 messages lost");
+  await click("head-core");
+  expect(text("detail-core")).toContain("Kept going: Email provider");
+  expect(at("idle")).toBeNull();
+  await kind("connection");
+  // What does the same as its target's outage isn't a row of its own.
+  expect(text("head-saga-to-payments")).toContain("Checkout saga → Payment service");
+  expect(rows()).toHaveLength(1);
+  expect(text("same")).toContain("Web → Orders database");
+  expect(text("safe")).toContain("Outbox relay → Order events: OrderPlaced");
+  expect(text("beyond")).toContain("9 ");
+  await kind("component");
+  expect(at("detail-orders")).not.toBeNull();
+});
+
+it("goes on with the rest, and says what one alone doesn't", async () => {
+  const p = await show("more-stopped");
+  expect(text("status")).toBe("Stopped. Every component was tried, and 1 of 5 boundaries and connections.");
+  expect(text("run")).toBe("Try the rest");
+  await click("run");
+  expect(p.onRun).toHaveBeenCalled();
+  await show("stopped");
+  expect(text("run")).toBe("Try the rest");
+  // Out of reach, or about something else: from the start.
+  await show("too-big");
+  expect(text("run")).toBe("Run again");
+  await show("stale");
+  expect(text("run")).toBe("Run again");
+  await show("only");
+  expect(text("status")).toBe("Only “Zone A” was tried.");
+  expect(at("untried")).toBeNull();
+  expect(text("run")).toBe("Try the rest");
+  const { view } = whatBreaksViews.find((v) => v.id === "only")!;
+  await show({ ...view, outcomes: [], nothing: { kind: "component", id: "replay" } } as unknown as OutageView);
+  expect(text("status")).toBe("No messages reach “Replay tool” in this run, so its outage shows nothing.");
 });
 
 it("connected: names the card a component is inside of, or its boundary when its name isn't enough", async () => {
@@ -428,4 +474,66 @@ it("connected: every edit counts, Undo brings the result back, and Play leaves t
   await act(() => root.render(null));
   expect(halt).toHaveBeenCalled();
   expect(sweepRef.current).toBeNull();
+});
+
+it("connected: a menu's question opens its row, the canvas gets the open list, and a pick there opens the row", async () => {
+  const diagram: DiagramFile = { format: "diagrams/v1", title: "D", nodes: [], edges: [] };
+  const editor = { getDiagram: () => diagram } as RowHost["editor"];
+  const state = { name: () => undefined, stale: false };
+  const { view } = whatBreaksViews.find((v) => v.id === "whole")! as { view: Extract<OutageView, { status: "done" }> };
+  const runs = outageRunsOf(editor);
+  const played: unknown[] = [];
+  Object.assign(runs, {
+    load: () =>
+      Promise.resolve({
+        playOutages: (_d: DiagramFile, on: import("../outageClient").OutageEvents, options: unknown) => {
+          played.push(options);
+          on.plan(view.plan);
+          for (const o of view.outcomes) on.outcome(o);
+          on.end("complete");
+          return () => {};
+        },
+      }),
+  });
+  let marks: OutageMarks | null = null;
+  function Canvas() {
+    marks = useOutageMarks();
+    return null;
+  }
+  const draw = (card: boolean) =>
+    act(async () =>
+      root.render(
+        <>
+          <Canvas />
+          {card && <WhatBreaks editor={editor} state={state} reveal={vi.fn()} sweepRef={{ current: null }} />}
+        </>,
+      ),
+    );
+  checksPanel.setAvailable(true);
+  await act(async () => checksPanel.ask("all"));
+  await draw(true);
+  expect(played).toHaveLength(1);
+  expect(checksPanel.asked()).toBeNull();
+  expect(marks).toMatchObject({ kind: "component", open: "orders" });
+  expect(marks!.marks.map((m) => [m.id, m.number, m.share.replace(/[\u2068\u2069]/g, ""), m.level])).toEqual([
+    ["orders", 1, "100%", 4],
+    ["relay", 2, "100%", 4],
+    ["payments", 3, "40%", 2],
+    ["events", 4, "", 1],
+    ["email", 5, "under 1%", 1],
+  ]);
+  await act(() => marks!.pick("payments"));
+  expect(at("head-payments").getAttribute("aria-expanded")).toBe("true");
+  expect(marks!.open).toBe("payments");
+  // Known already: it only shows.
+  await act(async () => checksPanel.ask({ kind: "boundary", id: "core" }));
+  expect(played).toHaveLength(1);
+  expect(at("head-core").getAttribute("aria-expanded")).toBe("true");
+  expect(marks).toMatchObject({ kind: "boundary", open: "core" });
+  // Gone with the card, and there again with it.
+  await draw(false);
+  expect(marks).toBeNull();
+  await draw(true);
+  expect(marks).toMatchObject({ kind: "boundary", open: "core" });
+  checksPanel.setAvailable(false);
 });

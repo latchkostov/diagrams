@@ -55,8 +55,9 @@ export const seeded = (d: DiagramFile, seed: number, shapes?: Record<string, Tra
 });
 export const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 
+/** Components only, unless asked for the rest. */
 export function sweep(d: DiagramFile, opts: SweepOptions = {}) {
-  const it = sweepOutages(d, { wallMs: Infinity, ...opts });
+  const it = sweepOutages(d, { wallMs: Infinity, componentsOnly: true, ...opts });
   let plan: OutagePlan | undefined;
   const outcomes: OutageOutcome[] = [];
   for (;;) {
@@ -70,7 +71,8 @@ export function sweep(d: DiagramFile, opts: SweepOptions = {}) {
 
 /** Only the plan, without taking anything down. */
 export function planOf(d: DiagramFile, simulation?: string): OutagePlan {
-  for (const step of sweepOutages(d, { wallMs: Infinity, simulation })) if (step.kind === "plan") return step.plan;
+  for (const step of sweepOutages(d, { wallMs: Infinity, simulation, componentsOnly: true }))
+    if (step.kind === "plan") return step.plan;
   throw new Error("Nothing to play");
 }
 
