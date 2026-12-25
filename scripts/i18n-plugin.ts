@@ -276,7 +276,7 @@ export function catalogBucket(key: string): CatalogBucket {
   if (key.startsWith("stencil.education.")) return stencilSummaries.has(key) ? "stencils" : "stencilAbout";
   const other = elsewhere[key as Key];
   if (other) return other;
-  if (/^tutorials\.[^.]+\.title$/.test(key) || tutorialTitleMessages.has(key)) return "tutorialTitles";
+  if (/^(tutorials|challenge)\.[^.]+\.title$/.test(key) || tutorialTitleMessages.has(key)) return "tutorialTitles";
   if (simulationPrefixes.some((prefix) => key.startsWith(prefix))) return "simulation";
   return matches[0][0] as CatalogBucket;
 }

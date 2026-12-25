@@ -135,6 +135,8 @@ interface Options {
   isPublicExample: (slug: string) => boolean;
   /** Explicit practice destination. Normal Open retains its ownership, handle and provenance behavior. */
   importDestination?: Options["openDiagram"];
+  /** What a download is called, without its ending. Otherwise the diagram's title or address says. */
+  fileName?: string;
   /** Temporary documents supply provenance and privacy changes without acquiring ownership. */
   temporaryPrivacy?: { get(): CanvasPrivacyState; setPrivate(on: boolean): void; readonly sticky?: boolean };
 }
@@ -239,6 +241,7 @@ export function useInterop({
   isPublicExample,
   importDestination,
   temporaryPrivacy,
+  fileName,
 }: Options) {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   // Dialog imports belong to the dialog that submitted them, including while operation messages download.
@@ -369,7 +372,10 @@ export function useInterop({
     return withPrivacyField(preserveUnknown(d, getOriginal(slug)), isLocalOnly(privacyState()));
   }, [canvasRef, slug, privacyState]);
 
-  const baseName = useCallback((d: DiagramFile) => (isOwnSlug(slug) ? slugify(d.title) : slug), [slug]);
+  const baseName = useCallback(
+    (d: DiagramFile) => fileName ?? (isOwnSlug(slug) ? slugify(d.title) : slug),
+    [slug, fileName],
+  );
 
   /** Runs an action, turning any failure into a friendly toast. Called from handlers, never during render. */
   const attempt = async (
@@ -1303,7 +1309,8 @@ export function useInterop({
           onPasswordLink={() => void copyPasswordLink()}
           onShareLink={() => void openShare()}
           onEditTogether={
-            ROOMS
+            // A sandbox isn't one of your diagrams: a room would share it, and it's gone when you leave.
+            ROOMS && !temporaryPrivacy
               ? () => {
                   setDialog(null);
                   window.dispatchEvent(new Event(EDIT_TOGETHER));

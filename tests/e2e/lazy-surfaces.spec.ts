@@ -217,7 +217,7 @@ for (const [id, , , policy] of lazySurfaces) {
       // their stronger typing, Escape and cancellation assertions alongside this generated contract.
       // A tutorial replaces the app (no top bar, no saved diagram): its stand-in bar keeps the way out. The
       // Tutorials view has the top bar but no diagram open.
-      const tutorial = id === "tutorial.app";
+      const tutorial = id === "tutorial.app" || id === "challenge.app";
       const focus = page.getByTestId(
         id === "examples.discovery"
           ? "examples-search"
@@ -239,7 +239,7 @@ for (const [id, , , policy] of lazySurfaces) {
         await expect(page.getByTestId("lazy-dialog-loading")).toBeVisible();
         await expect(page.getByTestId("selection-area-from-search")).toHaveCount(0);
       }
-      const before = id.startsWith("tutorial.") ? undefined : await savedDiagram(page);
+      const before = tutorial || id === "tutorial.list" ? undefined : await savedDiagram(page);
       if (!tutorial) {
         await page.keyboard.press("Tab");
         expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);

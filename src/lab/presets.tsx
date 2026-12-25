@@ -40,6 +40,7 @@ import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
 import { WhatBreaksLab } from "./WhatBreaksLab";
+import { ChallengeLab } from "./ChallengeLab";
 import { TrafficChartLab } from "./TrafficChartLab";
 import { LatencyBudgetLab } from "./LatencyBudgetLab";
 import { StencilEducationLab } from "./StencilEducationLab";
@@ -762,6 +763,14 @@ const playgroundPresets: Preset[] = [
     description:
       "The Checks card's outage ranking: running, complete, stopped early, out of date, nothing breaks and no traffic. For the real thing, open the Outbox and saga checkout example, then Checks → What breaks first?",
     render: () => <WhatBreaksLab />,
+  },
+  {
+    kind: "render",
+    id: "challenge",
+    title: "Challenge panel",
+    group: "Playground",
+    description: "A challenge before, during and after a test, with a shortcut, a locked change and a solution.",
+    render: () => <ChallengeLab />,
   },
   {
     kind: "render",

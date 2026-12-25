@@ -1,0 +1,219 @@
+/* A challenge (src/challenges): the panel beside the canvas. Its shell is the tutorials' (src/tutorials/tutorials.css). */
+
+.challenge-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  inline-size: 300px;
+  min-block-size: 0;
+  border-inline-end: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+}
+.challenge-panel[hidden] {
+  display: none;
+}
+
+.challenge-words {
+  flex: 1;
+  min-block-size: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.challenge-words:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.challenge-words p {
+  margin: 0;
+}
+.challenge-words h2 {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.challenge-panel .btn {
+  block-size: auto;
+  min-block-size: 32px;
+  white-space: normal;
+}
+.challenge-quiet {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.challenge-goals,
+.challenge-hints {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.challenge-hints {
+  padding-inline-start: 18px;
+  list-style: decimal;
+}
+.challenge-goals li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+}
+.challenge-goals p {
+  margin-block-start: 2px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.challenge-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 2px;
+  border: 1.5px solid var(--control-line);
+  border-radius: 50%;
+}
+.is-held > .challenge-mark {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--panel);
+}
+.is-failed > .challenge-mark {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.challenge-result:not(:empty),
+.challenge-notes:not(:empty) {
+  margin-block-start: 12px;
+}
+.challenge-notes {
+  display: grid;
+  gap: 8px;
+}
+.challenge-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warning-soft);
+  font-size: 12.5px;
+}
+.challenge-note .btn {
+  margin-block-start: 8px;
+}
+
+.challenge-words > .link-btn {
+  display: block;
+  margin-block-start: 14px;
+}
+.challenge-words > .link-btn[aria-disabled="true"] {
+  opacity: 0.5;
+  text-decoration: none;
+  cursor: default;
+}
+.challenge-rules {
+  margin-block: 14px;
+}
+.challenge-rules summary {
+  cursor: pointer;
+}
+.challenge-rules p {
+  margin-block-start: 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.challenge-solved {
+  margin-block-end: 16px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--line);
+}
+.challenge-solved h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 16px;
+}
+.challenge-solved h2 svg {
+  color: var(--success);
+}
+.challenge-solved .challenge-quiet {
+  margin-block: 8px 12px;
+}
+
+.challenge-row,
+.challenge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.challenge-actions {
+  padding: 10px 16px;
+  border-block-start: 1px solid var(--line);
+}
+.challenge-actions .btn {
+  flex: 1;
+}
+
+/* A long word for Goals gives way before Edit and Live do. */
+.challenge-toggle {
+  min-inline-size: 72px;
+}
+.challenge-toggle svg {
+  flex: none;
+}
+.challenge-toggle b {
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+}
+.tutorial-app[data-challenge] > * {
+  min-inline-size: 0;
+}
+.challenge-toggle span {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.challenge-unknown {
+  padding: 24px;
+}
+
+/* The bar's title is a heading here, and looks as a tutorial's does. */
+h1.tutorial-name:focus {
+  outline: none;
+}
+h1.tutorial-name {
+  line-height: normal;
+}
+
+/* The phone's order is main, panel, rail (tool-rail.css turns the column around). */
+@media (max-width: 639px) {
+  .challenge-panel {
+    inline-size: 100%;
+    max-block-size: 48dvh;
+    border-inline-end: 0;
+    border-block-start: 1px solid var(--line);
+  }
+  .challenge-panel .btn,
+  .challenge-toggle,
+  .challenge-rules summary,
+  .challenge-panel .link-btn {
+    min-block-size: 44px;
+  }
+  .challenge-rules summary {
+    align-content: center;
+  }
+  /* The touch target already keeps them apart. */
+  .challenge-words > .link-btn,
+  .challenge-rules {
+    margin-block: 0;
+  }
+  .tutorial-app[data-challenge] {
+    grid-template-rows: var(--topbar-h) 48px 1fr;
+  }
+}

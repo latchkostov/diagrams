@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import css from "./tokens.css?raw";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 
 function luminance(hex: string) {
   const rgb = [1, 3, 5].map((i) => {
@@ -180,4 +180,17 @@ it("keeps controls whose boundary is their cue at 3:1 on the panel", () => {
       b = luminance(tokens.panel);
     expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(3);
   }
+});
+
+// The bundler decides which stylesheet loads first, so a second value for the same token in another file may lose.
+it("sets each page-wide token in one file", () => {
+  const owners = new Map<string, Set<string>>();
+  for (const path of globSync("src/**/*.css")) {
+    const style = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [, block] of style.matchAll(/:root\s*\{([^}]*)\}/g))
+      for (const [, token] of block.matchAll(/(--[\w-]+)\s*:/g))
+        owners.set(token, (owners.get(token) ?? new Set()).add(path));
+  }
+  expect(owners.size).toBeGreaterThan(50);
+  expect([...owners].filter(([, files]) => files.size > 1).map(([token, files]) => [token, ...files])).toEqual([]);
 });

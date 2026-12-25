@@ -996,3 +996,72 @@ it("counts shed pushed messages with no caller as lost in drill evidence", () =>
   expect(ev.outcomeSummaries?.get("s")?.dropped).toBe(9);
   expect(ev.losses).toContainEqual(expect.objectContaining({ node: "worker", count: 9, what: "dropped" }));
 });
+
+it("keeps what each expectation measured when asked: the last value, or the worst when it must always hold", () => {
+  const d = flaky(
+    {
+      durationMs: 5_000,
+      expectations: [
+        { id: "end", label: "Few on the way", metric: { system: "inSystem" }, op: "<", value: 5 },
+        {
+          id: "always",
+          label: "Never many on the way",
+          metric: { system: "inSystem" },
+          op: "<",
+          value: 5,
+          when: "always",
+        },
+      ],
+    },
+    0,
+  );
+  expect(collectEvidence(d).expectationSummaries?.[0]).not.toHaveProperty("values");
+  const [end, always] = collectEvidence(d, { values: true }).expectationSummaries![0].values!;
+  expect(end).toEqual({ status: "pass", value: 0 });
+  expect(always.status).toBe("fail");
+  expect(always.value).toBeGreaterThanOrEqual(5);
+});
+
+it("counts different messages when asked, however many copies of each arrive", () => {
+  const at = { x: 0, y: 0 };
+  const d: DiagramFile = {
+    format: "diagrams/v1",
+    title: "Copies",
+    nodes: [
+      { id: "web", stencil: "client.browser", label: "Web", ...at },
+      { id: "api", stencil: "service.node", label: "API", ...at },
+      { id: "reviews", stencil: "service.node", label: "Reviews", ...at, props: { failureRate: 1 } },
+      { id: "a", stencil: "generic.queue", label: "A", ...at },
+      { id: "b", stencil: "generic.queue", label: "B", ...at },
+      { id: "db", stencil: "postgres", label: "Ledger", ...at },
+      { id: "audit", stencil: "postgres", label: "Audit", ...at },
+    ],
+    edges: [
+      { id: "e1", from: "web", to: "api", kind: "sync" },
+      { id: "e2", from: "api", to: "reviews", kind: "sync", props: { caller: { fallback: {} } } },
+      { id: "e3", from: "api", to: "a", kind: "async" },
+      { id: "e4", from: "api", to: "b", kind: "async" },
+      { id: "e5", from: "a", to: "db", kind: "async" },
+      { id: "e6", from: "b", to: "db", kind: "async" },
+      { id: "e7", from: "api", to: "audit", kind: "async", props: { share: 0.5 } },
+    ],
+    planning: { revision: "p4-w2" },
+    simulations: [
+      {
+        ...burst("web", 40),
+        expectations: [{ id: "all", label: "All", metric: { node: "db", field: "processed" }, op: "==", value: 80 }],
+      },
+    ],
+  };
+  const tallies = [{ at: ["db"] }, { of: "api", at: ["audit"] }, { of: "api", at: ["audit", "db"] }];
+  const [summary] = collectEvidence(d, { values: true, tallies }).expectationSummaries!;
+  expect(summary.values).toEqual([{ status: "pass", value: 80 }]);
+  const [different, unaudited, nowhere] = summary.tallies!;
+  expect([different, nowhere]).toEqual([40, 0]);
+  expect(unaudited).toBeGreaterThan(5);
+  expect(unaudited).toBeLessThan(35);
+  expect(summary.standIns).toEqual({ e2: 40 });
+  expect(summary.arrived).toMatchObject({ e1: 40, e2: 40, e3: 40, e5: 40 });
+  expect(collectEvidence(d).expectationSummaries![0]).not.toHaveProperty("tallies");
+  expect(collectEvidence(d).expectationSummaries![0]).not.toHaveProperty("arrived");
+});

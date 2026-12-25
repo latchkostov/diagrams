@@ -81,8 +81,9 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. History uses
    the comparison from item 7.
 9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
-   it with the real editor, saved expectations decide whether it holds, and a link shares it. It reuses the tutorial
-   runner and the cost hints.
+   it with the real editor, saved expectations decide whether it holds, and a link shares it. **Done:** six challenges in
+   Tutorials ([plan](research/challenges.md), [follow-ups](backlog/2026-12-24-challenges-follow-ups.md)). The budget
+   counts replicas, not money.
 
 ## Next, in order · 2026-12-23
 
