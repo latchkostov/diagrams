@@ -643,8 +643,15 @@ export type Brokers = ReturnType<typeof handOver>;
  */
 function refuses(design: Design, edge: CompiledEdge): boolean {
   const { admission, replicas, concurrency } = design.props[edge.to];
-  if (admission?.holds && brokerRole(design.roles.get(edge.from)!))
-    return !design.props[edge.from].broker?.partitioned && budgetRate(admission, edge.endpointId) < Infinity;
+  if (admission?.holds && brokerRole(design.roles.get(edge.from)!)) {
+    const table = design.tables.get(edge.to);
+    return (
+      !design.props[edge.from].broker?.partitioned &&
+      (budgetRate(admission, edge.endpointId, design.diagram.planning?.sharedQuotas) < Infinity ||
+        // A router's rules have rate limits of their own.
+        !!(table?.rules.some((r) => r.action.quotas.length) || table?.fallback?.quotas.length))
+    );
+  }
   if (!admission || !design.props[edge.from].broker?.partitioned) return !!admission;
   const limits = [admission.api, admission.endpoints.find((e) => e.id === edge.endpointId)?.behaviour];
   const most = Math.min(admission.slots ?? Infinity, ...limits.map((l) => l?.maxInFlight ?? Infinity));

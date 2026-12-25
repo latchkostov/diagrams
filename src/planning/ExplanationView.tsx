@@ -249,7 +249,7 @@ export function ExplanationView({
       {disabledReason && <small>{disabledReason}</small>}
       {x.managed && x.growth > 0 && (
         <p data-testid="planning-recommendation">
-          {x.managed === "serverless" ? t("admission.increase") : t("admission.reduce")}
+          {x.queued || x.managed === "serverless" ? t("admission.increase") : t("admission.reduce")}
         </p>
       )}
     </div>
