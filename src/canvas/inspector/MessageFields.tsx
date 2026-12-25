@@ -153,12 +153,23 @@ export function NodeMessages({
   useLayoutEffect(() => controller.rendered());
   const diagram = readDiagram?.() ?? editor.getDiagram();
   const { types } = useMessageTypes(diagram, paused);
-  if (!types)
-    return (
+  if (!types) {
+    const loading = (
       <p className="insp-note" role="status">
         {t("common.loading")}
       </p>
     );
+    // About as high as what comes, which is above fields that may be in use by then.
+    return source ? (
+      loading
+    ) : (
+      <div className="message-fields">
+        <h4>{t("inspector.emits")}</h4>
+        <p className="insp-note">{t("messageTypes.emitsHint")}</p>
+        {loading}
+      </div>
+    );
+  }
   const node = diagram.nodes.find((n) => n.id === nodeId)!;
   const emits = node.props?.emits;
   const rows = messageRules(emits);

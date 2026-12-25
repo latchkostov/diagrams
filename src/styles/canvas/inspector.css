@@ -988,8 +988,6 @@ button.message-type-chip {
 }
 .insp-body {
   scroll-padding-block: 16px;
-  scroll-snap-type: y proximity;
-}
-.insp-section {
-  scroll-snap-align: start;
+  /* keepPlace.ts does this, also at the top. A form that snaps would undo it, and moves what is typed in. */
+  overflow-anchor: none;
 }

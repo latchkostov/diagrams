@@ -1,3 +1,4 @@
+import { useKeepPlace } from "./keepPlace";
 import { EndpointField } from "./EndpointField";
 import { useEndpointChoice } from "./useEndpointChoice";
 import { EdgePriorityField } from "./PriorityField";
@@ -77,6 +78,7 @@ const RELATION_NOTES: Record<DependencyRelation, () => string> = {
 };
 
 export function EdgePanel({ edge, editor, nodeLabel, meta, readDiagram }: InspectorProps & { edge: DiagramFlowEdge }) {
+  useKeepPlace();
   const interaction = useInteraction();
   const override = useCallerOverride(edge.id);
 
