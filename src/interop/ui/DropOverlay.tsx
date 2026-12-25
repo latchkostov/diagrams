@@ -16,7 +16,7 @@ const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types]
  * Drop files anywhere on the app to open them (several at once: a compose file with its overrides). Only reacts to OS file drags (not the palette's
  * stencil drags), and shows a full-window target while a file is over the page.
  */
-export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
+export function DropOverlay({ onFiles }: { onFiles: (files: File[], node?: string) => void }) {
   useLocale();
   const [active, setActive] = useState(false);
   const depth = useRef(0);
@@ -48,7 +48,12 @@ export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
       depth.current = 0;
       setActive(false);
       const files = [...(e.dataTransfer?.files ?? [])];
-      if (files.length) onFilesRef.current(files);
+      // A CSV of traffic is for the node under the pointer, if any (the overlay itself is on top of it).
+      const under = document
+        .elementsFromPoint(e.clientX, e.clientY)
+        .map((el) => el.closest<HTMLElement>(".react-flow__node[data-id]"))
+        .find((el) => el);
+      if (files.length) onFilesRef.current(files, under?.dataset.id);
     };
     const listening = new AbortController();
     const { signal } = listening;

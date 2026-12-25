@@ -1,0 +1,224 @@
+/* Traffic from a CSV file (src/traffic/TrafficDialog.tsx). */
+.ti-ready {
+  display: grid;
+  gap: 12px;
+  /* Columns' names can be longer than the dialog. */
+  grid-template-columns: minmax(0, 1fr);
+}
+.ti-ready.is-over {
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 8px;
+  border-radius: 4px;
+}
+.ti-pick {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 12px;
+  text-align: center;
+}
+.ti-pick.is-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ti-pick p,
+.ti-text {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.ti-pick p {
+  max-width: 44ch;
+}
+.ti-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px 12px;
+}
+.ti-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.ti-field select,
+.ti-field input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.ti-field option {
+  background: var(--surface);
+  color: var(--text);
+}
+.ti-readings {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ti-readings legend {
+  padding: 0 0 4px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ti-reading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+}
+.ti-reading:hover {
+  background: var(--surface-3);
+}
+.ti-reading.is-on {
+  background: var(--accent-soft);
+}
+.ti-reading input {
+  margin: 0;
+  align-self: center;
+  accent-color: var(--accent);
+}
+.ti-reading small {
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ti-chart {
+  display: grid;
+  gap: 6px;
+}
+.ti-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 18px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ti-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ti-key {
+  width: 14px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+.ti-key.is-stages {
+  height: 2px;
+  background: var(--accent);
+}
+.ti-plot {
+  position: relative;
+  /* Time runs left to right here, as in every chart of the Live view. */
+  direction: ltr;
+}
+.ti-plot svg {
+  display: block;
+  width: 100%;
+  height: 132px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.ti-file {
+  fill: color-mix(in oklab, var(--text-3) 34%, transparent);
+}
+.ti-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ti-base {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.ti-cross {
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+.ti-scrub {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.ti-plot:has(.ti-scrub:focus-visible) {
+  border-radius: 4px;
+  box-shadow: var(--focus-ring);
+}
+.ti-readout {
+  margin-inline-start: auto;
+}
+.ti-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border: 1.5px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+}
+.ti-dot.is-now {
+  background: var(--text);
+}
+.ti-ends {
+  display: flex;
+  justify-content: space-between;
+  direction: ltr;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ti-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 560px) {
+  .ti-reading {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ti-reading small {
+    grid-column: 2;
+  }
+}
+@media (pointer: coarse) {
+  .ti-field select,
+  .ti-field input,
+  .ti-reading {
+    min-height: 44px;
+  }
+  .ti-reading {
+    align-items: center;
+  }
+}

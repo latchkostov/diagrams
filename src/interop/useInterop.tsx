@@ -93,6 +93,7 @@ import {
   StorageFilesDialog,
   UnlockDialog,
 } from "./ui/lazyDialogs";
+import { TrafficDialog } from "../traffic/lazyTrafficDialog";
 import type { EmbedScope } from "./ui/ShareChooser";
 import { DropOverlay } from "./ui/DropOverlay";
 
@@ -164,6 +165,8 @@ type DialogState =
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
   | { kind: "clear-device" }
   | { kind: "paste" }
+  /** A CSV of times and requests, for the traffic of a simulation that starts at `node`. */
+  | { kind: "traffic"; file?: File; node?: string }
   /** The Import report of the diagram open now (an infrastructure import, this tab). */
   | { kind: "report" }
   | { kind: "link" }
@@ -760,8 +763,13 @@ export function useInterop({
 
   /** Files from a drop, the file input or Open…: one, or several (a compose file and its overrides). */
   const importFileList = useCallback(
-    async (files: readonly File[], target?: SaveTarget, signal?: AbortSignal): Promise<ImportResult> => {
+    async (files: readonly File[], target?: SaveTarget, signal?: AbortSignal, node?: string): Promise<ImportResult> => {
       if (!files.length || signal?.aborted) return { status: "cancelled" };
+      // Traffic for the open diagram, not a diagram: its dialog reads it, and has its own limit.
+      if (files.length === 1 && /\.[ct]sv$/i.test(files[0].name)) {
+        setDialog({ kind: "traffic", file: files[0], node });
+        return { status: "success" };
+      }
       const origin = currentObservationSource();
       const work = beginObservedWork(origin);
       const valid = () => {
@@ -1133,6 +1141,7 @@ export function useInterop({
     },
     openFrom,
     openPaste: () => setDialog({ kind: "paste" }),
+    openTraffic: (node?: string) => setDialog({ kind: "traffic", node }),
     /** The open diagram's Import report, when it came from an infrastructure import in this tab. */
     importReport: report,
     openImportReport: () => setDialog({ kind: "report" }),
@@ -1213,7 +1222,10 @@ export function useInterop({
         name="import-file"
         data-testid="import-input"
       />
-      <DropOverlay onFiles={(files) => void importFileList(files)} />
+      <DropOverlay onFiles={(files, node) => void importFileList(files, undefined, undefined, node)} />
+      {dialog?.kind === "traffic" && (
+        <TrafficDialog file={dialog.file} node={dialog.node} onClose={() => setDialog(null)} />
+      )}
       {dialog?.kind === "storage" && (
         <StorageFilesDialog
           label={dialog.info.label}
