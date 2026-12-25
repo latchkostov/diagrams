@@ -150,11 +150,11 @@ export function createAttempt(
 
   return {
     getSnapshot: () => state,
-    subscribe(listener: () => void) {
+    subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    connect() {
+    connect(): () => void {
       const off = host.subscribe(observe);
       observe();
       return () => {

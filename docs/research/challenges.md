@@ -38,6 +38,8 @@ trackers takes the hot partition's place.
 - **Shortcuts are caught by the drawing, not by the numbers.** Each challenge says which part the work must pass through
   and who must still ask whom. "Some orders reach Orders without going through Packers" is a better answer than a
   pass that isn't one.
+- **Live names the trouble, and doesn't fix it.** Its callout would offer the answer as one button, so in a challenge that
+  button isn't there. Checks keeps its fixes: you go there to ask.
 - **The budget is replicas**: copies of a service, the word the inspector uses. Queues, databases and caches aren't counted. Autoscaling stays off:
   it needs to know the CPU the work takes, which would be a second say in how fast a part is. Money was the other option (monthly use at made-up prices), but a price per hour times the replicas is the same
   number with an invention in front of it, and the monthly estimate counts steady traffic while every challenge is about

@@ -158,17 +158,14 @@ export const answers: Record<ChallengeId, Known> = {
       nothing: { answer: () => {}, fails: ["fresh", "all"] },
       "more trackers": { answer: ({ set }) => set("trackers", { replicas: 6 }), fails: ["fresh", "all"] },
       "more partitions": { answer: ({ set }) => set("positions", { partitions: 12 }), fails: ["fresh", "all"] },
-      "one more of each": {
-        answer: ({ set }) => {
-          set("positions", { partitions: 4 });
-          set("trackers", { replicas: 4 });
-        },
+      "one more partition": {
+        answer: ({ set }) => set("positions", { partitions: 4 }),
         fails: ["fresh", "all"],
       },
       "a second team in the same group": {
         answer: ({ add }) =>
           add(
-            { id: "more", stencil: "generic.service", props: { replicas: 3 } },
+            { id: "more", stencil: "generic.service", props: { replicas: 2 } },
             message("positions", "more", { group: "trackers" }),
             message("more", "map"),
           ),
@@ -177,7 +174,7 @@ export const answers: Record<ChallengeId, Known> = {
       "a second team that does everything again": {
         answer: ({ add }) =>
           add(
-            { id: "more", stencil: "generic.service", props: { replicas: 3 } },
+            { id: "more", stencil: "generic.service", props: { replicas: 2 } },
             message("positions", "more", { group: "more" }),
             message("more", "map"),
           ),

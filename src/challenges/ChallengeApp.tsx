@@ -166,7 +166,7 @@ function Playing({ challenge }: { challenge: Challenge }) {
           onClick={() => setOpen(!open)}
         >
           <Icon name="checklist" size={15} />
-          {t("challenge.goals")}
+          <b>{t("challenge.goals")}</b>
           {held !== undefined && !stale && (
             <span data-testid="challenge-held">
               {held}/{verdict?.kind === "played" && verdict.goals.length}

@@ -160,9 +160,28 @@
   flex: 1;
 }
 
+/* A long word for Goals gives way before Edit and Live do. */
+.challenge-toggle {
+  min-inline-size: 72px;
+}
+.challenge-toggle svg {
+  flex: none;
+}
+.challenge-toggle b {
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+}
+.tutorial-app[data-challenge] > * {
+  min-inline-size: 0;
+}
 .challenge-toggle span {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
+}
+/* Live still says what goes wrong. Its one-press fix would be the answer. */
+[data-challenge] .cap-callout-apply.is-fix:not([data-action="events"], [data-action="inputs"]) {
+  display: none;
 }
 .challenge-unknown {
   padding: 24px;
@@ -189,5 +208,13 @@ h1.tutorial-name {
   }
   .challenge-rules summary {
     align-content: center;
+  }
+  /* The touch target already keeps them apart. */
+  .challenge-words > .link-btn,
+  .challenge-rules {
+    margin-block: 0;
+  }
+  .tutorial-app[data-challenge] {
+    grid-template-rows: var(--topbar-h) 48px 1fr;
   }
 }

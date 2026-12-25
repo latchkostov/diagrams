@@ -2,7 +2,7 @@ import { msg, t } from "../../i18n";
 import type { Challenge } from "../types";
 import { message, part, steady, system } from "./parts";
 
-/** 45 positions a second; one tracker handles 10/s, so five are needed, and the log lets three work. */
+/** 45 positions a second; one tracker handles 10/s, so five are needed. There are four, and the log lets three work. */
 export const idleTrackers: Challenge = {
   id: "idle-trackers",
   version: 1,
@@ -16,7 +16,7 @@ export const idleTrackers: Challenge = {
         part("scooters", "client.iot", t("challenge.part.scooters"), [0]),
         part("positions", "kafka.topic", t("challenge.part.positions"), [1], { partitions: 3 }),
         part("trackers", "generic.service", t("challenge.part.trackers"), [2], {
-          replicas: 3,
+          replicas: 4,
           concurrency: 1,
           latencyMs: 100,
           jitter: 0.1,

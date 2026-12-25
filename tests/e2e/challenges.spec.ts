@@ -170,7 +170,7 @@ test("on a phone the run has the screen, and the goals are a tap away", async ({
   await runTest(page);
   await expect(page.getByTestId("challenge-why-packed")).toBeVisible();
   for (const id of ["challenge-watch", "challenge-test", "challenge-toggle", "challenge-hint", "challenge-copy-link"])
-    expect((await page.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(44);
+    expect((await page.getByTestId(id).boundingBox())?.height, id).toBeGreaterThanOrEqual(44);
 });
 
 for (const colorScheme of ["light", "dark"] as const)

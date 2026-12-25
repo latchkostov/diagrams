@@ -8025,7 +8025,7 @@ const en = {
     "{count, plural, one {# position was} other {# positions were}} still on the way when the run ended.",
   "challenge.idleTrackers.all": "Every position reaches the map",
   "challenge.idleTrackers.allWhy": "{count, plural, one {# position} other {# positions}} reached it, of about 1,350.",
-  "challenge.idleTrackers.hint1": "Give Trackers more replicas and watch Live. How many of them have something to do?",
+  "challenge.idleTrackers.hint1": "Watch Live, and look at Trackers. How many of them have something to do?",
   "challenge.idleTrackers.hint2": "In a log like Kafka, each partition is read by one replica of a group at a time.",
   "challenge.idleTrackers.hint3":
     "Select Positions, open Simulation and raise Partitions. Then give Trackers as many replicas as the work needs.",
@@ -8033,7 +8033,7 @@ const en = {
     "In a log, a group can't use more replicas than there are partitions. The rest sit idle. Choose the number of partitions for the busiest day you expect, because adding them later changes which partition a key goes to.",
   "challenge.oneSlowService.title": "One slow service",
   "challenge.oneSlowService.problem":
-    "The product page asks Reviews before it answers. For 10 seconds Reviews is ten times slower, and soon no page loads, reviews or not.",
+    "The product page asks Reviews before it answers. For 10 seconds Reviews is ten times slower, and soon every page takes seconds, reviews or not.",
   "challenge.oneSlowService.pages": "Every visitor gets a page",
   "challenge.oneSlowService.pagesWhy": "{count, plural, one {# visitor} other {# visitors}} got an error.",
   "challenge.oneSlowService.fast": "95% of pages take less than a second, at any moment",
