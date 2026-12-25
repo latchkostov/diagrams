@@ -27,6 +27,7 @@ const LABELS: Record<ShortcutId, () => string> = {
   duplicate: msg("shortcuts.duplicate"),
   group: msg("shortcuts.group"),
   "add-text": msg("shortcuts.addText"),
+  "add-comment": msg("shortcuts.addComment"),
   "add-next": msg("shortcuts.addNext"),
   "clone-next": msg("shortcuts.cloneNext"),
   copy: msg("shortcuts.copy"),

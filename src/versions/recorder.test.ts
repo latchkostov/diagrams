@@ -78,6 +78,11 @@ const shop = (...labels: string[]): DiagramFile => ({
   edges: [],
 });
 
+const remark = (text = "secret remark") => [
+  { id: "t1", target: "n0", messages: [{ id: "m1", by: "Mira", time: "2026-03-02T08:00:00.000Z", text }] },
+];
+const talked = (d: DiagramFile, text?: string): DiagramFile => ({ ...d, comments: remark(text) });
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   at(0);
@@ -360,6 +365,69 @@ describe("Clear everything", () => {
   });
 });
 
+describe("review comments", () => {
+  it("are in no version: one kept by itself, one saved by hand, one from before an AI change", async () => {
+    const p = await page();
+    const slug = p.createLibraryDiagram(talked(shop("Orders")));
+    p.save(slug, talked(shop("Orders", "Mail")));
+    await p.saveVersion(slug, talked(shop("Orders", "Mail")), "Before the sale");
+    p.changedBy("ai", p.getDiagramIdentity(slug), talked(shop("Orders", "Post")), talked(shop("Post")));
+    p.save(slug, talked(shop("Post")));
+    expect(await p.kept(slug)).toHaveLength(3);
+    for (const row of await p.listVersions(slug)) expect(await p.readVersion(row)).not.toHaveProperty("comments");
+  });
+
+  it("aren't in what is put aside when the page closes", async () => {
+    const p = await page();
+    const slug = p.createLibraryDiagram(talked(shop("Orders")));
+    p.save(slug, talked(shop("Orders", "Mail")));
+    p.win.dispatchEvent(new Event("pagehide"));
+    const aside = [...local.m].filter(([k]) => k.startsWith("diagrams.version-aside"));
+    expect(aside).toHaveLength(1);
+    expect(aside[0][1]).toContain("Orders");
+    expect(aside[0][1]).not.toMatch(/remark|Mira/);
+    const again = await page();
+    expect(await again.labels(slug)).toEqual(["Orders"]);
+  });
+
+  it("a change of them alone is no reason for a version, and the next change of the diagram still has its own", async () => {
+    const p = await page();
+    // As a file has it. The canvas saves a boundary's tone too.
+    const team = { id: "g", label: "Team", x: 0, y: 0, width: 200, height: 100 };
+    const slug = p.createLibraryDiagram({ ...shop("Orders"), groups: [team] });
+    at(1);
+    p.save(slug, talked({ ...shop("Orders"), groups: [{ ...team, tone: "neutral" }] }, "one"));
+    expect(await p.kept(slug)).toEqual([]);
+    at(2);
+    p.save(slug, talked(shop("Orders", "Mail"), "one"));
+    expect(await p.kept(slug)).toEqual(["opened 0"]);
+    // A morning of answers, then an edit: what was there before the break.
+    for (const minutes of [600, 601, 640]) {
+      at(minutes);
+      p.save(slug, talked(shop("Orders", "Mail"), `at ${minutes}`));
+    }
+    expect(await p.kept(slug)).toHaveLength(1);
+    at(641);
+    p.save(slug, talked(shop("Orders", "Stock")));
+    expect(await p.kept(slug)).toEqual(["break 2", "opened 0"]);
+    expect(await p.labels(slug)).toEqual(["Orders,Mail", "Orders"]);
+  });
+
+  it("an answer between two changes of an AI run doesn't end the run", async () => {
+    const p = await page();
+    const slug = p.createLibraryDiagram(shop("Orders"));
+    const id = p.getDiagramIdentity(slug);
+    p.save(slug, shop("Orders", "Mail"));
+    at(2);
+    p.changedBy("ai", id, shop("Orders", "Mail"), shop("One"));
+    p.save(slug, shop("One"));
+    p.save(slug, talked(shop("One")));
+    p.changedBy("ai", id, talked(shop("One")), talked(shop("Two")));
+    p.save(slug, talked(shop("Two")));
+    expect(await p.kept(slug)).toEqual(["ai 2", "opened 0"]);
+  });
+});
+
 describe("what's in a version", () => {
   it("has the diagram only: no review comments, no private mark, not what is collapsed", async () => {
     const p = await page();
@@ -367,7 +435,7 @@ describe("what's in a version", () => {
     const d = {
       ...shop("A"),
       groups: [{ id: "g", label: "Team", x: 0, y: 0, width: 10, height: 10, collapsed: true }],
-      comments: [{ id: "c", text: "secret remark" }],
+      comments: remark(),
     } as unknown as DiagramFile;
     const slug = p.createLibraryDiagram(d);
     await p.keep({ slug, cause: "work", at: START, content: d });

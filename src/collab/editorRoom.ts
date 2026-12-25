@@ -45,6 +45,13 @@ export class CollaborativeEditorRoom implements EditorRoom {
     readonly observe?: EditorRoom["observe"],
   ) {}
 
+  get alias() {
+    return this.session.me.alias;
+  }
+  get canEdit() {
+    return this.session.canEdit;
+  }
+
   /** Presence for the canvas: peers' selections and pointers, and this person's (session.ts bounds and paces them). */
   readonly presence: RoomPresence = {
     subscribe: (fn) => this.session.onChange(fn),
@@ -117,7 +124,7 @@ export class CollaborativeEditorRoom implements EditorRoom {
       if (applied) this.report(undefined);
       const top = this.session.doc.undoManager.undoStack.at(-1);
       const old = top?.meta.get(STEP) as LocalStep | undefined;
-      if (top && meta && (top !== previous || (old && old.capture === merge)))
+      if (top && meta && (top !== previous || (merge !== undefined && old?.capture === merge)))
         top.meta.set(STEP, {
           ...meta,
           start: old && old.capture === merge ? old.start : meta.start,

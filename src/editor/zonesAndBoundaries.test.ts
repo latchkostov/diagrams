@@ -25,6 +25,8 @@ function setup(diagram: DiagramFile) {
   const rename = vi.fn();
   const deps = {
     meta: flow.meta,
+    setMeta: (u: Parameters<EditorDeps["setMeta"]>[0]) =>
+      void queue.push(() => (deps.meta = typeof u === "function" ? u(deps.meta) : u)),
     history: { hint: vi.fn() },
     nodeSize: { width: 220, height: 72 },
     viewCenter: () => ({ x: 0, y: 0 }),
@@ -38,8 +40,54 @@ function setup(diagram: DiagramFile) {
       void queue.push(() => (edges = typeof u === "function" ? u(edges) : u)),
   } as unknown as EditorDeps;
   const { api } = createEditor(rf, deps);
-  return { api, commit, getNodes: () => nodes, rename };
+  return { api, commit, getNodes: () => nodes, getComments: () => deps.meta.comments, rename };
 }
+
+describe("review comments follow what they're on", () => {
+  const said = [{ id: "m1", time: "2026-01-05T09:00:00.000Z", text: "Why here?" }];
+  const shop: DiagramFile = {
+    format: "diagrams/v1",
+    title: "Shop",
+    groups: [{ id: "grp1", label: "Backend", tone: "azure", x: 0, y: 0, width: 600, height: 400 }],
+    nodes: [{ id: "service-1", stencil: "service.node", label: "Orders", x: 50, y: 50, group: "grp1" }],
+    annotations: [{ id: "z1", kind: "zone", text: "Later", x: 900, y: 0, width: 300, height: 200 }],
+    edges: [],
+    comments: [
+      { id: "a", target: "grp1", messages: said },
+      { id: "b", target: "z1", messages: [{ ...said[0], id: "m2" }] },
+      { id: "c", target: "service-1", messages: [{ ...said[0], id: "m3" }] },
+      { id: "d", target: "service-2", messages: [{ ...said[0], id: "m4" }] },
+    ],
+  };
+  const targets = (s: ReturnType<typeof setup>) => s.getComments()!.map((t) => t.target);
+
+  it("a boundary that becomes a zone, and a zone that becomes a boundary, take theirs along", () => {
+    const a = setup(shop);
+    const zone = a.api.convertGroupToZone("grp1");
+    a.commit();
+    expect(targets(a)).toEqual([zone, "z1", "service-1", "service-2"]);
+    const b = setup(shop);
+    const boundary = b.api.convertZoneToBoundary("z1");
+    b.commit();
+    expect(targets(b)).toEqual(["grp1", boundary, "service-1", "service-2"]);
+  });
+
+  it("deleting, removing a boundary and duplicating leave every thread alone; a copy has none", () => {
+    const s = setup(shop);
+    const before = s.getComments();
+    s.api.ungroup("grp1");
+    s.commit();
+    const copies = s.api.duplicateInPlace({ nodeIds: ["service-1"] });
+    s.commit();
+    const copy = copies.get("service-1")!;
+    // "service-2" is free, but a deleted component with that id still has comments.
+    expect(copy).toBe("service-3");
+    s.api.deleteElements({ nodeIds: ["service-1"] });
+    s.commit();
+    expect(s.getNodes().map((n) => n.id)).not.toContain("service-1");
+    expect(s.getComments()).toBe(before);
+  });
+});
 
 describe("Zones and Boundaries conversion and grouping", () => {
   it("converts a boundary to a zone and releases child nodes and annotations", () => {

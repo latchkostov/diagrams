@@ -18,6 +18,7 @@ export type ShortcutId =
   | "segment-next"
   | "rename"
   | "add-text"
+  | "add-comment"
   | "add-next"
   | "clone-next"
   | "escape"
@@ -55,6 +56,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "segment-prev", keys: ["["], group: "Edit" },
   { id: "segment-next", keys: ["]"], group: "Edit" },
   { id: "add-text", keys: ["T"], group: "Edit" },
+  { id: "add-comment", keys: ["M"], group: "Edit" },
   {
     id: "add-next",
     keys: ["Alt+ArrowRight", "Alt+ArrowDown", "Alt+ArrowLeft", "Alt+ArrowUp"],

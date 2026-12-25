@@ -295,6 +295,8 @@ const EDITING_ONLY = [
   "grp-collapse",
   // The Checks card's markers: a review aid, and their tooltips carry the findings' words.
   "check-markers",
+  // Review comments can be candid: a picture never shows where they are, or that there are any.
+  "comment-markers",
   // Others in a room (their outlines, pointers and names): ephemeral, and theirs, never in a picture.
   "presence-layer",
   // Boundary focus controls share the viewport transform, but never belong in an export.

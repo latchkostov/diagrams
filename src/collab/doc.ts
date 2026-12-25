@@ -1,6 +1,7 @@
 import * as Y from "yjs";
 import type { DiagramFile } from "../model/types";
-import { applyCommands, type DiagramCommand } from "./commands";
+import { isCommentKey, projectComments, writeComments } from "./comments";
+import { applyCommands, splitComments, type DiagramCommand } from "./commands";
 import {
   checkCommands,
   inspectUpdate,
@@ -21,6 +22,7 @@ import {
   RECORD_KINDS,
   orderRoot,
   orderedIds,
+  readValue,
   recordsOf,
   validateProjection,
   type RecordKind,
@@ -36,6 +38,9 @@ export const REMOTE = Symbol("collab:remote");
 export const HYDRATE = Symbol("collab:hydrate");
 /** Values an Undo (or Redo) meant to restore but Yjs couldn't (see `restoreRefused`). Not undoable themselves. */
 export const RESTORE = Symbol("collab:restore");
+
+/** This person's comments. Not undoable: what Undo could bring back would stay in the shared document. */
+export const COMMENTS = Symbol("collab:comments");
 
 /** Yjs exports DeleteSet as a value but not its type. */
 type DeleteSet = Parameters<typeof Y.iterateDeletedStructs>[1];
@@ -104,11 +109,14 @@ export class CollabDoc {
   private dirty = new Map<RecordKind, Set<string>>();
   private listDirty = new Set<RecordKind>(RECORD_KINDS);
   private metaDirty = true;
+  private commentsDirty = true;
+  private comments: ReturnType<typeof projectComments> = {};
   private lists = new Map<RecordKind, Record<string, unknown>[]>();
   private current: Projection | undefined;
   private lastGood: DiagramFile | undefined;
   private lastMerge: string | undefined;
   private listeners = new Set<() => void>();
+  private replaced = new Set<() => void>();
   /**
    * An upper bound on the retained state: its measured size (at `measuredAt`, a revision), plus
    * every change since. Measured again only when the bound nears the limit and the document has changed since.
@@ -197,6 +205,12 @@ export class CollabDoc {
     return () => this.listeners.delete(fn);
   }
 
+  /** Called when a comment was deleted or changed (by anyone), before its update: copies of older updates still have it. */
+  onCommentReplaced(fn: () => void): () => void {
+    this.replaced.add(fn);
+    return () => this.replaced.delete(fn);
+  }
+
   /**
    * The room creator's initial copy. Only into an empty document. Built in a scratch document first and checked by
    * the same guard as a peer's update, so a diagram the room would refuse never becomes the room's.
@@ -222,7 +236,8 @@ export class CollabDoc {
 
   /**
    * One editor step, as one transaction and one Undo step. `merge` joins it to the previous step when both carry
-   * the same tag (typing a label), the way the editor's own history does; anything else starts a new step.
+   * the same tag (typing a label), the way the editor's own history does; anything else starts a new step. Comments
+   * are no part of it.
    */
   apply(
     commands: readonly DiagramCommand[],
@@ -232,14 +247,33 @@ export class CollabDoc {
     const check = checkCommands(commands);
     if (!check.ok) return check;
     if (!this.roomHas(check.bytes)) return { ok: false, problem: "room-full" };
-    if (opts.merge === undefined || opts.merge !== this.lastMerge) this.undoManager.stopCapturing();
-    this.lastMerge = opts.merge;
-    this.stats.localTransactions++;
-    this.stepBytes = check.bytes;
-    this.ydoc.transact(() => applyCommands(this.ydoc, commands), this.local);
-    this.stepBytes = 0;
+    const [diagram, comments] = splitComments(commands);
+    if (diagram.length) {
+      if (opts.merge === undefined || opts.merge !== this.lastMerge) this.undoManager.stopCapturing();
+      this.lastMerge = opts.merge;
+      this.stats.localTransactions++;
+      this.stepBytes = check.bytes;
+      this.ydoc.transact(() => applyCommands(this.ydoc, diagram), this.local);
+      this.stepBytes = 0;
+    }
+    if (comments.length) this.ydoc.transact(() => applyCommands(this.ydoc, comments), COMMENTS);
     this.roomBytes += check.bytes;
     return { ok: true };
+  }
+
+  /**
+   * Takes out what's left of comments that two people changed at once (./comments.ts): who resolved one that the other
+   * deleted, say. Whether there was anything. Several may do it at the same moment: all write the same. Only with the
+   * whole document here (a part of it can look like a thread nobody wrote in), and never for someone who may only view.
+   */
+  tidyComments(): boolean {
+    this.project();
+    const { leftovers } = this.comments;
+    if (!leftovers) return false;
+    const { set, unset } = leftovers;
+    this.ydoc.transact(() => writeComments(metaOf(this.ydoc), set, unset, readValue), COMMENTS);
+    this.measureRoom();
+    return true;
   }
 
   /** Applies a peer's update after the guard's state-independent checks. */
@@ -427,8 +461,11 @@ export class CollabDoc {
       RecordKind,
       Record<string, unknown>[]
     >;
-    const { raw, hidden } = assemble(projectMeta(metaOf(this.ydoc)), lists);
-    const checked = validateProjection(raw);
+    if (this.commentsDirty) this.comments = projectComments(metaOf(this.ydoc), readValue);
+    this.commentsDirty = false;
+    const { threads: comments, tooMany } = this.comments;
+    const { raw, hidden } = assemble({ ...projectMeta(metaOf(this.ydoc)), ...(comments && { comments }) }, lists);
+    const checked = tooMany ? ({ ok: false, error: "Too many comments" } as const) : validateProjection(raw);
     if (checked.ok) {
       this.lastGood = checked.diagram;
       this.current = { status: "ok", diagram: checked.diagram, warnings: checked.warnings, hidden };
@@ -443,14 +480,16 @@ export class CollabDoc {
       RecordKind,
       Record<string, unknown>[]
     >;
-    const meta = projectMeta(metaOf(this.ydoc));
-    return { ...meta, ...lists };
+    // Too many comments to read: the last ones that weren't.
+    const comments = this.comments.tooMany ? this.lastGood?.comments : this.comments.threads;
+    return { ...projectMeta(metaOf(this.ydoc)), ...(comments && { comments }), ...lists };
   }
 
   destroy(): void {
     this.undoManager.destroy();
     this.ydoc.destroy();
     this.listeners.clear();
+    this.replaced.clear();
   }
 
   private projectList(kind: RecordKind): Record<string, unknown>[] {
@@ -481,6 +520,10 @@ export class CollabDoc {
       touched = true;
       if (loc.root === META) {
         this.metaDirty = true;
+        if ([...keys].some((k) => k !== null && isCommentKey(k))) {
+          this.commentsDirty = true;
+          if (tr.deleteSet.clients.size) for (const fn of this.replaced) fn();
+        }
         continue;
       }
       const kind = RECORD_KINDS.find((k) => k === loc.root || orderRoot(k) === loc.root);

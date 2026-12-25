@@ -97,6 +97,18 @@ export function fileActions(get: () => InteropApi): Action[] {
       run: () => get().openCompare(versions),
     })),
     {
+      // Ctrl+K, and the list of comments: only a diagram with review comments has two kinds of file.
+      id: "file.export-without-comments",
+      modes: ["edit", "live"],
+      section: "file",
+      targets: ["canvas"],
+      paletteOnly: true,
+      label: msg("file.saveWithoutComments"),
+      icon: "download",
+      when: () => get().hasComments(),
+      run: () => void get().exportWithoutComments(),
+    },
+    {
       // Replaces the editor's built-in JSON-only Export submenu.
       id: "canvas.export",
       modes: ["edit", "live"],

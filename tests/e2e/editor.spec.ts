@@ -161,14 +161,14 @@ test.describe("editor", () => {
     await page.keyboard.press("ArrowDown");
     await expect(menuItem(page, "canvas.annotate")).toHaveAttribute("data-active", "true");
     await page.keyboard.press("ArrowDown");
+    await expect(menuItem(page, "canvas.comment")).toHaveAttribute("data-active", "true");
+    await page.keyboard.press("ArrowDown");
     await expect(menuItem(page, "canvas.ai-panel")).toHaveAttribute("data-active", "true");
     await page.keyboard.press("ArrowDown");
     // "Paste here" is disabled with an empty clipboard, so it is skipped.
     await expect(menuItem(page, "canvas.paste")).toHaveAttribute("aria-disabled", "true");
     await expect(menuItem(page, "canvas.select-all")).toHaveAttribute("data-active", "true");
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("ArrowUp");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowUp");
     await expect(menuItem(page, "canvas.add-node")).toHaveAttribute("data-active", "true");
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("context-menu-sub")).toBeVisible();

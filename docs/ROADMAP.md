@@ -38,7 +38,7 @@ The October plan below this section is out of date. This table records where eac
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Performance round             | Mostly shipped. Routing (#137, #454, #491), off-screen work culling (#379, #383, #453), sliced export and PNG (#369, #389), and live hotspots 6, 9 and 10 (#149, #367, #376, #380, #381, #434, #477). Left: full viewport virtualisation and the [large live diagram](backlog/2026-10-17-live-large-diagrams.md) items.                                                                       |
 | Routing R1–R3 and P7 OpenAPI  | Shipped: R1 (#140), the Fastly stencil (#251), OpenAPI gateway rules, endpoints and traffic (#495, #496, #502, #503), target endpoints (#500) and the endpoint editor (#504).                                                                                                                                                                                                                 |
-| Collaboration                 | C0, C1 (#168–#187) and the optional self-hosted relay (#176, #180, #207–#212) shipped. C2 cursors (#183) and shared Live (#191, #193) shipped; comments have not. Roles and knock-to-join (#196, #198, #199) stand in for C3 accounts. C4 history has not started.                                                                                                                            |
+| Collaboration                 | C0, C1 (#168–#187) and the optional self-hosted relay (#176, #180, #207–#212) shipped. C2 cursors (#183) and shared Live (#191, #193) shipped, and so did review comments in the file. Roles and knock-to-join (#196, #198, #199) stand in for C3 accounts. C4 history shipped as a version history on this device; none on a server.                                                         |
 | Item 10, request/reply        | Shipped: requests that wait, deadlines and pools (#189–#230), then retries, breakers and load shedding (#236, #245, #286, #292).                                                                                                                                                                                                                                                              |
 | P4, per-broker failure policy | Not started. Brokers share one in-place or requeue retry.                                                                                                                                                                                                                                                                                                                                     |
 | Refactoring round             | Partial. Inspector (#154), LiveSession (#161) and CanvasView (#155) were split, and all 5 engine splits landed (#349, #353, #361, #515, #519). `useEditor.ts` is split too (4 of 4, now 1,146 lines). `sim/engine.ts` (3,957 lines) is still large, and there is no derived-state layer yet.                                                                                                  |
@@ -78,10 +78,11 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 7. **Compare two versions**. **Done:** **File ▸ Versions ▸ Compare versions…** ([how it works](research/compare-versions.md)) shows
    what was added, removed or changed, on the canvas and as a list, with settings included. For design reviews, and for
    checking what an agent did. Still to do: [follow-ups](backlog/2026-12-24-compare-versions-followups.md).
-8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. **Version
-   history is done:** **File ▸ Versions ▸ Version history…** ([how it works](research/version-history.md)) keeps earlier
-   versions on this device, shows how each differs from now with the comparison from item 7, and restores one as a single
-   Undo step. Still to do: [follow-ups](backlog/2026-12-25-version-history-followups.md).
+8. **Review comments, then version history** (item 10 below). **Both done.** Comments live in the file and need no server
+   ([plan](research/review-comments.md), [follow-ups](backlog/2026-12-24-review-comments-followups.md)). **File ▸ Versions
+   ▸ Version history…** ([how it works](research/version-history.md)) keeps earlier versions on this device, shows how
+   each differs from now with the comparison from item 7, and restores one as a single Undo step
+   ([follow-ups](backlog/2026-12-25-version-history-followups.md)).
 9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
    it with the real editor, saved expectations decide whether it holds, and a link shares it. **Done:** six challenges in
    Tutorials ([plan](research/challenges.md), [follow-ups](backlog/2026-12-24-challenges-follow-ups.md)). The budget
@@ -106,7 +107,7 @@ Each item ships with a showcase example, a release note and a UX review, as befo
 7. **Languages.** The whole app and all tutorials are translated into all 37 languages: the editor, the Live view, slow motion, traces, Checks (What breaks first included), cost hints and every tutorial lesson (1,609 strings per language, including a full review of the older steps against current labels). Newer feature strings (about 500) still fall back to English for a later translation round.
 8. **P12: cost hints.** Done: [monthly use per component](COST.md), with optional prices you type and date, built on P10's capacity estimates.
 9. **C4 multi-level views** ([research](research/c4-views.md)): the model, drill-down, editing across levels, roll-up and Structurizr and Mermaid export.
-10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server, then a version history.
+10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server are done, and so is a version history on this device.
 
 Known gaps to verify and fix along the way: whether adding a consumer still restarts the run; infrastructure imports don't mark inferred relations; the opening zoom drifts under load; and the [deadline planning](backlog/2026-10-19-deadline-cycle-planning.md) and [shared prefetch](backlog/2026-10-22-sampling-shared-prefetch-across-routes.md) accuracy gaps.
 
