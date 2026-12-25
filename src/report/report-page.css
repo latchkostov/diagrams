@@ -4,7 +4,7 @@
   color-scheme: light;
   --ink: #1d2129;
   --quiet: #59606d;
-  --line: #d5d9e0;
+  --rule: #d5d9e0;
   --soft: #f4f5f7;
   --note: #8a5a00;
 }
@@ -97,7 +97,7 @@ pre code {
 }
 blockquote {
   padding: 2px 14px;
-  border-inline-start: 3px solid var(--line);
+  border-inline-start: 3px solid var(--rule);
 }
 blockquote > :last-child {
   margin-bottom: 4px;
@@ -116,7 +116,7 @@ th,
 td {
   padding-block: 6px;
   padding-inline: 0 10px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
   text-align: start;
   vertical-align: top;
 }
@@ -146,7 +146,7 @@ td:last-child {
   max-width: 100%;
   height: auto;
   margin: 0 auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--rule);
 }
 .on-paper {
   display: none;
