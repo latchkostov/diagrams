@@ -31,7 +31,13 @@
         "tutorials.partitions.editDone",
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
-        "tutorials.kafkaTopic.watchDone"
+        "tutorials.kafkaTopic.watchDone",
+        "tutorials.kafkaTopic.billingGroupGoal",
+        "tutorials.kafkaTopic.emailGroupGoal",
+        "tutorials.kafkaTopic.groupDone",
+        "tutorials.kafkaTopic.summaryVerified",
+        "tutorials.kafkaTopic.finishVerified",
+        "tutorials.scaleOnBacklog.signalDone"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -72,7 +78,8 @@
     },
     "load balancer": {
       "use": "koormusjaotur",
-      "match": ["koormusjaotur"]
+      "match": ["koormusjaotur"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "lüüs",
@@ -81,7 +88,7 @@
     },
     "cache": {
       "use": "vahemälu",
-      "match": ["vahemälu"]
+      "match": ["vahemälu", "vahemällu"]
     },
     "message": {
       "use": "sõnum",
@@ -108,7 +115,12 @@
     },
     "retry": {
       "use": "proovi uuesti",
-      "match": ["uuesti"]
+      "match": ["uuesti"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagramm",
@@ -147,7 +159,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "A boundary's edge is its serv."
     },
@@ -173,7 +204,8 @@
     "present": {
       "use": "esitlus",
       "match": ["esitl"],
-      "note": "Command Esitle."
+      "note": "Command Esitle.",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "manustus",
@@ -209,7 +241,13 @@
     },
     "checks": {
       "use": "kontrollid",
-      "match": ["kontroll"]
+      "match": ["kontroll"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "annotatsioon",
@@ -223,7 +261,8 @@
     "binding": {
       "use": "Seos",
       "match": ["Seosed", "Seos"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "tulemüür",
