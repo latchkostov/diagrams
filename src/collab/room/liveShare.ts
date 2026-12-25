@@ -689,9 +689,10 @@ interface FollowedRun {
   count: number;
 }
 
-/** The diagram with the run's starting node props in place of its own (its structure is the room's). */
+/** The diagram with the run's starting node props in place of its own (its structure, and what it costs, is the room's). */
 function withBaseline(d: DiagramFile, props: Record<string, Record<string, unknown>>): DiagramFile {
-  return { ...d, nodes: d.nodes.map((n) => (props[n.id] ? { ...n, props: props[n.id] } : n)) };
+  const own = (n: DiagramFile["nodes"][number]) => ({ ...props[n.id], costInputs: n.props?.costInputs });
+  return { ...d, nodes: d.nodes.map((n) => (props[n.id] ? { ...n, props: own(n) } : n)) };
 }
 
 /** Ops that rewrite the run's history: the controller replays it; that replay runs now, not after its pause. */

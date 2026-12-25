@@ -103,6 +103,7 @@ audits, simulation scenarios and capacity states. Use it to preview changes quic
 | `docs/UX-PRINCIPLES.md`         | The design bar and vocabulary; every feature batch passes a UX review against it |
 | `docs/SIMULATION.md`            | Engine semantics: roles, consumer groups, retries, DLQ, capacity, units          |
 | `docs/SIMULATIONS.md`           | The saved-simulation format: traffic, timeline, expectations                     |
+| `docs/COST.md`                  | Monthly use: what is counted, optional prices, and the file fields               |
 | `docs/INTEROP.md`               | Formats, share links, embed, and Google Drive setup                              |
 | `docs/SELF-HOSTING.md`          | Running your own copy: the switches, hosting behind SSO, headers and updates     |
 | `docs/EDIT-TOGETHER.md`         | Editing together in a room: starting, joining, leaving, privacy                  |

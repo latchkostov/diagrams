@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildViewer, buildViewerTemplate, EDITOR_ONLY } from "../../scripts/interactive-viewer";
+import { buildViewer, buildViewerTemplate, EDITOR_ONLY, VIEWER_STENCIL_FIELDS } from "../../scripts/interactive-viewer";
+import { stencilTable } from "../../scripts/stencil-table";
 import { exportHtml, PAYLOAD_BLOCK, templateStencilIcons } from "./inject";
 import { catalog } from "../stencils/catalog";
 import * as translatedStencil from "../i18n/stencils";
-import { stencilDescription as translatedDescription } from "../i18n/stencilDescriptions";
 import * as viewerStencil from "./viewer/stencilText";
 
 // The Interactive HTML template, built for real (scripts/interactive-viewer.ts): one page whose CSP allows
@@ -221,13 +221,34 @@ describe("interactive viewer template", () => {
     expect(blocks(template, "style").join("")).not.toContain(".lang-list{");
   });
 
-  it("reuses the catalog's English stencil text without changing viewer words", () => {
-    for (const stencil of catalog) {
+  it("reuses the catalog's English stencil names without changing viewer words", () => {
+    for (const stencil of catalog)
       expect(viewerStencil.stencilLabel(stencil)).toBe(translatedStencil.stencilLabel(stencil));
-      expect(viewerStencil.stencilDescription(stencil)).toBe(translatedDescription(stencil));
-      expect(viewerStencil.stencilSubtitle(stencil)).toBe(translatedStencil.stencilSubtitle(stencil));
-      expect(viewerStencil.vendorLabel(stencil.vendor)).toBe(translatedStencil.vendorLabel(stencil.vendor));
-    }
+  });
+
+  it("carries every stencil with the fields a file draws, in the catalog's order, and nothing else", async () => {
+    const source = stencilTable(VIEWER_STENCIL_FIELDS);
+    const table = (await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(source)}`)) as {
+      catalog: unknown;
+    };
+    expect(table.catalog).toEqual(
+      catalog.map((s) => ({ id: s.id, ...Object.fromEntries(VIEWER_STENCIL_FIELDS.map((key) => [key, s[key]])) })),
+    );
+    expect(modules.some((id) => id.endsWith("/src/stencils/catalog.ts"))).toBe(true);
+    expect(modules.some((id) => id.endsWith("/src/stencils/vendorCatalog.ts"))).toBe(false);
+    expect(template).toContain(catalog[0].id);
+    expect(template).not.toContain(catalog[0].description);
+  });
+
+  it("refuses a stencil table that would lose or split a value", () => {
+    expect(() => stencilTable(["defaultSublabel"])).toThrow(/has no "defaultSublabel"/);
+    expect(() => stencilTable(["label"], [{ ...catalog[0], label: "A|B" }])).toThrow(/"label"/);
+  });
+
+  it("has no lazy imports left: they would keep every module they reach in start-up wrappers", () => {
+    const [script] = blocks(template, "script");
+    expect(script).not.toMatch(/\bimport\(/);
+    expect(script.match(/Promise\.resolve\(\)\.then\(\(\)=>/g)).toBeNull();
   });
 
   it("runs no architecture checks: no engine, card, markers or checks worker", () => {

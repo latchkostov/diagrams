@@ -6,7 +6,7 @@ import * as nodeFs from "node:fs";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { build, minifySync } from "vite";
+import { build, minifySync, type PluginOption } from "vite";
 import { catalog } from "../src/stencils/catalog";
 import { FALLBACK_ICON } from "../src/export/inject";
 import { i18n } from "./i18n-plugin";
@@ -19,14 +19,19 @@ export const RELEASED = {
 export const INJECT = "scripts/lib/inject.mjs";
 
 /** One of the app's modules (`entry`, and what it imports) as one plain ES module, headed by `header` lines. */
-export async function bundleModule(root: string, entry: string, header: string[]): Promise<string> {
+export async function bundleModule(
+  root: string,
+  entry: string,
+  header: string[],
+  plugins: PluginOption[] = [],
+): Promise<string> {
   const out = await build({
     root,
     configFile: false,
     logLevel: "error",
     publicDir: false,
     // These English-only modules must be identical for every selection of app languages.
-    plugins: [i18n({ catalogs: false })],
+    plugins: [i18n({ catalogs: false }), ...plugins],
     build: {
       write: false,
       minify: true,

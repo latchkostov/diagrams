@@ -1,0 +1,15 @@
+---
+title: "StatusCheck #1 · 10.0 s end to end · 3 copies"
+---
+sequenceDiagram
+  participant phones as Customer phones
+  participant api as Orders API
+  participant status as Order status
+  participant orders as Orders
+  phones->>api: StatusCheck (+0.00 s)
+  api->>status: StatusCheck (+0.02 s)
+  Note over phones,orders: ⏱ 10.0 s waiting in Order status
+  status->>orders: StatusCheck (+10.02 s)
+  orders-->>status: reply (+10.04 s)
+  status-->>api: reply (+10.04 s)
+  api-->>phones: reply (+10.04 s)

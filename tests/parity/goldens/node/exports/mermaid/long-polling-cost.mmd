@@ -1,0 +1,12 @@
+---
+title: Long polling: fewer requests, bigger bill
+---
+flowchart LR
+  phones(["Customer phones"])
+  api["Orders API"]
+  status["Order status<br/>512 MB"]
+  orders[("Orders")]
+  phones --> api
+  api --> status
+  status --> orders
+%% diagrams:{"v":1,"description":"Phones ask whether an order has changed. Asking often takes 400 requests a second. Long polling, where the server holds each question for ten seconds, takes 40, but a function is billed while it waits. Open Inputs & capacity > Monthly use to compare them. The prices are round example numbers, not any vendor's.","nodes":{"phones":["phones","client.mobile"],"api":["api","aws.api-gateway"],"status":["status","aws.lambda"],"orders":["orders","aws.dynamodb"]},"edges":["ask","invoke","read"],"relations":{},"prices":{"currency":"USD","asOf":"2026-12-24","note":"Example prices: round numbers, not any vendor's. Type your own.","stencils":{"aws.api-gateway":{"requests":{"price":2,"per":1000000}},"aws.lambda":{"requests":{"price":0.5,"per":1000000},"gbSeconds":{"price":0.00001,"per":1}},"aws.dynamodb":{"reads":{"price":0.5,"per":1000000}}}}}

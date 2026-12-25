@@ -66,6 +66,7 @@ export interface ResolvedDevice {
 export type ResolvedProps = Required<
   Omit<
     NodeSimProps,
+    | "costInputs"
     | "queue"
     | "cache"
     | "resources"

@@ -1,0 +1,186 @@
+{
+  "text": {
+    "isError": false,
+    "output": "Diagram \"Long polling: fewer requests, bigger bill\" · direction LR · 4 nodes, 3 connections, 0 boundaries, 2 simulations\ndescription: \"Phones ask whether an order has changed. Asking often takes 400 requests a second. Long polling, where the server holds each question for ten seconds, takes 40, but a function is billed while it waits. Open Inputs & capacity > Monthly use to compare them. The prices are round example numbers, not any vendor's.\"\nnodes:\n  \"phones\" \"client.mobile\" (\"Mobile App\") \"Customer phones\" props={\"ratePerSec\":400} arrivingTypes=[] capabilities=[{\"kind\":\"calls\",\"edge\":\"ask\",\"peer\":\"api\"}] explanation=undefined\n  \"api\" \"aws.api-gateway\" (\"Amazon API Gateway\") \"Orders API\" props={\"latencyMs\":5} arrivingTypes=[\"Customer phones\",\"StatusCheck\"] capabilities=[{\"kind\":\"calls\",\"edge\":\"invoke\",\"peer\":\"status\"}] explanation={\"managed\":\"api\",\"id\":\"api\",\"role\":\"gateway\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"req/s\",\"capacity\":10000,\"offered\":400,\"replicas\":1,\"baseReplicas\":1,\"omittedContributors\":0,\"activeReplicas\":1,\"assignments\":[],\"slots\":null,\"seconds\":0.005,\"utilization\":0.04,\"growth\":0,\"contributors\":[{\"edge\":\"ask\",\"node\":\"phones\",\"label\":\"Customer phones\",\"rate\":400}],\"target\":0.5,\"changes\":null,\"converged\":true}\n  \"status\" \"aws.lambda\" (\"AWS Lambda\") \"Order status\" / \"512 MB\" props={\"latencyMs\":50,\"jitter\":0,\"concurrency\":500,\"replicas\":1,\"costInputs\":{\"memoryMB\":512}} arrivingTypes=[\"Customer phones\",\"StatusCheck\"] capabilities=[{\"kind\":\"calls\",\"edge\":\"read\",\"peer\":\"orders\"}] explanation={\"managed\":\"serverless\",\"waits\":{\"workMs\":50,\"callMs\":5,\"threadHoldMs\":55,\"memoryResidenceMs\":55,\"slots\":500,\"ceiling\":9090.90909090909},\"id\":\"status\",\"role\":\"processor\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"req/s\",\"capacity\":18181.81818181818,\"offered\":400,\"replicas\":1,\"baseReplicas\":1,\"omittedContributors\":0,\"activeReplicas\":1,\"assignments\":[],\"slots\":500,\"seconds\":0.055,\"utilization\":0.022000000000000002,\"growth\":0,\"contributors\":[{\"edge\":\"invoke\",\"node\":\"api\",\"label\":\"Customer phones\",\"rate\":400,\"via\":\"Orders API\"}],\"target\":0.5,\"changes\":null,\"converged\":true} requestsWait={\"threads\":500,\"holdMs\":55,\"ceilingPerSec\":9090.90909090909}\n  \"orders\" \"aws.dynamodb\" (\"Amazon DynamoDB\") \"Orders\" props={\"latencyMs\":5,\"costInputs\":{\"writePercent\":0}} arrivingTypes=[\"Customer phones\",\"StatusCheck\"] capabilities=[] explanation=undefined\nconnections:\n  \"ask\" \"phones\" -> \"api\" sync carriedTypes=[\"Customer phones\",\"StatusCheck\"]\n  \"invoke\" \"api\" -> \"status\" sync carriedTypes=[\"Customer phones\",\"StatusCheck\"]\n  \"read\" \"status\" -> \"orders\" sync carriedTypes=[\"Customer phones\",\"StatusCheck\"]\nsimulation \"short-polling\" \"Ask every few seconds\": {\"kind\":\"constant\",\"ratePerSec\":400,\"durationMs\":30000} from \"phones\"; timeline=[]; expectations=[{\"id\":\"answered\",\"label\":\"Order status answers over 380 a second\",\"metric\":{\"node\":\"status\",\"field\":\"throughput\"},\"op\":\">\",\"value\":380,\"when\":\"end\"}]\nsimulation \"long-polling\" \"Hold each question for ten seconds\": {\"kind\":\"constant\",\"ratePerSec\":40,\"durationMs\":30000} from \"phones\"; timeline=[]; expectations=[{\"id\":\"held\",\"label\":\"Over 350 questions wait in the function\",\"metric\":{\"node\":\"status\",\"field\":\"inFlight\"},\"op\":\">\",\"value\":350,\"when\":\"end\"}]"
+  },
+  "json": {
+    "isError": false,
+    "output": {
+      "title": "Long polling: fewer requests, bigger bill",
+      "description": "Phones ask whether an order has changed. Asking often takes 400 requests a second. Long polling, where the server holds each question for ten seconds, takes 40, but a function is billed while it waits. Open Inputs & capacity > Monthly use to compare them. The prices are round example numbers, not any vendor's.",
+      "direction": "LR",
+      "planning": { "revision": "p3-w1" },
+      "nodes": [
+        {
+          "id": "phones",
+          "stencil": "client.mobile",
+          "label": "Customer phones",
+          "x": 0,
+          "y": 180,
+          "props": { "ratePerSec": 400 },
+          "arrivingTypes": [],
+          "capabilities": [{ "kind": "calls", "edge": "ask", "peer": "api" }]
+        },
+        {
+          "id": "api",
+          "stencil": "aws.api-gateway",
+          "label": "Orders API",
+          "x": 320,
+          "y": 180,
+          "props": { "latencyMs": 5 },
+          "arrivingTypes": ["Customer phones", "StatusCheck"],
+          "capabilities": [{ "kind": "calls", "edge": "invoke", "peer": "status" }],
+          "explanation": {
+            "managed": "api",
+            "id": "api",
+            "role": "gateway",
+            "status": "up",
+            "reason": "throughput",
+            "evidence": "configured",
+            "unit": "req/s",
+            "capacity": 10000,
+            "offered": 400,
+            "replicas": 1,
+            "baseReplicas": 1,
+            "omittedContributors": 0,
+            "activeReplicas": 1,
+            "assignments": [],
+            "slots": null,
+            "seconds": 0.005,
+            "utilization": 0.04,
+            "growth": 0,
+            "contributors": [{ "edge": "ask", "node": "phones", "label": "Customer phones", "rate": 400 }],
+            "target": 0.5,
+            "changes": null,
+            "converged": true
+          }
+        },
+        {
+          "id": "status",
+          "stencil": "aws.lambda",
+          "label": "Order status",
+          "sublabel": "512 MB",
+          "x": 640,
+          "y": 180,
+          "props": {
+            "latencyMs": 50,
+            "jitter": 0,
+            "concurrency": 500,
+            "replicas": 1,
+            "costInputs": { "memoryMB": 512 }
+          },
+          "arrivingTypes": ["Customer phones", "StatusCheck"],
+          "capabilities": [{ "kind": "calls", "edge": "read", "peer": "orders" }],
+          "explanation": {
+            "managed": "serverless",
+            "waits": { "workMs": 50, "callMs": 5, "threadHoldMs": 55, "memoryResidenceMs": 55, "slots": 500, "ceiling": 9090.90909090909 },
+            "id": "status",
+            "role": "processor",
+            "status": "up",
+            "reason": "throughput",
+            "evidence": "configured",
+            "unit": "req/s",
+            "capacity": 18181.81818181818,
+            "offered": 400,
+            "replicas": 1,
+            "baseReplicas": 1,
+            "omittedContributors": 0,
+            "activeReplicas": 1,
+            "assignments": [],
+            "slots": 500,
+            "seconds": 0.055,
+            "utilization": 0.022000000000000002,
+            "growth": 0,
+            "contributors": [
+              { "edge": "invoke", "node": "api", "label": "Customer phones", "rate": 400, "via": "Orders API" }
+            ],
+            "target": 0.5,
+            "changes": null,
+            "converged": true
+          },
+          "requestsWait": { "threads": 500, "holdMs": 55, "ceilingPerSec": 9090.90909090909 }
+        },
+        {
+          "id": "orders",
+          "stencil": "aws.dynamodb",
+          "label": "Orders",
+          "x": 960,
+          "y": 180,
+          "props": { "latencyMs": 5, "costInputs": { "writePercent": 0 } },
+          "arrivingTypes": ["Customer phones", "StatusCheck"],
+          "capabilities": []
+        }
+      ],
+      "edges": [
+        { "id": "ask", "from": "phones", "to": "api", "kind": "sync", "carriedTypes": ["Customer phones", "StatusCheck"] },
+        { "id": "invoke", "from": "api", "to": "status", "kind": "sync", "carriedTypes": ["Customer phones", "StatusCheck"] },
+        { "id": "read", "from": "status", "to": "orders", "kind": "sync", "carriedTypes": ["Customer phones", "StatusCheck"] }
+      ],
+      "messageTypesComplete": true,
+      "groups": [],
+      "annotations": [],
+      "simulations": [
+        {
+          "id": "short-polling",
+          "title": "Ask every few seconds",
+          "description": "400 requests a second, each answered in about 50 ms. The function is busy for a moment at a time.",
+          "seed": 7,
+          "scale": 10,
+          "durationMs": 30000,
+          "traffic": [
+            {
+              "id": "checks",
+              "label": "Status checks",
+              "messageType": "StatusCheck",
+              "node": "phones",
+              "shape": { "kind": "constant", "ratePerSec": 400, "durationMs": 30000 }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "answered",
+              "label": "Order status answers over 380 a second",
+              "metric": { "node": "status", "field": "throughput" },
+              "op": ">",
+              "value": 380,
+              "when": "end"
+            }
+          ]
+        },
+        {
+          "id": "long-polling",
+          "title": "Hold each question for ten seconds",
+          "description": "40 requests a second, a tenth as many. About 400 questions wait inside the function at any moment, and each second of waiting is billed.",
+          "seed": 7,
+          "scale": 1,
+          "durationMs": 30000,
+          "setup": { "props": { "status": { "latencyMs": 10000 } } },
+          "traffic": [
+            {
+              "id": "checks",
+              "label": "Status checks",
+              "messageType": "StatusCheck",
+              "node": "phones",
+              "shape": { "kind": "constant", "ratePerSec": 40, "durationMs": 30000 }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "held",
+              "label": "Over 350 questions wait in the function",
+              "metric": { "node": "status", "field": "inFlight" },
+              "op": ">",
+              "value": 350,
+              "when": "end"
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    }
+  },
+  "focus": {
+    "isError": false,
+    "output": "Diagram \"Long polling: fewer requests, bigger bill\" · direction LR · 2 nodes, 1 connections, 0 boundaries, 2 simulations\ndescription: \"Phones ask whether an order has changed. Asking often takes 400 requests a second. Long polling, where the server holds each question for ten seconds, takes 40, but a function is billed while it waits. Open Inputs & capacity > Monthly use to compare them. The prices are round example numbers, not any vendor's.\"\nnodes:\n  \"phones\" \"client.mobile\" (\"Mobile App\") \"Customer phones\" props={\"ratePerSec\":400} arrivingTypes=[] capabilities=[{\"kind\":\"calls\",\"edge\":\"ask\",\"peer\":\"api\"}] explanation=undefined\n  \"api\" \"aws.api-gateway\" (\"Amazon API Gateway\") \"Orders API\" props={\"latencyMs\":5} arrivingTypes=[\"Customer phones\",\"StatusCheck\"] capabilities=[{\"kind\":\"calls\",\"edge\":\"invoke\",\"peer\":\"status\"}] explanation={\"managed\":\"api\",\"id\":\"api\",\"role\":\"gateway\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"req/s\",\"capacity\":10000,\"offered\":400,\"replicas\":1,\"baseReplicas\":1,\"omittedContributors\":0,\"activeReplicas\":1,\"assignments\":[],\"slots\":null,\"seconds\":0.005,\"utilization\":0.04,\"growth\":0,\"contributors\":[{\"edge\":\"ask\",\"node\":\"phones\",\"label\":\"Customer phones\",\"rate\":400}],\"target\":0.5,\"changes\":null,\"converged\":true}\nconnections:\n  \"ask\" \"phones\" -> \"api\" sync carriedTypes=[\"Customer phones\",\"StatusCheck\"]\nsimulation \"short-polling\" \"Ask every few seconds\": {\"kind\":\"constant\",\"ratePerSec\":400,\"durationMs\":30000} from \"phones\"; timeline=[]; expectations=[{\"id\":\"answered\",\"label\":\"Order status answers over 380 a second\",\"metric\":{\"node\":\"status\",\"field\":\"throughput\"},\"op\":\">\",\"value\":380,\"when\":\"end\"}]\nsimulation \"long-polling\" \"Hold each question for ten seconds\": {\"kind\":\"constant\",\"ratePerSec\":40,\"durationMs\":30000} from \"phones\"; timeline=[]; expectations=[{\"id\":\"held\",\"label\":\"Over 350 questions wait in the function\",\"metric\":{\"node\":\"status\",\"field\":\"inFlight\"},\"op\":\">\",\"value\":350,\"when\":\"end\"}]"
+  }
+}

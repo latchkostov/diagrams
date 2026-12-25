@@ -507,7 +507,7 @@ the same `.test.ts` suffix, including heavy files.
 `pnpm typecheck` checks test/config types once in the static lane through `tsconfig.node.json`;
 Vitest does not repeat the entire type-check project in each shard or in the heavy lane.
 
-CI runs static checks, three unit coverage shards, build/size/ZIP and serial heavy tests independently.
+CI runs static checks, three unit coverage shards, build/size/ZIP and two parts of serial heavy tests independently.
 Each shard uploads its Istanbul `coverage-final.json`; `scripts/ci/merge-coverage.mjs` merges the three
 maps without running tests again and emits the standard JSON, summary and HTML reports. A missing
 shard fails the merge. The existing `Types, lint, unit, build` and `CI` aggregate names stay stable.

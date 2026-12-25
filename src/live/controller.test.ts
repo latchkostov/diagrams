@@ -363,6 +363,36 @@ describe("LiveController", () => {
     c.dispose();
   });
 
+  it("passes on what a component costs without touching the run", () => {
+    const d = diagram();
+    const c = new LiveController(d, { roleOf });
+    c.inject("api", 5);
+    let published = 0;
+    c.subscribe(() => published++);
+    const before = c.snapshot();
+    const priced = { ...d, prices: { currency: "EUR", asOf: "2026-12-24", stencils: {} } };
+    expect(c.updateDiagram(priced)).toBe("none");
+    expect(published).toBe(1);
+    expect(c.currentDiagram.prices).toBe(priced.prices);
+    const sized = {
+      ...priced,
+      nodes: d.nodes.map((n) =>
+        n.id === "worker" ? { ...n, props: { ...n.props, costInputs: { memoryMB: 512 } } } : n,
+      ),
+    };
+    expect(c.updateDiagram(sized)).toBe("none");
+    expect(published).toBe(2);
+    expect(c.effectiveProps("worker")).not.toHaveProperty("costInputs");
+    expect(c.snapshot()).toEqual(before);
+    expect(c.updateDiagram({ ...sized, title: "Renamed" })).toBe("none");
+    expect(published).toBe(2);
+    const compared = { ...sized, simulations: [{ id: "busy", title: "Busy", traffic: [] }] };
+    expect(c.updateDiagram(compared)).toBe("none");
+    expect(published).toBe(3);
+    expect(c.currentDiagram.simulations).toBe(compared.simulations);
+    expect(c.snapshot()).toEqual(before);
+  });
+
   it("injects at entry points", () => {
     const c = new LiveController(diagram(), { roleOf });
     expect(c.injectAtSources(3)).toEqual(["api"]);

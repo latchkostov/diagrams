@@ -1,0 +1,149 @@
+{
+  "layout": {
+    "status": 0,
+    "stdout": "<tmp>/laid.json: placed 4 nodes.\n",
+    "nodes": { "phones": [40, 40], "api": [400, 40], "status": [760, 40], "orders": [1120, 40] },
+    "groups": {}
+  },
+  "shareLink": {
+    "status": 0,
+    "prefix": "https://www.livediagrams.dev/#d=",
+    "decoded": { "sha256": "7be3a7a70b17df22a6f5085ef4572254543d776e16f21aec454ed0dfe7845f9f", "bytes": 2674 },
+    "sameAsFile": true,
+    "warned": false
+  },
+  "exportHtml": {
+    "status": 0,
+    "stdout": "<tmp>/export.html (<size>, plays \"Ask every few seconds\" when opened)\nPrivate: it works offline and makes no network requests, and only people who have the file can open it. Share it where your team already controls access.\n",
+    "stderr": "",
+    "payload": {
+      "version": 1,
+      "diagram": {
+        "format": "diagrams/v2",
+        "planning": { "revision": "p3-w1" },
+        "title": "Long polling: fewer requests, bigger bill",
+        "description": "Phones ask whether an order has changed. Asking often takes 400 requests a second. Long polling, where the server holds each question for ten seconds, takes 40, but a function is billed while it waits. Open Inputs & capacity > Monthly use to compare them. The prices are round example numbers, not any vendor's.",
+        "nodes": [
+          {
+            "id": "phones",
+            "stencil": "client.mobile",
+            "label": "Customer phones",
+            "x": 0,
+            "y": 180,
+            "props": { "ratePerSec": 400 }
+          },
+          {
+            "id": "api",
+            "stencil": "aws.api-gateway",
+            "label": "Orders API",
+            "x": 320,
+            "y": 180,
+            "props": { "latencyMs": 5 }
+          },
+          {
+            "id": "status",
+            "stencil": "aws.lambda",
+            "label": "Order status",
+            "sublabel": "512 MB",
+            "x": 640,
+            "y": 180,
+            "props": {
+              "latencyMs": 50,
+              "jitter": 0,
+              "concurrency": 500,
+              "replicas": 1,
+              "costInputs": { "memoryMB": 512 }
+            }
+          },
+          {
+            "id": "orders",
+            "stencil": "aws.dynamodb",
+            "label": "Orders",
+            "x": 960,
+            "y": 180,
+            "props": { "latencyMs": 5, "costInputs": { "writePercent": 0 } }
+          }
+        ],
+        "edges": [
+          { "id": "ask", "from": "phones", "to": "api", "kind": "sync" },
+          { "id": "invoke", "from": "api", "to": "status", "kind": "sync" },
+          { "id": "read", "from": "status", "to": "orders", "kind": "sync" }
+        ],
+        "simulations": [
+          {
+            "id": "short-polling",
+            "title": "Ask every few seconds",
+            "description": "400 requests a second, each answered in about 50 ms. The function is busy for a moment at a time.",
+            "seed": 7,
+            "scale": 10,
+            "durationMs": 30000,
+            "traffic": [
+              {
+                "id": "checks",
+                "label": "Status checks",
+                "messageType": "StatusCheck",
+                "node": "phones",
+                "shape": { "kind": "constant", "ratePerSec": 400, "durationMs": 30000 }
+              }
+            ],
+            "expectations": [
+              {
+                "id": "answered",
+                "label": "Order status answers over 380 a second",
+                "metric": { "node": "status", "field": "throughput" },
+                "op": ">",
+                "value": 380,
+                "when": "end"
+              }
+            ]
+          },
+          {
+            "id": "long-polling",
+            "title": "Hold each question for ten seconds",
+            "description": "40 requests a second, a tenth as many. About 400 questions wait inside the function at any moment, and each second of waiting is billed.",
+            "seed": 7,
+            "scale": 1,
+            "durationMs": 30000,
+            "setup": { "props": { "status": { "latencyMs": 10000 } } },
+            "traffic": [
+              {
+                "id": "checks",
+                "label": "Status checks",
+                "messageType": "StatusCheck",
+                "node": "phones",
+                "shape": { "kind": "constant", "ratePerSec": 40, "durationMs": 30000 }
+              }
+            ],
+            "expectations": [
+              {
+                "id": "held",
+                "label": "Over 350 questions wait in the function",
+                "metric": { "node": "status", "field": "inFlight" },
+                "op": ">",
+                "value": 350,
+                "when": "end"
+              }
+            ]
+          }
+        ],
+        "prices": {
+          "currency": "USD",
+          "asOf": "2026-12-24",
+          "note": "Example prices: round numbers, not any vendor's. Type your own.",
+          "stencils": {
+            "aws.api-gateway": { "requests": { "price": 2, "per": 1000000 } },
+            "aws.lambda": { "requests": { "price": 0.5, "per": 1000000 }, "gbSeconds": { "price": 0.00001, "per": 1 } },
+            "aws.dynamodb": { "reads": { "price": 0.5, "per": 1000000 } }
+          }
+        }
+      },
+      "icons": {
+        "aws-api-gateway": { "sha256": "ba50151d29b0ff766b5f5dc174fc1062d6ea07ec5187db2bbdfce8ed00398637", "bytes": 1924 },
+        "aws-dynamodb": { "sha256": "682c5f50891c32b946f08761514899c04263bb0452a64d26a8c4d2602d8264dc", "bytes": 6120 },
+        "aws-lambda": { "sha256": "66901bf03fc8e947cfd6633a5cee9bec3d7ee5b68d96a74622779e8e9cf5bcb7", "bytes": 1953 },
+        "client-mobile": { "sha256": "b59f9659c6a761a2d7413154aa557fbddef653dd248cfc9ac6a240556c09625b", "bytes": 419 }
+      },
+      "options": { "theme": "dark", "startSimulation": "short-polling", "exportedOn": "2026-01-01" }
+    }
+  }
+}

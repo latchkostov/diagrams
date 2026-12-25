@@ -6,7 +6,8 @@ import { whenScaling } from "../scalingWait";
 // The one door into this person's run: the document's changes (its diagram, its saved simulations edited or removed)
 // and the simulation they choose. The document's are logged as "sync" (../controlLog.ts), so they never end following
 // someone's shared run, and they wait while this person follows (the host's ops bring those changes, on their ticks;
-// src/live/watchBridge.ts): what waited is reconciled, as the document is then, once following ends.
+// src/live/watchBridge.ts): what waited is reconciled, as the document is then, once following ends. Only what isn't
+// run (prices, cost inputs, saved simulations to compare with) doesn't wait: the host's ops leave it out.
 //
 // What turns scaling on also waits for the scaling policies; the run goes on as it was meanwhile. What waits is what
 // the run should become, not a list of steps: the latest document, then the latest choice. One that's taken back before
@@ -127,6 +128,7 @@ export class LiveSync {
 
   /** The run takes all it can of what it hasn't yet; the rest waits for the policies. */
   #settle = (): void => {
+    if (this.#following && this.#diagram) this.#controller.updateBeside(this.#diagram.read());
     if (!this.#following && this.#take()) this.#withdraw ??= whenScaling(this.#settle);
     else this.#release();
   };

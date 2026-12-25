@@ -62,8 +62,9 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
    behind **Run simulations**, and it answers a design review's first question without setting anything up.
 2. **Caller fallbacks and an outage example** (item 2 below). Done: a caller that answers from a cached value or a
    default while its dependency is down. This is the fix that "What breaks first?" most often needs to suggest.
-3. **Cost hints** (item 8 below, P12). Show the cost drivers: requests, GB-seconds and units. Prices are optional, typed
-   by the user and dated.
+3. **Cost hints** (item 8 below, P12). **Done:** [Monthly use](COST.md) in the capacity panel and the inspector. It shows
+   the requests, GB-seconds and hours a month would take, with optional prices you type. Still to do:
+   [more billing rules](backlog/2026-12-24-cost-more-rules.md) and [follow-ups](backlog/2026-12-24-cost-follow-ups.md).
 4. **C4 multi-level views** (item 9 below). Zoom from the system to its containers and components, with one live run
    behind every level. The largest item here, and the second-largest gap in the
    [comparison with other tools](research/competitive-landscape.md).
@@ -91,7 +92,7 @@ Each item ships with a showcase example, a release note and a UX review, as befo
 5. **Refactoring round, part 2.** Engine splits 1–5 landed (`sim/engine.ts` is now 3,957 lines after extracting `graph.ts`). All 4 `useEditor.ts` splits landed (boundary edits, element patches, arrangement, creation and clipboard, transaction core; now 1,146 lines; [plan](design-review/2026-12-24-use-editor-split-1.md)). Still to do: one derived-state layer between configuration and live metrics. Guarded by the parity harness and the benchmarks.
 6. **Your diagrams.** Persisting local file handles in IndexedDB across sessions (`livediagrams-handles-v1`, lazy-loaded, session-bound, with Save As fallback on denied or stale handles) is done. Moving library documents from `localStorage` to IndexedDB was deferred to the [backlog](backlog/2026-10-17-your-diagrams.md) after review of draft PR #516 uncovered P0 data-loss races in async write-through caching and migration ([review findings](backlog/2026-12-23-library-idb-documents.md)).
 7. **Languages.** The editor's text is translated into all 37 languages, and those labels, stencils and sentences have been checked in context. The Live view, slow motion, traces and Checks (What breaks first included) are ready to translate and still show in English in other languages. Still to do: translate those (961 strings per language, 106 of them elsewhere in the app), then the remaining tutorial strings (about 960 per language), and review the 650 older ones ([backlog](backlog/2026-12-24-review-older-translations.md)).
-8. **P12: cost hints.** Rough, dated and optional monthly cost drivers per component, built on P10's capacity estimates.
+8. **P12: cost hints.** Done: [monthly use per component](COST.md), with optional prices you type and date, built on P10's capacity estimates.
 9. **C4 multi-level views** ([research](research/c4-views.md)): the model, drill-down, editing across levels, roll-up and Structurizr and Mermaid export.
 10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server, then a version history.
 

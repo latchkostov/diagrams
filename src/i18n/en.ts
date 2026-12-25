@@ -1173,6 +1173,229 @@ const en = {
   "planning.labManyGroups": "Planning: live consumer-group details",
   "planning.labOrders": "Planning: Orders",
   "planning.labConnections": "Planning: shared connections",
+  // Monthly use: what each component of the diagram would use in a month at the simulation's traffic (requests, hours,
+  // tokens), and what that costs at prices the person types. A panel section in Live, and one in the Inspector.
+  "cost.title": "Monthly use",
+  "cost.lead": "What this would use if this traffic ran all month (730 hours).",
+  // Beside cost.lead, when the simulation's traffic goes up and down.
+  "cost.steady": "Spikes, ramps and bursts count at their steady rate.",
+  "cost.timed": "Outages and other changes during the simulation aren't counted.",
+  // "Line": one row of the list below. "Looks none up": the app never fetches a price from anywhere.
+  "cost.noPrices":
+    "Add a price to any line to see what it costs. Prices are yours: the app has none and looks none up.",
+  // The same place in a file that can only be read, where nobody can type a price.
+  "cost.noPricesHere": "No prices are saved with this diagram.",
+  "cost.nothingCounted":
+    "Nothing here has a billing rule yet. Functions, queues, gateways, services and databases have one.",
+  // {cost} is an amount with its currency, already formatted: "$5,570".
+  "cost.total": "About {cost} a month",
+  "cost.about": "about {cost}",
+  // {date} is the day the person typed the prices: "Dec 24, 2026".
+  "cost.asOf": "Prices typed {date}",
+  // {count} components in the list. The total is the sum of the priced ones.
+  "cost.missing":
+    "{count, plural, one {# component isn't fully priced, so it's missing or only partly in the total.} other {# components aren't fully priced, so they're missing or only partly in the total.}}",
+  // {count} components. {shared} is the total's currency code: "EUR".
+  "cost.foreign":
+    "{count, plural, one {# component is priced in another currency, so it isn't in the {shared} total.} other {# components are priced in other currencies, so they aren't in the {shared} total.}}",
+  // Beside the total: how much it differs from what "Compare with" chose. {percent}: "62%".
+  "cost.moreBy": "{cost} more ({percent})",
+  "cost.lessBy": "{cost} less ({percent})",
+  // Beside a quantity: a signed difference. {value}: "497 million", or an amount of money.
+  "cost.more": "+{value}",
+  "cost.less": "−{value}",
+  // Label of a menu: "When I opened this", then the saved simulations by title.
+  "cost.compareWith": "Compare with",
+  "cost.sinceOpened": "When I opened this",
+  // Headings over groups of components in the list. The next six are kinds of components.
+  "cost.byCost": "Biggest cost first",
+  "cost.kindFunction": "Functions",
+  "cost.kindMessaging": "Queues, topics and streams",
+  "cost.kindGateway": "Gateways and load balancers",
+  "cost.kindService": "Services",
+  "cost.kindStore": "Databases and storage",
+  "cost.kindModel": "Language models",
+  // What a vendor bills, each the name of a quantity a month. Also in tables, and as {driver} in the messages below.
+  "cost.requests": "Requests",
+  "cost.operations": "Operations",
+  "cost.readsAndWrites": "Reads and writes",
+  "cost.reads": "Reads",
+  "cost.writes": "Writes",
+  "cost.deliveries": "Deliveries",
+  // Memory in GB times the seconds a function runs: the unit AWS and Azure bill functions by.
+  "cost.gbSeconds": "GB-seconds",
+  "cost.instanceHours": "Instance hours",
+  // Processor cores times hours, as vendors' price pages name it.
+  "cost.vcpuHours": "vCPU hours",
+  "cost.gbHours": "Memory GB-hours",
+  "cost.vcpuSeconds": "vCPU-seconds",
+  "cost.gibSeconds": "Memory GiB-seconds",
+  // Kinesis bills by the shard, a part of a stream. The next: Event Hubs' throughput units.
+  "cost.shardHours": "Shard hours",
+  "cost.unitHours": "Throughput unit hours",
+  // Events that a stream takes in.
+  "cost.events": "Events in",
+  // Data sent on to readers.
+  "cost.gb": "GB moved",
+  "cost.tib": "TiB moved",
+  // Tokens of a language model: pieces of text it reads (input) and writes (output).
+  "cost.inputTokens": "Input tokens",
+  "cost.outputTokens": "Output tokens",
+  // What a price is for. {count} is a formatted number: "per 1,000,000". Shown after an amount: "$0.20 per 1,000,000".
+  "cost.per": "per {count}",
+  // A price for one of them: "$0.20 each".
+  "cost.each": "each",
+  // {price}: "$0.20". {unit} is cost.per or cost.each.
+  "cost.price": "{price} {unit}",
+  // A button. The next two are what screen readers say for it.
+  "cost.addPrice": "Add price",
+  // {driver} is a quantity's name ("Requests"), {name} the component's name from the person's diagram.
+  "cost.addPriceFor": "Add a price for {driver}, {name}",
+  // {price} is cost.price: "$0.20 per 1,000,000".
+  "cost.changePriceFor": "{price}. Change the price for {driver}, {name}",
+  // A text field's label. {unit}: "per 1,000,000".
+  "cost.priceFor": "Price for {driver}, {unit}",
+  // Under the price being typed: it applies to every component of this kind. {count} of them, two or more. {kind} is a
+  // stencil's name: "AWS Lambda".
+  "cost.forAll": "Used for all {count, plural, one {# {kind} component} other {# {kind} components}}",
+  "cost.save": "Save",
+  "cost.notANumber": "Type a number in range, such as 0.20.",
+  // The person typed another currency's sign. {currency} is a code: "USD".
+  "cost.wrongCurrency": "These prices are in {currency}. Type this one in {currency} too.",
+  // In the place of a quantity that can't be worked out. "It" is the component.
+  "cost.noTraffic": "No traffic reaches it",
+  "cost.loop": "Unknown: the diagram has a loop that can't be worked out",
+  // Failed messages are delivered again without end, so there's no number to give.
+  "cost.neverSettles": "Unknown: failed messages come back forever",
+  // Buttons, in the place of a quantity: the person has to set this first.
+  "cost.needMemory": "Set memory",
+  "cost.needSize": "Set message size",
+  "cost.needTokens": "Set tokens per call",
+  "cost.needUnits": "Set throughput units",
+  // The same place where nothing can be changed: just that it isn't set.
+  "cost.unsetMemory": "Memory not set",
+  "cost.unsetSize": "Message size not set",
+  "cost.unsetTokens": "Tokens per call not set",
+  "cost.unsetUnits": "Throughput units not set",
+  // Labels of number fields, in the unit given.
+  "cost.memory": "Memory (MB)",
+  // How many messages a function or service takes in one go, for one run.
+  "cost.batch": "Messages taken at a time",
+  // How much of a database's traffic is writes.
+  "cost.writeShare": "Writes (% of operations)",
+  "cost.inputPerCall": "Input tokens per call",
+  "cost.outputPerCall": "Output tokens per call",
+  "cost.messageSize": "Message size (kB)",
+  "cost.throughputUnits": "Throughput units",
+  // A button that shows a setting's value, when it has none.
+  "cost.notSet": "Not set",
+  // {setting} is one of the field labels above: "Memory (MB)".
+  "cost.changeSetting": "Change {setting}",
+  // Sentences about how one component's numbers were worked out. "It" is the component. "This" is its number, which counts
+  // all that arrives, also what couldn't be served.
+  "cost.noteOverloaded": "More arrives than it can handle. This counts all of it.",
+  "cost.noteReadersBehind": "More arrives than its readers can take. This counts all of it.",
+  "cost.noteAutoscaled": "Instances are what autoscaling settles at for this traffic.",
+  "cost.noteScalesToZero": "It can scale to zero, so quiet hours would use less.",
+  // {size} is a formatted number: "64". A vendor bills a bigger message as several.
+  "cost.noteSize": "Messages are counted as {size} kB or smaller. Bigger ones would count more than once.",
+  // "Here": this is a dead-letter queue, where messages that failed too often are set aside.
+  "cost.noteDeadLetters": "Includes failed messages moved here.",
+  "cost.noteWaits": "The time it waits for replies counts too.",
+  // {time}: "100 ms".
+  "cost.noteLeastTime": "Each run is billed as at least {time}.",
+  // "On the way": between where the traffic starts and this component.
+  "cost.noteBehind": "Something on the way gets more than it can handle. This counts all of it.",
+  // A circuit breaker stops calls to a service that keeps failing. Open: no calls go through.
+  "cost.noteBreaker":
+    "So many calls fail, time out or are too slow that a circuit breaker would open. This counts as if it stayed closed.",
+  "cost.noteDown": "It's down or paused when this simulation starts. This counts it as running.",
+  "cost.noteBusy":
+    "Something on the way is close to its limit and may turn some away at busy moments. This counts all of it.",
+  "cost.noteTimeout": "Some calls take about as long as their timeout, so this is an estimate.",
+  // A run: one time a function works, from its start to its answer.
+  "cost.noteTime": "Runs differ in length: some fail early, skip a call or wait for a slow one. This is an estimate.",
+  "cost.noteSiblings": "When one of several calls fails, the others stop retrying. This counts all their retries.",
+  "cost.noteCache": "How much the cache answers is an estimate.",
+  // The factors of a multiplication that shows how a quantity was worked out:
+  // "40/s × 2.628 million seconds × 1.75 attempts × 0.5 GB". {value} is the formatted number, and {count} the same number
+  // to choose a plural by. Neither is always whole.
+  "cost.stepRate": "{value}/s",
+  "cost.stepSeconds": "{count, plural, one {{value} second} other {{value} seconds}}",
+  // A month's hours.
+  "cost.stepHours": "{count, plural, one {{value} hour} other {{value} hours}}",
+  // How often a request is tried on average, its retries included. The next: how often a message is delivered.
+  "cost.stepAttempts": "{count, plural, one {{value} attempt} other {{value} attempts}}",
+  "cost.stepDeliveries": "{count, plural, one {{value} delivery} other {{value} deliveries}}",
+  // The share of messages that end well: {value} is "98%".
+  "cost.stepHandled": "{value} handled",
+  // Divided by: how many messages one run or request takes.
+  "cost.stepBatch": "{count, plural, one {{value} at a time} other {{value} at a time}}",
+  // How many parts a message is billed as, one for every 64 kB or so.
+  "cost.stepChunks": "{count, plural, one {{value} part} other {{value} parts}}",
+  // Units of size, after a formatted number.
+  "cost.stepGb": "{value} GB",
+  "cost.stepGib": "{value} GiB",
+  "cost.stepMb": "{value} MB",
+  "cost.stepMib": "{value} MiB",
+  "cost.stepKb": "{value} kB",
+  // Running copies of a service. The next two: parts of a stream (Kinesis), and throughput units (Event Hubs).
+  "cost.stepInstances": "{count, plural, one {# instance} other {# instances}}",
+  "cost.stepShards": "{count, plural, one {# shard} other {# shards}}",
+  "cost.stepUnits": "{count, plural, one {# unit} other {# units}}",
+  "cost.stepVcpu": "{value} vCPU",
+  "cost.stepTokens": "{count, plural, one {{value} token} other {{value} tokens}}",
+  // Before such a multiplication, what it counts: messages sent, received, settled… "Settled" is Azure's word for a message
+  // that's done with, "deleted" AWS's.
+  "cost.termSent": "Sent",
+  "cost.termReceived": "Received",
+  "cost.termSettled": "Settled or deleted",
+  "cost.termPublished": "Published",
+  "cost.termDelivered": "Delivered",
+  "cost.termDeadLettered": "Dead-lettered",
+  // {name} is a component's name. The next is the same button's tooltip.
+  "cost.how": "How {name} is worked out",
+  "cost.howHint": "How it's worked out",
+  "cost.selectHint": "Select on the canvas",
+  // {own} and {shared} are currency codes: "USD", "EUR".
+  "cost.otherCurrency": "Priced in {own}, so it isn't in the {shared} total.",
+  // The component was another kind when its prices were typed. {kind} is a stencil's name: "AWS Lambda".
+  "cost.stale": "Its own prices were typed for {kind}, so they aren't used.",
+  "cost.removeStale": "Remove those prices",
+  // A checkbox. "I" is the person who types.
+  "cost.ownPrice": "Prices I type here are for this component only",
+  "cost.useShared": "Use the shared prices",
+  // A link to the vendor's price page. "This" is the component.
+  "cost.source": "How the vendor bills this",
+  "cost.priceList": "Price list",
+  // Beside "Price list", while it's closed: "EUR, Dec 24, 2026".
+  "cost.priceListSummary": "{currency}, {date}",
+  "cost.currency": "Currency",
+  // A date field's label: the day the prices were typed.
+  "cost.typedOn": "Typed on",
+  "cost.currencyHint": "Changing the currency keeps the numbers as they are. Nothing is converted.",
+  "cost.clearPrices": "Remove all prices",
+  "cost.copyTable": "Copy as table",
+  "cost.copied": "Table copied. Paste it into a spreadsheet.",
+  "cost.copyFailed": "The table wasn't copied: the browser refused. Try again.",
+  // "A CDN's and Pub/Sub's": network traffic is counted for those two.
+  "cost.excluded":
+    "Not included: storage, network traffic (except a CDN's and Pub/Sub's), free allowances, discounts, tax and support.",
+  // {count} components of the diagram, listed when it's opened.
+  "cost.notCounted": "{count, plural, one {# component not counted} other {# components not counted}}",
+  "cost.notCountedHere": "Not counted: there's no billing rule for this kind of component yet.",
+  // "Yours to run": run by the person's team, not another company's service.
+  "cost.notCountedWhy": "There's no billing rule for these yet, or they aren't yours to run.",
+  // Column headings of the table that "Copy as table" copies.
+  "cost.colComponent": "Component",
+  // What is used: "Requests", "GB-seconds".
+  "cost.colDriver": "Used",
+  "cost.colQuantity": "Per month",
+  "cost.colPrice": "Price",
+  // How many units the price is for: "1000000".
+  "cost.colPer": "For every",
+  "cost.colCost": "Cost per month",
+
   "planning.labNoReader": "Planning: no reader",
   "planning.unsupportedRevision":
     "Unsupported planning revision. Reload Live Diagrams to open this file; its playback has not been changed.",

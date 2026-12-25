@@ -700,3 +700,33 @@ describe("applyOps: ids and kinds", () => {
     expect(again.ok && again.warnings).toEqual([]);
   });
 });
+
+describe("prices", () => {
+  const prices = {
+    currency: "USD",
+    asOf: "2026-12-24",
+    stencils: { "aws.sqs": { operations: { price: 1, per: 1_000_000 } } },
+  };
+  it("writes, replaces and removes the diagram's prices", () => {
+    const priced = run(graph(), [{ op: "set_meta", prices }]).diagram;
+    expect(priced.prices).toEqual(prices);
+    expect(run(priced, [{ op: "set_meta", prices: { ...prices, currency: "EUR" } }]).diagram.prices?.currency).toBe(
+      "EUR",
+    );
+    expect(run(priced, [{ op: "set_meta", prices: null }]).diagram).not.toHaveProperty("prices");
+    expect(run(priced, [{ op: "set_meta", title: "New" }]).diagram.prices).toEqual(prices);
+  });
+  it("refuses prices that aren't valid", () => {
+    const bad = { ...prices, currency: "dollars" };
+    expect(applyOps(graph(), [{ op: "set_meta", prices: bad }]).ok).toBe(false);
+  });
+  it("sets and clears what a component's cost depends on", () => {
+    const d = graph();
+    const id = d.nodes[0].id;
+    const set = run(d, [{ op: "update", target: id, props: { costInputs: { memoryMB: 512 } } }]).diagram;
+    expect(set.nodes[0].props?.costInputs).toEqual({ memoryMB: 512 });
+    const cleared = run(set, [{ op: "update", target: id, props: { costInputs: null } }]).diagram;
+    expect(cleared.nodes[0].props ?? {}).not.toHaveProperty("costInputs");
+    expect(applyOps(d, [{ op: "update", target: id, props: { costInputs: { memoryMB: -1 } } }]).ok).toBe(false);
+  });
+});

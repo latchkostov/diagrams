@@ -66,6 +66,8 @@ export interface LiveViewProps {
   diagram?: DiagramFile;
   /** Revisions can change without changing the graph's nodes or edges. */
   planning?: DiagramFile["planning"];
+  /** Prices change without touching the graph too, and Monthly use shows them at once. */
+  prices?: DiagramFile["prices"];
   /** Start options. Default: read from the URL (`live`, `sim`, `speed`, `paused`, `traffic`). */
   initial?: Partial<LiveParams> & {
     traffic?: boolean;

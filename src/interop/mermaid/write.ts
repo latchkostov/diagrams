@@ -31,6 +31,8 @@ export interface MermaidMeta {
   private?: true;
   /** Checks turned off and findings ignored (the file's `checks`). */
   checks?: DiagramChecks;
+  /** Prices a person typed (the file's `prices`). */
+  prices?: DiagramFile["prices"];
 }
 
 /**
@@ -161,6 +163,7 @@ export function diagramToMermaid(d: DiagramFile, opts: { metadata?: boolean } = 
         : {}),
       ...(d.private ? { private: true as const } : {}),
       ...(d.checks ? { checks: d.checks } : {}),
+      ...(d.prices ? { prices: d.prices } : {}),
     };
     lines.push(`${META_PREFIX}${JSON.stringify(meta)}`);
   } else if (d.private) {

@@ -1,0 +1,14 @@
+---
+title: "Customer phones #1 · 90 ms end to end · 3 copies"
+---
+sequenceDiagram
+  participant phones as Customer phones
+  participant api as Orders API
+  participant status as Order status
+  participant orders as Orders
+  phones->>api: Customer phones (+0.00 s)
+  api->>status: Customer phones (+0.02 s)
+  status->>orders: Customer phones (+0.07 s)
+  orders-->>status: reply (+0.09 s)
+  status-->>api: reply (+0.09 s)
+  api-->>phones: reply (+0.09 s)
