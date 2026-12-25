@@ -33,7 +33,7 @@ import { nextAppearance } from "../model/routingAppearance";
 import { stencilRole } from "../stencils/roles";
 import { cacheCapable } from "../model/caching";
 import { PATTERNS, type PatternShape } from "../patterns/catalog";
-import { canJoin, freshPattern, joined } from "../patterns/join";
+import { firstPart, freshPattern, joined, joinOf } from "../patterns/join";
 
 function cachingProps(diagram: DiagramFile, node: DiagramNode): void {
   if (!node.props?.cache) return;
@@ -392,16 +392,18 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
           const start = op.from ? (edge ? next.nodes.find((n) => n.id === edge.from)! : node(op.from)) : undefined;
           const end = edge && next.nodes.find((n) => n.id === edge.to)!;
           const ends = start && { start, end, edge };
-          if (ends && !canJoin(op.pattern, ends))
+          const join = ends && joinOf(op.pattern, ends);
+          if (join?.way === "there") throw new Error(`That connection has the ${op.pattern} settings already.`);
+          if (ends && !join)
             throw new Error(
               edge
                 ? `The ${op.pattern} pattern can't go on that connection. Add it with from alone, or without from and to.`
                 : `${JSON.stringify(op.from)} can't call the ${op.pattern} pattern. Add it without from.`,
             );
           const drawn = freshPattern(op.pattern, next.direction ?? "LR", allIds());
-          const { nodes, edges } = joined(op.pattern, drawn, ends, next.planning);
+          const { nodes, edges } = joined(op.pattern, drawn, ends, join, next.planning);
           const group = !end || end.group === start?.group ? start?.group : undefined;
-          if (group) touched.add(group);
+          if (group && nodes.length) touched.add(group);
           if (edge) {
             next.edges = next.edges.filter((e) => e !== edge);
             index.remove(edge.id);
@@ -409,15 +411,20 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
           next.nodes.push(...nodes.map((n) => ({ ...n, ...(group ? { group } : {}) })));
           next.edges.push(...edges);
           for (const added of [...nodes, ...edges]) index.refresh(next, added.id);
-          const entry = Object.values(shape.links).find((l) => l.from === shape.starter)!.to;
-          const first = drawn.parts.get(start ? entry : shape.starter)!;
-          const ids = [first, ...nodes.map((n) => n.id).filter((id) => id !== first)];
+          const entry = firstPart(op.pattern, join);
+          // Settings on a connection draw nothing: that connection is the answer, and what `key` names.
+          const first = entry ? drawn.parts.get(entry)! : edge!.id;
+          const ids = entry ? [first, ...nodes.map((n) => n.id).filter((id) => id !== first)] : [];
           fresh.push(...ids);
-          patterns.push(ids);
+          if (ids.length) patterns.push(ids);
           if (!group) ids.forEach((id) => keepOutside.add(id));
           Object.assign(result, {
             id: first,
             added: nodes.map(({ id, label }) => ({ id, label })),
+            ...(join
+              ? { yours: Object.entries(join.as).map(([part, id]) => ({ id, part: shape.parts[part].label })) }
+              : {}),
+            ...(edge ? { connection: next.edges.find((e) => e.id === edge.id) } : {}),
           });
           break;
         }

@@ -23,7 +23,7 @@ Don't write coordinates. Send ops; the app resolves plain-word kinds to stencils
 ]
 ```
 
-- Ops: `add_node`, `connect`, `insert_between`, `add_pattern`, `update`, `remove`, `add_boundary`, `add_note`, `set_meta`. A batch applies all or nothing, as one undo step, in order. `insert_between` puts a new node on an existing connection (`from -> new -> to`), keeping its kind, relation, label, props and sides. `add_pattern` adds a small working pattern (`outbox`, `circuit-breaker`, `saga` and nine more, listed in the schema) by itself, after a node (`from`) or on a connection (`from` and `to`).
+- Ops: `add_node`, `connect`, `insert_between`, `add_pattern`, `update`, `remove`, `add_boundary`, `add_note`, `set_meta`. A batch applies all or nothing, as one undo step, in order. `insert_between` puts a new node on an existing connection (`from -> new -> to`), keeping its kind, relation, label, props and sides. `add_pattern` adds a small working pattern (`outbox`, `circuit-breaker`, `saga` and nine more, listed in the schema) by itself, on a node (`from`) or on a connection (`from` and `to`); the result says which part each of your nodes took.
 - Refer to elements by id (preferred), by a `key` set earlier in the same batch, by exact label, by `"label (sublabel)"`, or a connection by `"From -> To"`. An ambiguous or unknown reference fails the batch with `candidates` and a `hint`.
 - Each added node reports the stencil chosen, with `confidence` and `alternatives`; change it with `{ "op": "update", "target": "<id>", "kind": "<stencil id>" }`. A new stencil re-infers the node's connections, as the canvas does: a flow into what becomes a config store turns `config`; the result lists them in `relations`, with a `note`.
 

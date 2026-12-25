@@ -273,7 +273,7 @@ export const edit_diagramSchema: JsonSchema = {
               required: ["op", "pattern"],
               additionalProperties: false,
               description:
-                "Add a small working architecture pattern (3-8 connected nodes with simulation settings). With from: it follows that node, which takes the place of its sample caller. With from and to: it goes on their connection. With neither: it stands by itself. The result lists the nodes added; rename them to fit.",
+                "Add a small working architecture pattern (3-8 connected nodes with simulation settings). With from: it joins that node; a service takes the part that does the work (keeps the cache, writes to the outbox), anything else the sample caller's. With from and to: it goes on their connection; circuit-breaker only sets it, cache-aside adds a cache beside it. With neither: it stands by itself. The result says which nodes were added (rename them to fit), which part each of yours took, and the connection as it is now.",
               properties: {
                 op: {
                   const: "add_pattern",

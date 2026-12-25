@@ -56,6 +56,7 @@ function open(d: DiagramFile, center = { x: 0, y: 0 }) {
     },
     steps: () => history.history.entries.length - steps,
     selected: () => state.nodes.filter((n) => n.selected).map((n) => n.id),
+    selectedEdges: () => state.edges.filter((e) => e.selected).map((e) => e.id),
   };
 }
 
@@ -115,6 +116,7 @@ function expectSound(id: PatternId, before: DiagramFile, after: DiagramFile, int
     for (const o of added.slice(i + 1)) expect(overlaps(boxOf(n), boxOf(o)), `${n.label} on ${o.label}`).toBe(false);
   }
   // In one boundary or in none, never half in, and a boundary that grew reached nothing that isn't its own.
+  if (!added.length) return expect(after.groups).toEqual(before.groups);
   const homes = new Set(added.map((n) => n.group));
   expect(homes.size).toBe(1);
   const [home] = homes;
@@ -149,42 +151,124 @@ describe.each(IDS)("%s", (id) => {
     expect(JSON.stringify(e.undo())).toBe(JSON.stringify(before));
   });
 
-  it("follows a component, which takes its caller's place", () => {
+  it("follows a component, which takes its caller's place, or its own", () => {
     const e = open(pair());
     const before = e.file();
     const { parts, join } = e.add(id, { after: "billing" });
     const after = e.file();
     expectSound(id, before, after);
     expect(join?.start.id).toBe("billing");
-    expect(after.nodes.some((n) => n.label === shape.parts[shape.starter].label)).toBe(false);
-    const [, first] = Object.entries(shape.links).find(([, l]) => l.from === shape.starter)!;
-    const made = after.edges.filter((x) => x.from === "billing");
-    expect(made.map((x) => x.to)).toEqual([parts.get(first.to)]);
-    // Beside it, not somewhere: one gap on, and level.
-    const entry = after.nodes.find((n) => n.id === parts.get(first.to))!;
-    const added = after.nodes.filter((n) => [...parts.values()].includes(n.id));
-    expect(Math.min(...added.map((n) => n.x))).toBe(400 + 220 + 160);
-    expect(entry.y).toBe(0);
+    const yours = shape.host?.part ?? shape.starter;
+    expect(parts.get(yours)).toBe("billing");
+    for (const made of [shape.starter, yours])
+      expect(after.nodes.some((n) => n.label === shape.parts[made].label)).toBe(false);
+    const added = after.nodes.filter((n) => !before.nodes.some((o) => o.id === n.id));
+    const next = Object.values(shape.links)
+      .filter((l) => l.from === yours && parts.has(l.to))
+      .map((l) => parts.get(l.to)!);
+    expect(after.edges.filter((x) => x.from === "billing").map((x) => x.to)).toEqual(next);
+    // Beside it, not somewhere: one gap on, and level, or one above and one below.
+    const at = after.nodes.filter((n) => next.includes(n.id));
+    expect(at.map((n) => n.x)).toEqual(at.map(() => 400 + 220 + 160));
+    expect(at.reduce((sum, n) => sum + n.y, 0)).toBe(0);
+    if (!shape.host) expect(Math.min(...added.map((n) => n.x))).toBe(400 + 220 + 160);
   });
 
-  it("goes into a connection when it has a way out", () => {
+  it("goes into a connection when both ends have a part in it", () => {
     const e = open(pair());
     const before = e.file();
     const { join, parts } = e.add(id, { into: "tell" });
     const after = e.file();
-    if (!shape.ender) {
+    // Nobody waits for an answer here, so nobody can do without one, or look elsewhere first.
+    if (["cache-aside", "circuit-breaker", "cqrs"].includes(id)) {
       expect(join).toBeUndefined();
       expectSound(id, before, after);
       return;
     }
     expectSound(id, before, after, "tell");
-    const first = after.edges.find((x) => x.id === "tell")!;
-    expect(first).toMatchObject({ from: "checkout", label: "Order placed" });
-    expect([...parts.values()]).toContain(first.to);
+    const own = after.edges.find((x) => x.id === "tell")!;
+    expect(own.label).toBe("Order placed");
+    expect(own).toMatchObject(shape.host ? { to: "billing" } : { from: "checkout" });
+    expect([...parts.values()]).toContain(shape.host ? own.from : own.to);
     expect(after.edges.some((x) => x.to === "billing" && [...parts.values()].includes(x.from))).toBe(true);
     // The two are connected through the pattern only.
     expect(after.edges.some((x) => x.from === "checkout" && x.to === "billing")).toBe(false);
     expect(JSON.stringify(e.undo())).toBe(JSON.stringify(before));
+  });
+});
+
+describe("on a connection that stays", () => {
+  const call = (over: Partial<DiagramFile["edges"][number]> = {}, stencil = "generic.service") => {
+    const d = pair();
+    d.nodes[1].stencil = stencil;
+    d.edges[0] = { id: "tell", from: "checkout", to: "billing", kind: "sync", label: "Charge", ...over };
+    return d;
+  };
+  const caller = {
+    retry: { maxAttempts: 2, backoffMs: 100, strategy: "fixed", retryOn: ["transient"] },
+    deadlineMs: 700,
+  };
+
+  it("a circuit breaker draws nothing, selects the connection and keeps what it says", () => {
+    const e = open(call({ props: { caller, networkDelayMs: 3 }, sourceSide: "bottom", targetSide: "top" }));
+    const before = e.file();
+    const { ok, join } = e.add("circuit-breaker", { into: "tell" });
+    expect([ok, join?.how.way]).toEqual([true, "settings"]);
+    expect(validateDiagram(e.file())).toMatchObject({ ok: true });
+    expect(e.file().nodes).toEqual(before.nodes);
+    const { breaker, fallback } = PATTERNS["circuit-breaker"].links.reviews.props.caller;
+    expect(e.file().edges).toEqual([
+      { ...before.edges[0], props: { networkDelayMs: 3, caller: { ...caller, breaker, fallback } } },
+    ]);
+    expect(e.selected()).toEqual([]);
+    expect(e.selectedEdges()).toEqual(["tell"]);
+    expect(e.steps()).toBe(1);
+    expect(JSON.stringify(e.undo())).toBe(JSON.stringify(before));
+  });
+
+  it("your own breaker or fallback wins, and only the other is added", () => {
+    const fallback = { latencyMs: 90 };
+    const e = open(call({ props: { caller: { fallback } } }));
+    e.add("circuit-breaker", { into: "tell" });
+    const now = e.file().edges[0].props!.caller as Record<string, unknown>;
+    expect(now.fallback).toEqual(fallback);
+    expect(Object.keys(now).sort()).toEqual(["breaker", "fallback"]);
+    expect(open(e.file()).add("circuit-breaker", { into: "tell" }).join?.how.way).toBe("there");
+  });
+
+  it.each(["LR", "TB"] as const)("cache-aside adds a cache beside the database (%s)", (direction) => {
+    const d = { ...call({ props: { caller } }, "generic.database"), direction };
+    if (direction === "TB") Object.assign(d.nodes[1], { x: 0, y: 300 });
+    const e = open(d);
+    const before = e.file();
+    const { parts, join } = e.add("cache-aside", { into: "tell" });
+    const after = e.file();
+    expectSound("cache-aside", before, after, "tell");
+    expect(join?.how.way).toBe("onto");
+    expect(after.nodes).toHaveLength(3);
+    const lookup = after.edges.find((x) => x.to === parts.get("cache"))!;
+    expect(lookup).toMatchObject({ from: "checkout", kind: "sync" });
+    expect(after.edges.find((x) => x.id === "tell")).toEqual({
+      ...before.edges[0],
+      props: { caller: { ...caller, onMiss: lookup.id } },
+    });
+    // In line with the database, one place over.
+    const [db, cache] = [after.nodes[1], after.nodes[2]];
+    expect([cache.x, cache.y]).toEqual(direction === "TB" ? [db.x - 280, db.y] : [db.x, db.y - 140]);
+    expect(JSON.stringify(e.undo())).toBe(JSON.stringify(before));
+  });
+
+  it("the read model is drawn around your service and its database", () => {
+    const e = open(call({}, "generic.database"));
+    const before = e.file();
+    const { parts } = e.add("cqrs", { into: "tell" });
+    const after = e.file();
+    expectSound("cqrs", before, after, "tell");
+    expect(after.edges.find((x) => x.id === "tell")).toEqual(before.edges[0]);
+    expect(after.nodes).toHaveLength(2 + 5);
+    const at = (part: string) => after.nodes.find((n) => n.id === parts.get(part))!;
+    expect(at("changes").y).toBe(0);
+    expect(at("view")).toMatchObject({ x: 400, y: 140 });
   });
 });
 
@@ -208,7 +292,10 @@ describe("what it doesn't join", () => {
   it("a call into a queue or a topic", () => {
     const d = pair();
     d.nodes[1].stencil = "generic.queue";
-    expect(open(d).add("circuit-breaker", { into: "tell" }).join).toBeUndefined();
+    for (const kind of ["sync", "async"] as const) {
+      d.edges[0].kind = kind;
+      expect(open(d).add("circuit-breaker", { into: "tell" }).join).toBeUndefined();
+    }
     expect(open(d).add("publish-subscribe", { into: "tell" }).join).toBeDefined();
   });
 });
@@ -299,9 +386,16 @@ describe("in a boundary", () => {
 it("never lands on anything in random diagrams, changes nothing there, and Undo gives the same file", () => {
   const random = seededRandom(20261225);
   const upTo = (n: number) => Math.floor(random() * n);
-  const seen = { alone: 0, after: 0, between: 0, inside: 0, grew: 0 };
-  const stencils = ["generic.service", "generic.queue", "generic.database", "generic.topic", "client.browser"];
-  for (let run = 0; run < 240; run++) {
+  const seen = { alone: 0, after: 0, to: 0, into: 0, onto: 0, settings: 0, inside: 0, grew: 0 };
+  const stencils = [
+    "generic.service",
+    "generic.service",
+    "generic.queue",
+    "generic.database",
+    "generic.topic",
+    "client.browser",
+  ];
+  for (let run = 0; run < 400; run++) {
     const d = base({ direction: random() < 0.3 ? "TB" : "LR" });
     // Cards on a jittered grid, some of the places left empty; crowded in one run, sparse in the next.
     const [columns, rows, fill] = [1 + upTo(7), 1 + upTo(7), 0.3 + random() * 0.7];
@@ -339,6 +433,13 @@ it("never lands on anything in random diagrams, changes nothing there, and Undo 
     }
     if (random() < 0.4)
       d.annotations = [{ id: "note", kind: "note", text: "Later", x: -500, y: upTo(400), width: 200, height: 120 }];
+    // A service that calls its database, often enough: some patterns are added to just that.
+    const chosen = d.edges[upTo(d.edges.length)];
+    if (chosen && random() < 0.4) {
+      chosen.kind = "sync";
+      d.nodes.find((n) => n.id === chosen.from)!.stencil = "generic.service";
+      d.nodes.find((n) => n.id === chosen.to)!.stencil = "generic.database";
+    }
     if (validateDiagram(d).ok === false) throw new Error("the test made an invalid diagram");
 
     const id = IDS[run % IDS.length];
@@ -353,18 +454,20 @@ it("never lands on anything in random diagrams, changes nothing there, and Undo 
           ? { at: point }
           : what === 2 || !d.edges.length
             ? { after: d.nodes[upTo(d.nodes.length)].id }
-            : { into: d.edges[upTo(d.edges.length)].id };
+            : { into: chosen.id };
     const { ok, join } = e.add(id, to);
     expect(ok).toBe(true);
     expectSound(id, before, e.file(), join?.edge?.id);
-    seen[join?.edge ? "between" : join ? "after" : "alone"]++;
+    const way = join?.how.way ?? "alone";
+    if (way === "there") throw new Error("nothing has a pattern yet");
+    seen[way]++;
     if (e.file().nodes.at(-1)!.group) seen.inside++;
     if (JSON.stringify(e.file().groups) !== JSON.stringify(before.groups)) seen.grew++;
     expect(e.steps()).toBe(1);
     expect(JSON.stringify(e.undo())).toBe(JSON.stringify(before));
   }
   // The runs did all of it.
-  for (const [what, times] of Object.entries(seen)) expect(times, what).toBeGreaterThan(8);
+  for (const [what, times] of Object.entries(seen)) expect(times, what).toBeGreaterThanOrEqual(5);
 });
 
 describe("joined, it still works", () => {

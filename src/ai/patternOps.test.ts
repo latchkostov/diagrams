@@ -51,7 +51,11 @@ describe("add_pattern", () => {
 
     const after = run(shop(), { op: "add_pattern", pattern, from: "Web shop", key: "p" });
     clear(after.diagram);
-    expect(after.results[0].added).toHaveLength(Object.keys(shape.parts).length - 1);
+    // The web shop is a service: where that is a part of the pattern, no second one is added, nor what called it.
+    const { part = shape.starter, without = [] } = shape.host ?? {};
+    const left = new Set([shape.starter, part, ...without]);
+    expect(after.results[0].added).toHaveLength(Object.keys(shape.parts).length - left.size);
+    expect(after.results[0].yours).toEqual([{ id: "web", part: shape.parts[part].label }]);
     expect(after.diagram.edges.some((e) => e.from === "web" && e.to === after.results[0].id)).toBe(true);
     for (const { diagram } of [alone, after])
       for (const n of shop().nodes) expect(diagram.nodes.find((m) => m.id === n.id)).toEqual(n);
@@ -69,14 +73,68 @@ describe("add_pattern", () => {
     for (const { id } of results[0].added!) expect(diagram.nodes.find((n) => n.id === id)!.group).toBe("core");
   });
 
+  const waits = () => {
+    const d = shop();
+    d.edges[0].kind = "sync";
+    d.edges[0].props = { caller: { deadlineMs: 700 } };
+    return d;
+  };
+
+  it("sets a circuit breaker on a call, and draws nothing", () => {
+    const before = waits();
+    const { diagram, results } = run(before, {
+      ...{ op: "add_pattern", pattern: "circuit-breaker", from: "Web shop", to: "Billing", key: "call" },
+    });
+    expect(diagram.nodes).toEqual(before.nodes);
+    expect(diagram.groups).toEqual(before.groups);
+    const [edge] = diagram.edges;
+    expect(edge).toMatchObject({
+      ...before.edges[0],
+      props: { caller: { deadlineMs: 700, breaker: { failurePercent: 50 }, fallback: { latencyMs: 5 } } },
+    });
+    expect(results[0]).toMatchObject({
+      ...{ id: "call", added: [], connection: edge },
+      yours: [
+        { id: "web", part: "Product page" },
+        { id: "bill", part: "Reviews" },
+      ],
+    });
+    // Asked for again, it says so.
+    const again = applyOps(diagram, [{ op: "add_pattern", pattern: "circuit-breaker", from: "web", to: "bill" }]);
+    expect(again.errors[0].error).toMatch(/has the circuit-breaker settings already/);
+  });
+
+  it("adds a cache beside a call, which looks there first", () => {
+    const { diagram, results } = run(waits(), {
+      ...{ op: "add_pattern", pattern: "cache-aside", from: "Web shop", to: "Billing", key: "cache" },
+    });
+    clear(diagram);
+    expect(results[0].added).toEqual([{ id: results[0].id, label: "Product cache" }]);
+    const lookup = diagram.edges.find((e) => e.to === results[0].id)!;
+    expect(diagram.edges.find((e) => e.id === "call")!.props).toEqual({
+      caller: { deadlineMs: 700, onMiss: lookup.id },
+    });
+  });
+
+  it("puts an outbox between two services: the second hears of it by the connection it had", () => {
+    const { diagram, results } = run(shop(), {
+      ...{ op: "add_pattern", pattern: "outbox", from: "Web shop", to: "Billing" },
+    });
+    clear(diagram);
+    expect(results[0].added!.map((n) => n.label)).toEqual(["Orders database", "Outbox", "Relay", "Order events"]);
+    const topic = results[0].added![3].id;
+    expect(results[0].connection).toMatchObject({ id: "call", from: topic, to: "bill", label: "Order placed" });
+    expect(diagram.edges.filter((e) => e.from === "web").map((e) => e.to)).toEqual([results[0].id]);
+  });
+
   it("can be renamed and connected in the same batch", () => {
     const { diagram } = run(
       shop(),
-      { op: "add_pattern", pattern: "outbox", from: "Web shop", key: "orders" },
-      { op: "update", target: "orders", label: "Order service" },
-      { op: "connect", from: "orders", to: "Service 1" },
+      { op: "add_pattern", pattern: "outbox", from: "Web shop", key: "saved" },
+      { op: "update", target: "saved", label: "Shop database" },
+      { op: "connect", from: "saved", to: "Service 1" },
     );
-    const id = diagram.nodes.find((n) => n.label === "Order service")!.id;
+    const id = diagram.nodes.find((n) => n.label === "Shop database")!.id;
     expect(diagram.edges.some((e) => e.from === id && e.to === "s1")).toBe(true);
   });
 
@@ -87,6 +145,8 @@ describe("add_pattern", () => {
       [shop(), { pattern: "outbox", to: "Billing" }, /needs from/],
       [shop(), { pattern: "outbox", from: "Billing", to: "Service 1" }, /No connection/],
       [shop(), { pattern: "cqrs", from: "Web shop", to: "Billing" }, /can't go on that connection/],
+      // Nobody waits for Billing's answer there, so nobody can go on without it.
+      [shop(), { pattern: "circuit-breaker", from: "Web shop", to: "Billing" }, /can't go on that connection/],
     ] as [DiagramFile, Omit<Extract<DiagramOp, { op: "add_pattern" }>, "op">, RegExp][]) {
       const r = applyOps(d, [{ op: "add_pattern", ...op }]);
       expect(r.ok).toBe(false);

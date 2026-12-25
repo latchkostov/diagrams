@@ -119,6 +119,53 @@ test("dropped on a connection, a pattern goes between its two ends", async ({ pa
   expectNoErrors(consoleErrors);
 });
 
+const call = { id: "charge", from: "checkout", to: "billing", kind: "sync", label: "Charge" } as const;
+
+test("a circuit breaker on a call changes only its settings, and shows them", async ({ page, consoleErrors }) => {
+  await open(page, shop({ edges: [call] }));
+  const at = await edgePoint(page, "charge");
+  await page.mouse.click(at.x, at.y);
+  await openPatterns(page);
+  await expect(page.getByTestId("pattern-joins-circuit-breaker")).toContainText("as settings");
+  await expect(page.getByTestId("pattern-joins-load-levelling")).toContainText("into the connection");
+  await expect(page.getByTestId("pattern-joins-cqrs")).toContainText("by itself");
+
+  await page.getByTestId("pattern-add-circuit-breaker").click();
+  await expect(page.getByTestId("toast").filter({ hasText: "Checkout now stops calling Billing" })).toBeVisible();
+  const d = await savedCurrentDiagram(page);
+  expect(d.nodes).toEqual(shop().nodes);
+  expect(d.edges).toEqual([
+    { ...call, props: { caller: { breaker: expect.any(Object), fallback: expect.any(Object) } } },
+  ]);
+  // Still selected, with Properties open at what it got.
+  await expect(page.getByTestId("inspector-field-breaker-on")).toBeFocused();
+  await expect(page.getByTestId("inspector-field-fallback")).toBeVisible();
+
+  await openPatterns(page);
+  await expect(page.getByTestId("pattern-joins-circuit-breaker")).toContainText("already");
+  await page.getByTestId("toast-pattern-undo").click();
+  await expect.poll(async () => (await savedCurrentDiagram(page)).edges).toEqual([call]);
+  expectNoErrors(consoleErrors);
+});
+
+test("a cache goes beside the database of the service that has one", async ({ page, consoleErrors }) => {
+  const nodes = [shop().nodes[0], { ...shop().nodes[1], stencil: "generic.database", label: "Orders database" }];
+  await open(page, shop({ nodes, edges: [call] }));
+  const at = await edgePoint(page, "charge");
+  await page.mouse.click(at.x, at.y);
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("command-input").fill("slow database");
+  await expect(page.getByTestId("command-item-pattern:cache-aside")).toContainText("to the connection");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("toast-pattern-undo")).toBeVisible();
+  const d = await savedCurrentDiagram(page);
+  expect(d.nodes.map((n) => n.label)).toEqual(["Checkout", "Orders database", "Product cache"]);
+  expect(d.edges).toHaveLength(2);
+  expect(d.edges[0]).toMatchObject({ ...call, props: { caller: { onMiss: d.edges[1].id } } });
+  await expect(page.getByTestId(`node-${d.nodes[2].id}`)).toBeInViewport({ ratio: 0.99 });
+  expectNoErrors(consoleErrors);
+});
+
 test("an older diagram is told what a pattern needs, and stays as it is", async ({ page, consoleErrors }) => {
   const old = shop({ format: "diagrams/v1", planning: undefined });
   await open(page, old);

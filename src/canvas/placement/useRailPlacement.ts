@@ -51,7 +51,7 @@ export function useRailPlacement(
       over?.el?.classList.add("is-connect-target");
       r.node = over?.el ?? null;
     }
-    r.hover.at(e.clientX, e.clientY, !!over || e.ctrlKey || e.metaKey || dragged.piece?.alone);
+    r.hover.at(e.clientX, e.clientY, !!over || e.ctrlKey || e.metaKey);
     if (over) return landing.set(null);
     const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     const { width, height } = dragged.piece ?? getNodeVariant(nodeVariant).size;

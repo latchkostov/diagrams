@@ -6,8 +6,8 @@ export type LandingBox = { x: number; y: number; width: number; height: number }
 let current: LandingBox | null = null;
 const listeners = new Set<() => void>();
 
-/** What is dragged from the drawer when it isn't one card: a pattern's size, and `alone` when no connection takes it. */
-export const dragged: { piece?: { width: number; height: number; alone: boolean } } = {};
+/** What is dragged from the drawer when it isn't one card: a pattern's size. */
+export const dragged: { piece?: { width: number; height: number } } = {};
 
 export const landing = {
   get: () => current,

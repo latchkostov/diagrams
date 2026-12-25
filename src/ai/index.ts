@@ -1,5 +1,5 @@
 // Pure TypeScript contract shared by the editor, tool adapters and Node consumers.
-import type { DiagramFile, DiagramGroup, EdgeRelation, MetricField, Side } from "../model/types";
+import type { DiagramEdge, DiagramFile, DiagramGroup, EdgeRelation, MetricField, Side } from "../model/types";
 import type { RelationChange } from "../stencils/relations";
 import type { PatternId } from "../patterns/catalog";
 
@@ -92,6 +92,10 @@ export interface OpResult {
   stencil?: StencilResolution;
   /** A pattern's nodes, in order. */
   added?: { id: string; label: string }[];
+  /** The nodes that were there and the part of the pattern each one took, by that part's name in the pattern. */
+  yours?: { id: string; part: string }[];
+  /** The connection a pattern was added on, as it is now. */
+  connection?: DiagramEdge;
   /** A node's new stencil re-inferred these connections' relationships (an `update` with `kind`). */
   relations?: RelationChange[];
   /** Re-inferred connections left out of `relations` (it lists at most 50 per op, 200 per batch). */

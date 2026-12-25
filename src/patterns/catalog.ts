@@ -9,6 +9,9 @@ import type { DiagramEdge, DiagramFile, PlanningModel } from "../model/types";
  * Every pattern brings a made-up caller (`starter`), so that it runs by itself, and most bring a made-up destination
  * (`ender`). Joined to a component of yours they make room for it: a selected component takes the starter's place, and
  * a connection A → B gives A the starter's place and B the ender's. What's between them is the pattern itself.
+ *
+ * Some patterns are something a component of yours does itself: it keeps a cache, stops calling what is down, writes to
+ * an outbox. Those have a `host`, and yours takes that part, so no second one is drawn (./join.ts).
  */
 export type PatternId = keyof typeof PATTERNS;
 
@@ -30,6 +33,15 @@ export interface PatternShape {
   since: PlanningModel["revision"];
   starter: string;
   ender?: string;
+  host?: PatternHost;
+}
+export interface PatternHost {
+  /** The part that is your own component. */
+  part: string;
+  /** What only helps the pattern stand by itself. */
+  without?: string[];
+  /** On a connection of the host's: the parts its other end may be, the first that fits, each with what goes then. */
+  ends: Record<string, string[]>;
 }
 
 /** Column and row spacing in the flow's direction and across it, for a left-to-right and a top-to-bottom diagram. */
@@ -111,6 +123,8 @@ export const PATTERNS = {
     since: "p4",
     starter: "shoppers",
     ender: "billing",
+    // To its database, to the topic it tells things, or to whoever has to hear of it.
+    host: { part: "orders", ends: { database: [], events: ["billing"], billing: [] } },
     parts: {
       shoppers: { stencil: "client.browser", label: "Shoppers", at: [0, 0], props: { ratePerSec: 5 } },
       orders: {
@@ -241,6 +255,7 @@ export const PATTERNS = {
     since: "p3-w3",
     starter: "readers",
     ender: "database",
+    host: { part: "catalog", ends: { database: [] } },
     parts: {
       readers: { stencil: "client.browser", label: "Readers", at: [0, 0.5], props: { ratePerSec: 100 } },
       catalog: {
@@ -288,6 +303,7 @@ export const PATTERNS = {
     since: "p3-w2",
     starter: "visitors",
     ender: "reviews",
+    host: { part: "page", without: ["products"], ends: { reviews: [] } },
     parts: {
       visitors: { stencil: "client.browser", label: "Visitors", at: [0, 0.5], props: { ratePerSec: 30 } },
       page: {
@@ -394,6 +410,7 @@ export const PATTERNS = {
   cqrs: {
     since: "p3-w1",
     starter: "shoppers",
+    host: { part: "orders", ends: { database: [] } },
     parts: {
       shoppers: { stencil: "client.browser", label: "Shoppers", at: [0, 0], props: { ratePerSec: 5 } },
       orders: {

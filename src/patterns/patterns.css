@@ -64,6 +64,17 @@
   padding: 3px 10px 0;
 }
 
+/* What a click does with what's selected. */
+.pattern-joins {
+  margin: 4px 10px 0;
+  padding-inline-start: 7px;
+  border-inline-start: 2px solid var(--accent);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .pattern-more {
   display: inline-flex;
   align-items: center;

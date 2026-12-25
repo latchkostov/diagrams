@@ -8998,14 +8998,37 @@ const en = {
   "pattern.patterns": "Patterns",
   // The command palette's group of them.
   "pattern.add": "Add pattern",
-  // In the command palette, at the end of a pattern's line: it goes into the selected connection.
-  "pattern.into": "into the connection",
+  // In the command palette, at the end of a pattern's line ("Add Cache-aside"): where it goes. "into": between the two
+  // ends of the selected connection. "to": to the connection, which stays, or to the selected component {name}, which
+  // then does what the pattern is about. The rest: only its settings change; it has them; it can't be connected there.
+  "pattern.hint.into": "into the connection",
+  "pattern.hint.onto": "to the connection",
+  "pattern.hint.to": "to {name}",
+  "pattern.hint.settings": "as settings of the connection",
+  "pattern.hint.there": "the connection has it",
+  "pattern.hint.alone": "by itself",
+  "pattern.hint.model": "needs a newer model",
+  // The same in the stencil drawer, a line of its own under the pattern. {name} is the selected component.
+  "pattern.note.into": "A click puts it into the connection.",
+  "pattern.note.onto": "A click adds it to the connection.",
+  "pattern.note.to": "A click adds it to {name} itself.",
+  "pattern.note.settings": "A click adds it to the connection, as settings.",
+  "pattern.note.there": "The connection has it already.",
+  "pattern.note.alone": "It can't be connected there: a click adds it by itself.",
+  "pattern.note.model": "Needs a newer simulation model.",
   "pattern.loading": "Loading patterns…",
   // {pattern} is one of the titles below. It is connected to what was there: {name}, {from} and {to} are components of
   // the person's diagram.
   "pattern.added": "Added: {pattern}.",
   "pattern.addedAfter": "Added after {name}: {pattern}.",
   "pattern.addedBetween": "Added between {from} and {to}: {pattern}.",
+  // {name} does what the pattern is about: it keeps the cache, or writes to the outbox.
+  "pattern.addedTo": "Added to {name}: {pattern}.",
+  // The connection stays, with the pattern's parts beside it.
+  "pattern.addedOnto": "Added to the connection from {from} to {to}: {pattern}.",
+  // Nothing was drawn: the connection got settings.
+  "pattern.stopsCalling": "{from} now stops calling {to} while it's down: {pattern}.",
+  "pattern.thereAlready": "Nothing to add: the connection from {from} to {to} has it already ({pattern}).",
   // It was dropped on a connection, or a component, that it can't be connected to.
   "pattern.beside": "Added by itself: {pattern}. It can't be connected there.",
   // The diagram uses an older version of the app's simulation rules; the button opens where they are updated.

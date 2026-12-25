@@ -17,8 +17,8 @@ import { groupRects, rectOf, withGroup, withRect } from "../editor/boundaryEdits
 import { deselect } from "../editor/elementPatches";
 import type { Piece, PieceCanvas, XY } from "../editor/types";
 import type { DiagramNode } from "../model/types";
-import { PATTERNS, type PatternId, type PatternShape } from "./catalog";
-import { canJoin, freshPattern, joined, type Ends } from "./join";
+import { PATTERNS, spot as slot, type PatternId, type PatternShape } from "./catalog";
+import { firstPart, freshPattern, joined, joinOf, type Ends, type Join } from "./join";
 
 /** Where to add it: after a component, into a connection, or at a point. Nothing: a free place in the view. */
 export interface PatternTarget {
@@ -32,26 +32,31 @@ const MARGIN = 30;
 const cardOf = (nodes: readonly FlowNode[], id: string | undefined) =>
   nodes.filter(isDiagramNode).find((n) => n.id === id);
 
-/** What of yours the pattern joins: the component before it and, in a connection, the one after it too. */
-export function patternJoin(id: PatternId, { nodes, edges }: Pick<PieceCanvas, "nodes" | "edges">, to: PatternTarget) {
+/** What of yours the pattern joins, and how: the component before it or, on a connection, the two at its ends. */
+export function patternJoin(
+  id: PatternId,
+  { nodes, edges }: Pick<PieceCanvas, "nodes" | "edges">,
+  to: PatternTarget,
+): PatternJoin | undefined {
   const edge = edges.find((e) => e.id === to.into);
   const start = cardOf(nodes, edge ? edge.source : to.after);
   const end = cardOf(nodes, edge?.target);
   if (!start || (edge && !end)) return undefined;
-  const ends = endsOf({ start, end, edge });
-  return canJoin(id, ends) ? { start, end, edge } : undefined;
+  const ends = {
+    start: endOf(start),
+    ...(end && edge ? { end: endOf(end), edge: edgeFromFlow(edge) } : {}),
+  };
+  const how = joinOf(id, ends);
+  return how && { start, end, edge, ends, how };
 }
-interface Joined {
+const endOf = (n: DiagramFlowNode) => ({ id: n.id, stencil: n.data.stencil });
+export interface PatternJoin {
   start: DiagramFlowNode;
   end?: DiagramFlowNode;
   edge?: DiagramFlowEdge;
+  ends: Ends;
+  how: Join;
 }
-const endOf = (n: DiagramFlowNode) => ({ id: n.id, stencil: n.data.stencil });
-const endsOf = ({ start, end, edge }: Joined): Ends => ({
-  start: endOf(start),
-  ...(end && edge ? { end: endOf(end), edge: edgeFromFlow(edge) } : {}),
-});
-export type PatternJoin = NonNullable<ReturnType<typeof patternJoin>>;
 
 /** The boundaries grown to hold `unit`, from `home` outwards; null when one would reach something that isn't its own. */
 function hold(home: string, unit: Rect, nodes: readonly FlowNode[], members: readonly MemberBox[]) {
@@ -85,16 +90,17 @@ interface Spot {
   grown?: Map<string, Rect>;
 }
 /**
- * How far the pattern's `unit` moves from where it's wanted, and the boundary it ends up in. In `home` when it, or it
- * grown, can hold the whole pattern; else clear of every boundary. Never on anything, never half in.
+ * How far the pattern's `boxes` move, together, from where they're wanted, and the boundary they end up in. In `home`
+ * when it, or it grown, can hold the whole pattern; else clear of every boundary. Never on anything, never half in.
  */
 function locate(
-  unit: Box,
+  boxes: readonly Box[],
   home: string | undefined,
   nodes: readonly FlowNode[],
   obstacles: readonly Box[],
   nodeSize: PieceCanvas["nodeSize"],
 ): Spot {
+  const unit = boundsOf(boxes)!;
   const groups = groupRects(nodes);
   const solid: Box[] = [
     ...obstacles,
@@ -104,7 +110,7 @@ function locate(
     const own = around(home, groups);
     const members = memberBoxes(nodes, nodeSize);
     const holds: { grown?: Map<string, Rect> | null } = {};
-    const by = findClearTranslation([unit], [...solid, ...groups.filter((g) => !own.has(g.id))], {
+    const by = findClearTranslation(boxes, [...solid, ...groups.filter((g) => !own.has(g.id))], {
       margin: MARGIN,
       accept: (d) => {
         const at = { ...unit, x: unit.x + d.x, y: unit.y + d.y };
@@ -122,7 +128,7 @@ function locate(
     if (by && holds.grown) return { by, home, grown: holds.grown };
   }
   const others = [...solid, ...groups];
-  const by = findClearTranslation([unit], others, { margin: MARGIN, step: 40 });
+  const by = findClearTranslation(boxes, others, { margin: MARGIN, step: 40 });
   if (by) return { by };
   const past = pastAll(unit, others);
   return { by: { x: Math.ceil(past.x / 10) * 10, y: 0 } };
@@ -131,7 +137,7 @@ function locate(
 const snap = (v: number) => Math.round(v / 10) * 10;
 const middle = (b: Box): XY => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
-/** The canvas with the pattern in it, selected, and the ids of its parts by their name in the catalogue. */
+/** The canvas with the pattern in it, selected, and which component is which part of the catalogue's: yours too. */
 export function placePattern(
   id: PatternId,
   canvas: PieceCanvas,
@@ -147,38 +153,71 @@ export function placePattern(
     ...edges.map((e) => e.id),
   ]);
   const fresh = freshPattern(id, direction, taken, allocateId);
-  const { nodes: cards, edges: links } = joined(id, fresh, join && endsOf(join), meta.planning);
+  const { nodes: cards, edges: links } = joined(id, fresh, join?.ends, join?.how, meta.planning);
 
   const size = (n: DiagramNode): Box => {
     const { width, height } = estimateCardSize(n.label, n.sublabel);
     return { x: n.x, y: n.y, width: Math.max(width, nodeSize.width), height: Math.max(height, nodeSize.height) };
   };
-  const unit = boundsOf(cards.map(size))!;
-  // Where it's wanted: its entry one gap after yours and level with it, in the middle of the connection, or centred.
-  let want: XY;
-  const startBox = join && rectBox(join.start, nodeSize);
-  if (startBox && !join.end) {
-    const entry = middle(
-      size(fresh.nodes.find((n) => n.id === fresh.edges.find((e) => e.from === fresh.parts.get(shape.starter))!.to)!),
-    );
-    const from = middle(startBox);
-    want =
-      direction === "TB"
-        ? { x: from.x - entry.x, y: startBox.y + startBox.height + FLOW_GAP - unit.y }
-        : { x: startBox.x + startBox.width + FLOW_GAP - unit.x, y: from.y - entry.y };
-  } else {
+  /** How far it would move to be beside what it joins, or centred. */
+  function wanted(): XY {
+    const unit = boundsOf(cards.map(size))!;
+    const along = direction === "TB" ? "y" : "x";
+    const across = direction === "TB" ? "x" : "y";
+    const startBox = join && rectBox(join.start, nodeSize);
+    const placeOf = (yours: string) => Object.entries(join!.how.as).find(([, id]) => id === yours)![0];
+    if (join && startBox && !join.end) {
+      // One gap after yours. Level with it, or as the catalogue draws them when there's more than one card beside it.
+      const entry = size(cards.find((n) => n.id === fresh.parts.get(firstPart(id, join.how)!))!);
+      const at = slot(shape.parts[placeOf(join.start.id)].at, direction);
+      const level = join.how.way === "after" || cards.length === 1;
+      const want = { x: 0, y: 0 };
+      const next = level ? unit : entry;
+      want[along] = startBox[along] + (along === "x" ? startBox.width : startBox.height) + FLOW_GAP - next[along];
+      want[across] = level ? middle(startBox)[across] - middle(entry)[across] : startBox[across] - at[across];
+      return want;
+    }
+    if (join?.end && join.how.way === "onto") {
+      // Around the other end, as the catalogue has them around that part.
+      const at = slot(shape.parts[placeOf(join.end.id)].at, direction);
+      const end = rectBox(join.end, nodeSize);
+      return { x: end.x - at.x, y: end.y - at.y };
+    }
     const ends = join?.end && boundsOf([startBox!, rectBox(join.end, nodeSize)]);
     const c = to.at ?? (ends ? middle(ends) : canvas.viewCenter());
-    want = { x: c.x - unit.width / 2 - unit.x, y: c.y - unit.height / 2 - unit.y };
+    return { x: c.x - unit.width / 2 - unit.x, y: c.y - unit.height / 2 - unit.y };
   }
-  const by = { x: snap(want.x), y: snap(want.y) };
-  const shared = join?.end && join.end.data.group !== join.start.data.group ? undefined : join?.start.data.group;
-  const home = join ? shared : to.at && groupAtPoint(groupRects(nodes), to.at.x, to.at.y);
-  // The connection it goes into is drawn anew, so its line is no obstacle.
-  const obstacles = canvas.obstacles.filter((o) => !o.edge || o.edge !== join?.edge?.id);
-  const spot = locate({ ...unit, x: unit.x + by.x, y: unit.y + by.y }, home, nodes, obstacles, nodeSize);
-  by.x += spot.by.x;
-  by.y += spot.by.y;
+
+  const by: XY = { x: 0, y: 0 };
+  let spot: Spot = { by };
+  if (cards.length) {
+    // It's placed as one. Around a component of yours that is one of its own, row by row: that leaves room for yours.
+    const own = join && join.how.way !== "after" && join.how.way !== "into";
+    const rows = new Map<number, Box[]>();
+    for (const [part, { at }] of Object.entries(shape.parts)) {
+      const card = cards.find((n) => n.id === fresh.parts.get(part));
+      const row = own ? at[1] : 0;
+      if (card) rows.set(row, [...(rows.get(row) ?? []), size(card)]);
+    }
+    const boxes = [...rows.values()].map((row) => boundsOf(row)!);
+    const want = wanted();
+    by.x = snap(want.x);
+    by.y = snap(want.y);
+    const shared = join?.end && join.end.data.group !== join.start.data.group ? undefined : join?.start.data.group;
+    const home = join ? shared : to.at && groupAtPoint(groupRects(nodes), to.at.x, to.at.y);
+    // A connection it goes into is drawn anew, so its line is no obstacle.
+    const redrawn = join?.how.way === "into" ? join.edge?.id : undefined;
+    const obstacles = canvas.obstacles.filter((o) => !o.edge || o.edge !== redrawn);
+    spot = locate(
+      boxes.map((b) => ({ ...b, x: b.x + by.x, y: b.y + by.y })),
+      home,
+      nodes,
+      obstacles,
+      nodeSize,
+    );
+    by.x += spot.by.x;
+    by.y += spot.by.y;
+  }
 
   const added = cards.map((n) => ({
     ...withGroup(nodeToFlow({ ...n, x: n.x + by.x, y: n.y + by.y }), spot.home),
@@ -186,6 +225,8 @@ export function placePattern(
   })) as FlowNode[];
   const drawn = links.map(edgeToFlow);
   const first = join?.edge && drawn.find((e) => e.id === join.edge?.id);
+  // Nothing new to select: the connection that changed is, so that Properties shows its settings.
+  if (first && !added.length) first.selected = true;
 
   return {
     nodes: [
@@ -203,7 +244,9 @@ export function placePattern(
     ...(meta.planning && !meta.planning.requestRoutes && cards.some((n) => n.props?.routeTable)
       ? { meta: { ...meta, planning: { ...meta.planning, requestRoutes: [] } } }
       : {}),
-    parts: fresh.parts,
+    parts: new Map(
+      [...fresh.parts, ...Object.entries(join?.how.as ?? {})].filter(([p]) => !join?.how.without.includes(p)),
+    ),
     ...(join ? { join } : {}),
   };
 }
