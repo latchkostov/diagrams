@@ -8,6 +8,7 @@ import console from "node:console";
 import { spawnSync } from "node:child_process";
 import { runnerImport } from "vite";
 import { expect } from "@playwright/test";
+import { dockerOnline } from "./docker-online.mjs";
 import { deploymentVariants } from "./server-deployment-smoke.mjs";
 
 // A hang backstop for app boot, not a startup performance budget.
@@ -28,7 +29,7 @@ const scratch = await mkdtemp(path.join(tmpdir(), "ld-server-image-"));
 let built = false;
 try {
   run("docker", ["compose", "-f", "deploy/self-host/server/compose.yaml", "config", "--quiet"]);
-  run("docker", [
+  dockerOnline([
     "run",
     "--rm",
     "-v",
@@ -41,7 +42,7 @@ try {
     "--adapter",
     "caddyfile",
   ]);
-  run("docker", [
+  dockerOnline([
     "run",
     "--rm",
     "--add-host",
@@ -52,7 +53,7 @@ try {
     "nginx",
     "-t",
   ]);
-  run("docker", [
+  dockerOnline([
     "build",
     "-f",
     "services/server/Dockerfile",
