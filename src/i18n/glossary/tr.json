@@ -62,7 +62,8 @@
     },
     "load balancer": {
       "use": "yük dengeleyici",
-      "match": ["yük dengeleyici"]
+      "match": ["yük dengeleyici"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "Gateway",
@@ -98,7 +99,12 @@
     },
     "retry": {
       "use": "Yeniden dene",
-      "match": ["yeniden dene", "yeniden den"]
+      "match": ["yeniden dene", "yeniden den"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diyagram",
@@ -137,7 +143,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary \"edge\" is a boundary's border (kenar)."
     },
@@ -160,7 +185,8 @@
     },
     "present": {
       "use": "Sunum",
-      "match": ["sunum", "sunu"]
+      "match": ["sunum", "sunu"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "yerleştir",
@@ -194,7 +220,13 @@
     },
     "checks": {
       "use": "Kontroller",
-      "match": ["kontrol"]
+      "match": ["kontrol"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "ek açıklama",
@@ -208,7 +240,8 @@
     "binding": {
       "use": "Bağlama",
       "match": ["Bağlamalar", "Bağlama"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "güvenlik duvarı",

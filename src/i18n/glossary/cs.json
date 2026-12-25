@@ -61,12 +61,13 @@
     },
     "load balancer": {
       "use": "nástroj pro vyrovnávání zatížení",
-      "match": ["vyrovnáv", "load balancer"]
+      "match": ["vyrovnáv", "load balancer"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "brána",
       "match": ["brán", "bran"],
-      "except": ["tutorials.insertOnEdge.insertGoal"],
+      "except": ["tutorials.insertOnEdge.insertGoal", "tutorials.apiGateway.addGwGoal"],
       "note": "brána API."
     },
     "cache": {
@@ -98,7 +99,12 @@
     "retry": {
       "use": "opakovat",
       "match": ["opak", "znovu"],
-      "note": "Button: Opakovat (Windows)."
+      "note": "Button: Opakovat (Windows).",
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagram",
@@ -138,7 +144,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the border of a boundary (okraj), not a connection."
     },
@@ -162,7 +187,8 @@
     "present": {
       "use": "prezentovat",
       "match": ["prezent"],
-      "note": "Button: Prezentovat; noun: prezentace."
+      "note": "Button: Prezentovat; noun: prezentace.",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "vložit",
@@ -198,7 +224,13 @@
     },
     "checks": {
       "use": "kontroly",
-      "match": ["kontrol"]
+      "match": ["kontrol"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "anotace",
@@ -212,7 +244,8 @@
     "binding": {
       "use": "Vazba",
       "match": ["Vazba", "Vazby", "vazeb"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "firewall"

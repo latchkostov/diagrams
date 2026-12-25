@@ -63,7 +63,8 @@
     },
     "load balancer": {
       "use": "izravnalnik obremenitve",
-      "match": ["izravnalnik"]
+      "match": ["izravnalnik"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "prehod",
@@ -71,7 +72,7 @@
     },
     "cache": {
       "use": "predpomnilnik",
-      "match": ["predpomnil"]
+      "match": ["predpomnil", "predpomn"]
     },
     "message": {
       "use": "sporočilo",
@@ -98,7 +99,12 @@
     },
     "retry": {
       "use": "poskusi znova",
-      "match": ["znova", "ponov"]
+      "match": ["znova", "ponov"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagram",
@@ -137,7 +143,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's border (rob)."
     },
@@ -161,7 +186,8 @@
     "present": {
       "use": "predstavi",
       "match": ["predstav"],
-      "note": "Predstavi, predstavitev"
+      "note": "Predstavi, predstavitev",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "vdelaj",
@@ -207,7 +233,11 @@
         "resilienceChecks.backoffAbout",
         "resilienceChecks.budgetAbout",
         "resilienceChecks.idempotencyAbout",
-        "resilienceChecks.breakerAbout"
+        "resilienceChecks.breakerAbout",
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
       ]
     },
     "annotation": {
@@ -222,7 +252,8 @@
     "binding": {
       "use": "Vezava",
       "match": ["Vezave", "Vezava", "vezav"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "požarni zid",

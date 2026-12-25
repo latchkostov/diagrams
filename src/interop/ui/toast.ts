@@ -35,6 +35,8 @@ export interface ToastState {
   progress?: number;
   /** Owns the toast until the task dismisses it; other notifications cannot hide Cancel. */
   blocking?: boolean;
+  /** Not urgent: it never replaces another notification, and steps aside for one that comes. */
+  patient?: boolean;
   /** Releases resources only once this notification can no longer be used. */
   onDismiss?: () => void;
   /** The modal layer this is feedback for: shown in that dialog, gone with it. Absent: the page layer. */
@@ -93,9 +95,9 @@ modalLayers.listeners.add(() => {
     const input = args[0] as ToastInput;
     if (input.layer !== undefined && !modalLayers.stack.some((layer) => layer.id === input.layer))
       input.layer = undefined;
-    if (!input.blocking && input.layer === undefined) newest = Math.max(newest, input.id);
+    if (!input.blocking && !input.patient && input.layer === undefined) newest = Math.max(newest, input.id);
   }
-  retireQueued((input) => !input.blocking && input.layer === undefined && input.id !== newest);
+  retireQueued((input) => !input.blocking && !input.patient && input.layer === undefined && input.id !== newest);
 });
 
 function send<K extends Command>(method: K, ...args: Parameters<ToastRuntime[K]>) {
@@ -125,7 +127,11 @@ function send<K extends Command>(method: K, ...args: Parameters<ToastRuntime[K]>
     const input = args[0] as ToastInput;
     const firstTask = !queued.some(([command, values]) => command === "show" && (values[0] as ToastInput).blocking);
     retireQueued(
-      (old) => !old.blocking && (input.blocking ? firstTask && old.layer === undefined : old.layer === input.layer),
+      (old) =>
+        !old.blocking &&
+        !old.patient &&
+        !input.patient &&
+        (input.blocking ? firstTask && old.layer === undefined : old.layer === input.layer),
     );
   }
   const progress = method === "progress" && queued.find(([m, a]) => m === method && a[0] === args[0]);
@@ -147,6 +153,7 @@ interface ToastOptions {
   action?: ToastAction;
   duration?: number;
   blocking?: boolean;
+  patient?: boolean;
   onDismiss?: () => void;
 }
 
@@ -168,7 +175,7 @@ function show(kind: ToastKind, text: string, opts: ToastOptions = {}): number {
     text,
     history,
     undoEntryId: history?.capture(),
-    layer: opts.blocking || !modalLayers.top?.feedback ? undefined : modalLayers.top.id,
+    layer: opts.blocking || opts.patient || !modalLayers.top?.feedback ? undefined : modalLayers.top.id,
   };
   send("show", next);
   void loadToastRenderer().catch(() => {});
@@ -216,6 +223,8 @@ export interface NotifyOptions {
   action?: ToastAction;
   /** ms; default depends on kind (errors linger, busy is sticky). */
   duration?: number;
+  /** Not urgent: shown once no other notification is, so it never takes an Undo or another offer away. */
+  patient?: boolean;
   /** Cleanup after expiry, replacement or explicit dismissal (after an action has run). */
   onDismiss?: () => void;
 }

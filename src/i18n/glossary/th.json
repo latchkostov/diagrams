@@ -69,7 +69,8 @@
     },
     "load balancer": {
       "use": "ตัวจัดสรรภาระงาน",
-      "match": ["ตัวจัดสรรภาระงาน", "load balancer"]
+      "match": ["ตัวจัดสรรภาระงาน", "load balancer"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "เกตเวย์",
@@ -108,7 +109,12 @@
     },
     "retry": {
       "use": "ลองอีกครั้ง",
-      "match": ["ลองอีกครั้ง", "ลองใหม่"]
+      "match": ["ลองอีกครั้ง", "ลองใหม่"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "ไดอะแกรม",
@@ -149,7 +155,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "The line between two nodes. In shortcuts.mouse.boundary 'edge' is the boundary's rim (ขอบ)."
     },
@@ -176,7 +201,8 @@
     "present": {
       "use": "นำเสนอ",
       "match": ["นำเสนอ"],
-      "note": "As PowerPoint's Thai UI."
+      "note": "As PowerPoint's Thai UI.",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "ฝัง",
@@ -212,7 +238,13 @@
     "checks": {
       "use": "การตรวจสอบ",
       "match": ["ตรวจสอบ"],
-      "avoid": ["ข้อผิดพลาด"]
+      "avoid": ["ข้อผิดพลาด"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "คำอธิบายประกอบ",
@@ -226,7 +258,8 @@
     "binding": {
       "use": "การผูก",
       "match": ["การผูก"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "ไฟร์วอลล์",

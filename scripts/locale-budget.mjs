@@ -5,9 +5,11 @@ import { gzipSync } from "node:zlib";
 
 // The complete-language limit applies across the core and every optional surface combined. Raised on 2026-12-24, as
 // about 2,600 more messages per language were translated on purpose: from 97,500 B for the editor's text, then from
-// 132,500 B for the Live view, traces, Checks and cost hints. The largest language, Russian, then measured 155,341 B,
-// plus about 1.5%. No session downloads it all: each surface fetches its own part.
-export const LOCALE_BUDGET = 158_000;
+// 132,500 B for the Live view, traces, Checks and cost hints (Russian then measured 155,341 B). Raised again on
+// 2026-12-25 from 158,000 B after translating the remaining ~960 tutorial strings per language (1,609 tutorial messages
+// in all, loaded only with the tutorials). The largest language, Greek, then measured 203,484 B, plus about 1.5%. No
+// session downloads it all: each surface fetches its own part.
+export const LOCALE_BUDGET = 207_000;
 // A separate limit keeps the initial translation download small as optional surfaces grow.
 export const CORE_LOCALE_BUDGET = 38_000;
 

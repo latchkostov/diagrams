@@ -34,6 +34,11 @@
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
         "tutorials.kafkaTopic.watchDone",
+        "tutorials.kafkaTopic.billingGroupGoal",
+        "tutorials.kafkaTopic.emailGroupGoal",
+        "tutorials.kafkaTopic.groupDone",
+        "tutorials.kafkaTopic.summaryVerified",
+        "tutorials.kafkaTopic.finishVerified",
         "findings.noReaderTopicWhy",
         "capacityView.partitionsGroup",
         "capacityView.partitionsLargest"
@@ -51,7 +56,7 @@
     },
     "partition": {
       "use": "διαμέρισμα",
-      "match": ["διαμέρισ", "διαμερίσ", "partition"],
+      "match": ["διαμέρισ", "διαμερίσ", "διαμερισμ", "partition"],
       "except": ["fault.link"],
       "note": "Microsoft's word; developers also say partition."
     },
@@ -79,7 +84,8 @@
     },
     "load balancer": {
       "use": "εξισορροπητής φορτίου",
-      "match": ["εξισορροπητ"]
+      "match": ["εξισορροπητ"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "πύλη",
@@ -113,7 +119,12 @@
     },
     "retry": {
       "use": "Επανάληψη",
-      "match": ["επανάληψ", "επαναλήψ", "ξανά"]
+      "match": ["επανάληψ", "επαναλήψ", "ξανά"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "διάγραμμα",
@@ -157,7 +168,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary \"edge\" is a boundary's border (περίγραμμα), not a connection."
     },
@@ -168,7 +198,7 @@
     },
     "boundary": {
       "use": "όριο",
-      "match": ["όριο", "όρια", "ορίου", "ορίων"],
+      "match": ["όριο", "όριό", "όρια", "ορίου", "ορίων"],
       "note": "Never ομάδα (group)."
     },
     "simulation": {
@@ -182,7 +212,8 @@
     },
     "present": {
       "use": "Παρουσίαση",
-      "match": ["παρουσί", "παρουσι"]
+      "match": ["παρουσί", "παρουσι"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "ενσωμάτωση",
@@ -198,7 +229,7 @@
     },
     "import": {
       "use": "Εισαγωγή",
-      "match": ["εισαγωγ", "εισάγ", "εισαγάγ"]
+      "match": ["εισαγωγ", "εισάγ", "εισαγάγ", "εισαγόμ"]
     },
     "private": {
       "use": "ιδιωτικό",
@@ -216,7 +247,13 @@
     },
     "checks": {
       "use": "Έλεγχοι",
-      "match": ["έλεγχ", "ελέγχ"]
+      "match": ["έλεγχ", "ελέγχ"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "σχολιασμός",
@@ -230,7 +267,8 @@
     "binding": {
       "use": "Δέσμευση",
       "match": ["Δέσμευση", "Δεσμεύσεις"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "τείχος προστασίας",

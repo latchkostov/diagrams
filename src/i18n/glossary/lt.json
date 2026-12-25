@@ -64,7 +64,8 @@
     },
     "load balancer": {
       "use": "apkrovos balansavimo priemonė",
-      "match": ["apkrovos balansav"]
+      "match": ["apkrovos balansav"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "šliuzas",
@@ -100,7 +101,12 @@
     "retry": {
       "use": "kartoti",
       "match": ["kartot", "kartojim", "dar kartą"],
-      "note": "The button is Kartoti, as Microsoft; running text bandyti dar kartą or kartojimas."
+      "note": "The button is Kartoti, as Microsoft; running text bandyti dar kartą or kartojimas.",
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagrama",
@@ -139,7 +145,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "jungtis, jungtys, jungčių. A boundary's edge is its kraštas."
     },
@@ -165,7 +190,8 @@
     "present": {
       "use": "pristatymas",
       "match": ["pristat"],
-      "note": "Command Pristatyti."
+      "note": "Command Pristatyti.",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "įterpimas",
@@ -199,7 +225,13 @@
     },
     "checks": {
       "use": "patikros",
-      "match": ["patikr"]
+      "match": ["patikr"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "anotacija",
@@ -213,7 +245,8 @@
     "binding": {
       "use": "Susiejimas",
       "match": ["Susiejimai", "Susiejimas", "susiejim"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "užkarda",

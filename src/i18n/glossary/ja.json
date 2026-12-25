@@ -38,7 +38,7 @@
     "partition": {
       "use": "パーティション",
       "match": ["パーティション"],
-      "except": ["fault.link"]
+      "except": ["fault.link", "tutorials.partitions.rerunGoalVerified"]
     },
     "broker": {
       "use": "ブローカー",
@@ -64,7 +64,8 @@
     },
     "load balancer": {
       "use": "ロードバランサー",
-      "match": ["ロードバランサー"]
+      "match": ["ロードバランサー"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "ゲートウェイ",
@@ -98,7 +99,12 @@
     },
     "retry": {
       "use": "再試行",
-      "match": ["再試行"]
+      "match": ["再試行"],
+      "except": [
+        "tutorials.retryStorm.runGoal",
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified"
+      ]
     },
     "diagram": {
       "use": "ダイアグラム",
@@ -110,7 +116,9 @@
         "planning.formatRequired",
         "planning.sequence.title",
         "planning.sequence.copied",
-        "traceCard.seqAlt"
+        "traceCard.seqAlt",
+        "tutorials.sequenceEvidence.sequenceGoal",
+        "tutorials.sequenceEvidence.exportGoal"
       ],
       "note": "Diagrams in these cloud errors is the existing folder name. rail.diagram: short rail label; full name remains in tooltip and accessible name."
     },
@@ -145,7 +153,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.title",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheStampede.summary",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.cdnCache.offloadHint"
       ],
       "note": "In shortcuts.mouse.boundary \"edge\" is a boundary's border (縁), not a connection."
     },
@@ -169,7 +196,8 @@
     },
     "present": {
       "use": "プレゼンテーション",
-      "match": ["プレゼン"]
+      "match": ["プレゼン"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "埋め込み",
@@ -204,7 +232,13 @@
     "checks": {
       "use": "チェック",
       "match": ["チェック"],
-      "avoid": ["エラー"]
+      "avoid": ["エラー"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "注釈",
@@ -218,7 +252,8 @@
     "binding": {
       "use": "バインディング",
       "match": ["バインディング"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "ファイアウォール"

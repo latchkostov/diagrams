@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { inChallenge } from "../challenges/route";
 import { t, useLocale } from "../i18n";
 import type { CapacityFix, CapacityView } from "./capacityModel";
 import { changeWords } from "./capacityWords";
@@ -21,8 +22,10 @@ interface CalloutProps {
 export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabledHint, onAddConsumer }: CalloutProps) {
   useLocale();
   // Nobody reads the broker in the headline: a consumer is the one action, not resizing something else.
-  const reader = view.addConsumer && onAddConsumer ? view.addConsumer : undefined;
-  const fix = reader ? null : view.fix;
+  // In a challenge, in Edit as in Live, what to do about it is for the person to find.
+  const puzzle = inChallenge();
+  const reader = !puzzle && view.addConsumer && onAddConsumer ? view.addConsumer : undefined;
+  const fix = puzzle || reader ? null : view.fix;
   const callout = useRef<HTMLDivElement>(null);
   const placement = useFloatingPlacement(callout, !!floating);
   const applied = useRef(false);
