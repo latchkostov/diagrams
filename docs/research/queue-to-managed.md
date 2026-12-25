@@ -12,11 +12,11 @@ default). A refused delivery was acknowledged: not delivered again, and never de
 
 With 20 messages/s for 30 s into a queue in front of a function with 4 concurrent calls of 250 ms:
 
-|                         | Processed | Refused | Lost | Waiting in the queue |
-| ----------------------- | --------- | ------- | ---- | -------------------- |
-| `p4-w2`                 | 387       | 197     | 197  | 0                    |
-| `p4-w3`                 | 450       | 0       | 0    | 134                  |
-| A service of that size  | 450       | 0       | 0    | 134                  |
+|                        | Processed | Refused | Lost | Waiting in the queue |
+| ---------------------- | --------- | ------- | ---- | -------------------- |
+| `p4-w2`                | 387       | 197     | 197  | 0                    |
+| `p4-w3`                | 450       | 0       | 0    | 134                  |
+| A service of that size | 450       | 0       | 0    | 134                  |
 
 ## What real systems do
 
