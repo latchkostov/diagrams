@@ -6,6 +6,8 @@ import { whatBreaksNames, whatBreaksOutcomes, whatBreaksViews } from "../../lab/
 import type { DiagramFile } from "../../model/types";
 import { paletteHost } from "../../palette/host";
 import { outageRunsOf, type OutageView } from "../outageRuns";
+import { setLocale } from "../../i18n/load";
+import { catalogs } from "virtual:i18n/catalogs";
 import { WhatBreaks, WhatBreaksView, type SweepSlot, type WhatBreaksViewProps } from "./WhatBreaks";
 import type { RowHost } from "./FindingRow";
 
@@ -299,6 +301,33 @@ it("connected: names the card a component is inside of, or its boundary when its
   card = undefined;
   await draw();
   expect(name("payments")).toBe("PSP router");
+});
+
+it("connected: a boundary without a name is called one in the page's language, also after that changes", async () => {
+  const diagram: DiagramFile = {
+    format: "diagrams/v1",
+    title: "D",
+    groups: [{ id: "core", label: "", x: 0, y: 0, width: 10, height: 10 }],
+    nodes: [{ id: "payments", stencil: "service.node", label: "PSP router", x: 0, y: 0, group: "core" }],
+    edges: [],
+  };
+  const editor = { getDiagram: () => diagram, summary: { cardOf: () => "core" } } as unknown as RowHost["editor"];
+  const state = { name: () => undefined, stale: false };
+  const complete = whatBreaksViews.find((v) => v.id === "complete")!.view;
+  Object.assign(outageRunsOf(editor), { get: () => complete, shownStale: () => false });
+  const draw = () =>
+    act(() => root.render(<WhatBreaks editor={editor} state={state} reveal={vi.fn()} sweepRef={{ current: null }} />));
+  await draw();
+  expect(text("head-payments")).toContain("PSP router, in Untitled boundary");
+  const arabic = (await catalogs.ar()).default as Parameters<typeof setLocale>[1];
+  try {
+    await act(async () => void (await setLocale("ar", arabic)));
+    await draw();
+    expect(text("head-payments")).toContain("PSP router");
+    expect(text("head-payments")).not.toContain("Untitled boundary");
+  } finally {
+    await act(async () => void (await setLocale("en")));
+  }
 });
 
 it("connected: every edit counts, Undo brings the result back, and Play leaves the file alone", async () => {

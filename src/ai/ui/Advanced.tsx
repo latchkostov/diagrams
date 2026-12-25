@@ -187,7 +187,12 @@ export function Advanced({
     if (!plan.hasChanges) {
       setFailure({
         reason: "no-change",
-        error: { i: -1, error: "The reply didn't change anything.", hint: "Check the request, or ask your AI again." },
+        error: {
+          i: -1,
+          error: "The reply didn't change anything.",
+          hint: plan.warnings.join(" ") || "Check the request, or ask your AI again.",
+        },
+        warned: plan.warnings.length > 0,
         reply: pastedReply,
       });
       return;

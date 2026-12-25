@@ -270,7 +270,9 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       showAsked(editor, collapsed);
       // Already as asked: no undo step, so no turn (a retry can't crowd real changes out of the thread).
       if (!diff.hasChanges && !recollapses(before, collapsed))
-        return { ok: true, summary: "No change: the diagram already matched.", changed: false };
+        return result.warnings.length
+          ? { ok: true, summary: "Nothing changed: see the warnings.", changed: false, warnings: result.warnings }
+          : { ok: true, summary: "No change: the diagram already matched.", changed: false };
       const choices = choicesFrom(result.results, ops ?? []).map((c) => ({
         ...c,
         node: result.diagram.nodes.find((n) => n.id === c.nodeId),

@@ -1,7 +1,7 @@
 ## Checks, What breaks first? and agents on collapsed boundaries
 
 - **Checks** count what they found on a collapsed boundary's card. The count is blue instead of amber when there are only
-  suggestions. Click it to list just those findings; open one and its boundary expands. A line for several connections has
+  suggestions. Click it to list just those findings, now and as they change; open one and its boundary expands. A line for several connections has
   a count too. The findings are the same whether boundaries are collapsed or not.
 - **What breaks first?** says where a component is when you can't see it: "PSP router, in Payments". It also does that when
   two components have the same name. Click the row to go there.

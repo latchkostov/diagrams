@@ -21,6 +21,7 @@ import {
   type OpResult,
   type StencilResolution,
 } from "../index";
+import { withCollapsing } from "../ops";
 import type { ParsedReply } from "./reply";
 import type { TurnStep } from "../turn";
 
@@ -280,7 +281,7 @@ export function planSteps(current: DiagramFile, steps: readonly TurnStep[]): Tur
     next,
     hasChanges: d.hasChanges || recollapses(current, collapsed),
     ...(Object.keys(collapsed).length ? { collapsed } : {}),
-    summary: diffSummary(d),
+    summary: withCollapsing(diffSummary(d), current, Object.entries(collapsed)),
     changed: [...new Set(plans.flatMap((p) => p.changed))].filter(
       (id) => next.nodes.some((n) => n.id === id) || next.edges.some((e) => e.id === id) || d.added.ids.includes(id),
     ),

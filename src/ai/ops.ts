@@ -2,10 +2,12 @@ import { revisionAtLeast } from "../model/revisions";
 import { connectionProps } from "../model/connectionDefaults";
 import { changeNodeStencil } from "../model/changeNodeStencil";
 import { splitEdge } from "../model/edgeSplit";
-import type { DiagramFile, DiagramGroup, DiagramNode } from "../model/types";
+import type { DiagramFile, DiagramNode } from "../model/types";
 import { uniqueId, stencilIdBase } from "../editor/ids";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { placeFree, overlaps } from "../canvas/placement";
+import { GROUP_PREFIX, type FlowNode } from "../canvas/types";
+import { filled } from "../canvas/summary/members";
 import { resolveRef, ReferenceError, RefIndex, type ElementKind } from "./refs";
 import { resolveKind } from "./stencils";
 import { reinferRelations, relationChangeText } from "../stencils/relations";
@@ -99,28 +101,22 @@ function reinferEdges(next: DiagramFile, nodeId: string, result: OpResult, budge
 const mergeProps = (old: Record<string, unknown> | undefined, patch: Record<string, unknown>) =>
   Object.fromEntries(Object.entries({ ...old, ...patch }).filter(([, v]) => v !== null));
 
-/** Whether a boundary has a component in it, by its members or, in an older file, by where they are drawn. */
-const holdsAny = (d: DiagramFile, g: DiagramGroup): boolean =>
-  d.nodes.some(
-    (n) =>
-      n.group === g.id ||
-      (!n.group && n.x >= g.x && n.y >= g.y && n.x <= g.x + g.width && n.y <= g.y + g.height) ||
-      // In a boundary of its own inside this one.
-      within(d, n.group, g.id),
-  );
-function within(d: DiagramFile, group: string | undefined, outer: string): boolean {
-  const seen = new Set<string>();
-  for (let at = group; at !== undefined && !seen.has(at); at = d.groups?.find((g) => g.id === at)?.group) {
-    if (at === outer) return true;
-    seen.add(at);
-  }
-  return false;
-}
+/** What the canvas's rule reads of a diagram (canvas/summary/members.ts). All of its converter is a lot to load for this. */
+const placed = ({ groups = [], nodes }: DiagramFile) =>
+  [
+    ...groups.map(({ id, group, x, y, width, height }) => ({
+      ...{ id: GROUP_PREFIX + id, type: "boundary", position: { x, y }, width, height },
+      data: { groupId: id, group },
+    })),
+    ...nodes.map(({ id, x, y, ...data }) => ({ id, type: "diagram", position: { x, y }, data })),
+  ] as FlowNode[];
 
-/** The batch in a line, with the boundaries it collapsed or expanded: they are no change to the diagram. */
-function withCollapsing(summary: string, changed: readonly boolean[]): string {
+/** A change in a line, with the boundaries it collapsed or expanded in `before`: they are no change to the diagram. */
+export function withCollapsing(summary: string, before: DiagramFile, asked: Iterable<[string, boolean]>): string {
+  const was = collapsedIds(before);
+  const changed = [...asked].filter(([id, on]) => on !== was.has(id));
   const say = (on: boolean, word: string) => {
-    const n = changed.filter((is) => is === on).length;
+    const n = changed.filter(([, is]) => is === on).length;
     return n ? [`${n} ${n === 1 ? "boundary" : "boundaries"} ${word}`] : [];
   };
   const parts = [...say(true, "collapsed"), ...say(false, "expanded")];
@@ -486,11 +482,11 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
       (next.nodes.some((n) => hasNodeRouting(n.props)) || next.edges.some((e) => hasEdgeRouting(e.props)))
     )
       next.planning = { ...next.planning, requestRoutes: [] };
-    const was = collapsedIds(diagram);
+    // As the canvas has it, older files included, whose boundaries hold what is drawn in them.
+    const full = [...asked.values()].includes(true) ? filled(placed(next)) : undefined;
     for (const [id, on] of asked) {
-      const g = next.groups?.find((g) => g.id === id);
-      if (!g) asked.delete(id);
-      else if (on && !holdsAny(next, g)) {
+      if (!next.groups?.some((g) => g.id === id)) asked.delete(id);
+      else if (on && !full?.has(id)) {
         asked.delete(id);
         warnings.push(`Boundary ${JSON.stringify(id)} has nothing in it, so it can't be collapsed.`);
       }
@@ -508,10 +504,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
       results,
       errors: [],
       warnings,
-      summary: withCollapsing(
-        diffSummary(diagramDiff(diagram, next)),
-        [...asked].flatMap(([id, on]) => (on !== was.has(id) ? [on] : [])),
-      ),
+      summary: withCollapsing(diffSummary(diagramDiff(diagram, next)), diagram, asked),
       ...(asked.size ? { collapsed: Object.fromEntries(asked) } : {}),
       dryRun: opts.dryRun ?? false,
     };

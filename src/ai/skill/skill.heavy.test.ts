@@ -339,9 +339,14 @@ describe("validate.mjs", () => {
     ["no title", (d) => ({ ...d, title: "" }), /Add a "title"/],
     ["no edges list", ({ edges: _, ...d }) => d, /"edges" must be a list/],
     [
-      "a collapsed that isn't true or false",
+      "a collapsed that isn't true",
       (d) => ({ ...d, groups: [{ ...d.groups[0], collapsed: "yes" }] }),
-      /groups\[0\] "vpc": "collapsed" must be true or false\./,
+      /groups\[0\] "vpc": "collapsed" must be true \(it opens as one card\), or leave it out\./,
+    ],
+    [
+      "a collapsed that's false: expanded is what no field says",
+      (d) => ({ ...d, groups: [{ ...d.groups[0], collapsed: false }] }),
+      /groups\[0\] "vpc": "collapsed" must be true/,
     ],
     ["a private that isn't true", (d) => ({ ...d, private: "yes" }), /"private" must be true/],
     [
