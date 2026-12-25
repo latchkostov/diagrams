@@ -31,6 +31,8 @@ export interface CacheFixEvidence {
   expiries: number;
   herd: boolean;
   fetchMs?: number;
+  /** Every herd seen by the time asked about that began once replies were measurable, and what it began with. */
+  herds?: { at: number; backlog: number; p95: number }[];
 }
 export function cacheRecovers(before: CacheFixEvidence, after: CacheFixEvidence): boolean {
   return (
@@ -43,7 +45,13 @@ export function cacheRecovers(before: CacheFixEvidence, after: CacheFixEvidence)
   );
 }
 
-/** Shared evidence for the callout and future Checks/planner. A refused rerun proves nothing. */
+/**
+ * Shared evidence for the callout and future Checks/planner. A refused rerun proves nothing.
+ *
+ * The answer must not depend on which moment of a herd `time` is, nor on how much of the run is left after it. So the
+ * fix is judged from the start of a herd, not from `time`: from any herd seen by then, latest first, through at least
+ * two expiries and through `time` itself. A herd that began before any reply was measured has no baseline to recover to.
+ */
 export function confirmedCacheFix({
   context,
   node,
@@ -97,11 +105,12 @@ export function confirmedCacheFix({
   const sim = { ...base, durationMs: horizon };
   if (startWork(d, sim) > THREAD_FIX_LIMITS.startWork) return;
   const work = budget ?? { work: THREAD_FIX_WORK, messages: { remaining: THREAD_FIX_LIMITS.messages } };
-  const measure = (candidate: Simulation): CacheFixEvidence | undefined => {
+  /** The baseline (no `herds`), or the candidate judged from each of the baseline's herds. */
+  const measure = (candidate: Simulation, herds?: CacheFixEvidence["herds"]): CacheFixEvidence[] | undefined => {
     if (cost > work.work) return;
     work.work -= cost;
     const run = createHeadlessRun(d, candidate, work.messages, context);
-    const out: CacheFixEvidence = {
+    const empty = {
       preBacklog: 0,
       preP95: 0,
       threads: 0,
@@ -111,50 +120,48 @@ export function confirmedCacheFix({
       expiries: 0,
       herd: false,
     };
-    const expiries = new Set<number>();
+    const own: CacheFixEvidence = { ...empty, herds: [] };
+    const windows = (herds ?? []).map(({ at }) => ({ at, out: { ...empty }, seen: new Set<number>(), done: false }));
     let previousFlight = 0,
       fetchStarted = 0,
       lastBacklog = 0,
-      lastP95 = 0,
-      measured = false;
-    advanceHeadless(
-      run,
-      horizon,
-      () => {
-        const s = realSnapshot(run.engine.snapshot()),
-          target = s.nodes[origin];
-        const herd = run.engine.observeCacheItem(node, rule, item);
-        const flight = herd?.fetches ?? 0;
-        if (flight && !previousFlight) fetchStarted = s.time;
-        if (!flight && previousFlight) out.fetchMs = Math.max(out.fetchMs ?? 0, s.time - fetchStarted);
-        const p95 = Math.max(0, ...sources.map((source) => s.nodes[source.id]?.latency?.p95 ?? 0));
-        if (s.time <= time && flight >= herdThreshold(s.scale) && previousFlight < herdThreshold(s.scale)) {
-          out.preBacklog = lastBacklog;
-          out.preP95 = lastP95;
-        }
-        if (s.time <= time && flight >= herdThreshold(s.scale)) out.herd = true;
-        out.threads =
-          target?.threads?.slots ??
-          (target?.replicas ?? 1) * Number(run.engine.effectiveProps(origin).concurrency ?? 4);
-        if (s.time >= time && !measured) {
-          if (flight > 0 && herd!.expiredAt >= time) expiries.add(herd!.expiredAt);
-          out.expiries = expiries.size;
-          out.maxFetches = Math.max(out.maxFetches, flight);
-          out.maxBacklog = Math.max(out.maxBacklog, target?.backlog ?? 0);
-          out.maxP95 = Math.max(out.maxP95, p95);
-          if (out.expiries >= 2 && previousFlight > 0 && flight === 0) measured = true;
-        }
-        previousFlight = flight;
-        lastBacklog = target?.backlog ?? 0;
-        lastP95 = p95;
-      },
-      10,
-    );
-    return run.state().time >= horizon ? out : undefined;
+      lastP95 = 0;
+    const sample = () => {
+      const s = realSnapshot(run.engine.snapshot()),
+        target = s.nodes[origin];
+      const herd = run.engine.observeCacheItem(node, rule, item);
+      const flight = herd?.fetches ?? 0;
+      if (flight && !previousFlight) fetchStarted = s.time;
+      if (!flight && previousFlight) own.fetchMs = Math.max(own.fetchMs ?? 0, s.time - fetchStarted);
+      const p95 = Math.max(0, ...sources.map((source) => s.nodes[source.id]?.latency?.p95 ?? 0));
+      const backlog = target?.backlog ?? 0;
+      if (s.time <= time && flight >= herdThreshold(s.scale)) {
+        own.herd = true;
+        if (previousFlight < herdThreshold(s.scale) && lastP95 > 0)
+          own.herds!.push({ at: s.time, backlog: lastBacklog, p95: lastP95 });
+      }
+      own.threads =
+        target?.threads?.slots ?? (target?.replicas ?? 1) * Number(run.engine.effectiveProps(origin).concurrency ?? 4);
+      for (const w of windows) {
+        if (w.done || s.time < w.at) continue;
+        if (flight > 0 && herd!.expiredAt >= w.at) w.seen.add(herd!.expiredAt);
+        w.out.expiries = w.seen.size;
+        w.out.maxFetches = Math.max(w.out.maxFetches, flight);
+        w.out.maxBacklog = Math.max(w.out.maxBacklog, backlog);
+        w.out.maxP95 = Math.max(w.out.maxP95, p95);
+        w.done = s.time >= time && w.seen.size >= 2 && previousFlight > 0 && flight === 0;
+      }
+      previousFlight = flight;
+      lastBacklog = backlog;
+      lastP95 = p95;
+    };
+    advanceHeadless(run, horizon, sample, 10);
+    if (run.state().time < horizon) return;
+    return herds ? windows.map((w) => w.out) : [own];
   };
   try {
-    const before = baseline ?? measure(sim);
-    if (!before) return;
+    const before = baseline ?? measure(sim)?.[0];
+    if (!before?.herds?.length) return;
     for (const candidate of cacheLadder(table, rule, before.fetchMs)) {
       if (step && candidate.step !== step) continue;
       const next = structuredClone(sim);
@@ -162,10 +169,12 @@ export function confirmedCacheFix({
         ...next.setup,
         props: { ...next.setup?.props, [node]: { ...next.setup?.props?.[node], cache: candidate.cache } },
       };
-      const after = measure(next);
+      const after = measure(next, before.herds);
       if (!after) return;
-      if (cacheRecovers(before, after)) {
-        proven?.(before, after);
+      for (let i = after.length - 1; i >= 0; i--) {
+        const from = { ...before, preBacklog: before.herds[i].backlog, preP95: before.herds[i].p95 };
+        if (!cacheRecovers(from, after[i])) continue;
+        proven?.(from, after[i]);
         return { kind: "cache", node, rule, item, edge, ...candidate };
       }
     }
