@@ -2,6 +2,8 @@ import type { DiagramFile } from "../model/types";
 import { type Fault } from "../model/faults";
 import { nodeOutage, outageMembership } from "../model/faultRuntime";
 import { nodeFaultLabel } from "../model/faultWords";
+import { flowEdges } from "../model/relations";
+import { stencilRole } from "../stencils/roles";
 import { t } from "../i18n";
 import type { LiveState } from "./controller";
 import type { Trouble } from "./observedTrouble";
@@ -42,7 +44,10 @@ export function explainTrouble(
   );
 }
 
-/** Where the messages that failed at `node` come from, nearest first: it, and what it called or fed that failed them. */
+/**
+ * Where the messages that failed at `node` come from, nearest first: it, and what failed them: what it called, or for a
+ * broker what it delivers to. A plain message to something that fails is no loss of its sender's.
+ */
 function failing(
   node: string,
   diagram: DiagramFile,
@@ -50,10 +55,13 @@ function failing(
   edges: Record<string, Pick<EdgeSimState, "calls">>,
 ): string[] {
   const found = new Set([node]);
+  const flow = flowEdges(diagram.edges);
   for (const id of found)
-    for (const e of diagram.edges) {
+    for (const e of flow) {
       if (e.from !== id) continue;
       const calls = edges[e.id]?.calls;
+      const from = !calls && stencilRole(diagram.nodes.find((n) => n.id === id)?.stencil ?? "");
+      if (from && from !== "queue" && from !== "topic" && from !== "stream") continue;
       const { failed, timedOut } = currentHealth(calls ?? nodes[e.to]);
       if (failed > 0 || timedOut > 0) found.add(e.to);
     }
@@ -93,7 +101,11 @@ export function faultTrouble(
     const r = nodes[id]?.rollout;
     return r && (r.bad || r.endedAt === undefined) && (trouble.kind !== "down" || !(r.old + r.fresh));
   });
-  if (deployed && !nodeOutage(faults, deployed) && !nodeFaultLabel(deployed, faults))
+  // In a gap nothing else brings it back, whatever else is wrong with it.
+  if (
+    deployed &&
+    (nodes[deployed].rollout!.gap || (!nodeOutage(faults, deployed) && !nodeFaultLabel(deployed, faults)))
+  )
     return {
       ...trouble,
       action:

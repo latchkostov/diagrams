@@ -11,7 +11,7 @@ import { isolate } from "../bidi";
 import { deployStory, seconds, strategyName } from "./words";
 import type { StrategyRow } from "./compare";
 
-type Comparison = "idle" | "playing" | "failed" | StrategyRow[];
+type Comparison = "idle" | "playing" | "failed" | "offline" | StrategyRow[];
 
 /** A deployment's part of the drill report: its story, and the same run with every other strategy. */
 export function DeployReport({
@@ -54,12 +54,15 @@ export function DeployReport({
   const compare = () => {
     setCompared("playing");
     void import("./compare")
-      .then((m) => m.compareStrategies(context!(), window, () => gone.current))
-      .catch(() => undefined)
-      .then((rows) => {
+      .then(
+        (m) => m.compareStrategies(context!(), window, () => gone.current).then((rows) => rows ?? "failed"),
+        () => "offline" as const,
+      )
+      .catch(() => "failed" as const)
+      .then((result) => {
         if (gone.current) return;
-        follow.current = !!rows && document.activeElement === button.current;
-        setCompared(rows ?? "failed");
+        follow.current = Array.isArray(result) && document.activeElement === button.current;
+        setCompared(result);
       });
   };
   return (
@@ -83,9 +86,11 @@ export function DeployReport({
           ? t("deploy.comparing")
           : compared === "failed"
             ? t("deploy.compareFailed")
-            : compared === "idle"
-              ? ""
-              : t("deploy.compareReady")}
+            : compared === "offline"
+              ? t("ai.loadFailed")
+              : compared === "idle"
+                ? ""
+                : t("deploy.compareReady")}
       </span>
       {Array.isArray(compared) && (
         <table ref={table} tabIndex={-1} data-testid={`${testId}-table`}>
