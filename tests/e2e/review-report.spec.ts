@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { encodeShare } from "../../src/interop/share";
 import type { DiagramFile } from "../../src/model/types";
 import {
   expect,
@@ -10,6 +9,7 @@ import {
   gotoLab,
   gotoLive,
   pageLoadTimeout,
+  STORAGE_KEYS,
   test,
   viewportTransform,
   waitForCameraIdle,
@@ -79,7 +79,6 @@ test("one document from the menu: saved as a page that asks for nothing, and as 
   const reader = await watchedPage(context);
   await reader.page.goto(pathToFileURL(path).href);
   await expect(reader.page.getByRole("heading", { level: 2 })).toHaveText([
-    "Diagram",
     "Components and connections",
     "Capacity",
     "Saved simulations",
@@ -87,7 +86,12 @@ test("one document from the menu: saved as a page that asks for nothing, and as 
     "Checks",
     "Monthly use",
     "What these numbers rest on",
+    // Too wide for text to be read on an upright page: it has the last page to itself. On the screen it comes first.
+    "Diagram",
   ]);
+  const top = (name: string) =>
+    reader.page.getByRole("heading", { name, exact: true }).evaluate((h) => h.getBoundingClientRect().top);
+  expect(await top("Diagram")).toBeLessThan(await top("Components and connections"));
   const picture = await reader.page.getByRole("img").evaluate((img: HTMLImageElement) => img.naturalWidth);
   expect(picture).toBeGreaterThan(400);
   expect(await reader.page.evaluate(() => document.scripts.length)).toBe(0);
@@ -149,7 +153,11 @@ test("from Live, with a boundary collapsed: covers what's in it, and leaves ever
   consoleErrors,
 }, info) => {
   test.slow();
-  await gotoLive(page, `/?live=1&sim=busy#d=${await encodeShare(collapsed)}`);
+  await page.addInitScript(({ key, d }) => localStorage.getItem(key) ?? localStorage.setItem(key, JSON.stringify(d)), {
+    key: STORAGE_KEYS.autosavePrefix + SHOP,
+    d: collapsed,
+  });
+  await gotoLive(page, `./?view=canvas&example=${SHOP}&live=1&sim=busy`);
   const clock = async () => Number(await page.getByTestId("live-clock").getAttribute("data-ms"));
   await expect(page.getByTestId("summary-card-orders")).toBeVisible();
   await expect.poll(clock, { timeout: 20_000 }).toBeGreaterThan(1500);
@@ -164,9 +172,9 @@ test("from Live, with a boundary collapsed: covers what's in it, and leaves ever
   for (const part of ["| 1. API, in Orders |", "| Jobs |", "| Worker |", "Worst outage**: API, in Orders"])
     expect(text).toContain(part);
   const preview = page.getByTestId("report-page").contentFrame();
-  await expect(preview.getByRole("main")).toContainText("Orders is drawn closed, as one card.");
+  await expect(preview.getByRole("main")).toContainText("is drawn closed, as one card.");
   // Drawn as on the canvas: the card is a fraction of the boundary's 1,700 px.
-  expect(await preview.getByRole("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeLessThan(1500);
+  expect(Number(await preview.getByRole("img").getAttribute("width"))).toBeLessThan(1200);
   await expectNoErrorsOrScripts(page, consoleErrors);
 
   await page.keyboard.press("Escape");

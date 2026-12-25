@@ -7,7 +7,7 @@
   export does in its viewer.
 - **A large diagram on paper.** One landscape page is too small for about 40 components or more. Cut it into a page for
   each boundary.
-- **Compare with an earlier report**, once Compare two versions is in: what changed in the results, not only in the
+- **Compare with an earlier report**: what changed in the results, not only in the
   diagram.
 - **Printing on an iPhone or iPad** hasn't been tried on a device. Safari there may print the app instead of the report;
   saving the HTML and printing that works either way.

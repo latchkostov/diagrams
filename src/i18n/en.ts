@@ -1381,6 +1381,8 @@ const en = {
   "report.seed": "Seed {seed}",
   "report.nothingLost": "No messages lost",
   "report.capped": "Stopped after a minute, before its end: its expectations aren't decided.",
+  // The same for a simulation without expectations.
+  "report.cappedOnly": "Stopped after a minute, before its end.",
   "report.noExpectations": "It has no expectations, so nothing passes or fails here.",
   "report.expectation": "Expectation",
   "report.target": "Must hold",

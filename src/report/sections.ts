@@ -542,7 +542,7 @@ function simulations(s: ReportSource): Block[] {
           ]),
         ),
         // Stopped before its end: nothing it shows so far is a verdict.
-        ...(run.capped ? [p({ bold: [t("report.capped")] })] : []),
+        ...(run.capped ? [p({ bold: [summary ? t("report.capped") : t("report.cappedOnly")] })] : []),
         ...(summary ? expectationTable(sim, results, name) : [note(t("report.noExpectations"))]),
         ...drills(sim, evidence, s.diagram),
       ];
