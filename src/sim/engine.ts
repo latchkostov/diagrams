@@ -264,8 +264,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       recountWorking(node);
       node.pendingUnits = requeue(node.pending);
       node.resumeUnits = requeue(node.resume);
-      node.stagedUnits = node.incomingUnits = 0;
+      node.stagedUnits = node.incomingUnits = node.redelivering = 0;
     }
+    for (const { held, echo, edge, message } of trips)
+      if (held! <= time && !echo) edge.from.redelivering += dotsOf(message);
     for (const node of nodes.values())
       for (const group of node.groups) {
         let dots = 0;
@@ -784,18 +786,24 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     node.resume.push(work);
   }
 
+  /** What lands unseen in the step that reaches `at`. */
+  function landing(id: number, at: number): EchoExpiry {
+    const end = Math.ceil(at / STEP) * STEP;
+    let expiry = echoByTime.get(end);
+    if (!expiry) {
+      expiry = { id, end, counts: new Map() };
+      echoByTime.set(end, expiry);
+      pushDue(echoExpiries, expiry);
+    }
+    return expiry;
+  }
+
   /** Invisible decoration owns counts only, never messages or their connected graph. */
   function keepEcho(trip: Trip): void {
     if (trip.drawn) pushDue(trips, trip);
     else {
-      const end = Math.ceil(trip.end / STEP) * STEP;
-      let expiry = echoByTime.get(end);
-      if (!expiry) {
-        expiry = { id: trip.id, end, counts: new Map() };
-        echoByTime.set(end, expiry);
-        pushDue(echoExpiries, expiry);
-      }
-      expiry.counts.set(trip.edge, (expiry.counts.get(trip.edge) ?? 0) + 1);
+      const { counts } = landing(trip.id, trip.end);
+      counts.set(trip.edge, (counts.get(trip.edge) ?? 0) + 1);
     }
   }
 
@@ -997,6 +1005,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
   }
 
+  /** A delayed redelivery waits at its broker from when its dot lands until it may be delivered again. */
+  function landed({ edge, message }: Trip, sign: 1 | -1): void {
+    edge.from.redelivering = settled(edge.from.redelivering + sign * dotsOf(message));
+    if (sign > 0) edge.active--;
+  }
+
   function travel(
     edge: Edge,
     message: Message,
@@ -1007,9 +1021,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     extra?: Partial<TraceStep>,
   ): void {
     if (kind === "message" || kind === "dlq") message = rename(message, edge.emits);
+    const travelMs = Math.max(STEP, edge.travelMs);
     // Replies are decorative and must never mutate the still-live branch's timings.
     if (kind !== "reply") {
-      message.travelMs += Math.ceil(Math.max(STEP, edge.travelMs) / STEP) * STEP;
+      message.travelMs += Math.ceil(travelMs / STEP) * STEP;
       if (edge.sync) message.requested = true;
     }
     const visible = drawn < maxParticles;
@@ -1019,31 +1034,39 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       edge.to.incoming++;
       edge.to.incomingUnits += dotsOf(message);
     }
-    const end = time + Math.max(STEP, edge.travelMs) + delay;
+    const end = time + travelMs + delay;
+    // Where its last dot lands, when the drawing runs behind.
+    const start = Math.max(time, message.visualAt ?? time);
     const trip: Trip = { id: nextParticle++, edge, message, kind, delivery, start: time, end, drawn: visible };
     if (code) trip.code = code;
-    if (waits() && (message.visualAt ?? 0) > time) {
+    // A delayed redelivery is back at its broker after the travel time and waits there: its dot lands, the trip goes on.
+    if (delay || (waits() && start > time)) {
+      const back = start + travelMs;
+      const waiting = back < end;
       trip.drawn = false;
-      const start = message.visualAt!;
-      const echo: Trip = {
-        ...trip,
-        id: nextParticle++,
-        start,
-        end: start + Math.max(STEP, edge.travelMs),
-        drawn: visible,
-        echo: true,
-      };
-      edge.active++;
-      keepEcho(echo);
-      if (visible) drawnTrips.set(echo.id, echo);
+      if (waiting) trip.held = back;
+      else edge.active++;
+      const id = nextParticle++;
+      // Nobody sees it land, so its trip is enough: no second one for each of thousands that wait.
+      if (waiting && !visible) (landing(id, back).held ??= []).push(trip);
+      else {
+        const echo: Trip = { ...trip, id, start, end: back, drawn: visible, echo: true };
+        keepEcho(echo);
+        if (visible) drawnTrips.set(id, echo);
+      }
     }
     pushDue(trips, trip);
     if (trip.drawn) drawnTrips.set(trip.id, trip);
-    if (waits() && kind !== "reply")
-      message.visualAt = Math.max(time, message.visualAt ?? time) + Math.max(STEP, edge.travelMs);
+    if (waits() && kind !== "reply") message.visualAt = start + travelMs;
     if (message.family.trace) {
       const back = kind === "reply" || kind === "retry";
-      step(message, "send", back ? edge.to.id : edge.from.id, { edge: edge.id, via: kind, until: end, ...extra });
+      step(message, "send", back ? edge.to.id : edge.from.id, {
+        edge: edge.id,
+        via: kind,
+        until: time + travelMs,
+        ...(delay ? { waitMs: delay } : {}),
+        ...extra,
+      });
     }
   }
 
@@ -2257,20 +2280,22 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     return message.request?.id === route.id ? message : { ...message, request: route };
   }
 
+  const limitOf = ({ broker, edge }: Delivery) => deliveryLimit(broker, edge.to.stencil);
+
   function retryFor(node: Node, work: Work, allowRetry = true): RetryDisposition {
     const count = work.delivery?.broker.props.maxDeliveryCount ?? 0;
     // In-place retries stop at the broker's count even when redrive leaves deliveries unlimited (P4): the
     // consumer then hands the message back and the broker redelivers it after its visibility timeout, and each
     // later receive starts a fresh in-place budget. A limited broker counts attempts across receives, as before.
-    const unlimited = !!work.delivery && !Number.isFinite(deliveryLimit(work.delivery.broker));
+    const limit = work.delivery ? limitOf(work.delivery) : 0;
+    const log = work.delivery?.broker.props.deadLetter === "skip";
     return retryDisposition({
       delivery: !!work.delivery,
       // A log (P4 `skip`, Kafka) can't take a message back: its consumer retries in place, holding the partition.
       // A consumer that is down hands it back instead: the topic keeps it as lag until it re-reads after recovery.
-      inplace:
-        node.props.retry === "inplace" || (work.delivery?.broker.props.deadLetter === "skip" && node.status !== "down"),
-      attempts: unlimited ? work.message.attempts % count : work.message.attempts,
-      maxDeliveryCount: count,
+      inplace: node.props.retry === "inplace" || (log && node.status !== "down"),
+      attempts: limit === Infinity && !log ? work.message.attempts % count : work.message.attempts,
+      maxDeliveryCount: log ? limit : count,
       retain: () => allowRetry && canRetain(node, work),
     });
   }
@@ -2286,7 +2311,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       delivery,
       // P4: a broker's visibility timeout hides the message at least this long (0 before p4). A log's
       // `redeliveryMs` is its consumer's in-place back-off, so a record handed back to it returns at once.
-      work.message.attempts < deliveryLimit(delivery.broker)
+      work.message.attempts < limitOf(delivery)
         ? Math.max(
             node.props.retryBackoffMs,
             delivery.broker.props.deadLetter === "skip" ? 0 : (delivery.broker.props.redeliveryMs ?? 0),
@@ -2307,7 +2332,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     message.attempts++;
     if (message.family.trace) {
       step(message, "reject", node.id, { reason, ...extra, attempt: message.attempts, returned: true });
-      if (message.attempts < deliveryLimit(delivery.broker))
+      if (message.attempts < limitOf(delivery))
         step(message, "retry", delivery.broker.id, { attempt: message.attempts });
     }
     log("retry", delivery.broker, message, `attempt ${message.attempts}`);
@@ -2336,7 +2361,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (work.delivery) {
       work.message.attempts++;
       log("retry", work.delivery.broker, work.message, `attempt ${work.message.attempts}`);
-      if (work.message.family.trace && work.message.attempts < deliveryLimit(work.delivery.broker))
+      if (work.message.family.trace && work.message.attempts < limitOf(work.delivery))
         step(work.message, "retry", work.delivery.broker.id, { attempt: work.message.attempts });
       if (retry === "inplace") {
         // A log's consumer (P4 `skip`) waits its back-off between attempts: the broker's redelivery delay.
@@ -3141,6 +3166,21 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     return true;
   }
 
+  /**
+   * Work that ended on arrival and is retried in place took a free slot (canRetain); the others went back to the broker.
+   * It joins the work in progress, or it would hold its thread for good. False: it didn't, or has to wait for room.
+   */
+  function keepRetained(node: Node, work: Work): boolean {
+    if (!work.retained) return false;
+    const started = startResources(node, work);
+    if (started) {
+      work.workedAt = time;
+      work.slotted = true;
+    }
+    scheduleWork(node, work, started ? "working" : "pending");
+    return started;
+  }
+
   function arrive(node: Node, work: Work): void {
     if (LUCK) {
       opts.luck?.arrived(work.message, node.id, time);
@@ -3152,17 +3192,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (node.fleet && !work.delivery) node.fleet.arrivals += sizeOf(work.message);
     if (node.status === "down") {
       finish(node, work);
-      // An in-place retry took a free slot (canRetain); the others went back to the broker.
-      if (work.retained) {
-        if (!startResources(node, work)) {
-          scheduleWork(node, work, "pending");
-          return;
-        }
-        work.workedAt = time;
-        startAttempt(node, work);
-        scheduleWork(node, work, "working");
-        work.slotted = true;
-      }
+      if (keepRetained(node, work)) startAttempt(node, work);
       return;
     }
     // A router with a table matches the address first: a refusal or a deny rule ends the request here, before any
@@ -3202,6 +3232,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       else if (work.remaining <= 0 && !node.props.resources?.cpuMsPerMessage) {
         startAttempt(node, work);
         finish(node, work);
+        keepRetained(node, work);
       } else {
         if (!startResources(node, work)) {
           scheduleWork(node, work, "pending");
@@ -3551,13 +3582,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         ) {
           finish(node, work);
           if (work.retained) {
-            if (!startResources(node, work)) {
-              scheduleWork(node, work, "pending");
-              break;
-            }
-            work.workedAt = time;
-            scheduleWork(node, work, "working");
-            work.slotted = true;
+            if (!keepRetained(node, work)) break;
           } else if (work.waitingCall === undefined) endResources(node, work);
         } else {
           work.workedAt = time;
@@ -3635,12 +3660,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const expiry = popDue(echoExpiries);
       echoByTime.delete(expiry.end);
       for (const [edge, count] of expiry.counts) edge.active -= count;
+      for (const trip of expiry.held ?? []) landed(trip, 1);
     }
     while (trips.length && trips[0].end <= time) {
       const trip = popDue(trips);
       drawnTrips.delete(trip.id);
-      trip.edge.active--;
       if (trip.drawn) drawn--;
+      if (trip.held) landed(trip, trip.echo ? 1 : -1);
+      else trip.edge.active--;
       if (trip.echo) continue;
       if (trip.kind === "retry") returned(trip);
       else if (trip.kind !== "reply") {
@@ -4347,6 +4374,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           failed: roundDots(node.failed),
           deadLettered: roundDots(node.deadLettered),
           dropped: roundDots(node.dropped),
+          ...(node.redelivering ? { redelivering: roundDots(node.redelivering) } : {}),
           ...(node.outageDropped ? { outageDropped: roundDots(node.outageDropped) } : {}),
           ...(node.blocked ? { blocked: roundDots(node.blocked) } : {}),
           ...(node.degraded ? { degraded: roundDots(node.degraded) } : {}),

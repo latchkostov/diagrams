@@ -77,7 +77,7 @@ processed".
   them with the other untranslated inspector and planning strings.
 - A failed SQS message still crosses its connection as a slow particle for the
   whole visibility timeout. It should wait hidden at the queue. This is in
-  [backlog](../backlog/2026-12-23-sqs-hidden-redelivery.md).
+  [research](../research/redelivery-at-the-queue.md).
 - Event Hubs and Kinesis are logs too. Their consumers (Functions, Lambda
   event-source mappings) differ enough to need their own sourced entries. They
   keep the lesson policy for now.

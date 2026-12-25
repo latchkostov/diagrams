@@ -3,6 +3,7 @@
 
 import type { DiagramFile } from "../../model/types";
 import type { LiveState } from "../../live/controller";
+import type { NodeSimState } from "../../sim/types";
 
 /** "create": an empty diagram; "edit": the editor; "live": live view. */
 export type AiPlace = "create" | "edit" | "live";
@@ -78,9 +79,12 @@ export function liveText(
         : `free play at ${clock(state.snapshot.time)}`
     }. ${round(state.snapshot.inSystem)} messages in flight.`,
   ];
+  const load = (n: NodeSimState) => n.backlog + (n.redelivering ?? 0) + n.inFlight;
   const nodes = Object.values(state.snapshot.nodes)
-    .filter((n) => n.status !== "up" || n.backlog || n.inFlight || n.failed || n.deadLettered || n.dropped)
-    .sort((a, b) => b.backlog + b.inFlight - (a.backlog + a.inFlight))
+    .filter(
+      (n) => n.status !== "up" || n.backlog || n.redelivering || n.inFlight || n.failed || n.deadLettered || n.dropped,
+    )
+    .sort((a, b) => load(b) - load(a))
     .slice(0, maxNodes);
   if (nodes.length) {
     lines.push("Busiest nodes now:");
@@ -88,6 +92,7 @@ export function liveText(
       const parts = [
         n.status !== "up" ? n.status : "",
         `backlog ${round(n.backlog)}`,
+        n.redelivering ? `${round(n.redelivering)} waiting to be delivered again` : "",
         `in process ${round(n.inFlight)}`,
         `${round(n.throughput)}/s`,
         n.failed ? `${round(n.failed)} failed` : "",

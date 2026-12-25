@@ -74,7 +74,12 @@ it.each([
         skipped.endless++;
         const { before, after } = play(setup, seed, 0, 20);
         for (const [id, r] of forever)
-          if (r.rate > 1 && room(id) && after.edges[id].delivered - before.edges[id].delivered < r.rate * 20 * 2)
+          // A Lambda function that reads a log keeps one that always fails, and those behind it wait.
+          if (r.deliveries < Infinity) {
+            const { from: log } = d.edges.find((e) => e.id === id)!;
+            if (r.rate > 1 && !(after.nodes[log].backlog > before.nodes[log].backlog))
+              problems.push(`${seed}: ${id} is said to be held up forever`);
+          } else if (r.rate > 1 && room(id) && after.edges[id].delivered - before.edges[id].delivered < r.rate * 20 * 2)
             problems.push(`${seed}: ${id} is said to come back forever`);
         continue;
       }

@@ -16,7 +16,7 @@ const BROKERS = [
   "kafka.topic",
   "aws.kinesis",
 ];
-const ORDER = ["p1", "p2", "p3", "p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3"];
+const ORDER = ["p1", "p2", "p3", "p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3", "p4-w4"];
 const at = (revision: string | undefined, since: string) => ORDER.indexOf(revision ?? "") >= ORDER.indexOf(since);
 
 /** Ways to tell the three requests below apart. */
@@ -45,7 +45,9 @@ export function randomSetup(seed: number): Setup {
   const random = mulberry32(seed);
   const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)];
   const chance = (p: number) => random() < p;
-  const revision = pick(REVISIONS);
+  const drawn = pick(REVISIONS);
+  // Half of the newest, so that every other seed keeps its design.
+  const revision = drawn === "p4-w3" && seed % 2 ? "p4-w4" : drawn;
   const waits = at(revision, "p3-w1");
   const retries = at(revision, "p3-w2");
   const routed = waits && chance(0.4);
@@ -95,11 +97,9 @@ export function randomSetup(seed: number): Setup {
         }
       : {}),
   });
-  // Never 0 ms, because playback then gets stuck on what a reader retries in place
-  // (docs/backlog/2026-12-24-in-place-retry-stuck.md).
   const worker = (more: Record<string, unknown> = {}) =>
     add(pick(["service.node", "aws.lambda", "azure.functions"]), {
-      latencyMs: pick([10, 20, 50]),
+      latencyMs: pick([0, 10, 20, 50]),
       concurrency: 200,
       replicas: 2,
       ...errors(),
@@ -113,9 +113,12 @@ export function randomSetup(seed: number): Setup {
       ...(waits && chance(0.3) ? { api: { errorRate: pick([0.2, 1]) } } : {}),
     });
   const broker = () => {
-    const stencil = pick(BROKERS);
+    const kind = pick(BROKERS);
+    const stencil = kind === "aws.kinesis" && at(revision, "p4-w4") && chance(0.3) ? "azure.event-hubs" : kind;
+    // Unset, a log's own default counts, which is no limit at all for a Lambda function.
+    const unset = at(revision, "p4-w4") && stencilRole(stencil) !== "queue" && chance(0.5);
     return add(stencil, {
-      maxDeliveryCount: pick([1, 2, 3, 5]),
+      ...(unset ? {} : { maxDeliveryCount: pick([1, 2, 3, 5]) }),
       partitions: 4,
       ...(at(revision, "p4") ? { redeliveryMs: stencilRole(stencil) === "queue" ? pick([0, 990]) : 0 } : {}),
       ...(at(revision, "p4") && chance(0.2) ? { deadLetter: pick(["route", "redrive"]) } : {}),
@@ -398,6 +401,12 @@ export function randomSetup(seed: number): Setup {
         minimumCalls: 10,
       });
   }
+  // A log's reader that waits between attempts holds its partition meanwhile, and no capacity counts that yet
+  // (docs/backlog/2026-12-25-redelivery-followups.md): without a limit on deliveries it can fill the log.
+  if (revision === "p4-w4")
+    for (const n of nodes)
+      if (["topic", "stream"].includes(stencilRole(n.stencil)))
+        for (const e of edges) if (e.from === n.id) delete nodes.find((to) => to.id === e.to)!.props?.retryBackoffMs;
   // Not a flow, so nothing travels along it.
   if (workers.length > 1 && chance(0.2)) {
     link(workers[0], workers[1], "async");

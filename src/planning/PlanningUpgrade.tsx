@@ -9,6 +9,7 @@ import {
   upgradeCaching,
   upgradeDelivery,
   deliveryUpgradeBrokers,
+  deliveryUpgradeChanges,
   refusedUpgradeNodes,
   type DeliverySummary,
   cacheUpgradeNodes,
@@ -99,14 +100,20 @@ export function PlanningUpgrade({
     : "";
   const deliveryRows = d && preview === "delivery" ? deliveryUpgradeBrokers(d) : [];
   const refusedRows = d && preview === "delivery" ? refusedUpgradeNodes(d) : [];
+  const offersDelivery =
+    revisionAtLeast(planning?.revision, "p3-w3") &&
+    !revisionAtLeast(planning?.revision, "p4-w4") &&
+    deliveryUpgradeChanges(d ?? editor.getDiagram());
   const deliveryPolicyText = (s: DeliverySummary) =>
     s.deadLetter === "redrive" && !Number.isFinite(s.deliveries)
       ? t("planning.deliveryRedriveUnlimited")
       : s.deadLetter === "built-in"
         ? t("planning.deliveryBuiltIn", { count: s.deliveries })
-        : s.deadLetter === "skip"
-          ? t("planning.deliverySkip", { count: s.deliveries })
-          : t("planning.deliveryRoute", { count: s.deliveries });
+        : s.deadLetter === "skip" && !Number.isFinite(s.deliveries)
+          ? t("planning.deliveryRereads")
+          : s.deadLetter === "skip"
+            ? t("planning.deliverySkip", { count: s.deliveries })
+            : t("planning.deliveryRoute", { count: s.deliveries });
   const deliveryText = (s: DeliverySummary) =>
     s.redeliveryMs
       ? t("planning.deliveryWithDelay", {
@@ -116,27 +123,23 @@ export function PlanningUpgrade({
       : deliveryPolicyText(s);
   const deliveryContent = preview === "delivery" && (
     <div data-testid="delivery-upgrade-content">
-      {(deliveryRows.length > 0 || !refusedRows.length) && <p>{t("planning.deliveryUpgradeHint")}</p>}
-      {deliveryRows.length || refusedRows.length ? (
-        <ul data-testid="delivery-upgrade-brokers">
-          {deliveryRows.map((row) => (
-            <li key={row.nodeId}>
-              {t("planning.deliveryUpgradeBroker", {
-                name: isolate(row.node),
-                before: deliveryText(row.before),
-                after: deliveryText(row.after),
-              })}
-            </li>
-          ))}
-          {refusedRows.map((n) => (
-            <li key={`refused:${n.id}`} data-testid={`delivery-upgrade-refused-${n.id}`}>
-              {t("planning.deliveryUpgradeRefused", { name: isolate(n.label) })}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p data-testid="delivery-upgrade-none">{t("planning.deliveryUpgradeNone")}</p>
-      )}
+      {deliveryRows.length > 0 && <p>{t("planning.deliveryUpgradeHint")}</p>}
+      <ul data-testid="delivery-upgrade-brokers">
+        {deliveryRows.map((row) => (
+          <li key={row.nodeId}>
+            {t("planning.deliveryUpgradeBroker", {
+              name: isolate(row.node),
+              before: deliveryText(row.before),
+              after: deliveryText(row.after),
+            })}
+          </li>
+        ))}
+        {refusedRows.map((n) => (
+          <li key={`refused:${n.id}`} data-testid={`delivery-upgrade-refused-${n.id}`}>
+            {t("planning.deliveryUpgradeRefused", { name: isolate(n.label) })}
+          </li>
+        ))}
+      </ul>
       <button
         className="btn btn-primary"
         data-testid="delivery-upgrade"
@@ -298,7 +301,7 @@ export function PlanningUpgrade({
                         ? t("planning.current")
                         : t("planning.legacy")}
       </p>
-      {revisionAtLeast(planning?.revision, "p3-w3") && !revisionAtLeast(planning?.revision, "p4-w3") && (
+      {offersDelivery && (
         <>
           <button
             className="link-btn"

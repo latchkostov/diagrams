@@ -89,11 +89,11 @@ describe("following a message a rate limit refuses", () => {
     );
   });
 
-  it("draws the way back to the queue with its count", () => {
+  it("draws the way back to the queue with its count and how long it waits there", () => {
     const back = buildSequence(trace, d).items.filter((item) => item.kind === "arrow" && item.style === "retry");
     expect(back.map((item) => item.kind === "arrow" && item.label).slice(0, 2)).toEqual([
-      t("traceCard.seqBack", { count: 1 }),
-      t("traceCard.seqBack", { count: 2 }),
+      t("traceCard.seqBackWait", { count: 1, time: "500 ms" }),
+      t("traceCard.seqBackWait", { count: 2, time: "500 ms" }),
     ]);
   });
 

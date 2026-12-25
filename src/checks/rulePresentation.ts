@@ -124,6 +124,12 @@ function findingWords(w: FindingWords, f: Finding): Words {
           }),
           rationale: t("findings.expireWhy"),
         };
+      if (w.policy === "blocked")
+        return {
+          title: t("findings.blockedTitle"),
+          message: t("findings.blocked", values),
+          rationale: t("findings.blockedWhy"),
+        };
       return w.policy === "skip"
         ? {
             title: t("findings.skippedTitle"),
@@ -334,6 +340,8 @@ function fixWords(w: FixWords, fix: CheckFix): { label: string; choice?: string;
   switch (w.kind) {
     case "add-dlq":
       return { label: t("findings.addDeadLetter") };
+    case "give-up":
+      return { label: t("findings.giveUpAfter", { count: w.count }) };
     case "add-registry":
       return { label: t("findings.addRegistry") };
     case "ha-pair":

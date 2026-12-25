@@ -88,10 +88,16 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
     const props = resolveNodeProps(d, node);
     // The same dead-letter routes playback uses, including routes inferred from a target's label.
     dlqRoutes ??= deadLetterRoutes(topology);
-    const limit = deliveryLimit({ props, dlq: dlqRoutes.get(node.id) });
+    const dlq = dlqRoutes.get(node.id);
+    const count = (reader?: string) => {
+      const limit = deliveryLimit({ props, dlq }, reader);
+      return Number.isFinite(limit) ? limit : "unlimited";
+    };
     return {
       deadLetter: props.deadLetter,
-      deliveries: Number.isFinite(limit) ? limit : "unlimited",
+      deliveries: count(),
+      // p4-w4: a Lambda function reads a failed record again until it expires, or its dead-letter route takes it.
+      ...(props.lambdaDeliveries ? { lambdaDeliveries: count("aws.lambda") } : {}),
       redeliveryMs: props.redeliveryMs,
     };
   };

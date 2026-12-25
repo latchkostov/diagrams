@@ -23,16 +23,16 @@ sequenceDiagram
   exchange-)queue: WebhookEvent (+0.74 s)<br/>webhook.#35;
   queue-)workers: WebhookEvent (+1.04 s)<br/>Prefetch 4
   Note over workers: ✕ attempt 1 failed
-  workers--)queue: back to the broker after attempt 1 (+1.49 s)
+  workers--)queue: back to the broker after attempt 1, waits 300 ms (+1.49 s)
   queue-)workers: WebhookEvent (+2.09 s)<br/>Prefetch 4
   Note over workers: ✕ attempt 2 failed
-  workers--)queue: back to the broker after attempt 2 (+2.54 s)
+  workers--)queue: back to the broker after attempt 2, waits 300 ms (+2.54 s)
   queue-)workers: WebhookEvent (+3.14 s)<br/>Prefetch 4
   Note over workers: ✕ attempt 3 failed
-  workers--)queue: back to the broker after attempt 3 (+3.63 s)
+  workers--)queue: back to the broker after attempt 3, waits 300 ms (+3.63 s)
   queue-)workers: WebhookEvent (+4.23 s)<br/>Prefetch 4
   Note over workers: ✕ attempt 4 failed
-  workers--)queue: back to the broker after attempt 4 (+4.71 s)
+  workers--)queue: back to the broker after attempt 4, waits 300 ms (+4.71 s)
   queue-)workers: WebhookEvent (+5.31 s)<br/>Prefetch 4
   Note over workers: ✕ attempt 5 failed
   workers--)queue: back to the broker after attempt 5 (+5.79 s)

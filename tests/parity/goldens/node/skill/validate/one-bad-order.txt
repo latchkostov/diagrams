@@ -1,0 +1,2 @@
+exit 0
+VALID <repo>/src/examples/one-bad-order.json: 12 nodes, 15 edges, 3 simulations
