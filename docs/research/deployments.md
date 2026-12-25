@@ -76,9 +76,14 @@ so there the share is by instance.
    mean the same thing as all at once there, and play as it.
 9. **Not offered**: databases, caches, brokers, gateways and load balancers, people and devices, other companies' APIs.
    You don't deploy your version of them, or a restart there means something this model doesn't know.
-10. **What breaks first? and Checks say nothing.** Requests a bad version loses are lost on purpose, like in any drill.
+10. **Checks counts them as planned.** Requests a bad version loses are lost on purpose, like in any drill, so the
+    component itself gets no finding. Callers without a retry still get theirs: they did lose those requests.
 11. **After it ends** the diagram's component is the new version (or the old one, undone). A bad version that nobody rolls
-    back stays bad until the run restarts. **Roll back** in the same menu undoes it by hand.
+    back stays bad until the run restarts. **Roll back** in the same menu undoes it by hand, and so does the warning
+    that appears while messages are being lost.
+12. **A failed request counts once in the comparison.** The drill report's "messages lost" adds up every component, so one
+    failed order counts at Checkout and again at Shoppers. The story and the table count requests the component itself
+    failed. The report still shows the other number, and says callers are included.
 
 ## File format
 
@@ -86,7 +91,7 @@ One new kind of fault in the timeline's existing `fault` action, and one new pre
 
 ```json
 {
-  "at": 5000,
+  "atMs": 5000,
   "action": {
     "do": "fault",
     "drill": "deployment",
@@ -100,7 +105,8 @@ One new kind of fault in the timeline's existing `fault` action, and one new pre
 (percents). A setting left at its default isn't written. A file without a deployment stays byte for byte the same.
 
 **An older app** opens such a file and keeps the drawing. It doesn't know this fault, so it leaves out the one
-simulation that has it, with its usual warning that it was skipped. If the file is then saved there, that simulation is
+simulation that has it, with its usual warning that it was skipped. (Checked with the validator of the version before
+this one: "unexpected fault property. The app would drop this simulation.") If the file is then saved there, that simulation is
 gone from it. This is what happened with the node outage and cache purge faults too. An older app following a live
 session ignores the deployment, and shows the component as unchanged.
 

@@ -83,6 +83,9 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
    it with the real editor, saved expectations decide whether it holds, and a link shares it. It reuses the tutorial
    runner and the cost hints.
+10. **Simulate a deployment** (new). Done: roll a new version out over a component (rolling, canary, blue-green or all at
+    once), good or bad, with a rollback on errors, and compare the strategies on the same run
+    ([how it works](research/deployments.md), [what is left](backlog/2026-12-25-deployments.md)).
 
 ## Next, in order · 2026-12-23
 
