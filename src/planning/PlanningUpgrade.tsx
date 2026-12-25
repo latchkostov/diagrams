@@ -116,7 +116,7 @@ export function PlanningUpgrade({
       : deliveryPolicyText(s);
   const deliveryContent = preview === "delivery" && (
     <div data-testid="delivery-upgrade-content">
-      <p>{t("planning.deliveryUpgradeHint")}</p>
+      {(deliveryRows.length > 0 || !refusedRows.length) && <p>{t("planning.deliveryUpgradeHint")}</p>}
       {deliveryRows.length || refusedRows.length ? (
         <ul data-testid="delivery-upgrade-brokers">
           {deliveryRows.map((row) => (
