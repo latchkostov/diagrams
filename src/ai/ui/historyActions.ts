@@ -5,6 +5,7 @@ import { threads } from "./threadStore";
 import { turnId, type ThreadTurn } from "./thread";
 import { observationPorts } from "../../lib/observations";
 import { currentObservationSource } from "../../palette/observationSource";
+import { changedBy } from "../../versions/recorder";
 
 /** The same history operations serve the panel and local tutorial reconstruction. */
 export function undoAiTurn(editor: EditorApi, documentId: string, turn: ThreadTurn): boolean {
@@ -28,6 +29,7 @@ export function revertAiTurn(editor: EditorApi, documentId: string, turn: Thread
   const historyKey = `ai:${turnId()}`;
   editor.applyDiagram(keepingComments(turn.after, before), { merge: historyKey });
   const after = editor.getDiagram();
+  changedBy("restore", documentId, before, after);
   const diff = diffDiagrams(before, after);
   const label = turn.revertLabel ?? (turn.request || turn.reply || turn.summary || "");
   threads.append(documentId, {

@@ -23,6 +23,7 @@ import {
   writeAutosave,
 } from "../../lib/diagramIO";
 import type { DiagramFile } from "../../model/types";
+import { saves } from "../../versions/hook";
 import { notify } from "../../interop/ui/toast";
 import { t as tr } from "../../i18n";
 import { collapsedIds, withCollapsed, withoutCollapsed } from "../../model/collapsed";
@@ -136,7 +137,7 @@ export function useDocumentSave({
     };
   }, []);
   /** Returns whether the diagram differs from its original, or undefined when there was nothing to write. */
-  const flushSave = useCallback(
+  const write = useCallback(
     (override?: DiagramFile): boolean | undefined => {
       if (readOnly || room) return undefined;
       // Measurements, selection and viewport changes are not document edits. In particular,
@@ -182,6 +183,18 @@ export function useDocumentSave({
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setMeta is CanvasView's stable state setter; preserve the original dependencies
     [readOnly, room, identity, renameHistoryTitle, original.title],
+  );
+  const flushSave = useCallback(
+    (override?: DiagramFile) => {
+      try {
+        return write(override);
+      } finally {
+        // Also when there was nothing to write (a restore undone at once): nothing waits for a later save. A room's own
+        // copy is saved by the room.
+        if (!room) saves.flushed(identity, copiedExample.current?.identity);
+      }
+    },
+    [write, room, identity],
   );
   return { latest, exampleCopyFailed, flushSave };
 }

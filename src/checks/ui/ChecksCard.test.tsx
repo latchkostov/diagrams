@@ -288,6 +288,24 @@ it("keeps diagram diagnostics and guidance reachable without element actions", a
   expect(byTestId("check-about-text-diagram:message-loop:incomplete").textContent).toContain("Messages loop back");
 });
 
+it("leaves out a sizing plan's sentence in a challenge, which says what to set", async () => {
+  const plan = {
+    ...finding("size"),
+    scalingPlan: { kind: "max", name: "Packers", simulation: "Sale", traffic: 1, to: 9 },
+  } as Finding;
+  const row = () => byTestId("check-row-size").textContent;
+  try {
+    await act(() => root.render(<FindingRow finding={plan} host={host} state={state} />));
+    expect(row()).toContain("Raising it to 9");
+    window.history.replaceState(null, "", "/?tutorial=challenge-after-the-sale");
+    await act(() => root.render(<FindingRow finding={{ ...plan }} host={host} state={state} />));
+    expect(row()).toContain("Packers: scenario sizing");
+    expect(row()).not.toContain("Raising it to 9");
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});
+
 it("keeps All checks outside the findings list and returns its focus when findings unmount", async () => {
   const render = (shown: boolean) =>
     root.render(

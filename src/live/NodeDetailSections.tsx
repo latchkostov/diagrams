@@ -59,7 +59,7 @@ export function NodeDetailSections({
   const threadBusy = s.threads ? s.threads.working + s.threads.waiting : 0;
   const outcome = nodeOutcome(effective, live.controller.getState().snapshot, node.id);
   const pools = effective.edges.filter(
-    (e) => e.from === node.id && (e.props?.caller as { poolConnections?: number } | undefined)?.poolConnections,
+    (e) => e.from === node.id && callPolicy(node.data.stencil, e.props?.caller as EdgeSimProps["caller"]).pool,
   );
   const broker = s.role === "topic" || s.role === "queue" || s.role === "stream";
   const unread = !!s.noConsumer;

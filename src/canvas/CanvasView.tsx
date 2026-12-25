@@ -1468,7 +1468,7 @@ function CanvasInner({
           />
         )}
         {viewer?.controls && <CanvasFitContext.Provider value={fit}>{viewer.controls}</CanvasFitContext.Provider>}
-        {checksOn && checksCard && <ChecksMarkersView store={checks} />}
+        {checksOn && checksCard && <ChecksMarkersView store={checks} summary={summary} />}
         <EdgeMessages meta={meta} graph={summary && { nodes, edges }} />
         {presence && <PresenceLayer presence={presence} onChange={presenceChanged} cardOf={summary?.cardOf} />}
       </>

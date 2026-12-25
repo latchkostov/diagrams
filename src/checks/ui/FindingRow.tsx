@@ -7,6 +7,7 @@ import { applyFix, ignoreFinding, turnOff } from "./actions";
 import { t as tr, useLocale } from "../../i18n";
 import { presentFinding, presentRule } from "../presentation";
 import { presentEvidence } from "../rulePresentation";
+import { inChallenge } from "../../challenges/route";
 import { firstSentence } from "../../canvas/checks/findingOrder";
 
 // One finding, in the Checks card and (compact) at the top of a selected node's or edge's inspector: what's
@@ -128,7 +129,10 @@ export function FindingRow({
     requestAnimationFrame(() => more.current?.focus());
   };
   const rule = ruleOf(f.rule);
-  const fix = f.fix;
+  const puzzle = inChallenge();
+  const fix = puzzle ? undefined : f.fix;
+  // A sizing plan's sentence ends in the number to set.
+  const message = puzzle && f.scalingPlan ? "" : f.message;
   const confirmIgnore = () => {
     ignoreFinding(host.editor, f, reason);
     setPanel(null);
@@ -162,8 +166,8 @@ export function FindingRow({
       )}
       <span className="check-row-text">
         <strong>{f.title}</strong>
-        {(number === undefined || !expanded) && (
-          <span className="check-msg">{number === undefined ? f.message : firstSentence(f.message)}</span>
+        {message && (number === undefined || !expanded) && (
+          <span className="check-msg">{number === undefined ? message : firstSentence(message)}</span>
         )}
       </span>
     </>
@@ -205,7 +209,7 @@ export function FindingRow({
       )}
       {expanded && (
         <div className="check-row-body">
-          {number !== undefined && <p className="check-msg">{f.message}</p>}
+          {message && number !== undefined && <p className="check-msg">{message}</p>}
           {f.evidence?.length ? (
             // What the saved simulations showed here (Run simulations): one line each, the first few.
             <ul className="check-evidence" aria-label={tr("checksCard.evidence")} data-testid={t("evidence")}>

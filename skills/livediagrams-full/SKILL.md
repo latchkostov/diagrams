@@ -34,7 +34,8 @@ Paths below are relative to this skill's folder. Run the scripts with `node`.
 
 2. **Plan a small diagram.** Aim for 5 to 15 nodes with the main flow left to right. Use one node per real
    component and leave out what the user didn't ask about. If the system is unclear, make reasonable choices and
-   say what you assumed.
+   say what you assumed. When it has to be big (about 20 nodes or more) and has clear systems, put each in a
+   boundary with `"collapsed": true`: it opens as an overview, one card per system, and people expand what they need.
 3. **Pick stencils** from [reference/stencils.md](reference/stencils.md), by exact id: `kafka.topic`,
    `azure.service-bus.queue`, `aws.sqs`, `postgres`, `service.dotnet`, `client.browser`. If nothing fits, use a
    `generic.*` stencil.

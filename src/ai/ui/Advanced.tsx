@@ -9,6 +9,7 @@ import { copyText } from "../../interop/ui/copyText";
 import { notify } from "../../interop/ui/toast";
 import { paletteHost } from "../../palette/host";
 import { isLocalOnly, privacyOf } from "../../lib/localOnly";
+import { asSeen } from "../collapsed";
 import { LOCAL_ONLY_MESSAGE, aiOffMessage, describeForAi } from "../privacy";
 import { failedRef, pickCandidate, planTurn } from "./apply";
 import { commitPlan, type TurnRecord } from "./commitTurn";
@@ -173,7 +174,7 @@ export function Advanced({
       setFailure({ error: { i: -1, error: aiOffMessage(paletteHost.get().canvas) }, reply: pastedReply });
       return;
     }
-    const plan = planTurn(ed.getDiagram(), p);
+    const plan = planTurn(asSeen(ed), p);
     if (!plan.ok) {
       setFailure({
         error: plan.error,
@@ -186,7 +187,12 @@ export function Advanced({
     if (!plan.hasChanges) {
       setFailure({
         reason: "no-change",
-        error: { i: -1, error: "The reply didn't change anything.", hint: "Check the request, or ask your AI again." },
+        error: {
+          i: -1,
+          error: "The reply didn't change anything.",
+          hint: plan.warnings.join(" ") || "Check the request, or ask your AI again.",
+        },
+        warned: plan.warnings.length > 0,
         reply: pastedReply,
       });
       return;

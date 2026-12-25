@@ -2,9 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 // @vitest-environment happy-dom
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { TroubleCallout } from "./TroubleCallout";
 import { BottleneckCallout } from "./BottleneckCallout";
+import type { CapacityView } from "./capacityModel";
 import { readFileSync } from "node:fs";
 
 it("keeps the freshness choice visible alongside Apply in compact mode", () => {
@@ -155,6 +156,38 @@ it("the consumer tutorial action works when capacity replaces the Trouble callou
     flushSync(() => root.unmount());
     host.remove();
   }
+});
+
+afterEach(() => window.history.replaceState(null, "", "/"));
+it.each([
+  [
+    "resizing",
+    { fix: { label: "3 replicas of Packers", changes: [{ nodeId: "packers", key: "replicas", from: 2, to: 3 }] } },
+  ],
+  ["a reader", { fix: null, addConsumer: "orders" }],
+])("a challenge hears what's wrong, without the button or the words for %s", (_, more) => {
+  const html = () =>
+    renderToStaticMarkup(
+      <BottleneckCallout
+        view={
+          {
+            nodes: {},
+            tone: "warn",
+            headline: "Orders pile up",
+            detail: "Messages wait.",
+            converged: true,
+            ...more,
+          } as CapacityView
+        }
+        onApply={() => {}}
+        onAddConsumer={() => {}}
+      />,
+    );
+  const offers = /bottleneck-(?:fix|apply|add-consumer)/;
+  expect(html()).toMatch(offers);
+  window.history.replaceState(null, "", "/?tutorial=challenge-after-the-sale");
+  expect(html()).not.toMatch(offers);
+  expect(html()).toContain("Orders pile up");
 });
 
 it("a floating status strip uses no obstacle placement or inline translation", () => {

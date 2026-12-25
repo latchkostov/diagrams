@@ -248,6 +248,9 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   to it; nothing ever replaces another. A blank **New diagram** joins it on its first edit. The
   built-in ones are **Examples**; the **Stencils** tab is the catalogue.
 - In Your diagrams: **Rename**, **Duplicate** and **Delete** (undoable), the same names everywhere.
+- **Versions** are earlier states of one of your diagrams, kept in this browser (File ▸ Versions ▸). Looking at one is the
+  comparison with now; **Restore this version** is one Undo step and keeps what it replaces. A version is **kept** by the app
+  and **saved** by a person. Private diagrams have none.
 - A simulation's scripted events are its **Timeline** (not "Story & chaos").
 - **Inputs** (the live bar button) opens the **Inputs & capacity** panel: how much traffic enters
   (**entry points**, in msg/s) and how big things are (replicas, partitions). **Show capacity** (C,
@@ -410,6 +413,8 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
 - **Side panels make room.** Properties, Checks and AI share one dock. Opening or resizing it reserves canvas space and refits an automatic view; a manual view keeps its zoom and only reveals what needs room. On phones the dock is a peek/half/full bottom sheet. Toasts centre on the remaining canvas and clear its bars.
 - **Live** uses a caption below the canvas, a footer transport and a status strip at the canvas's top. The caption explains the current note and offers the subject's details. Opening details selects the subject and opens Properties; Follow keeps running. The dock contains current vitals and a run chart. On phones Read note opens an opaque sheet, with the narrated cards and pins cut out of its scrim; the transport has explicit strip, primary and quiet rows, and every control has a 44 px target.
 - **Overview** is true fit-all, including visible edge labels. **Focus** frames the selection and one-hop neighbours at a readable floor, pinning neighbours that cannot fit. **Follow** frames the narrated subject and path; manual pan or zoom stays Custom until Follow is chosen again. Initial Edit uses Overview when the whole drawing fits at 50% or more, otherwise Focus. Large Overview shows tiles and zone labels with a visible way to dig in. Camera framing, fades and pins stay out of exports.
+- One toast shows at a time and the latest wins, so one that only informs, about something the app did by itself a
+  moment after an action, waits its turn (`patient`): it never takes an Undo or another offer away.
 - A toast under the pointer, focus or a press stays put. Menus and dialogs are always above toasts. While a dialog
   is open, earlier toasts step back (they keep their place and don't expire), and any toast raised
   meanwhile (Copied, Couldn't copy, Retry) shows beside the dialog, never over its controls; it stays on

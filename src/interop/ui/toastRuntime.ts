@@ -30,6 +30,8 @@ interface LayerSlot {
 let current: ToastState | null = null;
 let deferred: ToastState | null = null;
 let held: ToastState | null = null;
+/** Waits for the page to have no other notification (ToastState.patient). */
+let patient: ToastState | null = null;
 const contact = newContact();
 const blocking: ToastState[] = [];
 const slots = new Map<number, LayerSlot>();
@@ -42,10 +44,22 @@ const sameLayered = (a: readonly LayeredToast[], b: readonly LayeredToast[]) =>
   a.length === b.length &&
   a.every((l, i) => l.layer === b[i].layer && l.toast === b[i].toast && l.engaged === b[i].engaged);
 
+/** Makes room for a notification; a patient one that was showing has its turn again later. */
+function clearDeferred() {
+  if (deferred?.patient && deferred.id !== held?.id) patient ??= deferred;
+  deferred = null;
+}
+
 function publish() {
+  if (patient && !blocking.length && !held && !deferred) {
+    deferred = patient;
+    patient = null;
+  }
   const inLayers = [...slots.values()].flatMap((slot) => [slot.shown, slot.waiting]);
   const next = new Map(
-    [...blocking, deferred, held, ...inLayers].filter((t): t is ToastState => t !== null).map((t) => [t.id, t]),
+    [...blocking, deferred, held, patient, ...inLayers]
+      .filter((t): t is ToastState => t !== null)
+      .map((t) => [t.id, t]),
   );
   const removed = [...live.values()].filter((t) => !next.has(t.id));
   live = next;
@@ -99,7 +113,10 @@ modalLayers.listeners.add(() => {
     if (modalLayers.stack.some((l) => l.id === id)) continue;
     slots.delete(id);
     const survivor = { ...(slot.waiting ?? slot.shown), layer: undefined };
-    if (!deferred || deferred.id < survivor.id) deferred = survivor;
+    if (!deferred || deferred.patient || deferred.id < survivor.id) {
+      clearDeferred();
+      deferred = survivor;
+    }
   }
   publish();
 });
@@ -109,6 +126,7 @@ function each(change: (t: ToastState) => ToastState) {
   const maybe = (t: ToastState | null) => t && change(t);
   held = maybe(held);
   deferred = maybe(deferred);
+  patient = maybe(patient);
   for (let i = 0; i < blocking.length; i++) blocking[i] = change(blocking[i]);
   for (const slot of slots.values()) {
     slot.shown = change(slot.shown);
@@ -144,10 +162,14 @@ function show(input: ToastInput) {
     if (!slot) slots.set(layer.id, { shown: feedback, waiting: null, contact: newContact() });
     else if (slot.contact.state.value === "engaged") slot.waiting = feedback;
     else slot.shown = feedback;
-  } else if (next.blocking) {
-    if (!blocking.length) deferred = null;
+  } else if (next.patient) patient = next;
+  else if (next.blocking) {
+    if (!blocking.length) clearDeferred();
     blocking.push(next);
-  } else deferred = next;
+  } else {
+    clearDeferred();
+    deferred = next;
+  }
   publish();
   return next.id;
 }
@@ -198,6 +220,10 @@ export const toast = {
       return;
     }
     if (id === undefined) slots.clear();
+    if (patient && (id === undefined || id === patient.id)) {
+      patient = null;
+      if (id !== undefined) return publish();
+    }
     const release = held && !contact.state.opener && (held.id === id || (id === undefined && !held.blocking));
     if (release) {
       held = null;

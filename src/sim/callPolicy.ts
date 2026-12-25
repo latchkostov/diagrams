@@ -10,13 +10,17 @@ export interface CallPolicy {
 
 export const replyCpuMs = (cpuMs: number, replies: number) => cpuMs * 0.1 * replies;
 
+/** Whole connections. Anything that isn't at least one is no limit: a pool of none would hold every call for good. */
+const poolOf = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) && value >= 1 ? Math.floor(value) : undefined;
+
 /** Shared by playback, planning and connection editing. Older revisions never execute it. */
 export function callPolicy(stencil: string, caller?: EdgeSimProps["caller"]): CallPolicy {
   const blocking = holdsCallerThread(stencil, caller?.wait);
   return {
     blocking,
     replyMs: blocking ? 0 : (caller?.replyMs ?? 10),
-    pool: caller?.poolConnections,
+    pool: poolOf(caller?.poolConnections),
     deadlineMs: caller?.deadlineMs ?? undefined,
   };
 }

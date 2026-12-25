@@ -5,7 +5,7 @@ list, settings included. For design reviews, and for checking what an AI agent d
 
 ## What people get
 
-- **File ▸ Compare versions…** (also in Ctrl+K). It asks what to compare the open diagram with: a file on this device
+- **File ▸ Versions ▸ Compare versions…** (also in Ctrl+K). It asks what to compare the open diagram with: a file on this device
   (any format the app opens), one of Your diagrams, the file as it was last saved, the diagram as it was first opened,
   or as it was before the last AI edit. Choices the app doesn't have at hand aren't shown.
 - **See what changed** on a change in the AI panel opens the same view on that change's before and after.

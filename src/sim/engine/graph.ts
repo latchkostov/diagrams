@@ -64,6 +64,11 @@ export function createGraph(
       const lookup = ref ? faultEdges.get(ref) : undefined;
       if (
         lookup &&
+        // Another part's lookup, or a line that asks nothing, never misses here: the call would be dropped for good.
+        lookup.from === edge.from &&
+        lookup.sync &&
+        !lookup.dlq &&
+        !callSettings.get(lookup.id)?.onMiss &&
         revisionAtLeast(planning?.revision, "p3-w3") &&
         cacheEnabled(planning, lookup.to.stencil, lookup.to.role, lookup.to.rawProps.cache)
       ) {

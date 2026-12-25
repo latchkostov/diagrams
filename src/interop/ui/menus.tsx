@@ -3,12 +3,10 @@ import { formatCombo } from "../../editor/shortcuts";
 import { formatAgo } from "../../i18n/relativeTime";
 import { LINK_OPEN, SHARE_LINKS } from "../../lib/deployment";
 import { newDiagramsPrivate } from "../../lib/privacyPrefs";
-import type { Binding, Interop } from "../useInterop";
+import type { Binding, InteropApi as Api } from "../useInterop";
 import { Menu, type MenuEntry } from "./Menu";
 import { Glyph } from "./glyphs";
 import { t } from "../../i18n";
-
-type Api = Omit<Interop, "layer"> & { tutorial?: true };
 
 /**
  * The top bar's single File menu, grouped by intent: start or bring in a diagram, save it, share
@@ -231,11 +229,36 @@ export function FileMenu({
       { type: "separator" },
       {
         type: "item",
-        testId: "file-compare",
+        testId: "file-versions",
+        submenuTestId: "file-versions-menu",
         icon: <Glyph name="stack" />,
-        title: t("file.compare"),
-        desc: t("file.compareDesc"),
-        onSelect: api.openCompare,
+        title: t("file.versions"),
+        submenu: () => [
+          // A tutorial or challenge isn't one of your diagrams: it has no history.
+          ...(tutorial
+            ? []
+            : [
+                {
+                  type: "item" as const,
+                  testId: "file-version-history",
+                  title: t("file.versionHistory"),
+                  onSelect: () => api.openCompare("list"),
+                },
+                {
+                  type: "item" as const,
+                  testId: "file-save-version",
+                  title: t("file.saveVersion"),
+                  onSelect: () => api.openCompare("save"),
+                },
+              ]),
+          {
+            type: "item",
+            testId: "file-compare",
+            title: t("file.compare"),
+            desc: t("file.compareDesc"),
+            onSelect: () => api.openCompare(),
+          },
+        ],
       },
     );
     return out;

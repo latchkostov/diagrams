@@ -78,17 +78,24 @@ export function fileActions(get: () => InteropApi): Action[] {
       },
       run: () => get().openTraffic(),
     },
-    {
-      // Ctrl+K only: the File menu's Compare versions… is the visible way in.
-      id: "file.compare",
+    // Ctrl+K only: the File menu's Versions is the visible way in. A lesson's practice diagram has no history.
+    ...(
+      [
+        ["file.versions", msg("file.versionHistory"), "list"],
+        ["file.save-version", msg("file.saveVersion"), "save"],
+        ["file.compare", msg("file.compare"), undefined],
+      ] as const
+    ).map(([id, label, versions]): Action => ({
+      id,
       modes: ["edit", "live"],
       section: "file",
       targets: ["canvas"],
       paletteOnly: true,
-      label: msg("file.compare"),
+      label,
       icon: "layout",
-      run: () => get().openCompare(),
-    },
+      when: () => !versions || !get().tutorial,
+      run: () => get().openCompare(versions),
+    })),
     {
       // Ctrl+K, and the list of comments: only a diagram with review comments has two kinds of file.
       id: "file.export-without-comments",

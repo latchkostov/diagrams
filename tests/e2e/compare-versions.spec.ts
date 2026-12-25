@@ -5,7 +5,7 @@ import { shopAfter, shopBefore } from "../../src/lab/compareFixture";
 import { MOD, must, openAdvanced } from "./ai-helpers";
 import { expect, expectNoErrors, gotoCanvas, savedCurrentDiagram, test, viewportTransform } from "./fixtures";
 
-// File ▸ Compare versions… (src/compare): choosing the other version, reading and stepping through the changes, and
+// File ▸ Versions ▸ Compare versions… (src/compare): choosing the other version, reading and stepping through the changes, and
 // leaving everything as it was.
 
 const file = (name: string, text: string) => ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
@@ -31,6 +31,7 @@ async function openShopOnPhone(page: Page) {
 
 async function openChooser(page: Page) {
   await page.getByTestId("file-button").click();
+  await page.getByTestId("file-versions").click();
   await page.getByTestId("file-compare").click();
   await expect(page.getByTestId("compare-chooser")).toBeVisible();
 }

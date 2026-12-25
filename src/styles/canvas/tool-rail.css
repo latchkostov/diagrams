@@ -103,9 +103,6 @@
   box-shadow: var(--shadow-2);
 }
 @media (max-width: 1099px) {
-  :root {
-    --frame-rail-w: 56px;
-  }
   .tool-rail button {
     width: 40px;
     min-height: 40px;

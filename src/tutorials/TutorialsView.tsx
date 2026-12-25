@@ -1,3 +1,5 @@
+import { ChallengeList } from "../challenges/ChallengeList";
+import { forgetChallenges, lastOpened } from "../challenges/progress";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { tutorialAvailable } from "./availability";
 import { surfaceCatalogs } from "../i18n/surfaces";
@@ -41,7 +43,9 @@ export function TutorialsView() {
       const p = lessonProgress(progress, lesson);
       return p && !p.completed;
     }) ?? core.find((lesson) => !lessonProgress(progress, lesson)?.completed);
-  const [open, setOpen] = useState<TrackId | null>(() => lessonReturn.lesson?.track ?? current?.track ?? tracks[0].id);
+  const [open, setOpen] = useState<TrackId | "challenges" | null>(() =>
+    lastOpened.id ? "challenges" : (lessonReturn.lesson?.track ?? current?.track ?? tracks[0].id),
+  );
   const [page, setPage] = useState<"hub" | "seals">("hub");
   const [reset, setReset] = useState<ResetScope | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -57,6 +61,7 @@ export function TutorialsView() {
   }, []);
   const launch = (lesson: TutorialEntry) => {
     lessonReturn.lesson = lesson;
+    lastOpened.id = undefined;
     tutorialRoute.open(lesson.id);
   };
   const changePage = (next: "hub" | "seals") => {
@@ -66,6 +71,7 @@ export function TutorialsView() {
   const confirmReset = (scope: ResetScope) => {
     const previous = resetProgress(scope);
     const undo = progressUndo(previous);
+    const undoChallenges = "all" in scope ? forgetChallenges() : undefined;
     setReset(null);
     notify(t("tutorials.syllabus.resetDone"), {
       onDismiss: undo.dispose,
@@ -73,7 +79,8 @@ export function TutorialsView() {
         label: t("tutorials.syllabus.undo"),
         testId: "tutorials-reset-undo",
         run: () => {
-          if (!undo.restore()) toast.info(t("tutorials.syllabus.undoUnavailable"));
+          if (undo.restore()) undoChallenges?.();
+          else toast.info(t("tutorials.syllabus.undoUnavailable"));
         },
       },
     });
@@ -125,6 +132,21 @@ export function TutorialsView() {
                 </div>
               </div>
               <div className="tutorials-header-actions">
+                <button
+                  className="btn"
+                  data-testid="tutorials-challenges"
+                  onClick={() => {
+                    setOpen("challenges");
+                    requestAnimationFrame(() => {
+                      const title = document.getElementById("challenges-title");
+                      title?.scrollIntoView({ block: "start" });
+                      title?.focus({ preventScroll: true });
+                    });
+                  }}
+                >
+                  <Icon name="bolt" size={14} />
+                  {t("challenge.section")}
+                </button>
                 <button className="btn" data-testid="tutorials-seals" onClick={() => changePage("seals")}>
                   <Seal numeral="I" earned={awards.length > 0} label={t("tutorials.syllabus.seals")} size={16} />
                   {t("tutorials.syllabus.seals")}
@@ -267,6 +289,10 @@ export function TutorialsView() {
                 </section>
               );
             })}
+            <ChallengeList
+              open={open === "challenges"}
+              onToggle={() => setOpen(open === "challenges" ? null : "challenges")}
+            />
             <p className="tutorials-browser-note">
               <Icon name="info" size={14} />
               {t("tutorials.syllabus.browserOnly")}
@@ -391,6 +417,6 @@ function LessonRow({
 
 // eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
 export async function tutorialsWhenReady() {
-  await surfaceCatalogs(["tutorialTitles", "tutorials", "selection"]);
+  await surfaceCatalogs(["tutorialTitles", "tutorials", "challenges", "selection"]);
   return TutorialsView;
 }

@@ -8,6 +8,7 @@ import { DIAGRAM_FORMAT } from "../../model/types";
 import { checkBudget } from "../validation";
 import { diagramDiff, structuralText } from "../../model/diagramDiff";
 import { diffSummary } from "../../model/diffSummary";
+import { collapsedIds } from "../../model/collapsed";
 import { getStencil, FALLBACK_STENCIL } from "../../stencils/registry";
 import {
   applyOps,
@@ -21,6 +22,7 @@ import {
   type OpResult,
   type StencilResolution,
 } from "../index";
+import { withCollapsing } from "../ops";
 import type { ParsedReply } from "./reply";
 import type { TurnStep } from "../turn";
 
@@ -43,6 +45,8 @@ export type TurnPlan =
       summary: string;
       /** Ids of nodes, connections, boundaries and annotations that were added or changed. */
       changed: string[];
+      /** The boundaries the reply collapses (true) or expands (false): how the person sees it, not a change. */
+      collapsed?: Record<string, boolean>;
       /** Choices worth a second look (medium or low confidence, with alternatives). */
       choices: StencilChoice[];
       warnings: string[];
@@ -200,6 +204,12 @@ export function fileToDiagram(
   return { ok: true, diagram, choices, warnings: result.warnings };
 }
 
+/** Whether any of these is collapsed or expanded now, and wasn't. */
+export function recollapses(current: DiagramFile, asked?: Record<string, boolean>): boolean {
+  const was = collapsedIds(current);
+  return Object.entries(asked ?? {}).some(([id, on]) => on !== was.has(id));
+}
+
 /** Plans one turn against the current diagram. Nothing is applied here. */
 export function planTurn(current: DiagramFile, reply: ParsedReply): TurnPlan {
   if (!reply.ok) return { ok: false, error: { i: -1, error: reply.error, hint: reply.hint } };
@@ -218,10 +228,12 @@ export function planTurn(current: DiagramFile, reply: ParsedReply): TurnPlan {
     // Review comments are people's: what the diagram has stays, and what the reply made up doesn't come in.
     const next = keepingComments(f.diagram, current);
     const diff = diffDiagrams(current, next);
+    const collapsed = Object.fromEntries((next.groups ?? []).map((g) => [g.id, !!g.collapsed]));
     return {
       ok: true,
       next,
-      hasChanges: diagramDiff(current, next).hasChanges,
+      hasChanges: diagramDiff(current, next).hasChanges || recollapses(current, collapsed),
+      ...(Object.keys(collapsed).length ? { collapsed } : {}),
       summary: `Replaced the diagram: ${plural(next.nodes.length, "node")}, ${plural(next.edges.length, "connection")}`,
       changed: diff.changed,
       choices: f.choices.map((c) => ({ ...c, node: next.nodes.find((n) => n.id === c.nodeId) })),
@@ -236,7 +248,8 @@ export function planTurn(current: DiagramFile, reply: ParsedReply): TurnPlan {
   return {
     ok: true,
     next: result.diagram,
-    hasChanges: diagramDiff(current, result.diagram).hasChanges,
+    hasChanges: diagramDiff(current, result.diagram).hasChanges || recollapses(current, result.collapsed),
+    ...(result.collapsed ? { collapsed: result.collapsed } : {}),
     summary: result.summary,
     changed: diff.changed,
     choices: choicesFrom(result.results, reply.ops).map((c) => ({
@@ -263,12 +276,14 @@ export function planSteps(current: DiagramFile, steps: readonly TurnStep[]): Tur
   }
   if (plans.length === 1) return plans[0];
   const d = diagramDiff(current, next);
+  const collapsed: Record<string, boolean> = Object.assign({}, ...plans.map((p) => p.collapsed));
   const simulationId = plans.find((p) => p.simulationId)?.simulationId;
   return {
     ok: true,
     next,
-    hasChanges: d.hasChanges,
-    summary: diffSummary(d),
+    hasChanges: d.hasChanges || recollapses(current, collapsed),
+    ...(Object.keys(collapsed).length ? { collapsed } : {}),
+    summary: withCollapsing(diffSummary(d), current, Object.entries(collapsed)),
     changed: [...new Set(plans.flatMap((p) => p.changed))].filter(
       (id) => next.nodes.some((n) => n.id === id) || next.edges.some((e) => e.id === id) || d.added.ids.includes(id),
     ),

@@ -88,6 +88,12 @@ A boundary is a labelled box around the nodes whose `group` is its id: a cluster
 region or a third party. The app's automatic layout sets its `x`, `y`, `width` and `height`. If you set them yourself, the box
 must contain its members. Boundaries don't nest, and a node sits in at most one.
 
+`"collapsed": true` opens the diagram with that boundary as one card: its name, how many components it holds, and
+its connections to the rest joined into one line per direction. Anyone can expand it, also in the HTML file, and
+simulations run on the whole system either way. Use it for a big diagram (about 20 nodes or more) whose boundaries
+are clear systems, such as Orders, Payments and Shipping: collapse them all, so that it opens as an overview. Leave it
+out of a small diagram, and off a boundary that is the point of the picture. A boundary needs a member to collapse.
+
 ## Annotations
 
 Annotations are documentation only, and the simulation never sees them. Use them sparingly:

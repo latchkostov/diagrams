@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t, msg } from "../i18n";
+import { inChallenge } from "../challenges/route";
 import { useInteraction } from "../canvas/interaction";
 import { LiveIcon } from "./icons";
 import type { Trouble, TroubleAction } from "./observedTrouble";
@@ -49,6 +50,8 @@ interface TroubleProps {
 export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating, disabledHint }: TroubleProps) {
   const [expanded, setExpanded] = useState(false);
   const action = TROUBLE_ACTIONS[trouble.action.kind];
+  // In a challenge the way to look closer stays, and the fix is for the person to find.
+  const puzzle = inChallenge() && trouble.action.kind !== "events" && trouble.action.kind !== "inputs";
   const label =
     trouble.action.kind === "cache" && trouble.action.step === "stale"
       ? t("cache.staleAction")
@@ -70,7 +73,7 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
   const focused = useRef(false);
   const interaction = useInteraction();
   const detail =
-    trouble.action.kind === "resilience"
+    trouble.action.kind === "resilience" && !puzzle
       ? t("resilience.fixDescription", { reason: trouble.detail, changes: resilienceFixDetail(trouble.action.step) })
       : trouble.detail;
   useEffect(() => {
@@ -114,13 +117,13 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
       <div className="cap-callout-text">
         <strong data-testid="trouble-headline">{trouble.headline}</strong>
         {detail && <span data-testid="trouble-detail">{detail}</span>}
-        {trouble.action.kind === "cache" && trouble.action.step === "stale" && (
+        {trouble.action.kind === "cache" && trouble.action.step === "stale" && !puzzle && (
           <span className="trouble-stale-tradeoff" data-testid="trouble-stale-tradeoff">
             {t("cache.staleTradeoff")}
           </span>
         )}
       </div>
-      {onAction && (
+      {onAction && !puzzle && (
         <button
           className="btn cap-callout-apply is-fix"
           onClick={() => onAction(trouble.action, label, applyThreadFix)}
