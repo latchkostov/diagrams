@@ -7,7 +7,7 @@ import type { ExampleTheme } from "../examples/themes";
 import { scoreStencil } from "../lib/stencilDisplaySearch";
 import { patternHint } from "../patterns/hint";
 import { patternMetadata, patternWords } from "../patterns/metadata";
-import { scoreQuery, tokens } from "./fuzzy";
+import { SCORE, scoreQuery, tokens } from "./fuzzy";
 import type { CanvasHost, LiveHost, SessionHost } from "./host";
 import type { Command } from "./rank";
 import { t } from "../i18n";
@@ -194,8 +194,8 @@ export function actionCommands(registry: Pick<ActionRegistry, "build">, contexts
   return out;
 }
 
-/** Stencil score on the palette's per-token scale; a leading "add" is the verb, not a search word. */
-export function stencilScore(s: Stencil, query: string): number {
+/** What a query says to add: a leading "add" is the verb, not a search word. */
+function toAdd(query: string): string[] {
   const ts = tokens(query);
   // A language can place the verb after the stencil, or attach it without spaces. Match the complete
   // command's framing around a placeholder, keeping the existing English "add" alias in every language.
@@ -203,14 +203,23 @@ export function stencilScore(s: Stencil, query: string): number {
   const [before, after] = t("chrome.addValue", { name: marker }).split(marker);
   const raw = query.trim();
   const framed = raw.toLowerCase().startsWith(before.toLowerCase()) && raw.toLowerCase().endsWith(after.toLowerCase());
-  const rest =
-    ts[0] === "add"
-      ? ts.slice(1)
-      : framed
-        ? tokens(raw.slice(before.length, after.length ? -after.length : undefined))
-        : ts;
-  if (!rest.length) return ts.length ? 60 : 1;
-  const score = scoreStencil(s, rest.join(" "));
+  return ts[0] === "add"
+    ? ts.slice(1)
+    : framed
+      ? tokens(raw.slice(before.length, after.length ? -after.length : undefined))
+      : ts;
+}
+
+/** Whether these words are a stencil's whole name, in this language or in English. */
+const isNameOf = (s: Stencil, words: string) => [stencilLabel(s), s.label].some((n) => n.toLowerCase() === words);
+
+/** Stencil score on the palette's per-token scale. */
+export function stencilScore(s: Stencil, query: string): number {
+  const rest = toAdd(query);
+  if (!rest.length) return query.trim() ? 60 : 1;
+  const words = rest.join(" ");
+  if (isNameOf(s, words)) return SCORE.exact;
+  const score = scoreStencil(s, words);
   return score ? score / rest.length : 0;
 }
 
@@ -386,6 +395,17 @@ export function collectCommands(input: SourceInput): Command[] {
 
   // Patterns go into the open diagram only: joined to the one thing selected, as in the stencil drawer.
   if (onCanvas && !canvas.live) {
+    // Asked once per pattern for the same query.
+    let asked = { q: "", words: "", stencil: false };
+    const patternScore = (p: (typeof patternMetadata)[number], q: string) => {
+      if (asked.q !== q) {
+        const words = toAdd(q).join(" ");
+        asked = { q, words, stencil: input.stencils.some((s) => isNameOf(s, words)) };
+      }
+      const score = scoreQuery(asked.words, { label: p.title(), keywords: patternWords(p) });
+      // A stencil's exact name means that stencil, however lately the pattern was added.
+      return asked.stencil ? Math.min(score, SCORE.substring) : score;
+    };
     for (const p of patternMetadata)
       out.push({
         id: `pattern:${p.id}`,
@@ -394,8 +414,7 @@ export function collectCommands(input: SourceInput): Command[] {
         icon: "canvas",
         hint: patternHint(editor!, p.id),
         idle: false,
-        // "add" is the verb, as for stencils: it says nothing about which one.
-        score: (q) => scoreQuery(q.replace(/^\s*add\s+/i, ""), { label: p.title(), keywords: patternWords(p) }),
+        score: (q) => patternScore(p, q),
         run: () => input.addPattern?.(p.id),
       });
   }
