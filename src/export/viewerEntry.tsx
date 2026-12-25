@@ -12,6 +12,14 @@ import "../styles/app-shared.css";
 import "./viewer/canvas.css";
 import "../styles/interop.css";
 import "./viewer/viewer.css";
+// Their owners load on demand in the app; here everything is one file, and this is the cascade it always had.
+import "../styles/live.css";
+import "../styles/capacity.css";
+import "../styles/readout.css";
+import "../styles/cost.css";
+import "../styles/slowmo.css";
+import "../styles/trace.css";
+import "../styles/canvas/chips.css";
 import { SettingsProvider } from "../harness/SettingsProvider";
 import { ViewerApp } from "./viewer/ViewerApp";
 

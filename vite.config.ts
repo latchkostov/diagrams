@@ -291,10 +291,12 @@ export default defineConfig({
             canvas.group,
             // The file-format catalogue, role lookup, grammar and validators already load together.
             // Keep their initialization in one model chunk; splitting the schema constants
-            // across manual groups creates a dependency cycle and wastes compression headroom.
+            // across manual groups creates a dependency cycle and wastes compression headroom. A schema missing
+            // here lands in the shell's chunk, which runs after this one: only the built app crashes
+            // (bundleSplit.build.heavy.test.ts checks). i18n/core is the one shell module the validators use.
             {
               name: "native",
-              test: /[/\\]src[/\\](?:interop[/\\](?:native|codec)|lib[/\\]thumbnail|canvas[/\\](?:membership|nodes[/\\]size)|stencils[/\\](?:roles|catalog|vendorCatalog|vendorParents)|model[/\\](?:annotations|borderRadius|colors|groupHierarchy|requestRouting|quotaSchema|simLimits|edgeRoute|types|kedaBindings|resourceBudget|autoscalingSchema|autoscaling|faults|brokerRoutes|checks|admissionSchema|admission|ids|relations|revisions|jsonSchema|simProps|caching|cacheValidation|cacheAside|routingValidation|resourceValidation))\.ts$/,
+              test: /[/\\]src[/\\](?:interop[/\\](?:native|codec)|i18n[/\\]core|lib[/\\]thumbnail|canvas[/\\](?:membership|nodes[/\\]size)|stencils[/\\](?:roles|catalog|vendorCatalog|vendorParents)|model[/\\](?:annotations|borderRadius|colors|groupHierarchy|requestRouting|quotaSchema|simLimits|edgeRoute|types|kedaBindings|resourceBudget|autoscalingSchema|autoscaling|faults|brokerRoutes|checks|admissionSchema|admission|ids|relations|revisions|jsonSchema|prices|simProps|caching|cacheValidation|cacheAside|routingValidation|resourceValidation))\.ts$/,
               includeDependenciesRecursively: false,
             },
             // Pure playback grammar/resolution helpers: shared by Live, checks and planning. Keep the engine

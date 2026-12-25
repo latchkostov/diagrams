@@ -159,8 +159,8 @@ import { surfaceCatalogs, withCatalogs } from "../i18n/surfaces";
 import { useSurfaceCatalogs } from "../i18n/useSurfaceCatalogs";
 import type { SelectionCommand, SelectionTarget } from "../editor/selectionCommands";
 import { lazyComponent } from "../lib/lazyLoad";
-import { loadingDialog } from "../interop/ui/loadingDialog";
 import { CopyNotice } from "./CopyNotice";
+import { loadingDialog } from "../interop/ui/loadingDialog";
 import {
   CameraContext,
   FIT,
@@ -1386,6 +1386,7 @@ function CanvasInner({
             presenting={presenting}
             simulations={meta.simulations}
             planning={meta.planning}
+            prices={meta.prices}
             privateDiagram={privacy !== null}
             documentId={documentId}
             onLiveChange={onLiveChange}

@@ -126,6 +126,7 @@ describe("example gallery", () => {
     ).toEqual([
       "black-friday-commerce",
       "sale-day",
+      "long-polling-cost",
       "blocking-call",
       "cache-stampede",
       "retry-storm",

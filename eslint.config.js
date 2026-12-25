@@ -23,6 +23,9 @@ const ENGLISH_ONLY = [
   "src/collab/transport/conformance.ts",
   "src/interop/storage/testProvider.ts",
   "src/bench/**",
+  // Read by tests only: which settings monthly use counts, and the setups it is compared with playback on.
+  "src/cost/counted.ts",
+  "src/cost/fixtures/**",
   "src/ai/evals/**",
   "src/ai/ondevice/OnDeviceEvals.tsx",
   // Read by agents and models, not people: schemas, descriptions and the on-device model's examples.

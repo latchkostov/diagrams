@@ -5,6 +5,7 @@ import { faultSchema, DRILL_PRESETS } from "./faults";
 import { nodeSimPropsSchema, edgeSimPropsSchema } from "./simProps";
 import { EDGE_RELATIONS, MAX_SETTINGS, MAX_SETTING_KEY } from "./relations";
 import { CHECK_LIMITS, CHECK_RULE_ID } from "./checks";
+import { pricesSchema } from "./prices";
 import { ANNOTATION_COLOR_IDS } from "./annotations";
 import { HEX_COLOR_REGEX } from "./colors";
 import type { JsonSchema } from "./jsonSchema";
@@ -83,6 +84,11 @@ function diagramSchema(a1 = false) {
           "true for a Private diagram: the app keeps it on the device (no share links, no cloud saves, no AI tools) and it stays private when opened again. Agents must not share or upload a file that has it.",
       },
       checks: { $ref: "#/$defs/Checks" },
+      prices: {
+        ...pricesSchema,
+        description:
+          "Prices a person typed for the monthly cost hints: per stencil id and cost driver, 'price' for every 'per' units, in 'currency', typed on 'asOf'. The app ships no prices and looks none up. Agents: write only prices the person gave you, never remembered ones.",
+      },
     } satisfies Fields<DiagramFile>,
     $defs: {
       Checks: {

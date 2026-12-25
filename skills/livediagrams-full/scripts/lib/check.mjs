@@ -6,16 +6,19 @@ import { readFileSync } from "node:fs";
 import {
   annotationGeometryError,
   canCutLink,
+  edgeSimPropsSchema,
   isColorValue,
   LIMITS as L,
+  nodeSimPropsSchema,
   simulationProblem,
+  stencils,
   validateDiagram,
 } from "./app.mjs";
 
-/** Stencil ids, enums and property schemas, generated from the app (`pnpm schemas`). */
+/** Enums, the site's address and the stencils' other names, generated from the app (`pnpm schemas`). */
 export const spec = JSON.parse(readFileSync(new URL("./spec.json", import.meta.url), "utf8"));
 
-const STENCILS = new Map(spec.stencils.map((s) => [s.id, s]));
+const STENCILS = new Map(stencils.map((s) => [s.id, s]));
 const E = spec.enums;
 const KNOWN_TOP = [
   "$schema",
@@ -43,7 +46,7 @@ const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const isStr = (v) => typeof v === "string";
 const q = (v) => JSON.stringify(v);
 const list = (values) => values.map((v) => q(v)).join(", ");
-const roleOf = (stencil) => STENCILS.get(stencil)?.role ?? "processor";
+const roleOf = (stencil) => STENCILS.get(stencil)?.simRole ?? "processor";
 
 function exceedsDepth(value, max) {
   const stack = [[value, 0]];
@@ -79,12 +82,13 @@ export function suggestStencils(wanted, label = "") {
       .filter((w) => w.length > 1);
   const asked = words(wanted);
   const hint = words(label);
-  const scored = spec.stencils.map((s) => {
-    const own = new Set([...words(s.id), ...words(s.label), ...(s.aliases ?? []).flatMap(words)]);
+  const scored = stencils.map((s) => {
+    const aliases = spec.aliases[s.id] ?? [];
+    const own = new Set([...words(s.id), ...words(s.label), ...aliases.flatMap(words)]);
     let score = asked.filter((w) => own.has(w)).length * 3 + hint.filter((w) => own.has(w)).length;
     const d = editDistance(String(wanted).toLowerCase(), s.id);
     if (d <= 3) score += 6 - d;
-    if ((s.aliases ?? []).some((a) => a.toLowerCase() === String(wanted).toLowerCase())) score += 5;
+    if (aliases.some((a) => a.toLowerCase() === String(wanted).toLowerCase())) score += 5;
     return { s, score };
   });
   return scored
@@ -344,7 +348,7 @@ export function checkDiagram(d) {
     else if (tooFar(n.x, n.y)) errors.push(`${where}: x and y must be within ±${L.maxCoordinate}.`);
     if (n.group !== undefined && !groupIds.has(n.group))
       errors.push(`${where}: "group" is ${q(n.group)}, but there's no boundary with that id in "groups".`);
-    checkProps(n.props, spec.nodeProps, where, errors);
+    checkProps(n.props, nodeSimPropsSchema.properties, where, errors);
   });
   if (unplacedNodes)
     errors.push(
@@ -415,7 +419,7 @@ export function checkDiagram(d) {
       if (e[side] !== undefined && !E.side.includes(e[side]))
         errors.push(`${where}: "${side}" must be one of ${list(E.side)}.`);
     if (e.label !== undefined && !isStr(e.label)) errors.push(`${where}: "label" must be a string.`);
-    checkProps(e.props, spec.edgeProps, where, errors);
+    checkProps(e.props, edgeSimPropsSchema.properties, where, errors);
     const pair = `${e.from}\u0000${e.to}\u0000${e.relation ?? "flow"}`;
     if (seenPairs.has(pair)) warnings.push(`${where}: a second edge from ${q(e.from)} to ${q(e.to)}.`);
     seenPairs.add(pair);

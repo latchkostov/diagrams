@@ -1,0 +1,11 @@
+{
+  "viewport": "translate(32px, 185.302px) scale(1.10508)",
+  "nodes": {
+    "phones": { "kind": "node", "box": "translate(0px, 180px) 220×72", "text": "Customer phones Mobile App" },
+    "api": { "kind": "node", "box": "translate(320px, 180px) 220×72", "text": "Orders API Amazon API Gateway" },
+    "status": { "kind": "node", "box": "translate(640px, 180px) 220×72", "text": "Order status 512 MB" },
+    "orders": { "kind": "node", "box": "translate(960px, 180px) 220×72", "text": "Orders Amazon DynamoDB" }
+  },
+  "edges": { "ask": "M220,216 L320,216", "invoke": "M540,216 L640,216", "read": "M860,216 L960,216" },
+  "labels": {}
+}

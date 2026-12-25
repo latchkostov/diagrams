@@ -14,6 +14,7 @@ import { placeNew } from "./place";
 import { checkBudget, checkSchema, validated } from "./validation";
 import { edit_diagramSchema } from "./schemas";
 import { diagramDiff } from "../model/diagramDiff";
+import { diffSummary } from "../model/diffSummary";
 import { editMessageProps } from "../model/messageRules";
 import { simulationReferenceWarnings } from "../interop/native";
 import type { ApplyOpsOptions, ApplyOpsResult, DiagramOp, OpResult } from "./index";
@@ -393,6 +394,8 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
           if (op.title !== undefined) next.title = op.title;
           if (op.description !== undefined) next.description = op.description;
           if (op.direction !== undefined) next.direction = op.direction;
+          if (op.prices === null) delete next.prices;
+          else if (op.prices !== undefined) next.prices = op.prices;
           if (op.requestRoutes !== undefined) {
             if (!next.planning || !revisionAtLeast(next.planning.revision, "p3-a1"))
               throw new Error("requestRoutes needs the current planning model (p3-a1): upgrade the diagram first.");
@@ -457,7 +460,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
       results,
       errors: [],
       warnings,
-      summary: diagramDiff(diagram, next).summary,
+      summary: diffSummary(diagramDiff(diagram, next)),
       dryRun: opts.dryRun ?? false,
     };
   } catch (error) {

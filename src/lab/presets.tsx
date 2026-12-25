@@ -1,3 +1,5 @@
+import { MonthlyUseLab } from "./MonthlyUseLab";
+import { MONTHLY_USE_STATES } from "./monthlyUseStates";
 import { endpointFixture } from "./endpointFixture";
 import { cachingPractice, coldCachePractice } from "./cachingPractice";
 import { keyboardSelectionFixture, keyboardBoundaryFarFixture } from "./keyboardSelectionFixture";
@@ -1348,6 +1350,28 @@ const capacityPresets: Preset[] = [
         />
       );
     },
+  },
+  {
+    kind: "render",
+    id: "monthly-use",
+    title: "Monthly use",
+    group: "Simulation",
+    description:
+      "What a diagram would use in a month, and what that costs once prices are typed. Prices can be typed here; nothing is saved.",
+    controls: [
+      {
+        type: "select",
+        key: "state",
+        label: "State",
+        default: "quantities",
+        options: Object.entries(MONTHLY_USE_STATES).map(([value, label]) => ({ value, label })),
+      },
+      { type: "boolean", key: "rtl", label: "Right to left", default: false },
+      { type: "boolean", key: "readonly", label: "Read only", default: false },
+    ],
+    render: (v) => (
+      <MonthlyUseLab key={String(v.state)} state={String(v.state)} rtl={!!v.rtl} readOnly={!!v.readonly} />
+    ),
   },
 ];
 

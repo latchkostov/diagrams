@@ -80,6 +80,33 @@ describe("CollabDoc projection", () => {
     a.destroy();
     b.destroy();
   });
+  it("shares typed prices and a component's own, and undoes them in one step", () => {
+    const input = sample();
+    const a = new CollabDoc();
+    const b = new CollabDoc();
+    a.hydrate(input);
+    sync(a, b);
+    const drivers = { requests: { price: 2, per: 1_000_000 } };
+    edit(a, (d) => ({
+      ...d,
+      prices: { currency: "EUR", asOf: "2026-12-24", stencils: { "aws.api-gateway": drivers } },
+    }));
+    edit(b, (d) => {
+      d.nodes[0].props = { costInputs: { batch: 10 } };
+      return d;
+    });
+    sync(a, b);
+    for (const doc of [a, b]) {
+      expect(diagramOf(doc).prices?.stencils["aws.api-gateway"]).toEqual(drivers);
+      expect(diagramOf(doc).nodes[0].props).toEqual({ costInputs: { batch: 10 } });
+    }
+    a.undo();
+    sync(a, b);
+    expect(diagramOf(b)).not.toHaveProperty("prices");
+    expect(diagramOf(b).nodes[0].props).toEqual({ costInputs: { batch: 10 } });
+    a.destroy();
+    b.destroy();
+  });
   it("round-trips a diagram through shared state unchanged", () => {
     const doc = new CollabDoc();
     doc.hydrate(sample());

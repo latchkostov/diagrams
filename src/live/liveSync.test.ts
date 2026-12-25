@@ -52,4 +52,33 @@ describe("LiveSync: the document's changes into the run, following-aware", () =>
     sync.setFollowing(false);
     expect(ops).toHaveLength(2);
   });
+
+  it("while following, passes on what the run doesn't take: prices, cost inputs, simulations to compare with", () => {
+    const c = new LiveController(diagram, { replayDelayMs: 0 });
+    const sync = new LiveSync(c);
+    sync.setFollowing(true);
+    let published = 0;
+    c.subscribe(() => published++);
+    const prices = { currency: "EUR", asOf: "2026-12-24", stencils: {} };
+    const costInputs = { memoryMB: 512 };
+    const doc = {
+      ...withNodeProps(diagram, "payments", { failureRate: 0.5, costInputs }),
+      prices,
+      simulations: [steady],
+    };
+    sync.diagram(() => doc);
+    const seen = () => c.currentDiagram.nodes.find((n) => n.id === "payments")!.props!;
+    expect(c.currentDiagram.prices).toBe(prices);
+    expect(c.currentDiagram.simulations).toEqual([steady]);
+    expect(seen().costInputs).toEqual(costInputs);
+    expect(published).toBe(1);
+    // The run itself still waits for the host's op, which leaves what this document says of the cost alone.
+    expect(seen().failureRate).toBeUndefined();
+    const payments = { failureRate: 0.5 };
+    c.applyRemote({ tick: c.tick, op: { kind: "patch", patches: { payments }, statuses: {}, nodes: { payments } } });
+    expect(seen()).toMatchObject({ failureRate: 0.5, costInputs });
+    sync.setFollowing(false);
+    expect(c.currentDiagram).toBe(doc);
+    c.dispose();
+  });
 });

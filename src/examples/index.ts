@@ -222,6 +222,11 @@ const publicExamples: PublicExample[] = (
       summary: "Lambda, DynamoDB Streams, EventBridge fan-out",
     },
     {
+      slug: "long-polling-cost",
+      theme: "cloud",
+      summary: "A tenth of the requests, and a bigger bill",
+    },
+    {
       slug: "aks-app-config-key-vault",
       theme: "cloud",
       summary: "Settings, Key Vault references and identity",

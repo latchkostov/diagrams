@@ -1,3 +1,4 @@
+import { costRule } from "../../cost/rules";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { revisionAtLeast } from "../../model/revisions";
 import { managedKind } from "../../model/admissionPresets";
@@ -64,7 +65,10 @@ export function NodeSettings({
   const [routingPinned, setRoutingPinned] = useState(false);
   const device = role === "gateway" ? deviceSpec(stencilId) : undefined;
   // What Custom properties leaves out: only the settings a control here shows.
-  const baseHidden = !device ? SIM_KEYS : device.kind === "adc" ? ADC_KEYS : DEVICE_KEYS;
+  const settings = !device ? SIM_KEYS : device.kind === "adc" ? ADC_KEYS : DEVICE_KEYS;
+  // Monthly use has the controls for what a component costs to run, where it counts that kind.
+  const billed = !!costRule(stencilId);
+  const baseHidden = useMemo(() => (billed ? new Set([...settings, "costInputs"]) : settings), [billed, settings]);
   const hidden = useMemo(
     () =>
       role === "processor" &&
