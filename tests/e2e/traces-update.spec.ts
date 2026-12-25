@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { shopTraces } from "../../src/lab/shopTraces";
 import { lastWeek, thisWeek } from "../../src/lab/newerShop";
+import { SHOP, systemTraces } from "../../src/lab/systemTraces";
+import { expectNoViolations } from "./a11y-helpers";
 import { MOD } from "./ai-helpers";
 import { expect, expectNoErrors, gotoCanvas, publicExamples, savedCurrentDiagram, test } from "./fixtures";
 
@@ -137,4 +139,65 @@ test("matches can be corrected, by keyboard too", async ({ page, consoleErrors }
   await expect(page.getByTestId("compare-view")).toHaveCount(0);
   await expect(page.getByTestId("node-reviews")).toHaveCount(0);
   expectNoErrors(consoleErrors);
+});
+
+test("a renamed service is suggested, and keeps its place and name once a person says so", async ({ page }) => {
+  await openShop(page);
+  const entry = structuredClone(SHOP);
+  Object.assign(entry.calls![1].calls![1], { to: "billing", ms: 90 });
+  await openFile(page, "renamed.json", systemTraces({ entry, seed: 3 }));
+  await page.getByTestId("traces-update-update").click();
+  await expect(page.getByTestId("traces-update-hint")).toContainText(/Is \W*billing\W* in the traces your \W*payments/);
+  await expect(page.getByTestId("compare-row-nodes:billing")).toBeAttached();
+  await page.getByTestId("traces-update-same").click();
+  await expect(page.getByTestId("traces-update-hint")).toHaveCount(0);
+  await expect(page.getByTestId("compare-row-nodes:billing")).toHaveCount(0);
+  await expect(page.getByTestId("compare-row-nodes:payments")).toContainText("Latency: 40.3 ms → 90");
+  await page.getByTestId("traces-update-apply").click();
+  await expect(page.getByTestId("node-payments")).toBeVisible();
+  await expect(page.getByTestId("node-billing")).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const)
+  test.describe(theme, () => {
+    test.use({ colorScheme: theme, reducedMotion: "reduce" });
+    test("has no accessibility violations", async ({ page }) => {
+      await openShop(page);
+      await openFile(page, "this-week.json", THIS);
+      await expect(page.getByTestId("traces-update-update")).toBeVisible();
+      await expectNoViolations(page, "traces-update");
+      await page.getByTestId("traces-update-update").click();
+      await expect(page.getByTestId("compare-pin-reviews")).toBeVisible();
+      // The drawing fades what stays the same, as Compare versions does.
+      await expectNoViolations(page, "compare-side");
+      await page.getByTestId("traces-update-matches").click();
+      await expectNoViolations(page, "compare-side");
+    });
+  });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("every button, box and menu is large enough to touch, and nothing is cut off", async ({ page }) => {
+    await gotoCanvas(page, "new");
+    await openFile(page, "last-week.json", LAST);
+    await expect(page.getByTestId("diagram-title").first()).toContainText("last week");
+    await openFile(page, "this-week.json", THIS);
+    await page.getByTestId("traces-update-update").tap();
+    const view = page.getByTestId("compare-view");
+    const small = () =>
+      view.evaluate((el) =>
+        [...el.querySelectorAll<HTMLElement>("button, label:has(input), select")]
+          .filter((x) => x.checkVisibility() && !x.dataset.testid?.startsWith("compare-pin-"))
+          .map((x) => ({ x, box: x.getBoundingClientRect() }))
+          .filter(({ box }) => box.width < 44 || box.height < 44)
+          .map(({ x, box }) => `${x.dataset.testid ?? x.tagName} ${box.width}×${box.height}`),
+      );
+    await expect(page.getByTestId("compare-list")).toBeVisible();
+    expect(await small()).toEqual([]);
+    await page.getByTestId("traces-update-matches").tap();
+    await expect(page.getByTestId("traces-update-match-list")).toBeVisible();
+    expect(await small()).toEqual([]);
+    expect(await view.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  });
 });

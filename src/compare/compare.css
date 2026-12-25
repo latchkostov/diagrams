@@ -638,6 +638,10 @@
     border-inline-start: 0;
     border-block-start: 1px solid var(--line);
   }
+  /* There's more to do in a list with boxes than to see beside it. */
+  .cmp.has-picks .cmp-side {
+    flex-basis: 66%;
+  }
   .cmp-summary {
     padding: 10px 14px;
   }
@@ -666,6 +670,7 @@
     min-inline-size: 44px;
     min-block-size: 44px;
     place-content: center;
+    align-self: start;
     padding: 0;
   }
   .cmp-group {

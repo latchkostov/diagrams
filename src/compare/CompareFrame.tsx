@@ -202,7 +202,7 @@ export function CompareFrame({
     <div ref={backdrop} className="cmp-backdrop" data-editor-overlay>
       <div
         ref={panel}
-        className="cmp"
+        className={picks ? "cmp has-picks" : "cmp"}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -271,7 +271,7 @@ export function CompareFrame({
               </button>
             </div>
           </section>
-          <aside className="cmp-side" aria-label={t("compare.list")}>
+          <aside className="cmp-side" aria-label={t("compare.list")} data-testid="compare-side">
             <div className="cmp-summary">{summary}</div>
             {instead ?? (
               <div className="cmp-list" ref={list} data-testid="compare-list">

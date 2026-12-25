@@ -5,6 +5,8 @@ import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 // Where new components go: beside what calls them, in the first free place. Nothing moves, and nothing is covered:
 // neither cards, notes and boundaries nor the lines someone bent by hand.
 
+/** A new card this near to a column (or, in a diagram that runs down, a row) of others lines up with it. */
+const NEARLY = 40;
 /** Room around a new card. Cards on the canvas can be a little larger than their text says. */
 const MARGIN = 32;
 
@@ -57,6 +59,13 @@ export function placed(d: DiagramFile, nodes: readonly DiagramNode[], added: rea
     const box = boxAt(centre);
     box.x = Math.round(box.x / 10) * 10;
     box.y = Math.round(box.y / 10) * 10;
+    const down = d.direction === "TB";
+    const along = down ? "y" : "x";
+    const [line] = [...at.values()]
+      .map((b) => b[along])
+      .filter((p) => Math.abs(p - box[along]) < NEARLY)
+      .sort((a, b) => Math.abs(a - box[along]) - Math.abs(b - box[along]));
+    if (line !== undefined && isClear({ ...box, [along]: line }, taken, MARGIN)) box[along] = line;
     taken.push(box);
     at.set(n.id, box);
     out.set(n.id, { ...n, x: box.x, y: box.y });

@@ -110,7 +110,7 @@ function Asking({ opened, diagram, onNew, onClose }: TracesUpdateDialogProps) {
           <button
             key={choice.id}
             type="button"
-            className="ix-page cmp-choice"
+            className="ix-page cmp-choice tu-choice"
             onClick={choice.run}
             data-autofocus={i === 0 ? true : undefined}
             data-testid={`traces-update-${choice.id}`}
