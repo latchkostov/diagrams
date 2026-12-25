@@ -80,6 +80,8 @@ function session() {
     });
   };
   let commands!: ReturnType<typeof useLiveCommands>;
+  /** The document's own list: the session's (simsRef) follows once it's on screen. */
+  let saved: Simulation[] | undefined;
   function Session() {
     commands = useLiveCommands({
       session: {
@@ -95,8 +97,8 @@ function session() {
       spotlight: { slowRef },
       setCapacityError: () => {},
       editor: {
-        getDiagram: () => ({ ...plain, simulations: simsRef.current }),
-        updateMeta: (meta: { simulations: Simulation[] }) => void (simsRef.current = meta.simulations),
+        getDiagram: () => ({ ...plain, simulations: saved ?? simsRef.current }),
+        updateMeta: (meta: { simulations: Simulation[] }) => void (saved = meta.simulations),
       },
     } as unknown as Parameters<typeof useLiveCommands>[0]);
     return null;
@@ -487,7 +489,7 @@ describe("the one door into a session's run", () => {
       const draft = scaled("new");
       if (way === "Play this outage") s.commands.selectSimulation(draft.id, draft);
       else s.commands.runDraft(draft);
-      expect(s.commands.saveSimulation(draft)).toBe(true);
+      expect(s.commands.saveSimulation(structuredClone(draft))).toBe(true);
       const list = () => s.sync.simulations(s.simsRef.current, () => s.draftRef.current?.id);
       list();
       await arrive();
@@ -503,6 +505,17 @@ describe("the one door into a session's run", () => {
       expect(s.controller.getState().simulation).toBeNull();
     },
   );
+
+  it("a waiting draft that's saved runs even if the policies arrive before the save is on screen", async () => {
+    installScalingRuntime(undefined);
+    const s = session();
+    const draft = scaled("new");
+    s.commands.runDraft(draft);
+    expect(s.commands.saveSimulation(structuredClone(draft))).toBe(true);
+    await arrive();
+    expect(s.controller.getState().simulation).toEqual(draft);
+    expect(s.draftRef.current).toBeNull();
+  });
 
   it("while following, a simulation that's shown already asks for nothing", () => {
     const s = session();
