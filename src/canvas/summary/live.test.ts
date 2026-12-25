@@ -20,12 +20,8 @@ const summarize = (d: DiagramFile, collapsed?: string[]) => {
   const { nodes, edges } = toFlow(d);
   const summary = createProjection()(nodes, edges, new Set(collapsed ?? collapseAll(nodes)))!;
   const seen = new SummaryRun();
-  const live = liveSummary(
-    summary,
-    () => nodes,
-    () => edges,
-    seen,
-  );
+  seen.show(nodes, edges);
+  const live = liveSummary(summary, seen);
   return { nodes, edges, summary, seen, live };
 };
 const draw = (live: ReturnType<typeof liveSummary>, snap: SimSnapshot) =>
@@ -136,7 +132,10 @@ describe("the run as drawn", () => {
   it("shows a line as cut when everything on it is", () => {
     const { live } = summarize(shop, ["orders", "mail"]);
     const at = (...edges: string[]) => {
-      const snap = { ...run(shop, 100).snapshot(), faults: edges.map((edge) => ({ kind: "link" as const, edge, cut: true })) };
+      const snap = {
+        ...run(shop, 100).snapshot(),
+        faults: edges.map((edge) => ({ kind: "link" as const, edge, cut: true })),
+      };
       return draw(live, snap).faults;
     };
     expect(at("a-s")).toEqual([]);
@@ -174,7 +173,15 @@ describe("the run as drawn", () => {
       ],
       landings: [{ edge: "a-b", end: 1, color: "#123456", age: 0 }],
       captions: [
-        { key: "1", text: "OrderPlaced", tone: "plain", priority: 1, color: "#123456", edge: "a-b", progress: 0.5 } as never,
+        {
+          key: "1",
+          text: "OrderPlaced",
+          tone: "plain",
+          priority: 1,
+          color: "#123456",
+          edge: "a-b",
+          progress: 0.5,
+        } as never,
         { key: "2", text: "Log · 3 ms", tone: "plain", priority: 1, color: "#123456", node: "log" } as never,
       ],
       visited: [
@@ -231,11 +238,12 @@ describe("a line's rate", () => {
 
   it("is what the connections carried, in a real run", () => {
     const { live } = summarize(shop, ["orders", "mail"]);
-    const c = run(shop, 12_000, (c) => live.run(c.snapshot(), c.getState().snapshot, currentHealth, snapshotContinuity));
+    const c = run(shop, 12_000, (c) =>
+      live.run(c.snapshot(), c.getState().snapshot, currentHealth, snapshotContinuity),
+    );
     const real = c.getState().snapshot;
     const sinceStart = ((real.edges["a-s"].delivered + real.edges["b-l"].delivered) * 1000) / real.time;
     expect(live.rate(LINE)! / sinceStart).toBeGreaterThan(0.8);
     expect(live.rate(LINE)! / sinceStart).toBeLessThan(1.3);
   });
 });
-

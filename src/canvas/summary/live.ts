@@ -50,6 +50,14 @@ export class SummaryRun {
   #listeners = new Set<() => void>();
   #known = "";
   trouble = new Map<string, CardTrouble>();
+  nodes: readonly FlowNode[] = [];
+  edges: readonly DiagramFlowEdge[] = [];
+
+  /** The document, as it is now. */
+  show(nodes: readonly FlowNode[], edges: readonly DiagramFlowEdge[]) {
+    this.nodes = nodes;
+    this.edges = edges;
+  }
 
   observe(real: RealSimSnapshot, health: typeof currentHealth, run: unknown, inside: () => ReturnType<typeof insides>) {
     if (real === this.#real) return;
@@ -99,13 +107,7 @@ export class SummaryRun {
 export const drawnKey = ({ drawnAs, cardOf }: Pick<Summary, "drawnAs" | "cardOf">) =>
   JSON.stringify([...drawnAs, ...cardOf]);
 
-export function liveSummary(
-  { drawnAs, cardOf }: Pick<Summary, "drawnAs" | "cardOf">,
-  /** The document's, as they are now. */
-  nodes: () => readonly FlowNode[],
-  edges: () => readonly DiagramFlowEdge[],
-  seen: SummaryRun,
-): LiveSummary {
+export function liveSummary({ drawnAs, cardOf }: Pick<Summary, "drawnAs" | "cardOf">, seen: SummaryRun): LiveSummary {
   /** Line → its connections. */
   const lines = new Map<string, string[]>();
   for (const [id, line] of drawnAs) {
@@ -117,7 +119,7 @@ export function liveSummary(
   const at = (ids: Iterable<string>) => [...new Set([...ids].map(place))];
   let named: { nodes: readonly FlowNode[]; inside: ReturnType<typeof insides> } | undefined;
   const inside = () => {
-    const now = nodes();
+    const now = seen.nodes;
     if (named?.nodes !== now) named = { nodes: now, inside: insides(now, { cardOf }) };
     return named.inside;
   };
@@ -221,7 +223,7 @@ export function liveSummary(
         const edge = c.edge === undefined ? undefined : drawnAs.get(c.edge);
         const [anchor] = c.anchor ? line(c.anchor) : [];
         const by = c.edge ?? c.anchor?.edge;
-        const inner = by !== undefined && !drawnAs.has(by) ? edges().find((e) => e.id === by)?.source : undefined;
+        const inner = by !== undefined && !drawnAs.has(by) ? seen.edges.find((e) => e.id === by)?.source : undefined;
         const at = c.node ?? inner;
         return { ...c, edge, anchor, node: at === undefined ? undefined : place(at) };
       }),

@@ -18,17 +18,10 @@ function play(d: DiagramFile, sim: string, summarized: boolean) {
   const { nodes, edges } = toFlow(d);
   const all = collapseAll(nodes);
   const seen = new SummaryRun();
+  seen.show(nodes, edges);
   const summary = (ids: string[]) => {
     const drawn = createProjection()(nodes, edges, new Set(ids));
-    return (
-      drawn &&
-      liveSummary(
-        drawn,
-        () => nodes,
-        () => edges,
-        seen,
-      )
-    );
+    return drawn && liveSummary(drawn, seen);
   };
   let live = summarized ? summary(all) : undefined;
   const told: unknown[] = [];

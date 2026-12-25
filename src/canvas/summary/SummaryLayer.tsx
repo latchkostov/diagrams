@@ -102,16 +102,11 @@ export function SummaryLayer(props: Props) {
   const [run] = useState(() => new SummaryRun());
   const key = drawnKey(summary);
   const drawn = useMemo(
-    () =>
-      liveSummary(
-        summary,
-        () => now.current.nodes,
-        () => now.current.edges,
-        run,
-      ),
+    () => liveSummary(summary, run),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is all it reads of the summary
     [key, run],
   );
+  useLayoutEffect(() => run.show(nodes, edges), [run, nodes, edges]);
   useLayoutEffect(() => {
     const put = (ldSummary?: typeof drawn) => store.setState({ ldSummary } as Partial<SummaryStore> as object);
     put(drawn);
@@ -123,7 +118,8 @@ export function SummaryLayer(props: Props) {
   useEffect(() => {
     const root = store.getState().domNode;
     const pick = (e: MouseEvent) => {
-      const card = root?.dataset.livePicking && e.target instanceof Element && e.target.closest(".react-flow__node-card");
+      const card =
+        root?.dataset.livePicking && e.target instanceof Element && e.target.closest(".react-flow__node-card");
       if (!card) return;
       e.stopPropagation();
       now.current.control.run("expand", card.getAttribute("data-id")!.slice(GROUP_PREFIX.length));
@@ -235,9 +231,7 @@ function LineTip({
   const id = tip?.id;
   const line = id ? edges.find((e) => e.id === id)?.data : undefined;
   // Dependencies carry no messages.
-  const perSecond = useSyncExternalStore(run.subscribe, () =>
-    id && !line?.relation ? rate?.(id) : undefined,
-  );
+  const perSecond = useSyncExternalStore(run.subscribe, () => (id && !line?.relation ? rate?.(id) : undefined));
   const names = line?.names;
   // The line's accessible name says the same to a screen reader.
   return tip && names ? (

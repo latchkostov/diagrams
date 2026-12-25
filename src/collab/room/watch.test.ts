@@ -250,8 +250,14 @@ describe("Watch together and privacy", () => {
 });
 
 it("shares no view of a summary, and doesn't move one", async () => {
-  const seat = (sender: string, more: object) => ({ sender, alias: "Heron", host: true, ...more }) as unknown as PeerPresence;
-  const now = { transform: [0, 0, 1] as [number, number, number], width: 800, height: 600, ldSummary: undefined as object | undefined };
+  const seat = (sender: string, more: object) =>
+    ({ sender, alias: "Heron", host: true, ...more }) as unknown as PeerPresence;
+  const now = {
+    transform: [0, 0, 1] as [number, number, number],
+    width: 800,
+    height: 600,
+    ldSummary: undefined as object | undefined,
+  };
   const heard = new Set<() => void>();
   const store = { getState: () => now, subscribe: (l: () => void) => (heard.add(l), () => void heard.delete(l)) };
   const collapse = (on: boolean) => {

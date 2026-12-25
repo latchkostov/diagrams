@@ -26,7 +26,8 @@ const shop: DiagramFile = {
 const { nodes } = toFlow(shop);
 const inside = insides(nodes, createProjection()(nodes, [], new Set(["orders", "mail"]))!);
 
-type Now = Partial<NodeSimState> & Partial<Record<"failed10" | "dropped10" | "rejected10", number>> & { growing?: true };
+type Now = Partial<NodeSimState> &
+  Partial<Record<"failed10" | "dropped10" | "rejected10", number>> & { growing?: true };
 /** One look at the run: what's given is about these components, the rest are fine and do 10 messages a second. */
 const look = (seen: TroubleInside, time: number, now: Record<string, Now> = {}, faults: Fault[] = [], run = "run") => {
   const nodes = Object.fromEntries(

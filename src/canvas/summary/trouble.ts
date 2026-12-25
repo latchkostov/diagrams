@@ -54,7 +54,9 @@ export function insides(nodes: readonly FlowNode[], { cardOf }: Pick<Summary, "c
       const card = cardOf.get(n.id);
       return card === undefined ? [] : [{ id: n.id, card, name: n.data.label || n.id, around: around(n.id, owner) }];
     }),
-    names: new Map(nodes.filter(isGroupNode).map((n) => [n.data.groupId, n.data.label || t("chrome.untitledBoundary")])),
+    names: new Map(
+      nodes.filter(isGroupNode).map((n) => [n.data.groupId, n.data.label || t("chrome.untitledBoundary")]),
+    ),
     /** Is this boundary inside that card (not the card itself, nor around it)? */
     within: (group: string, card: string) => group !== card && cardOf.get(GROUP_PREFIX + group) === card,
   };
@@ -87,7 +89,11 @@ export class TroubleInside {
     for (const { id, card, name, around } of parts) {
       const n = snapshot.nodes[id];
       if (!n) continue;
-      const state = this.#settle(id, this.#state(id, n, health, time, around.filter((g) => faults.has(g)).at(-1)), time);
+      const state = this.#settle(
+        id,
+        this.#state(id, n, health, time, around.filter((g) => faults.has(g)).at(-1)),
+        time,
+      );
       if (!state) continue;
       const by = state === "down" || state === "recovering" ? this.#down.get(id)?.by : undefined;
       const inner = by !== undefined && within(by, card);
