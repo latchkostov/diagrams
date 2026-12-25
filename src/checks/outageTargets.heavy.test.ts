@@ -9,7 +9,7 @@ import { outageSimulation, type OutageOutcome } from "./outagePlan";
 // What breaks first for boundaries and connections against ordinary runs with the same fault, on random systems: as
 // outageSweep.heavy.test.ts does for components. Each run has a seed of its own, and only what arrives is counted.
 
-const RUNS = 10;
+const RUNS = 20;
 const SWEEPS = 3;
 /** Points a share may be off besides chance. */
 const OFF = 1.5;
