@@ -46,8 +46,10 @@ what others lose (in a cascade, or because they come by a second time) is added,
 So a branch that takes 60% of the traffic reads 60%, whether the way there takes 10 ms or 20 s and whether the traffic is
 steady, climbs or comes in a burst. A kind is a source, type and route, and whatever a share, a weight or a rule decided
 about the message. Which of several equal targets a load balancer picked isn't part of it: one of three equal servers is
-a third of its kind. A message that never comes is **held up** only if a copy still on its way can get there; otherwise
-it's lost.
+a third of its kind, also when one is much slower. A message has got to a component as soon as it is inside, and no
+longer can when no copy is left on the way there; at the end some still might, so the parts are worked out by the time
+since each message was sent, out of those sent early enough to tell. A message that never comes is **held up** only if a
+copy still on its way can get there; otherwise it's lost.
 
 A gateway that fails over needs no rule of its own: the message still arrived. A component whose messages aren't on the
 way to any end (a dead-letter queue, a side topic) has no honest percentage: its row says **no share** and why, and
@@ -62,8 +64,8 @@ whatever happens to the others, and what differs is the outage's doing.
 
 No cursor, credit or running stream that messages share decides for any of them:
 
-- **Turns**, at a load balancer and between consumers of one queue, are dealt in blocks of 60 messages, evenly over the
-  targets, in an order shuffled for each block and place. (A step of a fixed size per message, even an irrational one of
+- **Turns**, at a load balancer and between consumers of one queue, are dealt in blocks of 60 messages (63 for seven targets,
+  so that each gets as many), evenly over the targets, in an order shuffled for each block and place. (A step of a fixed size per message, even an irrational one of
   its own for each balancer, still starved a target in 12 to 60 of 3,000 random diagrams with two balancers in a row.
   Shuffled blocks starved none, and one in 3,000 with three.)
 - **A cache's shared and background fetches** have luck by the item and the second. Where a rule is too large to tell
@@ -71,15 +73,19 @@ No cursor, credit or running stream that messages share decides for any of them:
 - **Copies** that meet again have luck by the way they took, so one keeps its own when the other is missing.
 
 The engine takes this as an option, off everywhere else, so no other run changes. The build leaves it out of what Live
-downloads (`src/sim/luck.ts`) and keeps it in workers, where the sweep runs.
+and the other workers download (`src/sim/luck.ts`): only the sweep's own worker has it.
 
 **One run.** The result is one run, and **Play this outage** in Live is another, with luck of its own. A system near its
 limit can rank differently in each, and the card says so under **How it's worked out**.
 
-Two things are left, and neither is luck:
+Three things are left, and none is luck:
 
-- **One second.** A message less than a second later than normal is on time. A run ends with some still on their way, and
-  a queue that has caught up hands them out a few milliseconds sooner or later than it would have.
+- **Held up at the end** is what waits then and normally had arrived, less what normally waits and now had arrived, by
+  kind and by where it's going. There is no threshold: two messages that changed places cancel out, one more waiting
+  counts as one, and the share moves as smoothly as the traffic does.
+- **Back to normal** is a yes or no, and does have a tolerance, which changes neither the share nor the count. While the
+  run goes on, a message less than a second later than normal is on time. At the end, fewer held up than 1% of the
+  messages sent in those 10 s, none of them a second late, is back to normal, and the row doesn't mention them.
 - **One in the place of another.** Where the normal run already loses, turns away or holds up messages, an outage also
   changes _which_ get through. Messages of a kind are the same to whoever sent them, so one that normally doesn't get
   through and now does makes up for one of its kind that no longer does, once. One that is only sooner makes up only for
@@ -87,6 +93,11 @@ Two things are left, and neither is luck:
   reads as 82% missing. It never happens where the normal run gets everything through, and never between kinds.
 
 Lost, dead-lettered and turned-away messages are counted per component, over its own normal run.
+
+**Checked against ordinary runs.** `src/checks/outageSweep.heavy.test.ts` plays twelve small diagrams at least 60 times
+with nothing down and as often per outage, each time with other luck and only counting what arrives. The sweep's shares
+must be what these runs lose on average, to within 1.5 points and four standard errors. It also raises the traffic from
+50% to 115% of a worker's capacity by one per cent at a time: the share never moves by more than the added messages.
 
 Rejected:
 
@@ -143,6 +154,8 @@ Rejected:
   callers that had something to send.
 - When the traffic loses messages with nothing down, one muted line above the list says so. Without it, a small share
   beside thousands of lost messages looks broken.
+- When messages pile up with nothing down, that line says instead that the percentages are rough. Whether some are lost
+  too is then left to **How it's worked out**: two lines that both say "this system is in trouble" are one too many.
 - A row's percentage is read out as a sentence ("93% of the traffic didn't arrive").
 - Showcase: **Outbox and saga checkout**. The Outbox relay takes 93% of the traffic with it; the Checkout saga, in the
   middle of the drawing, loses nothing. Every state is in the Lab under **What breaks first**.
@@ -188,6 +201,14 @@ result then says so.
 - Shares still move a little with the seed, as the traffic itself does: over 10 seeds, 5 points or less for 229 of the
   235 components measured in 27 public examples, and up to 11 for three more. Where the normal run collapses by itself,
   the moment it does decides the numbers: in **Cache stampede** all three components move by 49 to 75 points.
+- Where the normal run falls ever further behind, shares can be far off what is missing in this run, both ways: a message
+  counts for what it would deliver in the end, and the outage meets only the few that got there in time. In
+  **Serverless burst buffer**, where each outage costs 16 to 22 of the 110 arrivals, they read from 27% to 77%. The card
+  says so above the list: "With nothing down, messages already come in faster than they're handled, so these percentages
+  are rough." It goes by what waits at each component in the last 15 s of the normal run, in three parts of 5 s: more in
+  each than in the one before, and in all over 10% of what a queue took in, or a worker handled, meanwhile and over 3 messages. A worker shows it in
+  almost no run up to its capacity and in nearly all from 10% over it (at 20 messages a second or more). A queue that works
+  off a burst doesn't, and neither does one nobody reads or one that only feeds monitoring.
 - What doesn't get to the end of a very long path within the run can't be seen missing: a store 20 s behind the
   component that feeds it may read 0%, while that component reads its real share.
 - Counts are messages, copies and retries, so more can be lost than were sent.

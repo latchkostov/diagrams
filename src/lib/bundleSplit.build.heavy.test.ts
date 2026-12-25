@@ -456,8 +456,12 @@ describe("production bundle split", () => {
   it("gives messages luck of their own in What breaks first's worker, and leaves the code for it out of Live", () => {
     const worker = assets.find((asset) => /outageWorker-.*\.js$/.test(asset.fileName));
     expect(String(worker?.source)).toContain(".whereabouts=");
-    const all = plain().chunks.filter((chunk) => /\bwhereabouts\b|\.luck\b/.test(chunk.code));
+    const lucky = /\bwhereabouts\b|\.luck\b/;
+    const all = plain().chunks.filter((chunk) => lucky.test(chunk.code));
     expect(all.map((chunk) => chunk.fileName)).toEqual([]);
+    // Nor does any other worker carry it, though one of them plays runs too.
+    const others = assets.filter((asset) => /\.js$/.test(asset.fileName) && lucky.test(String(asset.source)));
+    expect(others.map((asset) => asset.fileName)).toEqual([worker!.fileName]);
   });
   it("loads the cache runtime separately from Live and keeps it below 5 KiB gzip", () => {
     const b = plain();

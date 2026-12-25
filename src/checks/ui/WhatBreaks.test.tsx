@@ -119,6 +119,24 @@ it("says in plain sight when the traffic loses messages by itself", async () => 
   expect(at("loses-anyway")).toBeNull();
 });
 
+it("says that the percentages are rough when messages pile up by themselves, and only that when some are lost too", async () => {
+  await show("piles-up");
+  const line = at("piles-up");
+  expect(line.textContent).toBe(
+    "With nothing down, messages already come in faster than they're handled, so these percentages are rough.",
+  );
+  expect(line.closest("details")).toBeNull();
+  expect(line.compareDocumentPosition(at("rows")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(at("loses-anyway")).toBeNull();
+  // Without a ranking there are no percentages to speak of.
+  const view = whatBreaksViews.find((v) => v.id === "piles-up")!.view as Extract<OutageView, { status: "done" }>;
+  await show({ ...view, outcomes: whatBreaksOutcomes.slice(5, 7) });
+  expect(at("piles-up")).toBeNull();
+  expect(at("loses-anyway")).not.toBeNull();
+  await show("complete");
+  expect(at("piles-up")).toBeNull();
+});
+
 it("says why a row has no percentage, whatever else it has to say", async () => {
   const view = whatBreaksViews.find((v) => v.id === "complete")!.view as Extract<OutageView, { status: "done" }>;
   const only = { ...whatBreaksOutcomes[3], lost: 0, failed: ["Every order is confirmed"] };

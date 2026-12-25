@@ -84,7 +84,16 @@ const only = (account: Account, messages: readonly number[]): Account => {
     lost: some(account.lost),
     done: some(account.done),
     still: some(account.still),
-    visitors: new Map([...account.visitors].map(([id, of]) => [id, Uint8Array.from(some([...of]), (v) => v ?? 0)])),
+    visits: new Map(
+      [...account.visits].map(([id, { first, last, met }]) => [
+        id,
+        {
+          first: Uint16Array.from(messages, (i) => first[i] ?? 0),
+          last: Uint16Array.from(messages, (i) => last[i] ?? 0),
+          met: Uint8Array.from(messages, (i) => met[i] ?? 0),
+        },
+      ]),
+    ),
   };
 };
 

@@ -5,8 +5,9 @@ import type { DiagramFile, Simulation, TrafficShape } from "../model/types";
 import { sourceTraffic } from "../sim/capacityInputs";
 import { WorkBudgetError } from "../sim/engine";
 import { estimateTotalMs, trafficRateAt, trafficWindow } from "../sim/simulation";
+import type { SimulationRun } from "../sim/types";
 import { arrivalsOf, isMonitoring, type Arrivals } from "./arrivals";
-import { buildContext, type CheckContext } from "./context";
+import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { damage, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
@@ -20,6 +21,9 @@ import { AFTER_MS, OUTAGE_MS, outageSimulation, SWEEP_LIMITS, type OutageOutcome
 // does.
 
 const SETTLE_MS = 5_000;
+/** What waits is piling up when it grows by more than this part of the traffic there, and by more than a few messages. */
+const GROWS = 0.1;
+const FEW = 3;
 /** The latest an outage starts, so its recovery still fits in the minute. */
 const LATEST_START = SWEEP_LIMITS.simulatedMs - OUTAGE_MS - AFTER_MS;
 
@@ -121,6 +125,7 @@ function baseline(
     startMs,
     cut,
     baselineLoses: false,
+    baselinePilesUp: false,
   };
 }
 
@@ -140,14 +145,46 @@ function* playThrough(
   { run, read }: ReturnType<typeof watch>,
   endMs: number,
   outOfTime: () => boolean,
+  look?: (at: number) => void,
 ): Generator<SweepStep, boolean, void> {
   for (let at = 0; at < endMs;) {
     if (outOfTime()) return false;
     run.step(SAMPLE_MS);
     read((at += SAMPLE_MS));
+    look?.(at);
     yield { kind: "slice" };
   }
   return true;
+}
+
+/**
+ * Whether what waits at a component still grows when the run ends. Goes by the time after an outage, in three equal
+ * parts: on average more waits in each than in the one before, and from the first to the last it grew by over a tenth
+ * of what a queue took in, or a worker handled, meanwhile, and by more than a few. A queue that works off a burst shrinks, a busy one
+ * goes up and down, and one just over its limit grows by less, which hardly touches the shares.
+ */
+function growing(run: SimulationRun, endMs: number) {
+  const part = AFTER_MS / 3;
+  const waited = new Map<string, number[]>();
+  const tookIn = new Map<string, number>();
+  const count = (node: string, field: "backlog" | "processed") => run.engine.measure({ node, field }) ?? 0;
+  return {
+    look(at: number, nodes: Iterable<string>) {
+      const i = 2 - Math.floor((endMs - at) / part);
+      if (i < 0) return;
+      for (const node of nodes) {
+        let parts = waited.get(node);
+        if (!parts) waited.set(node, (parts = [0, 0, 0]));
+        parts[i] += (count(node, "backlog") * SAMPLE_MS) / part;
+        if (at === endMs - 2 * part) tookIn.set(node, count(node, "processed"));
+      }
+    },
+    at(node: string): boolean {
+      const [first, second, third] = waited.get(node) ?? [0, 0, 0];
+      const took = count(node, "processed") - (tookIn.get(node) ?? 0);
+      return second > first && third > second && third - first > Math.max(FEW, GROWS * took);
+    },
+  };
 }
 
 /** The run with nothing down: its account, the expectations that hold, and the connections that carried a message. */
@@ -155,6 +192,7 @@ interface Normal {
   account: Account;
   passed: ReadonlySet<string>;
   used: ReadonlySet<string>;
+  pilesUp: boolean;
 }
 
 /** Plays the run with nothing down. What it gives back holds nothing of the run itself, which a worker needn't keep. */
@@ -165,10 +203,18 @@ function* playNormal(
   outOfTime: () => boolean,
 ): Generator<SweepStep, Normal | undefined, void> {
   const watched = watch(ctx, ends, simulation, startMs);
-  if (!(yield* playThrough(watched, simulation.durationMs!, outOfTime))) return undefined;
   const { run } = watched;
+  const endMs = simulation.durationMs!;
+  const queues = growing(run, endMs);
+  if (!(yield* playThrough(watched, endMs, outOfTime, (at) => queues.look(at, ctx.nodes.keys())))) return undefined;
+  const account = watched.account();
   return {
-    account: watched.account(),
+    account,
+    // Where nothing waits for them, messages may pile up: beside the way, or in a queue nobody reads.
+    pilesUp: [...ctx.nodes.keys()].some(
+      (id) =>
+        queues.at(id) && ends.onTheWay(id, account.answering.has(id)) && !(isBroker(ctx, id) && !ctx.routes(id).length),
+    ),
     passed: new Set(run.state().expectations.flatMap((e) => (e.status === "pass" ? [e.id] : []))),
     used: new Set(Object.values(run.engine.snapshot().edges).flatMap((e) => (e.delivered > 0 ? [e.id] : []))),
   };
@@ -262,6 +308,7 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
       idle: quiet.filter((id) => !reached.has(id)),
       rare: quiet.filter((id) => reached.has(id)),
       baselineLoses: [...totals.values()].some((of) => of.lost > 0),
+      baselinePilesUp: normal.pilesUp,
     };
     yield { kind: "plan", plan };
     const of = opts.of ?? 1;
