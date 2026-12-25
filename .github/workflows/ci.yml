@@ -169,7 +169,7 @@ jobs:
           pattern: unit-coverage-*
           path: tests/.output/unit-coverages
       - name: Merge coverage
-        run: node scripts/ci/merge-coverage.mjs tests/.output/unit-coverages coverage
+        run: node scripts/ci/merge-coverage.mjs tests/.output/unit-coverages coverage 4
       - name: Record tested revision
         run: git rev-parse HEAD > coverage/tested-sha.txt
       - uses: actions/upload-artifact@v7
