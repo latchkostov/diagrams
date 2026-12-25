@@ -32,7 +32,20 @@
         "trouble.noDlq",
         "trouble.addDlq",
         "ai.exampleChange",
-        "staticSkill.request"
+        "staticSkill.request",
+        "whatBreaks.deadLettered",
+        "findings.expire",
+        "findings.expireWhy",
+        "findings.skipped",
+        "findings.lost",
+        "findings.lostWhy",
+        "findings.noDeadLetterTitle",
+        "findings.addDeadLetter",
+        "findings.pileUpWhy",
+        "findings.droppedAt",
+        "liveView.logDeliveriesKept",
+        "liveView.beatDeadLetterKept",
+        "liveView.beatDeadLetterKeptUnknown"
       ]
     },
     "consumer": {
@@ -56,7 +69,10 @@
         "hover.groupLag",
         "hover.readers",
         "hover.unread",
-        "stencil.education.kafkaTopic.does"
+        "stencil.education.kafkaTopic.does",
+        "findings.noReaderTopicWhy",
+        "capacityView.partitionsGroup",
+        "capacityView.partitionsLargest"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -210,7 +226,7 @@
     },
     "embed": {
       "use": "sematkan",
-      "match": ["semat"],
+      "match": ["semat", "menyemat"],
       "note": "sematan for the noun."
     },
     "share link": {
