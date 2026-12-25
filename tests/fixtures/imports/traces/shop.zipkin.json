@@ -1,0 +1,68 @@
+[
+  {
+    "traceId": "86154a4ba6e91385",
+    "id": "86154a4ba6e91385",
+    "kind": "SERVER",
+    "name": "get /products/{sku}",
+    "timestamp": 1790000000000000,
+    "duration": 60000,
+    "localEndpoint": {
+      "serviceName": "storefront",
+      "ipv4": "10.0.0.4"
+    },
+    "tags": {
+      "http.method": "GET",
+      "http.path": "/products/10041"
+    }
+  },
+  {
+    "traceId": "86154a4ba6e91385",
+    "parentId": "86154a4ba6e91385",
+    "id": "4d1e00c0db9010db",
+    "kind": "CLIENT",
+    "name": "get",
+    "timestamp": 1790000000005000,
+    "duration": 50000,
+    "localEndpoint": {
+      "serviceName": "storefront",
+      "ipv4": "10.0.0.4"
+    },
+    "remoteEndpoint": {
+      "serviceName": "pricing"
+    }
+  },
+  {
+    "traceId": "86154a4ba6e91385",
+    "parentId": "86154a4ba6e91385",
+    "id": "4d1e00c0db9010db",
+    "kind": "SERVER",
+    "name": "get /price/{sku}",
+    "timestamp": 1790000000010000,
+    "duration": 40000,
+    "localEndpoint": {
+      "serviceName": "pricing",
+      "ipv4": "10.0.0.4"
+    },
+    "shared": true
+  },
+  {
+    "traceId": "86154a4ba6e91385",
+    "parentId": "4d1e00c0db9010db",
+    "id": "5e2f11d1ec0121ec",
+    "kind": "CLIENT",
+    "name": "select",
+    "timestamp": 1790000000015000,
+    "duration": 20000,
+    "localEndpoint": {
+      "serviceName": "pricing",
+      "ipv4": "10.0.0.4"
+    },
+    "remoteEndpoint": {
+      "serviceName": "prices-db"
+    },
+    "tags": {
+      "db.system": "postgresql",
+      "error": ""
+    }
+  }
+]

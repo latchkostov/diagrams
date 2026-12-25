@@ -1,0 +1,151 @@
+{
+  "batches": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "storefront"
+            }
+          },
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "nodejs"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "shop"
+          },
+          "spans": [
+            {
+              "traceId": "W47/95gDgQPSabYzgT/GDA==",
+              "spanId": "EAAAAAAAAAE=",
+              "name": "GET /search",
+              "kind": "SPAN_KIND_SERVER",
+              "startTimeUnixNano": "1790000000000000000",
+              "endTimeUnixNano": "1790000000080000000",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/search"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "W47/95gDgQPSabYzgT/GDA==",
+              "spanId": "EAAAAAAAAAI=",
+              "parentSpanId": "EAAAAAAAAAE=",
+              "name": "GET",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1790000000010000000",
+              "endTimeUnixNano": "1790000000070000000",
+              "attributes": [
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "search"
+                  }
+                }
+              ],
+              "status": {
+                "code": "STATUS_CODE_ERROR"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "search"
+            }
+          },
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "java"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "shop"
+          },
+          "spans": [
+            {
+              "traceId": "W47/95gDgQPSabYzgT/GDA==",
+              "spanId": "IAAAAAAAAAE=",
+              "parentSpanId": "EAAAAAAAAAI=",
+              "name": "GET /query",
+              "kind": "SPAN_KIND_SERVER",
+              "startTimeUnixNano": "1790000000015000000",
+              "endTimeUnixNano": "1790000000065000000",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/query"
+                  }
+                }
+              ],
+              "status": {
+                "code": "STATUS_CODE_ERROR"
+              }
+            },
+            {
+              "traceId": "W47/95gDgQPSabYzgT/GDA==",
+              "spanId": "IAAAAAAAAAI=",
+              "parentSpanId": "IAAAAAAAAAE=",
+              "name": "search",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1790000000020000000",
+              "endTimeUnixNano": "1790000000060000000",
+              "attributes": [
+                {
+                  "key": "db.system.name",
+                  "value": {
+                    "stringValue": "elasticsearch"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "search-db"
+                  }
+                }
+              ],
+              "status": {}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -186,6 +186,7 @@ export function graphToDiagram(g: ImportGraph, total?: number): { diagram: Diagr
         // eslint-disable-next-line local/no-literal-ui-text -- persisted diagram content, not UI copy
         title: "Imported traffic",
         description: `${TRAFFIC_SECONDS / 60} minutes of steady traffic where messages start, from the import.`,
+        ...(g.trafficTimes ? { multipliers: { traffic: g.trafficTimes } } : {}),
         traffic: traffic.map((t, i) => ({
           id: `t${i + 1}`,
           node: ids.get(t.key)!,
@@ -199,16 +200,21 @@ export function graphToDiagram(g: ImportGraph, total?: number): { diagram: Diagr
     ...(nodes.some((n) => n.props?.resources || n.props?.autoscaling)
       ? { planning: { revision: "p3-a1" as const } }
       : {}),
+    ...(g.planning ? { format: "diagrams/v2", planning: { revision: g.planning } } : {}),
     title: g.title,
+    ...(g.description ? { description: g.description } : {}),
     direction: "LR",
     ...(groups.length ? { groups } : {}),
     nodes,
     edges,
     ...(simulation ? { simulations: [simulation] } : {}),
   });
+  const measured = g.components.flatMap((c) =>
+    c.measured ? [{ nodeId: ids.get(c.key)!, label: rowLabel(c), ...c.measured }] : [],
+  );
   const summary = diagnostic("importReport.summary", {
     title: g.title,
-    format: g.format,
+    format: g.formatName ?? g.format,
     total: total && total > nodes.length ? "part" : "all",
     drawn: nodes.length,
     nodes: total && total > nodes.length ? total : nodes.length,
@@ -227,6 +233,8 @@ export function graphToDiagram(g: ImportGraph, total?: number): { diagram: Diagr
       boundaries: groups.length,
       guesses,
       inferred,
+      ...(measured.length ? { measured: measured.slice(0, MAX_REPORT_LINES) } : {}),
+      ...(measured.length > MAX_REPORT_LINES ? { measuredMore: measured.length - MAX_REPORT_LINES } : {}),
       ...(g.connectionsTitle ? { connectionsTitle: g.connectionsTitle } : {}),
       notDrawn: capped([...g.notDrawn, ...omitted]),
       unread: capped(g.unread),
