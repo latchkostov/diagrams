@@ -240,6 +240,10 @@ export async function livePaint(
   rect?: { x: number; y: number; width: number; height: number },
   threshold = 40,
 ): Promise<number> {
+  // The canvas and its cards show before the renderer has started, and `expect.poll` doesn't retry a throw.
+  await expect
+    .poll(() => page.evaluate(() => typeof window.__liveProbe), "Live's renderer is on (dev and e2e builds)")
+    .toBe("function");
   return page.evaluate(
     async ([layer, rect, threshold]) => {
       const probe = window.__liveProbe;
