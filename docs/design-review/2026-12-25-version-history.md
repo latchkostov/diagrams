@@ -24,6 +24,8 @@ shop and more than 50 versions. The plan is `docs/research/version-history.md`.
   a row of their own below the names.
 - Restoring a version that is the same as now offered an Undo for some earlier edit. There is no Restore button then.
 - "Show older" was squashed to half its height by a long list.
+- On a phone the message after a restore was half the window wide and broke its words. Every long message did: they now
+  use the width there is.
 - "Older others are thinned out" read like a riddle. It's "The others are thinned out over time".
 
 ### Known limits

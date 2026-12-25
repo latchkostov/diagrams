@@ -287,5 +287,20 @@ test.describe("on a phone", () => {
     expect(restore.x).toBeGreaterThanOrEqual(0);
     expect(restore.x + restore.width).toBeLessThanOrEqual(390);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.getByTestId("compare-close").click();
+
+    // With a change to restore: both buttons, then a message that uses the width there is.
+    await page.getByTestId("node-web").click();
+    await page.keyboard.press("Delete");
+    await waitForAutosave(page);
+    await openHistory(page);
+    await openVersion(page, "saved");
+    const button = must(await page.getByTestId("versions-restore").boundingBox(), "its place");
+    expect(button.x + button.width).toBeLessThanOrEqual(390);
+    await page.getByTestId("versions-restore").click();
+    const toast = must(await page.getByTestId("toast").boundingBox(), "its place");
+    expect(toast.width).toBeGreaterThan(300);
+    expect(toast.x).toBeGreaterThanOrEqual(0);
+    expect(toast.x + toast.width).toBeLessThanOrEqual(390);
   });
 });

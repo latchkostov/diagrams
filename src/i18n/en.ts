@@ -8282,7 +8282,7 @@ const en = {
   "versions.all": "All versions",
   "versions.openCopy": "Open as a copy",
   "versions.restore": "Restore this version",
-  "versions.restored": "Restored: {when}. What you had is in the version history.",
+  "versions.restored": "Restored: {when}. What you had is kept as a version.",
   "versions.copied": "Opened as “{title}”.",
   "versions.refused": "Nothing was changed: this room doesn't take the restore. You can open the version as a copy.",
   "versions.noRoom":

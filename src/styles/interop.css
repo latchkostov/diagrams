@@ -207,6 +207,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  /* Without a width of its own, `left: 50%` leaves it only half of the window: a phone broke every word. */
+  width: max-content;
   max-width: min(680px, calc(100vw - 32px));
   padding: 8px 8px 8px 12px;
   border-radius: 12px;
@@ -240,6 +242,7 @@
 .ix-toast[data-layer="dialog"] {
   position: absolute;
   z-index: 1;
+  width: auto;
   top: calc(100% + 10px);
   bottom: auto;
 }
