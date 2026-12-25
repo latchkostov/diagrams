@@ -2,7 +2,14 @@ import "./compare.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t, useLocale } from "../i18n";
 import { formatAgo, formatNumber } from "../i18n/format";
-import { getCurrent, getOriginal, listLibrary, type SaveTarget } from "../lib/diagramIO";
+import {
+  DEVICE_PROVIDER,
+  getCurrent,
+  getDiagramIdentity,
+  getOriginal,
+  listLibrary,
+  type SaveTarget,
+} from "../lib/diagramIO";
 import { fsAccessSupported, openWithPicker, type FileHandle } from "../interop/files";
 import { importFiles, OPEN_ACCEPT, type ImportOutcome } from "../interop/formats";
 import { Dialog } from "../interop/ui/Dialog";
@@ -19,10 +26,8 @@ export interface CompareDialogProps {
   /** The open diagram, as it is now. */
   diagram: DiagramFile;
   slug: string;
-  /** Names the document in the AI panel's conversations. */
-  documentId: string;
-  /** The file on this device it was opened from or saved to. */
-  file?: SaveTarget;
+  /** Where it was opened from or saved to. */
+  target?: SaveTarget;
   /** Two versions already chosen (one change of the AI panel). */
   pair?: VersionPair;
   onClose(): void;
@@ -51,8 +56,7 @@ const SEARCH_FROM = 8;
 function Chooser({
   diagram,
   slug,
-  documentId,
-  file,
+  target,
   onPick,
   onClose,
 }: Omit<CompareDialogProps, "pair"> & { onPick(pair: VersionPair): void }) {
@@ -61,6 +65,8 @@ function Chooser({
   const [pages, setPages] = useState<{ name: string; outcome: Pages }>();
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  // Only a file on this device can be read again without signing in.
+  const file = target?.providerId === DEVICE_PROVIDER ? target : undefined;
   // A file still being read when the dialog closes, or when another choice was made, is nobody's any more.
   const asked = useRef(0);
   useEffect(
@@ -80,11 +86,13 @@ function Chooser({
     const entries = listLibrary();
     return {
       opened: differs(getOriginal(slug)),
-      ai: [...threads.get(documentId)].reverse().find((turn) => turn.kind === "change" && turn.before && !turn.undone),
+      ai: [...threads.get(getDiagramIdentity(slug))]
+        .reverse()
+        .find((turn) => turn.kind === "change" && turn.before && !turn.undone),
       library: entries.filter((e) => e.slug !== slug),
       updatedAt: entries.find((e) => e.slug === slug)?.updatedAt,
     };
-  }, [diagram, slug, documentId]);
+  }, [diagram, slug]);
   const words = query.trim().toLocaleLowerCase();
   const found = words ? library.filter((e) => e.title.toLocaleLowerCase().includes(words)) : library;
 

@@ -15,7 +15,6 @@ export function CompareLab() {
         <CompareDialog
           diagram={shopAfter}
           slug="compare-lab"
-          documentId="compare-lab"
           pair={{
             older: { diagram: shopBefore, name: "online-shop.diagram.json" },
             newer: { diagram: shopAfter, name: shopAfter.title },

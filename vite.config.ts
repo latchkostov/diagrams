@@ -127,16 +127,17 @@ function canvasChunks() {
       for (const id of initial) if (/[/\\]src[/\\].*\.tsx?$/.test(id)) eager.add(id);
       const own = [...reach([canvas])].filter((id) => !initial.has(id));
       // Code that only ever loads with the canvas: its own modules, what they alone import dynamically (the
-      // live session, its dialogs, ...), and the Lab (a development tool made of canvases).
+      // live session, its dialogs, ...), the version comparison (it opens over the canvas and draws with its
+      // renderers; the shell imports it), and the Lab (a development tool made of canvases).
       const withCanvas = new Set(own);
       const lazy = ids.filter((id) => info(id)?.dynamicImporters.length);
-      const lab = (id: string) => /[/\\]src[/\\]lab[/\\]LabView\.tsx$/.test(id);
+      const overCanvas = (id: string) => /[/\\]src[/\\](?:lab[/\\]LabView|compare[/\\]CompareDialog)\.tsx$/.test(id);
       for (let grew = true; grew;) {
         grew = false;
         for (const id of lazy) {
           const onlyFromCanvas = info(id)?.dynamicImporters.every((by) => withCanvas.has(by));
           // Startup's modules never join (another module may still import() one): waiting for them would never end.
-          if (withCanvas.has(id) || initial.has(id) || !(lab(id) || onlyFromCanvas)) continue;
+          if (withCanvas.has(id) || initial.has(id) || !(overCanvas(id) || onlyFromCanvas)) continue;
           for (const dep of reach([id])) if (!initial.has(dep)) withCanvas.add(dep);
           grew = true;
         }

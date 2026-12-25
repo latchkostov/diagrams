@@ -1112,13 +1112,10 @@ export function useInterop({
   const openCompare = () => attempt("open", () => setDialog({ kind: "compare", diagram: current(), source: slug }));
   // The AI panel's See what changed: both versions are given.
   useEffect(() => {
-    const onRequest = (e: Event) =>
-      setDialog({
-        kind: "compare",
-        diagram: (e as CustomEvent<VersionPair>).detail.newer.diagram,
-        source: slug,
-        pair: (e as CustomEvent<VersionPair>).detail,
-      });
+    const onRequest = (e: Event) => {
+      const pair = (e as CustomEvent<VersionPair>).detail;
+      setDialog({ kind: "compare", diagram: pair.newer.diagram, source: slug, pair });
+    };
     window.addEventListener(COMPARE_REQUEST, onRequest);
     return () => window.removeEventListener(COMPARE_REQUEST, onRequest);
   }, [slug]);
@@ -1378,8 +1375,7 @@ export function useInterop({
         <CompareDialog
           diagram={dialog.diagram}
           slug={dialog.source}
-          documentId={getDiagramIdentity(dialog.source)}
-          file={target?.providerId === DEVICE_PROVIDER ? target : undefined}
+          target={target}
           pair={dialog.pair}
           onClose={() => setDialog(null)}
         />
