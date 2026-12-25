@@ -11,7 +11,7 @@ list, settings included. For design reviews, and for checking what an AI agent d
 - **See what changed** on a change in the AI panel opens the same view on that change's before and after.
 - A full-screen, read-only view. The heading names the older and the newer version, and Swap turns them round.
 - **On the canvas**: the newer version, plus what was removed as faded ghosts where they were. Each difference has an
-  outline and a badge: `+` solid (added), `−` dashed (removed), `~` dotted (changed). The sign and the line style carry
+  outline and a badge: `+` solid (added), `−` dashed (removed), `~` double (changed), `→` dotted (moved, when shown). The sign and the line style carry
   the meaning; colour repeats it.
 - **As a list**: grouped in plain words ("Orders API: Max deliveries 3 → 5"), with the inspector's labels and units.
   Choosing a row goes there; N and P (or the Next and Previous buttons) step through the changes.
@@ -28,7 +28,8 @@ list, settings included. For design reviews, and for checking what an AI agent d
    pixels), so a file from an older release or an agent doesn't show dozens of changes nobody made.
 4. **Layout isn't a change.** Position, size, connection bends, attachment sides and stacking order are "moves", off by
    default behind one switch. If most of the diagram moved by the same distance (another origin), ghosts shift with it.
-   Which boundaries open collapsed is how a file opens, not a difference; the view shows everything expanded.
+   Which boundaries open collapsed, whether this copy is private and the format's number aren't differences in what a
+   diagram holds, so they are left out; the view shows everything expanded.
 5. **Same thing = same id; otherwise a marked guess.** What's left unmatched is paired only when it's unambiguous:
    the same name and kind, then the same name, then the same kind with the same neighbours; connections by their
    ends. An id both files use for something plainly different (another name and kind, when the real counterpart exists)
@@ -45,18 +46,18 @@ Nothing changes. The comparison is never saved.
 
 ## Edge cases
 
-| Case                                        | What happens                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------ |
-| No differences                              | It says so, and says when only the layout differs                         |
-| A connection's end moved                    | "To: Orders API → Billing API"; the connection is drawn in its new place |
-| Changed stencil                             | "Component type: Service → Function"                                      |
-| A setting's object appears (a breaker)      | "Circuit breaker: Off → On" and its own settings                          |
-| List items (rules, quotas, traffic)         | Matched by id, or by content where they have none                         |
+| Case                                          | What happens                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------ |
+| No differences                                | It says so, and says when only the layout differs                        |
+| A connection's end moved                      | "To: Orders API → Billing API"; the connection is drawn in its new place |
+| Changed stencil                               | "Stencil: Service → Function"                                            |
+| A setting's object appears (a breaker)        | "Circuit breaker: Off → On" and its own settings                         |
+| List items (rules, quotas, traffic)           | Matched by id, or by content where they have none                        |
 | A removed connection to something still there | Drawn as a ghost between the two                                         |
-| A ghost under a component in the same place | Its badge stays on top; stepping to it brings it forward                  |
-| Multi-page draw.io file                     | The page picker, as in Open                                               |
-| Unreadable file                             | The reason, in the chooser; nothing else changes                          |
-| Private diagrams                            | Work as usual: nothing leaves the device                                  |
+| A ghost under a component in the same place   | Its badge stays on top; stepping to it brings it forward                 |
+| Multi-page draw.io file                       | The page picker, as in Open                                              |
+| Unreadable file                               | The reason, in the chooser; nothing else changes                         |
+| Private diagrams                              | Work as usual: nothing leaves the device                                 |
 
 ## Left out
 
@@ -64,3 +65,5 @@ Nothing changes. The comparison is never saved.
 - A saved history of versions; three-way comparison.
 - Live results side by side (Compare runs does that).
 - Exporting the comparison as SVG or interactive HTML.
+
+What may come next is in `docs/backlog/2026-12-24-compare-versions-followups.md`.
