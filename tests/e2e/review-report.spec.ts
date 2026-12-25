@@ -119,7 +119,7 @@ for (const locale of ["en", "ar", "en-XA"])
       );
       expect(wide).toEqual([]);
       const box = await page.getByTestId("report-section-capacity").boundingBox();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
       // Its tables scroll by themselves: the page doesn't.
       const page2 = page.getByTestId("report-page").contentFrame();
       const over = await page2.getByRole("main").evaluate((m) => {
