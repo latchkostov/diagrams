@@ -1173,9 +1173,8 @@ export function createEditor(
     openInspector: (field) => deps().openInspector(field),
     showShortcuts: () => deps().showShortcuts(),
     autoLayout: () =>
-      layoutWhenMeasured(({ layeredLayout }) => {
-        const d = getDiagram();
-        const pos = layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction });
+      layoutWhenMeasured((code) => {
+        const pos = code.autoLayout(getDiagram());
         const resetCount = movePositions(pos, true);
         const refits = refitsOf(currentNodes(), latest().nodeSize);
         if (refits.size) {

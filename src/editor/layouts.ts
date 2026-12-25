@@ -7,9 +7,32 @@ import type { DiagramFlowEdge, DiagramFlowNode, FlowNode } from "../canvas/types
 import type { Positions } from "./arrange";
 import { boxOf, isSolid, type NodeSize } from "./arrangeNodes";
 import { groupRects } from "./boundaryEdits";
+import { allOrders, fewestCrossings } from "./fewestCrossings";
+import { layeredLayout } from "./layout";
+import { canNest, nestedLayout } from "./nestedLayout";
+import { planBoundaryRefits } from "./boundaryFit";
+import { estimateCardSize } from "../canvas/nodes/size";
+import type { DiagramFile } from "../model/types";
 import { tidyLayout } from "./tidy";
 
-export { layeredLayout } from "./layout";
+/** Auto-layout: every component in columns along the flow, in the order that makes the fewest lines cross. */
+export function autoLayout(diagram: DiagramFile): Positions {
+  const { nodes, edges, groups = [], annotations = [], direction } = diagram;
+  const sized = nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
+  const orders = allOrders(edges.length);
+  return fewestCrossings<Positions>(
+    [
+      ...orders.map((order) => () => layeredLayout({ nodes, edges, direction, order })),
+      ...(canNest(diagram) ? orders.slice(1).map((o) => () => nestedLayout({ ...diagram, nodes: sized }, o)) : []),
+    ],
+    (at) => {
+      const placed = sized.map((n) => ({ ...n, ...at.get(n.id) }));
+      const fitted = planBoundaryRefits(groups, [...placed, ...annotations]);
+      return { nodes: placed, groups: groups.map((g) => ({ ...g, ...fitted.get(g.id) })), edges, direction };
+    },
+    edges.length,
+  )!;
+}
 
 /**
  * Where tidying `picked` puts them, and the growth of the boundaries that keeps every one of them in its own there;

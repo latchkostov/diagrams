@@ -1,11 +1,14 @@
 import type { DiagramFile } from "../model/types";
 import { layeredLayout } from "../editor/layout";
+import { canNest, nestedLayout } from "../editor/nestedLayout";
+import { allOrders, fewestCrossings, ROUTED_ONCE } from "../editor/fewestCrossings";
 import { createBoundaryRefitter, planBoundaryRefits } from "../editor/boundaryFit";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { placeNextTo, placeFree, overlaps, type Box } from "../canvas/placement";
 import type { LayoutMode } from "./index";
 import { indexGroupAncestry, sanitizeGroupParents } from "../model/groupHierarchy";
 import { boundaryAround } from "../editor/arrange";
+import { isObstacle } from "../canvas/annotations";
 
 export function fitGroupToContents(diagram: DiagramFile, groupId: string): DiagramFile {
   return fitGroups(diagram, new Set([groupId]));
@@ -51,6 +54,45 @@ export function placeNew(
   const fresh = new Set(newIds);
   const full = mode === "full" || (mode === "auto" && fresh.size > 0 && fresh.size >= diagram.nodes.length / 2);
   if (!full && !fresh.size && !touchedGroups.length) return diagram;
+  const place = (positions?: Arrange) => placeWith(diagram, fresh, mode, touchedGroups, keepOutside, positions);
+  if (!full) return place();
+  const { edges, direction } = diagram;
+  const orders = allOrders(edges.length);
+  const flat = (order: number) => () => place((nodes) => layeredLayout({ nodes, edges, direction, order }));
+  // Each boundary laid out on its own keeps what belongs together close.
+  const nested = (order: number) => () => {
+    const nodes = diagram.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
+    return place((homes) =>
+      nestedLayout({ ...diagram, nodes: nodes.map((n, i) => ({ ...n, group: homes[i].group })) }, order)!,
+    );
+  };
+  const searched = orders.slice(1);
+  return fewestCrossings(
+    [flat(0), ...searched.map(canNest(diagram) ? nested : flat)],
+    (d) => ({
+      ...d,
+      nodes: [
+        ...d.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),
+        ...(d.annotations ?? []).filter((a) => isObstacle(a.kind)),
+      ],
+    }),
+    edges.length,
+    ROUTED_ONCE,
+  )!;
+}
+
+type Arrange = (nodes: DiagramFile["nodes"]) => ReadonlyMap<string, { x: number; y: number }>;
+
+/** `placeNew` with a full layout's positions, or, without any, each new node beside its neighbour. */
+function placeWith(
+  diagram: DiagramFile,
+  fresh: ReadonlySet<string>,
+  mode: PlaceMode,
+  touchedGroups: readonly string[],
+  keepOutside: readonly string[],
+  positions: Arrange | undefined,
+): DiagramFile {
+  const full = !!positions;
   let nodes = diagram.nodes.map((n) => ({ ...n }));
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const neighbors = new Map<string, Set<string>>();
@@ -90,10 +132,8 @@ export function placeNew(
     }
     return result;
   };
-  if (full) {
-    const positions = layeredLayout({ nodes, edges: diagram.edges, direction: diagram.direction });
-    nodes = nodes.map((n) => ({ ...n, ...positions.get(n.id) }));
-  } else {
+  if (positions) nodes = nodes.map((n) => ({ ...n, ...positions(nodes).get(n.id) }));
+  else {
     const boxes: Box[] = [
       ...nodes.filter((n) => !fresh.has(n.id)).map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),
       ...(diagram.annotations ?? []),

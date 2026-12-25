@@ -1,9 +1,10 @@
 // Cheap layered auto-layout (no deps): longest-path layering with back-edges ignored, a few
-// barycenter sweeps to reduce crossings, then a size-aware grid: each column is as wide as its
+// barycenter sweeps and a search (layerOrder.ts) to reduce crossings, then a size-aware grid: each column is as wide as its
 // widest node plus a gap wide enough for the labels of the edges crossing it, and rows are spaced
 // by the tallest node, so nodes never overlap and labels have room between them.
 
 import { estimateCardSize } from "../canvas/nodes/size";
+import { improveOrder } from "./layerOrder";
 import { pillHeight, pillWidth, wrapLines } from "../canvas/geometry/labels";
 
 export interface LayoutInput {
@@ -11,6 +12,8 @@ export interface LayoutInput {
   nodes: { id: string; x: number; y: number; width?: number; height?: number; label?: string; sublabel?: string }[];
   edges: { from: string; to: string; label?: string }[];
   direction?: "LR" | "TB";
+  /** Which of `improveOrder`'s orders the columns take, from 1; 0 leaves them as the sweeps did. */
+  order?: number;
 }
 
 /** Minimum pitch per direction: `along` between layers, `across` between siblings in a layer. */
@@ -25,7 +28,12 @@ function labelRoom(label: string | undefined, direction: "LR" | "TB"): number {
   return direction === "LR" ? pillWidth(line) + 48 : pillHeight(lines.length) + 48;
 }
 
-export function layeredLayout({ nodes, edges, direction = "LR" }: LayoutInput): Map<string, { x: number; y: number }> {
+export function layeredLayout({
+  nodes,
+  edges,
+  direction = "LR",
+  order = 1,
+}: LayoutInput): Map<string, { x: number; y: number }> {
   const ids = nodes.map((n) => n.id);
   const known = new Set(ids);
   const out = new Map<string, string[]>(ids.map((id) => [id, []]));
@@ -88,6 +96,7 @@ export function layeredLayout({ nodes, edges, direction = "LR" }: LayoutInput): 
     }
   }
 
+  if (order) improveOrder(layers, edges, order - 1);
   const tallest = Math.max(...layers.map((l) => l?.length ?? 0));
   const result = new Map<string, { x: number; y: number }>();
   const { origin } = LAYOUT_GRID;
@@ -133,4 +142,40 @@ export function layeredLayout({ nodes, edges, direction = "LR" }: LayoutInput): 
     });
   });
   return result;
+}
+
+/** Room between two units in a column, as the layered layout leaves between cards. */
+const ROW_GAP = 48;
+
+/**
+ * The layered layout spaces every row by its tallest unit, so one boundary block 450 px tall spreads every column
+ * of single cards 500 px apart. Each column is restacked by its own units' heights, in the same order, and centred
+ * on one line, so a chain still reads straight across. Top to bottom, the same with rows and widths.
+ */
+export function compactColumns(
+  units: readonly { id: string; width: number; height: number }[],
+  at: Map<string, { x: number; y: number }>,
+  direction: "LR" | "TB" = "LR",
+  gap = ROW_GAP,
+): void {
+  const [along, across, size] = direction === "LR" ? (["x", "y", "height"] as const) : (["y", "x", "width"] as const);
+  const columns = new Map<number, (typeof units)[number][]>();
+  for (const u of units) {
+    const p = at.get(u.id);
+    if (!p) continue;
+    const col = columns.get(p[along]);
+    if (col) col.push(u);
+    else columns.set(p[along], [u]);
+  }
+  const length = (col: typeof units) => col.reduce((h, u) => h + u[size], 0) + gap * (col.length - 1);
+  const longest = Math.max(0, ...[...columns.values()].map(length));
+  const start = Math.min(...units.filter((u) => at.has(u.id)).map((u) => at.get(u.id)![across]));
+  for (const col of columns.values()) {
+    col.sort((a, b) => at.get(a.id)![across] - at.get(b.id)![across]);
+    let next = start + (longest - length(col)) / 2;
+    for (const u of col) {
+      at.set(u.id, { ...at.get(u.id)!, [across]: Math.round(next / 10) * 10 });
+      next += u[size] + gap;
+    }
+  }
 }

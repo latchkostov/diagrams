@@ -9,6 +9,8 @@ import {
 } from "../../model/types";
 import { catalog } from "../../stencils/catalog";
 import { cylinderStencils } from "../../stencils/exportShape";
+import { estimateCardSize } from "../../canvas/nodes/size";
+import { allOrders, fewestCrossings, ROUTED_ONCE } from "../../editor/fewestCrossings";
 import { layeredLayout } from "../../editor/layout";
 import { boundaryAround } from "../../editor/arrange";
 import { FALLBACK_STENCIL_ID, inferStencil } from "../infer";
@@ -524,9 +526,36 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
 const NODE_W = 220;
 const NODE_H = 72;
 
-/** Layered layout, then members of the same subgraph are kept adjacent within each layer. */
+/** The order in every layer that makes the fewest lines cross. Writes the positions into `nodes` and `groups`. */
 function layout(nodes: DiagramNode[], edges: DiagramEdge[], groups: DiagramGroup[], direction: "LR" | "TB") {
-  const pos = layeredLayout({ nodes, edges, direction });
+  const picked = fewestCrossings(
+    allOrders(edges.length).map((order) => () => {
+      const copy = { nodes: nodes.map((n) => ({ ...n })), groups: groups.map((g) => ({ ...g })) };
+      layoutWith(copy.nodes, edges, copy.groups, direction, order);
+      return copy;
+    }),
+    (d) => ({
+      ...d,
+      nodes: d.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),
+      edges,
+      direction,
+    }),
+    edges.length,
+    ROUTED_ONCE,
+  )!;
+  picked.nodes.forEach((n, i) => Object.assign(nodes[i], n));
+  picked.groups.forEach((g, i) => Object.assign(groups[i], g));
+}
+
+/** Layered layout, then members of the same subgraph are kept adjacent within each layer. */
+function layoutWith(
+  nodes: DiagramNode[],
+  edges: DiagramEdge[],
+  groups: DiagramGroup[],
+  direction: "LR" | "TB",
+  order: number,
+) {
+  const pos = layeredLayout({ nodes, edges, direction, order });
   const along = (p: { x: number; y: number }) => (direction === "LR" ? p.x : p.y);
   const across = (p: { x: number; y: number }) => (direction === "LR" ? p.y : p.x);
   const layers = new Map<number, DiagramNode[]>();

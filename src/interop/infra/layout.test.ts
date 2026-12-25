@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { countingReads, GROWTH_FACTOR, LINEAR_LIMIT } from "../../test/complexity";
-import { compactColumns, layoutImport } from "./layout";
+import { compactColumns } from "../../editor/layout";
+import { layoutImport } from "./layout";
 import { DIAGRAM_FORMAT } from "../../model/types";
 
 // The importers' layout: the column restack on its own, at scale (the rest is covered through each reader's fixtures

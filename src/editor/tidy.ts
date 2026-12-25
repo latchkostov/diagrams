@@ -4,6 +4,7 @@
 // move together to the nearest free place (the shared search in placement.ts). When there's none, or the
 // caller's constraints (boundaries) refuse every place within reach, nothing moves. Pure geometry.
 
+import { allOrders, fewestCrossings } from "./fewestCrossings";
 import { layeredLayout } from "./layout";
 import type { Positions } from "./arrange";
 import { COPY_MARGIN, findClearTranslation } from "../canvas/placement";
@@ -106,24 +107,31 @@ export function scaleAcross(
  * `accept` vets each place (the editor's boundaries: members must stay in theirs). Null when no place within
  * reach is clear and accepted: the caller keeps the nodes where they are.
  */
-export function tidyLayout({
-  nodes,
-  edges,
-  direction = "LR",
-  others = [],
-  accept,
-}: {
+export function tidyLayout(input: TidyInput): Positions | null {
+  const { nodes, direction } = input;
+  const ids = new Set(nodes.map((n) => n.id));
+  const edges = input.edges.filter((e) => ids.has(e.from) && ids.has(e.to));
+  return fewestCrossings(
+    allOrders(edges.length).map((order) => () => tidyWith(input, order)),
+    (at) => ({ nodes: nodes.map((n) => ({ ...n, ...at.get(n.id) })), edges, direction }),
+    edges.length,
+  );
+}
+
+export interface TidyInput {
   nodes: readonly TidyBox[];
   edges: readonly { from: string; to: string; label?: string }[];
   direction?: "LR" | "TB";
   others?: readonly Rect[];
   accept?: (positions: Positions) => boolean;
-}): Positions | null {
+}
+
+function tidyWith({ nodes, edges, direction = "LR", others = [], accept }: TidyInput, order: number): Positions | null {
   const out: Positions = new Map();
   if (nodes.length < 2) return out;
   const ids = new Set(nodes.map((n) => n.id));
   const own = edges.filter((e) => ids.has(e.from) && ids.has(e.to) && e.from !== e.to);
-  const laid = layeredLayout({ nodes: nodes.map((n) => ({ ...n })), edges: own, direction });
+  const laid = layeredLayout({ nodes: nodes.map((n) => ({ ...n })), edges: own, direction, order });
   let boxes: TidyBox[] = nodes.map((n) => ({ ...n, ...laid.get(n.id)! }));
 
   // Fit the box the selection had, where the minimum gaps allow: along the flow, a gap a named edge crosses
