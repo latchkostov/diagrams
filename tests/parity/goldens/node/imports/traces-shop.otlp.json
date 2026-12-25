@@ -1,0 +1,107 @@
+{
+  "ok": true,
+  "format": "traces",
+  "warnings": [],
+  "report": {
+    "summary": {
+      "code": "importReport.summary",
+      "args": [
+        { "title": "shop", "format": "OpenTelemetry traces", "total": "all", "drawn": 7, "nodes": 7, "connections": 6, "guesses": 0 }
+      ]
+    },
+    "format": "OpenTelemetry traces",
+    "source": "shop.otlp.json",
+    "title": "shop",
+    "nodes": 7,
+    "connections": 6,
+    "boundaries": 0,
+    "guesses": [],
+    "inferred": [],
+    "measured": [
+      { "nodeId": "storefront", "label": "storefront", "calls": 1, "ms": 20 },
+      { "nodeId": "catalog", "label": "catalog", "calls": 1, "ms": 10 },
+      { "nodeId": "orders", "label": "orders", "calls": 1, "ms": 40 },
+      { "nodeId": "mailer", "label": "mailer", "calls": 1, "ms": 30 },
+      { "nodeId": "orders.placed", "label": "orders.placed", "calls": 1 },
+      { "nodeId": "catalog-database", "label": "catalog database", "calls": 1, "ms": 30 }
+    ],
+    "notDrawn": [],
+    "unread": [],
+    "notes": [
+      {
+        "code": "importReport.tracesRead",
+        "args": [{ "spans": 8, "traces": 2, "services": 4, "calls": 5, "minutes": 0, "seconds": 1 }]
+      },
+      { "code": "importReport.tracesThin", "args": [{ "requests": 1, "enough": 50 }] },
+      { "code": "importReport.tracesOwn", "args": [] }
+    ]
+  },
+  "reportEnglish": {
+    "report.summary": "Imported “shop” from OpenTelemetry traces: 7 nodes, 6 connections.",
+    "report.notes[0]": "Read 2 traces (8 spans): 4 services and 5 calls in 1 second",
+    "report.notes[1]": "The numbers are thin: 1 request from outside, and a rate needs at least 50 over 10 seconds or more. The rates in Live are stand-ins, not measured. Only their proportions come from the file",
+    "report.notes[2]": "Times and errors are each service's own: time spent waiting for another service, and failures it passed on, count there"
+  },
+  "replay": null,
+  "checks": [],
+  "diagram": {
+    "format": "diagrams/v2",
+    "planning": { "revision": "p4-w2" },
+    "title": "shop",
+    "description": "Drawn from 2 traces (8 spans, 4 services) covering 1 seconds. Too few requests to measure rates: they are stand-ins.",
+    "direction": "LR",
+    "nodes": [
+      {
+        "id": "storefront",
+        "stencil": "service.node",
+        "label": "storefront",
+        "x": 400,
+        "y": 100,
+        "props": { "latencyMs": 20 }
+      },
+      { "id": "catalog", "stencil": "service.go", "label": "catalog", "x": 760, "y": 40, "props": { "latencyMs": 10 } },
+      {
+        "id": "orders",
+        "stencil": "service.java",
+        "label": "orders",
+        "x": 760,
+        "y": 160,
+        "props": { "latencyMs": 40 }
+      },
+      {
+        "id": "mailer",
+        "stencil": "service.python",
+        "label": "mailer",
+        "x": 1480,
+        "y": 100,
+        "props": { "latencyMs": 30 }
+      },
+      { "id": "orders.placed", "stencil": "kafka.topic", "label": "orders.placed", "x": 1120, "y": 160 },
+      {
+        "id": "catalog-database",
+        "stencil": "postgres",
+        "label": "catalog database",
+        "sublabel": "PostgreSQL",
+        "x": 1120,
+        "y": 40,
+        "props": { "latencyMs": 30 }
+      },
+      {
+        "id": "users",
+        "stencil": "client.user",
+        "label": "Users",
+        "x": 40,
+        "y": 100,
+        "props": { "ratePerSec": 2, "messageType": "POST /checkout" }
+      }
+    ],
+    "edges": [
+      { "id": "e1", "from": "storefront", "to": "catalog", "kind": "sync", "label": "GET /items/{sku}" },
+      { "id": "e2", "from": "storefront", "to": "orders", "kind": "sync", "label": "POST /orders" },
+      { "id": "e3", "from": "orders.placed", "to": "mailer", "kind": "async", "props": { "group": "mailer" } },
+      { "id": "e4", "from": "catalog", "to": "catalog-database", "kind": "sync" },
+      { "id": "e5", "from": "orders", "to": "orders.placed", "kind": "async" },
+      { "id": "e6", "from": "users", "to": "storefront", "kind": "sync" }
+    ]
+  }
+}

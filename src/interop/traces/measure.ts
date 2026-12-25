@@ -376,7 +376,6 @@ export function measure(file: TraceFile): Measured {
   for (const n of order) {
     if (n.out !== n || !counted(n.owner)) continue;
     const { s, owner } = n;
-    if (s.error) owner.callFailed = true;
     const send = isSend(s);
     // Sending has no cost in the simulation, so it stays in the service's own time.
     if (!send) owner.waits.push([s.start, s.end]);
@@ -395,6 +394,8 @@ export function measure(file: TraceFile): Measured {
     else {
       const c = record(self(s.service), target, false, undefined);
       count(c, n.weight, s.end - s.start, s.error, target.kind === "db" ? undefined : s.operation);
+      // Outside services can fail in the simulation. A store or a queue can't, so what it broke stays the caller's.
+      if (s.error && (target.kind === "host" || target.kind === "peer")) owner.callFailed = true;
     }
   }
 
@@ -420,7 +421,8 @@ export function measure(file: TraceFile): Measured {
     const w = services[n.s.service].work;
     const total = n.s.end - n.s.start;
     const own = Math.max(0, total - covered(n.waits, n.s.start, n.s.end));
-    // A failure passed on belongs to the service it came from.
+    // A failure passed on belongs to the service it came from. A call that failed while its callee did well (a
+    // timeout) is the caller's own.
     count(w, n.weight, own, n.s.error && !n.callFailed, n.s.operation);
     w.totalMs += total * n.weight;
     w.times.push(own);

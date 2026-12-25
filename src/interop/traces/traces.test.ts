@@ -256,6 +256,35 @@ describe("own time", () => {
     expect(node(diagram, "stock")?.props?.failureRate).toBe(0.1);
     expect(node(diagram, "web")?.props?.failureRate).toBeUndefined();
   });
+
+  it("a failure of a database, or a call given up on, stays with the caller: neither can fail in Live", () => {
+    const spans: TestSpan[] = [];
+    for (let i = 0; i < 100; i++) {
+      const trace = `t${i}`;
+      const at = i * 1000;
+      const timeout = i < 10;
+      const db = i >= 10 && i < 15;
+      spans.push(
+        { service: "web", trace, id: "a", at: [at, at + 50], error: timeout || db },
+        { service: "web", trace, id: "b", parent: "a", kind: "client", at: [at + 5, at + 25], error: timeout },
+        { service: "stock", trace, id: "c", parent: "b", at: [at + 10, at + 40] },
+        {
+          service: "web",
+          trace,
+          id: "d",
+          parent: "a",
+          kind: "client",
+          at: [at + 30, at + 35],
+          error: db,
+          values: { "db.system": "mysql", "db.name": "carts" },
+        },
+      );
+    }
+    const { diagram, report } = imported(otlp(spans));
+    expect(node(diagram, "web")?.props?.failureRate).toBe(0.15);
+    expect(node(diagram, "stock")?.props?.failureRate).toBeUndefined();
+    expect(report.measured!.find((m) => m.label === "carts")?.errorRate).toBe(0.05);
+  });
 });
 
 describe("who called whom", () => {

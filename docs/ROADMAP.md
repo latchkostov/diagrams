@@ -68,9 +68,10 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 4. **C4 multi-level views** (item 9 below). Zoom from the system to its containers and components, with one live run
    behind every level. The largest item here, and the second-largest gap in the
    [comparison with other tools](research/competitive-landscape.md).
-5. **Draw it from real traces** (new). Open an exported OpenTelemetry or Jaeger JSON file and get a diagram of the
-   services that really called each other, with measured rates, durations and error rates filled in. The file is read on
-   this device and never uploaded, like the other imports.
+5. **Draw it from real traces.** Done: open an exported OpenTelemetry, Jaeger, Tempo or Zipkin JSON file and get a
+   diagram of the services that really called each other, with measured rates, times and error rates filled in. The file
+   is read on this device and never uploaded ([how it works](research/trace-import.md),
+   [what is left](backlog/2026-12-24-traces-import.md)).
 6. **Your own traffic** (new). Drop in a CSV of time and requests per second, and a source plays that day at a chosen
    speed. Traffic already supports ramps in stages, so the curve becomes ordinary, editable stages.
 7. **Compare two versions** (new). Open two versions of a diagram and see what was added, removed or changed, on the

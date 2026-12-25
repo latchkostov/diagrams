@@ -52,13 +52,13 @@ mentioned, not drawn; a retry is one more call.
 The diagram uses planning revision `p4-w2`, where a caller waits for the services it calls, so own time plus waiting
 gives the measured total.
 
-| Number            | Setting                                | How                                                                                                                                                                                                                       |
-| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rate              | `ratePerSec` on the sources            | Requests that enter the system ÷ the time between the first and the last of them                                                                                                                                          |
-| Calls per request | `share` on the connection              | Calls ÷ requests of the caller. The model can't make more than one call per connection, so 4.2 plays as 1; the connection says ×4.2 and the report says what that does to the callee's rate                               |
-| Processing time   | `latencyMs`, `jitter`                  | The request's span minus the time covered by its outgoing calls. The average, because the average decides how much work fits; `jitter` is set so that 95% finish within the measured p95, as far as an even spread allows |
-| Error rate        | `failureRate`, `api.errorRate` outside | Failed requests in which no call failed: a failure passed on belongs to the service it came from                                                                                                                          |
-| Instances         | `replicas`                             | Distinct `service.instance.id`                                                                                                                                                                                            |
+| Number            | Setting                                | How                                                                                                                                                                                                                        |
+| ----------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rate              | `ratePerSec` on the sources            | Requests that enter the system ÷ the time between the first and the last of them                                                                                                                                           |
+| Calls per request | `share` on the connection              | Calls ÷ requests of the caller. The model can't make more than one call per connection, so 4.2 plays as 1; the connection says ×4.2 and the report says what that does to the callee's rate                                |
+| Processing time   | `latencyMs`, `jitter`                  | The request's span minus the time covered by its outgoing calls. The average, because the average decides how much work fits; `jitter` is set so that 95% finish within the measured p95, as far as an even spread allows  |
+| Error rate        | `failureRate`, `api.errorRate` outside | Failed requests that no called service or outside service failed first: a failure passed on belongs where it started. A database or a queue can't fail in the simulation, so its failures, and timeouts, stay the caller's |
+| Instances         | `replicas`                             | Distinct `service.instance.id`                                                                                                                                                                                             |
 
 **Own time.** Overlapping calls count once (a union of intervals, clipped to the request). An outgoing call is measured
 by the caller's client span, on the caller's own clock, so clock skew doesn't matter. Only when there is no client span
@@ -75,7 +75,8 @@ A trace export is usually a sample.
 - A `th` value in `tracestate` gives the probability (`1 − T ÷ 2^56`, [specification][th]); so do a
   `sampling.probability` attribute and Jaeger's `sampler.type: probabilistic` with `sampler.param`. When every trace has
   one, each counts `1 ÷ probability` times and the report says so.
-- Otherwise the rates count what's in the file, and the report says that real traffic is probably higher.
+- Otherwise the rates count what's in the file, and the report says that real traffic is higher if the traces are a
+  sample or the export stopped at a limit.
 - A mixture isn't scaled.
 
 ### When the numbers are thin
@@ -100,20 +101,32 @@ SQL, headers, user ids or events reach the graph.
 - Every name that is shown (service, host, topic, database, operation) has ids, e-mail addresses and long numbers cut
   out: `orders-8f14e45f` → `orders-{id}`.
 - Operations come from `http.route` or an RPC method. Without a route, a raw path keeps its first real part only:
-  `/api/users/jane/orders` → `/api/users/…`. A free-text span name isn't used.
+  `/api/users/jane/orders` → `/api/users/…`. A free-text span name isn't used. A site whose pages start with a
+  person's name (`/jane`) and records no routes could still show that name; a word can't be told from a name.
 - No network requests. No console output.
 
 ## Size
 
-The limit stays at 8 MB for everything opened (`LIMITS.maxTextChars`), about 5,000 to 15,000 spans. Over it, a trace
-file gets its own message: export a shorter time, or split a file with one export per line. Reading time is measured
-in the tests; see the results below.
+The limit stays at 8 MB for everything opened (`LIMITS.maxTextChars`), about 5,000 to 20,000 spans. Over it, a trace
+file gets its own message: export a shorter time, or split a file with one export per line.
+
+Measured on a desktop (Node 24, generated shop traces, reader to finished diagram):
+
+| File   | Spans  | Time   |
+| ------ | ------ | ------ |
+| 1.4 MB | 3,774  | 30 ms  |
+| 4.6 MB | 12,580 | 105 ms |
+| 9.9 MB | 27,046 | 230 ms |
+
+That is one short pause at the limit, so the reader runs on the page like the other importers, with no worker. Files
+built to be slow (one id on 20,000 spans, a chain of 20,000 parents) are part of the tests.
 
 ## Left out
 
 - Span events, exceptions and logs.
 - Endpoints per service. The operations are in the file, but a diagram with every route is not a diagram.
 - Network delay between services (client span minus server span).
+- Failures of databases and queues as their own: the report has the rate.
 - Files over 8 MB, compressed files, protobuf.
 - Percentiles that an even spread can't show (a p95 over 1.9 times the average): the report has the number.
 

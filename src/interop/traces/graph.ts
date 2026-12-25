@@ -294,7 +294,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       if (role === "store" || role === "processor" || role === "gateway") c.props = { latencyMs: clampMs(mean) };
       if (role === "sink")
         c.props = { api: { latencyMs: clampMs(mean), ...(errorRate ? { errorRate: round(errorRate) } : {}) } };
-      if (role === "processor" && errorRate) c.props!.failureRate = round(errorRate);
+      if (role === "processor" && errorRate && target.kind !== "aws") c.props!.failureRate = round(errorRate);
     }
     if (w.n)
       c.measured = {

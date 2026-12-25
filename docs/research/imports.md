@@ -1,6 +1,7 @@
 # Imports from infrastructure and specs
 
 Research and plan, October 2026. Nothing here is built yet. Sample inputs are in `tests/fixtures/imports/`.
+Importing exported traces has [a plan of its own](trace-import.md).
 
 ## Summary
 
