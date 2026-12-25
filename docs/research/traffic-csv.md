@@ -28,10 +28,19 @@ row above them as the header. Names are only hints, always shown and always chan
 
 ## Decisions
 
-1. **Count or rate is never guessed quietly.** A clear sign (`req/s`, `rate(…)`, `rpm`, `Sum` with `Period,300`,
-   `count(*)`, `increase(…[5m])`) preselects a reading and names the sign. Without one, nothing is selected and **Play
-   it** waits. Every reading shows the peak and total it would give, so a 60× mistake is visible beside the right answer.
-   A counter that only grows (`http_requests_total`) is offered as a running total and turned into differences.
+1. **A wrong rate is never shown confidently.** A reading is chosen in advance only when the file says it in words: a unit
+   (`req/s`), a query (`rate(…)`, `increase(…[5m])`, `as_rate()`), a statistic (`Sum`), a period beside a column of
+   requests, `count` by itself or `count(*)`, `_total` on numbers that only grow. The dialog quotes those words.
+   Everything else is a question, asked with one of the file's own cells, and **Play it** waits for the answer:
+   - what the numbers count, with the peak and total of each answer (`request_count`, `RequestCount` without a
+     statistic, `hits`, and a `count` that only ever rises are asked about);
+   - "12/01/2026 may be December 1 or January 12.", only when no date in the file settles it. If every row has that one
+     date, the curve is the same either way: the note stands beside a choice that is already made;
+   - whether 5 is seconds, minutes, hours or days, unless the column's name says so;
+   - whether "1,234" is 1234 or 1.234, from its own column alone.
+
+   Percentages, status codes, ports, bytes, durations, prices, errors and ids are never proposed as requests.
+
 2. **Stages.** The rows become at most 480 equal steps; the best set of corner points for each number of stages is found
    exactly (dynamic programming), then the heights are fitted. The highest rate and its time are fixed, and the other
    heights are corrected so the total is the file's, as if played at its full length: at any speed the average rate is
@@ -39,9 +48,18 @@ row above them as the header. Names are only hints, always shown and always chan
    a person can ask for 2 to 40. The difference shown is measured on the stages that will be saved, after rounding.
 3. **A compressed day, or the busiest ten minutes at real length.** See below.
 4. **Saved, not a draft.** Someone who brings a file wants to keep the result. One Undo removes it.
-5. **Gaps** are bridged with a straight line and counted aloud; when a file has gaps, "no traffic" can be chosen instead.
+5. **Gaps.** Where nothing was counted there was no traffic. A gap in rates is a straight line, and so is one series' own
+   gap beside others. Both are counted aloud and can be changed. A missing hour that fits a spring clock change isn't a
+   gap, and an hour that comes twice in autumn is two hours, by the zones' names (`EST`, `EDT`) or by the rows' order.
 6. **Several series**: one column is chosen and named; all of them can be added up. A file with a row per time and group
-   is added up unless one group is chosen.
+   is added up unless one group is chosen, or one is called Total.
+7. **Each row can be one request**, as in an access log or a list of orders. Offered when no column looks like requests or
+   when rows come at any moment, and never chosen in advance. Rows are counted in steps of about ten, from one second to
+   a day, and the dialog says how long a step is.
+8. **A short first or last row.** Rows five minutes apart and a last one after two cover two minutes: it is divided by
+   that, or by its own end time if the file has one. When both ends are short, neither length is known: they are left
+   out, and the dialog says so. A last row that stands in its usual place but was exported before its time was over can't
+   be told from a quiet one.
 
 ## Speed: what the engine can do
 
@@ -67,18 +85,29 @@ So the engine could work through a real day, but the app can't show or keep one:
 Therefore a file up to 10 minutes plays at its real length. A longer one is compressed to 2 minutes by default, and the
 busiest 10 minutes at real length are one choice away. The dialog, the simulation's description and its first note
 all say what compressing changes: the rates are the file's, but there is far less time for a backlog to build up, while
-autoscaling, cooldowns, retention and timeouts keep their normal length.
+autoscaling, cooldowns and timeouts keep their normal length.
 
 ## File format
 
 No change. The result is a `ramp` with stages, notes on the timeline and a description. `scale` is set only when the
 traffic wouldn't fit the dot limit at one dot per message.
 
+## How it stays right
+
+- `src/traffic/vendors.ts` has one file per layout above, and more from Google Cloud, Azure, New Relic, Cloudflare,
+  Google Analytics and Kibana, with the peak and total worked out by hand and what must be asked.
+- `src/traffic/roundtrip.test.ts` writes a curve in every combination of 20 time formats, 8 units, 5 steps, 4 separators,
+  4 number styles and 3 precisions. The reader must give the same curve back or ask, never another one.
+- The dialog and the tests decide what to ask in one place, `src/traffic/questions.ts`.
+
+A file with its times beside each other (one row per series, which people report for CloudWatch's graph export) isn't
+read: no documentation or real sample of it was found. The dialog says that it needs a row for each time.
+
 ## Edge cases
 
 One column, text, no numbers, no times, all the same time, one row, all zero, negative numbers (read as 0, counted),
 unsorted rows, repeated times (rates averaged, counts added), empty cells, a byte order mark, UTF-16, Windows-1252,
-`1,234` that could be either number (asked), day and month that could be either (the shorter span wins, changeable), a
+`1,234` that could be either number (asked), day and month that could be either (asked), a
 million rows (read in slices, the page stays usable, cancellable), files over 100 MB (refused before reading).
 
 ## Left out

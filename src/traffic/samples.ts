@@ -39,8 +39,7 @@ export const samples = {
       "\r\n",
     ),
   /** Download for Excel: tabs (and UTF-16 bytes, see `utf16`). */
-  grafanaExcel: () =>
-    lines(['"Time"\t"req/s"', ...every(300).map((s) => `${plain(s)}\t${shopRate(s).toFixed(3)}`)], "\r\n"),
+  grafanaExcel: () => lines(['"Time"\t"req/s"', ...every(300).map((s) => `${plain(s)}\t${shopRate(s)}`)], "\r\n"),
   /** A metric graph: rows of names and values above the data, requests per 5 minutes. */
   cloudwatch: () =>
     lines([
@@ -77,15 +76,15 @@ export const samples = {
   datadog: () =>
     lines([
       "time,sum:trace.web.request.hits{service:shop}.as_rate(),avg:trace.web.request.duration{service:shop}",
-      ...every(300).map((s) => `${iso(s)},${shopRate(s).toFixed(3)},0.08`),
+      ...every(300).map((s) => `${iso(s)},${shopRate(s)},0.08`),
     ]),
   /** One row per time and group. */
   datadogGroups: () =>
     lines([
       "timestamp,group,value",
       ...every(300).flatMap((s) => [
-        `${(SAMPLE_START + s) * 1000},region:eu,${(shopRate(s) * 0.75).toFixed(3)}`,
-        `${(SAMPLE_START + s) * 1000},region:us,${(shopRate(s) * 0.25).toFixed(3)}`,
+        `${(SAMPLE_START + s) * 1000},region:eu,${shopRate(s) * 0.75}`,
+        `${(SAMPLE_START + s) * 1000},region:us,${shopRate(s) * 0.25}`,
       ]),
     ]),
   /** A tool on top of the HTTP API: labels, value, Unix seconds with a fraction. The counter itself, not its rate. */

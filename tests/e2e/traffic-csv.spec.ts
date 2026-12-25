@@ -24,6 +24,34 @@ async function dropFile(page: Page, target: string, name: string, content: strin
     { x: box.x + box.width / 2, y: box.y + box.height / 2, name, content },
   );
 }
+const processed = async (page: Page, node: string) =>
+  Number(await page.getByTestId(`node-badge-${node}`).getAttribute("data-processed"));
+/** A small shop of one's own, with a note beside it. */
+const SHOP = {
+  format: "diagrams/v1",
+  title: "A small shop",
+  nodes: [
+    { id: "web", stencil: "client.browser", label: "Web shop", x: 0, y: 0 },
+    { id: "api", stencil: "service.node", label: "Shop API", x: 320, y: 0, props: { concurrency: 100, latencyMs: 1 } },
+  ],
+  edges: [{ id: "e", from: "web", to: "api", kind: "sync" }],
+  annotations: [{ id: "hint", kind: "note", text: "The shop's front", x: 0, y: 220, width: 200, height: 120 }],
+};
+async function openShop(page: Page) {
+  await gotoCanvas(page, SLUG);
+  await page.getByTestId("import-input").setInputFiles({
+    name: "shop.diagram.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(SHOP)),
+  });
+  await expect(page.getByTestId("diagram-title")).toHaveText(SHOP.title);
+  await expect(page.getByTestId("annotation-hint")).toBeVisible();
+}
+/** A minute of a steady 20/s, written as counts of five seconds. */
+const steady = [
+  "time,count",
+  ...Array.from({ length: 12 }, (_, i) => `2026-01-12 10:00:${String(i * 5).padStart(2, "0")},100`),
+].join("\n");
 const dialog = (page: Page) => page.getByTestId("traffic-dialog");
 
 test("a day dropped on a source plays in Live, and one undo takes it out", async ({ page, consoleErrors }) => {
@@ -41,6 +69,8 @@ test("a day dropped on a source plays in Live, and one undo takes it out", async
   // It plays: the clock moves, over the two minutes the day was given and the ten seconds queues get to empty.
   await expect(page.getByTestId("live-clock")).toHaveAttribute("data-ms", /^[1-9]\d{3}/);
   await expect(page.getByTestId("live-clock-total")).toContainText("130 s");
+  // And its messages arrive.
+  await expect.poll(async () => processed(page, "client")).toBeGreaterThan(0);
   await page.getByTestId("live-toggle").click();
   await expect(page.getByTestId("live-controls")).toHaveCount(0);
   await expect(page.getByTestId("undo-button")).toBeEnabled();
@@ -87,4 +117,50 @@ test("the simulation editor takes a file's stages for one traffic entry", async 
   await expect(page.getByTestId("sim-panel-traffic-0-kind-ramp")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("sim-panel-traffic-0-stage-0-rate")).toBeVisible();
   await expect(page.getByTestId("sim-panel-traffic-0-label")).toHaveValue("A real day");
+});
+
+test("dropped on a note in Live, a file starts at the source and its real rate arrives, saved", async ({ page }) => {
+  await openShop(page);
+  await page.getByTestId("live-toggle").click();
+  await waitForLiveSession(page);
+  await dropFile(page, "annotation-hint", "steady.csv", steady);
+  await expect(page.getByTestId("traffic-node")).toHaveValue("web", { timeout: pageLoadTimeout() });
+  await expect(page.getByTestId("traffic-readings")).toContainText("20/s");
+  await page.getByTestId("traffic-apply").click();
+  const picker = page.getByTestId("live-sim-picker");
+  await expect(picker).toHaveValue("traffic-web-shop");
+  await expect(picker.locator("option:checked")).toHaveText("Traffic at Web shop");
+  // Twenty a second by the run's own clock: both read in one moment, a tenth apart at most after five seconds.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const read = (id: string, name: string) =>
+          Number(document.querySelector(`[data-testid="${id}"]`)?.getAttribute(name));
+        const ms = read("live-clock", "data-ms");
+        return ms > 5000 ? Math.round((read("node-badge-api", "data-processed") / ms) * 1000) : 0;
+      }),
+    )
+    .toBeGreaterThanOrEqual(18);
+  const rate =
+    (await processed(page, "api")) / (Number(await page.getByTestId("live-clock").getAttribute("data-ms")) / 1000);
+  expect(rate).toBeLessThan(22);
+});
+
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test("every control is large enough for a finger", async ({ page }) => {
+    await openShop(page);
+    await dropFile(page, "node-web", "log.csv", 't,shop\n0,"1,234"\n5,"2,345"\n10,"1,234"');
+    await page.getByTestId("traffic-unit-minutes").check({ timeout: pageLoadTimeout() });
+    await page.getByTestId("traffic-decimal-dot").check();
+    await page.getByTestId("traffic-reading-rate-1").check();
+    await expect(page.getByTestId("traffic-chart")).toBeVisible();
+    const small = await dialog(page).evaluate((root) =>
+      [...root.querySelectorAll<HTMLElement>("button, select, label:has(input[type=radio]), input[type=number]")]
+        .map((el) => ({ id: el.dataset.testid ?? el.textContent, box: el.getBoundingClientRect() }))
+        .filter(({ box }) => box.height < 44 || box.width < 44)
+        .map(({ id, box }) => `${id} ${box.width}×${box.height}`),
+    );
+    expect(small).toEqual([]);
+  });
 });

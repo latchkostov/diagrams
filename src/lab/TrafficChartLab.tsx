@@ -1,5 +1,6 @@
 import "../styles/traffic.css";
 import { readLayout } from "../traffic/layout";
+import { questions } from "../traffic/questions";
 import { scanRows, toCurve, type Curve } from "../traffic/rows";
 import { samples } from "../traffic/samples";
 import { busiest, lengthOf, toStages } from "../traffic/stages";
@@ -13,9 +14,7 @@ export function TrafficChartLab() {
   useEffect(() => {
     let shown = true;
     const text = samples.cloudwatch();
-    const { delimiter, decimal, dataStart, time, value, columns } = readLayout(text);
-    const timeFormat = columns[time].times[0];
-    void scanRows(text, { delimiter, decimal, dataStart, time, timeFormat, values: [value], labels: [] }).then(
+    void scanRows(text, questions(readLayout(text), {}).columns!).then(
       (rows) => shown && setCurve(toCurve(rows, { kind: "count" })),
     );
     return () => {

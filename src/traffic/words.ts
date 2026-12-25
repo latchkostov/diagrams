@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { getLocale } from "../i18n/core";
 import { formatNumber } from "../i18n/number";
-import type { TimeFormat } from "./cells";
+import { parseDate, type TimeFormat } from "./cells";
 import type { Column, Problem, Reading } from "./layout";
 import type { Curve } from "./rows";
 
@@ -16,13 +16,15 @@ export const timesWords = (times: number) => formatNumber(times, { maximumSignif
 /** "24 hours", "5 minutes": the largest unit that says it in few digits. */
 export function lengthWords(sec: number): string {
   const [unit, size] =
-    sec < 120 && sec % 60
-      ? ["second", 1]
-      : sec < 3600
-        ? ["minute", 60]
-        : sec < 172_800
-          ? ["hour", 3600]
-          : ["day", 86_400];
+    sec > 0 && sec < 1
+      ? ["millisecond", 0.001]
+      : sec < 120 && sec % 60
+        ? ["second", 1]
+        : sec < 3600
+          ? ["minute", 60]
+          : sec < 172_800
+            ? ["hour", 3600]
+            : ["day", 86_400];
   return formatNumber(sec / (size as number), {
     style: "unit",
     unit: unit as string,
@@ -31,23 +33,28 @@ export function lengthWords(sec: number): string {
   });
 }
 
-const DATED: TimeFormat[] = ["dmy", "mdy", "s", "ms", "us", "ns", "sheet"];
+const DATED: TimeFormat[] = ["dmy", "mdy", "compact", "s", "ms", "us", "ns", "sheet"];
 
 /** A moment of the curve as the file's own clock shows it; hours and minutes from the start when it has no dates. */
 export function momentWords(sec: number, format: TimeFormat, offset: number, curve: Curve): string {
+  // After a clock change the file's own clock shows another hour.
+  const change = curve.clockChanges.filter((c) => c.at <= sec).at(-1);
+  if (change) sec -= change.by;
+  const { rowSec } = curve;
   if (!DATED.includes(format)) {
+    if (rowSec >= 86_400) return lengthWords(sec);
     const at = Math.round(sec);
     const pad = (n: number) => String(n).padStart(2, "0");
     const clock = `${Math.floor(at / 3600)}:${pad(Math.floor((at % 3600) / 60))}`;
-    return curve.step % 60 ? `${clock}:${pad(at % 60)}` : clock;
+    return rowSec % 60 ? `${clock}:${pad(at % 60)}` : clock;
   }
-  const days = curve.step >= 86_400;
+  const days = rowSec >= 86_400;
   return new Date((sec + offset) * 1000).toLocaleString(getLocale(), {
     timeZone: "UTC",
     day: "numeric",
     month: "short",
     ...(days ? { year: "numeric" } : { hour: "2-digit", minute: "2-digit" }),
-    ...(curve.step % 60 && !days ? { second: "2-digit" } : {}),
+    ...(rowSec % 60 && !days ? { second: "2-digit" } : {}),
   });
 }
 
@@ -66,18 +73,27 @@ export function formatWords(format: TimeFormat): string {
       return t("trafficImport.monthFirst");
     case "sheet":
       return t("trafficImport.sheetDays");
+    case "elapsedMs":
+      return t("trafficImport.msFromStart");
+    case "hours":
+      return t("trafficImport.hoursFromStart");
+    case "days":
+      return t("trafficImport.daysFromStart");
     case "elapsed":
       return t("trafficImport.fromStart");
     case "minutes":
       return t("trafficImport.minutesFromStart");
     case "clock":
       return t("trafficImport.timeOfDay");
+    case "compact":
+      return t("trafficImport.compactDates");
     default:
       return t("trafficImport.sinceEpoch", { unit: format });
   }
 }
 
 export function readingWords(reading: Reading, rowSec: number): string {
+  if (reading.kind === "rows") return t("trafficImport.eachRow", { time: lengthWords(rowSec) });
   if (reading.kind === "total") return t("trafficImport.running");
   if (reading.kind === "count") return t("trafficImport.perRow", { time: lengthWords(rowSec) });
   if (reading.per === 1) return t("trafficImport.perSecond");
@@ -102,6 +118,8 @@ export function problemWords(problem: Problem | "allZero" | "unreadable"): strin
       return t("trafficImport.sameTime");
     case "tooLong":
       return t("trafficImport.tooLong");
+    case "sideways":
+      return t("trafficImport.sideways");
     case "manySeries":
       return t("trafficImport.manySeries");
     case "allZero":
@@ -109,4 +127,14 @@ export function problemWords(problem: Problem | "allZero" | "unreadable"): strin
     default:
       return t("trafficImport.unreadable");
   }
+}
+
+/** The two dates "12/01/2026" can be: "December 1" and "January 12". */
+export function dateWords(written: string, order: "dmy" | "mdy"): string {
+  const date = parseDate(written, order);
+  return new Date((date?.seconds ?? 0) * 1000).toLocaleDateString(getLocale(), {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "long",
+  });
 }

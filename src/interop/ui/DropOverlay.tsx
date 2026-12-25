@@ -10,6 +10,9 @@ const DropFormats = lazyComponent(
   () => null,
 );
 
+/** What can take a dropped file: a component. Not a note, a shape, a zone or a group, which send nothing. */
+const COMPONENT = ".react-flow__node:not(.react-flow__node-annotation, .react-flow__node-boundary)[data-id]";
+
 const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
 
 /**
@@ -48,10 +51,10 @@ export function DropOverlay({ onFiles }: { onFiles: (files: File[], node?: strin
       depth.current = 0;
       setActive(false);
       const files = [...(e.dataTransfer?.files ?? [])];
-      // A CSV of traffic is for the node under the pointer, if any (the overlay itself is on top of it).
+      // A CSV of traffic is for the component under the pointer, if any (the overlay itself is on top of it).
       const under = document
         .elementsFromPoint(e.clientX, e.clientY)
-        .map((el) => el.closest<HTMLElement>(".react-flow__node[data-id]"))
+        .map((el) => el.closest<HTMLElement>(COMPONENT))
         .find((el) => el);
       if (files.length) onFilesRef.current(files, under?.dataset.id);
     };

@@ -26,7 +26,7 @@ export interface Fit {
   shape: Ramp;
   /** The curve the stages stand for, averaged over equal steps (for the chart). */
   cells: Float64Array;
-  /** Mean distance between the two, as a share of the curve's mean. */
+  /** Mean distance between the stages and every row of the file in the span, as a share of the file's mean. */
   off: number;
   /** Of the file, over the span. */
   peak: number;
@@ -122,6 +122,10 @@ export function toStages(curve: Curve, span: Span, playMs: number, stages?: numb
     const { ys, exact } = heightsFor(xs, picked.indexOf(top), peak, cells, target);
     return { ...measure(xs, ys, cells, playMs, width), exact };
   };
+  const plain = (fit: Fit & { exact?: boolean }): Fit => {
+    const { exact: _exact, ...rest } = fit;
+    return { ...rest, off: offFile(curve, span, playMs, fit.shape) };
+  };
   if (stages) return plain(solve(most));
   let best = solve(most);
   const goal = Math.max(CLOSE, best.off * 1.1);
@@ -135,10 +139,24 @@ export function toStages(curve: Curve, span: Span, playMs: number, stages?: numb
   return plain(best);
 }
 
-const plain = (fit: Fit & { exact?: boolean }): Fit => {
-  const { exact: _exact, ...rest } = fit;
-  return rest;
-};
+/** How far the stages are off the file's own steps, not their averages: a file of seconds can jump within one. */
+function offFile({ rate, step }: Curve, { from, to }: Span, playMs: number, { startRate = 0, stages }: Ramp): number {
+  const first = Math.floor(from / step + 1e-9);
+  const last = Math.min(rate.length, Math.ceil(to / step - 1e-9));
+  let [gap, all] = [0, 0];
+  let [k, at, before] = [0, 0, startRate];
+  for (let i = first; i < last; i++) {
+    const ms = ((Math.min(to, (i + 1) * step) + Math.max(from, i * step)) / 2 - from) * (playMs / (to - from));
+    while (k < stages.length - 1 && at + stages[k].durationMs <= ms) {
+      at += stages[k].durationMs;
+      before = stages[k++].targetRate;
+    }
+    const { durationMs, targetRate } = stages[k];
+    gap += Math.abs(before + ((targetRate - before) * (ms - at)) / durationMs - rate[i]);
+    all += rate[i];
+  }
+  return all ? gap / all : 0;
+}
 
 /** For every number of stages up to `most`, the corners with the least squared distance to the cells. */
 function bestCorners(
@@ -268,6 +286,8 @@ function measure(xs: number[], ys: number[], cells: Float64Array, playMs: number
     const on = a.rate + ((c.rate - a.rate) * (b.at - a.at)) / (c.at - a.at);
     if (b.at <= a.at || Math.abs(on - b.rate) < 1e-9) points.splice(k, 1);
   }
+  // On a very short run the last two can share a tick: a stage of no length plays nothing.
+  while (points.length > 2 && points[points.length - 1].at <= points[points.length - 2].at) points.pop();
   const shape: Ramp = {
     kind: "ramp",
     startRate: points[0].rate,

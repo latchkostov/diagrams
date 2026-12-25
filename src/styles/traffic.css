@@ -232,4 +232,11 @@
   .ti-reading {
     align-items: center;
   }
+  .ix-dialog:has(.ti-ready, .ti-pick) :is(.ix-dialog-foot, .ti-pick) .btn {
+    min-height: 44px;
+  }
+  .ix-dialog:has(.ti-ready, .ti-pick) .ix-dialog-close {
+    width: 44px;
+    height: 44px;
+  }
 }

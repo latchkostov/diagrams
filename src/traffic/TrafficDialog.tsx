@@ -8,15 +8,29 @@ import { sourceIds } from "../live/playbackInputs";
 import type { DiagramFile, Simulation } from "../model/types";
 import { paletteHost } from "../palette/host";
 import { formatNumber } from "../i18n/number";
-import type { Decimal, TimeFormat } from "./cells";
-import { clockOffset, TrafficError, type Hint, type Problem, type Reading } from "./layout";
+import { LIMITS } from "../interop/native";
+import { parseNumber, parseTime, type Decimal, type TimeFormat } from "./cells";
+import { clockOffset, TrafficError, type Hint, type Problem, type Reading, type TimeAsk } from "./layout";
+import { questions, readingId, type Answers } from "./questions";
 import { MAX_FILE_BYTES, readFile, type OpenFile, type Trouble } from "./readFile";
-import { onlyGrows, perSeconds, scanRows, toCurve, type Curve, type GapFill, type Rows } from "./rows";
+import {
+  isLog,
+  onlyGrows,
+  perSeconds,
+  scanRows,
+  toCurve,
+  totalSeries,
+  type Columns,
+  type Curve,
+  type GapFill,
+  type Rows,
+} from "./rows";
 import { plays, trafficSimulation, withShape, type Play } from "./simulation";
 import { busiest, lengthOf, MAX_STAGES, MIN_STAGES, toStages, type Fit } from "./stages";
 import { TrafficChart } from "./TrafficChart";
 import {
   columnWords,
+  dateWords,
   formatWords,
   lengthWords,
   momentWords,
@@ -178,16 +192,9 @@ export function TrafficDialog({ file: first, node, target, onClose }: Props) {
   );
 }
 
-/** What a person changed; everything else is the proposal read from the file. */
-interface Changes {
-  time?: number;
-  timeFormat?: TimeFormat;
-  /** Not a column: every number column added up. */
-  value?: number | "all";
-  series?: number;
-  decimal?: Decimal;
+/** What a person answered or changed, and the reading they chose. */
+interface Changes extends Answers {
   reading?: string;
-  gaps?: GapFill;
 }
 
 interface Option {
@@ -197,17 +204,18 @@ interface Option {
   curve: Curve;
 }
 
-const readingId = (r: Reading) => (r.kind === "rate" ? `rate-${r.per}` : r.kind);
 const playId = (p: Play) => `${p.part}-${p.sec}`;
 /** A menu of thousands of names helps nobody; the first ones and "all" stay. */
 const MAX_LISTED = 200;
 
-function useRows(open: OpenFile, columns: Parameters<typeof scanRows>[1]) {
-  const key = JSON.stringify(columns);
+/** The rows, read again when what a person chose changes how. Null: not yet. */
+function useRows(open: OpenFile, columns: Columns | undefined) {
+  const key = columns && JSON.stringify(columns);
   const [done, setDone] = useState<{ open: OpenFile; key: string; rows: Rows | Problem } | null>(null);
   useEffect(() => {
+    if (!key) return;
     const stop = new AbortController();
-    scanRows(open.text, JSON.parse(key) as typeof columns, stop.signal).then(
+    scanRows(open.text, JSON.parse(key) as Columns, stop.signal).then(
       (rows) => stop.signal.aborted || setDone({ open, key, rows }),
       (error: unknown) => {
         if (!stop.signal.aborted)
@@ -219,18 +227,30 @@ function useRows(open: OpenFile, columns: Parameters<typeof scanRows>[1]) {
   return done?.open === open && done.key === key ? done.rows : null;
 }
 
-/** Every way to read the numbers, each with the curve it gives. */
-function readings(rows: Rows, hint: Hint | undefined, options: Parameters<typeof toCurve>[2]): Option[] | Problem {
+/** Every way to read the numbers, each with the curve it gives. `column`: the numbers are one column's. */
+function readings(
+  rows: Rows,
+  hint: Hint | undefined,
+  column: "one" | "several" | "none",
+  options: Parameters<typeof toCurve>[2],
+): Option[] | Problem {
+  const option = (reading: Reading): Option => ({
+    id: readingId(reading),
+    reading,
+    curve: toCurve(rows, reading, options),
+  });
   try {
+    if (column === "none") return [option({ kind: "rows" })];
     const each = toCurve(rows, { kind: "rate", per: 1 }, options);
     const windows = new Set([1, 60, 3600]);
     if (hint?.reading.kind === "rate") windows.add(hint.reading.per);
     const out: Option[] = [...windows]
       .sort((a, b) => a - b)
       .map((per) => ({ id: `rate-${per}`, reading: { kind: "rate", per }, curve: perSeconds(each, per) }));
-    out.push({ id: "count", reading: { kind: "count" }, curve: toCurve(rows, { kind: "count" }, options) });
-    if (hint?.reading.kind === "total" || onlyGrows(rows, options?.series))
-      out.push({ id: "total", reading: { kind: "total" }, curve: toCurve(rows, { kind: "total" }, options) });
+    out.push(option({ kind: "count" }));
+    if (hint?.reading.kind === "total" || onlyGrows(rows, options?.series)) out.push(option({ kind: "total" }));
+    // Rows at any moment can be requests themselves, whatever their numbers are.
+    if (column === "one" && isLog(rows, options)) out.push(option({ kind: "rows" }));
     return out.map((o) => (hint && readingId(hint.reading) === o.id ? { ...o, hint } : o));
   } catch (error) {
     return error instanceof TrafficError ? error.problem : "noNumbers";
@@ -262,51 +282,43 @@ function Ready({
   const [stages, setStages] = useState<string>();
   const [error, setError] = useState<string | null>(null);
   const sources = useMemo(() => sourceIds(diagram), [diagram]);
-  const [start, setStart] = useState(() => node ?? sources[0] ?? diagram.nodes[0].id);
+  // Only a node can send: a note, a shape or a group is none, whoever asked.
+  const [start, setStart] = useState(() =>
+    diagram.nodes.some((n) => n.id === node) ? node! : (sources[0] ?? diagram.nodes[0].id),
+  );
   const change = (patch: Changes) => {
     setChanges((c) => ({ ...c, ...patch }));
     setError(null);
   };
 
-  const time = changes.time ?? layout.time;
-  const times = layout.columns[time].times;
-  const timeFormat = changes.timeFormat ?? times[0];
-  const numbers = layout.columns.filter((c) => c.numeric && c.index !== time);
-  const value = changes.value ?? layout.value;
-  const values = value === "all" ? numbers.map((c) => c.index) : [value];
-  const labels = layout.labels.filter((i) => i !== time && !values.includes(i));
-  const decimal = changes.decimal ?? layout.decimal;
-  const rows = useRows(open, {
-    delimiter: layout.delimiter,
-    dataStart: layout.dataStart,
-    decimal,
-    time,
-    timeFormat,
-    values,
-    labels: value === "all" ? [] : labels,
-  });
-
-  // The hint of all columns together is the first one's when none disagrees.
-  const hint = useMemo(() => {
-    const found = values.map((i) => layout.hints.get(i));
-    const [one] = found;
-    return one && found.every((h) => h && readingId(h.reading) === readingId(one.reading)) ? one : undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `values` is new each time and follows from `value`.
-  }, [layout, value, time]);
-  const clock = timeFormat === "clock";
+  const asked = useMemo(() => questions(layout, changes), [layout, changes]);
+  const { time, timeFormat, value, numbers, hint } = asked;
+  const rows = useRows(open, asked.columns);
+  const read = rows && typeof rows === "object" ? rows : null;
+  const names = read?.names ?? [];
+  // A series that holds the sum of the others isn't added to them.
+  const total = totalSeries(names);
+  const chosen = changes.series ?? total;
+  const series = chosen < 0 ? undefined : chosen;
   const options = useMemo(
     () =>
-      rows && typeof rows === "object"
-        ? readings(rows, hint, { series: changes.series, gaps: changes.gaps, periodSec: layout.periodSec, clock })
-        : rows,
-    [rows, hint, changes.series, changes.gaps, layout.periodSec, clock],
+      read
+        ? readings(read, hint, value === null ? "none" : value === "all" ? "several" : "one", {
+            ...asked.options,
+            series,
+          })
+        : (rows as Problem | null),
+    [read, rows, hint, value, asked.options, series],
   );
   const list = Array.isArray(options) ? options : null;
   const picked = list?.find((o) => o.id === (changes.reading ?? (hint && readingId(hint.reading))));
   const curve = picked?.curve;
   const silent = !!list && list[0].curve.peak === 0;
 
-  const offset = useMemo(() => clockOffset(open.text, layout, time), [open, layout, time]);
+  const offset = useMemo(
+    () => clockOffset(open.text, layout, time.index, timeFormat),
+    [open, layout, time, timeFormat],
+  );
   const length = curve ? lengthOf(curve) : 0;
   const ways = useMemo(() => (length ? plays(length) : null), [length]);
   const way = ways && (ways.choices.find((p) => playId(p) === play) ?? ways.usual);
@@ -320,8 +332,9 @@ function Ready({
   }, [curve, way, count]);
 
   const moment = (sec: number) => momentWords(sec, timeFormat, offset, curve ?? list![0].curve);
+  const tooFast = !!plan && Math.max(plan.fit.stagesPeak, plan.fit.peak) > LIMITS.maxRatePerSec;
   const apply = () => {
-    if (!plan || !curve || !way) return;
+    if (!plan || !curve || !way || tooFast) return;
     const { fit, span } = plan;
     if (target) {
       target.onUse(withShape(target.simulation, target.index, fit, target.diagram));
@@ -345,7 +358,7 @@ function Ready({
           ? t("trafficImport.aboutBusiest", words)
           : t("trafficImport.aboutReal", words),
       start: shorter ? t("trafficImport.noteShorter", words) : t("trafficImport.noteReal", words),
-      peak: t("trafficImport.notePeak", { rate: rateWords(fit.peak), time: moment(curve.start + fit.peakAt) }),
+      peak: t("trafficImport.notePeak", { rate: rateWords(fit.stagesPeak), time: moment(curve.start + fit.peakAt) }),
     });
     const simulations = [...(now.simulations ?? []), simulation];
     const problem = capacitySaveError({ ...now, simulations });
@@ -356,9 +369,6 @@ function Ready({
   };
 
   const column = (i: number) => columnWords(layout.columns[i], layout.columns);
-  const names = rows && typeof rows === "object" ? rows.names : [];
-  // The sign the file's unclear numbers are written with (detectDecimal in ./cells.ts).
-  const sign = layout.delimiter === ";" && layout.decimal === "." ? "." : ",";
   const problem = typeof options === "string" ? options : silent ? "allZero" : null;
   const nodes = [...diagram.nodes].sort((a, b) => Number(sources.includes(b.id)) - Number(sources.includes(a.id)));
 
@@ -368,60 +378,92 @@ function Ready({
         <Choice
           label={t("trafficImport.time")}
           testId="traffic-time"
-          value={String(time)}
+          value={String(time.index)}
           onChange={(v) => change({ time: Number(v), timeFormat: undefined })}
           options={layout.columns
             .filter((c) => c.times.length && c.index !== value)
             .map((c) => [String(c.index), column(c.index)])}
         />
-        {times.length > 1 && (
+        {time.timeAsk?.quiet && (
           <Choice
             label={t("trafficImport.timeFormat")}
             testId="traffic-time-format"
             value={timeFormat}
             onChange={(v) => change({ timeFormat: v as TimeFormat })}
-            options={times.map((f) => [f, formatWords(f)])}
+            options={time.times.map((f) => [f, formatWords(f)])}
           />
         )}
-        <Choice
-          label={t("trafficImport.requests")}
-          testId="traffic-column"
-          value={String(value)}
-          // Another column can count something else: its reading is asked again.
-          onChange={(v) => change({ value: v === "all" ? v : Number(v), series: undefined, reading: undefined })}
-          options={[
-            ...numbers.map((c): [string, string] => [String(c.index), column(c.index)]),
-            ...(numbers.length > 1
-              ? [["all", t("trafficImport.allColumns", { count: numbers.length })] as [string, string]]
-              : []),
-          ]}
-        />
+        {numbers.length > 0 && (
+          <Choice
+            label={t("trafficImport.requests")}
+            testId="traffic-column"
+            value={value === null ? "none" : String(value)}
+            // Another column can count something else: its reading is asked again.
+            onChange={(v) =>
+              change({
+                value: v === "none" ? null : v === "all" ? v : Number(v),
+                series: undefined,
+                reading: undefined,
+                decimal: undefined,
+              })
+            }
+            options={[
+              ...(layout.value === null ? [["none", t("trafficImport.noColumn")] as [string, string]] : []),
+              ...numbers.map((c): [string, string] => [String(c.index), column(c.index)]),
+              ...(numbers.length > 1
+                ? [["all", t("trafficImport.allColumns", { count: numbers.length })] as [string, string]]
+                : []),
+            ]}
+          />
+        )}
         {names.length > 1 && (
           <Choice
             label={t("trafficImport.series")}
             testId="traffic-series"
-            value={String(changes.series ?? "all")}
-            onChange={(v) => change({ series: v === "all" ? undefined : Number(v) })}
+            value={String(series ?? "all")}
+            onChange={(v) => change({ series: v === "all" ? -1 : Number(v) })}
             options={[
               ["all", t("trafficImport.allSeries", { count: names.length })],
               ...names.slice(0, MAX_LISTED).map((name, i): [string, string] => [String(i), name]),
             ]}
           />
         )}
-        {layout.decimalUnsure && (
-          <Choice
-            label={t("trafficImport.decimal", { example: `1${sign}234` })}
-            testId="traffic-decimal"
-            value={decimal}
-            onChange={(v) => change({ decimal: v as Decimal })}
-            options={[
-              [sign === "," ? "." : ",", formatNumber(1234)],
-              [sign, formatNumber(1.234, { minimumFractionDigits: 3 })],
-            ]}
-          />
-        )}
       </div>
-      {!options && (
+      {time.timeAsk?.what === "date" && (
+        <TimeQuestion ask={time.timeAsk} times={time.times} answer={changes.timeFormat} onAnswer={change} />
+      )}
+      {time.timeAsk?.what === "unit" && (
+        <Question
+          id="traffic-unit"
+          legend={t("trafficImport.whichUnit")}
+          note={t("trafficImport.mayBeUnit", { example: time.timeAsk.example })}
+          answer={changes.timeFormat}
+          onAnswer={(v) => change({ timeFormat: v as TimeFormat })}
+          options={time.times.map((f) => ({
+            id: f,
+            text: formatWords(f),
+            // What the file's own cell would be: 300 minutes are 5 hours.
+            means: f === "sheet" ? "" : lengthWords(parseTime(time.timeAsk!.example, f, time.decimal)),
+          }))}
+        />
+      )}
+      {asked.decimalAsk && (
+        <Question
+          id="traffic-decimal"
+          legend={t("trafficImport.decimal", { example: asked.decimalAsk })}
+          note={t("trafficImport.mayBeDecimal")}
+          answer={changes.decimal}
+          onAnswer={(v) => change({ decimal: v as Decimal })}
+          options={([".", ","] as const).map((sign) => {
+            const n = parseNumber(asked.decimalAsk!, sign);
+            return {
+              id: sign,
+              text: formatNumber(n, { minimumFractionDigits: n % 1 ? 3 : 0, maximumFractionDigits: 3 }),
+            };
+          })}
+        />
+      )}
+      {!options && asked.columns && (
         <p className="ti-text" role="status">
           {t("trafficImport.reading", { name: open.name })}
         </p>
@@ -431,36 +473,33 @@ function Ready({
           {problemWords(problem)}
         </p>
       )}
-      {list && !silent && rows && typeof rows === "object" && (
+      {list && !silent && read && (
         <>
           <Notes
             range={!plan}
-            rows={rows}
+            rows={read}
             curve={curve ?? list[0].curve}
             moment={moment}
             onGaps={(gaps) => change({ gaps })}
           />
-          <fieldset className="ti-readings" data-testid="traffic-readings">
-            <legend>{t("trafficImport.counts")}</legend>
-            <p className="ti-text" data-testid="traffic-sign">
-              {hint ? t("trafficImport.sign", { sign: hint.sign }) : t("trafficImport.unsure")}
-            </p>
-            {list.map((o) => (
-              <label key={o.id} className={o === picked ? "ti-reading is-on" : "ti-reading"}>
-                <input
-                  type="radio"
-                  name="traffic-reading"
-                  checked={o === picked}
-                  onChange={() => change({ reading: o.id })}
-                  data-testid={`traffic-reading-${o.id}`}
-                />
-                <span>{readingWords(o.reading, o.curve.step)}</span>
-                <small>
-                  {t("trafficImport.result", { rate: rateWords(o.curve.peak), total: totalWords(o.curve.total) })}
-                </small>
-              </label>
-            ))}
-          </fieldset>
+          <Question
+            id="traffic-reading"
+            legend={value === null ? t("trafficImport.whichRequests") : t("trafficImport.counts")}
+            note={
+              hint
+                ? t("trafficImport.sign", { sign: hint.sign })
+                : value === null
+                  ? t("trafficImport.noRequests")
+                  : t("trafficImport.unsure", { example: layout.columns[asked.values[0]].example })
+            }
+            answer={picked?.id}
+            onAnswer={(reading) => change({ reading })}
+            options={list.map((o) => ({
+              id: o.id,
+              text: readingWords(o.reading, o.curve.rowSec),
+              means: t("trafficImport.result", { rate: rateWords(o.curve.peak), total: totalWords(o.curve.total) }),
+            }))}
+          />
         </>
       )}
       {plan && curve && way && ways && (
@@ -506,6 +545,14 @@ function Ready({
           <p className="ti-text" data-testid="traffic-means">
             {meaning(way, length, moment(curve.start + plan.span.from))}
           </p>
+          {tooFast && (
+            <p className="ix-error" role="alert" data-testid="traffic-too-fast">
+              {t("trafficImport.tooFast", {
+                rate: rateWords(plan.fit.peak),
+                limit: rateWords(LIMITS.maxRatePerSec),
+              })}
+            </p>
+          )}
         </>
       )}
       {error && (
@@ -513,13 +560,24 @@ function Ready({
           {error}
         </p>
       )}
+      {/* The chart and its sentences change in silence: what a choice led to is said here. */}
+      <p className="sr-only" role="status" data-testid="traffic-summary">
+        {plan &&
+          way &&
+          !tooFast &&
+          t("trafficImport.summary", {
+            play: lengthWords(way.sec),
+            rate: rateWords(plan.fit.stagesPeak),
+            percent: percentWords(plan.fit.off),
+          })}
+      </p>
     </div>,
     <>
       <button className="btn" onClick={onAnother} data-testid="traffic-another">
         {t("trafficImport.another")}
       </button>
       <span className="ix-grow" />
-      <button className="btn btn-primary" onClick={apply} disabled={!plan} data-testid="traffic-apply">
+      <button className="btn btn-primary" onClick={apply} disabled={!plan || tooFast} data-testid="traffic-apply">
         {target ? t("trafficImport.use") : t("trafficImport.play")}
       </button>
     </>,
@@ -534,9 +592,11 @@ function playWords(p: Play, length: number) {
     : t("trafficImport.realLength", { play });
 }
 
+const percentWords = (share: number) => formatNumber(share, { style: "percent", maximumSignificantDigits: 2 });
+
 /** How far the stages are off the file, and what was kept. */
 function fitWords(fit: Fit) {
-  const percent = formatNumber(fit.off, { style: "percent", maximumSignificantDigits: 2 });
+  const percent = percentWords(fit.off);
   return fit.stagesPeak < fit.peak * 0.99
     ? t("trafficImport.fitPeakLost", { percent, rate: rateWords(fit.peak), stages: rateWords(fit.stagesPeak) })
     : t("trafficImport.fit", { percent });
@@ -578,6 +638,10 @@ function Notes({
         )}
         {rows.skipped > 0 && <li>{t("trafficImport.skipped", { count: rows.skipped })}</li>}
         {rows.negative > 0 && <li>{t("trafficImport.negative", { count: rows.negative })}</li>}
+        {curve.leftOut > 0 && (
+          <li data-testid="traffic-left-out">{t("trafficImport.leftOut", { count: curve.leftOut })}</li>
+        )}
+        {curve.clockChanges.length > 0 && <li>{t("trafficImport.clockChange")}</li>}
         {curve.gaps > 0 && (
           <li>{t("trafficImport.gaps", { count: curve.gaps, time: lengthWords(curve.longestGapSec) })}</li>
         )}
@@ -597,6 +661,77 @@ function Notes({
         </div>
       )}
     </>
+  );
+}
+
+/** Something the file leaves open, in one of its own cells: nothing is chosen until a person does. */
+function Question({
+  id,
+  legend,
+  note,
+  options,
+  answer,
+  onAnswer,
+}: {
+  id: string;
+  legend: string;
+  note: string;
+  options: { id: string; text: string; means?: string }[];
+  answer: string | undefined;
+  onAnswer: (id: string) => void;
+}) {
+  return (
+    <fieldset className="ti-readings" data-testid={`${id}s`}>
+      <legend>{legend}</legend>
+      <p className="ti-text" data-testid={`${id}-note`}>
+        {note}
+      </p>
+      {options.map((o) => (
+        <label key={o.id} className={o.id === answer ? "ti-reading is-on" : "ti-reading"}>
+          <input
+            type="radio"
+            name={id}
+            checked={o.id === answer}
+            onChange={() => onAnswer(o.id)}
+            data-testid={`${id}-${o.id === "." ? "dot" : o.id === "," ? "comma" : o.id}`}
+          />
+          <span>{o.text}</span>
+          {o.means && <small>{o.means}</small>}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** "12/01/2026" is two dates. Asked when the curve depends on it; else the note stands beside the choice above. */
+function TimeQuestion({
+  ask,
+  times,
+  answer,
+  onAnswer,
+}: {
+  ask: TimeAsk;
+  times: TimeFormat[];
+  answer: TimeFormat | undefined;
+  onAnswer: (answer: Answers) => void;
+}) {
+  const [monthFirst, dayFirst] = [dateWords(ask.example, "mdy"), dateWords(ask.example, "dmy")];
+  const note = t("trafficImport.mayBeDate", { example: ask.example, monthFirst, dayFirst });
+  if (ask.quiet)
+    return (
+      <p className="ti-text" data-testid="traffic-date-note">
+        {note}
+      </p>
+    );
+  return (
+    <Question
+      id="traffic-date"
+      legend={t("trafficImport.whichDate")}
+      note={note}
+      answer={answer}
+      onAnswer={(v) => onAnswer({ timeFormat: v as TimeFormat })}
+      options={times.map((f) => ({ id: f, text: f === "dmy" ? dayFirst : monthFirst, means: formatWords(f) }))}
+    />
   );
 }
 

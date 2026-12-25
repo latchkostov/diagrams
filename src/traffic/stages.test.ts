@@ -8,7 +8,8 @@ function curve(rate: number[], step = 300): Curve {
   const r = Float64Array.from(rate);
   const peakAt = r.indexOf(Math.max(...rate));
   const total = rate.reduce((a, b) => a + b, 0) * step;
-  return { start: 0, step, rate: r, gaps: 0, gapFill: "line", longestGapSec: 0, total, peak: r[peakAt], peakAt };
+  const rows = { rowSec: step, gaps: 0, gapFill: "line" as const, longestGapSec: 0, leftOut: 0, clockChanges: [] };
+  return { start: 0, step, rate: r, ...rows, total, peak: r[peakAt], peakAt };
 }
 const whole = (c: Curve) => ({ from: 0, to: lengthOf(c) });
 /** What the engine will send, from its own reading of the shape. */
@@ -118,4 +119,18 @@ it("finds the busiest ten minutes and plays them at their own length", () => {
   const fit = toStages(c, span, 600_000);
   expect(played(fit).sum / fit.total).toBeCloseTo(1, 2);
   expect(busiest(curve([1, 2]), 600)).toEqual({ from: 0, to: 600 });
+});
+
+it("a file of five milliseconds has no stage without a length", () => {
+  const c = curve([10, 50], 0.005);
+  for (const { durationMs } of toStages(c, whole(c), 10).shape.stages) expect(durationMs).toBeGreaterThan(0);
+});
+
+it("says how far it is off the file itself, not off its averages", () => {
+  // Every other second is empty: on average steady, in truth never.
+  const c = curve(
+    Array.from({ length: 86_400 }, (_, i) => (i % 2 ? 20 : 0)),
+    1,
+  );
+  expect(toStages(c, whole(c), 120_000).off).toBeCloseTo(1, 1);
 });

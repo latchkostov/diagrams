@@ -22,6 +22,9 @@ function day(times = 1): Curve {
   return {
     start: 0,
     step: 300,
+    rowSec: 300,
+    leftOut: 0,
+    clockChanges: [],
     rate,
     gaps: 0,
     gapFill: "line",
@@ -72,7 +75,10 @@ describe("the simulation", () => {
   it("gets an id of its own beside earlier ones", () => {
     const first = trafficSimulation(diagram, "web", fit(), words);
     const second = trafficSimulation({ ...diagram, simulations: [first] }, "web", fit(), words);
-    expect(second.id).toBe("traffic-web-shop-2");
+    expect(second).toMatchObject({ id: "traffic-web-shop-2", title: "Traffic at Web shop 2" });
+    expect(trafficSimulation({ ...diagram, simulations: [first, second] }, "web", fit(), words).title).toBe(
+      "Traffic at Web shop 3",
+    );
   });
 
   it.each([0.01, 1, 40, 900])("stays within the format's dots at %s times the traffic", (times) => {
@@ -81,6 +87,23 @@ describe("the simulation", () => {
     expect(validateDiagram({ ...diagram, simulations: [sim] }).ok).toBe(true);
     if (times <= 1) expect(sim.scale).toBeUndefined();
     else expect(sim.scale).toBeGreaterThan(1);
+  });
+
+  it("shares the diagram's dots with its other simulations, whatever their shapes", () => {
+    const full = (id: string, count: number): Simulation => ({
+      id,
+      title: id,
+      traffic: [{ id: "a", node: "web", shape: { kind: "constant", ratePerSec: count / 100, durationMs: 100_000 } }],
+    });
+    const saved = { ...diagram, simulations: [full("one", 90_000), full("two", 90_000)] } as DiagramFile;
+    const sim = trafficSimulation(saved, "web", fit(4), words);
+    expect(sim.scale).toBeGreaterThan(1);
+    expect(validateDiagram({ ...saved, simulations: [...saved.simulations!, sim] }).ok).toBe(true);
+    // Again and again, as long as anything is left.
+    let many = diagram;
+    for (let i = 0; i < 8; i++)
+      many = { ...many, simulations: [...(many.simulations ?? []), trafficSimulation(many, "web", fit(40), words)] };
+    expect(validateDiagram(many)).toMatchObject({ ok: true });
   });
 
   it("keeps a scale someone chose, and everything else, when only the shape is replaced", () => {
@@ -97,7 +120,10 @@ describe("the simulation", () => {
     const next = withShape(sim, 0, fit(), diagram);
     expect(next.traffic[0]).toMatchObject({ id: "a", node: "web", label: "Mine too", shape: { kind: "ramp" } });
     expect(next.traffic[1]).toBe(sim.traffic[1]);
-    expect(next).toMatchObject({ scale: 50, title: "Mine" });
+    // Five seconds would stop it before the second stage; a longer time is kept.
+    expect(next).toMatchObject({ scale: 50, title: "Mine", durationMs: 120_000 });
+    expect(withShape({ ...sim, durationMs: 300_000 }, 0, fit(), diagram).durationMs).toBe(300_000);
+    expect(withShape({ ...sim, durationMs: undefined }, 0, fit(), diagram).durationMs).toBeUndefined();
     expect(withScale(sim, diagram)).toBe(sim);
   });
 });

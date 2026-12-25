@@ -1,4 +1,4 @@
-import { LIMITS } from "../interop/native";
+import { LIMITS, simulationVolume } from "../interop/native";
 import { t } from "../i18n";
 import type { DiagramFile, Simulation, TimelineStep } from "../model/types";
 import { autoScale } from "../sim/scale";
@@ -36,17 +36,12 @@ const MANY_DOTS = 50_000;
 
 /** One dot stands for several requests only when the traffic wouldn't fit the file format's dots otherwise. */
 export function withScale(sim: Simulation, diagram: DiagramFile): Simulation {
-  let messages = 0;
-  for (const { shape } of sim.traffic) {
-    if (shape.kind !== "ramp") continue;
-    let before = shape.startRate ?? 0;
-    for (const stage of shape.stages) {
-      messages += (Math.max(before, stage.targetRate) * stage.durationMs) / 1000;
-      before = stage.targetRate;
-    }
-  }
-  messages *= Math.max(1, sim.multipliers?.traffic ?? 1);
-  if (messages / (sim.scale ?? 1) <= MANY_DOTS) return sim;
+  const messages = simulationVolume({ ...sim, scale: 1 });
+  // The dots are for the whole diagram: what its other simulations leave.
+  const others = (diagram.simulations ?? []).filter((other) => other.id !== sim.id);
+  const room = LIMITS.maxTrafficVolume - others.reduce((sum, other) => sum + simulationVolume(other), 0);
+  // Nothing left: no scale helps, and saving says so.
+  if (room < 1 || messages / (sim.scale ?? 1) <= Math.min(MANY_DOTS, room)) return sim;
   let scale = Math.max(1, sim.scale ?? 1);
   try {
     scale = Math.max(scale, autoScale(sim, diagram));
@@ -55,13 +50,16 @@ export function withScale(sim: Simulation, diagram: DiagramFile): Simulation {
   }
   // Round numbers, as Live picks them itself: 1, 2, 5, 10, 20, 50…
   let power = 1;
-  if (messages / scale > MANY_DOTS * 2) {
-    const needed = messages / (MANY_DOTS * 2);
+  const most = Math.min(MANY_DOTS * 2, room);
+  if (messages / scale > most) {
+    const needed = messages / most;
     while (power * 10 < needed) power *= 10;
     scale = power * [1, 2, 5, 10].find((n) => n * power >= needed)!;
   }
   return { ...sim, scale };
 }
+
+const playMsOf = (fit: Fit) => fit.shape.stages.reduce((sum, s) => sum + s.durationMs, 0);
 
 export function trafficSimulation(
   diagram: DiagramFile,
@@ -72,7 +70,12 @@ export function trafficSimulation(
   // A label can have several lines; a title has one.
   const where = (diagram.nodes.find((n) => n.id === nodeId)?.label || nodeId).replace(/\s+/g, " ").trim();
   const type = suggestedMessageType(diagram, nodeId);
-  const playMs = fit.shape.stages.reduce((sum, s) => sum + s.durationMs, 0);
+  const playMs = playMsOf(fit);
+  // A second file on the same node gets a number.
+  const taken = new Set((diagram.simulations ?? []).map((s) => s.title));
+  let title = t("trafficImport.simulationTitle", { name: where });
+  for (let number = 2; taken.has(title); number++)
+    title = t("trafficImport.simulationTitleAgain", { name: where, number });
   const peakMs = Math.round((playMs * fit.peakShare) / 10) * 10;
   const timeline: TimelineStep[] = [{ atMs: 0, action: { do: "note", text: words.start } }];
   // The first note is up for a few seconds: a peak in that time would push it off unread.
@@ -83,7 +86,7 @@ export function trafficSimulation(
         `traffic-${where}`,
         (diagram.simulations ?? []).map((s) => s.id),
       ),
-      title: t("trafficImport.simulationTitle", { name: where }),
+      title,
       description: words.description,
       seed: DEFAULT_SEED,
       traffic: [
@@ -103,6 +106,10 @@ export function trafficSimulation(
   );
 }
 
-/** The same stages in place of one traffic entry's shape. */
-export const withShape = (sim: Simulation, index: number, fit: Fit, diagram: DiagramFile): Simulation =>
-  withScale({ ...sim, traffic: sim.traffic.map((p, i) => (i === index ? { ...p, shape: fit.shape } : p)) }, diagram);
+/** The same stages in place of one traffic entry's shape. A simulation that would stop before their end is made longer. */
+export function withShape(sim: Simulation, index: number, fit: Fit, diagram: DiagramFile): Simulation {
+  const next = { ...sim, traffic: sim.traffic.map((p, i) => (i === index ? { ...p, shape: fit.shape } : p)) };
+  const playMs = Math.min(LIMITS.maxSimulationMs, playMsOf(fit));
+  if (sim.durationMs !== undefined && sim.durationMs < playMs) next.durationMs = playMs;
+  return withScale(next, diagram);
+}
