@@ -252,7 +252,7 @@ test("the sandbox offers no room to edit together in, and saves under the challe
 
 test("a tutorial's sandbox offers no room either", async ({ page }) => {
   await page.goto("./?tutorial=import-and-review");
-  await expect(page.getByTestId("tutorial-start")).toBeVisible({ timeout: pageLoadTimeout() });
+  await page.getByTestId("tutorial-start").click({ timeout: pageLoadTimeout() });
   await waitForCameraIdle(page);
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByTestId("command-input").fill("edit together");

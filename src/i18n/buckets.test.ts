@@ -69,6 +69,7 @@ it.each([
 const AWAITING = new Set<string>([
   "tutorials.handoff.notSet",
   "challenge.startOver",
+  "challenge.stop",
   "challenge.part.checkout",
   "challenge.part.payments",
   "challenge.part.orders",
