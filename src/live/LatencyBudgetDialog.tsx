@@ -87,9 +87,10 @@ export function LatencyBudgetDialog({
     const list = editor.getDiagram().simulations ?? [];
     const ids = list.map((s) => s.id);
     if (chosen !== NEW && chosen !== unsaved && !ids.includes(chosen)) {
-      // Someone deleted it, which this must not undo.
-      setSims(list);
-      setChosen(list[0]?.id ?? NEW);
+      // Someone deleted it, which this must not undo. The one still being written is nobody else's to delete.
+      const left = [...list, ...opened.sims.filter((s) => s.id === unsaved && !ids.includes(s.id))];
+      setSims(left);
+      setChosen(left[0]?.id ?? NEW);
       setGone(sim.title);
       return;
     }
