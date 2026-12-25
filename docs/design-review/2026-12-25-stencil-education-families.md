@@ -1,9 +1,11 @@
-## Stencil education: full catalogue (P9 families)
+## Stencil education: every stencil has an About guide
 
-- **Chrome budget (`docs/UX-PRINCIPLES.md` rules 2, 5, 9).** No new controls, toolbar buttons or floating chrome. All 278 stencils reuse the existing surfaces introduced in P8:
-  - **Inspector About (`NodeSettings.tsx`):** collapsed-by-default **About** `Disclosure` at the bottom of the node inspector. Now available for every catalogue stencil while keeping identity, throughput, connections and simulation controls above the fold.
-  - **Stencils library drawer (`StencilDrawer.tsx`):** shows **About** below **In a simulation** for every stencil. Loaded lazily on drawer open so browsing the library grid never downloads the full About prose or `stencilAbout` catalog.
-  - **Edit-mode node hover card (`NodeTooltip.tsx`), library tiles (`GalleryView.tsx`) and Add rail tooltips (`Palette.tsx`):** show the concise one-line `does` summary via `src/stencils/educationSummary.ts` (in the existing `stencils` catalog), never pulling `limits`/`fix` prose.
-- **Lazy loading & download size.** Splitting `limits`, `fix` and headings into the dedicated `stencilAbout` i18n catalog bucket (with numeric lookup keys for future translations) keeps startup (`164.7 kB` gzip vs `177.0 kB` limit), canvas first view (`359.9 kB` gzip vs `363.6 kB` limit), Live (`125.7 kB` gzip vs `126.3 kB` limit) and the skill zip (`812.6 kB` vs `835.0 kB` limit) completely flat.
-- **Honesty and drift resistance.** Non-simulated dependencies (`Secret`, `Config`, `Identity`, `Telemetry`, `Deploys`, `Depends on` and `kafka.cluster`) state plainly that they carry no simulated messages and explain what they stand for instead. Unmodelled vendor ceilings (Kinesis shard MB/s, DynamoDB RCU/WCU, S3 prefix limits, warehouse slots, cold starts, DNS TTLs) are named explicitly as unmodelled rather than implied to be enforced. Every numeric engine default quoted across all 55 entries (including the ten P8 entries) is verified against `src/sim/defaults.ts` and the preset tables by unit tests.
-- **Visual and responsive review.** Verified twelve diverse entries (`aws.kinesis`, `gcp.pubsub`, `azure.service-bus.queue`, `rabbitmq.queue`, `aws.dynamodb`, `generic.vector-db`, `generic.llm`, `stripe`, `generic.ngfw`, `generic.cdn`, `vault`, `temporal`) across inspector About, library drawer, edit-mode hover card and Add rail tooltip in light and dark themes at desktop (`1280×720`) and phone (`390×844`) viewports, plus `de`, `ja` and `ar` (RTL) stencil catalog flows: text wraps cleanly with `overflow-wrap: anywhere`, high contrast in both themes and zero horizontal clipping.
+- **No new controls** (`docs/UX-PRINCIPLES.md` rules 2, 5, 9). The guides use the **About** section at the bottom of the
+  inspector, collapsed by default, and the one in the library drawer.
+- **Tiles, Add rail tooltips and hover cards keep each stencil's own description.** A family's first line there would make
+  every service or firewall read the same, just where people compare them, and would show English in 37 languages.
+- **Loading.** The drawer opens at once; only its About section waits for the text, and says so to screen readers. If the
+  download fails, the section says that, a toast offers Retry, and the rest of the drawer keeps working.
+- **Honest text.** A guide names what the simulation leaves out (shard throughput, cold starts, DNS caching). Its advice
+  names controls that exist for every stencil that shows it. Tests check both against the engine.
+- **Languages.** Until the Languages pass, the 45 new guides show in English under translated headings.

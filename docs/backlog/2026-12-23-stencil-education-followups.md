@@ -1,19 +1,17 @@
 ## Stencil education: remaining follow-ups
 
-P8 shipped the shared lazy education module (`src/stencils/education.ts`),
-`StencilAbout` component, and the first ten entries. P9 covered the rest of the
-278-stencil catalogue with 45 family and product entries (55 canonical entries
-total, zero exceptions), split full About copy (`limits`, `fix`, headings) into
-its own lazy `stencilAbout` i18n catalog bucket, and added quoted-default drift
-checks across all 55 entries.
-
-What is left:
+Every stencil has an About guide (`src/stencils/education.ts`, research in
+`docs/research/stencil-education-families.md`). What is left:
 
 - **Rich About metadata:** consider adding concise key-concept glossaries and
   one curated publisher overview link per family in the UI (the verified vendor
   links are already recorded in `docs/research/stencil-education-families.md`).
 - **Translations:** translate the 45 new `stencil.education.*` entries (135
   strings) into the 37 shipped locales during the Languages pass.
+- **AWS Lambda guide:** its "How to fix problems" says to put a queue in front. In the
+  simulation that does not help until
+  [queues hold work back for functions](2026-12-25-queues-to-managed-components.md).
+  Fix the engine, or reword the English and its 37 translations.
 - **Hover-to-About link:** consider an optional "About…" jump from a pinned node
   hover card to the inspector's About disclosure if user research shows people
   want a direct shortcut from hover.
