@@ -1,14 +1,16 @@
 import type { DiagramUpdate, LiveController } from "../controller";
-import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
 import type { DiagramFile, Simulation } from "../../model/types";
-import { scalingDownload } from "../../sim/scalingBridge";
+import { needsScaling } from "../../sim/scalingBridge";
+import { whenScaling } from "../scalingWait";
 
-// The live run kept in step with the editor's document: its diagram edits, and its saved simulations edited or
-// removed. Both are the document's doing, not this person's: they're logged as "sync" (../controlLog.ts), so they
-// never end following someone's shared run. And both wait while this person follows (the host's ops bring those
-// changes, on their ticks; src/live/watchBridge.ts): what waited is reconciled, as the document is then, once
-// following ends. They also wait for the scaling policies when it's them that turn scaling on: the run goes on as it
-// was until those are here, and takes the change then.
+// The one door into this person's run: the document's changes (its diagram, its saved simulations edited or removed)
+// and the simulation they choose. The document's are logged as "sync" (../controlLog.ts), so they never end following
+// someone's shared run, and they wait while this person follows (the host's ops bring those changes, on their ticks;
+// src/live/watchBridge.ts): what waited is reconciled, as the document is then, once following ends.
+//
+// What turns scaling on also waits for the scaling policies; the run goes on as it was meanwhile. What waits is what
+// the run should become, not a list of steps: the latest document, then the latest choice. A change never passes one
+// it builds on (a choice waits behind the document), and one that's taken back before it's applied was never made.
 
 /** The editor's diagram into the run: prop edits patch it, structural ones restart it. */
 export function syncDiagram(controller: LiveController, diagram: DiagramFile): DiagramUpdate {
@@ -34,78 +36,115 @@ export function syncSimulation(
   } else if (JSON.stringify(next) !== JSON.stringify(cur)) controller.as("sync", () => controller.setBase(next));
 }
 
-/** The one boundary between the editor's document and the run: following-aware. */
+/** A simulation someone chose: which, as it is when the run takes it (null: free play; undefined: it's gone). */
+export type Chosen = () => Simulation | null | undefined;
+
 export class LiveSync {
   #controller: LiveController;
-  #reloaded: () => void;
-
   #following = false;
-  #diagramWaits?: () => DiagramFile;
-  #simulationsWait?: { simulations: readonly Simulation[]; draftId: () => string | undefined };
+  // What the run hasn't taken yet, in the order it will.
+  #diagram?: { read: () => DiagramFile; reloaded: () => void };
+  #simulations?: { simulations: readonly Simulation[]; draftId: () => string | undefined };
+  #save?: () => void;
+  #choice?: { sim: Chosen; run: (sim: Simulation | null) => void };
+  /** Out of the wait for the policies. */
+  #withdraw?: () => void;
   readonly #known = new Set<string>();
 
-  constructor(
-    controller: LiveController,
-    /** A structural edit restarted the run. */
-    reloaded: () => void = () => {},
-  ) {
+  constructor(controller: LiveController) {
     this.#controller = controller;
-    this.#reloaded = reloaded;
   }
 
-  /** The diagram changed in the editor (`read` gives it as it is when the run takes it). */
-  diagram(read: () => DiagramFile): void {
-    if (this.#following) {
-      this.#diagramWaits = read;
-      return;
-    }
-    const diagram = read();
-    this.#diagramWaits = this.#loads(diagram) ? read : undefined;
-    if (!this.#diagramWaits && syncDiagram(this.#controller, diagram) === "reloaded") this.#reloaded();
+  /**
+   * The diagram changed in the editor (`read` gives it as it is when the run takes it; `reloaded`: it restarted). The
+   * run takes it after `quietMs` without another, or with whatever comes first. Returns the timer's cleanup.
+   */
+  diagram(read: () => DiagramFile, reloaded: () => void = () => {}, quietMs = 0): () => void {
+    this.#diagram = { read, reloaded };
+    if (!quietMs) this.#settle();
+    const timer = quietMs && setTimeout(this.#settle, quietMs);
+    return () => clearTimeout(timer);
   }
 
   /** The saved simulations changed. */
   simulations(simulations: readonly Simulation[], draftId: () => string | undefined): void {
     for (const s of simulations) this.#known.add(s.id);
-    this.#simulationsWait =
-      this.#following || this.#loads({ nodes: [] }, simulations) ? { simulations, draftId } : undefined;
-    if (this.#simulationsWait) return;
-    syncSimulation(this.#controller, simulations, draftId(), this.#known);
+    this.#simulations = { simulations, draftId };
+    this.#settle();
   }
 
-  /** Following starts (the document's changes wait) or ends (what waited is reconciled). */
+  /** `save` folds the run's inputs into the document: once the run has the document as it is. */
+  save(save: () => void): void {
+    if (this.#following) return save();
+    this.#save = save;
+    this.#settle();
+  }
+
+  /**
+   * This person chose what to run: `run` makes the change, and nothing of the session changes before it's called. A
+   * newer choice replaces one that still waits. (While following, the run turns it away itself, as it does a save.)
+   */
+  choose(sim: Chosen, run: (sim: Simulation | null) => void): void {
+    if (this.#following) return run(sim() ?? null);
+    this.#choice = { sim, run };
+    // Asked for anew: a download that failed starts again.
+    this.#release();
+    this.#settle();
+  }
+
+  /** Following starts (the document's changes wait, choices are dropped) or ends (what waited is reconciled). */
   setFollowing(on: boolean): void {
     if (on === this.#following) return;
     this.#following = on;
-    if (!on) this.#catchUp();
+    if (on) this.#save = this.#choice = undefined;
+    this.#settle();
   }
 
   /** The session ended: nothing that waits reaches its run. */
   dispose(): void {
-    this.#diagramWaits = undefined;
-    this.#simulationsWait = undefined;
-    loadRecovered(this.#catchUp);
+    this.#diagram = this.#simulations = this.#save = this.#choice = undefined;
+    this.#release();
   }
 
-  /** The change needs the scaling policies, which aren't here: their download brings it in, or a toast offers Retry. */
-  #loads(diagram: Pick<DiagramFile, "nodes">, simulations: readonly Simulation[] = []): boolean {
-    const download = scalingDownload(diagram, simulations);
-    if (!download) return false;
-    loadRecovered(this.#catchUp);
-    download.then(this.#catchUp, () => {
-      if (this.#diagramWaits || this.#simulationsWait) loadFailed(this.#catchUp);
-    });
-    return true;
+  #release(): void {
+    this.#withdraw?.();
+    this.#withdraw = undefined;
   }
 
-  /** Takes what waited, unless it still has to. */
-  #catchUp = (): void => {
-    if (this.#following) return;
-    const diagram = this.#diagramWaits;
-    const sims = this.#simulationsWait;
-    this.#diagramWaits = undefined;
-    this.#simulationsWait = undefined;
-    if (diagram) this.diagram(diagram);
-    if (sims) this.simulations(sims.simulations, sims.draftId);
+  /** The run takes all it can of what it hasn't yet; the rest waits for the policies. */
+  #settle = (): void => {
+    if (!this.#following && this.#take()) this.#withdraw ??= whenScaling(this.#settle);
+    else this.#release();
+    this.#controller.documentWaits = !this.#following && !!(this.#diagram ?? this.#simulations);
   };
+
+  /** Whether it came to something that needs the policies first. */
+  #take(): boolean {
+    const c = this.#controller;
+    const edited = this.#diagram;
+    if (edited) {
+      const diagram = edited.read();
+      if (needsScaling(diagram, [])) return true;
+      this.#diagram = undefined;
+      if (syncDiagram(c, diagram) === "reloaded") edited.reloaded();
+    }
+    const saved = this.#simulations;
+    if (saved) {
+      const id = c.getState().simulation?.id;
+      const draft = saved.draftId();
+      const runs = saved.simulations.filter((s) => s.id === id && id !== draft);
+      if (needsScaling({ nodes: [] }, runs)) return true;
+      this.#simulations = undefined;
+      syncSimulation(c, saved.simulations, draft, this.#known);
+    }
+    const save = this.#save;
+    this.#save = undefined;
+    save?.();
+    const choice = this.#choice;
+    const sim = choice?.sim();
+    if (sim && needsScaling({ nodes: [] }, [sim])) return true;
+    this.#choice = undefined;
+    if (sim !== undefined) choice?.run(sim);
+    return false;
+  }
 }

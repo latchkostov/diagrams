@@ -15,7 +15,7 @@ import { validateAllocationActions } from "./allocation";
 import { t } from "../i18n/core";
 import { createFleet, configureConcurrency, fleetReadout, resourceReadout } from "./autoscaling";
 import { controllerSyncMs, replicaRange } from "../model/resourceRuntime";
-import { requireScalingRuntime } from "./scalingBridge";
+import { assertScaling, requireScalingRuntime } from "./scalingBridge";
 import type { DiagramFile } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import { messageColor } from "./colors";
@@ -576,11 +576,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         for (const busy of f.busy.values()) if (busy.drainAt !== undefined) busy.drainAt += duration;
         for (const work of nodeWork(node, groupsByConsumer)) shiftWorkDeadlines(work, duration);
         f.pausedAt = undefined;
-        if (f.keda) {
-          f.keda.createdAt += duration;
-          if (f.keda.lastActive !== undefined) f.keda.lastActive += duration;
-        }
-        if (f.cloud) requireScalingRuntime().shiftCloud(f, duration);
+        if (f.keda ?? f.cloud) requireScalingRuntime().shift(f, duration);
         scheduleController(node);
       }
       f.paused = status === "paused";
@@ -788,6 +784,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
 
   function setNodePropsBatch(patches: Record<string, NodeSimProps>, multiplier?: number): void {
+    assertScaling({ nodes: Object.values(patches).map((props) => ({ props })) });
     const next = resolveMultiplier(multiplier, capacityMultiplier);
     const multiplierChanged = next !== capacityMultiplier;
     if (revisionAtLeast(planning?.revision, "p3-a1"))
@@ -3852,6 +3849,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       (configuration ??= Object.fromEntries([...nodes].map(([id, node]) => [id, structuredClone(node.rawProps)]))),
     metrics: () => ({ time, inSystem, pendingInjections: injections.length }),
     load(diagram: DiagramFile, startingCacheRates): void {
+      assertScaling(diagram);
       if (resourceBudgetExceeded(diagram)) throw new Error(t("autoscaling.budget", { limit: MAX_LIFECYCLE_REPLICAS }));
       faultIndex = faultTopology(diagram);
       faults = new Map();

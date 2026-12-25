@@ -2,7 +2,7 @@ import type { DiagramFile, Simulation } from "../../model/types";
 import { hasCacheRules } from "../../model/caching";
 import type { CacheLookup, NodeCache, CacheReadout, CacheDetails, CacheItemObservation } from "./cacheState";
 import type { CompiledRoute } from "../routeMatching";
-import { scalingDownload } from "../scalingBridge";
+import { loadScaling, needsScaling } from "../scalingBridge";
 
 export interface CacheRuntime {
   compile(
@@ -63,5 +63,5 @@ export function startingCacheRates(diagram: DiagramFile, simulation?: Simulation
 /** What runs of `diagram` need, for browser entry points outside Live (the main-thread Checks fallback): caches, scaling. */
 export async function ensureCacheRuntime(diagram: DiagramFile): Promise<void> {
   if (hasCacheRules(diagram) && !installed) await import("./cacheRuntime");
-  await scalingDownload(diagram);
+  if (needsScaling(diagram)) await loadScaling();
 }

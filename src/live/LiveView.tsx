@@ -1,5 +1,5 @@
 import { defineLazySurface } from "../lib/lazySurface";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useNodesInitialized, useStore } from "@xyflow/react";
 import "../styles/live.css";
 import "../styles/capacity.css";
@@ -169,17 +169,16 @@ export function LiveView(props: LiveViewProps) {
 
   // The session's code: as soon as live view is asked for, else once the canvas is idle, so the toggle (or L)
   // starts it at once.
-  const { editor, diagram } = props;
+  const preload = useEffectEvent(() => {
+    LiveSession.preload();
+    // And what runs may also need, so nothing waits for it.
+    void import("./LiveSession").then((m) => m.preloadRuns(props)).catch(() => {});
+  });
   useEffect(() => {
     if (!enabled) return;
-    if (!live)
-      return whenIdle(() => {
-        LiveSession.preload();
-        // And what this diagram's runs also wait for, so opening Live never does.
-        void import("./LiveSession").then((m) => m.preloadRuns(editor?.getDiagram() ?? diagram)).catch(() => {});
-      });
-    LiveSession.preload();
-  }, [enabled, live, editor, diagram]);
+    if (live) LiveSession.preload();
+    return whenIdle(() => preload());
+  }, [enabled, live]);
 
   // "Show capacity" on the canvas right-click lives under Show ▸ (builtinActions), with Grid and Minimap.
   const overlayOn = useCapacityOverlay();

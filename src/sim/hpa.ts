@@ -114,3 +114,8 @@ export function evaluateHpa(
     nextAt: f.nextSync,
   });
 }
+
+/** Only successfully reconciled proposals consume the controller's scaling policy budget. */
+export function commitScalingChange(f: Fleet, previous: number, now: number): void {
+  if (f.desired !== previous) f.changes.push({ at: now, delta: f.desired - previous });
+}

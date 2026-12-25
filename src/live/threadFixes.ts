@@ -65,7 +65,7 @@ export const applyThreadFix: ApplyThreadFix = ({ editor, controller, interaction
           },
         };
         editor.updateMeta({ simulations: diagram.simulations!.map((s) => (s.id === saved.id ? next : s)) });
-        controller.setBase(next);
+        controller.editBase(next);
       } else
         editor.applyDiagram({
           ...diagram,
@@ -93,7 +93,7 @@ export const applyThreadFix: ApplyThreadFix = ({ editor, controller, interaction
       for (const change of action.changes)
         next.setup.props[change.node] = { ...next.setup.props[change.node], ...change.props };
       editor.updateMeta({ simulations: diagram.simulations!.map((s) => (s.id === saved.id ? next : s)) });
-      controller.setBase(next);
+      controller.editBase(next);
     } else {
       editor.applyDiagram({
         ...diagram,

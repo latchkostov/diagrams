@@ -3,10 +3,9 @@ import type { LiveController, ReplayStart } from "../../live/controller";
 import { REPLAYED, type LiveOp, type LogEntry } from "../../live/controlLog";
 import { createFollowClock, TICK_MS, type SimClock } from "../../live/simClock";
 import type { TimedReplayControl } from "../../sim/replayControls";
-import { scalingDownload } from "../../sim/scalingBridge";
 import type { LiveInputs } from "../../live/capacityModel";
 import type { WatchedSession } from "../../live/watchBridge";
-import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
+import { whenScaling } from "../../live/scalingWait";
 import { snapshotDigest } from "../../sim/digest";
 import { ENGINE_VERSION } from "../../sim/version";
 
@@ -728,6 +727,8 @@ export class LiveFollower {
   private status: FollowStatus = { phase: "joining" };
   private announced = false;
   private disposed = false;
+  /** Has the scaling policies: takes the host's messages. */
+  private started = false;
   private afterHold?: () => void;
   private cancelCatchUp?: () => void;
   private readonly clock: SimClock;
@@ -748,16 +749,29 @@ export class LiveFollower {
     this.clock = createFollowClock(() => this.target());
     this.stops.push(
       channel.onMessage((sender, _from, message) => {
-        if (sender === this.host) this.receive(message);
+        if (sender !== this.host) return;
+        if (this.started) this.receive(message);
+        // Whoever has the run by the time this can start is who it asks.
+        else if (message.t === "handoff") this.host = message.to;
       }),
+      // The scaling policies come first, whether this run scales or not: then none of the host's ops can ever need
+      // something this browser hasn't got.
+      whenScaling(() => this.start(adopt)),
+    );
+  }
+
+  /** Asks for the run, or goes on from the one it has. */
+  private start(adopt?: RunSnapshot): void {
+    this.started = true;
+    this.stops.push(
       // Only this person's own changes: the host's (applyRemote) and the document's sync are neither.
-      watched.controller.onOp((_entry, origin) => {
+      this.c.onOp((_entry, origin) => {
         if (origin === "user") this.onLocal();
       }),
-      timers.every(BEACON_MS, () => this.check()),
+      this.timers.every(BEACON_MS, () => this.check()),
     );
     if (adopt) {
-      const c = watched.controller;
+      const c = this.c;
       this.run = { id: adopt.id, start: adopt.start, entries: adopt.entries, complete: true, bytes: 0, count: 0 };
       this.next = adopt.entries.length;
       this.appliedSeq = this.seen = adopt.seq;
@@ -1168,28 +1182,9 @@ export class LiveFollower {
       this.afterHold = () => this.rebuild(restoring);
       return;
     }
+    if (!restoring && ++this.rebuilds > MAX_RESYNCS) return this.fail();
     const c = this.c;
     const s = run.start;
-    const policies = scalingDownload(
-      withBaseline(this.watched.getDiagram(), s.props),
-      s.simulation ? [s.simulation] : [],
-    );
-    if (policies) {
-      // The host turned scaling on: hold still, as when joining, until its policies are here (or Retry gets them).
-      this.publish({ phase: "joining" });
-      const again = () => this.rebuild(restoring);
-      let waiting = true;
-      this.cancelCatchUp = () => {
-        waiting = false;
-        loadRecovered(again);
-      };
-      policies.then(
-        () => waiting && again(),
-        () => waiting && loadFailed(again),
-      );
-      return;
-    }
-    if (!restoring && ++this.rebuilds > MAX_RESYNCS) return this.fail();
     try {
       c.as("remote", () => {
         // The room's diagram, with its node props as they were when the run started: the log's edits follow.

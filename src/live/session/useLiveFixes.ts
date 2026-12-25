@@ -43,7 +43,7 @@ export function useLiveFixes({
   capturing: boolean;
   setCapacityError: Dispatch<SetStateAction<string | null>>;
 }) {
-  const { controller, capacityOpen, flash } = session;
+  const { controller, sync, capacityOpen, flash } = session;
   const { slowRef } = spotlight;
   const { showEvents, saveSimulation } = commands;
   const { showCapacity, capacity, openCapacity } = capacityInputs;
@@ -173,7 +173,7 @@ export function useLiveFixes({
         t.action.kind !== "add-timeout"));
 
   /** "Save to simulation" (or "Save to diagram" in free play): one undoable edit, then the inputs reset. */
-  const saveInputs = useCallback(() => {
+  const saveNow = useCallback(() => {
     if (slowRef.current?.session.active) return;
     if (!editor) return;
     const st = controller.getState();
@@ -194,6 +194,7 @@ export function useLiveFixes({
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controller, editor, saveSimulation, flash, onSaveDiagram]);
+  const saveInputs = useCallback(() => sync.save(saveNow), [sync, saveNow]);
 
   return {
     addReader,

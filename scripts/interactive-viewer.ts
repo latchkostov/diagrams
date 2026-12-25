@@ -582,8 +582,16 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         "var installed;",
         "export function installScalingRuntime(runtime) { installed = runtime; }",
         "export function requireScalingRuntime() { return installed; }",
-        "export const scalingDownload = () => undefined;",
+        "export const scalingReady = () => true;",
+        "export const needsScaling = () => false;",
+        "export const assertScaling = () => {};",
+        "export const loadScaling = () => Promise.resolve();",
       ].join("\n"),
+  },
+  {
+    name: "waiting for the scaling policies",
+    path: "/src/live/scalingWait.ts",
+    stub: () => "export const whenScaling = () => () => {};",
   },
   {
     name: "the Checks panel store",

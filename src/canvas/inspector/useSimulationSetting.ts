@@ -34,7 +34,7 @@ export function useSimulationSetting(editor: EditorApi, kind: "node" | "edge", i
           },
         };
         editor.updateMeta({ simulations: diagram.simulations!.map((s) => (s.id === saved.id ? next : s)) });
-        live?.controller.setBase(next);
+        live?.controller.editBase(next);
       } else if (kind === "node") editor.setNodeProps(id, { [key]: value });
       else editor.setEdgeProps(id, { [key]: value });
     },

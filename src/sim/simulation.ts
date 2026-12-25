@@ -8,6 +8,7 @@ import { createRealCountInjector } from "./injection";
 import { checkpointBytes } from "./engine/checkpoint";
 import { createDrillRecorder } from "./drillReport";
 import { createEngine, seedEngine, SOURCE_VOLUME_CAP, WorkBudgetError } from "./engine";
+import { assertScaling } from "./scalingBridge";
 import { realFrame, realSnapshot, resolveScale, resolveMultiplier, toRealUnits } from "./units";
 export { autoScale } from "./scale";
 import type {
@@ -324,6 +325,7 @@ export function createSimulationRun(
         SOURCE_VOLUME_CAP
     )
       throw new WorkBudgetError("The simulation exceeds its scripted traffic budget");
+    assertScaling(diagram, [simulation]);
     scriptedSamples = 0;
     seedEngine(engine, seed);
     // The same configuration static message analysis and loop-fix verification read (configuredDiagram).

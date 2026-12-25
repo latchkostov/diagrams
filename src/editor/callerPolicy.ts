@@ -11,7 +11,7 @@ export function effectiveCallerPolicy(
     Partial<Pick<EditorApi, "getDocumentVersion">>,
   edgeId: string,
   live: {
-    controller: Pick<LiveUi["controller"], "getState" | "setBase">;
+    controller: Pick<LiveUi["controller"], "getState" | "editBase">;
     slowmo: Pick<LiveUi["slowmo"], "active">;
   } | null = planningHost.get(),
   rendered?: DiagramFile,
@@ -75,7 +75,7 @@ export function effectiveCallerPolicy(
         );
         if (rejected()) return false;
         current = normalized;
-        live?.controller.setBase(next);
+        live?.controller.editBase(next);
       } else {
         const next = { ...current, ...patch };
         if (JSON.stringify(next) === JSON.stringify(current)) return;

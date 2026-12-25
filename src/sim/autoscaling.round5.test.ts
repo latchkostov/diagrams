@@ -10,7 +10,7 @@ import { countingReads } from "../test/complexity";
 import { createEngine } from "./engine";
 import { analyzeCapacity } from "./capacity";
 import * as fleets from "./autoscaling";
-import { evaluateHpa } from "./hpa";
+import { commitScalingChange, evaluateHpa } from "./hpa";
 import * as sampled from "./sampledResources";
 import { assertResourceInvariants, type ResourceState } from "./resourceInvariants";
 import { realFrame } from "./units";
@@ -154,7 +154,7 @@ it("HPA proposals consume policy history only after successful reconciliation", 
   expect(evaluateHpa(f, c, r, 15_000)).toEqual(first);
   expect(f.changes).toEqual([]);
   fleets.reconcileFleet(f, first.desired, r, 15_000, 42, "worker");
-  fleets.commitScalingChange(f, 1, 15_000);
+  commitScalingChange(f, 1, 15_000);
   expect(f.changes).toEqual([{ at: 15_000, delta: 4 }]);
   expect(evaluateHpa(f, c, r, 15_000).desired).toBe(5);
 });

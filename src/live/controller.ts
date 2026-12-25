@@ -41,7 +41,7 @@ import {
   type VerificationOrigin,
 } from "../sim/replayControls";
 import { createSimulationRun } from "../sim/simulation";
-import { scalingDownload } from "../sim/scalingBridge";
+import { assertScaling, needsScaling } from "../sim/scalingBridge";
 import type {
   EngineOptions,
   InjectOptions,
@@ -1164,6 +1164,7 @@ export class LiveController {
 
   /** Switch between free play (null) and a saved simulation. Rebuilds, keeps play / pause, clears inputs. */
   selectSimulation(sim: Simulation | null): SimulationSelection {
+    if (sim) assertScaling(this.#diagram, [sim]);
     const problem = sim && (simulationProblem(sim) ?? faultTimelineProblem(this.#diagram, sim));
     if (problem) {
       this.#resourceError = problem;
@@ -1183,12 +1184,6 @@ export class LiveController {
         return "rejected";
       }
     }
-    // Chosen before the scaling policies it turns on are here: LiveSync, which got it first, says when that failed.
-    const policies = sim && scalingDownload(this.#diagram, [sim]);
-    if (policies) {
-      void policies.catch(() => {});
-      return "rejected";
-    }
     this.#cancelReplay();
     this.#base = sim;
     this.#inputs = emptyInputs();
@@ -1207,6 +1202,7 @@ export class LiveController {
    * stay on top. Prop and multiplier changes patch the running run; anything else replays it.
    */
   setBase(sim: Simulation): void {
+    assertScaling(this.#diagram, [sim]);
     this.#supersede(
       LiveController.#changedKeys(this.#sim?.setup?.props, effectiveSimulation(sim, this.#inputs).setup?.props),
     );
@@ -1214,6 +1210,17 @@ export class LiveController {
     this.#record({ kind: "base", simulation: sim });
     this.#applyInputs();
   }
+
+  /**
+   * The saved simulation an editor command just changed, into its run at once. While changes of the document wait
+   * (LiveSync), this one is among them and comes in its turn.
+   */
+  editBase(sim: Simulation): void {
+    if (!this.documentWaits && !needsScaling(this.#diagram, [sim])) this.setBase(sim);
+  }
+
+  /** Set by LiveSync: changes of the document wait for the scaling policies. */
+  documentWaits = false;
 
   /**
    * The Inputs & capacity panel's what-ifs. Multipliers and node props apply to the running engine
@@ -1255,6 +1262,7 @@ export class LiveController {
 
   /** Saved: `saved` becomes the base and the inputs are folded into it (no restart when equal). */
   commitInputs(saved: Simulation | null, diagram?: DiagramFile): void {
+    assertScaling(diagram ?? this.#diagram, saved ? [saved] : []);
     if (!saved && diagram && !this.#needsRestart) {
       // Fold saved base props and normalize the multiplier in ONE allocation pass.
       const patches = Object.fromEntries(
@@ -1537,6 +1545,7 @@ export class LiveController {
   }
 
   updateDiagram(next: DiagramFile): DiagramUpdate {
+    assertScaling(next);
     const key = structuralKey(next);
     const previousNodes = new Map(this.#diagram.nodes.map((n) => [n.id, n]));
     const resourceChanged = next.nodes.some((n) => {

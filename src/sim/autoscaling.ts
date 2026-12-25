@@ -613,10 +613,6 @@ export function metricValue(
   const denominator = m.source.resource === "cpu" ? r.cpuRequestMilli : r.memoryRequestMiB;
   return denominator ? (absolute / denominator) * 100 : undefined;
 }
-/** Only successfully reconciled proposals consume the controller's scaling policy budget. */
-export function commitScalingChange(f: Fleet, previous: number, now: number): void {
-  if (f.desired !== previous) f.changes.push({ at: now, delta: f.desired - previous });
-}
 export function resourceReadout(
   f: Fleet,
   r: ComputeResources,

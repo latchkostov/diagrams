@@ -167,7 +167,7 @@ function canvasChunks() {
           // Edit's inspector and rooms also need these without the Live implementation.
           groups.set(
             id,
-            /[/\\]src[/\\](?:live[/\\]format|sim[/\\]scalingBridge)\.ts$/.test(id)
+            /[/\\]src[/\\](?:live[/\\](?:format|scalingWait)|sim[/\\]scalingBridge)\.ts$/.test(id)
               ? "live-helpers"
               : shared.has(id)
                 ? "live-shared"

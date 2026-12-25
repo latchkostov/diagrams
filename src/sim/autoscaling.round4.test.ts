@@ -3,7 +3,7 @@ import { autoscalingFixture } from "../lab/autoscalingFixture";
 import { hpaLesson, resourceLesson } from "../model/autoscalingLessons";
 import { createEngine } from "./engine";
 import * as fleets from "./autoscaling";
-import { evaluateHpa } from "./hpa";
+import { commitScalingChange, evaluateHpa } from "./hpa";
 import { sampledParts, releaseCpuParts, canDrainSampled } from "./sampledResources";
 import { MAX_CPU_PARTS } from "./resourceWork";
 import { assertResourceInvariants } from "./resourceInvariants";
@@ -114,7 +114,7 @@ it("percentage downscale progresses for small fleets", () => {
     const result = evaluateHpa(f, c, r, time);
     const previous = f.desired;
     fleets.reconcileFleet(f, result.desired, r, time, 42, "worker");
-    fleets.commitScalingChange(f, previous, time);
+    commitScalingChange(f, previous, time);
     return result;
   };
   expect(evaluate(1000)).toMatchObject({ raw: 1, desired: 2 });

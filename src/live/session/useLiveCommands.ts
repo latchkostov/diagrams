@@ -7,6 +7,7 @@ import type { Simulation } from "../../model/types";
 import { capacitySaveError } from "../capacityPersistence";
 import { initialRecordState, isCapturing, recordReducer } from "../record/recordState";
 import { createStormSimulation } from "../storm";
+import type { Chosen } from "./liveSync";
 import type { LiveSessionState } from "./useLiveSessionState";
 import type { TraceSpotlight } from "./useTraceSpotlight";
 
@@ -24,17 +25,39 @@ export function useLiveCommands({
   setCapacityError: Dispatch<SetStateAction<string | null>>;
 }) {
   const { slowRef } = spotlight;
-  const { getDiagram, simsRef, draftRef, setDraft, controller, setTrace, setPanel, setEvents, flash } = session;
+  const { getDiagram, simsRef, draftRef, setDraft, controller, sync, setTrace, setPanel, setEvents, flash } = session;
+  /** Runs a simulation (null: free play) once it can: until then, and if it's refused, the session stays as it is. */
+  const choose = useCallback(
+    (sim: Chosen, then: (sim: Simulation | null) => void) => {
+      if (slowRef.current?.session.active) return;
+      sync.choose(sim, (chosen) => {
+        if (slowRef.current?.session.active || controller.selectSimulation(chosen) === "rejected") return;
+        setTrace(null);
+        setCapacityError(null);
+        then(chosen);
+      });
+    },
+    // Session-owned refs and setters are stable; preserve the original dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [controller, sync],
+  );
+
   const runDraft = useCallback(
     (sim: Simulation) => {
-      if (controller.selectSimulation(sim) === "rejected") return;
-      const saved = simsRef.current.some((s) => s.id === sim.id && JSON.stringify(s) === JSON.stringify(sim));
-      setDraft(saved ? null : sim);
-      draftRef.current = saved ? null : sim;
-      setTrace(null);
-      controller.setTraffic(false);
-      setCapacityError(null);
-      controller.setPlaying(true);
+      const find = () => simsRef.current.find((s) => s.id === sim.id);
+      const listed = find();
+      const same = JSON.stringify(listed) === JSON.stringify(sim);
+      choose(
+        // The saved one, as it is by then; or this copy of it, unless it's deleted meanwhile.
+        () => (same || (listed && !find()) ? find() : sim),
+        (chosen) => {
+          const draft = same ? null : chosen;
+          setDraft(draft);
+          draftRef.current = draft;
+          controller.setTraffic(false);
+          controller.setPlaying(true);
+        },
+      );
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,18 +66,12 @@ export function useLiveCommands({
 
   const selectSimulation = useCallback(
     (id: string | null, draft?: Simulation) => {
-      if (slowRef.current?.session.active) return;
       if (draft) return runDraft(draft);
-      const sim = id
-        ? draftRef.current?.id === id
-          ? draftRef.current
-          : simsRef.current.find((s) => s.id === id)
-        : null;
-      setTrace(null);
-      setCapacityError(null);
-      controller.selectSimulation(sim ?? null);
-      if (sim) controller.setTraffic(false);
-      controller.setPlaying(true);
+      const find = () => (draftRef.current?.id === id ? draftRef.current : simsRef.current.find((s) => s.id === id));
+      choose(id !== null && find() ? find : () => null, (sim) => {
+        if (sim) controller.setTraffic(false);
+        controller.setPlaying(true);
+      });
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,14 +84,16 @@ export function useLiveCommands({
    */
   const showSimulation = useCallback(
     (sim: Simulation) => {
-      if (controller.getState().simulation?.id === sim.id) return;
-      const known =
-        simsRef.current.find((s) => s.id === sim.id) ?? (draftRef.current?.id === sim.id ? draftRef.current : null);
-      if (!known) return;
-      setTrace(null);
-      setCapacityError(null);
-      controller.selectSimulation(known);
-      controller.setTraffic(false);
+      const find = () =>
+        simsRef.current.find((s) => s.id === sim.id) ??
+        (draftRef.current?.id === sim.id ? draftRef.current : undefined);
+      // The one that runs already: nothing to do, but another that waited is no longer wanted.
+      const runs = controller.getState().simulation?.id === sim.id;
+      if (runs || find())
+        choose(
+          () => (runs ? undefined : find()),
+          () => controller.setTraffic(false),
+        );
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps

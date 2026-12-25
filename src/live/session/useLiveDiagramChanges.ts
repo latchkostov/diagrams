@@ -1,9 +1,8 @@
 import { useStore } from "@xyflow/react";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { t } from "../../i18n";
 import { writeLiveParams } from "../urlParams";
 import { useFollowing } from "../watchBridge";
-import { LiveSync } from "./liveSync";
 import type { SessionProps } from "../LiveSession";
 import type { LiveSessionState } from "./useLiveSessionState";
 
@@ -12,7 +11,7 @@ export function useLiveDiagramChanges({
   editor,
   privateDiagram,
 }: Pick<SessionProps, "editor" | "privateDiagram"> & { session: LiveSessionState }) {
-  const { controller, getDiagram, flash, draftRef, simulations, state, draft } = session;
+  const { sync, getDiagram, flash, draftRef, simulations, state, draft } = session;
   // ---------------------------------------------------------------- diagram edits while live
 
   const nodes = useStore((s) => s.nodes);
@@ -20,14 +19,11 @@ export function useLiveDiagramChanges({
   // The document's changes into the run, through one boundary that waits while this person follows someone's
   // shared run (the host's ops bring them, on their ticks) and reconciles once following ends.
   const following = useFollowing();
-  const sync = useMemo(() => new LiveSync(controller, () => flash(t("liveSession.restarted"))), [controller, flash]);
   useEffect(() => sync.setFollowing(following), [sync, following]);
-  useEffect(() => () => sync.dispose(), [sync]);
   useEffect(() => {
     if (!editor) return;
-    const timer = window.setTimeout(() => sync.diagram(getDiagram), 200);
-    return () => window.clearTimeout(timer);
-  }, [nodes, edges, editor, sync, getDiagram]);
+    return sync.diagram(getDiagram, () => flash(t("liveSession.restarted")), 200);
+  }, [nodes, edges, editor, sync, getDiagram, flash]);
 
   // A saved simulation edited elsewhere (undo, the panel's Save) replays with the new definition; removed, free play.
   useEffect(() => {

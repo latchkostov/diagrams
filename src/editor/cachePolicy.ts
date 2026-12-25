@@ -7,7 +7,7 @@ import type { RouteTable } from "../model/requestRouting";
 import type { DiagramFile } from "../model/types";
 
 type CachePolicyLive = {
-  controller: Pick<LiveUi["controller"], "getState" | "setBase">;
+  controller: Pick<LiveUi["controller"], "getState" | "editBase">;
   slowmo: Pick<LiveUi["slowmo"], "active">;
 };
 
@@ -49,7 +49,7 @@ export function nodeCachePolicy(
           },
         };
         editor.updateMeta({ simulations: d.simulations!.map((s) => (s.id === saved.id ? next : s)) }, options);
-        live?.controller.setBase(next);
+        live?.controller.editBase(next);
       } else editor.setNodeProps(nodeId, { cache }, options);
       return true;
     },
