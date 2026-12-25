@@ -70,7 +70,7 @@ computer. A trend, not a benchmark.
 Working out what to draw is under 0.1 ms of that. The two views have different zooms, as each fits the screen, and the
 open one draws no messages there.
 
-**Size.** Live's download grows by 150 bytes, to 125,809 of 126,300. The summary's own code grows from 6.9 to 9.9 kB, and
+**Size.** Live's download grows by about 150 bytes, to 125,879 of 126,300. The summary's own code grows from 6.9 to 9.9 kB, and
 loads only once something is collapsed.
 
 **Left out.** A card doesn't show capacity colours or name its limiting component (Show capacity). The callout says it when a
