@@ -30,6 +30,34 @@ test.describe("lab", () => {
     await expect(page.getByTestId("lab-preset-description")).toContainText("ratings");
   });
 
+  for (const preset of ["annotation-resize", "overlap-audit", "current-health"])
+    test(`the zoom and fit buttons work on a stage: ${preset}`, async ({ page, consoleErrors }) => {
+      await gotoLab(page, preset);
+      const fit = page.getByTestId("lab-fit");
+      await expect(fit).toBeVisible();
+      const zoom = () =>
+        fit.evaluate((button) => {
+          const view = button.closest(".react-flow")?.querySelector<HTMLElement>(".react-flow__viewport");
+          return Number(/scale\(([\d.]+)\)/.exec(view?.style.transform ?? "")?.[1]);
+        });
+      await fit.click();
+      await expect(async () => {
+        const before = await zoom();
+        await page.waitForTimeout(100);
+        expect(await zoom()).toBe(before);
+      }).toPass();
+      const fitted = await zoom();
+      await page.getByTestId("lab-zoom-out").click();
+      await expect.poll(zoom).toBeCloseTo(fitted * 0.8, 3);
+      await page.getByTestId("lab-zoom-in").click();
+      await expect.poll(zoom).toBeCloseTo(fitted, 3);
+      await page.getByTestId("lab-zoom-in").click();
+      await expect.poll(zoom).toBeCloseTo(fitted * 1.25, 3);
+      await fit.click();
+      await expect.poll(zoom).toBeCloseTo(fitted, 3);
+      expectNoErrors(consoleErrors);
+    });
+
   test("empty boundaries wait for their descendants before reporting a rendered stage", async ({ page }) => {
     await page.addInitScript(holdResizeObservers, true);
     await gotoLab(page, "measured-hierarchy");
