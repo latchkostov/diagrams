@@ -95,6 +95,66 @@ describe("a deployment's window", () => {
   });
 });
 
+describe("a deployment's window, once over", () => {
+  const healthy = (over: Partial<DeployFault> = {}): Partial<DeployFault> => ({
+    strategy: "blue-green",
+    startMs: 500,
+    watchMs: 500,
+    ...over,
+  });
+  const undo = (atMs: number): TimelineStep => ({
+    atMs,
+    action: { do: "fault", fault: { kind: "deploy", node: "checkout", strategy: "undo" } },
+  });
+
+  it("stays closed when a version that went well is rolled back right after", () => {
+    const d = release({ failureRate: 0.2 });
+    const alone = play(d, sim([deploy(3000, healthy())])).drills![0];
+    const end = alone.endMs!;
+    expect(alone.deploy!.outMs).toBe(end);
+    const [window] = play(d, sim([deploy(3000, healthy()), undo(end + 500)])).drills!;
+    expect(window.endMs).toBe(end);
+    expect(window.deploy).toEqual(alone.deploy);
+  });
+
+  it("doesn't call the next deployment's losses its own", () => {
+    const first = deploy(3000, healthy());
+    const end = play(release(), sim([first])).drills![0].endMs!;
+    const { drills } = play(release(), sim([first, deploy(end + 1000, { strategy: "all-at-once", rate: 1 })]));
+    expect(drills![0].endMs).toBe(end);
+    expect(drills![0].recoveredMs).not.toBeNull();
+    expect(drills![0].lost).toBe(0);
+    expect(drills![1].deploy!.failed).toBeGreaterThan(0);
+  });
+});
+
+it("tells what a queue or a sender lost, which waits for no answer from the component", () => {
+  const { drills } = play(
+    {
+      format: "diagrams/v2",
+      title: "Emails",
+      planning: { revision: "p3-w2" },
+      nodes: [
+        { id: "shoppers", stencil: "client.browser", label: "Web", x: 0, y: 0, props: { ratePerSec: 20 } },
+        { id: "q", stencil: "aws.sqs", label: "Emails", x: 200, y: 0 },
+        { id: "checkout", stencil: "generic.service", label: "Sender", x: 400, y: 0, props: { replicas: 4 } },
+      ],
+      edges: [
+        { id: "a", from: "shoppers", to: "q" },
+        { id: "b", from: "q", to: "checkout" },
+      ],
+    } as unknown as DiagramFile,
+    sim([deploy(3000, { strategy: "all-at-once", startMs: 0, rate: 1 })]),
+    undefined,
+  );
+  const { lost, deploy: outcome } = drills![0];
+  expect(outcome!.failedAll).toBeGreaterThan(20);
+  expect(lost).toBeGreaterThan(5);
+  const elsewhere = outcome!.elsewhere?.reduce((sum, e) => sum + e.lost, 0) ?? 0;
+  expect(Math.round(elsewhere + (lost - elsewhere))).toBe(Math.round(lost));
+  expect(outcome!.elsewhere).toMatchObject([{ node: "q", lost: expect.any(Number) }]);
+});
+
 describe("a loss after a deployment", () => {
   it("is on purpose only when a version that fails requests handled it", () => {
     const losses: (LossProvenance & { phase?: string })[] = [];
@@ -213,6 +273,39 @@ it("ends with the number of instances asked for, when that changes during a roll
     expect(engine.deployment("checkout"), strategy).toMatchObject({ phase: "done", old: 0, fresh: 3, starting: 0 });
     expect(engine.frame().nodes.checkout.replicas).toBe(3);
   }
+});
+
+it("never has more instances than its surge allows, also when fewer are asked for half-way", () => {
+  for (const [from, to] of [
+    [10, 2],
+    [20, 3],
+    [8, 1],
+    [12, 5],
+  ])
+    for (const at of [500, 1500, 2500, 3500, 5500, 7500])
+      for (const undoing of [false, true]) {
+        const engine = createEngine({ seed: 3 });
+        engine.load(release({ replicas: from }));
+        engine.setTraffic(true);
+        engine.step(500);
+        engine.setFault({ kind: "deploy", node: "checkout", strategy: "rolling", startMs: 1000, watchMs: 60_000 });
+        engine.step(undoing ? 4000 : at);
+        if (undoing) {
+          engine.setFault({ kind: "deploy", node: "checkout", strategy: "undo" });
+          engine.step(at);
+        }
+        engine.setNodeProps("checkout", { replicas: to });
+        const most = to + Math.ceil(to / 4);
+        for (let t = 0; t < 15_000; t += 10) {
+          engine.step(10);
+          const r = engine.deployment("checkout")!;
+          if (r.endedAt !== undefined) break;
+          expect(r.old + r.fresh + r.starting, `${from} to ${to} at ${at} ${undoing}`).toBeLessThanOrEqual(most);
+        }
+        expect(engine.deployment("checkout")!.phase).toBe(undoing ? "undone" : "done");
+        engine.step(20);
+        expect(engine.frame().nodes.checkout.replicas).toBe(to);
+      }
 });
 
 it("leaves the autoscaler in charge of how many while a deployment decides which version", () => {

@@ -4,7 +4,7 @@ import { lazySurfaces, type LazySurfaceId } from "../../src/lib/lazySurfaces";
 import { readFileSync } from "node:fs";
 import { chunk, holdChunk } from "./chunk";
 import { openSurface as open, surfaceChunk } from "./lazy-surface-helpers";
-import { pauseClock } from "./fixtures";
+import { animationFrames, pauseClock } from "./fixtures";
 import { cacheFixture } from "../../src/lab/cacheFixture";
 
 test("Cache rules loads only on disclosure, keeping its pending shell and keyboard focus", async ({ page }) => {
@@ -161,7 +161,8 @@ test("a simulation with a fault waits at its start for what records it, after a 
   }
 });
 
-test("Add a consumer downloads what it needs once: a second press or a retry never adds two", async ({ page }) => {
+/** Live over a topic nobody reads, with the callout that offers a consumer; its download is held. */
+async function unreadTopic(page: Page) {
   await page.addInitScript(
     ({ key, diagram }) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key, diagram);
@@ -184,12 +185,40 @@ test("Add a consumer downloads what it needs once: a second press or a retry nev
     },
   );
   const held = await holdChunk(page, chunk("addConsumer", "src/live/addConsumer.ts"));
+  await gotoLive(page, "./?view=canvas&example=blocking-call&live=1");
+  await page.getByTestId("view-button").click();
+  await page.getByTestId("capacity-overlay-toggle").click();
+  const add = page.getByTestId("bottleneck-add-consumer");
+  await expect(add).toBeVisible();
+  return { held, add };
+}
+
+test("leaving Live while its download runs adds nothing, and offers no Retry", async ({ page }) => {
+  const { held, add } = await unreadTopic(page);
   try {
-    await gotoLive(page, "./?view=canvas&example=blocking-call&live=1");
+    await add.click();
+    await expect.poll(held.requested).toBe(true);
+    // The overlay's own readout in Edit needs the same file, and rightly offers its Retry there.
     await page.getByTestId("view-button").click();
     await page.getByTestId("capacity-overlay-toggle").click();
-    const add = page.getByTestId("bottleneck-add-consumer");
-    await expect(add).toBeVisible();
+    await expect(add).toHaveCount(0);
+    await page.getByTestId("live-toggle").click();
+    await expect(page.getByTestId("live-controls")).toHaveCount(0);
+    const failed = page.waitForEvent("requestfailed", (r) => /addConsumer/.test(r.url()));
+    held.fail = true;
+    held.release();
+    await failed;
+    await animationFrames(page);
+    await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+    expect((await savedDiagram(page)).nodes).toHaveLength(3);
+  } finally {
+    held.release();
+  }
+});
+
+test("Add a consumer downloads what it needs once: a second press or a retry never adds two", async ({ page }) => {
+  const { held, add } = await unreadTopic(page);
+  try {
     // Nobody downloads it to open Live.
     expect(held.requested()).toBe(false);
     await add.click();

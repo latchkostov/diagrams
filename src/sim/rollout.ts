@@ -180,8 +180,9 @@ function roll(r: Rollout, side: Side, wanted: number, startMs: number): boolean 
     if (add > 0) r.starts.push({ at: r.clock + startMs, count: add, side });
     r.ready[other] -= Math.max(0, Math.min(r.ready[other], r.ready[OLD] + r.ready[NEW] - (wanted - missing)));
   }
-  // Scaled in half-way: the new version is over the number too.
-  if (r.ready[side] + starting(r, side) > wanted) converge(r, side, wanted, startMs);
+  // Scaled in half-way: the version coming in is over the number too, or over it with what is left of the other.
+  const room = Math.max(0, Math.min(wanted, wanted + surge - r.ready[other]));
+  if (r.ready[side] + starting(r, side) > room) converge(r, side, room, startMs);
   return r.ready[side] === wanted && !r.ready[other];
 }
 
@@ -374,8 +375,9 @@ export function follow(
 ): void {
   if (!r || r.startedAt !== window.startMs) return;
   const over = window.endMs !== undefined;
-  // What the new version still had in hand when it was undone met it all the same. Out and fine, its story is told.
-  if (over && r.phase !== "undone") return;
+  // What the new version still had in hand when it was undone met it all the same. Once it was out and fine its story is
+  // told, also when somebody rolls it back later.
+  if (over && window.endMs !== r.undoneAt) return;
   const failed = real(r.failed);
   window.deploy = {
     ...window.deploy,

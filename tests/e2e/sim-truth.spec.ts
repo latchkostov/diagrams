@@ -1,5 +1,6 @@
 import { fitDiagram, goToNode, waitForCameraIdle } from "./fixtures";
 import { savedDiagram } from "./fixtures";
+import { chunk, holdChunk, releaseAndEvaluate } from "./chunk";
 import { simReviewFixture, simReviewTrafficFixture } from "../../src/lab/simReviewFixture";
 import type { Page } from "@playwright/test";
 import {
@@ -462,6 +463,33 @@ test("loss callout adds a broker DLQ in one undo step and exhausted messages rea
   expect(undone.edges).toEqual(original.edges);
   expect(undone.nodes).toEqual(original.nodes);
   expectNoErrors(consoleErrors);
+});
+
+test("a dead-letter queue asked for before slow motion isn't added during it, when its download arrives", async ({
+  page,
+}) => {
+  const code = chunk("addConsumer", "src/live/addConsumer.ts");
+  const held = await holdChunk(page, code);
+  try {
+    const original = simReviewFixture();
+    await seed(page, original);
+    await gotoLive(page, `./?view=canvas&example=${SLUG}&live=1&traffic=0&speed=4`);
+    await injectTen(page, "q");
+    const action = page.getByTestId("trouble-action");
+    await expect(action).toHaveAttribute("data-action", "add-dlq");
+    await action.click();
+    await expect.poll(held.requested).toBe(true);
+    await waitForStableViewport(page);
+    await page.getByTestId("node-web").click({ button: "right" });
+    await page.getByTestId("context-menu-item-sim.slowmo-from").click();
+    await page.getByTestId("trace-send-one").click();
+    await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "slowmo");
+    await releaseAndEvaluate(page, code, held.release);
+    await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "slowmo");
+    expect((await savedDiagram(page)).nodes).toHaveLength(original.nodes.length);
+  } finally {
+    held.release();
+  }
 });
 
 test("Show events from a loss callout stays available while slow motion freezes live", async ({
