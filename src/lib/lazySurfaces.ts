@@ -16,6 +16,7 @@ export const lazySurfaces = [
   ["canvas.presence", names ? "CanvasReadouts" : "", names ? "canvas/CanvasReadouts" : "", "skip"],
   ["canvas.node-tips", names ? "CanvasReadouts" : "", names ? "canvas/CanvasReadouts" : "", "skip"],
   ["canvas.check-markers", names ? "ChecksMarkers" : "", names ? "canvas/checks/ChecksMarkers" : "", "skip"],
+  ["canvas.comments", names ? "CommentsLayer" : "", names ? "comments/CommentsLayer" : "", "skip"],
   ["inspector.node-settings", names ? "NodeSettings" : "", names ? "canvas/inspector/NodeSettings" : "", "skip"],
   ["inspector.cache", names ? "CacheFields" : "", names ? "planning/CacheFields" : "", "skip"],
   ["inspector.identity", names ? "NodeIdentity" : "", names ? "canvas/inspector/NodeIdentity" : "", "skip"],

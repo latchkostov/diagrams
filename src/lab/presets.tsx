@@ -62,6 +62,7 @@ import {
 import { CompareLab } from "./CompareLab";
 import { ColourPickerLab } from "./ColourPickerLab";
 import { ToastInteractionLab } from "./ToastInteractionLab";
+import { commentsFixture } from "./commentsFixture";
 import { customColoursFixture } from "./customColoursFixture";
 import { planningP3Fixture, planningP3BulkFixture } from "./planningP3Fixture";
 import { planningP2Fixture } from "./planningP2Fixture";
@@ -1413,6 +1414,15 @@ const auditDefault = examples.some((e) => e.slug === "kafka-order-pipeline")
   : Object.keys(auditSources)[0];
 
 const layoutPresets: Preset[] = [
+  {
+    kind: "diagram",
+    id: "review-comments",
+    title: "Review comments",
+    group: "Diagrams",
+    description:
+      "Comments on a small online shop: several on one service, on a connection, a boundary and a place, a resolved one, one on a deleted component, and hostile text.",
+    diagram: () => commentsFixture(),
+  },
   {
     kind: "diagram",
     id: "annotation-resize",

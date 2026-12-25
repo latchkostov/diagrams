@@ -3,6 +3,7 @@ import { makePayload, parsePayload } from "./clipboard";
 import { isEditableTarget, shortcutFor } from "./shortcuts";
 import { typeAheadActive } from "../canvas/typeAhead";
 import type { EditorApi } from "./types";
+import { commentsPanel } from "../canvas/comments/panel";
 import type { Toward } from "../canvas/placement";
 
 const TOWARD: Record<string, Toward> = { ArrowRight: "right", ArrowLeft: "left", ArrowDown: "down", ArrowUp: "up" };
@@ -194,6 +195,11 @@ export function useCanvasShortcuts(
           if (optsRef.current.live || e.repeat) return;
           handled();
           editor.addAnnotation("text", { atPointer: true });
+          break;
+        case "add-comment":
+          if (e.repeat || !commentsPanel.get().on) return;
+          handled();
+          commentsPanel.showFor(sel);
           break;
         case "rename": {
           if (optsRef.current.canRename === false) return;

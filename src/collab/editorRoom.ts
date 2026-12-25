@@ -45,6 +45,10 @@ export class CollaborativeEditorRoom implements EditorRoom {
     readonly observe?: EditorRoom["observe"],
   ) {}
 
+  get alias() {
+    return this.session.me.alias;
+  }
+
   /** Presence for the canvas: peers' selections and pointers, and this person's (session.ts bounds and paces them). */
   readonly presence: RoomPresence = {
     subscribe: (fn) => this.session.onChange(fn),

@@ -1,6 +1,8 @@
 import { formatBytes } from "../../i18n/format";
 import { LIMITS } from "../native";
 import { t } from "../../i18n";
+import { shownThreads } from "../../model/comments";
+import type { DiagramFile } from "../../model/types";
 
 /** Failure text loads only after an operation fails; pickers still open directly from the gesture. */
 export type FileFailureAction = string | { action: "saveProvider" | "openProvider" | "image"; name: string };
@@ -19,6 +21,13 @@ export function fileFailure(action: FileFailureAction, error: string): string {
 
 export const nativeExported = (nodes: number, edges: number) =>
   t("fileToast.exportedNodesPluralOneNodeOtherNodes", { nodes, edges });
+
+/** A file's message, with what became of the diagram's review comments when it has any. */
+export function withCommentsNote(text: string, d: DiagramFile, included: boolean): string {
+  const count = shownThreads(d.comments).reduce((n, th) => n + th.messages.length, 0);
+  if (!count) return text;
+  return `${text} ${included ? t("exportToast.withComments", { count }) : t("exportToast.noComments")}`;
+}
 
 export const importedFile = (title: string, format: string, warnings: string[]) =>
   t("fileToast.imported", { title, format, warning: warnings[0] || "none", more: Math.max(0, warnings.length - 1) });

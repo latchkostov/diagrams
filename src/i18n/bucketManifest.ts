@@ -48,6 +48,8 @@ export const catalogBuckets = {
   collab: ["collab", "workspaceRoom"],
   // The canvas's small extras: the selection dialogs, and what a dependency's tooltip lists.
   selection: ["selection", "dependencyCard"],
+  // Review comments: their markers, conversations and list. What opens them is in core.
+  comments: ["comments"],
   ai: ["ai"],
   // Comparing two versions of a diagram.
   compare: ["compare"],

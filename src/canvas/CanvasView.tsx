@@ -134,6 +134,8 @@ import { isConnectable } from "./annotations";
 import { railAnchor } from "./railAnchor";
 import { checksPanel, useChecksPanel } from "./checks/checksPanel";
 import { useChecks } from "./checks/useChecks";
+import { CommentsHost } from "./comments/CommentsHost";
+import { commentsPanel } from "./comments/panel";
 import { ChecksMarkersView, SelectionFindings } from "./checks/ChecksViews";
 import { defineLazySurface } from "../lib/lazySurface";
 const FrameDetail = defineLazySurface({
@@ -1006,6 +1008,16 @@ function CanvasInner({
     interaction,
   );
 
+  useEffect(
+    () =>
+      commentsPanel.setHere(() => {
+        const r = wrapper.current?.getBoundingClientRect();
+        return screenToFlowPosition(
+          pointer.current ?? (r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 0, y: 0 }),
+        );
+      }),
+    [screenToFlowPosition],
+  );
   const spaceHeld = usePanKeys(wrapper, editGestures, interaction);
 
   const [onPaneContextMenu, onNodeContextMenu, openEdgeMenu, onEdgeContextMenu, onSelectionContextMenu] =
@@ -1814,7 +1826,15 @@ function CanvasInner({
                     live={live}
                   />
                 )}
-
+                <CommentsHost
+                  on={editGestures && !viewer}
+                  comments={meta.comments}
+                  nodes={nodes}
+                  edges={edges}
+                  editor={editor}
+                  documentId={documentId}
+                  room={room}
+                />
                 {overlays}
               </div>
               <div className="live-caption-mount" ref={setCaption} data-testid="live-caption-mount" />
