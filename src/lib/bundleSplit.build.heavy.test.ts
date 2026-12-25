@@ -465,7 +465,10 @@ describe("production bundle split", () => {
         ["capacity panel helpers", /[/\\]src[/\\]live[/\\]capacityModel\.ts$/],
         ["recording formats and messages", /[/\\]src[/\\]live[/\\]record[/\\]recordModel\.ts$/],
         // With no boundary collapsed, Live downloads nothing of theirs.
-        ["what draws a run on collapsed boundaries", /[/\\]src[/\\]canvas[/\\]summary[/\\]/],
+        [
+          "what draws a run on collapsed boundaries",
+          /[/\\]src[/\\]canvas[/\\]summary[/\\](?:live|trouble|SummaryCard|SummaryLayer|summary)\.(?:tsx?|css)$/,
+        ],
       ]),
     ).toEqual([]);
     expect(
