@@ -200,9 +200,9 @@ type DialogState =
     };
 
 /** An import's message download can fail before the operation has an error handler. */
-const loadFileMessages = (valid: () => boolean = () => true) =>
+const loadFileMessages = (valid: () => boolean = () => true, quiet = false) =>
   import("./ui/fileMessages").catch(() => {
-    if (valid()) toast.error(t("fileDialog.loadFailed"));
+    if (!quiet && valid()) toast.error(t("fileDialog.loadFailed"));
   });
 
 /** Why no link was made (or a link dialog closed), with the safe way to share instead: Interactive HTML…. */
@@ -255,6 +255,8 @@ export function useInterop({
   useLayoutEffect(() => {
     importSession.current++;
   }, [dialog]);
+  /** Counts the files and pastes opened: however long each takes to read, the latest one opens. */
+  const latestOpen = useRef(0);
   useEffect(
     () => () => {
       importSession.current++;
@@ -738,9 +740,11 @@ export function useInterop({
     async (outcome: ImportOutcome, source: Source, valid: () => boolean = () => true): Promise<ImportResult> => {
       const origin = currentObservationSource();
       // Resolve messages before changing the document. A failed chunk leaves a paste/page dialog available to retry.
-      const words = await loadFileMessages(valid);
+      // One of our own files opens without them, and what is wrong with a file needs none of them.
+      const optional = outcome.ok === false || (outcome.ok === true && outcome.format === "native");
+      const words = await loadFileMessages(valid, optional);
       if (!valid()) return { status: "cancelled" };
-      if (!words) return { status: "failure" };
+      if (!words && !optional) return { status: "failure" };
       if (outcome.ok === false) {
         toast.error(t("fileToast.couldntImportValue0Value1", { value0: source.name, value1: outcome.error }));
         return { status: "failure" };
@@ -766,6 +770,11 @@ export function useInterop({
       if (origin && created)
         observationPorts.imports.publish({ ...origin, format: outcome.format, source: source.name });
       setDialog(null);
+      if (!words) {
+        // The diagram is there to see; what was repaired in it isn't.
+        if (outcome.warnings.length) toast.info(outcome.warnings[0], { duration: 7000 });
+        return { status: "success" };
+      }
       const r = outcome.report;
       if (r && created) {
         setImported({ slug: created, report: r, replay: outcome.replay });
@@ -798,11 +807,17 @@ export function useInterop({
         setDialog({ kind: "traffic", file: files[0], node });
         return { status: "success" };
       }
+      const open = ++latestOpen.current;
       const origin = currentObservationSource();
       const work = beginObservedWork(origin);
       const valid = () => {
         const now = currentObservationSource();
-        return !signal?.aborted && !work.signal.aborted && (!origin || (!!now && sameObservationSource(origin, now)));
+        return (
+          open === latestOpen.current &&
+          !signal?.aborted &&
+          !work.signal.aborted &&
+          (!origin || (!!now && sameObservationSource(origin, now)))
+        );
       };
       try {
         const name = files.length === 1 ? files[0].name : t("fileToast.files", { count: files.length });
@@ -900,6 +915,7 @@ export function useInterop({
   const importPasted = useCallback(
     async (text: string) => {
       const session = ++importSession.current;
+      const open = ++latestOpen.current;
       const origin = currentObservationSource();
       const work = beginObservedWork(origin);
       const valid = () => {
@@ -907,6 +923,7 @@ export function useInterop({
         return (
           !work.signal.aborted &&
           session === importSession.current &&
+          open === latestOpen.current &&
           (!origin || (!!now && sameObservationSource(origin, now)))
         );
       };

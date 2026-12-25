@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import type { DiagramFile } from "../model/types";
 import type { ImportGraph, ImportReport } from "./infra/graph";
 import { loadOnce } from "../lib/lazyLoad";
+import { parseOpenedNative } from "./openNative";
 
 // One entry point for "here is some text (and maybe a file name): what is it, and what diagram
 // does it hold?" Used by Open file, drag-and-drop, paste and Google Drive. What recognises a format and reads it
@@ -80,10 +81,24 @@ export interface ImportFile {
   text: string;
 }
 
+/**
+ * What recognises a file couldn't be downloaded. What reads our own files came with the app, so one of those opens all
+ * the same (or says what is wrong with it); of another, all there is to say is why it can't be read now.
+ */
+async function withoutImporter(text: string): Promise<ImportOutcome> {
+  const failed: ImportOutcome = { ok: false, error: t("ai.loadFailed") };
+  if (!/^\s*\{/.test(text.replace("\uFEFF", ""))) return failed;
+  // Placing components without a position takes a download of its own.
+  const read = await parseOpenedNative(text).catch(() => failed);
+  if (read.ok) return { ...read, format: "native" };
+  return /"format"\s*:\s*"diagrams\//.test(text.slice(0, 4000)) ? read : failed;
+}
+
 /** Parses text in any supported format. Never throws. */
 export async function importText(text: string, fileName?: string): Promise<ImportOutcome> {
+  const read = await importer().catch(() => undefined);
   try {
-    return await (await importer()).importText(text, fileName);
+    return await (read ? read.importText(text, fileName) : withoutImporter(text));
   } catch (err) {
     return unexpected(err);
   }
@@ -94,8 +109,10 @@ export async function importText(text: string, fileName?: string): Promise<Impor
  * with its overrides is one diagram. One file is plain importText. Never throws.
  */
 export async function importFiles(files: readonly ImportFile[]): Promise<ImportOutcome> {
+  if (files.length === 1) return importText(files[0].text, files[0].name);
+  const read = await importer().catch(() => undefined);
   try {
-    return await (await importer()).importFiles(files);
+    return read ? await read.importFiles(files) : { ok: false, error: t("ai.loadFailed") };
   } catch (err) {
     return unexpected(err);
   }

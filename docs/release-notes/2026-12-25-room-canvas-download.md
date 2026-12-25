@@ -10,3 +10,5 @@ Opening a diagram downloads about 7.8 kB less (gzip), of which 2 kB is the app's
   nothing calls.
 - The list of icon files takes its names from the stencil catalog, and a part that loads on use no longer lists files
   that are already there.
+- Without a connection, one of your own diagram files opens even before the rest of the app has arrived. Of another kind
+  of file, the app says why it can't be read yet. Of two files opened quickly, the later one opens.

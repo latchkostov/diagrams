@@ -6,6 +6,7 @@ import {
   dropParentGrowth,
   dropUnusedComponents,
   shortenMessages,
+  UNUSED_FLOW_COMPONENTS,
   UNUSED_FLOW_METHODS,
   UNUSED_FLOW_PROPS,
 } from "../../scripts/react-flow-build";
@@ -34,6 +35,36 @@ describe("React Flow's messages", () => {
     );
   });
 });
+
+/** What of a file's code the build has left out of React Flow. */
+function leftOut(code: string): string[] {
+  const methods = new Set<string>(UNUSED_FLOW_METHODS);
+  const components = new Set<string>(UNUSED_FLOW_COMPONENTS);
+  const used: string[] = code.match(new RegExp(`\\b(?:${UNUSED_FLOW_PROPS.join("|")})\\b`, "g")) ?? [];
+  for (const [, whole, parts] of code.matchAll(/import (?:type )?(?:(\*)|\{([^}]*)\})[^;]*? from "@xyflow\/react"/g)) {
+    // Under one name for everything, nothing here could tell what is used.
+    if (whole) used.push("import *");
+    for (const part of parts?.split(",") ?? []) {
+      const name = part.trim().split(/\s/)[0];
+      if (components.has(name)) used.push(name);
+    }
+  }
+  // What useReactFlow() is taken apart into, or the names it goes by.
+  const names = new Set<string>();
+  for (const [, parts, name] of code.matchAll(/const (?:\{([^}]*)\}|(\w+)) = useReactFlow\b/g)) {
+    for (const part of parts?.split(",") ?? []) {
+      const method = part.split(":")[0].trim();
+      if (methods.has(method)) used.push(method);
+    }
+    if (name) names.add(name);
+  }
+  for (const [, name] of code.matchAll(/(\w+)\??: ReactFlowInstance\b/g)) names.add(name);
+  const instance = [...names].map((name) => `\\b${name}(?:\\.current)?`);
+  instance.push("\\buseReactFlow(?:<[^()]*>)?\\(\\)");
+  const call = new RegExp(`(?:${instance.join("|")})[?!]*(?:\\.(\\w+)|\\.?\\[["'\`](\\w+)["'\`]\\])`, "g");
+  for (const [, dot, bracket] of code.matchAll(call)) if (methods.has(dot ?? bracket)) used.push(dot ?? bracket);
+  return used;
+}
 
 describe("React Flow's unused components", () => {
   it("can be dropped, and only names, marks and built-in types change", () => {
@@ -74,30 +105,49 @@ describe("React Flow's unused components", () => {
       .map((file) => [file, readFileSync(path.join(src, file), "utf8")] as const)
       .filter(([, code]) => code.includes("@xyflow/react"));
     expect(files.length).toBeGreaterThan(20);
-    const props = new RegExp(`\\b(?:${UNUSED_FLOW_PROPS.join("|")})\\b`);
-    const methods = new Set<string>(UNUSED_FLOW_METHODS);
-    const used: string[] = [];
     let instances = 0;
-    for (const [file, code] of files) {
-      const prop = props.exec(code)?.[0];
-      if (prop) used.push(`${file}: ${prop}`);
-      // What useReactFlow() is taken apart into, or the names it goes by.
-      const names = new Set<string>();
-      for (const [, parts, name] of code.matchAll(/const (?:\{([^}]*)\}|(\w+)) = useReactFlow\b/g)) {
-        instances++;
-        for (const part of parts?.split(",") ?? []) {
-          const method = part.split(":")[0].trim();
-          if (methods.has(method)) used.push(`${file}: ${method}`);
-        }
-        if (name) names.add(name);
-      }
-      for (const [, name] of code.matchAll(/(\w+)\??: ReactFlowInstance\b/g)) names.add(name);
-      for (const name of names)
-        for (const [, method] of code.matchAll(new RegExp(`\\b${name}(?:\\.current)?[?!]?\\.(\\w+)`, "g")))
-          if (methods.has(method)) used.push(`${file}: ${name}.${method}`);
-    }
+    const used = files.flatMap(([file, code]) => {
+      instances += code.match(/ = useReactFlow\b/g)?.length ?? 0;
+      return leftOut(code).map((name) => `${file}: ${name}`);
+    });
     expect(instances).toBeGreaterThan(3);
     expect(used).toEqual([]);
+  });
+
+  it("are recognised however the app would use them", () => {
+    const flow = "const flow = useReactFlow<FlowNode>();";
+    for (const [code, name] of [
+      ['import { Background, Controls } from "@xyflow/react";', "Controls"],
+      ['import {\n  ReactFlow,\n  BezierEdge as Line,\n  type Edge,\n} from "@xyflow/react";', "BezierEdge"],
+      ['import * as Flow from "@xyflow/react";', "import *"],
+      ["const { getNode, zoomIn: closer } = useReactFlow();", "zoomIn"],
+      [`${flow} flow.zoomTo(1);`, "zoomTo"],
+      [`${flow} flow["zoomTo"](1);`, "zoomTo"],
+      [`${flow} flow?.['zoomTo'](1);`, "zoomTo"],
+      ["function f(rf: ReactFlowInstance) { rf.toObject(); }", "toObject"],
+      ["useReactFlow<FlowNode, DiagramFlowEdge>().setCenter(0, 0);", "setCenter"],
+      ["<ReactFlow onReconnect={move} />", "onReconnect"],
+    ])
+      expect(leftOut(code), code).toEqual([name]);
+    // The editor's own functions may share a name with them.
+    expect(leftOut(`${flow} flow.getZoom(); editor.updateEdge(id); camera["zoomTo"](1);`)).toEqual([]);
+  });
+
+  it("include every component of React Flow's that calls a method left out", () => {
+    const calling = [...react.matchAll(/^ {4}const \{([^}]*)\} = useReactFlow\(\);$/gm)]
+      .filter(([, parts]) => parts.split(",").some((part) => UNUSED_FLOW_METHODS.some((name) => name === part.trim())))
+      .map(
+        (match) =>
+          /function (\w+?)(?:Component)?\(/.exec(react.slice(react.lastIndexOf("\nfunction ", match.index)))![1],
+      );
+    expect(calling).toEqual(["Controls"]);
+    for (const name of calling) expect(UNUSED_FLOW_COMPONENTS).toContain(name);
+    // It keeps one whole instance, only to hand it to onInit, which the app doesn't use.
+    const kept = [...react.matchAll(/^ {4}const (\w+) = useReactFlow\(\);$/gm)].map(([, name]) => name);
+    expect(kept).toEqual(["rfInstance"]);
+    // Every name on the list is still one of React Flow's.
+    const exported = react.slice(react.lastIndexOf("\nexport {"));
+    for (const name of UNUSED_FLOW_COMPONENTS) expect(exported).toMatch(new RegExp(`\\b${name}\\b`));
   });
 
   it("stop the build when React Flow changes the lines this is about", () => {

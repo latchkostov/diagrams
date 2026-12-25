@@ -78,6 +78,23 @@ export const UNUSED_FLOW_PROPS = [
 ] as const;
 
 /**
+ * What React Flow exports that needs one of the above or is drawn without its parts: its zoom buttons (`zoomIn`), its
+ * edges (their arrowheads, labels and reconnect handles). Importing one would fail only when it is used, so the same
+ * test refuses the import.
+ */
+export const UNUSED_FLOW_COMPONENTS = [
+  "Controls",
+  "ControlButton",
+  "BaseEdge",
+  "BezierEdge",
+  "SimpleBezierEdge",
+  "SmoothStepEdge",
+  "StepEdge",
+  "StraightEdge",
+  "EdgeText",
+] as const;
+
+/**
  * The components this app doesn't import (its zoom buttons, its own edges) stay in the bundle because the bundler can't
  * tell that making one has no effect: mark that, and drop the names only React's developer tools show. Of the node and
  * edge types built in, the app draws none. The default node stays, as React Flow's answer to a type it doesn't know; an
