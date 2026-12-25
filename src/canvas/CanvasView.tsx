@@ -350,7 +350,7 @@ function CanvasInner({
   const [livePanelOpen, setLivePanelOpen] = useState(false);
   // `nodes` and `edges` are the document. What's drawn is a summary of it while boundaries are collapsed: React Flow,
   // the camera, the keyboard and the pointer work with `drawn`; commands, history and saving never do.
-  const drawn = useSummary(nodes, edges, opensCollapsed, meta.direction ?? "LR", locale);
+  const drawn = useSummary(nodes, edges, opensCollapsed, meta.direction ?? "LR", locale, settings);
   const { summary } = drawn;
   const onNodesChange = useShapeResize(
     useMemo(() => drawn.measuring(applyNodesChange), [drawn.measuring, applyNodesChange]),

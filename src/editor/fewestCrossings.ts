@@ -4,6 +4,7 @@
 // nothing is chosen that crosses more often than it does by the same measure.
 
 import { auditLayout, countViolations } from "../canvas/geometry/audit";
+import { countCrossings } from "../canvas/geometry/crossings";
 import { intersects, type Point, type Rect } from "../canvas/geometry/rect";
 import { groupHeaderRect, Router } from "../canvas/geometry/router";
 import type { Side } from "../model/types";
@@ -22,30 +23,6 @@ export const ROUTED = 64;
 export const ROUTED_ONCE = 130;
 /** A crossing is worth this much extra line (px): a layout ten times the size isn't easier to follow. */
 const CROSSING = 1500;
-
-const turn = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
-
-/** How often lines cross. Touching at an end isn't crossing. */
-export function countCrossings(lines: readonly (readonly Point[])[]): number {
-  const parts = lines.flatMap((points, line) =>
-    points.slice(1).map((b, i) => {
-      const a = points[i];
-      return { line, a, b, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x) };
-    }),
-  );
-  parts.sort((p, q) => p.left - q.left);
-  let n = 0;
-  for (let i = 0; i < parts.length; i++) {
-    const { line, a, b, right } = parts[i];
-    for (let j = i + 1; j < parts.length && parts[j].left < right; j++) {
-      const { a: c, b: d } = parts[j];
-      if (parts[j].line === line) continue;
-      if (Math.max(a.y, b.y) < Math.min(c.y, d.y) || Math.max(c.y, d.y) < Math.min(a.y, b.y)) continue;
-      if (turn(a, b, c) * turn(a, b, d) < -1e-6 && turn(c, d, a) * turn(c, d, b) < -1e-6) n++;
-    }
-  }
-  return n;
-}
 
 export interface Followed {
   crossings: number;
@@ -124,7 +101,12 @@ export function fewestCrossings<T>(
   let [best, least] = [first, costOf(before)];
   for (const { layout, drawn } of routed ? cheap.slice(0, tries) : cheap) {
     const now = follow(drawn, routed);
-    if (now.crossings + now.tangled > before.crossings + before.tangled || now.covered > before.covered ||  costOf(now) >= least - 1) continue;
+    if (
+      now.crossings + now.tangled > before.crossings + before.tangled ||
+      now.covered > before.covered ||
+      costOf(now) >= least - 1
+    )
+      continue;
     [best, least] = [layout, costOf(now)];
   }
   return best;
