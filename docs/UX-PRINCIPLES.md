@@ -415,6 +415,8 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
 - **Overview** is true fit-all, including visible edge labels. **Focus** frames the selection and one-hop neighbours at a readable floor, pinning neighbours that cannot fit. **Follow** frames the narrated subject and path; manual pan or zoom stays Custom until Follow is chosen again. Initial Edit uses Overview when the whole drawing fits at 50% or more, otherwise Focus. Large Overview shows tiles and zone labels with a visible way to dig in. Camera framing, fades and pins stay out of exports.
 - One toast shows at a time and the latest wins, so one that only informs, about something the app did by itself a
   moment after an action, waits its turn (`patient`): it never takes an Undo or another offer away.
+- A toast holds its place while somebody is on it: the pointer moved there, it has the focus, or a button is pressed. A
+  pointer that only rests where the toast appeared, after a click in a menu, doesn't hold it.
 - A toast under the pointer, focus or a press stays put. Menus and dialogs are always above toasts. While a dialog
   is open, earlier toasts step back (they keep their place and don't expire), and any toast raised
   meanwhile (Copied, Couldn't copy, Retry) shows beside the dialog, never over its controls; it stays on
