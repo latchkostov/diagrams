@@ -5,6 +5,7 @@ import type { DiagramFile } from "../model/types";
 import { defaultFault, faultTargets, type PurgeConfiguration } from "./faults";
 import type { CacheTable } from "../model/caching";
 import { useContext } from "react";
+import { DeployFields } from "./deploy/DeployFields";
 import { SimErrors } from "./validationContext";
 
 export function FaultStep({
@@ -35,7 +36,9 @@ export function FaultStep({
           ? String(fault.factor)
           : fault.kind === "purge"
             ? `${fault.reason === "deploy" ? "deploy-" : ""}${fault.mode ?? "hard"}`
-            : String(fault.rate);
+            : fault.kind === "fail"
+              ? String(fault.rate)
+              : "";
   const table =
     fault.kind === "purge"
       ? purge
@@ -79,6 +82,9 @@ export function FaultStep({
           <option value="purge" disabled={!purgeTargets.length}>
             {t("cache.purge")}
           </option>
+          <option value="deploy" disabled={!faultTargets(diagram, "deploy").length}>
+            {t("chrome.deployment")}
+          </option>
         </ValidationSelect>
       </label>
       <label>
@@ -107,62 +113,66 @@ export function FaultStep({
           ))}
         </ValidationSelect>
       </label>
-      <label>
-        <span>{fault.kind === "purge" ? t("cache.clearingAction") : t("fault.magnitude")}</span>
-        <ValidationSelect
-          value={value}
-          aria-label={fault.kind === "purge" ? t("cache.clearingAction") : t("fault.magnitude")}
-          data-testid={`${testId}-fault-value`}
-          onChange={(e) =>
-            onChange(
-              fault.kind === "boundary" || fault.kind === "node"
-                ? { ...fault, down: e.target.value === "true" }
-                : fault.kind === "link"
-                  ? { ...fault, cut: e.target.value === "true" }
-                  : fault.kind === "slow"
-                    ? { ...fault, factor: Number(e.target.value) as 1 | 2 | 5 | 10 }
-                    : fault.kind === "purge"
-                      ? {
-                          ...fault,
-                          mode: e.target.value.endsWith("soft") ? "soft" : "hard",
-                          reason: e.target.value.startsWith("deploy-") ? "deploy" : undefined,
-                        }
-                      : { ...fault, rate: Number(e.target.value) as 0 | 0.1 | 0.5 },
-            )
-          }
-        >
-          {fault.kind === "boundary" || fault.kind === "node" ? (
-            <>
-              <option value="true">{t("fault.takeDown")}</option>
-              <option value="false">{t("fault.restore")}</option>
-            </>
-          ) : fault.kind === "link" ? (
-            <>
-              <option value="true">{t("fault.cut")}</option>
-              <option value="false">{t("fault.reconnect")}</option>
-            </>
-          ) : fault.kind === "slow" ? (
-            [1, 2, 5, 10].map((factor) => (
-              <option key={factor} value={factor}>
-                {factor === 1 ? t("fault.normal") : t("fault.factor", { factor })}
-              </option>
-            ))
-          ) : fault.kind === "purge" ? (
-            <>
-              <option value="hard">{t("cache.hardPurge")}</option>
-              <option value="soft">{t("cache.keepExpired")}</option>
-              <option value="deploy-hard">{t("cache.deployEmpty")}</option>
-              <option value="deploy-soft">{t("cache.deployKeep")}</option>
-            </>
-          ) : (
-            [0, 0.1, 0.5].map((rate) => (
-              <option key={rate} value={rate}>
-                {rate === 0 ? t("fault.noFailures") : t("fault.rate", { rate: rate * 100 })}
-              </option>
-            ))
-          )}
-        </ValidationSelect>
-      </label>
+      {fault.kind === "deploy" ? (
+        <DeployFields fault={fault} diagram={diagram} testId={`${testId}-deploy`} onChange={onChange} timeline />
+      ) : (
+        <label>
+          <span>{fault.kind === "purge" ? t("cache.clearingAction") : t("fault.magnitude")}</span>
+          <ValidationSelect
+            value={value}
+            aria-label={fault.kind === "purge" ? t("cache.clearingAction") : t("fault.magnitude")}
+            data-testid={`${testId}-fault-value`}
+            onChange={(e) =>
+              onChange(
+                fault.kind === "boundary" || fault.kind === "node"
+                  ? { ...fault, down: e.target.value === "true" }
+                  : fault.kind === "link"
+                    ? { ...fault, cut: e.target.value === "true" }
+                    : fault.kind === "slow"
+                      ? { ...fault, factor: Number(e.target.value) as 1 | 2 | 5 | 10 }
+                      : fault.kind === "purge"
+                        ? {
+                            ...fault,
+                            mode: e.target.value.endsWith("soft") ? "soft" : "hard",
+                            reason: e.target.value.startsWith("deploy-") ? "deploy" : undefined,
+                          }
+                        : { ...fault, rate: Number(e.target.value) as 0 | 0.1 | 0.5 },
+              )
+            }
+          >
+            {fault.kind === "boundary" || fault.kind === "node" ? (
+              <>
+                <option value="true">{t("fault.takeDown")}</option>
+                <option value="false">{t("fault.restore")}</option>
+              </>
+            ) : fault.kind === "link" ? (
+              <>
+                <option value="true">{t("fault.cut")}</option>
+                <option value="false">{t("fault.reconnect")}</option>
+              </>
+            ) : fault.kind === "slow" ? (
+              [1, 2, 5, 10].map((factor) => (
+                <option key={factor} value={factor}>
+                  {factor === 1 ? t("fault.normal") : t("fault.factor", { factor })}
+                </option>
+              ))
+            ) : fault.kind === "purge" ? (
+              <>
+                <option value="hard">{t("cache.hardPurge")}</option>
+                <option value="soft">{t("cache.keepExpired")}</option>
+                <option value="deploy-hard">{t("cache.deployEmpty")}</option>
+                <option value="deploy-soft">{t("cache.deployKeep")}</option>
+              </>
+            ) : (
+              [0, 0.1, 0.5].map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate === 0 ? t("fault.noFailures") : t("fault.rate", { rate: rate * 100 })}
+                </option>
+              ))
+            )}
+          </ValidationSelect>
+        </label>
+      )}
       {fault.kind === "purge" && (
         <>
           <label>

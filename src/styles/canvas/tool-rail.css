@@ -67,6 +67,11 @@
   font: 700 11px/18px var(--font-ui);
   font-style: normal;
 }
+/* How many there are, not something wrong. */
+.tool-rail-badge.is-count {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
 .tool-rail-grow {
   flex: 1;
 }
@@ -297,6 +302,10 @@
 .tool-rail button {
   font-size: 12px;
   font-stretch: 92%;
+}
+/* The one label a letter too long for the rail in English. */
+.tool-rail [data-testid="rail-comments"] .tool-rail-label {
+  font-stretch: 80%;
 }
 .tool-rail-badge {
   min-height: 18px;

@@ -60,6 +60,8 @@ export interface PlayOptions {
   values?: boolean;
   /** Count different messages. */
   tallies?: EvidenceOptions["tallies"];
+  /** Keep each expectation's own result (the review report). */
+  results?: boolean;
   /** Tests: no worker, as in a browser without one. */
   worker?: false;
   /** Tests: the clock and timer the run is held to. */
@@ -106,6 +108,7 @@ export function playSimulations(
           drills: opts.drills,
           values: opts.values,
           tallies: opts.tallies,
+          results: opts.results,
         });
         const slice = () => {
           if (stopped) return;
@@ -159,6 +162,7 @@ export function playSimulations(
       drills: opts.drills,
       values: opts.values,
       tallies: opts.tallies,
+      results: opts.results,
     };
     worker.postMessage(request);
   });

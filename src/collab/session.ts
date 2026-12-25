@@ -2166,6 +2166,9 @@ export class CollabSession {
         if (this.synced.size < COLLAB_LIMITS.maxSenders) this.synced.add(from);
         if (msg.type === DOC.syncProof) this.sendDoc(frame(DOC.syncAck, proof), from);
         this.emit();
+        // Everybody here has the same document.
+        if (this.canEdit && !this.leaving && this.roomPeers().every((peer) => this.synced.has(peer)))
+          this.doc.tidyComments();
         return;
       }
       case DOC.syncRequest: {

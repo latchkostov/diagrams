@@ -91,6 +91,10 @@ export function realNodeMetrics(node: NodeSimState, scale = 1): RealNodeMetrics 
       waitingOn: waitingOn.map(([id, count]) => [id, count * scale]),
     };
   }
+  if (node.rollout) {
+    const { served, failed, others } = node.rollout;
+    metrics.rollout = { ...node.rollout, ...realCounts({ served, failed, others }, scale) };
+  }
   return metrics;
 }
 /** Keeps particles, time and replica counts in native units. Converted views are tagged and idempotent. */

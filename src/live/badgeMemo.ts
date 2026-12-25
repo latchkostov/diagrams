@@ -23,6 +23,7 @@ export function sameBadge(a: BadgeProps, b: BadgeProps): boolean {
     a.cap !== b.cap ||
     a.assignment !== b.assignment ||
     a.fault !== b.fault ||
+    JSON.stringify(a.rollout) !== JSON.stringify(b.rollout) ||
     a.showOutageLoss !== b.showOutageLoss
   )
     return false;

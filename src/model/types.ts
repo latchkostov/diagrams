@@ -80,6 +80,8 @@ export interface DiagramFile {
   checks?: DiagramChecks;
   /** Prices a person typed for the monthly cost hints (docs/COST.md). The app ships none and looks none up. */
   prices?: import("./prices").DiagramPrices;
+  /** Review comments people left on the diagram (docs/research/review-comments.md). Absent without any. */
+  comments?: CommentThread[];
 }
 
 // ---------- Architecture checks ----------
@@ -101,6 +103,41 @@ export interface CheckIgnore {
   target: string;
   /** Why, in a few words ("Projection rebuilds from the log"). At most 200 characters. */
   reason?: string;
+}
+
+// ---------- Review comments ----------
+
+/**
+ * A conversation about one thing in the diagram, or one place on the canvas. Only people write it: no agent tool does.
+ * Ids are random and nothing is ever renumbered, so two people's copies of a file can be merged by id.
+ */
+export interface CommentThread {
+  id: string;
+  /** The component, connection, boundary or annotation it's on. Kept when that's deleted: Undo brings both together. */
+  target?: string;
+  /** What the target was called when the thread started, shown once it's gone. */
+  targetName?: string;
+  /** The place on the canvas, for a thread on no particular thing. Without a target or a place it's about the diagram. */
+  x?: number;
+  y?: number;
+  /** Resolved or reopened, by whom and when. The later one counts when two copies differ; absent means open. */
+  status?: { resolved: boolean; by?: string; time: string };
+  /** Oldest first. */
+  messages: CommentMessage[];
+}
+
+export interface CommentMessage {
+  id: string;
+  /** The name the writer typed. Not proof of who wrote it. */
+  by?: string;
+  /** When it was written (ISO 8601, UTC). */
+  time: string;
+  /** Plain text; absent only once deleted. */
+  text?: string;
+  /** When it was last changed. */
+  edited?: string;
+  /** When it was deleted. Its id stays, without text or name, so merging with an older copy can't bring it back. */
+  deleted?: string;
 }
 
 // ---------- Annotations ----------

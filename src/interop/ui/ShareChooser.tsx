@@ -24,6 +24,8 @@ export interface ShareChooserProps {
   privacy: () => Privacy;
   onHtml: () => void;
   onFile: () => void;
+  /** The same file without the review comments; only for a diagram that has any. */
+  onFileWithoutComments?: () => void;
   onEmbed: (scope: EmbedScope) => void;
   onPasswordLink: () => void;
   onShareLink: () => void;
@@ -102,6 +104,7 @@ export function ShareChooser({
   privacy: privacyNow,
   onHtml,
   onFile,
+  onFileWithoutComments,
   onEmbed,
   onPasswordLink,
   onShareLink,
@@ -154,10 +157,20 @@ export function ShareChooser({
             testId="share-option-file"
             icon="json"
             title={t("share.file")}
-            desc={t("share.fileDesc")}
+            desc={onFileWithoutComments ? t("share.fileDescComments") : t("share.fileDesc")}
             hint=".diagram.json"
             onPick={onFile}
           />
+          {onFileWithoutComments && (
+            <Option
+              testId="share-option-file-without-comments"
+              icon="json"
+              title={t("share.fileWithoutComments")}
+              desc={t("share.fileWithoutCommentsDesc")}
+              hint=".diagram.json"
+              onPick={onFileWithoutComments}
+            />
+          )}
           <Option
             testId="share-option-embed"
             icon="code"

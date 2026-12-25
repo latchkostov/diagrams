@@ -18,6 +18,10 @@ export function faultWindowLabel(fault: Fault, diagram?: DiagramFile): string {
       return fault.factor === 1
         ? t("latency.windowRestored", { label })
         : t("latency.windowSlow", { label, factor: fault.factor });
+    case "deploy":
+      return fault.strategy === "undo"
+        ? t("latency.windowRolledBack", { label })
+        : t("latency.windowDeploy", { label });
     case "fail":
       return fault.rate === 0
         ? t("latency.windowRestored", { label })

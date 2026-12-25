@@ -1181,6 +1181,66 @@ exports[`public examples route cleanly (estimated card sizes) > azure-service-bu
 ]
 `;
 
+exports[`public examples route cleanly (estimated card sizes) > bad-release.json 1`] = `
+[
+  {
+    "id": "place",
+    "points": [
+      {
+        "x": 220,
+        "y": 196,
+      },
+      {
+        "x": 340,
+        "y": 196,
+      },
+    ],
+  },
+  {
+    "id": "reserve",
+    "points": [
+      {
+        "x": 560,
+        "y": 189,
+      },
+      {
+        "x": 650,
+        "y": 189,
+      },
+      {
+        "x": 650,
+        "y": 36,
+      },
+      {
+        "x": 740,
+        "y": 36,
+      },
+    ],
+  },
+  {
+    "id": "save",
+    "points": [
+      {
+        "x": 560,
+        "y": 203,
+      },
+      {
+        "x": 650,
+        "y": 203,
+      },
+      {
+        "x": 650,
+        "y": 196,
+      },
+      {
+        "x": 740,
+        "y": 196,
+      },
+    ],
+  },
+]
+`;
+
 exports[`public examples route cleanly (estimated card sizes) > black-friday-commerce.json 1`] = `
 [
   {

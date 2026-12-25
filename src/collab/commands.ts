@@ -1,6 +1,7 @@
 import * as Y from "yjs";
 import { structuralText } from "../model/diagramDiff";
 import type { DiagramFile } from "../model/types";
+import { commentEntries, isCommentKey, withSeen, writeComments } from "./comments";
 import {
   GEOMETRY,
   hasNestedProps,
@@ -79,7 +80,15 @@ export function commandsFromDiff(before: DiagramFile, after: DiagramFile): Diagr
   const metaAfter: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(b)) if (!RESERVED_META.has(k)) metaBefore[k] = v;
   for (const [k, v] of Object.entries(a)) if (!RESERVED_META.has(k)) metaAfter[k] = v;
+  // Comments change message by message, so two people answering at once both stay (./comments.ts).
+  if (before.comments !== after.comments) {
+    delete metaBefore.comments;
+    delete metaAfter.comments;
+    Object.assign(metaBefore, commentEntries(before.comments));
+    Object.assign(metaAfter, commentEntries(after.comments, before.comments));
+  }
   const meta = fieldPatch(metaBefore, metaAfter);
+  if (meta?.set && before.comments !== after.comments) meta.set = withSeen(meta.set, after.comments);
   if (meta) out.push({ op: "meta", ...meta });
 
   for (const kind of RECORD_KINDS) {
@@ -115,6 +124,27 @@ export function commandsFromDiff(before: DiagramFile, after: DiagramFile): Diagr
     if (actual.some((id, i) => id !== appended[i])) out.push({ op: "order", kind, ids: actual });
   }
   return out;
+}
+
+/** The same commands in two parts: the diagram's, and its comments', which aren't part of Undo (./comments.ts). */
+export function splitComments(commands: readonly DiagramCommand[]): [DiagramCommand[], DiagramCommand[]] {
+  const diagram: DiagramCommand[] = [];
+  const comments: DiagramCommand[] = [];
+  for (const c of commands) {
+    if (c.op !== "meta" || ![...Object.keys(c.set ?? {}), ...(c.unset ?? [])].some(isCommentKey)) {
+      diagram.push(c);
+      continue;
+    }
+    for (const [out, wanted] of [
+      [diagram, false],
+      [comments, true],
+    ] as const) {
+      const set = Object.fromEntries(Object.entries(c.set ?? {}).filter(([k]) => isCommentKey(k) === wanted));
+      const unset = (c.unset ?? []).filter((k) => isCommentKey(k) === wanted);
+      if (Object.keys(set).length || unset.length) out.push({ op: "meta", set, unset });
+    }
+  }
+  return [diagram, comments];
 }
 
 /** Thrown for a command that can't apply (an unknown kind, a malformed record): a bug in the caller. */
@@ -175,11 +205,17 @@ export function applyCommands(doc: Y.Doc, commands: readonly DiagramCommand[]): 
       }
       case "meta": {
         const meta = metaOf(doc);
+        const said: Record<string, unknown> = {};
+        const unsaid: string[] = [];
         for (const [k, v] of Object.entries(c.set ?? {})) {
           if (RESERVED_META.has(k)) throw new CommandError(`"${k}" isn't a top-level field a room shares.`);
-          if (v !== undefined) meta.set(k, jsonClone(v));
+          if (isCommentKey(k)) said[k] = v;
+          else if (v !== undefined) meta.set(k, jsonClone(v));
         }
-        for (const k of c.unset ?? []) if (!RESERVED_META.has(k)) meta.delete(k);
+        for (const k of c.unset ?? [])
+          if (isCommentKey(k)) unsaid.push(k);
+          else if (!RESERVED_META.has(k)) meta.delete(k);
+        if (Object.keys(said).length || unsaid.length) writeComments(meta, said, unsaid, jsonClone);
         break;
       }
       default:

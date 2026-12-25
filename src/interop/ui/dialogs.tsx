@@ -25,7 +25,10 @@ function gate(allowed: (() => boolean) | undefined, onClose: () => void): boolea
   toast.info(t("fileToast.privateLink"));
   return false;
 }
-import { detectFormat, FORMAT_LABEL } from "../formats";
+import { FORMAT_LABEL } from "../formats";
+import { detectFormat } from "../importText";
+import { withoutComments } from "../../model/comments";
+import { CommentsLeftOut, useCommentsChoice } from "./CommentsChoice";
 import { Dialog } from "./Dialog";
 import { copyText } from "./copyText";
 import { Glyph } from "./glyphs";
@@ -89,22 +92,25 @@ export function ShareDialog({
   /** Whether its document may still be shared as a link (asked again by every action). */
   allowed?: () => boolean;
   /** Link with password… (the same diagram, encrypted). */
-  onPasswordLink?: () => void;
+  onPasswordLink?: (diagram: DiagramFile) => void;
   onClose: () => void;
 }) {
   useLocale();
-  const [url, setUrl] = useState<string>();
+  const { sent, choice } = useCommentsChoice(diagram);
+  const [made, setMade] = useState<{ sent: DiagramFile; url: string }>();
+  // Never a link made before the choice changed.
+  const url = made?.sent === sent ? made.url : undefined;
   const [error, setError] = useState<string>();
   useEffect(() => {
     let live = true;
-    encodeShare(diagram).then(
-      (p) => live && setUrl(shareUrl(p)),
+    encodeShare(sent).then(
+      (p) => live && setMade({ sent, url: shareUrl(p) }),
       (e) => live && setError(e instanceof Error ? e.message : String(e)),
     );
     return () => {
       live = false;
     };
-  }, [diagram]);
+  }, [sent]);
   const long = !!url && url.length > SHARE_WARN_LENGTH;
   const canShare = typeof navigator.share === "function";
   const copyButton = useRef<HTMLButtonElement>(null);
@@ -198,7 +204,7 @@ export function ShareDialog({
                 <button
                   className="link-btn"
                   onClick={() => {
-                    if (gate(allowed, onClose)) onPasswordLink();
+                    if (gate(allowed, onClose)) onPasswordLink(sent);
                   }}
                   data-testid="share-link-password"
                 >
@@ -207,6 +213,7 @@ export function ShareDialog({
               </>
             )}
           </div>
+          {choice}
           {long && (
             <div className="ix-callout ix-callout-warn" data-testid="share-link-warning">
               <Glyph name="alert" size={15} />
@@ -319,7 +326,7 @@ function HostPreview({
  * page: in the link, or an example by name).
  */
 export function EmbedDialog({
-  diagram,
+  diagram: whole,
   scope,
   example,
   allowed,
@@ -345,6 +352,8 @@ export function EmbedDialog({
   // The kind is the one Share… opened: Embed in your app is the host-supplied embed only, and so is every embed in a
   // copy deployed without share links (src/lib/deployment.ts). Embed on a public page never offers it.
   const privateOnly = scope === "private" || !SHARE_LINKS;
+  // Many people see an embed: comments are for those who work on the diagram.
+  const diagram = useMemo(() => withoutComments(whole), [whole]);
   const [payload, setPayload] = useState<string>();
   const [chosen, setChosen] = useState<EmbedSource>(privateOnly ? "host" : example ? "example" : "inline");
   const source: EmbedSource = privateOnly ? "host" : chosen;
@@ -492,6 +501,7 @@ export function EmbedDialog({
           <span>{tRich("embedDialog.hostNote", { b: (chunks) => <strong>{chunks}</strong> })}</span>
         </div>
       )}
+      <CommentsLeftOut diagram={whole} />
       {host && (
         <div
           ref={radioKeys(FORMATS, format, setFormat, (v) => `embed-host-format-${v}`)}

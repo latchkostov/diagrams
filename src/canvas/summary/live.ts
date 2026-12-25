@@ -31,6 +31,8 @@ export interface LiveSummary {
   /** A slow-motion frame, as drawn. */
   slow(frame: SlowFrame | null): SlowFrame | null;
   trouble(card: string): CardTrouble | undefined;
+  /** Cards say nothing of trouble meanwhile: for a picture of the diagram alone. */
+  hush(on: boolean): void;
   /** Messages a second on a line for several connections, over the last ten seconds of the run. */
   rate(line: string): number | undefined;
   subscribe(listener: () => void): () => void;
@@ -59,6 +61,7 @@ export class SummaryRun {
   #samples: { time: number; delivered: Map<string, number> }[] = [];
   #listeners = new Set<() => void>();
   trouble = new Map<string, CardTrouble>();
+  hushed = false;
   nodes: readonly FlowNode[] = [];
   edges: readonly DiagramFlowEdge[] = [];
 
@@ -101,10 +104,16 @@ export class SummaryRun {
     return (Math.max(0, sum(to) - sum(from)) * 1000) / (to.time - from.time);
   }
 
+  hush(on: boolean) {
+    this.hushed = on;
+    this.#tell();
+  }
+
   /** Live ended. */
   clear() {
     this.#read = new WeakMap();
     this.#samples = [];
+    this.hushed = false;
     this.trouble = new Map();
     this.#inside = new TroubleInside();
     this.#tell();
@@ -273,7 +282,8 @@ export function liveSummary({ drawnAs, cardOf }: Pick<Summary, "drawnAs" | "card
       if (slow?.from !== frame) slow = { from: frame, to: slowed(frame) };
       return slow.to;
     },
-    trouble: (card) => seen.trouble.get(card),
+    trouble: (card) => (seen.hushed ? undefined : seen.trouble.get(card)),
+    hush: (on) => seen.hush(on),
     rate: (line) => seen.rate(lines.get(line) ?? []),
     subscribe: seen.subscribe,
   };

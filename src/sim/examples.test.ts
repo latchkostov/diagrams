@@ -96,6 +96,7 @@ describe("saved example simulations with the real stencil registry", () => {
               (path === "../examples/one-bad-order.json" &&
                 ((simulation.id === "never-works" && ["bus-aside", "rabbit-lost", "kafka-lost"].includes(e.id)) ||
                   (simulation.id === "short-outage" && ["bus-aside", "kafka-lost"].includes(e.id)))) ||
+              (path === "../examples/bad-release.json" && simulation.id === "all-at-once") ||
               (path === "../examples/zone-outage-drill.json" &&
                 simulation.id === "no-health-checks" &&
                 e.id === "api-b-loss")

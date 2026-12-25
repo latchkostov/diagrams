@@ -138,7 +138,8 @@ export function checkRun(runId, { gh = (...args) => execFileSync("gh", args, { e
       );
       if (!match || artifact.expired) continue;
       const job = match[1]
-        ? `Unit coverage ${match[1]}/3`
+        ? // Runs from before the fourth part have "/3".
+          jobs.find(({ name }) => name.startsWith(`Unit coverage ${match[1]}/`))?.name
         : match[2]
           ? `Heavy tests ${match[2]}/2`
           : match[3]

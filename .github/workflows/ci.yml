@@ -128,19 +128,19 @@ jobs:
       - run: pnpm format:check
 
   unit:
-    name: Unit coverage ${{ matrix.shard }}/3
+    name: Unit coverage ${{ matrix.shard }}/4
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       - name: Unit coverage
         run: >-
-          pnpm test:coverage --shard=${{ matrix.shard }}/3 --maxWorkers=3
+          pnpm test:coverage --shard=${{ matrix.shard }}/4 --maxWorkers=3
           --reporter=default --reporter=./scripts/ci/vitest-json.mjs
           --outputFile.json=tests/.output/unit-results.json
       - uses: actions/upload-artifact@v7

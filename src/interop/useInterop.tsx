@@ -14,6 +14,7 @@ import {
 import type { ExportResult } from "./exportResult";
 import type { ImportResult } from "./importResult";
 import type { DiagramFile } from "../model/types";
+import { commentCount, withoutComments } from "../model/comments";
 import type { CanvasHandle } from "../canvas/CanvasView";
 import type { View } from "../lib/urlState";
 import {
@@ -64,7 +65,6 @@ import {
 import type { ImportGraph, ImportReport } from "./infra/graph";
 import { clearUrlFragment, decodeShare, sharePayloadFromHash, sharePayloadFromInput } from "./share";
 import { wasLaidOutOnOpen } from "./openNative";
-import { sniffInfra } from "./sniff";
 import {
   BadEncryptedLinkError,
   encryptedPayloadFromHash,
@@ -96,6 +96,8 @@ import {
   StorageFilesDialog,
   UnlockDialog,
 } from "./ui/lazyDialogs";
+import { ReportDialog } from "../report/lazyReportDialog";
+import { LoadTestDialog } from "../loadtest/lazyLoadTestDialog";
 import { TrafficDialog } from "../traffic/lazyTrafficDialog";
 import type { EmbedScope } from "./ui/ShareChooser";
 import { DropOverlay } from "./ui/DropOverlay";
@@ -167,6 +169,10 @@ type DialogState =
   | { kind: "image" }
   /** Interactive HTML: the diagram as it was when the dialog opened. */
   | { kind: "html"; diagram: DiagramFile }
+  /** The review report: about the diagram as it was when the dialog opened. */
+  | { kind: "review"; diagram: DiagramFile; name: string; version: unknown; session: number }
+  /** A load test: about the diagram as it was when the dialog opened. `file`: its results, dropped on the app. */
+  | { kind: "loadtest"; diagram: DiagramFile; name: string; file?: File; session: number }
   /** Turning Private off for `source`, the document it was opened for (it closes if another one opens). */
   | { kind: "privacy"; source: string }
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
@@ -198,9 +204,9 @@ type DialogState =
     };
 
 /** An import's message download can fail before the operation has an error handler. */
-const loadFileMessages = (valid: () => boolean = () => true) =>
+const loadFileMessages = (valid: () => boolean = () => true, quiet = false) =>
   import("./ui/fileMessages").catch(() => {
-    if (valid()) toast.error(t("fileDialog.loadFailed"));
+    if (!quiet && valid()) toast.error(t("fileDialog.loadFailed"));
   });
 
 /** Why no link was made (or a link dialog closed), with the safe way to share instead: Interactive HTML…. */
@@ -249,9 +255,12 @@ export function useInterop({
   const [dialog, setDialog] = useState<DialogState | null>(null);
   // Dialog imports belong to the dialog that submitted them, including while operation messages download.
   const importSession = useRef(0);
+  const reviewSession = useRef(0);
   useLayoutEffect(() => {
     importSession.current++;
   }, [dialog]);
+  /** Counts the files and pastes opened: however long each takes to read, the latest one opens. */
+  const latestOpen = useRef(0);
   useEffect(
     () => () => {
       importSession.current++;
@@ -415,12 +424,21 @@ export function useInterop({
     }
   };
 
-  const exportNative = () =>
+  /** The diagram as a file. Review comments go along unless `comments` is false; the message says which. */
+  const exportNative = (comments = true) =>
     attempt("diagram", (notify, writer) => {
-      const d = current();
+      const all = current();
+      const d = comments ? all : withoutComments(all);
       writer.text(serializeNative(d), `${baseName(d)}.diagram.json`, "application/json");
-      notify(({ nativeExported }) => toast.success(nativeExported(d.nodes.length, d.edges.length)));
+      notify(({ nativeExported, withCommentsNote }) =>
+        toast.success(withCommentsNote(nativeExported(d.nodes.length, d.edges.length), all, comments)),
+      );
     });
+  /** Whether the open diagram has comments anyone can read. */
+  const hasComments = () => commentCount(canvasRef.current?.getDiagram().comments) > 0;
+  /** What was exported, and that the comments aren't in it. */
+  const exportedWithout = (text: string, d: DiagramFile) =>
+    toast.success(commentCount(d.comments) ? `${text} ${t("exportToast.noComments")}` : text);
 
   const exportImage = (kind: "png" | "svg", opts: ImageExportOptions = {}) =>
     attempt({ action: "image", name: kind.toUpperCase() }, async (_, writer) => {
@@ -476,7 +494,7 @@ export function useInterop({
         release();
         writer.blob(image, `${baseName(d)}${suffix}.${kind}`);
         toast.dismiss(busy);
-        toast.success(t("fileToast.exportedValue0", { value0: kind.toUpperCase() }));
+        exportedWithout(t("fileToast.exportedValue0", { value0: kind.toUpperCase() }), d);
       } catch (err) {
         if (!cancel.signal.aborted) throw err;
         return { status: "cancelled" } as const;
@@ -497,14 +515,14 @@ export function useInterop({
       ]);
       const xml = diagramToDrawio(d, { iconSvg: await inlineIcons(d) });
       writer.text(xml, `${baseName(d)}.drawio`, "application/vnd.jgraph.mxfile");
-      toast.success(drawioExported(d));
+      exportedWithout(drawioExported(d), d);
     });
 
   const copyMermaid = () =>
     attempt("copyMermaid", async () => {
       const d = current();
       const { diagramToMermaid, mermaidCopied, mermaidClipboardDenied } = await mermaidWriter();
-      if (await copyText(diagramToMermaid(d))) toast.success(mermaidCopied(d));
+      if (await copyText(diagramToMermaid(d))) exportedWithout(mermaidCopied(d), d);
       else throw new Error(mermaidClipboardDenied());
     });
 
@@ -513,11 +531,19 @@ export function useInterop({
       const d = current();
       const { diagramToMermaid, mermaidDownloaded } = await mermaidWriter();
       writer.text(diagramToMermaid(d), `${baseName(d)}.mmd`, "text/plain");
-      toast.success(mermaidDownloaded());
+      exportedWithout(mermaidDownloaded(), d);
     });
 
   /** Interactive HTML (src/export): every diagram, Private ones too, like a file saved to this device. */
   const openHtmlExport = () => attempt("html", () => setDialog({ kind: "html", diagram: current() }));
+
+  /** The review report (src/report), made on this device like every export here. */
+  const openReport = () =>
+    attempt("html", () => {
+      const d = current();
+      const version = canvasRef.current?.getDocumentVersion();
+      setDialog({ kind: "review", diagram: d, name: baseName(d), version, session: ++reviewSession.current });
+    });
 
   /**
    * Share links and embeds: the one gate, asked every time a link is about to be made, copied, shown or
@@ -574,7 +600,8 @@ export function useInterop({
       if (!SHARE_LINKS || !linkAllowed(source)) return;
       // Embed by name only when the example is public and unedited (the viewer shows the original).
       const original = getOriginal(source);
-      const shown = JSON.stringify(canvasRef.current?.getDiagram());
+      // (No embed shows comments, so they don't make it a different diagram.)
+      const shown = JSON.stringify(withoutComments(d));
       const pristine = !!original && (await normalized(original)) === shown;
       // The check above can wait for code: the diagram may have become private since. Then there's no public embed.
       if (!linkAllowed(source)) return;
@@ -637,7 +664,7 @@ export function useInterop({
 
   /** Save to a cloud provider: over the file this diagram is bound to there, or (`asNew`) a new file. */
   const saveToCloud = (info: ProviderInfo, asNew = false) =>
-    attempt({ action: "saveProvider", name: info.label }, async () => {
+    attempt({ action: "saveProvider", name: info.label }, async (notify) => {
       const source = slug;
       if (!canSaveToCloud(privacyState(source))) {
         toast.error(t("fileToast.privateDiagramsArentSavedToValue0Save", { value0: info.label }), {
@@ -691,10 +718,10 @@ export function useInterop({
         !!owner &&
         bind(owner.slug, { providerId: info.id, ref: file.ref, name: file.name, savedAt: Date.now() }, owner.identity);
       const url = file.url;
-      toast.success(
-        bound
-          ? t("fileToast.savedToValue0AsValue1", { value0: info.label, value1: file.name })
-          : t("fileToast.savedValue0ToValue1AsValue2The", { value0: d.title, value1: info.label, value2: file.name }),
+      const saved = bound
+        ? t("fileToast.savedToValue0AsValue1", { value0: info.label, value1: file.name })
+        : t("fileToast.savedValue0ToValue1AsValue2The", { value0: d.title, value1: info.label, value2: file.name });
+      const options =
         url && /^https:\/\//.test(url)
           ? {
               action: {
@@ -703,8 +730,11 @@ export function useInterop({
                 testId: `toast-open-${info.id}`,
               },
             }
-          : undefined,
-      );
+          : undefined;
+      // Whoever can open the folder can read them.
+      if (commentCount(d.comments))
+        notify(({ withCommentsNote }) => toast.success(withCommentsNote(saved, d, true), options));
+      else toast.success(saved, options);
     });
 
   /** Ctrl+S: back to wherever this diagram came from / was last saved, else ask. */
@@ -727,9 +757,11 @@ export function useInterop({
     async (outcome: ImportOutcome, source: Source, valid: () => boolean = () => true): Promise<ImportResult> => {
       const origin = currentObservationSource();
       // Resolve messages before changing the document. A failed chunk leaves a paste/page dialog available to retry.
-      const words = await loadFileMessages(valid);
+      // One of our own files opens without them, and what is wrong with a file needs none of them.
+      const optional = outcome.ok === false || (outcome.ok === true && outcome.format === "native");
+      const words = await loadFileMessages(valid, optional);
       if (!valid()) return { status: "cancelled" };
-      if (!words) return { status: "failure" };
+      if (!words && !optional) return { status: "failure" };
       if (outcome.ok === false) {
         toast.error(t("fileToast.couldntImportValue0Value1", { value0: source.name, value1: outcome.error }));
         return { status: "failure" };
@@ -755,6 +787,11 @@ export function useInterop({
       if (origin && created)
         observationPorts.imports.publish({ ...origin, format: outcome.format, source: source.name });
       setDialog(null);
+      if (!words) {
+        // The diagram is there to see; what was repaired in it isn't.
+        if (outcome.warnings.length) toast.info(outcome.warnings[0], { duration: 7000 });
+        return { status: "success" };
+      }
       const r = outcome.report;
       if (r && created) {
         setImported({ slug: created, report: r, replay: outcome.replay });
@@ -779,6 +816,15 @@ export function useInterop({
   );
 
   /** Files from a drop, the file input or Open…: one, or several (a compose file and its overrides). */
+  /** The k6 script of a saved simulation, or the comparison with a results `file` (src/loadtest). */
+  const openLoadTest = useCallback(
+    (file?: File) => {
+      const d = current();
+      setDialog({ kind: "loadtest", diagram: d, name: baseName(d), file, session: Date.now() });
+    },
+    [current, baseName],
+  );
+
   const importFileList = useCallback(
     async (files: readonly File[], target?: SaveTarget, signal?: AbortSignal, node?: string): Promise<ImportResult> => {
       if (!files.length || signal?.aborted) return { status: "cancelled" };
@@ -787,11 +833,17 @@ export function useInterop({
         setDialog({ kind: "traffic", file: files[0], node });
         return { status: "success" };
       }
+      const open = ++latestOpen.current;
       const origin = currentObservationSource();
       const work = beginObservedWork(origin);
       const valid = () => {
         const now = currentObservationSource();
-        return !signal?.aborted && !work.signal.aborted && (!origin || (!!now && sameObservationSource(origin, now)));
+        return (
+          open === latestOpen.current &&
+          !signal?.aborted &&
+          !work.signal.aborted &&
+          (!origin || (!!now && sameObservationSource(origin, now)))
+        );
       };
       try {
         const name = files.length === 1 ? files[0].name : t("fileToast.files", { count: files.length });
@@ -804,7 +856,7 @@ export function useInterop({
             .slice(0, 65_536)
             .text()
             .catch(() => "");
-          if (words && valid()) toast.error(words.importTooLarge(name, size, sniffInfra(head) === "traces"));
+          if (words && valid()) toast.error(words.importTooLarge(name, size, words.sniffInfra(head) === "traces"));
           return { status: valid() ? "failure" : "cancelled" };
         }
         let read: { name: string; text: string }[];
@@ -815,6 +867,11 @@ export function useInterop({
           return { status: valid() ? "failure" : "cancelled" };
         }
         if (!valid()) return { status: "cancelled" };
+        // What the load test's script wrote (src/loadtest/script.ts) is about the open diagram, not one itself.
+        if (canvasRef.current && /^\{\s*"format":\s*"livediagrams-load-test/.test(read[0].text)) {
+          openLoadTest(files[0]);
+          return { status: "success" };
+        }
         return await handleOutcome(
           await importFiles(read),
           { name, target: files.length === 1 ? target : undefined },
@@ -824,7 +881,7 @@ export function useInterop({
         work.finish();
       }
     },
-    [handleOutcome],
+    [handleOutcome, openLoadTest, canvasRef],
   );
 
   /** What a provider borrows while opening: the in-app file list and progress toasts. */
@@ -889,6 +946,7 @@ export function useInterop({
   const importPasted = useCallback(
     async (text: string) => {
       const session = ++importSession.current;
+      const open = ++latestOpen.current;
       const origin = currentObservationSource();
       const work = beginObservedWork(origin);
       const valid = () => {
@@ -896,6 +954,7 @@ export function useInterop({
         return (
           !work.signal.aborted &&
           session === importSession.current &&
+          open === latestOpen.current &&
           (!origin || (!!now && sameObservationSource(origin, now)))
         );
       };
@@ -1157,12 +1216,17 @@ export function useInterop({
     sharing: dialog?.kind === "chooser",
     /** The same privacy-aware snapshot used by the normal export dialogs. */
     exportSnapshot: current,
-    exportNative,
+    exportNative: () => exportNative(),
+    /** Whether the open diagram has review comments, and the file without them. */
+    hasComments,
+    exportWithoutComments: () => exportNative(false),
     exportPng: (opts: ImageExportOptions = {}) => exportImage("png", opts),
     exportSvg: () => exportImage("svg"),
     exportImage: (kind: "png" | "svg", opts: ImageExportOptions = {}) => exportImage(kind, opts),
     openImageOptions: () => setDialog({ kind: "image" }),
     openHtmlExport,
+    openReport,
+    openLoadTest: () => attempt("html", () => openLoadTest()),
     openShareChooser,
     openCompare: (versions?: "list" | "save") => void openCompare(versions),
     exportDrawio,
@@ -1309,6 +1373,14 @@ export function useInterop({
             setDialog(null);
             void exportNative();
           }}
+          onFileWithoutComments={
+            hasComments()
+              ? () => {
+                  setDialog(null);
+                  void exportNative(false);
+                }
+              : undefined
+          }
           onEmbed={(scope) => void openEmbed(scope)}
           onPasswordLink={() => void copyPasswordLink()}
           onShareLink={() => void openShare()}
@@ -1328,11 +1400,29 @@ export function useInterop({
         />
       )}
       {dialog?.kind === "html" && <HtmlExportDialog diagram={dialog.diagram} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "review" && (
+        <ReportDialog
+          key={dialog.session}
+          diagram={dialog.diagram}
+          baseName={dialog.name}
+          unchanged={() => canvasRef.current?.getDocumentVersion() === dialog.version}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "loadtest" && (
+        <LoadTestDialog
+          key={dialog.session}
+          diagram={dialog.diagram}
+          baseName={dialog.name}
+          file={dialog.file}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {SHARE_LINKS && dialog?.kind === "share" && (
         <ShareDialog
           diagram={dialog.diagram}
           allowed={() => linkStillAllowed(dialog.source)}
-          onPasswordLink={() => showPasswordLink(dialog.diagram, dialog.source)}
+          onPasswordLink={(d) => showPasswordLink(d, dialog.source)}
           onClose={() => setDialog(null)}
         />
       )}
@@ -1369,7 +1459,8 @@ export function useInterop({
           allowed={() => linkStillAllowed(dialog.source)}
           privateDiagram={dialog.scope === "private" && dialog.privateDiagram}
           fileName={`${baseName(dialog.diagram)}.diagram.json`}
-          onDownload={() => void exportNative()}
+          // The file a page will show: nobody expects the team's comments in it.
+          onDownload={() => void exportNative(false)}
           onClose={() => setDialog(null)}
         />
       )}

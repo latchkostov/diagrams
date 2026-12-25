@@ -3,6 +3,7 @@
 // turn), the toast with Undo and the highlight, and the turn's record for the conversation.
 
 import type { EditorApi } from "../../editor/types";
+import { withoutComments } from "../../model/comments";
 import type { TurnPlan } from "./apply";
 import { changedOnScreen, showAsked } from "../collapsed";
 import { showApplied } from "./feedback";
@@ -33,8 +34,8 @@ export function commitPlan(
     changed,
     ...(plan.choices.length ? { choices: plan.choices } : {}),
     ...(plan.warnings.length ? { warnings: plan.warnings } : {}),
-    after: editor.getDiagram(),
-    before,
+    after: withoutComments(editor.getDiagram()),
+    before: withoutComments(before),
     ...(undo ? { historyKey } : {}),
   };
 }

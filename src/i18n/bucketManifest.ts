@@ -30,10 +30,11 @@ export const catalogBuckets = {
   // Live's own chrome: the control bar, badges, menus, cards and announcements.
   liveView: ["liveView", "capacityView"],
   // Live's panels and dialogs, each its own download: simulations, capacity, a traced message, recording.
-  livePanels: ["simPanel", "capacityPanel", "traceCard", "recorder", "trafficImport"],
+  livePanels: ["simPanel", "capacityPanel", "traceCard", "recorder", "trafficImport", "deploy"],
   // The File dialogs: share, embed, export, paste, passwords, Private diagram and Clear everything.
   exports: [
     "htmlExport",
+    "report",
     "imageDialog",
     "storageDialog",
     "share",
@@ -45,11 +46,15 @@ export const catalogBuckets = {
     "clear",
     "embed",
   ],
+  // The k6 script of a simulation, and its results beside it.
+  loadTest: ["loadTest"],
   shortcuts: ["shortcuts"],
   // Edit together: the room chip, its panels and prompts.
   collab: ["collab", "workspaceRoom"],
   // The canvas's small extras: the selection dialogs, and what a dependency's tooltip lists.
   selection: ["selection", "dependencyCard"],
+  // Review comments: their markers, conversations and list. What opens them is in core.
+  comments: ["comments"],
   ai: ["ai"],
   // Comparing two versions of a diagram, and its version history.
   compare: ["compare", "versions"],

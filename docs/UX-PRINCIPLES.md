@@ -415,11 +415,16 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
 - **Overview** is true fit-all, including visible edge labels. **Focus** frames the selection and one-hop neighbours at a readable floor, pinning neighbours that cannot fit. **Follow** frames the narrated subject and path; manual pan or zoom stays Custom until Follow is chosen again. Initial Edit uses Overview when the whole drawing fits at 50% or more, otherwise Focus. Large Overview shows tiles and zone labels with a visible way to dig in. Camera framing, fades and pins stay out of exports.
 - One toast shows at a time and the latest wins, so one that only informs, about something the app did by itself a
   moment after an action, waits its turn (`patient`): it never takes an Undo or another offer away.
-- A toast under the pointer, focus or a press stays put. Menus and dialogs are always above toasts. While a dialog
-  is open, earlier toasts step back (they keep their place and don't expire), and any toast raised
+- A toast under the pointer, focus or a press stays put; a pointer that only rests where the toast appeared, after a click
+  in a menu, doesn't count. Menus and dialogs are always above toasts. While a dialog is open, earlier toasts step back (they keep their place and don't expire), and any toast raised
   meanwhile (Copied, Couldn't copy, Retry) shows beside the dialog, never over its controls; it stays on
   the page if it outlives the dialog. When several parts of the app fail to download, whichever toast shows, its
   Retry brings back all of them. A loading dialog keeps its frame, its size and the keyboard while it tries again.
+- **Comments** are people's conversations on parts of a diagram (never "threads", "notes" or "annotations"; a **Note** is
+  drawn on the canvas). A comment is **open** or **resolved**. They show while editing only, and nothing about them shows
+  until a diagram has one. They can be frank: every way out that carries them says so where it's chosen and can leave them
+  out, and pictures, embeds, Interactive HTML, other formats and AI never get them. A name on a comment is what somebody
+  typed, never presented as proof of who wrote it.
 - **Checks** find likely design problems (failed messages that are dropped, a topic nobody reads, requests that go
   round in a circle or chain too deep, a service using another's database, a client going around the gateway, a
   service that can't keep up or that every request goes through on one replica) and offer a **fix** for each. Never

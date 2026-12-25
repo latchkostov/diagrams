@@ -267,7 +267,11 @@ export function NoteCallout({
           {note.text}
         </p>
         {result && state.run?.drills && (
-          <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />
+          <DrillReport
+            windows={state.run.drills}
+            diagram={ui.controller.currentDiagram}
+            context={state.needsRestart ? undefined : () => ui.controller.verificationContext()}
+          />
         )}
         {result && (state.running ?? state.simulation)?.expectations?.length ? (
           <LatencyBudget

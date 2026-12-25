@@ -1,0 +1,47 @@
+<mxfile host="Diagrams" agent="Diagrams" version="24.0.0" type="device">
+  <diagram id="dg-yo8qd9" name="A release that goes wrong">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1600" pageHeight="900" math="0" shadow="0">
+      <root>
+        <object id="0" dg_format="diagrams/v2" dg_description="A new version of Checkout fails half of its orders. Sent to a tenth of the shoppers first, it costs a handful of orders before it is rolled back. Sent to everyone at once, it costs hundreds. The version is the same; only the way it goes out differs." dg_simulations="[{&quot;id&quot;:&quot;canary&quot;,&quot;title&quot;:&quot;Canary, rolled back&quot;,&quot;description&quot;:&quot;One new instance starts beside the five old ones and gets a tenth of the orders. Its errors pass 5%, so it is rolled back after five seconds of watching.&quot;,&quot;seed&quot;:7,&quot;scale&quot;:1,&quot;durationMs&quot;:30000,&quot;traffic&quot;:[{&quot;id&quot;:&quot;orders&quot;,&quot;node&quot;:&quot;shoppers&quot;,&quot;shape&quot;:{&quot;kind&quot;:&quot;constant&quot;,&quot;ratePerSec&quot;:60,&quot;durationMs&quot;:30000}}],&quot;timeline&quot;:[{&quot;atMs&quot;:1000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Checkout runs five instances. At 5 s a new version goes out. Nobody knows yet that it fails half of its orders.&quot;,&quot;focus&quot;:[&quot;checkout&quot;]}},{&quot;atMs&quot;:5000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;drill&quot;:&quot;deployment&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;deploy&quot;,&quot;node&quot;:&quot;checkout&quot;,&quot;strategy&quot;:&quot;canary&quot;,&quot;rate&quot;:0.5,&quot;rollbackAt&quot;:5}}},{&quot;atMs&quot;:8500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;One new instance is up and gets a tenth of the orders. The old version still takes the rest, at full strength.&quot;,&quot;focus&quot;:[&quot;shoppers&quot;,&quot;checkout&quot;]}},{&quot;atMs&quot;:14000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Half of the canary's orders failed, far over the 5% limit, so it was rolled back. Everyone is on the old version again.&quot;,&quot;focus&quot;:[&quot;checkout&quot;]}}],&quot;expectations&quot;:[{&quot;id&quot;:&quot;orders-lost&quot;,&quot;label&quot;:&quot;At most 1% of orders fail&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;checkout&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:18,&quot;when&quot;:&quot;always&quot;}]},{&quot;id&quot;:&quot;all-at-once&quot;,&quot;title&quot;:&quot;All at once&quot;,&quot;description&quot;:&quot;Every old instance stops before the new ones start. Checkout is down, then it fails half of its orders, then it is down again while the old version returns.&quot;,&quot;seed&quot;:7,&quot;scale&quot;:1,&quot;durationMs&quot;:30000,&quot;traffic&quot;:[{&quot;id&quot;:&quot;orders&quot;,&quot;node&quot;:&quot;shoppers&quot;,&quot;shape&quot;:{&quot;kind&quot;:&quot;constant&quot;,&quot;ratePerSec&quot;:60,&quot;durationMs&quot;:30000}}],&quot;timeline&quot;:[{&quot;atMs&quot;:1000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;The same shop and the same bad version. This time all five instances are replaced at once.&quot;,&quot;focus&quot;:[&quot;checkout&quot;]}},{&quot;atMs&quot;:5000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;drill&quot;:&quot;deployment&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;deploy&quot;,&quot;node&quot;:&quot;checkout&quot;,&quot;strategy&quot;:&quot;all-at-once&quot;,&quot;rate&quot;:0.5,&quot;rollbackAt&quot;:5}}},{&quot;atMs&quot;:5500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;The old instances have stopped and the new ones are still starting. Every order fails.&quot;,&quot;focus&quot;:[&quot;shoppers&quot;,&quot;checkout&quot;]}},{&quot;atMs&quot;:9000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;The new version is up for everyone, and half of all orders fail.&quot;,&quot;focus&quot;:[&quot;checkout&quot;]}},{&quot;atMs&quot;:13500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;It is rolled back, the same way it came: another gap, until the old version has started.&quot;,&quot;focus&quot;:[&quot;shoppers&quot;,&quot;checkout&quot;]}}],&quot;expectations&quot;:[{&quot;id&quot;:&quot;orders-lost&quot;,&quot;label&quot;:&quot;At most 1% of orders fail&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;checkout&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:18,&quot;when&quot;:&quot;always&quot;}]}]" dg_planning="{&quot;revision&quot;:&quot;p3-w2&quot;}">
+          <mxCell />
+        </object>
+        <mxCell id="1" parent="0" />
+        <object id="dg-n-shoppers" label="Shoppers&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;60 orders / s&lt;/span&gt;" dg_id="shoppers" dg_stencil="client.browser" dg_props="{&quot;ratePerSec&quot;:60}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="20" y="166" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-checkout" label="Checkout&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;5 instances&lt;/span&gt;" dg_id="checkout" dg_stencil="generic.service" dg_props="{&quot;replicas&quot;:5,&quot;concurrency&quot;:10,&quot;latencyMs&quot;:40,&quot;jitter&quot;:0}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="360" y="166" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-stock" label="Stock&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;Holds the items&lt;/span&gt;" dg_id="stock" dg_stencil="generic.service" dg_props="{&quot;replicas&quot;:3,&quot;concurrency&quot;:10,&quot;latencyMs&quot;:20,&quot;jitter&quot;:0}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="760" y="6" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-orders-db" label="Orders&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;One row per order&lt;/span&gt;" dg_id="orders-db" dg_stencil="generic.database" dg_props="{&quot;latencyMs&quot;:10,&quot;jitter&quot;:0}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#0D94881A;strokeColor=#0D9488;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="760" y="166" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-place" label="Place an order" dg_id="place" dg_kind="sync" dg_props="{&quot;travelMs&quot;:50}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-shoppers" target="dg-n-checkout">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-reserve" label="Reserve" dg_id="reserve" dg_kind="sync" dg_props="{&quot;travelMs&quot;:20,&quot;caller&quot;:{&quot;wait&quot;:&quot;blocking&quot;,&quot;deadlineMs&quot;:1000}}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-checkout" target="dg-n-stock">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-save" label="Save" dg_id="save" dg_kind="sync" dg_props="{&quot;travelMs&quot;:20,&quot;caller&quot;:{&quot;wait&quot;:&quot;blocking&quot;,&quot;deadlineMs&quot;:1000}}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-checkout" target="dg-n-orders-db">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

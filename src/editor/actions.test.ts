@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DiagramAnnotation } from "../model/types";
 import { ActionRegistry, builtinSections, copyMenu, menuDiagram, type ActionContext, type MenuNode } from "./actions";
 import type { EditorApi } from "./types";
@@ -30,7 +30,10 @@ const ctx = (target: ActionContext["target"]): ActionContext => ({
 const ids = (items: MenuNode[]) =>
   items.map((i) => (i.type === "item" ? i.id : i.type === "header" ? `[${i.label}]` : "---"));
 
-it("keeps every caching-capable stencil's menus within twelve actions, including Copy for AI", async () => {
+it("keeps every caching-capable stencil's menus within twelve actions, with Copy for AI and Comment", async () => {
+  const { commentsPanel } = await import("../canvas/comments/panel");
+  commentsPanel.sync(true, "test", true);
+  onTestFinished(() => commentsPanel.sync(false));
   const { builtinActions } = await import("./builtinActions");
   const { stencils } = await import("../stencils/registry");
   const { cacheCapable } = await import("../model/caching");
@@ -69,6 +72,7 @@ it("keeps every caching-capable stencil's menus within twelve actions, including
           row.children.filter((child) => child.type === "item").length,
           `${stencil.id}/${row.id}`,
         ).toBeLessThanOrEqual(12);
+    expect(menu.some((row) => row.id === "item.comment")).toBe(true);
     const simulation = menu.find((row) => row.id === "node.simulation");
     expect(simulation?.children?.some((child) => child.type === "item" && child.id === "node.add-cache-rules")).toBe(
       true,

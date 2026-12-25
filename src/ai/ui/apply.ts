@@ -1,6 +1,7 @@
 // One AI panel turn: a parsed reply becomes the next diagram (or an error to show), plus what
 // changed. Pure, so the dialog, its tests and any later front-end share it.
 
+import { keepingComments } from "../../model/comments";
 import type { DiagramFile, DiagramNode } from "../../model/types";
 import { migrate, validateDiagram } from "../../interop/native";
 import { DIAGRAM_FORMAT } from "../../model/types";
@@ -224,7 +225,8 @@ export function planTurn(current: DiagramFile, reply: ParsedReply): TurnPlan {
         },
       };
     // A whole file replaces the diagram, simulations included (old ones would name missing nodes).
-    const next = f.diagram;
+    // Review comments are people's: what the diagram has stays, and what the reply made up doesn't come in.
+    const next = keepingComments(f.diagram, current);
     const diff = diffDiagrams(current, next);
     const collapsed = Object.fromEntries((next.groups ?? []).map((g) => [g.id, !!g.collapsed]));
     return {

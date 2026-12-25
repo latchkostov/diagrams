@@ -67,6 +67,20 @@ export interface AgentDrill {
   callers?: string[];
   /** Requests each caller completed degraded, answering from a fallback. */
   fallback?: Record<string, number>;
+  /** For a deployment: requests its new version handled and failed, all the component failed meanwhile, and seconds after the start it was noticed, was
+   * undone (the old version has everything again), or was fully out. */
+  deploy?: {
+    served: number;
+    failed: number;
+    failedAll: number;
+    noticedSec?: number;
+    undoneSec?: number;
+    outSec?: number;
+    /** Another version went out over it. */
+    replaced?: true;
+    /** Lost meanwhile by other components, over what those failures explain. */
+    lostElsewhere?: Record<string, number>;
+  };
   p95Ms?: { before: number; during: number };
   /** How long losses went on after the restore; null when they had not stopped. */
   recoveredSec?: number | null;
@@ -160,6 +174,22 @@ function drill(simulation: string, w: DrillWindow): AgentDrill {
     fromSec: seconds(w.startMs),
     ...(w.endMs === undefined ? {} : { toSec: seconds(w.endMs) }),
     lost: Math.round(w.lost),
+    ...(w.deploy && {
+      deploy: {
+        served: Math.round(w.deploy.served),
+        failed: Math.round(w.deploy.failed),
+        failedAll: Math.round(w.deploy.failedAll),
+        ...(w.deploy.noticedMs !== undefined && { noticedSec: seconds(w.deploy.noticedMs - w.startMs) }),
+        ...(w.deploy.undoneMs !== undefined && { undoneSec: seconds(w.deploy.undoneMs - w.startMs) }),
+        ...(w.deploy.outMs !== undefined && { outSec: seconds(w.deploy.outMs - w.startMs) }),
+        ...(w.deploy.replaced && { replaced: true as const }),
+        ...(w.deploy.elsewhere && {
+          lostElsewhere: Object.fromEntries(
+            w.deploy.elsewhere.slice(0, MAX_EVIDENCE).map((e) => [clip(e.node, MAX_OPTION), Math.round(e.lost)]),
+          ),
+        }),
+      },
+    }),
     ...(w.callers.length ? { callers: w.callers.slice(0, MAX_EVIDENCE).map((id) => clip(id, MAX_OPTION)) } : {}),
     ...(w.fallback
       ? {

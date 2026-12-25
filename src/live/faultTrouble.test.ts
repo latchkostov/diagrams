@@ -179,3 +179,27 @@ it("says what a dependency's node outage cost, as a zone outage does, and leaves
   expect(lost?.action).toEqual(trouble.action);
   expect(faultTrouble(trouble, diagram, [], { worker: { dropped: 3 } })).toBe(trouble);
 });
+
+it("offers a rollback for what a deployment causes, and never a Restore that would do nothing", () => {
+  const diagram = faultDrillFixture();
+  const rollout = { strategy: "all-at-once", phase: "rolling", old: 0, fresh: 0, starting: 2, share: 0 } as const;
+  const more = { served: 0, failed: 0, others: 0, startedAt: 0 };
+  const at = (over: object) => ({ worker: { dropped: 4, rollout: { ...rollout, ...more, ...over } } });
+  expect(faultTrouble(down, diagram, [], at({}))).toMatchObject({
+    action: { kind: "clear-fault", node: "worker", version: expect.any(String) },
+  });
+  // Nothing to press while the old version is on its way.
+  expect(faultTrouble(down, diagram, [], at({ phase: "undoing" }))?.action.kind).toBe("events");
+  // Down for another reason, or an earlier deployment: its own advice.
+  expect(faultTrouble(down, diagram, [], at({ old: 2 }))).toBe(down);
+  expect(faultTrouble(down, diagram, [], at({ phase: "done", endedAt: 9 }))).toBe(down);
+  const lost: Trouble = { ...down, kind: "dropping", action: { kind: "events", node: "worker" } };
+  expect(
+    faultTrouble(lost, diagram, [], at({ phase: "done", fresh: 2, endedAt: 9, bad: true }))?.action,
+  ).toHaveProperty("version");
+  const slow = [{ kind: "slow", node: "worker", factor: 5 }] as const;
+  expect(faultTrouble(lost, diagram, slow, at({ old: 2 }))?.action).toEqual({
+    kind: "clear-fault",
+    node: "worker",
+  });
+});

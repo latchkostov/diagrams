@@ -132,6 +132,11 @@ const publicExamples: PublicExample[] = (
       summary: "An order that always fails, through five brokers",
     },
     {
+      slug: "bad-release",
+      theme: "reliability",
+      summary: msg("examples.badReleaseSummary"),
+    },
+    {
       slug: "slow-payment-provider",
       omitShows: ["routing"],
       theme: "reliability",

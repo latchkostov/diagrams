@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { APPROVED_STUN, APPROVED_TRACKERS } from "../../scripts/deployment-env";
 import { selfHostHeaderManifest } from "../../scripts/self-host-headers";
+import { catalog } from "../stencils/catalog";
 import { productionBuild } from "../test/productionBuild";
 import { checkLocaleSizes } from "../../scripts/locale-budget.mjs";
 import { UNUSED_SELECTION_METHODS } from "../../scripts/pan-zoom-transitions";
@@ -18,12 +19,16 @@ import { UNUSED_SELECTION_METHODS } from "../../scripts/pan-zoom-transitions";
 /** Never in the startup JavaScript. */
 const NOT_AT_STARTUP: [string, RegExp][] = [
   ["the layouts of Tidy up and Auto-layout", /[/\\]src[/\\]editor[/\\](?:layouts?|tidy)\.ts$/],
+  ["smart guides", /[/\\]src[/\\]canvas[/\\](?:guides|guideLines)\.ts$/],
+  ["recognising and reading an imported file", /[/\\]src[/\\]interop[/\\](?:importText|sniff)\.ts$/],
   ["what runs the checks", /[/\\]src[/\\]canvas[/\\]checks[/\\]runner\.ts$/],
   ["D3 colours", /[/\\]d3-color[/\\]/],
   [
     "toast renderer and interaction store",
     /[/\\]src[/\\]interop[/\\]ui[/\\](?:Toaster\.tsx|toastRuntime\.ts|toastEngagement\.ts|toastFeedback\.ts)$/,
   ],
+  ["the review report", /[/\\]src[/\\]report[/\\](?!lazyReportDialog\.tsx$)/],
+  ["the k6 load test", /[/\\]src[/\\]loadtest[/\\](?!lazyLoadTestDialog\.tsx$)/],
   ["monthly use and its billing rules", /[/\\]src[/\\]cost[/\\]/],
   ["full trace journey construction", /[/\\]src[/\\]trace[/\\]journey\.ts$/],
   ["tutorial lesson data", /[/\\]src[/\\]tutorials[/\\]catalog[/\\]/],
@@ -399,6 +404,9 @@ describe("production bundle split", () => {
       expect(sharedNames).not.toContain("LiveSession");
       const dialogs = build.chunks.find((chunk) => chunk.name === "dialogs")!;
       expect([...closure([dialogs], build)].map((chunk) => chunk.name)).not.toContain("live-shared");
+      // An image can be exported while Live's download is held.
+      const image = build.chunks.find((chunk) => chunk.name === "image")!;
+      expect([...closure([image], build)].map((chunk) => chunk.name)).not.toContain("live-shared");
     }
   });
   it("opens Edit settings without downloading the LiveSession implementation", () => {
@@ -549,14 +557,68 @@ describe("production bundle split", () => {
       );
       expect(canvas).toHaveLength(1);
       const { code } = canvas[0];
-      // Its zoom buttons, its own step and straight edges, and the names of all of them.
-      for (const unused of ["react-flow__controls-interactive", ".displayName=", "Help: https", "memoize them"])
+      // Its zoom buttons, its own edges, their reconnect handles and arrowheads, and the names of all of them.
+      for (const unused of [
+        "react-flow__controls-interactive",
+        "react-flow__edge-textwrapper",
+        "react-flow__edgeupdater",
+        "react-flow__arrowhead",
+        ".displayName=",
+        "Help: https",
+        "memoize them",
+        // Of what useReactFlow() returns, methods the app never calls.
+        "getIntersectingNodes",
+        "updateEdgeData",
+        "flowToScreenPosition",
+      ])
         expect(code.includes(unused), unused).toBe(false);
       // Still there: what the canvas is made of.
       for (const used of ["react-flow__minimap", "react-flow__background", "react-flow__resize-control"])
         expect(code.includes(used), used).toBe(true);
       expect(bundled([canvas[0]]).filter((id) => /use-sync-external-store-shim/.test(id))).toEqual([]);
     }
+  });
+  it("lists for an import() only scripts that aren't there yet, and never lets one wait for its styles", () => {
+    for (const b of [plain(), rooms]) {
+      const styles = (set: Iterable<Rollup.OutputChunk>) =>
+        [...set].flatMap((c) => [...(c.viteMetadata?.importedCss ?? [])]);
+      const built = new Set([...b.chunks, ...b.assets].map((out) => out.fileName));
+      const path = (file: string) => `assets/${file.replace(/^\.\//, "")}`;
+      const page = startup(b);
+      let calls = 0;
+      let styled = 0;
+      for (const chunk of b.chunks) {
+        const list = /__vite__mapDeps=.*?\[("[^\]]*")\]/.exec(chunk.code)?.[1];
+        if (!list) continue;
+        const files = (JSON.parse(`[${list}]`) as string[]).map(path);
+        expect(files.filter((file) => !built.has(file))).toEqual([]);
+        const here = [...page, ...closure([chunk], b)];
+        const known = new Set([...here.map((c) => c.fileName), ...styles(here)]);
+        // Vite adds the stylesheets itself, the page's too: it finds those in the document and doesn't wait.
+        const again = files.filter((file) => file.endsWith(".js") && known.has(file));
+        expect(again, chunk.fileName).toEqual([]);
+        for (const [, imported, indexes] of chunk.code.matchAll(
+          /import\(`(\.\/[^`]+)`\)(?:(?!import\(`)[^])*?__vite__mapDeps\(\[([\d,]+)\]\)/g,
+        )) {
+          calls++;
+          const listed = indexes.split(",").map((i) => files[Number(i)]);
+          if (!listed.some((file) => file.endsWith(".css") && !known.has(file))) continue;
+          styled++;
+          expect(listed, chunk.fileName).toContain(path(imported));
+        }
+      }
+      expect(calls).toBeGreaterThan(50);
+      expect(styled).toBeGreaterThan(10);
+    }
+  });
+  it("names the catalog's icons once: the canvas reads them from the catalog", () => {
+    const b = plain();
+    const icons = b.chunks.find((c) =>
+      Object.keys(c.modules).some((id) => /[/\\]stencils[/\\]iconUrls\.ts$/.test(id)),
+    )!;
+    const [, module] = Object.entries(icons.modules).find(([id]) => /[/\\]stencils[/\\]iconUrls\.ts$/.test(id))!;
+    const listed = catalog.filter((stencil) => module.code!.includes(`"${stencil.icon}"`));
+    expect(listed.map((stencil) => stencil.icon)).toEqual([]);
   });
   it("keeps cache playback out of the prefetched AI panel", () => {
     const b = plain();
@@ -711,7 +773,8 @@ describe("production bundle split", () => {
       Object.keys(c.modules).some((id) => /[/\\]markdown[/\\]MarkdownView\.tsx$/.test(id)),
     );
     expect(view).toBeDefined();
-    expect(Object.keys(view!.modules).some((id) => /[/\\]markdownParser\.ts$/.test(id))).toBe(true);
+    // In a file of its own: the review report reads descriptions with it too.
+    expect(bundled(closure([view!])).some((id) => /[/\\]markdownParser\.ts$/.test(id))).toBe(true);
     const editing = NOT_AT_STARTUP.filter(([what]) =>
       ["inspector Markdown editing", "annotation editing", "Markdown formatting keys"].includes(what),
     );

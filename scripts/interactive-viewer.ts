@@ -66,6 +66,8 @@ const FORBIDDEN: [string, RegExp][] = [
   ["local-only examples", /[/\\]examples[/\\]private[/\\]|[/\\]localOnly\.dev\.ts$/],
   // Architecture checks are for editing: the engine, the Checks card and the checks worker never ship in a file.
   ["the architecture checks", /[/\\]src[/\\]checks[/\\]/],
+  // Review comments never go into the file, and a read-only page has no use for their code.
+  ["the review comments", /[/\\]src[/\\]comments[/\\]/],
   ["the checks markers", /[/\\]src[/\\]canvas[/\\]checks[/\\]ChecksMarkers\.tsx$/],
   // Message-type analysis serves the inspector, Checks and the app's edge reader; a file carries none of them.
   ["the message-type analysis", /[/\\]src[/\\](model[/\\]messageTypes|canvas[/\\]edges[/\\]carriedTypes)\.ts$/],
@@ -452,7 +454,7 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         `export { useLiveDiagramChanges } from ${JSON.stringify(normalizePath(resolve(root, "src/live/session/useLiveDiagramChanges.ts")))};`,
         "const none = () => {};",
         "const fixes = { addReader: none, runTroubleAction: none, troubleOnScreen: undefined, troubleDownloadFailed: false, retryTroubleDownload: none, troubleAnnouncement: { current: null }, troubleActionHere: () => false, troubleShown: none, dismissTrouble: none, saveInputs: none };",
-        "export const useLiveFixes = () => fixes; export const sayConsumerAdded = none;",
+        "export const useLiveFixes = () => fixes;",
       ].join("\n"),
   },
   {
@@ -465,6 +467,11 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         "export const ChecksMarkersView = () => null;",
         "export const SelectionFindings = () => null;",
       ].join("\n"),
+  },
+  {
+    name: "the review comments",
+    path: "/src/canvas/comments/CommentsHost.tsx",
+    stub: () => "export const CommentsHost = () => null;",
   },
   // Read-only viewers render Markdown (MarkdownView) and annotations, never inline or inspector editors.
   {
@@ -505,6 +512,11 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     name: "the custom injection dialog",
     path: "/src/live/InjectDialog.tsx",
     stub: () => "export const InjectDialog = () => null;",
+  },
+  {
+    name: "deploying a new version by hand, and its report",
+    path: "/src/live/deploy/lazy.tsx",
+    stub: () => "export const DeployDialog = () => null; export const DeployReport = () => null;",
   },
   {
     name: "the custom injection loading shell",
@@ -797,15 +809,15 @@ export function viewerSwaps(root: string): Plugin {
       if (own(id, "/src/sim/latencyHops.ts")) return "export const latencyHops = () => undefined;";
       const drillHooks: Record<string, [string, string]> = {
         "/src/sim/simulation.ts": [
-          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled\n    ? createDrillRecorder(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) => toRealUnits(n, scale))\n    : undefined;',
+          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled\n    ? requireScalingRuntime().drills(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) =>\n        toRealUnits(n, scale),\n      )\n    : undefined;',
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [
-          "{result && state.run?.drills && (\n          <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n          />\n        ) : null}",
+          "{result && state.run?.drills && (\n          <DrillReport\n            windows={state.run.drills}\n            diagram={ui.controller.currentDiagram}\n            context={state.needsRestart ? undefined : () => ui.controller.verificationContext()}\n          />\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n          />\n        ) : null}",
           "",
         ],
         "/src/sim/engine/readouts.ts": [
-          "    lostTotal() {\n      let lost = 0;\n      for (const node of nodes.values()) lost += node.dropped + node.shedLost;\n      return roundDots(lost);\n    },\n    fallbackCalls: (nodeId) => roundDots(nodes.get(nodeId)?.fallbacks ?? 0),\n",
+          "    lostTotal(only) {\n      let lost = 0;\n      for (const node of nodes.values()) if (!only || node.id === only) lost += node.dropped + node.shedLost;\n      return roundDots(lost);\n    },\n    fallbackCalls: (nodeId) => roundDots(nodes.get(nodeId)?.fallbacks ?? 0),\n",
           "",
         ],
       };

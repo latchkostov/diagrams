@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { DiagramFile } from "../../model/types";
 import { appBaseUrl, SHARE_WARN_LENGTH } from "../share";
 import { encodeEncryptedShare, encryptedShareUrl, MIN_PASSWORD_LENGTH, WrongPasswordError } from "../shareCrypto";
+import { useCommentsChoice } from "./CommentsChoice";
 import { PasswordField } from "./PasswordField";
 import { Dialog } from "./Dialog";
 import { copyText } from "./copyText";
@@ -34,11 +35,12 @@ export function PasswordLinkDialog({
     toast.info(t("fileToast.privateLink"));
     return false;
   };
+  const { sent, choice } = useCommentsChoice(diagram);
   const [password, setPassword] = useState("");
   // Each link is bound to the exact password it was encrypted with. An edit (or closing the dialog) makes
   // any encryption still running stale: its link is never shown or copied.
-  const [request, setRequest] = useState<{ id: number; password: string }>();
-  const [made, setMade] = useState<{ password: string; url: string }>();
+  const [request, setRequest] = useState<{ id: number; password: string; sent: DiagramFile }>();
+  const [made, setMade] = useState<{ password: string; sent: DiagramFile; url: string }>();
   const [error, setError] = useState<string>();
   const latest = useRef(0);
   useEffect(
@@ -47,8 +49,8 @@ export function PasswordLinkDialog({
     },
     [],
   );
-  const busy = request?.password === password;
-  const url = made?.password === password ? made.url : undefined;
+  const busy = request?.password === password && request.sent === sent;
+  const url = made?.password === password && made.sent === sent ? made.url : undefined;
   // Copy link gives way to Copy again and Done: focus goes to Done, not the page, when the button it was on goes.
   const done = useRef<HTMLButtonElement>(null);
   const hasUrl = !!url;
@@ -62,11 +64,11 @@ export function PasswordLinkDialog({
     if (!ok || busy || !stillAllowed()) return;
     const id = ++latest.current;
     const pw = password;
-    setRequest({ id, password: pw });
+    setRequest({ id, password: pw, sent });
     setError(undefined);
     let link: string;
     try {
-      link = encryptedShareUrl(await encodeEncryptedShare(diagram, pw), appBaseUrl());
+      link = encryptedShareUrl(await encodeEncryptedShare(sent, pw), appBaseUrl());
     } catch (err) {
       if (latest.current === id) {
         setRequest(undefined);
@@ -78,7 +80,7 @@ export function PasswordLinkDialog({
     setRequest(undefined);
     // Encrypting takes a moment: the diagram may have become private since (here or in another tab).
     if (!stillAllowed()) return;
-    setMade({ password: pw, url: link });
+    setMade({ password: pw, sent, url: link });
     if (await copyText(link)) toast.success(t("passwordLink.linkWithPasswordCopiedSendThePassword"));
     else toast.info(t("fileDialog.couldntCopyAutomaticallySelectTheLinkAnd"));
   };
@@ -147,6 +149,7 @@ export function PasswordLinkDialog({
           firstFocus
         />
       </form>
+      {choice}
       {url && (
         <>
           <input

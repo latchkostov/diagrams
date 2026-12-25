@@ -7,6 +7,7 @@ import { LiveController } from "../../live/controller";
 import type { SlowFrame } from "../../live/slowmo/script";
 import type { DiagramFile } from "../../model/types";
 import { isDependency } from "../../model/relations";
+import { loadScaling } from "../../sim/scalingBridge";
 import type { SimSnapshot } from "../../sim/types";
 import { realSnapshot } from "../../sim/units";
 import { toFlow } from "../convert";
@@ -94,6 +95,27 @@ describe("the run as drawn", () => {
     }
   });
 
+  it("says nothing of a card's trouble while hushed, and the same as before afterwards", () => {
+    const { live, seen } = summarize(shop, ["orders", "mail"]);
+    const c = run(shop, 1_000);
+    draw(live, c.snapshot());
+    const trouble = { text: "Bank is down" } as NonNullable<ReturnType<typeof live.trouble>>;
+    seen.trouble = new Map([["orders", trouble]]);
+    const told = vi.fn();
+    live.subscribe(told);
+    live.hush(true);
+    expect(live.trouble("orders")).toBeUndefined();
+    live.hush(false);
+    expect(live.trouble("orders")).toBe(trouble);
+    expect(told).toHaveBeenCalledTimes(2);
+    // Live that ends during a picture doesn't leave the next one hushed.
+    live.hush(true);
+    seen.clear();
+    seen.trouble = new Map([["orders", trouble]]);
+    expect(live.trouble("orders")).toBe(trouble);
+    c.dispose();
+  });
+
   it("adds up a line's deliveries, and leaves the run itself alone", () => {
     const { live } = summarize(shop, ["orders", "mail"]);
     const c = run(shop, 5_000);
@@ -110,6 +132,31 @@ describe("the run as drawn", () => {
     expect(drawn.nodes.web).toBe(snap.nodes.web);
     expect(JSON.stringify(snap)).toBe(before);
     expect(draw(live, snap)).toBe(drawn);
+  });
+
+  it("draws nothing of a deployment inside a collapsed boundary but the losses on its card", async () => {
+    await loadScaling();
+    const { live } = summarize(shop, ["orders", "mail"]);
+    const c = new LiveController(shop, { seed: 7 });
+    c.setTraffic(true);
+    c.setPlaying(true);
+    c.setFault({ kind: "deploy", node: "bank", strategy: "all-at-once", rate: 1, startMs: 1000 });
+    let gap = false;
+    for (let t = 0; t < 4_000; t += 50) {
+      c.advance(50);
+      const snap = c.snapshot();
+      gap ||= snap.nodes.bank.status === "down";
+      const drawn = draw(live, snap);
+      expect(Object.keys(drawn.nodes).sort()).toEqual(["group:mail", "group:orders", "web"]);
+      expect(drawn.nodes["group:orders"]).toMatchObject({ role: "none", status: "up" });
+      expect(drawn.nodes["group:orders"].rollout).toBeUndefined();
+    }
+    expect(gap).toBe(true);
+    const snap = c.snapshot();
+    expect(snap.nodes.bank.rollout).toBeDefined();
+    expect(draw(live, snap).nodes["group:orders"].failed).toBe(snap.nodes.api.failed + snap.nodes.bank.failed);
+    expect(snap.nodes.bank.failed).toBeGreaterThan(0);
+    c.dispose();
   });
 
   it("tells one stretch of a run from the next, as the run does", () => {

@@ -8,7 +8,7 @@ import { createBroker } from "./engine/broker";
 import { createExecutionReservations } from "./executionReservations";
 import { revisionAtLeast } from "../model/revisions";
 import { keepsRefusedDeliveries } from "../model/deliveryPolicy";
-import { faultProblem, type Fault } from "../model/faults";
+import { faultProblem, type DeployFault, type Fault } from "../model/faults";
 import { faultTopology, faultActive, faultKey } from "../model/faultRuntime";
 import { shiftWorkDeadlines, createCpuPartBudget, ownsCpu, cancelCpu } from "./resourceWork";
 import { resourceBudgetExceeded, MAX_LIFECYCLE_REPLICAS } from "../model/resourceBudget";
@@ -16,6 +16,7 @@ import { validateAllocationActions } from "./allocation";
 import { t } from "../i18n/core";
 import { createFleet, configureConcurrency, fleetReadout, resourceReadout } from "./autoscaling";
 import { controllerSyncMs, replicaRange } from "../model/resourceRuntime";
+import { deployable } from "../model/deployable";
 import { assertScaling, requireScalingRuntime } from "./scalingBridge";
 import type { DiagramFile } from "../model/types";
 import { stencilRole } from "../stencils/roles";
@@ -89,7 +90,7 @@ import { createCheckpoints } from "./engine/checkpoint";
 import { createAccounting } from "./engine/accounting";
 import { createGraph } from "./engine/graph";
 import { createFallbacks } from "./engine/fallbacks";
-import { createReadouts, queueBacklog, responseLatency } from "./engine/readouts";
+import { createReadouts, queueBacklog, readDeployment, responseLatency } from "./engine/readouts";
 import {
   isBroker,
   liveWork,
@@ -568,7 +569,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /** Whether a fault holds the node down over its underlying status: a boundary outage or a node outage. */
   function forcedDown(node: Node): boolean {
-    return node.outages.size > 0 || node.nodeOutage === true;
+    return node.outages.size > 0 || node.nodeOutage === true || !!node.rollout?.gap;
   }
 
   function changeStatus(node: Node, status: NodeStatus): void {
@@ -618,8 +619,17 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         }
       }
     }
-    if (status === "up") for (const [id, work] of node.threadTails) scheduleThreadGrace(id, work);
+    if (status === "up") {
+      for (const [id, work] of node.threadTails) scheduleThreadGrace(id, work);
+      // Work kept in place through a gap starts again on the version there is now.
+      for (const work of node.working) assignVersion(node, work);
+    }
     log("status", node, undefined, status);
+  }
+
+  /** Which version of the component an attempt gets, and how long that one takes. Never a second time for one attempt. */
+  function assignVersion(node: Node, work: Work): void {
+    if (node.rollout && !work.version && !work.continuation) requireScalingRuntime().rollout.take(node.rollout, work);
   }
 
   /** Owner shutdown invalidates every logical reference alongside ledger ownership. */
@@ -638,6 +648,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       } else resumeLater(node, work);
     }
     for (const edge of node.outgoing) edge.poolLeases.clear();
+  }
+
+  /** After each step of a rollout: nothing ready is down, and what went well or was undone is no fault any more. */
+  function onRollout(node: Node, holds: boolean): void {
+    changeStatus(node, forcedDown(node) ? "down" : node.baseStatus);
+    if (!holds) faults.delete(faultKey(node.rollout!.fault));
+    for (const line of node.rollout!.said.splice(0)) log("status", node, undefined, line);
   }
 
   const cut = (edge: Edge): boolean => edge.cut === true;
@@ -692,6 +709,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       attempt(node, work);
     }
     if (node.status === "down") return;
+    assignVersion(node, work);
     work.workSegment = true;
     if (!callerReservations(node)) {
       if (!reacquireCapacity(node, work)) throw new Error("Processor admitted without thread capacity");
@@ -2286,6 +2304,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   function fail(node: Node, work: Work, retry: RetryDisposition): void {
     if (retry !== "inplace") finishResident(node, work);
     endWork(work, false);
+    if (work.version && node.status !== "down") {
+      work.version.served += dotsOf(work.message);
+      work.version.failed += dotsOf(work.message);
+    }
+    // Another attempt may get the other one.
+    const injected = !!work.version?.rate;
+    work.version = undefined;
     // A queued retained attempt can fail again while down. Retention belongs only to this attempt.
     work.retained = false;
     node.failed += dotsOf(work.message);
@@ -2341,6 +2366,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           node.status === "down" ? "node down" : "processing failed",
           work.via,
           node.status === "down" ? undefined : work.timeoutOrigin,
+          injected,
         );
     }
   }
@@ -2400,10 +2426,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
       return;
     }
+    const failing = node.faultRate ?? work.errorRate ?? node.props.failureRate;
     if (
       (node.role === "processor" || node.props.admission || node.faultRate !== undefined) &&
       (LUCK && opts.luck ? opts.luck.draw(work.message, node.id, "failure") : random()) <
-        (node.faultRate ?? work.errorRate ?? node.props.failureRate)
+        // One draw either way: it fails for its own reasons, or for its version's.
+        (work.version?.rate ? 1 - (1 - failing) * (1 - work.version.rate) : failing)
     ) {
       settleWork(node, work, "error");
       return;
@@ -2542,6 +2570,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   function complete(node: Node, work: Work): void {
     endWork(work, true);
+    if (work.version) work.version.served += dotsOf(work.message);
     if (!node.cache && work.responseAt !== undefined)
       recordLatency(
         (node.responseLatency ??= createLatencyRecorder()),
@@ -3677,7 +3706,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       ) {
         node.serviceCredit = Math.min(
           Math.max(1, slots(node) / scale),
-          node.serviceCredit + (slots(node) * STEP) / (node.props.latencyMs * scale),
+          node.serviceCredit +
+            (slots(node) * STEP) /
+              (node.props.latencyMs * (node.rollout ? requireScalingRuntime().rollout.pace(node.rollout) : 1) * scale),
         );
       }
       // A network device admits at most its ceiling: real messages/s, in sampled dots.
@@ -3718,7 +3749,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               work.waitRemaining = 0;
               work.workedAt = time;
               work.retained = false;
-              work.remaining = latency(node, work.message);
+              work.remaining = latency(node, work.message) * (work.version?.factor ?? 1);
               if (!reserveAdmission(node, work)) {
                 endResources(node, work);
                 work.slotted = false;
@@ -3926,6 +3957,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     latencyBudget = createLatencyBudget();
     sinceFault = undefined;
     routeCounts = new Map();
+    for (const node of nodes.values())
+      if (node.rollout) {
+        faults.delete(faultKey(node.rollout.fault));
+        node.rollout = undefined;
+        node.status = forcedDown(node) ? "down" : node.baseStatus;
+      }
     resetNodes();
     assignReplicas(new Set(nodes.keys()));
     resetEdges();
@@ -4013,6 +4050,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     scheduleLogical,
     scheduleThreadGrace,
     endResources,
+    onRollout,
   );
   const [compileCaches, compileNodeRouting, buildNodes, connectNodes, resetNodes, resetEdges] = createGraph(
     nodes,
@@ -4307,6 +4345,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
                 resources: resourceReadout(node.fleet, node.props.resources, memoryRequests(node), time, scale),
               }
             : {}),
+          ...(node.rollout && { rollout: readDeployment(node) }),
           replicas: node.replicas,
           activeReplicas: node.activeReplicas,
           idleReplicas: node.replicas - node.activeReplicas,
@@ -4378,7 +4417,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
       const key = faultKey(fault);
       const previous = faults.get(key);
-      if (fault.kind !== "purge" && !previous && !faultActive(fault)) return;
+      const deployed = fault.kind === "deploy" ? nodes.get(fault.node)! : undefined;
+      if (deployed && !deployable(deployed.stencil, deployed.role)) return;
+      // A version that went well is no fault any more, and can still be rolled back.
+      if (fault.kind !== "purge" && !previous && !faultActive(fault) && deployed?.rollout?.phase !== "done") return;
       const magnitude = (value: Fault) =>
         value.kind === "boundary" || value.kind === "node"
           ? value.down
@@ -4388,7 +4430,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               ? value.factor
               : value.kind === "fail"
                 ? value.rate
-                : undefined;
+                : value;
       if (previous && magnitude(previous) === magnitude(fault)) return;
       if (latencySinceFault) {
         latencyBudget = createLatencyBudget();
@@ -4408,6 +4450,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       } else if (fault.kind === "link") {
         const edge = faultEdges.get(fault.edge)!;
         edge.cut = fault.cut;
+      } else if (fault.kind === "deploy") {
+        requireScalingRuntime().rollout.apply(deployed!, (faults.get(key) ?? fault) as DeployFault, time);
       } else if (fault.kind === "fail") {
         nodes.get(fault.node)!.faultRate = fault.rate || undefined;
       } else if (fault.kind === "boundary") {

@@ -1,0 +1,142 @@
+/* Deploying a new version (src/live/deploy): the dialog's fields, the two versions on a card, and the comparison. */
+.lv-deploy,
+.lv-deploy-more {
+  display: grid;
+  gap: 10px;
+}
+/* The dialog keeps its title and buttons on screen: 124 px around the fields, and 12 above the dialog. */
+.lv-deploy-scroll {
+  max-height: calc(100dvh - 136px);
+  overflow-y: auto;
+  /* Room for a focus ring at the edge. */
+  margin: -4px;
+  padding: 4px;
+}
+.lv-deploy label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.lv-deploy label > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.lv-deploy select {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.lv-deploy select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}
+.lv-deploy-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+/* Under the choice it explains. */
+.lv-deploy > .lv-deploy-hint {
+  margin-top: -4px;
+}
+.lv-deploy-more + .lv-deploy-hint {
+  margin-top: 8px;
+}
+@media (pointer: coarse) {
+  .lv-deploy select,
+  .lv-deploy input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .lv-deploy .readout-disclosure > summary {
+    min-block-size: 44px;
+  }
+}
+
+.lv-rollout-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+/* Told apart by shape: a ring is the old version, a square the new one, a dashed square one that is starting. */
+.lv-rollout-pips i {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid currentColor;
+}
+.lv-rollout-pips .is-old {
+  border-radius: 50%;
+}
+.lv-rollout-pips .is-new {
+  border-radius: 1.5px;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.lv-rollout-pips .is-starting {
+  border-radius: 1.5px;
+  border-style: dashed;
+  border-color: var(--accent);
+}
+@media (forced-colors: active) {
+  .lv-rollout-pips .is-new {
+    background: CanvasText;
+  }
+}
+
+.lv-deploy-report {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.lv-deploy-report table {
+  width: 100%;
+  max-width: 560px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.lv-deploy-report caption {
+  padding-bottom: 2px;
+  text-align: start;
+  font-weight: 560;
+  color: var(--text);
+}
+.lv-deploy-report th,
+.lv-deploy-report td {
+  padding: 3px 0 3px 10px;
+  border-top: 1px solid var(--line);
+  text-align: end;
+  vertical-align: top;
+  font-weight: 500;
+}
+.lv-deploy-report thead th {
+  border-top: 0;
+  color: var(--text-3);
+}
+.lv-deploy-report th:first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+.lv-deploy-report th:not(:first-child),
+.lv-deploy-report td {
+  padding-inline: 10px 0;
+}
+.lv-deploy-report [aria-current] {
+  color: var(--text);
+}
+.lv-deploy-report [aria-current] th,
+.lv-deploy-report [aria-current] td {
+  font-weight: 650;
+}
+@media (pointer: coarse) {
+  .lv-deploy-compare {
+    min-height: 44px;
+  }
+}

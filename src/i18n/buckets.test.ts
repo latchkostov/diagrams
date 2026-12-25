@@ -81,6 +81,11 @@ const AWAITING = new Set<string>([
   "challenge.part.checkout",
   "challenge.part.payments",
   "challenge.part.orders",
+  "report.simulations",
+  "report.connections",
+  "report.labelled",
+  "loadTest.expectations",
+  "loadTest.failureRate",
 ]);
 
 it("keeps a borrowed translation in core or in the borrower's own catalog", () => {

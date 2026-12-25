@@ -156,9 +156,40 @@ const file: Required<DiagramFile> = {
     stencils: { "aws.sqs": { requests: { price: 0.5, per: 1_000_000 } } },
   },
   checks: { off: ["capacity"], ignore: [{ rule: "dead-letter", target: "api", reason: "Retries forever" }] },
+  comments: [
+    {
+      id: "k3f9x2m7q1ab",
+      target: "api",
+      targetName: "API",
+      status: { resolved: true, by: "Ben", time: "2026-01-05T10:00:00.000Z" },
+      messages: [
+        {
+          id: "p0d8",
+          by: "Ana",
+          time: "2026-01-05T09:00:00.000Z",
+          text: "Does this retry?",
+          edited: "2026-01-05T09:01:00.000Z",
+        },
+        { id: "p0d9", time: "2026-01-05T09:01:30.000Z", deleted: "2026-01-05T09:02:00.000Z" },
+      ],
+    },
+    { id: "k3f9x2m7q1ac", x: 0, y: 0, messages: [{ id: "p1", time: "2026-01-05T09:00:00.000Z", text: "Here" }] },
+  ],
 };
 
 describe("diagram.v1 schema", () => {
+  it("accepts of a comment thread only what the reader keeps", () => {
+    const [t] = file.comments!;
+    const no = (over: object) => expect(() => check({ ...t, ...over }, "CommentThread")).toThrow();
+    no({ target: "" });
+    no({ x: 1, y: 1 });
+    no({ target: undefined, x: 1 });
+    no({ target: undefined, x: 1e7, y: 1 });
+    no({ messages: [{ id: "m", time: "2026-01-05T09:00:00.000Z" }] });
+    no({ messages: Array.from({ length: 2_001 }, () => t.messages[0]) });
+    expect(() => check({ ...t, target: undefined, targetName: undefined }, "CommentThread")).not.toThrow();
+  });
+
   it.each(["#abc", "#abcd", "#fff0", "#abcdef", "#abcdef00", "#11223344", "white", "blue"])(
     "accepts the model colour contract in both schemas and annotation colours: %s",
     (color) => {
@@ -212,6 +243,15 @@ describe("diagram.v1 schema", () => {
     expect(() => check({ ignore: [{ rule: "capacity", target: "api", by: "agent" }] }, "Checks")).toThrow(
       /unknown field by/,
     );
+  });
+
+  it("describes review comments, bounded", () => {
+    const [thread] = file.comments;
+    expect(() => check(thread, "CommentThread")).not.toThrow();
+    expect(() => check({ ...thread, id: "a:b" }, "CommentThread")).toThrow(/match/);
+    expect(() => check({ ...thread, email: "x" }, "CommentThread")).toThrow(/unknown field email/);
+    const long = { id: "m", time: "2026-01-05T09:00:00.000Z", text: "x".repeat(2_001) };
+    expect(() => check({ ...thread, messages: [long] }, "CommentThread")).toThrow(/text/);
   });
 
   it("is strict enough to notice a field it doesn't describe", () => {

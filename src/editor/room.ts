@@ -65,6 +65,10 @@ export interface EditorRoom {
   top(): string | undefined;
   /** This person's step Undo would reverse next: the same object while that step stands (merged into, or redone). */
   undoEntryId(): object | undefined;
+  /** The name this person has in the room, where it has one. */
+  readonly alias?: string;
+  /** False for a view-only guest: nothing they change is taken. It can change, as `presence` says. */
+  readonly canEdit?: boolean;
   /** Presence, where the room has it. */
   readonly presence?: RoomPresence;
 }

@@ -36,9 +36,11 @@ import { useLive } from "./context";
 import { blankSimulation, defaultShape, knownMessageTypes } from "./simDrafts";
 import { suggestedMessageType, uniqueSimId } from "./storm";
 import { simulationWarnings, simulationFieldErrors, type SimWarning } from "./validate";
+import { FIELDS, shapeSummary, WHENS } from "./simulationWords";
 import { Sparkline } from "./TrafficSparkline";
 import { LiveIcon } from "./icons";
 import { TrafficDialog } from "../traffic/lazyTrafficDialog";
+import { LoadTestDialog } from "../loadtest/lazyLoadTestDialog";
 import { formatSeconds } from "./format";
 import { usePanelEscape } from "./usePanelEscape";
 import type { ElementHandle } from "../canvas/interaction/types";
@@ -79,40 +81,7 @@ const ACTIONS: { value: Exclude<TimelineAction["do"], "fault">; label: () => str
   { value: "inject", label: msg("simPanel.inject") },
   { value: "trace", label: msg("simPanel.trace") },
 ];
-const FIELDS: { value: MetricField; label: () => string }[] = [
-  { value: "hitRatio", label: msg("cache.hitMetric") },
-  { value: "originOffload", label: msg("cache.offloadMetric") },
-  { value: "originFetches", label: msg("cache.fetchMetric") },
-  { value: "itemFetches", label: msg("cache.itemMetric") },
-  { value: "p95", label: msg("cache.p95Metric") },
-  { value: "p50", label: msg("latency.p50Metric") },
-  { value: "processed", label: msg("simPanel.processed") },
-  { value: "backlog", label: msg("simPanel.backlog") },
-  { value: "lag", label: msg("simPanel.lag") },
-  { value: "inFlight", label: msg("simPanel.inFlight") },
-  { value: "failed", label: msg("simPanel.failed") },
-  { value: "retried", label: msg("resilience.retriedMetric") },
-  { value: "amplification", label: msg("resilience.amplificationMetric") },
-  { value: "goodput", label: msg("resilience.goodputMetric") },
-  { value: "degraded", label: msg("fallback.metric") },
-  { value: "shortCircuited", label: msg("resilienceChecks.shortCircuitedMetric") },
-  { value: "shed", label: msg("resilienceChecks.shedMetric") },
-  { value: "timedOut", label: msg("threads.timedOutMetric") },
-  { value: "deadLettered", label: msg("simPanel.deadLettered") },
-  { value: "threadsBusy", label: msg("threads.busyMetric") },
-  { value: "threadsWaiting", label: msg("threads.waitingMetric") },
-  { value: "dropped", label: msg("simPanel.dropped") },
-  { value: "blocked", label: msg("simPanel.blocked") },
-  { value: "rejected", label: msg("admission.rejectedMetric") },
-  { value: "throughput", label: msg("simPanel.throughput") },
-];
 const OPS: Expectation["op"][] = ["==", ">=", ">", "<=", "<"];
-const WHENS: { value: NonNullable<Expectation["when"]>; label: () => string }[] = [
-  { value: "end", label: msg("simPanel.atEnd") },
-  { value: "always", label: msg("simPanel.always") },
-  { value: "eventually", label: msg("simPanel.eventually") },
-  { value: "at", label: msg("simPanel.atTime") },
-];
 
 const sec = (ms: number | undefined) => Math.round(((ms ?? 0) / 1000) * 100) / 100;
 const ms = (s: number) => Math.max(0, Math.round((Number.isFinite(s) ? s : 0) * 1000));
@@ -153,6 +122,7 @@ export function SimPanel({
   const [picker, setPicker] = useState<Picker>(null);
   /** The traffic entry whose stages come from a CSV file, while that dialog is open. */
   const [csv, setCsv] = useState<number | null>(null);
+  const [loadTest, setLoadTest] = useState(false);
   const timelineRef = useRef<HTMLDetailsElement>(null);
   const saved = sim ? ui.simulations.find((s) => s.id === sim.id) : undefined;
   const dirty = !!sim && (!saved || JSON.stringify(saved) !== JSON.stringify(sim));
@@ -369,7 +339,9 @@ export function SimPanel({
                                     ? translate("cache.needsRules")
                                     : preset === "dependency-outage"
                                       ? translate("fault.needsDependency")
-                                      : translate("fault.needsNode"),
+                                      : preset === "deployment"
+                                        ? translate("fault.needsDeployable")
+                                        : translate("fault.needsNode"),
                           })}
                     </option>
                   ))}
@@ -474,6 +446,14 @@ export function SimPanel({
                   />
                 </Field>
               )}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setLoadTest(true)}
+                data-testid="sim-panel-load-test"
+              >
+                {translate("export.loadTest")}
+              </button>
             </Disclosure>
 
             <div
@@ -558,6 +538,7 @@ export function SimPanel({
             </button>
           </footer>
         )}
+        {loadTest && sim && <LoadTestDialog diagram={diagram} simulation={sim} onClose={() => setLoadTest(false)} />}
         {csv !== null && sim?.traffic[csv] && (
           <TrafficDialog
             target={{ simulation: sim, index: csv, diagram, onUse: setSim }}
@@ -1106,33 +1087,6 @@ function TrafficCard({
       <Warnings list={warnings} />
     </div>
   );
-}
-
-const perSecond = (rate: number) => translate("cache.perSecond", { rate });
-
-/** One line describing a non-burst shape, e.g. "20/s for 5 s from 0 s". */
-function shapeSummary(s: TrafficShape): string {
-  switch (s.kind) {
-    case "burst":
-      return translate("simPanel.burstSummary", { count: s.count, time: formatSeconds(s.spreadMs ?? 0) });
-    case "constant":
-      return translate("simPanel.constantSummary", {
-        rate: perSecond(s.ratePerSec),
-        time: formatSeconds(s.durationMs),
-        start: formatSeconds(s.fromMs ?? 0),
-      });
-    case "ramp":
-      return translate("simPanel.rampSummary", {
-        rate: perSecond(s.startRate ?? 0),
-        rates: s.stages.map((x) => perSecond(x.targetRate)).join(" → "),
-      });
-    case "spike":
-      return translate("simPanel.spikeSummary", {
-        rate: perSecond(s.baseRate),
-        peak: perSecond(s.peakRate),
-        time: formatSeconds(s.atMs),
-      });
-  }
 }
 
 interface StepRowProps {

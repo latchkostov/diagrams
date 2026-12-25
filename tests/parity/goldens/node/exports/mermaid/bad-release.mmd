@@ -1,0 +1,12 @@
+---
+title: A release that goes wrong
+---
+flowchart LR
+  shoppers(["Shoppers<br/>60 orders / s"])
+  checkout["Checkout<br/>5 instances"]
+  stock["Stock<br/>Holds the items"]
+  orders_db[("Orders<br/>One row per order")]
+  shoppers -->|"Place an order"| checkout
+  checkout -->|"Reserve"| stock
+  checkout -->|"Save"| orders_db
+%% diagrams:{"v":1,"description":"A new version of Checkout fails half of its orders. Sent to a tenth of the shoppers first, it costs a handful of orders before it is rolled back. Sent to everyone at once, it costs hundreds. The version is the same; only the way it goes out differs.","nodes":{"shoppers":["shoppers","client.browser"],"checkout":["checkout","generic.service"],"stock":["stock","generic.service"],"orders_db":["orders-db","generic.database"]},"edges":["place","reserve","save"],"relations":{}}

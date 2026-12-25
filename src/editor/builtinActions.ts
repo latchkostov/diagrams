@@ -38,6 +38,7 @@ import type { AlignMode } from "./arrange";
 import { arrangementSelection } from "./arrangementSelection";
 import { shortcutKeys } from "./shortcuts";
 import { checksPanel } from "../canvas/checks/checksPanel";
+import { commentsPanel } from "../canvas/comments/panel";
 import { editingRuns } from "../canvas/checks/editingRuns";
 import { capacityOverlay } from "../live/capacityOverlay";
 import { isFlowEdgeTarget, relationshipAction } from "./relationActions";
@@ -368,6 +369,53 @@ export function annotateMenu(add: (kind: AnnotationKind, shape?: AnnotationShape
   ];
 }
 
+const openComments = menuProjection((ctx) => {
+  const id = ctx.nodeId ?? ctx.edgeId ?? ctx.groupId;
+  return (menuDiagram(ctx).comments ?? []).filter((th) => th.target === id && !th.status?.resolved).length;
+});
+
+/** Review comments. Where they can't be written (live view, a read-only view) there's nothing here. */
+const commentActions: Action[] = [
+  {
+    id: "item.comment",
+    section: "edit",
+    order: 110,
+    targets: ["node", "edge", "group", "annotation"],
+    label: (ctx) => {
+      const count = openComments(ctx);
+      return count ? t("menu.comments", { count }) : t("menu.comment");
+    },
+    icon: "comment",
+    shortcut: shortcutKeys("add-comment"),
+    keywords: "comment review feedback discuss reply thread",
+    when: () => commentsPanel.get().write,
+    run: (ctx) => commentsPanel.show({ target: (ctx.nodeId ?? ctx.edgeId ?? ctx.groupId)! }),
+  },
+  {
+    id: "canvas.comment",
+    section: "insert",
+    targets: ["canvas"],
+    label: (ctx) => (ctx.surface === "palette" ? t("menu.comment") : t("menu.commentHere")),
+    icon: "comment",
+    shortcut: shortcutKeys("add-comment"),
+    keywords: "comment review feedback discuss thread",
+    when: () => commentsPanel.get().write,
+    run: (ctx) =>
+      ctx.surface === "palette" ? commentsPanel.showFor(ctx.editor.getSelection()) : commentsPanel.show(ctx.point),
+  },
+  {
+    id: "canvas.comments",
+    section: "view",
+    targets: ["canvas"],
+    paletteOnly: true,
+    label: () => t("menu.showComments"),
+    icon: "comment",
+    keywords: "comment review feedback threads list resolved",
+    when: () => commentsPanel.get().on,
+    run: () => commentsPanel.showList(),
+  },
+];
+
 export function builtinActions(): Action[] {
   return [
     // ---------------- canvas ----------------
@@ -398,6 +446,7 @@ export function builtinActions(): Action[] {
           if (id && kind === "shape") ctx.focusPlaced?.(id);
         }),
     },
+    ...commentActions,
     {
       id: "canvas.paste",
       paletteLabel: () => t("shortcuts.paste"),
@@ -666,7 +715,9 @@ export function builtinActions(): Action[] {
       run: (ctx) => ctx.editor.startEditing({ kind: "node", id: ctx.nodeId!, field: "label" }),
     },
     {
+      // Rename opens the name with the subtitle one Tab further, so the menu needs no line of its own for it.
       id: "node.edit-sublabel",
+      paletteOnly: true,
       section: "edit",
       targets: ["node"],
       get label() {

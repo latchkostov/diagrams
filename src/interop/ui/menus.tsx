@@ -394,6 +394,22 @@ function exportFormats(api: Api): MenuEntry[] {
     },
     {
       type: "item",
+      testId: "export-report",
+      icon: <Glyph name="clipboard" />,
+      title: t("export.report"),
+      hint: ".html .md",
+      onSelect: () => void api.openReport(),
+    },
+    {
+      type: "item",
+      testId: "export-loadtest",
+      icon: <Glyph name="code" />,
+      title: t("export.loadTest"),
+      hint: ".js",
+      onSelect: () => void api.openLoadTest(),
+    },
+    {
+      type: "item",
       testId: "export-drawio",
       icon: <Glyph name="drawio" />,
       // eslint-disable-next-line local/no-literal-ui-text -- a product name

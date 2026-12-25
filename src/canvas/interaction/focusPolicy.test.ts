@@ -182,6 +182,18 @@ describe("focusPolicy: the rules, row by row", () => {
       ["focus:element@now"],
     ],
     [
+      "D7 a comment closed: focus goes to its opener",
+      state(),
+      [{ type: "dialog.closed", dialog: "comments", opener }],
+      ["focus:element@now"],
+    ],
+    [
+      "D7 no opener: the canvas",
+      state(),
+      [{ type: "dialog.closed", dialog: "comments", opener: null }],
+      ["focus:canvas@now"],
+    ],
+    [
       "M5 Esc in a Live popover gives focus back to its invoker at once",
       state(),
       [closed("escape", { kind: "live" })],

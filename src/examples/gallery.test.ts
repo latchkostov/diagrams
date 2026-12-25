@@ -132,6 +132,7 @@ describe("example gallery", () => {
       "retry-storm",
       "optional-reviews",
       "one-bad-order",
+      "bad-release",
       "slow-payment-provider",
       "scale-on-busy-threads",
     ]);
@@ -144,6 +145,7 @@ describe("example gallery", () => {
       "slow-payment-provider": ["requestsWait", "resilience", "runHistory", "faultDrills"],
       "retry-storm": ["requestsWait", "resilience", "runHistory", "faultDrills"],
       "optional-reviews": ["requestsWait", "resilience", "runHistory", "faultDrills"],
+      "bad-release": ["requestsWait", "runHistory", "faultDrills"],
       "partitions-vs-subscriptions": ["partitions"],
       "shared-worker-pool": ["partitions"],
       "shared-api-quotas": ["rateLimits"],

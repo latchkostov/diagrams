@@ -3,6 +3,7 @@
 import { modalLayers, type ModalLayer } from "../../lib/modalLayers";
 import type { ToastRuntime } from "./toastRuntime";
 import { loadOnce } from "../../lib/lazyLoad";
+import "./toastPointer"; // From the start: the renderer needs to know where the pointer was before it loaded.
 
 export const loadToastRenderer = loadOnce(() => import("./Toaster").then((m) => m.Toaster));
 

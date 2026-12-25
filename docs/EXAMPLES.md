@@ -61,6 +61,15 @@ fails by message, not by chance, so every queue meets the same bad orders. All f
 The five expectations ask that no queue loses or sets aside an order, so the first two runs fail some on purpose. The
 Checks finding on RabbitMQ (no dead-letter queue) is part of the lesson.
 
+## A bad version
+
+**A release that goes wrong** (`bad-release`) sends the same bad version of Checkout out twice, with the same seed and one
+shared expectation: at most 18 orders fail, 1% of them. It fails half of what it gets and is rolled back after five
+seconds of watching. As a canary it meets 30 orders and 15 fail. All at once, 514 fail: 147 of them at the bad version and
+the rest while nothing was running, on the way out and on the way back. At the end of either run, **Compare
+strategies** adds rolling (241) and blue-green (155). The numbers belong to these settings. With a longer watch, every
+strategy but the canary costs far more.
+
 ## Long polling
 
 Open **Browse examples → Cloud apps → Long polling: fewer requests, bigger bill**. Phones ask whether an order has

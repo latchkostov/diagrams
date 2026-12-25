@@ -30,33 +30,58 @@ the method, path, duration, error percentage, concurrency and local request rate
 on a managed API. The [planning research](research/planning-model.md) describes
 how those settings affect a run.
 
-## Status · 2026-12-23
+## Status · 2026-12-25
 
 The October plan below this section is out of date. This table records where each of its items stands on master.
 
-| Item                          | Status                                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Performance round             | Mostly shipped. Routing (#137, #454, #491), off-screen work culling (#379, #383, #453), sliced export and PNG (#369, #389), and live hotspots 6, 9 and 10 (#149, #367, #376, #380, #381, #434, #477). Left: full viewport virtualisation and the [large live diagram](backlog/2026-10-17-live-large-diagrams.md) items.                                                                       |
-| Routing R1–R3 and P7 OpenAPI  | Shipped: R1 (#140), the Fastly stencil (#251), OpenAPI gateway rules, endpoints and traffic (#495, #496, #502, #503), target endpoints (#500) and the endpoint editor (#504).                                                                                                                                                                                                                 |
-| Collaboration                 | C0, C1 (#168–#187) and the optional self-hosted relay (#176, #180, #207–#212) shipped. C2 cursors (#183) and shared Live (#191, #193) shipped; comments have not. Roles and knock-to-join (#196, #198, #199) stand in for C3 accounts. C4 history has not started.                                                                                                                            |
-| Item 10, request/reply        | Shipped: requests that wait, deadlines and pools (#189–#230), then retries, breakers and load shedding (#236, #245, #286, #292).                                                                                                                                                                                                                                                              |
-| P4, per-broker failure policy | Not started. Brokers share one in-place or requeue retry.                                                                                                                                                                                                                                                                                                                                     |
-| Refactoring round             | Partial. Inspector (#154), LiveSession (#161) and CanvasView (#155) were split, and all 5 engine splits landed (#349, #353, #361, #515, #519). `useEditor.ts` is split too (4 of 4, now 1,146 lines). `sim/engine.ts` (3,957 lines) is still large, and there is no derived-state layer yet.                                                                                                  |
-| P10, capacity and growth      | Shipped: before and after (#486), traffic limits (#489), growth (#498), compare runs (#492, #499), expectations (#488) and Sale day (#501).                                                                                                                                                                                                                                                   |
-| P5, P8–P9, P11, P12           | P5 is partial (58 vendor stencils in #251, five admission presets). P11 v1 is done: p50/p95/p99 are measured (#171), comparable (#499), and p50/p95 budgets report at run end with hop attribution and Checks evidence. P8 and P9 stencil education are done (55 canonical entries covering all 278 stencils in inspector About and the library drawer, loaded on open). P12 has not started. |
-| C4 multi-level views          | Shipped: collapse a boundary into one card (#541), Live on the cards (#547), then Checks, What breaks first? and agents on them ([plan](design-review/2026-12-24-c4-views-plan.md)). Left: [small follow-ups](backlog/2026-12-24-collapse-boundaries.md).                                                                                                                                     |
-| Languages                     | Shipped for the app and every tutorial in all 37 languages, reviewed against the labels the app shows. The texts of the features added since 2026-12-24 still show in English until the next round.                                                                                                                                                                                           |
-| Integrations                  | Shipped: the Claude plugin, published in the directory (#220, #441, #443, #452); the Confluence Forge app, on the Atlassian Marketplace (#214–#223, #449); the Data Center macro (#184); the embeddable viewer (#188); self-hosting (S1–S5).                                                                                                                                                  |
+| Item                          | Status                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Performance round             | Mostly shipped. Routing (#137, #454, #491), off-screen work culling (#379, #383, #453), sliced export and PNG (#369, #389), and live hotspots 6, 9 and 10 (#149, #367, #376, #380, #381, #434, #477). Left: full viewport virtualisation and the [large live diagram](backlog/2026-10-17-live-large-diagrams.md) items.                                  |
+| Routing R1–R3 and P7 OpenAPI  | Shipped: R1 (#140), the Fastly stencil (#251), OpenAPI gateway rules, endpoints and traffic (#495, #496, #502, #503), target endpoints (#500) and the endpoint editor (#504).                                                                                                                                                                            |
+| Collaboration                 | C0, C1 (#168–#187) and the optional self-hosted relay (#176, #180, #207–#212) shipped. C2 cursors (#183) and shared Live (#191, #193) shipped, and so did review comments in the file. Roles and knock-to-join (#196, #198, #199) stand in for C3 accounts. C4 history shipped as a version history on this device; none on a server.                    |
+| Item 10, request/reply        | Shipped: requests that wait, deadlines and pools (#189–#230), then retries, breakers and load shedding (#236, #245, #286, #292).                                                                                                                                                                                                                         |
+| P4, per-broker failure policy | Shipped: each broker retries, dead-letters and drops as its vendor does (`p4`, #508; `p4-w2`), and queues keep what a function or an outside API has no room for (`p4-w3`, #555). Being built: messages that wait for redelivery show at their queue, and an example that compares brokers.                                                              |
+| Refactoring round             | Partial. Inspector (#154), LiveSession (#161) and CanvasView (#155) were split, and all 5 engine splits landed (#349, #353, #361, #515, #519). `useEditor.ts` is split too (4 of 4, now 1,146 lines). `sim/engine.ts` (3,957 lines) is still large, and there is no derived-state layer yet.                                                             |
+| P10, capacity and growth      | Shipped: before and after (#486), traffic limits (#489), growth (#498), compare runs (#492, #499), expectations (#488) and Sale day (#501).                                                                                                                                                                                                              |
+| P5, P8–P9, P11, P12           | P5 is partial (58 vendor stencils in #251, five admission presets). P8 and P9 stencil education is done for all 278 stencils. P11 v1 is done: p50/p95/p99 are measured (#171), comparable (#499), and p50/p95 budgets report at run end; round trips and setting a budget where you see the time are being built. P12 is done as [monthly use](COST.md). |
+| C4 multi-level views          | Shipped: collapse a boundary into one card (#541), Live on the cards (#547), then Checks, What breaks first? and agents on them ([plan](design-review/2026-12-24-c4-views-plan.md)). Left: [small follow-ups](backlog/2026-12-24-collapse-boundaries.md).                                                                                                |
+| Languages                     | Shipped for the app and every tutorial in all 37 languages, reviewed against the labels the app shows. The texts of the features added since 2026-12-24 still show in English until the next round.                                                                                                                                                      |
+| Integrations                  | Shipped: the Claude plugin, published in the directory (#220, #441, #443, #452); the Confluence Forge app, on the Atlassian Marketplace (#214–#223, #449); the Data Center macro (#184); the embeddable viewer (#188); self-hosting (S1–S5).                                                                                                             |
 
 Also shipped and never on this roadmap: caching (#427–#445, #467), the tutorial curriculum (#398–#438), the workbench shell (#358, #359), connection shaping (#248–#283), message types (#247–#312), sampling accuracy (#226–#238), and security hardening (#244, #274, #440, #448).
 
-## Features next, in order · 2026-12-24
+## Features next, in order · 2026-12-25
+
+The first round (below) is done, apart from the follow-ups it names. This round goes from drawing a system to checking it
+against the real one.
+
+1. **Messages on their way back** (P4c). A message that waits to be delivered again shows at its queue, and one example
+   sends the same bad messages through several brokers side by side. Being built.
+2. **Latency budgets, second round** (P11). Set a budget where you see the time, and see where a request's time goes, there
+   and back. Being built.
+3. **Patterns** (new). Insert a small working piece, such as an outbox, a queue with a dead-letter queue or a cache-aside,
+   and join it to what is selected. It answers gap 5 of the [comparison with other tools](research/competitive-landscape.md).
+   Being built.
+4. **Load test** (new). **Done:** a saved simulation becomes a k6 script with the same traffic and thresholds, and its
+   results open beside what was planned ([how it works](research/load-test.md),
+   [what is left](backlog/2026-12-25-load-test-followups.md)).
+5. **What breaks first?, second round.** Take down a whole boundary (a zone, a cluster, a system) or one connection, shade
+   the canvas by impact, and give agents the ranking
+   ([follow-ups](backlog/2026-12-24-what-breaks-first-followups.md)).
+6. **Newer traces on the same diagram.** Open a newer trace file on a diagram you already have: keep its layout, see what
+   changed and choose what to take over ([follow-ups](backlog/2026-12-24-traces-import.md)).
+7. **More ways to roll out.** Roll back on slowness too, more steps for a canary, and a report for a deployment made by
+   hand ([follow-ups](backlog/2026-12-25-deployments.md)).
+8. **Fewer crossings** when boundaries are collapsed, and in tidy layouts
+   ([follow-ups](backlog/2026-12-24-collapse-boundaries.md)).
+
+## First round of features · 2026-12-24
 
 The owner's direction: once the last `useEditor.ts` split lands, refactoring stops and features come first. Split a
 file further only when a feature needs it. This list sets the order. The numbered list below it keeps the details of
 the items it names, and its small follow-ups (P4c, latency budgets, stencil education) fill the gaps between features.
 
-1. **What breaks first?** (new) Take each component down in turn, in the background, and rank them by the damage: what
+1. **What breaks first?** (new) **Done**, except shading the canvas. Take each component down in turn, in the background, and rank them by the damage: what
    stops arriving, how much is lost, how long recovery takes and which saved expectations fail. Shade the canvas by
    impact, and let each row play its outage live. It builds on the node outage fault, the drill report and the worker
    behind **Run simulations**, and it answers a design review's first question without setting anything up.
@@ -65,9 +90,8 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 3. **Cost hints** (item 8 below, P12). **Done:** [Monthly use](COST.md) in the capacity panel and the inspector. It shows
    the requests, GB-seconds and hours a month would take, with optional prices you type. Still to do:
    [more billing rules](backlog/2026-12-24-cost-more-rules.md) and [follow-ups](backlog/2026-12-24-cost-follow-ups.md).
-4. **C4 multi-level views** (item 9 below). Zoom from the system to its containers and components, with one live run
-   behind every level. The largest item here, and the second-largest gap in the
-   [comparison with other tools](research/competitive-landscape.md).
+4. **C4 multi-level views** (item 9 below). **Done:** collapse a boundary into one card, and one live run stays behind
+   every level. It was the second-largest gap in the [comparison with other tools](research/competitive-landscape.md).
 5. **Draw it from real traces.** Done: open an exported OpenTelemetry, Jaeger, Tempo or Zipkin JSON file and get a
    diagram of the services that really called each other, with measured rates, times and error rates filled in. The file
    is read on this device and never uploaded ([how it works](research/trace-import.md),
@@ -78,14 +102,21 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 7. **Compare two versions**. **Done:** **File ▸ Versions ▸ Compare versions…** ([how it works](research/compare-versions.md)) shows
    what was added, removed or changed, on the canvas and as a list, with settings included. For design reviews, and for
    checking what an agent did. Still to do: [follow-ups](backlog/2026-12-24-compare-versions-followups.md).
-8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. **Version
-   history is done:** **File ▸ Versions ▸ Version history…** ([how it works](research/version-history.md)) keeps earlier
-   versions on this device, shows how each differs from now with the comparison from item 7, and restores one as a single
-   Undo step. Still to do: [follow-ups](backlog/2026-12-25-version-history-followups.md).
+8. **Review comments, then version history** (item 10 below). **Both done.** Comments live in the file and need no server
+   ([plan](research/review-comments.md), [follow-ups](backlog/2026-12-24-review-comments-followups.md)). **File ▸ Versions
+   ▸ Version history…** ([how it works](research/version-history.md)) keeps earlier versions on this device, shows how
+   each differs from now with the comparison from item 7, and restores one as a single Undo step
+   ([follow-ups](backlog/2026-12-25-version-history-followups.md)).
 9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
    it with the real editor, saved expectations decide whether it holds, and a link shares it. **Done:** six challenges in
    Tutorials ([plan](research/challenges.md), [follow-ups](backlog/2026-12-24-challenges-follow-ups.md)). The budget
    counts replicas, not money.
+10. **Simulate a deployment** (new). Done: roll a new version out over a component (rolling, canary, blue-green or all at
+    once), good or bad, with a rollback on errors, and compare the strategies on the same run
+    ([how it works](research/deployments.md), [what is left](backlog/2026-12-25-deployments.md)).
+11. **Review report** (new). Done: File ▸ Export as makes one document of the picture, components, capacity, saved
+    simulations with their expectations, outages, checks and monthly use, as HTML, PDF or Markdown
+    ([how it works](research/review-report.md), [what is left](backlog/2026-12-25-review-report-followups.md)).
 
 ## Next, in order · 2026-12-23
 
@@ -100,7 +131,7 @@ Each item ships with a showcase example, a release note and a UX review, as befo
 7. **Languages.** The whole app and all tutorials are translated into all 37 languages: the editor, the Live view, slow motion, traces, Checks (What breaks first included), cost hints and every tutorial lesson (1,609 strings per language, including a full review of the older steps against current labels). Newer feature strings (about 500) still fall back to English for a later translation round.
 8. **P12: cost hints.** Done: [monthly use per component](COST.md), with optional prices you type and date, built on P10's capacity estimates.
 9. **C4 multi-level views** ([research](research/c4-views.md)): the model, drill-down, editing across levels, roll-up and Structurizr and Mermaid export.
-10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server, then a version history.
+10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server are done, and so is a version history on this device.
 
 Known gaps to verify and fix along the way: whether adding a consumer still restarts the run; infrastructure imports don't mark inferred relations; the opening zoom drifts under load; and the [deadline planning](backlog/2026-10-19-deadline-cycle-planning.md) and [shared prefetch](backlog/2026-10-22-sampling-shared-prefetch-across-routes.md) accuracy gaps.
 

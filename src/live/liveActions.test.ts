@@ -10,6 +10,8 @@ import { actionCommands } from "../palette/sources";
 import { LiveController } from "./controller";
 import { liveActions, type LiveActionsHost } from "./liveActions";
 import { faultDrillFixture } from "../lab/faultDrillFixture";
+import { deployKind } from "../model/deploy";
+import { loadScaling } from "../sim/scalingBridge";
 
 const diagram = JSON.parse(readFileSync("src/examples/kafka-order-pipeline.json", "utf8")) as DiagramFile;
 const items = (rows: MenuNode[]): MenuItem[] =>
@@ -323,6 +325,45 @@ it("restores a node a drill took down from its Take down/Restore action, keeping
     kill().run!();
     expect(controller.snapshot().faults ?? []).not.toContainEqual({ kind: "node", node: "worker", down: true });
     expect(controller.snapshot().nodes.worker.status).toBe("paused");
+  } finally {
+    controller.dispose();
+  }
+});
+
+it("offers a new version where there is one to deploy, and a rollback while it goes out", async () => {
+  const d = faultDrillFixture();
+  await loadScaling();
+  const controller = new LiveController(d);
+  const openInject = vi.fn();
+  const registry = new ActionRegistry();
+  registry.register(
+    liveActions({
+      controller,
+      slowMotionActive: () => false,
+      messageType: () => "Order",
+      openInject,
+    } as unknown as LiveActionsHost),
+  );
+  const rows = (nodeId: string) =>
+    items(
+      registry.build({
+        target: "node",
+        nodeId,
+        mode: "live",
+        editor: {} as EditorApi,
+        selection: { nodeIds: [nodeId], edgeIds: [], groupIds: [] },
+      }),
+    );
+  try {
+    const service = d.nodes.find((n) => deployKind(n.stencil))!.id;
+    const other = d.nodes.find((n) => !deployKind(n.stencil))!.id;
+    expect(rows(other).some((r) => r.id.startsWith("sim.deploy"))).toBe(false);
+    rows(service).find((r) => r.id === "sim.deploy")!.run!();
+    expect(openInject).toHaveBeenCalledWith(service, undefined, true);
+    controller.setFault({ kind: "deploy", node: service, strategy: "canary", rate: 0.5 });
+    expect(rows(service).some((r) => r.id === "sim.deploy")).toBe(false);
+    rows(service).find((r) => r.id === "sim.deploy-undo")!.run!();
+    expect(rows(service).some((r) => r.id === "sim.deploy")).toBe(true);
   } finally {
     controller.dispose();
   }
