@@ -87,7 +87,7 @@ export function InjectFrame({
   }, [request.nodeId, first, loading]);
 
   const left = Math.min(Math.max(12, request.x), window.innerWidth - 300);
-  const top = Math.min(Math.max(12, request.y), window.innerHeight - height);
+  const top = Math.max(12, Math.min(request.y, window.innerHeight - height));
   return createPortal(
     <div
       className="lv-modal-layer"

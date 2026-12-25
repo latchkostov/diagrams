@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import "../../styles/deploy.css";
 import { t, useLocale } from "../../i18n";
 import { formatNumber } from "../../i18n/number";
@@ -15,11 +15,14 @@ export function DeployReport({
   window,
   index,
   context,
+  children,
 }: {
   window: DrillWindow;
   index: number;
   /** The run as it played. Absent: there is nothing to play again. */
   context?: () => VerificationContext;
+  /** What every fault window says, between the story and the comparison. */
+  children?: ReactNode;
 }) {
   useLocale();
   const [compared, setCompared] = useState<Comparison>("idle");
@@ -47,6 +50,7 @@ export function DeployReport({
       <span data-testid={`live-drill-window-${index}-lost`}>
         {t("deploy.storyLost", { count: Math.round(window.lost) })}
       </span>
+      {children}
       {context && !Array.isArray(compared) && (
         <button
           type="button"

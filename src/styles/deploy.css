@@ -4,6 +4,14 @@
   display: grid;
   gap: 10px;
 }
+/* The dialog keeps its title and buttons on screen: 124 px around the fields, and 12 above the dialog. */
+.lv-deploy-scroll {
+  max-height: calc(100dvh - 136px);
+  overflow-y: auto;
+  /* Room for a focus ring at the edge. */
+  margin: -4px;
+  padding: 4px;
+}
 .lv-deploy label {
   display: grid;
   gap: 4px;
@@ -87,6 +95,7 @@
 }
 .lv-deploy-report table {
   width: 100%;
+  max-width: 560px;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }

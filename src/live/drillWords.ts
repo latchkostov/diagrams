@@ -10,17 +10,21 @@ const ms = (value: number) => isolate(formatNumber(value, { maximumFractionDigit
 
 /** One line per measure of a fault window, in words. */
 export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
+  const { deploy } = window;
   const label = (id: string) => diagram.nodes.find((n) => n.id === id)?.label || id;
+  const name = () => faultLabel(window.fault, window.drill, diagram);
   return {
     title:
       window.endMs === undefined
-        ? t("fault.reportHeld", { fault: faultLabel(window.fault, window.drill, diagram), at: seconds(window.startMs) })
+        ? deploy
+          ? t("fault.reportDeployHeld", { fault: name(), at: seconds(window.startMs) })
+          : t("fault.reportHeld", { fault: name(), at: seconds(window.startMs) })
         : t("fault.reportWindow", {
-            fault: faultLabel(window.fault, window.drill, diagram),
+            fault: name(),
             at: seconds(window.startMs),
             duration: seconds(window.endMs - window.startMs),
           }),
-    lost: window.deploy ? undefined : t("fault.reportLost", { count: Math.round(window.lost) }),
+    lost: deploy ? undefined : t("fault.reportLost", { count: Math.round(window.lost) }),
     callers: window.callers.length
       ? t("fault.reportCallers", { names: window.callers.map((id) => isolate(label(id))).join(", ") })
       : t("fault.reportNoCallers"),
@@ -37,9 +41,12 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
         : t("fault.reportLatency", { before: ms(window.p95Before), during: ms(window.p95During) }),
     recovery:
       window.endMs === undefined
-        ? t("fault.reportNotRestored")
+        ? // The title says it, and a deployment's own story tells the rest.
+          deploy
+          ? undefined
+          : t("fault.reportNotRestored")
         : // Nothing was lost, so nothing stopped being lost.
-          !Math.round(window.lost)
+          !Math.round(window.lost) || (deploy && window.recoveredMs !== null && (window.recoveredMs ?? 0) < 50)
           ? undefined
           : window.recoveredMs === null
             ? t("fault.reportStillLosing")

@@ -34,17 +34,27 @@ export function DrillReport({
       <ol className="lv-drill-windows" role="list">
         {shown.map((window, i) => {
           const words = drillWindowWords(window, diagram);
+          const rest = (
+            <>
+              <span data-testid={`live-drill-window-${i}-callers`}>{words.callers}</span>
+              {words.fallback && <span data-testid={`live-drill-window-${i}-fallback`}>{words.fallback}</span>}
+              {words.latency && <span data-testid={`live-drill-window-${i}-latency`}>{words.latency}</span>}
+              {words.recovery && <span data-testid={`live-drill-window-${i}-recovery`}>{words.recovery}</span>}
+            </>
+          );
           return (
             <li key={`${window.startMs}:${i}`} data-testid={`live-drill-window-${i}`}>
               <span className="lv-drill-window-title" data-testid={`live-drill-window-${i}-title`}>
                 {words.title}
               </span>
               {words.lost && <span data-testid={`live-drill-window-${i}-lost`}>{words.lost}</span>}
-              <span data-testid={`live-drill-window-${i}-callers`}>{words.callers}</span>
-              {words.fallback && <span data-testid={`live-drill-window-${i}-fallback`}>{words.fallback}</span>}
-              {window.deploy && <DeployReport window={window} index={i} context={context} />}
-              {words.latency && <span data-testid={`live-drill-window-${i}-latency`}>{words.latency}</span>}
-              {words.recovery && <span data-testid={`live-drill-window-${i}-recovery`}>{words.recovery}</span>}
+              {window.deploy ? (
+                <DeployReport window={window} index={i} context={context}>
+                  {rest}
+                </DeployReport>
+              ) : (
+                rest
+              )}
             </li>
           );
         })}

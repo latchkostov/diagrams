@@ -4,6 +4,7 @@ import { nodeOutage, outageMembership } from "../model/faultRuntime";
 import { nodeFaultLabel } from "../model/faultWords";
 import { t } from "../i18n";
 import type { Trouble } from "./observedTrouble";
+import type { RolloutReadout } from "../sim/rollout";
 import type { CacheDetails } from "../sim/cache/cacheState";
 import { formatNumber } from "../i18n/number";
 import { isolate } from "./bidi";
@@ -12,7 +13,7 @@ export function faultTrouble(
   trouble: Trouble | undefined,
   diagram: DiagramFile,
   faults: readonly Fault[] = [],
-  nodes: Record<string, { dropped: number; cacheDetails?: CacheDetails }> = {},
+  nodes: Record<string, { dropped: number; cacheDetails?: CacheDetails; rollout?: RolloutReadout }> = {},
   now?: number,
 ): Trouble | undefined {
   if (!trouble) return;
@@ -30,6 +31,18 @@ export function faultTrouble(
       detail: dropped ? t("fault.droppedCount", { count: dropped }) : t("fault.routedElsewhere"),
       action: { kind: "restore-boundary", boundary: boundary.id, label },
     };
+  }
+  // A deployment under way, or a bad version that stayed, has its own way out. A component that is down with instances
+  // in place went down for another reason.
+  const deployed = [trouble.node, ...(trouble.related ?? [])].find((id) => {
+    const r = nodes[id]?.rollout;
+    return r && (r.bad || r.endedAt === undefined) && (trouble.kind !== "down" || !(r.old + r.fresh));
+  });
+  if (deployed && !nodeOutage(faults, deployed) && !nodeFaultLabel(deployed, faults)) {
+    const label = diagram.nodes.find((n) => n.id === deployed)?.label || deployed;
+    return nodes[deployed].rollout!.phase === "undoing"
+      ? { ...trouble, detail: t("fault.deployUndoing", { label }), action: { kind: "events", node: deployed } }
+      : { ...trouble, detail: t("fault.deployCause", { label }), action: { kind: "roll-back", node: deployed } };
   }
   if (trouble.kind === "down") {
     if (!nodeOutage(faults, trouble.node)) return trouble;

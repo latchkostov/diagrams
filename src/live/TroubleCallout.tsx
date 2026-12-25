@@ -21,6 +21,7 @@ const TROUBLE_ACTIONS: Record<TroubleAction["kind"], { label: () => string; icon
   revive: { label: msg("trouble.restore"), icon: "play" },
   "restore-boundary": { label: msg("trouble.restore"), icon: "play" },
   "clear-fault": { label: msg("fault.clearAction") },
+  "roll-back": { label: msg("fault.rollBackAction") },
   "add-consumer": { label: msg("trouble.addConsumer"), icon: "plus" },
   "add-dlq": { label: msg("trouble.addDlq"), icon: "plus" },
   events: { label: msg("trouble.events") },

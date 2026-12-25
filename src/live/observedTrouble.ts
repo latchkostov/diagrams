@@ -56,6 +56,7 @@ export type TroubleAction =
   | { kind: "add-timeout"; edge: string; deadlineMs: number }
   | { kind: "restore-boundary"; boundary: string; label: string }
   | { kind: "clear-fault"; node: string }
+  | { kind: "roll-back"; node: string }
   | { kind: "revive"; node: string }
   | { kind: "add-consumer"; node: string }
   | { kind: "add-dlq"; node: string }

@@ -4071,6 +4071,8 @@ const en = {
   "fault.reportTitle": "Drill report",
   "fault.reportWindow": "{fault} at {at} s, for {duration} s",
   "fault.reportHeld": "{fault} at {at} s, never restored",
+  // The new version of a component was still out when the run ended.
+  "fault.reportDeployHeld": "{fault} at {at} s, never rolled back",
   "fault.reportLost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
   "fault.reportCallers": "Callers hit: {names}",
   "fault.reportNoCallers": "No callers hit",
@@ -4087,6 +4089,10 @@ const en = {
   // A new version of a component's code going out ("deployment"), as something a simulation tries.
   "fault.deployVersion": "Deploy a new version…",
   "fault.rollBack": "Roll back the new version",
+  // The button beside fault.deployCause: a verb.
+  "fault.rollBackAction": "Roll back",
+  "fault.deployCause": "{label} is getting a new version. Roll it back to return to the old one.",
+  "fault.deployUndoing": "{label} is going back to its old version.",
   "fault.needsDeployable": "needs a component that runs your code",
   "fault.preset": "Preset: {name}",
   "fault.addStep": "Add step",

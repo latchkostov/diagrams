@@ -111,7 +111,9 @@ export function useLiveFixes({
       else if (action.kind === "clear-fault") {
         controller.setFault({ kind: "slow", node: action.node, factor: 1 });
         controller.setFault({ kind: "fail", node: action.node, rate: 0 });
-      } else if (action.kind === "revive") {
+      } else if (action.kind === "roll-back")
+        controller.setFault({ kind: "deploy", node: action.node, strategy: "undo" });
+      else if (action.kind === "revive") {
         const faults = controller.snapshot().faults;
         if (boundaryOutage(controller.currentDiagram, action.node, faults)) return;
         if (nodeOutage(faults, action.node)) controller.setFault({ kind: "node", node: action.node, down: false });
@@ -153,7 +155,7 @@ export function useLiveFixes({
       (trouble.action.kind === "restore-boundary" ||
         (trouble.kind === "down" && nodeOutage(session.state.snapshot.faults, trouble.node)))
     ) &&
-    (!showCapacity || trouble.action.kind === "clear-fault" || troubleLeads(trouble, capacity))
+    (!showCapacity || ["clear-fault", "roll-back"].includes(trouble.action.kind) || troubleLeads(trouble, capacity))
       ? trouble
       : undefined;
   const troubleAnnouncement = useRef<HTMLSpanElement>(null);
