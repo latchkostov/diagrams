@@ -1,9 +1,10 @@
 import { APP_PREFIX, GENERATION_KEY, stopStorageWrites } from "./storage";
 import { wipeFileHandles } from "./fileHandleStore";
 import { wipeRecoveryDb } from "./recoveryDb";
+import { wipeVersions } from "../versions/db";
 
 // File ▸ Privacy ▸ Clear everything on this device…: every key Live Diagrams keeps in this browser goes (Your
-// diagrams, edits to examples, the shared slot, AI conversations, file destinations, settings), then the app starts
+// diagrams and their earlier versions, edits to examples, the shared slot, AI conversations, file destinations, settings), then the app starts
 // over. It comes with the confirmation dialog, so confirming clears at once: nothing is left to download, cancel or
 // fail. Only this tab deletes; the others just stop (./storage.ts):
 //   1. this tab stops writing (its autosave on the way out included);
@@ -11,7 +12,7 @@ import { wipeRecoveryDb } from "./recoveryDb";
 //   3. it writes a new storage generation, and says so on a BroadcastChannel too. Every other tab stops writing as it
 //      hears either, or at its next write at the latest (each write checks the generation), drops its own
 //      sessionStorage keys and reloads. None of them deletes anything shared, so nothing made after the wipe is lost.
-//   4. it empties the room recovery database (./recoveryDb.ts) in one transaction that also records the new
+//   4. it empties the room recovery database (./recoveryDb.ts) and the earlier versions (src/versions/db.ts), each in one transaction that also records the new
 //      generation, so a late tab's encrypted write can't bring an old room back, and waits for that to commit (if
 //      it can't, clearDevice rejects without starting over: the dialog says so and offers to try again);
 //   5. it drops its own sessionStorage keys (an open room's tab entry with them), and starts over.
@@ -44,7 +45,7 @@ export const newGeneration = (): string => `${Date.now().toString(36)}.${Math.ra
 /**
  * Clears everything (after the one confirmation) and starts this tab afresh at the app's plain address: what was in
  * memory (undo, the clipboard, sign-ins) goes too. Resolves just before the page starts over; rejects when the room
- * recovery database couldn't be emptied (calling it again retries).
+ * recovery database or another one couldn't be emptied (calling it again retries).
  */
 export async function clearDevice(): Promise<void> {
   stopStorageWrites();
@@ -76,7 +77,7 @@ export async function clearDevice(): Promise<void> {
   } catch {
     // Blocked: nothing to drop.
   }
-  const results = await Promise.allSettled([wipeRecoveryDb(next), wipeFileHandles()]);
+  const results = await Promise.allSettled([wipeRecoveryDb(next), wipeVersions(next), wipeFileHandles()]);
   const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
   if (failed) throw failed.reason;
   window.location.replace(window.location.pathname);

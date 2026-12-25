@@ -26,6 +26,7 @@ import { turnId } from "../ui/thread";
 import { scenarioPlanner } from "../../lib/scenarioPlanner";
 import { awaitRequestChecks, requestChecksNeeded } from "../../lib/requestCheckCache";
 import type { Finding } from "../../checks/types";
+import { changedBy } from "../../versions/recorder";
 
 export type ToolName = keyof typeof toolSchemas;
 
@@ -267,6 +268,7 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       const diff = editor.applyDiagram(result.diagram, { merge: historyKey });
       // Already as asked: no undo step, so no turn (a retry can't crowd real changes out of the thread).
       if (!diff.hasChanges) return { ok: true, summary: "No change: the diagram already matched.", changed: false };
+      changedBy("ai", host.documentId?.(), before, editor.getDiagram());
       const choices = choicesFrom(result.results, ops ?? []).map((c) => ({
         ...c,
         node: result.diagram.nodes.find((n) => n.id === c.nodeId),
@@ -299,7 +301,8 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       const simulations = replaced ? sims.map((s) => (s.id === sim.id ? sim : s)) : [...sims, sim];
       const historyKey = `ai:${turnId()}`;
       const diff = editor.applyDiagram({ ...before, simulations }, { merge: historyKey });
-      if (diff.hasChanges)
+      if (diff.hasChanges) {
+        changedBy("ai", host.documentId?.(), before, editor.getDiagram());
         host.onApplied({
           tool: "set_simulation",
           note: noteOf(input),
@@ -308,6 +311,7 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
           editor,
           historyKey,
         });
+      }
       return {
         ok: true,
         id: sim.id,
