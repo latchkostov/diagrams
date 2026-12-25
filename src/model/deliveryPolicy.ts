@@ -55,9 +55,11 @@ const kafka = {
 } as const satisfies VendorDelivery;
 
 /** Their usual consumers move on after a failure: the Kinesis Client Library and an Event Hubs trigger. */
-const oneTry = { deadLetter: "skip", maxDeliveryCount: 1, redeliveryMs: 0 } as const;
-const kinesis = { since: "p4-w4", policy: oneTry, lambda: Infinity } as const satisfies VendorDelivery;
-const eventHubs = { since: "p4-w4", policy: oneTry } as const satisfies VendorDelivery;
+const eventHubs = {
+  since: "p4-w4",
+  policy: { deadLetter: "skip", maxDeliveryCount: 1, redeliveryMs: 0 },
+} as const satisfies VendorDelivery;
+const kinesis = { ...eventHubs, lambda: Infinity } as const satisfies VendorDelivery;
 
 const rabbitQueue = {
   since: "p4-w2",

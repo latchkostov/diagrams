@@ -154,6 +154,7 @@ export function resolveProps(
   const vendor = vendorDelivery(stencil, role, planning);
   const delivery = vendor?.policy ?? LESSON_DELIVERY;
   const policyEnabled = deliveryPolicyEnabled(planning);
+  const deadLetter = runsDeadLetterMode(props.deadLetter, planning) ? props.deadLetter : delivery.deadLetter;
   const managed =
     revisionAtLeast(planning?.revision, "p3") &&
     ((compatible &&
@@ -319,14 +320,14 @@ export function resolveProps(
     maxDeliveryCount: Math.floor(number("maxDeliveryCount", delivery.maxDeliveryCount, 1)),
     ...(policyEnabled && (role === "queue" || role === "topic" || role === "stream")
       ? {
-          deadLetter: runsDeadLetterMode(props.deadLetter, planning) ? props.deadLetter : delivery.deadLetter,
+          deadLetter,
           redeliveryMs: number("redeliveryMs", delivery.redeliveryMs),
         }
       : {}),
     ...(vendor?.lambda &&
+    deadLetter === "skip" &&
     revisionAtLeast(planning?.revision, "p4-w4") &&
-    !number("maxDeliveryCount", 0) &&
-    (!runsDeadLetterMode(props.deadLetter, planning) || props.deadLetter === "skip")
+    !number("maxDeliveryCount", 0)
       ? { lambdaDeliveries: vendor.lambda }
       : {}),
     partitions: Math.floor(number("partitions", 3, 1)),

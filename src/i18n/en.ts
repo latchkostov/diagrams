@@ -4139,7 +4139,6 @@ const en = {
     "Jittered backoff, a 20% retry budget, a circuit breaker and a bounded queue recover this replay.",
   "resilience.gallery": "Retries & breakers",
   "examples.fallbackSummary": "An outage three ways: with no protection, with a breaker and with a fallback",
-  "examples.badOrderSummary": "An order that always fails, in SQS, Service Bus, RabbitMQ, Kafka and Pub/Sub",
   "examples.retryStormSummary": "Retries, retry limits and circuit breakers",
   "examples.retryStormGallerySummary":
     "A brief slowdown: compare repeated calls, retry limits and a breaker that pauses failing calls.",
@@ -7676,10 +7675,8 @@ const en = {
   // Badges under a node: how many messages, in very little room. {shown} is {count} as shown, like "1.2k".
   "liveView.blockedCount": "{count, plural, one {<b>{shown}</b> blocked} other {<b>{shown}</b> blocked}}",
   "liveView.queuedCount": "{count, plural, one {<b>{shown}</b> queued} other {<b>{shown}</b> queued}}",
-  // A broker's messages whose delivery failed: they wait there, then the broker delivers them again.
-  "liveView.retryCount":
-    "{count, plural, one {<b>{shown}</b> waiting to retry} other {<b>{shown}</b> waiting to retry}}",
-  "liveView.retryHint": "Their delivery failed. They wait here for a while, then they are delivered again.",
+  // Tooltip of the badge "Waiting to retry · 3" at a broker. "They" are the messages it counts.
+  "liveView.retryHint": "Their delivery failed. After a wait, they are delivered again.",
   "liveView.lagCount": "{count, plural, one {<b>{shown}</b> lag} other {<b>{shown}</b> lag}}",
   "liveView.unreadCount":
     "{count, plural, one {Nobody reads this yet · <b>{shown}</b> kept} other {Nobody reads this yet · <b>{shown}</b> kept}}",

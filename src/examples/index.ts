@@ -129,7 +129,7 @@ const publicExamples: PublicExample[] = (
     {
       slug: "one-bad-order",
       theme: "reliability",
-      summary: msg("examples.badOrderSummary"),
+      summary: "An order that always fails, through five brokers",
     },
     {
       slug: "slow-payment-provider",

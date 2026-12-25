@@ -986,9 +986,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     extra?: Partial<TraceStep>,
   ): void {
     if (kind === "message" || kind === "dlq") message = rename(message, edge.emits);
+    const travelMs = Math.max(STEP, edge.travelMs);
     // Replies are decorative and must never mutate the still-live branch's timings.
     if (kind !== "reply") {
-      message.travelMs += Math.ceil(Math.max(STEP, edge.travelMs) / STEP) * STEP;
+      message.travelMs += Math.ceil(travelMs / STEP) * STEP;
       if (edge.sync) message.requested = true;
     }
     const visible = drawn < maxParticles;
@@ -998,19 +999,19 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       edge.to.incoming++;
       edge.to.incomingUnits += dotsOf(message);
     }
-    const until = time + Math.max(STEP, edge.travelMs);
-    const end = until + delay;
+    const end = time + travelMs + delay;
+    // Where its last dot lands, when the drawing runs behind.
+    const start = Math.max(time, message.visualAt ?? time);
     const trip: Trip = { id: nextParticle++, edge, message, kind, delivery, start: time, end, drawn: visible };
     if (code) trip.code = code;
     // A delayed redelivery is back at its broker after the travel time and waits there: its dot lands, the trip goes on.
-    if (delay || (waits() && (message.visualAt ?? 0) > time)) {
+    if (delay || (waits() && start > time)) {
       trip.drawn = false;
-      const start = Math.max(time, message.visualAt ?? time);
       const echo: Trip = {
         ...trip,
         id: nextParticle++,
         start,
-        end: start + Math.max(STEP, edge.travelMs),
+        end: start + travelMs,
         drawn: visible,
         echo: true,
       };
@@ -1025,14 +1026,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     pushDue(trips, trip);
     if (trip.drawn) drawnTrips.set(trip.id, trip);
-    if (waits() && kind !== "reply")
-      message.visualAt = Math.max(time, message.visualAt ?? time) + Math.max(STEP, edge.travelMs);
+    if (waits() && kind !== "reply") message.visualAt = start + travelMs;
     if (message.family.trace) {
       const back = kind === "reply" || kind === "retry";
       step(message, "send", back ? edge.to.id : edge.from.id, {
         edge: edge.id,
         via: kind,
-        until,
+        until: time + travelMs,
         ...(delay ? { waitMs: delay } : {}),
         ...extra,
       });

@@ -159,7 +159,7 @@ export function deliveryLimit(
   },
   reader?: string,
 ): number {
-  const { lambdaDeliveries } = broker.props;
-  if (lambdaDeliveries && rereads(reader)) return broker.dlq ? lambdaDeliveries : Infinity;
-  return broker.props.deadLetter === "redrive" && !broker.dlq ? Infinity : broker.props.maxDeliveryCount;
+  const lambda = rereads(reader) && broker.props.lambdaDeliveries;
+  if (!broker.dlq && (lambda || broker.props.deadLetter === "redrive")) return Infinity;
+  return lambda || broker.props.maxDeliveryCount;
 }

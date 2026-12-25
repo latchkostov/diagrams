@@ -37,7 +37,7 @@ import type { LiveState } from "./controller";
 import { useLive } from "./context";
 import { useDiagram } from "../canvas/DiagramContext";
 import { formatCount, formatRate, heatOf } from "./format";
-import { heldCount, heldValues, monoCount } from "./heldCount";
+import { heldCount, monoCount } from "./heldCount";
 import { LiveIcon } from "./icons";
 import type { CapacityView, NodeHeat } from "./capacityModel";
 import { CapacityChip, CapacityRing, IdleChip } from "./CapacityLayer";
@@ -346,6 +346,7 @@ const NodeBadge = memo(function NodeBadge(
   const threadBusy = s.threads ? s.threads.working + s.threads.waiting : 0;
   const w = node.measured?.width ?? node.width ?? 220;
   const h = node.measured?.height ?? node.height ?? 72;
+  const down = s.status === "down";
   const recent = currentHealth(s);
   const cache = cacheReadout(s);
   const problems = recent.dropped;
@@ -357,7 +358,7 @@ const NodeBadge = memo(function NodeBadge(
   // throughput readout; a broker keeps its lag only while something is waiting.
   const capShown = !!cap && cap.level !== "idle";
   const latencyBadge = s.latency && (s.role === "sink" || !!cap);
-  const showMetric = s.status !== "down" && active && !latencyBadge && !(capShown && (!broker || s.backlog === 0));
+  const showMetric = !down && active && !latencyBadge && !(capShown && (!broker || s.backlog === 0));
   // A topic nobody reads says so with its count; the heat map's chip would only repeat it as a rate.
   const unread = broker && s.role !== "queue" && !!s.noConsumer;
   const style = {
@@ -375,7 +376,7 @@ const NodeBadge = memo(function NodeBadge(
     >
       {s.status !== "up" && <div className={`lv-ring is-${s.status}`} />}
       {cap && s.status === "up" && <CapacityRing heat={cap} />}
-      {s.status === "down" && (
+      {down && (
         <div className="lv-down" title={t("liveView.downHint")}>
           <LiveIcon name="x" size={18} />
         </div>
@@ -385,20 +386,11 @@ const NodeBadge = memo(function NodeBadge(
           <LiveIcon name="pause" size={9} /> {t("liveView.paused")}
         </div>
       )}
-      {showOutageLoss && s.status === "down" && problems > 0 && (
+      {problems > 0 && (!down || showOutageLoss) && (
         <div
           className="lv-alert is-lost"
-          title={t("fault.droppedCount", { count: problems })}
-          data-testid={`node-loss-${node.id}`}
-        >
-          {`${t("hover.lost")} ${formatCount(problems)}`}
-        </div>
-      )}
-      {problems > 0 && s.status !== "down" && (
-        <div
-          className="lv-alert is-lost"
-          title={t("threads.lostCount", { count: problems })}
-          data-testid={`node-alert-${node.id}`}
+          title={down ? t("fault.droppedCount", { count: problems }) : t("threads.lostCount", { count: problems })}
+          data-testid={`node-${down ? "loss" : "alert"}-${node.id}`}
         >
           {`${t("hover.lost")} ${formatCount(problems)}`}
         </div>
@@ -457,15 +449,15 @@ const NodeBadge = memo(function NodeBadge(
           )}
           {!!s.redelivering && (
             <span className="lv-metric" title={t("liveView.retryHint")} data-testid={`node-retry-${node.id}`}>
-              ↺ {tRich("liveView.retryCount", heldValues(s.redelivering))}
+              ↺ {t("resilience.retryWaiting")} · {formatCount(s.redelivering)}
             </span>
           )}
-          {s.status !== "down" && latencyBadge && s.latency && (
+          {!down && latencyBadge && s.latency && (
             <span className="lv-metric mono" data-testid={`node-latency-${node.id}`} title={latencySampling(s.latency)}>
               {latencyLabel(s.latency)}
             </span>
           )}
-          {s.status !== "down" && cache && (
+          {!down && cache && (
             <span
               className={`lv-metric mono${cache.warming || cache.stampede ? " is-failover" : ""}`}
               data-testid={`node-cache-${node.id}`}

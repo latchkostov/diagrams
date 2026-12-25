@@ -56,55 +56,42 @@ export function toRealUnits(value: number, scale = 1): number {
 export function toSimulatedUnits(value: number, scale = 1): number {
   return value / resolveScale(scale);
 }
+/** The counts of a node that sampling scales. An optional one that is absent stays absent. */
+const NODE_COUNTS = [
+  "backlog",
+  "inFlight",
+  "processed",
+  "failed",
+  "deadLettered",
+  "dropped",
+  "redelivering",
+  "outageDropped",
+  "blocked",
+  "degraded",
+  "shedLost",
+  "queueDepth",
+  "shed",
+  "rejected",
+  "throughput",
+] as const satisfies (keyof NodeSimState)[];
+/** Every count of a record in real units. */
+const realCounts = <T extends object>(record: T, scale: number) =>
+  Object.fromEntries(Object.entries(record).map(([key, count]) => [key, count * scale])) as T;
 export function realNodeMetrics(node: NodeSimState, scale = 1): RealNodeMetrics {
   if ("units" in node && node.units === "real") return node as RealNodeMetrics;
-  const real = (n: number) => toRealUnits(n, scale);
-  return {
-    ...node,
-    units: "real",
-    ...(node.threads
-      ? {
-          threads: {
-            slots: real(node.threads.slots),
-            working: real(node.threads.working),
-            waiting: real(node.threads.waiting),
-            queued: real(node.threads.queued),
-            ...(node.threads.inFlight === undefined ? {} : { inFlight: real(node.threads.inFlight) }),
-            waitingOn: node.threads.waitingOn.map(([id, count]): [string, number] => [id, real(count)]),
-          },
-        }
-      : {}),
-    backlog: real(node.backlog),
-    inFlight: real(node.inFlight),
-    processed: real(node.processed),
-    failed: real(node.failed),
-    deadLettered: real(node.deadLettered),
-    dropped: real(node.dropped),
-    ...(node.redelivering === undefined ? {} : { redelivering: real(node.redelivering) }),
-    ...(node.outageDropped === undefined ? {} : { outageDropped: real(node.outageDropped) }),
-    ...(node.blocked === undefined ? {} : { blocked: real(node.blocked) }),
-    ...(node.degraded === undefined ? {} : { degraded: real(node.degraded) }),
-    ...(node.shedLost === undefined ? {} : { shedLost: real(node.shedLost) }),
-    ...(node.queueDepth === undefined ? {} : { queueDepth: real(node.queueDepth) }),
-    ...(node.shed === undefined ? {} : { shed: real(node.shed) }),
-    ...(node.rejected === undefined ? {} : { rejected: real(node.rejected) }),
-    ...(node.rejectionReasons === undefined
-      ? {}
-      : {
-          rejectionReasons: Object.fromEntries(
-            Object.entries(node.rejectionReasons).map(([reason, count]) => [reason, real(count)]),
-          ),
-        }),
-    ...(node.routeRejections === undefined
-      ? {}
-      : {
-          routeRejections: Object.fromEntries(
-            Object.entries(node.routeRejections).map(([route, count]) => [route, real(count)]),
-          ),
-        }),
-    throughput: real(node.throughput),
-    lag: Object.fromEntries(Object.entries(node.lag).map(([id, n]) => [id, real(n)])),
-  };
+  scale = resolveScale(scale);
+  const metrics: RealNodeMetrics = { ...node, units: "real", lag: realCounts(node.lag, scale) };
+  for (const key of NODE_COUNTS) if (node[key] !== undefined) metrics[key] = node[key] * scale;
+  if (node.rejectionReasons) metrics.rejectionReasons = realCounts(node.rejectionReasons, scale);
+  if (node.routeRejections) metrics.routeRejections = realCounts(node.routeRejections, scale);
+  if (node.threads) {
+    const { waitingOn, ...slots } = node.threads;
+    metrics.threads = {
+      ...realCounts(slots, scale),
+      waitingOn: waitingOn.map(([id, count]) => [id, count * scale]),
+    };
+  }
+  return metrics;
 }
 /** Keeps particles, time and replica counts in native units. Converted views are tagged and idempotent. */
 export function realFrame(frame: SimFrame): RealSimFrame {
@@ -117,12 +104,7 @@ export function realFrame(frame: SimFrame): RealSimFrame {
     ...(frame.routes === undefined
       ? {}
       : {
-          routes: Object.fromEntries(
-            Object.entries(frame.routes).map(([id, c]) => [
-              id,
-              { sent: c.sent * scale, rejected: c.rejected * scale, completed: c.completed * scale },
-            ]),
-          ),
+          routes: Object.fromEntries(Object.entries(frame.routes).map(([id, c]) => [id, realCounts(c, scale)])),
         }),
     nodes: Object.fromEntries(Object.entries(frame.nodes).map(([id, node]) => [id, realNodeMetrics(node, scale)])),
   };
@@ -138,13 +120,7 @@ export function realSnapshot(snapshot: SimSnapshot): RealSimSnapshot {
         id,
         {
           ...edge,
-          ...(edge.calls
-            ? {
-                calls: Object.fromEntries(
-                  Object.entries(edge.calls).map(([key, count]) => [key, toRealUnits(count, scale)]),
-                ) as typeof edge.calls,
-              }
-            : {}),
+          ...(edge.calls ? { calls: realCounts(edge.calls, scale) } : {}),
           delivered: toRealUnits(edge.delivered, scale),
           active: toRealUnits(edge.active, scale),
         },
