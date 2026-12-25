@@ -17,5 +17,6 @@ holds it back.
 
 New API gateways (Kong, APISIX, API Management, Apigee and GraphQL) add 60 ms, as AWS API Gateway does, instead of 250 ms.
 
-Diagrams you already have play as before. To switch one over, click an empty part of the canvas, open **Planning model** and
-choose **Use vendor delivery defaults…**. It lists what changes, and you can undo it.
+Diagrams you already have play as before. To switch one over, right-click an empty part of the canvas and choose
+**Diagram properties**. Under **Planning model**, choose **Use vendor delivery defaults…**. It lists what changes, and
+you can undo it.
