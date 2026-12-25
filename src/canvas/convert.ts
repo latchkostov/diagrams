@@ -30,7 +30,7 @@ import {
  */
 export type DiagramMeta = Pick<
   DiagramFile,
-  "title" | "description" | "color" | "direction" | "simulations" | "checks" | "planning" | "prices"
+  "title" | "description" | "color" | "direction" | "simulations" | "checks" | "planning" | "prices" | "comments"
 >;
 
 // ---------------------------------------------------------------- accessible names
@@ -265,6 +265,7 @@ export function toFlow(d: DiagramFile): { meta: DiagramMeta; nodes: FlowNode[]; 
       ...(d.planning ? { planning: d.planning } : {}),
       ...(d.checks ? { checks: d.checks } : {}),
       ...(d.prices ? { prices: d.prices } : {}),
+      ...(d.comments ? { comments: d.comments } : {}),
     },
     nodes,
     edges: withEdgeAria(d.edges.map(edgeToFlow), (id) => labels.get(id) ?? id),
@@ -354,6 +355,7 @@ export function fromFlow(meta: DiagramMeta, nodes: FlowNode[], edges: DiagramFlo
     // An ignore whose element is gone is dropped on save; the meta keeps it, so Undo brings both back.
     ...withChecks(meta.checks, [out, outEdges, groups, annotations]),
     ...(meta.prices ? { prices: meta.prices } : {}),
+    ...(meta.comments ? { comments: meta.comments } : {}),
   };
 }
 

@@ -14,6 +14,7 @@ import {
 import type { ExportResult } from "./exportResult";
 import type { ImportResult } from "./importResult";
 import type { DiagramFile } from "../model/types";
+import { commentCount, withoutComments } from "../model/comments";
 import type { CanvasHandle } from "../canvas/CanvasView";
 import type { View } from "../lib/urlState";
 import {
@@ -420,12 +421,21 @@ export function useInterop({
     }
   };
 
-  const exportNative = () =>
+  /** The diagram as a file. Review comments go along unless `comments` is false; the message says which. */
+  const exportNative = (comments = true) =>
     attempt("diagram", (notify, writer) => {
-      const d = current();
+      const all = current();
+      const d = comments ? all : withoutComments(all);
       writer.text(serializeNative(d), `${baseName(d)}.diagram.json`, "application/json");
-      notify(({ nativeExported }) => toast.success(nativeExported(d.nodes.length, d.edges.length)));
+      notify(({ nativeExported, withCommentsNote }) =>
+        toast.success(withCommentsNote(nativeExported(d.nodes.length, d.edges.length), all, comments)),
+      );
     });
+  /** Whether the open diagram has comments anyone can read. */
+  const hasComments = () => commentCount(canvasRef.current?.getDiagram().comments) > 0;
+  /** What was exported, and that the comments aren't in it. */
+  const exportedWithout = (text: string, d: DiagramFile) =>
+    toast.success(commentCount(d.comments) ? `${text} ${t("exportToast.noComments")}` : text);
 
   const exportImage = (kind: "png" | "svg", opts: ImageExportOptions = {}) =>
     attempt({ action: "image", name: kind.toUpperCase() }, async (_, writer) => {
@@ -481,7 +491,7 @@ export function useInterop({
         release();
         writer.blob(image, `${baseName(d)}${suffix}.${kind}`);
         toast.dismiss(busy);
-        toast.success(t("fileToast.exportedValue0", { value0: kind.toUpperCase() }));
+        exportedWithout(t("fileToast.exportedValue0", { value0: kind.toUpperCase() }), d);
       } catch (err) {
         if (!cancel.signal.aborted) throw err;
         return { status: "cancelled" } as const;
@@ -502,14 +512,14 @@ export function useInterop({
       ]);
       const xml = diagramToDrawio(d, { iconSvg: await inlineIcons(d) });
       writer.text(xml, `${baseName(d)}.drawio`, "application/vnd.jgraph.mxfile");
-      toast.success(drawioExported(d));
+      exportedWithout(drawioExported(d), d);
     });
 
   const copyMermaid = () =>
     attempt("copyMermaid", async () => {
       const d = current();
       const { diagramToMermaid, mermaidCopied, mermaidClipboardDenied } = await mermaidWriter();
-      if (await copyText(diagramToMermaid(d))) toast.success(mermaidCopied(d));
+      if (await copyText(diagramToMermaid(d))) exportedWithout(mermaidCopied(d), d);
       else throw new Error(mermaidClipboardDenied());
     });
 
@@ -518,7 +528,7 @@ export function useInterop({
       const d = current();
       const { diagramToMermaid, mermaidDownloaded } = await mermaidWriter();
       writer.text(diagramToMermaid(d), `${baseName(d)}.mmd`, "text/plain");
-      toast.success(mermaidDownloaded());
+      exportedWithout(mermaidDownloaded(), d);
     });
 
   /** Interactive HTML (src/export): every diagram, Private ones too, like a file saved to this device. */
@@ -587,7 +597,8 @@ export function useInterop({
       if (!SHARE_LINKS || !linkAllowed(source)) return;
       // Embed by name only when the example is public and unedited (the viewer shows the original).
       const original = getOriginal(source);
-      const shown = JSON.stringify(canvasRef.current?.getDiagram());
+      // (No embed shows comments, so they don't make it a different diagram.)
+      const shown = JSON.stringify(withoutComments(d));
       const pristine = !!original && (await normalized(original)) === shown;
       // The check above can wait for code: the diagram may have become private since. Then there's no public embed.
       if (!linkAllowed(source)) return;
@@ -650,7 +661,7 @@ export function useInterop({
 
   /** Save to a cloud provider: over the file this diagram is bound to there, or (`asNew`) a new file. */
   const saveToCloud = (info: ProviderInfo, asNew = false) =>
-    attempt({ action: "saveProvider", name: info.label }, async () => {
+    attempt({ action: "saveProvider", name: info.label }, async (notify) => {
       const source = slug;
       if (!canSaveToCloud(privacyState(source))) {
         toast.error(t("fileToast.privateDiagramsArentSavedToValue0Save", { value0: info.label }), {
@@ -704,10 +715,10 @@ export function useInterop({
         !!owner &&
         bind(owner.slug, { providerId: info.id, ref: file.ref, name: file.name, savedAt: Date.now() }, owner.identity);
       const url = file.url;
-      toast.success(
-        bound
-          ? t("fileToast.savedToValue0AsValue1", { value0: info.label, value1: file.name })
-          : t("fileToast.savedValue0ToValue1AsValue2The", { value0: d.title, value1: info.label, value2: file.name }),
+      const saved = bound
+        ? t("fileToast.savedToValue0AsValue1", { value0: info.label, value1: file.name })
+        : t("fileToast.savedValue0ToValue1AsValue2The", { value0: d.title, value1: info.label, value2: file.name });
+      const options =
         url && /^https:\/\//.test(url)
           ? {
               action: {
@@ -716,8 +727,11 @@ export function useInterop({
                 testId: `toast-open-${info.id}`,
               },
             }
-          : undefined,
-      );
+          : undefined;
+      // Whoever can open the folder can read them.
+      if (commentCount(d.comments))
+        notify(({ withCommentsNote }) => toast.success(withCommentsNote(saved, d, true), options));
+      else toast.success(saved, options);
     });
 
   /** Ctrl+S: back to wherever this diagram came from / was last saved, else ask. */
@@ -1185,7 +1199,10 @@ export function useInterop({
     sharing: dialog?.kind === "chooser",
     /** The same privacy-aware snapshot used by the normal export dialogs. */
     exportSnapshot: current,
-    exportNative,
+    exportNative: () => exportNative(),
+    /** Whether the open diagram has review comments, and the file without them. */
+    hasComments,
+    exportWithoutComments: () => exportNative(false),
     exportPng: (opts: ImageExportOptions = {}) => exportImage("png", opts),
     exportSvg: () => exportImage("svg"),
     exportImage: (kind: "png" | "svg", opts: ImageExportOptions = {}) => exportImage(kind, opts),
@@ -1338,6 +1355,14 @@ export function useInterop({
             setDialog(null);
             void exportNative();
           }}
+          onFileWithoutComments={
+            hasComments()
+              ? () => {
+                  setDialog(null);
+                  void exportNative(false);
+                }
+              : undefined
+          }
           onEmbed={(scope) => void openEmbed(scope)}
           onPasswordLink={() => void copyPasswordLink()}
           onShareLink={() => void openShare()}
@@ -1370,7 +1395,7 @@ export function useInterop({
         <ShareDialog
           diagram={dialog.diagram}
           allowed={() => linkStillAllowed(dialog.source)}
-          onPasswordLink={() => showPasswordLink(dialog.diagram, dialog.source)}
+          onPasswordLink={(d) => showPasswordLink(d, dialog.source)}
           onClose={() => setDialog(null)}
         />
       )}
@@ -1407,7 +1432,8 @@ export function useInterop({
           allowed={() => linkStillAllowed(dialog.source)}
           privateDiagram={dialog.scope === "private" && dialog.privateDiagram}
           fileName={`${baseName(dialog.diagram)}.diagram.json`}
-          onDownload={() => void exportNative()}
+          // The file a page will show: nobody expects the team's comments in it.
+          onDownload={() => void exportNative(false)}
           onClose={() => setDialog(null)}
         />
       )}

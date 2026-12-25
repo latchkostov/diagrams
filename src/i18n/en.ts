@@ -277,6 +277,8 @@ const en = {
   "rail.add": "Add",
   "rail.annotate": "Annotate",
   "rail.checks": "Checks",
+  // The list of review comments people wrote on this diagram.
+  "workbench.comments": "Comments",
   "rail.stencils": "Stencils",
   "rail.tutorials": "Tutorials",
   "rail.shortcuts": "Shortcuts",
@@ -973,6 +975,10 @@ const en = {
   // The same for pasted traces, after "Couldn't import pasted text:". {limit} is a number of megabytes, 8.
   "fileToast.tracesTooLargeWhy": "it's over {limit, number} MB. Export fewer traces or a shorter time.",
   "password.useAtLeastCountPluralOneCharacter": "Use at least {count, plural, one {# character} other {# characters}}.",
+  // A sentence after "Exported …": what became of the review comments people wrote on the diagram.
+  "exportToast.noComments": "Comments on the diagram were left out.",
+  "exportToast.withComments":
+    "{count, plural, one {The file includes # comment.} other {The file includes # comments.}}",
   "exportToast.drawio":
     "Exported a .drawio file. {private, select, yes {This diagram is private: keep it where your team controls access.} other {Open it at app.diagrams.net or in draw.io Desktop.}}",
   "exportToast.mermaid":
@@ -1152,6 +1158,10 @@ const en = {
   "fileDialog.anyoneWithTheLinkCanOpenIt": "Anyone with the link can open it and keep an editable copy.",
   "fileDialog.open": "Open",
   "fileDialog.copyLink": "Copy link",
+  // A checkbox, on by default: whether the link carries the review comments people wrote on the diagram.
+  "fileDialog.includeComments":
+    "{count, plural, one {Include the # comment on this diagram} other {Include the # comments on this diagram}}",
+  "fileDialog.commentsLeftOut": "The comments on this diagram aren't included.",
   "fileDialog.theDiagramLivesInsideTheLinkItself":
     "The diagram lives inside the link itself (after the #), so it's never uploaded anywhere. Opening it never overwrites the recipient's own diagrams.",
   "fileDialog.embedPreview": "Embed preview",
@@ -1814,6 +1824,8 @@ const en = {
   "file.savesNewCopy": "Saves a new copy",
   "file.saveAs": "Save as…",
   "file.share": "Share…",
+  // Downloads the diagram as a file that leaves out the review comments people wrote on it.
+  "file.saveWithoutComments": "Download file without comments",
   "file.shareDescLimited": "Files, or an embed your app supplies",
   "file.shareDesc": "Files, embeds and links, safest first",
   "file.privacy": "Privacy",
@@ -1892,6 +1904,10 @@ const en = {
   "share.htmlDesc": "Anyone who has this file can open it. A password is optional.",
   "share.file": "Diagram file",
   "share.fileDesc": "Anyone who has this file can open and edit it.",
+  // The same, for a diagram with review comments, and the row after it.
+  "share.fileDescComments": "Anyone who has this file can open and edit it, and read its comments.",
+  "share.fileWithoutComments": "Diagram file without comments",
+  "share.fileWithoutCommentsDesc": "For people who shouldn't read what your team wrote on it.",
   "share.embed": "Embed in your app…",
   "share.embedDesc": "Your app supplies it (private): the diagram never leaves your app.",
   "share.password": "Link with password…",
@@ -1963,6 +1979,7 @@ const en = {
   "shortcuts.duplicate": "Duplicate selection",
   "shortcuts.group": "Add a boundary around the selection",
   "shortcuts.addText": "Add text at the pointer",
+  "shortcuts.addComment": "Comment on the selection, or at the pointer",
   "shortcuts.addNext": "Next node that way, connected",
   "shortcuts.cloneNext": "A copy that way, connected",
   "shortcuts.copy": "Copy",
@@ -2266,6 +2283,13 @@ const en = {
   "menu.shape": "Shape",
   "menu.addNodeHere": "Add node here",
   "menu.annotate": "Annotate",
+  // Starts a review comment on the thing that was right-clicked, or what's selected. A verb.
+  "menu.comment": "Comment",
+  "menu.commentHere": "Comment here",
+  // The same row when the thing has {count} open comments: it shows them.
+  "menu.comments": "{count, plural, one {# comment} other {# comments}}",
+  // Ctrl+K: opens the list of all review comments.
+  "menu.showComments": "Show all comments",
   "menu.pasteHere": "Paste here",
   "menu.autoLayout": "Auto-layout",
   "menu.fitView": "Fit view",
@@ -5578,6 +5602,8 @@ const en = {
   "workbench.unpin": "Close library",
   "workbench.shortcuts": "Shortcuts",
   "workbench.checksName": "Checks, {warnings}",
+  // The rail's Comments button, for screen readers. {count} comments aren't resolved yet.
+  "workbench.commentsName": "Comments, {count, plural, one {# open} other {# open}}",
   "workbench.warnings": "{count, plural, one {# warning} other {# warnings}}",
   "workbench.readNote": "Read note",
   "workbench.earlier": "Earlier",
@@ -8719,6 +8745,87 @@ const en = {
   "compare.focus": "Highlighted",
   "compare.expectationNamed": "Expectation “{name}”",
   "compare.expectationNumber": "Expectation {number, number}",
+  // Review comments: short conversations on a component, a connection or a place on the canvas. They're saved in the
+  // diagram's file. "Resolved" means dealt with; "open" means not yet.
+  "comments.title": "Comments",
+  "comments.empty": "No comments yet. Right-click something and choose Comment, or select it and press M.",
+  // The same list for someone who can only read.
+  "comments.none": "No comments.",
+  // {count} is all comments of the diagram; the list was showing some of them.
+  "comments.showAll": "Show all {count}",
+  "comments.resolvedCount": "Resolved ({count})",
+  // Under the list of comments: where they end up.
+  "comments.goesAlong":
+    "Comments are saved in the diagram's file. A shared link includes them unless you leave them out. Pictures and embeds never show them.",
+  "comments.removeAll": "Remove all comments",
+  "comments.removedAll": "All comments removed",
+  "comments.replies": "{count, plural, one {# reply} other {# replies}}",
+  // A comment someone typed and didn't send. A short label.
+  "comments.draft": "Not sent",
+  // Headings: what a comment is on, when it isn't on a thing with a name.
+  "comments.onCanvas": "A place on the canvas",
+  "comments.onDiagram": "The whole diagram",
+  // {name} is a component that was deleted; its comments are kept.
+  "comments.gone": "{name} (deleted)",
+  "comments.goneUnnamed": "Something deleted",
+  // Above a comment someone was still typing when the component it's about was deleted. The buttons under it: send it
+  // as a comment on the whole diagram, copy its text, or throw it away.
+  "comments.lost": "What this was about was deleted. You haven't sent your comment yet.",
+  // Above what someone was typing when the host took their right to edit away. Under it: Copy and Discard comment.
+  "comments.viewOnly": "You can only view this diagram now, so this can't be sent. Copy it to keep it.",
+  "comments.sendWhole": "Comment on the diagram",
+  "comments.copy": "Copy",
+  "comments.discard": "Discard comment",
+  "comments.copied": "Comment copied",
+  "comments.copyFailed": "Couldn't copy. Select the text and copy it yourself.",
+  // Said when a component with {count} comments was deleted.
+  "comments.kept":
+    "{count, plural, one {# comment stays in the list of comments} other {# comments stay in the list of comments}}",
+  "comments.show": "Show",
+  // A marker's tooltip, and what screen readers say for it. {name} is the thing it's on.
+  "comments.marker": "{name}: {count, plural, one {# open comment} other {# open comments}}",
+  "comments.markerSeveral": "{count, plural, one {# open comment here} other {# open comments here}}",
+  // Both at one marker: {count} open comments of anyone, and {drafts} you typed and didn't send.
+  "comments.markerMixed":
+    "{count, plural, one {# open comment here} other {# open comments here}}, {drafts, plural, one {# you haven't sent} other {# you haven't sent}}",
+  "comments.markerDraft": "{name}: a comment you haven't sent",
+  "comments.markerDrafts": "{count, plural, one {# comment you haven't sent} other {# comments you haven't sent}}",
+  "comments.messages": "This conversation",
+  "comments.newLabel": "Write a comment",
+  "comments.replyLabel": "Reply",
+  "comments.editLabel": "Edit your comment",
+  // Buttons that send a new comment, and an answer.
+  "comments.send": "Comment",
+  "comments.reply": "Reply",
+  "comments.save": "Save",
+  "comments.edit": "Edit",
+  "comments.delete": "Delete",
+  // The same two buttons for screen readers. {text} is the start of the comment.
+  "comments.editNamed": "Edit “{text}”",
+  "comments.deleteNamed": "Delete “{text}”",
+  "comments.edited": "edited",
+  "comments.deleted": "Comment deleted",
+  // Stands where a comment was, between the others.
+  "comments.wasDeleted": "Deleted comment",
+  "comments.resolve": "Resolve",
+  "comments.reopen": "Reopen",
+  "comments.resolved": "Resolved. It stays in the list of comments.",
+  "comments.undo": "Undo",
+  // Followed by how long ago: "Resolved by Mira 5 min ago", "Resolved 5 min ago".
+  "comments.resolvedBy": "Resolved by {name}",
+  "comments.resolvedTag": "Resolved",
+  "comments.another": "Start another comment here",
+  "comments.showResolved": "Resolved here: {count}",
+  // The writer of a comment that has no name with it.
+  "comments.noName": "No name",
+  "comments.yourName": "Your name",
+  "comments.nameNote":
+    "Shown with your comments and kept on this device. Anyone can type any name, so it proves nothing.",
+  "comments.nameMissing": "Type a name first, so others know who's asking.",
+  "comments.as": "Commenting as {name}.",
+  "comments.changeName": "Change",
+  "comments.left": "{count, plural, one {# character left} other {# characters left}}",
+  "comments.full": "This diagram has as many comments as it can hold. Remove some first.",
   // Challenges (src/challenges): small systems with a problem, on the Tutorials page. The person changes the diagram
   // and presses "Test my fix"; goals say whether it works. Plain and friendly, no jokes. Names in this block, such as
   // Shoppers and Packers, are the components on the challenge's diagram: use the same words for them everywhere.

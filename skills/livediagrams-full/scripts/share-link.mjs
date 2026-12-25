@@ -37,6 +37,8 @@ function encodeShare(d) {
   return deflateRawSync(Buffer.from(JSON.stringify(d), "utf8")).toString("base64url");
 }
 
+// Review comments people left stay out of a link nobody checked.
+delete diagram.comments;
 const url = `${base.replace(/#.*$/, "")}#d=${encodeShare(diagram)}`;
 console.log(url);
 if (url.length > spec.shareWarnLength)

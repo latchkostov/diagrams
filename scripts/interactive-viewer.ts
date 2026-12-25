@@ -66,6 +66,8 @@ const FORBIDDEN: [string, RegExp][] = [
   ["local-only examples", /[/\\]examples[/\\]private[/\\]|[/\\]localOnly\.dev\.ts$/],
   // Architecture checks are for editing: the engine, the Checks card and the checks worker never ship in a file.
   ["the architecture checks", /[/\\]src[/\\]checks[/\\]/],
+  // Review comments never go into the file, and a read-only page has no use for their code.
+  ["the review comments", /[/\\]src[/\\]comments[/\\]/],
   ["the checks markers", /[/\\]src[/\\]canvas[/\\]checks[/\\]ChecksMarkers\.tsx$/],
   // Message-type analysis serves the inspector, Checks and the app's edge reader; a file carries none of them.
   ["the message-type analysis", /[/\\]src[/\\](model[/\\]messageTypes|canvas[/\\]edges[/\\]carriedTypes)\.ts$/],
@@ -465,6 +467,11 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         "export const ChecksMarkersView = () => null;",
         "export const SelectionFindings = () => null;",
       ].join("\n"),
+  },
+  {
+    name: "the review comments",
+    path: "/src/canvas/comments/CommentsHost.tsx",
+    stub: () => "export const CommentsHost = () => null;",
   },
   // Read-only viewers render Markdown (MarkdownView) and annotations, never inline or inspector editors.
   {

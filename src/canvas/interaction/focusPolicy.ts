@@ -37,6 +37,7 @@ import type { FocusCommand, FocusDecision, FocusEvent, FocusMove, FocusState, Fo
  * |     | pending rename)                     |                                 | focus stays on the canvas)                             |
  * | I7  | inspector.control                   | picker keyboard navigation      | focus that mounted control now                        |
  * | D1  | dialog.closed(checks)               |                                 | focus its opener now (else the canvas)                 |
+ * | D7  | dialog.closed(comments)             |                                 | focus its opener now (else the canvas)                 |
  * | D2  | dialog.closed(livePanel)            |                                 | focus its opener now (else the Live bar's opener)      |
  * | D3  | dialog.closed(inject)               |                                 | focus its opener now (else the node it injects at)     |
  * | D6  | dialog.closed(room)                 |                                 | focus its opener now (else the canvas)                 |

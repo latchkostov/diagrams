@@ -282,13 +282,13 @@ export type FocusEvent =
   | { type: "node.details"; target: ElementHandle; source?: "timeline" }
   /**
    * A dialog or panel closed, and focus goes back to what opened it. `checks`: the Checks card (Esc, its close
-   * button). `livePanel`: one of Live's side panels (Esc), back to its opener, else the Live bar's panel opener.
+   * button). `comments`: a conversation or the list of them (the same). `livePanel`: one of Live's side panels (Esc), back to its opener, else the Live bar's panel opener.
    * `inject`: Live's inject dialog (any way it closed), back to its opener, else the node it injects at (`node`).
    * `room`: a room's dialog (start, join, a link that can't be opened, the copy that couldn't be saved).
    */
   | {
       type: "dialog.closed";
-      dialog: "checks" | "livePanel" | "inject" | "room" | "selection";
+      dialog: "checks" | "comments" | "livePanel" | "inject" | "room" | "selection";
       opener: ElementHandle | null;
       /** inject: the node it was opened on. */
       node?: string;

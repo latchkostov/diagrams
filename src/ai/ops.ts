@@ -2,6 +2,7 @@ import { revisionAtLeast } from "../model/revisions";
 import { connectionProps } from "../model/connectionDefaults";
 import { changeNodeStencil } from "../model/changeNodeStencil";
 import { splitEdge } from "../model/edgeSplit";
+import { commentTargets, retargetComments } from "../model/comments";
 import type { DiagramFile, DiagramNode } from "../model/types";
 import { uniqueId, stencilIdBase } from "../editor/ids";
 import { estimateCardSize } from "../canvas/nodes/size";
@@ -147,7 +148,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
     const touched = new Set<string>();
     const asked = new Map<string, boolean>();
     const relationBudget = { left: MAX_RELATIONS_PER_BATCH };
-    const allIds = () => new Set(index.elements.keys());
+    const allIds = () => new Set([...index.elements.keys(), ...commentTargets(next.comments)]);
     // Kind-aware: each op resolves a name only to the kinds it acts on, and acts on the kind its target is.
     const ref = (r: string, kinds?: readonly ElementKind[]) => resolveRef(next, r, keys, index, kinds);
     const kindOf = (id: string) => index.elements.get(id)?.kind;
@@ -375,6 +376,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
           index.refresh(next, first);
           next.edges.push(two);
           index.refresh(next, second);
+          if (next.comments) next.comments = retargetComments(next.comments, old.id, first);
           Object.assign(result, { id, label: op.label, stencil, from: a, to: b });
           if (stencil.confidence === "low")
             warnings.push(`Kind ${JSON.stringify(op.kind)} resolved to ${stencil.id} with low confidence.`);

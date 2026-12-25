@@ -154,6 +154,20 @@ describe("says what the panels say", () => {
 });
 
 describe("stays honest", () => {
+  it("never holds the review comments, or a word about them: it goes to other people", () => {
+    const time = "2026-12-01T10:00:00.000Z";
+    const said = (id: string) => [{ id, by: "Quillfeather", time, text: "Between us: this is hopeless" }];
+    const comments: DiagramFile["comments"] = [
+      { id: "t1", target: "api", targetName: "Orders API", messages: said("m1") },
+      { id: "t2", x: 1, y: 2, messages: said("m2") },
+    ];
+    const plain = buildReport(source(shop()));
+    const talked = buildReport(source(shop({ comments })));
+    expect(toMarkdown(talked)).toBe(toMarkdown(plain));
+    expect(toHtml(talked)).toBe(toHtml(plain));
+    expect(toHtml(talked)).not.toMatch(/Quillfeather|hopeless/);
+  });
+
   it("says up front and at the end that nothing was measured, whatever is left out", () => {
     for (const include of [new Set(ALL), new Set<OptionalSection>()]) {
       const text = toMarkdown(buildReport(source(shop(), { include })));

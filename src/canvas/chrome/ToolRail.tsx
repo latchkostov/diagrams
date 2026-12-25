@@ -6,6 +6,7 @@ import { t, useLocale } from "../../i18n";
 import type { View } from "../../lib/urlState";
 import { AI_PANEL } from "../../lib/deployment";
 import { checksPanel, useChecksPanel } from "../checks/checksPanel";
+import { commentsPanel, useCommentsPanel } from "../comments/panel";
 import { aiPanelTitle, openAiPanel } from "../../ai/ui/events";
 import { railLabel, useUnseen } from "../../ai/ui/unseen";
 import { paletteHost } from "../../palette/host";
@@ -21,6 +22,7 @@ export function ToolRail({ view, onView }: { view: View; onView: (view: View) =>
   const dock = useWorkbenchDock();
   const surface = useToolSurface();
   const checks = useChecksPanel();
+  const comments = useCommentsPanel();
   const warnings = useSyncExternalStore(
     host?.checks.subscribe ?? noSubscribe,
     host ? () => host.checks.get().warnings : zero,
@@ -179,6 +181,21 @@ export function ToolRail({ view, onView }: { view: View; onView: (view: View) =>
         </>,
         !checks.available,
       )}
+      {(comments.total > 0 || (comments.waiting && !comments.open)) &&
+        item(
+          "rail-comments",
+          t("workbench.comments"),
+          t("workbench.commentsName", { count: comments.unresolved }),
+          "comment",
+          () => (comments.list ? commentsPanel.closeList() : commentsPanel.showList()),
+          !!comments.list,
+          comments.unresolved > 0 && (
+            <i className="tool-rail-badge is-count" aria-hidden data-testid="rail-comments-badge">
+              {comments.unresolved > 99 ? "99+" : comments.unresolved}
+            </i>
+          ),
+          !comments.on,
+        )}
       <details className="rail-overflow" open={phone ? undefined : true} onToggle={reconcile}>
         <summary data-testid="rail-more" aria-label={t("workbench.moreTools")} tabIndex={-1}>
           ⋯

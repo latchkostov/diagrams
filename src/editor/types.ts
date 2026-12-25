@@ -39,7 +39,10 @@ export type ArrangementOperands = readonly string[] | Pick<Selection, "nodeIds" 
 
 /** Diagram-level fields. `simulations` is here so the simulation UI gets undo + autosave for free. */
 export type DiagramMetaPatch = Partial<
-  Pick<DiagramFile, "title" | "description" | "color" | "direction" | "simulations" | "checks" | "planning" | "prices">
+  Pick<
+    DiagramFile,
+    "title" | "description" | "color" | "direction" | "simulations" | "checks" | "planning" | "prices" | "comments"
+  >
 >;
 
 export interface EditOptions {
@@ -48,6 +51,8 @@ export interface EditOptions {
    * undo step. Use it for per-keystroke edits, e.g. `inspector:node:${id}:label`.
    */
   merge?: string;
+  /** An undo step of its own, never one with an edit just before or after it, and recorded by the time this returns. */
+  alone?: boolean;
   /** Whether resizing a boundary should apply membership rules and adopt/release nodes. */
   adopt?: boolean;
 }

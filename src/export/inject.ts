@@ -13,6 +13,7 @@
 // A password-protected file's block holds a LockedPayload instead: the payload encrypted (by src/export/lock.ts,
 // which is async and uses WebCrypto; this module stays pure) and the theme.
 
+import { withoutComments } from "../model/comments";
 import type { DiagramFile } from "../model/types";
 
 /** The placeholder inside the template's `#diagram` data block. */
@@ -143,7 +144,8 @@ export function buildPayload(template: string, input: ExportInput): ExportPayloa
   const keep = input.simulations ? new Set(input.simulations) : undefined;
   const simulations = (input.diagram.simulations ?? []).filter((s) => !keep || keep.has(s.id));
   const title = (input.title ?? input.diagram.title).trim() || input.diagram.title;
-  const diagram: DiagramFile = { ...input.diagram, title };
+  // Review comments never go into the file: it's for an audience, and shows none.
+  const diagram: DiagramFile = { ...withoutComments(input.diagram), title };
   if (input.diagram.simulations || simulations.length) diagram.simulations = simulations;
   const start = input.startSimulation ?? null;
   const banner = input.banner?.trim();

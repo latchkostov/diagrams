@@ -134,6 +134,8 @@ import { isConnectable } from "./annotations";
 import { railAnchor } from "./railAnchor";
 import { checksPanel, useChecksPanel } from "./checks/checksPanel";
 import { useChecks } from "./checks/useChecks";
+import { CommentsHost } from "./comments/CommentsHost";
+import { commentsPanel, useCommentsUsed } from "./comments/panel";
 import { ChecksMarkersView, SelectionFindings } from "./checks/ChecksViews";
 import { defineLazySurface } from "../lib/lazySurface";
 const FrameDetail = defineLazySurface({
@@ -208,6 +210,8 @@ const MULTI_SELECT_KEYS = ["Shift", "Control", "Meta"];
 /** Editing: a plain drag on empty canvas draws the selection box, so only the middle button pans. */
 const PAN_MIDDLE = [1];
 const HIDE_ATTRIBUTION = { hideAttribution: true };
+const NO_NODES: FlowNode[] = [];
+const NO_EDGES: DiagramFlowEdge[] = [];
 /**
  * React Flow copies a prop that changes identity into its store, and a node handler that does re-renders every node's
  * wrapper: everything handed to <ReactFlow> keeps its identity across the canvas's renders.
@@ -752,6 +756,7 @@ function CanvasInner({
     checksPanel.setAvailable(checksOn);
     return () => checksPanel.setAvailable(false);
   }, [checksOn]);
+  const commented = useCommentsUsed() || !!meta.comments;
   const checksCard = useChecksPanel().open;
   const checks = useChecks({
     source: () => ({ documentId, identity: editor.getDocumentVersion().identity }),
@@ -1006,6 +1011,16 @@ function CanvasInner({
     interaction,
   );
 
+  useEffect(
+    () =>
+      commentsPanel.setHere(() => {
+        const r = wrapper.current?.getBoundingClientRect();
+        return screenToFlowPosition(
+          pointer.current ?? (r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 0, y: 0 }),
+        );
+      }),
+    [screenToFlowPosition],
+  );
   const spaceHeld = usePanKeys(wrapper, editGestures, interaction);
 
   const [onPaneContextMenu, onNodeContextMenu, openEdgeMenu, onEdgeContextMenu, onSelectionContextMenu] =
@@ -1814,7 +1829,16 @@ function CanvasInner({
                     live={live}
                   />
                 )}
-
+                <CommentsHost
+                  on={editGestures && !viewer}
+                  comments={meta.comments}
+                  nodes={commented ? nodes : NO_NODES}
+                  edges={commented ? edges : NO_EDGES}
+                  editor={editor}
+                  documentId={documentId}
+                  room={room}
+                  summary={summary}
+                />
                 {overlays}
               </div>
               <div className="live-caption-mount" ref={setCaption} data-testid="live-caption-mount" />
