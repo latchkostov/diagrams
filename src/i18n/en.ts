@@ -6131,6 +6131,8 @@ const en = {
     "Choose a smaller file with at most 4,000 path and operation fields, including extensions.",
   "planning.openApiFull": "This table already has 256 rules.",
   "planning.openApiSuccess": "{count, plural, one {# route rule added} other {# route rules added}}",
+  // Stencil education ("About" section in the node inspector and Stencils drawer, plus the one-line `does` summary
+  // on library tiles, edit-mode hover cards and Add rail tooltips). Plain technical prose; no ICU placeholders.
   "inspector.about": "About",
   "stencil.education.doesHeading": "What it does",
   "stencil.education.limitsHeading": "What limits it",
@@ -6195,6 +6197,276 @@ const en = {
     "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas; over-limit calls are rejected. Without quotas, its ceiling is unknown rather than unlimited.",
   "stencil.education.genericExternalApi.fix":
     "Enter the provider’s real quota and latency, cut outbound calls with caching or batching and add caller timeouts, backoff and circuit breakers. Scaling your own callers will not raise a vendor quota.",
+  "stencil.education.genericBatchJob.does":
+    "Runs scheduled or offline bulk processing jobs that read records, compute results and write outputs.",
+  "stencil.education.genericBatchJob.limits":
+    "Throughput is bounded by replicas, concurrency and latency (default: 1 replica × 4 slots / 250 ms = 16/s), plus any CPU/memory limits, queue cap and failure rate. Job schedules, chunk checkpoints and restart windows are not simulated.",
+  "stencil.education.genericBatchJob.fix":
+    "Split large batches into smaller units of work, add worker replicas or move work onto a queue so spikes drain smoothly without overwhelming downstream stores.",
+  "stencil.education.genericRateLimiter.does":
+    "Enforces request rate or concurrency caps in front of services to protect downstream capacity from spikes.",
+  "stencil.education.genericRateLimiter.limits":
+    "Runs as a processor bounded by replicas, concurrency and latency (default: 1 replica × 4 slots / 250 ms = 16/s). Add API rate or concurrency quotas to reject excess traffic; distributed counter sync is not simulated.",
+  "stencil.education.genericRateLimiter.fix":
+    "Set explicit rate or concurrency quotas matching downstream headroom, add caller backoff and circuit breakers and scale the limiter replicas if its own slots saturate.",
+  "stencil.education.opentelemetry.does":
+    "Receives, filters, batches and exports traces, metrics and logs between services and observability backends.",
+  "stencil.education.opentelemetry.limits":
+    "Simulated as a real pipeline hop bounded by replicas, concurrency and latency (default: 1 replica × 4 slots / 250 ms = 16/s), plus queue caps and failure rate. Memory-limiter drops and tail sampling rules are not simulated.",
+  "stencil.education.opentelemetry.fix":
+    "Add collector replicas, raise concurrency or place a queue in front of heavy log and trace bursts so telemetry traffic cannot stall application services.",
+  "stencil.education.serverlessFunction.does":
+    "Runs serverless or edge functions on demand per request or event without managing a fixed server fleet.",
+  "stencil.education.serverlessFunction.limits":
+    "Bounded by configured latency (default 250 ms), failure rate and any concurrency allocation you enter; over-limit calls are rejected. No vendor concurrency preset is pre-filled here, and cold starts or CPU time limits are not simulated.",
+  "stencil.education.serverlessFunction.fix":
+    "Enter your platform’s real concurrency limit, shorten execution latency or buffer bursty events behind a queue instead of invoking functions synchronously.",
+  "stencil.education.workflowOrchestrator.does":
+    "Coordinates multi-step workflows and sagas across services with durable state, retries and compensations.",
+  "stencil.education.workflowOrchestrator.limits":
+    "Step execution is bounded by replicas, concurrency and latency (default: 1 replica × 4 slots / 250 ms = 16/s). Outgoing Requests do not hold caller slots while waiting by default; durable history size and timers are not simulated.",
+  "stencil.education.workflowOrchestrator.fix":
+    "Keep each step short and idempotent, add replicas or concurrency when workflow workers saturate and set caller timeouts and retries on external step calls.",
+  "stencil.education.streamProcessor.does":
+    "Continuously transforms, joins, aggregates or moves records between event streams, databases and warehouses.",
+  "stencil.education.streamProcessor.limits":
+    "Bounded by replicas, concurrency and latency (default: 1 replica × 4 slots / 250 ms = 16/s), and capped by upstream partitions or shards when reading a log. Stateful windows, checkpoint barriers and watermark lag are not simulated.",
+  "stencil.education.streamProcessor.fix":
+    "Match replicas to upstream partitions or shards, reduce per-record processing latency and isolate slow sinks behind queues or async batches.",
+  "stencil.education.scheduler.does":
+    "Triggers periodic jobs, cron runs or data-pipeline DAGs on a schedule and drives traffic downstream.",
+  "stencil.education.scheduler.limits":
+    "Controlled by its configured emission rate (default 2 msg/s) or routed traffic mix, plus saved simulation traffic shapes. Sources have no internal capacity limit; cron calendars and DAG task dependencies are not simulated.",
+  "stencil.education.scheduler.fix":
+    "Adjust the emission rate or use a spike/burst simulation shape to model batch schedule storms, then size downstream queues or workers to absorb them.",
+  "stencil.education.ciCdDeployer.does":
+    "Builds, tests, provisions or deploys services and infrastructure from version-controlled definitions.",
+  "stencil.education.ciCdDeployer.limits":
+    "Outgoing connections default to Deploys dependencies, which carry no simulated traffic and impose no queue or limit. It stands for release and provisioning ownership; switch an edge to a flow to simulate webhook or pipeline traffic (default 2 msg/s).",
+  "stencil.education.ciCdDeployer.fix":
+    "Keep deployment edges as Deploys dependencies so they document ownership without distorting runtime capacity, or convert one to a flow when testing deployment hooks.",
+  "stencil.education.awsKinesis.does":
+    "Streams ordered real-time records split across shards so each consumer group reads its own copy.",
+  "stencil.education.awsKinesis.limits":
+    "Bounded by shards (default 3): at most one active replica per consumer group reads each shard. Failed deliveries retry up to 3 times before a dead-letter route or drop. Per-shard ingest and read MB/s ceilings are not enforced yet.",
+  "stencil.education.awsKinesis.fix":
+    "Increase shards when consumer replicas sit idle or real shard throughput saturates, distribute partition keys evenly and connect a dead-letter route for failing records.",
+  "stencil.education.partitionedStream.does":
+    "Retains ordered events in a partitioned log so every consumer group reads its own independent copy.",
+  "stencil.education.partitionedStream.limits":
+    "Bounded by partitions (default 3): at most one active replica per consumer group reads each partition, leaving extra replicas idle. Failed deliveries retry up to 3 times (0 ms delay) before a dead-letter route or drop; ingest units are not enforced.",
+  "stencil.education.partitionedStream.fix":
+    "Increase partitions when a consumer group has more replicas than partitions, speed up slow consumers to clear lag and connect a dead-letter route so failed events are not dropped.",
+  "stencil.education.pubsubTopic.does":
+    "Fans out each published event to every subscribed consumer group or rule target without partitions.",
+  "stencil.education.pubsubTopic.limits":
+    "Every configured consumer replica can work concurrently with no partition cap; drain rate is bounded by downstream consumers. Failed deliveries requeue immediately and retry up to 3 times by default before a dead-letter route or drop.",
+  "stencil.education.pubsubTopic.fix":
+    "Scale out slow subscribers, buffer bursty fan-out behind per-subscriber queues and attach a dead-letter route so repeatedly failing deliveries are isolated instead of dropped.",
+  "stencil.education.gcpPubsub.does":
+    "Delivers published messages globally to every subscription, redelivering unacknowledged work after the ack deadline.",
+  "stencil.education.gcpPubsub.limits":
+    "Every subscriber replica works concurrently without a partition cap. Failed deliveries retry immediately and indefinitely until a dead-letter route is connected (then 5 deliveries by default); edit redelivery delay to model ack deadlines.",
+  "stencil.education.gcpPubsub.fix":
+    "Connect a dead-letter topic so poison messages stop redelivering, scale out slow subscribers and tune redelivery delay to match real processing time.",
+  "stencil.education.azureServiceBusTopic.does":
+    "Fans out published messages to independent subscriptions, each with peek-lock delivery and a built-in dead-letter subqueue.",
+  "stencil.education.azureServiceBusTopic.limits":
+    "Every subscriber replica works concurrently without a partition cap. Failed deliveries retry immediately up to 10 times by default, then move to the built-in dead-letter subqueue without loss even when no dead-letter edge is drawn.",
+  "stencil.education.azureServiceBusTopic.fix":
+    "Scale out slow subscribers to clear subscription backlog, fix failing handlers before messages reach the dead-letter subqueue and inspect dead-lettered work.",
+  "stencil.education.rabbitmqExchange.does":
+    "Routes published messages to bound queues by routing key, pattern or headers rather than storing them itself.",
+  "stencil.education.rabbitmqExchange.limits":
+    "Fans out to every named binding with no partition cap; unbound messages stay unread. Failed deliveries follow the default policy (3 immediate retries before a dead-letter route or drop); routing-key rules are modelled with type filters.",
+  "stencil.education.rabbitmqExchange.fix":
+    "Bind queues for each consumer workflow, set message-type filters on outgoing bindings and scale the consumers behind busy queues.",
+  "stencil.education.messageQueue.does":
+    "Buffers messages in a point-to-point queue so competing consumers each process one copy of every job.",
+  "stencil.education.messageQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity across all active replicas. Failed deliveries requeue immediately and retry up to 3 times by default before forwarding to a connected dead-letter route or dropping.",
+  "stencil.education.messageQueue.fix":
+    "Add consumer replicas or lower consumer latency to drain growing backlogs, and connect a dead-letter queue so poison messages are isolated instead of dropped.",
+  "stencil.education.azureServiceBusQueue.does":
+    "Buffers point-to-point messages with peek-lock delivery, competing consumers and a built-in dead-letter subqueue.",
+  "stencil.education.azureServiceBusQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. Failed deliveries release their lock immediately and retry up to 10 times by default, then move to the built-in dead-letter subqueue without message loss.",
+  "stencil.education.azureServiceBusQueue.fix":
+    "Scale out consumers or reduce processing latency when queued work grows, and fix failing handlers or adjust the delivery limit to avoid filling the dead-letter subqueue.",
+  "stencil.education.azureStorageQueue.does":
+    "Stores lightweight point-to-point messages in an Azure Storage account for competing background workers.",
+  "stencil.education.azureStorageQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. Following the Azure Functions trigger default, failed deliveries retry immediately up to 5 times, then move to a built-in poison queue without loss.",
+  "stencil.education.azureStorageQueue.fix":
+    "Scale out worker replicas or shorten processing time to clear backlog, and inspect the poison queue when failing jobs exceed the delivery limit.",
+  "stencil.education.rabbitmqQueue.does":
+    "Holds messages delivered from exchanges so competing consumers pull and acknowledge each job once.",
+  "stencil.education.rabbitmqQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. Following RabbitMQ quorum-queue defaults, failed deliveries requeue immediately up to 20 times before forwarding to a connected dead-letter route or dropping.",
+  "stencil.education.rabbitmqQueue.fix":
+    "Add consumer replicas or reduce processing latency to drain backlog, and connect a dead-letter exchange or queue so messages past the delivery limit are not dropped.",
+  "stencil.education.nosqlStore.does":
+    "Stores flexible documents or wide-column records for high-throughput reads and writes without rigid relational joins.",
+  "stencil.education.nosqlStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Partition hot spots, provisioned throughput or RU/s throttling and replication lag are not enforced yet, though caller pools and timeouts apply.",
+  "stencil.education.nosqlStore.fix":
+    "Cache hot reads in front of the store, choose high-cardinality shard keys to avoid hot partitions and configure caller timeouts, pools and circuit breakers.",
+  "stencil.education.awsDynamodb.does":
+    "Stores key-value and document items in serverless tables partitioned automatically by partition key.",
+  "stencil.education.awsDynamodb.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Real per-partition throughput caps (3,000 RCU / 1,000 WCU) and hot-key throttling are not enforced yet, though caller pools and timeouts apply.",
+  "stencil.education.awsDynamodb.fix":
+    "Use high-cardinality partition keys or write sharding to avoid hot partitions, cache frequent reads and configure caller timeouts, retries with backoff and circuit breakers.",
+  "stencil.education.objectStore.does":
+    "Stores unstructured files, binary objects or content assets over HTTP APIs, with optional async change notifications.",
+  "stencil.education.objectStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Prefix request ceilings, upload bandwidth caps and storage lifecycle rules are not enforced yet, though caller pools and timeouts apply.",
+  "stencil.education.objectStore.fix":
+    "Put a CDN in front of public reads, use async outgoing edges to model upload event triggers and set caller timeouts and retries for large transfers.",
+  "stencil.education.searchIndex.does":
+    "Indexes documents into inverted shards to answer full-text search, faceted filtering and aggregation queries.",
+  "stencil.education.searchIndex.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Shard sizing, indexing refresh lag and search thread-pool rejections are not enforced yet, though caller pools and timeouts apply.",
+  "stencil.education.searchIndex.fix":
+    "Feed index updates asynchronously via a queue or stream, cache popular queries and set realistic query latency with caller timeouts and circuit breakers.",
+  "stencil.education.vectorStore.does":
+    "Stores dense vector embeddings and metadata to answer approximate nearest-neighbour similarity queries.",
+  "stencil.education.vectorStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Vector index memory, recall/latency trade-offs and namespace QPS limits are not enforced yet, though caller pools and timeouts apply.",
+  "stencil.education.vectorStore.fix":
+    "Cache repeated embeddings and common retrieval queries, filter metadata to narrow searches and set caller timeouts so slow retrieval does not stall model calls.",
+  "stencil.education.dataWarehouse.does":
+    "Stores large analytical datasets in columnar tables for batch reporting, BI and OLAP queries.",
+  "stencil.education.dataWarehouse.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Compute clusters, query slot queues and data-scan costs are not enforced yet, though caller pools and timeouts apply.",
+  "stencil.education.dataWarehouse.fix":
+    "Keep warehouses off synchronous user request paths, ingest data asynchronously via streams or ETL pipelines and set caller timeouts on heavy analytical queries.",
+  "stencil.education.apiGateway.does":
+    "Fronts backend APIs with routing rules, authentication, rate limiting and policy enforcement.",
+  "stencil.education.apiGateway.limits":
+    "Bounded by transit latency (default 60 ms) and any global or per-endpoint rate and concurrency quotas you configure; excess calls are rejected. No vendor quota preset is pre-filled, so without quotas concurrency is unlimited.",
+  "stencil.education.apiGateway.fix":
+    "Enter your gateway’s real rate or concurrency limits, use route tables to split paths across backends and cache frequent GET responses in front of busy services.",
+  "stencil.education.graphqlApi.does":
+    "Exposes one typed query endpoint that resolves fields by routing or fanning out across backend services.",
+  "stencil.education.graphqlApi.limits":
+    "Bounded by transit latency (default 60 ms) and any configured rate or concurrency quotas; without quotas concurrency is unlimited. Query depth costs, resolver N+1 fan-out and schema validation overhead are not simulated.",
+  "stencil.education.graphqlApi.fix":
+    "Configure rate or concurrency quotas, cache resolved entities and batch downstream data-loader calls so nested queries do not overload backend databases.",
+  "stencil.education.edgeCdn.does":
+    "Caches static and cacheable HTTP responses at edge locations near users and forwards misses to the origin.",
+  "stencil.education.edgeCdn.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency and supports cache rules (TTL, keys, popularity, coalescing and serve-stale) plus route tables. Per-POP cache splits and egress bandwidth caps are not simulated.",
+  "stencil.education.edgeCdn.fix":
+    "Add cache rules for hot GET/HEAD paths, enable one-fetch coalescing or serve-stale-while-refreshing to stop origin stampedes and size the origin for cold purges.",
+  "stencil.education.loadBalancer.does":
+    "Distributes incoming traffic across backend services or manages persistent client connections without queuing work.",
+  "stencil.education.loadBalancer.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency unless an explicit Gbps ceiling or rate quota is configured. TLS handshakes, sticky sessions and connection-count caps are not simulated.",
+  "stencil.education.loadBalancer.fix":
+    "Scale the backend services behind it when throughput saturates, use route tables to steer paths across pools and add caller retries or health checks for failed targets.",
+  "stencil.education.serviceMesh.does":
+    "Mediates service-to-service traffic through sidecar or node proxies for mTLS, traffic splitting and resilience.",
+  "stencil.education.serviceMesh.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency and supports route tables. Sidecar CPU overhead and mTLS handshakes are not simulated; configure retries, timeouts and circuit breakers on the caller edges.",
+  "stencil.education.serviceMesh.fix":
+    "Put realistic timeouts, retries and circuit breakers on caller connections and scale backend service replicas rather than trying to size the mesh itself.",
+  "stencil.education.dnsRouting.does":
+    "Resolves domain names to IP addresses and steers clients across regions or endpoints using DNS routing policies.",
+  "stencil.education.dnsRouting.limits":
+    "Incoming edges to DNS providers default to Depends on dependencies (no simulated traffic). Placed on a flow path, it acts as a gateway (default 60 ms latency, unlimited concurrency); DNS TTL caching and propagation lag are not simulated.",
+  "stencil.education.dnsRouting.fix":
+    "Keep plain DNS lookups as dependencies unless modelling global traffic routing, and configure health-checked multi-region targets behind routing gateways.",
+  "stencil.education.networkAdc.does":
+    "Distributes Layer 7 application traffic across server pools and skips down backends when health checks are on.",
+  "stencil.education.networkAdc.limits":
+    "Bounded by its size preset throughput (Gbps at default 64 kB per message), HA mode, failover delay (default 3 s) and transit latency (default 0.2 ms). Custom traffic policies and delayed probe detection are not simulated.",
+  "stencil.education.networkAdc.fix":
+    "Choose a larger size preset or switch HA to active-active when the appliance saturates, and scale backend services instead when the server pool is the bottleneck.",
+  "stencil.education.wafFirewall.does":
+    "Filters web and network traffic at a security boundary, allowing or denying requests by policy.",
+  "stencil.education.wafFirewall.limits":
+    "Enforces Allow/Deny on outgoing edges (denied traffic is counted as blocked on purpose, not dropped) and adds transit latency (default 60 ms) with unlimited concurrency unless Gbps is set. Rulebase evaluation and DPI are not simulated.",
+  "stencil.education.wafFirewall.fix":
+    "Switch a denied outgoing rule back to Allow if legitimate traffic is blocked, and use an NGFW appliance stencil when you need hardware throughput limits.",
+  "stencil.education.ngfwAppliance.does":
+    "Inspects and filters traffic across network zones as a stateful next-generation firewall appliance.",
+  "stencil.education.ngfwAppliance.limits":
+    "Enforces Allow/Deny on outgoing edges and caps throughput by its size preset (Gbps at default 64 kB per message), HA mode, failover delay (default 3 s) and transit latency (default 0.5 ms). Threat signatures and NAT tables are not simulated.",
+  "stencil.education.ngfwAppliance.fix":
+    "Pick a larger size preset or active-active HA when inspection throughput saturates, adjust average message size to match traffic and check Deny rules if traffic is blocked.",
+  "stencil.education.networkForwarding.does":
+    "Forwards packets or frames between networks, WAN links and server fabrics at Layer 2 or Layer 3.",
+  "stencil.education.networkForwarding.limits":
+    "Caps throughput by its size preset (Gbps at default 64 kB per message), HA mode, failover delay (default 3 s) and sub-millisecond transit latency (default 0.05 ms for routers). BGP convergence, VLANs and microbursts are not simulated.",
+  "stencil.education.networkForwarding.fix":
+    "Pick a larger size preset or switch HA to active-active when link throughput saturates, or adjust message size if your real payloads differ from 64 kB.",
+  "stencil.education.telemetrySink.does":
+    "Collects logs, metrics, traces or error reports for dashboards, search and operational alerting.",
+  "stencil.education.telemetrySink.limits":
+    "Incoming edges default to Telemetry dependencies, which carry no simulated traffic and impose no queue or limit. It stands for observability visibility; switch an edge to a flow only to model explicit ingestion volume.",
+  "stencil.education.telemetrySink.fix":
+    "Keep telemetry links as dependencies so they do not skew application capacity, or route high-volume telemetry through an OpenTelemetry Collector when modelling pipeline load.",
+  "stencil.education.biAnalytics.does":
+    "Builds dashboards, visualisations and scheduled reports on top of analytical data warehouses.",
+  "stencil.education.biAnalytics.limits":
+    "Runs as a terminal sink with 0 ms service time and no internal queue or capacity limit. It stands for downstream reporting consumers rather than a throughput bottleneck; query scheduling and dashboard caching are not simulated.",
+  "stencil.education.biAnalytics.fix":
+    "Connect BI tools to an analytical warehouse or read replica instead of a transactional database so reporting workloads stay isolated from live user traffic.",
+  "stencil.education.secretStore.does":
+    "Stores credentials, API keys and certificates securely for services to read at startup or on refresh.",
+  "stencil.education.secretStore.limits":
+    "Incoming edges default to Secret dependencies, which carry no simulated messages and have no queue or capacity limit. It stands for secret management and runtime access; lease renewal and per-request API quotas are not simulated.",
+  "stencil.education.secretStore.fix":
+    "Keep secret links as dependencies to document which services need which secrets, and cache fetched credentials in memory instead of calling the store on every request.",
+  "stencil.education.configStore.does":
+    "Holds runtime configuration settings and feature flags outside application code for services to load or poll.",
+  "stencil.education.configStore.limits":
+    "Incoming edges default to Config dependencies, which carry no simulated messages and have no queue or capacity limit. It stands for startup or polled configuration; flag evaluation rules and poll intervals are not simulated.",
+  "stencil.education.configStore.fix":
+    "Keep configuration links as dependencies and record key names in Settings, or switch an edge to a flow only if a service fetches config synchronously per request.",
+  "stencil.education.identityProvider.does":
+    "Authenticates users or workloads and issues tokens, roles or permissions for downstream access.",
+  "stencil.education.identityProvider.limits":
+    "Incoming edges default to Identity dependencies, which carry no simulated messages and have no queue or capacity limit. It stands for authentication and IAM policy; OAuth redirects and token introspection latency are not simulated.",
+  "stencil.education.identityProvider.fix":
+    "Verify signed JWTs locally using cached public keys so auth checks stay off the request path, or switch an edge to a flow if modelling live token-introspection calls.",
+  "stencil.education.messagingInfra.does":
+    "Represents messaging cluster infrastructure or a schema registry supporting event topics and clients.",
+  "stencil.education.messagingInfra.limits":
+    "Has no queue, partition count or capacity limit of its own: cluster wrappers pass traffic through at 0 ms latency, and schema registries default incoming edges to Depends on dependencies carrying no messages in Live.",
+  "stencil.education.messagingInfra.fix":
+    "Model topic traffic and partitions on dedicated topic stencils (such as Kafka Topic) and keep cluster or schema-registry nodes as context or boundaries.",
+  "stencil.education.clusterDeployment.does":
+    "Manages replicated container workloads or Kubernetes clusters with rolling updates and autoscaling.",
+  "stencil.education.clusterDeployment.limits":
+    "When wired into a flow, runs as a processor bounded by replicas, concurrency and latency (default: 1 replica × 4 slots / 250 ms = 16/s); Deployments also support HPA/KEDA autoscaling. Control-plane and node scheduling limits are not simulated.",
+  "stencil.education.clusterDeployment.fix":
+    "Draw a cluster as a boundary around its services when showing topology, or scale replicas and enable autoscaling on a Deployment node placed on a traffic path.",
+  "stencil.education.clientApp.does":
+    "Originates user, mobile-app or device requests and drives simulated traffic into the system.",
+  "stencil.education.clientApp.limits":
+    "Controlled by its configured emission rate (default 2 msg/s) or a routed traffic mix, plus saved simulation traffic shapes (constant, ramp, spike or burst). Sources have no internal capacity limit.",
+  "stencil.education.clientApp.fix":
+    "Adjust the rate or traffic mix to match expected client demand, or use Inputs & capacity to test higher traffic multiples and see which downstream component saturates first.",
+  "stencil.education.eventSource.does":
+    "Emits incoming events from external webhooks, repository hooks or database change-data-capture streams.",
+  "stencil.education.eventSource.limits":
+    "Controlled by its configured emission rate (default 2 msg/s) or routed traffic mix, plus saved simulation traffic shapes. Sources have no internal capacity limit; CDC log lag and webhook signature verification are not simulated.",
+  "stencil.education.eventSource.fix":
+    "Buffer bursty webhooks or CDC streams behind a queue or partitioned log before processing, and tune the emission rate or burst shape to test peak intake.",
+  "stencil.education.stripeApi.does":
+    "Processes payments and billing requests over Stripe’s third-party HTTP API with account and endpoint rate caps.",
+  "stencil.education.stripeApi.limits":
+    "Uses the live preset by default: 100 req/s global, 50 max in-flight shared across the account, 25 req/s per declared endpoint and 250 ms latency (sandbox: 25 req/s); over-limit calls are rejected. Account exceptions are not automatic.",
+  "stencil.education.stripeApi.fix":
+    "Queue non-urgent billing calls, add caller backoff and circuit breakers on 429s and avoid polling when webhooks work. Scaling your own callers will not raise Stripe’s quota.",
+  "stencil.education.modelApi.does":
+    "Runs AI language or ML model inference over managed APIs billed and throttled by requests, tokens or concurrency.",
+  "stencil.education.modelApi.limits":
+    "Bounded by configured latency (default 250 ms), failure rate and any request, token or concurrency quotas you enter; over-limit calls are rejected. No vendor RPM or TPM default is invented here, and streaming token latency is not simulated.",
+  "stencil.education.modelApi.fix":
+    "Enter your org and model tier’s real RPM/TPM limits and realistic multi-second latency, cache repeated prompts, route to smaller models where possible and queue batch AI work.",
   // Checks: findings of the rules in src/checks/rules, worded in src/checks/rulePresentation.ts. {name}, {broker},
   // {service}, {path} and the like are names from the person's diagram; a list placeholder ("{consumers}") already
   // reads "A", "A and B" or "A, B and 2 more".

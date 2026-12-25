@@ -50,7 +50,7 @@ describe("StencilAbout", () => {
   });
 
   it("renders nothing for a stencil without an education entry", () => {
-    const { host, unmount } = render(<StencilAbout stencilId="vault" testIdPrefix="inspector" />);
+    const { host, unmount } = render(<StencilAbout stencilId="generic.unknown" testIdPrefix="inspector" />);
     try {
       expect(host.innerHTML).toBe("");
     } finally {
@@ -84,7 +84,7 @@ describe("StencilAbout", () => {
 
     const uncovered = render(
       <StencilDrawer
-        stencil={getStencil("vault")}
+        stencil={getStencil("generic.unknown")}
         index={0}
         total={1}
         onStep={noop}

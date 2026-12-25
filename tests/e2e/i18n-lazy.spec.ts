@@ -110,7 +110,7 @@ for (const code of ["de", "ar"]) {
           await expect(page.getByTestId(surface.ready)).toContainText(words["stencil.genericDatabaseName"]);
           await expect(page.getByTestId(surface.ready)).toHaveAttribute(
             "title",
-            `${words["stencil.genericDatabaseName"]} (${words["stencil.vendorGeneric"]})\n${words["stencil.genericDatabaseDescription"]}`,
+            `${words["stencil.genericDatabaseName"]} (${words["stencil.vendorGeneric"]})\n${words["stencil.education.postgres.does"]}`,
           );
           await expect(page.getByTestId("palette-search")).toHaveValue("generic.database");
           await expect(page.getByTestId("palette-search")).toBeFocused();
@@ -165,7 +165,7 @@ for (const code of ["de", "ar"]) {
         if (surface === "gallery") {
           await page.getByTestId("gallery-search").fill("generic.database");
           await expect(page.getByTestId("stencil-tile-generic.database")).toContainText(
-            words["stencil.genericDatabaseDescription"],
+            words["stencil.education.postgres.does"],
           );
         } else {
           await expect(page.getByTestId("command-input")).toBeFocused();

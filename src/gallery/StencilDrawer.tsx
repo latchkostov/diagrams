@@ -20,7 +20,7 @@ const variantLabel: Record<NodeVariantId, () => string> = {
   iconOnly: () => t("view.node.iconOnly"),
 };
 
-interface Props {
+export interface StencilDrawerProps {
   stencil: Stencil;
   /** Position in the current results, for the "3 of 12" stepper. */
   index: number;
@@ -44,7 +44,7 @@ export function StencilDrawer({
   onNewDiagram,
   onCopy,
   onCopyJson,
-}: Props) {
+}: StencilDrawerProps) {
   useLocale();
   const root = useRef<HTMLDivElement>(null);
   const role = simRoleMeta[s.simRole] ?? simRoleMeta.none;

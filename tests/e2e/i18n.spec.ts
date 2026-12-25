@@ -165,7 +165,7 @@ for (const code of ["de", "ja", "ar"] as const) {
     await expect(item).toContainText(database);
     await expect(item).toHaveAttribute(
       "title",
-      `${database} (${text["stencil.vendorGeneric"]})\n${text["stencil.genericDatabaseDescription"]}`,
+      `${database} (${text["stencil.vendorGeneric"]})\n${text["stencil.education.postgres.does"]}`,
     );
     await search.fill(external);
     await pinLibrary(page);
@@ -201,7 +201,7 @@ for (const code of ["de", "ja", "ar"] as const) {
     await page.getByTestId("gallery-search").fill(database);
     const tile = page.getByTestId("stencil-tile-generic.database");
     await expect(tile).toContainText(database);
-    await expect(tile).toContainText(text["stencil.genericDatabaseDescription"]);
+    await expect(tile).toContainText(text["stencil.education.postgres.does"]);
     await expect(page.getByTestId("tile-stage-generic.database")).toContainText(text["stencil.subtitleDatabase"]);
     await tile.click();
     const drawer = page.getByTestId("stencil-drawer");

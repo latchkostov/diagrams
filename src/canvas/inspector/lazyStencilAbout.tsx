@@ -5,7 +5,10 @@ import type { StencilAboutProps } from "../../components/StencilAbout";
 
 export const LazyStencilAbout = lazyComponent<StencilAboutProps>(
   async () => {
-    const [m] = await Promise.all([import("../../components/StencilAbout"), surfaceCatalogs(["stencils"])]);
+    const [m] = await Promise.all([
+      import("../../components/StencilAbout"),
+      surfaceCatalogs(["stencils", "stencilAbout"]),
+    ]);
     return m.StencilAbout;
   },
   (_props, { failed }) => (

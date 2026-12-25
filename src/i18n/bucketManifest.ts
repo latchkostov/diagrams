@@ -5,6 +5,8 @@ export const catalogBuckets = {
   tutorials: ["tutorials"],
   tutorialTitles: [],
   stencils: ["stencil"],
+  // Full "About" education text (headings, limits, fixes): loads only when About or a stencil drawer opens.
+  stencilAbout: [],
   // Settings and readouts shared by the inspector, Live, planning and Checks.
   simulation: [
     "autoscaling",

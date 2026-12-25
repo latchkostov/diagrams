@@ -258,6 +258,7 @@ export function catalogBucket(key: string): CatalogBucket {
     throw new Error(`Catalog key must belong to exactly one bucket: ${key} (${matches.length})`);
   if (coreMessages.has(key as Key) || (namespace === "stencil" && /(?:Name$|^stencil\.(?:subtitle|vendor))/.test(key)))
     return "core";
+  if (key.startsWith("stencil.education.") && !key.endsWith(".does")) return "stencilAbout";
   const other = elsewhere[key as Key];
   if (other) return other;
   if (/^tutorials\.[^.]+\.title$/.test(key) || tutorialTitleMessages.has(key)) return "tutorialTitles";
@@ -332,7 +333,8 @@ export function numberedKeys(catalogs: Partial<Record<Key, string>>[]): Set<Key>
         key.startsWith("resilienceChecks.") ||
         key.startsWith("waitChecks.") ||
         key.startsWith("workspaceChecks.") ||
-        (["tutorials", "tutorialTitles", "ai", "exports"].includes(catalogBucket(key)) && en[key].length >= 64))
+        (["tutorials", "tutorialTitles", "ai", "exports", "stencilAbout"].includes(catalogBucket(key)) &&
+          en[key].length >= 64))
     )
       out.add(key);
   for (const [text, group] of byEnglish) {

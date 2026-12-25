@@ -6,7 +6,7 @@ import { stencilLabel, vendorLabel } from "../i18n/stencils";
 import { STENCIL_EDUCATION_IDS } from "../stencils/educationIds";
 import { getStencil } from "../stencils/registry";
 
-/** Lab showcase for P8: the first ten stencil education entries. */
+/** Lab showcase for all canonical stencil education entries (P8 + P9). */
 export function StencilEducationLab() {
   useLocale();
   return (

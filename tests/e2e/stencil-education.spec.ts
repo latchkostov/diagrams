@@ -1,0 +1,230 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import en from "../../src/i18n/en";
+import { STENCIL_EDUCATION_IDS } from "../../src/stencils/educationIds";
+import { catalogRequest as catalog } from "../../scripts/e2e-catalog";
+import { holdChunk } from "./chunk";
+import {
+  expect,
+  fitDiagram,
+  gotoCanvas,
+  openLibrary,
+  setTheme,
+  STORAGE_KEYS,
+  test,
+  waitForStableViewport,
+} from "./fixtures";
+import type { DiagramFile } from "../../src/model/types";
+
+const SHOTS_DIR = process.env.STENCIL_EDUCATION_SHOTS_DIR;
+const shot = async (page: Page, name: string) => {
+  if (!SHOTS_DIR) return;
+  mkdirSync(SHOTS_DIR, { recursive: true });
+  await page.screenshot({ path: join(SHOTS_DIR, `${name}.png`), fullPage: false, animations: "disabled" });
+};
+
+/** Twelve diverse P9 family & product stencils checked across every education surface. */
+const DOZEN = [
+  { id: "aws.kinesis", key: "awsKinesis", label: "Kinesis" },
+  { id: "gcp.pubsub", key: "gcpPubsub", label: "Pub/Sub" },
+  { id: "azure.service-bus.queue", key: "azureServiceBusQueue", label: "SB Queue" },
+  { id: "rabbitmq.queue", key: "rabbitmqQueue", label: "Rabbit Queue" },
+  { id: "aws.dynamodb", key: "awsDynamodb", label: "DynamoDB" },
+  { id: "generic.vector-db", key: "vectorStore", label: "Vector DB" },
+  { id: "generic.llm", key: "modelApi", label: "LLM API" },
+  { id: "stripe", key: "stripeApi", label: "Stripe" },
+  { id: "generic.ngfw", key: "ngfwAppliance", label: "NGFW" },
+  { id: "generic.cdn", key: "edgeCdn", label: "Edge CDN" },
+  { id: "vault", key: "secretStore", label: "Vault" },
+  { id: "temporal", key: "workflowOrchestrator", label: "Temporal" },
+] as const;
+
+const dozenDiagram: DiagramFile = {
+  format: "diagrams/v2",
+  title: "Stencil education showcase",
+  planning: { revision: "p4-w2" },
+  nodes: DOZEN.map((item, i) => ({
+    id: `n-${i}`,
+    stencil: item.id,
+    label: item.label,
+    x: (i % 3) * 240,
+    y: Math.floor(i / 3) * 140,
+  })),
+  edges: [],
+};
+
+const msg = (key: string, field: "does" | "limits" | "fix") =>
+  en[`stencil.education.${key}.${field}` as keyof typeof en];
+
+test("stencilAbout catalog loads only when About or a stencil drawer is opened", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("diagrams.locale", "de");
+    localStorage.setItem("diagrams.inspector.open.v1", JSON.stringify({}));
+  });
+  const about = await holdChunk(page, catalog("de", "stencilAbout"));
+  try {
+    await gotoCanvas(page, "kafka-order-pipeline");
+    await waitForStableViewport(page);
+    await page.getByTestId("node-orders").click();
+    await expect(page.getByTestId("inspector-section-node-about")).toBeVisible();
+    await expect(page.getByTestId("inspector-section-node-about")).toHaveAttribute("aria-expanded", "false");
+    expect(about.requested()).toBe(false);
+
+    // Opening the Add rail only loads `stencils`, never `stencilAbout`.
+    await openLibrary(page);
+    await page.getByTestId("palette-search").fill("aws.dynamodb");
+    await expect(page.getByTestId("palette-item-aws.dynamodb")).toBeVisible();
+    expect(about.requested()).toBe(false);
+
+    // Expanding About downloads `stencilAbout`.
+    await page.getByTestId("inspector-section-node-about").click();
+    await expect.poll(about.requested).toBe(true);
+    about.release();
+    await expect(page.getByTestId("inspector-about-content")).toBeVisible();
+    await expect(page.getByTestId("inspector-about-limits")).toContainText("Replikate");
+  } finally {
+    about.release();
+  }
+});
+
+test("gallery grid leaves stencilAbout deferred until a stencil drawer opens", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagrams.locale", "de"));
+  const about = await holdChunk(page, catalog("de", "stencilAbout"));
+  try {
+    await page.goto("./?view=gallery");
+    await page.getByTestId("gallery-search").fill("aws.kinesis");
+    await expect(page.getByTestId("stencil-tile-aws.kinesis")).toBeVisible();
+    expect(about.requested()).toBe(false);
+
+    await page.getByTestId("stencil-tile-aws.kinesis").click();
+    await expect.poll(about.requested).toBe(true);
+    about.release();
+    await expect(page.getByTestId("drawer-about-content")).toBeVisible();
+    await expect(page.getByTestId("drawer-about-limits")).toContainText(msg("awsKinesis", "limits"));
+  } finally {
+    about.release();
+  }
+});
+
+test("dozen family and product entries render across inspector About, hover card, palette tooltip and drawer in light and dark themes", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ key, diagram }) => {
+      localStorage.setItem(key, JSON.stringify(diagram));
+      localStorage.setItem("diagrams.inspector.open.v1", JSON.stringify({ "node-about": true }));
+    },
+    { key: STORAGE_KEYS.autosavePrefix + "kafka-order-pipeline", diagram: dozenDiagram },
+  );
+
+  await gotoCanvas(page, "kafka-order-pipeline");
+  await waitForStableViewport(page);
+
+  // 1. Inspector About for all 12 entries (light theme).
+  await page.getByTestId("node-n-0").click();
+  await fitDiagram(page);
+  for (let i = 0; i < DOZEN.length; i++) {
+    const item = DOZEN[i];
+    await page.getByTestId(`node-n-${i}`).click();
+    await expect(page.getByTestId("inspector-about-does")).toContainText(msg(item.key, "does"));
+    await expect(page.getByTestId("inspector-about-limits")).toContainText(msg(item.key, "limits"));
+    await expect(page.getByTestId("inspector-about-fix")).toContainText(msg(item.key, "fix"));
+    if (i === 0) {
+      await page.getByTestId("inspector-about-content").scrollIntoViewIfNeeded();
+      await shot(page, "inspector-about-light-kinesis");
+    }
+    if (i === 4) {
+      await page.getByTestId("inspector-about-content").scrollIntoViewIfNeeded();
+      await shot(page, "inspector-about-light-dynamodb");
+    }
+  }
+
+  // 2. Edit-mode hover card shows the one-line `does` summary.
+  await page.getByTestId("node-n-7").hover();
+  await expect(page.getByTestId("node-tooltip")).toContainText(msg("stripeApi", "does"));
+  await shot(page, "hover-card-light-stripe");
+
+  // 3. Palette tooltip shows the one-line `does` summary.
+  await openLibrary(page);
+  for (const item of [DOZEN[0], DOZEN[4], DOZEN[6], DOZEN[10]]) {
+    await page.getByTestId("palette-search").fill(item.id);
+    const btn = page.getByTestId(`palette-item-${item.id}`);
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveAttribute(
+      "title",
+      new RegExp(msg(item.key, "does").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+    );
+  }
+  await shot(page, "palette-light-vault");
+
+  // 4. Dark theme inspector About + hover card.
+  await page.keyboard.press("Escape");
+  await setTheme(page, "dark");
+  await page.getByTestId("node-n-6").click();
+  await expect(page.getByTestId("inspector-about-limits")).toContainText(msg("modelApi", "limits"));
+  await page.getByTestId("inspector-about-content").scrollIntoViewIfNeeded();
+  await shot(page, "inspector-about-dark-llm");
+
+  // 5. Library drawer in light and dark themes.
+  await page.goto("./?view=gallery");
+  for (const item of [DOZEN[1], DOZEN[5], DOZEN[8], DOZEN[11]]) {
+    await page.getByTestId("gallery-search").fill(item.id);
+    const tile = page.getByTestId(`stencil-tile-${item.id}`);
+    await expect(tile).toContainText(msg(item.key, "does"));
+    await tile.click();
+    await expect(page.getByTestId("drawer-about-does")).toContainText(msg(item.key, "does"));
+    await expect(page.getByTestId("drawer-about-limits")).toContainText(msg(item.key, "limits"));
+    await expect(page.getByTestId("drawer-about-fix")).toContainText(msg(item.key, "fix"));
+    if (item.id === "gcp.pubsub") {
+      await page.getByTestId("drawer-about-content").scrollIntoViewIfNeeded();
+      await shot(page, "drawer-dark-pubsub");
+    }
+    await page.keyboard.press("Escape");
+  }
+
+  // Light theme gallery drawer screenshot.
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+    localStorage.setItem("diagrams.theme", "light");
+  });
+  await page.getByTestId("gallery-search").fill("generic.vector-db");
+  await page.getByTestId("stencil-tile-generic.vector-db").click();
+  await expect(page.getByTestId("drawer-about-content")).toBeVisible();
+  await page.getByTestId("drawer-about-content").scrollIntoViewIfNeeded();
+  await shot(page, "drawer-light-vector-db");
+
+  // Ensure Lab showcase lists all canonical entries.
+  expect(STENCIL_EDUCATION_IDS.length).toBe(55);
+});
+
+test("inspector About and library drawer read cleanly on a phone viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(
+    ({ key, diagram }) => {
+      localStorage.setItem(key, JSON.stringify(diagram));
+      localStorage.setItem("diagrams.inspector.open.v1", JSON.stringify({ "node-about": true }));
+    },
+    { key: STORAGE_KEYS.autosavePrefix + "kafka-order-pipeline", diagram: dozenDiagram },
+  );
+
+  await gotoCanvas(page, "kafka-order-pipeline");
+  await waitForStableViewport(page);
+  await page.getByTestId("node-n-4").click();
+  await expect(page.getByTestId("inspector-about-limits")).toContainText(msg("awsDynamodb", "limits"));
+  await page.getByTestId("inspector-about-content").scrollIntoViewIfNeeded();
+  const inspBox = await page.getByTestId("inspector-about-content").boundingBox();
+  expect(inspBox).toBeTruthy();
+  if (inspBox) expect(inspBox.x + inspBox.width).toBeLessThanOrEqual(392);
+  await shot(page, "phone-inspector-about-light");
+
+  await page.goto("./?view=gallery");
+  await page.getByTestId("gallery-search").fill("azure.service-bus.queue");
+  await page.getByTestId("stencil-tile-azure.service-bus.queue").click();
+  await expect(page.getByTestId("drawer-about-limits")).toContainText(msg("azureServiceBusQueue", "limits"));
+  await page.getByTestId("drawer-about-content").scrollIntoViewIfNeeded();
+  const drawerBox = await page.getByTestId("drawer-about-content").boundingBox();
+  expect(drawerBox).toBeTruthy();
+  if (drawerBox) expect(drawerBox.x + drawerBox.width).toBeLessThanOrEqual(392);
+  await shot(page, "phone-drawer-about-light");
+});
