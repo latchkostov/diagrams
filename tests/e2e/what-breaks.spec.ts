@@ -1,5 +1,16 @@
 import type { Page } from "@playwright/test";
-import { test, expect, expectNoErrors, gotoCanvas, pageLoadTimeout, waitForLiveSession } from "./fixtures";
+import { autoscalingFixture } from "../../src/lab/autoscalingFixture";
+import { holdChunk } from "./chunk";
+import {
+  test,
+  expect,
+  expectNoErrors,
+  gotoCanvas,
+  pageLoadTimeout,
+  STORAGE_KEYS,
+  waitForLiveSession,
+} from "./fixtures";
+import { surfaceChunk } from "./lazy-surface-helpers";
 
 // What breaks first, in the Checks card (docs/design-review/2026-12-24-what-breaks-first.md): each component is down in
 // turn, in workers; the outages are listed worst first, a row selects its component and Play shows the same outage in
@@ -68,6 +79,43 @@ test("ranks every outage, selects the component, plays it in Live and leaves the
   await expect(page.getByTestId("checks-breaks")).toHaveAttribute("data-stale", "false");
   await expect(part(page, "rows")).toContainText(outageLabel);
   expectNoErrors(consoleErrors);
+});
+
+test("on a diagram that scales, Play waits for the scaling policies, then plays the outage as an unsaved simulation", async ({
+  page,
+}) => {
+  const policies = surfaceChunk("live.scaling");
+  await page.addInitScript(({ key, d }) => localStorage.setItem(key, JSON.stringify(d)), {
+    key: STORAGE_KEYS.autosavePrefix + "blocking-call",
+    d: autoscalingFixture(),
+  });
+  const held = await holdChunk(page, policies);
+  // Only the page's own download is held: on the dev server the sweep's worker loads the same module, for its engine.
+  await page.route(policies, (route) =>
+    /cacheRuntime/.test(route.request().headers().referer ?? "") ? route.continue() : route.fallback(),
+  );
+  try {
+    await gotoCanvas(page, "blocking-call");
+    await openChecks(page);
+    await part(page, "run").click();
+    await swept(page);
+    await heads(page).filter({ hasText: "Orders" }).click();
+    await part(page, "play-worker").click();
+    await expect.poll(held.requested).toBe(true);
+    await expect(page.getByTestId("live.scaling-loading")).toHaveAttribute("aria-busy", "true");
+    await expect(page.getByTestId("live-controls")).toHaveCount(0);
+    held.release();
+    await waitForLiveSession(page);
+    const picker = page.getByTestId("live-sim-picker");
+    await expect(picker).toHaveValue("outage-worker");
+    await expect(picker).toContainText("(unsaved)");
+    await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "playing");
+    await page.getByTestId("live-toggle").click();
+    await expect(page.getByTestId("live-controls")).toHaveCount(0);
+    await expect(page.getByTestId("undo-button")).toBeDisabled();
+  } finally {
+    held.release();
+  }
 });
 
 test("an edit marks the result out of date until Undo, and Run again renews it", async ({ page }) => {

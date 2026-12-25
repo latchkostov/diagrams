@@ -409,7 +409,7 @@ describe("production bundle split", () => {
     ).not.toContain("matchAnnotate");
     // The app bezel owns history; the fallback strip is only for the development/E2E Lab.
     expect(canvasChunk(b).code.includes("bezel-history")).toBe(false);
-    expect(gzip(extra)).toBeLessThanOrEqual(135_000 - 6_144);
+    expect(gzip(extra)).toBeLessThanOrEqual(126_300);
     expect(live!.code).not.toContain("live-ai-panel");
     expect(
       found(bundled(canvas), [
@@ -572,6 +572,8 @@ describe("production bundle split", () => {
         "capacity analysis",
         /[/\\]src[/\\](?:live[/\\]capacityView|sim[/\\](?:capacity|capacityPlanning|waitingPlan|admissionPlanning|resourcePlanning))\.ts$/,
       ],
+      // Only a diagram that scales plays with these; the fleet they decide for stays in the engine.
+      ["scaling policies", /[/\\]src[/\\]sim[/\\](?:scalingRuntime|cloudScalers|keda|hpa)\.ts$/],
       ["Live overflow items", /[/\\]src[/\\]live[/\\]LiveMoreItems\.tsx$/],
       ["edit-mode capacity", /[/\\]src[/\\]live[/\\]session[/\\]EditCapacity\.tsx$/],
     ];

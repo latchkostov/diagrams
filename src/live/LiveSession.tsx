@@ -97,6 +97,8 @@ type RecorderView = typeof import("./record/Recorder").Recorder;
 
 import type { LiveSessionHandle, LiveViewProps } from "./LiveView";
 import type { Simulation } from "../model/types";
+// Last: an exported file has the policies in its one script, which compresses best with them beside the engine.
+import { loadScaling, needsScaling } from "../sim/scalingBridge";
 
 // The live session: the simulation, its renderers and panels, slow motion and recording. It loads when live
 // view first turns on (or earlier, once the canvas is idle; see LiveView), never with the first view.
@@ -121,9 +123,22 @@ const CacheSession = defineLazySurface<SessionProps>({
   retryToast: true,
 });
 
+/** The scaling policies come before the session's controller, as the cache's runtime does (which brings them too). */
+const ScalingSession = defineLazySurface<SessionProps>({
+  id: "live.scaling",
+  load: () => loadScaling().then(() => RunningLiveSession),
+  placeholder: {},
+  focus: {},
+  export: "await",
+  retryToast: true,
+});
+
 export function LiveSession(props: SessionProps) {
   const diagram = props.editor?.getDiagram() ?? props.diagram;
-  return diagram && hasCacheRules(diagram) ? <CacheSession {...props} /> : <RunningLiveSession {...props} />;
+  // Asked once: scaling turned on in a running session waits in LiveSync, without restarting the session.
+  const [scaling] = useState(() => !!diagram && needsScaling(diagram, props.simulations));
+  if (diagram && hasCacheRules(diagram)) return <CacheSession {...props} />;
+  return scaling ? <ScalingSession {...props} /> : <RunningLiveSession {...props} />;
 }
 
 export function RunningLiveSession({
@@ -589,6 +604,12 @@ export function RunningLiveSession({
   );
   return local ? <InteractionContext.Provider value={interaction}>{view}</InteractionContext.Provider> : view;
 }
+
+/** The scaling policies in the background: for a diagram that scales, and in an editor, where any diagram may next. */
+// eslint-disable-next-line react-refresh/only-export-components -- the session's own preparation, never rendered
+export const preloadRuns = async ({ editor, diagram, simulations }: LiveViewProps) => {
+  if (editor || (diagram && needsScaling(diagram, simulations))) await loadScaling();
+};
 
 // eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
 export async function liveWhenReady() {

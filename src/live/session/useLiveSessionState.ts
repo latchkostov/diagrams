@@ -10,6 +10,7 @@ import { liveMutationGuard } from "../liveActions";
 import type { SlowMotionView } from "../slowmo/useSlowMotion";
 import { useTraceState } from "./useTraceSpotlight";
 import { liveDiagramReader } from "../diagramReader";
+import { LiveSync } from "./liveSync";
 import { useInteraction } from "../../canvas/interaction/context";
 
 import type { SessionProps } from "../LiveSession";
@@ -75,6 +76,8 @@ export function useLiveSessionState({
     noticeTimer.current = window.setTimeout(() => setNotice(null), 3200);
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+  const [sync] = useState(() => new LiveSync(controller));
+  useEffect(() => () => sync.dispose(), [sync]);
   const previousTraffic = useRef(state.traffic);
   useEffect(() => {
     const stopped = previousTraffic.current && !state.traffic;
@@ -101,6 +104,7 @@ export function useLiveSessionState({
     setDraft,
     draftRef,
     controller,
+    sync,
     state,
     panel,
     setPanel,

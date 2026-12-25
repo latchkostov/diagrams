@@ -1,17 +1,9 @@
-import {
-  createFleet,
-  reconcileFleet,
-  advanceFleet,
-  chargeCpu,
-  integrateResources,
-  evaluateHpa,
-  commitScalingChange,
-  type Fleet,
-} from "../autoscaling";
+import { createFleet, reconcileFleet, advanceFleet, chargeCpu, integrateResources, type Fleet } from "../autoscaling";
 import { controllerSyncMs, replicaRange } from "../../model/resourceRuntime";
 import type { ExecutableController } from "../../model/autoscaling";
-import { evaluateCloud, onDemand, resetCloud, type CloudReads } from "../cloudScalers";
-import { evaluateKeda, resetKeda, type BrokerMetric, type ScalerTrigger } from "../keda";
+import type { CloudReads } from "../cloudScalers";
+import type { BrokerMetric, ScalerTrigger } from "../keda";
+import { requireScalingRuntime } from "../scalingBridge";
 import { canDrainSampled, retainSampledDrains, releaseSampledDrains } from "../sampledResources";
 import {
   cancelCpu,
@@ -71,8 +63,7 @@ export function createResources(
 
   /** KEDA and Container Apps own a poll clock; every controller owns its next evaluation. */
   function resetController(node: Node, f: Fleet, c: ExecutableController | undefined): void {
-    if (c?.kind === "keda") resetKeda(f, c, time());
-    else if (c && c.kind !== "hpa") resetCloud(f, c, time(), node.id, cloudReads(node));
+    if (c) requireScalingRuntime().reset(f, c, time(), node.id, cloudReads(node));
   }
 
   function scheduleController(node: Node): void {
@@ -82,16 +73,8 @@ export function createResources(
     f.nextSync = time() + (a?.mode === "on" ? controllerSyncMs(a.controller) : 15_000);
   }
 
-  /** Held deliveries are in this node's queue or work; the rest of its queue is pushed requests. O(groups + work). */
-  function waitingRequests(node: Node): number {
-    let held = 0;
-    for (const group of groupsByConsumer.get(node.id) ?? []) held += group.heldByNode.get(node.id) ?? 0;
-    let working = 0;
-    for (const work of node.working) if (work.delivery) working++;
-    for (const work of node.takeovers) if (work.delivery) working++;
-    working += node.heldBrokerCalls;
-    return Math.max(0, node.pending.length - (held - working)) * scale();
-  }
+  const waitingRequests = (node: Node) =>
+    requireScalingRuntime().waiting(node, groupsByConsumer.get(node.id) ?? []) * scale();
 
   function cloudReads(node: Node): CloudReads {
     return {
@@ -356,45 +339,26 @@ export function createResources(
             }
           : undefined,
       );
-      const polled = a?.mode === "on" && (a.controller.kind === "keda" || a.controller.kind === "aca") && f.keda;
-      const due = polled ? (f.desired === 0 ? f.keda!.nextPoll : Math.min(f.nextSync, f.keda!.nextPoll)) : f.nextSync;
-      const reads = cloud ? cloudReads(node) : undefined;
-      const requested =
-        cloud && !f.override && node.status === "up"
-          ? onDemand(f, cloud, time(), reads!, capacityMultiplier(), node.props.concurrency)
-          : undefined;
-      if (a?.mode === "on" && !f.override && (time() >= due || requested) && node.status === "up") {
-        const decision =
-          requested ??
-          (a.controller.kind === "keda"
-            ? evaluateKeda(f, a.controller, r, time(), readBrokerMetric, capacityMultiplier(), scale())
-            : a.controller.kind === "hpa"
-              ? evaluateHpa(f, a.controller, r, time(), capacityMultiplier(), scale())
-              : evaluateCloud(
-                  f,
-                  a.controller,
-                  r,
-                  time(),
-                  reads!,
-                  node.id,
-                  capacityMultiplier(),
-                  scale(),
-                  node.props.concurrency,
-                ));
-        if (decision) {
-          const previous = f.desired;
-          if (!reconcileResources(node, decision.desired)) {
-            decision.desired = f.desired;
-            decision.reason = "policy";
-          } else if ((a.controller.kind === "keda" || a.controller.kind === "aca") && decision.reason === "inactive") {
-            // A successful KEDA zero transition ends this active HPA epoch.
-            f.recommendations = [];
-            f.changes = [];
-          } else if (decision.reason !== "activation" && decision.reason !== "request")
-            commitScalingChange(f, previous, time());
-          if (advanceFleet(f, time(), () => resourceWork(node)) || node.replicas !== f.ready) fleetChanges.add(node.id);
-        }
-      }
+      if (
+        a?.mode === "on" &&
+        !f.override &&
+        node.status === "up" &&
+        requireScalingRuntime().scale(
+          f,
+          a.controller,
+          r,
+          time(),
+          cloudReads(node),
+          node.id,
+          capacityMultiplier(),
+          scale(),
+          node.props.concurrency,
+          cloud,
+          (desired) => reconcileResources(node, desired),
+        ) &&
+        (advanceFleet(f, time(), () => resourceWork(node)) || node.replicas !== f.ready)
+      )
+        fleetChanges.add(node.id);
     }
   }
   return [

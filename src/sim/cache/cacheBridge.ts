@@ -2,6 +2,7 @@ import type { DiagramFile, Simulation } from "../../model/types";
 import { hasCacheRules } from "../../model/caching";
 import type { CacheLookup, NodeCache, CacheReadout, CacheDetails, CacheItemObservation } from "./cacheState";
 import type { CompiledRoute } from "../routeMatching";
+import { loadScaling, needsScaling } from "../scalingBridge";
 
 export interface CacheRuntime {
   compile(
@@ -59,7 +60,8 @@ export function requireCacheRuntime(): CacheRuntime {
 export function startingCacheRates(diagram: DiagramFile, simulation?: Simulation) {
   return hasCacheRules(diagram) ? requireCacheRuntime().plan(diagram, simulation) : undefined;
 }
-/** Non-Live browser entry points (the main-thread Checks fallback) share the same runtime. */
+/** What runs of `diagram` need, for browser entry points outside Live (the main-thread Checks fallback): caches, scaling. */
 export async function ensureCacheRuntime(diagram: DiagramFile): Promise<void> {
   if (hasCacheRules(diagram) && !installed) await import("./cacheRuntime");
+  if (needsScaling(diagram)) await loadScaling();
 }

@@ -94,7 +94,7 @@ export function useCapacityInputs({
           simulations: (editor.getDiagram().simulations ?? []).map((x) => (x.id === next.id ? next : x)),
         });
         controller.setInputs(inputs);
-        controller.setBase(next);
+        controller.editBase(next);
       } else if (base) {
         // An unsaved draft (or the Lab): the fix joins it, to be saved with it.
         const next = withFix(base, fix);
