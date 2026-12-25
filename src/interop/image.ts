@@ -151,13 +151,15 @@ export async function renderDiagramImage(kind: "png" | "svg", opts: ImageOptions
     await unlessCancelled(routeReadiness, opts.signal);
     flushSync(() => {});
   }
-  const putLiveBack = opts.bare ? takeOffLiveMarks(viewport) : undefined;
-  const restoreDetail = suspendFrameCapture(viewport);
+  let putLiveBack: (() => void) | undefined;
+  let restoreDetail: (() => void) | undefined;
   try {
+    if (opts.bare) putLiveBack = takeOffLiveMarks(viewport);
+    restoreDetail = suspendFrameCapture(viewport);
     return await captureDiagramImage(kind, opts, viewport);
   } finally {
     putLiveBack?.();
-    restoreDetail();
+    restoreDetail?.();
   }
 }
 

@@ -65,9 +65,17 @@ so there is one place per format to get it right.
 - Descriptions and notes are Markdown in the app. The report keeps their paragraphs, lists, bold and code, but no HTML
   and no images. Links stay links only for `http`, `https` and `mailto`; others become their text.
 
+Text can also hold marks nobody sees: controls, line separators and marks that reorder what's around them. They are taken
+out where text is written, never in the diagram itself. To the engines, two ids or keys that differ only by such a mark
+are two things, so cleaning the diagram would change its numbers. Every report leaves `buildReport` through
+`cleanReport`, which goes over each piece of text in the finished document, and Mermaid gets a copy with clean labels and
+the ids as they are. `src/report/sameNumbers.test.ts` holds the report to the panels' numbers with names like that.
+
 ## Edge cases
 
 - A diagram without traffic: capacity, outages and monthly use say that nothing sends anything.
+- A diagram of only notes: their words and the picture, without the sections that need components. No line says that
+  numbers are estimates, as there are none. Mermaid can't draw notes, so the Markdown says to save the report as HTML.
 - An empty diagram: the menu item is there, and the dialog says that there's nothing to report yet.
 - Workers that don't start, or run out of time: the section says that it couldn't be worked out, and the rest is there.
 - Someone in a room changes the diagram while the dialog is open: the report is about the moment it was opened. If the

@@ -9,7 +9,6 @@ import { capacityView } from "../live/capacityView";
 import type { Result } from "../live/trafficCheckWords";
 import { trafficHeadroom } from "../live/trafficHeadroom";
 import type { DiagramFile } from "../model/types";
-import { cleanDiagram } from "../report/clean";
 import { SECTIONS, type OptionalSection } from "../report/document";
 import type { ReportSource } from "../report/sections";
 import type { FinishedOutages } from "../report/work";
@@ -60,8 +59,7 @@ export function outagesOf(diagram: DiagramFile, simulation?: string): FinishedOu
 }
 
 /** Everything the report can say about a diagram. */
-export function source(given: DiagramFile, over: Partial<ReportSource> = {}): ReportSource {
-  const diagram = cleanDiagram(given);
+export function source(diagram: DiagramFile, over: Partial<ReportSource> = {}): ReportSource {
   const traffic = over.traffic ?? null;
   const simulation = diagram.simulations?.find((s) => s.id === traffic) ?? freePlaySimulation(diagram, emptyInputs());
   const lazily = <T>(make: () => T) => {

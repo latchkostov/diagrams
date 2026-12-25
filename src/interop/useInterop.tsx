@@ -251,6 +251,7 @@ export function useInterop({
   const [dialog, setDialog] = useState<DialogState | null>(null);
   // Dialog imports belong to the dialog that submitted them, including while operation messages download.
   const importSession = useRef(0);
+  const reviewSession = useRef(0);
   useLayoutEffect(() => {
     importSession.current++;
   }, [dialog]);
@@ -526,7 +527,7 @@ export function useInterop({
     attempt("html", () => {
       const d = current();
       const version = canvasRef.current?.getDocumentVersion();
-      setDialog({ kind: "review", diagram: d, name: baseName(d), version, session: Date.now() });
+      setDialog({ kind: "review", diagram: d, name: baseName(d), version, session: ++reviewSession.current });
     });
 
   /**

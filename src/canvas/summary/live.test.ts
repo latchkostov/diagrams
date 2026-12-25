@@ -108,6 +108,11 @@ describe("the run as drawn", () => {
     live.hush(false);
     expect(live.trouble("orders")).toBe(trouble);
     expect(told).toHaveBeenCalledTimes(2);
+    // Live that ends during a picture doesn't leave the next one hushed.
+    live.hush(true);
+    seen.clear();
+    seen.trouble = new Map([["orders", trouble]]);
+    expect(live.trouble("orders")).toBe(trouble);
     c.dispose();
   });
 
