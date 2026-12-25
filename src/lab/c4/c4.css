@@ -1,0 +1,99 @@
+.c4-card {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 48px 12px 18px;
+  border: 1.5px solid color-mix(in oklab, var(--tone) 55%, var(--line-strong));
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--tone) 9%, var(--surface));
+  /* The plates behind it say "more inside" without a word. */
+  box-shadow:
+    4px 4px 0 -1px var(--surface),
+    4px 4px 0 0 color-mix(in oklab, var(--tone) 40%, var(--line-strong)),
+    8px 8px 0 -1px var(--surface),
+    8px 8px 0 0 color-mix(in oklab, var(--tone) 28%, var(--line-strong));
+  color: var(--text);
+}
+.c4-card[data-trouble="waiting"] {
+  border-color: var(--status-paused);
+}
+.c4-card[data-trouble="down"] {
+  border-color: var(--status-down);
+}
+.c4-card .react-flow__handle {
+  opacity: 0;
+}
+.c4-name {
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+.c4-inside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.c4-live {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.c4-live strong {
+  color: var(--text);
+}
+.c4-toggle {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.c4-toggle:hover {
+  background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+  color: var(--text);
+}
+.c4-close {
+  inset: 0 auto auto 0;
+  pointer-events: all;
+}
+.c4-many .fe-path {
+  stroke-width: 3px;
+}
+.c4-dots {
+  position: absolute;
+  inset: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.c4-bar {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+/* The Lab pads its render presets; this one is a canvas and fills the stage. */
+.lab-render:has(> .c4-stage) {
+  height: 100%;
+  padding: 0;
+}

@@ -37,6 +37,8 @@ import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
 import { WhatBreaksLab } from "./WhatBreaksLab";
+import { C4ViewsLab } from "./c4/C4ViewsLab";
+import type { SummaryLayout } from "./c4/rollup";
 import { LatencyBudgetLab } from "./LatencyBudgetLab";
 import { StencilEducationLab } from "./StencilEducationLab";
 import { kedaFixture } from "./kedaFixture";
@@ -747,6 +749,60 @@ const playgroundPresets: Preset[] = [
     group: "Simulation",
     description: "The run-end drill report: a restored outage, a slow dependency and one never restored.",
     render: () => <DrillReportLab />,
+  },
+  {
+    kind: "render",
+    id: "c4-views",
+    title: "Collapsed boundaries (prototype)",
+    group: "Diagrams",
+    description:
+      "A sketch, not a feature: boundaries collapsed to one card each with their connections rolled up. Plan: docs/design-review/2026-12-24-c4-views-plan.md.",
+    controls: [
+      {
+        type: "select",
+        key: "diagram",
+        label: "Diagram",
+        default: "orders",
+        options: [
+          { value: "orders", label: "Serverless orders, parts added" },
+          { value: "dispatch", label: "Delivery dispatch" },
+          { value: "ledger", label: "Payments ledger" },
+        ],
+      },
+      {
+        type: "select",
+        key: "layout",
+        label: "Layout",
+        default: "squeezed",
+        options: [
+          { value: "squeezed", label: "Squeezed" },
+          { value: "kept", label: "Kept" },
+          { value: "arranged", label: "Arranged" },
+        ],
+      },
+      {
+        type: "select",
+        key: "open",
+        label: "Start with",
+        default: "none",
+        options: [
+          { value: "none", label: "All collapsed" },
+          { value: "first", label: "The first one open" },
+          { value: "all", label: "All expanded" },
+        ],
+      },
+      { type: "boolean", key: "running", label: "Live", default: false },
+      { type: "boolean", key: "outage", label: "Outage", default: false },
+    ],
+    render: (v) => (
+      <C4ViewsLab
+        diagram={String(v.diagram)}
+        layout={v.layout as SummaryLayout}
+        open={String(v.open)}
+        live={!!v.running}
+        outage={!!v.outage}
+      />
+    ),
   },
   {
     kind: "render",
