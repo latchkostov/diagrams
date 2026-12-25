@@ -1,14 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Quota } from "../model/admission";
 import { kedaLesson } from "../model/autoscalingLessons";
-import { newPlanningProps } from "../model/planning";
-import type { DiagramEdge, DiagramFile, PlanningModel } from "../model/types";
-import { stencilRole } from "../stencils/roles";
+import type { DiagramFile, PlanningModel } from "../model/types";
+import { design, engine, quota, real, type Props } from "../test/waitingDesigns";
 import { analyzeCapacity } from "./capacity";
-import { createEngine } from "./engine";
-import { assertLedgerInvariants, assertOutcomeInvariants, assertResourceInvariants } from "./resourceInvariants";
-import type { SimEngine } from "./types";
-import { realSnapshot } from "./units";
 
 // Who waits for whom in front of a managed component (planning p4-w3): what is paused or short of room keeps its
 // place, what can never fit is refused, and one endpoint or function doesn't hold up another.
@@ -22,55 +16,6 @@ vi.mock("./resourceWork", async (original) => ({
   },
 }));
 
-type Props = Record<string, unknown>;
-const quota = (amount: number, over: Partial<Quota> = {}): Quota => ({
-  id: "rate",
-  unit: "requests",
-  amount,
-  burst: amount,
-  windowMs: 1000,
-  algorithm: "token-bucket",
-  ...over,
-});
-
-function design(
-  nodes: Record<string, [stencil: string, props?: Props]>,
-  edges: [from: string, to: string, props?: Props][],
-  shared: Partial<PlanningModel> = {},
-): DiagramFile {
-  const planning: PlanningModel = { revision: "p4-w3", ...shared };
-  return {
-    format: "diagrams/v2",
-    title: "Waiting",
-    planning,
-    nodes: Object.entries(nodes).map(([id, [stencil, props]]) => ({
-      id,
-      stencil,
-      label: id,
-      x: 0,
-      y: 0,
-      props: { ...newPlanningProps(stencilRole(stencil), planning, stencil), jitter: 0, ...props } as Props,
-    })),
-    edges: edges.map(
-      ([from, to, props]) =>
-        // A connection names an endpoint when it's a Request.
-        ({ id: `${from}-${to}`, from, to, ...(props?.endpointId ? { kind: "sync" } : {}), props }) as DiagramEdge,
-    ),
-  };
-}
-
-function engine(d: DiagramFile, scale = 1): SimEngine {
-  const sim = createEngine({
-    seed: 7,
-    scale,
-    maxParticles: 0,
-    verifyLedger: assertLedgerInvariants,
-    verifyOutcomes: assertOutcomeInvariants,
-    verifyResources: assertResourceInvariants,
-  });
-  sim.load(d);
-  return sim;
-}
 const RESOURCES = {
   preset: "custom",
   presetRevision: "1",
@@ -82,7 +27,6 @@ const RESOURCES = {
   startup: { delayMs: 0, jitterFraction: 0 },
   terminationGraceMs: 1000,
 };
-const real = (sim: SimEngine) => realSnapshot(sim.snapshot()).nodes;
 
 describe("a delivery that can't start yet", () => {
   const travel = { travelMs: 100 };
@@ -330,6 +274,131 @@ describe("one doesn't hold up another", () => {
     expect(f1.processed - before + f2.processed).toBeGreaterThan(450);
     expect(Math.min(f1.processed - before, f2.processed)).toBeGreaterThan(200);
   });
+});
+
+describe("one rate limit for two APIs", () => {
+  const shared = { sharedQuotas: [quota(10, { id: "sq" })] };
+  const api: [string, Props] = [
+    "generic.external-api",
+    { latencyMs: 50, api: { maxInFlight: 10, quotas: [quota(10, { sharedGroup: "sq" })] } },
+  ];
+  const edges: Parameters<typeof design>[1] = [
+    ["q1", "a1"],
+    ["q2", "a2"],
+  ];
+  it.each([1, 10])("lets both read their logs, at scale %i", (scale) => {
+    const log: [string, Props] = ["kafka.topic", { partitions: 2 }];
+    const sim = engine(design({ q1: log, a1: api, q2: log, a2: api }, edges, shared), scale);
+    sim.inject("q1", 200 / scale);
+    sim.step(200);
+    sim.inject("q2", 200 / scale);
+    sim.step(10_000);
+    const { a1, a2 } = real(sim);
+    expect(a1.processed + a2.processed).toBeGreaterThan(95);
+    expect(Math.min(a1.processed, a2.processed)).toBeGreaterThan(40);
+  });
+
+  it.each([1, 10])("lets both take from their queues, at scale %i", (scale) => {
+    const queue: [string, Props] = ["aws.sqs", { redeliveryMs: 200, maxDeliveryCount: 3 }];
+    const source: [string, Props] = ["client.browser", { ratePerSec: 10 }];
+    const d = design(
+      { s1: source, s2: source, q1: queue, a1: api, q2: queue, a2: api },
+      [["s1", "q1"], ["s2", "q2"], ...edges],
+      shared,
+    );
+    const sim = engine(d, scale);
+    sim.setTraffic(true);
+    sim.step(30_000);
+    const { a1, a2 } = real(sim);
+    expect(a1.processed + a2.processed).toBeGreaterThan(270);
+    expect(Math.min(a1.processed, a2.processed)).toBeGreaterThan(110);
+  });
+
+  // A refused message is away until it's delivered again: the budget keeps its share, which others would take.
+  it.each([
+    ["a log that always waits", "kafka.topic", 200, 1],
+    ["a log that always waits", "kafka.topic", 200, 10],
+    ["a busier queue, with the usual visibility timeout", "aws.sqs", 30_000, 1],
+    ["a busier queue, with the usual visibility timeout", "aws.sqs", 30_000, 10],
+  ])("lets a queue take its share beside %s (%s, %i ms, scale %i)", (_, broker, redeliveryMs, scale) => {
+    const sim = engine(
+      design(
+        {
+          s1: ["client.browser", { ratePerSec: 30 }],
+          s2: ["client.browser", { ratePerSec: 10 }],
+          q1: [broker, { redeliveryMs }],
+          a1: api,
+          q2: ["aws.sqs", { redeliveryMs }],
+          a2: api,
+        },
+        [["s1", "q1"], ["s2", "q2"], ...edges],
+        shared,
+      ),
+      scale,
+    );
+    sim.setTraffic(true);
+    sim.step(60_000);
+    const { a1, a2 } = real(sim);
+    expect(a1.processed + a2.processed).toBeGreaterThan(580);
+    expect(Math.min(a1.processed, a2.processed)).toBeGreaterThan(180);
+  });
+});
+
+it.each(["kafka.topic", "straight"])("one short of calls keeps no rate budget from the other (%s)", (broker) => {
+  const api = (over: Props): Props => ({ api: { quotas: [quota(10, { sharedGroup: "sq" })], ...over } });
+  const straight = broker === "straight";
+  const d = design(
+    {
+      q: [straight ? "generic.service" : broker, straight ? { latencyMs: 0 } : {}],
+      slow: ["generic.external-api", { latencyMs: 300_000, ...api({ maxInFlight: 1 }) }],
+      q2: ["aws.sqs"],
+      quick: ["generic.external-api", { latencyMs: 20, ...api({}) }],
+    },
+    [
+      ["q", "slow"],
+      ["q2", "quick"],
+    ],
+    { sharedQuotas: [quota(10, { id: "sq" })] },
+  );
+  const sim = engine(d);
+  // Its one call is busy for minutes, so what else it's sent lacks a call, not budget.
+  sim.inject("q", 5);
+  sim.step(2000);
+  sim.inject("q", 1);
+  sim.step(300);
+  sim.inject("q2", 10);
+  sim.step(1000);
+  expect(real(sim).quick).toMatchObject({ processed: 10, rejected: 0 });
+});
+
+it("a checkpoint keeps whose turn it is, and what a budget set aside", () => {
+  const api = { latencyMs: 50, api: { quotas: [quota(10, { sharedGroup: "sq" })] } };
+  const d = design(
+    {
+      s1: ["client.browser", { ratePerSec: 20 }],
+      q1: ["aws.sqs", { redeliveryMs: 700 }],
+      a1: ["generic.external-api", api],
+      s2: ["client.browser", { ratePerSec: 9 }],
+      q2: ["kafka.topic"],
+      a2: ["generic.external-api", api],
+    },
+    [
+      ["s1", "q1"],
+      ["q1", "a1"],
+      ["s2", "q2"],
+      ["q2", "a2"],
+    ],
+    { sharedQuotas: [quota(10, { id: "sq" })] },
+  );
+  const sim = engine(d, 3);
+  sim.setTraffic(true);
+  sim.step(7310);
+  const saved = sim.checkpoint();
+  sim.step(9000);
+  const straight = sim.snapshot().nodes;
+  sim.restore(saved);
+  sim.step(9000);
+  expect(sim.snapshot().nodes).toEqual(straight);
 });
 
 describe("a log that loses partitions", () => {

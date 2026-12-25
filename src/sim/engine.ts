@@ -26,7 +26,7 @@ import { pushDue, popDue, removeDue } from "./dueHeap";
 import { SampledLedger, type Reservation } from "./ledger";
 import { raceReply, settleOnce, type Attempt, type LogicalBranch } from "./attempt";
 import { ShedQueue } from "./shedQueue";
-import { admissionCeiling, admissionRoom, queueGrant, rateRoom, throttleSplit } from "./admission";
+import { admissionCeiling, admissionRoom, queueGrant, rateRoom, setAside, throttleSplit } from "./admission";
 import { Deque } from "./deque";
 import { createLineage } from "./lineage";
 import { createLatencyBudget, createLatencyRecorder, recordLatency, latencyMetrics } from "./latency";
@@ -179,8 +179,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   /** Admissions must not mutate a working array while its tick pass compacts it. */
   let advancingWork: Node | undefined;
   let releasingEarly = false;
-  /** During a tick, the components that wait their turn for shared calls (admitSharers). */
-  let sharers: Set<Node> | undefined;
+  /** During a tick, the components that wait their turn for a shared limit (takeTurns). */
+  let turns: Set<Node> | undefined;
   const ledger = new SampledLedger((reservation) => {
     if (reservation.keys) releaseAdmission(admission, { ...reservation, keys: reservation.keys });
     if (reservation.scope === "thread") {
@@ -2635,6 +2635,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /** A dot this node's admission refused: counted rejected, acknowledged and answered, and its journey ends. */
   function rejectAdmission(node: Node, work: Work, reason: string): void {
+    if (node.props.admission!.holds && quotaReason(reason)) claim(node, work, work.delivery?.broker.props.redeliveryMs);
     retireThread(node, work);
     const kind = quotaReason(reason) || reason === "concurrency" ? "quota" : "invalid-admission";
     if (node.table) {
@@ -2854,6 +2855,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   /** A log keeps its order: its reader waits for the rate budget too, where another broker's delivery goes back. */
   const readsLog = (work: Work) => !!work.delivery?.broker.props.broker?.partitioned;
 
+  /** p4-w3: a delivery is cut between real requests, never through one: a part of a request is no request. */
+  const wholeSplit = (size: number, room: number) =>
+    throttleSplit(size, room + 1e-9 >= size ? room : Math.floor(room + 1e-9));
+
   /** This work keeps `kept` real requests of its delivery; the rest becomes a delivery of its own. */
   function splitDelivery(node: Node, work: Work, kept: number): Work {
     const delivery = work.delivery!,
@@ -2896,10 +2901,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       callRoomAt(node, work),
       work.lane ?? Infinity,
       // One request larger than a full budget never fits: it's refused, rather than hold up the log for good.
-      rate && rate.most + 1e-9 >= Math.min(1, size) ? rate.room : Infinity,
+      rate && rate.most + 1e-9 >= 1 ? rate.room : Infinity,
     );
-    const fit = throttleSplit(size, room);
-    if (!fit) return false;
+    const fit = wholeSplit(size, room);
+    if (!fit) {
+      if (rate) claim(node, work);
+      return false;
+    }
     if (!fit.refused || !splittable(work)) return true;
     const queued = node.pending.peek() === work;
     if (queued) dequeue(node, node.pending);
@@ -2914,6 +2922,18 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     return true;
   }
 
+  /** Its share of the budgets it has in common with others is kept while it waits, or until it's delivered again. */
+  const claim = (node: Node, work: Work, awayMs = 0) =>
+    setAside(
+      admission,
+      node.id,
+      node.props.admission!,
+      work.via?.endpointId,
+      work.route?.quotas,
+      sizeOf(work.message),
+      time + awayMs + 1000,
+    );
+
   /** Back in front of the node's queue. Only managed components (p4-w3) do this, whose queue is a plain one. */
   function queueFirst(node: Node, work: Work): void {
     work.queuedAt ??= time;
@@ -2926,7 +2946,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const credit = node.fleet?.memoryCredit;
     if (!startResources(node, work)) return false;
     const { room, reason } = rateRoomAt(node, work);
-    const fit = throttleSplit(executionCohort(work), room);
+    const fit = wholeSplit(executionCohort(work), room);
     if (!fit?.refused || work.message.returnCall !== undefined) return true;
     // Sized again for the requests that stay: nothing has run yet.
     endResources(node, work);
@@ -2974,7 +2994,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (callRoomAt(node, work) + 1e-9 < Math.min(1, size)) return false;
     }
     const rate = readsLog(work) ? rateRoomAt(node, work) : undefined;
-    return !rate || rate.room + 1e-9 >= size || rate.most + 1e-9 < size;
+    return !rate || rate.room + 1e-9 >= size || rate.most + 1e-9 < Math.max(1, size);
   }
 
   function reserveAdmission(node: Node, work: Work, split = false): boolean {
@@ -3259,9 +3279,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
   function admitPending(node: Node): void {
     if (!node.pending.length && !node.resume.length && !node.takeovers.length) return;
-    // Those that share an account's calls take them in turn, once the tick's work is done (admitSharers).
-    if (sharers && sharesCalls(node)) {
-      sharers.add(node);
+    // Managed components take the calls and budgets they may share in turn, once the tick's work is done (takeTurns).
+    if (turns && node.props.admission?.holds) {
+      turns.add(node);
       return;
     }
     node.admissionDirty = true;
@@ -3279,16 +3299,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
   }
 
-  /** p4-w3: components that draw on calls shared with others, which one of them could otherwise keep taking. */
-  const sharesCalls = ({ props: { admission: policy } }: Node) =>
-    !!policy?.holds &&
-    (!!policy.api.sharedConcurrency || policy.endpoints.some((endpoint) => endpoint.behaviour?.sharedConcurrency));
-
   /** The one that started a delivery longest ago comes first. */
-  function admitSharers(): void {
-    const waiting = [...sharers!].sort((a, b) => (a.startedAt ?? -1) - (b.startedAt ?? -1));
-    sharers = undefined;
-    for (const node of waiting) admitPending(node);
+  function takeTurns(): void {
+    const waiting = [...(turns ?? [])].sort((a, b) => (a.startedAt ?? -1) - (b.startedAt ?? -1));
+    turns = undefined;
+    waiting.forEach(admitPending);
   }
 
   function admitPendingPass(node: Node): void {
@@ -3584,7 +3599,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   function tick(): void {
     time += STEP;
-    sharers = new Set();
+    if (keepsRefused) turns = new Set();
     for (const node of nodes.values()) {
       if (node.status !== "up" || held(node)) continue;
       node.activeMs += STEP;
@@ -3752,7 +3767,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         admitPending(node);
         node.admittedAt = time;
       }
-    admitSharers();
+    takeTurns();
     for (const node of nodes.values()) {
       if (isBroker(node)) {
         handOver(node);
