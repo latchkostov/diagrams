@@ -55,6 +55,7 @@ export type Finding =
   | { kind: "fewerErrors"; source: string }
   | { kind: "notAccepted"; count: number }
   | { kind: "refused"; count: number }
+  | { kind: "failed"; count: number }
   | { kind: "timedOut"; count: number }
   | { kind: "fewAnswers"; source: string }
   /** The diagram's model is older than the times a client waits. */
@@ -197,6 +198,7 @@ export function compare(plan: LoadPlan, results: Results, played: Played): Compa
     const many = (n: number) => n > 0 && n / results.total.requests >= 0.01;
     if (many(ends.not_accepted)) findings.push({ kind: "notAccepted", count: ends.not_accepted });
     if (many(ends.refused)) findings.push({ kind: "refused", count: ends.refused });
+    if (many(ends.failed)) findings.push({ kind: "failed", count: ends.failed });
     if (many(ends.timed_out)) findings.push({ kind: "timedOut", count: ends.timed_out });
   }
   const answered = rows.filter((r) => r.answers);

@@ -9167,14 +9167,15 @@ const en = {
     "{source} waited less than planned. Usually the diagram's processing times are too long, or the test asked for the same few things and a cache answered.",
   "loadTest.finding.quickErrors":
     "{source} waited less than planned, but many answers were errors, and errors are often quick. Don't read these times as faster work.",
-  "loadTest.finding.moreErrors":
-    "{source} got more errors than planned. Look at how they ended below, then at the logs of what it called.",
+  "loadTest.finding.moreErrors": "{source} got more errors than planned. The logs of what it called usually say why.",
   "loadTest.finding.fewerErrors":
     "{source} got fewer errors than planned. The real system may take more than the diagram says, or the test didn't reach the part that fails.",
   "loadTest.finding.notAccepted":
     "{count, plural, one {One request wasn't accepted} other {# requests weren't accepted}} (4xx). Usually the script's sample values or the token aren't real: check paths, bodies and AUTH_TOKEN first.",
   "loadTest.finding.refused":
     "{count, plural, one {One request was refused} other {# requests were refused}} (429 or 503). Usually a rate limit or an overloaded service: compare it with the limits in the diagram.",
+  "loadTest.finding.failed":
+    "{count, plural, one {One request failed} other {# requests failed}}: a server error, or no connection. Usually something behind the service is down or full, or the address is wrong.",
   "loadTest.finding.timedOut":
     "{count, plural, one {One request got no answer in time.} other {# requests got no answer in time.}} Usually something is saturated, or the client's deadline is shorter than the work.",
   "loadTest.finding.fewAnswers":

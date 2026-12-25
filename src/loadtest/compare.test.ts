@@ -88,6 +88,7 @@ describe("planned beside measured", () => {
     expect(kinds(round((r) => ({ status: r.method === "POST" ? 401 : 200, ms: 45 })))).toContain("notAccepted");
     expect(kinds(round(() => ({ status: 429, ms: 45 })))).toContain("refused");
     expect(kinds(round(() => ({ status: 0, error_code: 1050, ms: 2000 })))).toContain("timedOut");
+    expect(kinds(round(() => ({ status: 500, ms: 45 })))).toContain("failed");
     let n = 0;
     expect(kinds(round((r) => ({ status: 200, ms: toStock(r) ? (n++ % 10 ? 40 : 900) : 70 })))).toEqual(["tail"]);
     expect(kinds(round((r) => ({ status: 200, ms: toStock(r) ? 40 : 70 })))).toEqual(["same"]);

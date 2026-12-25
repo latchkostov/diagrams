@@ -284,7 +284,9 @@ function Source({ row }: { row: Row }) {
   return (
     <section className="lt-section" data-testid={`load-test-source-${row.tag}`}>
       <table className="lt-table">
-        <caption dir="auto">{row.label}</caption>
+        <caption>
+          <bdi>{row.label}</bdi>
+        </caption>
         <thead>
           <tr>
             <th scope="col">
@@ -325,8 +327,8 @@ function Source({ row }: { row: Row }) {
               <tbody>
                 {row.requests.map((r) => (
                   <tr key={r.tag} data-testid={`load-test-request-${r.tag}`}>
-                    <th scope="row" dir="ltr">
-                      {r.label}
+                    <th scope="row">
+                      <bdi dir="ltr">{r.label}</bdi>
                     </th>
                     <td>{rate(r.rate.measured)}</td>
                     <td>{time(r.p50.measured)}</td>
@@ -369,8 +371,8 @@ function Checks({ checks }: { checks: CheckResult[] }) {
               data-measured={c.measured ?? "none"}
               data-planned={c.planned}
             >
-              <th scope="row" dir="auto">
-                {cleanText(c.expectation.label)}
+              <th scope="row">
+                <bdi>{cleanText(c.expectation.label)}</bdi>
               </th>
               <td className={c.planned && `is-${c.planned}`}>
                 {c.planned ? verdict(c.planned) : t("loadTest.notDecided")}
@@ -414,6 +416,8 @@ function findingWords(f: Finding): string {
       return t("loadTest.finding.notAccepted", { count: f.count });
     case "refused":
       return t("loadTest.finding.refused", { count: f.count });
+    case "failed":
+      return t("loadTest.finding.failed", { count: f.count });
     case "timedOut":
       return t("loadTest.finding.timedOut", { count: f.count });
     case "fewAnswers":
@@ -489,7 +493,9 @@ function Adopt({
           <dl className="lt-changes">
             {adoptions.map((a) => (
               <div key={a.node}>
-                <dt dir="auto">{a.label}</dt>
+                <dt>
+                  <bdi>{a.label}</bdi>
+                </dt>
                 {a.changes.map((c) => (
                   <dd key={c.setting} data-testid={`load-test-change-${c.setting}`}>
                     {changeWords(c)}

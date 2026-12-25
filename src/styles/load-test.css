@@ -240,6 +240,21 @@
   }
 }
 @media (max-width: 600px) {
+  .lt-table :is(th, td) {
+    padding-inline: 4px;
+  }
+  .lt-table thead th {
+    font-size: 11.5px;
+  }
+  .lt-checks :is(th, td):nth-child(2) {
+    width: 22%;
+  }
+  .lt-table:not(.lt-requests, .lt-checks) :is(th, td):first-child {
+    width: 28%;
+  }
+  .lt-table:not(.lt-requests, .lt-checks) :is(th, td):not(:first-child) {
+    width: 24%;
+  }
   /* The ✕ above closes it. */
   .ix-dialog-foot > .lt-close {
     display: none;

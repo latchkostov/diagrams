@@ -65,6 +65,8 @@ with it, against a small local server.
 9. **"About the same"** is within 25% or 20 ms for times (the simulation counts in steps of 10 ms), 5% for the rate and one point for errors. The dialog never says
    the simulation was right or wrong, only how far apart they are and what usually explains it.
 10. **All answers count in the times, errors too.** The simulation counts them, and k6's `http_req_duration` does too.
+    A diagram with a planning model before `p3-w1` has no planned times, since the simulation doesn't record them there.
+    The dialog says so, and offers no settings either: it couldn't rule out a queue.
 11. **Taking over a measurement** is offered only when the client's number is about one component: it has nothing behind
     it, plain settings, at least 50 answers, and a p95 within 1.9 times the median, which is all a processing time with
     its variation can express. Everything else points to **Draw it from real traces**: from outside nobody can tell which component is slow.
