@@ -215,13 +215,13 @@
     },
     "shard": {
       "use": "Shardi",
-      "match": ["Shardi"],
+      "match": ["Shardi", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
       "use": "Sasaiste",
-      "match": ["Sasaistes", "Sasaiste"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "match": ["Sasaistes", "Sasaiste", "sasaiš"],
+      "note": "P2 broker vocabulary; singular and plural forms (genitive plural sasaišu)."
     },
     "firewall": {
       "use": "ugunsmūris",
