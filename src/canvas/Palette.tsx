@@ -38,6 +38,11 @@ import { modalLayers } from "../lib/modalLayers";
 
 import { AnnotateGroup } from "./AnnotateGroup";
 import { matchAnnotate } from "./annotateSearch";
+import { useInteraction } from "./interaction";
+import { matchPatterns, PatternSection } from "./PatternSection";
+import { paletteHost } from "../palette/host";
+import { addPattern } from "../patterns/add";
+import type { PatternId } from "../patterns/catalog";
 
 export { STENCIL_DND_MIME };
 
@@ -147,6 +152,14 @@ export const Palette = memo(function Palette({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- shared search metadata resolves the current locale
   const results = useMemo(() => (q.trim() ? searchStencils(inFamily, q) : null), [inFamily, q, locale]);
   const annotateHits = useMemo(() => (q.trim() ? matchAnnotate(q, locale) : []), [q, locale]);
+  const patternHits = useMemo(() => (q.trim() ? matchPatterns(q, locale) : []), [q, locale]);
+  const interaction = useInteraction();
+  const addPatternHere = (id: PatternId) => {
+    const editor = paletteHost.get().canvas?.editor;
+    if (!editor) return;
+    interaction?.placing();
+    addPattern(editor, id);
+  };
   useLayoutEffect(() => {
     const source = currentObservationSource();
     if (source && !collapsed && q.trim())
@@ -201,9 +214,10 @@ export const Palette = memo(function Palette({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && results?.[0]) {
+                if (e.key === "Enter" && (results?.[0] || patternHits[0])) {
                   e.preventDefault();
-                  add(results[0].id);
+                  if (results?.[0]) add(results[0].id);
+                  else addPatternHere(patternHits[0]);
                 } else if (e.key === "Escape" && q) {
                   e.preventDefault();
                   e.stopPropagation();
@@ -263,12 +277,14 @@ export const Palette = memo(function Palette({
       <div className="palette-list">
         {results ? (
           <section data-testid="palette-results">
-            <h3 className="palette-results-head">
-              {results.length
-                ? t("chrome.valueMatchOtherValueMatches", { count: results.length })
-                : t("menu.noMatches")}
-              {results.length > 0 && <span>{t("library.enterAddsTheFirst")}</span>}
-            </h3>
+            {(results.length > 0 || !patternHits.length) && (
+              <h3 className="palette-results-head">
+                {results.length
+                  ? t("chrome.valueMatchOtherValueMatches", { count: results.length })
+                  : t("menu.noMatches")}
+                {results.length > 0 && <span>{t("library.enterAddsTheFirst")}</span>}
+              </h3>
+            )}
             <div className="palette-grid">
               {results.map((s) => (
                 <PaletteItem key={s.id} stencil={s} {...item} />
@@ -277,7 +293,10 @@ export const Palette = memo(function Palette({
             {onAnnotate && annotateHits.length > 0 && (
               <AnnotateGroup items={annotateHits} onAdd={onAnnotate} className="is-results" />
             )}
-            {results.length === 0 && annotateHits.length === 0 && (
+            {patternHits.length > 0 && (
+              <PatternSection ids={patternHits} first={!results.length} onAdd={addPatternHere} />
+            )}
+            {results.length === 0 && annotateHits.length === 0 && patternHits.length === 0 && (
               <div className="palette-empty" data-testid="palette-empty">
                 <p>
                   {chosenFamily
@@ -304,6 +323,7 @@ export const Palette = memo(function Palette({
                 </div>
               </section>
             )}
+            {family === "all" && <PatternSection onAdd={addPatternHere} />}
             {recent.length > 0 && (
               <section className="palette-recent" data-testid="palette-recent">
                 <h3 className="palette-sec-static">{t("menu.recentlyUsed")}</h3>

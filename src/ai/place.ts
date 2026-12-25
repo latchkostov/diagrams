@@ -2,10 +2,11 @@ import type { DiagramFile } from "../model/types";
 import { layeredLayout } from "../editor/layout";
 import { createBoundaryRefitter, planBoundaryRefits } from "../editor/boundaryFit";
 import { estimateCardSize } from "../canvas/nodes/size";
-import { placeNextTo, placeFree, overlaps, type Box } from "../canvas/placement";
+import { boundsOf, FLOW_GAP, overlaps, placeFree, placeNextTo, type Box } from "../canvas/placement";
 import type { LayoutMode } from "./index";
 import { indexGroupAncestry, sanitizeGroupParents } from "../model/groupHierarchy";
 import { boundaryAround } from "../editor/arrange";
+import { locate } from "../patterns/spot";
 
 export function fitGroupToContents(diagram: DiagramFile, groupId: string): DiagramFile {
   return fitGroups(diagram, new Set([groupId]));
@@ -39,7 +40,8 @@ export type PlaceMode = LayoutMode | "incremental";
 /**
  * Gives the nodes in `newIds` positions and fits the boundaries they touch. A new node without a
  * boundary joins its only neighbour's, unless it's in `keepOutside`: an op that took it out, or a
- * whole file whose membership is as written.
+ * whole file whose membership is as written. Each list in `units` is placed as one, as its nodes are drawn: next to
+ * what comes before its first one.
  */
 export function placeNew(
   diagram: DiagramFile,
@@ -47,6 +49,7 @@ export function placeNew(
   mode: PlaceMode = "auto",
   touchedGroups: readonly string[] = [],
   keepOutside: readonly string[] = [],
+  units: readonly (readonly string[])[] = [],
 ): DiagramFile {
   const fresh = new Set(newIds);
   const full = mode === "full" || (mode === "auto" && fresh.size > 0 && fresh.size >= diagram.nodes.length / 2);
@@ -98,7 +101,37 @@ export function placeNew(
       ...nodes.filter((n) => !fresh.has(n.id)).map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),
       ...(diagram.annotations ?? []),
     ];
-    for (const n of nodes.filter((n) => fresh.has(n.id))) {
+    const placed = new Set<string>();
+    // As they'll be once they hold what's placed in them.
+    let held = groups;
+    for (const unit of units) {
+      const cards = unit.map((id) => nodeById.get(id)!);
+      const box = boundsOf(cards.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })))!;
+      const before = mode === "none" ? undefined : diagram.edges.find((e) => e.to === unit[0] && !fresh.has(e.from));
+      const from = before && nodeById.get(before.from)!;
+      const size = from && estimateCardSize(from.label, from.sublabel);
+      const { x, y } = cards[0];
+      const want = !from
+        ? { x: -box.x, y: -box.y }
+        : diagram.direction === "TB"
+          ? { x: from.x - x, y: from.y + size!.height + FLOW_GAP - box.y }
+          : { x: from.x + size!.width + FLOW_GAP - box.x, y: from.y - y };
+      const at = { ...box, x: box.x + want.x, y: box.y + want.y };
+      // In the boundary of what it joins if that can hold it without reaching a neighbour, else clear of every one.
+      const members = nodes
+        .filter((n) => !fresh.has(n.id) || placed.has(n.id))
+        .map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
+      const { by, home, grown } = locate([at], cards[0].group, { groups: held, members, solid: boxes });
+      if (!home) for (const n of cards) delete n.group;
+      if (grown?.size) held = held.map((g) => ({ ...g, ...grown.get(g.id) }));
+      for (const n of cards) {
+        n.x = Math.round(n.x + want.x + by.x);
+        n.y = Math.round(n.y + want.y + by.y);
+        boxes.push({ ...n, ...estimateCardSize(n.label, n.sublabel) });
+        placed.add(n.id);
+      }
+    }
+    for (const n of nodes.filter((n) => fresh.has(n.id) && !placed.has(n.id))) {
       const size = estimateCardSize(n.label, n.sublabel);
       const occupied = [...boxes, ...foreignGroups(n)];
       const edge =
