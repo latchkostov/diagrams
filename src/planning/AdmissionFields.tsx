@@ -2,9 +2,17 @@ import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { useId, useState, type ReactNode } from "react";
 import type { NodeSimProps } from "../sim/types";
 import { admissionFieldBindings, admissionFieldLabel } from "./admissionFieldBindings";
-import { ADMISSION_PRESETS, ADMISSION_REVISION, admissionPresetFor, managedKind } from "../model/admissionPresets";
+import {
+  ADMISSION_PRESETS,
+  ADMISSION_REVISION,
+  admissionPresetFor,
+  admissionPresetProps,
+  managedKind,
+} from "../model/admissionPresets";
 import { resolveProps } from "../sim/defaults";
 import { stencilRole } from "../stencils/roles";
+import { revisionAtLeast } from "../model/revisions";
+import type { PlanningModel } from "../model/types";
 import { t, useLocale } from "../i18n";
 import { formatDuration, formatNumber } from "../i18n/format";
 import { explanationRate } from "./format";
@@ -49,15 +57,18 @@ export function AdmissionFields({
   props,
   set,
   advanced,
+  planning,
 }: {
   stencil: string;
+  /** The diagram's own model, for the defaults it runs with. */
+  planning?: PlanningModel;
   props: Record<string, unknown>;
   set: (patch: Partial<NodeSimProps>, key?: string) => void;
   advanced?: ReactNode;
   endpointTarget?: EndpointTarget;
 }) {
   useLocale();
-  const resolved = resolveProps(stencilRole(stencil), "", props, stencil, { revision: "p3" });
+  const resolved = resolveProps(stencilRole(stencil), "", props, stencil, modelOf(planning));
   const api = resolved.admission?.api ?? {};
   const serverless = managedKind(stencil) === "serverless";
   const chosen =
@@ -87,7 +98,7 @@ export function AdmissionFields({
               api: {},
               maxConcurrency: undefined,
               scaling: undefined,
-              ...structuredClone(ADMISSION_PRESETS[preset]),
+              ...admissionPresetProps(preset, stencilRole(stencil)),
               preset,
               presetRevision: ADMISSION_REVISION,
             });
@@ -277,17 +288,23 @@ export function AdmissionInput({
   );
 }
 
+/** These fields exist from p3; a diagram on a later model shows what that one runs. */
+const modelOf = (planning?: PlanningModel): PlanningModel =>
+  planning && revisionAtLeast(planning.revision, "p3") ? planning : { revision: "p3" };
+
 /** Shared applicable fields only; patches preserve each node's own quotas and account references. */
 export function BulkAdmissionFields({
   nodes,
   set,
+  planning,
 }: {
+  planning?: PlanningModel;
   nodes: { id: string; stencil: string; props: Record<string, unknown> }[];
   set: (patches: Record<string, Partial<NodeSimProps>>, key: string) => void;
 }) {
   useLocale();
   const bindings = nodes.map((node) => {
-    const resolved = resolveProps(stencilRole(node.stencil), "", node.props, node.stencil, { revision: "p3" });
+    const resolved = resolveProps(stencilRole(node.stencil), "", node.props, node.stencil, modelOf(planning));
     const scaling = node.props.scaling ?? ADMISSION_PRESETS[resolved.profile.preset ?? ""]?.scaling ?? "fixed";
     return admissionFieldBindings(node.stencil, { ...node.props, scaling }, resolved);
   });

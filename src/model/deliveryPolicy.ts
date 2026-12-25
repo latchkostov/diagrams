@@ -89,6 +89,13 @@ export function vendorDelivery(stencil: string | undefined, role: SimRole, plann
 /** Whether a document executes authored or vendor delivery policy at all. Older revisions keep the lesson policy. */
 export const deliveryPolicyEnabled = (planning: PlanningModel | undefined) => revisionAtLeast(planning?.revision, "p4");
 
+/**
+ * From p4-w3 a broker keeps what a managed component (a function, an outside API) has no room for: a delivery waits
+ * for a concurrent call, and one refused by a rate limit goes back to be delivered again. Before, both were lost.
+ */
+export const keepsRefusedDeliveries = (planning: PlanningModel | undefined) =>
+  revisionAtLeast(planning?.revision, "p4-w3");
+
 /** The modes `planning` can run: `skip` arrived with p4-w2, so a p4 document neither offers nor executes it. */
 export const deadLetterModes = (planning: PlanningModel | undefined): readonly DeadLetterMode[] =>
   !deliveryPolicyEnabled(planning)

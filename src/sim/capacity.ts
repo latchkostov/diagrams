@@ -24,6 +24,7 @@ import {
   allocateGroupReplicas,
   brokerRole,
   compileTopology,
+  laneWidth,
   type CompiledEdge,
 } from "./topology";
 import type { NodeStatus } from "./types";
@@ -31,6 +32,7 @@ import { resolveMultiplier } from "./units";
 import { iterationBound } from "./iterationBound";
 import { admissionPlan, type RoutedDemand } from "./admissionPlanning";
 import { quotaRequirements, type QuotaRequirement } from "./admission";
+import { budgetRate } from "./budgetRate";
 import type { Quota } from "../model/admission";
 import {
   chooseAction,
@@ -60,6 +62,10 @@ export interface NodeCapacity {
   waits?: WaitCapacity & { slots: number; ceiling: number };
   resourcePlan?: ResourcePlan;
   managed?: boolean;
+  /** p4-w3: what this managed component has no room for waits in the brokers in front of it; nothing is refused. */
+  queued?: boolean;
+  /** p4-w3: the most it can read from logs alone, one message at a time from each partition assigned to it. */
+  laneRate?: number;
   status?: Exclude<NodeStatus, "up">;
   id: string;
   label: string;
@@ -589,7 +595,7 @@ export function analyzeCapacity(
           broker.props.partitions,
           group.members.map((id) => {
             const target = entries.get(id)!;
-            return { id, role: target.role, replicas: target.replicas };
+            return { id, role: target.role, replicas: target.replicas, lanes: target.props.admission?.lanes };
           }),
           broker.props.broker?.partitioned ?? false,
         );
@@ -668,8 +674,34 @@ export function analyzeCapacity(
   const groupRate = (group: ConsumerGroup, edge: CompiledEdge) => {
     const target = entries.get(edge.to)!;
     const allocated = group.allocations.get(edge.to) ?? 0;
-    return allocated ? serviceRate(target, allocated, edge.endpointId) : 0;
+    if (!allocated) return 0;
+    const { admission } = target.props;
+    const rate = serviceRate(target, admission?.lanes ? target.active : allocated, edge.endpointId);
+    if (!admission?.holds) return rate;
+    // What it hands over waits for each limit on calls: the component's, the endpoint's, and those they share.
+    const { memoryResidenceMs } = resolvedTiming(
+      target.props,
+      target.wait?.callMs,
+      edge.endpointId,
+      target.wait && target.wait.memoryResidenceMs - target.wait.workMs,
+    );
+    let calls = rate;
+    for (const api of [admission.api, admission.endpoints.find((e) => e.id === edge.endpointId)?.behaviour]) {
+      const shared = diagram.planning?.sharedAllocations?.find((a) => a.id === api?.sharedConcurrency);
+      const limit = Math.min(api?.maxInFlight ?? Infinity, shared?.maxInFlight ?? Infinity);
+      if (limit < Infinity) calls = Math.min(calls, limit && (limit * 1000) / Math.max(1, memoryResidenceMs));
+    }
+    if (!group.broker.props.broker?.partitioned) return calls;
+    // A log waits for a rate budget too, and hands each of its parts to one call at a time (p4-w3).
+    return Math.min(
+      calls,
+      laneRate(group, target, edge.endpointId),
+      budgetRate(admission, edge.endpointId, diagram.planning?.sharedQuotas),
+    );
   };
+  const laneRate = (group: ConsumerGroup, target: Entry, endpointId?: string) =>
+    ((group.allocations.get(target.input.id) ?? 0) * laneWidth(target.role, target.props) * 1000) /
+    Math.max(1, resolvedTiming(target.props, target.wait?.callMs, endpointId).threadHoldMs);
   function send(next: Rates, edge: CompiledEdge, type: string, rate: number, route?: CompiledRoute): void {
     if (!edge.deny) add(next, edge.to, along(edge, edge.emits ?? type, route), rate, edge);
   }
@@ -725,7 +757,8 @@ export function analyzeCapacity(
       const weights = edges.map((edge) => groupRate(group, edge) / multiplicity.get(edge.to)!);
       plan.room = edges.map((edge, i) => {
         const { admission, concurrency } = entries.get(edge.to)!.props;
-        if (!options.onShare || !admission || !entries.get(edge.from)!.props.broker?.partitioned) return weights[i];
+        if (!options.onShare || !admission || admission.holds || !entries.get(edge.from)!.props.broker?.partitioned)
+          return weights[i];
         // A stream hands each of its parts to one reader at a time, whatever that reader's own limits allow.
         const { threadHoldMs } = resolvedTiming(
           entries.get(edge.to)!.props,
@@ -1346,6 +1379,19 @@ export function analyzeCapacity(
       );
     }
     nodes[id].utilization = ratio(nodes[id].offered, nodes[id].capacity);
+    const feeds = entry.props.admission!.holds ? (incoming.get(id) ?? []).map((e) => entries.get(e.from)!) : [];
+    if (feeds.length && feeds.every((from) => brokerRole(from.role))) {
+      const logs = feeds.every((from) => from.props.broker?.partitioned);
+      const refusing = plan.refusing.get(id)! * (1 - 1e-9);
+      // Refused beyond its rate budgets, unless something else limits it first; and always, when it can't take a call.
+      if (refusing > 0 && (logs || capacity < refusing || capacity >= serviceRate(entry) * (1 - 1e-9)))
+        nodes[id].queued = true;
+      if (logs)
+        nodes[id].laneRate = [...groups.values()].flat().reduce((sum, group) => {
+          const edge = group.edges.find((e) => e.to === id && !e.deny);
+          return sum + (edge ? laneRate(group, entry, edge.endpointId) : 0);
+        }, 0);
+    }
     // Retained off-thread memory belongs only to requests admitted by the shared ledger.
     if (entry.wait && entry.props.resources)
       nodes[id].resourcePlan = resourcePlan(

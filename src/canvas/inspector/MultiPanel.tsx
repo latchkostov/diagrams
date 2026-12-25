@@ -313,6 +313,7 @@ export function BulkNodes({ editor, selectedNodes, groups, meta }: InspectorProp
         <Disclosure id="multi-simulation" title={t("inspector.simulation")}>
           {managed && (
             <BulkAdmissionFields
+              planning={meta.planning}
               nodes={selectedNodes.map((node) => ({
                 id: node.id,
                 stencil: node.data.stencil,

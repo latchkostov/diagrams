@@ -153,7 +153,7 @@ export function createLineage(host: LineageHost): Lineage {
       else if (step.kind === "deadletter") deadLetteredAt = step.t;
       else if (step.kind === "drop") dropped.add(step.id);
       else if (step.kind === "block") blocked = true;
-      else if (step.kind === "reject") rejected.add(step.id);
+      else if (step.kind === "reject" && !step.returned) rejected.add(step.id);
       else if (step.kind === "recover") {
         dropped.delete(step.id);
         rejected.delete(step.id);

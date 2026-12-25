@@ -215,7 +215,7 @@ const descriptions: Partial<Record<string, () => string>> = {
   "generic.event-store": msg("stencil.genericEventStoreDescription"),
   "generic.projection": msg("stencil.genericProjectionDescription"),
   "generic.saga": msg("stencil.genericSagaDescription"),
-  "generic.rate-limiter": msg("stencil.genericRateLimiterDescription"),
+  "generic.rate-limiter": msg("stencil.genericRateLimiterDescriptionV2"),
 };
 
 export function stencilDescription(s: Stencil): string {

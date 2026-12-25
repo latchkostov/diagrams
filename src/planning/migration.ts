@@ -4,7 +4,7 @@ import { resolveProps } from "../sim/defaults";
 import { stencilRole } from "../stencils/roles";
 import { profileOf, FAMILIES, PROCESSOR_LESSON } from "../stencils/profiles";
 import { revisionAtLeast } from "../model/revisions";
-import { deliveryPolicyEnabled, vendorDelivery } from "../model/deliveryPolicy";
+import { deliveryPolicyEnabled, keepsRefusedDeliveries, vendorDelivery } from "../model/deliveryPolicy";
 import { cacheCapable, type CacheTable } from "../model/caching";
 import type { EdgeSimProps } from "../sim/types";
 import { simulationEdges } from "../sim/topology";
@@ -145,10 +145,10 @@ export function upgradeCaching(d: DiagramFile): DiagramFile {
   return next;
 }
 
-/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), through p4-w2's logs and queues; authored values are kept. */
+/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), through p4-w3's kept refusals (keepsRefusedDeliveries); authored values are kept. */
 export function upgradeDelivery(d: DiagramFile): DiagramFile {
   const next = revisionAtLeast(d.planning?.revision, "p3-w3") ? structuredClone(d) : upgradeCaching(d);
-  next.planning = { ...next.planning!, revision: "p4-w2" };
+  next.planning = { ...next.planning!, revision: "p4-w3" };
   // Earlier upgrades pin the lesson's 3 deliveries; a vendor broker that never authored a limit takes its own.
   const authored = new Map(d.nodes.map((n) => [n.id, n.props?.maxDeliveryCount !== undefined]));
   for (const node of next.nodes)
@@ -195,6 +195,21 @@ export function deliveryUpgradeBrokers(d: DiagramFile) {
         row.before.deliveries !== row.after.deliveries ||
         row.before.redeliveryMs !== row.after.redeliveryMs,
     );
+}
+
+/** Managed components whose brokers `upgradeDelivery` makes keep what they have no room for, in reading order. */
+export function refusedUpgradeNodes(d: DiagramFile) {
+  if (keepsRefusedDeliveries(d.planning)) return [];
+  const planning = upgradeDelivery(d).planning;
+  const roles = new Map(d.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
+  const fed = new Set(
+    compileTopology(d)
+      .edges.filter((e) => !e.dlq && !e.deny && brokerRole(roles.get(e.from)!))
+      .map((e) => e.to),
+  );
+  return d.nodes.filter(
+    (n) => fed.has(n.id) && resolveProps(roles.get(n.id)!, n.label, n.props ?? {}, n.stencil, planning).admission,
+  );
 }
 
 /** Preview executable storing policies, including saved overrides that become active after upgrading. */

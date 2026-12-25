@@ -21,7 +21,7 @@ import { baseStencilId, VENDOR_PARENTS } from "./vendorParents";
 
 type NodeProps = NonNullable<DiagramFile["nodes"][number]["props"]>;
 
-const planning: PlanningModel = { revision: "p4-w2", requestRoutes: [] };
+const planning: PlanningModel = { revision: "p4-w3", requestRoutes: [] };
 const FIELDS = ["does", "limits", "fix"] as const;
 const fmtNum = (n: number) => n.toLocaleString("en-US");
 
@@ -159,11 +159,10 @@ describe("what the guides say matches what a new component does, for every stenc
     }
   });
 
-  it("serverless functions reject calls over their limit, also from a queue", () => {
+  it("serverless functions reject requests over their limit, and leave a queue's messages waiting", () => {
     for (const { id, limits } of readersOf("azure.functions")) {
       const slots = newNode(id).concurrency;
       expect(limits(), id).toContain(`concurrent calls (default ${slots})`);
-      const engine = createEngine({ seed: 7, maxParticles: 0 });
       const node = (name: string, stencil: string, props?: NodeProps) => ({
         id: name,
         stencil,
@@ -172,19 +171,30 @@ describe("what the guides say matches what a new component does, for every stenc
         y: 0,
         props: { ...newPlanningProps(stencilRole(stencil), planning, stencil), ...props },
       });
-      engine.load({
-        format: "diagrams/v2",
-        title: "Queue in front of a function",
-        planning,
-        nodes: [node("orders", "generic.webhook", { ratePerSec: 100 }), node("queue", "generic.queue"), node("fn", id)],
-        edges: [
-          { id: "in", from: "orders", to: "queue", kind: "async" },
-          { id: "out", from: "queue", to: "fn", kind: "async" },
-        ],
-      });
-      engine.setTraffic(true);
-      for (let ms = 0; ms < 5000; ms += 10) engine.step(10);
-      expect(engine.snapshot().nodes.fn.rejected, id).toBeGreaterThan(100);
+      const run = (edges: [string, string][]) => {
+        const engine = createEngine({ seed: 7, maxParticles: 0 });
+        engine.load({
+          format: "diagrams/v2",
+          title: "Queue in front of a function",
+          planning,
+          nodes: [
+            node("orders", "generic.webhook", { ratePerSec: 100 }),
+            node("queue", "generic.queue"),
+            node("fn", id),
+          ],
+          edges: edges.map(([from, to]) => ({ id: to, from, to, kind: "async" })),
+        });
+        engine.setTraffic(true);
+        for (let ms = 0; ms < 5000; ms += 10) engine.step(10);
+        return engine.snapshot().nodes;
+      };
+      expect(run([["orders", "fn"]]).fn.rejected, id).toBeGreaterThan(100);
+      const behind = run([
+        ["orders", "queue"],
+        ["queue", "fn"],
+      ]);
+      expect(behind.fn.rejected ?? 0, id).toBe(0);
+      expect(behind.queue.backlog, id).toBeGreaterThan(100);
     }
   });
 

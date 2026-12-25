@@ -32,7 +32,7 @@ it("the run gets the document again when anything Live reads of it changes, not 
   expect(render({})).toBe(1);
   expect(render({})).toBe(0);
   expect(render({ prices: { currency: "EUR", asOf: "2026-12-24", stencils: {} } })).toBe(1);
-  expect(render({ planning: { revision: "p4-w2" } })).toBe(1);
+  expect(render({ planning: { revision: "p4-w3" } })).toBe(1);
   expect(render({ simulations: [{ id: "busy", title: "Busy", traffic: [] }] })).toBe(1);
   act(() => root.unmount());
   vi.unstubAllGlobals();
