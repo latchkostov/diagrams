@@ -548,8 +548,20 @@ describe("production bundle split", () => {
       );
       expect(canvas).toHaveLength(1);
       const { code } = canvas[0];
-      // Its zoom buttons, its own step and straight edges, and the names of all of them.
-      for (const unused of ["react-flow__controls-interactive", ".displayName=", "Help: https", "memoize them"])
+      // Its zoom buttons, its own edges, their reconnect handles and arrowheads, and the names of all of them.
+      for (const unused of [
+        "react-flow__controls-interactive",
+        "react-flow__edge-textwrapper",
+        "react-flow__edgeupdater",
+        "react-flow__arrowhead",
+        ".displayName=",
+        "Help: https",
+        "memoize them",
+        // Of what useReactFlow() returns, methods the app never calls.
+        "getIntersectingNodes",
+        "updateEdgeData",
+        "flowToScreenPosition",
+      ])
         expect(code.includes(unused), unused).toBe(false);
       // Still there: what the canvas is made of.
       for (const used of ["react-flow__minimap", "react-flow__background", "react-flow__resize-control"])
