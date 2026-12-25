@@ -270,7 +270,9 @@ export function writeScript(plan: LoadPlan, diagram: DiagramFile, base?: string)
     '    for (const name in headers) if (name.toLowerCase() === "authorization") delete headers[name];',
     '    headers["Authorization"] = "Bearer " + target.token;',
     "  }",
-    '  if (request.body) headers["Content-Type"] = "application/json";',
+    // A type of its own, such as "application/vnd.shop+json", stays, and there's only one such header.
+    '  const typed = Object.keys(headers).some((name) => name.toLowerCase() === "content-type");',
+    '  if (request.body && !typed) headers["Content-Type"] = "application/json";',
     "  const query = (request.query || [])",
     '    .map(([name, value]) => encodeURIComponent(name) + "=" + encodeURIComponent(value))',
     '    .join("&");',

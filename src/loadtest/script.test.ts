@@ -180,6 +180,19 @@ describe("the script", () => {
     );
   });
 
+  it("keeps a request's own content type instead of sending two", () => {
+    const d = structuredClone(shop);
+    d.planning!.requestRoutes![2].address.headers = { "content-type": "application/vnd.shop+json" };
+    const { requests } = runFakeK6(writeScript(planLoadTest(d, d.simulations![0]), d), {
+      BASE_URL_SHOP_API: "http://a",
+      BASE_URL_STOCK_SERVICE: "http://b",
+    });
+    const order = requests.find((r) => r.method === "POST")!;
+    expect(Object.entries(order.headers).filter(([name]) => name.toLowerCase() === "content-type")).toEqual([
+      ["content-type", "application/vnd.shop+json"],
+    ]);
+  });
+
   it("names every target's token", () => {
     expect(script).toContain("-e AUTH_TOKEN_SHOP_API=... if Shop API needs a token");
     expect(script).toContain("-e AUTH_TOKEN_STOCK_SERVICE=... if Stock service needs a token");
