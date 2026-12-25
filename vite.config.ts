@@ -313,6 +313,13 @@ export default defineConfig({
               test: /[/\\]src[/\\](?:live[/\\](?:format|healthWindow|storm|readoutDiagram|diagramReader|checkpointRing)|sim[/\\](?:capacityInputs|replayControls|deadLetter|deque|shedQueue)|trace[/\\](?:format|path))\.ts$/,
               includeDependenciesRecursively: false,
             },
+            // The inspector's words for settings, which the version comparison says them with. Loaded on demand as before,
+            // as one chunk: five of a few hundred bytes each cost every list of preloads more than they hold.
+            {
+              name: "setting-words",
+              test: /[/\\]src[/\\](?:planning[/\\](?:admissionFieldBindings|routeLook)|canvas[/\\]inspector[/\\](?:sideLabel|simFields)|i18n[/\\]settingsWords)\.ts$/,
+              includeDependenciesRecursively: false,
+            },
             // Keep the diagram-free identity table independent: the shell can initialize its example list
             // without a cycle through translation callbacks.
             {
