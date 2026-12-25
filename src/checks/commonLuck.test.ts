@@ -108,6 +108,17 @@ describe("common luck", () => {
     for (const n of pairs.values()) expect(Math.abs(n - 50)).toBeLessThanOrEqual(12);
   });
 
+  it("shares them out exactly, block by block, over any number of targets", () => {
+    const luck = createLuck(1);
+    for (const targets of [2, 3, 7, 11, 13, 60, 61, 300]) {
+      const counts = Array.from({ length: targets }, () => 0);
+      const block = Math.ceil(60 / targets) * targets;
+      for (let i = 0; i < 3 * block; i++)
+        counts[Math.floor(luck.draw(of(i), `lb of ${targets}`, "turn", undefined, targets) * targets)]++;
+      expect(new Set(counts), `${targets} targets`).toEqual(new Set([(3 * block) / targets]));
+    }
+  });
+
   it("picks a request's item, and whether it hits, whoever asked before", () => {
     const planned = { "": { rate: 100, fetchMs: 10 } };
     // Few items, which are told apart, and a rule that expires too soon for that.

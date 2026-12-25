@@ -130,7 +130,8 @@ export function simulationFieldErrors(sim: Simulation, diagram: DiagramFile): Si
     if (a.do === "props") {
       const key = Object.keys(a.props)[0];
       const property = editableProperties.find((property) => property.key === key);
-      if (property) range(`${id}-value`, label(key), Number(a.props[key]), property.maximum);
+      if (property)
+        range(`${id}-value`, label(t("simPanel.propertyName", { key })), Number(a.props[key]), property.maximum);
     }
   });
   sim.expectations?.forEach((e, i) => {

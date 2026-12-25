@@ -13,6 +13,7 @@ import {
   cacheUpgradeNodes,
   resilienceUpgradeCalls,
   legacyExport,
+  LEGACY_LOSSES,
 } from "./migration";
 import { analyzePlanningCapacity } from "../sim/capacityPlanning";
 import { explanationSimulation } from "./explanation";
@@ -25,6 +26,14 @@ import type { DiagramFile } from "../model/types";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { notify } from "../interop/ui/toast";
 import { isolate } from "../live/bidi";
+
+/** The export lists what an older file can't do in plain English, among the names of the fields that go. */
+function lossWords(loss: string): string {
+  if (loss === LEGACY_LOSSES.waits) return t("planning.lostWaits");
+  if (loss === LEGACY_LOSSES.resilience) return t("planning.lostResilience");
+  if (loss === LEGACY_LOSSES.delivery) return t("planning.lostDelivery");
+  return loss;
+}
 
 export function PlanningUpgrade({
   editor,
@@ -383,7 +392,7 @@ export function PlanningUpgrade({
             )}
             {d?.planning?.revision === "p3" && <p>{t("broker.exportLoss")}</p>}
             <ReadoutDisclosure title={t("cache.technicalDetails")} testId="planning-legacy-details">
-              <p>{t("planning.losses", { fields: formatList(legacy.losses) })}</p>
+              <p>{t("planning.losses", { fields: formatList(legacy.losses.map(lossWords)) })}</p>
             </ReadoutDisclosure>
             <button
               className={next ? "btn" : "btn btn-primary"}

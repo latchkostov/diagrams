@@ -904,7 +904,7 @@ function TrafficCard({ index, profile: p, diagram, types, warnings, onChange, on
           <LiveIcon name="chevron" size={11} className="lv-disclosure-chevron" />
           {translate("simPanel.shapeTiming")}
         </summary>
-        <div className="lv-seg" role="radiogroup" aria-label={translate("inspector.shape")}>
+        <div className="lv-seg" role="radiogroup" aria-label={translate("simPanel.trafficShape")}>
           {/* In pairs: long words go two by two, never three and one. */}
           {[SHAPES.slice(0, 2), SHAPES.slice(2)].map((pair) => (
             <div key={pair[0].kind} role="presentation">
@@ -1083,6 +1083,8 @@ function TrafficCard({ index, profile: p, diagram, types, warnings, onChange, on
   );
 }
 
+const perSecond = (rate: number) => translate("cache.perSecond", { rate });
+
 /** One line describing a non-burst shape, e.g. "20/s for 5 s from 0 s". */
 function shapeSummary(s: TrafficShape): string {
   switch (s.kind) {
@@ -1090,17 +1092,21 @@ function shapeSummary(s: TrafficShape): string {
       return translate("simPanel.burstSummary", { count: s.count, time: formatSeconds(s.spreadMs ?? 0) });
     case "constant":
       return translate("simPanel.constantSummary", {
-        rate: s.ratePerSec,
+        rate: perSecond(s.ratePerSec),
         time: formatSeconds(s.durationMs),
         start: formatSeconds(s.fromMs ?? 0),
       });
     case "ramp":
       return translate("simPanel.rampSummary", {
-        rate: s.startRate ?? 0,
-        rates: s.stages.map((x) => translate("cache.perSecond", { rate: x.targetRate })).join(" → "),
+        rate: perSecond(s.startRate ?? 0),
+        rates: s.stages.map((x) => perSecond(x.targetRate)).join(" → "),
       });
     case "spike":
-      return translate("simPanel.spikeSummary", { rate: s.baseRate, peak: s.peakRate, time: formatSeconds(s.atMs) });
+      return translate("simPanel.spikeSummary", {
+        rate: perSecond(s.baseRate),
+        peak: perSecond(s.peakRate),
+        time: formatSeconds(s.atMs),
+      });
   }
 }
 
@@ -1283,7 +1289,7 @@ function StepRow({ index, step, diagram, purge, types, warnings, onChange, onRem
               >
                 {editableProperties.map(({ key }) => (
                   <option key={key} value={key}>
-                    {key}
+                    {translate("simPanel.propertyName", { key })}
                   </option>
                 ))}
               </ValidationSelect>

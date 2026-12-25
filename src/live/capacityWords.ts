@@ -1,4 +1,5 @@
 import { t } from "../i18n/core";
+import { formatList } from "../i18n/list";
 import { brokerSpec } from "../model/brokers";
 import { revisionAtLeast } from "../model/revisions";
 import type { DiagramFile, Simulation } from "../model/types";
@@ -13,7 +14,10 @@ import { baseProps, type LiveInputs } from "./playbackInputs";
 
 /** "Payments 2 → 5 replicas". */
 export const changeWords = (c: FixChange): string => {
-  const values = { name: c.label, from: c.from, to: c.to };
+  const name = c.label;
+  if (c.key === "size") return t("capacityView.size", { name, size: c.to, model: c.model });
+  const values = { name, from: c.from, to: c.to };
+  if (c.key === "gbps") return t("capacityView.gbps", values);
   return c.key === "partitions" ? t("capacityView.partitions", values) : t("capacityView.replicas", values);
 };
 
@@ -22,7 +26,7 @@ export function brokerList(names: readonly string[]): string {
   const [first = "", second] = names;
   if (second === undefined) return first;
   return names.length === 2
-    ? t("capacityView.two", { first, second })
+    ? formatList([first, second])
     : t("capacityView.namesMore", { name: first, count: names.length - 1 });
 }
 

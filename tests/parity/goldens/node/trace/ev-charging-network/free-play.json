@@ -206,11 +206,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Depot chargers sends MeterValues",
+        "caption": "Depot chargers · sent MeterValues",
         "rowKey": "0",
         "i": 0,
         "color": "#e09a26",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent MeterValues"
       },
       { "kind": "travel", "msg": 1, "type": "MeterValues", "edge": "depot-chargers--depot-switch", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "MeterValues", "tone": "plain", "i": 1, "color": "#e09a26", "rowKey": "3" },
       {

@@ -342,7 +342,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
           rows.push({
             type: "item",
             id: "sim.pause",
-            label: status(id) === "paused" ? t("liveView.resume") : t("liveView.pause"),
+            label: status(id) === "paused" ? t("liveView.resume") : t("liveView.pauseNode"),
             run: () => c.setNodeStatus(id, status(id) === "paused" ? "up" : "paused"),
           });
         }

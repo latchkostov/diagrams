@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { catalogs } from "virtual:i18n/catalogs";
+import { catalog } from "../stencils/catalog";
+import { FALLBACK_STENCIL } from "../stencils/registry";
 import en from "./en";
 import { msg, t } from "./index";
 import { argsOf, parse, textOf } from "./icu";
@@ -15,6 +17,7 @@ import {
   numberedKeys,
   readCatalog,
   rewriteCalls,
+  stencilText,
 } from "../../scripts/i18n-plugin";
 
 // Every committed catalog, as CI sees it (`pnpm i18n check` prints the same report): no errors in any language,
@@ -282,6 +285,19 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
     expect(out).toContain(`t(${ids.indexOf("file.privacy")},"Privacy")`);
   });
 
+  it("files stencil names and subtitles apart from other messages with the same English", async () => {
+    const named = (Object.keys(en) as (keyof typeof en)[]).filter(stencilText);
+    const texts = named.map((key) => en[key] as string);
+    expect(new Set(texts).size, "two of them with one English would share one translation").toBe(texts.length);
+    expect(rewriteCalls(`${uses}${call("t", "stencil.subtitleQueue")};`, none, fail)).toContain('t("@queue","queue")');
+    // Another message's own translation of that English neither numbers them nor reaches them.
+    const shared = (Object.keys(en) as (keyof typeof en)[]).find((k) => !stencilText(k) && texts.includes(en[k]))!;
+    const name = named.find((key) => en[key] === en[shared])!;
+    expect(numberedKeys([{ [name]: "eins", [shared]: "zwei" }])).toEqual(numberedKeys([]));
+    const compiled = (await catalogs.de()).default as Record<string, unknown>;
+    for (const key of named) expect(compiled[`@${en[key]}`], key).toBe(readCatalog("de")[key]);
+  });
+
   it("includes long optional plain messages in the numbered lookup keys", () => {
     const numbered = numberedKeys([]);
     for (const key of ["tutorials.apiGateway.addHint", "ai.agentRequestHint", "share.embedDesc"] as const) {
@@ -479,5 +495,8 @@ it("has no message that nothing shows", () => {
     exclude: ["**/node_modules/**", "**/dist*/**", "**/private/**", "**/*.{test,spec}.*", "src/i18n/en.ts"],
   }))
     for (const [, key] of fs.readFileSync(file, "utf8").matchAll(/["'`]([\w.]+)["'`]/g)) named.add(key);
-  expect(Object.keys(en).filter((key) => !named.has(key))).toEqual([]);
+  // Stencils show theirs by the English of the stencil itself (stencils.ts).
+  const stencils = new Set([...catalog, FALLBACK_STENCIL].flatMap((s) => [s.label, s.defaultSublabel]));
+  const shown = (key: string) => named.has(key) || (stencilText(key) && stencils.has(en[key as keyof typeof en]));
+  expect(Object.keys(en).filter((key) => !shown(key))).toEqual([]);
 });

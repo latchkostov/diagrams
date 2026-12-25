@@ -17,7 +17,8 @@
           { "label": "Put Firewall / WAF in front", "short": "Firewall / WAF" },
           { "label": "Put Kong Gateway in front", "short": "Kong Gateway" }
         ]
-      }
+      },
+      "shownRationale": "Traffic from the internet should pass a gateway or web application firewall before it reaches a service: it terminates TLS, filters attacks, verifies who's calling and limits the rate, in one place."
     }
   },
   "agentReport": {

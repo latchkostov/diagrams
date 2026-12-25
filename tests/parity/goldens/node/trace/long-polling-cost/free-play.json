@@ -94,7 +94,7 @@
     "type": "Customer phones",
     "origin": "phones",
     "beats": [
-      { "kind": "establish", "msg": 1, "type": "Customer phones", "node": "phones", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Customer phones sends Customer phones", "rowKey": "0", "i": 0, "color": "#309bd5", "tone": "plain" },
+      { "kind": "establish", "msg": 1, "type": "Customer phones", "node": "phones", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Customer phones · sent Customer phones", "rowKey": "0", "i": 0, "color": "#309bd5", "tone": "plain", "short": "sent Customer phones" },
       { "kind": "travel", "msg": 2, "type": "Customer phones", "edge": "ask", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 0, "caption": "Customer phones", "tone": "plain", "i": 1, "color": "#309bd5", "rowKey": "3" },
       { "kind": "travel", "msg": 3, "type": "Customer phones", "edge": "invoke", "reverse": false, "start": 1800, "duration": 1000, "realFrom": 20, "realTo": 20, "caption": "Customer phones", "tone": "plain", "i": 2, "color": "#309bd5", "rowKey": "7" },
       {

@@ -178,11 +178,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Courier app sends LocationPing",
+        "caption": "Courier app · sent LocationPing",
         "rowKey": "0",
         "i": 0,
         "color": "#309bd5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent LocationPing"
       },
       { "kind": "travel", "msg": 1, "type": "LocationPing", "edge": "couriers--mqtt", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 300, "caption": "LocationPing", "tone": "plain", "i": 1, "color": "#309bd5", "rowKey": "3" },
       {

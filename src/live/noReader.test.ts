@@ -108,7 +108,7 @@ describe("badge and hover-card words", () => {
     [{ role: "topic", noConsumer: true }, "Nobody reads this yet · @ kept"],
     [{ role: "stream", noConsumer: true }, "Nobody reads this yet · @ kept"],
   ])("%o", (s, words) =>
-    expect(renderToStaticMarkup(createElement("p", null, heldCount(s, "297")))).toBe(
+    expect(renderToStaticMarkup(createElement("p", null, heldCount(s, 297)))).toBe(
       `<p>${words.replace("@", '<b class="mono">297</b>')}</p>`,
     ),
   );

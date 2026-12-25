@@ -234,7 +234,7 @@ test.describe("slow motion", () => {
       .getByTestId(/^trace-hop-seek-/)
       .first()
       .click();
-    await expect(page.getByTestId("slowmo-caption")).toHaveText("Storefront sends OrderRequest");
+    await expect(page.getByTestId("slowmo-caption")).toHaveText("Storefront · sent OrderRequest");
     // The ⋯ menu's step becomes "Next hop".
     await page.getByTestId("live-more").click();
     await expect(page.getByTestId("live-step")).toContainText("Next hop");

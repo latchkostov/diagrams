@@ -444,7 +444,7 @@ const NodeBadge = memo(function NodeBadge(
               <span className="lv-pill-glyph" aria-hidden>
                 ◌
               </span>
-              {heldCount(s, formatCount(s.backlog))}
+              {heldCount(s, s.backlog)}
             </span>
           ) : (
             <span
@@ -478,7 +478,7 @@ const NodeBadge = memo(function NodeBadge(
               data-testid={`node-blocked-${node.id}`}
             >
               <span className="lv-blocked-glyph" aria-hidden />
-              {tRich("liveView.blockedCount", { count: formatCount(blocked), b: monoCount })}
+              {tRich("liveView.blockedCount", { count: blocked, shown: formatCount(blocked), b: monoCount })}
             </span>
           )}
           {!!s.shed && (

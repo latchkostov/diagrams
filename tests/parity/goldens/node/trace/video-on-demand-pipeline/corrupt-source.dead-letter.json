@@ -649,11 +649,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Creators sends UploadVideo",
+        "caption": "Creators · sent UploadVideo",
         "rowKey": "0",
         "i": 0,
         "color": "#20b69b",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent UploadVideo"
       },
       { "kind": "travel", "msg": 1, "type": "UploadVideo", "edge": "creators--upload-api", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "UploadVideo", "tone": "plain", "i": 1, "color": "#20b69b", "rowKey": "3" },
       {

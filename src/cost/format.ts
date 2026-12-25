@@ -252,23 +252,25 @@ export function noteText(note: CostNote, { chunkKB = 0, leastMs = 0 }: Pick<Cost
 
 function stepText({ kind, value }: Step): string {
   const n = factor(value);
+  // The number as it's shown, to choose the plural by.
+  const counted = { count: Number(value.toPrecision(4)), value: n };
   switch (kind) {
     case "rate":
       return t("cost.stepRate", { value: n });
     case "seconds":
-      return t("cost.stepSeconds", { value: n });
+      return t("cost.stepSeconds", counted);
     case "hours":
-      return t("cost.stepHours", { value: n });
+      return t("cost.stepHours", counted);
     case "attempts":
-      return t("cost.stepAttempts", { value: n });
+      return t("cost.stepAttempts", counted);
     case "deliveries":
-      return t("cost.stepDeliveries", { value: n });
+      return t("cost.stepDeliveries", counted);
     case "handled":
       return t("cost.stepHandled", { value: formatPercent(value, 1) });
     case "batch":
-      return t("cost.stepBatch", { value: n });
+      return t("cost.stepBatch", counted);
     case "chunks":
-      return t("cost.stepChunks", { value: n });
+      return t("cost.stepChunks", counted);
     case "duration":
       return formatDuration(value * 1000);
     case "gb":
@@ -289,7 +291,7 @@ function stepText({ kind, value }: Step): string {
     case "vcpu":
       return t("cost.stepVcpu", { value: n });
     case "tokens":
-      return t("cost.stepTokens", { value: n });
+      return t("cost.stepTokens", counted);
     case "share":
       return formatPercent(value, 1);
   }

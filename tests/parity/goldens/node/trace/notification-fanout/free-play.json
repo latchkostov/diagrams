@@ -176,11 +176,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Carrier tracking sends ParcelScanned",
+        "caption": "Carrier tracking · sent ParcelScanned",
         "rowKey": "0",
         "i": 0,
         "color": "#e85d75",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent ParcelScanned"
       },
       { "kind": "travel", "msg": 1, "type": "ParcelScanned", "edge": "carrier-to-shipping", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "ParcelScanned", "tone": "plain", "i": 1, "color": "#e85d75", "rowKey": "3" },
       {

@@ -315,6 +315,10 @@ test.describe("Interactive HTML export", () => {
     // Keyboard: zoom and fit have names and keys.
     await expect(viewer.page.getByTestId("viewer-zoom-in")).toHaveAccessibleName("Zoom in");
     await expect(viewer.page.getByTestId("live-play")).toHaveAccessibleName(/Pause|Play/);
+    // The event log says things as the app's does, not as the engine writes them ("Commerce gateway deliver …").
+    await viewer.page.getByTestId("live-more").click();
+    await viewer.page.getByTestId("live-events-toggle").click();
+    await expect(viewer.page.getByTestId("live-events-list")).toContainText(/Commerce gateway: (received|processed) /);
 
     // Nothing but the file itself: no fonts, no icons, no site, no favicon.
     expect(viewer.requests.filter((r) => !r.startsWith("data:"))).toEqual([url]);

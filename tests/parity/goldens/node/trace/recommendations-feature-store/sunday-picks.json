@@ -150,11 +150,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Picks schedule sends ScoreMember",
+        "caption": "Picks schedule · sent ScoreMember",
         "rowKey": "0",
         "i": 0,
         "color": "#20b69b",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent ScoreMember"
       },
       { "kind": "travel", "msg": 1, "type": "ScoreMember", "edge": "picks-schedule--pick-requests", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 300, "caption": "ScoreMember", "tone": "plain", "i": 1, "color": "#20b69b", "rowKey": "3" },
       {

@@ -947,7 +947,12 @@ export class LiveFollower {
         }
         return;
       case "handoff": {
-        if (m.run !== this.run?.id) return;
+        if (m.run !== this.run?.id) {
+          // Still without this run (joining, or its start got lost): the next driver has it, and hasn't been asked yet.
+          this.host = m.to;
+          this.resyncs = 0;
+          return;
+        }
         // The run goes on with the next driver: from them from now on, holding at the handoff's tick meanwhile.
         const b = this.beacon;
         this.host = m.to;

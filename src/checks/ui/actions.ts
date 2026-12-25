@@ -33,9 +33,8 @@ export async function applyFix(editor: EditorApi, finding: Finding, option?: str
       // Capacity chooses among the whole diagram's bottlenecks after deferring to diagnosed callers.
       requests = await awaitRequestChecks(current, finding.rule === "capacity" ? {} : { target: finding.target });
     } catch (error) {
-      notify(t("checksCard.fixFailed", { error: error instanceof Error ? error.message : t("checksCard.changed") }), {
-        kind: "error",
-      });
+      if (error instanceof Error) console.warn("The fix couldn't be checked again:", error);
+      notify(error instanceof Error ? t("checksCard.fixNotApplied") : t("checksCard.fixOvertaken"), { kind: "error" });
       return false;
     }
     current = editor.getDiagram();
@@ -65,7 +64,9 @@ export async function applyFix(editor: EditorApi, finding: Finding, option?: str
   }
   const result = applyOps(current, ops);
   if (!result.ok) {
-    notify(t("checksCard.fixFailed", { error: result.errors[0]?.error ?? t("checksCard.changed") }), { kind: "error" });
+    const error = result.errors[0]?.error;
+    if (error) console.warn("The fix couldn't be applied:", error);
+    notify(error ? t("checksCard.fixNotApplied") : t("checksCard.fixOvertaken"), { kind: "error" });
     return false;
   }
   const diff = editor.applyDiagram(result.diagram, { merge: `check:fix:${++seq}` });

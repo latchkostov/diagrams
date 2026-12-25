@@ -78,6 +78,25 @@ export function loadRecovered(retry: () => void) {
 }
 
 /**
+ * `loadFailed` for a download that belongs to something that can end (editing, an open card): one offer to Retry at a
+ * time, taken back when that ends or when it is asked for again.
+ */
+export function retryOffer() {
+  let offered: (() => void) | undefined;
+  const withdraw = () => {
+    if (offered) loadRecovered(offered);
+    offered = undefined;
+  };
+  return {
+    make(retry: () => void) {
+      withdraw();
+      loadFailed((offered = retry), undefined, true);
+    },
+    withdraw,
+  };
+}
+
+/**
  * A component whose code loads on first render, or earlier with `preload()`. Once loaded it renders in the
  * same frame as whatever shows it. Until then it renders `placeholder` (a dialog passes a modal frame that
  * Esc and Close dismiss), never blanking the view around it. A failed download is recoverable where it is:

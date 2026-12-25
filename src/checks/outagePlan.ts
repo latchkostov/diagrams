@@ -32,6 +32,8 @@ export interface OutagePlan {
   rare: string[];
   /** The run with nothing down already loses messages; every count here is on top of those. */
   baselineLoses: boolean;
+  /** The run with nothing down ends with messages piling up faster than they're handled: the shares are rough. */
+  baselinePilesUp: boolean;
 }
 
 /** What one component's outage did, on top of what the same run does with nothing down. Real messages. */
@@ -47,12 +49,12 @@ export interface OutageOutcome {
   deadLettered: number;
   /** Turned away by a rate limit or a quota: not lost by the engine's count, and not arrived either. */
   refused: number;
-  /** Still held up when the run ended. */
+  /** Still held up when the run ended, less those that normally are. Back to normal allows for a few. */
   waiting: number;
   callers: string[];
   /** Callers that answered from a fallback, and how many requests more that completed. They count as arrived. */
   fallback: { node: string; requests: number }[];
-  /** From coming back until nothing more was lost and nothing was held up; null: not by the end of the run. */
+  /** From coming back until nothing more was lost and nothing was late; null: not by the end of the run. */
   recoveredMs: number | null;
   /** Saved expectations that hold with nothing down and fail with this down. */
   failed: string[];
@@ -64,7 +66,6 @@ export const harmful = (o: OutageOutcome) =>
   o.lost > 0 ||
   o.deadLettered > 0 ||
   o.refused > 0 ||
-  o.waiting > 0 ||
   o.failed.length > 0 ||
   shownShare(o) > 0;
 

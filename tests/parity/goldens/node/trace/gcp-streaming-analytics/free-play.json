@@ -115,11 +115,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Mobile and web apps sends ClickEvent",
+        "caption": "Mobile and web apps · sent ClickEvent",
         "rowKey": "0",
         "i": 0,
         "color": "#a777ca",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent ClickEvent"
       },
       { "kind": "travel", "msg": 1, "type": "ClickEvent", "edge": "app-to-collector", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "ClickEvent", "tone": "plain", "i": 1, "color": "#a777ca", "rowKey": "3" },
       {

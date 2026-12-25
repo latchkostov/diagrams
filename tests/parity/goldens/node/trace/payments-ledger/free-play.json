@@ -361,11 +361,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Merchant servers sends Merchant servers",
+        "caption": "Merchant servers · sent Merchant servers",
         "rowKey": "0",
         "i": 0,
         "color": "#E69F00",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Merchant servers"
       },
       { "kind": "travel", "msg": 1, "type": "Merchant servers", "edge": "merchants--edge-cdn", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "Merchant servers", "tone": "plain", "i": 1, "color": "#E69F00", "rowKey": "3" },
       {

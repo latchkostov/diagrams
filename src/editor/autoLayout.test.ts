@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import type { ReactFlowInstance } from "@xyflow/react";
 import { toFlow } from "../canvas/convert";
 import type { DiagramFlowEdge, FlowNode } from "../canvas/types";
@@ -7,7 +7,11 @@ import { createEditor, type EditorDeps } from "./useEditor";
 import { measuredHierarchyFixture } from "../lab/nestedBoundariesFixture";
 import { editorHarness } from "../test/editorHarness";
 import { notify } from "../interop/ui/toast";
+import { loadLayoutCode } from "./layoutCode";
 vi.mock("../interop/ui/toast", () => ({ notify: vi.fn() }));
+
+// The layouts are here, as on an idle canvas; layoutCode.test.ts has them on their way.
+beforeAll(loadLayoutCode);
 
 it("Auto-layout resets moved routes once, keeping fixed sides; an unchanged rerun has no notice", () => {
   const h = editorHarness({

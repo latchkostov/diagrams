@@ -92,7 +92,7 @@ describe("the Kafka order, node by node", () => {
   it("captions name the node, the edge's words and the real time; writes and appends read as such", () => {
     const { script } = kafkaOrder();
     const captions = script.beats.map((b) => b.caption ?? "");
-    expect(captions[0]).toBe("Storefront sends OrderRequest");
+    expect(captions[0]).toBe("Storefront · sent OrderRequest");
     expect(captions).toContainEqual(expect.stringMatching(/^Commerce gateway · route POST \/orders · \d+ ms$/));
     expect(captions).toContainEqual(
       expect.stringMatching(/^Payments service · Authorize payment · \d+ ms → PaymentCompleted$/),
@@ -146,7 +146,7 @@ describe("the Kafka order, node by node", () => {
     const first = frameAt(script, 0, kafka);
     expect(first.currentRow).toBe("0");
     expect(first.real).toBe(0);
-    expect(first.captions[0].text).toBe("Storefront sends OrderRequest");
+    expect(first.captions[0].text).toBe("Storefront · sent OrderRequest");
     const mid = frameAt(script, script.duration / 2, kafka);
     expect(mid.real).toBeGreaterThan(0);
     expect(mid.real).toBeLessThan(trace.endedAt! - trace.startedAt);

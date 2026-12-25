@@ -82,6 +82,8 @@ class Room {
   delivered: { from: string; m: LiveMessage; bytes: number }[] = [];
   /** While false, the host's frames are lost (their connection dropped). */
   hostOnline = true;
+  /** Whoever gets nothing just now. */
+  deaf?: string;
   /** The room's diagram as every editor has it (the document syncs ahead of the run's ops). */
   doc: DiagramFile = diagram;
   channel(sender: string): LiveChannel {
@@ -106,7 +108,7 @@ class Room {
   /** A frame as it arrives, whatever it holds. */
   raw(sender: string, payload: Uint8Array, to?: string) {
     for (const [other, member] of this.members)
-      if (other !== sender && (!to || to === other)) {
+      if (other !== sender && other !== this.deaf && (!to || to === other)) {
         const message = member.decoder.push(sender, payload);
         if (message) member.listener(sender, sender, message);
       }
@@ -2291,6 +2293,45 @@ describe("Hosts and requests: the driver role moves at a tick", () => {
 });
 
 describe("Hosts and requests: the silence of a handoff", () => {
+  it.each([
+    ["before the run's first slice", "none"],
+    ["while it waits for another run than the one it has", "other"],
+  ])("someone still joining follows the next driver: %s", (_when, has) => {
+    const room = new Room();
+    const [H, G, O] = ["00aa00aa", "11bb11bb", "22cc22cc"];
+    const host = new LiveController(diagram);
+    const driver = new LiveDriver(room.channel(H), session(host), () => {}, undefined, timers);
+    host.setPlaying(true);
+    const next = watcher(room, G, timers, diagram, H);
+    framesUntil(host, [next], () => next.follower.phase === "following" && host.tick > 100);
+    let joining: Watcher | undefined;
+    if (has === "other") {
+      joining = watcher(room, O, timers, diagram, H);
+      framesUntil(host, [next, joining], () => joining!.follower.phase === "following");
+    }
+    // Nothing reaches this person for a moment: they've asked, and have no run, or the one before.
+    room.deaf = O;
+    if (has === "other") host.restart();
+    else joining = watcher(room, O, timers, diagram, H);
+    const guest = joining!;
+    host.setPlaying(true);
+    for (let i = 0; i < 60; i++) frame(host, [next, guest]);
+    framesUntil(host, [next], () => next.follower.phase === "following" && host.tick < 5_000);
+    room.deaf = undefined;
+    host.setPlaying(false);
+    let level: ReturnType<LiveFollower["levelWith"]>;
+    const snapshot = driver.handoff(G)!;
+    expect(guest.follower.driver).toBe(G);
+    framesUntil(host, [next], () => !!(level = next.follower.levelWith(host.tick, snapshot.seq)));
+    next.follower.dispose();
+    const second = new LiveDriver(room.channel(G), session(next.controller), () => {}, undefined, timers, level);
+    next.controller.setPlaying(true);
+    const there = () => guest.follower.phase === "following" && guest.follower.holds(second.runId!);
+    framesUntil(next.controller, [guest], there, 1_000);
+    second.dispose();
+    guest.follower.dispose();
+  });
+
   it("until the next driver's first beacon, followers wait as following, not as a dropped connection", () => {
     const room = new Room();
     const [H, G, O] = ["00aa00aa", "11bb11bb", "22cc22cc"];

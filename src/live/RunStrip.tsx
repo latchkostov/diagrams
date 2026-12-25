@@ -20,8 +20,10 @@ export function RunStrip({
   run,
   onSeek,
   disabled = false,
+  nodeName,
 }: {
   run: SimulationRunState;
+  nodeName?: (id: string) => string | undefined;
   onSeek(ms: number): void;
   disabled?: boolean;
 }) {
@@ -116,7 +118,7 @@ export function RunStrip({
             data-lane={lane}
             aria-label={t("resilience.timelineJump", {
               time: formatClock(first.marker.atMs),
-              label: g.markers.map((m) => markerWords(m.marker)).join(", "),
+              label: g.markers.map((m) => markerWords(m.marker, nodeName)).join(", "),
             })}
             aria-haspopup={many ? "dialog" : undefined}
             aria-expanded={many ? open && chosen === i : undefined}
@@ -210,7 +212,7 @@ export function RunStrip({
               <span className={marker.kind === "note" ? "run-note" : "run-fault"}>
                 {marker.kind === "note" ? "◆" : "▲"}
               </span>{" "}
-              {formatClock(marker.atMs)} · {markerWords(marker)}
+              {formatClock(marker.atMs)} · {markerWords(marker, nodeName)}
             </button>
           ))}
         </div>

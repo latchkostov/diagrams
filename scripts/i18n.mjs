@@ -18,7 +18,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const load = async (file) =>
   (await runnerImport(path.join(root, file), { root, configFile: false, logLevel: "error" })).module;
 const en = (await load("src/i18n/en.ts")).default;
-const { validateLocale, sourceHash, pluralForms } = await load("src/i18n/validate.ts");
+const { validateLocale, sourceHash, pluralForms, oneIsOne } = await load("src/i18n/validate.ts");
 
 const LOCALES = path.join(root, "src/i18n/locales");
 const GLOSSARY = path.join(root, "src/i18n/glossary");
@@ -87,19 +87,25 @@ if (command === "check") {
   if (!code) throw new Error("pnpm i18n todo <code>");
   const r = report(code);
   const messages = catalog(code);
+  const { notesOf } = await load("src/i18n/notes.ts");
+  const notes = notesOf(fs.readFileSync(path.join(root, "src/i18n/en.ts"), "utf8"));
   const out = {
     locale: code,
     pluralForms: pluralForms(code),
     rules: [
       "Keep {placeholders}, <tags> and ICU plural/select syntax exactly; translate only the text.",
-      "Plurals: give every form listed in pluralForms (one, few, many… as the language needs), always other.",
+      "Plurals: give every form listed in pluralForms (one, few, many… as the language needs), always other. Only a word that agrees with a count nobody reads (English has =1 and other, and no number) can do with English's two.",
+      oneIsOne(code)
+        ? "=1 is the text for exactly one, and so is `one` in this language: write either."
+        : "=1 is the text for exactly one: keep it wherever English has it. `one` is no substitute, as this language uses it for other numbers too (or has none): write the number in `one`.",
+      "`note` tells what a message is about, what its placeholders hold and where it's shown. `noteAbove` is the last note above it in the file, on an earlier message: use it where it fits.",
       "Never translate names in doNotTranslate; follow the glossary's `use` for each term.",
       "Match the length of the English where you can: the UI has room for about 40% more.",
     ],
     doNotTranslate: terms.doNotTranslate,
     glossary: glossary(code) ?? null,
-    missing: Object.fromEntries(r.missing.map((k) => [k, en[k]])),
-    stale: Object.fromEntries(r.stale.map((k) => [k, { english: en[k], current: messages[k] }])),
+    missing: Object.fromEntries(r.missing.map((k) => [k, { english: en[k], ...notes[k] }])),
+    stale: Object.fromEntries(r.stale.map((k) => [k, { english: en[k], current: messages[k], ...notes[k] }])),
     errors: r.errors,
   };
   console.log(JSON.stringify(out, null, 2));

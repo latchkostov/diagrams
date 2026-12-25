@@ -590,6 +590,7 @@ function CanvasInner({
     getNodes: () => nodes,
     getEdges: () => edges,
     slug,
+    editing: !readOnly && !presenting && !live,
     isPrivate: () => privacyNow() !== null,
     documentKey: history.stateKey,
     documentId,
@@ -1671,6 +1672,8 @@ function CanvasInner({
                 className={`canvas-wrap${diagramColor ? " has-diagram-color" : ""}`}
                 data-testid="canvas-wrap"
                 data-detail-view={!readOnly && !presenting ? controller.state.view : undefined}
+                // Without a history of its own, what Undo would cancel is a layout still waiting.
+                data-layout-pending={editor.canUndo(false) || undefined}
                 data-toast-area
                 tabIndex={-1}
                 ref={wrapper}

@@ -329,3 +329,301 @@ describe("independent branches get the share they were drawn", () => {
     30_000,
   );
 });
+
+describe("however a run ends", () => {
+  it("gives targets that get equal traffic equal shares, whatever their speed", () => {
+    for (const seed of SEEDS) {
+      const next = mulberry32(seed);
+      const targets = [2, 3, 4, 5, 7][seed % 5];
+      const nodes = [
+        node("web", "client.browser", { ratePerSec: 20 }),
+        node("lb", "haproxy", { healthChecks: false }),
+        node("db", "postgres"),
+      ];
+      const edges = [edge("web", "lb")];
+      for (let i = 0; i < targets; i++) {
+        // From 10 ms to 20 s.
+        const latencyMs = i ? Math.round(10 * 2000 ** next()) : 20_000;
+        nodes.push(node(`target${i}`, "service.node", { latencyMs, concurrency: 1000 }));
+        edges.push(edge("lb", `target${i}`), edge(`target${i}`, "db"));
+      }
+      const { harm, plan } = accounts(seeded({ format: "diagrams/v1", title: "Targets", nodes, edges }, seed), "s");
+      expect(plan.candidates.filter((id) => id.startsWith("target"))).toHaveLength(targets);
+      for (let i = 0; i < targets; i++)
+        // By chance: a block of turns is even, but ends anywhere.
+        expect(Math.abs(harm(`target${i}`).missing! - 100 / targets), `${seed}: target${i}`).toBeLessThan(2.5);
+    }
+  }, 30_000);
+
+  it("shows as waiting what is still there at the end, less what normally is", () => {
+    let behind = 0;
+    let caughtUp = 0;
+    for (const seed of [...SEEDS, ...SEEDS.map((s) => s + 100)]) {
+      const next = mulberry32(seed);
+      const concurrency = 1 + Math.floor(next() * 8);
+      const ratePerSec = 5 + Math.floor(next() * 20);
+      // From a third busy to not keeping up at all.
+      const latencyMs = (1000 * concurrency * (0.3 + 0.8 * next())) / ratePerSec;
+      const { normal, play, harm } = accounts(
+        seeded(
+          {
+            format: "diagrams/v1",
+            title: "Queue",
+            nodes: [
+              node("web", "client.browser", { ratePerSec }),
+              node("front", "service.node", { latencyMs: 10, concurrency: 1000 }),
+              node("side", "service.node", { latencyMs: 2000 * next(), concurrency: 1000 }),
+              node("log", "postgres"),
+              node("jobs", "azure.service-bus.queue"),
+              node("worker", "service.node", { latencyMs, concurrency, jitter: 0.5 * next() }),
+              node("db", "postgres"),
+            ],
+            edges: [
+              edge("web", "front"),
+              edge("front", "jobs", "async"),
+              edge("front", "side", "async"),
+              edge("jobs", "worker", "async"),
+              edge("worker", "db"),
+              edge("side", "log"),
+            ],
+          },
+          seed,
+        ),
+        "s",
+      );
+      const now = play("worker");
+      const { waiting, missing } = harm("worker", now);
+      const left = (of: typeof normal) =>
+        of.messages.length - of.arrived.filter((list) => list?.some((e) => e.node === "db")).length;
+      const more = left(now) - left(normal);
+      expect(waiting, `${seed}`).toBe(Math.max(0, more));
+      if (more > 5) {
+        behind++;
+        expect(Math.abs(missing! - (50 * more) / (10 * ratePerSec))).toBeLessThan(5);
+      } else caughtUp++;
+    }
+    expect(behind).toBeGreaterThan(8);
+    expect(caughtUp).toBeGreaterThan(8);
+  }, 30_000);
+
+  it("counts a backlog of seconds up to its last message", () => {
+    const { harm } = accounts(
+      seeded(
+        {
+          format: "diagrams/v1",
+          title: "Backlog",
+          nodes: [
+            node("web", "client.browser", { ratePerSec: 20 }),
+            node("jobs", "azure.service-bus.queue"),
+            node("worker", "service.node", { latencyMs: 65, concurrency: 2, jitter: 0 }),
+          ],
+          edges: [edge("web", "jobs", "async"), edge("jobs", "worker", "async")],
+        },
+        1,
+        { web: { kind: "constant", ratePerSec: 20, durationMs: 60_000 } },
+      ),
+      "s",
+    );
+    expect(harm("worker")).toMatchObject({ missing: 41, waiting: 82 });
+  });
+});
+
+describe("where calls wait, and a call has got there before its dot is drawn to", () => {
+  const calls = (ratePerSec: number) =>
+    accounts(
+      seeded(
+        {
+          format: "diagrams/v1",
+          title: "Calls",
+          nodes: [
+            node("web", "client.browser", { ratePerSec }),
+            node("jobs", "azure.service-bus.queue"),
+            node("worker", "service.node", { latencyMs: 80, concurrency: 2, jitter: 0 }),
+            node("api", "service.node", { latencyMs: 10, jitter: 0 }),
+            node("db", "postgres", { latencyMs: 10, jitter: 0 }),
+          ],
+          edges: [
+            edge("web", "jobs", "async"),
+            edge("jobs", "worker", "async"),
+            edge("worker", "api"),
+            edge("api", "db"),
+          ],
+          planning: { revision: "p3-w3" } as DiagramFile["planning"],
+        },
+        1,
+      ),
+      "s",
+    );
+
+  it("only what is left to arrive is waiting", () => {
+    const counts = new Set<number>();
+    for (let rate = 80; rate <= 110; rate += 2) {
+      const { play, normal, harm } = calls(rate / 10);
+      const now = play("worker");
+      const { waiting, recoveredMs } = harm("worker", now);
+      const left = (of: typeof normal) => of.messages.length - of.arrived.filter((list) => list?.length).length;
+      expect(waiting, `${rate / 10} a second`).toBe(Math.max(0, left(now) - left(normal)));
+      if (!waiting) expect(recoveredMs, `${rate / 10} a second`).not.toBeNull();
+      counts.add(waiting);
+    }
+    expect(counts.size).toBeGreaterThan(5);
+  });
+
+  it("what had failed before the outage isn't in it", () => {
+    const { plan, normal } = accounts(
+      seeded(
+        {
+          format: "diagrams/v1",
+          title: "Failing",
+          nodes: [
+            node("web", "client.browser", { ratePerSec: 40 }),
+            node("api", "service.node", { latencyMs: 10, failureRate: 0.5 }),
+          ],
+          edges: [edge("web", "api")],
+          planning: { revision: "p3-w3" } as DiagramFile["planning"],
+        },
+        1,
+      ),
+      "s",
+    );
+    const { first, met } = normal.visits.get("api")!;
+    const before = normal.done.flatMap((at, i) => (at !== undefined && at <= plan.startMs && first[i] ? [i] : []));
+    expect(before.length).toBeGreaterThan(100);
+    expect(before.filter((i) => met[i] === 1)).toEqual([]);
+  });
+});
+
+it("weighs what a second pass loses by the traffic, however little of it arrives by the end", () => {
+  // The shared service is one of two that are called at once, and one of ten 24 s later. A load balancer's turns make no
+  // kinds of their own. Busiest from 24 s on, and over at 50 s: what is sent after 26 s never gets to the second pass.
+  const service = (id: string, latencyMs = 10) => node(id, "service.node", { latencyMs, concurrency: 1000, jitter: 0 });
+  const others = Array.from({ length: 9 }, (_, i) => `other${i}`);
+  const d = seeded(
+    {
+      format: "diagrams/v1",
+      title: "Twice",
+      nodes: [
+        node("web", "client.browser", { ratePerSec: 40 }),
+        service("first"),
+        node("lb1", "haproxy", { healthChecks: false }),
+        service("slow", 24_000),
+        service("second"),
+        node("lb2", "haproxy", { healthChecks: false }),
+        service("shared"),
+        ...others.map((id) => service(id)),
+        service("last"),
+      ],
+      edges: [
+        edge("web", "first", "async"),
+        edge("first", "lb1"),
+        edge("lb1", "shared"),
+        edge("lb1", "other0"),
+        edge("first", "slow", "async"),
+        edge("slow", "second", "async"),
+        edge("second", "lb2"),
+        ...["shared", ...others].map((id) => edge("lb2", id)),
+        edge("second", "last", "async"),
+      ],
+      planning: { revision: "p3-w3" } as DiagramFile["planning"],
+    },
+    1,
+    {
+      web: {
+        kind: "ramp",
+        stages: [
+          { durationMs: 1000, targetRate: 40 },
+          { durationMs: 29_000, targetRate: 42 },
+          { durationMs: 30_000, targetRate: 42 },
+        ],
+      },
+    },
+  );
+  d.simulations![0].durationMs = 50_000;
+  const { plan, harm } = accounts(d, "s");
+  expect(plan).toMatchObject({ startMs: 24_000, simulation: { durationMs: 50_000 } });
+  // Half of them at once, and a tenth of as many that were sent before. In a run long enough for all: 60.0.
+  expect(Math.abs(harm("shared").missing! - 60)).toBeLessThan(4);
+});
+
+it("is back to normal when the last message that was late has arrived, however shortly before the end", () => {
+  const { plan, play, normal, harm } = accounts(
+    seeded(
+      {
+        format: "diagrams/v1",
+        title: "Just in time",
+        nodes: [
+          node("web", "client.browser", { ratePerSec: 10 }),
+          node("jobs", "azure.service-bus.queue"),
+          node("worker", "service.node", { latencyMs: 100, concurrency: 1, jitter: 0 }),
+          node("db", "postgres"),
+        ],
+        edges: [edge("web", "jobs", "async"), edge("jobs", "worker", "async"), edge("worker", "db")],
+      },
+      1,
+      { web: { kind: "constant", ratePerSec: 10, durationMs: 18_700 } },
+    ),
+    "s",
+  );
+  const now = play("worker");
+  const last = Math.max(...now.arrived.flatMap((list) => list?.map(({ at }) => at) ?? []));
+  expect(plan.simulation.durationMs).toBe(30_000);
+  expect(last).toBeGreaterThan(29_500);
+  expect(now.arrived.filter((list) => list?.length)).toHaveLength(normal.messages.length);
+  // To the reading before.
+  expect(harm("worker", now)).toEqual({ missing: 0, waiting: 0, recoveredMs: 29_500 - (plan.startMs + 10_000) });
+});
+
+it("counts a message as there when it is, not from a try that failed long before to the next", () => {
+  // Handed out again 14.5 s later: after the outage, for those that failed just before it.
+  const { normal, plan } = accounts(
+    seeded(
+      {
+        format: "diagrams/v1",
+        title: "Retried",
+        nodes: [
+          node("web", "client.browser", { ratePerSec: 20 }),
+          node("jobs", "azure.service-bus.queue", { redeliveryMs: 14_500 }),
+          node("worker", "service.node", { latencyMs: 20, concurrency: 100, failureRate: 0.5 }),
+          node("db", "postgres"),
+        ],
+        edges: [edge("web", "jobs", "async"), edge("jobs", "worker", "async"), edge("worker", "db")],
+        planning: { revision: "p4" } as DiagramFile["planning"],
+      },
+      1,
+    ),
+    "s",
+  );
+  expect(plan.startMs).toBe(5000);
+  const { met } = normal.visits.get("worker")!;
+  const sent = (from: number, to: number) =>
+    normal.messages.flatMap(({ bornAt }, i) => (bornAt >= from && bornAt < to ? [i] : []));
+  const between = sent(1000, 4000);
+  expect(between.filter((i) => (normal.arrived[i]?.[0]?.at ?? 0) > 15_000).length).toBeGreaterThan(10);
+  expect(between.filter((i) => met[i] === 1)).toEqual([]);
+  expect(sent(5000, 14_000).filter((i) => met[i] !== 1)).toEqual([]);
+});
+
+it("doesn't count a message that comes by a second time as one that first got there then", () => {
+  const { normal } = accounts(
+    seeded(
+      {
+        format: "diagrams/v1",
+        title: "Twice",
+        nodes: [
+          node("web", "client.browser", { ratePerSec: 20 }),
+          node("api", "service.node", { latencyMs: 10, concurrency: 1000 }),
+          node("slow", "service.node", { latencyMs: 4000, concurrency: 1000 }),
+        ],
+        edges: [edge("web", "api"), edge("api", "slow", "async", { share: 0.5 }), edge("slow", "api", "async")],
+      },
+      1,
+    ),
+    "s",
+  );
+  const { first, last, met } = normal.visits.get("api")!;
+  const again = normal.messages.flatMap(({ bornAt }, i) =>
+    bornAt > 1000 && bornAt < 4000 && last[i] > first[i] + 6 ? [i] : [],
+  );
+  expect(again.length).toBeGreaterThan(20);
+  expect(again.filter((i) => met[i] === 1)).toEqual([]);
+});

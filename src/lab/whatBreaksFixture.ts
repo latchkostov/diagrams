@@ -55,6 +55,7 @@ const plan: OutagePlan = {
   idle: ["replay"],
   rare: ["archive"],
   baselineLoses: false,
+  baselinePilesUp: false,
 };
 
 export const whatBreaksViews: { id: string; view: OutageView; stale?: boolean }[] = [
@@ -68,6 +69,14 @@ export const whatBreaksViews: { id: string; view: OutageView; stale?: boolean }[
       plan: { ...plan, baselineLoses: true },
       outcomes: whatBreaksOutcomes.slice(0, 1),
       early: "tooBig",
+    },
+  },
+  {
+    id: "piles-up",
+    view: {
+      status: "done",
+      plan: { ...plan, baselineLoses: true, baselinePilesUp: true },
+      outcomes: whatBreaksOutcomes.slice(0, 3),
     },
   },
   { id: "stale", view: { status: "done", plan, outcomes: whatBreaksOutcomes.slice(0, 2), early: "time" }, stale: true },

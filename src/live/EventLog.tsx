@@ -78,7 +78,7 @@ export function EventLog({ state }: { state: LiveState }) {
           </li>
         )}
         {rows.map((e, i) => {
-          const line = e.cache ? cacheTraceWords(e.cache, e.nodeId, d) : eventWords(e, locale, labels.get(e.nodeId));
+          const line = e.cache ? cacheTraceWords(e.cache, e.nodeId, d) : eventWords(e, locale, labels);
           return (
             <li key={`${e.time}-${e.messageId ?? ""}-${e.kind}-${i}`} className={`ev-${e.kind}`} data-node={e.nodeId}>
               <span className="lv-ev-time">{(e.time / 1000).toFixed(2)}</span>

@@ -21,29 +21,29 @@ it("a followed request shows the fallback's answer and why, in the journey, the 
   const row = journey.rows.find((r) => r.kind === "fallback");
   expect(row).toMatchObject({ node: "page", edge: "call" });
   expect(plain(fallbackReason(row && "edge" in row ? row.edge : undefined, "deadline", diagram))).toBe(
-    "Reviews timed out",
+    "Reviews: timed out",
   );
 
   const sequence = buildSequence(trace, diagram);
-  expect(plain(toMermaid(sequence))).toContain("Answered from a fallback: Reviews timed out");
+  expect(plain(toMermaid(sequence))).toContain("Answered from a fallback (Reviews: timed out)");
 
   const stencils = new Map(diagram.nodes.map((n) => [n.id, n.stencil]));
   const script = buildScript({ trace, diagram, roleOf: (id) => stencilRole(stencils.get(id) ?? "") });
   const captions = new Set<string>();
   for (let t = 0; t <= script.duration; t += 20) captions.add(plain(JSON.stringify(frameAt(script, t, diagram))));
-  expect([...captions].some((c) => c.includes("Product page · answered from a fallback: Reviews timed out"))).toBe(
+  expect([...captions].some((c) => c.includes("Product page · answered from a fallback (Reviews: timed out)"))).toBe(
     true,
   );
 });
 
 it.each([
-  ["callee-down", "Reviews is down"],
-  ["deadline", "Reviews timed out"],
-  ["upstream-timeout", "Reviews timed out"],
-  ["quota", "Reviews is throttling"],
-  ["shed", "Reviews is overloaded"],
-  ["breaker-open", "the breaker for Reviews is open"],
-  ["error", "Reviews failed"],
+  ["callee-down", "Reviews: down"],
+  ["deadline", "Reviews: timed out"],
+  ["upstream-timeout", "Reviews: timed out"],
+  ["quota", "Reviews: throttled"],
+  ["shed", "Reviews: overloaded"],
+  ["breaker-open", "Reviews: breaker open"],
+  ["error", "Reviews: failed"],
 ])("words the cause %s", (cause, words) => {
   expect(plain(fallbackReason("call", cause, fallbackFixture()))).toBe(words);
 });

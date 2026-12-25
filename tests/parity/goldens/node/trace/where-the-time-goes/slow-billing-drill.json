@@ -88,11 +88,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Order intake sends OrderPlaced",
+        "caption": "Order intake · sent OrderPlaced",
         "rowKey": "0",
         "i": 0,
         "color": "#309bd5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent OrderPlaced"
       },
       { "kind": "travel", "msg": 1, "type": "OrderPlaced", "edge": "intake-orders", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 10, "caption": "OrderPlaced", "tone": "plain", "i": 1, "color": "#309bd5", "rowKey": "3" },
       {

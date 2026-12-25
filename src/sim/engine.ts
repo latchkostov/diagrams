@@ -2157,7 +2157,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         rule: decision.rule,
         weight: decision.weight,
       });
-      if (LUCK) took = [decision.edge];
+      if (LUCK && opts.onHandled) took = [decision.edge];
       return;
     }
     if (!selected) message = rename(message, outputType(node.role, node.props.emits, message.type));
@@ -2192,7 +2192,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (LUCK && opts.luck) {
       // Its own turn, whoever came before; only when that target is out does it take another.
       const { draw } = opts.luck;
-      const pick = (from: Edge[], what: LuckKind) => from[Math.floor(draw(message, node.id, what) * from.length)];
+      const pick = (from: Edge[], what: LuckKind) =>
+        from[Math.floor(draw(message, node.id, what, undefined, from.length) * from.length)];
       const own = pick(outgoing, "turn");
       return [pool.includes(own) ? own : pick(pool, "route")];
     }
@@ -2635,7 +2636,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         connection: work.via?.id,
         reason,
         dots,
-        ...(LUCK && { origin: work.message.family.origin, at: time }),
+        ...(LUCK && opts.luck && { origin: work.message.family.origin, at: time }),
       });
     }
     refuse(node, work, reason, "shed", 503);
@@ -4152,7 +4153,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   drawCounters.set(engine, () => randomCalls);
   if (LUCK)
     engine.whereabouts = (see) => {
-      for (const { message, edge, kind } of trips) if (kind !== "reply") see(message.family.origin, edge.to.id);
+      for (const { message, edge, kind, echo } of trips)
+        if (!echo && kind !== "reply") see(message.family.origin, (kind === "retry" ? edge.from : edge.to).id);
+      for (const { message, edge } of logical) if (message) see(message.family.origin, edge!.to.id);
       for (const node of nodes.values()) {
         for (const { message } of liveWork(node, groupsByConsumer)) see(message.family.origin, node.id);
         for (const group of node.groups) for (const { family } of group.pending) see(family.origin, node.id);

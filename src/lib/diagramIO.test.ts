@@ -1166,6 +1166,25 @@ describe("retired examples", () => {
     await vi.waitFor(() => expect(toast.toast.current?.text).toMatch(/storage is full/));
   });
 
+  it("the nearly-full warning after adopting retired edits waits for the reader's language", async () => {
+    storage.setItem(`${AUTOSAVE}iot-telemetry`, JSON.stringify(good));
+    storage.setItem("filler", "x".repeat(io.STORAGE_BUDGET * 0.85));
+    const before = toast.toast.current;
+    let ready!: () => void;
+    const adopted = await io.adoptRetiredExampleEdits(new Promise<void>((resolve) => (ready = resolve)));
+    expect(adopted).toHaveLength(1);
+    expect(toast.toast.current).toBe(before);
+    ready();
+    await vi.waitFor(() => expect(toast.toast.current?.text).toMatch(/storage/));
+    expect(toast.toast.current?.action?.label).toBe("Your diagrams");
+  });
+
+  it("a new diagram still warns at once when storage is nearly full", () => {
+    storage.setItem("filler", "x".repeat(io.STORAGE_BUDGET * 0.85));
+    io.createLibraryDiagram(good);
+    expect(toast.toast.current?.action?.testId).toBe("storage-warning-open");
+  });
+
   it("several failed migrations share one notice that downloads them all", async () => {
     storage.setItem(`${AUTOSAVE}iot-telemetry`, JSON.stringify({ ...good, title: "Plant" }));
     storage.setItem(`${AUTOSAVE}aws-fanout`, JSON.stringify({ ...good, title: "Fan-out" }));

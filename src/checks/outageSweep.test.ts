@@ -6,7 +6,7 @@ import { outageStart } from "./outageSweep";
 import cacheStampede from "../examples/cache-stampede.json";
 import optionalReviews from "../examples/optional-reviews.json";
 import sharedApiQuotas from "../examples/shared-api-quotas.json";
-import { accounts, edge, fast, node, seeded, SEEDS, sweep } from "../test/outages";
+import { accounts, edge, fast, node, planOf, seeded, SEEDS, sweep } from "../test/outages";
 
 // What breaks first: each component down in turn, measured against the same run with nothing down. No millisecond
 // budgets: the clock is injected.
@@ -988,6 +988,54 @@ describe("what counts as arrived", () => {
     const s = sweep(d);
     for (const id of ["a", "b", "x", "y"]) expect(s.by(id).missing).toBeLessThan(5);
     for (const id of ["lb", "jobs"]) expect(Math.abs(s.by(id).missing! - 50)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("messages that pile up with nothing down", () => {
+  /** The shop's worker at a part of what it can handle: 1 is all of it. */
+  const loaded = (load: number) => {
+    const d = shop();
+    d.nodes[4].props = { latencyMs: 500 * load, concurrency: 10, jitter: 0.3 };
+    return d;
+  };
+  const pilesUp = (d: DiagramFile, simulation?: string) => planOf(d, simulation).baselinePilesUp;
+
+  it("is said when they come in faster than they're handled until the end", () => {
+    for (const seed of SEEDS.slice(0, 5)) {
+      expect(planOf(seeded(loaded(1.2), seed), "s")).toMatchObject({ baselinePilesUp: true, baselineLoses: false });
+      expect(pilesUp(seeded(loaded(0.95), seed), "s")).toBe(false);
+    }
+    expect(pilesUp(loaded(1.2))).toBe(true);
+  });
+
+  it("isn't said of a queue that only works off a burst, however much still waits at the end", () => {
+    const d = loaded(1);
+    d.simulations = [{ id: "s", title: "S", seed: 1, traffic: [burst(900)] }];
+    const { baselinePilesUp, simulation } = planOf(d, "s");
+    const run = createSimulationRun(d, simulation);
+    run.step(simulation.durationMs!);
+    expect(run.engine.measure({ node: "jobs", field: "backlog" })).toBeGreaterThan(200);
+    expect(baselinePilesUp).toBe(false);
+  });
+
+  it("isn't said of what nothing waits for: a queue nobody reads, or a slow copy for monitoring", () => {
+    const d = shop();
+    d.nodes.push(
+      node("unread", "azure.service-bus.queue"),
+      node("copies", "azure.service-bus.queue"),
+      node("shipper", "service.node", { latencyMs: 1000, concurrency: 1 }),
+      node("logs", "grafana"),
+    );
+    d.edges.push(
+      edge("api", "unread", "async"),
+      edge("api", "copies", "async"),
+      edge("copies", "shipper", "async"),
+      edge("shipper", "logs", "async"),
+    );
+    expect(pilesUp(d)).toBe(false);
+    // The same where nobody reading it is all there is.
+    const only = [client("web", 20), node("unread", "azure.service-bus.queue")];
+    expect(pilesUp(file(only, [edge("web", "unread", "async")]))).toBe(false);
   });
 });
 

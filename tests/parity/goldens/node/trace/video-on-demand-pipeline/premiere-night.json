@@ -107,11 +107,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Viewers sends Viewers",
+        "caption": "Viewers · sent Viewers",
         "rowKey": "0",
         "i": 0,
         "color": "#E69F00",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Viewers"
       },
       { "kind": "travel", "msg": 1, "type": "Viewers", "edge": "viewers--cdn", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "Viewers", "tone": "plain", "i": 1, "color": "#E69F00", "rowKey": "3" },
       {

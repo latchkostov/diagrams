@@ -7,6 +7,7 @@ import { APPROVED_STUN, APPROVED_TRACKERS } from "../../scripts/deployment-env";
 import { selfHostHeaderManifest } from "../../scripts/self-host-headers";
 import { productionBuild } from "../test/productionBuild";
 import { checkLocaleSizes } from "../../scripts/locale-budget.mjs";
+import { UNUSED_SELECTION_METHODS } from "../../scripts/pan-zoom-transitions";
 
 // What the production build loads up front, checked on the real build: the code that only some sessions
 // use stays out of the startup JavaScript (the entry and the chunks it preloads), and out of the canvas's
@@ -16,6 +17,9 @@ import { checkLocaleSizes } from "../../scripts/locale-budget.mjs";
 
 /** Never in the startup JavaScript. */
 const NOT_AT_STARTUP: [string, RegExp][] = [
+  ["the layouts of Tidy up and Auto-layout", /[/\\]src[/\\]editor[/\\](?:layouts?|tidy)\.ts$/],
+  ["what runs the checks", /[/\\]src[/\\]canvas[/\\]checks[/\\]runner\.ts$/],
+  ["D3 colours", /[/\\]d3-color[/\\]/],
   [
     "toast renderer and interaction store",
     /[/\\]src[/\\]interop[/\\]ui[/\\](?:Toaster\.tsx|toastRuntime\.ts|toastEngagement\.ts|toastFeedback\.ts)$/,
@@ -351,6 +355,12 @@ describe("production bundle split", () => {
           name,
         ).toBe(true);
       expect(modules.some((id) => id.endsWith("/d3-interpolate/src/zoom.js"))).toBe(true);
+      // Selections of the one element React Flow pans, zooms or drags.
+      expect(
+        modules.filter((id) =>
+          UNUSED_SELECTION_METHODS.some((name) => id.endsWith(`/d3-selection/src/selection/${name}.js`)),
+        ),
+      ).toEqual([]);
     }
   });
   it("compresses Live's existing static graph together without coupling independent consumers to its UI", () => {
@@ -428,7 +438,9 @@ describe("production bundle split", () => {
         NOT_AT_STARTUP.filter(([what]) => what === "production badge attributes"),
       ),
     ).toEqual(["production badge attributes"]);
-    expect(gzip(canvas)).toBeLessThanOrEqual(383_000 - 8_192 - 4_096);
+    // 359.8 kB, 1 kB to spare, and 2.8 kB for what the next features draw on the canvas itself: levels of detail,
+    // comments, comparing versions, a diagram from traces. The rest of a feature loads when used.
+    expect(gzip(canvas)).toBeLessThanOrEqual(363_600);
     expect(
       [...canvas].flatMap((c) =>
         Object.entries(c.modules)
@@ -485,8 +497,12 @@ describe("production bundle split", () => {
   it("gives messages luck of their own in What breaks first's worker, and leaves the code for it out of Live", () => {
     const worker = assets.find((asset) => /outageWorker-.*\.js$/.test(asset.fileName));
     expect(String(worker?.source)).toContain(".whereabouts=");
-    const all = plain().chunks.filter((chunk) => /\bwhereabouts\b|\.luck\b/.test(chunk.code));
+    const lucky = /\bwhereabouts\b|\.luck\b/;
+    const all = plain().chunks.filter((chunk) => lucky.test(chunk.code));
     expect(all.map((chunk) => chunk.fileName)).toEqual([]);
+    // Nor does any other worker carry it, though one of them plays runs too.
+    const others = assets.filter((asset) => /\.js$/.test(asset.fileName) && lucky.test(String(asset.source)));
+    expect(others.map((asset) => asset.fileName)).toEqual([worker!.fileName]);
   });
   it("loads the cache runtime separately from Live and keeps it below 5 KiB gzip", () => {
     const b = plain();

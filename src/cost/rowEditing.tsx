@@ -225,7 +225,7 @@ export function useRowEditing({
             )}
             <span>{perUnits(unitFor(row, line))}</span>
             {!own && !hasOwn && same > 1 && (
-              <small>{t("cost.forAll", { number: formatNumber(same), kind: getStencil(row.stencil).label })}</small>
+              <small>{t("cost.forAll", { count: same, kind: getStencil(row.stencil).label })}</small>
             )}
           </AmountForm>
         );

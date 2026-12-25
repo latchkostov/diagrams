@@ -118,6 +118,8 @@ export function useLiveCommands({
       }
       setCapacityError(null);
       editor.updateMeta({ simulations: list });
+      // A run that waited can start before this is on screen: it finds it here.
+      simsRef.current = list;
       if (asked.current?.id === sim.id) asked.current.listed = asked.current.saved = true;
       onSaveDiagram?.({ ...editor.getDiagram(), simulations: list });
       if (draftRef.current?.id === sim.id) {

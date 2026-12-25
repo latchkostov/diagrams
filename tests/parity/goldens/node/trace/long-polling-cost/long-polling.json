@@ -95,7 +95,7 @@
     "type": "StatusCheck",
     "origin": "phones",
     "beats": [
-      { "kind": "establish", "msg": 1, "type": "StatusCheck", "node": "phones", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Customer phones sends StatusCheck", "rowKey": "0", "i": 0, "color": "#a777ca", "tone": "plain" },
+      { "kind": "establish", "msg": 1, "type": "StatusCheck", "node": "phones", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Customer phones · sent StatusCheck", "rowKey": "0", "i": 0, "color": "#a777ca", "tone": "plain", "short": "sent StatusCheck" },
       { "kind": "travel", "msg": 2, "type": "StatusCheck", "edge": "ask", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 0, "caption": "StatusCheck", "tone": "plain", "i": 1, "color": "#a777ca", "rowKey": "3" },
       { "kind": "travel", "msg": 3, "type": "StatusCheck", "edge": "invoke", "reverse": false, "start": 1800, "duration": 1000, "realFrom": 20, "realTo": 20, "caption": "StatusCheck", "tone": "plain", "i": 2, "color": "#a777ca", "rowKey": "7" },
       {

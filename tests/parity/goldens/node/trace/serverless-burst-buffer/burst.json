@@ -134,11 +134,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Contoso requests sends Job",
+        "caption": "Contoso requests · sent Job",
         "rowKey": "0",
         "i": 0,
         "color": "#e97839",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Job"
       },
       {
         "kind": "split",

@@ -200,7 +200,8 @@ export interface EditorApi {
    * Tidy up (D15): the layered layout on just these nodes and the edges between them, inside their bounding
    * box where it fits (its top-left kept), clear of everything else, members kept in their boundaries (which
    * grow to hold them). Nothing else moves; one undo step. When no such place is within reach, nothing moves
-   * and a toast says so: false.
+   * and a toast says so: false. Also false while its code is still on its way: it runs then, unless Undo or an edit
+   * comes first.
    */
   tidy(nodeIds: string[]): boolean;
   /**

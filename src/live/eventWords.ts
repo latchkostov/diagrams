@@ -4,8 +4,8 @@ import type { SimEvent, SimEventKind } from "../sim/types";
 import { reasonWords } from "../trace/lossWords";
 
 // The event log's lines, for people. The engine writes each event as one plain English line ("Payments fail
-// OrderPlaced #42 (attempt 2)"), the same on every machine; this reads its parts back and says them in the reader's
-// language. A line it can't read stays as the engine wrote it.
+// OrderPlaced #42 (attempt 2)"), the same on every machine; this reads its parts back and says them as people read a log
+// ("Payments: failed OrderPlaced #42 (attempt 2)"), in their language. A line it can't read stays as the engine wrote it.
 
 const LINES: Record<SimEventKind, (values: { node: string; message: string }) => string> = {
   inject: (v) => t("liveView.logInject", v),
@@ -82,10 +82,10 @@ function detailWords(kind: SimEventKind, detail: string, label: string): string 
           detail.slice(from.length),
         ))
     ) {
-      const sides = { from: label, to: m[1] };
-      if (m[2] === "testing") return t("liveView.logBreakerTesting", sides);
-      if (m[2] === "closed") return t("liveView.logBreakerClosed", sides);
-      const line = t("liveView.logBreakerOpened", sides);
+      const to = m[1];
+      if (m[2] === "testing") return t("liveView.logBreakerTesting", { to });
+      if (m[2] === "closed") return t("liveView.logBreakerClosed", { to });
+      const line = t("liveView.logBreakerOpened", { to });
       if (!detail.endsWith(")")) return line;
       return detailed(
         line,
@@ -105,8 +105,22 @@ function detailWords(kind: SimEventKind, detail: string, label: string): string 
   return reasonWords(detail);
 }
 
+/** The other node a line's detail names: the one a deny rule stops, or the one a call went to. */
+const otherNode = (kind: SimEventKind, detail: string) =>
+  kind === "block" ? detail.slice("deny rule to ".length) : /^(.*): /s.exec(detail)?.[1];
+
+/** Whether every bracket in a text has its other half: a name cut in two ("EU): it is down") doesn't. */
+function wholeBrackets(text: string): boolean {
+  let open = 0;
+  for (const c of text) {
+    if (c === "(") open++;
+    else if (c === ")" && --open < 0) return false;
+  }
+  return open === 0;
+}
+
 /** `label`: the node's name in the diagram. A line that doesn't start with it (renamed since) stays as it is. */
-function words(e: SimEvent, label: string): string {
+function words(e: SimEvent, label: string, names: ReadonlySet<string>): string {
   const start = `${label} ${e.kind} `;
   if (!e.text.startsWith(start)) return e.text;
   const node = label || e.nodeId;
@@ -114,37 +128,50 @@ function words(e: SimEvent, label: string): string {
   if (e.messageId === undefined) {
     if (e.kind !== "status" || !/^\(.*\)$/s.test(rest)) return e.text;
     const detail = rest.slice(1, -1);
-    return detailed(t("liveView.logStatus", { node }), detailWords("status", detail, label) ?? detail);
+    return t("liveView.logState", { node, detail: detailWords("status", detail, label) ?? detail });
   }
-  // "OrderPlaced #42", then perhaps its detail in brackets. A type or another node's name may hold " #42" too: the last
-  // one followed by a detail the engine writes is it, else the last one of all.
+  // "OrderPlaced #42", then perhaps its detail in brackets. A type or another node's name may hold " #42 (" too, so
+  // there can be more than one place to cut. The best one is followed by a detail the engine writes, then by one that
+  // names a node of the diagram, then by one that cuts no name's brackets in two; the last of equals.
   const id = ` #${e.messageId}`;
-  let found: { message: string; detail: string; said?: string } | undefined;
+  let best: { message: string; detail: string; rank: number } | undefined;
   for (let at = rest.lastIndexOf(id); at > 0; at = rest.lastIndexOf(id, at - 1)) {
     const message = rest.slice(0, at + id.length);
     const after = rest.slice(message.length);
     if (!after) return LINES[e.kind]({ node, message });
     if (!/^ \(.*\)$/s.test(after)) continue;
-    const detail = after.slice(2, -1);
-    const said = detailWords(e.kind, detail, label);
-    found = said === undefined && found ? found : { message, detail, said };
-    if (said !== undefined) break;
+    const said = detailWords(e.kind, after.slice(2, -1), label);
+    const detail = said ?? after.slice(2, -1);
+    const other = otherNode(e.kind, after.slice(2, -1));
+    const rank =
+      (said === undefined ? 0 : 4) +
+      (other !== undefined && names.has(other) ? 2 : 0) +
+      (wholeBrackets(after) && wholeBrackets(message) ? 1 : 0);
+    if (!best || rank > best.rank) best = { message, detail, rank };
   }
-  if (!found) return e.text;
-  return detailed(LINES[e.kind]({ node, message: found.message }), found.said ?? found.detail);
+  return best ? detailed(LINES[e.kind]({ node, message: best.message }), best.detail) : e.text;
 }
+
+const NO_LABELS: ReadonlyMap<string, string> = new Map();
 
 // The log rereads its last events on every publish while a run plays; a line's words don't change.
 const KEEP = 1000;
-let cache = { locale: "", lines: new Map<string, string>() };
+const fresh = (locale: string, labels: ReadonlyMap<string, string>) => ({
+  locale,
+  labels,
+  names: new Set(labels.values()),
+  lines: new Map<string, string>(),
+});
+let cache = fresh("", NO_LABELS);
 
-export function eventWords(e: SimEvent, locale: string, label = ""): string {
-  if (cache.locale !== locale || cache.lines.size > KEEP) cache = { locale, lines: new Map() };
+/** `labels`: the diagram's nodes, id to name. The same map gives the same line without working it out again. */
+export function eventWords(e: SimEvent, locale: string, labels = NO_LABELS): string {
+  if (cache.locale !== locale || cache.labels !== labels || cache.lines.size > KEEP) cache = fresh(locale, labels);
   // Two events can share one text: a node named "Orders retry" that fails, and one named "Orders" that retries.
-  const key = `${e.kind}\n${e.messageId ?? ""}\n${label}\n${e.text}`;
+  const key = `${e.kind}\n${e.messageId ?? ""}\n${e.nodeId}\n${e.text}`;
   const known = cache.lines.get(key);
   if (known !== undefined) return known;
-  const line = words(e, label);
+  const line = words(e, labels.get(e.nodeId) ?? "", cache.names);
   cache.lines.set(key, line);
   return line;
 }
