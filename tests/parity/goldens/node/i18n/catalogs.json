@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "0ddbb1f214f3",
@@ -53,7 +53,8 @@
       "inspector": "e60d1edad212",
       "keys": "ff6e7f133e97",
       "language": "362b2582a8f0",
-      "latency": "45c2576d48c0",
+      "latency": "a305fcc135ba",
+      "latencyBudget": "38cc286b8254",
       "library": "c461e09af2ad",
       "live": "147a67f8c7e2",
       "liveMenu": "5f7bd52f71ce",
@@ -113,8 +114,8 @@
     }
   },
   "bg": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "fd803aca6701",
@@ -166,7 +167,8 @@
       "inspector": "6aac4b2fae93",
       "keys": "38a3cea839ac",
       "language": "2c2b795a53fa",
-      "latency": "ccb2fbc43ec8",
+      "latency": "5e7d4e5b0503",
+      "latencyBudget": "38cc286b8254",
       "library": "52247fd5aa22",
       "live": "c4f2a2aaa1a5",
       "liveMenu": "1f99ea3cbfba",
@@ -226,8 +228,8 @@
     }
   },
   "cs": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "fa013e4b12f6",
@@ -279,7 +281,8 @@
       "inspector": "003dd5b489f6",
       "keys": "871387d1747e",
       "language": "5f5e97c9ffee",
-      "latency": "d5ed73b1d230",
+      "latency": "6180cdf9adbc",
+      "latencyBudget": "38cc286b8254",
       "library": "94beb30f4f44",
       "live": "8b3ad6d25b85",
       "liveMenu": "8891b4ba7822",
@@ -339,8 +342,8 @@
     }
   },
   "da": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "44416cf29c60",
@@ -392,7 +395,8 @@
       "inspector": "8a6372f2429d",
       "keys": "7d24ef932439",
       "language": "fee416cd2a5e",
-      "latency": "ce0c01748ce6",
+      "latency": "930c127b7f7d",
+      "latencyBudget": "38cc286b8254",
       "library": "aadb34320598",
       "live": "d54dc3e1be86",
       "liveMenu": "ce028d64ccd1",
@@ -452,8 +456,8 @@
     }
   },
   "de": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "4cc5dc4a55b9",
@@ -505,7 +509,8 @@
       "inspector": "d77897d8173b",
       "keys": "a38acef08ab8",
       "language": "0005fc23b80d",
-      "latency": "d78440c7313b",
+      "latency": "adc822b9544a",
+      "latencyBudget": "38cc286b8254",
       "library": "83c71ba406a4",
       "live": "1d7daa93f991",
       "liveMenu": "0723039d305e",
@@ -565,8 +570,8 @@
     }
   },
   "el": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "59b2fbc9b913",
       "ai": "fe0675142afb",
@@ -618,7 +623,8 @@
       "inspector": "3e3a524ae54a",
       "keys": "e83765c40c72",
       "language": "fc569ff1b260",
-      "latency": "2461be8128f0",
+      "latency": "a184a3f893ff",
+      "latencyBudget": "38cc286b8254",
       "library": "83843eacf0fe",
       "live": "daf02d7c1f06",
       "liveMenu": "8c6477c77541",
@@ -678,7 +684,7 @@
     }
   },
   "en-XA": {
-    "messages": 7371,
+    "messages": 7414,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -731,7 +737,8 @@
       "inspector": "fbed8bfcf399",
       "keys": "89f0ecfc86ff",
       "language": "ef372da04b34",
-      "latency": "c030cc0674e7",
+      "latency": "75f149374d0e",
+      "latencyBudget": "395e95297f50",
       "library": "08a70dba4723",
       "live": "8779ced57c60",
       "liveMenu": "0e6bbdb27e67",
@@ -791,8 +798,8 @@
     }
   },
   "es": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "0fde170317b6",
@@ -844,7 +851,8 @@
       "inspector": "3f2064eb0b6c",
       "keys": "0ee5bd37fe8a",
       "language": "552f2c696ee3",
-      "latency": "5d46ad4e6abe",
+      "latency": "9875934acf08",
+      "latencyBudget": "38cc286b8254",
       "library": "652755817ef2",
       "live": "ffa7a87839ac",
       "liveMenu": "f158f7b439a7",
@@ -904,8 +912,8 @@
     }
   },
   "et": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "65689a7d8136",
@@ -957,7 +965,8 @@
       "inspector": "90d8e6cccaf3",
       "keys": "208f1af3a986",
       "language": "fa29f5cc492e",
-      "latency": "f12d1b7caa9f",
+      "latency": "a5f6974c5f04",
+      "latencyBudget": "38cc286b8254",
       "library": "1fe7de935828",
       "live": "40e6daf1134d",
       "liveMenu": "0a1cc95fe61b",
@@ -1017,8 +1026,8 @@
     }
   },
   "fi": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "7491a5839993",
@@ -1070,7 +1079,8 @@
       "inspector": "14490b91ce03",
       "keys": "926e4388a131",
       "language": "db0d5db48332",
-      "latency": "2e7691a823d8",
+      "latency": "5c943cbf89e7",
+      "latencyBudget": "38cc286b8254",
       "library": "13d1d9d4550a",
       "live": "4932323495fc",
       "liveMenu": "7286dc2d47bd",
@@ -1130,8 +1140,8 @@
     }
   },
   "fr": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "3c677d42fc63",
@@ -1183,7 +1193,8 @@
       "inspector": "342c20e34d91",
       "keys": "db597daf86e0",
       "language": "106cd400c2b9",
-      "latency": "0a04026d5c72",
+      "latency": "93f533330842",
+      "latencyBudget": "38cc286b8254",
       "library": "8a28e9cb50c7",
       "live": "fb5ded30ba2b",
       "liveMenu": "b632c8c9020c",
@@ -1243,8 +1254,8 @@
     }
   },
   "he": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "777499fa101e",
@@ -1296,7 +1307,8 @@
       "inspector": "cd0c8ed33b6a",
       "keys": "525ffd141600",
       "language": "1c3879fcec2d",
-      "latency": "83ef6350beb3",
+      "latency": "d3a89b9dda3e",
+      "latencyBudget": "38cc286b8254",
       "library": "25b82a821087",
       "live": "6de58416840b",
       "liveMenu": "69181881bf30",
@@ -1356,8 +1368,8 @@
     }
   },
   "hi": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "a6ca68aa0e87",
@@ -1409,7 +1421,8 @@
       "inspector": "607b391b561e",
       "keys": "81ca74db2460",
       "language": "b049fecd436d",
-      "latency": "4bcb28739506",
+      "latency": "bef3438f24b2",
+      "latencyBudget": "38cc286b8254",
       "library": "49f20a5754b0",
       "live": "76c31c2b419a",
       "liveMenu": "1955add09374",
@@ -1469,8 +1482,8 @@
     }
   },
   "hr": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "453a5fa3f54f",
@@ -1522,7 +1535,8 @@
       "inspector": "c4dff98f3537",
       "keys": "b9e214889691",
       "language": "b24482152b77",
-      "latency": "2b6f79d0c4af",
+      "latency": "a3eeee4473ba",
+      "latencyBudget": "38cc286b8254",
       "library": "b1abf954feba",
       "live": "5746b3dc870a",
       "liveMenu": "fd595b81a4ed",
@@ -1582,8 +1596,8 @@
     }
   },
   "hu": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "127b72a800f6",
@@ -1635,7 +1649,8 @@
       "inspector": "fd67ac7207d1",
       "keys": "20058d3f50b8",
       "language": "fe3cb3031080",
-      "latency": "4d530d26acb3",
+      "latency": "090aeeb299e2",
+      "latencyBudget": "38cc286b8254",
       "library": "c60c3fa9e44c",
       "live": "84795348fb14",
       "liveMenu": "722bc792d634",
@@ -1695,8 +1710,8 @@
     }
   },
   "id": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "2d149b1de3e8",
@@ -1748,7 +1763,8 @@
       "inspector": "82b90001c4a3",
       "keys": "84264b0700b3",
       "language": "b289e5312980",
-      "latency": "f36044e68aa9",
+      "latency": "2abfcdbca8e3",
+      "latencyBudget": "38cc286b8254",
       "library": "ffd6c1dc17c4",
       "live": "25b7e837cbfd",
       "liveMenu": "a3c9076dbbe3",
@@ -1808,8 +1824,8 @@
     }
   },
   "it": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "c923dde95c33",
@@ -1861,7 +1877,8 @@
       "inspector": "73405ea78097",
       "keys": "c5f61ac4422e",
       "language": "563ebaf18327",
-      "latency": "33ed1dc9e69a",
+      "latency": "77cd57545a50",
+      "latencyBudget": "38cc286b8254",
       "library": "322205739439",
       "live": "f5e9eafc82a3",
       "liveMenu": "8c3fb927c2ca",
@@ -1921,8 +1938,8 @@
     }
   },
   "ja": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "6de34932bb90",
@@ -1974,7 +1991,8 @@
       "inspector": "2431caf68fe4",
       "keys": "07de05207c93",
       "language": "3eb9b936faaf",
-      "latency": "81433ec4a819",
+      "latency": "ed29035e5ee5",
+      "latencyBudget": "38cc286b8254",
       "library": "39dc475a75c1",
       "live": "db826bed86de",
       "liveMenu": "09e6a70fd2da",
@@ -2034,8 +2052,8 @@
     }
   },
   "ko": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "000d7ae78f96",
@@ -2087,7 +2105,8 @@
       "inspector": "5390100471fb",
       "keys": "7d676b779fed",
       "language": "144763da7443",
-      "latency": "2c7d0a3cc28c",
+      "latency": "f1bca73ed4c7",
+      "latencyBudget": "38cc286b8254",
       "library": "01054b333523",
       "live": "eba90a14e689",
       "liveMenu": "7de4b0791601",
@@ -2147,8 +2166,8 @@
     }
   },
   "lt": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "c88dcb05385c",
@@ -2200,7 +2219,8 @@
       "inspector": "12e6fade8add",
       "keys": "25f01070644a",
       "language": "47b5005d8d0d",
-      "latency": "80155902f553",
+      "latency": "cd015d7ac66b",
+      "latencyBudget": "38cc286b8254",
       "library": "1b148a492a02",
       "live": "47b7360bec9b",
       "liveMenu": "32ce0209a5bd",
@@ -2260,8 +2280,8 @@
     }
   },
   "lv": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "f537152dd1ac",
@@ -2313,7 +2333,8 @@
       "inspector": "83f01c132cf6",
       "keys": "6eb761a6f5ab",
       "language": "afec9e38d8a0",
-      "latency": "67341723ad8f",
+      "latency": "a05b95f6eaa7",
+      "latencyBudget": "38cc286b8254",
       "library": "7606bf2756bb",
       "live": "c1f00cbf278f",
       "liveMenu": "6ab2199f4e7e",
@@ -2373,8 +2394,8 @@
     }
   },
   "nb": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "372ad7583632",
       "ai": "329a7f542ecd",
@@ -2426,7 +2447,8 @@
       "inspector": "f5b47b38f7a5",
       "keys": "df6f6e06924f",
       "language": "8bc8d54f69d4",
-      "latency": "fd6bb4ee224b",
+      "latency": "0dc334c1d811",
+      "latencyBudget": "38cc286b8254",
       "library": "0fba86f38681",
       "live": "4144530017c6",
       "liveMenu": "e51e63a580e4",
@@ -2486,8 +2508,8 @@
     }
   },
   "nl": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "d3754b7430c7",
@@ -2539,7 +2561,8 @@
       "inspector": "cae4f247cd11",
       "keys": "ef1cd2ebadfb",
       "language": "7302fe174fd7",
-      "latency": "4e65c3f3054d",
+      "latency": "dfaf47e2c47f",
+      "latencyBudget": "38cc286b8254",
       "library": "25849f573c06",
       "live": "228b8ee2d482",
       "liveMenu": "29b2beb7d6a2",
@@ -2599,8 +2622,8 @@
     }
   },
   "pl": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "27a04cdadfa7",
@@ -2652,7 +2675,8 @@
       "inspector": "9d7fa4735f91",
       "keys": "c1a475df02c9",
       "language": "f552f6c4ceed",
-      "latency": "09e13df04bf8",
+      "latency": "1d0d3d1af9e2",
+      "latencyBudget": "38cc286b8254",
       "library": "1523280aef3d",
       "live": "565fba2d8473",
       "liveMenu": "41bb5355afa5",
@@ -2712,8 +2736,8 @@
     }
   },
   "pt-BR": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "2c87b3991e13",
@@ -2765,7 +2789,8 @@
       "inspector": "ef87de32c62b",
       "keys": "7218e0177d2f",
       "language": "e45cb13a2553",
-      "latency": "33dfb1fe185d",
+      "latency": "48f353f4c977",
+      "latencyBudget": "38cc286b8254",
       "library": "f45f66286ae5",
       "live": "29857d3111bb",
       "liveMenu": "0c79b8eb2d66",
@@ -2825,8 +2850,8 @@
     }
   },
   "pt-PT": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "e66542dd1f4c",
@@ -2878,7 +2903,8 @@
       "inspector": "f5a15a234430",
       "keys": "f9352e69191b",
       "language": "d4459dad0bcc",
-      "latency": "5edcaa46831e",
+      "latency": "a256328c13c5",
+      "latencyBudget": "38cc286b8254",
       "library": "ebc9d5fbb89f",
       "live": "e7c9f563736d",
       "liveMenu": "7b39fb451eef",
@@ -2938,8 +2964,8 @@
     }
   },
   "ro": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "814853f645fb",
       "ai": "b6e202d44694",
@@ -2991,7 +3017,8 @@
       "inspector": "1251a35cc825",
       "keys": "cdcfb5ceb551",
       "language": "fa1df566128d",
-      "latency": "4581edecd609",
+      "latency": "8f36b13553e5",
+      "latencyBudget": "38cc286b8254",
       "library": "88352b507254",
       "live": "5ab767845c74",
       "liveMenu": "3fd6ca051740",
@@ -3051,8 +3078,8 @@
     }
   },
   "ru": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "63f3caf225f6",
       "ai": "c10393c97156",
@@ -3104,7 +3131,8 @@
       "inspector": "84bf640657a2",
       "keys": "32b679a1b446",
       "language": "6ef2c227aaa4",
-      "latency": "e8619f675bac",
+      "latency": "f2a4b868097b",
+      "latencyBudget": "38cc286b8254",
       "library": "121e79b0e71b",
       "live": "5e09aea97e49",
       "liveMenu": "5aa201b7ba24",
@@ -3164,8 +3192,8 @@
     }
   },
   "sk": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "b165e3bd0c12",
@@ -3217,7 +3245,8 @@
       "inspector": "0737d47db4fa",
       "keys": "39cd5b77337f",
       "language": "74843c58443c",
-      "latency": "1bdf95dc78d4",
+      "latency": "8ccc14ed8233",
+      "latencyBudget": "38cc286b8254",
       "library": "34ce2b070710",
       "live": "e14223bfd7fa",
       "liveMenu": "bb13e8bdecba",
@@ -3277,8 +3306,8 @@
     }
   },
   "sl": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "629804406cdf",
@@ -3330,7 +3359,8 @@
       "inspector": "cc531b822ab1",
       "keys": "54e6e5227543",
       "language": "3b642ac3fe6e",
-      "latency": "8815627e8936",
+      "latency": "b4627cba8678",
+      "latencyBudget": "38cc286b8254",
       "library": "39b1cc5a207c",
       "live": "5673ff144de9",
       "liveMenu": "29d803ec53e4",
@@ -3390,8 +3420,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "dff7e7e38955",
@@ -3443,7 +3473,8 @@
       "inspector": "b2bef4e2ae24",
       "keys": "350d526df207",
       "language": "fb1fe0d64661",
-      "latency": "ed19c68abb67",
+      "latency": "d66d45588966",
+      "latencyBudget": "38cc286b8254",
       "library": "947a7ad0fd2d",
       "live": "6dcb0d501e44",
       "liveMenu": "fd595b81a4ed",
@@ -3503,8 +3534,8 @@
     }
   },
   "sv": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "b92dd0ca486a",
@@ -3556,7 +3587,8 @@
       "inspector": "f1fd03f2a785",
       "keys": "1d6bf10b0eb2",
       "language": "f8738a650ac3",
-      "latency": "6f919210c5c3",
+      "latency": "6fd87ba8f3d1",
+      "latencyBudget": "38cc286b8254",
       "library": "56a3d1e1c98a",
       "live": "f8fca2599aeb",
       "liveMenu": "ac4af9a15b5b",
@@ -3616,8 +3648,8 @@
     }
   },
   "th": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "2c333a73d47a",
@@ -3669,7 +3701,8 @@
       "inspector": "8ac8befd3dcb",
       "keys": "e4342a9f2b32",
       "language": "f38c0cf806f9",
-      "latency": "f522e0fa904f",
+      "latency": "7f9163028a50",
+      "latencyBudget": "38cc286b8254",
       "library": "f40eb3c3076b",
       "live": "e860ba65fe7f",
       "liveMenu": "5bf5d4034156",
@@ -3729,8 +3762,8 @@
     }
   },
   "tr": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "98f66806864d",
       "ai": "bee924802bfa",
@@ -3782,7 +3815,8 @@
       "inspector": "26e206015776",
       "keys": "692667f46543",
       "language": "afe4ccec85ab",
-      "latency": "cc0c7492a3a1",
+      "latency": "9e4b707fd121",
+      "latencyBudget": "38cc286b8254",
       "library": "e2ce4a378bee",
       "live": "c7ef6a0c98ea",
       "liveMenu": "e93974d41cea",
@@ -3842,8 +3876,8 @@
     }
   },
   "uk": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "11ff783d9d8f",
       "ai": "817fae2e915c",
@@ -3895,7 +3929,8 @@
       "inspector": "f35398ff4391",
       "keys": "ec1a1d263431",
       "language": "52bdb9be0348",
-      "latency": "f097d6f87938",
+      "latency": "6e0a851993e8",
+      "latencyBudget": "38cc286b8254",
       "library": "b3280c203d0d",
       "live": "099fe088e8cc",
       "liveMenu": "cb6e879848bc",
@@ -3955,8 +3990,8 @@
     }
   },
   "vi": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "836a633de816",
@@ -4008,7 +4043,8 @@
       "inspector": "9315fd6b63a5",
       "keys": "d3458b454538",
       "language": "68f661659799",
-      "latency": "3c90359480bf",
+      "latency": "329b66c3785a",
+      "latencyBudget": "38cc286b8254",
       "library": "5f1e2b0a78a4",
       "live": "8a18cef73429",
       "liveMenu": "847571936867",
@@ -4068,8 +4104,8 @@
     }
   },
   "zh-CN": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "17700815269c",
@@ -4121,7 +4157,8 @@
       "inspector": "783d96f3dc9d",
       "keys": "2f4746415f0c",
       "language": "ffd2ad28868c",
-      "latency": "cc500346b107",
+      "latency": "eddd9c10a58f",
+      "latencyBudget": "38cc286b8254",
       "library": "c269b8030b19",
       "live": "bc79d5f9be82",
       "liveMenu": "ff9b0640ab47",
@@ -4181,8 +4218,8 @@
     }
   },
   "zh-TW": {
-    "messages": 7371,
-    "fallback": 1212,
+    "messages": 7414,
+    "fallback": 1255,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "b17e6dbc9b2c",
@@ -4234,7 +4271,8 @@
       "inspector": "e12f30769933",
       "keys": "c7ac3748040d",
       "language": "b956cdbfac11",
-      "latency": "25f69f2b9044",
+      "latency": "60a8e0fbf7e5",
+      "latencyBudget": "38cc286b8254",
       "library": "83d4d819be41",
       "live": "2930308de09d",
       "liveMenu": "e4b17cfa0e08",
