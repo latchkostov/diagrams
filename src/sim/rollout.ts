@@ -1,6 +1,6 @@
 import type { DeployFault } from "../model/faults";
 import { DEPLOY_DEFAULTS, deployKind } from "../model/deploy";
-import type { DeployOutcome } from "./drillReport";
+import type { DrillWindow } from "./drillReport";
 import type { Node, Work } from "./engine/model";
 
 // A new version of a component going out (docs/research/deployments.md): two versions side by side on one node, and
@@ -346,12 +346,27 @@ export function readRollout(r: Rollout): RolloutReadout {
   };
 }
 
-/** The deployment's story for the drill report. `failedAll`: what the component failed meanwhile, in dots. */
-export const outcome = (r: RolloutReadout, failedAll: number, real: (dots: number) => number): DeployOutcome => ({
-  served: real(r.served),
-  failed: real(r.failed),
-  failedAll: real(failedAll),
-  ...(r.noticedAt !== undefined && { noticedMs: r.noticedAt }),
-  ...(r.undoneAt !== undefined && { undoneMs: r.undoneAt }),
-  ...(r.phase === "done" && { outMs: r.endedAt }),
-});
+/**
+ * Brings a drill window up to date with its deployment, if that is still the one there: its story, and its end.
+ * `failedAll`: what the component failed meanwhile, in dots.
+ */
+export function follow(
+  window: DrillWindow,
+  r: RolloutReadout | undefined,
+  failedAll: number,
+  real: (dots: number) => number,
+  p95: () => number | undefined,
+): void {
+  if (!r || r.startedAt !== window.startMs) return;
+  window.deploy = {
+    served: real(r.served),
+    failed: real(r.failed),
+    failedAll: real(failedAll),
+    ...(r.noticedAt !== undefined && { noticedMs: r.noticedAt }),
+    ...(r.undoneAt !== undefined && { undoneMs: r.undoneAt }),
+    ...(r.phase === "done" && { outMs: r.endedAt }),
+  };
+  if (window.endMs !== undefined || r.endedAt === undefined || r.bad) return;
+  window.endMs = r.endedAt;
+  window.p95During = p95();
+}

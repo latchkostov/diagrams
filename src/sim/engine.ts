@@ -4004,7 +4004,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
                 resources: resourceReadout(node.fleet, node.props.resources, memoryRequests(node), time, scale),
               }
             : {}),
-          ...(node.rollout ? { rollout: readDeployment(node) } : {}),
+          ...(node.rollout && { rollout: readDeployment(node) }),
           replicas: node.replicas,
           activeReplicas: node.activeReplicas,
           idleReplicas: node.replicas - node.activeReplicas,

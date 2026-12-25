@@ -140,20 +140,17 @@ export function createDrillRecorder(
       ? open.window.callers
       : open.window.callers.filter((id) => trouble(id) > scratch.callerBase[id]);
   };
-  /** A deployment ends by itself, so its window does too: when it is undone, or out and fine. */
-  const follow = ({ window, scratch }: Open) => {
-    const { fault } = window;
-    const r = fault.kind === "deploy" && engine.deployment(fault.node);
-    if (!r || r.startedAt !== window.startMs) return;
-    const failedAll = read(fault.node, "failed") - scratch!.failedBase!;
-    window.deploy = requireScalingRuntime().rollout.outcome(r, failedAll, real);
-    if (window.endMs === undefined && r.endedAt !== undefined && !r.bad) {
-      window.endMs = r.endedAt;
-      window.p95During = p95();
-    }
-  };
   const settle = (open: Open, now: number, total: number, final: boolean) => {
-    follow(open);
+    const { fault } = open.window;
+    // A deployment ends by itself, so its window does too: when it is undone, or out and fine.
+    if (fault.kind === "deploy")
+      requireScalingRuntime().rollout.follow(
+        open.window,
+        engine.deployment(fault.node),
+        read(fault.node, "failed") - open.scratch!.failedBase!,
+        real,
+        p95,
+      );
     if (total > open.lastLost) open.lastDropAt = now;
     open.lastLost = total;
     open.window.lost = real(Math.max(0, total - open.startLost));
