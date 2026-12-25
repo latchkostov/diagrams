@@ -27,6 +27,16 @@ it("authors a deployment by a component's name, and the step that undoes it", ()
   });
 });
 
+it("authors a limit for being slow, steps, and a version that never gets ready", () => {
+  const settings = { strategy: "canary", factor: 5, rollbackSlower: 1.5, steps: [5, 25, 50], watchMs: 3000 };
+  expect(build({ kind: "deploy", node: label, ...settings }).action).toMatchObject({
+    fault: { kind: "deploy", node: "checkout", ...settings },
+  });
+  const stuck = { strategy: "rolling", neverReady: true, deadlineMs: 8000 };
+  expect(build({ kind: "deploy", node: label, ...stuck }).action).toMatchObject({ fault: stuck });
+  expect(() => build({ kind: "deploy", node: label, strategy: "canary", steps: [50, 5] })).toThrow(/rising percents/);
+});
+
 it("refuses one on a component that runs none of the person's code, and settings an undo doesn't have", () => {
   const client = diagram.nodes.find((n) => n.stencil.startsWith("client."))!.id;
   expect(() => build({ kind: "deploy", node: client, strategy: "canary" })).toThrow();

@@ -33,6 +33,8 @@ describe("fault contracts", () => {
     { kind: "deploy", node: "worker", strategy: "rolling" },
     { kind: "deploy", node: "worker", strategy: "undo" },
     { kind: "deploy", node: "worker", strategy: "canary", factor: 2, rate: 0.03, rollbackAt: 5, watchMs: 60_000 },
+    { kind: "deploy", node: "worker", strategy: "canary", factor: 5, rollbackSlower: 1.5, steps: [5, 25.5, 99] },
+    { kind: "deploy", node: "worker", strategy: "rolling", neverReady: true, deadlineMs: 10_000 },
     { kind: "deploy", node: "worker", strategy: "blue-green", startMs: 0, share: 1, surge: 100, unavailable: 0 },
   ])("roundtrips $kind through native and agent/WebMCP schemas, including clearing it", (fault) => {
     expect(faultProblem(fault)).toBeUndefined();
@@ -64,6 +66,12 @@ describe("fault contracts", () => {
     { kind: "deploy", node: "worker", strategy: "canary", factor: 3 },
     { kind: "deploy", node: "worker", strategy: "canary", watchMs: "5s" },
     { kind: "deploy", node: "worker", strategy: "canary", colour: "blue" },
+    { kind: "deploy", node: "worker", strategy: "canary", rollbackSlower: 0.5 },
+    { kind: "deploy", node: "worker", strategy: "canary", neverReady: false },
+    { kind: "deploy", node: "worker", strategy: "canary", deadlineMs: 0 },
+    { kind: "deploy", node: "worker", strategy: "canary", steps: [] },
+    { kind: "deploy", node: "worker", strategy: "canary", steps: [5, 100] },
+    { kind: "deploy", node: "worker", strategy: "canary", steps: "5, 25" },
   ])("rejects malformed or unsupported fault %j", (fault) => {
     expect(faultProblem(fault)).toBeTypeOf("string");
     expect(() => checkSchema(fault, faultSchema)).toThrow();
@@ -75,6 +83,18 @@ describe("fault contracts", () => {
         timeline: [{ atMs: 0, action: { do: "fault", fault } }],
       }),
     ).toBeTypeOf("string");
+  });
+
+  it.each([
+    { strategy: "canary", steps: [50, 25] },
+    { strategy: "canary", steps: [5, 5] },
+    { strategy: "canary", steps: [5, 25], share: 10 },
+    { strategy: "rolling", steps: [5, 25] },
+    { strategy: "canary", steps: Array.from({ length: 21 }, (_, i) => i + 1) },
+  ])("says what a canary's steps are when they can't be used: %j", (settings) => {
+    expect(faultProblem({ kind: "deploy", node: "worker", ...settings })).toBe(
+      "steps are a canary's shares instead of share: 1 to 20 rising percents from 1 to 99",
+    );
   });
 
   it("resolves node, boundary and connection labels for agent-authored named drills and rejects an in-boundary cut", () => {

@@ -14,6 +14,7 @@ import { DeployFields } from "./DeployFields";
 import { DeployReport } from "./DeployReport";
 import { RolloutChip } from "./RolloutChip";
 import { withStrategy } from "./compare";
+import { deployResult } from "../drillWords";
 import { deployStory } from "./words";
 
 const diagram = data as DiagramFile;
@@ -79,7 +80,8 @@ describe("a deployment's fields", () => {
     };
     expect(pick("f-rate", "0")).toEqual({ kind: "deploy", node: "checkout", strategy: "canary", rollbackAt: 5 });
     expect(pick("f-rollback", "Infinity")).toEqual({ kind: "deploy", node: "checkout", strategy: "canary", rate: 0.5 });
-    expect(pick("f-factor", "2")).toEqual({ ...fault, factor: 2 });
+    // A slow version comes with a limit for being slow, which any other error limit doesn't have.
+    expect(pick("f-factor", "2")).toEqual({ ...fault, factor: 2, rollbackSlower: 1.5 });
     expect(pick("f-strategy", "blue-green")).toEqual({ ...fault, strategy: "blue-green" });
   });
   it("offers a function no way of replacing instances, and a rollback only in a saved simulation", () => {
@@ -136,10 +138,10 @@ describe("the two versions on a card", () => {
 describe("the same deployment another way", () => {
   it("changes nothing but the strategy of the step that started it", () => {
     const [canary] = diagram.simulations!;
-    const other = withStrategy(canary, window({}), "all-at-once")!;
+    const other = withStrategy(canary, window({}), { strategy: "all-at-once" })!;
     const steps = (s: typeof canary) => s.timeline!.map((x) => JSON.stringify(x));
     expect(steps(other).filter((s, i) => s !== steps(canary)[i])).toHaveLength(1);
-    expect(withStrategy(canary, { ...window({}), startMs: 9000 }, "rolling")).toBeUndefined();
+    expect(withStrategy(canary, { ...window({}), startMs: 9000 }, { strategy: "rolling" })).toBeUndefined();
   });
   it("plays when asked, and marks the one that was seen", async () => {
     const controller = new LiveController(diagram);
@@ -165,5 +167,137 @@ describe("the same deployment another way", () => {
       Number(plain(get(`live-deploy-report-0-row-${s}`)!.querySelectorAll("td")[1].textContent));
     expect(failed("canary")).toBe(played.deploy!.failedAll);
     expect(failed("all-at-once")).toBeGreaterThan(failed("rolling"));
+  });
+});
+
+describe("a new version that is slow, grows in steps, or never gets ready", () => {
+  const base: DeployFault = { kind: "deploy", node: "checkout", strategy: "canary", rollbackAt: 5 };
+  function fields(start: DeployFault, d = diagram) {
+    let fault = start;
+    const element = () => <DeployFields fault={fault} diagram={d} testId="f" onChange={(next) => (fault = next)} />;
+    const { get, rerender } = render(element());
+    const change = (id: string, value: string, event = "change") => {
+      const field = get<HTMLSelectElement | HTMLInputElement>(id)!;
+      const proto = field instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(field, value);
+      act(() => void field.dispatchEvent(new Event(event, { bubbles: true })));
+      rerender(element());
+      return fault;
+    };
+    return { get, change };
+  }
+
+  it("asks about slowness only of a slow version, and never brings back a limit somebody took away", () => {
+    const { get, change } = fields(base);
+    expect(get("f-rollback-slower")).toBeNull();
+    expect(change("f-factor", "2").rollbackSlower).toBe(1.5);
+    expect(change("f-rollback-slower", "3").rollbackSlower).toBe(3);
+    expect(change("f-factor", "5").rollbackSlower).toBe(3);
+    expect(change("f-rollback-slower", "Infinity")).toEqual({ ...base, factor: 5 });
+    expect(change("f-factor", "10")).toEqual({ ...base, factor: 10 });
+    expect(change("f-factor", "1")).toEqual(base);
+    expect(get("f-rollback-slower")).toBeNull();
+  });
+
+  it("offers a version that never gets ready, and a time to give up", () => {
+    const { get, change } = fields(base);
+    expect(change("f-factor", "Infinity")).toEqual({ ...base, neverReady: true, deadlineMs: 10_000 });
+    expect(get("f-rate")).toBeNull();
+    expect(change("f-deadline", "Infinity")).toEqual({ ...base, neverReady: true });
+    expect(change("f-factor", "1")).toEqual(base);
+    expect(get("f-deadline")).toBeNull();
+  });
+
+  it("has one step until somebody asks for more, and takes only shares that rise", () => {
+    const { get, change } = fields({ ...base, share: 20 });
+    expect(get("f-shares")).toBeNull();
+    expect(get<HTMLInputElement>("f-share")!.value).toBe("20");
+    expect(change("f-steps", "growing")).toEqual({ ...base, steps: [5, 25, 50] });
+    expect(get("f-share")).toBeNull();
+    expect(change("f-steps", "even").steps).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90]);
+    change("f-steps", "own");
+    expect(change("f-shares", "1%, 10 50", "input").steps).toEqual([1, 10, 50]);
+    expect(change("f-shares", "50, 10", "input").steps).toEqual([1, 10, 50]);
+    expect(get("f-shares")!.getAttribute("aria-invalid")).toBe("true");
+    expect(get("f-shares-problem")!.textContent).toContain("rising");
+    // Another strategy has no steps, and one step has none.
+    expect(change("f-strategy", "blue-green")).toEqual({ ...base, strategy: "blue-green" });
+    expect(change("f-strategy", "canary")).toEqual(base);
+  });
+
+  it("says the share a canary really gets", () => {
+    const share = (fault: DeployFault, d: DiagramFile) => plain(fields(fault, d).get("f-real-share")!.textContent);
+    expect(share(base, diagram)).toContain("exactly");
+    const queued = structuredClone(diagram);
+    queued.nodes.find((n) => n.id === "shoppers")!.stencil = "aws.sqs";
+    queued.nodes.find((n) => n.id === "checkout")!.props!.replicas = 3;
+    expect(share({ ...base, share: 5 }, queued)).toContain("25%");
+    expect(share({ ...base, steps: [5, 25, 50] }, queued)).toContain("25% and 40%");
+  });
+
+  it("tells why it was rolled back, or why it wasn't", () => {
+    const story = (...args: Parameters<typeof window>) => deployStory(window(...args), diagram).map(plain);
+    const slow = { rate: undefined, factor: 5, rollbackSlower: 1.5 } as const;
+    const none = { failed: 0, failedAll: 0 };
+    expect(
+      story({ ...none, noticedMs: 13_000, undoneMs: 13_000, cause: "slow", slower: { fresh: 240, old: 80 } }, slow),
+    ).toEqual([
+      "30 requests met the new version",
+      "None failed there",
+      "Noticed after 8 s because it was slow: 95% of its requests took up to 240 ms, the old version's up to 80 ms",
+      "The old version was back at once",
+    ]);
+    expect(story({ ...none, outMs: 20_000, unjudged: true }, slow)).toContain(
+      "It had too few requests to tell whether it is slow",
+    );
+    expect(story({ ...none, outMs: 20_000 }, slow)).toContain("It was never slow enough to roll back");
+    const stuck = { rate: undefined, neverReady: true } as const;
+    const nobody = { ...none, served: 0 };
+    expect(story(nobody, stuck)).toEqual([
+      "No request met the new version",
+      "It never got ready, and nothing was set to roll it back",
+    ]);
+    expect(story({ ...nobody, noticedMs: 15_000, undoneMs: 15_000, cause: "stuck" }, stuck)).toContain(
+      "Given up after 10 s because it never got ready",
+    );
+  });
+
+  it("is named on the card with its reason, and in the headline also when nothing failed", () => {
+    const rollout: RolloutReadout = {
+      strategy: "canary",
+      phase: "undone",
+      old: 5,
+      fresh: 0,
+      starting: 0,
+      share: 0,
+      served: 30,
+      failed: 0,
+      others: 0,
+      startedAt: 5000,
+      endedAt: 13_000,
+      cause: "slow",
+    };
+    const { get, rerender } = render(<RolloutChip id="c" name="Checkout" rollout={rollout} />);
+    expect(get("node-rollout-c")!.textContent).toBe("Rolled back: too slow");
+    expect(get("node-rollout-status-c")!.textContent).toContain("too slow");
+    rerender(<RolloutChip id="c" name="Checkout" rollout={{ ...rollout, cause: "stuck" }} />);
+    expect(get("node-rollout-c")!.textContent).toBe("Rolled back: never ready");
+    const { endedAt: _, cause: __, ...moving } = rollout;
+    rerender(
+      <RolloutChip id="c" name="Checkout" rollout={{ ...moving, phase: "canary", step: { at: 2, of: 3 }, fresh: 1 }} />,
+    );
+    expect(get("node-rollout-c")!.title).toContain("Step 2 of 3.");
+
+    const ended = window(
+      { failed: 0, failedAll: 0, noticedMs: 13_000, undoneMs: 13_000, cause: "slow" },
+      { rate: undefined, factor: 5 },
+    );
+    expect(plain(deployResult([ended], 0, diagram))).toBe("Rolled back after 8 s because it was slow");
+    // Something else lost messages: that is the headline.
+    expect(deployResult([ended], 50, diagram)).toBeUndefined();
+    ended.deploy!.elsewhere = [{ node: "shoppers", lost: 12, gaveUp: 12 }];
+    expect(plain(deployResult([ended], 12, diagram))).toBe(
+      "Rolled back after 8 s because it was slow: 12 requests failed at Shoppers",
+    );
   });
 });

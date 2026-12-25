@@ -78,6 +78,12 @@ export interface AgentDrill {
     outSec?: number;
     /** Another version went out over it. */
     replaced?: true;
+    /** Why it was rolled back by itself, when that wasn't its errors. */
+    because?: "slow" | "never-ready";
+    /** The p95 handling times that were compared when it was too slow. */
+    versionP95Ms?: { old: number; new: number };
+    /** It had a rollbackSlower limit, and too few requests to be judged by it. */
+    tooFewToJudge?: true;
     /** Lost meanwhile by other components, over what those failures explain. */
     lostElsewhere?: Record<string, number>;
   };
@@ -183,6 +189,11 @@ function drill(simulation: string, w: DrillWindow): AgentDrill {
         ...(w.deploy.undoneMs !== undefined && { undoneSec: seconds(w.deploy.undoneMs - w.startMs) }),
         ...(w.deploy.outMs !== undefined && { outSec: seconds(w.deploy.outMs - w.startMs) }),
         ...(w.deploy.replaced && { replaced: true as const }),
+        ...(w.deploy.cause && { because: w.deploy.cause === "slow" ? ("slow" as const) : ("never-ready" as const) }),
+        ...(w.deploy.slower && {
+          versionP95Ms: { old: Math.round(w.deploy.slower.old), new: Math.round(w.deploy.slower.fresh) },
+        }),
+        ...(w.deploy.unjudged && { tooFewToJudge: true as const }),
         ...(w.deploy.elsewhere && {
           lostElsewhere: Object.fromEntries(
             w.deploy.elsewhere.slice(0, MAX_EVIDENCE).map((e) => [clip(e.node, MAX_OPTION), Math.round(e.lost)]),

@@ -287,6 +287,19 @@ describe("a version that never gets ready", () => {
       expect([6000, 6010], strategy).toContain(last.noticedAt! - last.startedAt);
     }
   });
+  it("gets no request on a function, which has no instances to wait for", () => {
+    const lambda = shop({ replicas: undefined, concurrency: 100 }, { stencil: "aws.lambda" });
+    for (const strategy of ["canary", "all-at-once"] as const) {
+      expect(play({ strategy, neverReady: true }, { diagram: lambda }).last, strategy).toMatchObject({
+        served: 0,
+        share: 0,
+        status: "up",
+      });
+      const { last } = play({ strategy, neverReady: true, deadlineMs: 6000 }, { diagram: lambda });
+      expect(last, strategy).toMatchObject({ phase: "undone", cause: "stuck", served: 0 });
+      expect(last.noticedAt! - last.startedAt, strategy).toBe(6000);
+    }
+  });
   it("leaves a version alone that is ready in time, however long all of it takes", () => {
     const { last } = play({ strategy: "rolling", startMs: 5000, deadlineMs: 6000 });
     expect(last).toMatchObject({ phase: "done" });

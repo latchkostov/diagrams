@@ -7423,16 +7423,42 @@ const en = {
   "deploy.sameSpeed": "As fast as the old one",
   // A choice after "The new version is". {factor} is 2, 5 or 10.
   "deploy.slower": "{factor}× slower",
+  // The last choice after "The new version is": its instances start and never get ready to work.
+  "deploy.neverReady": "Never ready",
   "deploy.failures": "Requests it fails",
   "deploy.noFailures": "None",
   "deploy.rollback": "Roll back when it fails",
   "deploy.never": "Never",
   // A choice after "Roll back when it fails". {percent} is like "5%": a share of the new version's requests.
   "deploy.moreThan": "More than {percent}",
+  // The new version is compared with the old one. The choices after it: "More than 1.5× as long", "Never".
+  "deploy.rollbackSlow": "Roll back when it takes",
+  "deploy.longer": "More than {factor}× as long",
+  // For a version whose instances never get ready. The choices after it: "10 s", "30 s", "Never".
+  "deploy.deadline": "Roll back when it isn't ready after",
   "deploy.more": "More settings",
   // Labels of number fields; the unit is in brackets, "s" for seconds. How long the new version is watched before it is
   // judged, or before the rest follow it.
   "deploy.watch": "Watch it for (s)",
+  // A canary can grow in steps: 5% of requests, then 25%, then 50%, then all. Each is watched before the next one.
+  "deploy.watchStep": "Watch each step for (s)",
+  "deploy.steps": "Canary steps",
+  "deploy.oneStep": "One, then the rest",
+  // {shares} is a list like "5%, 25%, and 50%".
+  "deploy.thenRest": "{shares}, then the rest",
+  // {percent} is "10%": 10% of requests, then 20%, then 30%, up to all.
+  "deploy.evenSteps": "{percent} more each time",
+  "deploy.ownSteps": "Your own…",
+  "deploy.ownShares": "Share at each step (%)",
+  // Under that field when what was typed can't be used.
+  "deploy.ownProblem": "Up to 20 rising numbers from 1 to 99, like 5, 25, 50",
+  "deploy.byRequest": "It gets exactly that share of requests, and at least one instance runs it.",
+  // The component reads from a queue, which gives every instance the same: 1 new one among 3 old ones gets 25%,
+  // whatever share was asked for. {shares} is "25%", or a list like "25%, 33%, and 50%".
+  "deploy.byInstance": "A queue gives every instance the same, so with whole instances it really gets {shares}.",
+  // "It" is the new version.
+  "deploy.slowMeans":
+    "Slow means the time that 95% of its requests stay under, next to the old version's. That takes 20 requests to tell.",
   // How long one instance takes until it is ready.
   "deploy.start": "An instance starts in (s)",
   "deploy.startOwn": "Instances start in the time set under its compute resources.",
@@ -7454,6 +7480,8 @@ const en = {
   "deploy.chipOut": "New version is out",
   "deploy.chipBad": "New version stayed",
   "deploy.chipUndone": "Rolled back",
+  "deploy.chipSlow": "Rolled back: too slow",
+  "deploy.chipStuck": "Rolled back: never ready",
   // One of the lines above, and what share of the new version's requests failed, like "50%".
   "deploy.chipErrors": "{words} · {percent} errors",
   // The chip in full, for screen readers and as hover text.
@@ -7462,7 +7490,11 @@ const en = {
   "deploy.statusOut": "{name}: a new version is going out",
   "deploy.statusUndoing": "{name}: rolling back the new version",
   "deploy.statusDone": "{name}: the new version is out",
+  // A canary's hover text goes on with this. {at} and {total} are whole numbers.
+  "deploy.chipStep": "Step {at, number} of {total, number}.",
   "deploy.statusUndone": "{name}: the old version is back",
+  "deploy.statusSlow": "{name}: the old version is back, because the new one was too slow",
+  "deploy.statusStuck": "{name}: the old version is back, because the new one never got ready",
   // The story at the end of a run. {seconds} is a number like "5" or "5.4".
   "deploy.storyMet":
     "{served, plural, =0 {No request met the new version} one {# request met the new version} other {# requests met the new version}}",
@@ -7473,6 +7505,13 @@ const en = {
   // Messages lost elsewhere that those failed requests don't explain. {name} is a component.
   "deploy.storyElsewhere": "{count, plural, one {# message lost at {name}} other {# messages lost at {name}}}",
   "deploy.storyNoticed": "Noticed after {seconds} s",
+  // {fresh} and {old} are milliseconds: what 95% of each version's requests stayed under.
+  "deploy.storySlow":
+    "Noticed after {seconds} s because it was slow: 95% of its requests took up to {fresh} ms, the old version's up to {old} ms",
+  "deploy.storyStuck": "Given up after {seconds} s because it never got ready",
+  "deploy.storyNeverReady": "It never got ready, and nothing was set to roll it back",
+  "deploy.storyNeverSlow": "It was never slow enough to roll back",
+  "deploy.storyUnjudged": "It had too few requests to tell whether it is slow",
   "deploy.storyNeverNoticed": "Its errors never passed the limit",
   "deploy.storyNoLimit": "Nothing was set to roll it back",
   "deploy.storyUndone": "The old version was back after {seconds} s",
@@ -7487,17 +7526,31 @@ const en = {
   // Said to screen readers when the table has come.
   "deploy.compareReady": "The comparison is ready",
   "deploy.compareCaption": "The same run with each strategy",
+  // {seconds} counts from the start of the deployment: every strategy was played for as long.
+  "deploy.compareCaptionFor": "The same run with each strategy, for {seconds} s",
   "deploy.compareStrategy": "Strategy",
   "deploy.compareMet": "Met the new version",
   // Requests the component failed, whichever version had them, and those it refused while nothing was running.
   "deploy.compareFailedThere": "Failed, downtime included",
+  // Requests whose caller stopped waiting for an answer from this component.
+  "deploy.compareGaveUp": "Callers gave up",
   "deploy.compareUndone": "Undone after",
   "deploy.compareSeconds": "{seconds} s",
+  // In the column "Undone after": after how long, and why.
+  "deploy.compareSlow": "{seconds} s, too slow",
+  "deploy.compareStuck": "{seconds} s, never ready",
   // In the column "Undone after": the new version stayed.
   "deploy.compareNotUndone": "Not undone",
+  "deploy.compareUnjudged": "Not undone, too few requests to judge",
+  // A row: the canary with one step, beside the one with several.
+  "deploy.compareOneStep": "Canary, one step",
   // The row of the strategy this run used. {strategy} is its name, like "Canary".
   "deploy.thisRun": "{strategy} <small>(this run)</small>",
   "deploy.compareFailed": "This run is too big to play again here.",
+  // The headline of the report about a deployment made by hand, when it cost nothing.
+  "deploy.headUndone": "Rolled back after {seconds} s",
+  "deploy.headOut": "New version out after {seconds} s",
+  "deploy.headStayed": "The new version stayed",
   // Traffic from a CSV file (src/traffic): someone's own requests over time become the traffic stages of a simulation.
   // A "stage" is one straight stretch of the traffic curve, as in the simulation editor. {rate} is like "312/s", {time}
   // and {from} a date or a clock time, {length} and {play} a duration ("24 hours"), {total} a short number ("8.6M").
@@ -7946,6 +7999,15 @@ const en = {
   // A new version of a component: what the event log says about it, after the component's name.
   "liveView.logDeployStarted": "a new version is going out",
   "liveView.logDeployNoticed": "the new version fails too much, rolling back",
+  "liveView.logDeploySlow": "the new version is too slow, rolling back",
+  "liveView.logDeployStuck": "the new version never got ready, rolling back",
+  // A canary that grows in steps gets its next, larger share of requests.
+  "liveView.logDeployStep": "the canary goes on to its next step",
+  // The headline of a finished run, like fault.deployUndone. {count} is 0 when no request failed.
+  "liveView.deploySlow":
+    "{count, plural, =0 {Rolled back after {seconds} s because it was slow} one {Rolled back after {seconds} s because it was slow: # request failed at {name}} other {Rolled back after {seconds} s because it was slow: # requests failed at {name}}}",
+  "liveView.deployStuck":
+    "{count, plural, =0 {Rolled back after {seconds} s because it never got ready} one {Rolled back after {seconds} s because it never got ready: # request failed at {name}} other {Rolled back after {seconds} s because it never got ready: # requests failed at {name}}}",
   "liveView.logDeployUndoing": "rolling back the new version",
   "liveView.logDeployOut": "the new version is out",
   "liveView.logDeployUndone": "the old version is back",

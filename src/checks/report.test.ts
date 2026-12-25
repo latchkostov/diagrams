@@ -256,6 +256,29 @@ describe("agentReport's drills", () => {
     expect(one.deploy).not.toHaveProperty("outSec");
   });
 
+  it("tells why a new version was rolled back when that wasn't its errors", () => {
+    const deployed = (fault: object) => {
+      const d = JSON.parse(readFileSync("src/examples/bad-release.json", "utf8")) as DiagramFile;
+      const step = { atMs: 5000, action: { do: "fault", fault: { kind: "deploy", node: "checkout", ...fault } } };
+      d.simulations = [{ ...d.simulations![0], timeline: [step as never] }];
+      return report(d).drills![0].deploy;
+    };
+    expect(deployed({ strategy: "canary", factor: 5, rollbackSlower: 1.5 })).toEqual({
+      served: 30,
+      failed: 0,
+      failedAll: 0,
+      noticedSec: 8,
+      undoneSec: 8,
+      because: "slow",
+      versionP95Ms: { old: 70, new: 230 },
+    });
+    expect(deployed({ strategy: "rolling", neverReady: true, deadlineMs: 6000 })).toMatchObject({
+      served: 0,
+      noticedSec: 6,
+      because: "never-ready",
+    });
+  });
+
   it("keeps whole windows in file order and counts the rest", () => {
     const d = fallbackDrillFixture();
     const [drill] = d.simulations!;

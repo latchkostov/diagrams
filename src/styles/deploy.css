@@ -48,8 +48,19 @@
 .lv-deploy > .lv-deploy-hint {
   margin-top: -4px;
 }
-.lv-deploy-more + .lv-deploy-hint {
+.lv-deploy-more ~ .lv-deploy-hint {
   margin-top: 8px;
+}
+.lv-deploy-hint:empty {
+  display: none;
+}
+.lv-deploy-wrong {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--status-down);
+}
+.lv-deploy input[aria-invalid="true"] {
+  border-color: var(--status-down);
 }
 @media (pointer: coarse) {
   .lv-deploy select,

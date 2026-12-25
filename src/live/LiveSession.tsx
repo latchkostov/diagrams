@@ -56,6 +56,7 @@ const InjectDialog = defineLazySurface({
   retryToast: true,
 });
 import { NodeBadges } from "./NodeBadges";
+import { HandReport } from "./deploy/lazy";
 const NoteCallout = defineLazySurface({
   id: "live.note",
   load: () => import("./NoteCallout").then((m) => m.NoteCallout),
@@ -561,6 +562,12 @@ export function RunningLiveSession({
           ) : (
             <NoteCallout state={state} />
           ))}
+        {!state.run &&
+          !capturing &&
+          slow.state.status !== "on" &&
+          Object.values(state.snapshot.nodes).some((n) => n.rollout?.endedAt) && (
+            <HandReport state={state} caption={presenting ? null : caption} />
+          )}
         {events.open && !capturing && <EventLog state={state} />}
         {/* While recording, the indicator (Stop, Esc) stands in for the bar. */}
         {!capturing &&

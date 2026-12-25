@@ -1,0 +1,169 @@
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import data from "../../examples/bad-release.json";
+import type { DeployFault } from "../../model/faults";
+import type { DiagramFile, Simulation } from "../../model/types";
+import type { SimEvent } from "../../sim/types";
+import { loadScaling } from "../../sim/scalingBridge";
+import { createSimulationRun } from "../../sim/simulation";
+import { LiveController } from "../controller";
+import { compareStrategies } from "./compare";
+import { AFTER_MS, playInSlices, replayByHand } from "./handRun";
+
+const shop = data as DiagramFile;
+let controller: LiveController;
+beforeAll(() => loadScaling());
+afterEach(() => controller?.dispose());
+
+const never = () => false;
+const bad: DeployFault = { kind: "deploy", node: "checkout", strategy: "canary", rate: 0.5, rollbackAt: 5 };
+const slow: DeployFault = { kind: "deploy", node: "checkout", strategy: "canary", factor: 5, rollbackSlower: 1.5 };
+
+/** Free play with traffic on: `acts` at their times, played to `until` in steps like a screen's. */
+function play(acts: Record<number, (c: LiveController) => void>, until: number, diagram = shop) {
+  controller = new LiveController(diagram);
+  controller.setTraffic(true);
+  for (let t = 0; t < until; t += 100) {
+    acts[t]?.(controller);
+    controller.advanceTo((t + 100) / 10);
+  }
+  controller.publish();
+  const rollout = controller.getState().snapshot.nodes.checkout.rollout!;
+  return { rollout, context: controller.verificationContext() };
+}
+async function report({ rollout, context }: ReturnType<typeof play>, fault: DeployFault) {
+  const replay = replayByHand(context, { fault, startMs: rollout.startedAt }, { remaining: 1e6 });
+  expect(await playInSlices(replay, rollout.endedAt! + AFTER_MS, never)).toBe(true);
+  return replay.report()!;
+}
+
+describe("a deployment made by hand", () => {
+  it("is told as it was seen, whatever else was done before and meanwhile", async () => {
+    const played = play(
+      {
+        1000: (c) => c.setFault({ kind: "slow", node: "orders-db", factor: 5 }),
+        3000: (c) => c.setFault({ kind: "slow", node: "orders-db", factor: 1 }),
+        4000: (c) => c.setFault(slow),
+        5000: (c) => c.inject("shoppers", 20),
+      },
+      16_000,
+    );
+    const { rollout } = played;
+    expect(rollout).toMatchObject({ phase: "undone", cause: "slow" });
+    const window = await report(played, slow);
+    expect(window).toMatchObject({ fault: slow, startMs: 4000, endMs: rollout.endedAt, callers: [] });
+    expect(window.deploy).toMatchObject({
+      served: rollout.served,
+      failed: rollout.failed,
+      cause: "slow",
+      slower: rollout.slower,
+      noticedMs: rollout.noticedAt,
+      undoneMs: rollout.undoneAt,
+    });
+  });
+
+  it("has the report the same deployment has in a saved simulation", async () => {
+    const played = play({ 5000: (c) => c.setFault(bad) }, 16_000);
+    const window = await report(played, bad);
+    const saved: Simulation = {
+      id: "s",
+      title: "",
+      seed: played.context.origin.simulation.seed,
+      scale: 1,
+      durationMs: 15_600,
+      traffic: [],
+      timeline: [{ atMs: 5000, action: { do: "fault", fault: bad } }],
+    };
+    const run = createSimulationRun(shop, saved);
+    run.engine.setTraffic(true);
+    for (let i = 0; i < 2000 && !run.state().done; i++) run.step(10);
+    const [drill] = run.state().drills!;
+    expect(window.deploy).toEqual({ ...drill.deploy, elsewhere: window.deploy!.elsewhere });
+    expect([window.lost, window.endMs, window.p95Before]).toEqual([drill.lost, drill.endMs, drill.p95Before]);
+    expect(window.callers).toEqual(["shoppers"]);
+  });
+
+  it("counts what the engine's own events say", async () => {
+    const seen = new Map<string, SimEvent>();
+    const played = play(
+      Object.fromEntries(
+        Array.from({ length: 200 }, (_, i) => [
+          i * 100,
+          (c: LiveController) => {
+            if (i === 50) c.setFault({ ...bad, strategy: "rolling" });
+            for (const e of c.engine.snapshot().events) seen.set(`${e.time}:${e.messageId}:${e.text}`, e);
+          },
+        ]),
+      ),
+      20_000,
+    );
+    const { deploy } = await report(played, { ...bad, strategy: "rolling" });
+    const failures = [...seen.values()].filter((e) => e.nodeId === "checkout" && e.kind === "fail");
+    expect(failures.length).toBeGreaterThan(20);
+    expect(deploy!.failedAll).toBe(failures.length);
+  });
+
+  it("is compared with the other strategies, all played for as long", async () => {
+    const played = play({ 5000: (c) => c.setFault(bad) }, 14_000);
+    const window = await report(played, bad);
+    const compared = await compareStrategies(played.context, window, never);
+    expect(compared!.forMs).toBeGreaterThan(9000);
+    const by = Object.fromEntries(compared!.rows.map((row) => [row.strategy, row]));
+    expect(Object.keys(by)).toEqual(["rolling", "canary", "blue-green", "all-at-once"]);
+    expect(by.canary).toEqual({
+      strategy: "canary",
+      met: window.deploy!.served,
+      failed: window.deploy!.failedAll,
+      gaveUp: 0,
+      undoneMs: window.deploy!.undoneMs! - 5000,
+    });
+    expect(by["all-at-once"].failed).toBeGreaterThan(by.rolling.failed);
+  });
+
+  it("isn't played again when that would take too many messages, and stops when nobody wants it any more", async () => {
+    const { context, rollout } = play({ 5000: (c) => c.setFault(bad) }, 14_000);
+    const at = { fault: bad, startMs: rollout.startedAt };
+    await expect(playInSlices(replayByHand(context, at, { remaining: 100 }), 20_000, never)).rejects.toThrow();
+    expect(await playInSlices(replayByHand(context, at, { remaining: 1e6 }), 600_000, () => true)).toBe(false);
+  });
+});
+
+describe("a slow version compared", () => {
+  const simulation = (fault: DeployFault): Simulation => ({
+    ...shop.simulations![0],
+    timeline: [{ atMs: 5000, action: { do: "fault", fault } }],
+  });
+  const compared = async (fault: DeployFault, diagram = shop) => {
+    controller = new LiveController(diagram);
+    controller.selectSimulation(simulation(fault));
+    controller.seek(30_000);
+    const [window] = controller.getState().run!.drills!;
+    return { window, rows: (await compareStrategies(controller.verificationContext(), window, never))!.rows };
+  };
+
+  it("has the canary with one step beside the one with several", async () => {
+    const steps = [5, 25, 50];
+    const { window, rows } = await compared({ ...slow, steps });
+    expect(rows.map((r) => [r.strategy, r.oneStep])).toEqual([
+      ["rolling", undefined],
+      ["canary", undefined],
+      ["canary", true],
+      ["blue-green", undefined],
+      ["all-at-once", undefined],
+    ]);
+    expect(rows[1].met).toBe(window.deploy!.served);
+    expect(rows.every((r) => r.cause === "slow")).toBe(true);
+    // 60 orders a second. One step: a tenth of them for five seconds, by hand 30.
+    expect(Math.abs(rows[2].met - 30)).toBeLessThanOrEqual(3);
+    // Blue-green gives it every order for those five seconds.
+    expect(Math.abs(rows[3].met - 300)).toBeLessThanOrEqual(30);
+  });
+
+  it("counts the callers that gave up on it", async () => {
+    const impatient = structuredClone(shop);
+    impatient.edges[0].props!.caller = { wait: "blocking", deadlineMs: 200 };
+    const { rows } = await compared(slow, impatient);
+    const by = Object.fromEntries(rows.map((row) => [row.strategy, row]));
+    expect(by.canary.failed).toBe(0);
+    expect(by["blue-green"].gaveUp).toBeGreaterThan(5 * by.canary.gaveUp);
+  });
+});

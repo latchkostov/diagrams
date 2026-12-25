@@ -114,7 +114,7 @@ export const check_diagramSchema: JsonSchema = {
         type: "boolean",
         default: false,
         description:
-          "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery; for a deployment, what its new version handled and failed and when it was undone), to compare runs.",
+          "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery; for a deployment, what its new version handled and failed, and when and why it was undone), to compare runs.",
       },
     },
   },
@@ -558,7 +558,7 @@ export const set_simulationSchema: JsonSchema = {
         type: "array",
         maxItems: 50,
         description:
-          "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Or a new version going out ({kind:'deploy', node, strategy}: rolling, canary, blue-green or all-at-once, on a node that runs the person's own code; factor and rate say how much slower it is and what share of its requests it fails, rollbackAt the error percent that rolls it back after watchMs, absent for never; it ends by itself, and strategy undo rolls it back at a set time). Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
+          "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Or a new version going out ({kind:'deploy', node, strategy}: rolling, canary, blue-green or all-at-once, on a node that runs the person's own code; factor and rate say how much slower it is and what share of its requests it fails, rollbackAt the error percent that rolls it back after watchMs, absent for never; rollbackSlower rolls it back when its p95 handling time is more than that many times the old version's, absent for never; a canary has one share or rising steps such as [5, 25, 50], each watched for watchMs; neverReady: true for instances that never get ready, with deadlineMs to roll them back; it ends by itself, and strategy undo rolls it back at a set time). Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
         items: {
           type: "object",
           required: ["atSec", "fault"],

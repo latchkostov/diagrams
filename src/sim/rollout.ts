@@ -241,7 +241,9 @@ function judge(
 ): string | undefined {
   const { rollbackAt, rollbackSlower, deadlineMs } = r.fault;
   const fresh = r.versions[NEW];
-  if (deadlineMs !== undefined && r.starts.some((s) => s.from !== undefined && r.clock - s.from >= deadlineMs)) {
+  // A function has no instances to wait for: its new version as a whole isn't ready, and takes no request.
+  const from = r.traffic ? [r.fault.neverReady && 0] : r.starts.map((s) => s.from);
+  if (deadlineMs !== undefined && from.some((at) => at !== undefined && r.clock - at >= deadlineMs)) {
     r.cause = "stuck";
     return "never ready, rolling back";
   }
@@ -306,6 +308,7 @@ function move(
       if (ended(r)) return;
     }
   }
+  if (r.traffic && r.fault.neverReady && r.phase !== "undoing") return;
   // A phase that has nothing left to do makes way for the next one in the same step.
   if (r.phase === "canary") {
     const steps = r.fault.steps ?? [r.fault.share ?? DEPLOY_DEFAULTS.share];

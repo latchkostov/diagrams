@@ -9,9 +9,20 @@ import type { DrillWindow } from "../../sim/drillReport";
 import type { VerificationContext } from "../../sim/headless";
 import { isolate } from "../bidi";
 import { deployStory, seconds, strategyName } from "./words";
-import type { StrategyRow } from "./compare";
+import type { Comparison, StrategyRow } from "./compare";
 
-type Comparison = "idle" | "playing" | "failed" | "offline" | StrategyRow[];
+type Compared = "idle" | "playing" | "failed" | "offline" | Comparison;
+
+const nameOf = ({ strategy, oneStep }: StrategyRow) => (oneStep ? t("deploy.compareOneStep") : strategyName(strategy));
+function undoneWords({ undoneMs, cause, unjudged }: StrategyRow): string {
+  if (undoneMs === undefined) return unjudged ? t("deploy.compareUnjudged") : t("deploy.compareNotUndone");
+  const after = { seconds: seconds(undoneMs) };
+  return cause === "slow"
+    ? t("deploy.compareSlow", after)
+    : cause
+      ? t("deploy.compareStuck", after)
+      : t("deploy.compareSeconds", after);
+}
 
 /** A deployment's part of the drill report: its story, and the same run with every other strategy. */
 export function DeployReport({
@@ -31,7 +42,7 @@ export function DeployReport({
   children?: ReactNode;
 }) {
   useLocale();
-  const [compared, setCompared] = useState<Comparison>("idle");
+  const [compared, setCompared] = useState<Compared>("idle");
   const gone = useRef(false);
   useEffect(() => {
     gone.current = false;
@@ -55,21 +66,24 @@ export function DeployReport({
     setCompared("playing");
     void import("./compare")
       .then(
-        (m) => m.compareStrategies(context!(), window, () => gone.current).then((rows) => rows ?? "failed"),
+        (m) => m.compareStrategies(context!(), window, () => gone.current).then((result) => result ?? "failed"),
         () => "offline" as const,
       )
       .catch(() => "failed" as const)
       .then((result) => {
         if (gone.current) return;
-        follow.current = Array.isArray(result) && document.activeElement === button.current;
+        follow.current = typeof result === "object" && document.activeElement === button.current;
         setCompared(result);
       });
   };
+  const ready = typeof compared === "object" ? compared : undefined;
+  // Only a slow version makes callers give up, so most comparisons go without the column.
+  const gaveUp = ready?.rows.some((row) => Math.round(row.gaveUp));
   return (
     <div className="lv-deploy-report" data-testid={testId}>
       <span data-testid={`${testId}-story`}>{deployStory(window, diagram).join(" · ")}</span>
       {children}
-      {context && !Array.isArray(compared) && (
+      {context && !ready && (
         <button
           ref={button}
           type="button"
@@ -81,7 +95,7 @@ export function DeployReport({
           {t("deploy.compare")}
         </button>
       )}
-      <span role="status" className={Array.isArray(compared) ? "sr-only" : undefined} data-testid={`${testId}-status`}>
+      <span role="status" className={ready ? "sr-only" : undefined} data-testid={`${testId}-status`}>
         {compared === "playing"
           ? t("deploy.comparing")
           : compared === "failed"
@@ -92,39 +106,41 @@ export function DeployReport({
                 ? ""
                 : t("deploy.compareReady")}
       </span>
-      {Array.isArray(compared) && (
+      {ready && (
         <table ref={table} tabIndex={-1} data-testid={`${testId}-table`}>
-          <caption>{t("deploy.compareCaption")}</caption>
+          <caption>
+            {ready.forMs === undefined
+              ? t("deploy.compareCaption")
+              : t("deploy.compareCaptionFor", { seconds: seconds(ready.forMs) })}
+          </caption>
           <thead>
             <tr>
               <th scope="col">{t("deploy.compareStrategy")}</th>
               <th scope="col">{t("deploy.compareMet")}</th>
               <th scope="col">{t("deploy.compareFailedThere")}</th>
+              {gaveUp && <th scope="col">{t("deploy.compareGaveUp")}</th>}
               <th scope="col">{t("deploy.compareUndone")}</th>
             </tr>
           </thead>
           <tbody>
-            {compared.map((row) => (
+            {ready.rows.map((row) => (
               <tr
-                key={row.strategy}
-                data-testid={`${testId}-row-${row.strategy}`}
-                aria-current={row.strategy === strategy || undefined}
+                key={`${row.strategy}${row.oneStep ? ":one" : ""}`}
+                data-testid={`${testId}-row-${row.strategy}${row.oneStep ? "-one" : ""}`}
+                aria-current={(row.strategy === strategy && !row.oneStep) || undefined}
               >
                 <th scope="row">
-                  {row.strategy === strategy
+                  {row.strategy === strategy && !row.oneStep
                     ? tRich("deploy.thisRun", {
-                        strategy: strategyName(row.strategy),
+                        strategy: nameOf(row),
                         small: (chunks) => <small>{chunks}</small>,
                       })
-                    : strategyName(row.strategy)}
+                    : nameOf(row)}
                 </th>
                 <td>{isolate(formatNumber(Math.round(row.met)))}</td>
                 <td>{isolate(formatNumber(Math.round(row.failed)))}</td>
-                <td>
-                  {row.undoneMs === undefined
-                    ? t("deploy.compareNotUndone")
-                    : t("deploy.compareSeconds", { seconds: seconds(row.undoneMs) })}
-                </td>
+                {gaveUp && <td>{isolate(formatNumber(Math.round(row.gaveUp)))}</td>}
+                <td>{undoneWords(row)}</td>
               </tr>
             ))}
           </tbody>

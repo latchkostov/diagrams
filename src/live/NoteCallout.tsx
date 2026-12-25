@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { tRich } from "../i18n/rich";
 import { runEndResult } from "./runEndResult";
+import type { VerificationContext } from "../sim/headless";
 import { DrillReport } from "./DrillReport";
 import { LatencyBudget } from "./LatencyBudget";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -28,10 +29,13 @@ export function NoteCallout({
   state,
   docked = false,
   subject: troubleSubject,
+  report,
 }: {
   state: LiveState;
   docked?: boolean;
   subject?: string;
+  /** A deployment's report in Free play, which has no end of a run to tell it at (./deploy/HandReport.tsx). */
+  report?: { text: string; context(): VerificationContext; close(): void };
 }) {
   const ui = useLive();
   const maskId = useId();
@@ -42,7 +46,7 @@ export function NoteCallout({
   const restoreNoteFocus = useRef(false);
   const noteNavigation = useRef<HTMLButtonElement | null>(null);
   const interaction = useInteraction();
-  const result = runEndResult(state, ui.controller.currentDiagram);
+  const result = report?.text ?? runEndResult(state, ui.controller.currentDiagram);
   const note = result ? { text: result, focus: [], atMs: state.run!.time } : state.run?.note;
   const waiting = !!state.run?.waiting;
   const subject = troubleSubject ?? note?.focus[0];
@@ -252,13 +256,13 @@ export function NoteCallout({
             </span>
           </div>
         )}
-        {open && (
+        {(open || report) && (
           <button
             ref={closeRef}
             className="lv-note-close"
             data-testid="live-note-close"
             aria-label={t("common.close")}
-            onClick={close}
+            onClick={open ? close : report!.close}
           >
             ×
           </button>
@@ -270,7 +274,7 @@ export function NoteCallout({
           <DrillReport
             windows={state.run.drills}
             diagram={ui.controller.currentDiagram}
-            context={state.needsRestart ? undefined : () => ui.controller.verificationContext()}
+            context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}
           />
         )}
         {result && (state.running ?? state.simulation)?.expectations?.length ? (
