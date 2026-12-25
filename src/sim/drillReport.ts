@@ -3,7 +3,7 @@ import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
 import { ownFailures } from "../model/deploy";
 import { revisionAtLeast } from "../model/revisions";
-import { follow } from "./rollout";
+import { follow, type Judged } from "./rollout";
 import type { EdgeSimProps, SimEngine } from "./types";
 
 /** One fault window of a run: what a timeline fault cost while it held and after its restore. */
@@ -37,7 +37,7 @@ export interface DrillWindow {
 }
 
 /** A deployment's story: requests in real units, times on the simulation's clock. */
-export interface DeployOutcome {
+export interface DeployOutcome extends Judged {
   /** Requests the new version handled, and how many of those failed there. */
   served: number;
   failed: number;
