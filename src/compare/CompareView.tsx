@@ -9,7 +9,7 @@ import { createFileWriter, slugify } from "../interop/files";
 import { copyText } from "../interop/ui/copyText";
 import { toast } from "../interop/ui/toast";
 import { isolate } from "../live/bidi";
-import { compareVersions, countEntries, type Entry } from "./compare";
+import { compareVersions, countEntries, withoutMoves, type Entry } from "./compare";
 import { CompareStage, type StageHandle } from "./CompareStage";
 import { canvasId } from "./drawn";
 import { asMarkdown, asText, changeWords, countWords, groupByKind, kindHeading, statusWord } from "./exportText";
@@ -51,10 +51,7 @@ export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewPro
     [guess, comparison, older, newer],
   );
   const total = useMemo(() => countEntries(comparison.entries), [comparison]);
-  const entries = useMemo(
-    () => (moves ? comparison.entries : comparison.entries.filter((e) => e.status !== "moved")),
-    [comparison, moves],
-  );
+  const entries = useMemo(() => (moves ? comparison.entries : withoutMoves(comparison.entries)), [comparison, moves]);
   // The list answers the switch at once; a big drawing's marks follow.
   const drawn = useDeferredValue(entries);
   const groups = useMemo(() => groupByKind(entries), [entries]);

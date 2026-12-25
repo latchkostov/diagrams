@@ -30,7 +30,12 @@ export function useStandaloneCamera(room?: number) {
         : fitNodesViewport(store.getState(), ids, { top: room, right: room, bottom: room, left: room }, maxZoom);
     const port: CameraPort = {
       viewport: transform,
-      move: (target, o) => canvasMove(store, setViewport, target, o),
+      move(target, o) {
+        // From one change to the next at the same zoom: a straight pan. Dipping out and back in on the way restyles
+        // every card in every frame, which three hundred of them feel.
+        const pan = room !== undefined && Math.abs(target.zoom - transform().zoom) < 0.001;
+        return canvasMove(store, setViewport, target, pan ? { ...o, linear: true } : o);
+      },
       fitTarget: () => show(null, 1.25),
       revealTarget: () => null,
       centerTarget: () => null,

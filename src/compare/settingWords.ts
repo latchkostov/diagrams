@@ -650,7 +650,6 @@ export const DIAGRAM_SETTINGS: Record<string, Words> = {
     () => t("inspector.flowDirection"),
     oneOf({ LR: () => t("inspector.leftRight"), TB: () => t("inspector.topBottom") }),
   ),
-  format: text(() => t("compare.fileFormat")),
   layerOrder: { label: () => t("compare.stacking"), value: () => t("compare.stackingChanged"), layout: true },
   "checks.off": of(() => t("compare.checksOff"), list(plain)),
   "checks.ignore": {

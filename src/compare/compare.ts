@@ -530,7 +530,12 @@ export function compareVersions(older: DiagramFile, newer: DiagramFile, guess = 
 
   // What belongs to the diagram itself. Lists of elements have their own entries.
   const own = (d: DiagramFile) =>
-    Object.fromEntries(Object.entries(d).filter(([key]) => !(FIELDS as readonly string[]).includes(key)));
+    Object.fromEntries(
+      Object.entries(d).filter(
+        // The format's number only follows from what the file uses, which is told already.
+        ([key]) => key !== "format" && !(FIELDS as readonly string[]).includes(key),
+      ),
+    );
   if (diff.hasChanges || shift.x || shift.y) {
     const lines = linesOf("diagram", own(before), own(after), names);
     if (shift.x || shift.y)
@@ -602,6 +607,12 @@ function givenAway(kind: Kind, line: Line): boolean {
             : [t("inspector.title")];
   return said.includes(line.setting);
 }
+
+/** Without where things are drawn: neither what only moved, nor "Position: moved" of what changed too. */
+export const withoutMoves = (entries: readonly Entry[]): Entry[] =>
+  entries.flatMap((e) =>
+    e.status === "moved" ? [] : [e.lines.some((l) => l.layout) ? { ...e, lines: e.lines.filter((l) => !l.layout) } : e],
+  );
 
 export interface Counts {
   added: number;

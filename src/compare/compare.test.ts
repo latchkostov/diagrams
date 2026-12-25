@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
-import { compareVersions, countEntries, type Entry, type Line } from "./compare";
+import { compareVersions, countEntries, withoutMoves, type Entry, type Line } from "./compare";
 import { shopAfter, shopBefore } from "../lab/compareFixture";
 
 const bare = (s: string) => s.replace(/[\u2066-\u2069]/g, "");
@@ -111,6 +111,12 @@ describe("compareVersions", () => {
       "Zone | Width: 100 → 200",
       "Hi | Height: 60 → 90",
     ]);
+  });
+
+  it("leaves positions out until moves are asked for", () => {
+    const entries = diff(base(), node("a", { x: 40, label: "Orders API" }, node("b", { x: 390 })));
+    expect(lines(withoutMoves(entries))).toEqual(["Orders API | Label: Orders → Orders API"]);
+    expect(lines(entries)).toContain("Orders API | Position: +moved");
   });
 
   it("tells one move when the whole diagram moved together, and moves ghosts with it", () => {

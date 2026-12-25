@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ConnectionMode,
   ReactFlow,
@@ -37,6 +37,7 @@ const nodeTypes: NodeTypes = canvasNodeTypes;
 const edgeTypes: EdgeTypes = { flow: FlowEdge };
 /** Room around what a fit or a go-to shows, in px. */
 const ROOM = 48;
+const FIT = { padding: `${ROOM}px`, maxZoom: 1.25 } as const;
 
 export interface StageHandle {
   goTo(id: string): void;
@@ -111,10 +112,15 @@ function Stage({ comparison, entries, selected, onSelect, stageRef }: CompareSta
     }),
     [theme, flow],
   );
-  const pick = (id: string) => {
-    const entry = marked.get(id)?.entry;
-    if (entry) onSelect(entry.key);
-  };
+  // Stable, so stepping from change to change doesn't draw three hundred components again.
+  const latest = useRef({ marked, onSelect });
+  useLayoutEffect(() => {
+    latest.current = { marked, onSelect };
+  });
+  const pick = useCallback((_: unknown, item: { id: string }) => {
+    const entry = latest.current.marked.get(item.id)?.entry;
+    if (entry) latest.current.onSelect(entry.key);
+  }, []);
 
   return (
     <DiagramContext.Provider value={ui}>
@@ -125,14 +131,14 @@ function Stage({ comparison, entries, selected, onSelect, stageRef }: CompareSta
           edges={edges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
-          onNodeClick={(_, node) => pick(node.id)}
-          onEdgeClick={(_, edge) => pick(edge.id)}
+          onNodeClick={pick}
+          onEdgeClick={pick}
           onMoveStart={camera.onMoveStart}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           colorMode={theme}
           fitView
-          fitViewOptions={{ padding: `${ROOM}px`, maxZoom: 1.25 }}
+          fitViewOptions={FIT}
           minZoom={0.05}
           maxZoom={2.5}
           nodesDraggable={false}

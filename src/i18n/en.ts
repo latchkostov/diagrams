@@ -8024,7 +8024,7 @@ const en = {
   "compare.versionOpened": "{title} (as first opened)",
   "compare.versionBeforeAi": "{title} (before the last AI edit)",
   "compare.swap": "Swap older and newer",
-  "compare.another": "Compare with another version",
+  "compare.another": "Another version…",
   // How many things differ, beside the sign that marks them on the canvas (+, −, ~).
   "compare.countAdded": "{count, plural, one {# added} other {# added}}",
   "compare.countRemoved": "{count, plural, one {# removed} other {# removed}}",
@@ -8092,7 +8092,6 @@ const en = {
   "compare.movedTogether": "everything moved together",
   // Settings of a file this app has no words for, listed by their raw names.
   "compare.otherData": "Other data",
-  "compare.fileFormat": "File format",
   "compare.from": "From",
   "compare.to": "To",
   // Whether the app worked something out by itself or a person chose it.
