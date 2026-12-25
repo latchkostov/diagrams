@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { registerFrameCapture, suspendFrameCapture } from "./frameCapture";
+import { registerFrameCapture, registerLiveMarks, suspendFrameCapture, takeOffLiveMarks } from "./frameCapture";
 it("suspends and restores identity and frame decoration together", () => {
   const viewport = {} as Element;
   const identity = vi.fn();
@@ -63,4 +63,17 @@ it("captures natural identity size even before any canvas surface has registered
   expect(props.get("--rf-zoom-exact")).toBe("1");
   again();
   expect(props.get("--rf-zoom-exact")).toBe("0.24");
+});
+it("takes Live's marks off only when asked, and not once Live has ended", () => {
+  const viewport = {} as Element;
+  const putBack = vi.fn();
+  const takeOff = vi.fn(() => putBack);
+  const unregister = registerLiveMarks(viewport, takeOff);
+  suspendFrameCapture(viewport)();
+  expect(takeOff).not.toHaveBeenCalled();
+  takeOffLiveMarks(viewport)?.();
+  expect(takeOff).toHaveBeenCalledOnce();
+  expect(putBack).toHaveBeenCalledOnce();
+  unregister();
+  expect(takeOffLiveMarks(viewport)).toBeUndefined();
 });

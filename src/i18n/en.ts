@@ -1251,6 +1251,186 @@ const en = {
   "htmlExport.withABanner": "with a banner",
   "htmlExport.light": "Light",
   "htmlExport.dark": "Dark",
+  // The review report: a dialog (File ▸ Export as ▸ Review report…) and the document it makes, which people attach to a
+  // design doc or print. It must never sound as if its numbers were measured on a real system.
+  "report.title": "Review report",
+  "report.subtitle": "One document with what this diagram shows and what its simulations found",
+  "report.include": "What to include",
+  // Beside a section's box: there's nothing in the diagram for it.
+  "report.noneSaved": "No simulations saved",
+  // The section is still being worked out.
+  "report.working": "Working…",
+  "report.waiting": "Waiting",
+  // {done} of {total} components have been taken down.
+  "report.tried": "{done, number} of {total, number}",
+  // {index} of {total} simulations.
+  "report.playing": "{index, number} of {total, number}",
+  "report.notDone": "Didn't work",
+  "report.tryAgain": "Try again",
+  // The whole report's state, also read out by screen readers.
+  "report.statusWorking":
+    "{count, plural, one {Working out # section. You can already read the rest.} other {Working out # sections. You can already read the rest.}}",
+  "report.statusReady": "The report is ready.",
+  "report.statusPartly":
+    "{count, plural, one {Ready, but # section couldn't be worked out.} other {Ready, but # sections couldn't be worked out.}}",
+  // A choice between the rates set on the diagram and those of a saved simulation.
+  "report.assumedTraffic": "Traffic for capacity, outages and monthly use",
+  "report.preview": "Preview of the report",
+  "report.saveHtml": "Save as HTML",
+  "report.saveMarkdown": "Save as Markdown",
+  "report.copyMarkdown": "Copy as Markdown",
+  "report.print": "Print or save as PDF",
+  "report.saved": "Saved {name}",
+  "report.copied": "Report copied as Markdown",
+  "report.copyFailed": "The browser blocked the clipboard. Use Save as Markdown.",
+  "report.privacyNote": "The report is made on this device. Anyone you give it to can read everything in it.",
+  "report.darkPicture": "The picture has the app's dark colours. Switch to the light theme first for a light one.",
+  "report.nothingToReport": "There's nothing on this diagram to report yet.",
+  // The document. Its title, when the diagram has none.
+  "report.untitled": "Untitled diagram",
+  "report.madeOn": "Review report · {date}",
+  "report.private": "This diagram is private. Share this report only with people who may see it.",
+  "report.disclaimer":
+    "Everything about traffic, capacity and failures in this report was estimated or simulated from the diagram. Nothing was measured on the real system.",
+  "report.size":
+    "{nodes, plural, one {# component} other {# components}}, {edges, plural, one {# connection} other {# connections}} and {groups, plural, =0 {no boundaries} one {# boundary} other {# boundaries}}",
+  // Headings of the sections.
+  "report.picture": "Diagram",
+  "report.components": "Components and connections",
+  "report.capacity": "Capacity",
+  "report.simulations": "Saved simulations",
+  "report.outages": "What breaks first",
+  "report.checks": "Checks",
+  "report.limits": "What these numbers rest on",
+  "report.worstOutage": "Worst outage",
+  // A line of the summary, or about one component: "Orders API: more arrives than it can handle."
+  "report.labelled": "{label}: {value}",
+  // On the first page, only on paper. The diagram is too large to print there.
+  "report.pictureLast": "The diagram is on the last page.",
+  // The traffic that the summary's numbers were worked out with. {rate} comes with its unit ("5/s").
+  "report.trafficAssumed": "Traffic assumed",
+  "report.trafficFrom": "{rate} from {names}",
+  "report.trafficFromMany": "{count, plural, one {{rate} from # source} other {{rate} from # sources}}",
+  // The same for traffic that changes: {rate} is its peak.
+  "report.trafficUpTo": "up to {rate} from {names}",
+  "report.trafficUpToMany": "{count, plural, one {up to {rate} from # source} other {up to {rate} from # sources}}",
+  // After one of the four above: "up to 80/s from Shoppers · simulation “The sale opens”".
+  "report.trafficIn": "simulation “{simulation}”",
+  // Under the picture. {names} are boundaries, each drawn as one card instead of what's in it.
+  "report.collapsed":
+    "{count, plural, one {{names} is drawn closed, as one card. The report covers what's inside it too.} other {{names} are drawn closed, as one card each. The report covers what's inside them too.}}",
+  // In place of a section that isn't ready.
+  "report.pending": "Still being worked out…",
+  "report.failed": "This couldn't be worked out: {reason}",
+  "report.failedGeneral": "something went wrong.",
+  "report.failedChanged": "the diagram changed while the report was being made.",
+  // After a list that was cut.
+  "report.more": "{count, plural, one {And # more.} other {And # more.}}",
+  "report.shortened": "(Shortened)",
+  "report.empty": "There are no components on this diagram.",
+  "report.noMermaid":
+    "The diagram is too large to draw in Markdown. Attach a picture of it, or save the report as HTML.",
+  // Column headings.
+  "report.kind": "Kind",
+  "report.from": "From",
+  "report.to": "To",
+  // Request, message, or what one reads from the other.
+  "report.how": "How",
+  "report.details": "Details",
+  "report.connections": "Connections",
+  "report.notes": "Notes on the diagram",
+  "report.noBoundary": "Outside any boundary",
+  // One setting: "Replicas 3".
+  "report.setting": "{name} {value}",
+  // The same when nobody set it, so the app's own value is used.
+  "report.settingDefault": "{name} {value} (default)",
+  "report.defaultsNote": "“Default” marks a value that isn't set on the diagram. The app used its own.",
+  "report.autoscaling": "Autoscaling",
+  "report.instances": "{min, number} to {max, number} instances",
+  "report.gbps": "{value} Gbps",
+  "report.cache": "Cache",
+  // {types} are message types: "OrderPlaced, OrderPaid".
+  "report.onlyTypes": "Only {types}",
+  // Which traffic a section's numbers assume.
+  "report.trafficOwn": "With the traffic set on the diagram.",
+  "report.trafficSaved": "With the traffic of the simulation “{simulation}”.",
+  // Columns of the capacity table: messages arriving, the most it can handle, and one as a share of the other.
+  "report.demand": "Arrives",
+  "report.limit": "Can handle",
+  "report.used": "Share used",
+  "report.noLimit": "No limit is modelled for {names}.",
+  // {change} is a change to the diagram: "Payments 2 → 5 replicas".
+  "report.wouldFix": "Suggested change: {change}",
+  // How much more traffic the system could take.
+  "report.headroom": "More traffic",
+  "report.headroomTooLong":
+    "How much more traffic it can take couldn't be worked out here: this diagram takes too long to play at higher rates.",
+  "report.headroomUnknown": "How much more traffic it can take couldn't be worked out.",
+  "report.headroomBasis":
+    "1× is the traffic above. Higher multiples of it were tried too, up to 10×, at peak rates and with the instances on the diagram. Later events, bursts and scaling aren't counted.",
+  "report.noSimulations": "No simulations are saved with this diagram.",
+  "report.simulated":
+    "Each simulation was played for this report. An expectation is something its author wrote down that should hold. The seed makes a simulation's chance events the same every time.",
+  "report.tooBig":
+    "{count, plural, one {Not played, because it starts too much traffic to play here: {names}} other {Not played, because they start too much traffic to play here: {names}}}",
+  "report.unplayed": "Not played, because time ran out: {names}",
+  "report.traffic": "Traffic:",
+  // Simulated time, not how long someone waited.
+  "report.playedFor": "Played for {time} of simulated time",
+  // The number that makes a simulation's chance events the same each time.
+  "report.seed": "Seed {seed}",
+  "report.nothingLost": "No messages lost",
+  "report.capped": "Stopped after a minute, before its end: its expectations aren't decided.",
+  // The same for a simulation without expectations.
+  "report.cappedOnly": "Stopped after a minute, before its end.",
+  "report.noExpectations": "It has no expectations, so nothing passes or fails here.",
+  "report.expectation": "Expectation",
+  "report.target": "Must hold",
+  "report.measured": "In the simulation",
+  "report.result": "Result",
+  "report.passed": "Passed",
+  "report.failedResult": "Failed",
+  "report.undecided": "Not decided",
+  // When an expectation is judged: "at 12 s".
+  "report.at": "at {time}",
+  // A value and the moment it was read: "132 at 8.2 s".
+  "report.measuredAt": "{value} at {time}",
+  "report.latencyBudgets": "Slowest steps",
+  "report.faults": "Faults it plays",
+  "report.outage": "Taken down",
+  "report.whatHappens": "What happens",
+  // {count} messages. The column before says how much of the traffic didn't arrive, and this is where it went.
+  "report.toDeadLetter":
+    "{count, plural, one {No messages lost, but # went to a dead-letter queue instead of arriving} other {No messages lost, but # went to a dead-letter queue instead of arriving}}",
+  // Findings someone ignored on purpose.
+  "report.accepted": "Accepted",
+  "report.acceptedNote": "Found, and ignored in this diagram on purpose.",
+  "report.checksOff": "Checks turned off for this diagram: {names}",
+  "report.planned": "Lost on purpose",
+  // Heading of a column with quantities: how much is used in a month.
+  "report.inAMonth": "In a month",
+  "report.notCounted": "Not counted: {names}.",
+  // {date}: when someone typed the prices.
+  "report.pricesTyped": "Prices typed {date}.",
+  "report.notMeasured":
+    "Nothing here was measured on a running system. The numbers follow from the diagram's settings, so they are as good as those settings.",
+  "report.assumedCount":
+    "{count, plural, one {# setting isn't set on the diagram. The app's default stands in for it and is marked as default.} other {# settings aren't set on the diagram. The app's defaults stand in for them and are marked as default.}}",
+  "report.aboutCapacity":
+    "Capacity is worked out for steady traffic at its peak rate. It doesn't show bursts, or how long a queue takes to empty.",
+  "report.aboutSimulations":
+    "A simulation plays at most one minute of simulated time here. Chance events follow its seed, so playing it again gives the same results.",
+  "report.aboutOutages":
+    "What breaks first takes one component down at a time and brings it back. It doesn't try two outages at once, or a slow component.",
+  "report.aboutCost": "Monthly use assumes that this traffic runs all month. Prices appear only if someone typed them.",
+  "report.aboutChecks":
+    "Checks compare the diagram with common practice. A clean result doesn't mean that the design is right.",
+  "report.notModelled":
+    "Not modelled: packet loss, crashes from running out of memory, garbage collection, noisy neighbours, and anything that isn't on the diagram.",
+  "report.madeWith": "Made with Live Diagrams.",
+  "report.madeWithBuild": "Made with Live Diagrams, build {build}.",
+  // {revision} is a short code of the simulation's rules: "p4".
+  "report.model": "Simulation model {revision}.",
   "planning.labOutage": "Planning: consumer outage",
   "planning.labAnalysisLimit": "Planning: explanation unavailable, current counters retained",
   "planning.labManyGroups": "Planning: live consumer-group details",
@@ -1672,6 +1852,8 @@ const en = {
   "admission.quotaLimit": "This API already has 32 quotas. Remove a quota before adding a local rate limit.",
   "gallery.inlineRateLimitSummary": "A partner's traffic meets an editable request quota",
   "export.html": "Interactive HTML…",
+  // A document for a design review, made of what the app found out about the diagram.
+  "export.report": "Review report…",
   "export.mermaidFile": "Mermaid file",
   "export.copyMermaid": "Copy as Mermaid",
   "present.exit": "Exit presentation",

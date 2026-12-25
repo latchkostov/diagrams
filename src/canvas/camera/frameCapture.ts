@@ -22,6 +22,17 @@ export function registerFrameCapture(viewport: Element, suspend: () => () => voi
   };
 }
 
+const liveMarks = new WeakMap<Element, () => () => void>();
+
+/** `takeOff` takes what Live shows on the diagram off it, and returns what puts it back. */
+export function registerLiveMarks(viewport: Element, takeOff: () => () => void) {
+  liveMarks.set(viewport, takeOff);
+  return () => void liveMarks.delete(viewport);
+}
+
+/** For a picture of the diagram alone. The run goes on meanwhile. */
+export const takeOffLiveMarks = (viewport: Element): (() => void) | undefined => liveMarks.get(viewport)?.();
+
 /**
  * Capture replaces the viewport transform with scale(1), so the identity ink that counter-scales with
  * `--rf-zoom-exact` must use that scale too. This module is part of the export path itself, so the

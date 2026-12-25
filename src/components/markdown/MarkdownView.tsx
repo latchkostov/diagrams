@@ -1,7 +1,7 @@
 import { MarkdownOfflineContext } from "./MarkdownImageContext";
 import { useContext, Fragment, memo, useMemo, type ReactNode } from "react";
 import { markdownImageSource } from "./imagePolicy";
-import { parseMarkdown, sanitizeUrl, type BlockToken, type InlineToken } from "./markdownParser";
+import { nestedLists, parseMarkdown, sanitizeUrl, type BlockToken, type InlineToken } from "./markdownParser";
 
 export interface MarkdownViewProps {
   text: string;
@@ -195,13 +195,13 @@ function BlockNode({ block, index }: { block: BlockToken; index: number }): Reac
       return block.ordered ? (
         <ol key={index} start={block.start} className="md-list md-ol">
           {block.items.map((item, itemIdx) => (
-            <ListItemNode key={itemIdx} item={item} itemIdx={itemIdx} />
+            <ListItemNode key={itemIdx} item={item} />
           ))}
         </ol>
       ) : (
         <ul key={index} className="md-list md-ul">
           {block.items.map((item, itemIdx) => (
-            <ListItemNode key={itemIdx} item={item} itemIdx={itemIdx} />
+            <ListItemNode key={itemIdx} item={item} />
           ))}
         </ul>
       );
@@ -211,13 +211,7 @@ function BlockNode({ block, index }: { block: BlockToken; index: number }): Reac
   }
 }
 
-function ListItemNode({
-  item,
-  itemIdx,
-}: {
-  item: BlockToken & { type: "list" } extends { items: (infer I)[] } ? I : never;
-  itemIdx: number;
-}) {
+function ListItemNode({ item }: { item: BlockToken & { type: "list" } extends { items: (infer I)[] } ? I : never }) {
   return (
     <li className={`md-li${item.checked !== undefined ? " md-task-item" : ""}`}>
       {item.checked !== undefined ? (
@@ -239,8 +233,7 @@ function ListItemNode({
           <InlineContent tokens={item.tokens} />
         </span>
       )}
-      {item.subList && <BlockNode block={item.subList} index={itemIdx} />}
-      {item.subLists?.map((list, index) => (
+      {nestedLists(item).map((list, index) => (
         <BlockNode key={index} block={list} index={index} />
       ))}
     </li>

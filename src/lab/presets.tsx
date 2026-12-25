@@ -40,6 +40,7 @@ import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
 import { DeployLab } from "./DeployLab";
+import { ReportLab } from "./ReportLab";
 import { WhatBreaksLab } from "./WhatBreaksLab";
 import { ChallengeLab } from "./ChallengeLab";
 import { TrafficChartLab } from "./TrafficChartLab";
@@ -1412,6 +1413,29 @@ const capacityPresets: Preset[] = [
     render: (v) => (
       <MonthlyUseLab key={String(v.state)} state={String(v.state)} rtl={!!v.rtl} readOnly={!!v.readonly} />
     ),
+  },
+  {
+    kind: "render",
+    id: "review-report",
+    title: "Review report",
+    group: "Simulation",
+    description:
+      "File ▸ Export as ▸ Review report over a small shop with awkward names: ready, still working, with pieces that failed, and with nothing to report.",
+    controls: [
+      {
+        type: "select",
+        key: "state",
+        label: "State",
+        default: "ready",
+        options: [
+          { value: "ready", label: "Ready" },
+          { value: "working", label: "Still working" },
+          { value: "failed", label: "Pieces that failed" },
+          { value: "empty", label: "Empty diagram" },
+        ],
+      },
+    ],
+    render: (v) => <ReportLab key={String(v.state)} state={String(v.state)} />,
   },
 ];
 

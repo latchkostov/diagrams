@@ -11,6 +11,7 @@ export interface EvidenceRequest {
   drills?: boolean;
   values?: boolean;
   tallies?: EvidenceOptions["tallies"];
+  results?: boolean;
 }
 export type EvidenceMessage =
   | { type: "progress"; index: number; total: number; title: string }
