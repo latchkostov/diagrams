@@ -37,7 +37,7 @@ function nodeText(n: NodeCapacity, status?: NodeHeat["status"], noReader = false
   if (status === "paused") return t("capacityView.pausedWaiting", { rate });
   if (noReader) return keeps(n.role) ? t("capacityView.unreadKept", { rate }) : t("capacityView.noConsumer", { rate });
   if (n.capacity === Infinity) return n.managed ? t("admission.unknown") : t("capacityView.noLimit", { rate });
-  if (n.managed && !Number.isFinite(n.utilization)) return t("admission.zeroCapacity", { rate });
+  if (n.managed && !n.queued && !Number.isFinite(n.utilization)) return t("admission.zeroCapacity", { rate });
   if (!Number.isFinite(n.utilization)) return t("capacityView.noCapacity", { rate });
   return t("capacityView.usage", {
     percent: formatUtilization(n.utilization),
@@ -167,6 +167,8 @@ export function capacityView(
     .map((n) => nodes[n.id])
     .filter((n): n is NodeHeat => !!n?.status && n.role !== "none" && n.role !== "source");
   let headline: string, detail: string;
+  // What a queue or log feeds waits for room (p4-w3); what's pushed is refused.
+  const refuses = !!top?.managed && !top.queued;
   let addConsumer: string | undefined;
   if (out.length) {
     headline = outageHeadline(out);
@@ -205,10 +207,10 @@ export function capacityView(
       : t("capacityView.waitsUnread");
     addConsumer = top.id;
   } else if (!Number.isFinite(top.utilization)) {
-    headline = top.managed
+    headline = refuses
       ? t("admission.zeroHeadline", { label: top.label })
       : t("capacityView.stuck", { name: top.label });
-    detail = top.managed ? t("admission.zeroDetail") : t("capacityView.stuckDetail");
+    detail = refuses ? t("admission.zeroDetail") : t("capacityView.stuckDetail");
   } else if (top.idleReplicas > 0 && top.level !== "ok") {
     headline = t("capacityView.idle", { name: top.label, idle: top.idleReplicas, total: top.replicas });
     detail = top.assignment
@@ -224,7 +226,7 @@ export function capacityView(
         : top.level === "over"
           ? t("capacityView.over", { name: top.label })
           : t("capacityView.near", { name: top.label });
-    detail = top.managed ? `${top.text}. ${t("admission.reduce")}` : top.text;
+    detail = top.managed ? `${top.text}. ${refuses ? t("admission.reduce") : t("admission.increase")}` : top.text;
   } else if (top.level === "warn") {
     headline = t("capacityView.busy", { name: top.label });
     detail = t("capacityView.busyDetail", { text: top.text });

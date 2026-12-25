@@ -376,3 +376,21 @@ describe("P1 planning contract", () => {
     });
   });
 });
+
+it.each(["kong", "apisix", "azure.api-management", "gcp.apigee", "graphql", "aws.api-gateway"])(
+  "a new %s adds a gateway's 60 ms, and a saved one keeps what it ran with",
+  (stencil) => {
+    const planning = { revision: "p4-w3" } as const;
+    expect(catalog.find((s) => s.id === stencil)?.simRole).toBe("gateway");
+    const { latencyMs, ...saved } = newPlanningProps("gateway", planning, stencil)!;
+    expect(latencyMs).toBe(60);
+    expect(resolveProps("gateway", "", { ...saved, latencyMs: 250 }, stencil, planning).latencyMs).toBe(250);
+    // One saved with the preset alone resolved to the preset's own time, and still does.
+    const preset = stencil === "aws.api-gateway" ? 60 : 250;
+    expect(resolveProps("gateway", "", saved, stencil, planning).latencyMs).toBe(preset);
+  },
+);
+
+it("a new managed API keeps its 250 ms", () => {
+  expect(newPlanningProps("sink", { revision: "p4-w3" }, "generic.external-api")).toMatchObject({ latencyMs: 250 });
+});

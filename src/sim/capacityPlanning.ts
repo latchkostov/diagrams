@@ -105,6 +105,7 @@ export function sizingFix(
         id,
         role: roleOf(byId.get(id)!),
         replicas: effective.get(id) ?? Math.max(1, Math.round(planProps(byId.get(id)!, sim, d).replicas * m)),
+        lanes: planProps(byId.get(id)!, sim, d).admission?.lanes,
       }));
       const sufficient = (partitions: number) => {
         const allocated = allocateGroupReplicas(roleOf(broker), partitions, members);

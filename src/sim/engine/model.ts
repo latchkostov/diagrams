@@ -84,6 +84,8 @@ export interface Group {
   /** Per consumer: the longest travel time of the group's routes to it (deny rules aside), for its pipeline. */
   travelTo: Map<string, number>;
   members: string[];
+  /** A log's readers without a partition of their own (handOver). */
+  spare: string[];
   limit: number;
 }
 export interface Delivery {
@@ -136,6 +138,8 @@ export interface Work extends ExecutionWork<Group> {
   injected?: boolean;
   /** Holds one of its delivery group's slots at the node (see admit). */
   held?: boolean;
+  /** Real requests of a log's partitions it holds there (p4-w3, managed components): part of a sampled dot, maybe. */
+  lane?: number;
   /** In the node's working set: it has one of the node's slots (an in-place retry keeps it). */
   slotted?: boolean;
   /** A router's table chose this connection on arrival; the work forwards there. */
@@ -154,6 +158,8 @@ export interface Node {
   activeMs: number;
   /** Last tick-loop admission phase completed by this node. */
   admittedAt?: number;
+  /** When a delivery that waited for a call last started here (p4-w3). */
+  startedAt?: number;
   latency?: LatencyRecorder;
   /** Completed awaited requests, arrival to reply; metric-only on non-caching nodes. */
   responseLatency?: LatencyRecorder;
@@ -437,6 +443,7 @@ class WorkRecord implements Work {
   errorRate: Work["errorRate"] = undefined;
   retained: Work["retained"] = undefined;
   held: Work["held"] = undefined;
+  lane: Work["lane"] = undefined;
   slotted: Work["slotted"] = undefined;
   route: Work["route"] = undefined;
   thread: Work["thread"] = undefined;

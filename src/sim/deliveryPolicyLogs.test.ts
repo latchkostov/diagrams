@@ -194,9 +194,9 @@ describe("P4b checks", () => {
 });
 
 describe("P4b upgrade", () => {
-  it("upgrades p4 to p4-w2 and lists only brokers whose policy changes", async () => {
+  it("upgrades p4 to p4-w3 and lists only brokers whose policy changes", async () => {
     const { upgradeDelivery, deliveryUpgradeBrokers } = await import("../planning/migration");
-    expect(upgradeDelivery(broker("kafka.topic", P4)).planning?.revision).toBe("p4-w2");
+    expect(upgradeDelivery(broker("kafka.topic", P4)).planning?.revision).toBe("p4-w3");
     const d = broker("kafka.topic", { revision: "p3-w3" });
     d.nodes.push(
       { id: "sb", stencil: "azure.service-bus.queue", label: "billing", x: 0, y: 300 },

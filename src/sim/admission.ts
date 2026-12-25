@@ -67,7 +67,7 @@ export function attemptQuotas(
     if (seen.has(key)) continue;
     seen.add(key);
     const bucket = bucketAt(state, key, quota, now);
-    if (bucket.tokens + 1e-9 < weight * cost) return `${quota.id}: ${quota.unit}`;
+    if (bucket.tokens + 1e-9 < weight * cost) return quotaRefusal(quota);
   }
   seen.clear();
   for (const { key, cost } of requirements) {
@@ -104,6 +104,16 @@ function bucketAt(state: AdmissionState, key: string, quota: Quota, now: number)
   return bucket;
 }
 
+/** What a bucket has for a charge of `want` by `node`: not what it sets aside for others, unless it's too small to. */
+function tokensFor(bucket: Bucket, node: string, want: number, now: number): number {
+  let aside = 0;
+  for (const [id, { tokens, until }] of bucket.owed ?? []) {
+    if (id === node) break;
+    if (until >= now) aside += tokens;
+  }
+  return bucket.tokens - Math.min(aside, Math.max(0, bucket.capacity - want));
+}
+
 export interface AdmissionPolicy {
   invalid?: boolean;
   /** Scalar fleet edits share the immutable compiled requirements of this policy. */
@@ -114,6 +124,10 @@ export interface AdmissionPolicy {
   slots?: number;
   accountConcurrency?: number;
   fixedSlotsPerReplica?: number;
+  /** p4-w3: a broker's delivery waits for a concurrent call instead of being refused (keepsRefusedDeliveries). */
+  holds?: true;
+  /** p4-w3: a function or model reads a log one message at a time from each partition, whatever its fleet. */
+  lanes?: true;
 }
 
 /** The execution ceiling also bounds callers whose older request leases predate a live cap. */
@@ -129,6 +143,8 @@ interface Bucket {
   time: number;
   capacity: number;
   rate: number;
+  /** p4-w3: what it sets aside for those it had too little for, the first of them first. One alone has it all. */
+  owed?: Map<string, { tokens: number; until: number }>;
 }
 interface CompiledNode {
   calls: Map<string | undefined, CompiledCall>;
@@ -322,6 +338,83 @@ function refreshLimits(state: AdmissionState): void {
   state.dirtyLimits.clear();
 }
 
+/**
+ * The most calls `node` could have in progress at once, shared allocations included: what a broker sizes its
+ * deliveries by (p4-w3). An unknown endpoint has no ceiling here; admission refuses it.
+ */
+export function admissionCeiling(
+  state: AdmissionState,
+  node: string,
+  policy: AdmissionPolicy,
+  endpointId: string | undefined,
+  slots: number,
+): number {
+  let ceiling = slots;
+  for (const cap of compiledNode(state, node, policy).calls.get(endpointId)?.limits.values() ?? [])
+    ceiling = Math.min(ceiling, cap);
+  return ceiling;
+}
+
+/**
+ * Real requests a new call could be admitted for now under its concurrency limits. Charges nothing. Infinity for a
+ * call admission refuses whatever the room (an unknown endpoint, conflicting definitions).
+ */
+export function admissionRoom(
+  state: AdmissionState,
+  node: string,
+  policy: AdmissionPolicy,
+  endpointId: string | undefined,
+  slots: number,
+): number {
+  const compiled = compiledNode(state, node, policy);
+  const call = compiled.calls.get(endpointId);
+  if (!call || call.rejected) return Infinity;
+  return Math.min(roomOf(state, call.limits), slots - (state.inFlight.get(compiled.slots) ?? 0));
+}
+
+/** The same under its rate budgets: which one is shortest, and the `most` that a full one covers. */
+export function rateRoom(
+  state: AdmissionState,
+  node: string,
+  policy: AdmissionPolicy,
+  endpointId: string | undefined,
+  now: number,
+  extra: readonly Requirement[] = [],
+): { room: number; most: number; reason?: string } {
+  const call = compiledNode(state, node, policy).calls.get(endpointId);
+  const least: { room: number; most: number; reason?: string } = { room: Infinity, most: Infinity };
+  if (!call || call.rejected) return least;
+  for (const { key, quota, cost } of transactionRequirements(call.requirements, extra)) {
+    const bucket = bucketAt(state, key, quota, now);
+    if (!(cost > 0)) continue;
+    // With the margin a charge has (attemptAdmission).
+    const room = (tokensFor(bucket, node, cost, now) + 1e-9) / cost;
+    if (room < least.room) {
+      least.room = room;
+      least.reason = quotaRefusal(quota);
+    }
+    least.most = Math.min(least.most, bucket.capacity / cost);
+  }
+  return least;
+}
+/** The budgets of a call that waits for them, or was refused and may come back, keep `size` requests for it. */
+export function setAside(
+  state: AdmissionState,
+  node: string,
+  policy: AdmissionPolicy,
+  endpointId: string | undefined,
+  extra: readonly Requirement[] = [],
+  size: number,
+  until: number,
+): void {
+  const requirements = compiledNode(state, node, policy).calls.get(endpointId)?.requirements ?? [];
+  for (const { key, cost } of transactionRequirements(requirements, extra)) {
+    const bucket = state.buckets.get(key);
+    if (bucket && cost <= bucket.capacity) (bucket.owed ??= new Map()).set(node, { tokens: size * cost, until });
+  }
+}
+const quotaRefusal = (quota: Quota) => `${quota.id}: ${quota.unit}`;
+
 /** Resume an already admitted request: reserve execution capacity without another quota transaction. */
 export function reserveContinuation(
   state: AdmissionState,
@@ -431,6 +524,8 @@ function compileNode(state: AdmissionState, node: string, policy: AdmissionPolic
   updateLimits(state, node, limits);
   return compiled;
 }
+const compiledNode = (state: AdmissionState, node: string, policy: AdmissionPolicy): CompiledNode =>
+  state.compiled.get(policy.requirementsPolicy ?? policy)?.get(node) ?? compileNode(state, node, policy);
 /** Apply only changed node definitions, and invalidate callers of changed shared definitions.
  * Unchanged nodes retain their compiled endpoint requirements and bucket credit. */
 export function reconfigureAdmission(
@@ -532,8 +627,7 @@ export function attemptAdmission(
       refused?: number;
     }
   | { rejected: string; waiting?: boolean } {
-  const compiled =
-    state.compiled.get(policy.requirementsPolicy ?? policy)?.get(node) ?? compileNode(state, node, policy);
+  const compiled = compiledNode(state, node, policy);
   const call = compiled.calls.get(endpointId);
   if (!call) return { rejected: "unknown endpoint" };
   if (call.rejected) return { rejected: call.rejected };
@@ -541,7 +635,12 @@ export function attemptAdmission(
   const requirements = transactionRequirements(call.requirements, extra);
   for (const { key, quota, cost } of requirements) {
     const bucket = bucketAt(state, key, quota, now);
-    if (bucket.tokens + 1e-9 < weight * cost) return { rejected: `${quota.id}: ${quota.unit}` };
+    // p4-w3: what one request can't pay out of a full budget is refused, however little of one a dot stands for.
+    if (
+      tokensFor(bucket, node, weight * cost, now) + 1e-9 < weight * cost ||
+      (policy.holds && bucket.capacity + 1e-9 < cost)
+    )
+      return { rejected: quotaRefusal(quota) };
   }
   const limits = new Map(call.limits);
   if (slots !== undefined) limits.set(compiled.slots, slots);
@@ -566,7 +665,12 @@ export function attemptAdmission(
     return { rejected: "concurrency", waiting: true };
   const executionWeight = retained?.thread ? occupancy : Math.min(occupancy, executionRoom);
   // A refused sibling never entered: like the members scale 1 rejects, it spends no quota.
-  for (const { key, cost } of requirements) state.buckets.get(key)!.tokens -= admitted * cost;
+  for (const { key, cost } of requirements) {
+    const bucket = state.buckets.get(key)!;
+    bucket.tokens -= admitted * cost;
+    // It had its turn, whatever it still lacks: that's set aside behind the others.
+    bucket.owed?.delete(node);
+  }
   const keys = [...call.limits.keys(), ...(slots === undefined ? [] : [compiled.slots])];
   const reservation = reserveCallerOccupancy(admitted, executionWeight);
   const leases = separateAdmission({ keys, ...reservation }, slots === undefined ? undefined : compiled.slots);

@@ -337,6 +337,11 @@ export function buildScript(input: ScriptInput): SlowScript {
     [name(tr.node), what, ms !== undefined && ms > 0 ? formatDuration(ms) : ""].filter(Boolean).join(" · ") +
     (renamed.length ? ` → ${renamed.join(", ")}` : "");
 
+  const refusal = (s: TraceStep) =>
+    words.refusal(s.reason)
+      ? `${words.hop(s.route, s.node, s.rule)} → ${words.refusal(s.reason)}`
+      : t("admission.rejected");
+
   /** Fold retries after the 2nd into one beat, then show the last trip back to the broker in full. */
   const flushCollapse = (tr: Track) => {
     const c = tr.collapse;
@@ -552,7 +557,16 @@ export function buildScript(input: ScriptInput): SlowScript {
         flushReplies(tr, tr.ready, tr.real);
         break;
       }
-      case "fail": {
+      case "fail":
+      case "reject": {
+        if (s.kind === "reject" && !s.returned) {
+          flushCollapse(tr);
+          atNode(tr, "block", PACING.drop, r, r, { caption: refusal(s), tone: "plain", rowKey: rowOf.get(i) });
+          flushReplies(tr, tr.ready, tr.real);
+          tr.ended = true;
+          break;
+        }
+        // A delivery refused for its broker to offer again (p4-w3) reads as a failed attempt does.
         tr.fails++;
         if (tr.collapse) {
           tr.collapse.count++;
@@ -573,7 +587,11 @@ export function buildScript(input: ScriptInput): SlowScript {
           break;
         }
         atNode(tr, "fail", processDwell(r - from), from, r, {
-          caption: nodeCaption(tr, t("liveView.beatAttemptFailed", { count: s.attempt ?? tr.fails }), r - from),
+          caption: nodeCaption(
+            tr,
+            s.kind === "reject" ? refusal(s) : t("liveView.beatAttemptFailed", { count: s.attempt ?? tr.fails }),
+            r - from,
+          ),
           tone: "warn",
           rowKey: rowOf.get(i),
         });
@@ -712,19 +730,9 @@ export function buildScript(input: ScriptInput): SlowScript {
         tr.ended = true;
         break;
       }
-      case "reject":
       case "block": {
         flushCollapse(tr);
-        atNode(tr, "block", PACING.drop, r, r, {
-          caption:
-            s.kind === "reject"
-              ? words.refusal(s.reason)
-                ? `${words.hop(s.route, s.node, s.rule)} → ${words.refusal(s.reason)}`
-                : t("admission.rejected")
-              : t("hover.blocked"),
-          tone: "plain",
-          rowKey: rowOf.get(i),
-        });
+        atNode(tr, "block", PACING.drop, r, r, { caption: t("hover.blocked"), tone: "plain", rowKey: rowOf.get(i) });
         flushReplies(tr, tr.ready, tr.real);
         tr.ended = true;
         break;
@@ -768,7 +776,7 @@ export function buildScript(input: ScriptInput): SlowScript {
   const recovered = new Set(steps.filter((s) => s.kind === "recover").map((s) => s.id));
   const dropped = steps.some((s) => s.kind === "drop" && !recovered.has(s.id));
   const blocked = steps.some((s) => s.kind === "block");
-  const rejected = steps.some((s) => s.kind === "reject" && !recovered.has(s.id));
+  const rejected = steps.some((s) => s.kind === "reject" && !s.returned && !recovered.has(s.id));
   const answered = steps.some((s) => s.kind === "fallback");
   const keptAt = steps.find((s) => s.kind === "park" && s.node && roleOf(s.node) !== "queue")?.node;
   const facts = [

@@ -3005,7 +3005,8 @@ const en = {
   "stencil.genericSagaDescription": "Coordinates a multi-step transaction and runs compensating steps when one fails.",
   "stencil.subtitleSaga": "saga",
   "stencil.genericRateLimiterName": "Rate Limiter",
-  "stencil.genericRateLimiterDescription": "Caps throughput (token bucket); work over the limit waits its turn.",
+  "stencil.genericRateLimiterDescriptionV2":
+    "Caps throughput with a token bucket; requests over the rate you set are rejected.",
   "stencil.subtitleRateLimit": "rate limit",
   "stencil.vendorGeneric": "Generic",
   "stencil.vendorClient": "Client",
@@ -3644,6 +3645,9 @@ const en = {
   "planning.deliveryUpgradeHint":
     "Each broker below starts following its vendor's default for messages its consumers keep failing. Values you set stay as they are.",
   "planning.deliveryUpgradeBroker": "{name}: {before} → {after}",
+  // {name}: a function or an outside API that reads from a queue, topic or stream. Before the arrow: what happens now.
+  "planning.deliveryUpgradeRefused":
+    "{name}: messages it has no room for are lost → they wait in the queue or are delivered again",
   "planning.deliveryUpgradeNone": "No broker here changes: they keep their current delivery limit.",
   "planning.deliveryRoute":
     "{count, plural, one {# delivery} other {# deliveries}}, then its dead-letter route or dropped",
@@ -6557,8 +6561,8 @@ const en = {
     "Extend TTL for stable data, enable one-fetch coalescing or serve-stale-while-refreshing to prevent stampedes and size the backing store to handle a cold-cache purge.",
   "stencil.education.awsLambda.does":
     "Runs serverless code per request or event without managing a fixed server fleet.",
-  "stencil.education.awsLambda.limits":
-    "Bounded by allocated concurrency (default account preset: 1,000 max in-flight, shared across functions in the same scope), latency (default 250 ms) and failure rate. Calls over the cap are rejected; cold starts are not simulated.",
+  "stencil.education.awsLambda.limitsV2":
+    "Bounded by allocated concurrency (default account preset: 1,000 max in-flight, shared across functions in the same scope), latency (default 250 ms) and failure rate. Requests over the cap are rejected; messages from a queue, topic or stream wait. Cold starts are not simulated.",
   "stencil.education.awsLambda.fix":
     "Increase allocated concurrency, shorten execution latency or buffer bursty traffic behind a queue instead of invoking functions synchronously.",
   "stencil.education.clientBrowser.does":
@@ -6569,8 +6573,8 @@ const en = {
     "Adjust the rate or traffic mix to match expected demand, or use Inputs & capacity to test higher traffic multiples and see which downstream component saturates first.",
   "stencil.education.genericExternalApi.does":
     "Represents a third-party HTTP API outside your system, called over Request connections and optional endpoints.",
-  "stencil.education.genericExternalApi.limits":
-    "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas; over-limit calls are rejected. Without quotas, its ceiling is unknown rather than unlimited.",
+  "stencil.education.genericExternalApi.limitsV2":
+    "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas. Requests over a limit are rejected; a queue keeps its messages and delivers them again. Without quotas, its ceiling is unknown rather than unlimited.",
   "stencil.education.genericExternalApi.fix":
     "Enter the provider’s real quota and latency, cut outbound calls with caching or batching and add caller timeouts, backoff and circuit breakers. Scaling your own callers will not raise a vendor quota.",
   "stencil.education.genericBatchJob.does":
@@ -6582,7 +6586,7 @@ const en = {
   "stencil.education.genericRateLimiter.does":
     "Limits how many requests reach the services behind it, so a spike cannot overload them.",
   "stencil.education.genericRateLimiter.limits":
-    "Works like a service (default: 1 replica × 4 slots / 250 ms = 16/s), and extra work waits for a free slot. Once you set a rate limit, nothing waits: requests over the limit are rejected, and so are requests that find every slot busy.",
+    "Works like a service (default: 1 replica × 4 slots / 250 ms = 16/s), and extra work waits for a free slot. Once you set a rate limit, requests over it are rejected, and so are requests that find every slot busy. Messages from a queue are not lost: they wait or are delivered again.",
   "stencil.education.genericRateLimiter.fix":
     "Set the rate limit to what the services behind it can handle. If the limiter’s own slots fill up first, lower its latency or raise concurrency. Give callers retries with backoff for rejected requests.",
   "stencil.education.opentelemetry.does":
@@ -6594,9 +6598,9 @@ const en = {
   "stencil.education.serverlessFunction.does":
     "Runs code on demand for each request or event, without servers to manage.",
   "stencil.education.serverlessFunction.limits":
-    "Bounded by concurrent calls (default 4), latency (default 250 ms) and failure rate. Calls over the limit are rejected. The default of 4 is a placeholder, not the platform’s real limit. Cold starts and CPU time limits are not simulated.",
+    "Bounded by concurrent calls (default 4), latency (default 250 ms) and failure rate. Requests over the limit are rejected; messages from a queue, topic or stream wait. The default of 4 is a placeholder, not the platform’s real limit. Cold starts and CPU time limits are not simulated.",
   "stencil.education.serverlessFunction.fix":
-    "Set concurrent calls to your platform’s real limit and shorten the function. Give callers retries with backoff. A queue connected straight to the function does not hold work back in this engine: calls over the limit are still rejected.",
+    "Set concurrent calls to your platform’s real limit and shorten the function. Put a queue in front of work that can wait, and give other callers retries with backoff. For a log, add partitions: each is read one record at a time.",
   "stencil.education.workflowOrchestrator.does":
     "Runs workflows with several steps across services, and keeps track of what is done and what failed.",
   "stencil.education.workflowOrchestrator.limits":
@@ -6715,13 +6719,13 @@ const en = {
   "stencil.education.apiGateway.does":
     "Gives your APIs one entry point that handles routing, access checks and rate limits.",
   "stencil.education.apiGateway.limits":
-    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Calls over a limit are rejected. No vendor limit is filled in, and without one concurrency is unlimited.",
+    "Adds latency (60 ms on a new node) and enforces the request rate and concurrent calls you set. Calls over a limit are rejected. No vendor limit is filled in, and without one concurrency is unlimited.",
   "stencil.education.apiGateway.fix":
     "Enter your gateway’s real limits and latency. Use a route table to send paths to different services. Put a CDN with cache rules in front of busy GET routes.",
   "stencil.education.graphqlApi.does":
     "Offers one endpoint where clients ask for exactly the fields they need, collected from several services.",
   "stencil.education.graphqlApi.limits":
-    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Without a limit, concurrency is unlimited. Each request goes to one connected service in turn; one query that calls several services is not simulated.",
+    "Adds latency (60 ms on a new node) and enforces the request rate and concurrent calls you set. Without a limit, concurrency is unlimited. Each request goes to one connected service in turn; one query that calls several services is not simulated.",
   "stencil.education.graphqlApi.fix":
     "Set a request rate or a limit on concurrent calls. Cache data that many queries share. Load related records together, so that one query does not become many database calls.",
   "stencil.education.edgeCdn.does":
@@ -6822,13 +6826,13 @@ const en = {
     "Put a queue or a stream behind it, so that bursts wait instead of overloading services. To test the peak, raise the rate or add a burst to a saved simulation.",
   "stencil.education.stripeApi.does": "Takes payments and handles billing through Stripe’s HTTP API.",
   "stencil.education.stripeApi.limits":
-    "Uses Stripe’s live limits by default: 100 req/s and 50 concurrent calls for the whole account, and 25 req/s for each endpoint you add. Latency is 250 ms by default. The sandbox allows 25 req/s. Calls over a limit are rejected.",
+    "Uses Stripe’s live limits by default: 100 req/s and 50 concurrent calls for the whole account, and 25 req/s for each endpoint you add. Latency is 250 ms by default. The sandbox allows 25 req/s. Requests over a limit are rejected; a queue delivers its messages again.",
   "stencil.education.stripeApi.fix":
     "Put a queue and a worker service in front of payments that can wait. Give callers retries with backoff. Use webhooks instead of asking again and again. Scaling your own callers will not raise Stripe’s limit.",
   "stencil.education.modelApi.does":
     "Runs an AI model and returns its answer, such as text, embeddings or a prediction.",
   "stencil.education.modelApi.limits":
-    "Bounded by latency (default 250 ms), failure rate and the request rate and concurrent calls you set. Calls over a limit are rejected. No provider limit is filled in, and without one concurrency is unlimited. The inspector has no setting for token limits yet.",
+    "Bounded by latency (default 250 ms), failure rate and the request rate and concurrent calls you set. Requests over a limit are rejected; a queue delivers its messages again. No provider limit is filled in, and without one concurrency is unlimited. The inspector has no setting for token limits yet.",
   "stencil.education.modelApi.fix":
     "Enter your provider’s real request limit and a realistic latency, often several seconds. Cache repeated prompts. Put a queue and a worker service in front of work that can wait.",
   // Checks: findings of the rules in src/checks/rules, worded in src/checks/rulePresentation.ts. {name}, {broker},

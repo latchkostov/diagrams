@@ -211,6 +211,7 @@ export function NodeSimulation({
             !liveMode && managedKind(stencil) === "api" && endpointTargetRole(role) ? { editor, nodeId } : undefined
           }
           stencil={stencil}
+          planning={meta.planning}
           props={props}
           set={(patch, key) => editor.setNodeProps(nodeId, patch, key ? merge(key) : undefined)}
         />

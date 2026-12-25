@@ -143,6 +143,15 @@ it.each([
           }
         if (repeats) for (const each of above) quirk.add(each);
       }
+      // A function reading a stream takes one message at a time from each partition. Playback's clock adds up to 30 ms to
+      // one that waits for calls (see `ticks` below), so a reader with less than that to spare falls behind there.
+      for (const { id } of d.nodes) {
+        const { laneRate, waits } = counted.nodes[id];
+        if (laneRate === undefined || !waits || waits.threadHoldMs <= waits.workMs || report.full.has(id)) continue;
+        const read = [...deliveries.values()].filter((r) => r.to === id);
+        const attempts = counted.nodes[id].offered + read.reduce((sum, r) => sum + r.rate * (r.attempts - 1), 0);
+        if (attempts * (report.runs(id).ms + 30) > laneRate * waits.threadHoldMs) quirk.add(id);
+      }
       for (const id of quirk) for (const e of from(id)) quirk.add(e.to);
       const { before, after, busy, samples } = play(setup, seed, WARM_UP, SECONDS);
       const grew = (id: string, what: "processed" | "failed" | "deadLettered" | "dropped") =>

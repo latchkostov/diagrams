@@ -2100,7 +2100,7 @@ const patternsGeneric = group("generic", [
     "generic-rate-limiter",
     "#CA8A04",
     "processor",
-    "Caps throughput (token bucket); work over the limit waits its turn.",
+    "Caps throughput with a token bucket; requests over the rate you set are rejected.",
     "rate limit",
   ],
 ]);

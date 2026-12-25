@@ -2,6 +2,7 @@ import { scaleFix } from "../scaleFix";
 import { requestFindings } from "../requestFindings";
 import { englishAssignmentLabel } from "../../model/brokers";
 import { threadCapacity } from "../threadCapacity";
+import { byUse } from "../../sim/capacityRank";
 import { brokerFeeds } from "../../sim/topology";
 import { formatRate, isBroker } from "../context";
 import { bindingValidator } from "../../model/kedaBindings";
@@ -134,12 +135,7 @@ export const capacity: CheckRule = {
           n.utilization >= 1 &&
           (n.role === "processor" || !!n.device || !!n.managed || (isBroker(ctx, n.id) && ctx.routes(n.id).length > 0)),
       )
-      .sort(
-        (a, b) =>
-          (b.utilization === a.utilization ? 0 : b.utilization > a.utilization ? 1 : -1) ||
-          Number(b.role === "processor") - Number(a.role === "processor") ||
-          order.get(a.id)! - order.get(b.id)!,
-      );
+      .sort((a, b) => byUse(a, b) || order.get(a.id)! - order.get(b.id)!);
     const top = candidates[0];
     if (!top) return resourceFindings;
     const sources = ctx.diagram.nodes.filter((n) => ctx.role(n.id) === "source");
@@ -193,12 +189,13 @@ export const capacity: CheckRule = {
           : ` ${top.idleReplicas} of its ${top.replicas} replicas sit idle: a consumer group can't use more consumers than partitions.`
         : "";
     const fix = scaleFix(ctx, top);
-    const admissionRejection = top.managed
-      ? {
-          text: `${formatRate(Math.max(0, top.offered - top.capacity))} may be rejected.`,
-          rate: Math.max(0, top.offered - top.capacity),
-        }
-      : undefined;
+    const admissionRejection =
+      top.managed && !top.queued
+        ? {
+            text: `${formatRate(Math.max(0, top.offered - top.capacity))} may be rejected.`,
+            rate: Math.max(0, top.offered - top.capacity),
+          }
+        : undefined;
     return [
       ...resourceFindings,
       {
@@ -208,7 +205,7 @@ export const capacity: CheckRule = {
         target: top.id,
         elements: [top.id],
         title: `${name} can't keep up`,
-        message: `At ${rates}, ${load}: ${top.managed ? admissionRejection!.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
+        message: `At ${rates}, ${load}: ${admissionRejection ? admissionRejection.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
         words: {
           kind: "capacity",
           name,

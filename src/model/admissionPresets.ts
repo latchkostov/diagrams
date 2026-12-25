@@ -1,6 +1,7 @@
 import { baseStencilId } from "../stencils/vendorParents";
 import type { Quota } from "./admission";
 import type { NodeSimProps } from "../sim/types";
+import type { SimRole } from "./types";
 
 /** Small immutable values shared by creation and the lazy profile resolver. */
 export const ADMISSION_REVISION = "2026-10-14";
@@ -62,6 +63,11 @@ export const ADMISSION_PRESETS: Readonly<Record<string, Partial<NodeSimProps>>> 
   },
   "managed-measured": { latencyMs: 250, failureRate: 0 },
 };
+/** What choosing a preset writes on a component: a gateway passes calls on, and doesn't take as long as an API. */
+export function admissionPresetProps(preset: string, role: SimRole): Partial<NodeSimProps> {
+  const values = structuredClone(ADMISSION_PRESETS[preset]);
+  return preset === "managed-measured" && role === "gateway" ? { ...values, latencyMs: 60 } : values;
+}
 export function admissionPresetFor(stencil?: string): string | undefined {
   stencil = stencil && baseStencilId(stencil);
   if (stencil === "aws.lambda") return "lambda-account";

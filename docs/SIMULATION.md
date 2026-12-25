@@ -5,7 +5,7 @@ each node's stencil `simRole`, edge direction and `kind`, plus optional `props`.
 
 ## Caching
 
-New diagrams use `p4-w2` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
+New diagrams use `p4-w3` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
 addresses and types; the first match wins, then optional Default. A storing policy sets `ttlMs`,
 item count (`keys`) and popularity (Even, Gentle, Typical or Steep). `noStore: true` passes through.
 Only GET/HEAD Requests store. Routing denials and rate limits run first, including for cache hits.
@@ -184,14 +184,18 @@ Live counts **rejected** separately from failed attempts, dropped messages, dead
 firewall traffic. Refused admission never enters processing or a service backlog; visual replies
 finish the attempt without propagating a caller failure. External processing errors count as failed
 operations rather than also inventing dropped traffic. Broker delivery retries retain the existing
-consumer policy; admission refusal does not invent a vendor's trigger retry. Caller `deadlineMs`,
+consumer policy. Before `p4-w3` a refused delivery was acknowledged and lost; from `p4-w3` its broker keeps it
+(see [Failure, retry, dead-letter](#failure-retry-dead-letter)). Caller `deadlineMs`,
 retry policy and pool contracts are validated and preserved but **not executed**. Caller waits,
 deadlines, retries and failure cascades remain item 10.
 
 Planning combines the offered workload across shared and endpoint constraints as a steady-state
 common workload multiplier. It reports the binding rate/concurrency/token/cost budget and potential
 refusals, not growing SaaS backlog. Suggestions say **Increase allocation** or **Reduce calls**;
-there is no replica fix for managed APIs. Unknown limits are labelled unknown rather than unlimited.
+there is no replica fix for managed APIs. From `p4-w3` a managed node fed only by brokers and held by its
+concurrency, or fed only by logs, is reported as a growing backlog instead (`NodeCapacity.queued`), unless its quotas
+can't take some call at all. Its brokers drain no quicker than it does, and components fed only by brokers share a limit
+that's too small evenly rather than by workload. Unknown limits are labelled unknown rather than unlimited.
 Burst timing, cold starts, caller waits and retries are excluded from this estimate.
 
 ## Planning revision p2: logs and named routes
@@ -439,6 +443,32 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   (Spring for Apache Kafka's DefaultErrorHandler, an assumption); RabbitMQ queues `route`, 20 (quorum queues);
   Azure Storage Queue `built-in`, 5 (the Functions poison queue); Pub/Sub `redrive`, 5, no delay. Each vendor
   entry names the revision that introduced it, so a `p4` document keeps what it ran before.
+- **Brokers keep what a managed component can't take (`p4-w3`,
+  [research](research/queue-to-managed.md)).** A managed node is one with admission: a function, an outside API, an AI
+  model, a gateway or limiter with a budget.
+  - _Concurrency_: the broker's window is sized by the node's real ceiling (`admissionCeiling`: allocated slots,
+    `maxInFlight`, endpoint and shared account caps), as a service's is by its threads. What arrives early waits at
+    the node, is never refused and spends no delivery. Nothing is split or charged until it can start, so an
+    outage or a pause in between keeps the order.
+  - _Rate budgets_ and invalid admission data: the delivery counts `rejected`, goes back to its broker, spends a
+    delivery, waits `redeliveryMs` and is offered again; after the last one the broker dead-letters or drops it, as
+    after a failure. The trace step is `reject` with `returned: true`.
+  - _Taking turns_: a delivery without room lets those that can start go first and keeps its place. A busy endpoint
+    holds up only its own calls (each endpoint has its own broker window), a log's record only its group's later ones.
+    Components take the free calls of a shared allocation in turn, least recently served first. A shared rate budget
+    sets aside what it was short of for each component (`setAside`), until it's served or a second after its message was
+    due back.
+  - _Partitioned logs_ wait for a rate budget too, so order holds and no attempt is spent. A request that costs more
+    than the full budget never fits: it's refused, so it can't hold up its partition for good. A serverless or AI model
+    processor holds every partition itself and takes one message at a time from each (`laneWidth`), whatever its
+    concurrency; services are unchanged. A reader that loses its last partition (fewer partitions, or more readers)
+    hands back what it hasn't started, for all kinds of consumers. In earlier revisions those records stay stuck.
+  - Above scale 1 a dot larger than the room is split (`splitDelivery`): one part runs, the rest waits or goes back. What a rate budget
+    covers is split at any scale, so dots made before the scale was lowered behave the same. Dots are cut between real
+    requests only (`wholeSplit`), and one that costs more than a full budget is refused, whatever the size of its dot.
+  - A function with only `maxConcurrency` (Allocated concurrency) takes that many calls; the default of 4 for
+    `concurrency` applies when neither is set.
+  - A pushed message or Request is still refused, and earlier revisions keep acknowledging a refused delivery.
 - `edge.props.dlq: false` always disables label inference. Consumer labels such as "no DLQ" never
   infer a dead-letter route, and nonbroker output never infers one. Explicit routes remain supported.
 - `node.props.retry` defaults to `"requeue"`: return to the back of the original broker group.

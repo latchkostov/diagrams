@@ -237,19 +237,24 @@ export function deadLetterRoutes(compiled: CompiledTopology): Map<string, Compil
 export function allocateGroupReplicas(
   role: SimRole,
   partitions: number,
-  members: { id: string; role: SimRole; replicas: number }[],
+  /** `lanes`: scales out to one call for each partition, whatever its fleet (AdmissionPolicy.lanes). */
+  members: { id: string; role: SimRole; replicas: number; lanes?: boolean }[],
   partitioned = true,
 ): Map<string, number> {
   if (!partitioned) return new Map(members.map((member) => [member.id, member.replicas]));
   const budgets = members.map((member) => ({
     id: member.id,
-    replicas: member.role === "processor" ? member.replicas : partitions,
+    replicas: member.role === "processor" && !member.lanes ? member.replicas : partitions,
   }));
   return allocateReplicas(
     budgets,
     role === "queue" ? budgets.reduce((sum, member) => sum + member.replicas, 0) : partitions,
   );
 }
+
+/** Messages one assigned reader works on at once: its threads, or one for each partition of anything else. */
+export const laneWidth = (role: SimRole, props: { concurrency: number; admission?: { lanes?: boolean } }): number =>
+  role === "processor" && !props.admission?.lanes ? props.concurrency : 1;
 
 /**
  * How messages reach each node, as playback delivers them: for a node every flow route into which comes from a

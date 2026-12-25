@@ -18,6 +18,10 @@ export class Deque<T> {
   push(item: T): void {
     this.items.push(item);
   }
+  unshift(item: T): void {
+    if (this.head) this.items[--this.head] = item;
+    else this.items.unshift(item);
+  }
   shift(): T | undefined {
     if (!this.length) return undefined;
     const item = this.items[this.head];

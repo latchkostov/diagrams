@@ -25,7 +25,7 @@ import inlineRateLimit from "../examples/inline-rate-limit.json";
 import recommendations from "../examples/recommendations-feature-store.json";
 import { waitingFixture } from "./waitingFixture";
 import { cacheFixture } from "./cacheFixture";
-import { deliveryPolicyFixture } from "./deliveryPolicyFixture";
+import { deliveryPolicyFixture, queueToManagedFixture } from "./deliveryPolicyFixture";
 import { cacheAsideFixture } from "./cacheAsideFixture";
 import { staleCalloutFixture, purgeEditorFixture } from "./cachePurgeFixture";
 import stampede from "../examples/cache-stampede.json";
@@ -450,6 +450,15 @@ const diagramPresets: Preset[] = [
     description:
       "One failing worker behind a generic queue, Service Bus, SQS and Kafka: dropped, dead-lettered, redelivered, skipped.",
     diagram: deliveryPolicyFixture,
+  },
+  {
+    kind: "diagram",
+    id: "queue-to-managed",
+    title: "Queues in front of functions and APIs",
+    group: "Diagrams",
+    description:
+      "SQS and Kafka keep what a function has no free call for; RabbitMQ gets back what a rate limit refuses.",
+    diagram: queueToManagedFixture,
   },
   {
     kind: "diagram",

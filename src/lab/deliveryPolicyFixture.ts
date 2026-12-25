@@ -1,3 +1,4 @@
+import { localRateQuota } from "../model/admissionPresets";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 
 /**
@@ -42,4 +43,39 @@ export function deliveryPolicyFixture(): DiagramFile {
     );
   });
   return { format: "diagrams/v2", title: "Failed deliveries by broker", planning: { revision: "p4-w2" }, nodes, edges };
+}
+
+/**
+ * P4-W3: brokers in front of components with a limit. Work over the function's four concurrent calls waits in SQS
+ * and, a partition at a time, in Kafka. What the API's 5 requests a second refuse goes back to RabbitMQ.
+ */
+export function queueToManagedFixture(): DiagramFile {
+  const calls = { scaling: "fixed", concurrency: 4, latencyMs: 250, jitter: 0 };
+  const lanes = [
+    { key: "sqs", stencil: "aws.sqs", label: "Orders", to: "aws.lambda", target: "Send receipt", props: calls },
+    { key: "kafka", stencil: "kafka.topic", label: "Shipments", to: "azure.functions", target: "Notify", props: calls },
+    {
+      key: "rabbit",
+      stencil: "rabbitmq.queue",
+      label: "Payouts",
+      to: "generic.external-api",
+      target: "Bank API",
+      props: { latencyMs: 100, api: { quotas: [localRateQuota(5)] } },
+    },
+  ];
+  const nodes: DiagramNode[] = [];
+  const edges: DiagramEdge[] = [];
+  lanes.forEach(({ key, stencil, label, to, target, props }, i) => {
+    const y = i * 180;
+    nodes.push(
+      { id: `${key}-source`, stencil: "client.browser", label: "Shoppers", x: 0, y, props: { ratePerSec: 20 } },
+      { id: key, stencil, label, x: 300, y, props: { redeliveryMs: 1000 } },
+      { id: `${key}-target`, stencil: to, label: target, x: 600, y, props },
+    );
+    edges.push(
+      { id: `${key}-publish`, from: `${key}-source`, to: key, kind: "async", props: { travelMs: 120 } },
+      { id: `${key}-consume`, from: key, to: `${key}-target`, kind: "async", props: { travelMs: 120 } },
+    );
+  });
+  return { format: "diagrams/v2", title: "Queues with a limit behind", planning: { revision: "p4-w3" }, nodes, edges };
 }

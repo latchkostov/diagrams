@@ -68,12 +68,12 @@
     "graphql": {
       "kind": "api",
       "preset": null,
-      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 250, "failureRate": 0 }
+      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 60, "failureRate": 0 }
     },
     "azure.api-management": {
       "kind": "api",
       "preset": null,
-      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 250, "failureRate": 0 }
+      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 60, "failureRate": 0 }
     },
     "aws.api-gateway": {
       "kind": "api",
@@ -92,7 +92,7 @@
     "kong": {
       "kind": "api",
       "preset": null,
-      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 250, "failureRate": 0 }
+      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 60, "failureRate": 0 }
     },
     "generic.external-api": {
       "kind": "api",
@@ -218,12 +218,12 @@
     "gcp.apigee": {
       "kind": "api",
       "preset": null,
-      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 250, "failureRate": 0 }
+      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 60, "failureRate": 0 }
     },
     "apisix": {
       "kind": "api",
       "preset": null,
-      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 250, "failureRate": 0 }
+      "newProps": { "preset": "managed-measured", "presetRevision": "2026-10-14", "latencyMs": 60, "failureRate": 0 }
     },
     "square": {
       "kind": "api",

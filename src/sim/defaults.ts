@@ -21,7 +21,13 @@ import {
   type DeviceSize,
 } from "../stencils/netDevices";
 import { brokerSpec, type BrokerSpec } from "../model/brokers";
-import { LESSON_DELIVERY, deliveryPolicyEnabled, runsDeadLetterMode, vendorDelivery } from "../model/deliveryPolicy";
+import {
+  LESSON_DELIVERY,
+  deliveryPolicyEnabled,
+  keepsRefusedDeliveries,
+  runsDeadLetterMode,
+  vendorDelivery,
+} from "../model/deliveryPolicy";
 import type { NodeSimProps } from "./types";
 import { profileOf, resolvePreset, FAMILIES, PROCESSOR_LESSON, type ResolutionEvidence } from "../stencils/profiles";
 import type { PlanningModel } from "../model/types";
@@ -162,6 +168,13 @@ export function resolveProps(
   const allocation = metadataNumber(props.maxConcurrency);
   const fixedWorker = role === "processor" && profile?.family !== "model-api";
   const automatic = profile?.family === "serverless" && props.scaling === "auto";
+  // From p4-w3 an allocation alone is the function's limit. Before, the default of 4 calls still held it back.
+  const allocationAlone =
+    profile?.family === "serverless" &&
+    !automatic &&
+    keepsRefusedDeliveries(planning) &&
+    { ...pinned?.values, ...authored }.concurrency === undefined;
+  const concurrency = Math.max(0, allocationAlone && allocation ? allocation : number("concurrency", 4));
   // Fleet slots are derived after capacity multiplication and partition assignment.
   const effectiveSlots = fixedWorker ? allocation : undefined;
   const endpoints =
@@ -236,7 +249,15 @@ export function resolveProps(
             api: previousAdmission?.api ?? api,
             endpoints: resolvedEndpoints,
             slots: effectiveSlots,
-            fixedSlotsPerReplica: fixedWorker && !automatic ? number("concurrency", 4) : undefined,
+            ...(keepsRefusedDeliveries(planning)
+              ? {
+                  holds: true as const,
+                  ...(role === "processor" && (profile?.family === "serverless" || profile?.family === "model-api")
+                    ? { lanes: true as const }
+                    : {}),
+                }
+              : {}),
+            fixedSlotsPerReplica: fixedWorker && !automatic ? concurrency : undefined,
             accountConcurrency:
               pinned?.values.api?.sharedConcurrency === api.sharedConcurrency
                 ? pinned?.values.api?.maxInFlight
@@ -285,7 +306,7 @@ export function resolveProps(
                       : 0,
           )
         : 0,
-    concurrency: role === "processor" ? Math.floor(number("concurrency", 4)) : Infinity,
+    concurrency: role === "processor" ? Math.floor(concurrency) : Infinity,
     // An HA pair or cluster starts at two units.
     replicas: Math.max(1, Math.floor(number("replicas", ha === "standalone" ? 1 : 2, 1))),
     jitter: number("jitter", 0.2, 0, 1),

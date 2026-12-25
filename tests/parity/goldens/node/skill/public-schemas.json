@@ -1,8 +1,8 @@
 {
   "diagram.v1.json": { "sha256": "39f1f9ac27bf6bf5dfd7d3147c4940863dc48b785a7fe9adfacba1ff9d328f95", "bytes": 76221, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks", "prices"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
   "diagram.v2.json": {
-    "sha256": "ee4ae2afd9b58b1bfb1ee191ae462405184afe15f4f4572148c76a543db4f566",
-    "bytes": 248597,
+    "sha256": "b1c347d94d70b54656c1614c0021251d05fdb3e26e870b1f380cfdfd6ab8bc09",
+    "bytes": 248647,
     "properties": [
       "format",
       "planning",
@@ -35,5 +35,5 @@
     ]
   },
   "ops.v1.json": { "sha256": "3bab1c1c3400c4e3980f6aed0f64315565bfcd70aefa38f05e044d5453a2fde0", "bytes": 2448301, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "Collapsed", "PropsPatch", "Side"] },
-  "stencils.json": { "sha256": "ebd5ff4b3a545c91f04ac004a0609543a05c38e5932c5b888e22fd553283cfb5", "bytes": 99716, "properties": [], "defs": [] }
+  "stencils.json": { "sha256": "1cae6a3ec6610ee4d986fb5e9d48ae626930a1a3bc2932b1b01202de92cbe5fb", "bytes": 99730, "properties": [], "defs": [] }
 }

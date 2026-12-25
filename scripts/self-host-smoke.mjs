@@ -6,6 +6,7 @@ import console from "node:console";
 import path from "node:path";
 import { URL } from "node:url";
 import { expect } from "@playwright/test";
+import { dockerOnline } from "./docker-online.mjs";
 
 if (!process.argv.includes("--static-only")) await import("./server-smoke.mjs");
 if (process.argv.includes("--server-only")) process.exit(0);
@@ -25,7 +26,7 @@ const run = (command, args, capture = false) => {
     throw new Error(`${command} ${args[0]} failed: ${result.stderr ?? result.error ?? result.status}`);
   return result.stdout;
 };
-run("docker", [
+dockerOnline([
   "run",
   "--rm",
   "-v",
@@ -43,7 +44,7 @@ for (const [base, tag] of [
   ["/tools/diagrams/", "subpath"],
 ]) {
   const image = `live-diagrams-smoke:${invocation}-${tag}`;
-  run("docker", [
+  dockerOnline([
     "build",
     "--build-arg",
     `BASE_PATH=${base}`,

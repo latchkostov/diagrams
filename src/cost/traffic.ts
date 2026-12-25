@@ -3,6 +3,7 @@ import { compileCacheConfiguration } from "../sim/cache/cacheAnalysis";
 import { routeTableCapable } from "../model/requestRouting";
 import { revisionAtLeast } from "../model/revisions";
 import { resolveApiBehaviour } from "../sim/admissionPolicy";
+import { budgetRate } from "../sim/budgetRate";
 import { callPolicy } from "../sim/callPolicy";
 import {
   analyzeCapacity,
@@ -271,9 +272,11 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
       const work = tried.get(id)! * (1 - early);
       // A stream hands each of its parts to one reader at a time, whatever that reader's own limits allow.
       const lanes =
-        real.managed && real.assignment?.partitioned
-          ? (real.activeReplicas * design.props[id].concurrency * 1000) / Math.max(1, threadHoldMs || workMs)
-          : Infinity;
+        real.laneRate !== undefined
+          ? real.laneRate
+          : real.managed && real.assignment?.partitioned
+            ? (real.activeReplicas * design.props[id].concurrency * 1000) / Math.max(1, threadHoldMs || workMs)
+            : Infinity;
       // Show capacity has the last word, but what it has room for may be for another mix of calls to a shared limit.
       if ((over(n, work) && over(real, work)) || work > lanes * 1.0005) return [id];
       const going = (rate: number) => (rate * Math.max(1, threadHoldMs)) / 1000;
@@ -635,10 +638,20 @@ export type Brokers = ReturnType<typeof handOver>;
 
 /**
  * Whether what a component has no room for is refused, rather than left with whoever sent it. A stream waits for the
- * reader of each of its parts, unless that has a limit of its own that is lower.
+ * reader of each of its parts, unless that has a limit of its own that is lower. From p4-w3 a queue or topic waits
+ * too, unless what's short is a rate.
  */
 function refuses(design: Design, edge: CompiledEdge): boolean {
   const { admission, replicas, concurrency } = design.props[edge.to];
+  if (admission?.holds && brokerRole(design.roles.get(edge.from)!)) {
+    const table = design.tables.get(edge.to);
+    return (
+      !design.props[edge.from].broker?.partitioned &&
+      (budgetRate(admission, edge.endpointId, design.diagram.planning?.sharedQuotas) < Infinity ||
+        // A router's rules have rate limits of their own.
+        !!(table?.rules.some((r) => r.action.quotas.length) || table?.fallback?.quotas.length))
+    );
+  }
   if (!admission || !design.props[edge.from].broker?.partitioned) return !!admission;
   const limits = [admission.api, admission.endpoints.find((e) => e.id === edge.endpointId)?.behaviour];
   const most = Math.min(admission.slots ?? Infinity, ...limits.map((l) => l?.maxInFlight ?? Infinity));
