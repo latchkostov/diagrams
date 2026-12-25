@@ -148,6 +148,36 @@ describe("planned beside measured", () => {
     expect(r.compared.checks[0]).toMatchObject({ why: "partly" });
   });
 
+  it("still compares a client that a rule keeps from something else", () => {
+    const r = round(
+      () => ({ status: 200, ms: 45 }),
+      (d) => void d.edges.push({ id: "e9", from: "partner", to: "db", kind: "sync", props: { deny: true } }),
+    );
+    // As without the rule: in the simulation those calls fail at once, and k6 doesn't make them.
+    expect(r.compared.rows).toEqual(usual.compared.rows);
+    expect(r.compared.rows[1].p50.planned).toBeGreaterThan(30);
+    expect(kinds(r)).toEqual(kinds(usual));
+  });
+
+  it("still counts what a rule blocks, and plays a fault on that connection", () => {
+    const d = structuredClone(shop);
+    const [sim] = d.simulations!;
+    d.edges.push({ id: "e9", from: "partner", to: "db", kind: "sync", props: { deny: true } });
+    const blocked = {
+      id: "b",
+      label: "B",
+      metric: { node: "partner", field: "blocked" },
+      op: ">=",
+      value: 200,
+    } as const;
+    sim.expectations = [blocked];
+    expect(play(d, withoutFaults(sim)).expectations.b).toEqual({ status: "pass", value: 200 });
+    d.groups = ["out", "in"].map((id) => ({ id, label: id, x: 0, y: 0, width: 9, height: 9 }));
+    [d.nodes[1].group, d.nodes[4].group] = ["out", "in"];
+    sim.timeline = [{ atMs: 1000, action: { do: "fault", fault: { kind: "link", edge: "e9", cut: true } } }];
+    expect(play(d, sim).sources.partner.p50).toBeGreaterThan(30);
+  });
+
   it("reads totals of another script only where there's one client", () => {
     const totals = readResults('{"metrics":{"http_reqs":{"count":200},"http_req_duration":{"med":45,"p(95)":50}}}');
     const two = compare(usual.plan, totals, usual.played);
@@ -225,6 +255,27 @@ describe("what can be taken over", () => {
     );
     expect(slower.played.queued).toEqual([]);
     expect(slower.adopt.refused.find((r) => r.node === "stock")?.why).toBe("waits");
+  });
+
+  it("counts the capacity the simulation adds, and autoscaling only when it's on", () => {
+    // 20 a second at 200 ms are four at once: all of four places, or a fifth of twenty.
+    const stock = (props: object, capacity?: number) => {
+      const r = round(
+        () => ({ status: 200, ms: 200 }),
+        (d, sim) => {
+          d.nodes[3].props = { replicas: 1, concurrency: 4, latencyMs: 50, ...props };
+          if (capacity !== undefined) sim.multipliers = { capacity };
+        },
+      );
+      return r.adopt.adoptions[0]?.node ?? r.adopt.refused.find((x) => x.node === "stock")?.why;
+    };
+    expect(stock({})).toBe("waits");
+    expect(stock({}, 5)).toBe("stock");
+    // Never less than one replica, as in the simulation.
+    expect(stock({ concurrency: 20 }, 0)).toBe("stock");
+    expect(stock({ concurrency: 20, autoscaling: { mode: "off" } })).toBe("stock");
+    for (const mode of ["on", "unsupported", undefined])
+      expect(stock({ concurrency: 20, autoscaling: { mode } }), mode).toBe("settings");
   });
 
   it("isn't offered from a test of what the diagram was before", () => {

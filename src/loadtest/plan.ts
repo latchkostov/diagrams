@@ -276,14 +276,42 @@ function planOf(diagram: DiagramFile, simulation: Simulation): LoadPlan {
   const addressed: { request: RequestPlan; address: Address; target: TargetPlan }[] = [];
   let [parameters, bodies] = [0, 0];
 
-  /** How long an answer takes by the diagram's own times: the component's, and those of everything it asks. */
-  const workOf = (id: string, above: readonly string[] = []): number => {
-    if (above.includes(id) || above.length > 20) return 0;
-    const own = Math.max(0, finite(nodes.get(id)!.props?.latencyMs) ?? 0);
-    let work = own;
-    for (const e of edges)
-      if (e.from === id && e.kind === "sync" && work < TIMEOUT_MS) work += workOf(e.to, [...above, id]);
-    return work;
+  const asks = new Map<string, string[]>();
+  for (const { kind, from, to } of edges) {
+    if (kind !== "sync") continue;
+    const own = asks.get(from);
+    if (own) own.push(to);
+    else asks.set(from, [to]);
+  }
+  const works = new Map<string, number>();
+  /**
+   * How long an answer takes by the diagram's own times: the component's, and those of everything it asks. Each is added
+   * up once, after what it asks, however many ways lead to it. In a circle, a way back counts nothing: the sum can be
+   * short there, and k6 starts with fewer users of the same most.
+   */
+  const workOf = (id: string): number => {
+    const stack = [id];
+    const open = new Set<string>();
+    for (let at = stack.at(-1); at !== undefined; at = stack.at(-1)) {
+      const next = asks.get(at) ?? [];
+      if (!works.has(at)) {
+        works.set(at, 0);
+        open.add(at);
+        for (const to of next) if (!works.has(to)) stack.push(to);
+        continue;
+      }
+      stack.pop();
+      if (!open.delete(at)) continue;
+      const own = Math.max(0, finite(nodes.get(at)!.props?.latencyMs) ?? 0);
+      works.set(
+        at,
+        Math.min(
+          TIMEOUT_MS,
+          next.reduce((sum, to) => sum + works.get(to)!, own),
+        ),
+      );
+    }
+    return works.get(id)!;
   };
 
   /** What a connection sends, and which part of its source's messages that is. */
@@ -331,13 +359,14 @@ function planOf(diagram: DiagramFile, simulation: Simulation): LoadPlan {
       const share = typeof props.share === "number" && Number.isFinite(props.share) ? Math.min(1, props.share) : 1;
       if (!(share > 0) || !acceptsType(props.filter, type)) continue;
       const ends = { from: name(edge.from), to: name(edge.to) };
-      const leave = (kind: "denied" | "message" | "store" | "request" | "tooFew" | "tooMany") => {
+      const leave = (kind: "message" | "store" | "request" | "tooFew" | "tooMany") => {
         note({ kind, ...ends });
         left.add(edge.id);
       };
       const at = role(edge.to);
       if (isDenyRule(edge.props)) {
-        leave("denied");
+        // Nothing gets there, so nothing is missing from the script. ./play.ts leaves its answers out too.
+        note({ kind: "denied", ...ends });
         continue;
       }
       if (edge.kind !== "sync" || brokerRole(at)) {
@@ -454,16 +483,18 @@ function planOf(diagram: DiagramFile, simulation: Simulation): LoadPlan {
     target.token = own ? `AUTH_TOKEN_${own}` : "AUTH_TOKEN";
     const field = variables();
     const names = new Map<string, string>();
-    const named = (kind: string, f: RawField): Field => {
+    const named = (kind: string, f: RawField, i: number, all: readonly RawField[]): Field => {
       if ("value" in f) return f;
-      const key = JSON.stringify([kind, kind === "header" ? f.name.toLowerCase() : f.name]);
+      // Two secrets under one name in one request are two secrets.
+      const nth = all.slice(0, i).filter((x) => x.name === f.name).length;
+      const key = JSON.stringify([kind, kind === "header" ? f.name.toLowerCase() : f.name, nth]);
       if (!names.has(key)) names.set(key, field(ascii(f.name).toUpperCase() || "VALUE"));
       return { name: f.name, env: `SECRET_${own ? `${own}__` : ""}${names.get(key)}` };
     };
     for (const { request, address, target: at } of addressed)
       if (at === target) {
-        request.query = address.query.map((f) => named("query", f));
-        request.headers = address.headers.map((f) => named("header", f));
+        request.query = address.query.map((...f) => named("query", ...f));
+        request.headers = address.headers.map((...f) => named("header", ...f));
       }
     target.covered = edges.every(
       (e) =>

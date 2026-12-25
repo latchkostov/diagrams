@@ -43,7 +43,7 @@ with it, against a small local server.
    - A burst is spread evenly over its own time, at least 100 ms: k6 has no "all at once".
    - A rate such as 0.35/s becomes 35 per 100 s. Rounding stays within 0.1%.
    - Everything stops when the simulation does.
-   - Less than one request in all, or more than 100,000 a second, isn't sent, and the script says so.
+   - Less than one request in all, also of a burst's share, or more than 100,000 a second, isn't sent, and the script says so.
    - **Virtual users.** Ready from the start: enough for answers that take 2 s, or three times what the diagram says the
      component and what it calls take. At most: enough for the connection's deadline, or k6's own limit of 60 s. k6 loses
      the requests that are due while it starts more users, so a maximum alone isn't enough. Never more than there are
@@ -54,13 +54,14 @@ with it, against a small local server.
 3. **It can't hit anything by accident.** There's no address in the script. Without `BASE_URL` it stops before the first
    request. Hosts in the diagram are comments, without a user or password. Redirects aren't followed, so the test can't
    wander to another host. A path with `..`, however it is encoded, `//`, a backslash or a control character isn't sent,
-   so no request leaves the base address.
+   so no request leaves the base address. A query parameter that is there several times is sent several times.
 4. **No secrets, and one owner for each variable.** Headers and query values whose name or value looks like a credential
    come from environment variables, which the script names, also when they're written in the path. A secret inside the
    path itself has no name, so that request is left out. The names are `BASE_URL[_SHOP_API]`, `AUTH_TOKEN[_SHOP_API]` and
    `SECRET_[SHOP_API__]X_API_KEY`. Each target has its own suffix and each name is given out once, so whatever a diagram
    calls its components and headers, a target only gets its own address, token and secrets. The prefix also matters
    because `k6 run` can read the computer's own environment: a header can't ask for a variable of another program.
+   A target's token replaces an `Authorization` header of the diagram's.
    **The diagram can be somebody else's.** `src/loadtest/request.ts` checks every method, path, host, header and query
    value before it gets into the script. What no ordinary request has is left out and named under "Not in the script",
    never repaired: the reader sees everything the script does.
@@ -80,7 +81,9 @@ with it, against a small local server.
    JSON streams are one line per sample and quickly hundreds of megabytes: the dialog recognises them and names the file
    it needs.
 8. **Planned** is the simulation played to its end, in a worker, without its timeline's faults, because the test didn't have them. A checkbox puts them
-   back for people who broke the real system at the same moments.
+   back for people who broke the real system at the same moments. A client's call that a deny rule blocks fails at once
+   in the simulation and would be among its answers. k6 never makes it, so here it is blocked and counted, but isn't an
+   answer, and the client's other traffic is compared as usual.
 9. **"About the same"** is within 25% or 20 ms for times (the simulation counts in steps of 10 ms), 5% for the rate and one point for errors. The dialog never says
    the simulation was right or wrong, only how far apart they are and what usually explains it.
 10. **All answers count in the times, errors too.** The simulation counts them, and k6's `http_req_duration` does too.
@@ -89,13 +92,16 @@ with it, against a small local server.
 11. **Taking over a measurement** is offered only when the client's number is about one component: it has nothing behind
     it, plain settings, at least 50 answers, and a p95 within 1.9 times the median, which is all a processing time with
     its variation can express. It changes somebody's model, so in doubt it isn't offered, with the reason:
+    - The requests, or what is behind the components, have changed since the test (the plan's fingerprint covers both).
+    - The simulation has requests waiting there at any moment, or the measured time would take more than 70% of its
+      places, counting the capacity the simulation adds.
+    - More than 20% of the answers were errors, or more than 1% timeouts and refusals, which have times of their own.
+    - It scales by itself (autoscaling that is off doesn't) or has resources set, or the file's numbers contradict each
+      other.
 
-- The requests, or what is behind the components, have changed since the test (the plan's fingerprint covers both).
-- The simulation has requests waiting there at any moment, or the measured time would take more than 70% of its places.
-- More than 20% of the answers were errors, or more than 1% timeouts and refusals, which have times of their own.
-- It scales by itself or has resources set, or the file's numbers contradict each other.
+    Everything else points to **Draw it from real traces**: from outside nobody can tell which component is slow.
 
-Everything else points to **Draw it from real traces**: from outside nobody can tell which component is slow. 12. **The script's comments are in the app's language**, like the review report. Code and names are plain ASCII.
+12. **The script's comments are in the app's language**, like the review report. Code and names are plain ASCII.
 
 ## Results are untrusted
 

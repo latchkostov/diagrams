@@ -172,10 +172,10 @@ describe("a path", () => {
       { name: "token", secret: true },
       { name: "api_key", secret: true },
       { name: "page", value: "1" },
+      { name: "page", value: "3" },
+      { name: "page", value: "2" },
       { name: "size", value: "10" },
     ]);
-    // Written twice, so one of them is left out, and said.
-    expect(get("/a?x=1&x=2", { query: { x: "3" } }).odd).toEqual(["x", "x"]);
     for (const path of ["/v1/sk_live_abcdefgh1234567890/x", "/a;token=abc", "/token=abc/x", "/user:pass@host/x"])
       expect(address(path), path).toBeUndefined();
   });
@@ -185,6 +185,17 @@ describe("the rest of a request", () => {
   it("has a method there is", () => {
     for (const method of ["GET /evil HTTP/1.1\r\n", "get", "FETCH", "", 5, null, undefined, "constructor"])
       expect(checkRequest({ method, path: "/" }).address, String(method)).toBeUndefined();
+  });
+
+  it("sends a query parameter as often as it's there", () => {
+    const { address: a, odd } = get("/a?tag=red&tag=blue&tag=red", { query: { tag: "green" } });
+    expect(a!.query.map((f) => "value" in f && [f.name, f.value])).toEqual([
+      ["tag", "red"],
+      ["tag", "blue"],
+      ["tag", "red"],
+      ["tag", "green"],
+    ]);
+    expect(odd).toEqual([]);
   });
 
   it("has headers a request can have, and names the others", () => {
@@ -213,9 +224,21 @@ describe("the rest of a request", () => {
 
   it("keeps what looks like a secret by its name, and what doesn't", () => {
     const secret = (name: string) => "secret" in address("/", { query: { [name]: "v" } })!.query[0];
-    for (const name of ["pass", "bearer", "hmac", "db_pass", "access_token", "X-Pass", "apikey", "authorization"])
+    for (const name of [
+      "pass",
+      "bearer",
+      "hmac",
+      "db_pass",
+      "access_token",
+      "X-Pass",
+      "dbpass",
+      "userPass",
+      "apikey",
+      "authorization",
+    ])
       expect(secret(name), name).toBe(true);
-    for (const name of ["page", "author", "authors", "passenger", "sort_key"]) expect(secret(name), name).toBe(false);
+    for (const name of ["page", "author", "authors", "passenger", "sort_key", "bypass", "cacheBypass", "compass"])
+      expect(secret(name), name).toBe(false);
   });
 
   it("names a host without the user and password before it", () => {

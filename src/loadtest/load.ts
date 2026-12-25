@@ -21,20 +21,22 @@ const MIN_CONSTANT_MS = 1000;
 
 const positive = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, n) : 0);
 
-/** `shape` with every rate times `factor`, until `endMs`, or undefined when nothing is sent. */
+/** `shape` with every rate times `factor`, until `endMs`, or undefined when it's nothing. It can be less than a request. */
 export function loadOf(shape: TrafficShape, factor: number, endMs: number): Load | undefined {
   if (!(factor > 0)) return undefined;
   const window = trafficWindow(shape);
   if (shape.kind === "burst") {
-    if (window.startMs >= endMs) return undefined;
+    if (window.startMs >= endMs || !positive(shape.count)) return undefined;
     const count = Math.floor(positive(shape.count) * factor + 1e-9);
     const spreadMs = Math.round(positive(shape.spreadMs));
     // What's still to come when the simulation stops isn't sent there either.
     const kept = window.startMs + spreadMs > endMs ? (endMs - window.startMs) / spreadMs : 1;
-    const sent = Math.round(count * kept);
-    return sent > 0
-      ? { kind: "burst", atMs: Math.round(window.startMs), spreadMs: Math.round(spreadMs * kept), count: sent }
-      : undefined;
+    return {
+      kind: "burst",
+      atMs: Math.round(window.startMs),
+      spreadMs: Math.round(spreadMs * kept),
+      count: Math.round(count * kept),
+    };
   }
   const pieces: Piece[] = [];
   const add = (from: number, to: number, r0: number, r1: number) => {
