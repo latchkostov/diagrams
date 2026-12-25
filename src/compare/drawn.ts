@@ -1,3 +1,4 @@
+import { foregroundLayerOrder } from "../model/layers";
 import { GROUP_PREFIX } from "../canvas/types";
 import type { DiagramFile } from "../model/types";
 import type { Comparison, Entry, Status } from "./compare";
@@ -18,16 +19,18 @@ export function drawnTogether(c: Comparison): DiagramFile {
   const gone = <T extends { id: string }>(kind: "nodes" | "edges" | "groups" | "annotations", items: T[] = []) =>
     items.filter((item) => removed.has(`${kind}:${item.id}`));
   const { after, before } = c;
+  const ghosts = { nodes: gone("nodes", before.nodes), annotations: gone("annotations", before.annotations) };
   return {
     ...after,
     // Nothing runs or is checked here.
     simulations: undefined,
     checks: undefined,
-    // Ghosts first: what's there now is drawn over them.
-    nodes: [...gone("nodes", before.nodes), ...after.nodes],
+    // Ghosts first, whatever order the newer version draws in: what's there now is drawn over them.
+    layerOrder: [...foregroundLayerOrder(ghosts), ...foregroundLayerOrder(after)],
+    nodes: [...ghosts.nodes, ...after.nodes],
     edges: [...gone("edges", before.edges), ...after.edges],
     groups: [...gone("groups", before.groups), ...(after.groups ?? [])],
-    annotations: [...gone("annotations", before.annotations), ...(after.annotations ?? [])],
+    annotations: [...ghosts.annotations, ...(after.annotations ?? [])],
   };
 }
 

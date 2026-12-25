@@ -70,6 +70,25 @@ function actionWords(a: TimelineAction, names: Names): string {
   }
 }
 
+/** The settings of a step that actionWords gives. */
+function saidOf(a: TimelineAction): readonly string[] {
+  switch (a.do) {
+    case "note":
+      return ["action.text"];
+    case "status":
+      return ["action.node", "action.status"];
+    case "props":
+    case "inject":
+    case "trace":
+      return ["action.node"];
+    case "fault":
+      // Its words are longer than the step's name when it has a strength.
+      return a.fault.kind === "slow" || a.fault.kind === "fail" ? [] : ["action.fault"];
+    default:
+      return [];
+  }
+}
+
 const shapeField = (label: Words["label"], value = number): Words => of(label, value);
 
 export const SIMULATION_FIELDS: Record<string, Words> = {
@@ -103,6 +122,7 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
       p.label
         ? t("compare.trafficNamed", { name: isolate(String(p.label)) })
         : t("compare.trafficFrom", { name: isolate(names.node(String(p.node))) }),
+    says: (p) => [p.label ? "label" : "node"],
   },
   "traffic[].label": text(() => t("routing.routeName")),
   "traffic[].node": node(() => t("simPanel.startsAt")),
@@ -151,6 +171,7 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
         time: isolate(duration(Number(step.atMs))),
         action: actionWords(step.action as TimelineAction, names),
       }),
+    says: ({ action }) => ["atMs", "action.do", ...saidOf(action as TimelineAction)],
   },
   "timeline[].atMs": of(() => t("simPanel.time"), inSeconds),
   ...nested("timeline[].action", {
@@ -198,6 +219,7 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
       e.label
         ? t("compare.expectationNamed", { name: isolate(String(e.label)) })
         : t("compare.expectationNumber", { number: n }),
+    says: () => ["label"],
   },
   ...nested("expectations[]", {
     label: text(() => t("routing.routeName")),
@@ -206,7 +228,7 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
       () => t("autoscaling.metric"),
       (v) => METRICS[v as MetricField]?.() ?? plain(v),
     ),
-    "metric.group": { label: () => t("broker.group"), value: (v, { names }) => names.node(String(v)) },
+    "metric.group": { label: () => t("broker.group"), value: (v, { names }) => names.consumers(String(v)) },
     "metric.system": of(
       () => t("simPanel.wholeSystem"),
       () => t("simPanel.inSystem"),

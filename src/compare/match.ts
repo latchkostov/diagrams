@@ -36,10 +36,14 @@ export function comparable(d: DiagramFile): DiagramFile {
   };
 }
 
+const BEFORE = " (before)";
+/** An id as its file has it, for one nothing in the diagram goes by. */
+export const ownId = (id: string) => id.replaceAll(BEFORE, "");
+
 export interface Matched {
   /** The older version with the newer one's ids. */
   before: DiagramFile;
-  /** Ids (of the newer version) paired by a guess, not by id. */
+  /** What was paired by a guess, not by id: "nodes:orders", by the newer version's ids. */
   guessed: ReadonlySet<string>;
 }
 
@@ -143,16 +147,29 @@ function matchNodes(before: DiagramFile, after: DiagramFile): Map<string, string
   return pairs;
 }
 
-function matchEdges(before: DiagramFile, after: DiagramFile, ends: ReadonlyMap<string, string>): Map<string, string> {
+/** Before the id of something the newer version doesn't have: no id starts like it. */
+const GONE = "\u0000";
+
+function matchEdges(
+  before: DiagramFile,
+  after: DiagramFile,
+  ends: ReadonlyMap<string, string>,
+  guess: boolean,
+): Map<string, string> {
   const moved = (e: DiagramEdge, side: "old" | "next") =>
-    side === "old" ? [ends.get(e.from) ?? `-${e.from}`, ends.get(e.to) ?? `-${e.to}`] : [e.from, e.to];
+    side === "old" ? [ends.get(e.from) ?? `${GONE}${e.from}`, ends.get(e.to) ?? `${GONE}${e.to}`] : [e.from, e.to];
   const at = (e: DiagramEdge, side: "old" | "next") => moved(e, side).join("\n");
-  const newAt = new Set(after.edges.map((e) => at(e, "next")));
-  // As for nodes: e1 joining other things, when a connection between the old ones is still there.
-  const pairs = sameIds(before.edges, after.edges, (o, n) => {
-    const [from, to] = moved(o, "old");
-    return from !== n.from && to !== n.to && newAt.has(at(o, "old"));
-  });
+  const places = (edges: readonly DiagramEdge[], side: "old" | "next") => new Set(edges.map((e) => at(e, side)));
+  const oldAt = places(before.edges, "old");
+  const newAt = places(after.edges, "next");
+  // As for nodes: e1 joining other things, when what either of them joins is still joined in the other version.
+  const pairs = guess
+    ? sameIds(before.edges, after.edges, (o, n) => {
+        const [from, to] = moved(o, "old");
+        return from !== n.from && to !== n.to && (newAt.has(at(o, "old")) || oldAt.has(at(n, "next")));
+      })
+    : sameIds(before.edges, after.edges);
+  if (!guess) return pairs;
   const run = (key: (e: DiagramEdge, side: "old" | "next") => string) =>
     pairUnique(before.edges, after.edges, key, pairs);
   run((e, side) => [at(e, side), relationOf(e), e.kind, words(e.label)].join("\n"));
@@ -163,49 +180,60 @@ function matchEdges(before: DiagramFile, after: DiagramFile, ends: ReadonlyMap<s
 
 /** Pairs two versions and gives the older one the newer one's ids. `guess` off: only equal ids are the same thing. */
 export function matchVersions(before: DiagramFile, after: DiagramFile, guess = true): Matched {
-  if (!guess) return { before, guessed: new Set() };
-  const nodes = matchNodes(before, after);
-  const groups = sameIds(before.groups ?? [], after.groups ?? []);
-  pairUnique(before.groups ?? [], after.groups ?? [], (g) => words(g.label) || undefined, groups);
-  const annotations = sameIds(before.annotations ?? [], after.annotations ?? []);
-  pairUnique(
-    before.annotations ?? [],
-    after.annotations ?? [],
-    (a) => (words(a.text) ? `${a.kind}\n${words(a.text)}` : undefined),
-    annotations,
+  const nodes = guess ? matchNodes(before, after) : sameIds(before.nodes, after.nodes);
+  const paired = <T extends { id: string }>(
+    old: readonly T[] = [],
+    next: readonly T[] = [],
+    key: (item: T) => string,
+  ) => {
+    const pairs = sameIds(old, next);
+    if (guess) pairUnique(old, next, (item) => key(item) || undefined, pairs);
+    return pairs;
+  };
+  const groups = paired(before.groups, after.groups, (g) => words(g.label));
+  const annotations = paired(
+    before.annotations,
+    after.annotations,
+    (a) => words(a.text) && `${a.kind}\n${words(a.text)}`,
   );
-  const simulations = sameIds(before.simulations ?? [], after.simulations ?? []);
-  pairUnique(before.simulations ?? [], after.simulations ?? [], (s) => words(s.title) || undefined, simulations);
-  const edges = matchEdges(before, after, new Map([...nodes, ...annotations]));
+  const simulations = paired(before.simulations, after.simulations, (s) => words(s.title));
+  const edges = matchEdges(before, after, new Map([...nodes, ...annotations]), guess);
 
   const guessed = new Set<string>();
-  const taken = new Set(
-    [after.nodes, after.edges, after.groups ?? [], after.annotations ?? [], after.simulations ?? []].flatMap((list) =>
-      list.map((item) => item.id),
-    ),
-  );
+  const idsOf = (d: DiagramFile) =>
+    new Set(
+      [d.nodes, d.edges, d.groups ?? [], d.annotations ?? [], d.simulations ?? []].flatMap((list) =>
+        list.map((item) => item.id),
+      ),
+    );
+  const known = idsOf(before);
+  const taken = idsOf(after);
+  /** An id for what the newer version doesn't have. */
+  const aside = (id: string) => {
+    let free = id;
+    while (taken.has(free)) free += BEFORE;
+    taken.add(free);
+    return free;
+  };
   /** Every older id's new id. One that isn't matched but means something else in the newer version steps aside. */
-  const ids = (items: readonly { id: string }[], pairs: Map<string, string>) => {
+  const ids = (kind: string, items: readonly { id: string }[] = [], pairs: ReadonlyMap<string, string>) => {
     const out = new Map<string, string>();
     for (const { id } of items) {
       const to = pairs.get(id);
       if (to !== undefined) {
         out.set(id, to);
-        if (to !== id) guessed.add(to);
-      } else {
-        let free = id;
-        while (taken.has(free)) free = `${free} (before)`;
-        taken.add(free);
-        out.set(id, free);
-      }
+        if (to !== id) guessed.add(`${kind}:${to}`);
+      } else out.set(id, aside(id));
     }
+    // A reference to something the older version lost isn't one to what goes by that id now.
+    for (const [id, to] of pairs) if (to !== id && !known.has(to)) out.set(to, aside(to));
     return out;
   };
   const maps: IdMaps = {
-    nodes: new Map([...ids(before.nodes, nodes), ...ids(before.annotations ?? [], annotations)]),
-    edges: ids(before.edges, edges),
-    groups: ids(before.groups ?? [], groups),
-    simulations: ids(before.simulations ?? [], simulations),
+    nodes: new Map([...ids("nodes", before.nodes, nodes), ...ids("annotations", before.annotations, annotations)]),
+    edges: ids("edges", before.edges, edges),
+    groups: ids("groups", before.groups, groups),
+    simulations: ids("simulations", before.simulations, simulations),
   };
   const changed = Object.values(maps).some((map) => [...map].some(([from, to]) => from !== to));
   return { before: changed ? withIds(before, maps) : before, guessed };
@@ -234,6 +262,12 @@ function withIds(d: DiagramFile, { nodes, edges, groups, simulations }: IdMaps):
   const caller = <T extends { onMiss?: string | null } | undefined>(c: T): T =>
     typeof c?.onMiss === "string" ? { ...c, onMiss: edge(c.onMiss) } : c;
   const readers = scalerGroupRemap(d.edges, nodes, edges);
+  /** What an expectation measures: a component, and one of its consumer groups (some are named after an id). */
+  const measured = <T extends { node: string; group?: string }>(m: T): T => ({
+    ...m,
+    node: node(m.node),
+    ...(m.group === undefined ? {} : { group: readers.get(m.node)?.get(m.group) ?? m.group }),
+  });
   const settings = (props: Record<string, unknown>): Record<string, unknown> => {
     const out = structuredClone(props);
     remapScaler(out, nodes, readers);
@@ -281,9 +315,7 @@ function withIds(d: DiagramFile, { nodes, edges, groups, simulations }: IdMaps):
     ...(s.timeline ? { timeline: s.timeline.map((step) => ({ ...step, action: action(step.action) })) } : {}),
     ...(s.expectations
       ? {
-          expectations: s.expectations.map((e) =>
-            "node" in e.metric ? { ...e, metric: { ...e.metric, node: node(e.metric.node) } } : e,
-          ),
+          expectations: s.expectations.map((e) => ("node" in e.metric ? { ...e, metric: measured(e.metric) } : e)),
         }
       : {}),
   });
@@ -301,7 +333,7 @@ function withIds(d: DiagramFile, { nodes, edges, groups, simulations }: IdMaps):
               ...e.props,
               ...(e.props.caller ? { caller: caller(e.props.caller as { onMiss?: string }) } : {}),
               // An inferred reader group is named after the component it leads to.
-              ...(e.props.groupOrigin === "inferred" ? { group: node(e.to) } : {}),
+              ...(e.props.groupOrigin === "inferred" ? { group: node(String(e.props.group)) } : {}),
             },
           }
         : {}),

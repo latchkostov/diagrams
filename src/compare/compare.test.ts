@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { DiagramFile } from "../model/types";
+import { toFlow } from "../canvas/convert";
+import type { DiagramFile, Simulation } from "../model/types";
 import { compareVersions, countEntries, withoutMoves, type Entry, type Line } from "./compare";
+import { drawnTogether, markedOnCanvas } from "./drawn";
+import { changeWords } from "./exportText";
 import { shopAfter, shopBefore } from "../lab/compareFixture";
 
 const bare = (s: string) => s.replace(/[\u2066-\u2069]/g, "");
@@ -178,7 +181,7 @@ describe("compareVersions", () => {
       lines(diff(routed([rule("1", "/a"), rule("2", "/b")]), routed([rule("2", "/b", 3), rule("1", "/a")]))),
     ).toEqual([
       "Orders | Route table › Rule 2: GET /b › Orders → Events › Weight: 1 → 3",
-      "Orders | Route table › Order: 1 and 2 → 2 and 1",
+      "Orders | Route table › Order: GET /a and GET /b → GET /b and GET /a",
     ]);
     expect(lines(diff(routed([rule("1", "/a")]), routed([rule("1", "/a"), rule("2", "/b")])))).toEqual([
       "Orders | Route table › Rule 2: GET /b: added",
@@ -197,8 +200,6 @@ describe("compareVersions", () => {
       [
         "Drill | At 5 sec: Events is down › Time (s): 5 → 6",
         "Drill | At 1 sec: Slow down: Store: added",
-        "Drill | At 1 sec: Slow down: Store › Time (s): +1",
-        "Drill | At 1 sec: Slow down: Store › Action: +Fault",
         "Drill | At 1 sec: Slow down: Store › Fault: +Slow down: Store (5×)",
       ]
     `);
@@ -219,6 +220,151 @@ describe("compareVersions", () => {
         "The diagram itself | Prices › Amazon SQS › requests: €0.40 per 1,000,000 → €0.50 per 1,000,000",
       ]
     `);
+  });
+});
+
+describe("what a reviewer could be misled by", () => {
+  const sim = (over: object) => ({ id: "s", title: "Peak", traffic: [], ...over }) as Simulation;
+
+  it("says nothing of a difference nobody can see", () => {
+    const config = (kind: "sync" | "async") => edge("ab", { relation: "config", kind });
+    expect(diff(config("async"), config("sync"))).toEqual([]);
+    const plainSim = base({ simulations: [sim({})] });
+    for (const empty of [{ timeline: [] }, { expectations: [] }, { setup: {} }])
+      expect(diff(plainSim, base({ simulations: [sim(empty)] }))).toEqual([]);
+    for (const empty of [{ queue: {} }, { api: {} }, { cache: {} }, { routeTable: {} }, { costInputs: {} }])
+      expect(diff(base(), node("a", { props: empty }))).toEqual([]);
+    expect(diff(base(), edge("ab", { props: { caller: { retry: {} } } }))).toEqual([]);
+  });
+
+  it("lists every setting of an added item, whatever its name happens to contain", () => {
+    const expectation = {
+      id: "x",
+      label: "Orders keeps p95 under 2500",
+      metric: { node: "a", field: "p95" },
+      op: "<",
+      value: 250,
+    };
+    const said = lines(
+      diff(base({ simulations: [sim({})] }), base({ simulations: [sim({ expectations: [expectation] })] })),
+    );
+    const at = "Peak | Expectation “Orders keeps p95 under 2500”";
+    expect(said).toEqual([
+      `${at}: added`,
+      `${at} › Metric node: +Orders`,
+      `${at} › Metric: +latency p95 (ms)`,
+      `${at} › Comparison: +<`,
+      `${at} › Value: +250`,
+    ]);
+  });
+
+  it("gives an added note's whole text, not only the line it's called by", () => {
+    const note = {
+      id: "n",
+      kind: "note" as const,
+      text: "Refunds\nTwo people approve",
+      x: 0,
+      y: 300,
+      width: 9,
+      height: 9,
+    };
+    expect(lines(diff(base(), base({ annotations: [note] })))).toEqual([
+      "Refunds | Text: +Refunds ⏎ Two people approve",
+    ]);
+  });
+
+  it("says a line bends elsewhere once, and that it's no longer shaped by hand", () => {
+    const bent = (x: number) => edge("ab", { waypoints: [{ x, y: 10 }] });
+    expect(lines(diff(bent(10), bent(90)))).toEqual(["Orders → Events | Route: +moved"]);
+    const [{ lines: found, status }] = diff(bent(10), base());
+    expect(found.map((l) => changeWords(l, status))).toEqual(["Shaped by hand · 1 bend → not set"]);
+  });
+
+  it("shows where two long texts differ", () => {
+    const long = (end: string) => node("a", { description: `${"Takes orders. ".repeat(20)}${end}` });
+    const [{ lines: found }] = diff(long("Slowly."), long("Quickly."));
+    expect(found[0].before).toMatch(/^….*Slowly\.$/);
+    expect(found[0].after).toMatch(/^….*Quickly\.$/);
+  });
+
+  it("goes by ids alone without mixing up things of different kinds", () => {
+    const note = { id: "a", kind: "note" as const, text: "Hi", x: 0, y: 0, width: 90, height: 60 };
+    const older = base({ edges: [] });
+    const newer = { ...older, nodes: older.nodes.slice(1), annotations: [note] };
+    const comparison = compareVersions(older, newer, false);
+    expect(countEntries(comparison.entries)).toMatchObject({ added: 1, removed: 1 });
+    expect(markedOnCanvas(comparison, comparison.entries).size).toBe(2);
+    const ids = toFlow(drawnTogether(comparison)).nodes.map((n) => n.id);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it("says once that things are drawn in another order, and by the order they're drawn in", () => {
+    const order = (layerOrder?: string[]) =>
+      base({
+        layerOrder,
+        annotations: [{ id: "n", kind: "note", text: "Hi", x: 0, y: 0, width: 90, height: 60 }],
+      });
+    const once = ["The diagram itself | Drawing order: +changed"];
+    expect(lines(diff(base(), base({ layerOrder: ["c", "b", "a"] })))).toEqual(once);
+    expect(lines(diff(order(["a", "n", "b", "c"]), order(["a", "b", "n", "c"])))).toEqual(once);
+    expect(diff(base(), base({ layerOrder: ["c", "b", "a"] }))[0].status).toBe("moved");
+    // The order written out, or only what came and went differing, is no other order.
+    expect(diff(order(), order(["a", "b", "c", "n"]))).toEqual([]);
+    const without = { ...base({ edges: [] }), nodes: base().nodes.slice(1) };
+    expect(diff(base({ edges: [], layerOrder: ["a", "b", "c"] }), without).map((e) => e.status)).toEqual(["removed"]);
+  });
+
+  it("draws what was removed behind everything that's there", () => {
+    const note = (id: string) => ({ id, kind: "note" as const, text: id, x: 0, y: 0, width: 90, height: 60 });
+    const older = base({ edges: [], annotations: [note("gone"), note("kept")] });
+    for (const layerOrder of [undefined, ["kept", "c", "b"]]) {
+      const newer = { ...older, nodes: older.nodes.slice(1), annotations: [note("kept")], layerOrder };
+      const { nodes } = toFlow(drawnTogether(compareVersions(older, newer)));
+      expect(
+        nodes
+          .slice(0, 2)
+          .map((n) => n.id)
+          .sort(),
+      ).toEqual(["a", "gone"]);
+      expect(nodes).toHaveLength(5);
+    }
+  });
+
+  it("answers the same both ways when a connection's id was given to another one", () => {
+    const older = base({ edges: [{ id: "e1", from: "a", to: "b" }] });
+    const newer = base({
+      edges: [
+        { id: "e1", from: "b", to: "c" },
+        { id: "e2", from: "a", to: "b" },
+      ],
+    });
+    const there = compareVersions(older, newer);
+    const back = compareVersions(newer, older);
+    expect(countEntries(there.entries)).toEqual({ added: 1, removed: 0, changed: 0, moved: 0 });
+    expect(countEntries(back.entries)).toEqual({ added: 0, removed: 1, changed: 0, moved: 0 });
+    expect([there.guessed, back.guessed]).toEqual([1, 1]);
+  });
+
+  it("follows an expectation's consumer group when only ids changed", () => {
+    const lag = (group: string, by: string) => ({
+      id: "x",
+      label: "Low lag",
+      metric: { node: `${by}b`, field: "lag", group },
+      op: "<" as const,
+      value: 10,
+    });
+    const at = (by: string, props: object | undefined, group: string): DiagramFile =>
+      ({
+        ...base(),
+        nodes: base().nodes.map((n) => ({ ...n, id: by + n.id })),
+        edges: [{ id: `${by}bc`, from: `${by}b`, to: `${by}c`, props }],
+        simulations: [sim({ expectations: [lag(group, by)] })],
+      }) as DiagramFile;
+    // Named after the connection, after the component it leads to, and by a person.
+    expect(diff(at("", undefined, "bc"), at("x-", undefined, "x-bc"))).toEqual([]);
+    const inferred = (group: string) => ({ group, groupOrigin: "inferred" });
+    expect(diff(at("", inferred("c"), "c"), at("x-", inferred("x-c"), "x-c"))).toEqual([]);
+    expect(diff(at("", { group: "billing" }, "billing"), at("x-", { group: "billing" }, "billing"))).toEqual([]);
   });
 });
 
@@ -309,4 +455,57 @@ it("compares 300 components with 50 changes in well under a second", () => {
   const start = performance.now();
   expect(diff(many(false), many(true))).toHaveLength(50);
   expect(performance.now() - start).toBeLessThan(1000);
+});
+
+describe("a simulation as long as the format allows", () => {
+  const steps = (edit: (i: number) => number): DiagramFile =>
+    base({
+      simulations: [
+        {
+          id: "s",
+          title: "Long",
+          traffic: [],
+          timeline: Array.from({ length: 10_000 }, (_, i) => ({
+            atMs: edit(i),
+            action: { do: "inject" as const, node: i % 2 ? "a" : "b", count: 1 + (i % 7) },
+          })),
+        },
+      ],
+    });
+  const timed = (a: DiagramFile, b: DiagramFile) => {
+    // The first run also compiles; the fastest of a few is what the code takes.
+    const runs = Array.from({ length: 4 }, () => {
+      const start = performance.now();
+      const entries = diff(a, b);
+      return { ms: performance.now() - start, entries };
+    });
+    const ms = Math.min(...runs.map((r) => r.ms));
+    if (process.env.TIMES) process.stderr.write(`10,000 steps: ${runs.map((r) => Math.round(r.ms)).join(", ")} ms\n`);
+    return { ms, entries: runs[0].entries };
+  };
+
+  it("finds a few edited steps quickly", () => {
+    const { ms, entries } = timed(
+      steps((i) => i * 60),
+      steps((i) => i * 60 + (i % 200 ? 0 : 7)),
+    );
+    expect(entries[0].lines).toHaveLength(50);
+    expect(ms).toBeLessThan(200);
+  });
+
+  it("pairs every step when all of them were edited", () => {
+    const { ms, entries } = timed(
+      steps((i) => i * 60),
+      steps((i) => i * 60 + 7),
+    );
+    expect(entries[0].lines).toHaveLength(10_000);
+    expect(entries[0].lines.every((l) => !l.item)).toBe(true);
+    expect(ms).toBeLessThan(1000);
+  });
+});
+
+it("shows a consumer group someone named as they named it, even when a component goes by that id", () => {
+  const at = (group: string) => base({ edges: [{ id: "e", from: "a", to: "b", kind: "async", props: { group } }] });
+  const [entry] = diff(at("a"), at("billing"));
+  expect(entry!.lines).toMatchObject([{ before: "a", after: "billing" }]);
 });

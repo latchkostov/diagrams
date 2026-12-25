@@ -9,6 +9,7 @@ import { textSizeLabel } from "../canvas/annotations";
 import { costRule, type DriverId } from "../cost/rules";
 import { driverName, formatDay, priceText } from "../cost/format";
 import { admissionFieldLabel } from "../planning/admissionFieldBindings";
+import { lookText } from "../planning/routeLook";
 import { popularityLabel } from "../planning/cacheWords";
 import { sanitizeSettings } from "../model/relations";
 import { matchText, routeName } from "../model/routingAppearance";
@@ -16,6 +17,7 @@ import type { RequestRoute, RouteMatch } from "../model/requestRouting";
 import { getStencil } from "../stencils/registry";
 import type { DiagramFile } from "../model/types";
 import { isolate } from "../live/bidi";
+import { fromTo } from "./fromTo";
 
 // What every setting in a file is called, and how its value reads: the inspector's own labels and units, by path.
 // `[]` stands for an item of a list and `*` for a key of a record. settingWords.test.ts walks the settings' schemas
@@ -27,6 +29,8 @@ export interface Names {
   node(id: string): string;
   /** Whatever has this id: a component, a connection or a boundary. */
   any(id: string): string;
+  /** A consumer group: as someone named it, or what it was named after when nobody did. */
+  consumers(group: string): string;
   edge(id: string): string;
   group(id: string): string;
   route(id: string): string;
@@ -54,8 +58,10 @@ export interface Words {
   id?: string;
   /** What an item is called, by its place in the list (from 1). */
   item?: (item: Record<string, unknown>, position: number, at: At) => string;
-  /** The order of the items matters (the first match wins). */
-  ordered?: true;
+  /** The item's settings that its name already gives in full: an item that came or went doesn't repeat them. */
+  says?: (item: Record<string, unknown>) => readonly string[];
+  /** The order of the items matters (the first match wins): what each is called when only their order is told. */
+  ordered?: (item: Record<string, unknown>) => string;
   /** Where or how something is drawn: a move, not a change. */
   layout?: true;
 }
@@ -77,11 +83,26 @@ const onOff = (v: unknown) => (v ? t("resilience.on") : t("resilience.off"));
 const yesNo = (v: unknown) => (v ? t("resilience.yes") : t("resilience.no"));
 
 const LONGEST = 120;
+const oneLine = (v: unknown) => (typeof v === "string" ? v : (JSON.stringify(v) ?? "")).replace(/\s*\n\s*/g, " ⏎ ");
 /** A value nobody gave words to, as the file has it, cut short. */
 export function plain(v: unknown): string {
-  const text = typeof v === "string" ? v : (JSON.stringify(v) ?? "");
-  const line = text.replace(/\s*\n\s*/g, " ⏎ ");
+  const line = oneLine(v);
   return line.length > LONGEST ? `${line.slice(0, LONGEST)}…` : line;
+}
+/** Two different values that read the same in words, or once cut short: as the file has them, where they differ. */
+export function apart(before: unknown, after: unknown): [string, string] {
+  const short: [string, string] = [plain(before), plain(after)];
+  if (short[0] !== short[1]) return short;
+  let texts = [oneLine(before), oneLine(after)];
+  // Only the white space around a line break differs.
+  if (texts[0] === texts[1]) texts = [JSON.stringify(before), JSON.stringify(after)];
+  const [a, b] = texts;
+  let at = 0;
+  while (at < a.length && a[at] === b[at]) at++;
+  const from = Math.max(0, at - 20);
+  const cut = (s: string) =>
+    `${from ? "…" : ""}${s.slice(from, from + LONGEST)}${s.length > from + LONGEST ? "…" : ""}`;
+  return [cut(a), cut(b)];
 }
 const oneOf = (names: Record<string, () => string>) => (v: unknown) => names[String(v)]?.() ?? plain(v);
 const list = (one: (v: unknown) => string) => (v: unknown) =>
@@ -106,15 +127,15 @@ const unitName = oneOf({
 const under = (at: string, words: Record<string, Words>): Record<string, Words> =>
   Object.fromEntries(Object.entries(words).map(([path, w]) => [path ? `${at}.${path}` : at, w]));
 
+const isLocalRate = (quota: Record<string, unknown>) => /^local-rate(-\d+)?$/.test(String(quota.id));
 const quotas = (at: string): Record<string, Words> => ({
   [at]: {
     label: () => t("inspector.rateLimit"),
     id: "id",
     item: (q, n) =>
       // The inspector's own "Requests/s" limit is saved as this quota.
-      /^local-rate(-\d+)?$/.test(String(q.id))
-        ? t("inspector.rateLimit")
-        : t("compare.quota", { number: n, unit: unitName(q.unit) }),
+      isLocalRate(q) ? t("inspector.rateLimit") : t("compare.quota", { number: n, unit: unitName(q.unit) }),
+    says: (q) => (isLocalRate(q) ? [] : ["unit"]),
   },
   ...under(`${at}[]`, {
     unit: of(() => t("compare.quotaUnit"), unitName),
@@ -161,6 +182,13 @@ const ruleItem = (rule: Record<string, unknown>, n: number) =>
   rule.label
     ? t("routing.ruleNamed", { n, name: isolate(String(rule.label)) })
     : t("compare.ruleMatching", { number: n, match: isolate(match(rule.match)) });
+const rules = (label: () => string): Words => ({
+  label,
+  id: "id",
+  item: ruleItem,
+  says: (rule) => [rule.label ? "label" : "match"],
+  ordered: (rule) => (rule.label ? String(rule.label) : match(rule.match)),
+});
 
 const metricName = oneOf({
   cpu: () => t("autoscaling.cpuName"),
@@ -191,6 +219,8 @@ const adjustment = oneOf({
   ExactCount: () => t("compare.changeTo"),
 });
 const nodeName = (v: unknown, { names }: At) => names.node(String(v));
+/** A consumer group without a name of its own is called by what it leads to, or by its connection. */
+const groupName = (v: unknown, { names }: At) => names.consumers(String(v));
 const scaleDirection = (at: string, label: () => string, window: () => string) =>
   under(at, {
     "": heading(label),
@@ -232,7 +262,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
     label: () => t("inspector.emits"),
     value: (v) =>
       Array.isArray(v)
-        ? v.map((r: { receives: string; sends: string }) => `${r.receives} → ${r.sends}`).join(", ")
+        ? v.map((r: { receives: string; sends: string }) => fromTo(r.receives, r.sends)).join(", ")
         : showSim("map", v),
   },
   retry: of(
@@ -286,6 +316,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
     label: () => t("compare.endpoints"),
     id: "id",
     item: (e) => t("compare.endpoint", { address: isolate(`${String(e.method)} ${String(e.path)}`) }),
+    says: () => ["method", "path"],
   },
   "endpoints[].method": text(() => t("routing.method")),
   "endpoints[].path": text(() => t("routing.path")),
@@ -315,7 +346,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
   "trafficMix.entries[].share": of(() => t("routing.shares"), share),
   "trafficMix.entries[].ratePerSec": of(() => t("routing.rates"), rate),
   routeTable: heading(() => t("routing.tableHeading")),
-  "routeTable.rules": { label: () => t("routing.tableHeading"), id: "id", item: ruleItem, ordered: true },
+  "routeTable.rules": rules(() => t("routing.tableHeading")),
   "routeTable.rules[].label": text(() => t("routing.ruleName")),
   "routeTable.rules[].match": of(() => t("routing.match"), match),
   ...routeAction("routeTable.rules[]"),
@@ -323,7 +354,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
   ...routeAction("routeTable.default"),
 
   cache: heading(() => t("cache.heading")),
-  "cache.rules": { label: () => t("cache.rules"), id: "id", item: ruleItem, ordered: true },
+  "cache.rules": rules(() => t("cache.rules")),
   "cache.rules[].label": text(() => t("routing.ruleName")),
   "cache.rules[].match": of(
     () => t("routing.match"),
@@ -394,7 +425,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
     presetRevision: text(() => t("compare.presetVersion")),
     provider: text(() => t("compare.scaledBy")),
     reason: text(() => t("compare.notSimulatedWhy")),
-    controllers: { label: () => t("compare.scaledBy"), item: (c) => String(c.kind) },
+    controllers: { label: () => t("compare.scaledBy"), item: (c) => String(c.kind), says: () => ["kind"] },
     "controllers[].kind": text(() => t("compare.scaledBy")),
     "controllers[].minReplicas": of(() => t("autoscaling.min")),
     "controllers[].maxReplicas": of(() => t("autoscaling.max")),
@@ -442,6 +473,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
         const s = (source ?? {}) as { resource?: string; metric?: string };
         return metricName(s.resource ?? s.metric);
       },
+      says: () => ["source.resource", "source.metric"],
     },
     "settings.metrics[].source.kind": text(() => t("compare.metricSource")),
     "settings.metrics[].source.resource": of(() => t("autoscaling.metric"), metricName),
@@ -458,10 +490,11 @@ export const NODE_SETTINGS: Record<string, Words> = {
     triggers: {
       label: () => t("autoscaling.source"),
       item: ({ source }, _n, { names }) => names.node(String((source as { node?: string } | undefined)?.node ?? "")),
+      says: () => ["source.node"],
     },
     "triggers[].type": text(() => t("compare.triggerType")),
     "triggers[].source.node": { label: () => t("autoscaling.source"), value: nodeName },
-    "triggers[].source.group": { label: () => t("broker.group"), value: nodeName },
+    "triggers[].source.group": { label: () => t("broker.group"), value: groupName },
     "triggers[].target": of(() => t("autoscaling.brokerTarget")),
     "triggers[].activation": of(() => t("autoscaling.activation")),
     "triggers[].useCachedMetrics": of(() => t("compare.cachedMetrics"), yesNo),
@@ -474,7 +507,11 @@ export const NODE_SETTINGS: Record<string, Words> = {
     "fallback.failureThreshold": of(() => t("compare.failuresBefore")),
     "fallback.replicas": of(() => t("inspector.replicas")),
     "fallback.behavior": text(() => t("compare.fallbackBehaviour")),
-    targetTracking: { label: () => t("compare.targetTracking"), item: ({ metric }) => metricName(metric) },
+    targetTracking: {
+      label: () => t("compare.targetTracking"),
+      item: ({ metric }) => metricName(metric),
+      says: () => ["metric"],
+    },
     "targetTracking[].metric": of(() => t("autoscaling.metric"), metricName),
     "targetTracking[].target": of(({ parent }) =>
       parent.metric === "cpu"
@@ -487,7 +524,11 @@ export const NODE_SETTINGS: Record<string, Words> = {
     "targetTracking[].scaleOutCooldownMs": of(() => t("autoscaling.scaleOutCooldown")),
     "targetTracking[].scaleInCooldownMs": of(() => t("autoscaling.scaleInCooldown")),
     "targetTracking[].disableScaleIn": of(() => t("compare.neverScaleIn"), yesNo),
-    stepScaling: { label: () => t("compare.stepScaling"), item: ({ metric }) => metricName(metric) },
+    stepScaling: {
+      label: () => t("compare.stepScaling"),
+      item: ({ metric }) => metricName(metric),
+      says: () => ["metric"],
+    },
     "stepScaling[].metric": of(() => t("autoscaling.metric"), metricName),
     "stepScaling[].source.node": { label: () => t("autoscaling.loadBalancer"), value: nodeName },
     "stepScaling[].operator": of(() => t("compare.comparison"), operator),
@@ -506,6 +547,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
       label: () => t("compare.scaleRules"),
       item: ({ metric, direction }) =>
         t("compare.scaleRule", { direction: direction === "decrease" ? "in" : "out", metric: metricName(metric) }),
+      says: () => ["direction", "metric"],
     },
     "rules[].metric": of(() => t("autoscaling.metric"), metricName),
     "rules[].operator": of(() => t("compare.comparison"), operator),
@@ -545,7 +587,7 @@ export const EDGE_SETTINGS: Record<string, Words> = {
         : plain(v);
     },
   },
-  group: { label: () => t("broker.group"), value: nodeName },
+  group: { label: () => t("broker.group"), value: groupName },
   groupOrigin: chosenBy(() => t("compare.groupChosenBy")),
   share: of(() => t("inspector.shareOfMessages"), share),
   dlq: of(() => t("inspector.deadLetterPath"), onOff),
@@ -650,12 +692,12 @@ export const DIAGRAM_SETTINGS: Record<string, Words> = {
     () => t("inspector.flowDirection"),
     oneOf({ LR: () => t("inspector.leftRight"), TB: () => t("inspector.topBottom") }),
   ),
-  layerOrder: { label: () => t("compare.stacking"), value: () => t("compare.stackingChanged"), layout: true },
   "checks.off": of(() => t("compare.checksOff"), list(plain)),
   "checks.ignore": {
     label: () => t("compare.checksIgnored"),
     item: (i, _n, { names }) =>
       t("compare.checkIgnored", { check: String(i.rule), name: isolate(names.any(String(i.target))) }),
+    says: () => ["rule", "target"],
   },
   "checks.ignore[].rule": text(() => t("compare.check")),
   "checks.ignore[].target": { label: () => t("simPanel.target"), value: (v, { names }) => names.any(String(v)) },
@@ -665,6 +707,7 @@ export const DIAGRAM_SETTINGS: Record<string, Words> = {
     label: () => t("routing.routesHeading"),
     id: "id",
     item: (r) => t("compare.requestRoute", { name: isolate(routeName(r as unknown as RequestRoute)) }),
+    says: (r) => (r.label ? ["label"] : ["address.method", "address.path"]),
   },
   ...under("planning.requestRoutes[]", {
     label: text(() => t("routing.routeName")),
@@ -679,7 +722,10 @@ export const DIAGRAM_SETTINGS: Record<string, Words> = {
       () => t("routing.query"),
       (v) => pairs(v),
     ),
-    appearance: { label: () => t("compare.routeLook"), value: () => t("compare.changedLook") },
+    appearance: of(
+      () => t("compare.routeLook"),
+      (v) => lookText({ id: "", appearance: v as RequestRoute["appearance"] }),
+    ),
   }),
   "planning.sharedQuotas": {
     label: () => t("compare.sharedLimits"),
@@ -713,12 +759,12 @@ const pairs = (v: unknown) =>
     .map(([k, x]) => `${k}: ${plain(x)}`)
     .join(", ");
 
-const place = (keys: { move?: () => string }): Record<string, Words> => ({
-  x: { label: keys.move ?? (() => t("compare.position")), value: number, layout: true },
-  y: { label: keys.move ?? (() => t("compare.position")), value: number, layout: true },
+const PLACE: Record<string, Words> = {
+  x: { label: () => t("compare.position"), value: number, layout: true },
+  y: { label: () => t("compare.position"), value: number, layout: true },
   width: { label: () => t("inspector.width"), value: number, layout: true },
   height: { label: () => t("inspector.height"), value: number, layout: true },
-});
+};
 const boundary: Words = { label: () => t("inspector.boundary"), value: (v, { names }) => names.group(String(v)) };
 
 export const NODE_FIELDS: Record<string, Words> = {
@@ -730,7 +776,7 @@ export const NODE_FIELDS: Record<string, Words> = {
   ),
   description: text(() => t("inspector.description")),
   group: boundary,
-  ...place({}),
+  ...PLACE,
 };
 export const GROUP_FIELDS: Record<string, Words> = {
   label: text(() => t("inspector.label")),
@@ -740,7 +786,7 @@ export const GROUP_FIELDS: Record<string, Words> = {
   ),
   borderRadius: of(() => t("inspector.borderRadius")),
   group: boundary,
-  ...place({}),
+  ...PLACE,
 };
 export const ANNOTATION_FIELDS: Record<string, Words> = {
   text: text(() => t("inspector.text")),
@@ -764,7 +810,7 @@ export const ANNOTATION_FIELDS: Record<string, Words> = {
   ),
   borderRadius: of(() => t("inspector.borderRadius")),
   group: boundary,
-  ...place({}),
+  ...PLACE,
 };
 export const EDGE_FIELDS: Record<string, Words> = {
   from: { label: () => t("compare.from"), value: nodeName },

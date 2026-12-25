@@ -8074,8 +8074,9 @@ const en = {
   // One line of the copied list, and of the list on screen: a setting and how it changed.
   "compare.line": "{setting}: {change}",
   "compare.lineShown": "{setting}: <b>{change}</b>",
-  // The arrow points from the old value to the new one: "←" where the language reads from right to left.
-  "compare.fromTo": "{before} → {after}",
+  // A setting that changed ("3 → 5"), or a connection named by its two ends. {arrow} is "→", or "←" in a language that
+  // reads from right to left: the app puts it in.
+  "compare.fromTo": "{before} {arrow} {after}",
   "compare.notSet": "not set",
   // After the name of something in a list: "Rule 2: added".
   "compare.itemAdded": "added",
@@ -8086,8 +8087,6 @@ const en = {
   "compare.wholeDiagram": "The diagram itself",
   // A boundary without a name.
   "compare.unnamed": "Untitled",
-  // A connection, named by its two ends. The arrow points at the second: "←" in a right-to-left language.
-  "compare.edgeName": "{from} → {to}",
   "compare.moved": "moved",
   "compare.movedTogether": "everything moved together",
   // Settings of a file this app has no words for, listed by their raw names.
@@ -8135,7 +8134,6 @@ const en = {
   "compare.requestRoute": "Request route {name}",
   // The colour and marker a request route is drawn with.
   "compare.routeLook": "Colour and marker",
-  "compare.changedLook": "changed",
   "compare.prices": "Prices",
   "compare.ownPrices": "Prices for this component only",
   "compare.pricesFor": "Typed for",

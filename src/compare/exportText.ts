@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { formatList } from "../i18n/format";
+import { fromTo, needsMarks } from "./fromTo";
 import { KINDS, countEntries, type Counts, type Entry, type Kind, type Line, type Status } from "./compare";
 
 // The list of changes as words: on screen, as plain text, and as Markdown for a pull request.
@@ -25,13 +26,10 @@ export const kindHeading = (kind: Kind): string =>
 /** "3 → 5", "added", or the value alone where there was nothing to compare it with. */
 export function changeWords(line: Line, entry: Status): string {
   if (line.item) return line.item === "added" ? t("compare.itemAdded") : t("compare.itemRemoved");
-  if (line.before !== undefined && line.after !== undefined)
-    return t("compare.fromTo", { before: line.before, after: line.after });
+  if (line.before !== undefined && line.after !== undefined) return fromTo(line.before, line.after);
   const only = line.after ?? line.before ?? "";
-  if (line.part || line.layout || entry === "added" || entry === "removed") return only;
-  return line.after === undefined
-    ? t("compare.fromTo", { before: only, after: t("compare.notSet") })
-    : t("compare.fromTo", { before: t("compare.notSet"), after: only });
+  if (line.part || line.once || entry === "added" || entry === "removed") return only;
+  return line.after === undefined ? fromTo(only, t("compare.notSet")) : fromTo(t("compare.notSet"), only);
 }
 
 /** "2 added", "1 removed"…, those that aren't zero. */
@@ -48,12 +46,11 @@ export function countWords(counts: Counts): { status: Status; text: string }[] {
 export const groupByKind = (entries: readonly Entry[]): { kind: Kind; entries: Entry[] }[] =>
   KINDS.map((kind) => ({ kind, entries: entries.filter((e) => e.kind === kind) })).filter((g) => g.entries.length);
 
-/** One line, without the direction marks the screen needs (they'd be stray characters in a file). */
-const flat = (s: string) =>
-  s
-    .replace(/[\u2066-\u2069]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+/**
+ * One line. The direction marks the screen needs would be stray characters in a file, but where text reads from right
+ * to left "3 → 5" is wrong without them.
+ */
+const flat = (s: string) => (needsMarks(s) ? s : s.replace(/[\u2066-\u2069]/g, "")).replace(/\s+/g, " ").trim();
 /** What a diagram's names could start in Markdown or HTML, taken literally. */
 const literal = (s: string) => flat(s).replace(/[\\`*_[\]<>|~#@]/g, "\\$&");
 
