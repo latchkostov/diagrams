@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import * as Y from "yjs";
 import type { CommentThread, DiagramFile } from "../model/types";
 import { commandsFromDiff } from "./commands";
 import { parseNative, serializeNative } from "../interop/native";
 import { COMMENT_LIMITS, ROOM_COMMENT_LIMITS } from "../model/comments";
-import { deleteMessage, setResolved } from "../comments/threads";
+import { deleteMessage, reply as writeReply, setResolved } from "../comments/threads";
 import { FakeClock } from "./clock";
 import { projectComments } from "./comments";
-import { CollabDoc } from "./doc";
+import { CollabDoc, REMOTE } from "./doc";
+import { seededRandom } from "./random";
 import { metaOf } from "./schema";
 import { newIdentity } from "./signing";
 import { openClient, roomFor } from "./transport/conformance";
@@ -448,5 +450,236 @@ describe("who tidies up", () => {
     await leave();
     expect([has(a), has(b)]).toEqual([true, true]);
     expect(b.session.doc.stateVector()).toEqual(a.session.doc.stateVector());
+  });
+});
+
+describe("a conversation that hasn't arrived whole", () => {
+  const RESOLVED = { resolved: true, by: "Ana", time: T(3) };
+
+  /** Four editors. B starts a thread and A resolves it, while what B sends is late for D and E. */
+  async function late() {
+    const [net, clock, link] = [new MemoryNetwork(), new FakeClock(), roomFor(79)];
+    const ends = ["a", "b", "d", "e"].map(() => net.connect());
+    const open = (i: number, initial?: DiagramFile) =>
+      openClient("abde"[i], ends[i], link, clock, i + 1, initial ? { initial } : {});
+    const all = [await open(0, shop())];
+    const settle = () => net.settle(async () => void (await Promise.all(all.map((x) => x.session.idle()))));
+    for (const i of [1, 2, 3]) {
+      all.push(await open(i));
+      await settle();
+    }
+    onTestFinished(async () => void (await Promise.all(all.map((x) => x.session.leave()))));
+    const [a, b, d, e] = all;
+    const [ofA, ofB, ofD, ofE] = ends.map((x) => x.self);
+    const arrive = net.delay((r) => r.from === ofB && [ofD, ofE].includes(r.to));
+    edit(b.session.doc, () => [{ ...first(), targetName: "Orders" }]);
+    await settle();
+    edit(a.session.doc, (c) => [{ ...c[0], status: RESOLVED }]);
+    await settle();
+    const status = (x: (typeof all)[number]) => now(x.session.doc).comments?.[0].status;
+    const seen = (x: (typeof all)[number]) => metaOf(x.session.doc.ydoc).has("@cm:t1:m1");
+    expect([seen(a), seen(b), seen(d), seen(e)]).toEqual([true, true, false, false]);
+    expect(metaOf(d.session.doc.ydoc).has("@cs:t1")).toBe(true);
+    return { net, all, settle, arrive, status, split: () => net.partition([[ofA, ofB], [ofD, ofE]]) }; // prettier-ignore
+  }
+
+  it("keeps who resolved it when its start is late for some", async () => {
+    const { all, settle, arrive, status } = await late();
+    arrive();
+    await settle();
+    expect(all.map(status)).toEqual(all.map(() => RESOLVED));
+  });
+
+  it("keeps it when those without the start are cut off, and are all there is for a while", async () => {
+    const { net, all, settle, arrive, status, split } = await late();
+    split();
+    arrive();
+    const [, , d, e] = all;
+    const plain = now(d.session.doc);
+    d.session.doc.apply(commandsFromDiff(plain, { ...plain, title: "Meanwhile" }));
+    await settle();
+    expect(now(e.session.doc).title).toBe("Meanwhile");
+    expect([d.session.roomStatus, e.session.roomStatus]).toEqual(["synced", "synced"]);
+    net.heal();
+    await settle();
+    expect(all.map(status)).toEqual(all.map(() => RESOLVED));
+    expect(now(d.session.doc).comments![0].targetName).toBe("Orders");
+  });
+
+  it("an answer that is late keeps its conversation's name and who resolved it", () => {
+    // A has both messages, resolves and deletes the first. D has heard of A, not yet of B's answer.
+    const [a, b] = pair(shop([{ ...first(), targetName: "Orders" }]));
+    const d = new CollabDoc();
+    sync(a, d);
+    edit(b, reply(say("b2", 2)));
+    const before = d.stateVector();
+    const answered = b.encodeDiff(before);
+    a.applyRemote(answered);
+    const fromA: Uint8Array[] = [];
+    a.ydoc.on("update", (u: Uint8Array) => fromA.push(u));
+    edit(a, (all) => deleteMessage(setResolved(all, "t1", true, "Ana"), "t1", "m1"));
+    for (const u of fromA) d.applyRemote(u);
+    expect(now(d).comments![0].messages).toEqual([expect.objectContaining({ id: "m1", deleted: expect.any(String) })]);
+    expect(d.tidyComments()).toBe(false);
+    d.applyRemote(answered);
+    sync(a, b, d);
+    expect(now(d)).toEqual(now(a));
+    expect(now(d).comments![0]).toMatchObject({ targetName: "Orders", status: { by: "Ana" } });
+    // What A knew then is only for the room.
+    expect(JSON.stringify(now(d))).not.toContain("@");
+  });
+
+  it("nothing is tidied up while something waits for what came before it", () => {
+    const [a, b] = pair();
+    const updates: Uint8Array[] = [];
+    b.ydoc.on("update", (u: Uint8Array) => updates.push(u));
+    const d = now(b);
+    b.apply(commandsFromDiff(d, { ...d, title: "One" }));
+    b.apply(commandsFromDiff({ ...d, title: "One" }, { ...d, title: "Two" }));
+    a.ydoc.transact(() => metaOf(a.ydoc).set("@cs:t1", RESOLVED));
+    a.ydoc.transact(() => metaOf(a.ydoc).set("@cm:t1:m1", { time: T(1), deleted: T(2) }));
+    a.applyRemote(updates[1]);
+    expect(a.tidyComments()).toBe(false);
+    a.applyRemote(updates[0]);
+    expect(a.tidyComments()).toBe(true);
+  });
+
+  it.each([false, null, 0, { by: "x" }])("a newer version's `deleted: %j` isn't a deletion", (deleted) => {
+    const [a, b] = pair(shop([{ ...first(), targetName: "Orders" }]));
+    a.ydoc.transact(() => {
+      metaOf(a.ydoc).set("@cm:t1:m1", { time: T(1), deleted, drawing: [1] });
+      metaOf(a.ydoc).set("@cs:t1", RESOLVED);
+    });
+    sync(a, b);
+    expect([a.tidyComments(), b.tidyComments()]).toEqual([false, false]);
+    expect(metaOf(a.ydoc).get("@c:t1")).toMatchObject({ targetName: "Orders" });
+  });
+
+  it("an older host's list of a conversation deleted long ago loses its names too, once", () => {
+    const [a, b] = pair(shop());
+    const old = { ...first(), targetName: "TARGET-NAME", status: { ...RESOLVED, by: "RESOLVER" } };
+    const open = { id: "t2", target: "orders", messages: [say("n1", 5)] };
+    a.ydoc.transact(() =>
+      metaOf(a.ydoc).set("comments", [{ ...old, messages: [{ id: "m1", time: T(1), deleted: T(2) }] }, open]),
+    );
+    sync(a, b);
+    const before = now(b);
+    expect([a.tidyComments(), b.tidyComments()]).toEqual([true, true]);
+    sync(a, b);
+    for (const doc of [a, b]) {
+      expect(new TextDecoder("latin1").decode(doc.encodeDiff())).not.toMatch(/TARGET-NAME|RESOLVER/);
+      expect(doc.tidyComments()).toBe(false);
+      expect(now(doc)).toEqual(before);
+    }
+  });
+});
+
+describe("rooms at random", () => {
+  /**
+   * Two to four people start conversations, answer, resolve, delete and remove all, while updates arrive in any order,
+   * one author's much later than the others' for some, and part of the room is cut off. Whoever has the same document as
+   * somebody else tidies up, whatever the rest of the room has.
+   */
+  function run(seed: number) {
+    const rnd = seededRandom(seed);
+    const pick = <X>(list: readonly X[]) => list[Math.floor(rnd() * list.length)];
+    const docs = Array.from({ length: 2 + (seed % 3) }, (_, i) => new CollabDoc({ clientId: i + 1 }));
+    docs[0].hydrate(shop());
+    for (const doc of docs.slice(1)) doc.applyRemote(docs[0].encodeDiff());
+    const inbox: { to: number; from: number; update: Uint8Array }[] = [];
+    let quiet = false;
+    docs.forEach((doc, from) =>
+      doc.ydoc.on("update", (update: Uint8Array, origin: unknown) => {
+        if (quiet || origin === REMOTE) return;
+        docs.forEach((_, to) => to !== from && inbox.push({ to, from, update }));
+      }),
+    );
+    /** What its author could read when they resolved a thread or deleted from it, by the value they wrote. */
+    const read = new Map<string, string[]>();
+    let made = 0;
+    let time = 10;
+    const alive = (doc: CollabDoc) =>
+      (now(doc).comments ?? []).filter((t) => t.messages.some((m) => !m.deleted)) as CommentThread[];
+    const step = (doc: CollabDoc) => {
+      const n = made++;
+      const at = Date.UTC(2026, 0, 5, 9, 0, time++);
+      const threads = alive(doc);
+      const t = pick(threads);
+      const what = rnd();
+      if (!t || what < 0.3)
+        return edit(doc, (all) => [...all, { id: `t${n}`, target: "orders", targetName: `NAME-t${n}-`, messages: [say(`m${n}`, time)] }]); // prettier-ignore
+      const live = t.messages.filter((m) => !m.deleted).map((m) => m.id);
+      if (what < 0.5) edit(doc, (all) => writeReply(all, t.id, "x", `BY-${t.id}-`, at).comments);
+      else if (what < 0.75) {
+        read.set(`@cs:${t.id}:${new Date(at).toISOString()}`, live);
+        edit(doc, (all) => setResolved(all, t.id, true, `BY-${t.id}-`, at));
+      } else if (what < 0.97) {
+        const m = pick(live);
+        read.set(`@cm:${t.id}:${m}:${new Date(at).toISOString()}`, live.filter((id) => id !== m)); // prettier-ignore
+        edit(doc, (all) => deleteMessage(all, t.id, m, at));
+      } else edit(doc, () => undefined);
+    };
+    const tidied = { times: 0 };
+    const tidy = (doc: CollabDoc) => {
+      const meta = metaOf(doc.ydoc);
+      const before = new Map(meta);
+      if (!doc.tidyComments()) return;
+      tidied.times++;
+      for (const [key, value] of before) {
+        if (meta.get(key) === value) continue;
+        const id = key.split(":")[1];
+        // Everybody whose step is in here had read nothing that isn't.
+        for (const [k, v] of before as Map<string, { time: string; deleted?: string }>) {
+          if (k !== `@cs:${id}` && !k.startsWith(`@cm:${id}:`)) continue;
+          const known = read.get(`${k}:${v.deleted ?? v.time}`) ?? [];
+          for (const m of known) expect(meta._map.has(`@cm:${id}:${m}`), `${key}, without ${m}`).toBe(true);
+        }
+      }
+    };
+    const same = (x: CollabDoc, y: CollabDoc) =>
+      Buffer.from(Y.encodeSnapshot(Y.snapshot(x.ydoc))).equals(Buffer.from(Y.encodeSnapshot(Y.snapshot(y.ydoc))));
+    // Whose updates are late, and for whom.
+    let late = { from: -1, to: [] as number[] };
+    let cut: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      if (rnd() < 0.2)
+        late = { from: Math.floor(rnd() * docs.length), to: docs.map((_, k) => k).filter(() => rnd() < 0.7) };
+      if (rnd() < 0.1) cut = rnd() < 0.6 ? docs.map((_, k) => k).filter(() => rnd() < 0.5) : [];
+      step(pick(docs));
+      // Now and then all that can arrive does: then some have the same document, though maybe not everything.
+      for (let k = rnd() < 0.6 ? inbox.length : Math.floor(rnd() * 8); k > 0; k--) {
+        const ready = inbox.filter(
+          (m) => !(m.from === late.from && late.to.includes(m.to)) && cut.includes(m.from) === cut.includes(m.to),
+        );
+        const next = pick(ready);
+        if (!next) break;
+        inbox.splice(inbox.indexOf(next), 1);
+        expect(docs[next.to].applyRemote(next.update, `p${next.from}`).ok).toBe(true);
+      }
+      for (const x of docs) if (docs.some((y) => y !== x && same(x, y))) tidy(x);
+    }
+    // Everybody together again.
+    quiet = true;
+    for (let i = 0; i < 4; i++) {
+      sync(...docs);
+      docs.forEach(tidy);
+    }
+    sync(...docs);
+    for (const doc of docs) {
+      expect(now(doc)).toEqual(now(docs[0]));
+      expect(doc.tidyComments()).toBe(false);
+      const readable = new Set(alive(doc).map((t) => t.id));
+      const words = new TextDecoder("latin1").decode(doc.encodeDiff());
+      for (const [, id] of words.matchAll(/(?:NAME|BY)-(t\d+)-/g)) expect(readable).toContain(id);
+    }
+    docs.forEach((doc) => doc.destroy());
+    return tidied.times;
+  }
+
+  it("nobody's name stays, and nothing goes that somebody hadn't heard all of", () => {
+    let times = 0;
+    for (let seed = 1; seed <= 80; seed++) times += run(seed);
+    // It did happen.
+    expect(times).toBeGreaterThan(20);
   });
 });

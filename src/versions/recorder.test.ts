@@ -413,6 +413,65 @@ describe("review comments", () => {
     expect(await p.labels(slug)).toEqual(["Orders,Mail", "Orders"]);
   });
 
+  it("a break ends an AI run, also when a comment comes first", async () => {
+    const p = await page();
+    const slug = p.createLibraryDiagram(shop("Orders"));
+    const id = p.getDiagramIdentity(slug);
+    at(1);
+    p.save(slug, shop("Orders", "Mail"));
+    at(2);
+    p.changedBy("ai", id, shop("Orders", "Mail"), shop("One"));
+    p.save(slug, shop("One"));
+    at(602);
+    p.save(slug, talked(shop("One")));
+    at(603);
+    p.changedBy("ai", id, talked(shop("One")), talked(shop("Two")));
+    p.save(slug, talked(shop("Two")));
+    expect(await p.labels(slug)).toEqual(["One", "Orders,Mail", "Orders"]);
+  });
+
+  it("what was due is still due after a reload: a break, and the diagram as it was opened", async () => {
+    const p = await page();
+    const slug = p.createLibraryDiagram(shop("Orders"));
+    at(1);
+    p.save(slug, shop("Orders", "Mail"));
+    at(2);
+    p.save(slug, shop("Orders", "Post"));
+    at(14);
+    p.save(slug, talked(shop("Orders", "Post")));
+    const opened = p.createLibraryDiagram(shop("Stock"));
+    at(15);
+    p.save(opened, talked(shop("Stock")));
+    await p.settled();
+    const again = await page();
+    again.save(slug, talked(shop("Orders", "Bills")));
+    at(16);
+    again.save(opened, talked(shop("Stock", "Shelf")));
+    expect(await again.kept(slug)).toEqual(["break 2", "opened 0"]);
+    expect(await again.labels(slug)).toEqual(["Orders,Post", "Orders"]);
+    expect(await again.kept(opened)).toEqual(["opened 14"]);
+    // And then it's done with.
+    expect([...local.m.keys()].filter((k) => k.includes("owed"))).toEqual([]);
+  });
+
+  it("nothing about what was due stays of a diagram that is deleted or made private", async () => {
+    const p = await page();
+    const [gone, secret] = [p.createLibraryDiagram(shop("A")), p.createLibraryDiagram(shop("B"))];
+    for (const [slug, label] of [
+      [gone, "A"],
+      [secret, "B"],
+    ])
+      p.save(slug, talked(shop(label)));
+    const owed = () => [...local.m.keys()].filter((k) => k.includes("owed"));
+    expect(owed()).toHaveLength(2);
+    p.deleteLibraryDiagram(gone);
+    p.setDiagramPrivate(secret, true);
+    await p.settled();
+    expect(owed()).toEqual([]);
+    p.save(secret, talked(shop("B"), "again"));
+    expect(owed()).toEqual([]);
+  });
+
   it("an answer between two changes of an AI run doesn't end the run", async () => {
     const p = await page();
     const slug = p.createLibraryDiagram(shop("Orders"));

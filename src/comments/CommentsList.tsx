@@ -14,6 +14,7 @@ import { removeAll, type Desk } from "./commands";
 import { draftKey, draftStore, useLocalComments, type Waiting } from "./local";
 import { coveredBy } from "./marks";
 import { AuthorName } from "./ThreadPopover";
+import { whatIsSaid } from "./threads";
 
 const SAVE_WITHOUT = "file.export-without-comments";
 const lastTime = (th: CommentThread) => th.messages.at(-1)!.time;
@@ -93,6 +94,7 @@ export function CommentsList({
   };
   const row = (th: CommentThread) => {
     const said = saidIn(th);
+    const answering = !!whatIsSaid(draftStore.get(documentId, draftKey({ thread: th.id })) ?? "");
     return (
       <li key={th.id}>
         <button
@@ -109,12 +111,10 @@ export function CommentsList({
           <span className="comment-row-text" dir="auto">
             <AuthorName by={said[0].by} /> {said[0].text}
           </span>
-          {(said.length > 1 || draftStore.get(documentId, draftKey({ thread: th.id }))) && (
+          {(said.length > 1 || answering) && (
             <span className="comment-row-tags">
               {said.length > 1 && <span>{t("comments.replies", { count: said.length - 1 })}</span>}
-              {draftStore.get(documentId, draftKey({ thread: th.id })) && (
-                <span className="comment-tag">{t("comments.draft")}</span>
-              )}
+              {answering && <span className="comment-tag">{t("comments.draft")}</span>}
             </span>
           )}
         </button>

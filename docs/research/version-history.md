@@ -90,7 +90,8 @@ Measured on six kinds of diagrams with 1,000 components: 157–359 KB of JSON, 1
   not delete this week's answers. So a version is kept without them (also what's put aside as the page
   closes), a restore leaves them as they are, a copy opened from a version has none, and "Remove all comments" has nothing
   to remove here. Changing only comments, or what's collapsed, keeps no version. One that was due then is kept with the
-  next change of the diagram.
+  next change of the diagram, also after a reload: until then `localStorage` has its reason and time
+  (`diagrams.version-owed.v1:…`), nothing of the diagram. A break ends a run of AI changes, also when a comment came first.
 - A version never leaves the device: files, links, rooms, exports and embeds are made from the diagram, which doesn't
   know its history.
 

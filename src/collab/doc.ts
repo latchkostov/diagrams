@@ -263,10 +263,12 @@ export class CollabDoc {
 
   /**
    * Takes out what's left of comments that two people changed at once (./comments.ts): who resolved one that the other
-   * deleted, say. Whether there was anything. Several may do it at the same moment: all write the same. Only with the
-   * whole document here (a part of it can look like a thread nobody wrote in), and never for someone who may only view.
+   * deleted, say. Whether there was anything. Several may do it at the same moment: all write the same. Not while
+   * an update waits for one before it, and never for someone who may only view.
    */
   tidyComments(): boolean {
+    const { pendingStructs, pendingDs } = this.ydoc.store;
+    if (pendingStructs || pendingDs) return false;
     this.project();
     const { leftovers } = this.comments;
     if (!leftovers) return false;

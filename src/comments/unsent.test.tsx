@@ -95,6 +95,17 @@ describe("when somebody may no longer edit", () => {
   });
 });
 
+it("the list calls an answer not sent only when there's something in it to see", () => {
+  const spot = { thread: "t-size" };
+  draftStore.set("doc", draftKey(spot), "\u200b", spot);
+  may(true);
+  act(layer);
+  act(() => commentsPanel.showList(["t-size"]));
+  expect(at("comment-row")!.textContent).not.toContain("Not sent");
+  act(() => draftStore.set("doc", draftKey(spot), "Half a thought", spot));
+  expect(at("comment-row")!.textContent).toContain("Not sent");
+});
+
 describe("a marker for several", () => {
   const text = (threads: string[], waiting: string[]) => {
     const mark = { id: "m", x: 0, y: 0, spots: [{ thread: "a" }, { target: "b" }], threads, drafts: waiting };
