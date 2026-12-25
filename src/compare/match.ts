@@ -1,5 +1,6 @@
 import { preserveUnknown } from "../interop/native";
 import { fromFlow, toFlow } from "../canvas/convert";
+import { withoutCollapsed } from "../model/collapsed";
 import { remapScaler, scalerGroupRemap } from "../model/kedaBindings";
 import { relationOf } from "../model/relations";
 import { baseStencilId } from "../stencils/vendorParents";
@@ -10,8 +11,12 @@ import type { DiagramEdge, DiagramFile, DiagramNode, Simulation, TimelineAction 
 // out, and the pair is remembered as a guess. The older version then takes the newer one's ids, so `diagramDiff`
 // (the one comparison engine) and every reference inside the file agree.
 
-/** The diagram as the canvas would save it: defaults filled, pixels rounded, empty texts and settings left out. */
-export function comparable(d: DiagramFile): DiagramFile {
+/**
+ * The diagram as the canvas would save it: defaults filled, pixels rounded, empty texts and settings left out. Which
+ * boundaries it opens collapsed is how someone looks at it: everything is compared and drawn expanded.
+ */
+export function comparable(file: DiagramFile): DiagramFile {
+  const d = withoutCollapsed(file);
   const f = toFlow(d);
   const out = preserveUnknown(fromFlow(f.meta, f.nodes, f.edges), d);
   const tidy = <T extends object>(item: T): T =>
@@ -20,8 +25,7 @@ export function comparable(d: DiagramFile): DiagramFile {
         ([key, v]) =>
           v !== undefined &&
           v !== "" &&
-          // How a file opens and who may share this copy, not what it holds.
-          key !== "collapsed" &&
+          // Who may share this copy, not what it holds.
           key !== "private" &&
           !(key === "props" && !Object.values(v as object).some((x) => x !== undefined)),
       ),

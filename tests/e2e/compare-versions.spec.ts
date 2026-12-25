@@ -194,6 +194,14 @@ test("a removed thing stays behind what took its place, and comes forward when s
   await expect.poll(() => onTop(canvas.getByTestId("node-db"))).toBe("node-db");
 });
 
+test("draws a collapsed boundary expanded, and doesn't call it a change", async ({ page }) => {
+  await openShop(page);
+  const collapsed = { ...shopAfter, groups: shopAfter.groups?.map((g) => ({ ...g, collapsed: true })) };
+  await compareWithFile(page, file("collapsed.diagram.json", JSON.stringify(collapsed)));
+  await expect(page.getByTestId("compare-same")).toContainText("No differences");
+  await expect(page.getByTestId("compare-canvas").getByTestId("node-orders")).toBeVisible();
+});
+
 test("reads from the older value to the newer one in Arabic", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("diagrams.locale", "ar"));
   await openShop(page);
