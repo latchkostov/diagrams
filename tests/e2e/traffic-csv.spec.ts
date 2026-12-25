@@ -158,10 +158,11 @@ test("dropped on a collapsed boundary's card, a file starts at the source and pl
   await expect(page.getByTestId("traffic-node")).toHaveValue("web", { timeout: pageLoadTimeout() });
   await page.getByTestId("traffic-apply").click();
   await waitForLiveSession(page);
-  // Live shows every component, whatever is collapsed.
-  await expect.poll(async () => processed(page, "api")).toBeGreaterThan(0);
-  await page.getByTestId("live-toggle").click();
+  // Live keeps the summary, and the traffic runs through what's inside the card too.
+  await expect.poll(async () => processed(page, "web")).toBeGreaterThan(0);
   await expect(page.getByTestId("summary-card-back")).toBeVisible();
+  await page.getByTestId("summary-expand-back").click();
+  await expect.poll(async () => processed(page, "api")).toBeGreaterThan(0);
   expectNoErrors(consoleErrors);
 });
 
