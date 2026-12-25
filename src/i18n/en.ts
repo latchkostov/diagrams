@@ -653,10 +653,11 @@ const en = {
   "inspector.widthValue": "Inspector width, {width, number} pixels",
   "inspector.selectedCount": "{count, plural, one {# selected} other {# selected}}",
   "inspector.stencilValue": "Stencil: {stencil} ({vendor}). Change stencil",
-  "inspector.inertValue": "{field} {value} is kept in the file, but {why}, so it doesn't change the run.",
-  // The end of "…, but {why}, so it doesn't change the run".
-  "inspector.inertGateway": "a gateway takes any number of messages at once in the simulation",
-  "inspector.inertSink": "a sink finishes each message the moment it arrives",
+  // {field} is a setting's name and {value} what it's set to: "Concurrency 8", "Latency 30 ms".
+  "inspector.inertGateway":
+    "{field} {value} is kept in the file, but a gateway takes any number of messages at once in the simulation, so it doesn't change the run.",
+  "inspector.inertSink":
+    "{field} {value} is kept in the file, but a sink finishes each message the moment it arrives, so it doesn't change the run.",
   "inspector.inertGroup":
     "Consumer group “{group}” is kept in the file, but only edges out of a topic or stream have groups, so it doesn't change the run.",
   "inspector.suggestRelation": "Looks like a {relation} dependency, not a flow.",
@@ -3838,6 +3839,7 @@ const en = {
   // On a connection. {calls} is its other counts, already in words: "12 calls/s · fallback 40%".
   "fallback.pill": "{calls} · fallback {percent}",
   "fallback.pillOnly": "Fallback {percent}",
+  // "Open": the circuit breaker on this connection is open, so no calls go through. {seconds} until it tests one.
   "fallback.pillOpen": "● Open · fallback {percent} · {seconds} s",
   // {title} is one or two whole sentences about the calls. {from} is the caller's name.
   "fallback.pillTitle":
@@ -3846,16 +3848,19 @@ const en = {
   "fallback.answered": "Answered from a fallback",
   // A request that was answered, but not with the full answer.
   "fallback.degraded": "Degraded",
+  // {rate} is requests per second, like "4.1k/s". {count} requests.
   "fallback.verdict": "Handling {rate}; {count, number} so far with an answer from a fallback.",
   "fallback.callsVerdict":
     "{count, plural, one {# call} other {# calls}} answered from a fallback in the last 10 seconds; none left unanswered.",
   "fallback.metric": "degraded (answered from a fallback)",
-  // {reason} is one of the clauses of fallback.reason: "Reviews timed out".
-  "fallback.trace": "answered from a fallback: {reason}",
-  "fallback.beat": "{name} · answered from a fallback: {reason}",
-  "fallback.note": "Answered from a fallback: {reason}",
+  // {reason} is fallback.reason: "Reviews: timed out".
+  "fallback.trace": "answered from a fallback ({reason})",
+  "fallback.beat": "{name} · answered from a fallback ({reason})",
+  "fallback.note": "Answered from a fallback ({reason})",
+  // Why a call to the node {callee} failed, in brackets: a name, a colon, then a short form that agrees with nothing, as
+  // the name's gender and number aren't known. "breaker open": the circuit breaker on the calls to it.
   "fallback.reason":
-    "{cause, select, down {{callee} is down} timeout {{callee} timed out} throttled {{callee} is throttling} shed {{callee} is overloaded} breaker {the breaker for {callee} is open} other {{callee} failed}}",
+    "{cause, select, down {{callee}: down} timeout {{callee}: timed out} throttled {{callee}: throttled} shed {{callee}: overloaded} breaker {{callee}: breaker open} other {{callee}: failed}}",
   "resilience.off": "Off",
   "resilience.attempts": "{count, plural, one {# attempt} other {# attempts}}",
   "resilience.retriesHint": "Each attempt has its own timeout. Retries add load when the callee is already struggling.",
@@ -4312,9 +4317,10 @@ const en = {
   "whatBreaks.again": "Run again",
   "whatBreaks.starting": "Playing the traffic with nothing down…",
   "whatBreaks.running": "Taking components down: {done, number} of {total, number} tried…",
-  "whatBreaks.done": "Took down {count, plural, one {# component} other {# components, one at a time}}.",
+  "whatBreaks.done":
+    "Took down {count, plural, =1 {# component} one {# component, one at a time} other {# components, one at a time}}.",
   "whatBreaks.nothing":
-    "{count, plural, one {Took down # component} other {Took down # components, one at a time}}: nothing was lost, and everything caught up.",
+    "{count, plural, =1 {Took down # component} one {Took down # component, one at a time} other {Took down # components, one at a time}}: nothing was lost, and everything caught up.",
   "whatBreaks.stopped": "Stopped after {done, number} of {total, number} components: this ranking isn't complete.",
   "whatBreaks.outOfTime":
     "Out of time after {done, number} of {total, number} components: this ranking isn't complete.",
@@ -4344,6 +4350,7 @@ const en = {
   "whatBreaks.missing": "{percent} of the traffic didn't arrive",
   "whatBreaks.missingSmall": "Under {percent} of the traffic didn't arrive",
   "whatBreaks.shareSmall": "under {percent}",
+  // In the place of a percentage of the traffic, when there is none: "no part". Not about sharing.
   "whatBreaks.shareNone": "no share",
   "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
   "whatBreaks.lost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
@@ -4354,6 +4361,7 @@ const en = {
   "whatBreaks.waiting":
     "{count, plural, one {# message still held up at the end} other {# messages still held up at the end}}",
   "whatBreaks.callers": "Callers hit: {names}",
+  // {count} more callers, at the end of the list in whatBreaks.callers.
   "whatBreaks.callersRest": "{count, number} more",
   "whatBreaks.noCallers": "No callers hit",
   "whatBreaks.recoveredAtOnce": "Back to normal as soon as it came back",
@@ -4366,6 +4374,7 @@ const en = {
   "whatBreaks.playUnavailable": "Live isn't available here.",
   "whatBreaks.simulation": "{name} down for {seconds, number} s",
   "whatBreaks.select": "Select it",
+  // {count} more outages of the ranking.
   "whatBreaks.more": "{count, plural, one {Show # more} other {Show # more}}",
   "whatBreaks.safe": "Nothing lost, and caught up by the end:",
   "whatBreaks.fallbackOnly": "Nothing lost, but some answers came from a fallback:",
@@ -6282,7 +6291,7 @@ const en = {
   "findings.gatewayShared":
     "Each gateway here also routes elsewhere, so this traffic would be shared out among its routes: put one in front by hand.",
   "findings.gatewayWhy":
-    "Traffic from the internet should pass a gateway or web application firewall before it reaches a service: it terminates TLS, filters attacks, checks who's calling and limits the rate, in one place.",
+    "Traffic from the internet should pass a gateway or web application firewall before it reaches a service: it terminates TLS, filters attacks, verifies who's calling and limits the rate, in one place.",
   "findings.goThrough": "Go through {name}",
   "findings.putInFront": "Put {name} in front",
   "findings.capacityName": "Can't keep up",
@@ -6292,7 +6301,7 @@ const en = {
   "findings.capacity":
     "At the diagram's own rates{rates, select, own {} all { ({rate} per source)} other { (sources without a rate send {rate})}}, it gets {offered} and {handles, select, true {handles {capacity} ({percent})} other {can't handle any}}: {managed, select, true {{rejected} may be rejected.} other {its backlog only grows.}}",
   "findings.capacityIdle":
-    "{idle, plural, one {{idle} of its {replicas} replicas sit idle} other {{idle} of its {replicas} replicas sit idle}}: a consumer group can't use more consumers than partitions.",
+    "{idle, plural, one {{idle} of its {replicas} replicas sits idle} other {{idle} of its {replicas} replicas sit idle}}: a consumer group can't use more consumers than partitions.",
   "findings.capacityEstimate": "A feedback loop didn't settle, so these are estimates.",
   "findings.capacityWhy":
     "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
@@ -6351,7 +6360,7 @@ const en = {
   // {formats}: Avro, Protobuf, or both. {topics}: a topic's name, or "orders and 2 more topics".
   "findings.registryTitle": "{formats} on {topics}, but no schema registry",
   "findings.registry":
-    "{topics} {count, plural, =1 {carries} other {carry}} {formats}{clients, select, both {; {writers} {writerCount, plural, =1 {writes} other {write}} it and {readers} {readerCount, plural, =1 {reads} other {read}} it} writers {; {writers} {writerCount, plural, =1 {writes} other {write}} it} readers {; {readers} {readerCount, plural, =1 {reads} other {read}} it} other {}}. With no schema registry, consumers can't look up the schema a record was written with, and nothing checks that a new one is compatible.",
+    "{topics} {count, plural, =1 {carries} other {carry}} {formats}{clients, select, both { (writers: {writers}; readers: {readers})} writers { (writers: {writers})} readers { (readers: {readers})} other {}}. With no schema registry, consumers can't look up the schema a record was written with, and nothing verifies that a new version of it is compatible.",
   "findings.registryByHand": "That's too big a change for one step (an edit batch): add the registry by hand.",
   "findings.registryWhy":
     "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that would break its readers. Without it, producers and consumers have to agree on schemas some other way.",
@@ -6362,7 +6371,7 @@ const en = {
     "Run simulations plays the diagram's saved simulations and reports messages they lose that no other check explains. Only on demand, and never for losses a simulation causes on purpose: at a node it takes down or makes fail, or counts its own expectations name.",
   "findings.droppedAtTitle": "Messages are lost at {broker}",
   "findings.droppedAt":
-    "Messages {known, select, true {{consumers} kept failing} other {that kept failing}} ran out of deliveries and were lost: {cause, select, route {{broker}'s dead-letter route doesn't take them} self {{broker} is itself a dead-letter queue} other {{broker} has no dead-letter queue}}.",
+    "Messages {known, select, true {that kept failing at {consumers}} other {that kept failing}} ran out of deliveries and were lost: {cause, select, route {{broker}'s dead-letter route doesn't take them} self {{broker} is itself a dead-letter queue} other {{broker} has no dead-letter queue}}.",
   "findings.droppedToTitle": "Failed {requests, select, true {requests} other {messages}} to {name} are lost",
   "findings.droppedTo":
     "{name} fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
@@ -6414,7 +6423,7 @@ const en = {
   "checksCard.showAgain": "Show again",
   "checksCard.turnOn": "Turn on",
   "checksCard.all": "All checks",
-  // {error} is the reason, a sentence in English.
+  // After a click on a finding's fix, when nothing changed in the diagram.
   "checksCard.fixNotApplied": "Couldn't apply the fix. Try again, or make the change by hand.",
   "checksCard.fixOvertaken": "Couldn't apply the fix: the diagram changed.",
   "checksCard.nothingToFix": "Nothing to fix: the diagram already changed.",
@@ -6444,7 +6453,7 @@ const en = {
   "checksCard.allOutOfTime":
     "Out of time: the {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
   "checksCard.played": "Played {count, plural, one {# simulation} other {# simulations}}",
-  // Playback stops after a minute.
+  // {count} simulations: each is played for a minute at most.
   "checksCard.capped": "{count, plural, one {{count} stopped at a minute} other {{count} stopped at a minute}}",
   "checksCard.allCapped": "each stopped at a minute",
   // Part of a line, "Played 2 simulations · counts on 3 findings": that many findings now show how many messages were lost.
@@ -6456,11 +6465,14 @@ const en = {
   "checksCard.plannedUnread":
     "On purpose: {count, plural, one {# left unread} other {# left unread}} in <node>{name}</node>, {why, select, down {which “{simulation}” takes down} fails {which “{simulation}” makes fail} other {as “{simulation}” expects}}.",
   "checksCard.selectIt": "Select it",
+  // {count} more places where messages were lost on purpose.
   "checksCard.morePlanned": "And {count, plural, one {{count} more} other {{count} more}} on purpose.",
   "checksCard.oneTooBig": "“{title}” starts too much traffic to play here: not counted.",
+  // {count} simulations.
   "checksCard.manyTooBig":
     "{count, plural, one {{count} starts too much traffic to play here: not counted.} other {{count} start too much traffic to play here: not counted.}}",
   "checksCard.oneUnplayed": "Out of time before “{title}”: not counted.",
+  // {count} more simulations.
   "checksCard.manyUnplayed":
     "Out of time before {count, plural, one {{count} more} other {{count} more}}: not counted.",
   // What a saved simulation says should happen; counts of expectations that held or didn't.
@@ -6569,8 +6581,9 @@ const en = {
   "simPanel.peakFor": "Peak for (s)",
   "simPanel.total": "Total (s)",
   "simPanel.startRate": "Start rate (/s)",
-  // One stage of a ramp, with its two number fields: "[2] s to [40] /s", 2 seconds to reach 40 messages per second.
-  // One stage of a ramp, with its two number fields: "[2] s to [40] /s". Put the words, and the fields, in your order.
+  // One stage of a ramp, with its two number fields: "[2] s to [40] /s", 2 seconds to reach 40 messages per second. Put
+  // the words, and the fields, in your order. The words inside <time> and <rate> are never shown: the fields take their
+  // place.
   "simPanel.stage": "<time>time</time><unit>s to</unit><rate>rate</rate><unit>/s</unit>",
   // How traffic arrives over time: a burst, a constant rate, a ramp or a spike. Not a geometric shape.
   "simPanel.trafficShape": "Shape",
@@ -6592,9 +6605,9 @@ const en = {
     "{count, plural, one {Rate peaks at {rate}, about {total} message} other {Rate peaks at {rate}, about {total} messages}}",
   "simPanel.sparkPeak": "peak {rate}",
   "simPanel.sparkTotal": "≈ {count, plural, one {{total} message} other {{total} messages}}",
-  // What a timeline step does. "Prop": one of a node's settings.
+  // What a timeline step does. A setting is one of the node's: its replicas, its failure rate.
   "simPanel.setStatus": "Set status",
-  "simPanel.changeProp": "Change prop",
+  "simPanel.changeProp": "Change setting",
   "simPanel.inject": "Inject",
   "simPanel.trace": "Trace a message",
   // The unit after a number field: seconds.
@@ -6636,6 +6649,7 @@ const en = {
   "simPanel.dropped": "dropped",
   "simPanel.blocked": "blocked",
   "simPanel.throughput": "throughput",
+  // The first choice in a list of consumer groups: the highest lag that any of them has.
   "simPanel.maxOfGroups": "max of groups",
   "simPanel.comparison": "Comparison",
   // When an expectation is checked.
@@ -6773,17 +6787,19 @@ const en = {
     "{left, plural, one {failing over to the standby ({left} of {total} units left)} other {failing over to the standby ({left} of {total} units left)}}",
   // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
   "liveView.logCallRetry": "{name}: attempt {attempt}/{max} after {wait} ms, {reason}",
-  // Why a call to the node {name} failed, so that its caller answered from a fallback.
+  // Why a call to the node {name} failed, so that its caller answered from a fallback. "A further call": one that {name}
+  // made itself. "Shed": turned away, as too many were waiting.
   "liveView.logFallbackCause":
-    "{cause, select, down {{name}: it is down} upstream {{name}: a call it makes timed out} shed {{name}: it shed the request} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
-  // The circuit breaker on the calls from one node to another.
-  "liveView.logBreakerOpened": "{from} → {to} breaker opened",
-  "liveView.logBreakerTesting": "{from} → {to} breaker testing",
-  "liveView.logBreakerClosed": "{from} → {to} breaker closed",
+    "{cause, select, down {{name}: down} upstream {{name}: a further call timed out} shed {{name}: request shed} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
+  // The circuit breaker on the calls to the node {to}; the line starts with the caller: "Orders: breaker to Payments
+  // opened". Testing: it lets a few calls through to see whether they succeed.
+  "liveView.logBreakerOpened": "breaker to {to} opened",
+  "liveView.logBreakerTesting": "breaker to {to} testing",
+  "liveView.logBreakerClosed": "breaker to {to} closed",
   "liveView.logBreakerFailing": "{percent} failing over {seconds} s",
   "liveView.logBreakerProbes": "probes inconclusive",
   "liveView.logTrafficBudget": "continuous traffic budget reached; restart to continue",
-  "liveView.logRetryCap": "Retries capped at 10 attempts per call",
+  "liveView.logRetryCap": "retries capped at 10 attempts per call",
   "liveView.logCallDepth": "call depth limit",
   "liveView.logOpenCalls": "open call limit reached",
   "liveView.logCachePurge": "cache purge",
@@ -6836,7 +6852,9 @@ const en = {
   "liveView.expectationFailed": "failed · now <mono>{value}</mono>",
   "liveView.expectationPending": "pending · now <mono>{value}</mono>",
   "liveView.inSystem": "Messages travelling, queued or being processed",
-  "liveView.inSystemScale": "Messages travelling, queued or being processed (real messages; 1 dot ≈ {scale})",
+  // {scale} is {count} as shown ("2.5", "1.2k").
+  "liveView.inSystemScale":
+    "Messages travelling, queued or being processed (real messages; 1 dot ≈ {count, plural, one {{scale} message} other {{scale} messages}})",
   "liveView.downHint": "Down: messages fail or are dropped",
   "liveView.pausedHint": "Paused: messages wait here",
   "liveView.paused": "paused",
@@ -6869,7 +6887,7 @@ const en = {
   "liveView.downstream": "Highlighting everything downstream of this edge",
   // Slow motion's captions over the diagram: short, what one message goes through.
   "liveView.beatJoined": "{name} · {type} (joined in flight)",
-  "liveView.beatSends": "{name} sends {type}",
+  "liveView.beatSends": "{name} · sent {type}",
   "liveView.beatWaited": "{name} · waited {time}",
   "liveView.beatRetried": "{name} · ↺ retried {count}× over {time}",
   "liveView.beatAttemptFailed": "attempt {count} failed",
@@ -6943,7 +6961,7 @@ const en = {
   // {text} is a usage label like "120% · 6k/s of 5k/s".
   "capacityView.alsoOver": "{name} is over capacity too: {text}.",
   "capacityView.alsoNear": "{name} is near capacity too: {text}.",
-  "capacityView.noTraffic": "No traffic to analyze",
+  "capacityView.noTraffic": "No traffic to analyse",
   "capacityView.noTrafficDetail": "Set a rate on an entry point to see where it backs up.",
   "capacityView.nobodyReads": "Nobody reads {name}",
   "capacityView.keepsUnread":
@@ -6982,11 +7000,10 @@ const en = {
     "Reduce the inputs: entry rates must be at most {rate, number} msg/s, and total scripted traffic at most {dots, number} dots (messages × the Traffic multiplier ÷ messages per dot).",
   "capacityView.saveSize":
     "Cannot save: the diagram exceeds the storage size limit. Reduce the diagram or simulation size.",
-  // The "Inputs & capacity" panel: how much traffic enters, and how big each service is.
-  "capacityPanel.name": "Inputs and capacity",
-  // Changes that aren't saved yet.
+  // Beside the heading "Inputs & capacity" (how much traffic enters, and how big each service is): some changes there
+  // aren't saved yet.
   "capacityPanel.unsaved": "unsaved",
-  "capacityPanel.estimated": "Estimated utilization",
+  "capacityPanel.estimated": "Estimated utilisation",
   // Two percentages side by side: before the change and now.
   "capacityPanel.before": "Before <strong>{value}</strong>",
   "capacityPanel.now": "Now <strong>{value}</strong>",
@@ -7067,8 +7084,7 @@ const en = {
   "capacityPanel.jitterOf": "{name} Jitter",
   "capacityPanel.onFailureOf": "{name} On failure",
   "capacityPanel.failures": "Failures",
-  // {capacity} is a multiplier: "4 replicas with Capacity × 0.5".
-  // "Capacity" is the label of a control on this panel; {capacity} is a number, like 1.5.
+  // {capacity} is a multiplier: "4 replicas with Capacity × 0.5". The word is the label of a control on this panel.
   "capacityPanel.replicasWith":
     "{count, plural, one {{count} replica with Capacity × {capacity}.} other {{count} replicas with Capacity × {capacity}.}}",
   "capacityPanel.advancedHint": "parallel work, jitter, retries",
@@ -7088,6 +7104,7 @@ const en = {
   "capacityPanel.dotSampled": "Dots are sampled; counters count every message.",
   "capacityPanel.dotHint": "How many real messages each dot stands for",
   "capacityPanel.perDot": "Messages per dot",
+  // {scale} is messages per dot, like "10" or "1.2k".
   "capacityPanel.dotAuto": "Auto ({scale})",
   "capacityPanel.dotIsAuto": "{scale} (auto)",
   "capacityPanel.dotSaved": "{scale} (saved)",
@@ -7107,15 +7124,16 @@ const en = {
   "capacityPanel.checkAdmission": "No usable admission capacity",
   "capacityPanel.checkRouting": "Requests rejected by routing",
   // {traffic} and {start} are multipliers of today's traffic, like "5×".
-  "capacityPanel.checkFine": "No modeled overload at {traffic}",
-  "capacityPanel.checkFineRange": "No modeled overload at tested settings from {start} through {traffic}",
+  "capacityPanel.checkFine": "No modelled overload at {traffic}",
+  "capacityPanel.checkFineRange": "No modelled overload at tested settings from {start} to {traffic}",
   "capacityPanel.checkUnable": "Unable to serve traffic at {traffic}",
   "capacityPanel.checkInconclusive": "Inconclusive at {traffic}",
   "capacityPanel.checkAlready": "Already over a limit at {traffic}",
   "capacityPanel.checkFirst": "First tested overload at {traffic}",
-  "capacityPanel.checkExceeds": "<bdi>{name}</bdi> exceeds capacity",
-  // {route} is a request's address, like "POST /orders".
-  "capacityPanel.checkThrottles": "<bdi>{name}</bdi> throttles <bdi>{route}</bdi>",
+  "capacityPanel.checkExceeds": "<bdi>{name}</bdi> · Over capacity",
+  // The node {name} turns some requests away. {route} is their address, like "POST /orders", or
+  // capacityPanel.checkUnaddressed.
+  "capacityPanel.checkThrottles": "<bdi>{name}</bdi> · Throttled: <bdi>{route}</bdi>",
   "capacityPanel.checkUnaddressed": "unaddressed traffic",
   "capacityPanel.checkPartial": "Some limits could not be assessed.",
   // Opens the rest of the list.
@@ -7180,17 +7198,15 @@ const en = {
   "traceCard.deadLetterFrom": "dead letter from {name}",
   // The message changed its type on the way: "from Orders · as OrderPaid".
   "traceCard.renamed": "as {type}",
-  // Tooltip of a hop: where its time went, "From Orders: waited 0.20 s, processed 0.05 s".
-  // How a step's time was spent. {parts} is a list of the three below that apply.
+  // Tooltip of a hop: where its time went, "From Orders: waited 0.20 s, processed 0.05 s". {parts} is a list of the
+  // three below that apply.
   "traceCard.breakdown": "From {name}: {parts}",
   "traceCard.waited": "waited {time}",
   "traceCard.processed": "processed {time}",
   "traceCard.travelled": "travelled {time}",
-  // Before a hop's own words, for screen readers.
   // Said by screen readers before a row of the list: "Play from here: +0.4 s Order service from Storefront".
   "traceCard.playFrom": "Play from here:",
-  // The sequence diagram of a traced message.
-  // Under a sequence diagram's title, after its summary: tracing began while the message was on its way; its journey was
+  // Under the title of a traced message's sequence diagram, after its summary: tracing began while the message was on its way; its journey was
   // too long to record whole.
   "traceCard.seqPartial": "joined in flight",
   "traceCard.seqTruncated": "cut short (very long journey)",
@@ -7244,14 +7260,14 @@ const en = {
     "{count, plural, one {Pausing notes hold for {count} second, then the story continues.} other {Pausing notes hold for {count} seconds, then the story continues.}}",
   // "Allow" is the button in the browser's own question.
   "recorder.ask": "Your browser will ask to share this tab: choose it and Allow.",
-  "recorder.exact": "We’ll try to record only the diagram, without sound.",
+  "recorder.exact": "Only the diagram is recorded, without sound.",
   "recorder.exactPresenting":
-    "We’ll try to record only the diagram, in presentation view (no editing controls, larger text), without sound.",
+    "Only the diagram is recorded, in presentation view (no editing controls, larger text), without sound.",
   "recorder.shared": "The shared surface is recorded as it looks, without sound.",
   "recorder.sharedPresenting": "The shared surface is recorded as it looks, in presentation view, without sound.",
   "recorder.cropFails": "If cropping fails, you can cancel before recording.",
   "recorder.stopWith":
-    "Stop with <kbd>Esc</kbd> or the Stop button. The video stays on this computer until you download it.",
+    "Stop with <kbd>Esc</kbd> or the Stop button. The video stays on this device until you download it.",
   "recorder.savingLabel": "Saving the recording",
   "recorder.recording": "Recording",
   "recorder.saving": "Saving…",
@@ -7264,9 +7280,9 @@ const en = {
     "This browser can't crop to the diagram, so the video shows everything you shared. Trim it in any video editor if you need to.",
   // A tab is a browser tab.
   "recorder.noCapture":
-    "This browser can't record a tab. Use a desktop version of Chrome, Edge or Firefox, or your system's screen recorder.",
+    "This browser can't record a tab. Use a desktop version of Chrome, Microsoft Edge or Firefox, or your system's screen recorder.",
   "recorder.noFormat":
-    "This browser can't save video recordings. Use a recent Chrome, Edge, Firefox or Safari, or your system's screen recorder.",
+    "This browser can't save video recordings. Use a recent Chrome, Microsoft Edge, Firefox or Safari, or your system's screen recorder.",
   "recorder.notAllowed":
     "Recording didn't start: sharing this tab wasn't allowed. Start again and choose Allow (or this tab) when the browser asks.",
   "recorder.busy":
@@ -7312,20 +7328,20 @@ const en = {
   "embed.private":
     "This diagram is private, so it can't be shown in an embed. Ask its owner for an Interactive HTML file instead.",
   "embed.noExample": "There's no example called “{name}”.",
-  "embed.noDiagram": "This embed doesn't say which diagram to show. Copy the embed code again from File ▸ Share….",
+  "embed.noDiagram": "This embed doesn't say which diagram to show. In File ▸ Share…, copy the embed code again.",
   "embed.openCopy": "Open an editable copy in {app}",
   "embed.locked": "This diagram is password-protected.",
   "embed.enterPassword": "Enter password",
   "embed.madeWith": "Made with Live Diagrams",
   "embed.hostOnly": "This viewer shows a diagram supplied by the page that embeds it. Open that page instead.",
   "embed.waiting": "Waiting for the diagram…",
-  // The tooltip of a dotted dependency line: its kind, then what the service it starts from does with the other end
-  // ("Secret · reads secrets").
+  // The tooltip of a dotted dependency line: its kind, then what the service it starts from does over it
+  // ("Secret · reads secrets"). The other end isn't named.
   "dependencyCard.config": "Config · reads config",
   "dependencyCard.secrets": "Secret · reads secrets",
-  "dependencyCard.identity": "Identity · gets tokens from",
-  "dependencyCard.telemetry": "Telemetry · sends telemetry to",
-  "dependencyCard.deploy": "Deploys · deploys to",
+  "dependencyCard.identity": "Identity · gets tokens",
+  "dependencyCard.telemetry": "Telemetry · sends telemetry",
+  "dependencyCard.deploy": "Deploys · rolls out changes",
   "dependencyCard.startup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
   "dependencyCard.appConfig": "Each app resolves these with its own identity; App Configuration never calls Key Vault.",
   "dependencyCard.parameterStore":
@@ -7357,6 +7373,7 @@ const en = {
   "edge.showSettings": "{label}: show settings",
   // A mark on a run's timeline: a scripted step on the node {node}. Its status or a setting changes, messages are sent
   // in, or one is traced.
-  "planning.markerStep": "{kind, select, status {status} props {props} inject {inject} trace {trace} other {}}: {node}",
+  "planning.markerStep":
+    "{kind, select, status {status} props {setting} inject {inject} trace {trace} other {}}: {node}",
 } as const;
 export default en;

@@ -296,9 +296,7 @@ function findingWords(w: FindingWords, f: Finding): Words {
         formats,
         clients: w.writers.length ? (w.readers.length ? "both" : "writers") : w.readers.length ? "readers" : "none",
         writers: names(w.writers),
-        writerCount: w.writers.length,
         readers: names(w.readers),
-        readerCount: w.readers.length,
       });
       return {
         title: t("findings.registryTitle", { formats, topics }),

@@ -38,7 +38,8 @@ function lines(name: string): { events: SimEvent[]; names: Map<string, string> }
 
 /** The node each line below is about: its name is what the line starts with. */
 const nameOf = (e: SimEvent) => e.text.slice(0, e.text.indexOf(` ${e.kind} `));
-const say = (e: SimEvent, label = nameOf(e)) => eventWords(e, getLocale(), label);
+const say = (e: SimEvent, label = nameOf(e), ...others: string[]) =>
+  eventWords(e, getLocale(), new Map([[e.nodeId, label], ...others.map((o, i): [string, string] => [`o${i}`, o])]));
 const pseudo = async () => {
   state.l = "en-XA";
   state.c = (await catalogs["en-XA"]()).default as Catalog;
@@ -113,16 +114,16 @@ const SHAPES: [SimEvent, string][] = [
     "Orders: blocked OrderPlaced #42 (deny rule to Payments (EU))",
   ],
   ...[
-    "it is down",
-    "a call it makes timed out",
-    "it shed the request",
-    "throttled",
-    "timed out",
-    "breaker open",
-    "failed",
-  ].map((why): [SimEvent, string] => [
+    ["it is down", "down"],
+    ["a call it makes timed out", "a further call timed out"],
+    ["it shed the request", "request shed"],
+    ["throttled", "throttled"],
+    ["timed out", "timed out"],
+    ["breaker open", "breaker open"],
+    ["failed", "failed"],
+  ].map(([why, said]): [SimEvent, string] => [
     event("fallback", `Orders fallback GET /orders #42 (Reviews (EU): ${why})`, 42),
-    `Orders: answered GET /orders #42 from a fallback (Reviews (EU): ${why})`,
+    `Orders: answered GET /orders #42 from a fallback (Reviews (EU): ${said})`,
   ]),
   [event("status", "Orders status (paused)"), "Orders: paused"],
   [event("status", "Orders status (up)"), "Orders: up"],
@@ -133,21 +134,21 @@ const SHAPES: [SimEvent, string][] = [
   ],
   [
     event("status", "Orders status (Orders → Payments breaker opened (62% failing over 10 s))"),
-    "Orders: Orders → Payments breaker opened (62% failing over 10 s)",
+    "Orders: breaker to Payments opened (62% failing over 10 s)",
   ],
   [
     event("status", "Orders status (Orders → Payments breaker opened (probes inconclusive))"),
-    "Orders: Orders → Payments breaker opened (probes inconclusive)",
+    "Orders: breaker to Payments opened (probes inconclusive)",
   ],
-  [event("status", "Orders status (Orders → Payments breaker testing)"), "Orders: Orders → Payments breaker testing"],
-  [event("status", "Orders status (Orders → Payments breaker closed)"), "Orders: Orders → Payments breaker closed"],
+  [event("status", "Orders status (Orders → Payments breaker testing)"), "Orders: breaker to Payments testing"],
+  [event("status", "Orders status (Orders → Payments breaker closed)"), "Orders: breaker to Payments closed"],
   [
     event("status", "Orders status (continuous traffic budget reached; restart to continue)"),
     "Orders: continuous traffic budget reached; restart to continue",
   ],
   [
     event("status", "Orders status (Retries capped at 10 attempts per call)"),
-    "Orders: Retries capped at 10 attempts per call",
+    "Orders: retries capped at 10 attempts per call",
   ],
   [
     event("status", "Orders status OrderPlaced #42 (call depth limit)", 42),
@@ -198,7 +199,7 @@ it("reads the lines real runs write: none stays as the engine wrote it", () => {
     "optional-reviews",
   ]) {
     const { events, names } = lines(name);
-    for (const e of events) if (!e.cache) expect(eventWords(e, "en", names.get(e.nodeId)), e.text).not.toBe(e.text);
+    for (const e of events) if (!e.cache) expect(eventWords(e, "en", names), e.text).not.toBe(e.text);
   }
 });
 
@@ -237,9 +238,32 @@ it("takes a name that holds the engine's own words as a name", async () => {
   ])
     same(opened(from, to), from, opened("N", "T"), "N", [
       ["N", from],
-      ["N", from],
       ["T", to],
     ]);
+});
+
+it("cuts a line right where another name holds the message's own number", () => {
+  const eu = "Target #42 (EU)";
+  const line = (kind: SimEventKind, detail: string, ...others: string[]) =>
+    say(event(kind, `${eu} ${kind} OrderPlaced #42 (${detail})`, 42), eu, ...others);
+  // The node's own name, as a loop back to it would have, or another node's: known or by its brackets.
+  for (const others of [[], [eu], ["Payments"]]) {
+    expect(line("fallback", `${eu}: it is down`, ...others)).toBe(
+      `${eu}: answered OrderPlaced #42 from a fallback (${eu}: down)`,
+    );
+    expect(line("retry", `${eu}: attempt 2/3 after 200 ms, 503`, ...others)).toBe(
+      `${eu}: retried OrderPlaced #42 (${eu}: attempt 2/3 after 200 ms, 503)`,
+    );
+    expect(line("block", `deny rule to ${eu}`, ...others)).toBe(`${eu}: blocked OrderPlaced #42 (deny rule to ${eu})`);
+    // A quota's name is no node's.
+    expect(line("reject", "Gold #42 (EU): requests", ...others)).toBe(
+      `${eu}: rejected OrderPlaced #42 (Gold #42 (EU): requests)`,
+    );
+  }
+  // Only the diagram can tell where a name with half a bracket starts.
+  const odd = "Pay #42 (EU";
+  const e = event("fallback", `Orders fallback A #42 (${odd}: it is down)`, 42);
+  expect(say(e, "Orders", odd)).toBe(`Orders: answered A #42 from a fallback (${odd}: down)`);
 });
 
 it("keeps the engine's line for a node renamed or removed since", async () => {

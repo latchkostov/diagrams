@@ -50,7 +50,7 @@ it("managed capacity findings are deterministic across locales and translate cac
 });
 
 // The rules worded by src/checks/rulePresentation.ts: agents read the rule's own English, people the presented words,
-// and in English they must be the same, letter for letter.
+// and in English they must be the same, letter for letter, but for the few sentences below.
 const WORDED: readonly CheckRuleId[] = [
   "dead-letter",
   "no-reader",
@@ -65,6 +65,18 @@ const WORDED: readonly CheckRuleId[] = [
   "dropped",
 ];
 
+/** Where people read other words: ones a language can translate whatever the names are. An agent's text never moves. */
+const FOR_PEOPLE: [RegExp, string][] = [
+  [/^Messages (?!that )(.+?) kept failing ran out/, "Messages that kept failing at $1 ran out"],
+  [/\b1 of its (\d+) replicas sit idle/, "1 of its $1 replicas sits idle"],
+  [/; (.+?) writes? it and (.+?) reads? it\./, " (writers: $1; readers: $2)."],
+  [/; (.+?) writes? it\./, " (writers: $1)."],
+  [/; (.+?) reads? it\./, " (readers: $1)."],
+  [/nothing checks that a new one is compatible/, "nothing verifies that a new version of it is compatible"],
+  [/checks who's calling/, "verifies who's calling"],
+];
+const forPeople = (text: string) => FOR_PEOPLE.reduce((said, [from, to]) => said.replace(from, to), text);
+
 const texts = (f: Finding) => ({
   title: f.title,
   message: f.message,
@@ -73,6 +85,10 @@ const texts = (f: Finding) => ({
   choice: f.fix?.choice,
   options: f.fix?.options?.map((o) => [o.label, o.short]),
 });
+
+/** What a finding's card must say, from the rule's own English. */
+const said = (f: Finding) =>
+  texts({ ...f, message: forPeople(f.message), ...(f.rationale ? { rationale: forPeople(f.rationale) } : {}) });
 
 const node = (id: string, stencil: string, more: Partial<DiagramNode> = {}): DiagramNode => ({
   id,
@@ -173,7 +189,7 @@ it.each(Object.keys(SHAPES))("presents its findings in the rules' own English: %
   const { findings } = runChecks(SHAPES[name](), { rules: WORDED });
   const worded = findings.filter((f) => f.words);
   expect(worded.length).toBeGreaterThan(0);
-  for (const f of worded) expect(texts(presentFinding(f))).toEqual(texts(f));
+  for (const f of worded) expect(texts(presentFinding(f))).toEqual(said(f));
 });
 
 it("words lost messages, their counts and every rule as the English does", () => {
@@ -185,7 +201,7 @@ it("words lost messages, their counts and every rule as the English does", () =>
     droppedFinding(ctx, "orders-dlq", evidence, ["one"]),
     droppedFinding(ctx, "one", evidence),
   ])
-    expect(texts(presentFinding(f))).toEqual(texts(f));
+    expect(texts(presentFinding(f))).toEqual(said(f));
   for (const what of ["dropped", "unread"] as const)
     for (const capped of [true, undefined])
       expect(presentEvidence({ simulation: "Rush", what, count: 12_345, capped })).toBe(

@@ -194,16 +194,21 @@ export function parse(message: string): Part[] {
 
 /** Every argument a message reads, with how it's used. */
 export function argsOf(parts: Part[], out = new Map<string, string>()): Map<string, string> {
+  // A percentage is a fraction (0.25): as a plain number, or choosing a plural, it would read 0.25 and not 25%.
+  const put = (name: string, use: string) => {
+    if (out.get(name) !== "percent") out.set(name, use);
+  };
   for (const p of parts) {
-    if (p.type === "arg") out.set(p.name, out.get(p.name) ?? "arg");
+    if (p.type === "arg") put(p.name, out.get(p.name) ?? "arg");
     else if (p.type === "number") {
+      if (p.style === "percent") out.set(p.name, "percent");
       // Written out inside its own plural, it's still that plural.
-      if (!/plural|ordinal/.test(out.get(p.name) ?? "")) out.set(p.name, "number");
+      else if (!/plural|ordinal/.test(out.get(p.name) ?? "")) put(p.name, "number");
     } else if (p.type === "plural") {
-      out.set(p.name, p.ordinal ? "selectordinal" : "plural");
+      put(p.name, p.ordinal ? "selectordinal" : "plural");
       for (const o of Object.values(p.options)) argsOf(o, out);
     } else if (p.type === "select") {
-      out.set(p.name, "select");
+      put(p.name, "select");
       for (const o of Object.values(p.options)) argsOf(o, out);
     } else if (p.type === "tag") argsOf(p.children, out);
   }
@@ -336,7 +341,8 @@ function item(p: Part, mode: Mode): string {
         // English cardinals: exact values first, then one (1), then other.
         const { other, one, ...exact } = p.options;
         const tests = Object.entries(exact).map(([k, o]) => `${x}===${Number(k.slice(1))}?${expr(o, inBranch(k))}:`);
-        if (one) tests.push(`${x}===1?${expr(one, inBranch("one"))}:`);
+        // After =1, English never gets to "one": it's there for the languages where 21 is "one" too.
+        if (one && !exact["=1"]) tests.push(`${x}===1?${expr(one, inBranch("one"))}:`);
         return `(${tests.join("")}${expr(other, inBranch("other"))})`;
       }
       const options = Object.entries(p.options).map(([k, o]) => `${JSON.stringify(k)}:${thunk(o, inBranch(k))}`);

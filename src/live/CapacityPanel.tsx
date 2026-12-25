@@ -192,7 +192,7 @@ export const CapacityPanel = memo(function CapacityPanel({
         className="lv-panel cap-panel"
         data-testid="capacity-panel"
         data-editor-overlay
-        aria-label={t("capacityPanel.name")}
+        aria-label={t("broker.inputs")}
         onFocusCapture={(e) => {
           const row = e.target.closest<HTMLElement>("[data-capacity-node]");
           if (row) {
