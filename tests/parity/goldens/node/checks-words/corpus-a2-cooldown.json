@@ -1,7 +1,7 @@
 {
   "summary": "1 warning, 1 suggestion.",
   "findings": {
-    "capacity:uploads": { "title": "Render requests can't keep up", "message": "At the diagram's own rates, it gets 2/s and can't handle any: its backlog only grows.", "rationale": "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers." },
+    "capacity:uploads": { "title": "Render requests can't keep up", "message": "At the diagram's own rates, it gets 2/s and can't handle any: its backlog only grows.", "rationale": "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers." },
     "capacity:worker": {
       "title": "Poster workers: resource planning",
       "message": "At 2/s, up to 60 messages arrive before the 30 s poll, plus 1 s startup. Lower polling interval or raise minimum replicas. This is a configured estimate.",

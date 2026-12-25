@@ -4,7 +4,7 @@
     "capacity:worker": {
       "title": "Ledger worker can't keep up",
       "message": "At the diagram's own rates, it gets 6/s and handles 4/s (150%): its backlog only grows.",
-      "rationale": "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+      "rationale": "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
       "fix": { "label": "Set replicas to 3" }
     }
   },

@@ -10,7 +10,7 @@
           "title": "Nobody reads message target",
           "message": "message source publishes to message target, but nothing consumes it: it keeps every message, unread.",
           "targets": ["message-b", "message-a"],
-          "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads message target, then add it and connect message-b to it." }
+          "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from message target, then add it and connect message-b to it." }
         },
         {
           "id": "secret-identity:secret-b",
@@ -43,7 +43,7 @@
           "title": "Nobody reads message target",
           "message": "message source publishes to message target, but nothing consumes it: it keeps every message, unread.",
           "targets": ["message-b", "message-a"],
-          "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads message target, then add it and connect message-b to it." }
+          "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from message target, then add it and connect message-b to it." }
         }
       ],
       "summary": "1 warning, 1 suggestion."
