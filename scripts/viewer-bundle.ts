@@ -75,6 +75,8 @@ export async function buildViewerBundle(
         __BUILD_SHA__: JSON.stringify(""),
         // Test-only engine oracles fold out (vite.config.ts).
         __TEST_ORACLES__: "false",
+        // Nor does it play What breaks first (src/sim/luck.ts).
+        __MESSAGE_LUCK__: "false",
         ...deploymentDefines({}),
       },
       build: {

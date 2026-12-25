@@ -237,3 +237,13 @@ puts them on the checks' findings. What a simulation loses on purpose (a node it
 own expectations count on) is reported as such, never as a finding: write an expectation of the loss (`dropped > 0`)
 when the loss is the story, and of none (`dropped == 0`) when it shouldn't happen. See
 `docs/research/architecture-checks.md`, "Batch 5: as built".
+
+## Each component down in turn: What breaks first
+
+`src/checks/outageSweep.ts` plays the diagram once with nothing down, then once per component with it down for 10 s, on
+the same seed and traffic, and reports each outage on top of the first run. Every random decision about a message comes
+from the message itself (`EngineOptions.luck`, `src/checks/commonLuck.ts`), so it has the same luck in both runs and is
+compared with itself (`src/checks/outageDamage.ts`). Code for it in `src/sim` stands behind `LUCK` (`src/sim/luck.ts`),
+which keeps it out of what Live downloads; a new cursor, credit or stream there that messages share needs a draw of the
+message's own. The rules (which traffic, when the outage starts, what counts as
+arrived, the order, the limits) are in [the design note](design-review/2026-12-24-what-breaks-first.md).

@@ -2,7 +2,7 @@ import { compileCacheConfiguration } from "./cache/cacheAnalysis";
 import { onMiss } from "../model/cacheAside";
 import { cacheHitShare, cacheFetchShare } from "./cache/cacheMath";
 import { cacheTrackingEligible } from "./cache/tracking";
-import { CACHE_LIMITS } from "../model/caching";
+import { CACHE_LIMITS, type CachePolicy } from "../model/caching";
 import { expectedRetries } from "./retryPolicy";
 import { revisionAtLeast } from "../model/revisions";
 import { compileWaitingPlan, waitingPlan, type WaitCapacity } from "./waitingPlan";
@@ -75,22 +75,18 @@ export interface NodeCapacity {
   /** A network device: its throughput ceiling sets the capacity (a gateway's otherwise isn't modeled). */
   device?: boolean;
 }
+interface CacheDemand {
+  rate: number;
+  fetchMs: number;
+  hitRatio: number;
+  fetchShare?: number;
+  /** Cold demand each origin receives with this cache cold, as propagation dispatches it (cache-aside: by each
+   * caller's own conditional call); shared by Checks and planning. */
+  origins?: Record<string, { rate: number; fetchMs: number; edge: string }>;
+}
 export interface CapacityAnalysis {
-  cacheDemand?: Record<
-    string,
-    Record<
-      string,
-      {
-        rate: number;
-        fetchMs: number;
-        hitRatio: number;
-        fetchShare?: number;
-        /** Cold demand each origin receives with this cache cold, as propagation dispatches it (cache-aside: by each
-         * caller's own conditional call); shared by Checks and planning. */
-        origins?: Record<string, { rate: number; fetchMs: number; edge: string }>;
-      }
-    >
-  >;
+  /** By node, then by rule. */
+  cacheDemand?: Record<string, Record<string, CacheDemand>>;
   /** Per-connection configured demand in real msg/s, computed by the same routing pass. */
   connections: Record<string, number>;
   /** The very same resolver metadata playback uses. */
@@ -331,11 +327,8 @@ export function analyzeCapacity(
     }
   }
   let cacheDemand: NonNullable<CapacityAnalysis["cacheDemand"]> = {};
-  const hitMemo = new WeakMap<import("../model/caching").CachePolicy, { rate: number; fetchMs: number; hit: number }>();
-  const fetchMemo = new WeakMap<
-    import("../model/caching").CachePolicy,
-    { rate: number; fetchMs: number; tracked: number; fetch: number }
-  >();
+  const hitMemo = new WeakMap<CachePolicy, { rate: number; fetchMs: number; hit: number }>();
+  const fetchMemo = new WeakMap<CachePolicy, { rate: number; fetchMs: number; tracked: number; fetch: number }>();
   let asideMissShares: Record<string, number> = {};
   let asideFetchShares: Record<string, number> = {};
   const waitProps = Object.fromEntries([...entries].map(([id, e]) => [id, e.props]));
@@ -724,7 +717,7 @@ export function analyzeCapacity(
     id: string,
     c: TrafficClass,
     value: number,
-    rule: { id: string; policy: import("../model/caching").CachePolicy } | undefined,
+    rule: { id: string; policy: CachePolicy } | undefined,
     admitted = 1,
   ): number {
     if (!rule) return value;
@@ -792,7 +785,8 @@ export function analyzeCapacity(
     let type = c.type;
     const route = c.route;
     if (routes) routeDemandAt(id, route).offered += rate;
-    const rule = hasCaches ? cacheMatchers.get(id)?.(c.type, route, !!c.sync) : undefined;
+    const matcher = hasCaches ? cacheMatchers.get(id) : undefined;
+    const rule = typeof matcher === "function" ? matcher(c.type, route, !!c.sync) : undefined;
     type = outputType(entry.role, entry.props.emits, type);
     if (entry.table && entry.role === "gateway") {
       const decision = decide(id, entry.table, key, type, route, !!c.sync);
@@ -888,9 +882,11 @@ export function analyzeCapacity(
     if (hasCaches) {
       coldFetches = new Map();
       cacheDemand = Object.create(null);
+      // Rules that share one fetch per item: what each saves depends on the tracking budget, known after every rule.
+      const coalesced: { node: string; rule: string; policy: CachePolicy; item: CacheDemand }[] = [];
       for (const [id, matcher] of cacheMatchers) {
-        const byRule: NonNullable<CapacityAnalysis["cacheDemand"]>[string] = Object.create(null);
-        const policies = new Map<string, import("../model/caching").CachePolicy>();
+        const byRule: Record<string, CacheDemand> = Object.create(null);
+        const demands = new Map<string, { policy: CachePolicy; item: CacheDemand }>();
         for (const [key, rate] of rates.get(id) ?? []) {
           const c = classOf(key),
             rule = matcher(c.type, c.route, !!c.sync);
@@ -929,10 +925,9 @@ export function analyzeCapacity(
           });
           item.rate += rate * admitted;
           item.fetchMs += rate * admitted * fetchMs;
-          policies.set(rule.id, rule.policy);
+          demands.set(rule.id, { policy: rule.policy, item });
         }
-        for (const [ruleId, policy] of policies) {
-          const item = byRule[ruleId];
+        for (const [rule, { policy, item }] of demands) {
           item.fetchMs /= item.rate;
           const prior = hitMemo.get(policy);
           if (prior?.rate === item.rate && prior.fetchMs === item.fetchMs) item.hitRatio = prior.hit;
@@ -940,26 +935,20 @@ export function analyzeCapacity(
             item.hitRatio = cacheHitShare(policy, item.rate, item.fetchMs);
             hitMemo.set(policy, { rate: item.rate, fetchMs: item.fetchMs, hit: item.hitRatio });
           }
+          if (policy.coalesce && !policy.noStore) coalesced.push({ node: id, rule, policy, item });
         }
         cacheDemand[id] = byRule;
       }
       // Allocate the shared budget after every rule's demand is known, as Live does.
       updateCacheTracking();
-      for (const node of diagram.nodes) {
-        const table = cacheConfig.tables.get(node.id);
-        if (!table) continue;
-        for (const rule of [...table.rules, ...(table.default ? [{ id: "", policy: table.default }] : [])]) {
-          const item = cacheDemand[node.id]?.[rule.id];
-          if (item && rule.policy.coalesce && !rule.policy.noStore) {
-            const tracked = cacheTracking.get(node.id)?.get(rule.id) ?? 0;
-            const prior = fetchMemo.get(rule.policy);
-            if (prior?.rate === item.rate && prior.fetchMs === item.fetchMs && prior.tracked === tracked)
-              item.fetchShare = prior.fetch;
-            else {
-              item.fetchShare = cacheFetchShare(rule.policy, item.rate, item.fetchMs, tracked);
-              fetchMemo.set(rule.policy, { rate: item.rate, fetchMs: item.fetchMs, tracked, fetch: item.fetchShare });
-            }
-          }
+      for (const { node, rule, policy, item } of coalesced) {
+        const tracked = cacheTracking.get(node)?.get(rule) ?? 0;
+        const prior = fetchMemo.get(policy);
+        if (prior?.rate === item.rate && prior.fetchMs === item.fetchMs && prior.tracked === tracked)
+          item.fetchShare = prior.fetch;
+        else {
+          item.fetchShare = cacheFetchShare(policy, item.rate, item.fetchMs, tracked);
+          fetchMemo.set(policy, { rate: item.rate, fetchMs: item.fetchMs, tracked, fetch: item.fetchShare });
         }
       }
     }

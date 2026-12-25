@@ -182,6 +182,24 @@ function canvasChunks() {
     group: { name: (id: string) => groups.get(id) ?? null, includeDependenciesRecursively: false },
   };
 }
+/**
+ * Message luck (src/sim/luck.ts): only What breaks first plays with it, in its own worker, so the engine Live downloads
+ * leaves it out. In dev and tests one engine serves both.
+ */
+const messageLuck = (on: (command: "build" | "serve") => boolean): Plugin => ({
+  name: "message-luck",
+  enforce: "pre",
+  config: (_config, { command }) => ({ define: { __MESSAGE_LUCK__: JSON.stringify(on(command)) } }),
+});
+/** The same constant in workers, which take the app's `define`: replaced in the one module that reads it. */
+const messageLuckInWorkers = (): Plugin => ({
+  name: "message-luck-in-workers",
+  enforce: "pre",
+  transform(code, id) {
+    if (/[/\\]src[/\\]sim[/\\]luck\.ts$/.test(id)) return code.replace(/= typeof __MESSAGE_LUCK__.*;/, "= true;");
+  },
+});
+
 const canvas = canvasChunks();
 // The Interactive HTML export's template: its own single-file build, emitted beside the app.
 const viewer = interactiveViewer(() => [noPrivateExamples()]);
@@ -207,6 +225,7 @@ export default defineConfig({
     ...(process.env.VITEST ? [] : [lazySurfaceHmr()]),
     react(),
     panZoomTransitions(),
+    messageLuck((command) => command !== "build"),
     noPrivateExamples(),
     noTestHooks(),
     // The agent skill's /skill/ folder and zip, with the current viewer template.
@@ -235,6 +254,7 @@ export default defineConfig({
     // Source names only serve Node-side generated surface tests, not the browser's runtime policies.
     __LAZY_SURFACE_METADATA__: JSON.stringify(!!process.env.VITEST),
   },
+  worker: { plugins: () => [messageLuckInWorkers()] },
   build: {
     // Icons are many small SVGs; serving them as cached files keeps them out of the main JS chunk.
     assetsInlineLimit: 0,

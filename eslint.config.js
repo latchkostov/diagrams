@@ -12,6 +12,7 @@ import local from "./eslint-rules/no-literal-ui-text.js";
  */
 const TRANSLATED = [
   "src/canvas/edges/EdgeRouteHandles.tsx",
+  "src/checks/ui/WhatBreaks.tsx",
   "src/live/observedTrouble.ts",
   "src/live/TroubleCallout.tsx",
   "integrations/confluence-forge/src/{view,configure,attachments,dom,preview}.ts",

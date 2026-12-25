@@ -21,7 +21,7 @@ export const catalogBuckets = {
   // The inspector's own panels and fields: its shell, tabs and names stay in core.
   inspector: ["inspector", "messageTypes", "workspaceInspector", "routing"],
   // Findings and their fixes: the Checks card and the canvas's markers.
-  checks: ["resilienceChecks", "waitChecks", "messageLoop"],
+  checks: ["resilienceChecks", "waitChecks", "messageLoop", "whatBreaks"],
   // The File dialogs: share, embed, export, paste, passwords, Private diagram and Clear everything.
   exports: [
     "htmlExport",

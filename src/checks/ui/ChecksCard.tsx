@@ -6,6 +6,7 @@ import type { CheckResult, Finding } from "../types";
 import { turnOn, unignore } from "./actions";
 import { FindingRow, type RowHost, type RowState } from "./FindingRow";
 import { SimulationsBar, type SimulationsHost } from "./SimulationsBar";
+import { WhatBreaks, type SweepSlot } from "./WhatBreaks";
 import { presentRule } from "../presentation";
 import { t, useLocale } from "../../i18n";
 import { useFallbackOnUnmount, useSurvivingCheckFocus } from "./survivingFocus";
@@ -33,6 +34,8 @@ export interface ChecksCardProps extends RowHost {
   onMount?(): void;
   /** Run simulations: absent where it doesn't apply. */
   simulations?: Omit<SimulationsHost, "name" | "reveal">;
+  /** Where What breaks first puts itself while it shows: `simulations.stop` stops it too, and edits reach it. */
+  sweepRef?: SweepSlot;
   selection?: {
     finding: string | null;
     element: string | null;
@@ -186,7 +189,7 @@ export function ChecksCard(p: ChecksCardProps) {
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.defaultPrevented) return;
         e.stopPropagation();
-        // One level at a time: simulations playing stop first, then the card closes.
+        // One level at a time: what's playing stops first, then the card closes.
         if (!p.simulations?.stop()) p.onClose();
       }}
     >
@@ -235,6 +238,9 @@ export function ChecksCard(p: ChecksCardProps) {
       )}
       {/* One place in the tree, findings or none: a run that adds the first finding keeps focus on its link. */}
       {r && sims}
+      {r && p.sweepRef && r.ran.length > 0 && (
+        <WhatBreaks editor={p.editor} state={p.state} reveal={p.reveal} sweepRef={p.sweepRef} />
+      )}
       {filter && (
         <div className="checks-filter" data-testid="checks-filter">
           <strong>{p.state.name(filter) ?? filter}</strong>

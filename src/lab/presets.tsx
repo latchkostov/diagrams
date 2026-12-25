@@ -36,6 +36,7 @@ import { annotationShapesFixture } from "./annotationShapesFixture";
 import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
+import { WhatBreaksLab } from "./WhatBreaksLab";
 import { LatencyBudgetLab } from "./LatencyBudgetLab";
 import { StencilEducationLab } from "./StencilEducationLab";
 import { kedaFixture } from "./kedaFixture";
@@ -745,6 +746,15 @@ const playgroundPresets: Preset[] = [
     group: "Simulation",
     description: "The run-end drill report: a restored outage, a slow dependency and one never restored.",
     render: () => <DrillReportLab />,
+  },
+  {
+    kind: "render",
+    id: "what-breaks-first",
+    title: "What breaks first",
+    group: "Simulation",
+    description:
+      "The Checks card's outage ranking: running, complete, stopped early, out of date, nothing breaks and no traffic. For the real thing, open the Outbox and saga checkout example, then Checks → What breaks first?",
+    render: () => <WhatBreaksLab />,
   },
   {
     kind: "render",

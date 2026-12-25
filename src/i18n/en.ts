@@ -4265,6 +4265,88 @@ const en = {
   "tutorials.sharePresent.shareTip":
     "Open File and choose Share. Interactive HTML is the safest first row: a file you control, with an optional password.",
   "tutorials.sharePresent.shareDone": "Share offers Interactive HTML first; opening Share saves and sends nothing.",
+  "whatBreaks.open": "What breaks first?",
+  "whatBreaks.openHint": "Take each component down in turn and see which outage costs the most",
+  "whatBreaks.stop": "Stop",
+  "whatBreaks.stopHint": "Stop trying components (Esc)",
+  "whatBreaks.again": "Run again",
+  "whatBreaks.starting": "Playing the traffic with nothing down…",
+  "whatBreaks.running": "Taking components down: {done, number} of {total, number} tried…",
+  "whatBreaks.done": "Took down {count, plural, one {# component} other {# components, one at a time}}.",
+  "whatBreaks.nothing":
+    "{count, plural, one {Took down # component} other {Took down # components, one at a time}}: nothing was lost, and everything caught up.",
+  "whatBreaks.stopped": "Stopped after {done, number} of {total, number} components: this ranking isn't complete.",
+  "whatBreaks.outOfTime":
+    "Out of time after {done, number} of {total, number} components: this ranking isn't complete.",
+  "whatBreaks.tooBigEarly":
+    "This traffic got too big to play after {done, number} of {total, number} components: this ranking isn't complete.",
+  "whatBreaks.stoppedEarly": "Stopped before any component was tried.",
+  "whatBreaks.edited": "Stopped: the diagram changed.",
+  "whatBreaks.stale": "This result is from before your last edit.",
+  "whatBreaks.otherTraffic": "This result isn't for “{traffic}”. Run again to use it.",
+  "whatBreaks.noTraffic":
+    "No messages to lose yet. Add a source that sends to a component, or a simulation with traffic, then try again.",
+  "whatBreaks.noTrafficHere": "This traffic sends nothing to a component in its first 45 seconds. Pick other traffic.",
+  "whatBreaks.tooBig": "This traffic is too big to play here.",
+  "whatBreaks.failed": "Couldn't play the outages.",
+  "whatBreaks.unsupported": "This browser can't play the outages in the background.",
+  "whatBreaks.assumeOwn":
+    "Each one down for {seconds, number} s, at the traffic on the diagram. It simulates the diagram, not your real system.",
+  "whatBreaks.assumeSaved":
+    "Each one down for {seconds, number} s, {start} s into “{simulation}”, without that simulation's own outages. It simulates the diagram, not your real system.",
+  "whatBreaks.losesAnyway": "This traffic loses messages even with nothing down. The outages below are on top of that.",
+  "whatBreaks.traffic": "Traffic",
+  "whatBreaks.ownRates": "As on the diagram",
+  "whatBreaks.shareTitle": "Traffic that didn't arrive",
+  "whatBreaks.ranking": "Worst outages first",
+  "whatBreaks.missing": "{percent} of the traffic didn't arrive",
+  "whatBreaks.missingSmall": "Under {percent} of the traffic didn't arrive",
+  "whatBreaks.shareSmall": "under {percent}",
+  "whatBreaks.shareNone": "no share",
+  "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
+  "whatBreaks.lost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
+  "whatBreaks.deadLettered":
+    "{count, plural, one {# message went to a dead-letter queue} other {# messages went to a dead-letter queue}}",
+  "whatBreaks.refused":
+    "{count, plural, one {# message turned away by a limit} other {# messages turned away by a limit}}",
+  "whatBreaks.waiting":
+    "{count, plural, one {# message still held up at the end} other {# messages still held up at the end}}",
+  "whatBreaks.callers": "Callers hit: {names}",
+  "whatBreaks.callersRest": "{count, number} more",
+  "whatBreaks.noCallers": "No callers hit",
+  "whatBreaks.recoveredAtOnce": "Back to normal as soon as it came back",
+  "whatBreaks.recovered": "Back to normal {seconds} s after it came back",
+  "whatBreaks.notRecovered": "Not back to normal {seconds} s after it came back",
+  "whatBreaks.failedExpectation": "Expectation no longer met: {label}",
+  "whatBreaks.play": "Play this outage",
+  "whatBreaks.playHint": "Opens Live and plays it. Nothing is added to the diagram.",
+  "whatBreaks.playStale": "The diagram changed: run again first",
+  "whatBreaks.playUnavailable": "Live isn't available here.",
+  "whatBreaks.simulation": "{name} down for {seconds, number} s",
+  "whatBreaks.select": "Select it",
+  "whatBreaks.more": "{count, plural, one {Show # more} other {Show # more}}",
+  "whatBreaks.safe": "Nothing lost, and caught up by the end:",
+  "whatBreaks.fallbackOnly": "Nothing lost, but some answers came from a fallback:",
+  "whatBreaks.fallback": "Answered from a fallback: {names}",
+  "whatBreaks.fallbackCaller": "{name}, {count, plural, one {# request} other {# requests}}",
+  "whatBreaks.untried": "Not tried:",
+  "whatBreaks.rare": "Not tried, as too few messages reach them to show up in this run:",
+  "whatBreaks.idle": "Not tried, as no messages reach them:",
+  "whatBreaks.about": "How it's worked out",
+  "whatBreaks.aboutArrived":
+    "A message has arrived when a store has it, when the last component on its way has handled it, or when a caller waiting for an answer gets one, from a cache or a fallback too. Dead letters, monitoring and topics nobody reads don't count.",
+  "whatBreaks.aboutShare":
+    "100% is all that the traffic of those {seconds, number} s normally delivers, in every place where traffic ends and however long it takes to get there. Every arrival counts the same, so a busy log feed weighs more than a small checkout.",
+  "whatBreaks.aboutRank":
+    "Ordered by the share that hadn't arrived when the run ended, then by messages lost, then by the slower recovery.",
+  "whatBreaks.aboutLost": "Every copy and every retry counts as a message, so more can be lost than were sent.",
+  "whatBreaks.aboutBaseline":
+    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. A message less than a second late is on time. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
+  "whatBreaks.aboutBaselineLoses":
+    "Where messages are lost or held up even with nothing down, an outage also changes which ones get through. One that gets through in the place of another like it isn't counted as missing.",
+  "whatBreaks.aboutLeftOut": "Sources, clients and monitoring aren't taken down.",
+  "whatBreaks.aboutCut":
+    "Only the first minute of this simulation is played, so its end-of-run expectations aren't checked.",
   "resilienceChecks.why":
     "Retries add load when a dependency is struggling. Bound repeated work and keep it safe to repeat.",
   "resilienceChecks.shortCircuitedMetric": "Calls failed fast by the breaker",

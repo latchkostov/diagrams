@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 5041,
-    "fallback": 872,
+    "messages": 5108,
+    "fallback": 937,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "f2f5f181573f",
@@ -82,6 +82,7 @@
       "view": "c4fc417ad54a",
       "viewerForge": "a36ee4fc2fef",
       "waitChecks": "60157056f935",
+      "whatBreaks": "0b180780bed1",
       "workbench": "3be29aff6e16",
       "workspaceChecks": "80f3c1aab4cb",
       "workspaceInspector": "2ad21235d5fb",
@@ -91,8 +92,8 @@
     }
   },
   "bg": {
-    "messages": 5041,
-    "fallback": 979,
+    "messages": 5108,
+    "fallback": 1044,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "42616771013c",
@@ -173,6 +174,7 @@
       "view": "584e25e11a7c",
       "viewerForge": "3d7124eac157",
       "waitChecks": "38d4b2d71682",
+      "whatBreaks": "f3470b637a00",
       "workbench": "c90fda2fed0f",
       "workspaceChecks": "bff5a1ac2b6a",
       "workspaceInspector": "080e4d0c87d3",
@@ -182,8 +184,8 @@
     }
   },
   "cs": {
-    "messages": 5041,
-    "fallback": 982,
+    "messages": 5108,
+    "fallback": 1047,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "f6f42df2657b",
@@ -264,6 +266,7 @@
       "view": "0ad0289db97f",
       "viewerForge": "ff15a9071235",
       "waitChecks": "164beb6eef39",
+      "whatBreaks": "f41d249ad2ba",
       "workbench": "204484671d15",
       "workspaceChecks": "43f7c83df61c",
       "workspaceInspector": "a0b7e9e0138f",
@@ -273,8 +276,8 @@
     }
   },
   "da": {
-    "messages": 5041,
-    "fallback": 963,
+    "messages": 5108,
+    "fallback": 1028,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "d3c169ea2a33",
@@ -355,6 +358,7 @@
       "view": "81799e312a30",
       "viewerForge": "9d62614ea647",
       "waitChecks": "968775cea1ef",
+      "whatBreaks": "836f8d73a953",
       "workbench": "7b81c422b282",
       "workspaceChecks": "8cb043977dbf",
       "workspaceInspector": "73ce3361da0f",
@@ -364,8 +368,8 @@
     }
   },
   "de": {
-    "messages": 5041,
-    "fallback": 975,
+    "messages": 5108,
+    "fallback": 1040,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "17dea63c3122",
@@ -446,6 +450,7 @@
       "view": "2f49bdca7ab4",
       "viewerForge": "201ba888ed52",
       "waitChecks": "e1726d44cbd0",
+      "whatBreaks": "a3d818341f07",
       "workbench": "79eec9448cbe",
       "workspaceChecks": "9c0042acb54c",
       "workspaceInspector": "9187ad11faf5",
@@ -455,8 +460,8 @@
     }
   },
   "el": {
-    "messages": 5041,
-    "fallback": 979,
+    "messages": 5108,
+    "fallback": 1044,
     "areas": {
       "admission": "d975afc7c2bd",
       "ai": "48432a11fbda",
@@ -537,6 +542,7 @@
       "view": "9768da1398c2",
       "viewerForge": "229452005393",
       "waitChecks": "75ba196291b1",
+      "whatBreaks": "4b619633f7ae",
       "workbench": "560ad329bd9c",
       "workspaceChecks": "83c556af0d0e",
       "workspaceInspector": "50c9ac17127c",
@@ -546,7 +552,7 @@
     }
   },
   "en-XA": {
-    "messages": 5041,
+    "messages": 5108,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -628,6 +634,7 @@
       "view": "9a1eebb66b6e",
       "viewerForge": "f56a57a050b2",
       "waitChecks": "04abb63af9c0",
+      "whatBreaks": "449f3040e0bf",
       "workbench": "1ce3b32df6bf",
       "workspaceChecks": "c2725d284b6c",
       "workspaceInspector": "cccdd5b245b6",
@@ -637,8 +644,8 @@
     }
   },
   "es": {
-    "messages": 5041,
-    "fallback": 990,
+    "messages": 5108,
+    "fallback": 1055,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "67089419e5c8",
@@ -719,6 +726,7 @@
       "view": "ca61fccea3e0",
       "viewerForge": "10d9e0393297",
       "waitChecks": "c198fd37c964",
+      "whatBreaks": "520ca90eb4e8",
       "workbench": "102a7e53ac92",
       "workspaceChecks": "ac5a5e79cc01",
       "workspaceInspector": "92fb707d7560",
@@ -728,8 +736,8 @@
     }
   },
   "et": {
-    "messages": 5041,
-    "fallback": 982,
+    "messages": 5108,
+    "fallback": 1047,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "dbcf358d54ac",
@@ -810,6 +818,7 @@
       "view": "1ca5fe8e446d",
       "viewerForge": "b959ef278ec4",
       "waitChecks": "e726f4e16b86",
+      "whatBreaks": "076b887336e1",
       "workbench": "dd799dcd369f",
       "workspaceChecks": "cd7607aa4692",
       "workspaceInspector": "2dec967ae7fe",
@@ -819,8 +828,8 @@
     }
   },
   "fi": {
-    "messages": 5041,
-    "fallback": 985,
+    "messages": 5108,
+    "fallback": 1050,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "440de29249d0",
@@ -901,6 +910,7 @@
       "view": "9731ec8da6eb",
       "viewerForge": "954e1b5b893e",
       "waitChecks": "34a45f12010d",
+      "whatBreaks": "e90b7d3b9529",
       "workbench": "3e7d82cc84cf",
       "workspaceChecks": "f13150b76cb1",
       "workspaceInspector": "f888dd0f45c8",
@@ -910,8 +920,8 @@
     }
   },
   "fr": {
-    "messages": 5041,
-    "fallback": 985,
+    "messages": 5108,
+    "fallback": 1050,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "6c992fc7dac5",
@@ -992,6 +1002,7 @@
       "view": "80a8faf01d71",
       "viewerForge": "cd73679ddaeb",
       "waitChecks": "0a4609eb6eb9",
+      "whatBreaks": "d6ad440c0a7c",
       "workbench": "679b780de071",
       "workspaceChecks": "d1db2acb384f",
       "workspaceInspector": "d8da4cf08d2d",
@@ -1001,8 +1012,8 @@
     }
   },
   "he": {
-    "messages": 5041,
-    "fallback": 988,
+    "messages": 5108,
+    "fallback": 1053,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "5407e05dfc8b",
@@ -1083,6 +1094,7 @@
       "view": "cd31b0f75835",
       "viewerForge": "a3bc10f2f63e",
       "waitChecks": "d95eb8431f06",
+      "whatBreaks": "442e16efd1ed",
       "workbench": "b0ba1cc251c8",
       "workspaceChecks": "d617a39995f2",
       "workspaceInspector": "ad04e777a961",
@@ -1092,8 +1104,8 @@
     }
   },
   "hi": {
-    "messages": 5041,
-    "fallback": 980,
+    "messages": 5108,
+    "fallback": 1045,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "caf95c45382d",
@@ -1174,6 +1186,7 @@
       "view": "461573e69e61",
       "viewerForge": "df92e15feea5",
       "waitChecks": "580710b6cdce",
+      "whatBreaks": "8d7f5222920c",
       "workbench": "124560a3cc5d",
       "workspaceChecks": "6ff103c10704",
       "workspaceInspector": "331c6858b5ec",
@@ -1183,8 +1196,8 @@
     }
   },
   "hr": {
-    "messages": 5041,
-    "fallback": 970,
+    "messages": 5108,
+    "fallback": 1035,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "d9fc928f4ae7",
@@ -1265,6 +1278,7 @@
       "view": "370fba9f2e1d",
       "viewerForge": "2cd253fbd172",
       "waitChecks": "e9f866cad881",
+      "whatBreaks": "704e3ed1cf81",
       "workbench": "6d40c60590c2",
       "workspaceChecks": "89da028c3b0a",
       "workspaceInspector": "1054fa558459",
@@ -1274,8 +1288,8 @@
     }
   },
   "hu": {
-    "messages": 5041,
-    "fallback": 964,
+    "messages": 5108,
+    "fallback": 1029,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "6119fd80d556",
@@ -1356,6 +1370,7 @@
       "view": "720ee6692d5f",
       "viewerForge": "b4fb44a5c5a0",
       "waitChecks": "df095b51eb8a",
+      "whatBreaks": "53315b250bca",
       "workbench": "f93fa22a7ae3",
       "workspaceChecks": "01584730975b",
       "workspaceInspector": "d77a8c6c187e",
@@ -1365,8 +1380,8 @@
     }
   },
   "id": {
-    "messages": 5041,
-    "fallback": 982,
+    "messages": 5108,
+    "fallback": 1047,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "51d187d8cf32",
@@ -1447,6 +1462,7 @@
       "view": "53c962267399",
       "viewerForge": "829596079f00",
       "waitChecks": "f9464a59df9c",
+      "whatBreaks": "94dcfe2de3d9",
       "workbench": "1aa294f140d4",
       "workspaceChecks": "12b82dc600d3",
       "workspaceInspector": "859f89f8c37f",
@@ -1456,8 +1472,8 @@
     }
   },
   "it": {
-    "messages": 5041,
-    "fallback": 971,
+    "messages": 5108,
+    "fallback": 1036,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "4f7859d17c22",
@@ -1538,6 +1554,7 @@
       "view": "f3c5dd66e8a7",
       "viewerForge": "9afe7421f13b",
       "waitChecks": "11ae6c1de4b6",
+      "whatBreaks": "0948ec241198",
       "workbench": "af23b30b303c",
       "workspaceChecks": "7cae8ff6507c",
       "workspaceInspector": "981e15bce179",
@@ -1547,8 +1564,8 @@
     }
   },
   "ja": {
-    "messages": 5041,
-    "fallback": 967,
+    "messages": 5108,
+    "fallback": 1032,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "adec02015016",
@@ -1629,6 +1646,7 @@
       "view": "41683011b4a8",
       "viewerForge": "ce6ea76c01b7",
       "waitChecks": "77259cdfbe32",
+      "whatBreaks": "11c8b713ca6a",
       "workbench": "e1bf8266bf21",
       "workspaceChecks": "cf0a89197c9e",
       "workspaceInspector": "c92a5879cecb",
@@ -1638,8 +1656,8 @@
     }
   },
   "ko": {
-    "messages": 5041,
-    "fallback": 952,
+    "messages": 5108,
+    "fallback": 1017,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "b701c9dc5cfd",
@@ -1720,6 +1738,7 @@
       "view": "a524e7670a1d",
       "viewerForge": "04dd9e3cdc05",
       "waitChecks": "4278fd57b1ff",
+      "whatBreaks": "d9cab25ef3b8",
       "workbench": "a95245dd9884",
       "workspaceChecks": "f40c1b82167c",
       "workspaceInspector": "da12e1e3d59b",
@@ -1729,8 +1748,8 @@
     }
   },
   "lt": {
-    "messages": 5041,
-    "fallback": 997,
+    "messages": 5108,
+    "fallback": 1062,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "3f4d8498d6b2",
@@ -1811,6 +1830,7 @@
       "view": "bd0f81625b77",
       "viewerForge": "55da5fba1421",
       "waitChecks": "9eaebf8247b4",
+      "whatBreaks": "f8e24191db76",
       "workbench": "182c425b5642",
       "workspaceChecks": "ff60027b4066",
       "workspaceInspector": "22a9be5e6820",
@@ -1820,8 +1840,8 @@
     }
   },
   "lv": {
-    "messages": 5041,
-    "fallback": 992,
+    "messages": 5108,
+    "fallback": 1057,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "f1b74efe4ce0",
@@ -1902,6 +1922,7 @@
       "view": "26dec6cefd4d",
       "viewerForge": "073b272435ff",
       "waitChecks": "2942a9675020",
+      "whatBreaks": "e784ff5e2068",
       "workbench": "961ae536ca35",
       "workspaceChecks": "cf1e5f8d0e74",
       "workspaceInspector": "0fe0276d1b33",
@@ -1911,8 +1932,8 @@
     }
   },
   "nb": {
-    "messages": 5041,
-    "fallback": 973,
+    "messages": 5108,
+    "fallback": 1038,
     "areas": {
       "admission": "372ad7583632",
       "ai": "056680e1aaf9",
@@ -1993,6 +2014,7 @@
       "view": "e8ed4c3e2cfe",
       "viewerForge": "3b5fcc526668",
       "waitChecks": "857ba306876e",
+      "whatBreaks": "366b5d686eb9",
       "workbench": "d476152c89fc",
       "workspaceChecks": "422e0a88b6dc",
       "workspaceInspector": "f2614151e516",
@@ -2002,8 +2024,8 @@
     }
   },
   "nl": {
-    "messages": 5041,
-    "fallback": 975,
+    "messages": 5108,
+    "fallback": 1040,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "dea81d185790",
@@ -2084,6 +2106,7 @@
       "view": "7090c0d9d7ac",
       "viewerForge": "7efb14b504d5",
       "waitChecks": "76173f2a9d6e",
+      "whatBreaks": "4738fdee4456",
       "workbench": "d3417bb76e9b",
       "workspaceChecks": "38ab1564df54",
       "workspaceInspector": "ade49eab8d90",
@@ -2093,8 +2116,8 @@
     }
   },
   "pl": {
-    "messages": 5041,
-    "fallback": 989,
+    "messages": 5108,
+    "fallback": 1054,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "3bfa537503ac",
@@ -2175,6 +2198,7 @@
       "view": "52245f57ee3c",
       "viewerForge": "5c4b8ba1d277",
       "waitChecks": "66b0ccae9e68",
+      "whatBreaks": "7f9cbd8bad86",
       "workbench": "8b127521cd2f",
       "workspaceChecks": "9378988aac14",
       "workspaceInspector": "5f7c0ff5c717",
@@ -2184,8 +2208,8 @@
     }
   },
   "pt-BR": {
-    "messages": 5041,
-    "fallback": 987,
+    "messages": 5108,
+    "fallback": 1052,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "5192a3781a99",
@@ -2266,6 +2290,7 @@
       "view": "78c66bf35c24",
       "viewerForge": "5c29fcdb6d5c",
       "waitChecks": "ce76df14ef1a",
+      "whatBreaks": "98a5dfe16e2b",
       "workbench": "5073a2673539",
       "workspaceChecks": "8df5a3de5e7f",
       "workspaceInspector": "a37823f1921d",
@@ -2275,8 +2300,8 @@
     }
   },
   "pt-PT": {
-    "messages": 5041,
-    "fallback": 987,
+    "messages": 5108,
+    "fallback": 1052,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "adae9e22f441",
@@ -2357,6 +2382,7 @@
       "view": "91a652688523",
       "viewerForge": "f35544790dec",
       "waitChecks": "7f6471efdb94",
+      "whatBreaks": "98a5dfe16e2b",
       "workbench": "2b482bd48743",
       "workspaceChecks": "d59cd0d41216",
       "workspaceInspector": "018620d7f67b",
@@ -2366,8 +2392,8 @@
     }
   },
   "ro": {
-    "messages": 5041,
-    "fallback": 968,
+    "messages": 5108,
+    "fallback": 1033,
     "areas": {
       "admission": "814853f645fb",
       "ai": "899d12bf818f",
@@ -2448,6 +2474,7 @@
       "view": "7a5365f6d38a",
       "viewerForge": "0c5f61ad7f1a",
       "waitChecks": "71680a76fc32",
+      "whatBreaks": "6f2b7ccd7a22",
       "workbench": "3f070fe01d18",
       "workspaceChecks": "5f8ef579e47a",
       "workspaceInspector": "f68ff5aecf00",
@@ -2457,8 +2484,8 @@
     }
   },
   "ru": {
-    "messages": 5041,
-    "fallback": 998,
+    "messages": 5108,
+    "fallback": 1063,
     "areas": {
       "admission": "be7b004e3743",
       "ai": "1da77c8f19bf",
@@ -2539,6 +2566,7 @@
       "view": "25d7e0addfa3",
       "viewerForge": "d435b806f42c",
       "waitChecks": "33298174c4f6",
+      "whatBreaks": "e43578ff735e",
       "workbench": "d2e0de82223c",
       "workspaceChecks": "d0e0af2c092c",
       "workspaceInspector": "da8c159987ba",
@@ -2548,8 +2576,8 @@
     }
   },
   "sk": {
-    "messages": 5041,
-    "fallback": 989,
+    "messages": 5108,
+    "fallback": 1054,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "91b3e4f3d665",
@@ -2630,6 +2658,7 @@
       "view": "0aa61ce55954",
       "viewerForge": "0ccd9c582787",
       "waitChecks": "bec09341c0ed",
+      "whatBreaks": "a6e3395c5d4d",
       "workbench": "71904642a744",
       "workspaceChecks": "44b8bd8693bf",
       "workspaceInspector": "7ddbe4a3b992",
@@ -2639,8 +2668,8 @@
     }
   },
   "sl": {
-    "messages": 5041,
-    "fallback": 974,
+    "messages": 5108,
+    "fallback": 1039,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "29a228f5d7c8",
@@ -2721,6 +2750,7 @@
       "view": "6fb21d2e1c8e",
       "viewerForge": "c1449508948f",
       "waitChecks": "6892cbdf07b4",
+      "whatBreaks": "2fe7e037833e",
       "workbench": "e0f38c99dbef",
       "workspaceChecks": "1875a12834e5",
       "workspaceInspector": "38d74f3643e2",
@@ -2730,8 +2760,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 5041,
-    "fallback": 982,
+    "messages": 5108,
+    "fallback": 1047,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "0d4779e6dfb7",
@@ -2812,6 +2842,7 @@
       "view": "40a3a35f1d53",
       "viewerForge": "02ee36797c99",
       "waitChecks": "06c734b8f230",
+      "whatBreaks": "e5e6348a18bb",
       "workbench": "daf8ba2ca3bc",
       "workspaceChecks": "c7c17784fad9",
       "workspaceInspector": "7180cb7cf56e",
@@ -2821,8 +2852,8 @@
     }
   },
   "sv": {
-    "messages": 5041,
-    "fallback": 971,
+    "messages": 5108,
+    "fallback": 1036,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "df3836d05bfe",
@@ -2903,6 +2934,7 @@
       "view": "b969f3f3b733",
       "viewerForge": "503b0c124c4e",
       "waitChecks": "585d41c4c5a3",
+      "whatBreaks": "ee262e065b80",
       "workbench": "4300ae0f8253",
       "workspaceChecks": "220894cb5e71",
       "workspaceInspector": "911a5be94be1",
@@ -2912,8 +2944,8 @@
     }
   },
   "th": {
-    "messages": 5041,
-    "fallback": 994,
+    "messages": 5108,
+    "fallback": 1059,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "14b5715d1ad0",
@@ -2994,6 +3026,7 @@
       "view": "24a0b35079e8",
       "viewerForge": "349adf126a6a",
       "waitChecks": "4870f1afb0a3",
+      "whatBreaks": "f454881f7d66",
       "workbench": "2f9ff54a67da",
       "workspaceChecks": "969a4aa16f5f",
       "workspaceInspector": "1d8b70369439",
@@ -3003,8 +3036,8 @@
     }
   },
   "tr": {
-    "messages": 5041,
-    "fallback": 991,
+    "messages": 5108,
+    "fallback": 1056,
     "areas": {
       "admission": "98f66806864d",
       "ai": "ac322ae49ec9",
@@ -3085,6 +3118,7 @@
       "view": "581204ffb774",
       "viewerForge": "65d72603d8db",
       "waitChecks": "eb37e4d4ad40",
+      "whatBreaks": "77439229fc73",
       "workbench": "37764e33a8f0",
       "workspaceChecks": "9fa3f244bea1",
       "workspaceInspector": "d9b609fea083",
@@ -3094,8 +3128,8 @@
     }
   },
   "uk": {
-    "messages": 5041,
-    "fallback": 982,
+    "messages": 5108,
+    "fallback": 1047,
     "areas": {
       "admission": "4e7b706c22a1",
       "ai": "1877e698ebe4",
@@ -3176,6 +3210,7 @@
       "view": "85fc18d651c8",
       "viewerForge": "08c0deeaa53f",
       "waitChecks": "63d3407fa1a7",
+      "whatBreaks": "bea880b5875a",
       "workbench": "c400215f9f3d",
       "workspaceChecks": "3cbebc3c5c18",
       "workspaceInspector": "ea508d736286",
@@ -3185,8 +3220,8 @@
     }
   },
   "vi": {
-    "messages": 5041,
-    "fallback": 985,
+    "messages": 5108,
+    "fallback": 1050,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "f797d0b6bc3f",
@@ -3267,6 +3302,7 @@
       "view": "7ee2243cf8b7",
       "viewerForge": "60bc11612379",
       "waitChecks": "86d779fbf887",
+      "whatBreaks": "02b184db3d19",
       "workbench": "b39091d39b89",
       "workspaceChecks": "c5041335d406",
       "workspaceInspector": "96147050c4b5",
@@ -3276,8 +3312,8 @@
     }
   },
   "zh-CN": {
-    "messages": 5041,
-    "fallback": 980,
+    "messages": 5108,
+    "fallback": 1045,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "800bd40260b7",
@@ -3358,6 +3394,7 @@
       "view": "1337c1027e0c",
       "viewerForge": "e200498cb114",
       "waitChecks": "17db39629b96",
+      "whatBreaks": "30141eac0789",
       "workbench": "c4a3b7b1f0e4",
       "workspaceChecks": "13e0970d6038",
       "workspaceInspector": "777318436773",
@@ -3367,8 +3404,8 @@
     }
   },
   "zh-TW": {
-    "messages": 5041,
-    "fallback": 981,
+    "messages": 5108,
+    "fallback": 1046,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "bd8d5c018196",
@@ -3449,6 +3486,7 @@
       "view": "d21359af73e2",
       "viewerForge": "a449f775407e",
       "waitChecks": "063172a170e1",
+      "whatBreaks": "8ebca34b0a6a",
       "workbench": "9d1eda90c00f",
       "workspaceChecks": "ffaa3bb1fb17",
       "workspaceInspector": "0a643c4e3455",

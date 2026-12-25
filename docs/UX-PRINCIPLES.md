@@ -445,6 +445,11 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     Show approximate p95 for successful asynchronous deliveries only when both runs have complete
     measurement windows, equal durations and the same sampling scale.
     Switching the pair or destination reuses the completed results.
+  - **What breaks first?** (a quiet link under Run simulations) takes each component down in turn and lists the outages
+    worst first. It follows Run simulations: one button that changes its words, Esc stops before it closes the card, and
+    nothing goes in the file. Unlike the counts, a result stays readable after an edit, marked **This result is from
+    before your last edit**, with Play off. A ranking that isn't complete says so first and names what wasn't tried.
+    Where the diagram gives no honest percentage, the row says **no share**, never 0%.
 - **Network devices** (routers, switches, firewalls, ADCs) are drawn as device glyphs, the vendor being the stencil's
   name and colour. A device's **Size** is a preset (branch, campus, data centre) named for the model it comes from,
   its boxes are **Units**, and **High availability** says how they work (Standalone, Active-standby pair, Active-active
@@ -453,7 +458,7 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   entry" glyph, never the red count).
 - Esc backs out one level: full screen (the browser takes that Esc itself), menu, the Embed dialog's preview (back to
   the dialog), dialog (a dialog opened from Share… replaces it, so Esc closes it, back to where Share… was opened),
-  selection, simulations playing (Run simulations), the Checks card, slow motion, trace, highlighted path,
+  selection, simulations playing (Run simulations, What breaks first), the Checks card, slow motion, trace, highlighted path,
   presentation, then live view.
   In a text field on the canvas it saves and leaves the field (Editing text, above). Esc never selects, and clearing a
   selection leaves keyboard focus where it was (on the node), never on the page.
