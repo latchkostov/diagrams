@@ -202,4 +202,14 @@ it("prints the report, once its page has loaded", async () => {
   document.removeEventListener("load", hold, true);
   await act(async () => void frame.dispatchEvent(new Event("load")));
   expect(print).toHaveBeenCalledTimes(2);
+  // Asked to print, and changed before that page loaded: nobody asked for the new one, now or after going back to it.
+  document.addEventListener("load", hold, true);
+  await click("include-checks");
+  await click("print");
+  await click("include-components");
+  document.removeEventListener("load", hold, true);
+  await act(async () => void frame.dispatchEvent(new Event("load")));
+  await click("include-components");
+  await act(async () => void frame.dispatchEvent(new Event("load")));
+  expect(print).toHaveBeenCalledTimes(2);
 });

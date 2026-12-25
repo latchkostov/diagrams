@@ -20,10 +20,11 @@ import { RULES } from "../checks/run";
 import type { CheckResult, Finding } from "../checks/types";
 import { arrange } from "../cost/arrange";
 import { driverName, formatDay, formatMoney, formatQuantity, noteText, priceText, unknownText } from "../cost/format";
-import { WARNINGS, type CostReport } from "../cost/usage";
+import { propsIn } from "../cost/traffic";
+import { WARNINGS, type CostReport, type CostRow } from "../cost/usage";
 import { getLocale, t } from "../i18n";
 import { relationLabel } from "../i18n/chrome";
-import { formatDate, formatDuration, formatNumber } from "../i18n/format";
+import { formatDate, formatNumber } from "../i18n/format";
 import { formatList } from "../i18n/list";
 import { isRtl } from "../i18n/load";
 import { tRich } from "../i18n/rich";
@@ -38,6 +39,8 @@ import { findings, outcome, type Result, type Workload } from "../live/trafficCh
 import { isolate } from "../live/bidi";
 import { isDependency, relationOf, type DependencyRelation } from "../model/relations";
 import type { DiagramFile, DiagramNode, Expectation, Simulation } from "../model/types";
+import { peakRate } from "../sim/scale";
+import { resolveMultiplier } from "../sim/units";
 import { getStencil } from "../stencils/registry";
 import { textBlocks } from "./diagramText";
 import type {
@@ -48,9 +51,11 @@ import type {
   ReportDocument,
   ReportPicture,
   ReportSection,
+  SectionId,
 } from "./document";
 import { richText } from "./rich";
-import { edgeSettings, nodeSettings } from "./settings";
+import { assumedSetting, edgeSettings, nodeSettings } from "./settings";
+import { time } from "./time";
 
 // The report's sections, from what the panels already worked out (src/report/work.ts gathers it). Nothing is worked
 // out here: a number is formatted by the same function its panel uses, and a sentence is the panel's own where it has
@@ -76,6 +81,7 @@ export const CAPS = {
 export type Outcome<T> = { ok: T } | { failed: string } | undefined;
 
 export interface ReportSource {
+  /** Cleaned (./clean.ts), and everything below worked out from that one. */
   diagram: DiagramFile;
   private: boolean;
   now: Date;
@@ -110,6 +116,16 @@ const andMore = (count: number): Block[] => (count > 0 ? [note(t("report.more", 
 
 /** A fix's button may open a picker, which its "…" says; here it's only a suggestion. */
 const suggested = (label: string) => t("report.wouldFix", { change: label.replace(/\s*(…|\.{3})$/, "") });
+
+/** "Orders API: more arrives than it can handle." */
+function labelled(label: Inline, ...value: Inline[]): Inline[] {
+  const [before, between, after] = t("report.labelled", { label: "\u0001", value: "\u0002" }).split(/[\u0001\u0002]/);
+  return [before, label, between, ...value, after].filter((part) => part !== "");
+}
+
+/** Rates ("400/s") and multiples ("2×") in a panel's sentence, kept whole in a right-to-left one. */
+const wholeRates = (text: string) => text.replace(/\d[\d.]*(?:[kM]?\/s|×)/g, isolate);
+const rate = (perSecond: number) => isolate(formatRate(perSecond));
 
 const nodeName = (n: { id: string; label: string }) => n.label.trim().replace(/\s+/g, " ") || n.id;
 
@@ -148,12 +164,17 @@ function boundaryPath(d: DiagramFile, id: string): string[] {
   return path;
 }
 
-function components(s: ReportSource): { blocks: Block[]; assumed: number } {
+/** A setting nobody typed, by component: the same one counts once, wherever the report shows it. */
+const assumedKey = (node: string, setting: string) => `${node}\0${setting}`;
+
+function components(s: ReportSource): { blocks: Block[]; assumed: string[] } {
   const d = s.diagram;
-  if (!d.nodes.length) return { blocks: [p(t("report.empty"))], assumed: 0 };
+  if (!d.nodes.length) return { blocks: [p(t("report.empty"))], assumed: [] };
+  // Of every component, those past the cut too.
+  const settings = new Map(d.nodes.map((n) => [n.id, nodeSettings(d, n)]));
+  const assumed = [...settings].flatMap(([id, own]) => own.assumed.map((key) => assumedKey(id, key)));
   const rank = readingRank(d);
   const out: Block[] = [];
-  let assumed = 0;
   let room: number = CAPS.components;
   const table = (nodes: DiagramNode[]): Block[] => {
     const shown = nodes.slice(0, room);
@@ -168,15 +189,13 @@ function components(s: ReportSource): { blocks: Block[]; assumed: number } {
           const stencil = getStencil(n.stencil);
           const kind = stencilLabel(stencil);
           const detail = n.sublabel?.trim();
-          const settings = nodeSettings(d, n);
-          assumed += settings.assumed;
           return [
             [{ name: nodeName(n) }],
             // The subtitle a new component comes with only repeats its kind.
             detail && detail !== stencil.defaultSublabel && detail !== stencilSubtitle(stencil)
               ? [kind, { br: true }, { name: detail.replace(/\s+/g, " ") }]
               : [kind],
-            [settings.text],
+            [settings.get(n.id)!.text],
           ];
         }),
       },
@@ -196,7 +215,7 @@ function components(s: ReportSource): { blocks: Block[]; assumed: number } {
   const loose = table(inOrder.filter((n) => !n.group || !known.has(n.group)));
   if (loose.length) out.push(...(groups.length ? [heading(t("report.noBoundary"))] : []), ...loose);
   out.push(...andMore(d.nodes.length - CAPS.components));
-  if (assumed) out.push(note(t("report.defaultsNote")));
+  if (assumed.length) out.push(note(t("report.defaultsNote")));
   out.push(...connections(d, rank), ...notes(d));
   return { blocks: out, assumed };
 }
@@ -274,7 +293,7 @@ function capacity(s: ReportSource): Block[] {
   return [
     trafficLine(s),
     lead(view.headline),
-    p(view.detail),
+    p(wholeRates(view.detail)),
     ...(ranked.length
       ? [
           {
@@ -289,11 +308,11 @@ function capacity(s: ReportSource): Block[] {
             rows: ranked.slice(0, CAPS.capacity).map((n) =>
               // Down, or read by nobody: the badge's own words say what a percentage can't.
               n.status || n.noReader || !Number.isFinite(n.utilization)
-                ? [[{ name: nodeName(n) }], [formatRate(n.offered)], ["–"], [n.text]]
+                ? [[{ name: nodeName(n) }], [rate(n.offered)], ["–"], [wholeRates(n.text)]]
                 : [
                     [{ name: nodeName(n) }],
-                    [formatRate(n.offered)],
-                    [formatRate(n.capacity)],
+                    [rate(n.offered)],
+                    [rate(n.capacity)],
                     [
                       n.level === "over" || n.level === "hot"
                         ? { bold: [formatUtilization(n.utilization)] }
@@ -314,14 +333,21 @@ function capacity(s: ReportSource): Block[] {
 function headroom({ headroom: h, workload }: ReportSource): Block[] {
   if (!h) return [heading(t("report.headroom")), ...pending()];
   if ("failed" in h) return [heading(t("report.headroom")), ...failed(h.failed)];
-  const lines = findings(h.ok, workload);
+  const found = h.ok;
+  const why = found.kind === "unavailable" ? found.caveats.map((c) => c.reason) : [];
+  // The section already says that there's no traffic.
+  if (why.includes("no-demand")) return [];
+  // The panel's words for these are for someone who can move its slider. Here there's only the document.
+  if (why.includes("budget")) return [heading(t("report.headroom")), p(t("report.headroomTooLong"))];
+  const open = found.kind === "unavailable" && !why.some((r) => r === "admission" || r === "zero-capacity");
+  const lines = findings(found, workload);
   return [
     heading(t("report.headroom")),
-    p({ bold: [outcome(h.ok, workload)] }),
-    ...(h.ok.kind === "exceeded" && h.ok.caveats.length ? [p(t("capacityPanel.checkPartial"))] : []),
+    p({ bold: [open ? t("report.headroomUnknown") : wholeRates(outcome(found, workload))] }),
+    ...(found.kind === "exceeded" && found.caveats.length ? [p(t("capacityPanel.checkPartial"))] : []),
     ...listOf(lines.slice(0, CAPS.names).map((line) => ({ text: richText(line) }))),
     ...andMore(lines.length - CAPS.names),
-    note(t("capacityPanel.checkBasis")),
+    note(wholeRates(t("report.headroomBasis"))),
   ];
 }
 
@@ -335,7 +361,7 @@ function target(e: Expectation, name: (id: string) => string): Inline[] {
   const what = "system" in metric ? t("simPanel.inSystem") : FIELDS.find((f) => f.value === metric.field)?.label();
   const when =
     e.when === "at"
-      ? t("report.at", { time: formatDuration(e.atMs ?? 0) })
+      ? t("report.at", { time: time(e.atMs ?? 0) })
       : WHENS.find((w) => w.value === (e.when ?? "end"))!.label();
   return [
     "system" in metric ? t("simPanel.wholeSystem") : { name: name(metric.node) },
@@ -353,7 +379,7 @@ function result(e: Expectation, r: ExpectationResult): Inline[][] {
       onTheWay
         ? t("report.measuredAt", {
             value: isolate(measured(r.value)),
-            time: isolate(formatDuration(r.atMs ?? 0)),
+            time: isolate(time(r.atMs ?? 0)),
           })
         : measured(r.value),
     ],
@@ -371,14 +397,21 @@ function expectationTable(sim: Simulation, results: ExpectationResult[], name: (
     r.hop && "node" in e.metric
       ? [
           {
-            text: [
-              { name: name(e.metric.node) },
-              `, ${e.metric.field}: `,
-              t("latency.budgetHop", {
-                hop: isolate(name(r.hop.node)),
-                added: isolate(formatNumber(r.hop.addedMs, { maximumFractionDigits: 0 })),
-                mean: isolate(formatNumber(r.hop.meanMs, { maximumFractionDigits: 0 })),
-              }),
+            text: [{ name: e.label }],
+            under: [
+              {
+                items: [
+                  {
+                    text: [
+                      t("latency.budgetHop", {
+                        hop: isolate(name(r.hop.node)),
+                        added: isolate(formatNumber(r.hop.addedMs, { maximumFractionDigits: 0 })),
+                        mean: isolate(formatNumber(r.hop.meanMs, { maximumFractionDigits: 0 })),
+                      }),
+                    ],
+                  },
+                ],
+              },
             ],
           },
         ]
@@ -413,9 +446,13 @@ function drills(sim: Simulation, evidence: Evidence, d: DiagramFile): Block[] {
         const w = drillWindowWords(window, d);
         return {
           text: [w.title],
-          items: [w.lost, w.callers, w.fallback, w.latency, w.recovery].flatMap((text) =>
-            text ? [{ text: [text] }] : [],
-          ),
+          under: [
+            {
+              items: [w.lost, w.callers, w.fallback, w.latency, w.recovery].flatMap((text) =>
+                text ? [{ text: [text] }] : [],
+              ),
+            },
+          ],
         };
       }),
     ),
@@ -438,7 +475,8 @@ function simulations(s: ReportSource): Block[] {
   );
   if (shown.length > CAPS.simulations) shown.sort((a, b) => Number(fails.has(b.id)) - Number(fails.has(a.id)));
   const missed = [
-    evidence.tooBig.length > 0 && t("report.tooBig", { names: nameList(evidence.tooBig) }),
+    evidence.tooBig.length > 0 &&
+      t("report.tooBig", { count: evidence.tooBig.length, names: nameList(evidence.tooBig) }),
     evidence.unplayed.length > 0 && t("report.unplayed", { names: nameList(evidence.unplayed) }),
   ];
   return [
@@ -450,7 +488,7 @@ function simulations(s: ReportSource): Block[] {
       const summary = evidence.expectationSummaries?.find((x) => x.id === sim.id);
       const results = evidence.expectationResults?.get(sim.id) ?? [];
       const traffic = sim.traffic.slice(0, CAPS.names).map((x) => ({
-        text: [{ name: name(x.node) }, `: ${shapeSummary(x.shape)}`],
+        text: labelled({ name: name(x.node) }, shapeSummary(x.shape, time)),
       }));
       return [
         heading({ name: sim.title }),
@@ -461,7 +499,7 @@ function simulations(s: ReportSource): Block[] {
         ...andMore(sim.traffic.length - CAPS.names),
         p(
           joined([
-            t("report.playedFor", { time: formatDuration(run.playedMs) }),
+            t("report.playedFor", { time: time(run.playedMs) }),
             t("report.seed", { seed: String(sim.seed ?? 1) }),
             (sim.scale ?? 1) !== 1 && t("checksCard.dotScale", { count: sim.scale! }),
             outcome && (outcome.dropped ? t("whatBreaks.lost", { count: outcome.dropped }) : t("report.nothingLost")),
@@ -500,7 +538,8 @@ function outages(s: ReportSource): Block[] {
         : t("whatBreaks.nothing", { count: outcomes.length }),
     ),
     ...(view.early ? [p({ bold: [endedEarly(view)] })] : []),
-    ...(plan.baselinePilesUp
+    // As in the panel: "these percentages" are only there with something in the ranking.
+    ...(plan.baselinePilesUp && worst.length
       ? [p(t("whatBreaks.pilesUp"))]
       : plan.baselineLoses
         ? [p(t("whatBreaks.losesAnyway"))]
@@ -519,8 +558,12 @@ function outages(s: ReportSource): Block[] {
               [`${formatNumber(i + 1)}. `, { name: name(o.node) }],
               [outageShareShort(o)],
               sentences([
+                // "2%" beside "No messages lost" reads as a mistake: what's missing is in the dead-letter queue.
+                ...(!o.lost && o.deadLettered ? [t("report.toDeadLetter", { count: o.deadLettered })] : []),
                 ...outageWords(o, name)
-                  .filter((w) => w.key !== "missing")
+                  .filter(
+                    (w) => w.key !== "missing" && !(!o.lost && o.deadLettered && ["lost", "dead"].includes(w.key)),
+                  )
                   .map((w) => w.text),
                 outageRecovery(o, plan),
               ]),
@@ -588,12 +631,17 @@ function checks(s: ReportSource): Block[] {
       .filter((f) => f.severity === severity && shown.has(f))
       .map((finding): ListItem => {
         const f = presentFinding(finding);
+        const shows = f.evidence ?? [];
+        const under: ListItem[] = [
+          ...shows.slice(0, NAMES).map((e) => ({ text: [presentEvidence(e)] })),
+          ...(shows.length > NAMES
+            ? [{ text: [t("checksCard.moreSimulations", { count: shows.length - NAMES })] }]
+            : []),
+          ...(f.fix ? [{ text: [suggested(f.fix.label)] }] : []),
+        ];
         return {
           text: [{ bold: [f.title] }, { br: true }, f.message],
-          items: [
-            ...(f.evidence ?? []).slice(0, NAMES).map((e) => ({ text: [presentEvidence(e)] })),
-            ...(f.fix ? [{ text: [suggested(f.fix.label)] }] : []),
-          ],
+          ...(under.length ? { under: [{ items: under }] } : {}),
         };
       });
     return items.length ? [heading(title), ...listOf(items)] : [];
@@ -659,16 +707,42 @@ const needsEvidence = (s: ReportSource) => s.include.has("simulations") && !!s.d
 
 // ------------------------------------------------------------ monthly use
 
+/** The counts a row's hours rest on that nobody typed. */
+function assumedCounts(s: ReportSource, row: CostRow): { setting: string; text: string }[] {
+  const own = propsIn(
+    s.workload[1],
+    s.diagram.nodes.find((n) => n.id === row.id)!,
+  );
+  const steps = row.lines.flatMap((line) => line.terms.flatMap((term) => term.steps));
+  const count = (kind: "replicas" | "shards") => steps.find((step) => step.kind === kind)?.value;
+  const [replicas, shards] = [count("replicas"), count("shards")];
+  return [
+    ...(replicas !== undefined && own.replicas === undefined && !row.notes.includes("autoscaled")
+      ? [{ setting: "replicas", text: assumedSetting(t("inspector.replicas"), formatNumber(replicas)) }]
+      : []),
+    ...(shards !== undefined && own.partitions === undefined
+      ? [{ setting: "partitions", text: assumedSetting(t("inspector.partitions"), formatNumber(shards)) }]
+      : []),
+  ];
+}
+const assumedInCost = (s: ReportSource) =>
+  s.cost().rows.flatMap((row) => assumedCounts(s, row).map(({ setting }) => assumedKey(row.id, setting)));
+
 function cost(s: ReportSource): Block[] {
   const report = s.cost();
   if (!report.rows.length) return [p(t("cost.nothingCounted"))];
   const priced = report.rows.some((row) => row.lines.some((line) => line.price));
   const money = (row: CostReport["rows"][number]) => row.currency ?? report.currency ?? row.inputs.prices?.currency;
   let room: number = CAPS.costRows;
+  // What a row says in the panel without being opened.
   const warnings = report.rows.flatMap((row) =>
-    row.notes
-      .filter((n) => WARNINGS.has(n))
-      .map((n) => ({ text: [{ name: nodeName(row) }, `: ${noteText(n, row.rule)}`] })),
+    [
+      ...row.notes.filter((n) => WARNINGS.has(n)).map((n) => noteText(n, row.rule)),
+      ...(row.currency && report.currency
+        ? [t("cost.otherCurrency", { own: row.currency, shared: report.currency })]
+        : []),
+      ...(row.stale ? [t("cost.stale", { kind: stencilLabel(getStencil(row.stale.for)) })] : []),
+    ].map((text) => ({ text: labelled({ name: nodeName(row) }, text) })),
   );
   return [
     trafficLine(s),
@@ -678,7 +752,7 @@ function cost(s: ReportSource): Block[] {
           lead(t("cost.total", { cost: formatMoney(report.total, report.currency) })),
           p(
             joinedSentences(
-              t("cost.asOf", { date: formatDay(report.asOf!) }) + ".",
+              t("report.pricesTyped", { date: formatDay(report.asOf!) }),
               report.missing > 0 && t("cost.missing", { count: report.missing }),
               report.foreign > 0 && t("cost.foreign", { count: report.foreign, shared: report.currency }),
             ),
@@ -706,12 +780,16 @@ function cost(s: ReportSource): Block[] {
                 ]
               : []),
           ],
-          rows: shown.flatMap((row) =>
-            row.lines.map((line, i): Inline[][] => {
+          rows: shown.flatMap((row) => {
+            const assumed = assumedCounts(s, row);
+            return row.lines.map((line, i): Inline[][] => {
               const currency = money(row);
               return [
                 i ? [] : [{ name: nodeName(row) }],
-                [driverName(line.driver, row.kind)],
+                [
+                  driverName(line.driver, row.kind),
+                  ...(i ? [] : assumed.flatMap(({ text }): Inline[] => [{ br: true }, text])),
+                ],
                 [line.quantity === undefined ? unknownText(line.unknown!) : formatQuantity(line.quantity)],
                 ...(priced
                   ? [
@@ -720,12 +798,13 @@ function cost(s: ReportSource): Block[] {
                     ]
                   : []),
               ];
-            }),
-          ),
+            });
+          }),
         },
       ];
     }),
     ...andMore(report.rows.length - CAPS.costRows),
+    ...(assumedInCost(s).length && !s.include.has("components") ? [note(t("report.defaultsNote"))] : []),
     ...listOf(warnings.slice(0, CAPS.notes)),
     ...andMore(warnings.length - CAPS.notes),
     note(t("cost.excluded")),
@@ -751,7 +830,7 @@ function limits(s: ReportSource, assumed: number): Block[] {
   const revision = s.diagram.planning?.revision;
   const lines = [
     t("report.notMeasured"),
-    has("components") && assumed > 0 && t("report.assumedCount", { count: assumed }),
+    assumed > 0 && t("report.assumedCount", { count: assumed }),
     has("capacity") && t("report.aboutCapacity"),
     has("simulations") && !!s.diagram.simulations?.length && t("report.aboutSimulations"),
     has("outages") && t("report.aboutOutages"),
@@ -773,14 +852,47 @@ function limits(s: ReportSource, assumed: number): Block[] {
 
 // ------------------------------------------------------------ the whole document
 
+/** "5/s from Mobile checkout": what the summary's numbers were worked out with. */
+function assumedTraffic(s: ReportSource): string | undefined {
+  const [d, simulation] = s.workload;
+  const name = naming(d);
+  const times = resolveMultiplier(simulation.multipliers?.traffic);
+  const peaks = new Map<string, number>();
+  for (const { node, shape } of simulation.traffic) peaks.set(node, (peaks.get(node) ?? 0) + peakRate(shape) * times);
+  const from = [...peaks].filter(([, peak]) => peak > 0);
+  if (!from.length) return undefined;
+  const steady = simulation.traffic.every(({ shape }) => shape.kind === "constant");
+  const values = {
+    rate: rate(from.reduce((sum, [, peak]) => sum + peak, 0)),
+    names: nameList(from.map(([node]) => name(node))),
+    count: from.length,
+  };
+  const few = from.length <= 3;
+  const title = trafficName(s);
+  return joined([
+    steady
+      ? few
+        ? t("report.trafficFrom", values)
+        : t("report.trafficFromMany", values)
+      : few
+        ? t("report.trafficUpTo", values)
+        : t("report.trafficUpToMany", values),
+    title !== undefined && t("report.trafficIn", { simulation: isolate(title) }),
+  ]);
+}
+
 function glance(s: ReportSource): Block[] {
   const d = s.diagram;
   const has = (id: OptionalSection) => s.include.has(id);
-  const items: ListItem[] = [
-    { text: [t("report.size", { nodes: d.nodes.length, edges: d.edges.length, groups: d.groups?.length ?? 0 })] },
-  ];
-  const add = (title: string, ...text: Inline[]) => items.push({ text: [{ bold: [title] }, ": ", ...text] });
-  if (has("capacity")) add(t("report.capacity"), s.capacity().headline);
+  const size = t("report.size", { nodes: d.nodes.length, edges: d.edges.length, groups: d.groups?.length ?? 0 });
+  const items: ListItem[] = [];
+  const add = (id: SectionId, title: string, ...text: Inline[]) =>
+    items.push({ text: labelled({ bold: [{ jump: id, text: [title] }] }, ...text) });
+  if (has("components")) add("components", t("report.components"), size);
+  else items.push({ text: [size] });
+  const traffic = has("capacity") || has("outages") || has("cost") ? assumedTraffic(s) : undefined;
+  if (traffic) items.push({ text: labelled({ bold: [t("report.trafficAssumed")] }, traffic) });
+  if (has("capacity")) add("capacity", t("report.capacity"), s.capacity().headline);
   if (has("simulations") && s.evidence && "ok" in s.evidence) {
     const sums = { passed: 0, failed: 0, open: 0 };
     for (const run of s.evidence.ok.expectationSummaries ?? [])
@@ -789,27 +901,32 @@ function glance(s: ReportSource): Block[] {
         sums.failed += run.failed;
         sums.open += run.pending;
       } else sums.open += run.total;
+    // One that wasn't played decided nothing, which isn't the same as having no expectations.
+    const played = new Set(s.evidence.ok.played.map((x) => x.id));
+    for (const sim of d.simulations ?? []) if (!played.has(sim.id)) sums.open += sim.expectations?.length ?? 0;
     const text = joined([
       sums.passed > 0 && t("checksCard.passed", { count: sums.passed }),
       sums.failed > 0 && t("checksCard.failed", { count: sums.failed }),
       sums.open > 0 && t("checksCard.unresolved", { count: sums.open }),
     ]);
-    if (text) add(t("checksCard.expectations"), text);
+    if (text) add("simulations", t("checksCard.expectations"), text);
   }
   if (has("outages") && s.outages && "ok" in s.outages && s.outages.ok.status === "done") {
     const worst = s.outages.ok.outcomes.filter(harmful).sort(outageOrder(readingRank(d)))[0];
     if (worst)
       add(
+        "outages",
         t("report.worstOutage"),
         { name: naming(d)(worst.node) },
         worst.missing === null ? "" : ` · ${outageShare(worst)}`,
       );
   }
   const found = has("checks") ? checked(s) : undefined;
-  if (found?.result.ran.length) add(t("report.checks"), checkCounts(found.result));
+  if (found?.result.ran.length) add("checks", t("report.checks"), checkCounts(found.result));
   if (has("cost")) {
     const { total, currency } = s.cost();
-    if (total !== undefined && currency) add(t("cost.title"), t("cost.total", { cost: formatMoney(total, currency) }));
+    if (total !== undefined && currency)
+      add("cost", t("cost.title"), t("cost.total", { cost: formatMoney(total, currency) }));
   }
   return [{ kind: "list", items }];
 }
@@ -851,7 +968,11 @@ export function buildReport(s: ReportSource): ReportDocument {
   const sections: ReportSection[] = order
     .filter((id) => s.include.has(id))
     .map((id) => ({ id, title: sectionTitle(id), blocks: content[id]() }));
-  sections.push({ id: "limits", title: sectionTitle("limits"), blocks: limits(s, made.assumed) });
+  const assumed = new Set([
+    ...(s.include.has("components") ? made.assumed : []),
+    ...(s.include.has("cost") ? assumedInCost(s) : []),
+  ]);
+  sections.push({ id: "limits", title: sectionTitle("limits"), blocks: limits(s, assumed.size) });
   const locale = getLocale();
   return {
     locale,

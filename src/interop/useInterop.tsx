@@ -167,7 +167,7 @@ type DialogState =
   /** Interactive HTML: the diagram as it was when the dialog opened. */
   | { kind: "html"; diagram: DiagramFile }
   /** The review report: about the diagram as it was when the dialog opened. */
-  | { kind: "review"; diagram: DiagramFile; name: string; version: unknown }
+  | { kind: "review"; diagram: DiagramFile; name: string; version: unknown; session: number }
   /** Turning Private off for `source`, the document it was opened for (it closes if another one opens). */
   | { kind: "privacy"; source: string }
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
@@ -517,7 +517,8 @@ export function useInterop({
   const openReport = () =>
     attempt("html", () => {
       const d = current();
-      setDialog({ kind: "review", diagram: d, name: baseName(d), version: canvasRef.current?.getDocumentVersion() });
+      const version = canvasRef.current?.getDocumentVersion();
+      setDialog({ kind: "review", diagram: d, name: baseName(d), version, session: Date.now() });
     });
 
   /**
@@ -1330,6 +1331,7 @@ export function useInterop({
       {dialog?.kind === "html" && <HtmlExportDialog diagram={dialog.diagram} onClose={() => setDialog(null)} />}
       {dialog?.kind === "review" && (
         <ReportDialog
+          key={dialog.session}
           diagram={dialog.diagram}
           baseName={dialog.name}
           unchanged={() => canvasRef.current?.getDocumentVersion() === dialog.version}

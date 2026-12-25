@@ -1271,7 +1271,8 @@ const en = {
   "report.statusWorking":
     "{count, plural, one {Working out # section. You can already read the rest.} other {Working out # sections. You can already read the rest.}}",
   "report.statusReady": "The report is ready.",
-  "report.statusPartly": "Ready, but {count, plural, one {# section} other {# sections}} couldn't be worked out.",
+  "report.statusPartly":
+    "{count, plural, one {Ready, but # section couldn't be worked out.} other {Ready, but # sections couldn't be worked out.}}",
   // A choice between the rates set on the diagram and those of a saved simulation.
   "report.assumedTraffic": "Traffic for capacity, outages and monthly use",
   "report.preview": "Preview of the report",
@@ -1302,6 +1303,19 @@ const en = {
   "report.checks": "Checks",
   "report.limits": "What these numbers rest on",
   "report.worstOutage": "Worst outage",
+  // A line of the summary, or about one component: "Orders API: more arrives than it can handle."
+  "report.labelled": "{label}: {value}",
+  // On the first page, only on paper. The diagram is too large to print there.
+  "report.pictureLast": "The diagram is on the last page.",
+  // The traffic that the summary's numbers were worked out with. {rate} comes with its unit ("5/s").
+  "report.trafficAssumed": "Traffic assumed",
+  "report.trafficFrom": "{rate} from {names}",
+  "report.trafficFromMany": "{count, plural, one {{rate} from # source} other {{rate} from # sources}}",
+  // The same for traffic that changes: {rate} is its peak.
+  "report.trafficUpTo": "up to {rate} from {names}",
+  "report.trafficUpToMany": "{count, plural, one {up to {rate} from # source} other {up to {rate} from # sources}}",
+  // After one of the four above: "up to 80/s from Shoppers · simulation “The sale opens”".
+  "report.trafficIn": "simulation “{simulation}”",
   // In place of a section that isn't ready.
   "report.pending": "Still being worked out…",
   "report.failed": "This couldn't be worked out: {reason}",
@@ -1344,11 +1358,18 @@ const en = {
   "report.noLimit": "No limit is modelled for {names}.",
   // {change} is a change to the diagram: "Payments 2 → 5 replicas".
   "report.wouldFix": "Suggested change: {change}",
+  // How much more traffic the system could take.
   "report.headroom": "More traffic",
+  "report.headroomTooLong":
+    "How much more traffic it can take couldn't be worked out here: this diagram takes too long to play at higher rates.",
+  "report.headroomUnknown": "How much more traffic it can take couldn't be worked out.",
+  "report.headroomBasis":
+    "1× is the traffic above. Higher multiples of it were tried too, up to 10×, at peak rates and with the instances on the diagram. Later events, bursts and scaling aren't counted.",
   "report.noSimulations": "No simulations are saved with this diagram.",
   "report.simulated":
-    "Each simulation was played for this report. An expectation is something its author wrote down that should hold.",
-  "report.tooBig": "Not played, because they start too much traffic to play here: {names}",
+    "Each simulation was played for this report. An expectation is something its author wrote down that should hold. The seed makes a simulation's chance events the same every time.",
+  "report.tooBig":
+    "{count, plural, one {Not played, because it starts too much traffic to play here: {names}} other {Not played, because they start too much traffic to play here: {names}}}",
   "report.unplayed": "Not played, because time ran out: {names}",
   "report.traffic": "Traffic:",
   // Simulated time, not how long someone waited.
@@ -1373,6 +1394,9 @@ const en = {
   "report.faults": "Faults it plays",
   "report.outage": "Taken down",
   "report.whatHappens": "What happens",
+  // {count} messages. The column before says how much of the traffic didn't arrive, and this is where it went.
+  "report.toDeadLetter":
+    "{count, plural, one {No messages lost, but # went to a dead-letter queue instead of arriving} other {No messages lost, but # went to a dead-letter queue instead of arriving}}",
   // Findings someone ignored on purpose.
   "report.accepted": "Accepted",
   "report.acceptedNote": "Found, and ignored in this diagram on purpose.",
@@ -1381,6 +1405,8 @@ const en = {
   // Heading of a column with quantities: how much is used in a month.
   "report.inAMonth": "In a month",
   "report.notCounted": "Not counted: {names}.",
+  // {date}: when someone typed the prices.
+  "report.pricesTyped": "Prices typed {date}.",
   "report.notMeasured":
     "Nothing here was measured on a running system. The numbers follow from the diagram's settings, so they are as good as those settings.",
   "report.assumedCount":

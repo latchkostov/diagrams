@@ -116,7 +116,9 @@
 }
 @media (pointer: coarse) {
   .report-section .ix-check,
-  .report-section .link-btn {
+  .report-section .link-btn,
+  .report-traffic select,
+  .report-actions .btn {
     min-height: 44px;
   }
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Inline, ReportDocument } from "./document";
+import { cleanDiagram, cleanText } from "./clean";
 import { textBlocks } from "./diagramText";
-import { escapeHtml, toHtml } from "./html";
+import { escapeHtml, placeOnPaper, toHtml } from "./html";
+import { shop } from "../test/reportSource";
 import { escapeMarkdown, toMarkdown } from "./markdown";
 
 const doc = (blocks: Block[], over: Partial<ReportDocument> = {}): ReportDocument => ({
@@ -70,20 +72,35 @@ describe("a name from the diagram stays a name", () => {
       expect(md([p({ name })])).toBe(line);
   });
 
-  it("keeps right-to-left words in their place, and drops marks that reorder what follows", () => {
+  it("keeps right-to-left words in their place", () => {
     const arabic = "خدمة الطلبات";
     expect(md([p({ name: arabic }, " (3)")])).toBe(`\u2068${arabic}\u2069 (3)`);
     expect(html([p({ name: arabic }, " (3)")])).toBe(`<p><bdi>${arabic}</bdi> (3)</p>`);
-    // "Trojan source": an override would show gpj.exe as exe.jpg.
-    expect(md([p({ name: "report\u202egpj.exe" })])).toBe("reportgpj.exe");
-    expect(html([p({ name: "report\u202egpj.exe" })])).toContain("reportgpj.exe");
     // The marks around left-to-right names are only litter in a text file.
     expect(md([p("Callers: \u2068Orders\u2069")])).toBe("Callers: Orders");
   });
+});
 
-  it("drops control characters", () => {
-    expect(escapeHtml("a\u0000b\u001b[31m\ufeff")).toBe("ab[31m");
-    expect(escapeMarkdown("a\u0000b\u0007")).toBe("ab");
+describe("text on its way into the report", () => {
+  it("loses control characters and the marks that reorder what follows, and nothing else", () => {
+    // "Trojan source": an override would show gpj.exe as exe.jpg.
+    expect(cleanText("report\u202egpj.exe")).toBe("reportgpj.exe");
+    expect(cleanText("API \u2067خدمة\u2069 \u2066open")).toBe("API خدمة open");
+    expect(cleanText("a\u0000b\u001b[31m\ufeff\u0007\u0085")).toBe("ab[31m");
+    expect(cleanText("one\r\ntwo\rthree\n\tfour \u200f🙂")).toBe("one\ntwo\nthree\n\tfour \u200f🙂");
+  });
+
+  it("is cleaned everywhere in the diagram, and two ids stay two", () => {
+    const d = shop();
+    expect(cleanDiagram(d)).toBe(d);
+    d.nodes[1].id = "db\u202e";
+    d.edges = [{ id: "e", from: "web", to: "db\u202e", label: "\u2067pay" }];
+    d.simulations = [{ id: "s", title: "\u202eSale", traffic: [], setup: { status: { "db\u202e": "down" } } }];
+    const clean = cleanDiagram(d);
+    expect(JSON.stringify(clean)).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/);
+    expect(clean.nodes.map((n) => n.id)).toEqual(["web", "db-2", "db"]);
+    expect(clean.edges[0]).toMatchObject({ to: "db-2", label: "pay" });
+    expect(clean.simulations![0]).toMatchObject({ title: "Sale", setup: { status: { "db-2": "down" } } });
   });
 });
 
@@ -130,6 +147,40 @@ describe("a description's Markdown", () => {
     expect(md([table({ code: "a|b`c" })])).toContain("| ``a\\|b`c`` | 1 |");
   });
 
+  it("keeps every list under an item, numbered as it was", () => {
+    const text = "- Parent\n    - Deep\n  - Shallow\n- Steps\n  3. three\n  4. four";
+    expect(md(written(text))).toBe("- Parent\n  - Deep\n  - Shallow\n- Steps\n  3. three\n  4. four");
+    expect(html(written(text))).toBe(
+      '<ul><li>Parent<ul><li>Deep</li></ul><ul><li>Shallow</li></ul></li><li>Steps<ol start="3"><li>three</li><li>four</li></ol></li></ul>',
+    );
+  });
+
+  it("shows a table as the app does: its headings' words, and one without rows too", () => {
+    expect(html(written("| **Owner** | Cost |\n| --- | ---: |"))).toBe(
+      '<div class="table"><table><thead><tr><th scope="col"><strong>Owner</strong></th><th scope="col" class="number">Cost</th></tr></thead></table></div>',
+    );
+    expect(md(written("| **Owner** | Cost |\n| --- | ---: |\n| Ana | 3 |"))).toBe(
+      "| **Owner** | Cost |\n| --- | ---: |\n| Ana | 3 |",
+    );
+  });
+
+  it("keeps what's struck out, quoted, or on a line of its own", () => {
+    expect(md(written("~~MySQL~~ Postgres\nsince May"))).toBe("~~MySQL~~ Postgres\\\nsince May");
+    expect(html(written("~~MySQL~~ Postgres\nsince May"))).toBe("<p><s>MySQL</s> Postgres<br>since May</p>");
+    expect(md(written("> Ask first"))).toBe("> Ask first");
+  });
+
+  it("keeps a pipe in code inside its cell, whatever comes before it", () => {
+    // Where a table ends a cell: at a pipe with an even number of backslashes before it.
+    const cells = (row: string) => row.split(/(?<!\\)(?:\\\\)*\|/).length - 2;
+    for (const code of ["a|b", "a\\|b", "a\\\\|b", "`a\\|`|"]) {
+      const row = md([table({ code })]).split("\n")[2];
+      expect(cells(row), row).toBe(2);
+    }
+    expect(md([table({ code: "a\\|b" })])).toContain("| <code>a\\\\\\|b</code> | 1 |");
+    expect(md([p({ code: "a\\|b" })])).toBe("`a\\|b`");
+  });
+
   it("says when it's cut", () => {
     const blocks = textBlocks("word ".repeat(100), 50);
     expect(md(blocks)).toMatch(/word\n\n\(Shortened\)$/);
@@ -159,10 +210,28 @@ describe("the HTML page", () => {
     expect(page).toContain("&lt;/title&gt;&lt;script&gt;");
   });
 
-  it("gives a wide diagram its own landscape page, and a small one none", () => {
-    expect(page).toContain('class="picture wide"');
-    const small = { url: "data:,", width: 600, height: 200 };
-    expect(toHtml(doc([{ kind: "picture" }], { picture: small }))).toContain('class="picture"');
+  it("prints a diagram with the summary while its text can be read there, or on the last page", () => {
+    const at = (width: number, height: number, text?: number) => placeOnPaper({ url: "", width, height, text });
+    expect(at(600, 200)).toBe("first");
+    expect(at(900, 400, 11)).toBe("first");
+    // The same size with smaller text on it, and too tall to go beside the summary.
+    expect(at(900, 400, 9)).toBe("landscape");
+    expect(at(2400, 800)).toBe("landscape");
+    expect(at(500, 1400)).toBe("portrait");
+
+    const order = (width: number) =>
+      [
+        ...toHtml(
+          doc([], {
+            picture: { url: "data:,", width, height: 200 },
+            sections: (["picture", "components", "limits"] as const).map((id) => ({ id, title: id, blocks: [] })),
+          }),
+        ).matchAll(/<section id="(\w+)"/g),
+      ].map((m) => m[1]);
+    expect(order(600)).toEqual(["picture", "components", "limits"]);
+    expect(order(2400)).toEqual(["components", "limits", "picture"]);
+    expect(page).toContain('<main class="picture-last landscape">');
+    expect(page).toContain("The diagram is on the last page.");
   });
 
   it("says the document's language and direction", () => {

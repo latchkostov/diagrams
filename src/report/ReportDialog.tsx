@@ -15,6 +15,7 @@ import { emptyInputs, freePlaySimulation } from "../live/capacityModel";
 import { capacityView } from "../live/capacityView";
 import type { Workload } from "../live/trafficCheckWords";
 import type { DiagramFile } from "../model/types";
+import { cleanDiagram } from "./clean";
 import { SECTIONS, type OptionalSection } from "./document";
 import { toHtml } from "./html";
 import { toMarkdown } from "./markdown";
@@ -30,7 +31,7 @@ const OPTIONAL = SECTIONS.filter((id): id is OptionalSection => id !== "limits")
 const MERMAID = { edges: 500, characters: 50_000 };
 
 export interface ReportDialogProps {
-  /** The diagram as it was when the dialog opened: everything in the report is about this one. */
+  /** The diagram as it was when the dialog opened: everything in the report is about this one. Another needs a `key`. */
   diagram: DiagramFile;
   /** For the file's name. */
   baseName?: string;
@@ -66,8 +67,9 @@ function mermaidOf(d: DiagramFile): string | undefined {
  * File ▸ Export as ▸ Review report…: what the panels know about this diagram, as one document. The work starts with
  * the dialog, because its preview is what one opens it for; it runs in the workers those panels use.
  */
-export function ReportDialog({ diagram, baseName, unchanged, onClose, workers, now }: ReportDialogProps) {
+export function ReportDialog({ diagram: given, baseName, unchanged, onClose, workers, now }: ReportDialogProps) {
   useLocale();
+  const diagram = useMemo(() => cleanDiagram(given), [given]);
   const saved = diagram.simulations ?? [];
   const [opened] = useState(() => now ?? new Date());
   const [chosen, setChosen] = useState<ReadonlySet<OptionalSection>>(() => new Set(OPTIONAL));
@@ -142,14 +144,19 @@ export function ReportDialog({ diagram, baseName, unchanged, onClose, workers, n
   const page = useRef<HTMLIFrameElement>(null);
   // The page in the frame can be a moment behind the report, and what's printed must be the report.
   const loaded = useRef("");
-  const printing = useRef(false);
+  /** The page someone asked to print, until it has loaded. */
+  const toPrint = useRef<string>(undefined);
   const print = () => {
-    printing.current = loaded.current !== html;
-    if (!printing.current) page.current?.contentWindow?.print();
+    if (loaded.current === html) page.current?.contentWindow?.print();
+    else toPrint.current = html;
   };
+  // They changed what's in it instead: that's another report, and nobody has asked to print it.
+  useEffect(() => () => void (toPrint.current = undefined), [html]);
   const onLoaded = (shown: string) => {
     loaded.current = shown;
-    if (printing.current && shown === html) print();
+    if (toPrint.current !== shown) return;
+    toPrint.current = undefined;
+    print();
   };
   const save = (text: string, type: string, extension: string) => {
     const name = `${baseName || slugify(document.title)}-review.${extension}`;

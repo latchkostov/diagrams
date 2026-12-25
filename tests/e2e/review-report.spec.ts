@@ -16,6 +16,16 @@ async function openReport(page: Page) {
   await page.getByTestId("export-report").click();
   await expect(page.getByTestId("report-dialog")).toBeVisible({ timeout: pageLoadTimeout() });
 }
+/**
+ * Playwright's trace recorder puts a script into every frame, and the preview's allows none. A script of the report's own
+ * would log the very same line, so each test that forgives it also looks into the frame.
+ */
+async function expectNoErrorsOrScripts(page: Page, consoleErrors: string[]) {
+  const frame = page.getByTestId("report-page").contentFrame();
+  expect(await frame.getByRole("main").evaluate((main) => main.ownerDocument.scripts.length)).toBe(0);
+  expect(await page.getByTestId("report-page").getAttribute("srcdoc")).not.toMatch(/<script|\son\w+=|javascript:/i);
+  expectNoErrors(consoleErrors.filter((e) => !e.includes("Blocked script execution in 'about:srcdoc'")));
+}
 const status = (page: Page) => page.getByTestId("report-status");
 const waitForReport = (page: Page) => expect(status(page)).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
 async function save(page: Page, id: string, to: string) {
@@ -76,7 +86,33 @@ test("one document from the menu: saved as a page that asks for nothing, and as 
     await reader.page.setViewportSize({ width, height: 900 });
     expect(await reader.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  expectNoErrors(consoleErrors);
+  await expectNoErrorsOrScripts(page, consoleErrors);
+});
+
+test("outages that can't be downloaded are a failure to try again, not an answer", async ({ page }) => {
+  test.slow();
+  await gotoCanvas(page, SHOP);
+  const outages = /outage(Client|Worker)/;
+  await page.route(outages, (route) => route.abort());
+  await openReport(page);
+  await waitForReport(page);
+  await expect(page.getByTestId("report-section-outages")).toHaveAttribute("data-status", "failed");
+  await expect(status(page)).toHaveText("Ready, but 1 section couldn't be worked out.");
+  await page.unroute(outages);
+  await page.getByTestId("report-retry-outages").click();
+  await expect(page.getByTestId("report-section-outages")).toHaveAttribute("data-status", "done", { timeout: 60_000 });
+  await expect(status(page)).toHaveText("The report is ready.");
+});
+
+test("every state in the Lab shows without errors", async ({ page, consoleErrors }) => {
+  for (const state of ["ready", "working", "failed", "empty"])
+    await test.step(state, async () => {
+      await gotoLab(page, "review-report", { state });
+      await expect(status(page)).toHaveAttribute("data-ready", String(state === "ready" || state === "failed"), {
+        timeout: 60_000,
+      });
+      if (state !== "empty") await expectNoErrorsOrScripts(page, consoleErrors);
+    });
 });
 
 test("Ctrl+K finds it; a section can be left out while it's worked on, and Escape stops the rest", async ({ page }) => {
@@ -104,6 +140,21 @@ test("Ctrl+K finds it; a section can be left out while it's worked on, and Escap
   await expect(page.getByTestId("inspector")).toBeVisible();
 });
 
+/** Every control of the dialog, a box by the label that ticks it. */
+async function expectFingerSized(page: Page) {
+  const controls = page
+    .getByTestId("report-dialog")
+    .getByTestId(/^report-(include-|retry-|traffic|print|copy|save-|dialog-close)/);
+  const sizes = await controls.evaluateAll((all) =>
+    all.map((el) => {
+      const target = (el as HTMLInputElement).type === "checkbox" ? el.closest("label")! : el;
+      return { id: (el as HTMLElement).dataset.testid, height: target.getBoundingClientRect().height };
+    }),
+  );
+  expect(sizes.length).toBeGreaterThan(11);
+  expect(sizes.filter(({ height }) => height < 44)).toEqual([]);
+}
+
 for (const locale of ["en", "ar", "en-XA"])
   test.describe(`on a phone (${locale})`, () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
@@ -118,8 +169,15 @@ for (const locale of ["en", "ar", "en-XA"])
           .map((e) => e.outerHTML.slice(0, 120)),
       );
       expect(wide).toEqual([]);
-      const box = await page.getByTestId("report-section-capacity").boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      await expectFingerSized(page);
+      if (locale === "en") {
+        await gotoLab(page, "review-report", { state: "failed" });
+        await waitForReport(page);
+        await expect(page.getByTestId("report-retry-outages")).toBeVisible();
+        await expectFingerSized(page);
+        await gotoLab(page, "review-report");
+        await waitForReport(page);
+      }
       // Its tables scroll by themselves: the page doesn't.
       const page2 = page.getByTestId("report-page").contentFrame();
       const over = await page2.getByRole("main").evaluate((m) => {

@@ -40,16 +40,16 @@ export const WHENS: { value: NonNullable<Expectation["when"]>; label: () => stri
 
 const perSecond = (rate: number) => t("cache.perSecond", { rate });
 
-/** One line describing a non-burst shape, e.g. "20/s for 5 s from 0 s". */
-export function shapeSummary(s: TrafficShape): string {
+/** One line describing a shape, e.g. "20/s for 5 s, from 0 s". `time`: how the times are written. */
+export function shapeSummary(s: TrafficShape, time = formatSeconds): string {
   switch (s.kind) {
     case "burst":
-      return t("simPanel.burstSummary", { count: s.count, time: formatSeconds(s.spreadMs ?? 0) });
+      return t("simPanel.burstSummary", { count: s.count, time: time(s.spreadMs ?? 0) });
     case "constant":
       return t("simPanel.constantSummary", {
         rate: perSecond(s.ratePerSec),
-        time: formatSeconds(s.durationMs),
-        start: formatSeconds(s.fromMs ?? 0),
+        time: time(s.durationMs),
+        start: time(s.fromMs ?? 0),
       });
     case "ramp":
       return t("simPanel.rampSummary", {
@@ -60,7 +60,7 @@ export function shapeSummary(s: TrafficShape): string {
       return t("simPanel.spikeSummary", {
         rate: perSecond(s.baseRate),
         peak: perSecond(s.peakRate),
-        time: formatSeconds(s.atMs),
+        time: time(s.atMs),
       });
   }
 }

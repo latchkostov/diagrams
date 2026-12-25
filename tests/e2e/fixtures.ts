@@ -260,12 +260,7 @@ export async function livePaint(
 }
 
 /** Console noise that isn't an app error. Keep this list short and specific. */
-const IGNORED_CONSOLE = [
-  /Download the React DevTools/i,
-  /\[vite\]/i,
-  // Playwright's trace recorder puts a script into every frame; the review report's preview allows none.
-  /Blocked script execution in 'about:srcdoc'/,
-];
+const IGNORED_CONSOLE = [/Download the React DevTools/i, /\[vite\]/i];
 
 type Fixtures = {
   /** A Vite reload aborts in-flight actions; report the cause instead of a missing control. */

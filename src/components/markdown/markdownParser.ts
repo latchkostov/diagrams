@@ -24,6 +24,12 @@ export type ListItem = {
   subLists?: ListBlock[];
 };
 
+/** The lists under an item, in the order they were written: whoever shows an item shows all of these. */
+export const nestedLists = (item: ListItem): ListBlock[] => [
+  ...(item.subList ? [item.subList] : []),
+  ...(item.subLists ?? []),
+];
+
 export type TableAlign = "left" | "center" | "right";
 
 export type ListBlock = { type: "list"; ordered: boolean; start?: number; items: ListItem[] };

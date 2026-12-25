@@ -8,20 +8,31 @@ export type Inline =
   | { name: string }
   | { bold: Inline[] }
   | { italic: Inline[] }
+  | { struck: Inline[] }
   | { code: string }
   | { link: string; text: Inline[] }
+  /** To a section of the report itself, where the format can. */
+  | { jump: SectionId; text: Inline[] }
   | { br: true };
 
+export interface List {
+  items: ListItem[];
+  ordered?: boolean;
+  /** The first number of an ordered list, when it isn't 1. */
+  start?: number;
+}
 export interface ListItem {
   text: Inline[];
-  items?: ListItem[];
+  /** Lists under it. */
+  under?: List[];
 }
 
 export type Block =
   /** lead: a section's answer in one line. note: an aside, or something the reader should be careful with. */
   | { kind: "p"; text: Inline[]; tone?: "lead" | "note" }
   | { kind: "heading"; text: Inline[] }
-  | { kind: "list"; items: ListItem[]; ordered?: boolean }
+  | ({ kind: "list" } & List)
+  /** label: for screen readers; "" for a table someone wrote in a description, which has no name. */
   | { kind: "table"; label: string; columns: Column[]; rows: Inline[][][] }
   | { kind: "code"; code: string }
   /** Someone's own words from the diagram, in the direction they read in. `plain`: not set apart as a quotation. */
@@ -30,9 +41,10 @@ export type Block =
   | { kind: "picture" };
 
 export interface Column {
-  title: string;
+  title: string | Inline[];
   /** Lined up at the end, as numbers are read. */
   number?: boolean;
+  center?: boolean;
 }
 
 export const SECTIONS = [
@@ -60,6 +72,8 @@ export interface ReportPicture {
   url: string;
   width: number;
   height: number;
+  /** The size of the smallest text in it, in the same pixels, where that's known. */
+  text?: number;
 }
 
 export interface ReportDocument {
@@ -79,17 +93,6 @@ export interface ReportDocument {
 /** Right-to-left letters: Hebrew, Arabic, Syriac, Thaana, N'Ko and their presentation forms. */
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 export const hasRtl = (text: string) => RTL.test(text);
-
-/**
- * Text as it may appear in a document: no control characters, and none of the marks that reorder the text after them
- * (a name could otherwise make a line read differently from what it says). The isolates the app puts around names stay.
- */
-export const plain = (text: string): string =>
-  text
-    .replace(/\r\n?/g, "\n")
-    .replace(/\t/g, " ")
-    // eslint-disable-next-line no-control-regex -- control characters are what this takes out
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\ufeff]/g, "");
 
 /** Only addresses that open a page or a mail: never javascript:, data:, or a path that means nothing in a file. */
 export function safeLink(href: string): string | undefined {

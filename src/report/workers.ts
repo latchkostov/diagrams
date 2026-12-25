@@ -1,8 +1,9 @@
 import { EvidenceStopped, EvidenceUnavailable, playSimulations } from "../checks/evidenceClient";
 import { OutageRuns } from "../checks/outageRuns";
 import { runChecksOffThread } from "../canvas/checks/runner";
+import { noOutages } from "../checks/outageWords";
 import { t } from "../i18n";
-import { renderDiagramImage } from "../interop/image";
+import { imageNodeFilter, renderDiagramImage } from "../interop/image";
 import { trafficHeadroom } from "../live/trafficHeadroom";
 import type { Result } from "../live/trafficCheckWords";
 import type { DiagramFile } from "../model/types";
@@ -39,6 +40,26 @@ const nextFrame = () =>
     });
   });
 
+/** The size of the smallest text on the canvas, as the picture has it: at 1:1, whatever the zoom. */
+function smallestText(): number | undefined {
+  let smallest: number | undefined;
+  const look = (el: Element) => {
+    // What the picture leaves out, with everything in it.
+    if (!imageNodeFilter(el)) return;
+    if (
+      el.getClientRects().length &&
+      [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim())
+    ) {
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (size > 0) smallest = Math.min(smallest ?? size, size);
+    }
+    for (const child of el.children) look(child);
+  };
+  const viewport = document.querySelector('[data-testid="canvas-wrap"] .react-flow__viewport');
+  for (const child of viewport?.children ?? []) look(child);
+  return smallest;
+}
+
 /** `unchanged`: whether the canvas still shows the diagram the report is about. */
 export function reportWorkers(diagram: DiagramFile, unchanged: () => boolean): Workers {
   return {
@@ -48,16 +69,21 @@ export function reportWorkers(diagram: DiagramFile, unchanged: () => boolean): W
       };
       // Out of the effect that asks for it: the canvas is drawn whole at once, which React can't do inside one.
       await Promise.resolve();
+      let text: number | undefined;
       const blob = await renderDiagramImage("png", {
         scale: PICTURE_SCALE,
         signal,
         check,
         // The dialog covers the canvas and makes it inert, and its own buttons must keep working.
         holdInput: false,
-        onProgress: (done) => progress(done, 1),
+        onProgress: (done) => {
+          // The canvas is drawn whole by now, with the names a zoomed-out one leaves out.
+          text ??= smallestText();
+          progress(done, 1);
+        },
       });
       const url = await asDataUrl(blob);
-      return { url, ...(await sizeOf(url)) };
+      return { url, ...(await sizeOf(url)), ...(text ? { text } : {}) };
     },
 
     checks: () => runChecksOffThread(diagram),
@@ -103,6 +129,11 @@ export function reportWorkers(diagram: DiagramFile, unchanged: () => boolean): W
           }
           leave();
           if (view.status === "idle") reject(new Error("Stopped"));
+          // It may work the next time, so it's a failure to try again and not an answer to keep.
+          else if (view.status === "none" && view.why === "unsupported")
+            reject(new ReportFailure(noOutages(view.why, traffic !== null)));
+          else if (view.status === "none" ? view.why === "failed" : view.early === "failed")
+            reject(new Error("The outages couldn't be played"));
           else resolve(view);
         });
         signal.addEventListener("abort", () => runs.stop(), { once: true });

@@ -1,10 +1,13 @@
 import { t } from "../i18n";
-import { formatDuration, formatNumber, formatPercent } from "../i18n/format";
+import { formatNumber, formatPercent } from "../i18n/format";
+import { formatList } from "../i18n/list";
+import { isolate } from "../live/bidi";
 import { cacheEnabled } from "../model/caching";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { resolveNodeProps } from "../sim/defaults";
 import type { EdgeSimProps, NodeSimProps } from "../sim/types";
 import { stencilRole } from "../stencils/roles";
+import { time } from "./time";
 
 // The settings the simulation uses, as the report lists them, with the names Properties has for them. One nobody typed
 // is marked: in a review, "4 at a time, because that's the app's default" is a question to ask.
@@ -12,20 +15,23 @@ import { stencilRole } from "../stencils/roles";
 interface Setting {
   name: string;
   value: string;
-  assumed: boolean;
+  /** Nobody typed it: the setting's key. */
+  assumed?: string;
 }
 
 const words = ({ name, value, assumed }: Setting) =>
-  assumed ? t("report.settingDefault", { name, value }) : t("report.setting", { name, value });
+  assumed ? assumedSetting(name, value) : t("report.setting", { name, value: isolate(value) });
+export const assumedSetting = (name: string, value: string) =>
+  t("report.settingDefault", { name, value: isolate(value) });
 
-/** A component's settings that matter for what it does under traffic. */
-export function nodeSettings(d: DiagramFile, node: DiagramNode): { text: string; assumed: number } {
+/** A component's settings that matter for what it does under traffic, and which of them nobody typed. */
+export function nodeSettings(d: DiagramFile, node: DiagramNode): { text: string; assumed: string[] } {
   const own = (node.props ?? {}) as NodeSimProps;
   const role = stencilRole(node.stencil);
   const used = resolveNodeProps(d, node);
   const out: Setting[] = [];
   const add = (key: keyof NodeSimProps, name: string, value: string) =>
-    out.push({ name, value, assumed: own[key] === undefined });
+    out.push({ name, value, ...(own[key] === undefined ? { assumed: key } : {}) });
   const typed = (key: keyof NodeSimProps) => own[key] !== undefined;
   const count = (n: number) => formatNumber(n);
 
@@ -37,7 +43,6 @@ export function nodeSettings(d: DiagramFile, node: DiagramNode): { text: string;
       out.push({
         name: t("report.autoscaling"),
         value: t("report.instances", { min: scaling.minReplicas, max: scaling.maxReplicas }),
-        assumed: false,
       });
     // A managed function's instances are the platform's business: only what someone typed is worth a line.
     else if (!used.admission || typed("replicas")) add("replicas", t("inspector.replicas"), count(used.replicas));
@@ -45,7 +50,7 @@ export function nodeSettings(d: DiagramFile, node: DiagramNode): { text: string;
       add("concurrency", t("inspector.concurrency"), count(used.concurrency));
   }
   if ((role === "processor" || typed("latencyMs")) && used.latencyMs > 0 && role !== "source")
-    add("latencyMs", t("inspector.latency"), formatDuration(used.latencyMs));
+    add("latencyMs", t("inspector.latency"), time(used.latencyMs));
   if (used.failureRate > 0) add("failureRate", t("inspector.failureRate"), formatPercent(used.failureRate, 1));
   if (role === "stream" || (role === "topic" && typed("partitions")))
     add("partitions", t("inspector.partitions"), count(used.partitions));
@@ -61,18 +66,17 @@ export function nodeSettings(d: DiagramFile, node: DiagramNode): { text: string;
       out.push({
         name: t("inspector.rateLimit"),
         value: perSecond((quota.amount / quota.windowMs) * 1000),
-        assumed: !own.api?.quotas,
+        ...(own.api?.quotas ? {} : { assumed: "quotas" }),
       });
   if (used.queue?.limit !== undefined) add("queue", t("resilience.queueLimit"), count(used.queue.limit));
   if (cacheEnabled(d.planning, node.stencil, role, own.cache)) {
     const ttl = own.cache.rules?.length ? undefined : own.cache.default?.ttlMs;
     out.push({
       name: t("report.cache"),
-      value: ttl ? formatDuration(ttl) : t("planning.routeCount", { count: own.cache.rules?.length ?? 1 }),
-      assumed: false,
+      value: ttl ? time(ttl) : t("planning.routeCount", { count: own.cache.rules?.length ?? 1 }),
     });
   }
-  return { text: out.map(words).join(" · "), assumed: out.filter((s) => s.assumed).length };
+  return { text: out.map(words).join(" · "), assumed: out.flatMap((s) => s.assumed ?? []) };
 }
 
 const perSecond = (rate: number) =>
@@ -85,12 +89,14 @@ export function edgeSettings(edge: DiagramEdge): string {
   const out = [
     own.deny && t("hover.blocked"),
     own.dlq && t("inspector.deadLetterPath"),
-    typeof own.group === "string" && t("report.setting", { name: t("broker.group"), value: own.group }),
+    typeof own.group === "string" && t("report.setting", { name: t("broker.group"), value: isolate(own.group) }),
     typeof own.share === "number" &&
       own.share < 1 &&
-      t("report.setting", { name: t("inspector.shareOfMessages"), value: formatPercent(own.share) }),
-    Array.isArray(own.filter) && own.filter.length > 0 && t("report.onlyTypes", { types: own.filter.join(", ") }),
-    caller?.deadlineMs && t("report.setting", { name: t("threads.timeout"), value: formatDuration(caller.deadlineMs) }),
+      t("report.setting", { name: t("inspector.shareOfMessages"), value: isolate(formatPercent(own.share)) }),
+    Array.isArray(own.filter) &&
+      own.filter.length > 0 &&
+      t("report.onlyTypes", { types: formatList(own.filter.map(isolate)) }),
+    caller?.deadlineMs && t("report.setting", { name: t("threads.timeout"), value: isolate(time(caller.deadlineMs)) }),
     caller?.retry && t("resilience.attempts", { count: caller.retry.maxAttempts }),
     caller?.breaker && t("resilience.breaker"),
     caller?.fallback && t("fallback.title"),

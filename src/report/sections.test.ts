@@ -4,8 +4,10 @@ import optionalReviews from "../examples/optional-reviews.json";
 import outbox from "../examples/outbox-saga-checkout.json";
 import serverless from "../examples/aws-serverless-orders.json";
 import { outageRecovery, outageShareShort, outageWords } from "../checks/outageWords";
+import { collectEvidence } from "../checks/evidence";
 import { harmful } from "../checks/outagePlan";
 import { formatMoney } from "../cost/format";
+import { diagramToMermaid } from "../interop/mermaid/write";
 import { formatRate } from "../live/format";
 import { formatUtilization } from "../live/capacityModel";
 import { rankedNodes } from "../live/capacityView";
@@ -80,10 +82,14 @@ describe("says what the panels say", () => {
     const text = section(s, "Saved simulations");
     const results = rowsOf(text).map((r) => r[3]);
     const sums = evidence!.expectationSummaries!;
-    expect(results.filter((r) => r === "Passed")).toHaveLength(sums.reduce((n, x) => n + x.passed, 0));
-    expect(results.filter((r) => r === "**Failed**")).toHaveLength(sums.reduce((n, x) => n + x.failed, 0));
+    expect(results.filter((r) => r === "Passed")).toHaveLength(
+      sums.reduce((n, x) => n + (x.complete ? x.passed : 0), 0),
+    );
+    expect(results.filter((r) => r === "**Failed**")).toHaveLength(
+      sums.reduce((n, x) => n + (x.complete ? x.failed : 0), 0),
+    );
     expect(text).toMatch(
-      /\| Every visitor gets a page \| Visitors · dropped ≤ 0 · always \| 1 at 5\.5 sec \| \*\*Failed\*\* \|/,
+      /\| Every visitor gets a page \| Visitors · dropped ≤ 0 · always \| 1 at 5\.5 s \| \*\*Failed\*\* \|/,
     );
     expect(text).toContain("Seed 11");
     expect(toMarkdown(buildReport(s))).toContain("**Expectations**: 5 passed · 2 failed");
@@ -192,6 +198,212 @@ describe("stays honest", () => {
   });
 });
 
+describe("for somebody who has only the document", () => {
+  it("says which traffic the summary assumes", () => {
+    const summary = (d: DiagramFile, over: Partial<ReportSource> = {}) =>
+      plainText(
+        /\*\*Traffic assumed\*\*: (.*)/.exec(
+          toMarkdown(buildReport(source(d, { ...only("capacity"), ...over }))),
+        )?.[1] ?? "",
+      );
+    expect(summary(shop())).toBe("20/s from Shoppers");
+    const d = example(longPolling);
+    expect(summary(d, { traffic: d.simulations![1].id })).toBe(
+      `40/s from ${d.nodes.find((n) => n.id === d.simulations![1].traffic[0].node)!.label} · simulation “${d.simulations![1].title}”`,
+    );
+    const many = shop();
+    const [web] = many.nodes;
+    many.nodes.push(...[1, 2, 3].map((i) => ({ ...web, id: `w${i}`, label: `Client ${i}` })));
+    many.edges.push(...[1, 2, 3].map((i) => ({ id: `w${i}`, from: `w${i}`, to: "api" })));
+    expect(summary(many)).toBe("80/s from 4 sources");
+    const quiet = shop();
+    quiet.nodes[0].props = { ratePerSec: 0 };
+    expect(summary(quiet)).toBe("");
+  });
+
+  it("links the summary to the sections, in the page only", () => {
+    const s = source(shop());
+    const page = toHtml(buildReport(s));
+    const jumps = [...page.matchAll(/href="#(\w+)"/g)].map((m) => m[1]);
+    expect(jumps).toEqual(expect.arrayContaining(["components", "capacity", "outages", "checks"]));
+    for (const id of jumps) expect(page).toContain(`<section id="${id}"`);
+    expect(toMarkdown(buildReport(s))).not.toContain("](#");
+  });
+
+  it("says in full words when the traffic check gave up, or had nothing to check", () => {
+    const more = (reason: "budget" | "nonconvergent" | "no-demand") =>
+      section(
+        source(shop(), {
+          ...only("capacity"),
+          headroom: { ok: { kind: "unavailable", traffic: 1, caveats: [{ reason }] } },
+        }),
+        "Capacity",
+      ).split("### More traffic\n\n")[1];
+    expect(more("budget")).toBe(
+      "How much more traffic it can take couldn't be worked out here: this diagram takes too long to play at higher rates.",
+    );
+    expect(more("nonconvergent")).toMatch(/^\*\*How much more traffic it can take couldn't be worked out\.\*\*/);
+    expect(more("nonconvergent")).not.toMatch(/Inconclusive|this plan|slider/i);
+    expect(more("no-demand")).toBeUndefined();
+  });
+
+  it("says where messages went that weren't lost and didn't arrive", () => {
+    const d = shop();
+    const found = outagesOf(d);
+    if (found.status !== "done") throw new Error("nothing was tried");
+    const row = (lost: number) => {
+      const outcomes = [{ ...found.outcomes[0], missing: 2, lost, deadLettered: 2 }];
+      const s = source(d, { ...only("outages"), outages: { ok: { ...found, outcomes } } });
+      return rowsOf(section(s, "What breaks first"))[1][2];
+    };
+    expect(row(0)).toMatch(/^No messages lost, but 2 went to a dead-letter queue instead of arriving<br>/);
+    expect(row(0).match(/dead-letter/g)).toHaveLength(1);
+    expect(row(3)).toMatch(/^3 messages lost<br>2 messages went to a dead-letter queue<br>/);
+  });
+
+  it("marks the instances that monthly use assumed, and counts them once", () => {
+    const d = shop();
+    d.nodes[1].props = {};
+    const use = section(source(d, only("cost")), "Monthly use");
+    expect(use).toMatch(/\| Orders \| Instance hours<br>Replicas 1 \(default\) \| 730 \|/);
+    expect(use).toMatch(/\| Orders API \| Instance hours<br>Replicas 1 \(default\) \| 730 \|/);
+    expect(use).toContain("“Default” marks a value");
+    d.nodes[2].props = { replicas: 2 };
+    expect(section(source(d, only("cost")), "Monthly use")).toMatch(/\| Orders \| Instance hours \| 1\.46 thousand \|/);
+    const count = (...ids: OptionalSection[]) =>
+      Number(/(\d+) settings? (?:isn't|aren't) set/.exec(toMarkdown(buildReport(source(d, only(...ids)))))![1]);
+    expect(count("cost")).toBe(1);
+    expect(count("components", "cost")).toBe(count("components"));
+  });
+
+  it("writes every time the same way", () => {
+    for (const d of [outbox, optionalReviews, serverless]) {
+      const text = toMarkdown(buildReport(source(example(d))));
+      expect(text).toMatch(/Played for [\d.]+ s of simulated time/);
+      expect(text).not.toMatch(/\d (sec|secs|seconds|min\.|msec)\b/);
+    }
+  });
+});
+
+describe("agrees with the panels in the corners too", () => {
+  const held = (id: string, count: number): Simulation => ({
+    id,
+    title: `Run ${id}`,
+    durationMs: 1000,
+    traffic: [{ id: "t", node: "web", shape: { kind: "burst", count, spreadMs: 0 } }],
+    expectations: ["a", "b", "c"].map((x) => ({
+      id: x,
+      label: x,
+      metric: { node: "db", field: "processed" },
+      op: ">=",
+      value: 0,
+    })),
+  });
+
+  it("counts the expectations of a simulation that wasn't played as unresolved", () => {
+    const d = shop({ simulations: [held("small", 1), held("huge", 5000)] });
+    const summary = (evidence: ReturnType<typeof collectEvidence>) =>
+      /\*\*Expectations\*\*: (.*)/.exec(
+        toMarkdown(buildReport(source(d, { ...only("simulations"), evidence: { ok: evidence } }))),
+      )![1];
+    const tooBig = collectEvidence(d, { results: true, startWork: 2000 });
+    expect(tooBig.tooBig).toEqual(["Run huge"]);
+    expect(summary(tooBig)).toBe("3 passed · 3 unresolved");
+    const late = collectEvidence(d, { results: true, wallMs: -1 });
+    expect(late.unplayed).toHaveLength(2);
+    expect(summary(late)).toBe("6 unresolved");
+    const s = source(d, { ...only("simulations"), evidence: { ok: tooBig } });
+    expect(section(s, "Saved simulations")).toContain("because it starts too much traffic to play here: Run huge");
+  });
+
+  it("carries no mark that reorders text, from anywhere in a diagram", () => {
+    const rlo = "\u202e";
+    const rli = "\u2067";
+    const d = shop({
+      title: `Shop ${rlo}`,
+      description: `\`\`\`\n${rlo}code\n\`\`\``,
+      groups: [{ id: "g", label: `${rli}Cloud`, x: 0, y: 0, width: 900, height: 200 }],
+      simulations: [{ ...held("s", 1), title: `Sale ${rli}`, description: `\`${rlo}x\`` }],
+    });
+    d.nodes[1] = { ...d.nodes[1], label: `API ${rli}خدمة`, group: "g", description: `a${rlo}b` };
+    d.nodes[0].props = { ratePerSec: 100 };
+    d.edges[0].label = `${rlo}pay`;
+    const s = source(d);
+    const made = buildReport({ ...s, mermaid: diagramToMermaid(s.diagram, { metadata: false }) });
+    for (const text of [toMarkdown(made), toHtml(made)]) {
+      expect(text).not.toContain(rlo);
+      expect(text).not.toContain(rli);
+      // The app's own: each one that opens closes again on its line.
+      for (const line of text.split("\n"))
+        expect(line.split("\u2068").length, line.slice(0, 200)).toBe(line.split("\u2069").length);
+    }
+  });
+
+  it("keeps a rate whole in a right-to-left report", () => {
+    const s = source(shop(), only("capacity"));
+    const page = toHtml(buildReport(s));
+    expect(page).toContain('<td class="number">\u206820/s\u2069</td>');
+    expect(page).toMatch(/\u206820\/s\u2069 of \u206840\/s\u2069/);
+  });
+
+  it("speaks of percentages only when there are some", () => {
+    const d = shop();
+    const found = outagesOf(d);
+    if (found.status !== "done") throw new Error("nothing was tried");
+    const plan = { ...found.plan, baselinePilesUp: true };
+    const text = (outcomes: typeof found.outcomes) =>
+      section(source(d, { ...only("outages"), outages: { ok: { ...found, plan, outcomes } } }), "What breaks first");
+    expect(text(found.outcomes)).toContain("these percentages are rough");
+    expect(text([])).not.toContain("these percentages");
+  });
+
+  it("counts the defaults of the components past the cut", () => {
+    const nodes = Array.from({ length: CAPS.components + 10 }, (_, i): DiagramNode => ({
+      id: `n${i}`,
+      stencil: "service.go",
+      label: `Service ${i}`,
+      x: i * 200,
+      y: 0,
+      props: { replicas: 1, concurrency: 1 },
+    }));
+    expect(toMarkdown(buildReport(source(shop({ nodes, edges: [] }), only("components"))))).toContain(
+      `${nodes.length} settings aren't set on the diagram`,
+    );
+  });
+
+  it("says that more simulations show a finding than it lists", () => {
+    const d = example(outbox);
+    const s = source(d, only("checks"));
+    const checks = s.checks && "ok" in s.checks ? s.checks.ok : undefined;
+    const evidence = Array.from({ length: 9 }, (_, i) => ({
+      what: "dropped" as const,
+      count: 1,
+      simulation: `Run ${i}`,
+    }));
+    const findings = checks!.findings.slice(0, 1).map((f) => ({ ...f, evidence }));
+    expect(findings).toHaveLength(1);
+    const text = section(source(d, { ...only("checks"), checks: { ok: { ...checks!, findings } } }), "Checks");
+    expect(text).toContain("and 3 more simulations");
+  });
+
+  it("says why a component's own prices aren't in the total", () => {
+    const d = shop({
+      prices: { currency: "USD", asOf: "2026-12-01", stencils: { postgres: { instanceHours: { price: 1, per: 1 } } } },
+    });
+    const own = (kind: string, currency: string) => ({
+      costInputs: {
+        prices: { for: kind, currency, asOf: "2026-12-01", drivers: { instanceHours: { price: 2, per: 1 } } },
+      },
+    });
+    d.nodes[1].props = { ...d.nodes[1].props, ...own("service.node", "EUR") };
+    d.nodes[2].props = own("service.go", "USD");
+    const text = section(source(d, only("cost")), "Monthly use");
+    expect(text).toContain("- Orders API: Priced in EUR, so it isn't in the USD total.");
+    expect(text).toMatch(/- Orders: Its own prices were typed for .*, so they aren't used\./);
+    expect(text).toMatch(/Prices typed [^.]*2026\. /);
+  });
+});
+
 describe("when there's little or a lot", () => {
   /** A table with only its heading, or a heading with nothing under it. */
   const hollow = (text: string) => /\| ---[^\n]*\n(?!\|)|^#+ [^\n]*\n+(?=## |$(?![\s\S]))/m.test(text);
@@ -257,7 +469,9 @@ describe("when there's little or a lot", () => {
   });
 
   it("carries the notes people wrote", () => {
-    const d = shop({ annotations: [{ id: "a", kind: "note", text: "Ask about | the ledger", x: 0, y: 0 }] });
+    const d = shop({
+      annotations: [{ id: "a", kind: "note", text: "Ask about | the ledger", x: 0, y: 0, width: 100, height: 60 }],
+    });
     d.nodes[1].description = "Owns **orders**.";
     const text = section(source(d, only("components")), "Components and connections");
     expect(text).toContain(

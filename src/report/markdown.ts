@@ -1,7 +1,7 @@
-import { hasRtl, plain, safeLink, type Block, type Inline, type ListItem, type ReportDocument } from "./document";
+import { hasRtl, safeLink, type Block, type Inline, type List, type ReportDocument } from "./document";
 
 // The report as GitHub-flavoured Markdown, which Notion, Confluence and pull requests read too. Everything from the
-// diagram is escaped here and nowhere else.
+// diagram is escaped here and nowhere else (./clean.ts has already taken out what no document should carry).
 
 const ZERO_WIDTH = "\u200b";
 
@@ -11,7 +11,7 @@ const isolates = (text: string) => (hasRtl(text) ? text : text.replace(/[\u2066-
 /** Text that reads as itself: nothing in it becomes formatting, a table cell, HTML, math, a mention or an issue. */
 export function escapeMarkdown(text: string): string {
   return (
-    isolates(plain(text))
+    isolates(text)
       .replace(/\s*\n\s*/g, " ")
       .replace(/[\\`*[\]<>|~$]/g, "\\$&")
       // Inside a word an underscore is only an underscore: order_created stays readable as text.
@@ -25,11 +25,13 @@ export function escapeMarkdown(text: string): string {
 const longestRun = (text: string) => Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
 
 function codeSpan(text: string, cell: boolean): string {
-  const code = plain(text).replace(/\s*\n\s*/g, " ");
+  const code = text.replace(/\s*\n\s*/g, " ");
   if (!code.trim()) return "";
+  // A table splits its cells before it reads code, so a pipe is escaped even here. A backslash before it can't be kept
+  // that way: "\\|" is an escaped backslash and the end of the cell. As text in a <code> both survive.
+  if (cell && code.includes("\\|")) return `<code>${escapeMarkdown(code)}</code>`;
   const fence = "`".repeat(longestRun(code) + 1);
   const pad = code.startsWith("`") || code.endsWith("`") ? " " : "";
-  // A table splits its cells before it reads code, so a pipe is escaped even here.
   return fence + pad + (cell ? code.replace(/\|/g, "\\|") : code) + pad + fence;
 }
 
@@ -49,7 +51,10 @@ function inlines(parts: readonly Inline[], cell: boolean): string {
       if ("name" in part) return escapeMarkdown(hasRtl(part.name) ? `\u2068${part.name}\u2069` : part.name);
       if ("bold" in part) return around("**", inlines(part.bold, cell));
       if ("italic" in part) return around("*", inlines(part.italic, cell));
+      if ("struck" in part) return around("~~", inlines(part.struck, cell));
       if ("code" in part) return codeSpan(part.code, cell);
+      // Every host makes its own addresses for headings, so there's none to link to.
+      if ("jump" in part) return inlines(part.text, cell);
       if ("link" in part) {
         const href = safeLink(part.link);
         const text = inlines(part.text, cell);
@@ -69,19 +74,19 @@ const startOfLine = (line: string) =>
 
 const lines = (parts: readonly Inline[]) => inlines(parts, false).split("\n").map(startOfLine).join("\n").trim();
 
-function list(items: readonly ListItem[], ordered: boolean, indent: string): string {
+function list({ items, ordered, start = 1 }: List, indent: string): string {
   return items
     .map((item, i) => {
-      const mark = ordered ? `${i + 1}. ` : "- ";
+      const mark = ordered ? `${start + i}. ` : "- ";
       const inner = indent + " ".repeat(mark.length);
       const text = lines(item.text).replace(/\n/g, `\n${inner}`);
-      return indent + mark + text + (item.items?.length ? `\n${list(item.items, false, inner)}` : "");
+      return [indent + mark + text, ...(item.under ?? []).map((under) => list(under, inner))].join("\n");
     })
     .join("\n");
 }
 
 function fenced(code: string, language = ""): string {
-  const text = code.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  const text = code.replace(/\n+$/, "");
   const fence = "`".repeat(Math.max(3, longestRun(text) + 1));
   return `${fence}${language}\n${text}\n${fence}`;
 }
@@ -93,12 +98,12 @@ function block(b: Block, doc: ReportDocument): string {
     case "heading":
       return `### ${inlines(b.text, true)}`;
     case "list":
-      return list(b.items, !!b.ordered, "");
+      return list(b, "");
     case "table": {
       const row = (cells: string[]) => `| ${cells.map((c) => c.trim() || " ").join(" | ")} |`;
       return [
-        row(b.columns.map((c) => escapeMarkdown(c.title))),
-        `| ${b.columns.map((c) => (c.number ? "---:" : "---")).join(" | ")} |`,
+        row(b.columns.map((c) => inlines(typeof c.title === "string" ? [c.title] : c.title, true))),
+        `| ${b.columns.map((c) => (c.number ? "---:" : c.center ? ":---:" : "---")).join(" | ")} |`,
         ...b.rows.map((cells) => row(cells.map((cell) => inlines(cell, true)))),
       ].join("\n");
     }

@@ -63,7 +63,7 @@ ol {
 li {
   margin: 3px 0;
 }
-li > ul {
+li > :is(ul, ol) {
   margin: 2px 0 6px;
   color: var(--quiet);
 }
@@ -135,6 +135,9 @@ td:last-child {
 .number + :not(.number) {
   padding-inline-start: 14px;
 }
+.center {
+  text-align: center;
+}
 .long {
   overflow-wrap: anywhere;
 }
@@ -144,6 +147,19 @@ td:last-child {
   height: auto;
   margin: 0 auto;
   border: 1px solid var(--line);
+}
+.on-paper {
+  display: none;
+}
+/* A picture that's printed last (src/report/html.ts) is read first all the same. */
+@media screen {
+  .picture-last {
+    display: flex;
+    flex-direction: column;
+  }
+  .picture-last > :is(header, .section-picture) {
+    order: -1;
+  }
 }
 
 @media (max-width: 600px) {
@@ -206,32 +222,47 @@ td:last-child {
   figure {
     break-inside: avoid;
   }
+  /* No last row alone under a repeated heading. */
+  tbody > tr:last-child:not(:first-child) {
+    break-before: avoid;
+  }
   thead {
     display: table-header-group;
   }
   .table {
     overflow: visible;
   }
+  /* Beside the summary, less than half a page: a longer summary mustn't push it to the next one. */
   .picture img {
-    max-height: 225mm;
+    max-height: 110mm;
     width: auto;
   }
   a {
     color: inherit;
   }
-  /* A wide diagram gets a landscape page to itself, with its heading. */
-  .section-picture:has(.wide) {
-    page: wide;
-    break-before: page;
-    break-after: page;
+  a[href^="#"] {
+    text-decoration: none;
   }
-  .section-picture:has(.wide) h2 {
+  .on-paper {
+    display: block;
+  }
+  /* A page to itself, with its heading: landscape when that shows it larger. */
+  .picture-last > .section-picture {
+    break-before: page;
+  }
+  .picture-last > .section-picture h2 {
     margin-top: 0;
   }
-  .wide img {
+  .picture-last .picture img {
+    max-height: 225mm;
+    border: 0;
+  }
+  .landscape > .section-picture {
+    page: wide;
+  }
+  .landscape .picture img {
     width: 100%;
     max-height: 160mm;
     object-fit: contain;
-    border: 0;
   }
 }
