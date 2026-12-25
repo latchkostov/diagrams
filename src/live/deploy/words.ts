@@ -39,10 +39,12 @@ export function strategyHint(strategy: Strategy, traffic: boolean): string {
 
 export const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
 
+const milliseconds = (ms: number) => isolate(formatNumber(Math.round(ms)));
+
 /** What became of the new version, one short sentence each. */
 export function deployStory({ fault, startMs, endMs, deploy }: DrillWindow, diagram: DiagramFile): string[] {
   if (fault.kind !== "deploy" || !deploy) return [];
-  const { served, failed, failedAll, noticedMs, undoneMs, outMs, replaced } = deploy;
+  const { served, failed, failedAll, noticedMs, undoneMs, outMs, replaced, cause, slower, unjudged } = deploy;
   const lines = [t("deploy.storyMet", { served: Math.round(served) })];
   if (Math.round(served)) lines.push(t("deploy.storyFailed", { failed: Math.round(failed) }));
   const others = Math.round(failedAll) - Math.round(failed);
@@ -54,9 +56,22 @@ export function deployStory({ fault, startMs, endMs, deploy }: DrillWindow, diag
         name: isolate(diagram.nodes.find((n) => n.id === node)?.label || node),
       }),
     );
-  if (noticedMs !== undefined) lines.push(t("deploy.storyNoticed", { seconds: seconds(noticedMs - startMs) }));
+  if (noticedMs !== undefined) {
+    const after = { seconds: seconds(noticedMs - startMs) };
+    lines.push(
+      slower
+        ? t("deploy.storySlow", { ...after, fresh: milliseconds(slower.fresh), old: milliseconds(slower.old) })
+        : cause === "stuck"
+          ? t("deploy.storyStuck", after)
+          : t("deploy.storyNoticed", after),
+    );
+  } else if (fault.neverReady && undoneMs === undefined && !replaced) return [...lines, t("deploy.storyNeverReady")];
   else if (Math.round(failed) && undoneMs === undefined)
     lines.push(fault.rollbackAt === undefined ? t("deploy.storyNoLimit") : t("deploy.storyNeverNoticed"));
+  if (noticedMs === undefined && fault.rollbackSlower !== undefined) {
+    if (unjudged) lines.push(t("deploy.storyUnjudged"));
+    else if ((fault.factor ?? 1) > 1) lines.push(t("deploy.storyNeverSlow"));
+  }
   if (undoneMs !== undefined)
     lines.push(
       noticedMs === undefined || undoneMs - noticedMs >= 50

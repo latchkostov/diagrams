@@ -41,13 +41,15 @@ describe("a release that goes wrong", () => {
 
   it("compares every strategy on the same run, and agrees with the runs themselves", async () => {
     const canary = finish("canary");
-    const rows = await compareStrategies(canary.controller.verificationContext(), canary.drill, () => false);
+    const compared = await compareStrategies(canary.controller.verificationContext(), canary.drill, () => false);
+    const rows = compared?.rows;
     expect(rows!.map((r) => r.strategy)).toEqual(["rolling", "canary", "blue-green", "all-at-once"]);
     const by = Object.fromEntries(rows!.map((r) => [r.strategy, r]));
     expect(by.canary).toEqual({
       strategy: "canary",
       met: canary.drill.deploy!.served,
       failed: canary.drill.deploy!.failedAll,
+      gaveUp: 0,
       undoneMs: canary.drill.deploy!.undoneMs! - canary.drill.startMs,
     });
     controller!.dispose();

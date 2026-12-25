@@ -83,19 +83,28 @@ export function deployResult(windows: readonly DrillWindow[] = [], most: number,
           at = node;
           count = failed + gaveUp;
         }
-    if (count < Math.max(1, most / 2)) continue;
+    if (count < Math.max(1, most / 2)) {
+      // It cost nothing, and nor did anything else: that it was rolled back is still what happened.
+      if (!deploy.cause || most >= 1) continue;
+      count = 0;
+    }
     const own = failed >= 0.5;
     if (!found || (own === found.own ? count > found.count : own)) found = { window, at, count, own };
   }
   if (!found || found.window.fault.kind !== "deploy") return;
   const { fault, startMs, deploy } = found.window;
-  const { undoneMs, outMs, noticedMs } = deploy!;
+  const { undoneMs, outMs, noticedMs, cause } = deploy!;
   const params = {
     count: Math.round(found.count),
     name: isolate(diagram.nodes.find((n) => n.id === found.at)?.label || found.at),
     seconds: seconds((undoneMs ?? outMs ?? startMs) - startMs),
   };
-  if (undoneMs !== undefined) return t("fault.deployUndone", params);
+  if (undoneMs !== undefined)
+    return cause === "slow"
+      ? t("liveView.deploySlow", params)
+      : cause
+        ? t("liveView.deployStuck", params)
+        : t("fault.deployUndone", params);
   if (outMs !== undefined)
     return fault.rate || (fault.factor ?? 1) > 1 ? t("fault.deployStayed", params) : t("fault.deployOut", params);
   return noticedMs === undefined ? t("fault.deployUnfinished", params) : t("fault.deployUndoing", params);

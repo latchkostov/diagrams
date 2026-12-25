@@ -25,6 +25,20 @@ export const DeployDialog = defineLazySurface({
   retryToast: true,
 });
 
+/** The report of a deployment made by hand in Free play: nothing of it is there until one has ended. */
+export const HandReport = defineLazySurface({
+  id: "live.hand-report",
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./HandReport").then((m) => m.HandReport),
+    ),
+  placeholder: {},
+  focus: {},
+  export: "skip",
+  retryToast: true,
+});
+
 export const DeployReport = defineLazySurface({
   id: "live.deploy-report",
   load: () =>
