@@ -127,6 +127,11 @@ const publicExamples: PublicExample[] = (
       summary: msg("examples.fallbackSummary"),
     },
     {
+      slug: "one-bad-order",
+      theme: "reliability",
+      summary: msg("examples.badOrderSummary"),
+    },
+    {
       slug: "slow-payment-provider",
       omitShows: ["routing"],
       theme: "reliability",

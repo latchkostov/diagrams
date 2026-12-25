@@ -1,0 +1,771 @@
+{
+  "format": "diagrams/v2",
+  "planning": {
+    "revision": "p4-w4"
+  },
+  "title": "One bad order, five queues",
+  "description": "The same orders go through SQS, Service Bus, RabbitMQ, Kafka and Pub/Sub. A few name an old item, and packing those fails. Compare what each queue does with an order that always fails, with one that only fails for a while, and what a pause between tries changes. Every queue keeps its product's defaults, with no dead-letter queue of your own.",
+  "nodes": [
+    {
+      "id": "shop",
+      "stencil": "client.browser",
+      "label": "Online shop",
+      "sublabel": "Every queue gets each order",
+      "x": 0,
+      "y": 280,
+      "props": {
+        "messageType": "Order",
+        "ratePerSec": 4
+      }
+    },
+    {
+      "id": "sqs",
+      "stencil": "aws.sqs",
+      "label": "SQS queue",
+      "sublabel": "Waits 30 s, then again",
+      "x": 360,
+      "y": 0
+    },
+    {
+      "id": "bus",
+      "stencil": "azure.service-bus.queue",
+      "label": "Service Bus queue",
+      "sublabel": "Set aside after 10 tries",
+      "x": 360,
+      "y": 140
+    },
+    {
+      "id": "rabbit",
+      "stencil": "rabbitmq.queue",
+      "label": "RabbitMQ queue",
+      "sublabel": "Dropped after 20 tries",
+      "x": 360,
+      "y": 280
+    },
+    {
+      "id": "kafka",
+      "stencil": "kafka.topic",
+      "label": "Kafka topic",
+      "sublabel": "10 tries on the spot, then skipped",
+      "x": 360,
+      "y": 420,
+      "props": {
+        "partitions": 3
+      }
+    },
+    {
+      "id": "pubsub",
+      "stencil": "gcp.pubsub",
+      "label": "Pub/Sub topic",
+      "sublabel": "Again at once, for days",
+      "x": 360,
+      "y": 560
+    },
+    {
+      "id": "sqs-worker",
+      "stencil": "generic.service",
+      "label": "SQS worker",
+      "sublabel": "3 workers, one order each",
+      "x": 740,
+      "y": 0,
+      "props": {
+        "latencyMs": 200,
+        "jitter": 0,
+        "concurrency": 1,
+        "replicas": 3
+      }
+    },
+    {
+      "id": "bus-worker",
+      "stencil": "generic.service",
+      "label": "Service Bus worker",
+      "sublabel": "3 workers, one order each",
+      "x": 740,
+      "y": 140,
+      "props": {
+        "latencyMs": 200,
+        "jitter": 0,
+        "concurrency": 1,
+        "replicas": 3
+      }
+    },
+    {
+      "id": "rabbit-worker",
+      "stencil": "generic.service",
+      "label": "RabbitMQ worker",
+      "sublabel": "3 workers, one order each",
+      "x": 740,
+      "y": 280,
+      "props": {
+        "latencyMs": 200,
+        "jitter": 0,
+        "concurrency": 1,
+        "replicas": 3
+      }
+    },
+    {
+      "id": "kafka-worker",
+      "stencil": "generic.service",
+      "label": "Kafka worker",
+      "sublabel": "3 workers, one order each",
+      "x": 740,
+      "y": 420,
+      "props": {
+        "latencyMs": 200,
+        "jitter": 0,
+        "concurrency": 1,
+        "replicas": 3
+      }
+    },
+    {
+      "id": "pubsub-worker",
+      "stencil": "generic.service",
+      "label": "Pub/Sub worker",
+      "sublabel": "3 workers, one order each",
+      "x": 740,
+      "y": 560,
+      "props": {
+        "latencyMs": 200,
+        "jitter": 0,
+        "concurrency": 1,
+        "replicas": 3
+      }
+    },
+    {
+      "id": "archive",
+      "stencil": "generic.service",
+      "label": "Item archive",
+      "sublabel": "Asked about old items only",
+      "x": 1120,
+      "y": 280,
+      "props": {
+        "latencyMs": 50,
+        "jitter": 0,
+        "concurrency": 100,
+        "api": {
+          "errorRate": 1
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "to-sqs",
+      "from": "shop",
+      "to": "sqs",
+      "kind": "async",
+      "props": {
+        "travelMs": 400
+      }
+    },
+    {
+      "id": "to-bus",
+      "from": "shop",
+      "to": "bus",
+      "kind": "async",
+      "props": {
+        "travelMs": 400
+      }
+    },
+    {
+      "id": "to-rabbit",
+      "from": "shop",
+      "to": "rabbit",
+      "kind": "async",
+      "props": {
+        "travelMs": 400
+      }
+    },
+    {
+      "id": "to-kafka",
+      "from": "shop",
+      "to": "kafka",
+      "kind": "async",
+      "props": {
+        "travelMs": 400
+      }
+    },
+    {
+      "id": "to-pubsub",
+      "from": "shop",
+      "to": "pubsub",
+      "kind": "async",
+      "props": {
+        "travelMs": 400
+      }
+    },
+    {
+      "id": "sqs-pack",
+      "from": "sqs",
+      "to": "sqs-worker",
+      "kind": "async",
+      "props": {
+        "travelMs": 300
+      }
+    },
+    {
+      "id": "bus-pack",
+      "from": "bus",
+      "to": "bus-worker",
+      "kind": "async",
+      "props": {
+        "travelMs": 300
+      }
+    },
+    {
+      "id": "rabbit-pack",
+      "from": "rabbit",
+      "to": "rabbit-worker",
+      "kind": "async",
+      "props": {
+        "travelMs": 300
+      }
+    },
+    {
+      "id": "kafka-pack",
+      "from": "kafka",
+      "to": "kafka-worker",
+      "kind": "async",
+      "props": {
+        "travelMs": 300
+      }
+    },
+    {
+      "id": "pubsub-pack",
+      "from": "pubsub",
+      "to": "pubsub-worker",
+      "kind": "async",
+      "props": {
+        "travelMs": 300
+      }
+    },
+    {
+      "id": "sqs-look",
+      "from": "sqs-worker",
+      "to": "archive",
+      "kind": "sync",
+      "props": {
+        "travelMs": 100,
+        "filter": ["OldItemOrder"]
+      }
+    },
+    {
+      "id": "bus-look",
+      "from": "bus-worker",
+      "to": "archive",
+      "kind": "sync",
+      "props": {
+        "travelMs": 100,
+        "filter": ["OldItemOrder"]
+      }
+    },
+    {
+      "id": "rabbit-look",
+      "from": "rabbit-worker",
+      "to": "archive",
+      "kind": "sync",
+      "props": {
+        "travelMs": 100,
+        "filter": ["OldItemOrder"]
+      }
+    },
+    {
+      "id": "kafka-look",
+      "from": "kafka-worker",
+      "to": "archive",
+      "kind": "sync",
+      "props": {
+        "travelMs": 100,
+        "filter": ["OldItemOrder"]
+      }
+    },
+    {
+      "id": "pubsub-look",
+      "from": "pubsub-worker",
+      "to": "archive",
+      "kind": "sync",
+      "props": {
+        "travelMs": 100,
+        "filter": ["OldItemOrder"]
+      }
+    }
+  ],
+  "simulations": [
+    {
+      "id": "never-works",
+      "title": "Three orders that can never be packed",
+      "description": "Three orders name an item that was deleted, so packing them fails every time. Each queue does something else with them.",
+      "seed": 7,
+      "scale": 1,
+      "durationMs": 45000,
+      "traffic": [
+        {
+          "id": "orders",
+          "node": "shop",
+          "messageType": "Order",
+          "shape": {
+            "kind": "constant",
+            "ratePerSec": 4,
+            "durationMs": 40000
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "atMs": 3000,
+          "action": {
+            "do": "inject",
+            "node": "shop",
+            "count": 3,
+            "messageType": "OldItemOrder"
+          }
+        },
+        {
+          "atMs": 1000,
+          "action": {
+            "do": "note",
+            "text": "Every queue gets the same orders. At 3 s come three that name a deleted item: packing those always fails.",
+            "focus": ["shop", "sqs", "bus", "rabbit", "kafka", "pubsub"]
+          }
+        },
+        {
+          "atMs": 5500,
+          "action": {
+            "do": "note",
+            "text": "Kafka can't take an order back, so its worker tries each bad one ten times on the spot. The orders behind them wait.",
+            "focus": ["kafka", "kafka-worker"]
+          }
+        },
+        {
+          "atMs": 12000,
+          "action": {
+            "do": "note",
+            "text": "SQS holds the failed orders back for 30 seconds. Its worker packs the others meanwhile.",
+            "focus": ["sqs", "sqs-worker"]
+          }
+        },
+        {
+          "atMs": 18500,
+          "action": {
+            "do": "note",
+            "text": "Service Bus gave up after ten tries. It keeps the three orders in its own dead-letter queue, where you can look at them.",
+            "focus": ["bus", "bus-worker"]
+          }
+        },
+        {
+          "atMs": 25500,
+          "action": {
+            "do": "note",
+            "text": "RabbitMQ and Kafka gave up too, but keep nothing aside: those orders will never be packed. A dead-letter queue would save them.",
+            "focus": ["rabbit", "kafka"]
+          }
+        },
+        {
+          "atMs": 34500,
+          "action": {
+            "do": "note",
+            "text": "After 30 seconds SQS delivers them again. They fail again. Without a dead-letter queue that goes on for days.",
+            "focus": ["sqs", "sqs-worker"]
+          }
+        },
+        {
+          "atMs": 39500,
+          "action": {
+            "do": "note",
+            "text": "Pub/Sub never waits: the same three orders have kept its worker busy all along.",
+            "focus": ["pubsub", "pubsub-worker"]
+          }
+        }
+      ],
+      "expectations": [
+        {
+          "id": "sqs-lost",
+          "label": "SQS loses no order",
+          "metric": {
+            "node": "sqs",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "bus-aside",
+          "label": "Service Bus sets no order aside",
+          "metric": {
+            "node": "bus",
+            "field": "deadLettered"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "rabbit-lost",
+          "label": "RabbitMQ loses no order",
+          "metric": {
+            "node": "rabbit",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "kafka-lost",
+          "label": "Kafka's reader skips no order",
+          "metric": {
+            "node": "kafka",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "pubsub-lost",
+          "label": "Pub/Sub loses no order",
+          "metric": {
+            "node": "pubsub",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        }
+      ]
+    },
+    {
+      "id": "short-outage",
+      "title": "The archive is down for 15 seconds",
+      "description": "This time nothing is wrong with the orders: the archive answers again after 15 seconds. A queue that tries again at once can use up its tries before that.",
+      "seed": 7,
+      "scale": 1,
+      "durationMs": 50000,
+      "setup": {
+        "props": {
+          "archive": {
+            "api": {
+              "errorRate": 0
+            }
+          }
+        }
+      },
+      "traffic": [
+        {
+          "id": "orders",
+          "node": "shop",
+          "messageType": "Order",
+          "shape": {
+            "kind": "constant",
+            "ratePerSec": 4,
+            "durationMs": 45000
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "atMs": 4000,
+          "action": {
+            "do": "fault",
+            "drill": "dependency-outage",
+            "fault": {
+              "kind": "node",
+              "node": "archive",
+              "down": true
+            }
+          }
+        },
+        {
+          "atMs": 19000,
+          "action": {
+            "do": "fault",
+            "fault": {
+              "kind": "node",
+              "node": "archive",
+              "down": false
+            }
+          }
+        },
+        {
+          "atMs": 5000,
+          "action": {
+            "do": "inject",
+            "node": "shop",
+            "count": 4,
+            "messageType": "OldItemOrder"
+          }
+        },
+        {
+          "atMs": 1000,
+          "action": {
+            "do": "note",
+            "text": "Now the archive knows the old items, but it goes down at 4 s for 15 seconds. Four orders need it meanwhile.",
+            "focus": ["archive", "sqs-worker", "bus-worker", "rabbit-worker", "kafka-worker", "pubsub-worker"]
+          }
+        },
+        {
+          "atMs": 9000,
+          "action": {
+            "do": "note",
+            "text": "Kafka's worker and Service Bus try again at once. They use up their ten tries while the archive is still down.",
+            "focus": ["bus", "kafka"]
+          }
+        },
+        {
+          "atMs": 20000,
+          "action": {
+            "do": "note",
+            "text": "The archive is back. RabbitMQ allows 20 tries and Pub/Sub any number, so their orders get packed now.",
+            "focus": ["rabbit", "pubsub", "archive"]
+          }
+        },
+        {
+          "atMs": 27000,
+          "action": {
+            "do": "note",
+            "text": "For two it came too late. Service Bus set four good orders aside, and Kafka's worker skipped them: they are lost.",
+            "focus": ["bus", "kafka"]
+          }
+        },
+        {
+          "atMs": 36500,
+          "action": {
+            "do": "note",
+            "text": "SQS waited, tried again after 30 seconds, and packed all four.",
+            "focus": ["sqs", "sqs-worker"]
+          }
+        }
+      ],
+      "expectations": [
+        {
+          "id": "sqs-lost",
+          "label": "SQS loses no order",
+          "metric": {
+            "node": "sqs",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "bus-aside",
+          "label": "Service Bus sets no order aside",
+          "metric": {
+            "node": "bus",
+            "field": "deadLettered"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "rabbit-lost",
+          "label": "RabbitMQ loses no order",
+          "metric": {
+            "node": "rabbit",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "kafka-lost",
+          "label": "Kafka's reader skips no order",
+          "metric": {
+            "node": "kafka",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "pubsub-lost",
+          "label": "Pub/Sub loses no order",
+          "metric": {
+            "node": "pubsub",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        }
+      ]
+    },
+    {
+      "id": "with-a-pause",
+      "title": "The same outage, with a pause between tries",
+      "description": "The same 15 seconds, but every queue except SQS waits three seconds before each new try, and SQS its usual 30. Nothing is lost.",
+      "seed": 7,
+      "scale": 1,
+      "durationMs": 50000,
+      "setup": {
+        "props": {
+          "archive": {
+            "api": {
+              "errorRate": 0
+            }
+          },
+          "bus": {
+            "redeliveryMs": 3000
+          },
+          "rabbit": {
+            "redeliveryMs": 3000
+          },
+          "kafka": {
+            "redeliveryMs": 3000
+          },
+          "pubsub": {
+            "redeliveryMs": 3000
+          }
+        }
+      },
+      "traffic": [
+        {
+          "id": "orders",
+          "node": "shop",
+          "messageType": "Order",
+          "shape": {
+            "kind": "constant",
+            "ratePerSec": 4,
+            "durationMs": 45000
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "atMs": 4000,
+          "action": {
+            "do": "fault",
+            "drill": "dependency-outage",
+            "fault": {
+              "kind": "node",
+              "node": "archive",
+              "down": true
+            }
+          }
+        },
+        {
+          "atMs": 19000,
+          "action": {
+            "do": "fault",
+            "fault": {
+              "kind": "node",
+              "node": "archive",
+              "down": false
+            }
+          }
+        },
+        {
+          "atMs": 5000,
+          "action": {
+            "do": "inject",
+            "node": "shop",
+            "count": 4,
+            "messageType": "OldItemOrder"
+          }
+        },
+        {
+          "atMs": 1000,
+          "action": {
+            "do": "note",
+            "text": "The same outage. Now every queue waits before a new try: three seconds, and SQS its usual 30.",
+            "focus": ["sqs", "bus", "rabbit", "kafka", "pubsub"]
+          }
+        },
+        {
+          "atMs": 9000,
+          "action": {
+            "do": "note",
+            "text": "The failed orders wait in their queues. Ten tries now last longer than the outage.",
+            "focus": ["bus", "rabbit", "pubsub"]
+          }
+        },
+        {
+          "atMs": 14000,
+          "action": {
+            "do": "note",
+            "text": "Kafka can't take an order back for later, so its workers wait with one in hand. All three stand still, and new orders pile up.",
+            "focus": ["kafka", "kafka-worker"]
+          }
+        },
+        {
+          "atMs": 24000,
+          "action": {
+            "do": "note",
+            "text": "The archive is back. The orders that waited get packed, and Kafka's workers catch up with the rest.",
+            "focus": ["kafka", "kafka-worker", "archive"]
+          }
+        },
+        {
+          "atMs": 36500,
+          "action": {
+            "do": "note",
+            "text": "A pause helps when a failure passes. For an order that can never be packed, you still need a dead-letter queue.",
+            "focus": ["sqs", "bus", "rabbit", "kafka", "pubsub"]
+          }
+        }
+      ],
+      "expectations": [
+        {
+          "id": "sqs-lost",
+          "label": "SQS loses no order",
+          "metric": {
+            "node": "sqs",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "bus-aside",
+          "label": "Service Bus sets no order aside",
+          "metric": {
+            "node": "bus",
+            "field": "deadLettered"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "rabbit-lost",
+          "label": "RabbitMQ loses no order",
+          "metric": {
+            "node": "rabbit",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "kafka-lost",
+          "label": "Kafka's reader skips no order",
+          "metric": {
+            "node": "kafka",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        },
+        {
+          "id": "pubsub-lost",
+          "label": "Pub/Sub loses no order",
+          "metric": {
+            "node": "pubsub",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 0,
+          "when": "always"
+        }
+      ]
+    }
+  ]
+}

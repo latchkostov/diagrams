@@ -131,6 +131,7 @@ describe("example gallery", () => {
       "cache-stampede",
       "retry-storm",
       "optional-reviews",
+      "one-bad-order",
       "slow-payment-provider",
       "scale-on-busy-threads",
     ]);
