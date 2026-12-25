@@ -1,3 +1,5 @@
+// Nothing else loads what plays caches, scaling and deployments in this worker.
+import "../sim/cache/cacheRuntime";
 import { CallPaths, type PathReport } from "../sim/callPath";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 
