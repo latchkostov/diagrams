@@ -32,7 +32,13 @@
         "tutorials.partitions.editDone",
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
-        "tutorials.kafkaTopic.watchDone"
+        "tutorials.kafkaTopic.watchDone",
+        "tutorials.kafkaTopic.billingGroupGoal",
+        "tutorials.kafkaTopic.emailGroupGoal",
+        "tutorials.kafkaTopic.groupDone",
+        "tutorials.kafkaTopic.summaryVerified",
+        "tutorials.kafkaTopic.finishVerified",
+        "tutorials.scaleOnBacklog.signalDone"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -75,7 +81,8 @@
     },
     "load balancer": {
       "use": "kuormituksentasain",
-      "match": ["kuormituksentasa"]
+      "match": ["kuormituksentasa"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "yhdyskäytävä",
@@ -110,7 +117,12 @@
     },
     "retry": {
       "use": "yritä uudelleen",
-      "match": ["uudelleen"]
+      "match": ["uudelleen"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "kaavio",
@@ -149,7 +161,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "yhteys, yhteyden, yhteydet, yhteyttä. A boundary's edge is its reuna."
     },
@@ -175,7 +206,8 @@
     "present": {
       "use": "esitys",
       "match": ["esit"],
-      "note": "Command Esitä; the mode esitys."
+      "note": "Command Esitä; the mode esitys.",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "upotus",
@@ -210,7 +242,13 @@
     },
     "checks": {
       "use": "tarkistukset",
-      "match": ["tarkist"]
+      "match": ["tarkist"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "merkintä",
@@ -224,7 +262,8 @@
     "binding": {
       "use": "Sidonta",
       "match": ["Sidonta", "Sidonnat"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "palomuuri",

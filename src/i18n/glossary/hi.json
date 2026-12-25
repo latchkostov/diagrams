@@ -72,7 +72,8 @@
     "load balancer": {
       "use": "लोड बैलेंसर",
       "keepEnglish": true,
-      "match": ["लोड बैलेंसर", "load balancer"]
+      "match": ["लोड बैलेंसर", "load balancer"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "गेटवे",
@@ -112,7 +113,12 @@
     },
     "retry": {
       "use": "फिर से कोशिश",
-      "match": ["फिर से कोशिश", "पुनः प्रयास", "रीट्राई"]
+      "match": ["फिर से कोशिश", "पुनः प्रयास", "रीट्राई"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "डायग्राम",
@@ -153,7 +159,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "The line between two nodes. In shortcuts.mouse.boundary 'edge' is the boundary's rim (किनारा)."
     },
@@ -182,7 +207,8 @@
     "present": {
       "use": "प्रस्तुत करें",
       "match": ["प्रस्तुत"],
-      "note": "प्रस्तुत करें for the button, प्रस्तुति for the mode (as PowerPoint)."
+      "note": "प्रस्तुत करें for the button, प्रस्तुति for the mode (as PowerPoint).",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "एम्बेड",
@@ -222,7 +248,13 @@
     "checks": {
       "use": "जाँच",
       "match": ["जाँच", "जांच"],
-      "avoid": ["त्रुटि"]
+      "avoid": ["त्रुटि"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "एनोटेशन",
@@ -237,7 +269,8 @@
     "binding": {
       "use": "बाइंडिंग",
       "match": ["बाइंडिंग"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "फायरवॉल",

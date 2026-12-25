@@ -33,6 +33,11 @@
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
         "tutorials.kafkaTopic.watchDone",
+        "tutorials.kafkaTopic.billingGroupGoal",
+        "tutorials.kafkaTopic.emailGroupGoal",
+        "tutorials.kafkaTopic.groupDone",
+        "tutorials.kafkaTopic.summaryVerified",
+        "tutorials.kafkaTopic.finishVerified",
         "inspector.maxInFlightDeliveriesPerConsumerGroup",
         "inspector.inertGroup",
         "importDetail.scalingWorkExhausted",
@@ -86,11 +91,13 @@
     },
     "load balancer": {
       "use": "vyrovnávač zaťaženia",
-      "match": ["vyrovnávač"]
+      "match": ["vyrovnávač"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "brána",
-      "match": ["brán"]
+      "match": ["brán"],
+      "except": ["tutorials.insertOnEdge.insertGoal", "tutorials.apiGateway.addGwGoal"]
     },
     "cache": {
       "use": "vyrovnávacia pamäť",
@@ -121,7 +128,12 @@
     },
     "retry": {
       "use": "skúsiť znova",
-      "match": ["znova", "opakova"]
+      "match": ["znova", "opakova"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagram",
@@ -161,7 +173,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's border (okraj)."
     },
@@ -186,7 +217,8 @@
     "present": {
       "use": "prezentovať",
       "match": ["prezent"],
-      "note": "Prezentovať, prezentácia"
+      "note": "Prezentovať, prezentácia",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "vložiť",
@@ -223,7 +255,13 @@
     },
     "checks": {
       "use": "kontroly",
-      "match": ["kontrol"]
+      "match": ["kontrol"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "anotácia",
@@ -237,7 +275,8 @@
     "binding": {
       "use": "Väzba",
       "match": ["Väzba", "Väzby", "väzieb"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "firewall"

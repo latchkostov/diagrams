@@ -3,6 +3,7 @@ import { catalogLocales } from "../../scripts/i18n-plugin";
 import { afterAll, afterEach, expect, it } from "vitest";
 import { catalogs } from "virtual:i18n/catalogs";
 import { state, type Catalog } from "../i18n";
+import en from "../i18n/en";
 import { stencils } from "../stencils/registry";
 import { searchStencils } from "../lib/stencilDisplaySearch";
 import { collectCommands } from "../palette/sources";
@@ -217,6 +218,18 @@ it.each(["de", "ar"])("switching to %s keeps instructions bound to saved sandbox
   }
 });
 
+/** Sentences whose English happens to spell a name on the canvas: a control's label or plain prose, so it's translated. */
+const notTheName: [key: keyof typeof en, name: string][] = [
+  ["tutorials.coldCache.faultTip", "Soft purge"],
+  ["tutorials.coldCache.softGoal", "Soft purge"],
+  ["tutorials.coldCache.softDone", "Soft purge"],
+  ["tutorials.cacheStampede.fixGoal", "One fetch per item"],
+  ["tutorials.threadsBlock.freeGoalV3", "Free the thread while waiting"],
+  ["tutorials.timeoutsPools.timeoutDone", "A 600 ms timeout"],
+  ["tutorials.backoffBudget.budgetDone", "A retry budget"],
+  ["tutorials.webhooks.noteGoalVerified", "webhooks"],
+];
+
 it.each(["en", ...catalogLocales()])(
   "localized instructions name the visible simulation and node (%s)",
   async (code) => {
@@ -238,7 +251,11 @@ it.each(["en", ...catalogLocales()])(
           const english = words();
           // Names are sometimes quoted and sometimes bare (for example, "Hover Decision service").
           for (const name of names)
-            if (name.value && english.includes(name.value))
+            if (
+              name.value &&
+              english.includes(name.value) &&
+              !notTheName.some(([key, value]) => value === name.value && english === en[key])
+            )
               references.push({ tutorial, words, english, kind: name.kind, id: name.id });
         }
     }

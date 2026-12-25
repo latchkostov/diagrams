@@ -3237,7 +3237,7 @@ const en = {
   "tutorials.partitions.title": "Partitions limit consumers",
   "tutorials.partitions.idleTitle": "Read idle consumers",
   "tutorials.partitions.idleGoal":
-    "Hover over the Kafka consumers and read how many replicas are idle. Press Done when you have read it.",
+    "Hover over Kafka readers and read how many replicas are idle. Press Done when you have read it.",
   "tutorials.partitions.idleDone": "A consumer group can use at most one replica per partition.",
   "tutorials.partitions.editTitle": "Set six partitions",
   "tutorials.partitions.editGoal":
@@ -4640,7 +4640,7 @@ const en = {
   "tutorials.dependencies.hideTip": "Right-click empty canvas, open Show, then turn off Dependencies.",
   "tutorials.dependencies.hideDone": "Dependencies can be hidden without removing them from the diagram.",
   "tutorials.arrange.title": "Tidy up a messy diagram",
-  "tutorials.arrange.summary": "Use a selection box, Align middles and Tidy up.",
+  "tutorials.arrange.summary": "Use a selection box, Align and Tidy up.",
   "tutorials.arrange.finish": "Select a region to arrange just that part of a diagram.",
   "tutorials.arrange.diagramTitle": "Drawing practice",
   "tutorials.arrange.service1": "Service 1",
@@ -4653,9 +4653,9 @@ const en = {
   "tutorials.arrange.boxTip": "Drag a selection box on empty canvas around at least four services.",
   "tutorials.arrange.boxDone": "A selection box picks the things it touches.",
   "tutorials.arrange.alignTitle": "Align middles",
-  "tutorials.arrange.alignGoal": "Right-click a selected service, open Align, and pick Align middles.",
-  "tutorials.arrange.alignTip": "Right-click a selected service, open Align, and pick Align middles.",
-  "tutorials.arrange.alignDone": "Align middles puts the selected services on one horizontal line.",
+  "tutorials.arrange.alignGoal": "Right-click a selected service, open Align, and pick Vertical middles.",
+  "tutorials.arrange.alignTip": "Right-click a selected service, open Align, and pick Vertical middles.",
+  "tutorials.arrange.alignDone": "Vertical middles puts the selected services on one horizontal line.",
   "tutorials.arrange.tidyTitle": "Tidy up",
   "tutorials.arrange.tidyGoal": "Right-click a selected service and pick Tidy up, then click Done.",
   "tutorials.arrange.tidyTip": "Right-click a selected service and pick Tidy up, then click Done.",
@@ -5489,10 +5489,10 @@ const en = {
     "This records a prediction; the Live counters will test the shared-work explanation.",
   "tutorials.cacheAside.cacheShareTitle": "Set the cache share",
   "tutorials.cacheAside.cacheShareGoal":
-    "Select Redis and its incoming connection. In Simulation, set Message share to 80%; observe that only this connection changed.",
+    "Select Redis and its incoming connection. In Simulation, set Share of messages to 80%; observe that only this connection changed.",
   "tutorials.cacheAside.databaseShareTitle": "Set the database share",
   "tutorials.cacheAside.databaseShareGoal":
-    "Select {database} and its incoming connection. In Simulation, set Message share to 20%; both independent shares are now configured.",
+    "Select {database} and its incoming connection. In Simulation, set Share of messages to 20%; both independent shares are now configured.",
   "tutorials.outbox.compensationTitle": "Read the compensation point",
   "tutorials.outbox.compensationGoal":
     "Read the paused compensation note, then press Done. The run simulates message routing; the narrative assumes an atomic database-and-outbox write, which this model does not prove.",
@@ -5517,7 +5517,7 @@ const en = {
   "tutorials.outbox.summaryVerified":
     "Find the saga’s compensation point in a repeatable checkout run. Compensation explains recovery after a decline; first learn Live narration (three minutes). Atomic outbox persistence is an assumption here.",
   "tutorials.outbox.declineGoalVerified":
-    "Pick Declines and retries, then wait for the paused fraud-rule note. Read where the saga releases reserved stock and cancels the order before moving on.",
+    "Pick Declines and flaky payments, then wait for the paused fraud-rule note. Read where the saga releases reserved stock and cancels the order before moving on.",
   "tutorials.outbox.finishVerified":
     "You traced a checkout and reached the paused compensation point; its saved run showed the message flow while narration explained the stock release. Atomic outbox persistence remains a modeling assumption.",
   "tutorials.dependencies2.summaryVerified":
@@ -5652,7 +5652,7 @@ const en = {
   "tutorials.authorASimulation.expectationText": "Worker completes 10",
   "tutorials.authorASimulation.burstTitle": "Run a ten-job draft",
   "tutorials.authorASimulation.burstGoal":
-    "Go Live → More → Simulations… → New simulation. Name it {run}. Add traffic: ten jobs from {client}, spread over 1 s. In Details set length to 4 s; keep seed 7 and scale one. Choose Run before Save.",
+    "Go Live → More → Simulations… → New simulation. Name it {run}. Add traffic: ten jobs from {client}, spread over 1 s. In Details set Stop after to 4 s; keep seed 7. Choose Run before Save.",
   "tutorials.authorASimulation.burstDone":
     "Run plays the working draft immediately; the diagram has no saved definition yet.",
   "tutorials.authorASimulation.noteTitle": "Add a paused note",
@@ -5693,7 +5693,7 @@ const en = {
   "tutorials.ratesAndInputs.watchGoalV2":
     "Hover {service}, or select it and open Properties, and watch at least 30 requests complete.",
   "tutorials.ratesAndInputs.finishV2":
-    "You changed source Rate and Traffic ×; the configured offered rate and completed requests showed the effect. Free play uses source rates, saved runs use their profiles and setup, and Scale changes requests per dot rather than offered traffic.",
+    "You changed source Rate and Traffic ×; the configured offered rate and completed requests showed the effect. Free play uses source rates, saved runs use their profiles and setup, and Messages per dot sets how many requests one dot stands for, not the offered traffic.",
   "tutorials.ratesAndInputs.freePlayTitle": "Try the source in Free play",
   "tutorials.ratesAndInputs.freePlayGoal":
     "Go Live without selecting a simulation. Free play uses {client}’s Rate of 6 requests/s; observe {service} complete a request.",
@@ -5704,8 +5704,9 @@ const en = {
   "tutorials.ratesAndInputs.offeredDone": "Offered demand is eighteen requests/s in this configured run.",
   "tutorials.ratesAndInputs.scaleTitle": "Separate dots from traffic",
   "tutorials.ratesAndInputs.scaleGoal":
-    "In the still-open Inputs panel set Scale to 2. Each dot represents two requests; leave Traffic × at 3.",
-  "tutorials.ratesAndInputs.scaleDone": "Scale changes representation; Traffic × still controls the offered workload.",
+    "In the still-open Inputs panel set Messages per dot to 2. Each dot represents two requests; leave Traffic × at 3.",
+  "tutorials.ratesAndInputs.scaleDone":
+    "Messages per dot changes representation; Traffic × still controls the offered workload.",
   "tutorials.readANode.summaryV2":
     "Read selected-node vitals and distinguish waiting from work, then find a completion event. First try Rates and Inputs; about three minutes.",
   "tutorials.readANode.readoutGoalV2":
@@ -5762,7 +5763,7 @@ const en = {
   "tutorials.authorADrill.summaryV2":
     "Save a targeted slowdown at a known time and observe it process traffic. First try Make a repeatable experiment; about three minutes.",
   "tutorials.authorADrill.saveGoalV2":
-    "Choose Back, then New simulation. In Timeline add Slow dependency. Confirm {db} is the target and time is 0 s. In Details set length to 600 s to leave room for practice traffic, then Save.",
+    "Choose All simulations, then New simulation. In Timeline add Slow dependency. Confirm {db} is the target and time is 0 s. In Details set Stop after to 600 s to leave room for practice traffic, then Save.",
   "tutorials.authorADrill.saveDoneV2": "The saved Drill targets {db} with a slowdown at the start.",
   "tutorials.authorADrill.runGoalV2":
     "Close the panel, select your saved Drill, then More → Continuous traffic. Observe {db} slowed while requests still complete. To extend the experiment later, restore its Fault and compare.",
@@ -6011,7 +6012,7 @@ const en = {
     "Export a picture and a runnable story for different audiences. Match the artifact to the decision; first learn Present and saved simulations (four minutes).",
   "tutorials.exportAudience.svgTitle": "Export a scalable picture",
   "tutorials.exportAudience.svgGoal":
-    "Open File → More formats → Image, open Options and choose SVG, then Export. A static picture explains structure but cannot replay traffic.",
+    "Open File → Export as → Image, open Options and choose SVG, then Export. A static picture explains structure but cannot replay traffic.",
   "tutorials.exportAudience.svgDone":
     "The SVG writer produced bytes from this diagram; opening a dialog alone would not export it.",
   "tutorials.exportAudience.pngTitle": "Export a PNG for a slide",
@@ -6020,7 +6021,7 @@ const en = {
   "tutorials.exportAudience.pngDone": "PNG bytes were downloaded; a picture has no editable model or simulation.",
   "tutorials.exportAudience.htmlTitle": "Give a reader an offline replay",
   "tutorials.exportAudience.htmlGoal":
-    "In File → More formats, choose Interactive HTML and Download with the saved simulations. Open the file in a browser to replay the story offline.",
+    "In File → Export as, choose Interactive HTML and Download with the saved simulations. Open the file in a browser to replay the story offline.",
   "tutorials.exportAudience.htmlDone":
     "The HTML writer completed a self-contained file with saved runs; no upload was required.",
   "tutorials.exportAudience.audienceTitle": "Choose who receives the file",
@@ -6341,7 +6342,7 @@ const en = {
     "One fetch protects the origin, but waiting readers cannot use the expired reply yet.",
   "tutorials.staleRefresh.windowTitle": "Add a stale window",
   "tutorials.staleRefresh.windowGoal":
-    "Open Edge CDN's Edit properties → Cache rules → product rule → When an item expires. Set Serve stale while refreshing to 10 s.",
+    "Open Edge CDN's Edit properties → Cache rules → product rule → When an item expires. Set Serve stale for to 10 s.",
   "tutorials.staleRefresh.windowDone":
     "The expired copy may now answer during the stale window while one background fetch updates it.",
   "tutorials.staleRefresh.refreshTitle": "Watch expiry misses vanish",
@@ -6360,7 +6361,7 @@ const en = {
   "tutorials.coldCache.liveDone": "A warm cache keeps most demand away from the four-thread origin.",
   "tutorials.coldCache.authorTitle": "Author a Cold cache Drill",
   "tutorials.coldCache.authorGoal":
-    "Open More → Simulations, return to the list and choose New. In Timeline add Cold cache at 0 s on Edge CDN, keeping Empty the cache. Set Details → Duration to 10 s and Save.",
+    "Open More → Simulations, return to the list and choose New. In Timeline add Cold cache at 0 s on Edge CDN, keeping Empty the cache. Set Details → Stop after to 10 s and Save.",
   "tutorials.coldCache.authorDone":
     "The saved Drill contains a hard purge on the edge at the start. Saving alone has not run it.",
   "tutorials.coldCache.openEditor": "Open More → Simulations to edit the Drill.",
@@ -6368,7 +6369,7 @@ const en = {
     "Fault → Empty the cache and Soft purge offer the same purge modes for a one-off experiment.",
   "tutorials.coldCache.surgeTitle": "Watch the origin surge",
   "tutorials.coldCache.surgeGoal":
-    "Close Simulations, select your new run and turn Traffic on in More. Watch Product API's backlog grow past 50: the hard purge removed even the stale copies.",
+    "Close Simulations, select your new run and turn on Continuous traffic in More. Watch Product API's backlog grow past 50: the hard purge removed even the stale copies.",
   "tutorials.coldCache.surgeDone": "The origin was healthy, but refilling a cold cache overwhelmed its four threads.",
   "tutorials.coldCache.softTitle": "Keep copies with a soft purge",
   "tutorials.coldCache.softGoal":
