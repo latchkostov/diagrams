@@ -161,9 +161,16 @@ than that percent failed after `watchMs` of serving. `startMs`, `share`, `surge`
 `src/model/deploy.ts`. Instances being replaced take no work, a surge adds some first, and a component with nothing
 ready is down. Functions have no instances to replace, so only their traffic moves.
 
+`rollbackSlower: 1.5` also rolls it back when its p95 handling time is more than 1.5 times the old version's, measured beside
+it over `watchMs`, with at least 20 requests of each. A canary takes `steps: [5, 25, 50]` instead of `share`: each is watched for
+`watchMs`, then the rest follow. `neverReady: true` starts instances that never get ready, and `deadlineMs` gives them up.
+How each is measured is in [the plan](research/more-rollouts.md) and `src/sim/rolloutPace.ts`.
+
 The state machine is `src/sim/rollout.ts`. It loads with the scaling policies, draws no random numbers, and lives on the
 node, so checkpoints hold it. A deployment's fault ends by itself: when the new version is out and fine, or undone. The
 drill report then tells how many requests met it, how many the component failed, and when it was noticed and undone.
+A deployment made by hand in Free play has the same report 2.5 simulated seconds after it ends: the run so far is played once
+more, unseen, with the drill recorder (`src/live/deploy/handRun.ts`).
 **Compare strategies** replays the run with the same seed and each other strategy. The sources and decisions are in
 [the plan](research/deployments.md); **A release that goes wrong** in the gallery shows it.
 

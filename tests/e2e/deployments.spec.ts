@@ -83,6 +83,73 @@ test("the report tells the story and plays the same run with every strategy", as
   expectNoErrors(consoleErrors);
 });
 
+test("a slow canary that grows in steps is rolled back for being slow, and Free play tells it like a drill", async ({
+  page,
+  consoleErrors,
+}) => {
+  await gotoLive(page, `${URL}&paused=1`);
+  await faultMenu(page);
+  await item(page, "sim.deploy").click();
+  await expect(page.getByTestId("live-deploy-rollback-slower")).toHaveCount(0);
+  await page.getByTestId("live-deploy-strategy").selectOption("canary");
+  await page.getByTestId("live-deploy-factor").selectOption("5");
+  await expect(page.getByTestId("live-deploy-rollback-slower")).toHaveValue("1.5");
+  await page.getByTestId("live-deploy-rate").selectOption("0");
+  await page.getByTestId("live-deploy-more-toggle").click();
+  await page.getByTestId("live-deploy-steps").selectOption("own");
+  const shares = page.getByTestId("live-deploy-shares");
+  await shares.fill("50, 20");
+  await expect(shares).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByTestId("live-deploy-shares-problem")).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).withTags(WCAG).include('[data-testid="live-inject-dialog"]').analyze()).violations,
+  ).toEqual([]);
+  await shares.fill("20, 50");
+  await expect(shares).toHaveAttribute("aria-invalid", "false");
+  await page.getByTestId("live-deploy-startMs").fill("1");
+  await page.getByTestId("live-deploy-watchMs").fill("2");
+  await page.getByTestId("live-deploy-submit").click();
+  const chip = page.getByTestId("node-rollout-checkout");
+  await expect(chip).toHaveAttribute("title", /Step 1 of 2/);
+  await expect(chip).toContainText("too slow", { timeout: 20_000 });
+  // The run goes on, and the report comes where a saved simulation has it.
+  await expect(page.getByTestId("live-run-result")).toContainText("because it was slow", { timeout: 20_000 });
+  await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "playing");
+  await expect(page.getByTestId("live-deploy-report-0-story")).toContainText("the old version's up to");
+  await page.getByTestId("live-deploy-report-0-compare").click();
+  await expect(page.getByTestId("live-deploy-report-0-row-canary")).toHaveAttribute("aria-current", "true", {
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId("live-deploy-report-0-row-canary-one")).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).withTags(WCAG).include('[data-testid="live-note"]').analyze()).violations,
+  ).toEqual([]);
+  // Closed, it stays closed while the same run goes on.
+  await page.getByTestId("live-note-close").click();
+  await expect(page.getByTestId("live-note")).toHaveCount(0);
+  const processed = async () =>
+    Number((await page.getByTestId("node-processed-checkout").innerText()).replace(/\D/g, ""));
+  const before = await processed();
+  await expect.poll(processed).not.toBe(before);
+  await expect(page.getByTestId("live-note")).toHaveCount(0);
+  expectNoErrors(consoleErrors);
+});
+
+test("a version that never gets ready is given up, and a restart takes its report away", async ({ page }) => {
+  await gotoLive(page, `${URL}&paused=1`);
+  await faultMenu(page);
+  await item(page, "sim.deploy").click();
+  await page.getByTestId("live-deploy-strategy").selectOption("blue-green");
+  await page.getByTestId("live-deploy-factor").selectOption("Infinity");
+  await expect(page.getByTestId("live-deploy-deadline")).toHaveValue("10000");
+  await expect(page.getByTestId("live-deploy-rate")).toHaveCount(0);
+  await page.getByTestId("live-deploy-submit").click();
+  await expect(page.getByTestId("node-rollout-checkout")).toContainText("never ready", { timeout: 30_000 });
+  await expect(page.getByTestId("live-run-result")).toContainText("never got ready", { timeout: 20_000 });
+  await page.getByTestId("live-restart").click();
+  await expect(page.getByTestId("live-note")).toHaveCount(0);
+});
+
 test("while an all-at-once version starts, Roll back is the one way out", async ({ page }) => {
   await gotoLive(page, `${URL}&paused=1`);
   await faultMenu(page);
@@ -156,6 +223,15 @@ test("a deployment is a drill preset in the timeline, and is saved with its simu
     .toEqual({
       do: "fault",
       drill: "deployment",
-      fault: { kind: "deploy", node: "checkout", strategy: "blue-green", factor: 2, rate: 0.5, rollbackAt: 5 },
+      // A slow version comes with a limit for being slow.
+      fault: {
+        kind: "deploy",
+        node: "checkout",
+        strategy: "blue-green",
+        factor: 2,
+        rate: 0.5,
+        rollbackAt: 5,
+        rollbackSlower: 1.5,
+      },
     });
 });

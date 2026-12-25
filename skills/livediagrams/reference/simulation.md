@@ -94,6 +94,9 @@ A saved drill uses timeline `do: "fault"` actions (`purge` is under Caching):
 - `{ "kind": "slow", "node": "api", "factor": 2 }`: 2, 5 or 10 times slower new attempts; clear with 1.
 - `{ "kind": "fail", "node": "api", "rate": 0.1 }`: 10% or 50% injected failures; clear with 0.
 - `{ "kind": "link", "edge": "cross-zone", "cut": true }`: a flow crossing two boundaries; restore with false.
+- `{ "kind": "deploy", "node": "api", "strategy": "canary", "factor": 5, "rollbackSlower": 1.5, "steps": [5, 25, 50] }`: a new
+  version goes out (rolling, canary, blue-green, all-at-once), slower (`factor`) or failing (`rate`), or `neverReady: true`.
+  Undone by `rollbackAt` percent errors, `rollbackSlower` times the old p95, `deadlineMs`, or `strategy: "undo"`; ends by itself.
 
 Example: `{ "atMs": 3000, "action": { "do": "fault", "drill": "zone-outage", "fault": { "kind": "boundary", "boundary": "zone-b", "down": true } } }`.
 Optional `drill` names: `zone-outage`, `region-connectivity`, `dependency-outage`, `slow-dependency`, `error-spike`, `cold-cache` (Add step presets; `dependency-outage` adds its restore 10 s later).
