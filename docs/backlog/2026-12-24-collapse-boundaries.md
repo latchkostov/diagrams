@@ -6,8 +6,8 @@
 - **Fewer crossings.** Trying other sides for dependency lines with the real router took Black Friday from 5 crossings to 3,
   Payments ledger from 7 to 4 and Delivery dispatch from 13 to 8. It costs 32 to 64 routing passes (50 to 190 ms) per
   change, so it needs a cheaper way to score a side first.
-- **Notes at the zoom of a whole picture** are blank blocks, as they are in any large diagram. In a summary they stand
-  out more.
+- **Notes in a summary.** At the zoom of a whole picture a note is a blank block, as in any large diagram, but a summary
+  has few things and it stands out. It could show its first words there, at the size of a card's name.
 - **Mermaid** writes a boundary inside another one beside it, not nested, so AWS serverless orders comes back with its AWS
   boundary around two components. That's how the export has always written nested boundaries; the example now shows it.
 - The new messages are in `AWAITING` in `src/i18n/canvasMessages.test.tsx` until they are translated.
