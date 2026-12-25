@@ -84,6 +84,78 @@ for (const step of ["coalesce", "stale"] as const)
     await expect.poll(async () => (await savedDiagram(page)).simulations?.[0].setup).toBeUndefined();
   });
 
+/** The example's first run, cut to 20 s as in the lesson, paused at its start with the first check held back. */
+async function openHeld(page: Page) {
+  await installThreadVerification(page, true);
+  const diagram = structuredClone(stampede) as DiagramFile;
+  const run = diagram.simulations?.[0];
+  if (!run) throw new Error("Expected the example's first run");
+  run.durationMs = 20000;
+  await page.addInitScript(({ key, diagram }) => localStorage.setItem(key, JSON.stringify(diagram)), {
+    key: STORAGE_KEYS.autosavePrefix + "cache-stampede",
+    diagram,
+  });
+  await page.clock.install();
+  await gotoLive(page, "./?view=canvas&example=cache-stampede&live=1&paused=1&sim=ttl-only");
+  await pauseClock(page);
+  await page.getByTestId("live-play").click();
+}
+
+async function playTo(page: Page, second: number) {
+  const clock = page.getByTestId("live-clock");
+  await expect(async () => {
+    await page.clock.runFor(250);
+    expect(parseFloat((await clock.textContent()) ?? "")).toBeGreaterThanOrEqual(second);
+  }).toPass({ intervals: [0], timeout: 60_000 });
+}
+
+// A slow machine answers late. The check asked for at the warm-up's herd (1 s) holds the only slot, and the second herd
+// (5.4 to 6.9 s) comes and goes meanwhile: the lesson then never offered its fix (CI run 51737919098).
+test("an answer that comes after its herd still offers the fix, and it can be pressed when the run has ended", async ({
+  page,
+}) => {
+  test.slow();
+  await openHeld(page);
+  const callout = page.getByTestId("trouble-callout"),
+    action = page.getByTestId("trouble-action");
+  await playTo(page, 5.6);
+  await expect(callout).toHaveAttribute("data-kind", "cache-stampede");
+  await expect(action).toHaveAttribute("data-action", "events");
+  await playTo(page, 8);
+  await expect(callout).not.toHaveAttribute("data-kind", "cache-stampede");
+  await page.evaluate(() => window.__threadVerification?.release?.());
+  await waitForThreadVerification(page);
+  // The next herd asks again.
+  await playTo(page, 11);
+  await waitForThreadVerification(page);
+  await expect(callout).toHaveAttribute("data-kind", "cache-stampede");
+  await expect(action).toHaveAttribute("data-action", "cache");
+  // The last one is still on when the run ends.
+  await expect(async () => {
+    await page.clock.runFor(1000);
+    expect(await page.getByTestId("live-play").getAttribute("data-state")).toBe("done");
+  }).toPass({ intervals: [0], timeout: 60_000 });
+  await expect(action).toHaveAttribute("data-action", "cache");
+  await action.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("toast")).toContainText("One fetch per item in “TTL only”");
+});
+
+test("verification settles only when the question that waited for the slot has its answer", async ({ page }) => {
+  await openHeld(page);
+  await playTo(page, 5.6);
+  await page.getByTestId("live-play").click();
+  // The warm-up's answer, then the one for the herd on screen. Read in the page: a round trip would hide the gap.
+  const requested = await page.evaluate(async () => {
+    const probe = window.__threadVerification;
+    probe?.release?.();
+    await probe?.whenSettled();
+    return probe?.requested;
+  });
+  expect(requested).toBe(2);
+  await expect(page.getByTestId("trouble-action")).toHaveAttribute("data-action", "cache");
+});
+
 test("the origin Simulation menu toggles its single storing rule in the saved run and supports Undo", async ({
   page,
 }) => {

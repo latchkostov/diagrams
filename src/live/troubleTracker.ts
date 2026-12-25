@@ -4,12 +4,14 @@ import { TroubleWatcher, pickTrouble, type Trouble, type TroubleMemory } from ".
 import { simulationEdges } from "../sim/topology";
 import { state as language } from "../i18n";
 import { revisionAtLeast } from "../model/revisions";
+import { loadOnce } from "../lib/lazyLoad";
 import type { ThreadFixRequest } from "./threadFixPlan";
 import type { TroubleAction } from "./observedTrouble";
 import type { LiveState } from "./controller";
 
 // The checks' code is a download of its own (the canvas loads it with its first check).
-const checks = () => import("../canvas/checks/runner");
+// Loaded once: import() again would put a task between one answer and the next question, in which nothing is pending.
+const checks = loadOnce(() => import("../canvas/checks/runner"));
 
 /** Confirms a thread-exhaustion fix with a same-seed replay (off the UI thread); undefined: none confirmed. */
 export type VerifyThreadFix = (request: ThreadFixRequest) => Promise<TroubleAction | undefined>;
@@ -24,7 +26,8 @@ export type VerifyThreadFix = (request: ThreadFixRequest) => Promise<TroubleActi
  * Events until one does. Verification is single-flight: at most one request is outstanding, results count only for
  * the run and controller revision they were asked for, and when one finishes the next request is for the trouble
  * and revision current then, so intermediate revisions never reach the worker. Nothing is requested while nobody
- * subscribes, while a rebuild catches up, or for a refused run.
+ * subscribes, while a rebuild catches up, or for a refused run. A confirmed fix holds for the revision, so a stampede's
+ * later herds offer it from their first moment; one not confirmed is asked about once more at each later expiry.
  */
 export class TroubleTracker {
   private watcher = new TroubleWatcher();
@@ -35,9 +38,9 @@ export class TroubleTracker {
   private listeners = new Set<() => void>();
   private unsubscribe?: () => void;
   private revision = -1;
-  /** This run and revision's verified fixes, by trouble and the action it would offer (undefined: none confirmed). */
-  private fixes = new Map<string, TroubleAction | undefined>();
-  private inFlight: { run: string; revision: number; key: string } | undefined;
+  /** This run and revision's answers, by trouble and the action it would offer (no `fix`: none confirmed at `expiry`). */
+  private fixes = new Map<string, { fix?: TroubleAction; expiry?: number }>();
+  private inFlight = false;
 
   constructor(
     private readonly controller: LiveController,
@@ -133,10 +136,13 @@ export class TroubleTracker {
           return trouble;
         // A later expiry supplies new baseline evidence if an earlier herd began before replies were measurable.
         const expiry =
-          trouble.kind === "cache-stampede" ? st.snapshot.nodes[trouble.node]?.cacheDetails?.herd?.expiredAt : "";
-        const key = `${trouble.key}:${JSON.stringify(trouble.action)}:${expiry ?? ""}`;
-        if (!this.fixes.has(key)) this.request(key, trouble, st);
-        return { ...trouble, action: this.fixes.get(key) ?? { kind: "events" as const, node: trouble.node } };
+          trouble.kind === "cache-stampede"
+            ? st.snapshot.nodes[trouble.node]?.cacheDetails?.herd?.expiredAt
+            : undefined;
+        const key = trouble.key + JSON.stringify(trouble.action);
+        const known = this.fixes.get(key);
+        if (!known || (!known.fix && known.expiry !== expiry)) this.request(key, expiry, trouble, st);
+        return { ...trouble, action: known?.fix ?? { kind: "events" as const, node: trouble.node } };
       });
     if (now !== this.troubles) {
       this.troubles = now;
@@ -145,14 +151,14 @@ export class TroubleTracker {
     for (const listener of this.listeners) listener();
   };
 
-  private request(key: string, trouble: Trouble, st: LiveState): void {
+  private request(key: string, expiry: number | undefined, trouble: Trouble, st: LiveState): void {
     if (this.inFlight || !this.unsubscribe || this.controller.busy || st.needsRestart) return;
-    const flight = { run: this.run, revision: this.revision, key };
-    this.inFlight = flight;
+    const { run, revision } = this;
+    this.inFlight = true;
     const done = (fix: TroubleAction | undefined) => {
-      this.inFlight = undefined;
+      this.inFlight = false;
       // A stale answer is dropped; a failed request counts as none confirmed for its revision (no retry loop).
-      if (this.run === flight.run && this.revision === flight.revision) this.fixes.set(flight.key, fix);
+      if (this.run === run && this.revision === revision) this.fixes.set(key, { fix, expiry });
       if (this.unsubscribe) this.observe();
     };
     let result: Promise<TroubleAction | undefined>;
