@@ -20,7 +20,7 @@ For adults documenting system architectures. Licensed under MIT.
 ```json
 {
   "format": "diagrams/v2",
-  "planning": { "revision": "p4-w2" },
+  "planning": { "revision": "p4-w3" },
   "title": "Order events",
   "nodes": [
     { "id": "api", "stencil": "service.node", "label": "Orders API" },

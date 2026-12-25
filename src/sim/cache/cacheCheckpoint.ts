@@ -1,3 +1,4 @@
+import { PackedRule } from "./cacheBridge";
 import type { CacheCounts, CacheRuleState } from "./cacheState";
 
 const countKeys = ["requests", "hits", "misses", "coalesced", "notCached", "fetches", "fills"] as const;
@@ -21,11 +22,12 @@ type Config = Omit<
 /** Lossless sparse payloads retain only written slots; every retained byte is charged.
  * Configuration aliases stay shared with the run, while restore allocates independent mutable state.
  */
-export class CacheCheckpoint {
+export class CacheCheckpoint extends PackedRule {
   config: Config;
   values: Uint8Array;
 
   constructor(rule: CacheRuleState) {
+    super();
     const values: number[] = [];
     const counts = (c: CacheCounts) => values.push(...countKeys.map((key) => c[key]));
     const array = (a: Float64Array) => {

@@ -35,6 +35,48 @@ const retry = (maxAttempts = 3, retryOn = ["transient", "timeout"]) => ({
   retry: { maxAttempts, backoffMs: 10, strategy: "fixed", retryOn },
 });
 
+describe("a queue in front of a router, from p4-w3", () => {
+  const limit = { id: "rate", unit: "requests", amount: 5, windowMs: 1000, algorithm: "token-bucket" };
+  /** It takes turns with a service, and answers 8 calls a second. */
+  const behind = (api: Record<string, unknown>, rule: Record<string, unknown> = {}, sharedQuotas: unknown[] = []) =>
+    plan(
+      "p4-w3",
+      [
+        browser(20, { trafficMix: { mode: "shares", entries: [{ routeId: "a", share: 1 }] } }),
+        ["q", "aws.sqs"],
+        [
+          "gw",
+          "aws.api-gateway",
+          {
+            latencyMs: 125,
+            api: { maxInFlight: 1, ...api },
+            routeTable: {
+              rules: [{ id: "r", match: { methods: ["GET"] }, targets: [{ edgeId: "gw-v1", weight: 1 }], ...rule }],
+            },
+          },
+        ],
+        ["other", "service.node", fast],
+        ["v1", "service.node", fast],
+      ],
+      [
+        ["app", "q", "async"],
+        ["q", "gw", "async"],
+        ["q", "other", "async"],
+        ["gw", "v1"],
+      ],
+      { requestRoutes: [{ id: "a", address: { method: "GET", path: "/a" } }], sharedQuotas },
+    );
+
+  it("gets its turn all the same when a rate limit refuses some, the API's or a rule's own", () => {
+    expect(rate(behind({}), "gw")).toBeCloseTo(8, 6);
+    const refused = rate(behind({ quotas: [limit] }), "gw");
+    expect(refused).toBeGreaterThan(9);
+    expect(rate(behind({}, { quotas: [limit] }), "gw")).toBeCloseTo(refused, 6);
+    const shared = { ...limit, sharedGroup: "team" };
+    expect(rate(behind({}, { quotas: [shared] }, [{ ...limit, id: "team" }]), "gw")).toBeCloseTo(refused, 6);
+  });
+});
+
 describe("failures", () => {
   it("that a deny rule causes aren't tried again", () => {
     const d = plan(

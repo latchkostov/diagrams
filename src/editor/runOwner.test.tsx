@@ -19,10 +19,7 @@ import { effectiveCallerPolicy } from "./callerPolicy";
 
 // Settings edited while the document's changes are still on their way to the run (src/live/session/liveSync.ts).
 
-vi.mock("../sim/scalingBridge", async (original) => ({
-  ...(await original<typeof import("../sim/scalingBridge")>()),
-  loadScaling: () => new Promise(() => {}),
-}));
+vi.mock("../live/runtimeLoad", () => ({ loadRuntimes: () => new Promise(() => {}) }));
 const policies = requireScalingRuntime();
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

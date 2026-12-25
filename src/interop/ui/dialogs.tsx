@@ -837,6 +837,7 @@ export function ClearDeviceDialog({ onClose }: { onClose: () => void }) {
         <>
           <ul className="ix-privacy-list" data-testid="clear-device-list">
             <li>{t("clear.diagrams")}</li>
+            <li>{t("clear.versions")}</li>
             <li>{t("clear.links")}</li>
             <li>{t("clear.settings")}</li>
           </ul>

@@ -1,5 +1,5 @@
 import { baseStencilId } from "../stencils/vendorParents";
-import type { DiagramFile, SimRole } from "./types";
+import type { DiagramFile, SimRole, Simulation } from "./types";
 import { revisionAtLeast } from "./revisions";
 import { checkJsonSchema, type JsonSchema } from "./jsonSchema";
 import { checkRouteMatch, routeMatchSchema, ROUTING_LIMITS, type RouteMatch } from "./requestRouting";
@@ -123,9 +123,12 @@ export function cacheProblem(value: unknown): string | undefined {
 }
 
 /** Includes dormant saved patches: a later run must never start before its runtime is ready. */
-export function hasCacheRules(d: Pick<DiagramFile, "nodes" | "simulations">): boolean {
+export function hasCacheRules(d: {
+  nodes: readonly { props?: object }[];
+  simulations?: readonly Pick<Simulation, "setup" | "timeline">[];
+}): boolean {
   return (
-    d.nodes.some((n) => configured(n.props?.cache)) ||
+    d.nodes.some((n) => configured((n.props as { cache?: unknown } | undefined)?.cache)) ||
     (d.simulations ?? []).some(
       (s) =>
         Object.values(s.setup?.props ?? {}).some((p) => configured(p.cache)) ||

@@ -66,6 +66,8 @@ export interface Explanation {
   waits?: import("../sim/capacity").NodeCapacity["waits"];
   resources?: import("../sim/resourcePlanning").ResourcePlan;
   managed?: "serverless" | "api";
+  /** What it has no room for waits in the brokers that feed it, rather than being refused. */
+  queued?: boolean;
   status: NodeStatus;
   role: string;
   id: string;
@@ -195,6 +197,7 @@ export function explainNode(
     ...(n.managed
       ? { managed: props.profile.family === "serverless" ? ("serverless" as const) : ("api" as const) }
       : {}),
+    ...(n.queued ? { queued: true } : {}),
     resources: n.resourcePlan,
     ...(n.waits ? { waits: n.waits } : {}),
     id,

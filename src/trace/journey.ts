@@ -286,7 +286,8 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
         rows.push({ key, kind: "drop", t, id: step.id, type: step.type, node: step.node!, reason: step.reason, copy });
         break;
       case "reject":
-        rejected++;
+        if (step.returned) lastFail.set(step.id, step.attempt ?? 1);
+        else rejected++;
         rows.push({
           key,
           kind: "rejected",

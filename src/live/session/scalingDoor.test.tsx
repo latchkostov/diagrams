@@ -5,7 +5,8 @@ import { autoscalingFixture } from "../../lab/autoscalingFixture";
 import { hpaLesson } from "../../model/autoscalingLessons";
 import type { DiagramFile, Simulation } from "../../model/types";
 import { snapshotDigest } from "../../sim/digest";
-import { installScalingRuntime, needsScaling, requireScalingRuntime } from "../../sim/scalingBridge";
+import { installCacheRuntime, needsRuntimes, requireCacheRuntime } from "../../sim/cache/cacheBridge";
+import { installScalingRuntime, requireScalingRuntime } from "../../sim/scalingBridge";
 import { LiveController } from "../controller";
 import { LiveSync, type Chosen } from "./liveSync";
 import { useLiveCommands } from "./useLiveCommands";
@@ -19,9 +20,8 @@ const page = vi.hoisted(() => ({
   failures: new Set<() => void>(),
   notices: 0,
 }));
-vi.mock("../../sim/scalingBridge", async (original) => ({
-  ...(await original<typeof import("../../sim/scalingBridge")>()),
-  loadScaling: () => new Promise<void>((resolve, reject) => page.attempts.push({ resolve, reject })),
+vi.mock("../runtimeLoad", () => ({
+  loadRuntimes: () => new Promise<void>((resolve, reject) => page.attempts.push({ resolve, reject })),
 }));
 vi.mock("../../lib/lazyLoad", async (original) => ({
   ...(await original<typeof import("../../lib/lazyLoad")>()),
@@ -35,15 +35,34 @@ vi.mock("../../lib/lazyLoad", async (original) => ({
 }));
 
 const policies = requireScalingRuntime();
+const caches = requireCacheRuntime();
+/** What the page has downloaded by now: the scaling policies and the cache runtime, or neither. */
+function have(both: boolean) {
+  installScalingRuntime(both ? policies : undefined);
+  installCacheRuntime(both ? caches : undefined);
+}
 const settled = async () => {
   for (let i = 0; i < 4; i++) await Promise.resolve();
 };
 const on = { autoscaling: hpaLesson() };
-const withWorker = (d: DiagramFile, props: Record<string, unknown>): DiagramFile => ({
+const cached = { cache: { rules: [], default: { ttlMs: 5000 } } };
+const withWorker = (d: DiagramFile, props: Record<string, unknown>, id = "worker"): DiagramFile => ({
   ...d,
-  nodes: d.nodes.map((n) => (n.id === "worker" ? { ...n, props: { ...n.props, ...props } } : n)),
+  nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, ...props } } : n)),
 });
-const plain = withWorker(autoscalingFixture(), { autoscaling: { mode: "off" } });
+const lesson = autoscalingFixture();
+const plain = withWorker(
+  {
+    ...lesson,
+    planning: { revision: "p4-w3" },
+    nodes: [...lesson.nodes, { id: "cdn", stencil: "generic.cdn", label: "CDN", x: 260, y: 180 }],
+    edges: [
+      { id: "requests", from: "source", to: "cdn", kind: "sync", props: { travelMs: 10 } },
+      { id: "misses", from: "cdn", to: "worker", kind: "sync", props: { travelMs: 10 } },
+    ],
+  },
+  { autoscaling: { mode: "off" } },
+);
 const sim = (id: string, extra: Partial<Simulation> = {}): Simulation => ({
   id,
   title: id,
@@ -53,6 +72,7 @@ const sim = (id: string, extra: Partial<Simulation> = {}): Simulation => ({
   ...extra,
 });
 const scaled = (id: string) => sim(id, { setup: { props: { worker: on } } });
+const caching = (id: string) => sim(id, { setup: { props: { cdn: cached } } });
 const later = (id: string) =>
   sim(id, { timeline: [{ atMs: 5_000, action: { do: "props", node: "worker", props: on } }] });
 
@@ -129,6 +149,8 @@ const DIAGRAMS = [
   { ...plain, nodes: plain.nodes.map((n) => ({ ...n, label: n.label + "!" })) },
   withWorker(plain, on),
   withWorker(plain, { ...on, failureRate: 0.1 }),
+  withWorker(plain, cached, "cdn"),
+  { ...plain, simulations: [caching("a")] },
 ];
 const LISTS = [
   [sim("a"), sim("b")],
@@ -136,9 +158,10 @@ const LISTS = [
   [scaled("a"), later("b")],
   [sim("b")],
   [scaled("a")],
+  [caching("a"), sim("b")],
 ];
 const none = { nodes: [] };
-const DRAFTS = [sim("a"), scaled("a"), later("b"), sim("new"), scaled("new")];
+const DRAFTS = [sim("a"), scaled("a"), later("b"), sim("new"), scaled("new"), caching("a"), caching("new")];
 
 /** The room's guard (src/collab/room/watch.ts): while following, this person's own changes are turned away. */
 function guard(s: Session, following: boolean) {
@@ -228,7 +251,7 @@ afterEach(async () => {
   // Whatever still waits lets go, so the next test starts its own attempt.
   for (const attempt of page.attempts.splice(0)) attempt.resolve();
   await settled();
-  installScalingRuntime(policies);
+  have(true);
 });
 
 const op: fc.Arbitrary<Op> = fc.oneof(
@@ -251,7 +274,7 @@ describe("the one door into a session's run", () => {
         await settled();
         page.failures.clear();
         page.notices = 0;
-        installScalingRuntime(undefined);
+        have(false);
         const late = session();
         /** Which op made each choice. */
         const madeBy: number[] = [];
@@ -270,13 +293,13 @@ describe("the one door into a session's run", () => {
           // Nothing waits that needs nothing: not the policies, and not a change it doesn't build on.
           if (late.choices.length > made) open = late.choices.at(-1);
           if (open?.applied || (o.do === "follow" && o.on)) open = undefined;
-          if (!open || needsScaling(late.doc, [])) continue;
+          if (!open || needsRuntimes(late.doc, [])) continue;
           const wanted = late.wanted();
           if (wanted === undefined) open = undefined;
-          else expect(needsScaling(none, wanted ? [wanted] : [])).toBe(true);
+          else expect(needsRuntimes(none, wanted ? [wanted] : [])).toBe(true);
         }
         apply(late, { do: "follow", on: false });
-        installScalingRuntime(policies);
+        have(true);
         for (const attempt of page.attempts.splice(0)) attempt.resolve();
         await settled();
         // A notice can still be up for what waits: Retry gets it.
@@ -317,13 +340,13 @@ describe("the one door into a session's run", () => {
     await settled();
   };
   const arrive = async () => {
-    installScalingRuntime(policies);
+    have(true);
     page.attempts.pop()!.resolve();
     await settled();
   };
 
   it("a chosen simulation that has to wait changes nothing of the session until it runs", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     s.simsRef.current = [sim("a"), scaled("b")];
     s.controller.setPlaying(false);
@@ -349,6 +372,40 @@ describe("the one door into a session's run", () => {
     expect(s.setTrace).toHaveBeenCalledOnce();
   });
 
+  it("caching waits as scaling does, wherever it comes from, and nothing runs without it", async () => {
+    const edits: ((s: Session) => void)[] = [
+      (s) => s.sync.diagram(() => withWorker(plain, cached, "cdn")),
+      (s) => s.sync.diagram(() => ({ ...plain, simulations: [caching("a")] })),
+      (s) => s.commands.runDraft(caching("new")),
+      (s) => {
+        s.commands.selectSimulation("a");
+        s.sync.simulations([caching("a")], () => undefined);
+      },
+    ];
+    for (const edit of edits) {
+      have(false);
+      // Only the cache's is missing: the policies are here.
+      installScalingRuntime(policies);
+      const s = session();
+      edit(s);
+      expect(page.attempts).toHaveLength(1);
+      const before = s.controller.currentDiagram;
+      expect(before).toBe(plain);
+      expect(s.controller.getState().simulation?.setup).toBeUndefined();
+      for (let i = 0; i < 4; i++) s.controller.advance(250);
+      await arrive();
+      const { simulation } = s.controller.getState();
+      expect(s.controller.currentDiagram !== plain || simulation?.setup !== undefined).toBe(true);
+      for (let i = 0; i < 4; i++) s.controller.advance(250);
+      s.sync.dispose();
+    }
+    have(false);
+    installScalingRuntime(policies);
+    const { controller } = session();
+    expect(() => controller.updateDiagram(withWorker(plain, cached, "cdn"))).toThrow("Cache runtime");
+    expect(controller.currentDiagram).toBe(plain);
+  });
+
   it("a simulation the run refuses changes nothing of the session either", () => {
     const s = session();
     s.simsRef.current = [sim("bad", { durationMs: -1, setup: { props: { worker: { concurrency: -5 } } } })];
@@ -360,7 +417,7 @@ describe("the one door into a session's run", () => {
   });
 
   it("the notice goes when scaling is turned off again, the simulation is deleted, or following starts", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     const waits: [() => void, () => void][] = [
       [() => s.sync.diagram(() => DIAGRAMS[3]), () => s.sync.diagram(() => plain)],
@@ -386,7 +443,7 @@ describe("the one door into a session's run", () => {
   });
 
   it("edits while offline, and a diagram and a simulation both waiting, show one notice and one attempt", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     s.commands.selectSimulation("a");
     s.sync.diagram(() => DIAGRAMS[3]);
@@ -401,7 +458,7 @@ describe("the one door into a session's run", () => {
   });
 
   it("a simulation edit that needs nothing doesn't overtake a diagram edit that waits, from the inspector either", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     s.commands.selectSimulation("a");
     const ops: string[] = [];
@@ -438,7 +495,7 @@ describe("the one door into a session's run", () => {
   });
 
   it("another choice doesn't wait for an edit of the simulation it leaves; coming back, the edit is there", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     for (const next of ["b", null]) {
       const s = session();
       s.commands.selectSimulation("a");
@@ -456,13 +513,13 @@ describe("the one door into a session's run", () => {
       page.attempts.splice(0, page.attempts.length - 1);
       await arrive();
       expect(s.controller.getState().simulation).toEqual(edited);
-      installScalingRuntime(undefined);
+      have(false);
       s.sync.dispose();
     }
   });
 
   it("unless the run refuses it, or a save of its Inputs comes first", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     s.commands.selectSimulation("a");
     const edited = scaled("a");
@@ -484,7 +541,7 @@ describe("the one door into a session's run", () => {
   it.each(["Play in the panel", "Play this outage"])(
     "a draft saved while it waits is the saved one when it runs: %s",
     async (way) => {
-      installScalingRuntime(undefined);
+      have(false);
       const s = session();
       const draft = scaled("new");
       if (way === "Play this outage") s.commands.selectSimulation(draft.id, draft);
@@ -507,7 +564,7 @@ describe("the one door into a session's run", () => {
   );
 
   it("a waiting draft that's saved runs even if the policies arrive before the save is on screen", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     const draft = scaled("new");
     s.commands.runDraft(draft);
@@ -546,7 +603,7 @@ describe("the one door into a session's run", () => {
       s.sync.diagram(() => DIAGRAMS[2], undefined, 200);
       vi.advanceTimersByTime(200);
       expect(ops.at(-1)).toBe("reload");
-      installScalingRuntime(undefined);
+      have(false);
       s.sync.diagram(() => DIAGRAMS[3], undefined, 200);
       s.commands.selectSimulation("b");
       expect(s.controller.getState().simulation?.id).toBe("a");
@@ -559,7 +616,7 @@ describe("the one door into a session's run", () => {
   });
 
   it("saving Inputs waits behind the document, then saves once", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     const save = vi.fn();
     s.sync.diagram(() => DIAGRAMS[3]);
@@ -572,7 +629,7 @@ describe("the one door into a session's run", () => {
   });
 
   it("an outage played from What breaks first waits like any choice, and stays an unsaved draft", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     s.commands.selectSimulation("a");
     s.setTrace.mockClear();
@@ -595,7 +652,7 @@ describe("the one door into a session's run", () => {
   });
 
   it("slow motion that started meanwhile keeps its run", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     s.commands.runDraft(scaled("new"));
     s.slowRef.current = { session: { active: true } };
@@ -604,7 +661,7 @@ describe("the one door into a session's run", () => {
   });
 
   it("a session that ended takes nothing", async () => {
-    installScalingRuntime(undefined);
+    have(false);
     const s = session();
     s.sync.diagram(() => DIAGRAMS[3]);
     s.commands.runDraft(scaled("new"));

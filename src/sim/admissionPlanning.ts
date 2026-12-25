@@ -13,6 +13,8 @@ type ManagedEntry = {
   id: string;
   policy: AdmissionPolicy;
   offered: number;
+  /** Fed by brokers alone, from p4-w3: it shares a limit in turn with others like it, however busy each is. */
+  turns?: boolean;
   timing: ResolvedTiming;
   /**
    * Workload rows: requests per second by endpoint (undefined: no endpoint) and, at a managed table router, by the
@@ -44,35 +46,44 @@ export function admissionCapacities(entries: ManagedEntry[], planning?: Planning
  * One steady-state ledger for every bucket: managed nodes' and endpoints' quotas and limits, and route-table rule
  * quotas (`routed`), so a shared quota named by both is one budget, as in playback. Returns each managed node's
  * capacity and the fraction of each routed demand its buckets admit (a bucket that can't hold one request admits
- * nothing).
+ * nothing). The capacity is the lower of two: `refusing` under its quotas, 0 when it can't take some call at all (what
+ * it's offered beyond that is refused whoever sends it), and `calling` under its concurrent calls (what's short of one
+ * may wait, p4-w3).
  */
 export function admissionPlan(
   entries: ManagedEntry[],
   planning?: PlanningModel,
   routed: readonly RoutedDemand[] = [],
-): { capacities: Map<string, number>; admitted: number[] } {
+): {
+  capacities: Map<string, number>;
+  refusing: Map<string, number>;
+  calling: Map<string, number>;
+  admitted: number[];
+} {
   const sharedState = emptyAdmission();
   configureAdmission(
     sharedState,
     entries.map((entry) => entry.policy),
     planning,
   );
-  const budgets = new Map<string, { capacity: number; demand: number; members: Set<string> }>();
-  const add = (key: string, capacity: number, demand: number, id?: string) => {
-    const budget = budgets.get(key) ?? { capacity, demand: 0, members: new Set() };
+  const budgets = new Map<string, { capacity: number; demand: number; members: Map<string, number>; calls: boolean }>();
+  const add = (key: string, capacity: number, demand: number, id?: string, calls = false) => {
+    const budget = budgets.get(key) ?? { capacity, demand: 0, members: new Map(), calls };
     budget.capacity = Math.min(budget.capacity, capacity);
     budget.demand += demand;
-    if (id !== undefined) budget.members.add(id);
+    if (id !== undefined) budget.members.set(id, (budget.members.get(id) ?? 0) + demand);
     budgets.set(key, budget);
   };
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  const result = new Map(entries.map((entry) => [entry.id, Infinity]));
+  const calling = new Map(entries.map((entry) => [entry.id, Infinity]));
+  const refusing = new Map(calling);
+  const refuse = (id: string) => refusing.set(id, 0);
   // Only the planner can say a transaction registered its budgets. Rejected calls remain in the ledger as
   // explicit zero-capacity results, including when another endpoint successfully uses the same rule.
   const transactions = new Map<string, Transaction>();
   const readouts = new Map<string, { key: string; rate: number }[]>();
   for (const entry of entries) {
-    if (entry.policy.invalid) result.set(entry.id, 0);
+    if (entry.policy.invalid) refuse(entry.id);
     // Index declarations once and aggregate repeated targets before interpreting their requirements.
     const endpoints = new Map(entry.policy.endpoints.map((endpoint) => [endpoint.id, endpoint]));
     const calls = new Map<string | undefined, CompiledCall>();
@@ -112,23 +123,23 @@ export function admissionPlan(
           readouts.set(key, references);
         }
       if (transaction.rejected) {
-        result.set(entry.id, 0);
+        refuse(entry.id);
         continue;
       }
       const timing = overrideWork(entry.timing, call.latencyMs);
       seconds += (rate * timing.threadHoldMs) / 1000;
       for (const { key, quota, cost } of transaction.requirements) {
-        if (cost > (quota.burst ?? quota.amount)) result.set(entry.id, 0);
+        if (cost > (quota.burst ?? quota.amount)) refuse(entry.id);
         add(key, (quota.amount * 1000) / quota.windowMs, rate * cost, entry.id);
       }
       for (const [key, limit] of call.limits) {
-        if (limit === 0) result.set(entry.id, 0);
-        add(key, limit, (rate * timing.memoryResidenceMs) / 1000, entry.id);
+        if (limit === 0) calling.set(entry.id, 0);
+        add(key, limit, (rate * timing.memoryResidenceMs) / 1000, entry.id, true);
       }
     }
     const slots = Math.min(entry.policy.slots ?? Infinity, entry.policy.api.maxInFlight ?? Infinity);
-    if (slots === 0 && rows.size) result.set(entry.id, 0);
-    if (slots < Infinity) add(slotsKey(entry.id), slots, seconds, entry.id);
+    if (slots === 0 && rows.size) calling.set(entry.id, 0);
+    if (slots < Infinity) add(slotsKey(entry.id), slots, seconds, entry.id, true);
   }
   // Unmanaged routers' rule quotas: one charge per forwarded request.
   for (const { router, action, route, requirements, rate } of routed) {
@@ -139,12 +150,41 @@ export function admissionPlan(
     for (const { key, quota, cost } of transaction.requirements)
       add(key, cost > (quota.burst ?? quota.amount) ? 0 : (quota.amount * 1000) / quota.windowMs, rate * cost);
   }
+  /** What each can take of a limit they use in turn, when it's too little for all: the quiet ones all they need. */
+  const evenShare = ({
+    capacity,
+    demand,
+    members,
+  }: {
+    capacity: number;
+    demand: number;
+    members: Map<string, number>;
+  }) => {
+    const users = [...members].flatMap(([id, used]) => {
+      const { turns, offered } = byId.get(id)!;
+      return turns && used > 0 ? [{ offered, cost: used / offered }] : [];
+    });
+    const covered = users.reduce((sum, { offered, cost }) => sum + offered * cost, 0);
+    if (users.length < 2 || capacity >= demand || covered < demand * (1 - 1e-9)) return undefined;
+    let left = capacity;
+    let costs = users.reduce((sum, { cost }) => sum + cost, 0);
+    for (const { offered, cost } of users.sort((a, b) => a.offered - b.offered)) {
+      if (offered * costs > left) break;
+      left -= offered * cost;
+      costs -= cost;
+    }
+    return left / costs;
+  };
   for (const budget of budgets.values())
-    if (budget.demand > 0)
-      for (const id of budget.members) {
+    if (budget.demand > 0) {
+      const even = evenShare(budget);
+      const limits = budget.calls ? calling : refusing;
+      for (const id of budget.members.keys()) {
         const entry = byId.get(id);
-        if (entry) result.set(id, Math.min(result.get(id) ?? 0, (entry.offered * budget.capacity) / budget.demand));
+        if (entry)
+          limits.set(id, Math.min(limits.get(id) ?? 0, even ?? (entry.offered * budget.capacity) / budget.demand));
       }
+    }
   const admitted = routed.map(({ router, action, route, rate }) => {
     if (!(rate > 0)) return 1;
     const references = readouts.get(readoutKey(router, action, route)) ?? [];
@@ -161,5 +201,6 @@ export function admissionPlan(
       }, 0) / rate
     );
   });
-  return { capacities: result, admitted };
+  const capacities = new Map([...calling].map(([id, calls]) => [id, Math.min(calls, refusing.get(id)!)]));
+  return { capacities, refusing, calling, admitted };
 }

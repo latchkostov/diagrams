@@ -8,6 +8,7 @@ import { brokerSpec } from "../model/brokers";
 import type { DiagramFile, DiagramNode, SimRole, Simulation } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import type { NodeCapacity } from "../sim/capacity";
+import { byUse } from "../sim/capacityRank";
 import type { NodeStatus } from "../sim/types";
 import { peakRate } from "../sim/scale";
 import { type SizingChange } from "../sim/capacityInputs";
@@ -75,9 +76,7 @@ export function entryCandidates(d: DiagramFile): DiagramNode[] {
 export type HeatLevel = "idle" | "ok" | "warn" | "hot" | "over";
 
 export const rank = (order: Map<string, number>) => (a: NodeHeat, b: NodeHeat) =>
-  (b.utilization === a.utilization ? 0 : b.utilization > a.utilization ? 1 : -1) ||
-  Number(b.role === "processor") - Number(a.role === "processor") ||
-  (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
+  byUse(a, b) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
 
 /** Green < 60%, amber 60–90%, red ≥ 90%, pulsing red above 100%. No offered traffic: no colour. */
 export function heatLevel(utilization: number, offered: number): HeatLevel {

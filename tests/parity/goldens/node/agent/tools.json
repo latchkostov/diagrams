@@ -13,7 +13,7 @@
     {
       "name": "describe_diagram",
       "title": "Describe the diagram",
-      "description": "Read the current diagram as compact text: nodes with ids, kinds, labels and arriving message types, carried types per connection, waiting callers' threads, hold time including retries and backoff, and ceiling; p3-w2 Request resilience policies/amplification and processor queue limits; connections, boundaries and simulations. Call before editing an existing diagram.",
+      "description": "Read the current diagram as compact text: nodes with ids, kinds, labels and arriving message types, carried types per connection, waiting callers' threads, hold time including retries and backoff, and ceiling; p3-w2 Request resilience policies/amplification and processor queue limits; connections, boundaries (marked when the person has them collapsed to one card) and simulations. Call before editing an existing diagram.",
       "annotations": { "readOnlyHint": true, "untrustedContentHint": true },
       "inputSchema": {
         "type": "object",
@@ -1473,6 +1473,7 @@
             }
           },
           "Tone": { "type": "string", "enum": ["azure", "aws", "gcp", "k8s", "onprem", "neutral"] },
+          "Collapsed": { "type": "boolean", "description": "Boundaries only: true shows it as one card with its connections rolled up, false opens it. It's how this person sees the diagram, not a change to it: no undo step, and nobody else in the room sees it." },
           "PropsPatch": {
             "type": "object",
             "additionalProperties": true,
@@ -4588,6 +4589,7 @@
             }
           },
           "Tone": { "type": "string", "enum": ["azure", "aws", "gcp", "k8s", "onprem", "neutral"] },
+          "Collapsed": { "type": "boolean", "description": "Boundaries only: true shows it as one card with its connections rolled up, false opens it. It's how this person sees the diagram, not a change to it: no undo step, and nobody else in the room sees it." },
           "PropsPatch": {
             "type": "object",
             "additionalProperties": true,
@@ -7668,6 +7670,7 @@
             }
           },
           "Tone": { "type": "string", "enum": ["azure", "aws", "gcp", "k8s", "onprem", "neutral"] },
+          "Collapsed": { "type": "boolean", "description": "Boundaries only: true shows it as one card with its connections rolled up, false opens it. It's how this person sees the diagram, not a change to it: no undo step, and nobody else in the room sees it." },
           "PropsPatch": {
             "type": "object",
             "additionalProperties": true,
@@ -9293,7 +9296,7 @@
     {
       "name": "edit_diagram",
       "title": "Edit the diagram",
-      "description": "Add, connect, change or remove diagram elements in one atomic step (one undo). Describe kinds in plain words ('.NET consumer', 'Kafka topic'); the app picks the icon and position. Put a whole request in one call.",
+      "description": "Add, connect, change or remove diagram elements in one atomic step (one undo). Describe kinds in plain words ('.NET consumer', 'Kafka topic'); the app picks the icon and position. Put a whole request in one call. Collapsed boundaries can be edited like any other: one you change something in opens, so the person sees it, unless the same call sets collapsed: true on it. To give an overview of a big diagram, collapse its boundaries.",
       "annotations": { "untrustedContentHint": true },
       "inputSchema": {
         "type": "object",
@@ -9365,6 +9368,7 @@
                     "props": { "$ref": "#/$defs/PropsPatch" },
                     "members": { "type": "array", "items": { "$ref": "#/$defs/Ref" } },
                     "tone": { "$ref": "#/$defs/Tone" },
+                    "collapsed": { "$ref": "#/$defs/Collapsed" },
                     "fromSide": {
                       "anyOf": [{ "$ref": "#/$defs/Side" }, { "type": "null" }],
                       "description": "Connections only: source side; null restores automatic side selection."
@@ -9400,6 +9404,7 @@
                     "label": { "type": "string", "maxLength": 200 },
                     "members": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Ref" } },
                     "tone": { "$ref": "#/$defs/Tone" },
+                    "collapsed": { "$ref": "#/$defs/Collapsed" },
                     "key": { "type": "string", "maxLength": 50 }
                   }
                 },
@@ -10948,6 +10953,7 @@
             }
           },
           "Tone": { "type": "string", "enum": ["azure", "aws", "gcp", "k8s", "onprem", "neutral"] },
+          "Collapsed": { "type": "boolean", "description": "Boundaries only: true shows it as one card with its connections rolled up, false opens it. It's how this person sees the diagram, not a change to it: no undo step, and nobody else in the room sees it." },
           "PropsPatch": {
             "type": "object",
             "additionalProperties": true,
@@ -12686,7 +12692,7 @@
                       "properties": {
                         "kind": { "const": "deploy" },
                         "node": { "type": "string", "minLength": 1 },
-                        "strategy": { "enum": ["rolling", "canary", "blue-green", "all-at-once", "undo"] },
+                        "strategy": { "enum": ["rolling", "canary", "blue-green", "all-at-once"] },
                         "factor": { "enum": [1, 2, 5, 10] },
                         "rate": { "type": "number", "minimum": 0, "maximum": 1 },
                         "rollbackAt": { "type": "number", "minimum": 0, "maximum": 100 },
@@ -12695,6 +12701,16 @@
                         "share": { "type": "number", "minimum": 1, "maximum": 100 },
                         "surge": { "type": "number", "minimum": 0, "maximum": 100 },
                         "unavailable": { "type": "number", "minimum": 0, "maximum": 100 }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "node", "strategy"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "deploy" },
+                        "node": { "type": "string", "minLength": 1 },
+                        "strategy": { "const": "undo" }
                       }
                     }
                   ]
@@ -14187,6 +14203,7 @@
             }
           },
           "Tone": { "type": "string", "enum": ["azure", "aws", "gcp", "k8s", "onprem", "neutral"] },
+          "Collapsed": { "type": "boolean", "description": "Boundaries only: true shows it as one card with its connections rolled up, false opens it. It's how this person sees the diagram, not a change to it: no undo step, and nobody else in the room sees it." },
           "PropsPatch": {
             "type": "object",
             "additionalProperties": true,
@@ -17266,6 +17283,7 @@
             }
           },
           "Tone": { "type": "string", "enum": ["azure", "aws", "gcp", "k8s", "onprem", "neutral"] },
+          "Collapsed": { "type": "boolean", "description": "Boundaries only: true shows it as one card with its connections rolled up, false opens it. It's how this person sees the diagram, not a change to it: no undo step, and nobody else in the room sees it." },
           "PropsPatch": {
             "type": "object",
             "additionalProperties": true,
@@ -20341,6 +20359,7 @@
             }
           },
           "Tone": { "type": "string", "enum": ["azure", "aws", "gcp", "k8s", "onprem", "neutral"] },
+          "Collapsed": { "type": "boolean", "description": "Boundaries only: true shows it as one card with its connections rolled up, false opens it. It's how this person sees the diagram, not a change to it: no undo step, and nobody else in the room sees it." },
           "PropsPatch": {
             "type": "object",
             "additionalProperties": true,

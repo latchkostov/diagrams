@@ -40,9 +40,8 @@ const page = vi.hoisted(() => ({
   attempts: [] as { resolve(): void; reject(error: Error): void }[],
   failures: new Set<() => void>(),
 }));
-vi.mock("../../sim/scalingBridge", async (original) => ({
-  ...(await original<typeof import("../../sim/scalingBridge")>()),
-  loadScaling: () => new Promise<void>((resolve, reject) => page.attempts.push({ resolve, reject })),
+vi.mock("../../live/runtimeLoad", () => ({
+  loadRuntimes: () => new Promise<void>((resolve, reject) => page.attempts.push({ resolve, reject })),
 }));
 vi.mock("../../lib/lazyLoad", async (original) => ({
   ...(await original<typeof import("../../lib/lazyLoad")>()),

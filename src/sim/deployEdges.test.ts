@@ -8,6 +8,7 @@ import { loadScaling } from "./scalingBridge";
 import { createSimulationRun } from "./simulation";
 import type { LossProvenance } from "./types";
 import { autoscalingFixture } from "../lab/autoscalingFixture";
+import { design, engine as waiting, real } from "../test/waitingDesigns";
 
 beforeAll(() => loadScaling());
 
@@ -234,3 +235,38 @@ it("leaves the autoscaler in charge of how many while a deployment decides which
     expect(fleet!.ready, strategy).toBeGreaterThan(1);
   }
 });
+
+// Planning p4-w3: such a component splits a waiting delivery between real requests, and hands refused ones back.
+it.each([1, 10])(
+  "counts a managed component's deliveries once while they wait and are handed back (scale %i)",
+  (scale) => {
+    for (const strategy of ["canary", "blue-green", "all-at-once"] as const) {
+      const engine = waiting(
+        design(
+          {
+            client: ["client.browser", { ratePerSec: 20 * scale }],
+            queue: ["aws.sqs"],
+            target: ["aws.lambda", { concurrency: 4 * scale, scaling: "fixed" }],
+          },
+          [
+            ["client", "queue"],
+            ["queue", "target"],
+          ],
+        ),
+        scale,
+      );
+      engine.setTraffic(true);
+      engine.step(5000);
+      const before = real(engine).target;
+      engine.setFault({ kind: "deploy", node: "target", strategy, share: 50, rate: 0.5, watchMs: 60_000 });
+      engine.step(20_000);
+      const after = real(engine).target;
+      const { served, failed, share } = after.rollout!;
+      const handled = after.processed + after.failed - before.processed - before.failed;
+      expect(failed / served, strategy).toBeGreaterThan(0.3);
+      expect(failed / served, strategy).toBeLessThan(0.7);
+      expect(served / handled, strategy).toBeGreaterThan(share - 0.15);
+      expect(served, strategy).toBeLessThanOrEqual(handled);
+    }
+  },
+);

@@ -10,7 +10,7 @@ import type { createCpuPartBudget } from "../resourceWork";
 import { shareLatencyRecorder, type createLatencyBudget } from "../latency";
 import type { EngineCheckpoint, LatencyMetrics, RouteCounts, SimEvent } from "../types";
 import type { Node, Edge, Trip, EchoExpiry, Logical, Call, Message, Injection } from "./model";
-import { CacheCheckpoint } from "../cache/cacheCheckpoint";
+import { PackedRule, requireCacheRuntime } from "../cache/cacheBridge";
 
 /** Named slots keep internal graph keys out of shipped code. One clone preserves all aliases.
  * Slots and object fields have identical byte charges; the oracle slot stays absent in production.
@@ -89,7 +89,7 @@ function cloneSized<T>(
     }
     const prior = seen.get(value);
     if (prior) return prior;
-    if (restore && value instanceof CacheCheckpoint) {
+    if (restore && value instanceof PackedRule) {
       const result = visit(value.restore());
       seen.set(value, result);
       return result;
@@ -154,14 +154,14 @@ function cloneGraph(source: CheckpointGraph, restore = false): [CheckpointGraph,
   for (const { trace } of source[15].store.values()) if (trace) shared.push([trace, trace]);
   for (const node of source[0].values()) {
     for (const saved of node.cache?.rules ?? []) {
-      const rule = saved instanceof CacheCheckpoint ? saved.config : saved;
+      const rule = saved instanceof PackedRule ? saved.config : saved;
       if (rule.popularity) immutable.push(rule.popularity);
       // Compiled predicates and saved cache configuration never mutate during a run.
       for (const value of [rule.match, rule.types, rule.policy, node.rawProps.cache])
         if (value && typeof value === "object") immutable.push(value);
       // The graph is opaque while retained: every alias to a rule (including in-flight
       // work) maps to the same packed payload, then to the same restored rule.
-      if (!restore) shared.push([saved, new CacheCheckpoint(saved)]);
+      if (!restore) shared.push([saved, requireCacheRuntime().pack(saved)]);
     }
     // Resolved configuration and its descendants are replaced on edits, never mutated.
     shared.push([node.props, node.props]);

@@ -44,7 +44,7 @@ const NODE_PROP_NOTES: Record<string, string> = {
     "p3-w3 edge and cache nodes: ordered {rules:[{id,label?,match,policy}],default?}. GET/HEAD Requests only; policy has exactly one of ttlMs (100..86400000) and noStore:true, with keys (1..1000000, default 1000), popularity (even/gentle/typical/steep, default typical), coalesce (boolean, default false: one fetch per tracked item), and staleWhileRevalidateMs. A sibling caller.onMiss database call fills a cache-aside lookup implicitly. Older models keep rules dormant.",
   queue:
     "p3-w2 processors without admission only: {limit? (1..1000000 waiting real requests), whenFull? (reject-new or drop-oldest), order? (fifo or lifo), maxWaitMs?}. Pushed arrivals only; active work and broker-fed deliveries are exempt. Refusals return 503 throttled and count as rejected and shed. Earlier revisions keep the policy dormant.",
-  api: "P3 admission: typed token buckets, concurrent calls, scoped account sharing, duration/errors and per-request token/cost sizes. Unknown budgets stay unknown. Every applicable bucket is charged atomically in real units.",
+  api: "P3 admission: typed token buckets, concurrent calls, scoped account sharing, duration/errors and per-request token/cost sizes. Unknown budgets stay unknown. Every applicable bucket is charged atomically in real units. From p4-w3 a broker keeps what its target can't take: a message waits for a concurrent call, or is redelivered after a rate limit refuses it (counts as a delivery); a log always waits. Pushed messages and Requests are refused.",
   endpoints:
     "P3 admission enforcement for optional endpoint records (id, method, path, behaviour). Endpoint budgets add to node/account budgets; authoring UI is deferred to P6.",
   scaling:

@@ -43,6 +43,7 @@ export function brokerAssignments(
             id,
             role: stencilRole(member.stencil),
             replicas: Math.max(1, Math.round(propsOf(id).replicas * capacityMultiplier)),
+            lanes: propsOf(id).admission?.lanes,
           };
         }),
         props.broker?.partitioned ?? false,

@@ -42,7 +42,7 @@ const DOZEN = [
 const dozenDiagram: DiagramFile = {
   format: "diagrams/v2",
   title: "Stencil education showcase",
-  planning: { revision: "p4-w2" },
+  planning: { revision: "p4-w3" },
   nodes: DOZEN.map((item, i) => ({
     id: `n-${i}`,
     stencil: item.id,

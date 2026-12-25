@@ -15,7 +15,8 @@ Turn a system description into an editable `.diagram.json` file for Live Diagram
    diagram, even by hand. Never include secrets, credentials or personal data.
 2. **Plan a small diagram.** Aim for 5 to 15 nodes with the main flow left to right. Use one diagram element per real
    component and leave out what the user didn't ask about. If the system is unclear, make reasonable choices and
-   say what you assumed.
+   say what you assumed. When it has to be big (about 20 nodes or more) and has clear systems, put each in a
+   boundary with `"collapsed": true`: it opens as an overview, one card per system, and people expand what they need.
 3. **Pick exact stencil ids.** In the plugin root, read the Live Diagrams overview for the Example diagram and Stencils by simulation role sections.
 4. **Write `<name>.diagram.json`.** Read the format guide in the local `reference` folder. Leave out
    x and y. New diagrams use planning `p3-w3`, including partition assignment, caller waits, resilience and caching.

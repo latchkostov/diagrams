@@ -5,7 +5,7 @@ import { createFollowClock, TICK_MS, type SimClock } from "../../live/simClock";
 import type { TimedReplayControl } from "../../sim/replayControls";
 import type { LiveInputs } from "../../live/capacityModel";
 import type { WatchedSession } from "../../live/watchBridge";
-import { whenScaling } from "../../live/scalingWait";
+import { whenRuntimes } from "../../live/runtimeWait";
 import { snapshotDigest } from "../../sim/digest";
 import { ENGINE_VERSION } from "../../sim/version";
 
@@ -728,7 +728,7 @@ export class LiveFollower {
   private status: FollowStatus = { phase: "joining" };
   private announced = false;
   private disposed = false;
-  /** Has the scaling policies: takes the host's messages. */
+  /** Has what any run needs: takes the host's messages. */
   private started = false;
   private afterHold?: () => void;
   private cancelCatchUp?: () => void;
@@ -756,10 +756,10 @@ export class LiveFollower {
         // Whoever has the run by the time this can start is who it asks.
         else if (message.t === "handoff") this.host = message.to;
       }),
-      // The scaling policies come first, whether this run scales or not: then none of the host's ops can ever need
-      // something this browser hasn't got.
+      // The scaling policies and the cache runtime come first, whatever this run has: then none of the host's ops can
+      // ever need something this browser hasn't got.
       // Whoever had to wait missed what the next driver did meanwhile, so it asks, even for its own run.
-      whenScaling(() => this.start(waited ? undefined : adopt)),
+      whenRuntimes(() => this.start(waited ? undefined : adopt)),
     );
     waited = true;
   }

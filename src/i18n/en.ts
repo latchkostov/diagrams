@@ -1635,6 +1635,11 @@ const en = {
   "file.privacy": "Privacy",
   "file.privacyDesc": "This diagram is private",
   "file.exportPng": "Export PNG",
+  // A submenu: the open diagram's earlier versions, kept in this browser.
+  "file.versions": "Versions",
+  "file.versionHistory": "Version history…",
+  "file.versionHistoryTitle": "Version history",
+  "file.saveVersion": "Save a version…",
   // Opens a full-screen view of what differs between the open diagram and another version of it.
   "file.compare": "Compare versions…",
   "file.compareDesc": "See what was added, removed or changed",
@@ -1729,12 +1734,14 @@ const en = {
   "clear.loadingTitle": "Clear everything",
   "clear.subtitle": "Live Diagrams forgets everything it keeps in this browser, then starts over.",
   "clear.confirm": "Clear everything",
+  // Earlier versions: the version history of diagrams.
   "clear.failed":
-    "Room copies kept on this device couldn't be cleared (the browser refused). Try again, or clear this site's data in the browser's settings.",
+    "Room copies or earlier versions kept on this device couldn't be cleared (the browser refused). Try again, or clear this site's data in the browser's settings.",
   "clear.reload": "Reload page",
   "clear.failedTitle": "Couldn't clear everything",
   "clear.restCleared": "Everything else was cleared.",
   "clear.diagrams": "Every diagram in Your diagrams, private ones included, and your edits to examples",
+  "clear.versions": "Their earlier versions, the ones you named too",
   "clear.links": "A diagram opened from a link, AI conversations, and where files were saved",
   "clear.settings": "Your settings, the language included",
   "clear.stays":
@@ -2998,7 +3005,8 @@ const en = {
   "stencil.genericSagaDescription": "Coordinates a multi-step transaction and runs compensating steps when one fails.",
   "stencil.subtitleSaga": "saga",
   "stencil.genericRateLimiterName": "Rate Limiter",
-  "stencil.genericRateLimiterDescription": "Caps throughput (token bucket); work over the limit waits its turn.",
+  "stencil.genericRateLimiterDescriptionV2":
+    "Caps throughput with a token bucket; requests over the rate you set are rejected.",
   "stencil.subtitleRateLimit": "rate limit",
   "stencil.vendorGeneric": "Generic",
   "stencil.vendorClient": "Client",
@@ -3637,6 +3645,9 @@ const en = {
   "planning.deliveryUpgradeHint":
     "Each broker below starts following its vendor's default for messages its consumers keep failing. Values you set stay as they are.",
   "planning.deliveryUpgradeBroker": "{name}: {before} → {after}",
+  // {name}: a function or an outside API that reads from a queue, topic or stream. Before the arrow: what happens now.
+  "planning.deliveryUpgradeRefused":
+    "{name}: messages it has no room for are lost → they wait in the queue or are delivered again",
   "planning.deliveryUpgradeNone": "No broker here changes: they keep their current delivery limit.",
   "planning.deliveryRoute":
     "{count, plural, one {# delivery} other {# deliveries}}, then its dead-letter route or dropped",
@@ -4766,6 +4777,9 @@ const en = {
   "whatBreaks.playHint": "Opens Live and plays it. Nothing is added to the diagram.",
   "whatBreaks.playStale": "The diagram changed: run again first",
   "whatBreaks.playUnavailable": "Live isn't available here.",
+  // A component in the ranking, with the boundary it's in: "PSP router, in Payments". Shown when the boundary is
+  // collapsed, or when another component has the same name.
+  "whatBreaks.inBoundary": "{name}, in {boundary}",
   "whatBreaks.simulation": "{name} down for {seconds, number} s",
   "whatBreaks.select": "Select it",
   // {count} more of a list: of outages in the ranking, or of components.
@@ -6575,8 +6589,8 @@ const en = {
     "Extend TTL for stable data, enable one-fetch coalescing or serve-stale-while-refreshing to prevent stampedes and size the backing store to handle a cold-cache purge.",
   "stencil.education.awsLambda.does":
     "Runs serverless code per request or event without managing a fixed server fleet.",
-  "stencil.education.awsLambda.limits":
-    "Bounded by allocated concurrency (default account preset: 1,000 max in-flight, shared across functions in the same scope), latency (default 250 ms) and failure rate. Calls over the cap are rejected; cold starts are not simulated.",
+  "stencil.education.awsLambda.limitsV2":
+    "Bounded by allocated concurrency (default account preset: 1,000 max in-flight, shared across functions in the same scope), latency (default 250 ms) and failure rate. Requests over the cap are rejected; messages from a queue, topic or stream wait. Cold starts are not simulated.",
   "stencil.education.awsLambda.fix":
     "Increase allocated concurrency, shorten execution latency or buffer bursty traffic behind a queue instead of invoking functions synchronously.",
   "stencil.education.clientBrowser.does":
@@ -6587,8 +6601,8 @@ const en = {
     "Adjust the rate or traffic mix to match expected demand, or use Inputs & capacity to test higher traffic multiples and see which downstream component saturates first.",
   "stencil.education.genericExternalApi.does":
     "Represents a third-party HTTP API outside your system, called over Request connections and optional endpoints.",
-  "stencil.education.genericExternalApi.limits":
-    "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas; over-limit calls are rejected. Without quotas, its ceiling is unknown rather than unlimited.",
+  "stencil.education.genericExternalApi.limitsV2":
+    "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas. Requests over a limit are rejected; a queue keeps its messages and delivers them again. Without quotas, its ceiling is unknown rather than unlimited.",
   "stencil.education.genericExternalApi.fix":
     "Enter the provider’s real quota and latency, cut outbound calls with caching or batching and add caller timeouts, backoff and circuit breakers. Scaling your own callers will not raise a vendor quota.",
   "stencil.education.genericBatchJob.does":
@@ -6600,7 +6614,7 @@ const en = {
   "stencil.education.genericRateLimiter.does":
     "Limits how many requests reach the services behind it, so a spike cannot overload them.",
   "stencil.education.genericRateLimiter.limits":
-    "Works like a service (default: 1 replica × 4 slots / 250 ms = 16/s), and extra work waits for a free slot. Once you set a rate limit, nothing waits: requests over the limit are rejected, and so are requests that find every slot busy.",
+    "Works like a service (default: 1 replica × 4 slots / 250 ms = 16/s), and extra work waits for a free slot. Once you set a rate limit, requests over it are rejected, and so are requests that find every slot busy. Messages from a queue are not lost: they wait or are delivered again.",
   "stencil.education.genericRateLimiter.fix":
     "Set the rate limit to what the services behind it can handle. If the limiter’s own slots fill up first, lower its latency or raise concurrency. Give callers retries with backoff for rejected requests.",
   "stencil.education.opentelemetry.does":
@@ -6612,9 +6626,9 @@ const en = {
   "stencil.education.serverlessFunction.does":
     "Runs code on demand for each request or event, without servers to manage.",
   "stencil.education.serverlessFunction.limits":
-    "Bounded by concurrent calls (default 4), latency (default 250 ms) and failure rate. Calls over the limit are rejected. The default of 4 is a placeholder, not the platform’s real limit. Cold starts and CPU time limits are not simulated.",
+    "Bounded by concurrent calls (default 4), latency (default 250 ms) and failure rate. Requests over the limit are rejected; messages from a queue, topic or stream wait. The default of 4 is a placeholder, not the platform’s real limit. Cold starts and CPU time limits are not simulated.",
   "stencil.education.serverlessFunction.fix":
-    "Set concurrent calls to your platform’s real limit and shorten the function. Give callers retries with backoff. A queue connected straight to the function does not hold work back in this engine: calls over the limit are still rejected.",
+    "Set concurrent calls to your platform’s real limit and shorten the function. Put a queue in front of work that can wait, and give other callers retries with backoff. For a log, add partitions: each is read one record at a time.",
   "stencil.education.workflowOrchestrator.does":
     "Runs workflows with several steps across services, and keeps track of what is done and what failed.",
   "stencil.education.workflowOrchestrator.limits":
@@ -6733,13 +6747,13 @@ const en = {
   "stencil.education.apiGateway.does":
     "Gives your APIs one entry point that handles routing, access checks and rate limits.",
   "stencil.education.apiGateway.limits":
-    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Calls over a limit are rejected. No vendor limit is filled in, and without one concurrency is unlimited.",
+    "Adds latency (60 ms on a new node) and enforces the request rate and concurrent calls you set. Calls over a limit are rejected. No vendor limit is filled in, and without one concurrency is unlimited.",
   "stencil.education.apiGateway.fix":
     "Enter your gateway’s real limits and latency. Use a route table to send paths to different services. Put a CDN with cache rules in front of busy GET routes.",
   "stencil.education.graphqlApi.does":
     "Offers one endpoint where clients ask for exactly the fields they need, collected from several services.",
   "stencil.education.graphqlApi.limits":
-    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Without a limit, concurrency is unlimited. Each request goes to one connected service in turn; one query that calls several services is not simulated.",
+    "Adds latency (60 ms on a new node) and enforces the request rate and concurrent calls you set. Without a limit, concurrency is unlimited. Each request goes to one connected service in turn; one query that calls several services is not simulated.",
   "stencil.education.graphqlApi.fix":
     "Set a request rate or a limit on concurrent calls. Cache data that many queries share. Load related records together, so that one query does not become many database calls.",
   "stencil.education.edgeCdn.does":
@@ -6840,13 +6854,13 @@ const en = {
     "Put a queue or a stream behind it, so that bursts wait instead of overloading services. To test the peak, raise the rate or add a burst to a saved simulation.",
   "stencil.education.stripeApi.does": "Takes payments and handles billing through Stripe’s HTTP API.",
   "stencil.education.stripeApi.limits":
-    "Uses Stripe’s live limits by default: 100 req/s and 50 concurrent calls for the whole account, and 25 req/s for each endpoint you add. Latency is 250 ms by default. The sandbox allows 25 req/s. Calls over a limit are rejected.",
+    "Uses Stripe’s live limits by default: 100 req/s and 50 concurrent calls for the whole account, and 25 req/s for each endpoint you add. Latency is 250 ms by default. The sandbox allows 25 req/s. Requests over a limit are rejected; a queue delivers its messages again.",
   "stencil.education.stripeApi.fix":
     "Put a queue and a worker service in front of payments that can wait. Give callers retries with backoff. Use webhooks instead of asking again and again. Scaling your own callers will not raise Stripe’s limit.",
   "stencil.education.modelApi.does":
     "Runs an AI model and returns its answer, such as text, embeddings or a prediction.",
   "stencil.education.modelApi.limits":
-    "Bounded by latency (default 250 ms), failure rate and the request rate and concurrent calls you set. Calls over a limit are rejected. No provider limit is filled in, and without one concurrency is unlimited. The inspector has no setting for token limits yet.",
+    "Bounded by latency (default 250 ms), failure rate and the request rate and concurrent calls you set. Requests over a limit are rejected; a queue delivers its messages again. No provider limit is filled in, and without one concurrency is unlimited. The inspector has no setting for token limits yet.",
   "stencil.education.modelApi.fix":
     "Enter your provider’s real request limit and a realistic latency, often several seconds. Cache repeated prompts. Put a queue and a worker service in front of work that can wait.",
   // Checks: findings of the rules in src/checks/rules, worded in src/checks/rulePresentation.ts. {name}, {broker},
@@ -7051,6 +7065,9 @@ const en = {
   "checksCard.moreSimulations": "and {count, plural, one {{count} more simulation} other {{count} more simulations}}",
   // A label before the names of the nodes and connections a finding is about.
   "checksCard.involves": "Involves",
+  // Said by screen readers for the count on a collapsed boundary's card: what Checks found on anything inside it.
+  // {name} is the boundary's.
+  "checksCard.inside": "{count, plural, one {# finding} other {# findings}} in {name}",
   "checksCard.selectName": "Select {name}",
   "checksCard.checkingChange": "Checking your change…",
   "checksCard.more": "More: ignore, turn off, about",
@@ -8231,6 +8248,9 @@ const en = {
     "The browser's storage for this site is full or blocked, so the diagram couldn't be kept. Delete diagrams you don't need (File → Your diagrams…) or export this one to keep it.",
   "storage.editsNotSaved":
     "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
+  // After deleting a diagram or making it private, when its version history couldn't be deleted along with it.
+  "storage.versionsLeft":
+    "This diagram's earlier versions couldn't be deleted yet. Live Diagrams tries again the next time you open it.",
   "storage.unreadable": "That diagram couldn't be read.",
   // {title} is only there for exactly one, so it belongs in =1 alone.
   "storage.retiredEdits":
@@ -8512,5 +8532,74 @@ const en = {
   "compare.focus": "Highlighted",
   "compare.expectationNamed": "Expectation “{name}”",
   "compare.expectationNumber": "Expectation {number, number}",
+  // File ▸ Versions ▸ Version history…: earlier versions of the open diagram, kept in this browser. "Version" is always
+  // an earlier state of the person's own diagram, never of the app.
+  // The one sentence that explains when versions are kept.
+  "versions.rule":
+    "A version is kept when you come back to a diagram after a break, every 15 minutes while you work, and before AI, a large deletion or a restore changes it.",
+  "versions.onDevice": "Kept in this browser only.",
+  "versions.namePlaceholder": "Name (optional)",
+  "versions.nameLabel": "Name of the version",
+  "versions.save": "Save version",
+  // Below the button that saves the diagram as it is now.
+  "versions.saveHint": "Versions you save or name stay until you delete them. The others are thinned out over time.",
+  "versions.saved": "Version saved.",
+  "versions.nothingToSave": "There's nothing to save yet: the diagram is empty.",
+  "versions.full": "There's no room for another saved version. Delete one first.",
+  "versions.failed": "That didn't work. The diagram itself is safe. Try again.",
+  "versions.empty": "No earlier versions yet. The first is kept as soon as you change this diagram.",
+  "versions.unavailable":
+    "This browser doesn't allow storage for earlier versions, in a private window for instance. The diagram itself is saved as usual.",
+  // Why this diagram has no version history.
+  "versions.nonePrivate": "Private diagrams keep no earlier versions, so nothing you removed stays behind.",
+  "versions.noneBlank": "This diagram is still blank. Its history starts when you add something.",
+  "versions.noneShared":
+    "This diagram came from a link, so it has no history here. Choose Save a copy to make it yours. Its history starts then.",
+  "versions.noneExample":
+    "This is an example. Its history starts with your first change, which makes it your own copy.",
+  // In a room somebody else shares.
+  "versions.noneViewing":
+    "You can only view this room, so no earlier versions are kept on this device while you're connected.",
+  "versions.noneElsewhere": "Only the diagrams in Your diagrams have a version history.",
+  // A version's date: {day} is "Today", "Yesterday" or a date like "Mon, 21 Dec".
+  "versions.when": "{day}, {time}",
+  // Why a version was kept, below its date.
+  "versions.causeOpened": "As it was opened",
+  "versions.causeBreak": "Before you came back to it",
+  "versions.causeWork": "While you worked",
+  "versions.causeAi": "Before an AI change",
+  "versions.causeDeletion": "Before a large deletion",
+  "versions.causeRestore": "Before a restore",
+  "versions.causeTab": "From another tab",
+  "versions.causeCleared": "Before saved edits were cleared",
+  "versions.causeSaved": "Saved by you",
+  // How the diagram now differs from that version; {changes} is a list such as "3 added, 1 changed".
+  "versions.since": "Since then: {changes}",
+  "versions.same": "Same as now",
+  "versions.unreadable": "This version can't be read. A newer Live Diagrams may have made it, or it's damaged.",
+  "versions.giveName": "Name this version",
+  "versions.changeName": "Rename",
+  // For a screen reader; {version} is its name or its date.
+  "versions.nameOne": "Name {version}",
+  "versions.renameOne": "Rename {version}",
+  "versions.deleteOne": "Delete {version}",
+  "versions.delete": "Delete",
+  "versions.deleteAll": "Delete all",
+  "versions.deleted": "{count, plural, one {Version deleted.} other {# versions deleted.}}",
+  "versions.undo": "Undo",
+  "versions.older": "{count, plural, other {Show older (#)}}",
+  // The older side of the comparison: {title} is the diagram's title then.
+  "versions.versionFrom": "{title} ({when})",
+  "versions.all": "All versions",
+  "versions.openCopy": "Open as a copy",
+  "versions.restore": "Restore this version",
+  // {version} is its name or its date.
+  "versions.restored": "Restored: {version}. What you had is kept as a version.",
+  "versions.copied": "Opened as “{title}”.",
+  "versions.refused": "Nothing was changed: this room doesn't take the restore. You can open the version as a copy.",
+  "versions.noRoom":
+    "This device is out of space, so earlier versions aren't kept for now. The diagram itself is saved.",
+  "versions.removedPrivate":
+    "{count, plural, one {Its earlier version was removed} other {Its # earlier versions were removed}}: private diagrams keep none. Making it not private again before you close this page brings them back.",
 } as const;
 export default en;

@@ -1,8 +1,16 @@
 import type { DiagramFile, Simulation } from "../../model/types";
 import { hasCacheRules } from "../../model/caching";
-import type { CacheLookup, NodeCache, CacheReadout, CacheDetails, CacheItemObservation } from "./cacheState";
+import type {
+  CacheLookup,
+  NodeCache,
+  CacheReadout,
+  CacheDetails,
+  CacheItemObservation,
+  CacheRuleState,
+} from "./cacheState";
 import type { CompiledRoute } from "../routeMatching";
-import { loadScaling, needsScaling } from "../scalingBridge";
+import type { finishAside, prepareAside } from "./cacheAside";
+import { assertScaling, loadScaling, needsScaling, scalingReady } from "../scalingBridge";
 
 export interface CacheRuntime {
   compile(
@@ -48,7 +56,18 @@ export interface CacheRuntime {
     simulation?: Simulation,
   ): Record<string, Record<string, { rate: number; fetchMs: number }>>;
   scale(diagram: DiagramFile, simulation: Simulation, scale: number): number;
+  /** Several calls waiting for one fetch of an item (cacheAside.ts). */
+  prepareAside: typeof prepareAside;
+  finishAside: typeof finishAside;
+  /** A rule's state as a checkpoint keeps it. */
+  pack(rule: CacheRuleState): PackedRule;
 }
+/** Tells a packed rule from a live one without the code that packs it (cacheCheckpoint.ts). */
+export abstract class PackedRule {
+  abstract config: Pick<CacheRuleState, "match" | "types" | "policy" | "popularity">;
+  abstract restore(): CacheRuleState;
+}
+
 let installed: CacheRuntime | undefined;
 export function installCacheRuntime(runtime: CacheRuntime | undefined): void {
   installed = runtime;
@@ -59,6 +78,20 @@ export function requireCacheRuntime(): CacheRuntime {
 }
 export function startingCacheRates(diagram: DiagramFile, simulation?: Simulation) {
   return hasCacheRules(diagram) ? requireCacheRuntime().plan(diagram, simulation) : undefined;
+}
+type Runs = Parameters<typeof needsScaling>[0];
+type Sets = NonNullable<Runs["simulations"]>;
+const needsCaches = ({ nodes, simulations = [] }: Runs, chosen: Sets) =>
+  !installed && hasCacheRules({ nodes, simulations: [...simulations, ...chosen] });
+/** Everything a run can need is here. */
+export const runtimesReady = (): boolean => scalingReady() && !!installed;
+/** Whether a run of `diagram`, with these simulations, needs the scaling policies or the cache runtime first. */
+export const needsRuntimes = (diagram: Runs, simulations: Sets): boolean =>
+  needsScaling(diagram, simulations) || needsCaches(diagram, simulations);
+/** Refuses, before anything changes, what can't run without them. */
+export function assertRuntimes(diagram: Runs, simulations: Sets = []): void {
+  assertScaling(diagram, simulations);
+  if (needsCaches(diagram, simulations)) requireCacheRuntime();
 }
 /** What runs of `diagram` need, for browser entry points outside Live (the main-thread Checks fallback): caches, scaling. */
 export async function ensureCacheRuntime(diagram: DiagramFile): Promise<void> {

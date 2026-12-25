@@ -186,7 +186,7 @@ it("previews each broker's delivery change before adopting vendor defaults, with
       }),
     );
     await act(() => find("delivery-upgrade")!.click());
-    expect(diagram.planning?.revision).toBe("p4-w2");
+    expect(diagram.planning?.revision).toBe("p4-w3");
     expect(find("delivery-upgrade-preview")).toBeNull();
     expect(document.activeElement).toBe(find("planning-model-summary"));
     expect(find("planning-model-summary")!.textContent).toBe(t("broker.deliveryModel"));
@@ -200,15 +200,22 @@ it("previews each broker's delivery change before adopting vendor defaults, with
   }
 });
 
-it("offers the delivery upgrade to p4 documents, and not once they're on p4-w2", async () => {
+it("offers the delivery upgrade to p4 documents, says who keeps refused messages, and stops at p4-w3", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const [title, orders] = ["Logs", "orders"];
-  const diagram = (revision: "p4" | "p4-w2"): DiagramFile => ({
+  const diagram = (revision: "p4" | "p4-w2" | "p4-w3"): DiagramFile => ({
     format: "diagrams/v2",
     planning: { revision },
     title,
-    nodes: [{ id: "k", stencil: "kafka.topic", label: orders, x: 0, y: 0 }],
-    edges: [],
+    nodes: [
+      { id: "k", stencil: "kafka.topic", label: orders, x: 0, y: 0 },
+      { id: "fn", stencil: "aws.lambda", label: "Send receipt", x: 300, y: 0 },
+      { id: "svc", stencil: "generic.service", label: "Billing", x: 300, y: 200 },
+    ],
+    edges: [
+      { id: "k-fn", from: "k", to: "fn", kind: "async" },
+      { id: "k-svc", from: "k", to: "svc", kind: "async" },
+    ],
   });
   const host = document.createElement("div"),
     root = createRoot(host);
@@ -223,6 +230,10 @@ it("offers the delivery upgrade to p4 documents, and not once they're on p4-w2",
       t("planning.deliverySkip", { count: 10 }),
     );
     await show(diagram("p4-w2"));
+    const rows = [...host.querySelectorAll('[data-testid="delivery-upgrade-brokers"] li')];
+    expect(rows.map((row) => row.getAttribute("data-testid"))).toEqual(["delivery-upgrade-refused-fn"]);
+    expect(rows[0].textContent).toContain("Send receipt");
+    await show(diagram("p4-w3"));
     expect(host.querySelector('[data-testid="delivery-upgrade-preview"]')).toBeNull();
   } finally {
     await act(() => root.unmount());

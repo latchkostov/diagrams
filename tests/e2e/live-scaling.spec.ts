@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { DiagramFile } from "../../src/model/types";
 import { autoscalingFixture } from "../../src/lab/autoscalingFixture";
+import { cacheFixture } from "../../src/lab/cacheFixture";
 import { holdChunk } from "./chunk";
 import { openSurface, surfaceChunk } from "./lazy-surface-helpers";
 import { test, expect, animationFrames, gotoCanvas, gotoLive, pauseClock, STORAGE_KEYS } from "./fixtures";
@@ -145,6 +146,47 @@ test("scaling turned on in Live: the run goes on until the policies arrive, and 
     await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
     // The run took the change: the policy asks for more instances.
     await expect.poll(() => badge(page, "desired"), { timeout: 20_000 }).toBeGreaterThan(1);
+  } finally {
+    held.release();
+  }
+});
+
+test("Undo brings a cache back in Live: the run goes on until the cache runtime arrives, and Retry brings it", async ({
+  page,
+}) => {
+  const d = cacheFixture();
+  d.nodes.push({ id: "worker", stencil: "generic.service", label: "Worker", x: 320, y: 300, props: {} });
+  d.edges.push({ id: "work", from: "source", to: "worker", kind: "sync" });
+  await seed(page, d);
+  const held = await holdChunk(page, surfaceChunk("live.cache"));
+  const processed = () => badge(page, "processed");
+  const runs = async () => {
+    const before = await processed();
+    await expect.poll(processed).toBeGreaterThan(before);
+  };
+  try {
+    await gotoCanvas(page, SLUG);
+    await page.getByTestId("node-cache").click();
+    await page.keyboard.press("Delete");
+    await expect(page.getByTestId("node-cache")).toHaveCount(0);
+    await page.keyboard.press("l");
+    await expect(page.getByTestId("live-controls")).toBeVisible();
+    await runs();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.getByTestId("node-cache")).toBeVisible();
+    await runs();
+    held.fail = true;
+    held.release();
+    await expect(page.getByTestId("lazy-load-retry")).toBeVisible();
+    await runs();
+    held.fail = false;
+    await page.getByTestId("lazy-load-retry").click();
+    await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+    // The run took the change (a new component restarts it), and the cache answers.
+    await expect
+      .poll(async () => Number(await page.getByTestId("node-badge-cache").getAttribute("data-processed")))
+      .toBeGreaterThan(0);
+    await runs();
   } finally {
     held.release();
   }

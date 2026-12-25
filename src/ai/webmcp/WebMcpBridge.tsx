@@ -21,8 +21,13 @@ const currentEditor = (): EditorApi | null => paletteHost.get().canvas?.editor ?
  * count on the rail; the panel never opens by itself.
  */
 function recordChange(change: AgentChange): void {
-  // An agent never moves the person's view. new_diagram has no step to undo, so no toast.
-  if (change.historyKey) showApplied(change.summary, change.changed, change.editor, { turnUndo: true, reveal: false });
+  // An agent never moves the person's view. new_diagram shows for itself, so no toast.
+  if (change.tool !== "new_diagram")
+    showApplied(change.summary, change.changed, change.editor, {
+      undo: !!change.historyKey,
+      turnUndo: !!change.historyKey,
+      reveal: false,
+    });
   const documentId = paletteHost.get().canvas?.documentId;
   if (!documentId) return;
   if (!panelShown()) unseen.bump(documentId);

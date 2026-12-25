@@ -401,12 +401,14 @@ export type TraceStepKind =
   | "drop" // lost at `node` (down, no route); `reason` says why
   | "recover" // not lost after all: a caller above completed on its fallback, so an earlier drop or reject at `node` cost no request
   | "block" // stopped at `node` by a deny rule on its way out: on purpose, never a loss
-  | "reject" // refused admission: no processing attempt, retry or caller cascade
+  | "reject" // refused admission: no processing attempt, retry or caller cascade (`returned`: its broker keeps it)
   | "park" // kept at `node`: a broker with no consumers (a dead-letter queue)
   | "end"; // consumed at `node` (a sink, a store, a final worker)
 
 export interface TraceStep {
   cache?: CacheTrace;
+  /** reject: the refused delivery goes back to its broker (p4-w3), so its journey goes on. */
+  returned?: true;
   /** Call retry beat; broker delivery attempts keep their existing fields. */
   backoffMs?: number;
   maxAttempts?: number;

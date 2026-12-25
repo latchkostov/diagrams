@@ -101,11 +101,40 @@ it("collapses nothing, and says nothing, where there is no component", async () 
 
 it("tells what's off screen, and gives the diagram as a share link holds it", async () => {
   const { now } = await setUp(["mail"]);
-  expect(["sender", "api"].map(now.it.control.hides)).toEqual([true, false]);
+  expect(["sender", "api"].map(now.it.control.cardOf)).toEqual(["mail", undefined]);
   expect(
     now.it.control
       .saved(file)
       .groups!.filter((g) => g.collapsed)
       .map((g) => g.id),
   ).toEqual(["mail"]);
+});
+
+it("shows exactly what an agent asks for: nothing is said, and the keyboard stays where it was", async () => {
+  const { now } = await setUp(["mail"]);
+  const host = {
+    editor: {
+      select: vi.fn(),
+      getSelection: () => ({ nodeIds: ["api", "web"], edgeIds: [], groupIds: [] }),
+    },
+    controller: { dispatch: vi.fn(), whenSelectionMeasured: vi.fn() },
+    interaction: { dispatch: vi.fn() },
+    announce,
+  };
+  now.it.setHost(host as unknown as SummaryHost);
+  await act(async () => now.it.control.run("show", "mail"));
+  expect(host.editor.select).not.toHaveBeenCalled();
+  // Notes holds nothing to sum up.
+  await act(async () => now.it.control.run("show", "orders", "mail", "notes"));
+  expect(cards(now.it)).toEqual(["orders", "mail"]);
+  expect([...now.it.ids]).toEqual(["orders", "mail"]);
+  // What was selected inside becomes its card; the rest stays selected.
+  expect(host.editor.select).toHaveBeenCalledWith({ nodeIds: ["web"], groupIds: ["orders"], edgeIds: [] });
+  expect(host.controller.dispatch).not.toHaveBeenCalled();
+  await act(async () => now.it.control.run("show"));
+  expect(cards(now.it)).toEqual([]);
+  // The whole picture changed.
+  expect(host.controller.dispatch).toHaveBeenCalledWith({ type: "fit", reason: "command" });
+  expect(announce).not.toHaveBeenCalled();
+  expect(host.interaction.dispatch).not.toHaveBeenCalled();
 });
