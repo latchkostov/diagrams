@@ -194,7 +194,8 @@ common workload multiplier. It reports the binding rate/concurrency/token/cost b
 refusals, not growing SaaS backlog. Suggestions say **Increase allocation** or **Reduce calls**;
 there is no replica fix for managed APIs. From `p4-w3` a managed node fed only by brokers and held by its
 concurrency, or fed only by logs, is reported as a growing backlog instead (`NodeCapacity.queued`), unless its quotas
-can't take some call at all. Unknown limits are labelled unknown rather than unlimited.
+can't take some call at all. Its brokers drain no quicker than it does, and components fed only by brokers share a limit
+that's too small evenly rather than by workload. Unknown limits are labelled unknown rather than unlimited.
 Burst timing, cold starts, caller waits and retries are excluded from this estimate.
 
 ## Planning revision p2: logs and named routes
@@ -454,14 +455,17 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
     after a failure. The trace step is `reject` with `returned: true`.
   - _Taking turns_: a delivery without room lets those that can start go first and keeps its place. A busy endpoint
     holds up only its own calls (each endpoint has its own broker window), a log's record only its group's later ones.
-    Components on one shared allocation take its free calls in turn, least recently served first.
+    Components take the free calls of a shared allocation in turn, least recently served first. A shared rate budget
+    sets aside what it was short of for each component (`setAside`), until it's served or a second after its message was
+    due back.
   - _Partitioned logs_ wait for a rate budget too, so order holds and no attempt is spent. A request that costs more
     than the full budget never fits: it's refused, so it can't hold up its partition for good. A serverless or AI model
     processor holds every partition itself and takes one message at a time from each (`laneWidth`), whatever its
     concurrency; services are unchanged. A reader that loses its last partition (fewer partitions, or more readers)
     hands back what it hasn't started, for all kinds of consumers. In earlier revisions those records stay stuck.
   - Above scale 1 a dot larger than the room is split (`splitDelivery`): one part runs, the rest waits or goes back. What a rate budget
-    covers is split at any scale, so dots made before the scale was lowered behave the same.
+    covers is split at any scale, so dots made before the scale was lowered behave the same. Dots are cut between real
+    requests only (`wholeSplit`), and one that costs more than a full budget is refused, whatever the size of its dot.
   - A function with only `maxConcurrency` (Allocated concurrency) takes that many calls; the default of 4 for
     `concurrency` applies when neither is set.
   - A pushed message or Request is still refused, and earlier revisions keep acknowledging a refused delivery.

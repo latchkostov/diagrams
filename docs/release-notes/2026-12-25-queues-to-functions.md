@@ -9,7 +9,7 @@ the limit. In new diagrams nothing is lost that way:
 - **Kafka, Kinesis and other logs** always wait, so the order holds. A function reads one message at a time from each
   partition.
 - **Endpoints and shared limits take turns:** a busy endpoint doesn't hold up messages for another one, and functions that
-  share an account's calls all get their share.
+  share an account's calls or an API's rate limit all get their share.
 - **Fewer partitions while it runs:** consumers that lose their last partition hand their messages on, so none get stuck.
 
 Requests over a limit are still rejected, because nobody keeps them. Show capacity, Checks, Monthly use, slow motion and the

@@ -76,8 +76,17 @@ under Planning model, which names the components it changes and can be undone.
   down waits whole.
 - **Endpoints don't hold each other up.** Each has its own window at the broker and its own turn at the component.
 - **Components on one shared allocation take its calls in turn**, the one that started a delivery longest ago first.
+- **A shared rate budget is kept for whoever it was short for.** A refused message is away until it's delivered again, so
+  turns alone would leave the budget to whoever is there: a log beside a queue got 600 of 603 calls. What was refused, or
+  waits, is set aside for that component, behind those before it, until it has had its turn or a second after it was due
+  back. Others still use what comes in beyond it, so nothing of the rate is lost.
+- **Show capacity shares the same way.** When a shared limit is too small for components fed only by brokers, the quiet
+  ones get all they need and the busy ones the same share each. Requests pushed to a component share by how many there
+  are, as before.
 - **A log keeps its order.** A record that waits holds up the later ones of its group at that reader, and nothing else.
 - **A record that costs more than the full rate budget is refused.** It would otherwise block its partition for good.
+- **A dot is only cut between requests.** At ×10 a budget for 1.8 more requests takes one. Smaller pieces would let in a
+  request that no budget can pay for.
 - **A reader that loses its last partition gives back what it hasn't started**, and the partition's new reader takes it.
   This applies to services too. In earlier revisions those records stay stuck.
 
@@ -88,8 +97,10 @@ under Planning model, which names the components it changes and can be undone.
 - The backlog of SNS or EventBridge really sits in Lambda's asynchronous queue. It shows at the topic here.
 - No batches: one message is one call, so a log feeding a function is slower per message than with real batches. Set the
   duration for one record.
-- Turns on a shared allocation are our own rule, the simplest under which none starves. The pages read don't say which
+- Turns on a shared allocation, and budget set aside, are our own rule, the simplest under which none starves. The pages read don't say which
   function gets an account's next free call.
+- One claim is kept for each component, not for each message. When all of a queue's refused messages come back at the same
+  moment, one gets in, so a queue can get down to half its even share while that lasts.
 - Pollers don't ramp up, and Pub/Sub's window isn't modelled.
 - A queue drawn straight to an API stands for a consumer that puts a message back after a 429.
 - Whether a Cloud Run 429 counts towards Pub/Sub's dead-letter limit is not stated on the pages read.
