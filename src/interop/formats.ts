@@ -55,7 +55,7 @@ export const FORMAT_LABEL: Record<FormatId, string> = {
 
 /** File-picker accept list. */
 export const OPEN_ACCEPT =
-  ".json,.jsonl,.ndjson,.diagram.json,.drawio,.xml,.mmd,.mermaid,.svg,.yaml,.yml,.env,.tf,application/json,application/xml,text/xml,text/plain,application/yaml,text/yaml";
+  ".json,.jsonl,.ndjson,.diagram.json,.drawio,.xml,.mmd,.mermaid,.svg,.yaml,.yml,.env,.tf,.csv,.tsv,application/json,application/xml,text/xml,text/plain,application/yaml,text/yaml";
 
 export function detectFormat(text: string, fileName = ""): FormatId | undefined {
   const name = fileName.toLowerCase();

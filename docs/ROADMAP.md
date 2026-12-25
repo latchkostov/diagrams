@@ -72,8 +72,9 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
    diagram of the services that really called each other, with measured rates, times and error rates filled in. The file
    is read on this device and never uploaded ([how it works](research/trace-import.md),
    [what is left](backlog/2026-12-24-traces-import.md)).
-6. **Your own traffic** (new). Drop in a CSV of time and requests per second, and a source plays that day at a chosen
-   speed. Traffic already supports ramps in stages, so the curve becomes ordinary, editable stages.
+6. **Your own traffic.** Done: drop in a CSV of time and requests per second, and a source plays that day at a chosen
+   speed. The curve becomes ordinary, editable stages ([how it works](research/traffic-csv.md),
+   [what is left](backlog/2026-12-24-traffic-from-a-csv.md)).
 7. **Compare two versions** (new). Open two versions of a diagram and see what was added, removed or changed, on the
    canvas and as a list, with settings included. For design reviews, and for checking what an agent did.
 8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. History uses

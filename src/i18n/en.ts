@@ -2069,6 +2069,8 @@ const en = {
   "menu.fitView": "Fit view",
   "menu.selectSomethingFirst": "Select something first",
   "menu.capacity": "Capacity",
+  // Opens a dialog that turns a file of times and requests into the traffic of a simulation.
+  "menu.csvTraffic": "Traffic from a CSV file…",
   // Commands: play the diagram's saved simulations for Checks, and why there's nothing to check on an empty canvas.
   "menu.runSimulations": "Run simulations",
   "menu.stopSimulations": "Stop simulations",
@@ -7121,6 +7123,154 @@ const en = {
   "checksCard.noShared": "No shared destination to compare.",
   "checksCard.firstEight": "Only the first eight eligible destinations per run are compared.",
 
+  // Traffic from a CSV file (src/traffic): someone's own requests over time become the traffic stages of a simulation.
+  // A "stage" is one straight stretch of the traffic curve, as in the simulation editor. {rate} is like "312/s", {time}
+  // and {from} a date or a clock time, {length} and {play} a duration ("24 hours"), {total} a short number ("8.6M").
+  "trafficImport.title": "Traffic from a CSV file",
+  "trafficImport.choose": "Choose a CSV file",
+  "trafficImport.dropHint":
+    "Or drop one here. It needs a column with times and a column with requests, like the exports of Grafana, CloudWatch, Datadog, Prometheus tools and spreadsheets.",
+  "trafficImport.onDevice": "The file is read on this device and isn't kept. Only the stages are saved.",
+  "trafficImport.reading": "Reading {name}…",
+  "trafficImport.another": "Choose another file",
+  "trafficImport.rows": "{count, plural, one {{count, number} row} other {{count, number} rows}}",
+  // From the first time in the file to the last.
+  "trafficImport.range": "{from} to {to}",
+  "trafficImport.noDiagram": "Open a diagram with a source first, then drop the file on it.",
+  // Why a file can't be used.
+  "trafficImport.tooBig": "This file is too large. The limit is {size}.",
+  "trafficImport.unreadable": "Couldn't read this file.",
+  "trafficImport.empty": "This file is empty.",
+  "trafficImport.oneColumn": "This file has only one column. It needs a column with times and a column with requests.",
+  "trafficImport.noTimes": "No column in this file holds times.",
+  "trafficImport.noNumbers": "No column in this file holds numbers beside a time.",
+  "trafficImport.oneRow": "There's only one time with a number. A curve needs at least two.",
+  "trafficImport.sameTime": "Every number in this file has the same time. Is another column the time?",
+  "trafficImport.tooLong":
+    "The times are too far apart for their number. Is one of them wrong, or another column the time?",
+  "trafficImport.manySeries": "This file has a different text in almost every row, so it can't be split into series.",
+  // The file has one row for each series, with the times as the columns' names.
+  "trafficImport.sideways":
+    "This file has its times beside each other in one row. It needs a row for each time, with a column for the times and a column for the requests. A spreadsheet can swap rows and columns.",
+  "trafficImport.allZero": "Every number is zero, so there's nothing to play. Is another column the requests?",
+  // Labels of the choices, each before a menu of the file's columns.
+  "trafficImport.time": "Time",
+  "trafficImport.timeFormat": "Times are",
+  "trafficImport.dayFirst": "Day first (30/05/2024)",
+  "trafficImport.monthFirst": "Month first (05/30/2024)",
+  "trafficImport.sinceEpoch":
+    "{unit, select, ms {Milliseconds since 1970} us {Microseconds since 1970} ns {Nanoseconds since 1970} other {Seconds since 1970}}",
+  // How a spreadsheet stores a date: the number of days since 1900.
+  "trafficImport.sheetDays": "A spreadsheet's day numbers",
+  "trafficImport.fromStart": "Seconds from the start",
+  "trafficImport.minutesFromStart": "Minutes from the start",
+  "trafficImport.msFromStart": "Milliseconds from the start",
+  "trafficImport.hoursFromStart": "Hours from the start",
+  "trafficImport.daysFromStart": "Days from the start",
+  "trafficImport.timeOfDay": "Times of day",
+  "trafficImport.compactDates": "Dates without separators (20240530)",
+  // Questions, each above its possible answers. {example} is copied from the file.
+  "trafficImport.whichDate": "Which date is it?",
+  // {example} is a date as the file writes it, 12/01/2026; the two others are that date in words: December 1, January 12.
+  "trafficImport.mayBeDate": "{example} may be {monthFirst} or {dayFirst}.",
+  "trafficImport.whichUnit": "What do the times count?",
+  "trafficImport.mayBeUnit": "The file doesn't say what “{example}” is in its times.",
+  "trafficImport.requests": "Requests",
+  // In the menu of columns: none of them holds the requests.
+  "trafficImport.noColumn": "No column",
+  // A column without a name, by its letter in a spreadsheet; and one whose name another column has too.
+  "trafficImport.column": "Column {letter}",
+  "trafficImport.sameName": "{name} (column {letter})",
+  "trafficImport.allColumns": "All {count, number} columns added up",
+  // For a file with several rows per time, one for each series (a region, a server).
+  "trafficImport.series": "Series",
+  "trafficImport.allSeries": "All {count, number} added up",
+  // {example} is a number as the file writes it, "1,234": the two answers are 1,234 and 1.234.
+  "trafficImport.decimal": "“{example}” means",
+  "trafficImport.mayBeDecimal": "Nothing else in this column says which, and the two are 1,000 times apart.",
+  "trafficImport.counts": "What do the numbers count?",
+  // {sign} is copied from the file, a unit or a column's name: "req/s".
+  "trafficImport.sign": "The file says “{sign}”.",
+  // {example} is the column's highest number, as the file writes it.
+  "trafficImport.unsure":
+    "The file doesn't say what “{example}” counts, and the wrong choice can be off by 60 times or more. Which peak looks like your traffic?",
+  "trafficImport.whichRequests": "What is one request?",
+  "trafficImport.noRequests":
+    "No column looks like a number of requests. In an access log or a list of orders, each row is one.",
+  "trafficImport.perSecond": "Requests per second",
+  "trafficImport.perMinute": "Requests per minute",
+  "trafficImport.perHour": "Requests per hour",
+  "trafficImport.perWindow": "Requests per {time}",
+  "trafficImport.perRow": "Requests in each row ({time})",
+  // A counter that is never set back: each row holds all requests so far.
+  "trafficImport.running": "A running total that only grows",
+  // {time}: the rows are counted in steps this long, "30 seconds".
+  "trafficImport.eachRow": "Each row is one request (counted every {time})",
+  // What the choice above would mean, beside each.
+  "trafficImport.result": "Peak {rate}, {total} in all",
+  "trafficImport.gaps":
+    "{count, plural, one {{count, number} gap, {time} long.} other {{count, number} gaps, the longest {time}.}}",
+  "trafficImport.gapsAre": "Gaps are",
+  "trafficImport.gapLine": "A straight line",
+  "trafficImport.gapZero": "No traffic",
+  "trafficImport.skipped":
+    "{count, plural, one {{count, number} row without a time was skipped.} other {{count, number} rows without a time were skipped.}}",
+  "trafficImport.negative":
+    "{count, plural, one {{count, number} number below zero was read as zero.} other {{count, number} numbers below zero were read as zero.}}",
+  // The first or last row of an export often counts only the minutes until it was made.
+  "trafficImport.leftOut":
+    "{count, plural, one {{count, number} row at the start or end covers less time than the others, and the file doesn't say how much. It was left out.} other {{count, number} rows at the start and end cover less time than the others, and the file doesn't say how much. They were left out.}}",
+  // Daylight saving time starts or ends in the file.
+  "trafficImport.clockChange":
+    "The clocks change in this file. The hour that comes twice or not at all is counted as it was.",
+  // The rate is above what a simulation can have, so it can't be played.
+  "trafficImport.tooFast":
+    "The highest rate is {rate}, and a simulation can play {limit} at most. Do the numbers count something else?",
+  // Read out by a screen reader after a choice changes the result. {play} is a length: "2 minutes".
+  "trafficImport.summary":
+    "Ready to play in {play}. The highest rate is {rate}, and on average the stages are {percent} off your file.",
+  // The chart: the file's curve and the stages drawn over it.
+  "trafficImport.file": "Your file",
+  "trafficImport.stages": "Stages",
+  "trafficImport.chart":
+    "{count, plural, one {Your file and the {count, number} stage it becomes. The highest rate is {rate}, at {time}.} other {Your file and the {count, number} stages it becomes. The highest rate is {rate}, at {time}.}}",
+  "trafficImport.point": "{time}: file {rate}, stages {stages}",
+  // How well the stages match, under the chart. The average rate is kept however short the run is.
+  "trafficImport.fit":
+    "On average the stages are {percent} off your file. Its highest rate and its average rate are kept.",
+  "trafficImport.fitPeakLost":
+    "On average the stages are {percent} off your file. Its average rate is kept, but its highest, {rate}, is too short to show in this run: the stages reach {stages}.",
+  "trafficImport.playIn": "Play it in",
+  "trafficImport.shorter": "{play}, {times} times shorter",
+  "trafficImport.realLength": "{play}, its real length",
+  "trafficImport.busiest": "The busiest {play}, at real length",
+  // One plain sentence: what the chosen length means for the result.
+  "trafficImport.shorterMeans":
+    "The rates stay real, but {length} pass in {play}: a backlog has far less time to build up, while autoscaling, cooldowns and timeouts keep their normal length. For those, play the busiest part at real length.",
+  "trafficImport.shorterFileMeans":
+    "The rates stay real, but {length} pass in {play}: a backlog has less time to build up, while autoscaling, cooldowns and timeouts keep their normal length.",
+  "trafficImport.realMeans":
+    "Rates and times are both real, so backlogs, autoscaling and timeouts have the time they'd really have.",
+  "trafficImport.busiestMeans":
+    "From {from}. Rates and times are both real, so backlogs, autoscaling and timeouts have the time they'd really have. The run starts with empty queues.",
+  "trafficImport.startsAt": "Starts at",
+  "trafficImport.play": "Play it",
+  "trafficImport.use": "Use these stages",
+  // Saved in the diagram: the new simulation's title, its traffic, its description and the notes it shows while it plays.
+  "trafficImport.simulationTitle": "Traffic at {name}",
+  // The same source has one already: its number, from 2.
+  "trafficImport.simulationTitleAgain": "Traffic at {name} {number, number}",
+  "trafficImport.trafficLabel": "From a CSV file",
+  "trafficImport.aboutShorter":
+    "{length} from a CSV file, from {from}, played in {play}: {times} times shorter, at the same rates. Backlogs have less time to build up than they really would.",
+  "trafficImport.aboutReal": "{length} from a CSV file, from {from}, at its real length.",
+  "trafficImport.aboutBusiest": "The busiest {play} of {length} from a CSV file, from {from}, at real length.",
+  "trafficImport.noteShorter":
+    "{length} of traffic in {play}. The rates are real, but a backlog has {times} times less time to build up.",
+  "trafficImport.noteReal": "{play} of traffic from {from}, at its real length.",
+  "trafficImport.notePeak": "The busiest moment: {rate} at {time}.",
+  "trafficImport.added": "Added “{name}”.",
+
   // Live: the simulation editor (src/live/SimPanel.tsx). A simulation is saved traffic, a timeline and expectations.
   // Field labels with "(s)" are in seconds, "(/s)" in messages per second.
   "simPanel.title": "Simulations",
@@ -7134,6 +7284,8 @@ const en = {
   "simPanel.name": "Name this simulation",
   "simPanel.traffic": "Traffic",
   "simPanel.addTraffic": "Add traffic",
+  // Under a traffic entry's shape: its stages from a file of times and requests.
+  "simPanel.fromCsv": "From a CSV file…",
   "simPanel.timeline": "Timeline",
   "simPanel.timelineHint": "Notes, outages and changes over time",
   "simPanel.expectations": "Expectations",
