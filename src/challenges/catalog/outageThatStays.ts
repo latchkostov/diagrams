@@ -58,7 +58,8 @@ export const outageThatStays: Challenge = {
           why: (count) => t("challenge.outageThatStays.backWhy", { count }),
         },
         {
-          expect: { metric: { system: "inSystem" }, op: "<", value: 200 },
+          // A second of checkouts on the way is healthy, and a caller that waits its turn keeps a few more.
+          expect: { metric: { system: "inSystem" }, op: "<", value: 400 },
           why: (count) => t("challenge.outageThatStays.lineWhy", { count }),
         },
       ],
@@ -78,14 +79,25 @@ export const outageThatStays: Challenge = {
       label: msg("challenge.outageThatStays.paid"),
       checks: [
         {
-          expect: { metric: { node: "checkout", field: "degraded" }, op: "<=", value: 0 },
+          expect: { metric: { node: "shoppers", field: "degraded" }, op: "<=", value: 0 },
+          why: (count) => t("challenge.outageThatStays.paidWhy", { count }),
+        },
+        {
+          // Each order that went through asked Payments itself, whatever a cache or a queue on the way says.
+          without: { of: "shoppers", at: "payments", atMost: 0 },
           why: (count) => t("challenge.outageThatStays.paidWhy", { count }),
         },
       ],
     },
   ],
   replicas: 8,
-  rules: { through: [{ part: "payments" }], asks: [{ from: "shoppers", to: "checkout" }] },
+  rules: {
+    through: [{ part: "payments" }],
+    asks: [
+      { from: "shoppers", to: "checkout" },
+      { from: "checkout", to: "payments", why: msg("challenge.outageThatStays.unasked") },
+    ],
+  },
   hints: [
     msg("challenge.outageThatStays.hint1"),
     msg("challenge.outageThatStays.hint2"),

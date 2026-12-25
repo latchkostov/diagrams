@@ -3,13 +3,14 @@
 // a run, the client terminates it (src/checks/evidenceClient.ts).
 
 import type { DiagramFile } from "../model/types";
-import { collectEvidence, type Evidence } from "./evidence";
+import { collectEvidence, type Evidence, type EvidenceOptions } from "./evidence";
 
 export interface EvidenceRequest {
   diagram: DiagramFile;
   wallMs?: number;
   drills?: boolean;
   values?: boolean;
+  tallies?: EvidenceOptions["tallies"];
 }
 export type EvidenceMessage =
   | { type: "progress"; index: number; total: number; title: string }

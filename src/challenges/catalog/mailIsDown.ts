@@ -47,6 +47,20 @@ export const mailIsDown: Challenge = {
           expect: { metric: { node: "shoppers", field: "dropped" }, op: "<=", value: 0 },
           why: (count) => t("challenge.mailIsDown.checkoutWhy", { count }),
         },
+        {
+          standIns: { of: "orders", atMost: 0 },
+          why: (count) => t("challenge.standInWhy", { count, part: t("challenge.part.orders") }),
+        },
+      ],
+    },
+    {
+      id: "quick",
+      label: msg("challenge.mailIsDown.quick"),
+      checks: [
+        {
+          expect: { metric: { node: "shoppers", field: "p95" }, op: "<", value: 1_000, when: "always" },
+          why: (ms) => t("challenge.mailIsDown.quickWhy", { seconds: Math.round(ms / 100) / 10 }),
+        },
       ],
     },
     {
@@ -54,7 +68,7 @@ export const mailIsDown: Challenge = {
       label: msg("challenge.mailIsDown.mail"),
       checks: [
         {
-          expect: { metric: { node: "inbox", field: "processed" }, op: ">=", value: 245 },
+          different: { at: "inbox", atLeast: 245 },
           why: (count) => t("challenge.mailIsDown.mailWhy", { count }),
         },
       ],

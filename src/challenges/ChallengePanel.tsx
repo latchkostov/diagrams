@@ -12,11 +12,13 @@ function ruleWords(problem: RuleProblem): string {
     case "missing":
       return t("challenge.missing", { part: problem.part });
     case "around":
-      return t("challenge.around", { part: problem.part });
+      return problem.by
+        ? t("challenge.otherKind", { other: problem.by, part: problem.part })
+        : t("challenge.around", { part: problem.part });
     case "unreached":
       return t("challenge.unreached", { part: problem.part });
     case "unasked":
-      return t("challenge.unasked", { from: problem.from, to: problem.to });
+      return problem.why?.() ?? t("challenge.unasked", { from: problem.from, to: problem.to });
   }
 }
 

@@ -38,6 +38,10 @@ export const oneSlowService: Challenge = {
           expect: { metric: { node: "visitors", field: "dropped" }, op: "<=", value: 0 },
           why: (count) => t("challenge.oneSlowService.pagesWhy", { count }),
         },
+        {
+          standIns: { of: "products", atMost: 10 },
+          why: (count) => t("challenge.standInWhy", { count, part: t("challenge.part.products") }),
+        },
       ],
     },
     {
@@ -55,7 +59,7 @@ export const oneSlowService: Challenge = {
       label: msg("challenge.oneSlowService.reviews"),
       checks: [
         {
-          expect: { metric: { node: "page", field: "degraded" }, op: "<=", value: 550 },
+          expect: { metric: { node: "visitors", field: "degraded" }, op: "<=", value: 550 },
           why: (count) => t("challenge.oneSlowService.reviewsWhy", { count }),
         },
       ],

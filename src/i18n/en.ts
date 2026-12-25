@@ -7970,6 +7970,14 @@ const en = {
   "challenge.around": "Some of the traffic goes around {part}. All of it has to pass through.",
   "challenge.unreached": "Nothing reaches {part}.",
   "challenge.unasked": "{from} no longer waits for an answer from {to}. The job isn't done without it.",
+  // {other} is a service the person added to do {part}'s work, of another kind than {part}.
+  "challenge.otherKind":
+    "{other} does work meant for {part}, but it's another kind of service, so the test can't tell how fast it would be. To add another {part}, copy it.",
+  // Why a goal doesn't hold: a fallback answered, so {part} (a component, such as Products) had no say in it.
+  "challenge.standInWhy":
+    "{count, plural, one {# answer was} other {# answers were}} a fallback, with nothing from {part}.",
+  // In "What can't change". {part} is a component that breaks down during the test.
+  "challenge.copies": "A second {part} has the same trouble at the same time.",
   "challenge.part.shoppers": "Shoppers",
   "challenge.part.shop": "Shop",
   "challenge.part.orders": "Orders",
@@ -8008,8 +8016,9 @@ const en = {
   "challenge.mailIsDown.problem":
     "Checkout sends the confirmation mail before it answers. When the mail service goes down for 8 seconds, nobody can buy anything.",
   "challenge.mailIsDown.checkout": "Every checkout succeeds",
-  "challenge.mailIsDown.checkoutWhy":
-    "{count, plural, one {# checkout failed} other {# checkouts failed}} while the mail service was down.",
+  "challenge.mailIsDown.checkoutWhy": "{count, plural, one {# checkout failed} other {# checkouts failed}}.",
+  "challenge.mailIsDown.quick": "95% of checkouts take less than a second, at any moment",
+  "challenge.mailIsDown.quickWhy": "At the worst moment it was {seconds, number} seconds.",
   "challenge.mailIsDown.mail": "Every confirmation mail arrives in the end",
   "challenge.mailIsDown.mailWhy": "{count, plural, one {# mail} other {# mails}} arrived, of 250.",
   "challenge.mailIsDown.hint1": "Does a shopper have to wait until the mail is sent?",
@@ -8073,6 +8082,8 @@ const en = {
   "challenge.outageThatStays.fastWhy": "At the worst moment it was {seconds, number} seconds.",
   "challenge.outageThatStays.paid": "Nobody checks out without paying",
   "challenge.outageThatStays.paidWhy": "{count, plural, one {# order} other {# orders}} went through unpaid.",
+  "challenge.outageThatStays.unasked":
+    "Checkout no longer waits for an answer from Payments, so orders go through unpaid.",
   "challenge.outageThatStays.hint1": "100 shoppers a second check out. How many requests a second reach Payments?",
   "challenge.outageThatStays.hint2":
     "A request that timed out still waits at Payments. Payments answers it later, when nobody is listening.",

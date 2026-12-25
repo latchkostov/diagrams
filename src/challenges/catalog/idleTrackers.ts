@@ -46,7 +46,7 @@ export const idleTrackers: Challenge = {
       label: msg("challenge.idleTrackers.all"),
       checks: [
         {
-          expect: { metric: { node: "map", field: "processed" }, op: ">=", value: 1250 },
+          different: { at: "map", atLeast: 1250 },
           why: (count) => t("challenge.idleTrackers.allWhy", { count }),
         },
       ],

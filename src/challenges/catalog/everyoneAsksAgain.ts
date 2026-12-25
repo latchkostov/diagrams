@@ -41,6 +41,7 @@ export const everyoneAsksAgain: Challenge = {
       checks: [
         {
           expect: { metric: { node: "api", field: "backlog" }, op: "<", value: 10, when: "always" },
+          copies: true,
           why: (count) => t("challenge.everyoneAsksAgain.queueWhy", { count }),
         },
       ],
@@ -54,7 +55,7 @@ export const everyoneAsksAgain: Challenge = {
           why: (count) => t("challenge.everyoneAsksAgain.answeredWhy", { count }),
         },
         {
-          expect: { metric: { node: "cache", field: "degraded" }, op: "<=", value: 0 },
+          expect: { metric: { node: "readers", field: "degraded" }, op: "<=", value: 0 },
           why: (count) => t("challenge.everyoneAsksAgain.answeredWhy", { count }),
         },
       ],

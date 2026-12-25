@@ -44,7 +44,20 @@ export type ExpectationSummary = {
   total: number;
   /** In file order: how each ended, and what was measured. Only when asked for. */
   values?: { status: ExpectationStatus; value: number }[];
+  /** How many different messages each tally counted, in the order asked for (EvidenceOptions.tallies). */
+  tallies?: number[];
+  /** Calls each connection's own fallback answered, when tallies were asked for. */
+  standIns?: Record<string, number>;
 } & ({ complete: false } | { complete: true; passed: number; failed: number; pending: number; failedLabels: string[] });
+
+/**
+ * Counts different messages, by the original each descends from: those that got to one of the parts `at`, however often
+ * and in however many copies. With `of`, those that got to `of` and never to `at`.
+ */
+export interface Tally {
+  at: readonly string[];
+  of?: string;
+}
 
 /** One completed run. Scaled node counters include repeated work and planned drops. */
 export interface OutcomeSummary {
@@ -127,6 +140,8 @@ export interface EvidenceOptions {
   drills?: boolean;
   /** Keep what each expectation measured: the last value, or the worst one when it must always hold. */
   values?: boolean;
+  /** Counts of different messages to keep with each run's expectations. */
+  tallies?: readonly Tally[];
 }
 
 /** Whether an expectation counts on a positive value (`> 0`, `>= 5`, `== 30`): the loss is the story. */
@@ -252,11 +267,19 @@ function* play(
   injected: ReadonlySet<string>,
   watch: readonly string[],
   clock: Clock,
-  { drills: withDrills = false, values: withValues = false }: Pick<EvidenceOptions, "drills" | "values"> = {},
+  {
+    drills: withDrills = false,
+    values: withValues = false,
+    tallies,
+  }: Pick<EvidenceOptions, "drills" | "values" | "tallies"> = {},
 ): Generator<EvidenceStep, Counts | undefined, void> {
   const { diagram } = ctx;
   const lost = new Map<string, { down: number; fails: number }>();
+  const roots = new Map(
+    tallies?.flatMap(({ at, of }) => [...at, ...(of ? [of] : [])]).map((id) => [id, new Set<number>()]),
+  );
   const run = createSimulationRun(diagram, sim, {
+    ...(tallies && { onProcessed: (node: string, root: number) => void roots.get(node)?.add(root) }),
     onLoss: (loss) => {
       if (!loss.intentional) return;
       const counts = lost.get(loss.node) ?? { down: 0, fails: 0 };
@@ -341,6 +364,16 @@ function* play(
       });
     } else outcome.moreDestinations++;
   }
+  const summary = summarizeExpectations(sim, state, scale, withValues ? worst : undefined);
+  if (summary && tallies) {
+    summary.tallies = tallies.map(({ at, of }) => {
+      const there = new Set(at.flatMap((id) => [...roots.get(id)!]));
+      return real(of ? [...roots.get(of)!].filter((root) => !there.has(root)).length : there.size);
+    });
+    summary.standIns = {};
+    for (const [id, { calls }] of Object.entries(snapshot.edges))
+      if (calls?.fallback) summary.standIns[id] = real(calls.fallback);
+  }
   const unread = new Map<string, number>();
   for (const id of watch) {
     const count = real(run.engine.measure({ node: id, field: "backlog" }));
@@ -350,7 +383,7 @@ function* play(
   return {
     sim,
     played: { id: sim.id, title: sim.title, playedMs: state.time, capped: !state.done && state.time >= cap },
-    summary: summarizeExpectations(sim, state, scale, withValues ? worst : undefined),
+    summary,
     outcome,
     dropped,
     unread,

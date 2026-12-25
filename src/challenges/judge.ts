@@ -1,6 +1,17 @@
-import type { Evidence } from "../checks/evidence";
+import type { Evidence, Tally } from "../checks/evidence";
 import type { DiagramFile } from "../model/types";
-import { challengeRun, problems, replicasOf, restore, SEEDS, type Restored, type RuleProblem } from "./rules";
+import {
+  answersFrom,
+  challengeRun,
+  copiesOf,
+  problems,
+  replicasOf,
+  restore,
+  SEEDS,
+  watched,
+  type Restored,
+  type RuleProblem,
+} from "./rules";
 import type { Challenge } from "./types";
 
 // Decides whether a diagram solves a challenge. It plays the challenge's own run three times, with fixed seeds, in the
@@ -26,8 +37,19 @@ export type Verdict =
 export const testDiagram = (challenge: Challenge, restored: DiagramFile, seeds: readonly number[] = SEEDS) => ({
   ...restored,
   checks: undefined,
-  simulations: seeds.map((seed) => ({ ...challengeRun(challenge, seed), id: `seed-${seed}` })),
+  simulations: seeds.map((seed) => ({ ...challengeRun(challenge, seed, restored), id: `seed-${seed}` })),
 });
+
+/** What the test measures besides the run's expectations: one tally per check that needs it, in the goals' order. */
+export const talliesFor = (challenge: Challenge, restored: DiagramFile): Tally[] =>
+  challenge.goals.flatMap(({ checks }) =>
+    checks.flatMap((check): Tally[] => {
+      if ("different" in check) return [{ at: [check.different.at] }];
+      if (!("without" in check)) return [];
+      const { of, at } = check.without;
+      return [{ of, at: copiesOf(challenge, at, restored) }];
+    }),
+  );
 
 /** Reads the runs' measurements as goals. */
 export function verdict(
@@ -37,23 +59,44 @@ export function verdict(
   seeds: readonly number[] = SEEDS,
 ): Verdict {
   const runs = seeds.map((seed) => evidence.expectationSummaries?.find((s) => s.id === `seed-${seed}`));
-  if (runs.some((run) => !run?.complete || !run.values)) return { kind: "unfinished" };
-  let next = 0;
-  const goals = challenge.goals.map((goal): GoalResult => {
-    // The run's expectations are the goals' checks, in order (challengeRun).
-    const first = next;
-    next += goal.checks.length;
-    for (const [i, check] of goal.checks.entries())
-      for (const [n, run] of runs.entries()) {
-        const { status, value } = run!.values![first + i];
-        if (status !== "pass")
-          return { id: goal.id, held: false, why: () => check.why(Math.round(value)), seed: seeds[n] };
+  if (runs.some((run) => !run?.complete || !run.values || !run.tallies)) return { kind: "unfinished" };
+  // Values and tallies come in the order they were asked for: the goals' own (challengeRun, talliesFor).
+  let value = 0;
+  let tally = 0;
+  const goals = new Map<string, GoalResult>(challenge.goals.map(({ id }) => [id, { id, held: true }]));
+  for (const { goal, check, expectations } of watched(challenge, diagram)) {
+    const [from, until] = [value, (value += expectations.length)];
+    const lines = "standIns" in check ? answersFrom(check.standIns.of, diagram) : [];
+    const counted = "different" in check || "without" in check ? tally++ : -1;
+    /** What a run measured instead, or undefined when the check holds in it. */
+    const missed = (run: NonNullable<(typeof runs)[number]>): number | undefined => {
+      if ("expect" in check) {
+        const failed = run.values!.slice(from, until).filter(({ status }) => status !== "pass");
+        // The worst of the copies.
+        const all = failed.map((v) => v.value);
+        return all.length ? (check.expect.op.startsWith(">") ? Math.min(...all) : Math.max(...all)) : undefined;
       }
-    return { id: goal.id, held: true };
-  });
+      if ("standIns" in check) {
+        const count = lines.reduce((sum, id) => sum + (run.standIns?.[id] ?? 0), 0);
+        return count > check.standIns.atMost ? count : undefined;
+      }
+      const count = run.tallies![counted];
+      const holds = "different" in check ? count >= check.different.atLeast : count <= check.without.atMost;
+      return holds ? undefined : count;
+    };
+    // The first check that doesn't hold says why.
+    if (!goals.get(goal.id)!.held) continue;
+    for (const [n, run] of runs.entries()) {
+      const count = missed(run!);
+      if (count === undefined) continue;
+      goals.set(goal.id, { id: goal.id, held: false, why: () => check.why(Math.round(count)), seed: seeds[n] });
+      break;
+    }
+  }
   const used = replicasOf(diagram);
-  if (challenge.replicas !== undefined) goals.push({ id: "replicas", held: used <= challenge.replicas });
-  return { kind: "played", solved: goals.every((g) => g.held), goals, replicas: used };
+  if (challenge.replicas !== undefined) goals.set("replicas", { id: "replicas", held: used <= challenge.replicas });
+  const results = [...goals.values()];
+  return { kind: "played", solved: results.every((g) => g.held), goals: results, replicas: used };
 }
 
 export interface Test {
@@ -72,7 +115,10 @@ export function startTest(challenge: Challenge, diagram: DiagramFile): Test {
   let halt = () => {};
   const done = import("../checks/evidenceClient").then(async ({ playSimulations }): Promise<Verdict> => {
     if (cancelled) return { kind: "unfinished" };
-    const run = playSimulations(testDiagram(challenge, restored.diagram), () => {}, { values: true });
+    const run = playSimulations(testDiagram(challenge, restored.diagram), () => {}, {
+      values: true,
+      tallies: talliesFor(challenge, restored.diagram),
+    });
     halt = run.cancel;
     return verdict(challenge, restored.diagram, await run.done);
   });

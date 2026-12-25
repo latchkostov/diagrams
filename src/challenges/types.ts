@@ -12,12 +12,26 @@ export type ChallengeId =
   | "everyone-asks-again"
   | "outage-that-stays";
 
-/** One measurement behind a goal. */
-export interface GoalCheck {
-  expect: Omit<Expectation, "id" | "label">;
+/**
+ * One measurement behind a goal. Measure what the customer got, where the customer is: how many *different* orders
+ * arrived, not how many arrived; what a fallback answered at the front, not only behind it (docs/research/challenges.md).
+ */
+export type GoalCheck = (
+  | {
+      expect: Omit<Expectation, "id" | "label">;
+      /** It must hold at every copy of the part too. */
+      copies?: true;
+    }
+  /** At least this many different messages the customer sent got to `at`. */
+  | { different: { at: string; atLeast: number } }
+  /** Of the requests `of` had answered, how many never got to `at`, or a copy of it: at most this many. */
+  | { without: { of: string; at: string; atMost: number } }
+  /** A fallback answered in place of `of`, wherever on the way to it: at most this many times. */
+  | { standIns: { of: string; atMost: number } }
+) & {
   /** What happened instead, given the measured value: the last one, or the worst when it must always hold. */
   why(value: number): string;
-}
+};
 
 export interface Goal {
   id: string;
@@ -33,7 +47,7 @@ export interface ChallengeRules {
   /** All traffic has to pass through this part, or a copy of it, on its way to `to`. */
   through: readonly { part: string; to?: string }[];
   /** `from` must still ask `to`, through any number of parts, and wait for the answer. */
-  asks?: readonly { from: string; to: string }[];
+  asks?: readonly { from: string; to: string; why?(): string }[];
 }
 
 export interface Challenge {

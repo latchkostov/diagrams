@@ -47,14 +47,15 @@ export const afterTheSale: Challenge = {
       label: msg("challenge.afterTheSale.packed"),
       checks: [
         {
-          expect: { metric: { node: "shipped", field: "processed" }, op: ">=", value: 650 },
+          different: { at: "shipped", atLeast: 650 },
           why: (count) => t("challenge.afterTheSale.packedWhy", { count }),
         },
       ],
     },
   ],
   replicas: 7,
-  rules: { through: [{ part: "packers", to: "shipped" }] },
+  // Another queue does as well: the goal is about what the packers packed.
+  rules: { optional: ["orders"], through: [{ part: "packers", to: "shipped" }] },
   hints: [
     msg("challenge.afterTheSale.hint1"),
     msg("challenge.afterTheSale.hint2"),

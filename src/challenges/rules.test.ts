@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { answered, type Answer } from "./answers.fixture";
 import { challenges } from "./catalog";
+import { message } from "./catalog/parts";
 import { challengeMetadata } from "./metadata";
 import { challengeRun, challengeStart, problems, replicasOf, restore } from "./rules";
 import type { Challenge, ChallengeId } from "./types";
@@ -139,5 +140,26 @@ describe("shortcuts", () => {
       add({ id: "gate", stencil: "nginx", props: { replicas: 9 } });
     });
     expect(replicasOf(diagram)).toBe(5);
+  });
+
+  it("counts replicas as the engine runs them: whole, and never fewer than one", () => {
+    for (const [replicas, count] of [
+      [0, 1],
+      [-4, 1],
+      [2.9, 2],
+      ["9", 1],
+    ] as const) {
+      const { diagram } = after(sale, ({ set }) => set("packers", { replicas }));
+      expect(replicasOf(diagram)).toBe(1 + count);
+    }
+  });
+
+  it("names a service of another kind that does the part's work", () => {
+    const { diagram } = after(sale, ({ add }) =>
+      add({ id: "x", stencil: "service.node", label: "Night shift" }, message("orders", "x"), message("x", "shipped")),
+    );
+    expect(problems(sale, diagram)).toEqual({ kind: "around", part: "Packers", by: "Night shift" });
+    const past = after(sale, ({ diagram }) => void diagram.edges.push(message("orders", "shipped")));
+    expect(problems(sale, past.diagram)).toEqual({ kind: "around", part: "Packers" });
   });
 });
