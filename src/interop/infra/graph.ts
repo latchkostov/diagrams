@@ -1,4 +1,4 @@
-import type { DiagramGroup, EdgeRelation } from "../../model/types";
+import type { DiagramGroup, EdgeRelation, PlanningModel } from "../../model/types";
 import type { FormatId } from "../formats";
 import type { ArgList } from "../../i18n";
 
@@ -57,6 +57,20 @@ export interface ImportComponent {
    */
   context?: string;
   props?: Record<string, unknown>;
+  /** What traces measured of it, for the report. */
+  measured?: Measurement;
+}
+
+/** Numbers from traces. One that's missing had too few requests behind it, or doesn't apply. */
+export interface Measurement {
+  /** Requests, calls or messages counted. */
+  calls: number;
+  ratePerSec?: number;
+  /** Average milliseconds of its own. */
+  ms?: number;
+  p95?: number;
+  /** 0..1. */
+  errorRate?: number;
 }
 
 /** Why a link was drawn: the setting name (never its value), or the file's own key. */
@@ -101,7 +115,13 @@ export interface ReportLine {
 export interface ImportGraph {
   /** "docker-compose": the format as the report and the toast name it. */
   format: string;
+  /** The same in the reader's language, when it has a translated name. */
+  formatName?: ImportText;
   title: string;
+  /** Kept in the diagram: where it comes from, when its numbers need that said. */
+  description?: string;
+  /** The simulation model its settings are for; without one, the importer's usual choice. */
+  planning?: PlanningModel["revision"];
   /** The file names, for the report's title. */
   source: string;
   components: ImportComponent[];
@@ -113,6 +133,8 @@ export interface ImportGraph {
   notes: ImportText[];
   /** Entry traffic for an "Imported traffic" simulation: where messages start, so Go live shows them flow. */
   traffic?: ImportTraffic[];
+  /** That simulation's Traffic multiplier, for traffic too slow to watch. */
+  trafficTimes?: number;
   /** The report's heading for inferred connections, when they don't come from settings. */
   connectionsTitle?: ImportText;
 }
@@ -200,6 +222,10 @@ export interface ImportReport {
   notes: ImportText[];
   /** The "Imported traffic" simulation's entry points, so the report says where messages start and how fast. */
   traffic?: { nodeId: string; label: string; messageType?: string; ratePerSec: number; seconds: number }[];
+  /** What traces measured, a row per component. */
+  measured?: ({ nodeId: string; label: string } & Measurement)[];
+  /** Rows of it past the report's limit: counted, not listed. */
+  measuredMore?: number;
   /** "Connections found in settings" unless the source says otherwise ("…from subscriptions, mappings and grants"). */
   connectionsTitle?: ImportText;
   /** Too big to draw at once: the boundaries drawn, and the rest to pick from. */

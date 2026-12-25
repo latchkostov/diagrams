@@ -423,6 +423,7 @@ function MainApp() {
 
   const interop = useInterop({
     view: url.view,
+    presenting: url.view === "canvas" && url.present,
     slug,
     requestedSlug: targetSlug,
     canvas: canvasRef,

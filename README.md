@@ -30,8 +30,11 @@ in the browser. There is no account and no server.
 - **Sharing.** Your diagrams are stored locally. **File ▸ Share…** lists every way out, safest first, each saying
   who can open it: an Interactive HTML file (with a password if you like), the diagram file, an embed your own app
   supplies, a link with a password, and, one deliberate step further, a public share link or embed. Export to PNG,
-  SVG, draw.io and Mermaid, import draw.io and Mermaid, and Record saves a simulation as a video. Google Drive works
-  once it's configured (see `docs/INTEROP.md`).
+  SVG, draw.io and Mermaid, and Record saves a simulation as a video. Google Drive works once it's configured (see
+  `docs/INTEROP.md`).
+- **Start from what you have.** Open draw.io and Mermaid files, docker-compose, Kubernetes, AsyncAPI and Terraform JSON,
+  or exported OpenTelemetry and Jaeger traces, which fill in the measured rates, times and errors. All read on your
+  device.
 - **Edit together.** Where a copy turns it on, **File ▸ Share… ▸ Edit together…** opens a room: everyone with its
   link edits the diagram at the same time, browser to browser, end-to-end encrypted, with no account and no server
   of ours. You see the others' selections and pointers. Private diagrams stay out (see `docs/EDIT-TOGETHER.md`).

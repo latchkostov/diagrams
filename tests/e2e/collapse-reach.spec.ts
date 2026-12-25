@@ -1,5 +1,14 @@
 import type { Page } from "@playwright/test";
-import { expect, expectNoErrors, gotoCanvas, savedDiagram, STORAGE_KEYS, test, waitForCameraIdle } from "./fixtures";
+import {
+  expect,
+  expectNoErrors,
+  gotoCanvas,
+  goToNode,
+  savedDiagram,
+  STORAGE_KEYS,
+  test,
+  waitForCameraIdle,
+} from "./fixtures";
 import { openHtmlExport } from "./html-export-dialog";
 import { encodeShare } from "../../src/interop/share";
 import { messageTypesFixture } from "../../src/lab/messageTypesFixture";
@@ -265,17 +274,19 @@ test("the keyboard follows a line that goes both ways from either end, and selec
   }
 });
 
-test("leaving Live brings the collapsed view back, with the card of what was selected there", async ({ page }) => {
+test("Ctrl+K in Live goes to a component in a card, and it stays open after", async ({ page }) => {
   await open(page);
   await page.keyboard.press("l");
-  await expect(page.getByTestId("node-api")).toBeVisible();
-  await waitForCameraIdle(page);
-  await page.getByTestId("node-api").click();
-  await expect(flowNode(page, "api")).toHaveClass(/selected/);
-  await page.keyboard.press("l");
+  await expect(page.getByTestId("live-controls")).toBeVisible();
   await expect(cards(page)).toHaveCount(2);
-  await expect(page.getByTestId("summary-card-orders")).toHaveClass(/is-selected/);
-  await expect(page.getByTestId("node-api")).toHaveCount(0);
+  await goToNode(page, "api");
+  await expect(page.getByTestId("node-api")).toBeInViewport();
+  await expect(flowNode(page, "api")).toHaveClass(/selected/);
+  await expect(page.getByTestId("summary-card-orders")).toHaveCount(0);
+  await expect(page.getByTestId("summary-card-mail")).toBeAttached();
+  await page.keyboard.press("l");
+  await expect(page.getByTestId("live-controls")).toHaveCount(0);
+  await expect(page.getByTestId("node-api")).toBeVisible();
 });
 
 test("a card reads right to left in Hebrew, and the diagram isn't mirrored", async ({ page }) => {

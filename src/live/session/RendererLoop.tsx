@@ -1,8 +1,10 @@
 import { useEffect, type RefObject } from "react";
 import type { useStoreApi } from "@xyflow/react";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
-import type { ChipState } from "../../canvas/lowZoom";
+import type { SummaryStore } from "../../canvas/summary/live";
 import type { LiveController } from "../controller";
+import { currentHealth } from "../healthWindow";
+import { snapshotContinuity } from "../snapshotContinuity";
 import { Decorator, type DecorationInput, type DecorationStats } from "../decorations";
 import { createFrameClock } from "../frameClock";
 import { LIVE_BAR_SPACE, LIVE_BAR_VAR } from "../layout";
@@ -83,6 +85,7 @@ export function RendererLoop({
       };
     let lastUi = 0;
     let generation = controller.getState().generation;
+    let summary: SummaryStore["ldSummary"];
     let stats = 0;
     let lastTime = NaN;
     let lastGeneration = generation;
@@ -94,11 +97,15 @@ export function RendererLoop({
       // Following someone's shared run: their clock sets the pace (src/live/watchBridge.ts).
       advanceFrame(controller, clock, watchBridge.follower ? watchBridge.follower.pace(step.sim) : step.sim);
       const gen = controller.getState().generation;
-      if (gen !== generation) {
+      // While boundaries are collapsed, what's drawn is a summary: it says what stands for what.
+      const { ldChips, ldSummary } = store.getState() as SummaryStore;
+      if (gen !== generation || ldSummary !== summary) {
         generation = gen;
+        summary = ldSummary;
         renderer.reset();
       }
-      const snap = controller.snapshot();
+      const run = controller.snapshot();
+      const snap = summary?.run(run, controller.getState().snapshot, currentHealth, snapshotContinuity) ?? run;
       const speed = controller.getState().speed;
       // Slow motion: live is frozen underneath, and the replay is drawn over it.
       const slow = slowRef.current?.frame(dt, speed);
@@ -111,16 +118,17 @@ export function RendererLoop({
       march = slow ? 0 : still ? march : march + dt;
       const ui = now - lastUi >= UI_MS;
       // Below 60% the calm chip view paints nothing here (it steps aside for slow motion).
-      const lowZoom = (store.getState() as ChipState).ldChips;
+      // A summary has few lines, and is mostly seen whole: its messages stay.
+      const lowZoom = !summary && ldChips;
       if (ui) {
         lastUi = now;
         if (controller.isPlaying) controller.publish();
         // Before the frame, so an edge marked active marches in the same frame its SVG stops.
         decorator.apply({
-          zones: lowZoom?.zones,
+          zones: ldChips?.zones,
           snapshot: snap,
           health: controller.getState().snapshot,
-          spotlight: spotlightRef.current,
+          spotlight: summary ? summary.spot(spotlightRef.current) : spotlightRef.current,
           still,
         });
         if (!lowZoom) renderer.tick();

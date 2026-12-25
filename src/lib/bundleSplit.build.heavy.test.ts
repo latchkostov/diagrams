@@ -93,6 +93,7 @@ const NOT_AT_STARTUP: [string, RegExp][] = [
   ["the AsyncAPI reader", /[/\\]src[/\\]interop[/\\]infra[/\\]asyncapi\.ts$/],
   ["the Kubernetes reader", /[/\\]src[/\\]interop[/\\]infra[/\\](?:kubernetes|k8sHosts|k8sSettings)\.ts$/],
   ["the Terraform reader", /[/\\]src[/\\]interop[/\\]infra[/\\](?:terraform|tfRefs|tfTypes)\.ts$/],
+  ["the traces reader", /[/\\]src[/\\]interop[/\\]traces[/\\]/],
   ["the YAML parser", /[/\\]node_modules[/\\](\.pnpm[/\\][^/\\]+[/\\]node_modules[/\\])?yaml[/\\]/],
   ["the Import report", /[/\\]src[/\\]interop[/\\]ui[/\\]ImportReportDialog\.tsx$/],
   ["html-to-image (image export)", /[/\\]html-to-image[/\\]/],
@@ -464,6 +465,11 @@ describe("production bundle split", () => {
       found(bundled(closure([live!], b)), [
         ["capacity panel helpers", /[/\\]src[/\\]live[/\\]capacityModel\.ts$/],
         ["recording formats and messages", /[/\\]src[/\\]live[/\\]record[/\\]recordModel\.ts$/],
+        // With no boundary collapsed, Live downloads nothing of theirs.
+        [
+          "what draws a run on collapsed boundaries",
+          /[/\\]src[/\\]canvas[/\\]summary[/\\](?:live|trouble|SummaryCard|SummaryLayer|summary)\.(?:tsx?|css)$/,
+        ],
       ]),
     ).toEqual([]);
     expect(

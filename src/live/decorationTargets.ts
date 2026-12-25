@@ -1,6 +1,6 @@
 // One canvas walk per Live session. React Flow can replace whole subtrees or reuse
 // wrappers, so update both descendants and selector membership on attribute changes.
-const NODE = ".react-flow__node-diagram[data-id]";
+const NODE = ".react-flow__node-diagram[data-id], .react-flow__node-card[data-id]";
 const BOUNDARY = ".grp[data-caption-root]";
 const EDGE = ".react-flow__edge[data-id]";
 const PILL = ".chip-trouble";

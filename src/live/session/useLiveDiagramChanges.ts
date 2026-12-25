@@ -13,7 +13,7 @@ export function useLiveDiagramChanges({
   prices,
   planning,
 }: Pick<SessionProps, "editor" | "privateDiagram" | "prices" | "planning"> & { session: LiveSessionState }) {
-  const { sync, getDiagram, flash, draftRef, simulations, state, draft } = session;
+  const { sync, getDiagram, flash, draftRef, setDraft, simulations, state, draft } = session;
   // ---------------------------------------------------------------- diagram edits while live
 
   const nodes = useStore((s) => s.nodes);
@@ -30,6 +30,9 @@ export function useLiveDiagramChanges({
 
   // A saved simulation edited elsewhere (undo, the panel's Save) replays with the new definition; removed, free play.
   useEffect(() => {
+    // A draft that was saved as it is (a CSV's simulation, played as it's added) isn't one any more.
+    const saved = JSON.stringify(simulations.find((s) => s.id === draftRef.current?.id));
+    if (draftRef.current && saved === JSON.stringify(draftRef.current)) setDraft((draftRef.current = null));
     sync.simulations(simulations, () => draftRef.current?.id);
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps

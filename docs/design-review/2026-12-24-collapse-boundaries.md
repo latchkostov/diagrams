@@ -49,8 +49,8 @@ that opened. "Extend selection…" lists what's drawn, cards included, and "Insi
 
 **A boundary without a component** (empty, or with only notes) offers no Collapse anywhere: there's nothing to sum up.
 
-**Live** says once: "Live shows the whole diagram. Your collapsed view comes back when you leave Live."
-It does, and what was selected in Live is then selected as its card.
+**Live** opened everything at first, and said so. It now runs on the cards: see
+[Live on a summary](2026-12-25-live-on-a-summary.md).
 
 **Keyboard and screen readers.** A card is one stop: "Reconciliation, collapsed boundary, 2 components". Its actions are
 in its menu and Properties. Collapsing and expanding are announced, and focus stays on the boundary. An embed, an

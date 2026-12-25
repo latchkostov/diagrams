@@ -84,6 +84,8 @@ export interface RenderOptions {
   /** Presentation mode draws everything a little larger. */
   scale: number;
   tokens: ParticleTokens;
+  /** A summary (boundaries collapsed) is mostly seen whole: its few lines keep their messages' full strength there. */
+  summary?: boolean;
 }
 
 /** What the renderer reads from a simulation snapshot (a SimSnapshot is one). */
@@ -428,8 +430,9 @@ export class ParticleRenderer {
       const p = particles[i];
       const ink = this.#env.edgeInk?.(p.edgeId);
       if (ink?.alpha === 0 || (zoom < 0.6 && ink && !ink.near)) continue;
-      const inkAlpha = (ink?.alpha ?? 1) * (zoom < 0.6 ? 0.5 : 1);
-      const inkScale = zoom < 0.6 ? 0.6 : 1;
+      const far = zoom < 0.6 && !this.#opts.summary;
+      const inkAlpha = (ink?.alpha ?? 1) * (far ? 0.5 : 1);
+      const inkScale = far ? 0.6 : 1;
       const s = this.#env.samples(p.edgeId);
       if (!s || s.length === 0) continue;
       const focused = focus !== undefined && p.rootId === focus;
@@ -786,6 +789,8 @@ export class ParticleRenderer {
       const before = this.#failed.get(id);
       this.#failed.set(id, bad);
       if (before === undefined || bad <= before || this.#opts.reducedMotion) continue;
+      // Zoomed out, a tile isn't the size of its component, and its own colour says it.
+      if (this.#opts.summary && this.#env.transform()[2] < 0.6) continue;
       const last = this.#lastPulseAt.get(`node:${id}`) ?? -Infinity;
       if (now - last < 260) continue;
       const r = this.#env.nodeRect(id);

@@ -46,10 +46,10 @@ const setUp = async (collapsed: string[]) => {
   const start = new Set(collapsed);
   await summaryNeeded(new Set(["any"]));
   const now = {} as { it: ReturnType<typeof useSummary> };
-  let props = { d: file, live: false };
-  function Canvas({ d, live }: typeof props) {
+  let props = { d: file };
+  function Canvas({ d }: typeof props) {
     const { nodes, edges } = toFlow(d);
-    now.it = useSummary(nodes, edges, start, "LR", live, "en");
+    now.it = useSummary(nodes, edges, start, "LR", "en");
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -97,17 +97,6 @@ it("collapses nothing, and says nothing, where there is no component", async () 
   expect(now.it.ids.size).toBe(0);
   await act(async () => now.it.control.run("collapse", "mail"));
   expect(announce).toHaveBeenCalledOnce();
-});
-
-it("says on going Live that the collapsed view comes back, only when there is one", async () => {
-  const { now, show } = await setUp(["mail"]);
-  show({ d: { ...file, groups: file.groups!.slice(0, 2), nodes: file.nodes.slice(0, 3), edges: [] } });
-  expect(cards(now.it)).toEqual([]);
-  show({ live: true });
-  expect(say).not.toHaveBeenCalled();
-  show({ live: false });
-  show({ d: file, live: true });
-  expect(say).toHaveBeenCalledOnce();
 });
 
 it("tells what's off screen, and gives the diagram as a share link holds it", async () => {

@@ -1,0 +1,92 @@
+{
+  "ok": true,
+  "format": "traces",
+  "warnings": [],
+  "report": {
+    "summary": {
+      "code": "importReport.summary",
+      "args": [
+        {
+          "title": "shop",
+          "format": { "code": "fileType.tracesFrom", "args": [{ "source": "Jaeger" }] },
+          "total": "all",
+          "drawn": 4,
+          "nodes": 4,
+          "connections": 3,
+          "guesses": 0
+        }
+      ]
+    },
+    "format": "Jaeger traces",
+    "source": "shop.jaeger.json",
+    "title": "shop",
+    "nodes": 4,
+    "connections": 3,
+    "boundaries": 0,
+    "guesses": [],
+    "inferred": [],
+    "measured": [
+      { "nodeId": "storefront", "label": "storefront", "calls": 1, "ms": 10 },
+      { "nodeId": "stock", "label": "stock", "calls": 1, "ms": 24 },
+      { "nodeId": "stock-database", "label": "stock database", "calls": 1, "ms": 20 }
+    ],
+    "notDrawn": [],
+    "unread": [],
+    "notes": [
+      {
+        "code": "importReport.tracesRead",
+        "args": [{ "spans": 4, "traces": 1, "services": 2, "calls": 2, "minutes": 0, "seconds": 1 }]
+      },
+      { "code": "importReport.tracesThin", "args": [{ "requests": 1, "enough": 50 }] },
+      { "code": "importReport.tracesOwn", "args": [] }
+    ]
+  },
+  "reportEnglish": {
+    "report.summary": "Imported “shop” from Jaeger traces: 4 nodes, 3 connections.",
+    "report.notes[0]": "Read 1 trace (4 spans): 2 services and 2 calls in 1 second",
+    "report.notes[1]": "The numbers are thin: 1 request from outside, and a rate needs at least 50 over 10 seconds or more. The rates in Live are stand-ins, not measured. Only their proportions come from the file",
+    "report.notes[2]": "Times and errors are each service's own: time spent waiting for another service, and failures it passed on, count there"
+  },
+  "replay": null,
+  "checks": [],
+  "diagram": {
+    "format": "diagrams/v2",
+    "planning": { "revision": "p4-w2" },
+    "title": "shop",
+    "description": "Drawn from 1 trace (4 spans, 2 services) covering 1 second. Too few requests to measure rates: they are stand-ins.",
+    "direction": "LR",
+    "nodes": [
+      {
+        "id": "storefront",
+        "stencil": "service.node",
+        "label": "storefront",
+        "x": 400,
+        "y": 40,
+        "props": { "latencyMs": 10 }
+      },
+      { "id": "stock", "stencil": "service.go", "label": "stock", "x": 760, "y": 40, "props": { "latencyMs": 24 } },
+      {
+        "id": "stock-database",
+        "stencil": "mysql",
+        "label": "stock database",
+        "sublabel": "MySQL",
+        "x": 1120,
+        "y": 40,
+        "props": { "latencyMs": 20 }
+      },
+      {
+        "id": "users",
+        "stencil": "client.user",
+        "label": "Users",
+        "x": 40,
+        "y": 40,
+        "props": { "ratePerSec": 2, "messageType": "GET /products/{sku}" }
+      }
+    ],
+    "edges": [
+      { "id": "e1", "from": "storefront", "to": "stock", "kind": "sync", "label": "GET /stock/{sku}" },
+      { "id": "e2", "from": "stock", "to": "stock-database", "kind": "sync" },
+      { "id": "e3", "from": "users", "to": "storefront", "kind": "sync" }
+    ]
+  }
+}

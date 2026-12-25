@@ -68,6 +68,7 @@ it.each([
  */
 const AWAITING = new Set<string>([
   "tutorials.handoff.notSet",
+  "trafficImport.perSecond",
   "challenge.startOver",
   "challenge.stop",
   "challenge.part.checkout",

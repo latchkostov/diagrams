@@ -112,6 +112,11 @@ Messages carry a `type`. Two small props make flows realistic without code:
 - **Quick start from the canvas:** right-click a node → _Simulate from here…_, e.g. "Send a burst of
   100 `MemberJoined`", which creates a simulation you can save, tweak and replay.
 
+- **Your own traffic:** drop a CSV of times and requests on the canvas or on a source, or choose **Traffic from a CSV
+  file…** on a source or in Ctrl+K. It becomes a new simulation with ordinary ramp stages. **From a CSV file…** under a
+  traffic entry's shape replaces that entry's shape instead. Only the stages are saved, never the file. The code is
+  `src/traffic/`; the rules are in [the plan](research/traffic-csv.md).
+
 ## Faults and saved drills
 
 Live node, boundary and cross-boundary flow context menus have one **Fault** submenu. Boundaries can be
