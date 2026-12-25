@@ -30,6 +30,31 @@ test.describe("lab", () => {
     await expect(page.getByTestId("lab-preset-description")).toContainText("ratings");
   });
 
+  for (const preset of ["annotation-resize", "overlap-audit", "current-health"])
+    test(`the zoom and fit buttons work on a stage: ${preset}`, async ({ page, consoleErrors }) => {
+      // Without motion each button's view is there at once: nothing here reads one on its way.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await gotoLab(page, preset);
+      const fit = page.getByTestId("lab-fit");
+      await expect(fit).toBeVisible();
+      const zoom = () =>
+        fit.evaluate((button) => {
+          const view = button.closest(".react-flow")?.querySelector<HTMLElement>(".react-flow__viewport");
+          return Number(/scale\(([\d.]+)\)/.exec(view?.style.transform ?? "")?.[1]);
+        });
+      await fit.click();
+      const fitted = await zoom();
+      await page.getByTestId("lab-zoom-out").click();
+      await expect.poll(zoom).toBeCloseTo(fitted * 0.8, 3);
+      await page.getByTestId("lab-zoom-in").click();
+      await expect.poll(zoom).toBeCloseTo(fitted, 3);
+      await page.getByTestId("lab-zoom-in").click();
+      await expect.poll(zoom).toBeCloseTo(fitted * 1.25, 3);
+      await fit.click();
+      await expect.poll(zoom).toBeCloseTo(fitted, 3);
+      expectNoErrors(consoleErrors);
+    });
+
   test("empty boundaries wait for their descendants before reporting a rendered stage", async ({ page }) => {
     await page.addInitScript(holdResizeObservers, true);
     await gotoLab(page, "measured-hierarchy");
@@ -70,7 +95,8 @@ test.describe("lab", () => {
     }) => {
       // One page load per preset; this part takes every PRESET_PARTS-th preset of the sidebar's list.
       test.setTimeout(120_000);
-      const ids = await labPresetIds(page);
+      // The review report's frame allows no scripts, which the trace recorder logs as an error: its own spec opens it.
+      const ids = (await labPresetIds(page)).filter((id) => id !== "review-report");
       expect(ids.length).toBeGreaterThan(20);
       for (const id of ids.filter((_, i) => i % PRESET_PARTS === part)) {
         await test.step(id, async () => {

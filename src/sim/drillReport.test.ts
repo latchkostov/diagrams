@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { DiagramFile, Simulation } from "../model/types";
 import { cacheAsideFixture } from "../lab/cacheAsideFixture";
 import { createSimulationRun } from "./simulation";
+import { loadScaling } from "./scalingBridge";
 
 const diagram = (): DiagramFile => ({
   format: "diagrams/v2",
@@ -194,5 +195,61 @@ describe("drill report: callers answering from a fallback", () => {
       expect(finish(run).drills).toEqual(expected);
       expect(expected![0].fallback![0].requests).toBeGreaterThan(70);
     }
+  });
+});
+
+describe("drill report: a deployment", () => {
+  const release = (fault: object, more: Simulation["timeline"] = []) =>
+    finish(
+      createSimulationRun(
+        diagram(),
+        drill(
+          [
+            {
+              atMs: 2000,
+              action: { do: "fault", drill: "deployment", fault: { kind: "deploy", node: "api", ...fault } as never },
+            },
+            ...more!,
+          ],
+          25_000,
+        ),
+      ),
+    ).drills!;
+  beforeAll(() => loadScaling());
+
+  it("ends by itself once the bad version is undone, and tells what met it", () => {
+    const [window] = release({ strategy: "canary", rate: 0.5, rollbackAt: 5 });
+    const { served, failed, failedAll, noticedMs, undoneMs, outMs } = window.deploy!;
+    expect(window).toMatchObject({ drill: "deployment", startMs: 2000, endMs: undoneMs, callers: ["web"] });
+    expect(noticedMs).toBe(undoneMs);
+    expect(outMs).toBeUndefined();
+    expect(served).toBeGreaterThan(failed);
+    expect(failed).toBeGreaterThan(0);
+    // Its own failures, each counted once; the messages lost across the diagram count the caller's too.
+    expect(failedAll).toBe(failed);
+    expect(window.lost).toBeGreaterThanOrEqual(failed);
+  });
+
+  it("counts what a gap refused beside what the new version failed", () => {
+    const [window] = release({ strategy: "all-at-once", rate: 0.5, rollbackAt: 5 });
+    expect(window.deploy!.failedAll).toBeGreaterThan(window.deploy!.failed + 20);
+  });
+
+  it("ends when a good version is out, and never while a bad one stays", () => {
+    const [good] = release({ strategy: "blue-green" });
+    expect(good.endMs).toBe(good.deploy!.outMs);
+    expect(good.lost).toBe(0);
+    const [bad] = release({ strategy: "blue-green", rate: 0.2 });
+    expect(bad.endMs).toBeUndefined();
+    expect(bad.deploy!.outMs).toEqual(expect.any(Number));
+  });
+
+  it("follows a rollback by hand to its end", () => {
+    const undo = { do: "fault", fault: { kind: "deploy", node: "api", strategy: "undo" } } as const;
+    const windows = release({ strategy: "blue-green", rate: 0.2 }, [{ atMs: 15_000, action: undo }]);
+    expect(windows).toHaveLength(1);
+    expect(windows[0].deploy!.noticedMs).toBeUndefined();
+    expect(windows[0].endMs).toBe(windows[0].deploy!.undoneMs);
+    expect(windows[0].endMs).toBeGreaterThanOrEqual(15_000);
   });
 });

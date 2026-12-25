@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { createPortal, flushSync } from "react-dom";
 import { Glyph } from "./glyphs";
 import { subscribe, type ToastKind, type ToastState } from "./toast";
+import { pointer } from "./toastPointer";
 import { toast } from "./toastRuntime";
 import { avoidedBars, toastBottom } from "./toastStack";
 import { feedbackPlacement } from "./toastFeedback";
@@ -141,11 +142,21 @@ function ToastView({
   // One bottom-centre stack: the toast sits above the hint or the live bar instead of over them (they
   // can appear, move or resize while it shows, so it follows them).
   const el = useRef<HTMLDivElement>(null);
+  const pointed = useRef(false);
+  const placed = useRef(false);
+  const point = (on: boolean) => {
+    if (pointed.current === on) return;
+    pointed.current = on;
+    toast.contact("pointer", on, t.id);
+  };
   useLayoutEffect(() => {
     if (layer) return;
     const place = () => {
       const node = el.current;
-      if (!node?.isConnected || suspended || paused || (!t.blocking && toast.engaged)) return;
+      if (!node?.isConnected || suspended || paused) return;
+      // It doesn't move from under somebody reading it, but it always gets its first place.
+      if (placed.current && !t.blocking && toast.engaged) return;
+      placed.current = true;
       // Centred on the canvas pane, not the window: with side panels open the window's centre is near
       // the pane's edge, and the toast reached over the AI panel and the minimap.
       const area = document.querySelector<HTMLElement>("[data-toast-area]")?.getBoundingClientRect();
@@ -156,6 +167,8 @@ function ToastView({
       node.style.bottom = `${toastBottom(r, avoidedBars(), window.innerHeight)}px`;
     };
     place();
+    // With the page's first toast, the layer it's in joins the page just after this.
+    if (!placed.current) queueMicrotask(place);
     const id = setInterval(place, 250);
     window.addEventListener("resize", place);
     return () => {
@@ -213,8 +226,9 @@ function ToastView({
       data-suspended={suspended || undefined}
       inert={suspended}
       data-editor-overlay
-      onPointerEnter={() => toast.contact("pointer", true, t.id)}
-      onPointerLeave={() => toast.contact("pointer", false, t.id)}
+      onPointerEnter={(e) => !pointer.isAt(e) && point(true)}
+      onPointerMove={() => pointer.moved && point(true)}
+      onPointerLeave={() => point(false)}
       onPointerDownCapture={() => toast.contact("press", true, t.id)}
       onFocusCapture={(e) => {
         const from = e.relatedTarget;

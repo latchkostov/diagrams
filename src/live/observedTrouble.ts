@@ -55,7 +55,8 @@ export type TroubleAction =
   | { kind: "free-thread"; edge: string }
   | { kind: "add-timeout"; edge: string; deadlineMs: number }
   | { kind: "restore-boundary"; boundary: string; label: string }
-  | { kind: "clear-fault"; node: string }
+  /** `version`: the fault is a new version of the component of this name, and clearing it rolls it back. */
+  | { kind: "clear-fault"; node: string; version?: string }
   | { kind: "revive"; node: string }
   | { kind: "add-consumer"; node: string }
   | { kind: "add-dlq"; node: string }

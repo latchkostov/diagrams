@@ -434,16 +434,25 @@ export function zoomAboutCentre(root: HTMLElement, viewport: Viewport, zoom: num
   return { x: cx - (cx - viewport.x) * f, y: cy - (cy - viewport.y) * f, zoom };
 }
 
-/** A node centred at a readable zoom (at least 90%), as the command palette's go-to. */
-export function goToViewport(root: HTMLElement, s: State, viewport: Viewport, id: string): Viewport | null {
+/** A node, or a place, centred at a readable zoom (at least 90%), as the command palette's go-to. */
+export function goToViewport(
+  root: HTMLElement,
+  s: State,
+  viewport: Viewport,
+  id: string | { x: number; y: number },
+): Viewport | null {
+  const zoom = Math.max(viewport.zoom, 0.9);
+  const centred = (x: number, y: number) => ({
+    x: root.clientWidth / 2 - x * zoom,
+    y: root.clientHeight / 2 - y * zoom,
+    zoom,
+  });
+  if (typeof id !== "string") return centred(id.x, id.y);
   const n = s.nodeLookup.get(id);
   if (!n) return null;
   const width = n.measured?.width ?? n.width ?? 180;
   const height = n.measured?.height ?? n.height ?? 64;
-  const zoom = Math.max(viewport.zoom, 0.9);
-  const fx = n.internals.positionAbsolute.x + width / 2;
-  const fy = n.internals.positionAbsolute.y + height / 2;
-  return { x: root.clientWidth / 2 - fx * zoom, y: root.clientHeight / 2 - fy * zoom, zoom };
+  return centred(n.internals.positionAbsolute.x + width / 2, n.internals.positionAbsolute.y + height / 2);
 }
 
 // ---------------------------------------------------------------- Live view

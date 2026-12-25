@@ -1779,6 +1779,11 @@
   justify-content: flex-end;
   gap: 6px;
 }
+@media (pointer: coarse) {
+  .lv-inject-actions .btn {
+    min-height: 44px;
+  }
+}
 
 /* ---------- authoring panel ---------- */
 

@@ -7,6 +7,7 @@ import { simulationEdges } from "../sim/topology";
 import type { EdgeSimProps } from "../sim/types";
 import { callPolicy } from "../sim/callPolicy";
 import { stencilRole } from "../stencils/roles";
+import { deployResult } from "./drillWords";
 
 interface BudgetRecoveryEvidence {
   /** Recovery is measured at this request edge, not at an arbitrary upstream node. */
@@ -44,6 +45,15 @@ function budgetRecoveryEvidence(state: LiveState, diagram: DiagramFile): BudgetR
 export function runEndResult(state: LiveState, diagram: DiagramFile): string | undefined {
   if (!state.run?.done) return;
   const effective = simulationEdges(diagram, state.running ?? undefined);
+  const most = Math.max(
+    0,
+    ...diagram.nodes.map(({ id }) => {
+      const sample = state.snapshot.nodes[id];
+      return (sample?.dropped ?? 0) + (sample?.shedLost ?? 0);
+    }),
+  );
+  const deployed = deployResult(state.run.drills, most, diagram);
+  if (deployed) return deployed;
   for (const node of effective.nodes) {
     const purge = state.snapshot.nodes[node.id]?.cacheDetails?.purge;
     const edge = effective.edges.find((e) => e.id === purge?.edge);

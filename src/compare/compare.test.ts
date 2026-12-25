@@ -520,3 +520,17 @@ it("takes a collapsed boundary for a way of looking at it, and draws everything 
   expect(compareVersions(at(false), at(true)).entries).toEqual([]);
   expect(JSON.stringify(drawnTogether(compareVersions(at(true), at(true))))).not.toContain("collapsed");
 });
+
+it("says nothing of review comments: they're about the diagram, not in it, and a copied list may go anywhere", () => {
+  const comments = [
+    {
+      id: "t-1",
+      target: "a",
+      messages: [{ id: "m-1", by: "Mira", time: "2026-11-02T09:00:00.000Z", text: "Too slow" }],
+    },
+  ];
+  expect(diff(base(), base({ comments }))).toEqual([]);
+  const { before, after, entries } = compareVersions(base({ comments }), node("a", { label: "Sales" }));
+  expect(entries.map((e) => e.kind)).toEqual(["nodes"]);
+  expect(JSON.stringify([before, after, entries])).not.toMatch(/Mira|Too slow|comments/);
+});

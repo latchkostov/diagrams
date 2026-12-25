@@ -98,12 +98,12 @@ const restore = (version: DiagramFile) => {
 const label = () => last.api.getDiagram().nodes[0].label;
 
 /** A signed room with its host and a guest, who may edit or only view. */
-async function guestIn(viewOnly: boolean) {
+async function guestIn(viewOnly: boolean, more: object = {}) {
   vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto), subtle: crypto.subtle });
   const [net, clock, host] = [new MemoryNetwork(), new FakeClock(), await newIdentity()];
   const link = { ...roomFor(77), hostKey: host.key };
   const a = await openClient("a", net.connect(), link, clock, 1, {
-    initial: shop("now"),
+    initial: shop("now", more),
     signed: { identity: host },
   });
   const settle = (...all: (typeof a)[]) =>
@@ -140,6 +140,35 @@ it("leaves review comments and what's collapsed as they are now", () => {
     groups: collapsed,
     nodes: [{ label: "then" }],
   });
+});
+
+const at = (minute: number) => new Date(Date.UTC(2026, 10, 2, 9, minute)).toISOString();
+const talk = (id: string, target: string) => ({
+  id,
+  target,
+  targetName: "Then",
+  messages: [{ id: "m1", by: "Mira", time: at(1), text: "Is this right?" }],
+});
+
+it("keeps today's comments, also on what the older version doesn't have, and Undo is about the diagram", () => {
+  const comments = [talk("t1", "a"), talk("t2", "b")];
+  const extra = { id: "b", stencil: "generic.service", label: "Later", x: 300, y: 0 };
+  open(shop("now", { nodes: [...shop("now").nodes, extra], comments }));
+  expect(restore(shop("then", { comments: [talk("old", "a")] }))).toBe("restored");
+  expect(last.api.getDiagram().nodes.map((n) => n.label)).toEqual(["then"]);
+  expect(last.api.getDiagram().comments).toEqual(comments);
+  act(() => last.api.undo());
+  expect(last.api.getDiagram().nodes).toHaveLength(2);
+  expect(last.api.getDiagram().comments).toEqual(comments);
+});
+
+it("keeps everyone's comments in a room", async () => {
+  const { room, start, hosts, settle } = await guestIn(false, { comments: [talk("t1", "a")] });
+  open(start, room);
+  expect(restore(shop("then"))).toBe("restored");
+  await act(settle);
+  expect(hosts().nodes[0].label).toBe("then");
+  expect(hosts().comments).toEqual([talk("t1", "a")]);
 });
 
 it("says so when there's nothing to change, or no canvas", () => {

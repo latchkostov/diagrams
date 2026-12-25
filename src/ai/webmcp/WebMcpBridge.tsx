@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { EditorApi } from "../../editor/types";
 import { paletteHost } from "../../palette/host";
 import { encodeShare, shareUrl, SHARE_WARN_LENGTH } from "../../interop/share";
+import { withoutComments } from "../../model/comments";
 import { panelShown, showApplied } from "../ui/feedback";
 import { useWebMcp } from "./useWebMcp";
 import { openNewDiagram } from "./newDiagram";
@@ -40,7 +41,7 @@ function recordChange(change: AgentChange): void {
     ...(change.choices ? { choices: change.choices } : {}),
     ...(change.warnings ? { warnings: change.warnings } : {}),
     // The snapshot (for Revert to here) is kept whether or not the change is an undo step (new_diagram isn't).
-    after: change.editor.getDiagram(),
+    after: withoutComments(change.editor.getDiagram()),
     ...(change.historyKey ? { historyKey: change.historyKey } : {}),
     engine: "agent",
     tool: change.tool,
@@ -79,7 +80,7 @@ export default function WebMcpBridge({
         if (!SHARE_LINKS) throw new Error(LINKS_OFF_MESSAGE);
         const canvas = paletteHost.get().canvas;
         if (!canShareAsLink(canvas)) throw new Error(PRIVATE_SHARE_MESSAGE);
-        const url = shareUrl(await encodeShare(diagram));
+        const url = shareUrl(await encodeShare(withoutComments(diagram)));
         // Encoding takes a moment: the same document may have become private (or been replaced) meanwhile.
         const now = paletteHost.get().canvas;
         if (!now || now.documentId !== canvas?.documentId || !canShareAsLink(now))

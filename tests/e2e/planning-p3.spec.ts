@@ -99,8 +99,11 @@ test("P3: invalid numeric drafts explain the range and retained setting", async 
   await expect(allocation).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByTestId("admission-limit-allocation")).toContainText("10,000");
   await expect(page.getByTestId("admission-limit-allocation")).toContainText("Kept: 1,200");
-  await page.getByTestId("admission-limit-allocation").scrollIntoViewIfNeeded();
-  await expect(page.getByTestId("admission-limit-allocation")).toBeInViewport();
+  // What loads once the Inspector is open can still move the message out of view again.
+  await expect(async () => {
+    await page.getByTestId("admission-limit-allocation").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("admission-limit-allocation")).toBeInViewport({ timeout: 500 });
+  }).toPass();
   await page.screenshot({ path: info.outputPath("p3-invalid-allocation.png") });
   await allocation.press("Tab");
   await expect(allocation).toHaveValue("1200");

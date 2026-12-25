@@ -97,6 +97,18 @@ export function fileActions(get: () => InteropApi): Action[] {
       run: () => get().openCompare(versions),
     })),
     {
+      // Ctrl+K, and the list of comments: only a diagram with review comments has two kinds of file.
+      id: "file.export-without-comments",
+      modes: ["edit", "live"],
+      section: "file",
+      targets: ["canvas"],
+      paletteOnly: true,
+      label: msg("file.saveWithoutComments"),
+      icon: "download",
+      when: () => get().hasComments(),
+      run: () => void get().exportWithoutComments(),
+    },
+    {
       // Replaces the editor's built-in JSON-only Export submenu.
       id: "canvas.export",
       modes: ["edit", "live"],
@@ -119,6 +131,13 @@ export function fileActions(get: () => InteropApi): Action[] {
         item("export:json", t("export.file"), () => get().exportNative(), ".diagram.json"),
         item("export:image", t("export.image"), () => get().openImageOptions(), t("fileDialog.pngOrSvg")),
         item("export:html", t("export.html"), () => get().openHtmlExport(), ".html"),
+        item(
+          "export:report",
+          t("export.report"),
+          () => get().openReport(),
+          ".html .md",
+          "design review document pdf print markdown confluence notion",
+        ),
         item("export:drawio", DRAWIO, () => get().exportDrawio(), ".drawio"),
         item("export:mermaid-download", t("export.mermaidFile"), () => get().downloadMermaid(), ".mmd"),
         item("export:mermaid", t("export.copyMermaid"), () => get().copyMermaid()),

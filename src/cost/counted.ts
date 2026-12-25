@@ -139,6 +139,7 @@ export const COUNTED: Readonly<Record<string, Answer>> = {
   private: "no effect",
   "checks.**": "no effect",
   "prices.**": "no effect",
+  "comments.**": "no effect",
 
   nodes: "counted",
   "nodes[].id": "counted",

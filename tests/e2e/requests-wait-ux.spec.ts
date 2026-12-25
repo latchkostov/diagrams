@@ -200,7 +200,9 @@ test("edge Simulation submenu keeps editing within the menu budget and returns f
   ).toBeLessThanOrEqual(12);
   const sim = page.getByTestId("context-menu-item-edge.simulation");
   await menu.press("Home");
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+  // However many rows come before it.
+  for (let i = 0; i < 12 && (await sim.getAttribute("data-active")) !== "true"; i++)
+    await page.keyboard.press("ArrowDown");
   await expect(sim).toHaveAttribute("data-active", "true");
   await page.keyboard.press("ArrowRight");
   await expect(page.getByTestId("context-menu-item-edge.toggle-dlq")).toBeVisible();

@@ -39,6 +39,8 @@ import { annotationShapesFixture } from "./annotationShapesFixture";
 import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
+import { DeployLab } from "./DeployLab";
+import { ReportLab } from "./ReportLab";
 import { WhatBreaksLab } from "./WhatBreaksLab";
 import { ChallengeLab } from "./ChallengeLab";
 import { TrafficChartLab } from "./TrafficChartLab";
@@ -63,6 +65,7 @@ import {
 import { CompareLab } from "./CompareLab";
 import { ColourPickerLab } from "./ColourPickerLab";
 import { ToastInteractionLab } from "./ToastInteractionLab";
+import { commentsFixture } from "./commentsFixture";
 import { customColoursFixture } from "./customColoursFixture";
 import { planningP3Fixture, planningP3BulkFixture } from "./planningP3Fixture";
 import { planningP2Fixture } from "./planningP2Fixture";
@@ -766,6 +769,14 @@ const playgroundPresets: Preset[] = [
   },
   {
     kind: "render",
+    id: "deployment",
+    title: "Deployment",
+    group: "Simulation",
+    description: "A new version on a card, in every phase, and what the drill report says about three deployments.",
+    render: () => <DeployLab />,
+  },
+  {
+    kind: "render",
     id: "what-breaks-first",
     title: "What breaks first",
     group: "Simulation",
@@ -1404,6 +1415,29 @@ const capacityPresets: Preset[] = [
       <MonthlyUseLab key={String(v.state)} state={String(v.state)} rtl={!!v.rtl} readOnly={!!v.readonly} />
     ),
   },
+  {
+    kind: "render",
+    id: "review-report",
+    title: "Review report",
+    group: "Simulation",
+    description:
+      "File ▸ Export as ▸ Review report over a small shop with awkward names: ready, still working, with pieces that failed, and with nothing to report.",
+    controls: [
+      {
+        type: "select",
+        key: "state",
+        label: "State",
+        default: "ready",
+        options: [
+          { value: "ready", label: "Ready" },
+          { value: "working", label: "Still working" },
+          { value: "failed", label: "Pieces that failed" },
+          { value: "empty", label: "Empty diagram" },
+        ],
+      },
+    ],
+    render: (v) => <ReportLab key={String(v.state)} state={String(v.state)} />,
+  },
 ];
 
 // ---------- layout quality (routing, labels, overlap audit) ----------
@@ -1431,6 +1465,15 @@ const auditDefault = examples.some((e) => e.slug === "kafka-order-pipeline")
   : Object.keys(auditSources)[0];
 
 const layoutPresets: Preset[] = [
+  {
+    kind: "diagram",
+    id: "review-comments",
+    title: "Review comments",
+    group: "Diagrams",
+    description:
+      "Comments on a small online shop: several on one service, on a connection, a boundary and a place, a resolved one, one on a deleted component, and hostile text.",
+    diagram: () => commentsFixture(),
+  },
   {
     kind: "diagram",
     id: "annotation-resize",

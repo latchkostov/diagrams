@@ -62,7 +62,9 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
           : trouble.action.kind === "scale-threads"
             ? (planFixLabel(trouble.action.plan) ?? "")
             : trouble.action.kind === "clear-fault"
-              ? t("fault.clearAction")
+              ? trouble.action.version
+                ? t("fault.rollBackAction")
+                : t("fault.clearAction")
               : action.label();
   // On screen: this cause has had its turn this run (one hidden behind a panel or a presentation hasn't).
   useEffect(() => onShown?.(trouble.key), [onShown, trouble.key]);
@@ -75,7 +77,9 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
   const detail =
     trouble.action.kind === "resilience" && !puzzle
       ? t("resilience.fixDescription", { reason: trouble.detail, changes: resilienceFixDetail(trouble.action.step) })
-      : trouble.detail;
+      : trouble.action.kind === "clear-fault" && trouble.action.version
+        ? t("fault.deployCause", { label: trouble.action.version })
+        : trouble.detail;
   useEffect(() => {
     return () => interaction?.dispatch({ type: "callout.closed", hadFocus: focused.current });
   }, [interaction]);

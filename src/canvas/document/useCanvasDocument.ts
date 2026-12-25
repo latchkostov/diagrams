@@ -29,6 +29,7 @@ import { t as tr } from "../../i18n";
 import { collapsedIds, withCollapsed, withoutCollapsed } from "../../model/collapsed";
 import { fromFlow, toFlow, type DiagramMeta } from "../convert";
 import type { DiagramFlowEdge, FlowNode } from "../types";
+import { commentsPanel } from "../comments/panel";
 
 export interface CanvasHandle {
   getDocumentVersion: EditorApi["getDocumentVersion"];
@@ -166,6 +167,7 @@ export function useDocumentSave({
             json = JSON.stringify(d);
             latest.current = { ...latest.current, slug: copy.slug, meta: toFlow(d).meta };
             setMeta((current) => ({ ...current, title: canvasTitle }));
+            commentsPanel.moveDrafts(identity, copiedExample.current.identity);
             copyCallback.current(slug, copy.slug, original.title);
           }
         } catch {

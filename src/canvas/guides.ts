@@ -2,6 +2,9 @@
 // nodes' edges and centres, and it snaps to equal gaps in its row or column. Pure geometry, in flow
 // coordinates: the canvas indexes the candidates once per drag (`guideIndex`: sorted lines, linear), then
 // each pointer move costs a binary search per line and a scan of the boxes for the neighbours (`snapMove`).
+// They download on their own (guidesCode.ts); the grid alone needs none of this (grid.ts).
+
+import { snapGrid } from "./grid";
 
 export interface Box {
   x: number;
@@ -237,8 +240,6 @@ export interface SnapOptions {
   grid: number;
 }
 
-const snapGrid = (v: number, grid: number) => (grid > 0 ? Math.round(v / grid) * grid - v : 0);
-
 /**
  * Snaps a dragged box (already moved by the pointer) on each axis: to the nearest guide or equal gap
  * within the threshold (an alignment wins a tie), else to the grid. Returns the extra move and what to draw.
@@ -272,15 +273,4 @@ export function snapMove(index: GuideIndex, moving: Box, o: SnapOptions): SnapRe
     out.gaps.push(...drawn.gaps);
   }
   return out;
-}
-
-/**
- * Grid-true nudging (Snapping on): the arrow keys move the selection's corner to the next grid line in
- * that direction (`grid`), and Shift moves it `far` and onto the grid. Returns the move for one axis.
- */
-export function nudgeOnGrid(v: number, dir: -1 | 0 | 1, grid: number, far: number | null): number {
-  if (!dir) return 0;
-  if (far !== null) return Math.round((v + dir * far) / grid) * grid - v;
-  const next = dir > 0 ? Math.floor(v / grid + 1e-9) * grid + grid : Math.ceil(v / grid - 1e-9) * grid - grid;
-  return next - v;
 }

@@ -80,12 +80,12 @@ export function useLiveContextMenu({
         announce,
         controller,
         slowMotionActive: () => !!slowRef.current?.session.active,
-        openInject: (nodeId, at) => {
+        openInject: (nodeId, at, deploy) => {
           const t = store.getState().transform;
           const rect = store.getState().domNode?.getBoundingClientRect();
           const x = at && rect ? at.x * t[2] + t[0] + rect.left : window.innerWidth / 2;
           const y = at && rect ? at.y * t[2] + t[1] + rect.top : window.innerHeight / 2;
-          setInject({ nodeId, x, y });
+          setInject({ nodeId, x, y, deploy });
         },
         startStorm,
         showEvents: (id) => showEvents(id),

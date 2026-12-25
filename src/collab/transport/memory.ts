@@ -43,6 +43,7 @@ export class MemoryNetwork {
   private faults: Faults;
   private endpoints = new Map<PeerId, Endpoint>();
   private queue: WireRecord[] = [];
+  private late: { link(r: WireRecord): boolean; records: WireRecord[] } | undefined;
   private groups: PeerId[][] | undefined;
   private taps = new Set<(r: WireRecord) => void>();
   private nextId = 1;
@@ -84,7 +85,8 @@ export class MemoryNetwork {
           net.stats.sent++;
           net.stats.bytes += bytes.length;
           for (const tap of net.taps) tap(record);
-          net.queue.push(record);
+          if (net.late?.link(record)) net.late.records.push(record);
+          else net.queue.push(record);
         }
       },
       subscribe(handlers) {
@@ -102,6 +104,16 @@ export class MemoryNetwork {
         net.endpoints.delete(endpoint.id);
         for (const p of peers) net.endpoints.get(p)?.handlers?.leave(endpoint.id);
       },
+    };
+  }
+
+  /** What goes over these links is late: it waits, in its order, until the returned function lets it through. */
+  delay(link: (r: WireRecord) => boolean): () => void {
+    const late = { link, records: [] as WireRecord[] };
+    this.late = late;
+    return () => {
+      if (this.late === late) this.late = undefined;
+      this.queue.push(...late.records.splice(0).filter((r) => this.linked(r.from, r.to)));
     };
   }
 

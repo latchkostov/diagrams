@@ -277,6 +277,8 @@ const en = {
   "rail.add": "Add",
   "rail.annotate": "Annotate",
   "rail.checks": "Checks",
+  // The list of review comments people wrote on this diagram.
+  "workbench.comments": "Comments",
   "rail.stencils": "Stencils",
   "rail.tutorials": "Tutorials",
   "rail.shortcuts": "Shortcuts",
@@ -973,6 +975,10 @@ const en = {
   // The same for pasted traces, after "Couldn't import pasted text:". {limit} is a number of megabytes, 8.
   "fileToast.tracesTooLargeWhy": "it's over {limit, number} MB. Export fewer traces or a shorter time.",
   "password.useAtLeastCountPluralOneCharacter": "Use at least {count, plural, one {# character} other {# characters}}.",
+  // A sentence after "Exported …": what became of the review comments people wrote on the diagram.
+  "exportToast.noComments": "Comments on the diagram were left out.",
+  "exportToast.withComments":
+    "{count, plural, one {The file includes # comment.} other {The file includes # comments.}}",
   "exportToast.drawio":
     "Exported a .drawio file. {private, select, yes {This diagram is private: keep it where your team controls access.} other {Open it at app.diagrams.net or in draw.io Desktop.}}",
   "exportToast.mermaid":
@@ -1152,6 +1158,10 @@ const en = {
   "fileDialog.anyoneWithTheLinkCanOpenIt": "Anyone with the link can open it and keep an editable copy.",
   "fileDialog.open": "Open",
   "fileDialog.copyLink": "Copy link",
+  // A checkbox, on by default: whether the link carries the review comments people wrote on the diagram.
+  "fileDialog.includeComments":
+    "{count, plural, one {Include the # comment on this diagram} other {Include the # comments on this diagram}}",
+  "fileDialog.commentsLeftOut": "The comments on this diagram aren't included.",
   "fileDialog.theDiagramLivesInsideTheLinkItself":
     "The diagram lives inside the link itself (after the #), so it's never uploaded anywhere. Opening it never overwrites the recipient's own diagrams.",
   "fileDialog.embedPreview": "Embed preview",
@@ -1251,6 +1261,190 @@ const en = {
   "htmlExport.withABanner": "with a banner",
   "htmlExport.light": "Light",
   "htmlExport.dark": "Dark",
+  // The review report: a dialog (File ▸ Export as ▸ Review report…) and the document it makes, which people attach to a
+  // design doc or print. It must never sound as if its numbers were measured on a real system.
+  "report.title": "Review report",
+  "report.subtitle": "One document with what this diagram shows and what its simulations found",
+  "report.include": "What to include",
+  // Beside a section's box: there's nothing in the diagram for it.
+  "report.noneSaved": "No simulations saved",
+  // The same, for a section about components when the diagram has only notes.
+  "report.noComponents": "No components",
+  // The section is still being worked out.
+  "report.working": "Working…",
+  "report.waiting": "Waiting",
+  // {done} of {total} components have been taken down.
+  "report.tried": "{done, number} of {total, number}",
+  // {index} of {total} simulations.
+  "report.playing": "{index, number} of {total, number}",
+  "report.notDone": "Didn't work",
+  "report.tryAgain": "Try again",
+  // The whole report's state, also read out by screen readers.
+  "report.statusWorking":
+    "{count, plural, one {Working out # section. You can already read the rest.} other {Working out # sections. You can already read the rest.}}",
+  "report.statusReady": "The report is ready.",
+  "report.statusPartly":
+    "{count, plural, one {Ready, but # section couldn't be worked out.} other {Ready, but # sections couldn't be worked out.}}",
+  // A choice between the rates set on the diagram and those of a saved simulation.
+  "report.assumedTraffic": "Traffic for capacity, outages and monthly use",
+  "report.preview": "Preview of the report",
+  "report.saveHtml": "Save as HTML",
+  "report.saveMarkdown": "Save as Markdown",
+  "report.copyMarkdown": "Copy as Markdown",
+  "report.print": "Print or save as PDF",
+  "report.saved": "Saved {name}",
+  "report.copied": "Report copied as Markdown",
+  "report.copyFailed": "The browser blocked the clipboard. Use Save as Markdown.",
+  "report.privacyNote": "The report is made on this device. Anyone you give it to can read everything in it.",
+  "report.darkPicture": "The picture has the app's dark colours. Switch to the light theme first for a light one.",
+  "report.nothingToReport": "There's nothing on this diagram to report yet.",
+  // The document. Its title, when the diagram has none.
+  "report.untitled": "Untitled diagram",
+  "report.madeOn": "Review report · {date}",
+  "report.private": "This diagram is private. Share this report only with people who may see it.",
+  "report.disclaimer":
+    "Everything about traffic, capacity and failures in this report was estimated or simulated from the diagram. Nothing was measured on the real system.",
+  "report.size":
+    "{nodes, plural, one {# component} other {# components}}, {edges, plural, one {# connection} other {# connections}} and {groups, plural, =0 {no boundaries} one {# boundary} other {# boundaries}}",
+  // Headings of the sections.
+  "report.picture": "Diagram",
+  "report.components": "Components and connections",
+  "report.capacity": "Capacity",
+  "report.simulations": "Saved simulations",
+  "report.outages": "What breaks first",
+  "report.checks": "Checks",
+  "report.limits": "What these numbers rest on",
+  "report.worstOutage": "Worst outage",
+  // A line of the summary, or about one component: "Orders API: more arrives than it can handle."
+  "report.labelled": "{label}: {value}",
+  // On the first page, only on paper. The diagram is too large to print there.
+  "report.pictureLast": "The diagram is on the last page.",
+  // The traffic that the summary's numbers were worked out with. {rate} comes with its unit ("5/s").
+  "report.trafficAssumed": "Traffic assumed",
+  "report.trafficFrom": "{rate} from {names}",
+  "report.trafficFromMany": "{count, plural, one {{rate} from # source} other {{rate} from # sources}}",
+  // The same for traffic that changes: {rate} is its peak.
+  "report.trafficUpTo": "up to {rate} from {names}",
+  "report.trafficUpToMany": "{count, plural, one {up to {rate} from # source} other {up to {rate} from # sources}}",
+  // After one of the four above: "up to 80/s from Shoppers · simulation “The sale opens”".
+  "report.trafficIn": "simulation “{simulation}”",
+  // Under the picture. {names} are boundaries, each drawn as one card instead of what's in it.
+  "report.collapsed":
+    "{count, plural, one {{names} is drawn closed, as one card. The report covers what's inside it too.} other {{names} are drawn closed, as one card each. The report covers what's inside them too.}}",
+  // In place of a section that isn't ready.
+  "report.pending": "Still being worked out…",
+  "report.failed": "This couldn't be worked out: {reason}",
+  "report.failedGeneral": "something went wrong.",
+  "report.failedChanged": "the diagram changed while the report was being made.",
+  // After a list that was cut.
+  "report.more": "{count, plural, one {And # more.} other {And # more.}}",
+  "report.shortened": "(Shortened)",
+  "report.empty": "There are no components on this diagram.",
+  "report.noMermaid":
+    "The diagram is too large to draw in Markdown. Attach a picture of it, or save the report as HTML.",
+  // The same for a diagram of only notes, which Mermaid can't draw.
+  "report.noMermaidNotes": "Notes can't be drawn in Markdown. Save the report as HTML to have the picture.",
+  // Column headings.
+  "report.kind": "Kind",
+  "report.from": "From",
+  "report.to": "To",
+  // Request, message, or what one reads from the other.
+  "report.how": "How",
+  "report.details": "Details",
+  "report.connections": "Connections",
+  "report.notes": "Notes on the diagram",
+  "report.noBoundary": "Outside any boundary",
+  // One setting: "Replicas 3".
+  "report.setting": "{name} {value}",
+  // The same when nobody set it, so the app's own value is used.
+  "report.settingDefault": "{name} {value} (default)",
+  "report.defaultsNote": "“Default” marks a value that isn't set on the diagram. The app used its own.",
+  "report.autoscaling": "Autoscaling",
+  "report.instances": "{min, number} to {max, number} instances",
+  "report.gbps": "{value} Gbps",
+  "report.cache": "Cache",
+  // {types} are message types: "OrderPlaced, OrderPaid".
+  "report.onlyTypes": "Only {types}",
+  // Which traffic a section's numbers assume.
+  "report.trafficOwn": "With the traffic set on the diagram.",
+  "report.trafficSaved": "With the traffic of the simulation “{simulation}”.",
+  // Columns of the capacity table: messages arriving, the most it can handle, and one as a share of the other.
+  "report.demand": "Arrives",
+  "report.limit": "Can handle",
+  "report.used": "Share used",
+  "report.noLimit": "No limit is modelled for {names}.",
+  // {change} is a change to the diagram: "Payments 2 → 5 replicas".
+  "report.wouldFix": "Suggested change: {change}",
+  // How much more traffic the system could take.
+  "report.headroom": "More traffic",
+  "report.headroomTooLong":
+    "How much more traffic it can take couldn't be worked out here: this diagram takes too long to play at higher rates.",
+  "report.headroomUnknown": "How much more traffic it can take couldn't be worked out.",
+  "report.headroomBasis":
+    "1× is the traffic above. Higher multiples of it were tried too, up to 10×, at peak rates and with the instances on the diagram. Later events, bursts and scaling aren't counted.",
+  "report.noSimulations": "No simulations are saved with this diagram.",
+  "report.simulated":
+    "Each simulation was played for this report. An expectation is something its author wrote down that should hold. The seed makes a simulation's chance events the same every time.",
+  "report.tooBig":
+    "{count, plural, one {Not played, because it starts too much traffic to play here: {names}} other {Not played, because they start too much traffic to play here: {names}}}",
+  "report.unplayed": "Not played, because time ran out: {names}",
+  "report.traffic": "Traffic:",
+  // Simulated time, not how long someone waited.
+  "report.playedFor": "Played for {time} of simulated time",
+  // The number that makes a simulation's chance events the same each time.
+  "report.seed": "Seed {seed}",
+  "report.nothingLost": "No messages lost",
+  "report.capped": "Stopped after a minute, before its end: its expectations aren't decided.",
+  // The same for a simulation without expectations.
+  "report.cappedOnly": "Stopped after a minute, before its end.",
+  "report.noExpectations": "It has no expectations, so nothing passes or fails here.",
+  "report.expectation": "Expectation",
+  "report.target": "Must hold",
+  "report.measured": "In the simulation",
+  "report.result": "Result",
+  "report.passed": "Passed",
+  "report.failedResult": "Failed",
+  "report.undecided": "Not decided",
+  // When an expectation is judged: "at 12 s".
+  "report.at": "at {time}",
+  // A value and the moment it was read: "132 at 8.2 s".
+  "report.measuredAt": "{value} at {time}",
+  "report.latencyBudgets": "Slowest steps",
+  "report.faults": "Faults it plays",
+  "report.outage": "Taken down",
+  "report.whatHappens": "What happens",
+  // {count} messages. The column before says how much of the traffic didn't arrive, and this is where it went.
+  "report.toDeadLetter":
+    "{count, plural, one {No messages lost, but # went to a dead-letter queue instead of arriving} other {No messages lost, but # went to a dead-letter queue instead of arriving}}",
+  // Findings someone ignored on purpose.
+  "report.accepted": "Accepted",
+  "report.acceptedNote": "Found, and ignored in this diagram on purpose.",
+  "report.checksOff": "Checks turned off for this diagram: {names}",
+  "report.planned": "Lost on purpose",
+  // Heading of a column with quantities: how much is used in a month.
+  "report.inAMonth": "In a month",
+  "report.notCounted": "Not counted: {names}.",
+  // {date}: when someone typed the prices.
+  "report.pricesTyped": "Prices typed {date}.",
+  "report.notMeasured":
+    "Nothing here was measured on a running system. The numbers follow from the diagram's settings, so they are as good as those settings.",
+  "report.assumedCount":
+    "{count, plural, one {# setting isn't set on the diagram. The app's default stands in for it and is marked as default.} other {# settings aren't set on the diagram. The app's defaults stand in for them and are marked as default.}}",
+  "report.aboutCapacity":
+    "Capacity is worked out for steady traffic at its peak rate. It doesn't show bursts, or how long a queue takes to empty.",
+  "report.aboutSimulations":
+    "A simulation plays at most one minute of simulated time here. Chance events follow its seed, so playing it again gives the same results.",
+  "report.aboutOutages":
+    "What breaks first takes one component down at a time and brings it back. It doesn't try two outages at once, or a slow component.",
+  "report.aboutCost": "Monthly use assumes that this traffic runs all month. Prices appear only if someone typed them.",
+  "report.aboutChecks":
+    "Checks compare the diagram with common practice. A clean result doesn't mean that the design is right.",
+  "report.notModelled":
+    "Not modelled: packet loss, crashes from running out of memory, garbage collection, noisy neighbours, and anything that isn't on the diagram.",
+  "report.madeWith": "Made with Live Diagrams.",
+  "report.madeWithBuild": "Made with Live Diagrams, build {build}.",
+  // {revision} is a short code of the simulation's rules: "p4".
+  "report.model": "Simulation model {revision}.",
   "planning.labOutage": "Planning: consumer outage",
   "planning.labAnalysisLimit": "Planning: explanation unavailable, current counters retained",
   "planning.labManyGroups": "Planning: live consumer-group details",
@@ -1630,6 +1824,8 @@ const en = {
   "file.savesNewCopy": "Saves a new copy",
   "file.saveAs": "Save as…",
   "file.share": "Share…",
+  // Downloads the diagram as a file that leaves out the review comments people wrote on it.
+  "file.saveWithoutComments": "Download file without comments",
   "file.shareDescLimited": "Files, or an embed your app supplies",
   "file.shareDesc": "Files, embeds and links, safest first",
   "file.privacy": "Privacy",
@@ -1672,6 +1868,8 @@ const en = {
   "admission.quotaLimit": "This API already has 32 quotas. Remove a quota before adding a local rate limit.",
   "gallery.inlineRateLimitSummary": "A partner's traffic meets an editable request quota",
   "export.html": "Interactive HTML…",
+  // A document for a design review, made of what the app found out about the diagram.
+  "export.report": "Review report…",
   "export.mermaidFile": "Mermaid file",
   "export.copyMermaid": "Copy as Mermaid",
   "present.exit": "Exit presentation",
@@ -1706,6 +1904,10 @@ const en = {
   "share.htmlDesc": "Anyone who has this file can open it. A password is optional.",
   "share.file": "Diagram file",
   "share.fileDesc": "Anyone who has this file can open and edit it.",
+  // The same, for a diagram with review comments, and the row after it.
+  "share.fileDescComments": "Anyone who has this file can open and edit it, and read its comments.",
+  "share.fileWithoutComments": "Diagram file without comments",
+  "share.fileWithoutCommentsDesc": "For people who shouldn't read what your team wrote on it.",
   "share.embed": "Embed in your app…",
   "share.embedDesc": "Your app supplies it (private): the diagram never leaves your app.",
   "share.password": "Link with password…",
@@ -1777,6 +1979,7 @@ const en = {
   "shortcuts.duplicate": "Duplicate selection",
   "shortcuts.group": "Add a boundary around the selection",
   "shortcuts.addText": "Add text at the pointer",
+  "shortcuts.addComment": "Comment on the selection, or at the pointer",
   "shortcuts.addNext": "Next node that way, connected",
   "shortcuts.cloneNext": "A copy that way, connected",
   "shortcuts.copy": "Copy",
@@ -2080,6 +2283,13 @@ const en = {
   "menu.shape": "Shape",
   "menu.addNodeHere": "Add node here",
   "menu.annotate": "Annotate",
+  // Starts a review comment on the thing that was right-clicked, or what's selected. A verb.
+  "menu.comment": "Comment",
+  "menu.commentHere": "Comment here",
+  // The same row when the thing has {count} open comments: it shows them.
+  "menu.comments": "{count, plural, one {# comment} other {# comments}}",
+  // Ctrl+K: opens the list of all review comments.
+  "menu.showComments": "Show all comments",
   "menu.pasteHere": "Paste here",
   "menu.autoLayout": "Auto-layout",
   "menu.fitView": "Fit view",
@@ -4046,6 +4256,8 @@ const en = {
   "latency.windowCut": "{label} was cut",
   "latency.windowSlow": "{label} became {factor}× slower",
   "latency.windowFail": "{label} began failing {rate}%",
+  "latency.windowDeploy": "a new version of {label} started going out",
+  "latency.windowRolledBack": "{label} was rolled back",
   "latency.seconds": "{value} s",
   "latency.compactBreakdown": "Waiting {wait} · work {work}",
   "latency.finishedScope":
@@ -4135,6 +4347,25 @@ const en = {
   "fault.reportTitle": "Drill report",
   "fault.reportWindow": "{fault} at {at} s, for {duration} s",
   "fault.reportHeld": "{fault} at {at} s, never restored",
+  // A deployment that lasted to the end of the run. {fault} names it, like "Deployment: Checkout", {at} is when it began.
+  // {state} is never shown: "stayed" when the new version is fully out, "undoing" when it was being rolled back, "out"
+  // when it was still going out.
+  "fault.reportDeployHeld":
+    "{state, select, stayed {{fault} at {at} s, never rolled back} undoing {{fault} at {at} s, still rolling back} other {{fault} at {at} s, still going out}}",
+  // The headline of a finished run in which a new version of a component went out. {name} is the component where the
+  // requests failed, {seconds} a number like "8" or "5.4", counted from the start of the deployment.
+  "fault.deployUndone":
+    "{count, plural, one {Rolled back after {seconds} s: # request failed at {name}} other {Rolled back after {seconds} s: # requests failed at {name}}}",
+  // Nobody rolled the bad version back.
+  "fault.deployStayed":
+    "{count, plural, one {The new version stayed: # request failed at {name}} other {The new version stayed: # requests failed at {name}}}",
+  // A good version is fully out; the requests failed while nothing was running.
+  "fault.deployOut":
+    "{count, plural, one {New version out after {seconds} s: # request failed at {name}} other {New version out after {seconds} s: # requests failed at {name}}}",
+  "fault.deployUnfinished":
+    "{count, plural, one {The new version was still going out: # request failed at {name}} other {The new version was still going out: # requests failed at {name}}}",
+  "fault.deployUndoing":
+    "{count, plural, one {The new version was still being rolled back: # request failed at {name}} other {The new version was still being rolled back: # requests failed at {name}}}",
   "fault.reportLost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
   "fault.reportCallers": "Callers hit: {names}",
   "fault.reportNoCallers": "No callers hit",
@@ -4148,6 +4379,13 @@ const en = {
   "fault.reportMore": "and {count, plural, one {# more fault window} other {# more fault windows}}",
   "fault.slowDependency": "Slow dependency",
   "fault.errorSpike": "Error spike",
+  // A new version of a component's code going out ("deployment"), as something a simulation tries.
+  "fault.deployVersion": "Deploy a new version…",
+  "fault.rollBack": "Roll back the new version",
+  // The button beside fault.deployCause: a verb.
+  "fault.rollBackAction": "Roll back",
+  "fault.deployCause": "A new version of {label} went out. Roll it back to return to the old one.",
+  "fault.needsDeployable": "needs a component that runs your code",
   "fault.preset": "Preset: {name}",
   "fault.addStep": "Add step",
   "fault.note": "Note",
@@ -4188,6 +4426,7 @@ const en = {
     "Jittered backoff, a 20% retry budget, a circuit breaker and a bounded queue recover this replay.",
   "resilience.gallery": "Retries & breakers",
   "examples.fallbackSummary": "An outage three ways: with no protection, with a breaker and with a fallback",
+  "examples.badReleaseSummary": "A bad version goes out: to a tenth of the shoppers first, then to everyone at once",
   "examples.retryStormSummary": "Retries, retry limits and circuit breakers",
   "examples.retryStormGallerySummary":
     "A brief slowdown: compare repeated calls, retry limits and a breaker that pauses failing calls.",
@@ -5418,6 +5657,8 @@ const en = {
   "workbench.unpin": "Close library",
   "workbench.shortcuts": "Shortcuts",
   "workbench.checksName": "Checks, {warnings}",
+  // The rail's Comments button, for screen readers. {count} comments aren't resolved yet.
+  "workbench.commentsName": "Comments, {count, plural, one {# open} other {# open}}",
   "workbench.warnings": "{count, plural, one {# warning} other {# warnings}}",
   "workbench.readNote": "Read note",
   "workbench.earlier": "Earlier",
@@ -7214,6 +7455,102 @@ const en = {
   "checksCard.noShared": "No shared destination to compare.",
   "checksCard.firstEight": "Only the first eight eligible destinations per run are compared.",
 
+  // Deploying a new version of a component in a simulation (src/live/deploy). "Version" is always a version of its code.
+  // An "instance" is one running copy of the component. {name} is the component's name.
+  "deploy.title": "Deploy a new version of <strong>{name}</strong>",
+  "deploy.submit": "Deploy",
+  "deploy.strategy": "How it goes out",
+  // The four usual ways to replace a running version, as deployment tools name them.
+  "deploy.rolling": "Rolling",
+  "deploy.canary": "Canary",
+  "deploy.blueGreen": "Blue-green",
+  "deploy.allAtOnce": "All at once",
+  "deploy.undoNow": "Roll back now",
+  "deploy.rollingHint": "A few instances at a time.",
+  "deploy.canaryHint": "A small share of requests first, then the rest.",
+  "deploy.blueGreenHint": "A full second set starts, then takes every request.",
+  "deploy.allAtOnceHint": "Every instance stops, then the new ones start. It is down in between.",
+  "deploy.trafficHint": "It has no instances to replace, so every request moves at once.",
+  "deploy.undoHint": "Goes back to the old version, if a new one is out or on its way.",
+  "deploy.speed": "The new version is",
+  "deploy.sameSpeed": "As fast as the old one",
+  // A choice after "The new version is". {factor} is 2, 5 or 10.
+  "deploy.slower": "{factor}× slower",
+  "deploy.failures": "Requests it fails",
+  "deploy.noFailures": "None",
+  "deploy.rollback": "Roll back when it fails",
+  "deploy.never": "Never",
+  // A choice after "Roll back when it fails". {percent} is like "5%": a share of the new version's requests.
+  "deploy.moreThan": "More than {percent}",
+  "deploy.more": "More settings",
+  // Labels of number fields; the unit is in brackets, "s" for seconds. How long the new version is watched before it is
+  // judged, or before the rest follow it.
+  "deploy.watch": "Watch it for (s)",
+  // How long one instance takes until it is ready.
+  "deploy.start": "An instance starts in (s)",
+  "deploy.startOwn": "Instances start in the time set under its compute resources.",
+  // The share of requests a canary gets while it is watched.
+  "deploy.share": "Canary share (%)",
+  // How many instances more than usual may exist while old ones are replaced ("max surge" in Kubernetes).
+  "deploy.surge": "Extra instances (%)",
+  // How many fewer than usual may be ready meanwhile ("max unavailable" in Kubernetes).
+  "deploy.unavailable": "Instances that may be missing (%)",
+  "deploy.simulated": "Times are simulated. Real rollouts usually watch for minutes.",
+  // On the component while two versions run. {fresh} of {total} instances run the new version; {share} is its share of
+  // requests, like "10%".
+  "deploy.chipInstances": "New {fresh, number} of {total, number} · {share}",
+  "deploy.chipTraffic": "New version · {share}",
+  // Every old instance has stopped and no new one is ready yet.
+  "deploy.chipStarting": "New version starting",
+  // The old version is coming back. {fresh} instances still run the new one.
+  "deploy.chipUndoing": "Rolling back · {fresh, plural, one {# still new} other {# still new}}",
+  "deploy.chipOut": "New version is out",
+  "deploy.chipBad": "New version stayed",
+  "deploy.chipUndone": "Rolled back",
+  // One of the lines above, and what share of the new version's requests failed, like "50%".
+  "deploy.chipErrors": "{words} · {percent} errors",
+  // The chip in full, for screen readers and as hover text.
+  "deploy.chipServed":
+    "The new version handled {served, plural, one {# request} other {# requests}} and failed {failed, number}.",
+  "deploy.statusOut": "{name}: a new version is going out",
+  "deploy.statusUndoing": "{name}: rolling back the new version",
+  "deploy.statusDone": "{name}: the new version is out",
+  "deploy.statusUndone": "{name}: the old version is back",
+  // The story at the end of a run. {seconds} is a number like "5" or "5.4".
+  "deploy.storyMet":
+    "{served, plural, =0 {No request met the new version} one {# request met the new version} other {# requests met the new version}}",
+  "deploy.storyFailed": "{failed, plural, =0 {None failed there} one {# failed there} other {# failed there}}",
+  // Requests the component failed while it lasted that never met the new version: it was down, or full.
+  "deploy.storyOthers":
+    "{count, plural, one {# more request failed at the component meanwhile} other {# more requests failed at the component meanwhile}}",
+  // Messages lost elsewhere that those failed requests don't explain. {name} is a component.
+  "deploy.storyElsewhere": "{count, plural, one {# message lost at {name}} other {# messages lost at {name}}}",
+  "deploy.storyNoticed": "Noticed after {seconds} s",
+  "deploy.storyNeverNoticed": "Its errors never passed the limit",
+  "deploy.storyNoLimit": "Nothing was set to roll it back",
+  "deploy.storyUndone": "The old version was back after {seconds} s",
+  "deploy.storyUndoneAtOnce": "The old version was back at once",
+  "deploy.storyOut": "Fully out after {seconds} s",
+  "deploy.storyUnfinished": "Still going out when the run ended",
+  "deploy.storyUndoing": "Still rolling back when the run ended",
+  // A second new version went out over this one.
+  "deploy.storyReplaced": "Another version replaced it after {seconds} s",
+  "deploy.compare": "Compare strategies",
+  "deploy.comparing": "Playing the same run with each strategy…",
+  // Said to screen readers when the table has come.
+  "deploy.compareReady": "The comparison is ready",
+  "deploy.compareCaption": "The same run with each strategy",
+  "deploy.compareStrategy": "Strategy",
+  "deploy.compareMet": "Met the new version",
+  // Requests the component failed, whichever version had them, and those it refused while nothing was running.
+  "deploy.compareFailedThere": "Failed, downtime included",
+  "deploy.compareUndone": "Undone after",
+  "deploy.compareSeconds": "{seconds} s",
+  // In the column "Undone after": the new version stayed.
+  "deploy.compareNotUndone": "Not undone",
+  // The row of the strategy this run used. {strategy} is its name, like "Canary".
+  "deploy.thisRun": "{strategy} <small>(this run)</small>",
+  "deploy.compareFailed": "This run is too big to play again here.",
   // Traffic from a CSV file (src/traffic): someone's own requests over time become the traffic stages of a simulation.
   // A "stage" is one straight stretch of the traffic curve, as in the simulation editor. {rate} is like "312/s", {time}
   // and {from} a date or a clock time, {length} and {play} a duration ("24 hours"), {total} a short number ("8.6M").
@@ -7659,6 +7996,12 @@ const en = {
   "liveView.logCacheDeploy": "cache deploy",
   // A node's state, after its name: working, stopped, or paused.
   "liveView.logUp": "up",
+  // A new version of a component: what the event log says about it, after the component's name.
+  "liveView.logDeployStarted": "a new version is going out",
+  "liveView.logDeployNoticed": "the new version fails too much, rolling back",
+  "liveView.logDeployUndoing": "rolling back the new version",
+  "liveView.logDeployOut": "the new version is out",
+  "liveView.logDeployUndone": "the old version is back",
   "liveView.logDown": "down",
   "liveView.logPaused": "paused",
   // Why a message was lost, in lower case: "Dropped: link cut", "dropped: node down".
@@ -8457,6 +8800,87 @@ const en = {
   "compare.focus": "Highlighted",
   "compare.expectationNamed": "Expectation “{name}”",
   "compare.expectationNumber": "Expectation {number, number}",
+  // Review comments: short conversations on a component, a connection or a place on the canvas. They're saved in the
+  // diagram's file. "Resolved" means dealt with; "open" means not yet.
+  "comments.title": "Comments",
+  "comments.empty": "No comments yet. Right-click something and choose Comment, or select it and press M.",
+  // The same list for someone who can only read.
+  "comments.none": "No comments.",
+  // {count} is all comments of the diagram; the list was showing some of them.
+  "comments.showAll": "Show all {count}",
+  "comments.resolvedCount": "Resolved ({count})",
+  // Under the list of comments: where they end up.
+  "comments.goesAlong":
+    "Comments are saved in the diagram's file. A shared link includes them unless you leave them out. Pictures and embeds never show them.",
+  "comments.removeAll": "Remove all comments",
+  "comments.removedAll": "All comments removed",
+  "comments.replies": "{count, plural, one {# reply} other {# replies}}",
+  // A comment someone typed and didn't send. A short label.
+  "comments.draft": "Not sent",
+  // Headings: what a comment is on, when it isn't on a thing with a name.
+  "comments.onCanvas": "A place on the canvas",
+  "comments.onDiagram": "The whole diagram",
+  // {name} is a component that was deleted; its comments are kept.
+  "comments.gone": "{name} (deleted)",
+  "comments.goneUnnamed": "Something deleted",
+  // Above a comment someone was still typing when the component it's about was deleted. The buttons under it: send it
+  // as a comment on the whole diagram, copy its text, or throw it away.
+  "comments.lost": "What this was about was deleted. You haven't sent your comment yet.",
+  // Above what someone was typing when the host took their right to edit away. Under it: Copy and Discard comment.
+  "comments.viewOnly": "You can only view this diagram now, so this can't be sent. Copy it to keep it.",
+  "comments.sendWhole": "Comment on the diagram",
+  "comments.copy": "Copy",
+  "comments.discard": "Discard comment",
+  "comments.copied": "Comment copied",
+  "comments.copyFailed": "Couldn't copy. Select the text and copy it yourself.",
+  // Said when a component with {count} comments was deleted.
+  "comments.kept":
+    "{count, plural, one {# comment stays in the list of comments} other {# comments stay in the list of comments}}",
+  "comments.show": "Show",
+  // A marker's tooltip, and what screen readers say for it. {name} is the thing it's on.
+  "comments.marker": "{name}: {count, plural, one {# open comment} other {# open comments}}",
+  "comments.markerSeveral": "{count, plural, one {# open comment here} other {# open comments here}}",
+  // Both at one marker: {count} open comments of anyone, and {drafts} you typed and didn't send.
+  "comments.markerMixed":
+    "{count, plural, one {# open comment here} other {# open comments here}}, {drafts, plural, one {# you haven't sent} other {# you haven't sent}}",
+  "comments.markerDraft": "{name}: a comment you haven't sent",
+  "comments.markerDrafts": "{count, plural, one {# comment you haven't sent} other {# comments you haven't sent}}",
+  "comments.messages": "This conversation",
+  "comments.newLabel": "Write a comment",
+  "comments.replyLabel": "Reply",
+  "comments.editLabel": "Edit your comment",
+  // Buttons that send a new comment, and an answer.
+  "comments.send": "Comment",
+  "comments.reply": "Reply",
+  "comments.save": "Save",
+  "comments.edit": "Edit",
+  "comments.delete": "Delete",
+  // The same two buttons for screen readers. {text} is the start of the comment.
+  "comments.editNamed": "Edit “{text}”",
+  "comments.deleteNamed": "Delete “{text}”",
+  "comments.edited": "edited",
+  "comments.deleted": "Comment deleted",
+  // Stands where a comment was, between the others.
+  "comments.wasDeleted": "Deleted comment",
+  "comments.resolve": "Resolve",
+  "comments.reopen": "Reopen",
+  "comments.resolved": "Resolved. It stays in the list of comments.",
+  "comments.undo": "Undo",
+  // Followed by how long ago: "Resolved by Mira 5 min ago", "Resolved 5 min ago".
+  "comments.resolvedBy": "Resolved by {name}",
+  "comments.resolvedTag": "Resolved",
+  "comments.another": "Start another comment here",
+  "comments.showResolved": "Resolved here: {count}",
+  // The writer of a comment that has no name with it.
+  "comments.noName": "No name",
+  "comments.yourName": "Your name",
+  "comments.nameNote":
+    "Shown with your comments and kept on this device. Anyone can type any name, so it proves nothing.",
+  "comments.nameMissing": "Type a name first, so others know who's asking.",
+  "comments.as": "Commenting as {name}.",
+  "comments.changeName": "Change",
+  "comments.left": "{count, plural, one {# character left} other {# characters left}}",
+  "comments.full": "This diagram has as many comments as it can hold. Remove some first.",
   // Challenges (src/challenges): small systems with a problem, on the Tutorials page. The person changes the diagram
   // and presses "Test my fix"; goals say whether it works. Plain and friendly, no jokes. Names in this block, such as
   // Shoppers and Packers, are the components on the challenge's diagram: use the same words for them everywhere.

@@ -18,6 +18,8 @@ import { viewerBundleFixture } from "./scripts/viewer-bundle";
 import { lazySurfaceHmr } from "./scripts/lazy-surface-hmr";
 import { panZoomTransitions } from "./scripts/pan-zoom-transitions";
 import { reactFlowBuild } from "./scripts/react-flow-build";
+import { preloadLists } from "./scripts/preload-lists";
+import { catalog } from "./src/stencils/catalog";
 
 /**
  * `VITE_E2E=1` builds the app for the e2e suite: a production build that keeps the dev-only test hooks
@@ -166,10 +168,12 @@ function canvasChunks() {
       for (const id of liveOwn)
         // File dialogs need their formatters even while a Live download is held.
         if (!/[/\\]src[/\\]i18n[/\\]/.test(id) && (/[/\\]src[/\\].*\.tsx?$/.test(id) || id.endsWith("?url")))
-          // Edit's inspector and rooms also need these without the Live implementation.
+          // Edit's inspector, rooms and image exports also need these without the Live implementation.
           groups.set(
             id,
-            /[/\\]src[/\\](?:live[/\\](?:format|scalingWait)|sim[/\\]scalingBridge)\.ts$/.test(id)
+            /[/\\]src[/\\](?:live[/\\](?:format|scalingWait)|sim[/\\]scalingBridge|canvas[/\\]camera[/\\]frameCapture)\.ts$/.test(
+              id,
+            )
               ? "live-helpers"
               : shared.has(id)
                 ? "live-shared"
@@ -213,6 +217,7 @@ const messageLuckInWorkers = (): Plugin => {
 };
 
 const canvas = canvasChunks();
+const preload = preloadLists();
 // The Interactive HTML export's template: its own single-file build, emitted beside the app.
 const viewer = interactiveViewer(() => [noPrivateExamples()]);
 
@@ -248,8 +253,9 @@ export default defineConfig({
     skillAssetsPlugin(viewer.api.template),
     // CSP and the other security headers on `vite preview`, exactly as vercel.json sends them. Not in dev.
     securityHeaders(),
-    stencilIconAssets(),
+    stencilIconAssets(catalog.map((stencil) => stencil.icon)),
     canvas.plugin,
+    preload.plugin,
     viewer,
     ...(E2E_BUILD ? [viewerBundleFixture()] : []),
     // Self-hosting switches (src/lib/deployment.ts, docs/SELF-HOSTING.md), folded to constants; the brand name.
@@ -272,19 +278,7 @@ export default defineConfig({
   },
   worker: { plugins: () => [messageLuckInWorkers()] },
   build: {
-    modulePreload: {
-      // What the importing chunk loaded with (the entry's chunks, and the canvas's own for what the canvas imports) is
-      // here already: naming it again for every lazy import only makes the importing chunk larger.
-      resolveDependencies: (_file, deps, { hostId, hostType }) =>
-        hostType === "html"
-          ? deps
-          : deps.filter(
-              (dep) =>
-                !/(?:^|\/)(?:rolldown-runtime|shell-runtime|preload-helper|native|examples|index)-[^/]+\.js$/.test(
-                  dep,
-                ) && !(/(?:^|\/)CanvasView-/.test(hostId) && /(?:^|\/)canvas-shared-/.test(dep)),
-            ),
-    },
+    modulePreload: { resolveDependencies: preload.resolveDependencies },
     // Icons are many small SVGs; serving them as cached files keeps them out of the main JS chunk.
     assetsInlineLimit: 0,
     rolldownOptions: {
@@ -304,7 +298,7 @@ export default defineConfig({
             // (bundleSplit.build.heavy.test.ts checks). i18n/core is the one shell module the validators use.
             {
               name: "native",
-              test: /[/\\]src[/\\](?:interop[/\\](?:native|codec)|i18n[/\\]core|lib[/\\]thumbnail|canvas[/\\](?:membership|nodes[/\\]size)|stencils[/\\](?:roles|catalog|vendorCatalog|vendorParents)|model[/\\](?:annotations|borderRadius|collapsed|colors|groupHierarchy|requestRouting|quotaSchema|simLimits|edgeRoute|types|kedaBindings|resourceBudget|autoscalingSchema|autoscaling|faults|brokerRoutes|checks|admissionSchema|admission|ids|relations|revisions|jsonSchema|prices|simProps|caching|cacheValidation|cacheAside|routingValidation|resourceValidation))\.ts$/,
+              test: /[/\\]src[/\\](?:interop[/\\](?:native|codec)|i18n[/\\]core|lib[/\\]thumbnail|canvas[/\\](?:membership|nodes[/\\]size)|stencils[/\\](?:roles|catalog|vendorCatalog|vendorParents)|model[/\\](?:annotations|borderRadius|collapsed|colors|groupHierarchy|requestRouting|quotaSchema|simLimits|edgeRoute|types|kedaBindings|resourceBudget|autoscalingSchema|autoscaling|faults|brokerRoutes|checks|comments|admissionSchema|admission|ids|relations|revisions|jsonSchema|prices|simProps|caching|cacheValidation|cacheAside|routingValidation|resourceValidation))\.ts$/,
               includeDependenciesRecursively: false,
             },
             // Pure playback grammar/resolution helpers: shared by Live, checks and planning. Keep the engine

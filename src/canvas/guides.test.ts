@@ -1,6 +1,7 @@
 import { opGrowth } from "../test/opCounter";
 import { describe, expect, it } from "vitest";
-import { guideIndex, nudgeOnGrid, snapMove, type Box, type SnapOptions } from "./guides";
+import { nudgeOnGrid } from "./grid";
+import { guideIndex, snapMove, type Box, type SnapOptions } from "./guides";
 import { countingReads, GROWTH_FACTOR, LINEAR_LIMIT } from "../test/complexity";
 
 const card = (x: number, y: number, width = 120, height = 40): Box => ({ x, y, width, height });

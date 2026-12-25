@@ -190,7 +190,12 @@ export class RoomRecovery {
       void this.flush(doc);
     };
     doc.ydoc.on("update", changed);
-    this.stop = () => doc.ydoc.off("update", changed);
+    // What a comment said before it was deleted or changed is in the stored updates: they're replaced by the document.
+    const stopReplaced = doc.onCommentReplaced(() => this.requireCheckpoint());
+    this.stop = () => {
+      doc.ydoc.off("update", changed);
+      stopReplaced();
+    };
     // Attaching may follow offline edits that predate this listener. Never append until their
     // complete CRDT base has been acknowledged by storage.
     this.requireCheckpoint();

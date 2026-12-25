@@ -1,4 +1,6 @@
 import type { EditorApi } from "../editor/types";
+import { t } from "../i18n";
+import { notify } from "../interop/ui/toast";
 import { flowEdges } from "../model/relations";
 import { stencilRole } from "../stencils/roles";
 import { deadLetterFor } from "../stencils/deadLetter";
@@ -43,5 +45,13 @@ export function addDeadLetterQueue(editor: EditorApi, brokerId: string): string 
     editor.updateEdge(made.edge, { label: "dead letters" }, { merge: made.merge });
     editor.setEdgeProps(made.edge, { dlq: true }, { merge: made.merge });
     return made.id;
+  });
+}
+
+/** The toast after Add a consumer, with Undo. */
+export function sayConsumerAdded(editor: EditorApi, brokerId: string): void {
+  const name = editor.getNode(brokerId)?.label || brokerId;
+  notify(t("liveSession.addedConsumer", { name }), {
+    action: { label: t("shortcuts.undo"), run: () => editor.undo(), testId: "add-consumer-undo", undoes: true },
   });
 }

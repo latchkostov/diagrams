@@ -106,6 +106,7 @@ import type { HistoryApi } from "./useHistory";
 import type { ArrangementOperands, EditorApi, EditorPrefs, NewNode, Selection, SummaryControl, XY } from "./types";
 import { diagramDiff } from "./diagramDiff";
 import { validateDiagram } from "../interop/native";
+import { commentTargets, retargetComments } from "../model/comments";
 import type { DiagramFile } from "../model/types";
 import { planKeep } from "../canvas/membership";
 import { memberBoxes as membershipBoxes } from "../canvas/memberBoxes";
@@ -386,7 +387,13 @@ export function createEditor(
     return new Set([
       ...currentNodes().map((n) => (isGroup(n) ? n.data.groupId : n.id)),
       ...currentEdges().map((e) => e.id),
+      ...commentTargets(latest().meta.comments),
     ]);
+  };
+  /** Moves the comments on `from` along when the same thing gets a new id, in the step that gives it. */
+  const moveComments = (from: string, to: string) => {
+    if (commentTargets(latest().meta.comments).includes(from))
+      deps().setMeta((meta) => ({ ...meta, comments: retargetComments(meta.comments, from, to) }));
   };
   const edgeMarks = () => deps().edgeMarks?.() ?? [];
   /** What a new or moved thing stays off; `skip` leaves out the moved things and the edges between them. */
@@ -665,7 +672,10 @@ export function createEditor(
     },
     updateMeta: (patch, opts) => {
       if (!validDocumentation(patch.description, DOCUMENTATION_LIMITS.maxDiagramLength)) return;
-      commitMeta(patch, opts?.merge);
+      const save = () => commitMeta(patch, opts?.merge);
+      const { alone } = latest().history;
+      if (opts?.alone && alone) alone(save);
+      else save();
     },
     connect: (from, to, sides) => {
       if (from === to) return null;
@@ -1030,6 +1040,7 @@ export function createEditor(
         return null;
       }
       deps().setNodes(change);
+      moveComments(groupId, id);
       focusFlowNode(id);
       return id;
     },
@@ -1040,6 +1051,7 @@ export function createEditor(
       if (!zone) return null;
       const id = allocateId("boundary", takenIds());
       deps().setNodes(zoneToBoundary(ns, zone, id));
+      moveComments(zoneId, id);
       focusFlowNode(GROUP_PREFIX + id);
       return id;
     },

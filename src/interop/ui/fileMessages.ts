@@ -1,6 +1,8 @@
 import { formatBytes } from "../../i18n/format";
 import { LIMITS } from "../native";
 import { t } from "../../i18n";
+import { commentCount } from "../../model/comments";
+import type { DiagramFile } from "../../model/types";
 
 /** Failure text loads only after an operation fails; pickers still open directly from the gesture. */
 export type FileFailureAction = string | { action: "saveProvider" | "openProvider" | "image"; name: string };
@@ -19,6 +21,13 @@ export function fileFailure(action: FileFailureAction, error: string): string {
 
 export const nativeExported = (nodes: number, edges: number) =>
   t("fileToast.exportedNodesPluralOneNodeOtherNodes", { nodes, edges });
+
+/** A file's message, with what became of the diagram's review comments when it has any. */
+export function withCommentsNote(text: string, d: DiagramFile, included: boolean): string {
+  const count = commentCount(d.comments);
+  if (!count) return text;
+  return `${text} ${included ? t("exportToast.withComments", { count }) : t("exportToast.noComments")}`;
+}
 
 export const importedFile = (title: string, format: string, warnings: string[]) =>
   t("fileToast.imported", { title, format, warning: warnings[0] || "none", more: Math.max(0, warnings.length - 1) });
@@ -49,3 +58,5 @@ export function importTooLarge(name: string, bytes: number, traces = false): str
 }
 
 export { formatImportMessage } from "./importMessages";
+// Which of the two importTooLarge says: read with it, only when a file is too large.
+export { sniffInfra } from "../sniff";

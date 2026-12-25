@@ -17,6 +17,8 @@ export function drillName(preset: DrillPreset): string {
       return t("fault.errorSpike");
     case "cold-cache":
       return t("cache.coldCache");
+    case "deployment":
+      return t("chrome.deployment");
   }
 }
 
@@ -38,7 +40,11 @@ export function faultLabel(fault: Fault, preset?: DrillPreset, diagram?: Diagram
             ? fault.reason === "deploy"
               ? t("chrome.deployment")
               : t("cache.purge")
-            : t("fault.fail");
+            : fault.kind === "deploy"
+              ? fault.strategy === "undo"
+                ? t("fault.rollBack")
+                : t("chrome.deployment")
+              : t("fault.fail");
   return t("fault.marker", { action, target: faultTargetLabel(fault, diagram) || faultTarget(fault) });
 }
 

@@ -95,6 +95,27 @@ for (const contact of ["hover", "focus"] as const) {
   });
 }
 
+test("a message that shows under a resting pointer isn't held: the next one replaces it, until the pointer moves", async ({
+  page,
+}) => {
+  await gotoLab(page, "toast-interaction");
+  const press = (id: string) => page.getByTestId(id).evaluate((button: HTMLButtonElement) => button.click());
+  const toast = page.getByTestId("toast");
+  // As after a click in a menu over the bottom of the page: the pointer rests where the next message shows.
+  await page.getByTestId("toast-lab-first").click();
+  await page.getByTestId("toast-dismiss").click();
+  await expect(toast).toHaveCount(0);
+  await press("toast-lab-first");
+  await expect(toast).toContainText("First notification");
+  await press("toast-lab-next");
+  await expect(toast).toContainText("Second notification");
+  await toast.hover();
+  await press("toast-lab-first");
+  await expect(toast).toContainText("Second notification");
+  await page.mouse.move(5, 5);
+  await expect(toast).toContainText("First notification");
+});
+
 for (const end of ["up", "cancel"] as const) {
   test(`press alone retains the toast after pointer and focus leave until ${end}`, async ({ page }) => {
     await gotoLab(page, "toast-interaction");

@@ -1,4 +1,5 @@
 import { t } from "../i18n/core";
+import { withinCommentLimits } from "../model/comments";
 import type { DiagramFile } from "../model/types";
 import {
   base64UrlToBytes,
@@ -22,7 +23,7 @@ export const SHARE_WARN_LENGTH = 8000;
 
 /** The diagram as minified JSON, raw-DEFLATE compressed: what a link carries, plain or encrypted. */
 export function compressDiagram(d: DiagramFile): Promise<Uint8Array> {
-  return deflateRaw(textToBytes(JSON.stringify(d)));
+  return deflateRaw(textToBytes(JSON.stringify(withinCommentLimits(d))));
 }
 
 export async function encodeShare(d: DiagramFile): Promise<string> {

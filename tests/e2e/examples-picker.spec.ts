@@ -195,6 +195,7 @@ const BY_THEME: Record<string, string[]> = {
     "cache-stampede",
     "retry-storm",
     "optional-reviews",
+    "bad-release",
     "slow-payment-provider",
     "scale-on-busy-threads",
     "outbox-saga-checkout",

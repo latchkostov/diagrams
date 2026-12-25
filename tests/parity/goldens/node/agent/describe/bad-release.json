@@ -1,0 +1,285 @@
+{
+  "text": {
+    "isError": false,
+    "output": "Diagram \"A release that goes wrong\" · direction LR · 4 nodes, 3 connections, 0 boundaries, 2 simulations\ndescription: \"A new version of Checkout fails half of its orders. Sent to a tenth of the shoppers first, it costs a handful of orders before it is rolled back. Sent to everyone at once, it costs hundreds. The version is the same; only the way it goes out differs.\"\nnodes:\n  \"shoppers\" \"client.browser\" (\"Web Browser\") \"Shoppers\" / \"60 orders / s\" props={\"ratePerSec\":60} arrivingTypes=[] capabilities=[{\"kind\":\"calls\",\"edge\":\"place\",\"peer\":\"checkout\"}] explanation=undefined\n  \"checkout\" \"generic.service\" (\"Service\") \"Checkout\" / \"5 instances\" props={\"replicas\":5,\"concurrency\":10,\"latencyMs\":40,\"jitter\":0} arrivingTypes=[\"Shoppers\"] capabilities=[{\"kind\":\"calls\",\"edge\":\"reserve\",\"peer\":\"stock\"},{\"kind\":\"calls\",\"edge\":\"save\",\"peer\":\"orders-db\"}] explanation={\"waits\":{\"workMs\":40,\"callMs\":20,\"threadHoldMs\":60,\"memoryResidenceMs\":60,\"slots\":50,\"ceiling\":833.3333333333334},\"id\":\"checkout\",\"role\":\"processor\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"req/s\",\"capacity\":833.3333333333334,\"offered\":60,\"replicas\":5,\"baseReplicas\":5,\"omittedContributors\":0,\"activeReplicas\":5,\"assignments\":[],\"slots\":10,\"seconds\":0.06,\"utilization\":0.072,\"growth\":0,\"contributors\":[{\"edge\":\"place\",\"node\":\"shoppers\",\"label\":\"Shoppers\",\"rate\":60}],\"target\":0.5,\"minimumReplicas\":5,\"targetReplicas\":5,\"changes\":null,\"converged\":true} requestsWait={\"threads\":50,\"holdMs\":60,\"ceilingPerSec\":833.3333333333334} queue={\"limit\":null,\"order\":\"fifo\",\"whenFull\":\"reject-new\",\"maxWaitMs\":null,\"waitCeilingMs\":null}\n  \"stock\" \"generic.service\" (\"Service\") \"Stock\" / \"Holds the items\" props={\"replicas\":3,\"concurrency\":10,\"latencyMs\":20,\"jitter\":0} arrivingTypes=[\"Shoppers\"] capabilities=[] explanation={\"id\":\"stock\",\"role\":\"processor\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"req/s\",\"capacity\":1500,\"offered\":60,\"replicas\":3,\"baseReplicas\":3,\"omittedContributors\":0,\"activeReplicas\":3,\"assignments\":[],\"slots\":10,\"seconds\":0.02,\"utilization\":0.04,\"growth\":0,\"contributors\":[{\"edge\":\"reserve\",\"node\":\"checkout\",\"label\":\"Checkout\",\"rate\":60}],\"target\":0.5,\"minimumReplicas\":3,\"targetReplicas\":3,\"changes\":null,\"converged\":true} queue={\"limit\":null,\"order\":\"fifo\",\"whenFull\":\"reject-new\",\"maxWaitMs\":null,\"waitCeilingMs\":null}\n  \"orders-db\" \"generic.database\" (\"Database\") \"Orders\" / \"One row per order\" props={\"latencyMs\":10,\"jitter\":0} arrivingTypes=[\"Shoppers\"] capabilities=[] explanation=undefined\nconnections:\n  \"place\" \"shoppers\" -> \"checkout\" sync \"Place an order\" carriedTypes=[\"Shoppers\"] resilience={\"attempts\":1,\"backoff\":{\"baseMs\":0,\"growth\":1,\"capMs\":0,\"jitter\":0},\"retryOn\":[],\"idempotent\":\"unknown\",\"budget\":null,\"breaker\":null,\"priority\":\"normal\",\"amplification\":{\"steady\":1,\"worst\":1}}\n  \"reserve\" \"checkout\" -> \"stock\" sync \"Reserve\" carriedTypes=[\"Shoppers\"] resilience={\"attempts\":1,\"backoff\":{\"baseMs\":0,\"growth\":1,\"capMs\":0,\"jitter\":0},\"retryOn\":[],\"idempotent\":\"unknown\",\"budget\":null,\"breaker\":null,\"priority\":\"normal\",\"amplification\":{\"steady\":1,\"worst\":1}}\n  \"save\" \"checkout\" -> \"orders-db\" sync \"Save\" carriedTypes=[\"Shoppers\"] resilience={\"attempts\":1,\"backoff\":{\"baseMs\":0,\"growth\":1,\"capMs\":0,\"jitter\":0},\"retryOn\":[],\"idempotent\":\"unknown\",\"budget\":null,\"breaker\":null,\"priority\":\"normal\",\"amplification\":{\"steady\":1,\"worst\":1}}\nsimulation \"canary\" \"Canary, rolled back\": {\"kind\":\"constant\",\"ratePerSec\":60,\"durationMs\":30000} from \"shoppers\"; timeline=[{\"atMs\":1000,\"action\":{\"do\":\"note\",\"text\":\"Checkout runs five instances. At 5 s a new version goes out. Nobody knows yet that it fails half of its orders.\",\"focus\":[\"checkout\"]}},{\"atMs\":5000,\"action\":{\"do\":\"fault\",\"drill\":\"deployment\",\"fault\":{\"kind\":\"deploy\",\"node\":\"checkout\",\"strategy\":\"canary\",\"rate\":0.5,\"rollbackAt\":5}}},{\"atMs\":8500,\"action\":{\"do\":\"note\",\"text\":\"One new instance is up and gets a tenth of the orders. The old version still takes the rest, at full strength.\",\"focus\":[\"shoppers\",\"checkout\"]}},{\"atMs\":14000,\"action\":{\"do\":\"note\",\"text\":\"Half of the canary's orders failed, far over the 5% limit, so it was rolled back. Everyone is on the old version again.\",\"focus\":[\"checkout\"]}}]; expectations=[{\"id\":\"orders-lost\",\"label\":\"At most 1% of orders fail\",\"metric\":{\"node\":\"checkout\",\"field\":\"dropped\"},\"op\":\"<=\",\"value\":18,\"when\":\"always\"}]\nsimulation \"all-at-once\" \"All at once\": {\"kind\":\"constant\",\"ratePerSec\":60,\"durationMs\":30000} from \"shoppers\"; timeline=[{\"atMs\":1000,\"action\":{\"do\":\"note\",\"text\":\"The same shop and the same bad version. This time all five instances are replaced at once.\",\"focus\":[\"checkout\"]}},{\"atMs\":5000,\"action\":{\"do\":\"fault\",\"drill\":\"deployment\",\"fault\":{\"kind\":\"deploy\",\"node\":\"checkout\",\"strategy\":\"all-at-once\",\"rate\":0.5,\"rollbackAt\":5}}},{\"atMs\":5500,\"action\":{\"do\":\"note\",\"text\":\"The old instances have stopped and the new ones are still starting. Every order fails.\",\"focus\":[\"shoppers\",\"checkout\"]}},{\"atMs\":9000,\"action\":{\"do\":\"note\",\"text\":\"The new version is up for everyone, and half of all orders fail.\",\"focus\":[\"checkout\"]}},{\"atMs\":13500,\"action\":{\"do\":\"note\",\"text\":\"It is rolled back, the same way it came: another gap, until the old version has started.\",\"focus\":[\"shoppers\",\"checkout\"]}}]; expectations=[{\"id\":\"orders-lost\",\"label\":\"At most 1% of orders fail\",\"metric\":{\"node\":\"checkout\",\"field\":\"dropped\"},\"op\":\"<=\",\"value\":18,\"when\":\"always\"}]"
+  },
+  "json": {
+    "isError": false,
+    "output": {
+      "title": "A release that goes wrong",
+      "description": "A new version of Checkout fails half of its orders. Sent to a tenth of the shoppers first, it costs a handful of orders before it is rolled back. Sent to everyone at once, it costs hundreds. The version is the same; only the way it goes out differs.",
+      "direction": "LR",
+      "planning": { "revision": "p3-w2" },
+      "nodes": [
+        {
+          "id": "shoppers",
+          "stencil": "client.browser",
+          "label": "Shoppers",
+          "sublabel": "60 orders / s",
+          "x": 0,
+          "y": 160,
+          "props": { "ratePerSec": 60 },
+          "arrivingTypes": [],
+          "capabilities": [{ "kind": "calls", "edge": "place", "peer": "checkout" }]
+        },
+        {
+          "id": "checkout",
+          "stencil": "generic.service",
+          "label": "Checkout",
+          "sublabel": "5 instances",
+          "x": 340,
+          "y": 160,
+          "props": { "replicas": 5, "concurrency": 10, "latencyMs": 40, "jitter": 0 },
+          "arrivingTypes": ["Shoppers"],
+          "capabilities": [
+            { "kind": "calls", "edge": "reserve", "peer": "stock" },
+            { "kind": "calls", "edge": "save", "peer": "orders-db" }
+          ],
+          "explanation": {
+            "waits": { "workMs": 40, "callMs": 20, "threadHoldMs": 60, "memoryResidenceMs": 60, "slots": 50, "ceiling": 833.3333333333334 },
+            "id": "checkout",
+            "role": "processor",
+            "status": "up",
+            "reason": "throughput",
+            "evidence": "configured",
+            "unit": "req/s",
+            "capacity": 833.3333333333334,
+            "offered": 60,
+            "replicas": 5,
+            "baseReplicas": 5,
+            "omittedContributors": 0,
+            "activeReplicas": 5,
+            "assignments": [],
+            "slots": 10,
+            "seconds": 0.06,
+            "utilization": 0.072,
+            "growth": 0,
+            "contributors": [{ "edge": "place", "node": "shoppers", "label": "Shoppers", "rate": 60 }],
+            "target": 0.5,
+            "minimumReplicas": 5,
+            "targetReplicas": 5,
+            "changes": null,
+            "converged": true
+          },
+          "requestsWait": { "threads": 50, "holdMs": 60, "ceilingPerSec": 833.3333333333334 },
+          "queue": { "limit": null, "order": "fifo", "whenFull": "reject-new", "maxWaitMs": null, "waitCeilingMs": null }
+        },
+        {
+          "id": "stock",
+          "stencil": "generic.service",
+          "label": "Stock",
+          "sublabel": "Holds the items",
+          "x": 740,
+          "y": 0,
+          "props": { "replicas": 3, "concurrency": 10, "latencyMs": 20, "jitter": 0 },
+          "arrivingTypes": ["Shoppers"],
+          "capabilities": [],
+          "explanation": {
+            "id": "stock",
+            "role": "processor",
+            "status": "up",
+            "reason": "throughput",
+            "evidence": "configured",
+            "unit": "req/s",
+            "capacity": 1500,
+            "offered": 60,
+            "replicas": 3,
+            "baseReplicas": 3,
+            "omittedContributors": 0,
+            "activeReplicas": 3,
+            "assignments": [],
+            "slots": 10,
+            "seconds": 0.02,
+            "utilization": 0.04,
+            "growth": 0,
+            "contributors": [{ "edge": "reserve", "node": "checkout", "label": "Checkout", "rate": 60 }],
+            "target": 0.5,
+            "minimumReplicas": 3,
+            "targetReplicas": 3,
+            "changes": null,
+            "converged": true
+          },
+          "queue": { "limit": null, "order": "fifo", "whenFull": "reject-new", "maxWaitMs": null, "waitCeilingMs": null }
+        },
+        {
+          "id": "orders-db",
+          "stencil": "generic.database",
+          "label": "Orders",
+          "sublabel": "One row per order",
+          "x": 740,
+          "y": 160,
+          "props": { "latencyMs": 10, "jitter": 0 },
+          "arrivingTypes": ["Shoppers"],
+          "capabilities": []
+        }
+      ],
+      "edges": [
+        {
+          "id": "place",
+          "from": "shoppers",
+          "to": "checkout",
+          "kind": "sync",
+          "label": "Place an order",
+          "props": { "travelMs": 50 },
+          "carriedTypes": ["Shoppers"],
+          "resilience": {
+            "attempts": 1,
+            "backoff": { "baseMs": 0, "growth": 1, "capMs": 0, "jitter": 0 },
+            "retryOn": [],
+            "idempotent": "unknown",
+            "budget": null,
+            "breaker": null,
+            "priority": "normal",
+            "amplification": { "steady": 1, "worst": 1 }
+          }
+        },
+        {
+          "id": "reserve",
+          "from": "checkout",
+          "to": "stock",
+          "kind": "sync",
+          "label": "Reserve",
+          "props": { "travelMs": 20, "caller": { "wait": "blocking", "deadlineMs": 1000 } },
+          "carriedTypes": ["Shoppers"],
+          "resilience": {
+            "attempts": 1,
+            "backoff": { "baseMs": 0, "growth": 1, "capMs": 0, "jitter": 0 },
+            "retryOn": [],
+            "idempotent": "unknown",
+            "budget": null,
+            "breaker": null,
+            "priority": "normal",
+            "amplification": { "steady": 1, "worst": 1 }
+          }
+        },
+        {
+          "id": "save",
+          "from": "checkout",
+          "to": "orders-db",
+          "kind": "sync",
+          "label": "Save",
+          "props": { "travelMs": 20, "caller": { "wait": "blocking", "deadlineMs": 1000 } },
+          "carriedTypes": ["Shoppers"],
+          "resilience": {
+            "attempts": 1,
+            "backoff": { "baseMs": 0, "growth": 1, "capMs": 0, "jitter": 0 },
+            "retryOn": [],
+            "idempotent": "unknown",
+            "budget": null,
+            "breaker": null,
+            "priority": "normal",
+            "amplification": { "steady": 1, "worst": 1 }
+          }
+        }
+      ],
+      "messageTypesComplete": true,
+      "groups": [],
+      "annotations": [],
+      "simulations": [
+        {
+          "id": "canary",
+          "title": "Canary, rolled back",
+          "description": "One new instance starts beside the five old ones and gets a tenth of the orders. Its errors pass 5%, so it is rolled back after five seconds of watching.",
+          "seed": 7,
+          "scale": 1,
+          "durationMs": 30000,
+          "traffic": [
+            {
+              "id": "orders",
+              "node": "shoppers",
+              "shape": { "kind": "constant", "ratePerSec": 60, "durationMs": 30000 }
+            }
+          ],
+          "timeline": [
+            {
+              "atMs": 1000,
+              "action": { "do": "note", "text": "Checkout runs five instances. At 5 s a new version goes out. Nobody knows yet that it fails half of its orders.", "focus": ["checkout"] }
+            },
+            {
+              "atMs": 5000,
+              "action": {
+                "do": "fault",
+                "drill": "deployment",
+                "fault": { "kind": "deploy", "node": "checkout", "strategy": "canary", "rate": 0.5, "rollbackAt": 5 }
+              }
+            },
+            {
+              "atMs": 8500,
+              "action": { "do": "note", "text": "One new instance is up and gets a tenth of the orders. The old version still takes the rest, at full strength.", "focus": ["shoppers", "checkout"] }
+            },
+            {
+              "atMs": 14000,
+              "action": { "do": "note", "text": "Half of the canary's orders failed, far over the 5% limit, so it was rolled back. Everyone is on the old version again.", "focus": ["checkout"] }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "orders-lost",
+              "label": "At most 1% of orders fail",
+              "metric": { "node": "checkout", "field": "dropped" },
+              "op": "<=",
+              "value": 18,
+              "when": "always"
+            }
+          ]
+        },
+        {
+          "id": "all-at-once",
+          "title": "All at once",
+          "description": "Every old instance stops before the new ones start. Checkout is down, then it fails half of its orders, then it is down again while the old version returns.",
+          "seed": 7,
+          "scale": 1,
+          "durationMs": 30000,
+          "traffic": [
+            {
+              "id": "orders",
+              "node": "shoppers",
+              "shape": { "kind": "constant", "ratePerSec": 60, "durationMs": 30000 }
+            }
+          ],
+          "timeline": [
+            {
+              "atMs": 1000,
+              "action": { "do": "note", "text": "The same shop and the same bad version. This time all five instances are replaced at once.", "focus": ["checkout"] }
+            },
+            {
+              "atMs": 5000,
+              "action": {
+                "do": "fault",
+                "drill": "deployment",
+                "fault": { "kind": "deploy", "node": "checkout", "strategy": "all-at-once", "rate": 0.5, "rollbackAt": 5 }
+              }
+            },
+            {
+              "atMs": 5500,
+              "action": { "do": "note", "text": "The old instances have stopped and the new ones are still starting. Every order fails.", "focus": ["shoppers", "checkout"] }
+            },
+            {
+              "atMs": 9000,
+              "action": { "do": "note", "text": "The new version is up for everyone, and half of all orders fail.", "focus": ["checkout"] }
+            },
+            {
+              "atMs": 13500,
+              "action": { "do": "note", "text": "It is rolled back, the same way it came: another gap, until the old version has started.", "focus": ["shoppers", "checkout"] }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "orders-lost",
+              "label": "At most 1% of orders fail",
+              "metric": { "node": "checkout", "field": "dropped" },
+              "op": "<=",
+              "value": 18,
+              "when": "always"
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    }
+  },
+  "focus": {
+    "isError": false,
+    "output": "Diagram \"A release that goes wrong\" · direction LR · 2 nodes, 1 connections, 0 boundaries, 2 simulations\ndescription: \"A new version of Checkout fails half of its orders. Sent to a tenth of the shoppers first, it costs a handful of orders before it is rolled back. Sent to everyone at once, it costs hundreds. The version is the same; only the way it goes out differs.\"\nnodes:\n  \"shoppers\" \"client.browser\" (\"Web Browser\") \"Shoppers\" / \"60 orders / s\" props={\"ratePerSec\":60} arrivingTypes=[] capabilities=[{\"kind\":\"calls\",\"edge\":\"place\",\"peer\":\"checkout\"}] explanation=undefined\n  \"checkout\" \"generic.service\" (\"Service\") \"Checkout\" / \"5 instances\" props={\"replicas\":5,\"concurrency\":10,\"latencyMs\":40,\"jitter\":0} arrivingTypes=[\"Shoppers\"] capabilities=[{\"kind\":\"calls\",\"edge\":\"reserve\",\"peer\":\"stock\"},{\"kind\":\"calls\",\"edge\":\"save\",\"peer\":\"orders-db\"}] explanation={\"waits\":{\"workMs\":40,\"callMs\":20,\"threadHoldMs\":60,\"memoryResidenceMs\":60,\"slots\":50,\"ceiling\":833.3333333333334},\"id\":\"checkout\",\"role\":\"processor\",\"status\":\"up\",\"reason\":\"throughput\",\"evidence\":\"configured\",\"unit\":\"req/s\",\"capacity\":833.3333333333334,\"offered\":60,\"replicas\":5,\"baseReplicas\":5,\"omittedContributors\":0,\"activeReplicas\":5,\"assignments\":[],\"slots\":10,\"seconds\":0.06,\"utilization\":0.072,\"growth\":0,\"contributors\":[{\"edge\":\"place\",\"node\":\"shoppers\",\"label\":\"Shoppers\",\"rate\":60}],\"target\":0.5,\"minimumReplicas\":5,\"targetReplicas\":5,\"changes\":null,\"converged\":true} requestsWait={\"threads\":50,\"holdMs\":60,\"ceilingPerSec\":833.3333333333334} queue={\"limit\":null,\"order\":\"fifo\",\"whenFull\":\"reject-new\",\"maxWaitMs\":null,\"waitCeilingMs\":null}\nconnections:\n  \"place\" \"shoppers\" -> \"checkout\" sync \"Place an order\" carriedTypes=[\"Shoppers\"] resilience={\"attempts\":1,\"backoff\":{\"baseMs\":0,\"growth\":1,\"capMs\":0,\"jitter\":0},\"retryOn\":[],\"idempotent\":\"unknown\",\"budget\":null,\"breaker\":null,\"priority\":\"normal\",\"amplification\":{\"steady\":1,\"worst\":1}}\nsimulation \"canary\" \"Canary, rolled back\": {\"kind\":\"constant\",\"ratePerSec\":60,\"durationMs\":30000} from \"shoppers\"; timeline=[{\"atMs\":1000,\"action\":{\"do\":\"note\",\"text\":\"Checkout runs five instances. At 5 s a new version goes out. Nobody knows yet that it fails half of its orders.\",\"focus\":[\"checkout\"]}},{\"atMs\":5000,\"action\":{\"do\":\"fault\",\"drill\":\"deployment\",\"fault\":{\"kind\":\"deploy\",\"node\":\"checkout\",\"strategy\":\"canary\",\"rate\":0.5,\"rollbackAt\":5}}},{\"atMs\":8500,\"action\":{\"do\":\"note\",\"text\":\"One new instance is up and gets a tenth of the orders. The old version still takes the rest, at full strength.\",\"focus\":[\"shoppers\",\"checkout\"]}},{\"atMs\":14000,\"action\":{\"do\":\"note\",\"text\":\"Half of the canary's orders failed, far over the 5% limit, so it was rolled back. Everyone is on the old version again.\",\"focus\":[\"checkout\"]}}]; expectations=[{\"id\":\"orders-lost\",\"label\":\"At most 1% of orders fail\",\"metric\":{\"node\":\"checkout\",\"field\":\"dropped\"},\"op\":\"<=\",\"value\":18,\"when\":\"always\"}]\nsimulation \"all-at-once\" \"All at once\": {\"kind\":\"constant\",\"ratePerSec\":60,\"durationMs\":30000} from \"shoppers\"; timeline=[{\"atMs\":1000,\"action\":{\"do\":\"note\",\"text\":\"The same shop and the same bad version. This time all five instances are replaced at once.\",\"focus\":[\"checkout\"]}},{\"atMs\":5000,\"action\":{\"do\":\"fault\",\"drill\":\"deployment\",\"fault\":{\"kind\":\"deploy\",\"node\":\"checkout\",\"strategy\":\"all-at-once\",\"rate\":0.5,\"rollbackAt\":5}}},{\"atMs\":5500,\"action\":{\"do\":\"note\",\"text\":\"The old instances have stopped and the new ones are still starting. Every order fails.\",\"focus\":[\"shoppers\",\"checkout\"]}},{\"atMs\":9000,\"action\":{\"do\":\"note\",\"text\":\"The new version is up for everyone, and half of all orders fail.\",\"focus\":[\"checkout\"]}},{\"atMs\":13500,\"action\":{\"do\":\"note\",\"text\":\"It is rolled back, the same way it came: another gap, until the old version has started.\",\"focus\":[\"shoppers\",\"checkout\"]}}]; expectations=[{\"id\":\"orders-lost\",\"label\":\"At most 1% of orders fail\",\"metric\":{\"node\":\"checkout\",\"field\":\"dropped\"},\"op\":\"<=\",\"value\":18,\"when\":\"always\"}]"
+  }
+}

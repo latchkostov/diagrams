@@ -3,6 +3,7 @@ import type { DiagramFile, Simulation, TimelineStep } from "../model/types";
 import { type DrillPreset, type Fault } from "../model/faults";
 import { faultTopology, MAX_FAULT_WORK } from "../model/faultRuntime";
 import { stencilRole } from "../stencils/roles";
+import { deployTargets, newDeployment } from "../model/deploy";
 import { baseStencilId } from "../stencils/vendorParents";
 import { SIM_LIMITS } from "../model/simLimits";
 import { cacheEnabled, type CacheTable } from "../model/caching";
@@ -68,6 +69,7 @@ function buildTargets(diagram: DiagramFile, kind: Fault["kind"]): { id: string; 
       cacheEnabled(diagram.planning, n.stencil, stencilRole(n.stencil), n.props?.cache),
     );
   if (kind === "boundary") return diagram.groups ?? [];
+  if (kind === "deploy") return deployTargets(diagram.nodes);
   if (kind === "link") {
     const { nodes, links } = faultTopology(diagram);
     return [...links.values()].map((e) => ({
@@ -90,6 +92,12 @@ export function defaultFault(kind: Fault["kind"], diagram: DiagramFile): Fault {
     target[0]?.id ??
     "";
   if (kind === "node") return { kind, node: dependencyTargets(diagram)[0]?.id ?? node, down: true };
+  if (kind === "deploy") {
+    // The drill is about more than one instance, so a component that has them comes first.
+    const to = diagram.nodes.find((n) => target.includes(n) && Number(n.props?.replicas) > 1);
+    const first = to ?? diagram.nodes.find((n) => target.includes(n));
+    return newDeployment(first?.id ?? "", first?.stencil);
+  }
   if (kind === "slow") return { kind, node, factor: 5 };
   return { kind, node, rate: 0.5 };
 }
@@ -158,6 +166,7 @@ export function drillFault(preset: DrillPreset, diagram: DiagramFile): Fault {
 export function drillKind(preset: DrillPreset): Fault["kind"] {
   if (preset === "cold-cache") return "purge";
   if (preset === "dependency-outage") return "node";
+  if (preset === "deployment") return "deploy";
   return preset === "zone-outage"
     ? "boundary"
     : preset === "region-connectivity"

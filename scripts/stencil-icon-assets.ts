@@ -6,9 +6,12 @@ import type { Plugin } from "vite";
 /** Enough to tell an icon's versions apart; two icons that share one fail the build. */
 const HASH = 4;
 
-/** Per-icon content hashes preserve cached URLs when other glyphs change. The compact name/hash table
- * keeps the manifest small; the exported viewer keeps its own subsetted URL module. */
-export function stencilIconAssets(): Plugin {
+/**
+ * Per-icon content hashes preserve cached URLs when other glyphs change. The exported viewer keeps its own subsetted URL
+ * module. `catalogIcons` are the icons of src/stencils/catalog.ts, in its order: the app has that list already, so the
+ * table reads their names from it and lists only the hashes, plus the names of icons no stencil in the catalog uses.
+ */
+export function stencilIconAssets(catalogIcons: readonly string[] = []): Plugin {
   return {
     name: "stencil-icon-assets",
     apply: "build",
@@ -39,10 +42,19 @@ export function stencilIconAssets(): Plugin {
           source: file.source,
         });
       }
+      const hashes = new Map(files.map((f) => [f.name, f.hash]));
+      const listed = new Set(catalogIcons);
+      for (const name of listed) if (!hashes.has(name)) this.error(`The stencil catalog names a missing icon: ${name}`);
+      const others = files.map((f) => f.name).filter((name) => !listed.has(name));
+      const names = [
+        ...(listed.size ? ["...catalog.map((stencil) => stencil.icon)"] : []),
+        ...others.map((name) => JSON.stringify(name)),
+      ];
       return `
-        const hashes = ${JSON.stringify(files.map((f) => f.hash).join(""))}.match(/.{${HASH}}/g);
+        ${listed.size ? 'import { catalog } from "./catalog";' : ""}
+        const hashes = ${JSON.stringify([...listed, ...others].map((name) => hashes.get(name)).join(""))}.match(/.{${HASH}}/g);
         export const iconUrls = {};
-        ${JSON.stringify(files.map((f) => f.name).join(" "))}.split(" ").forEach((name, i) => {
+        [...new Set([${names.join(", ")}])].forEach((name, i) => {
           iconUrls["./icons/" + name + ".svg"] = import.meta.env.BASE_URL + "assets/" + hashes[i] + ".svg";
         });
         export function iconUrl(icon) { return iconUrls["./icons/" + icon + ".svg"]; }

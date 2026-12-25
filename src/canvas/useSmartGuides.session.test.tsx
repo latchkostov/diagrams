@@ -1,13 +1,51 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { InternalNode, ReactFlowState, NodeChange } from "@xyflow/react";
 import { toFlow } from "./convert";
 import type { FlowNode, DiagramFlowEdge } from "./types";
+import type { GuidesCode } from "./guidesCode";
 import { useSmartGuides } from "./useSmartGuides";
 
-it("boundary guides exclude moving descendants throughout a drag", async () => {
+/** The guides' download, held: `arrive` and `fail` settle every request so far. */
+const download = vi.hoisted(() => {
+  let code: unknown;
+  let waiting: { resolve: (code: unknown) => void; reject: (error: Error) => void }[] = [];
+  return {
+    requests: () => waiting.length,
+    code: () => code,
+    load: () => new Promise((resolve, reject) => waiting.push({ resolve, reject })),
+    async arrive() {
+      code = await import("./guideLines");
+      for (const request of waiting.splice(0)) request.resolve(code);
+    },
+    fail() {
+      for (const request of waiting.splice(0)) request.reject(new Error("offline"));
+    },
+    reset() {
+      code = undefined;
+      waiting = [];
+    },
+  };
+});
+vi.mock("./guidesCode", () => ({
+  guidesCode: () => download.code() as GuidesCode | undefined,
+  loadGuidesCode: () => download.load() as Promise<GuidesCode>,
+}));
+beforeEach(() => download.reset());
+
+/** Two boundaries, one in the other, with a card inside, and a zone that stays put; `root` is dragged. */
+async function dragging(
+  run: (drag: {
+    start: () => void;
+    move: (x: number, dragging?: boolean) => NodeChange<FlowNode>[];
+    check: (changes: NodeChange<FlowNode>[], x: number) => void;
+    applied: ReturnType<typeof vi.fn<(changes: NodeChange<FlowNode>[]) => void>>;
+    layer: SVGSVGElement;
+    state: ReactFlowState<FlowNode, DiagramFlowEdge>;
+  }) => Promise<void>,
+) {
   vi.useFakeTimers();
   const host = document.createElement("div");
   const root = createRoot(host);
@@ -40,7 +78,7 @@ it("boundary guides exclude moving descendants throughout a drag", async () => {
     ),
   } as ReactFlowState<FlowNode, DiagramFlowEdge>;
   const store = { getState: () => state };
-  const applied = vi.fn();
+  const applied = vi.fn<(changes: NodeChange<FlowNode>[]) => void>();
   const layer = { current: document.createElementNS("http://www.w3.org/2000/svg", "svg") };
   let guides!: ReturnType<typeof useSmartGuides>;
   function Harness() {
@@ -61,15 +99,66 @@ it("boundary guides exclude moving descendants throughout a drag", async () => {
   };
   try {
     await act(() => root.render(<Harness />));
-    guides.start({}, [nodes.find((n) => n.id === "group:root")!], null);
-    check(move(84), 80); // Past the child's old edge at 83: it must not attract its parent.
-    check(move(114), 110); // Nor may the member's old edge at 113.
-    check(move(804), 800); // The stationary zone is a valid external target.
-    check(move(804, false), 800);
-    expect(state.snapToGrid).toBe(true);
-    expect(layer.current.hasAttribute("data-on")).toBe(false);
+    const start = () => guides.start({}, [nodes.find((n) => n.id === "group:root")!], null);
+    await run({ start, move, check, applied, layer: layer.current, state });
   } finally {
     await act(() => root.unmount());
     vi.useRealTimers();
   }
-});
+}
+
+it("boundary guides exclude moving descendants throughout a drag", () =>
+  dragging(async ({ start, move, check, layer, state }) => {
+    await download.arrive();
+    start();
+    check(move(84), 80); // Past the child's old edge at 83: it must not attract its parent.
+    check(move(114), 110); // Nor may the member's old edge at 113.
+    check(move(804), 800); // The stationary zone is a valid external target.
+    expect(layer.dataset.lines).toBe("1");
+    check(move(804, false), 800);
+    expect(state.snapToGrid).toBe(true);
+    expect(layer.hasAttribute("data-on")).toBe(false);
+  }));
+
+it("a drag before the guides' code is here snaps to the grid, and they join it when it arrives", () =>
+  dragging(async ({ start, move, check, applied, layer }) => {
+    start();
+    expect(download.requests()).toBe(1);
+    check(move(796), 800);
+    // Members follow, and nothing is drawn yet.
+    expect(layer.childElementCount).toBe(0);
+    await download.arrive();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(layer.dataset.lines).toBe("1");
+    // It was there already: nothing moves under the pointer.
+    expect(applied).not.toHaveBeenCalled();
+    check(move(796, false), 800);
+    expect(layer.dataset.lines).toBe("0");
+  }));
+
+it("guides that arrive after the drag draw nothing", () =>
+  dragging(async ({ start, move, check, applied, layer }) => {
+    start();
+    check(move(796), 800);
+    check(move(796, false), 800);
+    await download.arrive();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(layer.childElementCount).toBe(0);
+    expect(applied).not.toHaveBeenCalled();
+  }));
+
+it("a failed download leaves the grid, and the next drag asks again", () =>
+  dragging(async ({ start, move, check, layer }) => {
+    start();
+    download.fail();
+    await vi.advanceTimersByTimeAsync(0);
+    check(move(796), 800);
+    check(move(796, false), 800);
+    expect(layer.childElementCount).toBe(0);
+    start();
+    expect(download.requests()).toBe(1);
+    await download.arrive();
+    await vi.advanceTimersByTimeAsync(0);
+    check(move(804), 800);
+    expect(layer.dataset.lines).toBe("1");
+  }));

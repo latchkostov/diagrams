@@ -54,6 +54,20 @@ describe("thread", () => {
     expect(capped[0].after).toBeUndefined();
   });
 
+  it("never keeps comments: what's deleted from the diagram isn't left here", () => {
+    const said = (d: DiagramFile): DiagramFile => ({
+      ...d,
+      comments: [
+        { id: "t", messages: [{ id: "m", by: "Ana", time: "2026-01-05T09:00:00.000Z", text: "SECRET-WORDS" }] },
+      ],
+    });
+    const old = turn(1, said(diagram(["after"])), { before: said(diagram(["before"])) });
+    for (const kept of [capThread([old])[0], validTurn(JSON.parse(JSON.stringify(old)))!]) {
+      expect(kept.after).toEqual(diagram(["after"]));
+      expect(kept.before).toEqual(diagram(["before"]));
+    }
+  });
+
   it("caps and validates pre-change snapshots together with their turns", () => {
     const before = diagram(["before"]);
     const after = diagram(["after"]);

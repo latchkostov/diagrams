@@ -1,4 +1,5 @@
 import type { EditorApi } from "../../editor/types";
+import { keepingComments, withoutComments } from "../../model/comments";
 import { diffDiagrams, summarize } from "./apply";
 import { threads } from "./threadStore";
 import { turnId, type ThreadTurn } from "./thread";
@@ -26,7 +27,7 @@ export function revertAiTurn(editor: EditorApi, documentId: string, turn: Thread
   if (!turn.after) return false;
   const before = editor.getDiagram();
   const historyKey = `ai:${turnId()}`;
-  editor.applyDiagram(turn.after, { merge: historyKey });
+  editor.applyDiagram(keepingComments(turn.after, before), { merge: historyKey });
   const after = editor.getDiagram();
   changedBy("restore", documentId, before, after);
   const diff = diffDiagrams(before, after);
@@ -37,7 +38,7 @@ export function revertAiTurn(editor: EditorApi, documentId: string, turn: Thread
     revertLabel: label.length > 60 ? `${label.slice(0, 60)}…` : label,
     summary: summarize(diff),
     changed: diff.changed,
-    after,
+    after: withoutComments(after),
     historyKey,
   });
   return true;

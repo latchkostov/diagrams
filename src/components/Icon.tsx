@@ -83,6 +83,8 @@ const paths = {
   // Annotations: text, note, zone and the five shapes.
   type: "M3 4V2.75h10V4M8 2.75v10.5M6 13.25h4",
   note: "M2.75 2.75h10.5v6.5l-4 4h-6.5zM13.25 9.25h-4v4M5 5.5h6M5 8h3.5",
+  /** Review comments. */
+  comment: "M3.5 2.75h9a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.25L4.5 13.5v-2.75h-1a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z",
   zone: "M2.5 5V4a1.5 1.5 0 0 1 1.5-1.5h1M7 2.5h2M11 2.5h1a1.5 1.5 0 0 1 1.5 1.5v1M13.5 7v2M13.5 11v1a1.5 1.5 0 0 1-1.5 1.5h-1M9 13.5H7M5 13.5H4A1.5 1.5 0 0 1 2.5 12v-1M2.5 9V7M5 5.5h3.5",
   "shape-rect": "M2.5 4h11v8h-11z",
   "shape-ellipse": "M8 12.5c3 0 5.5-2 5.5-4.5S11 3.5 8 3.5 2.5 5.5 2.5 8s2.5 4.5 5.5 4.5Z",

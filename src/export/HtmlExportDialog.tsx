@@ -2,6 +2,7 @@ import { tRich } from "../i18n/rich";
 import { t, useLocale } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import type { DiagramFile } from "../model/types";
+import { CommentsLeftOut } from "../interop/ui/CommentsChoice";
 import { Dialog } from "../interop/ui/Dialog";
 import { Disclosure } from "../interop/ui/dialogs";
 import { Glyph } from "../interop/ui/glyphs";
@@ -131,6 +132,7 @@ export function HtmlExportDialog({ diagram, onClose }: { diagram: DiagramFile; o
           <span>{tRich("htmlExport.accessNote", { b: (chunks) => <strong>{chunks}</strong> })}</span>
         </div>
       )}
+      <CommentsLeftOut diagram={diagram} />
       <label className="ix-check">
         <input
           type="checkbox"

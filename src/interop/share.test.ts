@@ -19,7 +19,8 @@ import {
   sharePayloadFromInput,
   shareUrl,
 } from "./share";
-import { detectFormat, importText, titleFromFileName } from "./formats";
+import { importText } from "./formats";
+import { detectFormat, titleFromFileName } from "./importText";
 import { diagramToDrawio } from "./drawio/write";
 import { diagramToMermaid } from "./mermaid/write";
 

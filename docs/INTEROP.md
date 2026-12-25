@@ -67,6 +67,10 @@ View, File and Present become icon-only, so the bar fits at 1024px without scrol
 | Export as ▸             | Diagram file (`.diagram.json`, lossless, simulations included) · Image… (PNG or SVG; scale and transparent background behind **Options**) · **Interactive HTML…** (one self-contained file, below) · draw.io · Mermaid file (`.mmd`) · Copy as Mermaid                                                         |
 | Import from ▸           | Paste text… (JSON, draw.io XML, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON or traces, auto-detected) · Share link…                                                                                                                                                                          |
 
+**Export as ▸ Review report…** makes one document of what the panels know (the picture, components, capacity, saved
+simulations, outages, checks, monthly use) as a self-contained HTML page without scripts, or as Markdown with a Mermaid
+diagram ([how it works](research/review-report.md)). Like the other exports, it's made on the device.
+
 You can also drop files anywhere on the page to open them (several at once: a compose file with its overrides).
 
 **Share…** One File menu row (and the right-click's Export ▸ Share…, and Ctrl+K, where "link" finds it) replaced

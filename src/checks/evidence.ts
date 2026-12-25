@@ -4,7 +4,8 @@ import type { DiagramFile, Expectation, Simulation, TrafficShape } from "../mode
 import { createSimulationRun } from "../sim/simulation";
 import type { DrillWindow } from "../sim/drillReport";
 import { SIM_TICK_MS } from "../sim/scheduler";
-import type { ExpectationStatus, SimulationRunState } from "../sim/types";
+import { latencyHops } from "../sim/latencyHops";
+import type { ExpectationStatus, NodeSimState, SimulationRunState } from "../sim/types";
 import { resolveMultiplier, resolveScale, toRealUnits } from "../sim/units";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { findingOrder, runChecks } from "./run";
@@ -61,6 +62,18 @@ export interface Tally {
   of?: string;
 }
 
+/** One expectation of one run, as the review report shows it. */
+export interface ExpectationResult {
+  /** Only a finished run has verdicts. Pending in a finished run: there was nothing to measure. */
+  status: ExpectationStatus;
+  /** What was measured when it was decided, in real messages. */
+  value?: number;
+  /** When it was decided. */
+  atMs?: number;
+  /** A latency budget's slowest step: where the most time is added on the way. */
+  hop?: { node: string; addedMs: number; meanMs: number };
+}
+
 /** One completed run. Scaled node counters include repeated work and planned drops. */
 export interface OutcomeSummary {
   id: string;
@@ -114,6 +127,8 @@ export interface Evidence {
   played: PlayedSimulation[];
   /** Played simulations with expectations, in file order. */
   expectationSummaries?: ExpectationSummary[];
+  /** Each played simulation's expectations in file order, by simulation id. Only when asked for. */
+  expectationResults?: ReadonlyMap<string, ExpectationResult[]>;
   /** Completed runs in file order, keyed by simulation id (titles can repeat). */
   outcomeSummaries?: ReadonlyMap<string, OutcomeSummary>;
   /** Titles of the simulations the time budget left out. */
@@ -144,6 +159,8 @@ export interface EvidenceOptions {
   values?: boolean;
   /** Counts of different messages to keep with each run's expectations. */
   tallies?: readonly Tally[];
+  /** Keep each expectation's own result, for the review report. */
+  results?: boolean;
 }
 
 /** Whether an expectation counts on a positive value (`> 0`, `>= 5`, `== 30`): the loss is the story. */
@@ -214,6 +231,7 @@ interface Counts {
   played: PlayedSimulation;
   summary?: ExpectationSummary;
   outcome?: OutcomeSummary;
+  results?: ExpectationResult[];
   /** Per node: all of it, and what was lost while the simulation had the node down or failing. */
   dropped: Map<string, { count: number; down: number; fails: number }>;
   unread: Map<string, number>;
@@ -259,6 +277,32 @@ function summarizeExpectations(
   return { ...run, complete: true, passed: counts.pass, failed: counts.fail, pending: counts.pending, failedLabels };
 }
 
+/** What each expectation measured at the moment it was decided: "always" fails and "eventually" passes on the way. */
+class Verdicts {
+  private readonly decided: { value: number; atMs: number }[] = [];
+  constructor(private readonly expectations: readonly Expectation[]) {}
+
+  watch(state: SimulationRunState) {
+    state.expectations.forEach(({ status, value }, i) => {
+      if (status !== "pending") this.decided[i] ??= { value, atMs: state.time };
+    });
+  }
+
+  finish(state: SimulationRunState, diagram: DiagramFile, nodes: Record<string, NodeSimState>): ExpectationResult[] {
+    return this.expectations.map(({ metric, op }, i) => {
+      const decided = this.decided[i];
+      const { status } = state.expectations[i];
+      if (!state.done || status === "pending" || !decided) return { status: "pending" };
+      const budget =
+        "node" in metric && (metric.field === "p50" || metric.field === "p95") && (op === "<" || op === "<=")
+          ? latencyHops(diagram, nodes, metric.node)
+          : undefined;
+      const top = budget && budget.meanMs > 0 ? budget.hops[0] : undefined;
+      return { status, ...decided, ...(top ? { hop: { ...top, meanMs: budget!.meanMs } } : {}) };
+    });
+  }
+}
+
 /**
  * Plays one simulation to its end or the 60 s cap, a tick at a time, yielding a slice every `sliceTicks` ticks.
  * Returns undefined when the clock passes the deadline first, or the simulation ends after it: it isn't counted.
@@ -269,13 +313,10 @@ function* play(
   injected: ReadonlySet<string>,
   watch: readonly string[],
   clock: Clock,
-  {
-    drills: withDrills = false,
-    values: withValues = false,
-    tallies,
-  }: Pick<EvidenceOptions, "drills" | "values" | "tallies"> = {},
+  keep: Pick<EvidenceOptions, "drills" | "values" | "tallies" | "results">,
 ): Generator<EvidenceStep, Counts | undefined, void> {
   const { diagram } = ctx;
+  const { values: withValues = false, tallies } = keep;
   const lost = new Map<string, { down: number; fails: number }>();
   const roots = new Map(
     tallies?.flatMap(({ at, of }) => [...at, ...(of ? [of] : [])]).map((id) => [id, new Set<number>()]),
@@ -294,9 +335,11 @@ function* play(
   const cap = EVIDENCE_LIMITS.simulatedMs;
   // Pausing notes are resumed at once; each is passed once, so the run always moves on.
   const maxTicks = Math.ceil(cap / SIM_TICK_MS) + (sim.timeline?.length ?? 0) + 1;
+  const verdicts = keep.results && sim.expectations?.length ? new Verdicts(sim.expectations) : undefined;
   let state = run.state();
   /** By index: the worst value so far of each expectation that must always hold. */
   const worst = new Map<number, number>();
+  verdicts?.watch(state);
   for (let ticks = 0; !state.done && state.time < cap && ticks < maxTicks;) {
     if (state.waiting) run.resume();
     else {
@@ -317,6 +360,7 @@ function* play(
           op.startsWith("<") ? Math.max(before, value) : op.startsWith(">") ? Math.min(before, value) : value,
         );
       });
+    verdicts?.watch(state);
   }
   if (clock.now() > clock.deadline) return undefined;
   const scale = state.scale ?? 1;
@@ -332,7 +376,7 @@ function* play(
         ...(watch.length ? { unread: 0 } : {}),
         destinations: [],
         moreDestinations: 0,
-        ...(withDrills && state.drills?.length ? { drills: state.drills } : {}),
+        ...(keep.drills && state.drills?.length ? { drills: state.drills } : {}),
       }
     : undefined;
   const dropped: Counts["dropped"] = new Map();
@@ -390,6 +434,7 @@ function* play(
     played: { id: sim.id, title: sim.title, playedMs: state.time, capped: !state.done && state.time >= cap },
     summary,
     outcome,
+    results: verdicts?.finish(state, diagram, snapshot.nodes),
     dropped,
     unread,
     failed,
@@ -443,11 +488,13 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
   const losses: Loss[] = [];
   const expectationSummaries: ExpectationSummary[] = [];
   const outcomeSummaries = new Map<string, OutcomeSummary>();
+  const expectationResults = new Map<string, ExpectationResult[]>();
   /** Nodes with losses a simulation didn't mean, and the consumers that failed there. */
   const unmeant = new Map<string, Set<string>>();
-  for (const { sim, played, summary, outcome, dropped, unread, failed } of runs) {
+  for (const { sim, played, summary, outcome, results, dropped, unread, failed } of runs) {
     if (summary) expectationSummaries.push(summary);
     if (outcome) outcomeSummaries.set(sim.id, outcome);
+    if (results) expectationResults.set(sim.id, results);
     const capped = played.capped ? ({ capped: true } as const) : {};
     for (const [node, d] of dropped) {
       const broker = isBroker(ctx, node);
@@ -492,6 +539,7 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
   return {
     played: runs.map((r) => r.played),
     ...(expectationSummaries.length ? { expectationSummaries } : {}),
+    ...(expectationResults.size ? { expectationResults } : {}),
     ...(outcomeSummaries.size ? { outcomeSummaries } : {}),
     unplayed,
     tooBig,

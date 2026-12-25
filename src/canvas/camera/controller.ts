@@ -81,7 +81,7 @@ export interface CameraPort {
   /** The diagram's centre brought back into the pane from `base`, or null when it's well inside. */
   centerTarget(base: Viewport): Viewport | null;
   /** A node's centre at a readable zoom (the command palette's go-to). */
-  goToTarget(base: Viewport, id: string): Viewport | null;
+  goToTarget(base: Viewport, id: string | { x: number; y: number }): Viewport | null;
   /** 100% zoom about the pane's centre. */
   zoomTarget(base: Viewport, zoom: number): Viewport | null;
   /** Live's whole-diagram fit for its room (geometry.ts liveFitViewport), or null with nothing to fit. */
@@ -718,7 +718,7 @@ export function createCameraController(
       nudge(port.zoomTarget(from, typeof zoom === "number" ? zoom : zoom(from.zoom)), duration);
     },
     /** The command palette's go-to: a node at a readable zoom. The view is the user's after it. */
-    goTo(id: string) {
+    goTo(id: string | { x: number; y: number }) {
       dispatch({ type: "user.moved" });
       pan(port.goToTarget(base(), id), MOVES.goTo, false, { command: "reveal", cause: "palette" });
       publish();

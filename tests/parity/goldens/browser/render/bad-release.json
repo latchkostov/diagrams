@@ -1,0 +1,15 @@
+{
+  "viewport": "translate(84px, 279px) scale(1.25)",
+  "nodes": {
+    "shoppers": { "kind": "node", "box": "translate(0px, 160px) 220×72", "text": "Shoppers 60 orders / s" },
+    "checkout": { "kind": "node", "box": "translate(340px, 160px) 220×72", "text": "Checkout 5 instances" },
+    "stock": { "kind": "node", "box": "translate(740px, 0px) 220×72", "text": "Stock Holds the items" },
+    "orders-db": { "kind": "node", "box": "translate(740px, 160px) 220×72", "text": "Orders One row per order" }
+  },
+  "edges": { "place": "M220,196 L340,196", "reserve": "M560,189 L640,189 Q650,189 650,179 L650,46 Q650,36 660,36 L740,36", "save": "M560,203 L646.5,203 Q650,203 650,199.5 L650,199.5 Q650,196 653.5,196 L740,196" },
+  "labels": {
+    "place": { "style": "transform: translate(-50%, -50%) translate(274px, 196px); --fe-w: 95.72999999999999px; --fe-h: 22px;", "text": "Place an order" },
+    "reserve": { "style": "transform: translate(-50%, -50%) translate(650px, 112.5px); --fe-w: 60.769999999999996px; --fe-h: 22px;", "text": "Reserve" },
+    "save": { "style": "transform: translate(-50%, -50%) translate(606px, 203px); --fe-w: 44.11px; --fe-h: 22px;", "text": "Save" }
+  }
+}

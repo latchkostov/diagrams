@@ -1,0 +1,272 @@
+{
+  "format": "diagrams/v2",
+  "planning": {
+    "revision": "p3-w2"
+  },
+  "title": "A release that goes wrong",
+  "description": "A new version of Checkout fails half of its orders. Sent to a tenth of the shoppers first, it costs a handful of orders before it is rolled back. Sent to everyone at once, it costs hundreds. The version is the same; only the way it goes out differs.",
+  "nodes": [
+    {
+      "id": "shoppers",
+      "stencil": "client.browser",
+      "label": "Shoppers",
+      "sublabel": "60 orders / s",
+      "x": 0,
+      "y": 160,
+      "props": {
+        "ratePerSec": 60
+      }
+    },
+    {
+      "id": "checkout",
+      "stencil": "generic.service",
+      "label": "Checkout",
+      "sublabel": "5 instances",
+      "x": 340,
+      "y": 160,
+      "props": {
+        "replicas": 5,
+        "concurrency": 10,
+        "latencyMs": 40,
+        "jitter": 0
+      }
+    },
+    {
+      "id": "stock",
+      "stencil": "generic.service",
+      "label": "Stock",
+      "sublabel": "Holds the items",
+      "x": 740,
+      "y": 0,
+      "props": {
+        "replicas": 3,
+        "concurrency": 10,
+        "latencyMs": 20,
+        "jitter": 0
+      }
+    },
+    {
+      "id": "orders-db",
+      "stencil": "generic.database",
+      "label": "Orders",
+      "sublabel": "One row per order",
+      "x": 740,
+      "y": 160,
+      "props": {
+        "latencyMs": 10,
+        "jitter": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "place",
+      "from": "shoppers",
+      "to": "checkout",
+      "kind": "sync",
+      "label": "Place an order",
+      "props": {
+        "travelMs": 50
+      }
+    },
+    {
+      "id": "reserve",
+      "from": "checkout",
+      "to": "stock",
+      "kind": "sync",
+      "label": "Reserve",
+      "props": {
+        "travelMs": 20,
+        "caller": {
+          "wait": "blocking",
+          "deadlineMs": 1000
+        }
+      }
+    },
+    {
+      "id": "save",
+      "from": "checkout",
+      "to": "orders-db",
+      "kind": "sync",
+      "label": "Save",
+      "props": {
+        "travelMs": 20,
+        "caller": {
+          "wait": "blocking",
+          "deadlineMs": 1000
+        }
+      }
+    }
+  ],
+  "simulations": [
+    {
+      "id": "canary",
+      "title": "Canary, rolled back",
+      "description": "One new instance starts beside the five old ones and gets a tenth of the orders. Its errors pass 5%, so it is rolled back after five seconds of watching.",
+      "seed": 7,
+      "scale": 1,
+      "durationMs": 30000,
+      "traffic": [
+        {
+          "id": "orders",
+          "node": "shoppers",
+          "shape": {
+            "kind": "constant",
+            "ratePerSec": 60,
+            "durationMs": 30000
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "atMs": 1000,
+          "action": {
+            "do": "note",
+            "text": "Checkout runs five instances. At 5 s a new version goes out. Nobody knows yet that it fails half of its orders.",
+            "focus": [
+              "checkout"
+            ]
+          }
+        },
+        {
+          "atMs": 5000,
+          "action": {
+            "do": "fault",
+            "drill": "deployment",
+            "fault": {
+              "kind": "deploy",
+              "node": "checkout",
+              "strategy": "canary",
+              "rate": 0.5,
+              "rollbackAt": 5
+            }
+          }
+        },
+        {
+          "atMs": 8500,
+          "action": {
+            "do": "note",
+            "text": "One new instance is up and gets a tenth of the orders. The old version still takes the rest, at full strength.",
+            "focus": [
+              "shoppers",
+              "checkout"
+            ]
+          }
+        },
+        {
+          "atMs": 14000,
+          "action": {
+            "do": "note",
+            "text": "Half of the canary's orders failed, far over the 5% limit, so it was rolled back. Everyone is on the old version again.",
+            "focus": [
+              "checkout"
+            ]
+          }
+        }
+      ],
+      "expectations": [
+        {
+          "id": "orders-lost",
+          "label": "At most 1% of orders fail",
+          "metric": {
+            "node": "checkout",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 18,
+          "when": "always"
+        }
+      ]
+    },
+    {
+      "id": "all-at-once",
+      "title": "All at once",
+      "description": "Every old instance stops before the new ones start. Checkout is down, then it fails half of its orders, then it is down again while the old version returns.",
+      "seed": 7,
+      "scale": 1,
+      "durationMs": 30000,
+      "traffic": [
+        {
+          "id": "orders",
+          "node": "shoppers",
+          "shape": {
+            "kind": "constant",
+            "ratePerSec": 60,
+            "durationMs": 30000
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "atMs": 1000,
+          "action": {
+            "do": "note",
+            "text": "The same shop and the same bad version. This time all five instances are replaced at once.",
+            "focus": [
+              "checkout"
+            ]
+          }
+        },
+        {
+          "atMs": 5000,
+          "action": {
+            "do": "fault",
+            "drill": "deployment",
+            "fault": {
+              "kind": "deploy",
+              "node": "checkout",
+              "strategy": "all-at-once",
+              "rate": 0.5,
+              "rollbackAt": 5
+            }
+          }
+        },
+        {
+          "atMs": 5500,
+          "action": {
+            "do": "note",
+            "text": "The old instances have stopped and the new ones are still starting. Every order fails.",
+            "focus": [
+              "shoppers",
+              "checkout"
+            ]
+          }
+        },
+        {
+          "atMs": 9000,
+          "action": {
+            "do": "note",
+            "text": "The new version is up for everyone, and half of all orders fail.",
+            "focus": [
+              "checkout"
+            ]
+          }
+        },
+        {
+          "atMs": 13500,
+          "action": {
+            "do": "note",
+            "text": "It is rolled back, the same way it came: another gap, until the old version has started.",
+            "focus": [
+              "shoppers",
+              "checkout"
+            ]
+          }
+        }
+      ],
+      "expectations": [
+        {
+          "id": "orders-lost",
+          "label": "At most 1% of orders fail",
+          "metric": {
+            "node": "checkout",
+            "field": "dropped"
+          },
+          "op": "<=",
+          "value": 18,
+          "when": "always"
+        }
+      ]
+    }
+  ]
+}

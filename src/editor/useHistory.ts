@@ -23,6 +23,8 @@ export interface HistoryApi {
   canRedo: boolean;
   /** Tag the next commit for coalescing (see EditOptions.merge). Call before mutating. */
   hint(mergeKey: string | undefined): void;
+  /** Makes a change that's a step of its own, whatever was pending before it: rendered and recorded on return. */
+  alone?(change: () => void): void;
   /**
    * Opens a creation transaction (call before adding the node): the node, its connection and the name typed in
    * its editor are one undo step under `tag`, however long the naming takes, unless another edit comes between.
@@ -231,6 +233,16 @@ export function useHistory(
     [flush],
   );
 
+  const alone = useCallback(
+    (change: () => void) => {
+      flushSync(() => {});
+      flush();
+      flushSync(change);
+      flush();
+    },
+    [flush],
+  );
+
   const begin = useCallback(
     (tag: string) => {
       hint(tag);
@@ -324,6 +336,7 @@ export function useHistory(
     redo,
     renameTitle,
     hint,
+    alone,
     begin,
     end,
     open,

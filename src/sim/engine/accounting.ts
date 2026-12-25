@@ -181,7 +181,15 @@ export function createAccounting(
       }
     },
     gone,
-    function drop(node: Node, message: Message, reason: string, via?: Edge, timeoutOrigin?: string): void {
+    function drop(
+      node: Node,
+      message: Message,
+      reason: string,
+      via?: Edge,
+      timeoutOrigin?: string,
+      /** The version that handled it fails requests on purpose. */
+      injected?: boolean,
+    ): void {
       const units = dotsOf(message);
       const outage = reason === "node down";
       let report: LossProvenance | undefined;
@@ -206,7 +214,7 @@ export function createAccounting(
           intentional:
             reason === "link cut" || reason === "node down"
               ? "down"
-              : reason === "processing failed" && (node.faultRate !== undefined || node.scriptedFailure)
+              : reason === "processing failed" && (node.faultRate !== undefined || node.scriptedFailure || injected)
                 ? "fails"
                 : undefined,
           ...(LUCK && opts.luck && { origin: message.family.origin, at: time() }),
