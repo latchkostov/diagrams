@@ -14,7 +14,7 @@ import type { CheckRule, Finding } from "../types";
 
 export const sharedDatabase: CheckRule = {
   id: "shared-database",
-  name: "A service uses another's database",
+  name: "A service uses another service's database",
   about:
     "Each service's data should be private to it and reached through its API: a second service using the same tables couples their deploys and schemas. " +
     "Fires for a flow from a service into a database in a boundary that holds the service using it; warehouses, object storage and connectors don't count.",

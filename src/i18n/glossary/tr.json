@@ -202,7 +202,7 @@
     },
     "shard": {
       "use": "Shard’lar",
-      "match": ["Shard’lar"],
+      "match": ["Shard’lar", "Shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {

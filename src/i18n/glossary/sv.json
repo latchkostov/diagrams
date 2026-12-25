@@ -173,7 +173,7 @@
     },
     "embed": {
       "use": "bädda in",
-      "match": ["bädda in", "inbädd"],
+      "match": ["bädda in", "bäddar in", "inbädd"],
       "note": "en inbäddning"
     },
     "share link": {
@@ -213,7 +213,7 @@
     },
     "shard": {
       "use": "Shards",
-      "match": ["Shards"],
+      "match": ["Shards", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {

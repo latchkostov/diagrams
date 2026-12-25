@@ -10,7 +10,7 @@
           "title": "Nobody reads Audit",
           "message": "Orders sends to Audit, but nothing consumes it: messages pile up.",
           "targets": ["queue", "orders"],
-          "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads Audit, then add it and connect queue to it." }
+          "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from Audit, then add it and connect queue to it." }
         },
         {
           "id": "capacity:orders",
@@ -44,7 +44,7 @@
           "title": "Nobody reads Audit",
           "message": "Orders sends to Audit, but nothing consumes it: messages pile up.",
           "targets": ["queue", "orders"],
-          "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads Audit, then add it and connect queue to it." }
+          "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from Audit, then add it and connect queue to it." }
         },
         {
           "id": "capacity:orders",

@@ -4,7 +4,7 @@
     "capacity:a": {
       "title": "Partner API a can't keep up",
       "message": "At the diagram's own rates, it gets 40/s and handles 5/s (800%): 35/s may be rejected.",
-      "rationale": "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+      "rationale": "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
       "shownMessage": "At the diagram's own rates, it gets 40/s and handles 5/s (800%): 35 req/s may be rejected."
     }
   },

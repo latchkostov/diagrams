@@ -3,10 +3,11 @@ import { catalogFile } from "../src/i18n/bucketManifest.ts";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-// The complete-language limit applies across the core and every optional surface combined. Raised from 97,500 B on
-// 2026-12-24, when about 1,440 more messages per language were translated on purpose: the largest language, Greek,
-// then measured 130,413 B, plus about 1.5%. No session downloads it all: each surface fetches its own part.
-export const LOCALE_BUDGET = 132_500;
+// The complete-language limit applies across the core and every optional surface combined. Raised on 2026-12-24, as
+// about 2,600 more messages per language were translated on purpose: from 97,500 B for the editor's text, then from
+// 132,500 B for the Live view, traces, Checks and cost hints. The largest language, Russian, then measured 155,341 B,
+// plus about 1.5%. No session downloads it all: each surface fetches its own part.
+export const LOCALE_BUDGET = 158_000;
 // A separate limit keeps the initial translation download small as optional surfaces grow.
 export const CORE_LOCALE_BUDGET = 38_000;
 

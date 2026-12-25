@@ -217,7 +217,7 @@
     },
     "shard": {
       "use": "Shardid",
-      "match": ["Shardid"],
+      "match": ["Shardid", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {

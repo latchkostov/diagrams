@@ -15,9 +15,9 @@
     },
     "no-reader:dlq": {
       "title": "Dead letters pile up in Dead letters",
-      "message": "Nothing in the diagram reads or alerts on Dead letters: failed messages stay there until someone looks.",
+      "message": "Nothing in the diagram reads Dead letters or alerts on it: failed messages stay there until someone looks.",
       "rationale": "A dead-letter queue has no automatic cleanup. Someone should be told when messages land there, and be able to replay them.",
-      "fix": { "label": "Add a reader…", "choice": "Pick what reads Dead letters, then add it and connect dlq to it." }
+      "fix": { "label": "Add a reader…", "choice": "Pick a component to read from Dead letters, then add it and connect dlq to it." }
     },
     "call-breaker:call": {
       "title": "No circuit breaker on the call to Partner scoring API.",

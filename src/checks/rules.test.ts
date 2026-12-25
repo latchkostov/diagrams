@@ -211,7 +211,7 @@ describe("no-reader", () => {
       fix: { label: "Add a consumer…" },
     });
     expect(finding.fix?.ops).toBeUndefined();
-    expect(finding.fix?.choice).toMatch(/Pick what reads refunds/);
+    expect(finding.fix?.choice).toMatch(/Pick a component to read from refunds/);
   });
 
   it("a dead-letter queue nobody reads is a suggestion", () => {

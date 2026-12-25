@@ -4,7 +4,7 @@
     "capacity:log-readers": {
       "title": "Kafka readers can't keep up",
       "message": "At the diagram's own rates, it gets 6/s and handles 3/s (200%): its backlog only grows. Assigned instances: 3 / 8 · Partitions.",
-      "rationale": "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+      "rationale": "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
       "fix": { "label": "Set replicas to 11 and Order log: Partitions → 11" },
       "brokerAssignment": "Assigned instances: 3 / 8 · Partitions.",
       "brokerChanges": ["Order log: Partitions → 11"]

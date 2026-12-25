@@ -40,7 +40,7 @@
     "broker": {
       "use": "broker",
       "keepEnglish": true,
-      "match": ["broker"]
+      "match": ["broker", "brokeř"]
     },
     "dead-letter queue": {
       "use": "fronta nedoručených zpráv (DLQ)",
@@ -57,7 +57,7 @@
     },
     "replica": {
       "use": "replika",
-      "match": ["replik"]
+      "match": ["replik", "replic"]
     },
     "load balancer": {
       "use": "nástroj pro vyrovnávání zatížení",
@@ -206,12 +206,12 @@
     },
     "shard": {
       "use": "Shardy",
-      "match": ["Shardy"],
+      "match": ["Shardy", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
       "use": "Vazba",
-      "match": ["Vazba", "Vazby"],
+      "match": ["Vazba", "Vazby", "vazeb"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "firewall": {

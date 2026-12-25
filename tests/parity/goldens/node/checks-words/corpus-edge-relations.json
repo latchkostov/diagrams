@@ -5,7 +5,7 @@
       "title": "Nobody reads message target",
       "message": "message source publishes to message target, but nothing consumes it: it keeps every message, unread.",
       "rationale": "A topic keeps what's published until its retention ends, whether anything reads it or not. With no consumer group, nothing acts on its messages, and more partitions don't change that.",
-      "fix": { "label": "Add a consumer…", "choice": "Pick what reads message target, then add it and connect message-b to it." }
+      "fix": { "label": "Add a consumer…", "choice": "Pick a component to read from message target, then add it and connect message-b to it." }
     },
     "secret-identity:secret-b": {
       "title": "secret source reads secrets without an identity",
@@ -23,7 +23,7 @@
         "title": "Nobody reads message target",
         "message": "message source publishes to message target, but nothing consumes it: it keeps every message, unread.",
         "targets": ["message-b", "message-a"],
-        "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads message target, then add it and connect message-b to it." }
+        "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from message target, then add it and connect message-b to it." }
       },
       {
         "id": "secret-identity:secret-b",
@@ -53,7 +53,7 @@
         "title": "Nobody reads message target",
         "message": "message source publishes to message target, but nothing consumes it: it keeps every message, unread.",
         "targets": ["message-b", "message-a"],
-        "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads message target, then add it and connect message-b to it." }
+        "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from message target, then add it and connect message-b to it." }
       }
     ],
     "summary": "1 warning, 1 suggestion."

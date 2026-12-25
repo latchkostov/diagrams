@@ -164,12 +164,12 @@ export const capacity: CheckRule = {
           target: top.id,
           elements: [top.id],
           title: `${name} is ${status}`,
-          message: `It's saved ${status}, so it handles nothing: ${
+          message: `It's saved as ${status}, so it handles nothing: ${
             waits || status === "paused" ? `messages wait${waits ? ` in ${where}` : ""}` : "messages sent to it fail"
           } until it's back.`,
           words: { kind: "outage", name, status, brokers: (brokers ?? []).map((id) => ctx.name(id)) },
           rationale:
-            "A service saved down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
+            "A service saved as down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
         },
       ];
     }
@@ -221,7 +221,7 @@ export const capacity: CheckRule = {
           estimate: !analysis.converged,
         },
         rationale:
-          "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+          "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
         ...(brokerAssignment ? { brokerAssignment } : {}),
         ...(admissionRejection ? { admissionRejection } : {}),
         ...(fix ? { fix } : {}),

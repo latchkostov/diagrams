@@ -275,7 +275,7 @@
     "file.new": "Nuovo diagramma",
     "file.saveAs": "Salva con nome…",
     "broker.noReader": "Nessun lettore. Aggiungi un lettore.",
-    "live.sourceRateLimit": "Il traffico continuo richiede una scala di campionamento maggiore per questi tassi. Apri Input e aumenta Messaggi per punto o abbassa i tassi.",
+    "live.sourceRateLimit": "Il traffico continuo richiede una scala di campionamento maggiore per queste frequenze. Apri «Input» e aumenta «Messaggi per punto» o abbassa le frequenze.",
     "fileToast.files": { "0": "0 file", "1": "1 file", "2": "2 file", "5": "5 file", "21": "21 file", "1000": "1000 file" },
     "password.useAtLeastCountPluralOneCharacter": { "0": "Usa almeno 0 caratteri.", "1": "Usa almeno 1 carattere.", "2": "Usa almeno 2 caratteri.", "5": "Usa almeno 5 caratteri.", "21": "Usa almeno 21 caratteri.", "1000": "Usa almeno 1000 caratteri." },
     "library.firstlastOfCountPluralOneDiagramOther": "21–40 di 1234",
@@ -339,7 +339,7 @@
     "file.new": "Jauna diagramma",
     "file.saveAs": "Saglabāt kā…",
     "broker.noReader": "Nav lasītāju. Pievienojiet lasītāju.",
-    "live.sourceRateLimit": "Nepārtrauktai plūsmai šādiem avota ātrumiem vajag lielāku paraugu mērogu. Atveriet Ievades un palieliniet Ziņojumi uz punktu vai samaziniet ātrumus.",
+    "live.sourceRateLimit": "Nepārtrauktai datplūsmai šādiem avota ātrumiem vajag lielāku paraugu mērogu. Atveriet Ievades un palieliniet Ziņojumi uz punktu vai samaziniet ātrumus.",
     "fileToast.files": { "0": "0 failu", "1": "1 fails", "2": "2 faili", "5": "5 faili", "21": "21 fails", "1000": "1000 failu" },
     "password.useAtLeastCountPluralOneCharacter": { "0": "Izmantojiet vismaz 0 rakstzīmju.", "1": "Izmantojiet vismaz 1 rakstzīmi.", "2": "Izmantojiet vismaz 2 rakstzīmes.", "5": "Izmantojiet vismaz 5 rakstzīmes.", "21": "Izmantojiet vismaz 21 rakstzīmi.", "1000": "Izmantojiet vismaz 1000 rakstzīmju." },
     "library.firstlastOfCountPluralOneDiagramOther": "21–40 no 1234 diagrammām",
@@ -349,7 +349,7 @@
     "exportToast.drawio": { "yes": "Eksportēts .drawio fails. Šī diagramma ir privāta: glabājiet to vietā, kur jūsu komanda kontrolē piekļuvi.", "no": "Eksportēts .drawio fails. Atveriet to vietnē app.diagrams.net vai draw.io Desktop." },
     "fileToast.exportedNodesPluralOneNodeOtherNodes": "Eksportēti 1 mezgls un 17 savienojumu. To var atvērt ikviens, kam ir šis fails.",
     "fileDialog.longLink (rich)": "<p>Šī saite ir gara (12 kB). Dažas tērzēšanas lietotnes un e-pasta klienti saīsina garas saites. Lielām diagrammām tā vietā kopīgojiet failu <b>.diagram.json</b> (vai saglabājiet to Google Drive un kopīgojiet to).</p>",
-    "format": { "number": "1 234 567,891", "percent": "42,4%", "rate": ["1235 msg/s", "2,3 msg/s"], "duration": ["850 ms", "1,3 sek.", "3 min"], "list": ["Kafka, Postgres un Redis", "Kafka vai Postgres"], "importList": "a, b un c", "bytes": "1,5 MB", "date": "14. okt." }
+    "format": { "number": "1 234 567,891", "percent": "42,4%", "rate": ["1235 ziņ./s", "2,3 ziņ./s"], "duration": ["850 ms", "1,3 sek.", "3 min"], "list": ["Kafka, Postgres un Redis", "Kafka vai Postgres"], "importList": "a, b un c", "bytes": "1,5 MB", "date": "14. okt." }
   },
   "nb": {
     "file.new": "Nytt diagram",
