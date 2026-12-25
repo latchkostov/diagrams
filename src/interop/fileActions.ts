@@ -78,6 +78,18 @@ export function fileActions(get: () => InteropApi): Action[] {
       },
       run: () => get().openTraffic(),
     },
+    {
+      // Ctrl+K only: opening the file asks, and the File menu's Import from has it too.
+      id: "file.newer-traces",
+      modes: ["edit", "live"],
+      section: "file",
+      targets: ["canvas"],
+      paletteOnly: true,
+      label: msg("file.newerTraces"),
+      icon: "layout",
+      when: () => !get().tutorial,
+      run: () => get().openNewerTraces(),
+    },
     // Ctrl+K only: the File menu's Versions is the visible way in. A lesson's practice diagram has no history.
     ...(
       [

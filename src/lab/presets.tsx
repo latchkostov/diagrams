@@ -63,6 +63,7 @@ import {
   sheetRoutingFixture,
 } from "./routingFixture";
 import { CompareLab } from "./CompareLab";
+import { TracesUpdateLab } from "./TracesUpdateLab";
 import { ColourPickerLab } from "./ColourPickerLab";
 import { ToastInteractionLab } from "./ToastInteractionLab";
 import { commentsFixture } from "./commentsFixture";
@@ -1957,6 +1958,15 @@ export const presets: readonly Preset[] = [
     },
     group: "Playground",
     render: () => <CompareLab />,
+  },
+  {
+    kind: "render",
+    id: "newer-traces",
+    get title() {
+      return t("file.newerTraces");
+    },
+    group: "Playground",
+    render: () => <TracesUpdateLab />,
   },
   {
     kind: "render",

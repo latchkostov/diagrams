@@ -104,6 +104,18 @@ export function FileMenu({
           desc: t("file.pasteTextDesc"),
           onSelect: api.openPaste,
         },
+        ...(canvas && !tutorial
+          ? [
+              {
+                type: "item" as const,
+                testId: "import-newer-traces",
+                icon: <Glyph name="stack" />,
+                title: t("file.newerTraces"),
+                desc: t("file.newerTracesDesc"),
+                onSelect: api.openNewerTraces,
+              },
+            ]
+          : []),
         // A copy deployed without opening links (src/lib/deployment.ts) has no row for it.
         ...(LINK_OPEN
           ? [

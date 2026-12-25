@@ -8,7 +8,7 @@ import { readTraces } from "../interop/traces/graph";
 import { SHOP, systemTraces, type Call, type TracedSystem } from "../lab/systemTraces";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { matchParts, overlap, type Choice } from "./match";
-import { applyRows, firstPicks, planUpdate, tick, type Plan, type Row } from "./plan";
+import { applyRows, picksOf, planUpdate, tick, type Plan, type Row } from "./plan";
 
 // Newer traces of made-up systems on diagrams that exist (docs/research/traces-update.md).
 
@@ -43,7 +43,7 @@ const compare = (d: DiagramFile, o: Partial<TracedSystem> = {}, choices?: Map<st
   const matching = matchParts(d, graph, choices);
   const plan = planUpdate(d, graph, matching);
   const take = (rows: readonly Row[]) => applyRows(d, graph, rows);
-  const picked = firstPicks(plan.rows);
+  const picked = picksOf(plan.rows);
   return { graph, matching, plan, take, usual: () => take(plan.rows.filter((r) => picked.has(r.key))) };
 };
 const keys = (plan: Plan, group?: string) => plan.rows.filter((r) => !group || r.group === group).map((r) => r.key);
@@ -70,7 +70,7 @@ const byHand = (): DiagramFile => {
   });
   const flow = (id: string, from: string, to: string): DiagramEdge => ({ id, from, to, kind: "sync" });
   return {
-    format: 1,
+    format: "diagrams/v1",
     title: "Our shop",
     nodes: [
       at("n1", "client.user", "Shoppers", 0, 200, { ratePerSec: 5 }),
@@ -93,7 +93,7 @@ const byHand = (): DiagramFile => {
       flow("g", "n5", "n8"),
       flow("h", "n4", "n9"),
     ],
-  } as DiagramFile;
+  };
 };
 
 describe("the same system", () => {
@@ -114,7 +114,7 @@ describe("the same system", () => {
   it("another sample of it differs only by chance, and nothing is ticked", () => {
     const { plan } = compare(drawn(), { seed: 2 });
     expect(new Set(plan.rows.map((r) => r.group))).toEqual(new Set(["close"]));
-    expect(firstPicks(plan.rows).size).toBe(0);
+    expect(picksOf(plan.rows).size).toBe(0);
   });
 
   it("too few requests change nothing, however far apart, and say so by their count", () => {
@@ -383,7 +383,7 @@ describe("files as they come", () => {
     const many: Call = { to: "hub", calls: Array.from({ length: 30 }, (_, i) => ({ to: `team-${i}`, ms: 2 })) };
     const { plan, take } = compare(byHand(), { entry: many, requests: 60 });
     expect(keys(plan, "new").length).toBeGreaterThan(30);
-    expect(firstPicks(plan.rows).size).toBe(0);
+    expect(picksOf(plan.rows).size).toBe(0);
     const after = take(plan.rows.filter((r) => r.group === "new"));
     const boxes = after.nodes.map(boxOf);
     boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));

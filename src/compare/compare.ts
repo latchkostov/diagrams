@@ -82,7 +82,7 @@ export interface Entry {
   guessed?: true;
   lines: Line[];
   /** What else to say about it: what a measurement rests on. */
-  note?: string;
+  notes?: string[];
 }
 
 export interface Comparison {

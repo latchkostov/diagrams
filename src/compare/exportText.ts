@@ -45,8 +45,15 @@ export function countWords(counts: Counts): { status: Status; text: string }[] {
   return all.filter(({ status }) => (counts[status] ?? 0) > 0);
 }
 
-export const groupByKind = (entries: readonly Entry[]): { kind: Kind; entries: Entry[] }[] =>
-  KINDS.map((kind) => ({ kind, entries: entries.filter((e) => e.kind === kind) })).filter((g) => g.entries.length);
+/** A part of the list, under its own heading. */
+export interface EntryGroup {
+  heading: string;
+  entries: readonly Entry[];
+}
+export const groupByKind = (entries: readonly Entry[]): (EntryGroup & { key: Kind })[] =>
+  KINDS.map((key) => ({ key, heading: kindHeading(key), entries: entries.filter((e) => e.kind === key) })).filter(
+    (g) => g.entries.length,
+  );
 
 /**
  * One line. The direction marks the screen needs would be stray characters in a file, but where text reads from right
@@ -58,7 +65,7 @@ const literal = (s: string) => flat(s).replace(/[\\`*_[\]<>|~#@]/g, "\\$&");
 
 function write(
   names: { older: string; newer: string },
-  entries: readonly Entry[],
+  groups: readonly EntryGroup[],
   o: {
     text(s: string): string;
     title(s: string): string;
@@ -69,10 +76,12 @@ function write(
   const out = [
     o.title(t("compare.summaryTitle", { older: o.text(names.older), newer: o.text(names.newer) })),
     "",
-    flat(formatList(countWords(countEntries(entries)).map((c) => c.text)) || t("compare.same")),
+    flat(
+      formatList(countWords(countEntries(groups.flatMap((g) => g.entries))).map((c) => c.text)) || t("compare.same"),
+    ),
   ];
-  for (const group of groupByKind(entries)) {
-    out.push("", o.heading(kindHeading(group.kind)), "");
+  for (const group of groups) {
+    out.push("", o.heading(group.heading), "");
     for (const e of group.entries) {
       const name = o.strong(o.text(e.name));
       const typed = e.type ? t("compare.typed", { name, type: o.text(e.type) }) : name;
@@ -82,17 +91,22 @@ function write(
         out.push(
           `  - ${flat(t("compare.line", { setting: o.text(line.setting), change: o.text(changeWords(line, e.status)) }))}`,
         );
-      if (e.note) out.push(`  - ${flat(o.text(e.note))}`);
+      for (const note of e.notes ?? []) out.push(`  - ${flat(o.text(note))}`);
     }
   }
   return `${out.join("\n")}\n`;
 }
 
-export const asText = (names: { older: string; newer: string }, entries: readonly Entry[]) =>
-  write(names, entries, { text: flat, title: flat, heading: (s) => s, strong: (s) => s });
+type Names = { older: string; newer: string };
+export const asText = (names: Names, entries: readonly Entry[], groups: readonly EntryGroup[] = groupByKind(entries)) =>
+  write(names, groups, { text: flat, title: flat, heading: (s) => s, strong: (s) => s });
 
-export const asMarkdown = (names: { older: string; newer: string }, entries: readonly Entry[]) =>
-  write(names, entries, {
+export const asMarkdown = (
+  names: Names,
+  entries: readonly Entry[],
+  groups: readonly EntryGroup[] = groupByKind(entries),
+) =>
+  write(names, groups, {
     text: literal,
     title: (s) => `### ${flat(s)}`,
     heading: (s) => `**${s}**`,

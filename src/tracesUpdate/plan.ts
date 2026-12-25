@@ -97,7 +97,7 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
       props: noted(p.c, id, names.get(p.label)! > 1),
     });
   }
-  const rates = new Map<string, { before?: number; after: number; row: string }>();
+  const rates = new Map<string, NewRate>();
   for (const p of matching.parts) {
     const m = of.get(p.key)!;
     if (m.is !== "matched") continue;
@@ -112,7 +112,7 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
         row.change.as = name;
       drafts.push(row);
       const rate = differences.find((d) => d.path === "ratePerSec");
-      if (rate) rates.set(n.id, { before: rate.before, after: rate.after, row: row.key });
+      if (rate) rates.set(n.id, { before: rate.before, after: rate.after, row: row.key, group: row.group });
     }
   }
 
@@ -340,17 +340,23 @@ function mentions(s: Simulation, id: string): boolean {
 
 const IMPORTED = "imported-traffic";
 
-function simulationRows(
-  now: DiagramFile,
-  graph: ImportGraph,
-  rates: ReadonlyMap<string, { before?: number; after: number; row: string }>,
-): Draft[] {
+interface NewRate {
+  before?: number;
+  after: number;
+  /** The row that changes it. */
+  row: string;
+  group: Group;
+}
+
+function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap<string, NewRate>): Draft[] {
   const out: Draft[] = [];
   const rateNow = (id: string) => readPath(now.nodes.find((n) => n.id === id)?.props, "ratePerSec");
   for (const s of now.simulations ?? []) {
     const moved = [...new Set(s.traffic.map((p) => p.node))].filter((id) => rates.get(id)?.before);
     if (!moved.length) continue;
     const base = { kind: "simulations" as const, id: s.id, needs: moved.map((id) => rates.get(id)!.row) };
+    // Where chance explains the new rate, it explains this too.
+    const close = moved.every((id) => rates.get(id)!.group === "close");
     const untouched =
       s.id === IMPORTED &&
       s.traffic.every((p) => p.shape.kind === "constant" && p.shape.ratePerSec === rateNow(p.node));
@@ -358,8 +364,8 @@ function simulationRows(
       out.push({
         ...base,
         key: `simulations:${s.id}`,
-        group: "measured",
-        on: true,
+        group: close ? "close" : "measured",
+        on: !close,
         change: {
           do: "follow",
           id: s.id,
@@ -371,7 +377,7 @@ function simulationRows(
       out.push({
         ...base,
         key: `hand:simulations:${s.id}`,
-        group: "hand",
+        group: close ? "close" : "hand",
         on: false,
         change: {
           do: "scale",
@@ -520,8 +526,9 @@ export function tick(
   return next;
 }
 
-export const firstPicks = (rows: readonly Row[]): ReadonlySet<string> => {
-  const picked = new Set(rows.filter((r) => r.on).map((r) => r.key));
+/** What is ticked: what a person ticked or unticked, else what is by itself. Never without what it needs. */
+export function picksOf(rows: readonly Row[], touched: ReadonlyMap<string, boolean> = new Map()): ReadonlySet<string> {
+  const picked = new Set(rows.filter((r) => touched.get(r.key) ?? r.on).map((r) => r.key));
   for (const r of rows) if (r.needs.some((need) => !picked.has(need))) picked.delete(r.key);
   return picked;
-};
+}

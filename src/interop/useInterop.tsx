@@ -50,6 +50,7 @@ import { newDiagramsPrivate } from "../lib/privacyPrefs";
 import { LINK_OPEN, SHARE_LINKS } from "../lib/deployment";
 import { PRIVACY_REQUEST } from "../lib/usePrivacy";
 import { COMPARE_REQUEST, type VersionPair } from "../compare/request";
+import type { OpenedTraces } from "../tracesUpdate/TracesUpdateDialog";
 import { EDIT_TOGETHER } from "../lib/roomEntry";
 import { loadedCanvasActions } from "../canvas/loadCanvasView";
 import { LIMITS, preserveUnknown, serializeNative } from "./native";
@@ -91,6 +92,7 @@ import {
   PrivacyDialog,
   ClearDeviceDialog,
   CompareDialog,
+  TracesUpdateDialog,
   ShareChooserDialog,
   ShareDialog,
   StorageFilesDialog,
@@ -182,6 +184,8 @@ type DialogState =
   | { kind: "paste" }
   /** A CSV of times and requests, for the traffic of a simulation that starts at `node`. */
   | { kind: "traffic"; file?: File; node?: string }
+  /** Newer traces for the open diagram: the file asked about, or none yet. */
+  | { kind: "traces-update"; opened?: OpenedTraces }
   /** The Import report of the diagram open now (an infrastructure import, this tab). */
   | { kind: "report" }
   | { kind: "link" }
@@ -767,6 +771,19 @@ export function useInterop({
         setDialog({ kind: "pages", fileName: source.name, pages: outcome.pages, pick: outcome.pick, source });
         return { status: "cancelled" };
       }
+      const now = outcome.traces && !importDestination ? canvasRef.current?.getDiagram() : undefined;
+      if (now?.nodes.length) {
+        // Traces of what's drawn here? Then the open diagram can be brought up to date instead.
+        const found = await import("../tracesUpdate/match").then(
+          (m) => m.overlap(now, outcome.traces!),
+          () => undefined,
+        );
+        if (!valid()) return { status: "cancelled" };
+        if (found?.likely) {
+          setDialog({ kind: "traces-update", opened: { outcome, name: source.name, ...found } });
+          return { status: "cancelled" };
+        }
+      }
       let created: string | undefined;
       try {
         // Only our own format saves back to where it came from (a .drawio file is converted).
@@ -809,7 +826,7 @@ export function useInterop({
       });
       return { status: "success" };
     },
-    [openDiagram, importDestination],
+    [openDiagram, importDestination, canvasRef],
   );
 
   /** Files from a drop, the file input or Open…: one, or several (a compose file and its overrides). */
@@ -1227,6 +1244,7 @@ export function useInterop({
     },
     openFrom,
     openPaste: () => setDialog({ kind: "paste" }),
+    openNewerTraces: () => setDialog({ kind: "traces-update" }),
     openTraffic: (node?: string) => setDialog({ kind: "traffic", node }),
     /** The open diagram's Import report, when it came from an infrastructure import in this tab. */
     importReport: report,
@@ -1472,6 +1490,20 @@ export function useInterop({
           pair={dialog.pair}
           versions={dialog.versions}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "traces-update" && (
+        <TracesUpdateDialog
+          opened={dialog.opened}
+          onNew={({ outcome, name }) => {
+            const session = ++importSession.current;
+            // Asked and answered: without what was measured it's an import like any other.
+            void handleOutcome({ ...outcome, traces: undefined }, { name }, () => session === importSession.current);
+          }}
+          onClose={() => {
+            importSession.current++;
+            setDialog(null);
+          }}
         />
       )}
       {dialog?.kind === "link" && <OpenLinkDialog onOpen={openShareLinkInput} onClose={() => setDialog(null)} />}

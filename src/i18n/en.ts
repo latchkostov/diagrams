@@ -8554,7 +8554,6 @@ const en = {
   "tracesUpdate.traces": "Traces",
   "tracesUpdate.canvas": "The diagram with everything the traces would change",
   // What the file covers: "24 Dec, 09:00 to 09:15 · 9,000 requests in 9,000 traces".
-  "tracesUpdate.period": "{from} to {to}",
   "tracesUpdate.covers":
     "{period} · {requests, plural, one {# request} other {# requests}} in {traces, plural, one {# trace} other {# traces}}",
   "tracesUpdate.fewRequests":
@@ -8564,8 +8563,7 @@ const en = {
   // A pair that could be the same: the file's {name} and the diagram's {component}.
   "tracesUpdate.hint": "Is <b>{name}</b> in the traces your <b>{component}</b>?",
   "tracesUpdate.same": "Same component",
-  "tracesUpdate.sameNamed": "{name} is {component}",
-  "tracesUpdate.moreHints": "{count, plural, one {# more under Matches} other {# more under Matches}}",
+  "tracesUpdate.notSame": "Not the same",
   "tracesUpdate.unsure":
     "{count, plural, one {# name in the traces fits several components and is left out. Choose one under Matches.} other {# names in the traces fit several components and are left out. Choose for them under Matches.}}",
   // The two lists beside the drawing: what would change, and which name in the file is which component.
@@ -8604,8 +8602,8 @@ const en = {
   "tracesUpdate.noRealDesc": "What differs is within chance.",
   // The list of matches: a name in the file, then a menu with the diagram's components and these choices.
   "tracesUpdate.matchesHint": "Each name in the traces, and the component it is in this diagram.",
-  "tracesUpdate.matchOf": "{name} is",
   "tracesUpdate.newComponent": "A new component",
+  "tracesUpdate.chooseOne": "Choose…",
   "tracesUpdate.leaveOut": "Leave it out",
   "tracesUpdate.components": "Components",
   // Why a name was matched to its component, or wasn't.
