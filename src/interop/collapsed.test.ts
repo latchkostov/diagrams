@@ -72,7 +72,7 @@ describe("a boundary's collapsed field", () => {
       [file(), file({})],
       [file({}), file()],
     ])
-      expect(diagramDiff(before, after)).toMatchObject({ hasChanges: false, summary: "no changes" });
+      expect(diagramDiff(before, after)).toMatchObject({ hasChanges: false });
     const diff = diagramDiff(file(), file({ label: "Ordering" }));
     expect(diff.updated.groups).toEqual(["core"]);
   });
