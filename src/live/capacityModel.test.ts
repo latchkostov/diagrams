@@ -330,7 +330,7 @@ describe("capacity view", () => {
   it("no traffic: says so instead of guessing", () => {
     const view = capacityView(small(), freePlaySimulation(small(), { ...emptyInputs(), rates: { api: 0 } }));
     expect(view.top).toBeUndefined();
-    expect(view.headline).toBe("No traffic to analyze");
+    expect(view.headline).toBe("No traffic to analyse");
   });
 
   it("dropping a fix's overrides keeps the rest", () => {

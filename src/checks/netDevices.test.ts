@@ -193,6 +193,7 @@ describe("review round 2", () => {
     expect(view.fix?.changes).toEqual([
       { nodeId: "fw", key: "size", from: "branch", to: "campus", model: "PA-3440", label: "fw" },
     ]);
+    expect(view.fix?.label).toBe("fw → campus size (PA-3440)");
     // A throughput typed over the old size moves to the new size's figure, or the preset wouldn't show.
     const typed = path({ size: "branch", gbps: 1.2 }, 5000);
     const fix = runChecks(typed).findings.find((f) => f.rule === "capacity")!.fix!;

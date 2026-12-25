@@ -2,7 +2,8 @@ import { lossWords } from "../trace/lossWords";
 import { routeWords, type RouteWords } from "../trace/routeWords";
 import { RouteSwatch } from "../components/RouteSwatch";
 import { routeName } from "../model/routingAppearance";
-import { t, useLocale } from "../i18n";
+import { getLocale, t, useLocale } from "../i18n";
+import { formatList } from "../i18n/list";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import "../styles/trace.css";
 import type { DiagramFile } from "../model/types";
@@ -485,10 +486,8 @@ function Hop({
           row.waitMs ? t("traceCard.waited", { time: formatDuration(row.waitMs) }) : "",
           row.processMs ? t("traceCard.processed", { time: formatDuration(row.processMs) }) : "",
           row.travelMs !== undefined ? t("traceCard.travelled", { time: formatDuration(row.travelMs) }) : "",
-        ]
-          .filter(Boolean)
-          .join(", ")
-      : "";
+        ].filter(Boolean)
+      : [];
   const content = (
     <>
       <span className="tr-time mono">{formatOffset(row.t)}</span>
@@ -524,7 +523,14 @@ function Hop({
       data-kind={row.kind}
       data-node={row.node}
       aria-current={current ? "step" : undefined}
-      title={breakdown ? t("traceCard.breakdown", { name: name(row.from), parts: breakdown }) : undefined}
+      title={
+        breakdown.length
+          ? t("traceCard.breakdown", {
+              name: name(row.from),
+              parts: getLocale() === "en" ? breakdown.join(", ") : formatList(breakdown),
+            })
+          : undefined
+      }
     >
       {onSeek ? (
         // Slow motion: a hop is a place in the replay. Its name is the row's own words (failures,

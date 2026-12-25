@@ -178,7 +178,7 @@ export function useSlowTraceCard(slow: SlowMotionView) {
         script.unfinished
           ? t("liveSession.recordedFor", {
               duration: t("liveSession.lookAhead"),
-              summary: script.summary.toLowerCase(),
+              summary: script.summary,
             })
           : "",
         script.duration > PACING.longScript

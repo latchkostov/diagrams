@@ -60,6 +60,9 @@ describe("compiling English (inline at call sites, no helpers)", () => {
     expect(run("{n, plural, =0 {No diagrams} one {One diagram} other {# diagrams}}", { n: 0 })).toBe("No diagrams");
     expect(run("{count, plural, other {All #}}", { count: 12 })).toBe("All 12");
     expect(compile(COUNT, true)).not.toContain("h.");
+    // After =1, `one` is for the translators: English never shows it, so it isn't shipped.
+    const both = "{n, plural, =1 {it} one {{n} of it} other {{n} of them}}";
+    expect(compile(both, true)).toBe(compile("{n, plural, =1 {it} other {{n} of them}}", true));
   });
 
   it("selects, ordinals, numbers and percentages", () => {

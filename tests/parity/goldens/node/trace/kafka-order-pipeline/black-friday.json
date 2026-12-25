@@ -231,11 +231,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Storefront sends OrderRequest",
+        "caption": "Storefront · sent OrderRequest",
         "rowKey": "0",
         "i": 0,
         "color": "#e97839",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent OrderRequest"
       },
       { "kind": "travel", "msg": 1, "type": "OrderRequest", "edge": "shopper-to-gateway", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "OrderRequest", "tone": "plain", "i": 1, "color": "#e97839", "rowKey": "3" },
       {

@@ -729,7 +729,7 @@
     "type": "Shoppers on the web",
     "origin": "web",
     "beats": [
-      { "kind": "establish", "msg": 450, "type": "Shoppers on the web", "node": "web", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Shoppers on the web sends Shoppers on the web", "rowKey": "0", "i": 0, "color": "#F0E442", "tone": "plain" },
+      { "kind": "establish", "msg": 450, "type": "Shoppers on the web", "node": "web", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Shoppers on the web · sent Shoppers on the web", "rowKey": "0", "i": 0, "color": "#F0E442", "tone": "plain", "short": "sent Shoppers on the web" },
       { "kind": "travel", "msg": 451, "type": "Shoppers on the web", "edge": "web--cdn", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 15, "caption": "Shoppers on the web", "tone": "plain", "i": 1, "color": "#F0E442", "rowKey": "3" },
       {
         "kind": "process",

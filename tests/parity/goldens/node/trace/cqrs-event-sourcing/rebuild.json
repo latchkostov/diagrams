@@ -95,11 +95,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Banking app sends GetBalance",
+        "caption": "Banking app · sent GetBalance",
         "rowKey": "0",
         "i": 0,
         "color": "#8b6cef",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent GetBalance"
       },
       { "kind": "travel", "msg": 1, "type": "GetBalance", "edge": "app-to-gateway", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "GetBalance", "tone": "plain", "i": 1, "color": "#8b6cef", "rowKey": "3" },
       {

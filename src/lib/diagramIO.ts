@@ -734,7 +734,9 @@ export function createLibraryDiagram(
   sessionId?: string,
   provenance: PrivacyFlags & { sourceSlug?: string } = {},
 ): string {
-  return createLibraryEntry(input, target, sessionId, provenance);
+  const slug = createLibraryEntry(input, target, sessionId, provenance);
+  warnIfNearlyFull();
+  return slug;
 }
 
 /**
@@ -797,7 +799,6 @@ function createLibraryEntry(
   }
   promotion?.beforePublish(slug);
   changed();
-  warnIfNearlyFull();
   return slug;
 }
 
@@ -840,6 +841,7 @@ export function copyEditedExample(
       },
     },
   );
+  warnIfNearlyFull();
   releaseExampleSaveTarget(slug);
   return { slug: copy, title };
 }
@@ -1062,11 +1064,12 @@ function adoptRetired(exclusive: boolean, language?: Promise<unknown>): string[]
     // Without the cross-tab lock another tab may still be writing: keep the source, the copy is found again next time.
     if (exclusive && adoptionVerified(copy, edited)) safeStorage.removeItem(key);
   }
-  if (failed.length) {
-    const offer = () => offerRetiredEdits(failed);
-    if (language) void language.then(offer, offer);
-    else offer();
-  }
+  const tell = () => {
+    if (adopted.length) warnIfNearlyFull();
+    if (failed.length) offerRetiredEdits(failed);
+  };
+  if (language) void language.then(tell, tell);
+  else tell();
   if (adopted.length) changed();
   return adopted;
 }
@@ -1080,7 +1083,7 @@ export const ADOPT_RETIRED_LOCK = "livediagrams-adopt-retired";
  * same entry instead of adding another. Tabs adopt one at a time under a Web Lock, and the old key is removed only
  * once Your diagrams lists the copy and it reads back the same edits; where Web Locks are missing, the old key is
  * always kept. When storage is full, the edits stay put and a notice offers them as downloads. Resolves to the copies'
- * slugs. Runs at startup, after the storage lifecycle (src/main.tsx); the notice waits for `language`, the reader's.
+ * slugs. Runs at startup, after the storage lifecycle (src/main.tsx); what it says waits for `language`, the reader's.
  */
 export async function adoptRetiredExampleEdits(language?: Promise<unknown>): Promise<string[]> {
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;

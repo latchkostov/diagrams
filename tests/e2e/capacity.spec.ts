@@ -32,7 +32,7 @@ test.describe("inputs & capacity", () => {
     await check.focus();
     await check.press("Enter");
     await expect(result).toContainText("First tested overload at 1.5×");
-    await expect(result).toContainText("Order service exceeds capacity");
+    await expect(result).toContainText("Order service · Over capacity");
     await expect(check).toBeFocused();
     await expect(page.getByTestId("capacity-dirty")).toHaveCount(0);
     const traffic = page.getByTestId("capacity-traffic-mult");

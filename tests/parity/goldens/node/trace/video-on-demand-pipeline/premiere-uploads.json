@@ -671,11 +671,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Studio deliveries sends StudioMaster",
+        "caption": "Studio deliveries · sent StudioMaster",
         "rowKey": "0",
         "i": 0,
         "color": "#8b6cef",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent StudioMaster"
       },
       {
         "kind": "process",

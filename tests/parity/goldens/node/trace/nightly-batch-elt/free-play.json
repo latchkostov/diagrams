@@ -82,11 +82,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "App database sends AppTableBatch",
+        "caption": "App database · sent AppTableBatch",
         "rowKey": "0",
         "i": 0,
         "color": "#e09a26",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent AppTableBatch"
       },
       {
         "kind": "write",

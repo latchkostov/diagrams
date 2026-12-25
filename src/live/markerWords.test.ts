@@ -9,6 +9,16 @@ import { markerWords } from "./markerWords";
 const { l, c } = state;
 afterEach(() => Object.assign(state, { l, c }));
 
+const names = new Map([["payments-svc", "Payments service"]]);
+const name = (id: string) => names.get(id);
+
+it("names a step's node, and shows the id of one that's gone", () => {
+  expect(markerWords({ atMs: 0, kind: "status", label: "status: payments-svc" }, name)).toBe(
+    "status: Payments service",
+  );
+  expect(markerWords({ atMs: 0, kind: "inject", label: "inject: old-node" }, name)).toBe("inject: old-node");
+});
+
 it("never reads a traffic profile's name for words of its own", () => {
   for (const label of ["Flash sale ends", "status: orders"])
     expect(markerWords({ atMs: 0, kind: "traffic", label })).toBe(label);

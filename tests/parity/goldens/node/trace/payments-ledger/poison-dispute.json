@@ -266,11 +266,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "PSP notifications sends ChargeSucceeded",
+        "caption": "PSP notifications · sent ChargeSucceeded",
         "rowKey": "0",
         "i": 0,
         "color": "#18a6b5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent ChargeSucceeded"
       },
       { "kind": "travel", "msg": 1, "type": "ChargeSucceeded", "edge": "psp-hooks--hook-ingest", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "ChargeSucceeded", "tone": "plain", "i": 1, "color": "#18a6b5", "rowKey": "3" },
       {

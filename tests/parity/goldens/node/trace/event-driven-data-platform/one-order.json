@@ -188,11 +188,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Storefront sends CheckoutRequest",
+        "caption": "Storefront · sent CheckoutRequest",
         "rowKey": "0",
         "i": 0,
         "color": "#309bd5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent CheckoutRequest"
       },
       { "kind": "travel", "msg": 1, "type": "CheckoutRequest", "edge": "storefront-to-checkout", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "CheckoutRequest", "tone": "plain", "i": 1, "color": "#309bd5", "rowKey": "3" },
       {

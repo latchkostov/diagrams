@@ -415,7 +415,7 @@ export function createBroker(
     // With luck of its own, each delivery of a message has its own turn, whoever came before.
     const own =
       LUCK && luck && count > 1
-        ? Math.floor(luck.draw(message, place(broker, group), "turn", message.attempts) * count)
+        ? Math.floor(luck.draw(message, place(broker, group), "turn", message.attempts, count) * count)
         : undefined;
     const groupRoom = group.limit - (group.active - group.offThread) * scale();
     const rooms = new Map<Edge, number>();

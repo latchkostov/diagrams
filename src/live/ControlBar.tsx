@@ -182,6 +182,7 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
                 run={run}
                 onSeek={(ms) => c.seek(ms)}
                 disabled={lookingAhead || state.needsRestart}
+                nodeName={(id) => c.currentDiagram.nodes.find((n) => n.id === id)?.label}
               />
               {done && (
                 <span

@@ -109,11 +109,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Applications submitted sends Applications submitted",
+        "caption": "Applications submitted · sent Applications submitted",
         "rowKey": "0",
         "i": 0,
         "color": "#80ac32",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Applications submitted"
       },
       { "kind": "travel", "msg": 1, "type": "Applications submitted", "edge": "submit", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 100, "caption": "Applications submitted", "tone": "plain", "i": 1, "color": "#80ac32", "rowKey": "3" },
       {

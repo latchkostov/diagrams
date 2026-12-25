@@ -191,14 +191,22 @@ const messageLuck = (on: (command: "build" | "serve") => boolean): Plugin => ({
   enforce: "pre",
   config: (_config, { command }) => ({ define: { __MESSAGE_LUCK__: JSON.stringify(on(command)) } }),
 });
-/** The same constant in workers, which take the app's `define`: replaced in the one module that reads it. */
-const messageLuckInWorkers = (): Plugin => ({
-  name: "message-luck-in-workers",
-  enforce: "pre",
-  transform(code, id) {
-    if (/[/\\]src[/\\]sim[/\\]luck\.ts$/.test(id)) return code.replace(/= typeof __MESSAGE_LUCK__.*;/, "= true;");
-  },
-});
+/** Workers take the app's `define`. The one that plays with luck has it replaced, in the one module that reads it. */
+const messageLuckInWorkers = (): Plugin => {
+  let plays = false;
+  return {
+    name: "message-luck-in-workers",
+    enforce: "pre",
+    // Each worker is a build of its own, with this plugin made anew.
+    buildStart({ input }) {
+      plays = Object.values(input).some((id) => /[/\\]src[/\\]checks[/\\]outageWorker\.ts$/.test(id));
+    },
+    transform(code, id) {
+      if (plays && /[/\\]src[/\\]sim[/\\]luck\.ts$/.test(id))
+        return code.replace(/= typeof __MESSAGE_LUCK__.*;/, "= true;");
+    },
+  };
+};
 
 const canvas = canvasChunks();
 // The Interactive HTML export's template: its own single-file build, emitted beside the app.

@@ -170,6 +170,7 @@ export function LiveDetails({
             total={Math.max(state.run?.totalMs ?? 12000, time)}
             markers={state.run?.markers ?? []}
             vitals={summary.vitals}
+            nodeName={(id) => d.nodes.find((n) => n.id === id)?.label}
           />
         }
         identity={(control) => <DockIdentity node={node} status={control} live />}

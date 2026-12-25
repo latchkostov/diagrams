@@ -67,7 +67,7 @@ svg width=2056 height=865 viewBox=0 0 2056 865
               path #connection-halo-api-to-ai .fe-halo d=M970.5,300 L970.5,292 Q970.5,284 970.3,276 L970.2,268 Q970,258 970,248 L970,132 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
               path #connection-stroke-api-to-ai .fe-path.react-flow__edge-path d=M970.5,300 L970.5,292 Q970.5,284 970.3,276 L970.2,268 Q970,258 970,248 L970,132 fill:none stroke:rgb(124, 109, 152) stroke-width:1.25px stroke-dasharray:0.5px, 4px
               path #connection-hit-api-to-ai .react-flow__edge-interaction d=M970.5,300 L970.5,292 Q970.5,284 970.3,276 L970.2,268 Q970,258 970,248 L970,132 fill:none stroke-width:22px
-              title "Telemetry · sends telemetry to"
+              title "Telemetry · sends telemetry"
 == edge-api-to-appcfg
             g #edge-api-to-appcfg .fe.fe-dep.fe-rel-config
               path #connection-halo-api-to-appcfg .fe-halo d=M977.5,372 L977.5,462.3 Q977.5,466 973.8,466 L973.8,466 Q970,466 970,469.8 L970,560 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
@@ -79,7 +79,7 @@ svg width=2056 height=865 viewBox=0 0 2056 865
               path #connection-halo-api-to-mi .fe-halo d=M963.5,372 L963.5,456 Q963.5,466 953.5,466 L757,466 Q747,466 747,476 L747,586 Q747,596 737,596 L660,596 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
               path #connection-stroke-api-to-mi .fe-path.react-flow__edge-path d=M963.5,372 L963.5,456 Q963.5,466 953.5,466 L757,466 Q747,466 747,476 L747,586 Q747,596 737,596 L660,596 fill:none stroke:rgb(90, 97, 196) stroke-width:1.25px stroke-dasharray:0.5px, 4px
               path #connection-hit-api-to-mi .react-flow__edge-interaction d=M963.5,372 L963.5,456 Q963.5,466 953.5,466 L757,466 Q747,466 747,476 L747,586 Q747,596 737,596 L660,596 fill:none stroke-width:22px
-              title "Identity · gets tokens from"
+              title "Identity · gets tokens"
 == edge-api-to-sb
             g #edge-api-to-sb .fe.fe-async
               path #connection-halo-api-to-sb .fe-halo d=M1081,343 L1180.5,343 Q1190.5,343 1190.5,353 L1190.5,446 Q1190.5,456 1200.5,456 L1300,456 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
@@ -145,7 +145,7 @@ svg width=2056 height=865 viewBox=0 0 2056 865
               path #connection-halo-mi-to-entra .fe-halo d=M440,596 L260,596 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
               path #connection-stroke-mi-to-entra .fe-path.react-flow__edge-path d=M440,596 L260,596 fill:none stroke:rgb(90, 97, 196) stroke-width:1.25px stroke-dasharray:0.5px, 4px
               path #connection-hit-mi-to-entra .react-flow__edge-interaction d=M440,596 L260,596 fill:none stroke-width:22px
-              title "Identity · gets tokens from"
+              title "Identity · gets tokens"
 == edge-sb-to-notify
             g #edge-sb-to-notify .fe.fe-async
               path #connection-halo-sb-to-notify .fe-halo d=M1520,456 L1720,456 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
