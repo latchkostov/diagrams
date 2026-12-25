@@ -7,16 +7,16 @@ Roadmap feature 9. A system with a problem and a goal. You fix it with the real 
 **Tutorials** gets a last section, **Challenges**: six broken systems, from easy to hard. Opening one shows the diagram,
 the problem in two sentences and the goals. **Watch it fail** plays the problem in Live. You change the diagram however
 you like, then press **Test my fix**. Each goal says whether it holds and, if not, what happened, in numbers. **Watch it**
-plays the same run in Live. When every goal holds you read what fixed it and how many instances it took.
+plays the same run in Live. When every goal holds you read what fixed it and how many replicas it took.
 
-| Challenge            | The lesson                                                  | The obvious fix that doesn't work    |
-| -------------------- | ----------------------------------------------------------- | ------------------------------------ |
-| After the sale       | A queue saves up work, it doesn't do it                     | A bigger shop, or one more packer    |
-| The mail is down     | A call needs the other side to be up; a queue doesn't       | More mail servers, quick retries     |
-| Idle trackers        | Each partition of a log has one reader in a group           | More readers                         |
-| One slow service     | A slow dependency is worse than a dead one                  | More page servers, a fallback alone  |
-| Everyone asks again  | A cache that empties sends every waiting reader to the API  | A longer lifetime, more API servers  |
-| The outage that stays | Retries can keep an overload alive after its cause is gone | More payment servers, more attempts  |
+| Challenge             | The lesson                                                 | The obvious fix that doesn't work   |
+| --------------------- | ---------------------------------------------------------- | ----------------------------------- |
+| After the sale        | A queue saves up work, it doesn't do it                    | A bigger shop, or one more packer   |
+| The mail is down      | A call needs the other side to be up; a queue doesn't      | More mail servers, quick retries    |
+| Idle trackers         | Each partition of a log has one reader in a group          | More readers                        |
+| One slow service      | A slow dependency is worse than a dead one                 | More page servers, a fallback alone |
+| Everyone asks again   | A cache that empties sends every waiting reader to the API | A longer lifetime, more API servers |
+| The outage that stays | Retries can keep an overload alive after its cause is gone | More payment servers, more attempts |
 
 Each was tried in the engine first. Two ideas were dropped because the engine can't show them: **duplicates after
 redelivery** (messages have no identity a consumer could check) and a **hot partition** (messages have no keys). Idle
@@ -28,7 +28,7 @@ trackers takes the hot partition's place.
   the tests, and aren't in the app's bundle.
 - **The puzzle stays a puzzle because the test puts the facts back.** Facts: how much traffic comes, how long each part
   takes, how often it fails, how much one instance does at once, how long the network takes, and the test itself. Yours:
-  which parts there are and how they're connected, how many instances, partitions, queue and delivery settings, caching,
+  which parts there are and how they're connected, how many replicas, partitions, queue and delivery settings, caching,
   timeouts, retries, breakers and fallbacks. It's an allow list, so a setting added to the app later is a fact until
   someone decides otherwise. A copy of a part has that part's facts, and a new part of any other kind works at its normal
   speed.
@@ -38,8 +38,8 @@ trackers takes the hot partition's place.
 - **Shortcuts are caught by the drawing, not by the numbers.** Each challenge says which part the work must pass through
   and who must still ask whom. "Some orders reach Orders without going through Packers" is a better answer than a
   pass that isn't one.
-- **The budget is instances**: copies of a service, counted at an autoscaler's maximum. Queues, databases and caches
-  aren't counted. Money was the other option (monthly use at made-up prices), but a price per hour times the instances is the same
+- **The budget is replicas**: copies of a service, the word the inspector uses. Queues, databases and caches aren't counted. Autoscaling stays off:
+  it needs to know the CPU the work takes, which would be a second say in how fast a part is. Money was the other option (monthly use at made-up prices), but a price per hour times the replicas is the same
   number with an invention in front of it, and the monthly estimate counts steady traffic while every challenge is about
   a bad minute.
 - **The same answer everywhere.** A test plays three fixed seeds in the worker behind **Run simulations**, and a goal

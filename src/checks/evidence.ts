@@ -4,7 +4,7 @@ import type { DiagramFile, Expectation, Simulation, TrafficShape } from "../mode
 import { createSimulationRun } from "../sim/simulation";
 import type { DrillWindow } from "../sim/drillReport";
 import { SIM_TICK_MS } from "../sim/scheduler";
-import type { SimulationRunState } from "../sim/types";
+import type { ExpectationStatus, SimulationRunState } from "../sim/types";
 import { resolveMultiplier, resolveScale, toRealUnits } from "../sim/units";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { findingOrder, runChecks } from "./run";
@@ -42,6 +42,8 @@ export type ExpectationSummary = {
   playedMs: number;
   scale: number;
   total: number;
+  /** In file order: how each ended, and what was measured. Only when asked for. */
+  values?: { status: ExpectationStatus; value: number }[];
 } & ({ complete: false } | { complete: true; passed: number; failed: number; pending: number; failedLabels: string[] });
 
 /** One completed run. Scaled node counters include repeated work and planned drops. */
@@ -123,6 +125,8 @@ export interface EvidenceOptions {
   startWork?: number;
   /** Keep each run's fault windows, for comparing drills. */
   drills?: boolean;
+  /** Keep what each expectation measured: the last value, or the worst one when it must always hold. */
+  values?: boolean;
 }
 
 /** Whether an expectation counts on a positive value (`> 0`, `>= 5`, `== 30`): the loss is the story. */
@@ -220,10 +224,14 @@ function summarizeExpectations(
   sim: Simulation,
   state: SimulationRunState,
   scale: number,
+  worst?: ReadonlyMap<number, number>,
 ): ExpectationSummary | undefined {
   const total = state.expectations.length;
   if (!total) return undefined;
-  const run = { id: sim.id, title: sim.title, playedMs: state.time, scale, total };
+  const values = worst && {
+    values: state.expectations.map(({ status, value }, i) => ({ status, value: worst.get(i) ?? value })),
+  };
+  const run = { id: sim.id, title: sim.title, playedMs: state.time, scale, total, ...values };
   if (!state.done) return { ...run, complete: false };
   const counts = { pass: 0, fail: 0, pending: 0 };
   const failedLabels: string[] = [];
@@ -244,7 +252,7 @@ function* play(
   injected: ReadonlySet<string>,
   watch: readonly string[],
   clock: Clock,
-  withDrills = false,
+  { drills: withDrills = false, values: withValues = false }: Pick<EvidenceOptions, "drills" | "values"> = {},
 ): Generator<EvidenceStep, Counts | undefined, void> {
   const { diagram } = ctx;
   const lost = new Map<string, { down: number; fails: number }>();
@@ -262,6 +270,8 @@ function* play(
   // Pausing notes are resumed at once; each is passed once, so the run always moves on.
   const maxTicks = Math.ceil(cap / SIM_TICK_MS) + (sim.timeline?.length ?? 0) + 1;
   let state = run.state();
+  /** By index: the worst value so far of each expectation that must always hold. */
+  const worst = new Map<number, number>();
   for (let ticks = 0; !state.done && state.time < cap && ticks < maxTicks;) {
     if (state.waiting) run.resume();
     else {
@@ -272,6 +282,16 @@ function* play(
       }
     }
     state = run.state();
+    if (withValues)
+      sim.expectations?.forEach(({ when, op }, i) => {
+        if (when !== "always") return;
+        const { value } = state.expectations[i];
+        const before = worst.get(i) ?? value;
+        worst.set(
+          i,
+          op.startsWith("<") ? Math.max(before, value) : op.startsWith(">") ? Math.min(before, value) : value,
+        );
+      });
   }
   if (clock.now() > clock.deadline) return undefined;
   const scale = state.scale ?? 1;
@@ -330,7 +350,7 @@ function* play(
   return {
     sim,
     played: { id: sim.id, title: sim.title, playedMs: state.time, capped: !state.done && state.time >= cap },
-    summary: summarizeExpectations(sim, state, scale),
+    summary: summarizeExpectations(sim, state, scale, withValues ? worst : undefined),
     outcome,
     dropped,
     unread,
@@ -374,7 +394,7 @@ export function* gatherEvidence(diagram: DiagramFile, opts: EvidenceOptions = {}
       tooBig.push(sim.title);
       continue;
     }
-    const counts = yield* play(ctx, sim, injected, watch, clock, opts.drills);
+    const counts = yield* play(ctx, sim, injected, watch, clock, opts);
     if (counts) runs.push(counts);
     else {
       outOfTime = true;

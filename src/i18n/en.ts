@@ -7904,5 +7904,179 @@ const en = {
   // in, or one is traced.
   "planning.markerStep":
     "{kind, select, status {status} props {setting} inject {inject} trace {trace} other {}}: {node}",
+  // Challenges (src/challenges): small systems with a problem, on the Tutorials page. The person changes the diagram
+  // and presses "Test my fix"; goals say whether it works. Plain and friendly, no jokes. Names in this block, such as
+  // Shoppers and Packers, are the components on the challenge's diagram: use the same words for them everywhere.
+  "challenge.section": "Challenges",
+  "challenge.sectionIntro": "Something is broken. Fix it your way: any design that meets the goals is right.",
+  "challenge.count": "{solved} of {total} solved",
+  "challenge.level": "{level, select, easy {Easy} medium {Medium} other {Hard}}",
+  "challenge.solved": "Solved",
+  "challenge.open": "Try it",
+  "challenge.openAgain": "Open again",
+  // Read by screen readers for the button on a challenge's row.
+  "challenge.openNamed": "{action}: {title}. {state}",
+  "challenge.exit": "Leave the challenge",
+  "challenge.startOver": "Start over",
+  "challenge.startOverDone": "Back to the start.",
+  "challenge.chip": "Challenge",
+  "challenge.unknown": "There's no challenge called “{id}”.",
+  "challenge.loading": "Loading the challenge…",
+  "challenge.goals": "Goals",
+  "challenge.replicasGoal":
+    "At most {max, plural, one {# replica} other {# replicas}} in all, over every service. You have {count, number}.",
+  "challenge.watchFail": "Watch it fail",
+  "challenge.watch": "Watch it run",
+  "challenge.watchGoal": "Watch what happened",
+  "challenge.test": "Test my fix",
+  "challenge.testing": "Testing…",
+  "challenge.stop": "Stop",
+  "challenge.held": "Holds",
+  "challenge.failed": "Doesn't hold yet",
+  "challenge.notTested": "Not tested",
+  "challenge.stale": "This is from before your last change.",
+  "challenge.unfinished": "The test couldn't finish, so it says nothing about your fix. Try again.",
+  // {held} of the {total} goals hold.
+  "challenge.some": "{held, number} of {total, number} goals hold. Every goal has to.",
+  "challenge.solvedTitle": "Solved!",
+  "challenge.solvedCost": "Your fix runs on {count, plural, one {# replica} other {# replicas}}.",
+  "challenge.solvedCostStart":
+    "Your fix runs on {count, plural, one {# replica} other {# replicas}}. The broken system had {before, number}.",
+  "challenge.next": "Next challenge",
+  "challenge.allSolved": "You've solved every challenge.",
+  "challenge.shareSolution": "Share my solution…",
+  "challenge.copyLink": "Copy link to this challenge",
+  "challenge.linkCopied": "Link copied. It opens this challenge from the start.",
+  "challenge.linkFailed": "Couldn't copy the link. It's the address of this page.",
+  "challenge.hint": "Give me a hint",
+  "challenge.nextHint": "Another hint",
+  "challenge.hints": "Hints",
+  "challenge.fold": "Fold the challenge",
+  "challenge.unfold": "Unfold the challenge",
+  "challenge.rules": "What can't change",
+  "challenge.rulesText":
+    "How much traffic comes, how long each part takes, what one replica does at once, and the test itself. Autoscaling stays off. Everything else is yours: add, remove and connect parts, and change how many there are and how they wait, retry, queue and cache.",
+  // {names} lists components or connections, already joined: "Payments and Checkout → Payments".
+  "challenge.locked": "You changed {names}, but what you changed is part of the problem. The test puts it back.",
+  "challenge.putBack": "Put it back",
+  "challenge.putBackDone": "Put back before the test: {names}.",
+  // {names} are components the person added; each does the same work as one that was there.
+  "challenge.matched": "New, so it works at the same speed as the one you had: {names}.",
+  // In {names} above, for the simulation that tests the fix.
+  "challenge.theTest": "the test",
+  // Why a diagram can't pass, whatever its numbers. {part}, {from} and {to} are components.
+  "challenge.missing": "{part} is missing. It's part of the problem, so put it back with Undo.",
+  "challenge.around": "Some of the traffic goes around {part}. All of it has to pass through.",
+  "challenge.unreached": "Nothing reaches {part}.",
+  "challenge.unasked": "{from} no longer waits for an answer from {to}. The job isn't done without it.",
+  "challenge.part.shoppers": "Shoppers",
+  "challenge.part.shop": "Shop",
+  "challenge.part.orders": "Orders",
+  "challenge.part.packers": "Packers",
+  "challenge.part.shipped": "Shipped",
+  "challenge.part.checkout": "Checkout",
+  "challenge.part.mail": "Mail service",
+  "challenge.part.inbox": "Inbox",
+  "challenge.part.scooters": "Scooters",
+  "challenge.part.positions": "Positions",
+  "challenge.part.trackers": "Trackers",
+  "challenge.part.map": "Map",
+  "challenge.part.visitors": "Visitors",
+  "challenge.part.page": "Product page",
+  "challenge.part.products": "Products",
+  "challenge.part.reviews": "Reviews",
+  "challenge.part.readers": "Readers",
+  "challenge.part.cache": "Page cache",
+  "challenge.part.api": "News API",
+  "challenge.part.articles": "Articles",
+  "challenge.part.payments": "Payments",
+  "challenge.afterTheSale.title": "After the sale",
+  "challenge.afterTheSale.problem":
+    "A 15-second sale brings eight times the usual orders. They wait in a queue, and the packers are still far behind long after it ends.",
+  "challenge.afterTheSale.packed": "15 seconds after the sale, the orders are packed",
+  "challenge.afterTheSale.packedWhy":
+    "{count, plural, one {Only # order was packed} other {Only # orders were packed}} by then, of about 700.",
+  "challenge.afterTheSale.hint1": "Watch the number on the queue. Does it start to fall when the sale ends? How fast?",
+  "challenge.afterTheSale.hint2":
+    "One packer replica packs 5 orders a second. The sale brings 40 a second for 15 seconds.",
+  "challenge.afterTheSale.hint3": "Select Packers and raise Replicas. Work out how many clear the queue in 15 seconds.",
+  "challenge.afterTheSale.lesson":
+    "A queue saves work for later. It doesn't do any of it. What empties it is the difference between how fast the packers work and how fast orders still come in, so that difference decides how long people wait after a rush.",
+  "challenge.mailIsDown.title": "The mail is down",
+  "challenge.mailIsDown.problem":
+    "Checkout sends the confirmation mail before it answers. When the mail service goes down for 8 seconds, nobody can buy anything.",
+  "challenge.mailIsDown.checkout": "Every checkout succeeds",
+  "challenge.mailIsDown.checkoutWhy":
+    "{count, plural, one {# checkout failed} other {# checkouts failed}} while the mail service was down.",
+  "challenge.mailIsDown.mail": "Every confirmation mail arrives in the end",
+  "challenge.mailIsDown.mailWhy": "{count, plural, one {# mail} other {# mails}} arrived, of 250.",
+  "challenge.mailIsDown.hint1": "Does a shopper have to wait until the mail is sent?",
+  "challenge.mailIsDown.hint2": "The mail has to wait somewhere while the mail service is down, or it's lost.",
+  "challenge.mailIsDown.hint3": "Right-click the connection to Mail service, choose Insert node and pick a queue.",
+  "challenge.mailIsDown.lesson":
+    "A call only works while the other side is up. A queue in between keeps the work until the other side is back, so an outage there becomes a delay instead of a failure. That suits work nobody is waiting for.",
+  "challenge.idleTrackers.title": "Idle trackers",
+  "challenge.idleTrackers.problem":
+    "Scooters report where they are, and the map falls further and further behind. Someone added trackers, and nothing changed.",
+  "challenge.idleTrackers.fresh": "The map is up to date at the end",
+  "challenge.idleTrackers.freshWhy":
+    "{count, plural, one {# position was} other {# positions were}} still on the way when the run ended.",
+  "challenge.idleTrackers.all": "Every position reaches the map",
+  "challenge.idleTrackers.allWhy": "{count, plural, one {# position} other {# positions}} reached it, of about 1,350.",
+  "challenge.idleTrackers.hint1": "Give Trackers more replicas and watch Live. How many of them have something to do?",
+  "challenge.idleTrackers.hint2": "In a log like Kafka, each partition is read by one replica of a group at a time.",
+  "challenge.idleTrackers.hint3":
+    "Select Positions and raise Partitions, then give Trackers as many replicas as the work needs.",
+  "challenge.idleTrackers.lesson":
+    "In a log, a group can't use more replicas than there are partitions. The rest sit idle. Choose the number of partitions for the busiest day you expect, because adding them later changes which partition a key goes to.",
+  "challenge.oneSlowService.title": "One slow service",
+  "challenge.oneSlowService.problem":
+    "The product page asks Reviews before it answers. For 10 seconds Reviews is ten times slower, and soon no page loads, reviews or not.",
+  "challenge.oneSlowService.pages": "Every visitor gets a page",
+  "challenge.oneSlowService.pagesWhy": "{count, plural, one {# visitor} other {# visitors}} got an error.",
+  "challenge.oneSlowService.fast": "95% of pages take less than a second, at any moment",
+  "challenge.oneSlowService.fastWhy": "At the worst moment it was {seconds, number} seconds.",
+  "challenge.oneSlowService.reviews": "While Reviews is well, pages show its reviews",
+  "challenge.oneSlowService.reviewsWhy":
+    "{count, plural, one {# page of 1,000 went} other {# pages of 1,000 went}} out without reviews. About 400 is all the slow spell explains.",
+  "challenge.oneSlowService.hint1": "Reviews never fails. What are the page's threads doing while it's slow?",
+  "challenge.oneSlowService.hint2": "How long is a review worth waiting for? It normally takes 0.2 seconds.",
+  "challenge.oneSlowService.hint3":
+    "Select the connection to Reviews. Give it a Timeout, and a Fallback so the page still answers without reviews.",
+  "challenge.oneSlowService.lesson":
+    "A slow service is worse than a dead one: every caller waits, and waiting takes up the threads everyone else needs. A limit on the wait frees them, and an answer without the missing part keeps the page useful.",
+  "challenge.everyoneAsksAgain.title": "Everyone asks again",
+  "challenge.everyoneAsksAgain.problem":
+    "400 readers a second open the same page, and a cache answers them. A new release makes the cached page out of date, and everyone's request goes to the News API at once.",
+  "challenge.everyoneAsksAgain.queue": "Fewer than 10 requests ever wait at News API",
+  "challenge.everyoneAsksAgain.queueWhy":
+    "At the worst moment, {count, plural, one {# request} other {# requests}} waited.",
+  "challenge.everyoneAsksAgain.answered": "Every reader gets the real page",
+  "challenge.everyoneAsksAgain.answeredWhy": "{count, plural, one {# reader} other {# readers}} didn't.",
+  "challenge.everyoneAsksAgain.hint1": "How many copies of the same page does the cache ask for when it's out of date?",
+  "challenge.everyoneAsksAgain.hint2": "Is a page that's a tenth of a second old worse than no page?",
+  "challenge.everyoneAsksAgain.hint3":
+    "Select Page cache and open its caching rule. Look for what happens when an item expires, and for one fetch per item.",
+  "challenge.everyoneAsksAgain.lesson":
+    "Until the first answer is back, every reader misses the cache, so a busy page sends a crowd to the service behind it. Let one request fetch the page while the others wait for it, or give them the old copy meanwhile. A longer lifetime only makes it happen less often.",
+  "challenge.outageThatStays.title": "The outage that stays",
+  "challenge.outageThatStays.problem":
+    "Payments was slow for 3 seconds. It's been fine ever since, but checkouts still fail and nobody knows why.",
+  "challenge.outageThatStays.back": "Checkouts work again by the end of the run",
+  "challenge.outageThatStays.backWhy":
+    "At the end, {count, plural, =0 {no checkout succeeded} one {# checkout a second succeeded} other {# checkouts a second succeeded}}, of 100.",
+  "challenge.outageThatStays.lineWhy":
+    "At the end, {count, plural, one {# request was} other {# requests were}} still waiting somewhere.",
+  "challenge.outageThatStays.fast": "95% of successful checkouts take less than 2 seconds",
+  "challenge.outageThatStays.fastWhy": "At the worst moment it was {seconds, number} seconds.",
+  "challenge.outageThatStays.paid": "Nobody checks out without paying",
+  "challenge.outageThatStays.paidWhy": "{count, plural, one {# order} other {# orders}} went through unpaid.",
+  "challenge.outageThatStays.hint1": "100 shoppers a second check out. How many requests a second reach Payments?",
+  "challenge.outageThatStays.hint2":
+    "A request that timed out still waits at Payments. Payments answers it later, when nobody is listening.",
+  "challenge.outageThatStays.hint3":
+    "Send fewer repeats, or let Payments refuse work it can't do in time. The connection to Payments and Payments itself both have settings for that.",
+  "challenge.outageThatStays.lesson":
+    "Retries turned a short slowdown into three times the load, and that load kept Payments too busy to recover. Limit how much a caller may repeat, stop calling for a while when most calls fail, or refuse early. Then the system recovers by itself.",
 } as const;
 export default en;
