@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "0ddbb1f214f3",
@@ -64,6 +64,8 @@
       "node": "887e151bf5e5",
       "password": "068dd9151563",
       "passwordLink": "7a16c68a40ac",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "2481c9bec567",
       "present": "3d5f0eb4f358",
       "privacy": "31e1025258a5",
@@ -109,8 +111,8 @@
     }
   },
   "bg": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "fd803aca6701",
@@ -173,6 +175,8 @@
       "node": "22542baa7a50",
       "password": "c167420b91fa",
       "passwordLink": "3e4f69507811",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "b0293e9a2c6a",
       "present": "544556a1c227",
       "privacy": "96741a27de41",
@@ -218,8 +222,8 @@
     }
   },
   "cs": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "fa013e4b12f6",
@@ -282,6 +286,8 @@
       "node": "2abde45e791c",
       "password": "b849761b6600",
       "passwordLink": "6899e7bf0fd2",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "2931826dd782",
       "present": "d4645533b38b",
       "privacy": "defa668a760c",
@@ -327,8 +333,8 @@
     }
   },
   "da": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "44416cf29c60",
@@ -391,6 +397,8 @@
       "node": "e218d7e59d6b",
       "password": "4ad326260710",
       "passwordLink": "a5a9983179f7",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "b151e6855246",
       "present": "f6ac8576a457",
       "privacy": "5e7dd5bd708a",
@@ -436,8 +444,8 @@
     }
   },
   "de": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "4cc5dc4a55b9",
@@ -500,6 +508,8 @@
       "node": "efee886cf376",
       "password": "e418740edc3a",
       "passwordLink": "e10d63f0ae91",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "8060b93d49bf",
       "present": "55522005b9b8",
       "privacy": "4b5a68920132",
@@ -545,8 +555,8 @@
     }
   },
   "el": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "59b2fbc9b913",
       "ai": "fe0675142afb",
@@ -609,6 +619,8 @@
       "node": "b2144e50c5d8",
       "password": "37357f79c7f6",
       "passwordLink": "0bdc0e51194e",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "28576d288501",
       "present": "f553fe8c9964",
       "privacy": "71954363b5b2",
@@ -654,7 +666,7 @@
     }
   },
   "en-XA": {
-    "messages": 7049,
+    "messages": 7122,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -718,6 +730,8 @@
       "node": "8560dfe50e97",
       "password": "cc3c5124075e",
       "passwordLink": "780dcb0379ea",
+      "pattern": "3fd508b4e3cb",
+      "patternAbout": "4a8aa52df3c9",
       "planning": "6694f570e327",
       "present": "a91094915c79",
       "privacy": "2a4114f3f519",
@@ -763,8 +777,8 @@
     }
   },
   "es": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "0fde170317b6",
@@ -827,6 +841,8 @@
       "node": "ab768ee73078",
       "password": "1d358016f1f7",
       "passwordLink": "3c963f2e46ef",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "086a8d4c1a4c",
       "present": "dd3f7841729b",
       "privacy": "c892b2d48b3d",
@@ -872,8 +888,8 @@
     }
   },
   "et": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "65689a7d8136",
@@ -936,6 +952,8 @@
       "node": "f732e3c40089",
       "password": "b2805beb684d",
       "passwordLink": "52228f068d17",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "19486445720c",
       "present": "c23d74a1751a",
       "privacy": "08f5c5b935c6",
@@ -981,8 +999,8 @@
     }
   },
   "fi": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "7491a5839993",
@@ -1045,6 +1063,8 @@
       "node": "5e36981a3d66",
       "password": "beac63b06262",
       "passwordLink": "885f75a73be4",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "f2d0c1eb95f1",
       "present": "c9eaa999ef7f",
       "privacy": "91dc496e1be8",
@@ -1090,8 +1110,8 @@
     }
   },
   "fr": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "3c677d42fc63",
@@ -1154,6 +1174,8 @@
       "node": "777c18750fe0",
       "password": "e3a447b52d29",
       "passwordLink": "cba85cd41614",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "198f5491ddb1",
       "present": "40a3ea0e3a59",
       "privacy": "4ed64debdbb8",
@@ -1199,8 +1221,8 @@
     }
   },
   "he": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "777499fa101e",
@@ -1263,6 +1285,8 @@
       "node": "6a595e57524d",
       "password": "8d66eebe81fd",
       "passwordLink": "d4212b38c115",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "61d88f38d056",
       "present": "07a77d721a50",
       "privacy": "0f024ce126b0",
@@ -1308,8 +1332,8 @@
     }
   },
   "hi": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "a6ca68aa0e87",
@@ -1372,6 +1396,8 @@
       "node": "c002355f6b1d",
       "password": "ad7fb73b2176",
       "passwordLink": "145ac4c807d9",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "de84ee71ed39",
       "present": "aa4e833f6074",
       "privacy": "03d63e7c1f7d",
@@ -1417,8 +1443,8 @@
     }
   },
   "hr": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "453a5fa3f54f",
@@ -1481,6 +1507,8 @@
       "node": "9c6bbf9ece38",
       "password": "8bbb50989302",
       "passwordLink": "d64009bc5994",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "4ae0703a6d83",
       "present": "a4350e696e70",
       "privacy": "15d5252cb2b7",
@@ -1526,8 +1554,8 @@
     }
   },
   "hu": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "127b72a800f6",
@@ -1590,6 +1618,8 @@
       "node": "d0025b26bf6f",
       "password": "57b783c44e84",
       "passwordLink": "f7f900f3ef41",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "356bb284d362",
       "present": "d44e109ac827",
       "privacy": "11e14be93683",
@@ -1635,8 +1665,8 @@
     }
   },
   "id": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "2d149b1de3e8",
@@ -1699,6 +1729,8 @@
       "node": "f1bcd034dfb4",
       "password": "7be7d8d12d91",
       "passwordLink": "2e84978c1362",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "094af945c293",
       "present": "7b560d5f5ddb",
       "privacy": "c2368c2b933b",
@@ -1744,8 +1776,8 @@
     }
   },
   "it": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "c923dde95c33",
@@ -1808,6 +1840,8 @@
       "node": "61a3058bc276",
       "password": "42e7b5c45c22",
       "passwordLink": "94d0fae3cbf6",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "fa8d88a45c2b",
       "present": "f39106250f1f",
       "privacy": "62b1d2551919",
@@ -1853,8 +1887,8 @@
     }
   },
   "ja": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "6de34932bb90",
@@ -1917,6 +1951,8 @@
       "node": "b07e0435aca3",
       "password": "910aecfba9d5",
       "passwordLink": "8f1568188ab8",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "3d06f77fd1ef",
       "present": "defa59ea7528",
       "privacy": "00e7d81ed14d",
@@ -1962,8 +1998,8 @@
     }
   },
   "ko": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "000d7ae78f96",
@@ -2026,6 +2062,8 @@
       "node": "f211f5ca543e",
       "password": "0e0a822642c1",
       "passwordLink": "f718fed55e2d",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "b72d75cb4a0b",
       "present": "496f68e2ebd0",
       "privacy": "d8963ae5d21d",
@@ -2071,8 +2109,8 @@
     }
   },
   "lt": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "c88dcb05385c",
@@ -2135,6 +2173,8 @@
       "node": "ba0920dedb88",
       "password": "d2e7e5649f0c",
       "passwordLink": "0b78b4ebc27c",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "0b493790742b",
       "present": "1032852d442c",
       "privacy": "71829f00228f",
@@ -2180,8 +2220,8 @@
     }
   },
   "lv": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "f537152dd1ac",
@@ -2244,6 +2284,8 @@
       "node": "78b649ca83b3",
       "password": "81b56cb33299",
       "passwordLink": "e7fadc4335e8",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "70e35e9d0a9f",
       "present": "0117ef0c11e9",
       "privacy": "efa3745e02bb",
@@ -2289,8 +2331,8 @@
     }
   },
   "nb": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "372ad7583632",
       "ai": "329a7f542ecd",
@@ -2353,6 +2395,8 @@
       "node": "9060a9138f27",
       "password": "847a9acdfafe",
       "passwordLink": "e235b104c1e4",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "fb3582a83d86",
       "present": "d5bfadb280b9",
       "privacy": "4e362cc5d623",
@@ -2398,8 +2442,8 @@
     }
   },
   "nl": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "d3754b7430c7",
@@ -2462,6 +2506,8 @@
       "node": "128a298150a0",
       "password": "8a1090246e6f",
       "passwordLink": "abbfb72454ea",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "bb087e9fd307",
       "present": "063d9f1e2222",
       "privacy": "c15528cf26d0",
@@ -2507,8 +2553,8 @@
     }
   },
   "pl": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "27a04cdadfa7",
@@ -2571,6 +2617,8 @@
       "node": "ac8f8e3369e7",
       "password": "5986a2d6c1d1",
       "passwordLink": "30e875857416",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "a3b85bd55f3c",
       "present": "f6342cdc83e9",
       "privacy": "9b2d5b7492e8",
@@ -2616,8 +2664,8 @@
     }
   },
   "pt-BR": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "2c87b3991e13",
@@ -2680,6 +2728,8 @@
       "node": "4cbcc2e72772",
       "password": "61aecd4041d5",
       "passwordLink": "8d86c4bdc125",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "6d45dc715698",
       "present": "bcf5d7e1beb8",
       "privacy": "a7707ed47408",
@@ -2725,8 +2775,8 @@
     }
   },
   "pt-PT": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "e66542dd1f4c",
@@ -2789,6 +2839,8 @@
       "node": "54cfc3c908a0",
       "password": "25db25c7064c",
       "passwordLink": "cd6c79d875f9",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "0381eec9b2a9",
       "present": "b3c14faad34f",
       "privacy": "b5a0f1e5f722",
@@ -2834,8 +2886,8 @@
     }
   },
   "ro": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "814853f645fb",
       "ai": "b6e202d44694",
@@ -2898,6 +2950,8 @@
       "node": "1a6b69135ca0",
       "password": "47ae5bcf82b4",
       "passwordLink": "273ed7a7c3b9",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "84b4f08b6b06",
       "present": "a18adf928e26",
       "privacy": "5764a710f480",
@@ -2943,8 +2997,8 @@
     }
   },
   "ru": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "63f3caf225f6",
       "ai": "c10393c97156",
@@ -3007,6 +3061,8 @@
       "node": "e9fc3b0ee275",
       "password": "d939a3de018c",
       "passwordLink": "8d124f7f48f3",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "d65fb5f72825",
       "present": "c81d849bf6f6",
       "privacy": "5e42a1dc03e0",
@@ -3052,8 +3108,8 @@
     }
   },
   "sk": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "b165e3bd0c12",
@@ -3116,6 +3172,8 @@
       "node": "20371e49e231",
       "password": "11c3f6efc298",
       "passwordLink": "3f189ee69c53",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "e1896fe251f7",
       "present": "c6db20ca92e6",
       "privacy": "032b7eb8ce99",
@@ -3161,8 +3219,8 @@
     }
   },
   "sl": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "629804406cdf",
@@ -3225,6 +3283,8 @@
       "node": "a8544d4a6f5d",
       "password": "1f2e5f224727",
       "passwordLink": "918968cfcf96",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "8d4c164a53c5",
       "present": "d883786dccfe",
       "privacy": "aae411a6393a",
@@ -3270,8 +3330,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "dff7e7e38955",
@@ -3334,6 +3394,8 @@
       "node": "ae19830af000",
       "password": "65f49f1e24b0",
       "passwordLink": "52487f141009",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "052245b7d06d",
       "present": "1acdd49d9ce7",
       "privacy": "ac7caca224ad",
@@ -3379,8 +3441,8 @@
     }
   },
   "sv": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "b92dd0ca486a",
@@ -3443,6 +3505,8 @@
       "node": "323cb96cf567",
       "password": "2e504506109f",
       "passwordLink": "9ee139832cf1",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "694f8006a79f",
       "present": "e292105cbbe5",
       "privacy": "212012b3d147",
@@ -3488,8 +3552,8 @@
     }
   },
   "th": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "2c333a73d47a",
@@ -3552,6 +3616,8 @@
       "node": "0ddfb434df9c",
       "password": "c600675635cb",
       "passwordLink": "6802a7b659d3",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "d5aec54e993e",
       "present": "82a1a2b6638d",
       "privacy": "68c15f4cebd2",
@@ -3597,8 +3663,8 @@
     }
   },
   "tr": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "98f66806864d",
       "ai": "bee924802bfa",
@@ -3661,6 +3727,8 @@
       "node": "1894f55e3e02",
       "password": "a1f09ed56422",
       "passwordLink": "0281b6359818",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "19397ca6d5b9",
       "present": "5281441fac56",
       "privacy": "c41f2e7cfaa7",
@@ -3706,8 +3774,8 @@
     }
   },
   "uk": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "11ff783d9d8f",
       "ai": "817fae2e915c",
@@ -3770,6 +3838,8 @@
       "node": "96f821e70af4",
       "password": "b44ecfd13347",
       "passwordLink": "ec7a7876aa26",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "f2de6a7b4863",
       "present": "2c41d84317c3",
       "privacy": "8f47427c927a",
@@ -3815,8 +3885,8 @@
     }
   },
   "vi": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "836a633de816",
@@ -3879,6 +3949,8 @@
       "node": "a32b1bec8e25",
       "password": "fe8920876aa0",
       "passwordLink": "39a1cc073ce0",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "6f07b9ff31e0",
       "present": "e4641b28dbbc",
       "privacy": "b7dfca8d5bcb",
@@ -3924,8 +3996,8 @@
     }
   },
   "zh-CN": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "17700815269c",
@@ -3988,6 +4060,8 @@
       "node": "b2460b6b2238",
       "password": "06740846db7d",
       "passwordLink": "ec956b40dbc9",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "7acb34fac650",
       "present": "fc5929be1d64",
       "privacy": "3869fbe7355c",
@@ -4033,8 +4107,8 @@
     }
   },
   "zh-TW": {
-    "messages": 7049,
-    "fallback": 898,
+    "messages": 7122,
+    "fallback": 971,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "b17e6dbc9b2c",
@@ -4097,6 +4171,8 @@
       "node": "aa22933fbbb7",
       "password": "b1bc7c16a08a",
       "passwordLink": "52fefa6894b7",
+      "pattern": "cda67db637ce",
+      "patternAbout": "daa6477a45a7",
       "planning": "3bc3d1f843c9",
       "present": "eb20a3dd7b2a",
       "privacy": "56d33c920781",

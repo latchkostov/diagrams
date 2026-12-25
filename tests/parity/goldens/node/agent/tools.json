@@ -9356,6 +9356,19 @@
                 },
                 {
                   "type": "object",
+                  "required": ["op", "pattern"],
+                  "additionalProperties": false,
+                  "description": "Add a small working architecture pattern (3-8 connected nodes with simulation settings). With from: it follows that node, which takes the place of its sample caller. With from and to: it goes on their connection. With neither: it stands by itself. The result lists the nodes added; rename them to fit.",
+                  "properties": {
+                    "op": { "const": "add_pattern" },
+                    "pattern": { "type": "string", "enum": ["load-levelling", "dead-letter-queue", "outbox", "publish-subscribe", "saga", "cache-aside", "circuit-breaker", "rate-limiter", "autoscaled-workers", "cqrs", "strangler", "failover"] },
+                    "from": { "$ref": "#/$defs/Ref" },
+                    "to": { "$ref": "#/$defs/Ref" },
+                    "key": { "type": "string", "maxLength": 50, "description": "Names its first node." }
+                  }
+                },
+                {
+                  "type": "object",
                   "required": ["op", "target"],
                   "additionalProperties": false,
                   "properties": {
