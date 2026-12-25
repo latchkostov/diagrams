@@ -1,5 +1,6 @@
 import type { DiagramFile } from "../model/types";
 import type { ReportDocument } from "./document";
+import { isolate } from "../live/bidi";
 
 // Text from a diagram loses what no document should carry, where it's written and nowhere before: the diagram itself
 // goes to the engines as it is. Two ids or header names may differ only by a mark, a label can decide what a component
@@ -22,6 +23,9 @@ const breaks = (text: string) => text.replace(/\r\n?|[\u2028\u2029]/g, "\n");
  * their own direction, so Arabic and Hebrew read as they should.
  */
 export const cleanText = (text: string): string => breaks(text).replace(NEVER_TYPED, "");
+
+/** Someone's own words inside a sentence, kept from changing its order: marks they typed can't end the isolate early. */
+export const theirs = (text: string): string => isolate(cleanText(text));
 
 /** Without the isolates that have no partner: what's left can't reach beyond itself. */
 function paired(text: string): string {
@@ -59,10 +63,10 @@ export const withCleanLabels = (d: DiagramFile): DiagramFile => ({
   title: cleanText(d.title),
   nodes: d.nodes.map((n) => ({
     ...n,
-    label: cleanText(n.label),
+    label: cleanText(n.label) || cleanText(n.id),
     ...(n.sublabel ? { sublabel: cleanText(n.sublabel) } : {}),
   })),
   edges: d.edges.map((e) => (e.label ? { ...e, label: cleanText(e.label) } : e)),
-  ...(d.groups ? { groups: d.groups.map((g) => ({ ...g, label: cleanText(g.label) })) } : {}),
+  ...(d.groups ? { groups: d.groups.map((g) => ({ ...g, label: cleanText(g.label) || cleanText(g.id) })) } : {}),
   ...(d.annotations ? { annotations: d.annotations.map((a) => ({ ...a, text: cleanText(a.text) })) } : {}),
 });

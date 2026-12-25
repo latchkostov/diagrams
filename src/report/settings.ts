@@ -7,6 +7,7 @@ import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { resolveNodeProps } from "../sim/defaults";
 import type { EdgeSimProps, NodeSimProps } from "../sim/types";
 import { stencilRole } from "../stencils/roles";
+import { theirs } from "./clean";
 import { time } from "./time";
 
 // The settings the simulation uses, as the report lists them, with the names Properties has for them. One nobody typed
@@ -89,13 +90,13 @@ export function edgeSettings(edge: DiagramEdge): string {
   const out = [
     own.deny && t("hover.blocked"),
     own.dlq && t("inspector.deadLetterPath"),
-    typeof own.group === "string" && t("report.setting", { name: t("broker.group"), value: isolate(own.group) }),
+    typeof own.group === "string" && t("report.setting", { name: t("broker.group"), value: theirs(own.group) }),
     typeof own.share === "number" &&
       own.share < 1 &&
       t("report.setting", { name: t("inspector.shareOfMessages"), value: isolate(formatPercent(own.share)) }),
     Array.isArray(own.filter) &&
       own.filter.length > 0 &&
-      t("report.onlyTypes", { types: formatList(own.filter.map(isolate)) }),
+      t("report.onlyTypes", { types: formatList(own.filter.map(theirs)) }),
     caller?.deadlineMs && t("report.setting", { name: t("threads.timeout"), value: isolate(time(caller.deadlineMs)) }),
     caller?.retry && t("resilience.attempts", { count: caller.retry.maxAttempts }),
     caller?.breaker && t("resilience.breaker"),

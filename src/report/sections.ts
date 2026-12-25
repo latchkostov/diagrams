@@ -45,7 +45,7 @@ import type { DiagramFile, DiagramNode, Expectation, Simulation } from "../model
 import { peakRate } from "../sim/scale";
 import { resolveMultiplier } from "../sim/units";
 import { getStencil } from "../stencils/registry";
-import { cleanReport, cleanText } from "./clean";
+import { cleanReport, cleanText, theirs } from "./clean";
 import { textBlocks } from "./diagramText";
 import type {
   Block,
@@ -185,7 +185,7 @@ function pictureNote(d: DiagramFile): string | undefined {
 
 /** "Orders, Payments and 3 more". */
 function nameList(names: string[], max: number = CAPS.names): string {
-  const shown = names.slice(0, max).map(isolate);
+  const shown = names.slice(0, max).map(theirs);
   if (names.length > max) shown.push(t("whatBreaks.callersRest", { count: names.length - max }));
   return formatList(shown);
 }
@@ -194,7 +194,7 @@ const trafficName = (s: ReportSource) => s.diagram.simulations?.find((x) => x.id
 
 function trafficLine(s: ReportSource): Block {
   const title = trafficName(s);
-  return note(title === undefined ? t("report.trafficOwn") : t("report.trafficSaved", { simulation: isolate(title) }));
+  return note(title === undefined ? t("report.trafficOwn") : t("report.trafficSaved", { simulation: theirs(title) }));
 }
 
 // ------------------------------------------------------------ what it's made of
@@ -418,7 +418,7 @@ function target(e: Expectation, name: (id: string) => string): Inline[] {
       : WHENS.find((w) => w.value === (e.when ?? "end"))!.label();
   return [
     "system" in metric ? t("simPanel.wholeSystem") : { name: name(metric.node) },
-    ` · ${joined(["node" in metric && metric.group && isolate(metric.group), what])} ${OPS[e.op]} ${formatNumber(e.value, { maximumFractionDigits: 20 })} · ${when}`,
+    ` · ${joined(["node" in metric && metric.group && theirs(metric.group), what])} ${OPS[e.op]} ${formatNumber(e.value, { maximumFractionDigits: 20 })} · ${when}`,
   ];
 }
 
@@ -720,7 +720,7 @@ function checks(s: ReportSource): Block[] {
               return {
                 text: [
                   presentFinding(f).title,
-                  ...(reason ? [" ", { italic: [t("findings.quoted", { name: isolate(reason) })] }] : []),
+                  ...(reason ? [" ", { italic: [t("findings.quoted", { name: theirs(reason) })] }] : []),
                 ],
               };
             }),
@@ -934,7 +934,7 @@ function assumedTraffic(s: ReportSource): string | undefined {
       : few
         ? t("report.trafficUpTo", values)
         : t("report.trafficUpToMany", values),
-    title !== undefined && t("report.trafficIn", { simulation: isolate(title) }),
+    title !== undefined && t("report.trafficIn", { simulation: theirs(title) }),
   ]);
 }
 

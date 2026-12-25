@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { DiagramFile } from "../model/types";
 import type { Block, Inline, ReportDocument } from "./document";
-import { cleanSentence, cleanText } from "./clean";
+import { cleanSentence, cleanText, theirs, withCleanLabels } from "./clean";
 import { textBlocks } from "./diagramText";
 import { escapeHtml, placeOnPaper, toHtml } from "./html";
 import { escapeMarkdown, toMarkdown } from "./markdown";
@@ -103,6 +104,20 @@ describe("text on its way into the report", () => {
     expect(cleanSentence("\u2068A\u2068PI\u2069 is down")).toBe("A\u2068PI\u2069 is down");
     expect(cleanSentence("A\u2068PI is \u2067down\u202e")).toBe("API is down");
     expect(cleanSentence("\u2069A\u2068")).toBe("A");
+    // Marks somebody typed can't end the app's isolate early and start another.
+    expect(cleanSentence(`In ${theirs("Sale \u2069X\u2068 end")}.`)).toBe("In \u2068Sale X end\u2069.");
+  });
+
+  it("names a component by its id in Mermaid, clean, when its label is only marks", () => {
+    const d = withCleanLabels({
+      format: "diagrams/v1",
+      title: "T",
+      nodes: [{ id: "api\u2028two", label: "\u202e", stencil: "generic.service", x: 0, y: 0 }],
+      groups: [{ id: "g\u2068x\u2069", label: "", x: 0, y: 0, width: 10, height: 10 }],
+      edges: [],
+    } as unknown as DiagramFile);
+    expect(d.nodes[0]).toMatchObject({ id: "api\u2028two", label: "api\ntwo" });
+    expect(d.groups![0]).toMatchObject({ id: "g\u2068x\u2069", label: "gx" });
   });
 });
 
