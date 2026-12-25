@@ -425,14 +425,15 @@ export function WhatBreaks({
   const rank = readingRank(diagram);
   const labels = useMemo(() => new Map(diagram.nodes.map((n) => [n.id, n.label.trim() || n.id])), [diagram]);
   const within = useMemo(() => {
-    const boundaries = new Map(diagram.groups?.map((g) => [g.id, g.label.trim() || t("chrome.untitledBoundary")]));
+    const boundaries = new Map(diagram.groups?.map((g) => [g.id, g.label.trim()]));
     const own = new Map(diagram.nodes.map((n) => [n.id, n.group]));
     const times = new Map<string, number>();
     for (const label of labels.values()) times.set(label, (times.get(label) ?? 0) + 1);
     // Where it is, when it can't be seen on the canvas or its name alone doesn't say which one it is.
     return (id: string) => {
       const at = editor.summary?.cardOf(id) ?? (times.get(labels.get(id) ?? "")! > 1 ? own.get(id) : undefined);
-      return at === undefined ? undefined : boundaries.get(at);
+      const name = at === undefined ? undefined : boundaries.get(at);
+      return name === "" ? t("chrome.untitledBoundary") : name;
     };
   }, [diagram, labels, editor]);
   useEffect(() => {

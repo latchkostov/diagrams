@@ -11,7 +11,7 @@ import { presentFinding, presentRule } from "../presentation";
 import { t, useLocale } from "../../i18n";
 import { useFallbackOnUnmount, useSurvivingCheckFocus } from "./survivingFocus";
 import { filteredFindings, findingOrder, selectedFinding } from "../../canvas/checks/findingOrder";
-import type { FilterInside } from "../../canvas/checks/findingSelection";
+import type { Inside } from "../../canvas/summary/inside";
 import type { DiagramFile } from "../../model/types";
 import { awaitRequestChecks, REQUEST_RULES } from "../../lib/requestCheckCache";
 import { findingOrder as orderFindings } from "../run";
@@ -41,7 +41,7 @@ export interface ChecksCardProps extends RowHost {
     finding: string | null;
     element: string | null;
     /** The filter is a collapsed boundary, or a line for several connections. */
-    inside?: FilterInside;
+    inside?: Inside;
     select(id: string): void;
     filter(id: string | null): void;
   };

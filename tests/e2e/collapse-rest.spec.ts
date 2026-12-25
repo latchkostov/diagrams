@@ -57,10 +57,10 @@ const boxOf = async (at: Locator) => {
 const cards = (page: Page) => page.locator('[data-testid^="summary-card-"]');
 const card = (page: Page, id: string) => page.getByTestId(`summary-card-${id}`);
 const mark = (page: Page, id: string) => page.getByTestId(`check-count-${id}`);
-const open = async (page: Page, count = 2) => {
+const open = async (page: Page, count = 2, d = shop) => {
   await page.addInitScript(({ key, d }) => localStorage.setItem(key, JSON.stringify(d)), {
     key: STORAGE_KEYS.autosavePrefix + SLUG,
-    d: shop,
+    d,
   });
   await gotoCanvas(page, SLUG);
   await expect(cards(page)).toHaveCount(count);
@@ -116,6 +116,36 @@ test("a card counts what Checks found inside it, and shows only that when it's a
   await expect(mark(page, "group:orders")).toHaveCount(0);
   await expect(page.getByTestId("check-marker-jobs")).toBeVisible();
   expect(await rows(page)).toEqual(all);
+});
+
+test("a card's filter keeps up: what comes back shows, its name follows, and opening the card changes nothing", async ({
+  page,
+}) => {
+  await open(page);
+  await openChecks(page);
+  const says = async () => parseInt((await mark(page, "group:orders").getAttribute("aria-label")) ?? "", 10);
+  await mark(page, "group:orders").click();
+  const before = await rows(page);
+  expect(await says()).toBe(before.length);
+
+  const id = (before[0] ?? "").replace("check-row-", "");
+  await page.getByTestId(`check-more-${id}`).click();
+  await page.getByTestId(`check-ignore-${id}`).click();
+  await page.getByTestId(`check-ignore-confirm-${id}`).click();
+  await expect.poll(() => rows(page)).toEqual(before.slice(1));
+  // Filtered again without it: that's the list it comes back to.
+  await page.getByTestId("checks-clear-filter").click();
+  await mark(page, "group:orders").click();
+  await expect.poll(() => rows(page)).toEqual(before.slice(1));
+  await page.getByTestId("checks-ignored-toggle").click();
+  await page.getByTestId(`check-unignore-${id}`).click();
+  await expect.poll(() => rows(page)).toEqual(before);
+  await expect.poll(says).toBe(before.length);
+
+  await page.getByTestId("summary-expand-orders").click();
+  await expect(page.getByTestId("node-jobs")).toBeVisible();
+  await expect(page.getByTestId("checks-filter")).toContainText("Orders");
+  expect(await rows(page)).toEqual(before);
 });
 
 test("Live's trouble has the card to itself", async ({ page }) => {
@@ -207,6 +237,15 @@ test("a pasted reply can collapse a boundary", async ({ page }) => {
   await page.getByTestId("ai-apply").click();
   await expect(card(page, "orders")).toHaveCount(0);
   await expect(card(page, "mail")).toBeVisible();
+});
+
+test("a pasted reply that can't collapse a boundary says why", async ({ page }) => {
+  const later = { id: "later", label: "Later", x: 0, y: 1500, width: 400, height: 300 };
+  await open(page, 2, { ...shop, groups: [...(shop.groups ?? []), later] });
+  await openAdvanced(page);
+  await page.getByTestId("ai-reply").fill('[{ "op": "update", "target": "Later", "collapsed": true }]');
+  await page.getByTestId("ai-apply").click();
+  await expect(page.getByTestId("ai-error")).toContainText("has nothing in it, so it can't be collapsed");
 });
 
 test("a file the skill makes opens on its cards and can expand, offline", async ({ page, context }, info) => {

@@ -123,6 +123,8 @@ export class ChecksStore implements EvidenceSink {
   readonly get = (): ChecksState => (this.enabled ? this.state : EMPTY);
   readonly getHot = (): string | null => this.hot;
   readonly getDiagram = () => this.checked.diagram;
+  /** What the filter's card or line stands for in the diagram these findings are about. */
+  readonly inside = () => this.checked.diagram && this.selection.get().inside?.(this.checked.diagram);
 
   set(result: CheckResult | null, diagram?: DiagramFile) {
     const json = JSON.stringify(result);
@@ -162,8 +164,8 @@ export class ChecksStore implements EvidenceSink {
         ? { ...this.evidence, planned: merged.planned, counted: merged.counted }
         : this.evidence;
     this.state = { ...summarizeResult(shown, diagram), stale: !!shown && stale, evidence };
-    const { element, inside } = this.selection.get();
-    if (element && !filteredFindings(shown?.findings ?? [], element, inside).length) this.selection.reset();
+    const { element } = this.selection.get();
+    if (element && !filteredFindings(shown?.findings ?? [], element, this.inside()).length) this.selection.reset();
     this.emit();
   }
 

@@ -1,5 +1,5 @@
 import type { Finding } from "../../checks/types";
-import type { FilterInside } from "./findingSelection";
+import type { Inside } from "../summary/inside";
 
 export const firstSentence = (message: string) => message.match(/^.*?(?:[.!?](?:\s|$)|[。！？؟۔।])/u)?.[0] ?? message;
 
@@ -10,18 +10,14 @@ export function findingOrder(findings: readonly Finding[]) {
     ...findings.filter((finding) => finding.severity === "suggestion"),
   ];
 }
-/** The findings a filter leaves: about one element, or about anything inside what was clicked. */
-export const filteredFindings = <F extends Finding>(
-  findings: readonly F[],
-  element: string | null,
-  inside?: FilterInside,
-) =>
-  element ? findings.filter((f) => f.elements.some((id) => (inside ? inside.ids.has(id) : id === element))) : findings;
+/** The findings a filter leaves: about one element, or about anything `inside` a card or a line. */
+export const filteredFindings = <F extends Finding>(findings: readonly F[], element: string | null, inside?: Inside) =>
+  element ? findings.filter((f) => f.elements.some((id) => (inside ? inside.has(id) : id === element))) : findings;
 export function selectedFinding(
   findings: readonly Finding[],
   finding: string | null,
   element: string | null,
-  inside?: FilterInside,
+  inside?: Inside,
 ) {
   const visible = filteredFindings(findings, element, inside);
   return visible.find((f) => f.id === finding) ?? visible[0];

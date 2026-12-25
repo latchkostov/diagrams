@@ -1,15 +1,17 @@
 import "../../styles/checks.css";
-import { ViewportPortal, useStore, useStoreApi, type ReactFlowState } from "@xyflow/react";
+import { ViewportPortal, useStore, type ReactFlowState } from "@xyflow/react";
 import type { Finding } from "../../checks/types";
 import type { EdgeRoute } from "../geometry/router";
 import { pointAlong } from "../geometry/path";
 import { useAllRoutes, useRoutingOptions } from "../edges/useEdgeRoute";
-import { findingTag } from "./findingOrder";
+import { checksPanel } from "./checksPanel";
+import { findingOrder, findingTag, selectedFinding } from "./findingOrder";
+import { useChecksState, useHotFinding, type ChecksStore } from "./useChecks";
 import { presentFinding } from "../../checks/presentation";
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { t, useLocale } from "../../i18n";
-import type { SummaryStore } from "../summary/live";
-import type { FilterInside } from "./findingSelection";
+import type { InsideOf } from "../summary/inside";
+import type { Summary } from "../summary/project";
 import { onSummary } from "./onSummary";
 
 // Only the selected finding gets numbered tags. Other findings share one count badge per element.
@@ -21,27 +23,45 @@ const TIGHT = 110;
 /** Titles on one mark. */
 const NAMED = 7;
 
-interface Mark {
+/** What a mark says. */
+interface Words {
   id: string;
-  x: number;
-  y: number;
   severity: Finding["severity"];
   title: string;
-  hot: boolean;
   selected?: { id: string; number: number; title: string };
+  /** How many the count shows: all but the selected one, which has its number. */
   count: number;
+  /** The worst of those. */
+  rest: Finding["severity"];
+  /** All of them, as `title` names them. */
+  total: number;
+}
+/** And where. */
+interface Mark extends Words {
+  x: number;
+  y: number;
+  hot: boolean;
   /** On a collapsed boundary's card: at its corner, where Live says what's wrong inside. */
   card?: boolean;
 }
 
-function marks(
-  s: State,
-  routes: ReadonlyMap<string, EdgeRoute>,
-  byElement: ReadonlyMap<string, Finding[]>,
-  hot: string | null,
-  selected: string | null,
-  numbers: ReadonlyMap<string, number>,
-): Mark[] {
+const worst = (findings: readonly Finding[]): Finding["severity"] =>
+  findings.some((f) => f.severity === "warning") ? "warning" : "suggestion";
+
+function words(id: string, raw: readonly Finding[], selected: string | null, numbers: ReadonlyMap<string, number>) {
+  const findings = raw.map(presentFinding);
+  const more = findings.length > NAMED + 1 ? findings.length - NAMED : 0;
+  const title = [
+    ...findings.slice(0, more ? NAMED : undefined).map((f) => f.title),
+    ...(more ? [t("canvas.andMore", { count: more })] : []),
+  ].join("\n");
+  const rest = worst(findings.filter((f) => f.id !== selected));
+  const tag = findingTag(findings, selected, numbers);
+  return { id, severity: worst(findings), title, rest, total: findings.length, ...tag };
+}
+
+/** Each mark's place. It runs on every frame of a pan, so it makes no words. */
+function marks(s: State, routes: ReadonlyMap<string, EdgeRoute>, all: readonly Words[]): Omit<Mark, "hot">[] {
   const box = (id: string) => {
     const n = s.nodeLookup.get(id);
     if (!n || n.hidden) return null;
@@ -50,28 +70,20 @@ function marks(
     return { x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w, h, card: n.type === "card" };
   };
   const rtl = document.documentElement.dir === "rtl";
-  const out: Mark[] = [];
-  for (const [id, raw] of byElement) {
-    const findings = raw.map(presentFinding);
-    const severity = findings.some((f) => f.severity === "warning") ? "warning" : "suggestion";
-    const rest = findings.length > NAMED + 1 ? findings.length - NAMED : 0;
-    const title = [
-      ...findings.slice(0, rest ? NAMED : undefined).map((f) => f.title),
-      ...(rest ? [t("canvas.andMore", { count: rest })] : []),
-    ].join("\n");
-    const isHot = !!hot && findings.some((f) => f.id === hot);
-    const detail = findingTag(findings, selected, numbers);
+  const out: Omit<Mark, "hot">[] = [];
+  for (const said of all) {
+    const { id } = said;
     const node = box(id);
     if (node) {
       if (!node.w) continue;
       if (node.card) {
         const x = rtl ? node.x + node.w : node.x;
         // Small, there's room beside the way in for the selected finding's number or a count, not both.
-        const count = detail.selected && node.w * s.transform[2] < TIGHT ? 0 : detail.count;
-        out.push({ id, x, y: node.y, severity, title, hot: isHot, ...detail, count, card: true });
+        const count = said.selected && node.w * s.transform[2] < TIGHT ? 0 : said.count;
+        out.push({ ...said, x, y: node.y, count, card: true });
         continue;
       }
-      out.push({ id, x: node.x + node.w - 10, y: node.y + 14, severity, title, hot: isHot, ...detail });
+      out.push({ ...said, x: node.x + node.w - 10, y: node.y + 14 });
       continue;
     }
     // Below the drawn midpoint, clear of the connection pill. Hidden dependencies have no marker.
@@ -79,16 +91,44 @@ function marks(
     if (!route?.points.length) continue;
     const at = { ...pointAlong(route.points, 0.5).point };
     at.y += (route.label?.height ?? 0) / 2 + 32 / s.transform[2];
-    out.push({ id, x: at.x, y: at.y, severity, title, hot: isHot, ...detail });
+    out.push({ ...said, x: at.x, y: at.y });
   }
   return out;
 }
 
-export function ChecksMarkers({
+/** The marks for the canvas's findings, and what a click on one does to the Checks card. */
+export function ChecksMarkers({ store, summary }: { store: ChecksStore; summary?: Summary }) {
+  const { result, byElement } = useChecksState(store);
+  const hot = useHotFinding(store);
+  const selection = useSyncExternalStore(store.selection.subscribe, store.selection.get);
+  const ordered = useMemo(() => findingOrder(result?.findings ?? []), [result]);
+  const numbers = useMemo(() => new Map(ordered.map((finding, index) => [finding.id, index + 1])), [ordered]);
+  const selected = selectedFinding(ordered, selection.finding, selection.element, store.inside());
+  return (
+    <DrawnMarkers
+      byElement={byElement}
+      hot={hot}
+      selected={selected?.id ?? null}
+      numbers={numbers}
+      summary={summary}
+      onSelect={(id) => {
+        checksPanel.open();
+        store.selection.select(id);
+      }}
+      onFilter={(id, inside) => {
+        checksPanel.open();
+        store.selection.filter(id, inside);
+      }}
+    />
+  );
+}
+
+export function DrawnMarkers({
   byElement,
   hot,
   selected,
   numbers,
+  summary,
   onSelect,
   onFilter,
 }: {
@@ -96,39 +136,32 @@ export function ChecksMarkers({
   hot: string | null;
   selected: string | null;
   numbers: ReadonlyMap<string, number>;
+  /** While boundaries are collapsed. */
+  summary?: Pick<Summary, "drawnFor" | "insideOf" | "nameOf">;
   onSelect(id: string): void;
-  onFilter(id: string, inside?: FilterInside): void;
+  onFilter(id: string, inside?: InsideOf): void;
 }) {
-  useLocale();
+  const locale = useLocale();
   const routes = useAllRoutes(useRoutingOptions());
-  const store = useStoreApi();
-  const drawnFor = useStore((s) => (s as unknown as SummaryStore).ldSummary?.drawnFor);
-  const { byDrawn, inside } = useMemo(
-    () => (drawnFor ? onSummary(byElement, drawnFor) : { byDrawn: byElement, inside: undefined }),
-    [byElement, drawnFor],
+  const byDrawn = useMemo(() => (summary ? onSummary(byElement, summary.drawnFor) : byElement), [byElement, summary]);
+  const all = useMemo(
+    () => [...byDrawn].map(([id, findings]) => words(id, findings, selected, numbers)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- titles are in the page's language
+    [byDrawn, selected, numbers, locale],
   );
-  const list = useStore((s: State) => marks(s, routes, byDrawn, hot, selected, numbers), sameMarks);
-  /** A card by its boundary's name, a line by what it joins. */
-  const nameOf = (id: string): string => {
-    const { nodeLookup, edgeLookup } = store.getState();
-    const edge = edgeLookup.get(id);
-    if (edge) return `${nameOf(edge.source)} → ${nameOf(edge.target)}`;
-    const label = nodeLookup.get(id)?.data.label;
-    return typeof label === "string" && label ? label : t("chrome.untitledBoundary");
-  };
+  const list = useStore((s: State) => marks(s, routes, all), sameMarks);
   return (
     <ViewportPortal>
       <div className="check-markers" data-testid="check-markers">
         {list.map((m) => (
           <FindingMarker
             key={m.id}
-            mark={m}
-            says={m.card ? t("checksCard.inside", { count: m.count, name: nameOf(m.id) }) : undefined}
+            mark={{ ...m, hot: !!hot && !!byDrawn.get(m.id)?.some((f) => f.id === hot) }}
+            says={
+              m.card && summary ? t("checksCard.inside", { count: m.total, name: summary.nameOf(m.id) }) : undefined
+            }
             onSelect={onSelect}
-            onFilter={(id) => {
-              const ids = inside?.get(id);
-              onFilter(id, ids && { name: nameOf(id), ids });
-            }}
+            onFilter={(id) => onFilter(id, summary?.insideOf(id))}
           />
         ))}
       </div>
@@ -142,7 +175,7 @@ const CORNER = { left: "-10px, -75%", right: "calc(-100% + 2px), -75%" };
 /** Shared tag ink for the canvas and the Lab. */
 export function FindingMarker({
   mark: m,
-  says = String(m.count),
+  says = String(m.total),
   onSelect,
   onFilter,
 }: {
@@ -167,6 +200,7 @@ export function FindingMarker({
           type="button"
           className="check-count"
           data-testid={`check-count-${m.id}`}
+          data-severity={m.rest}
           title={m.title}
           aria-label={`${says}: ${m.title}`}
           onClick={(e) => {
@@ -175,7 +209,7 @@ export function FindingMarker({
           }}
         >
           <span className="check-count-ink">
-            {m.severity === "warning" ? <span aria-hidden>⚠</span> : <span className="check-dot" aria-hidden />}{" "}
+            {m.rest === "warning" ? <span aria-hidden>⚠</span> : <span className="check-dot" aria-hidden />}{" "}
             {m.selected ? "+" : ""}
             {m.count}
           </span>
@@ -201,7 +235,7 @@ export function FindingMarker({
   );
 }
 
-function sameMarks(a: Mark[], b: Mark[]): boolean {
+function sameMarks(a: Omit<Mark, "hot">[], b: Omit<Mark, "hot">[]): boolean {
   return (
     a.length === b.length &&
     a.every((m, i) => {
@@ -211,7 +245,8 @@ function sameMarks(a: Mark[], b: Mark[]): boolean {
         m.x === o.x &&
         m.y === o.y &&
         m.severity === o.severity &&
-        m.hot === o.hot &&
+        m.rest === o.rest &&
+        m.total === o.total &&
         m.title === o.title &&
         m.count === o.count &&
         m.selected?.id === o.selected?.id &&

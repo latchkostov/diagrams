@@ -3,8 +3,10 @@ import type { EditorApi } from "../editor/types";
 import { collapsedIds, withCollapsed, withoutCollapsed } from "../model/collapsed";
 import { diagramDiff } from "../model/diagramDiff";
 import type { DiagramFile } from "../model/types";
+import { toFlow } from "../canvas/convert";
+import { canCollapse } from "../canvas/summary/members";
 import { applyOps, describeDiagram, type DiagramOp } from "./index";
-import { planTurn } from "./ui/apply";
+import { planSteps, planTurn } from "./ui/apply";
 import { buildTools, type AgentChange } from "./webmcp/tools";
 
 const shop: DiagramFile = {
@@ -65,6 +67,42 @@ describe("the ops", () => {
       { op: "add_node", kind: "Redis", label: "Cache", in: "empty" },
     ]);
     expect(shut(filled.diagram)).toEqual(["orders", "empty"]);
+  });
+
+  it("collapse what the canvas can, in files from before boundaries kept their members too", () => {
+    const box = { y: 0, width: 600, height: 400 };
+    const node = (id: string, x: number, y = 100, group?: string) => ({
+      ...{ id, stencil: "service.node", label: id, x, y },
+      ...(group ? { group } : {}),
+    });
+    const older: DiagramFile = {
+      format: "diagrams/v1",
+      title: "Older",
+      groups: [
+        { id: "whole", label: "Whole", x: 0, ...box },
+        // Its component starts inside and ends outside.
+        { id: "partly", label: "Partly", x: 1000, ...box },
+        // One around another, neither saying so.
+        { id: "outer", label: "Outer", x: 3000, y: 0, width: 1200, height: 900 },
+        { id: "inner", label: "Inner", x: 3100, y: 100, width: 600, height: 400 },
+        // Drawn around a component that says it's somewhere else.
+        { id: "around", label: "Around", x: 5000, ...box },
+        { id: "notes", label: "Notes", x: 6000, ...box },
+      ],
+      nodes: [...[node("a", 100), node("b", 1500), node("c", 3200, 200), node("d", 5100, 100, "whole")]],
+      annotations: [{ id: "n", kind: "note", text: "Later", x: 6100, y: 100, width: 100, height: 60 }],
+      edges: [],
+    };
+    const ids = older.groups!.map((g) => g.id);
+    const r = applyOps(
+      older,
+      ids.map((target): DiagramOp => ({ op: "update", target, collapsed: true })),
+    );
+    expect(r.errors).toEqual([]);
+    const { nodes } = toFlow(older);
+    expect(shut(r.diagram)).toEqual(ids.filter((id) => canCollapse(nodes, id)));
+    expect(shut(r.diagram)).toEqual(["whole", "outer", "inner"]);
+    expect(r.warnings).toHaveLength(3);
   });
 
   it.each<[string, DiagramOp, RegExp]>([
@@ -128,6 +166,18 @@ describe("an agent in the page", () => {
     expect(it.changes).toHaveLength(1);
   });
 
+  it("says why nothing changed when a boundary has nothing to collapse", () => {
+    const it = seenBy([]);
+    const reply = it.call("edit_diagram", { ops: [{ op: "update", target: "Later", collapsed: true }] });
+    expect(reply).toEqual({
+      ok: true,
+      summary: "Nothing changed: see the warnings.",
+      changed: false,
+      warnings: ['Boundary "empty" has nothing in it, so it can\'t be collapsed.'],
+    });
+    expect(it.changes).toEqual([]);
+  });
+
   it("leaves open what its edit opened, and points at the change", () => {
     const it = seenBy(["orders", "mail"], ["orders"]);
     it.call("edit_diagram", { ops: [{ op: "update", target: "api", label: "Orders API" }] });
@@ -164,6 +214,22 @@ describe("a pasted reply", () => {
       collapsed: { orders: true },
     });
     expect(planTurn(shop, { ok: true, kind: "ops", ops })).toMatchObject({ hasChanges: false });
+  });
+
+  it("in several steps says what they collapsed and expanded", () => {
+    const step = (target: string, collapsed: boolean) => ({
+      kind: "ops" as const,
+      ops: [{ op: "update", target, collapsed } as DiagramOp],
+    });
+    expect(planSteps(shop, [step("mail", true), step("orders", false)])).toMatchObject({
+      hasChanges: true,
+      summary: "1 boundary collapsed, 1 boundary expanded",
+    });
+    // There and back is no change.
+    expect(planSteps(shop, [step("mail", true), step("mail", false)])).toMatchObject({
+      hasChanges: false,
+      summary: "no changes",
+    });
   });
 
   it("with a whole file opens as the file says", () => {
