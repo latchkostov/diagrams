@@ -408,8 +408,14 @@ export function waitForStableBox(locator: Locator) {
   });
 }
 
+/** Waits until no Tidy up or Auto-layout is waiting for its code or the cards' sizes: a pressed one is on the canvas. */
+export async function waitForLayout(page: Page) {
+  await expect(page.getByTestId("canvas-wrap")).not.toHaveAttribute("data-layout-pending");
+}
+
 /** Waits until the canvas viewport's transform holds still (a fit, a pan or its momentum has finished). */
 export async function waitForStableViewport(page: Page) {
+  await waitForLayout(page);
   await expect(page.getByTestId("canvas-wrap")).not.toHaveAttribute("data-pane-pending", "true");
   return waitForStable(() => viewportTransform(page));
 }

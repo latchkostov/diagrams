@@ -1,30 +1,28 @@
-// Arrangement on the canvas: what a command moves, where a moved boundary's contents go, tidying, stepping clear and
+// Arrangement on the canvas: what a command moves, where a moved boundary's contents go, stepping clear and
 // stacking order. Pure: canvas nodes in, a plan or the next nodes out. When to read, carry the lines, open a history
-// step, commit and say so stays with the editor (useEditor.ts); the geometry is in arrange.ts, tidy.ts and layout.ts.
+// step, commit and say so stays with the editor (useEditor.ts); the geometry is in arrange.ts, and what works
+// out a new layout (Tidy up, Auto-layout) in layouts.ts, which loads after the canvas.
 
 import { isObstacle } from "../canvas/annotations";
 import { nudgeOnGrid } from "../canvas/guides";
 import { memberBoxes } from "../canvas/memberBoxes";
-import { planKeep, type Rect } from "../canvas/membership";
+import type { Rect } from "../canvas/membership";
 import { overlaps, placeFree } from "../canvas/placement";
 import {
   GROUP_PREFIX,
   isAnnotationNode as isAnnotation,
   isDiagramNode as isDiagram,
   isGroupNode as isGroup,
-  type DiagramFlowEdge,
-  type DiagramFlowNode,
   type FlowNode,
 } from "../canvas/types";
 import type { Box, Positions } from "./arrange";
 import { arrangementSelection } from "./arrangementSelection";
-import { groupRects, rectOf, withRect } from "./boundaryEdits";
+import { rectOf, withRect } from "./boundaryEdits";
 import { planBoundaryRefits } from "./boundaryFit";
-import { tidyLayout } from "./tidy";
 import type { ArrangementOperands, XY } from "./types";
 
 /** A card's size before React Flow has measured it. */
-type NodeSize = { width: number; height: number };
+export type NodeSize = { width: number; height: number };
 
 /** A node's box, its measured size first. */
 export const boxOf = (n: FlowNode, nodeSize: NodeSize): Box => ({
@@ -140,39 +138,6 @@ export function gridNudge(ns: readonly FlowNode[], dx: -1 | 0 | 1, dy: -1 | 0 | 
     x: nudgeOnGrid(Math.min(...at.map((p) => p.x)), dx, 10, step),
     y: nudgeOnGrid(Math.min(...at.map((p) => p.y)), dy, 10, step),
   };
-}
-
-/**
- * Where tidying `picked` puts them, and the growth of the boundaries that keeps every one of them in its own there;
- * null when there is no room. Only they move: anything else, selected or not, stays put and is an obstacle.
- */
-export function planTidy(
-  ns: readonly FlowNode[],
-  picked: readonly DiagramFlowNode[],
-  edges: readonly DiagramFlowEdge[],
-  direction: "LR" | "TB" | undefined,
-  nodeSize: NodeSize,
-): { pos: Positions; grow: Map<string, Rect> } | null {
-  const moving = new Set(picked.map((n) => n.id));
-  const groups = groupRects(ns);
-  const stay = memberBoxes(ns, nodeSize).filter((m) => !moving.has(m.id));
-  const fit = (pos: Positions) =>
-    planKeep(
-      picked.map((n) => ({ ...boxOf(n, nodeSize), ...pos.get(n.id)!, group: n.data.group })),
-      groups,
-      stay,
-    );
-  const pos = tidyLayout({
-    nodes: picked.map((n) => ({ ...boxOf(n, nodeSize), label: n.data.label })),
-    edges: edges.map((e) => ({ from: e.source, to: e.target, label: e.data?.label })),
-    direction,
-    // The tidied nodes land clear of everything that stays (boundaries, zones and text are backdrops).
-    others: ns.filter((n) => !moving.has(n.id) && isSolid(n)).map((n) => boxOf(n, nodeSize)),
-    // Members stay in their boundaries, which must be able to grow to hold them there.
-    accept: (p) => fit(p) !== null,
-  });
-  const grow = pos && fit(pos);
-  return pos && grow && { pos, grow };
 }
 
 /** The positions and the boundaries' growth together, as planned. */
