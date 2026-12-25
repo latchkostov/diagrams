@@ -9,6 +9,7 @@ import { SLUG, toolNames, callTool, installFakeModelContext, openAiPanel } from 
 const TOOLS = [
   "describe_diagram",
   "check_diagram",
+  "rank_outages",
   "find_stencils",
   "edit_diagram",
   "set_simulation",
@@ -37,7 +38,7 @@ test.describe("with WebMCP", () => {
     await expect(status).toHaveAttribute("data-available", "1");
     await expect(status).toHaveAttribute("data-tools", "7");
     await expect(page.getByTestId("ai-agent-status-text")).toHaveText(
-      "This page publishes 7 tools for AI agents in this browser (WebMCP).",
+      "This page publishes 8 tools for AI agents in this browser (WebMCP).",
     );
     await expect(page.getByTestId("ai-agent-status-hint")).toHaveText(
       "Your browser's assistant must support WebMCP to use them. Type your request there, not here.",
@@ -72,7 +73,7 @@ test.describe("with WebMCP", () => {
     expect((await callTool(page, "describe_diagram")).text).toContain("Inventory service");
   });
 
-  test("What agents can do here is collapsed, and lists the seven tools", async ({ page }) => {
+  test("What agents can do here is collapsed, and lists the eight tools", async ({ page }) => {
     const list = page.getByTestId("ai-tools-list");
     await expect(page.getByTestId("ai-tools")).not.toHaveAttribute("open");
     await expect(list).toBeHidden();

@@ -2245,6 +2245,7 @@ const en = {
     "Copied {count, plural, one {{count} elements} other {{count} elements}} for your AI. Paste it into your request.",
   "ai.tool.describeDiagram": "Reads the diagram: its nodes, connections, boundaries and simulations.",
   "ai.tool.checkDiagram": "Finds likely design problems, like lost messages or overload, and their fixes.",
+  "ai.tool.rankOutages": "Finds which outage would do the most harm, by playing each one.",
   "ai.tool.findStencils": "Searches the stencils for the right icon.",
   "ai.tool.editDiagram": "Adds, connects, changes or removes things, as one undo step.",
   "ai.tool.setSimulation": "Adds or replaces a simulation: traffic, failures and expectations.",

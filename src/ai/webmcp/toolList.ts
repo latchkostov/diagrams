@@ -7,6 +7,7 @@ import { SHARE_LINKS } from "../../lib/deployment";
 const ALL_TOOLS = [
   "describe_diagram",
   "check_diagram",
+  "rank_outages",
   "find_stencils",
   "edit_diagram",
   "set_simulation",
@@ -24,7 +25,12 @@ const published = (tools: readonly PublishedTool[]): readonly PublishedTool[] =>
 export const EDIT_TOOLS: readonly PublishedTool[] = published(ALL_TOOLS);
 
 /** Live view (and presenting) offers reading, checking and sharing only. */
-export const LIVE_TOOLS: readonly PublishedTool[] = published(["describe_diagram", "check_diagram", "get_share_link"]);
+export const LIVE_TOOLS: readonly PublishedTool[] = published([
+  "describe_diagram",
+  "check_diagram",
+  "rank_outages",
+  "get_share_link",
+]);
 
 /** The tools the page publishes now. */
 export const publishedTools = (live: boolean): readonly PublishedTool[] => (live ? LIVE_TOOLS : EDIT_TOOLS);

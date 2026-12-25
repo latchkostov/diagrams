@@ -7,6 +7,7 @@ import type { PublishedTool } from "./toolList";
 export const TOOL_HELP: Record<PublishedTool, () => string> = {
   describe_diagram: msg("ai.tool.describeDiagram"),
   check_diagram: msg("ai.tool.checkDiagram"),
+  rank_outages: msg("ai.tool.rankOutages"),
   find_stencils: msg("ai.tool.findStencils"),
   edit_diagram: msg("ai.tool.editDiagram"),
   set_simulation: msg("ai.tool.setSimulation"),

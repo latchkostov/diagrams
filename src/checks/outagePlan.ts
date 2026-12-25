@@ -127,7 +127,7 @@ export const shownShare = (o: OutageOutcome) => (o.missing && o.missing >= SMALL
 
 /**
  * Worst first: the larger missing share, then more messages lost, then the slower recovery, then the diagram's reading
- * order (`rank`). Shares compare as they're shown, so a row never sits above another for a difference nobody can see.
+ * order (`rank`), then by id, whichever finished first. Shares compare as they're shown, so a row never sits above another for a difference nobody can see.
  */
 export function outageOrder(rank: (node: string) => number) {
   const recovery = (o: OutageOutcome) => o.recoveredMs ?? Infinity;
@@ -135,8 +135,10 @@ export function outageOrder(rank: (node: string) => number) {
     shownShare(b) - shownShare(a) ||
     b.lost - a.lost ||
     (recovery(a) === recovery(b) ? 0 : recovery(b) - recovery(a)) ||
-    rank(a.node) - rank(b.node);
+    rank(a.node) - rank(b.node) ||
+    byId(a, b);
 }
+const byId = (a: OutageOutcome, b: OutageOutcome) => (a.node < b.node ? -1 : 1);
 
 /** How a target goes down, or comes back: these faults at the same moment. */
 function faultsOf({ node, boundary, connection }: Down): ((on: boolean) => Extract<TimelineAction, { do: "fault" }>)[] {
@@ -176,7 +178,7 @@ export function rankOutages(
   const worst = own.filter(harmful).sort(outageOrder(rank));
   return {
     worst: worst.filter((o) => !isSame(o)),
-    safe: own.filter((o) => !harmful(o)).sort((a, b) => rank(a.node) - rank(b.node)),
+    safe: own.filter((o) => !harmful(o)).sort((a, b) => rank(a.node) - rank(b.node) || byId(a, b)),
     same: worst.filter(isSame),
   };
 }

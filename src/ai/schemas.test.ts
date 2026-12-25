@@ -16,8 +16,8 @@ describe("shared tool schemas", () => {
       ),
     ).not.toThrow();
   });
-  it("provides seven self-contained JSON schemas and descriptions", () => {
-    expect(Object.keys(toolSchemas)).toHaveLength(7);
+  it("provides eight self-contained JSON schemas and descriptions", () => {
+    expect(Object.keys(toolSchemas)).toHaveLength(8);
     for (const [name, schema] of Object.entries(toolSchemas)) {
       expect(schema.$defs).toBeDefined();
       expect(schema.type).toBe("object");

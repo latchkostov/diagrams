@@ -11,6 +11,7 @@ const ALL = [
   "find_stencils",
   "get_share_link",
   "new_diagram",
+  "rank_outages",
   "set_simulation",
 ];
 
@@ -22,13 +23,14 @@ test.describe("WebMCP tools", () => {
     await expect.poll(() => toolNames(page)).toEqual(ALL);
   });
 
-  test("registers the seven tools with their annotations, once (StrictMode-safe)", async ({ page, consoleErrors }) => {
+  test("registers the eight tools with their annotations, once (StrictMode-safe)", async ({ page, consoleErrors }) => {
     const annotations = await page.evaluate(() =>
       (window as unknown as { __mcp: { annotations(): Record<string, object> } }).__mcp.annotations(),
     );
     expect(annotations).toEqual({
       describe_diagram: { readOnlyHint: true, untrustedContentHint: true },
       check_diagram: { readOnlyHint: true, untrustedContentHint: true },
+      rank_outages: { readOnlyHint: true, untrustedContentHint: true },
       find_stencils: { readOnlyHint: true },
       edit_diagram: { untrustedContentHint: true },
       set_simulation: {},
@@ -188,7 +190,9 @@ test.describe("WebMCP tools", () => {
 
   test("live view offers only reading, checking and sharing; other views offer nothing", async ({ page }) => {
     await page.getByTestId("live-toggle").click();
-    await expect.poll(() => toolNames(page)).toEqual(["check_diagram", "describe_diagram", "get_share_link"]);
+    await expect
+      .poll(() => toolNames(page))
+      .toEqual(["check_diagram", "describe_diagram", "get_share_link", "rank_outages"]);
     await page.getByTestId("live-toggle").click();
     await expect.poll(() => toolNames(page)).toEqual(ALL);
     await page.getByTestId("view-gallery").click();

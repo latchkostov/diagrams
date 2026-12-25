@@ -20,8 +20,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** English until the next translation round: the version comparison's words in the panel. */
-const AWAITING = new Set(["ai.seeWhatChanged", "ai.versionBefore", "ai.versionAfter"]);
+/** English until the next translation round: the version comparison's words in the panel, and the newest tool's. */
+const AWAITING = new Set(["ai.tool.rankOutages", "ai.seeWhatChanged", "ai.versionBefore", "ai.versionAfter"]);
 
 it.each(Object.keys(catalogs).filter((code) => code !== "en-XA"))(
   "%s contains every AI and key-name message",
