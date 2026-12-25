@@ -40,6 +40,7 @@ import { FIELDS, shapeSummary, WHENS } from "./simulationWords";
 import { Sparkline } from "./TrafficSparkline";
 import { LiveIcon } from "./icons";
 import { TrafficDialog } from "../traffic/lazyTrafficDialog";
+import { LoadTestDialog } from "../loadtest/lazyLoadTestDialog";
 import { formatSeconds } from "./format";
 import { usePanelEscape } from "./usePanelEscape";
 import type { ElementHandle } from "../canvas/interaction/types";
@@ -121,6 +122,7 @@ export function SimPanel({
   const [picker, setPicker] = useState<Picker>(null);
   /** The traffic entry whose stages come from a CSV file, while that dialog is open. */
   const [csv, setCsv] = useState<number | null>(null);
+  const [loadTest, setLoadTest] = useState(false);
   const timelineRef = useRef<HTMLDetailsElement>(null);
   const saved = sim ? ui.simulations.find((s) => s.id === sim.id) : undefined;
   const dirty = !!sim && (!saved || JSON.stringify(saved) !== JSON.stringify(sim));
@@ -444,6 +446,9 @@ export function SimPanel({
                   />
                 </Field>
               )}
+              <button className="link-btn" onClick={() => setLoadTest(true)} data-testid="sim-panel-load-test">
+                {translate("export.loadTest")}
+              </button>
             </Disclosure>
 
             <div
@@ -528,6 +533,7 @@ export function SimPanel({
             </button>
           </footer>
         )}
+        {loadTest && sim && <LoadTestDialog diagram={diagram} simulation={sim} onClose={() => setLoadTest(false)} />}
         {csv !== null && sim?.traffic[csv] && (
           <TrafficDialog
             target={{ simulation: sim, index: csv, diagram, onUse: setSim }}

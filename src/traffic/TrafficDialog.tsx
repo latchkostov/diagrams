@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import { Dialog } from "../interop/ui/Dialog";
 import { Glyph } from "../interop/ui/glyphs";
 import { notify } from "../interop/ui/toast";
+import { useFileDrop } from "../interop/ui/useFileDrop";
 import { capacitySaveError } from "../live/capacityPersistence";
 import { sourceIds } from "../live/playbackInputs";
 import type { DiagramFile, Simulation } from "../model/types";
@@ -59,12 +60,11 @@ interface Props {
 }
 
 const ACCEPT = ".csv,.tsv,.txt,text/csv,text/tab-separated-values";
-const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
 
 /** Drop in a CSV of times and requests; its curve becomes ordinary traffic stages (docs/SIMULATIONS.md). */
 export function TrafficDialog({ file: first, node, target, onClose }: Props) {
   const [file, setFile] = useState(first);
-  const [over, setOver] = useState(false);
+  const over = useFileDrop(setFile);
   const [read, setRead] = useState<{ file: File; result: OpenFile | Trouble } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const canvas = paletteHost.get().canvas;
@@ -79,36 +79,6 @@ export function TrafficDialog({ file: first, node, target, onClose }: Props) {
       wanted = false;
     };
   }, [file, ready]);
-
-  // While this is open a dropped file is for it, wherever it lands: the app's own drop target would open it as a diagram.
-  useEffect(() => {
-    let depth = 0;
-    const on = (type: string, run: (e: DragEvent) => void) => {
-      const listener = (e: Event) => {
-        const drag = e as DragEvent;
-        if (!hasFiles(drag)) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        run(drag);
-      };
-      window.addEventListener(type, listener, true);
-      return () => window.removeEventListener(type, listener, true);
-    };
-    const off = [
-      on("dragenter", () => setOver(++depth > 0)),
-      on("dragleave", () => setOver((depth = Math.max(0, depth - 1)) > 0)),
-      on("dragover", (e) => {
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
-      }),
-      on("drop", (e) => {
-        depth = 0;
-        setOver(false);
-        const dropped = e.dataTransfer?.files[0];
-        if (dropped) setFile(dropped);
-      }),
-    ];
-    return () => off.forEach((f) => f());
-  }, []);
 
   const result = read && read.file === file ? read.result : null;
   const open = result && typeof result === "object" ? result : null;

@@ -1,0 +1,126 @@
+import type { DiagramFile, Simulation } from "../model/types";
+import { stencilRole } from "../stencils/roles";
+import { FEW_ANSWERS } from "./compare";
+import type { LoadPlan } from "./plan";
+import type { Played } from "./play";
+import type { Results } from "./results";
+
+// What a client's measurement can say about one component's settings. Only when the time it waited was that component's
+// alone: with anything behind it, nobody can tell from outside which one was slow.
+
+/** The most a processing time with full variation (0 to 2 times its mean) can be at its p95, in means. */
+const MAX_TAIL = 1.9;
+/** From this share of waiting in the simulation on, a slow answer may be a queue and not slow work. */
+const MAX_WAIT = 0.1;
+
+export interface Change {
+  setting: "latencyMs" | "jitter" | "failureRate";
+  /** Undefined: nobody set it. */
+  from?: number;
+  to: number;
+}
+export interface Adoption {
+  node: string;
+  label: string;
+  answers: number;
+  changes: Change[];
+}
+/** Why nothing can be taken over from a source's numbers. */
+export type NotAdopted =
+  /** Something is behind it, so the time isn't its own. */
+  | "behind"
+  /** Its times are set per endpoint, by the simulation, or it's a kind of component without a processing time. */
+  | "settings"
+  /** Too few answers. */
+  | "few"
+  /** The slowest are too far from the median: something waited. */
+  | "waits"
+  /** Its client also calls others, or others call it. */
+  | "mixed"
+  /** The file doesn't say which component answered. */
+  | "file";
+
+/** What a component has when nobody set it (src/sim/defaults.ts). */
+const DEFAULT_JITTER = 0.2;
+
+const rounded = (ms: number) => (ms < 10 ? Math.round(ms * 10) / 10 : Math.round(ms));
+const share = (n: number) => Math.round(n * 1000) / 1000;
+const numeric = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+export function adoptable(
+  diagram: DiagramFile,
+  simulation: Simulation,
+  plan: LoadPlan,
+  results: Results,
+  played: Played,
+): { adoptions: Adoption[]; refused: { node: string; label: string; why: NotAdopted }[] } {
+  const adoptions: Adoption[] = [];
+  const refused: { node: string; label: string; why: NotAdopted }[] = [];
+  for (const target of plan.targets) {
+    const refuse = (why: NotAdopted) => void refused.push({ node: target.node, label: target.label, why });
+    const node = diagram.nodes.find((n) => n.id === target.node);
+    if (!node) continue;
+    if (diagram.edges.some((e) => e.from === node.id && (e.relation ?? "flow") === "flow")) {
+      refuse("behind");
+      continue;
+    }
+    const props = node.props ?? {};
+    const role = stencilRole(node.stencil);
+    if (
+      !["processor", "gateway", "store", "none"].includes(role) ||
+      props.endpoints !== undefined ||
+      props.api !== undefined ||
+      props.cache !== undefined ||
+      // The connection has a time of its own, which is in the client's too.
+      diagram.edges.some((e) => e.to === node.id && numeric(e.props?.networkDelayMs)) ||
+      // The simulation would put its own value over the new one.
+      simulation.setup?.props?.[node.id] !== undefined ||
+      simulation.setup?.status?.[node.id] !== undefined
+    ) {
+      refuse("settings");
+      continue;
+    }
+    const callers = plan.sources.filter((s) =>
+      plan.scenarios.some((x) => x.source === s.tag && x.target === target.tag),
+    );
+    const alone = callers.every((s) => !plan.scenarios.some((x) => x.source === s.tag && x.target !== target.tag));
+    if (!target.covered || !alone) {
+      refuse("mixed");
+      continue;
+    }
+    const tag = results.own ? [...results.own.targets].find(([, id]) => id === node.id)?.[0] : undefined;
+    const measured = tag ? results.parts.get(tag) : undefined;
+    if (!measured?.ends || measured.p50 === undefined || measured.p95 === undefined) {
+      refuse("file");
+      continue;
+    }
+    if (measured.requests < FEW_ANSWERS) {
+      refuse("few");
+      continue;
+    }
+    // Errors and timeouts have times of their own; with many of them these aren't the times of the work.
+    const wrong = (measured.ends.timed_out + measured.ends.refused + measured.ends.not_accepted) / measured.requests;
+    const waited = Object.hasOwn(played.waits, node.id) && played.waits[node.id] > MAX_WAIT;
+    if (!(measured.p50 > 0) || measured.p95 > measured.p50 * MAX_TAIL || waited || wrong > 0.01) {
+      refuse("waits");
+      continue;
+    }
+    const failed = measured.ends.failed / measured.requests;
+    const wanted: Change[] = [
+      { setting: "latencyMs", from: numeric(props.latencyMs), to: rounded(measured.p50) },
+      { setting: "jitter", from: numeric(props.jitter), to: share((measured.p95 / measured.p50 - 1) / 0.9) },
+      ...(role === "processor"
+        ? [{ setting: "failureRate" as const, from: numeric(props.failureRate), to: share(failed) }]
+        : []),
+    ];
+    const changes = wanted.filter(({ setting, from, to }) =>
+      setting === "latencyMs"
+        ? from === undefined || Math.abs(to - from) > from * 0.05
+        : setting === "jitter"
+          ? Math.abs(to - (from ?? DEFAULT_JITTER)) > 0.05
+          : Math.abs(to - (from ?? 0)) >= 0.005,
+    );
+    if (changes.length) adoptions.push({ node: node.id, label: target.label, answers: measured.requests, changes });
+  }
+  return { adoptions, refused };
+}
