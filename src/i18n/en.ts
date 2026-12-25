@@ -496,6 +496,8 @@ const en = {
   "inspector.failureRate": "Failure rate",
   "inspector.probabilityAMessageFailsProcessing": "Probability a message fails processing",
   "inspector.unlimitedDeliveries": "Unlimited until a dead-letter route",
+  // How often a failed message is delivered: a Lambda function reads it again until the stream deletes it.
+  "inspector.deliveriesUntilExpiry": "Unlimited: Lambda retries until it expires",
   "inspector.afterLastDelivery": "After the last delivery",
   "inspector.afterLastDeliveryHint": "What the broker does with a message its consumers failed on every delivery.",
   "inspector.vendorDefault": "Default: {mode}",
@@ -2612,8 +2614,6 @@ const en = {
   "broker.named": "{kind}: {name}",
   "broker.assigned": "Assigned instances: {active, number} / {configured, number}",
   "broker.noReader": "No readers. Add a reader.",
-  // At a broker: messages whose delivery failed. They wait there and are then delivered again. Label of a count.
-  "broker.retryWaiting": "Waiting to retry",
   "broker.inputs": "Inputs & capacity",
   "broker.assignmentNote": "All configured reader instances already have an assignment.",
   "broker.fix": "{name}: {kind} → {count, number}",
@@ -3659,6 +3659,8 @@ const en = {
   "planning.deliveryWithDelay": "{policy}, {seconds} s before each redelivery",
   "planning.deliverySkip":
     "{count, plural, one {# attempt} other {# attempts}} in place, then its dead-letter topic or skipped",
+  // A Lambda function that reads a log such as Kinesis or Kafka.
+  "planning.deliveryRereads": "read again by Lambda until it expires, while the rest of its partition waits",
   "planning.deliveryEnable": "Use vendor defaults",
   "planning.deliveryEnabled": "Brokers now follow their vendor's delivery defaults",
   "cache.upgradeHint": "Enable cache rules on {nodes}. Requests answered there will no longer reach {origins}.",
@@ -4127,6 +4129,8 @@ const en = {
   "resilience.normal": "Normal",
   "resilience.sheddable": "Sheddable",
   "resilience.priorityHint": "Higher priority runs first. When full, lower-priority waiting requests are shed first.",
+  // At a broker: messages whose delivery failed. They wait there and are then delivered again. Label of a count.
+  "resilience.retryWaiting": "Waiting to retry",
   "resilience.shedCount": "{count, plural, one {# shed} other {# shed}}",
   "resilience.shedDetail": "Shed {count, number} since restart · refused with 503 (queue full or waited too long)",
   "resilience.queueOf": "{count, number} of {limit, number} queued",
@@ -4135,6 +4139,7 @@ const en = {
     "Jittered backoff, a 20% retry budget, a circuit breaker and a bounded queue recover this replay.",
   "resilience.gallery": "Retries & breakers",
   "examples.fallbackSummary": "An outage three ways: with no protection, with a breaker and with a fallback",
+  "examples.badOrderSummary": "An order that always fails, in SQS, Service Bus, RabbitMQ, Kafka and Pub/Sub",
   "examples.retryStormSummary": "Retries, retry limits and circuit breakers",
   "examples.retryStormGallerySummary":
     "A brief slowdown: compare repeated calls, retry limits and a breaker that pauses failing calls.",
@@ -6850,6 +6855,14 @@ const en = {
     "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {broker} has no dead-letter queue: a message that always fails is received again{waits, select, true { every {wait}} other {}} until the broker's retention ends, taking consumer time on each try.",
   "findings.expireWhy":
     "Without a redrive policy the broker keeps redelivering a message its consumers can't handle. A dead-letter queue with a receive limit sets it aside to inspect and replay.",
+  // A log such as Kinesis or Kafka, read by a Lambda function: a failed record is read again and again.
+  "findings.blockedTitle": "A failed record holds up its partition",
+  "findings.blocked":
+    "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and Lambda reads a failed record from {broker} again until it expires: one that always fails keeps every record after it in its partition waiting.",
+  "findings.blockedWhy":
+    "By default Lambda retries a failed record from Kinesis or Kafka until the record expires, which can take a week. With a limit on deliveries and a dead-letter queue, one bad record is set aside and the rest go on.",
+  "findings.giveUpAfter":
+    "{count, plural, one {Give up after {count} delivery, to a dead-letter queue} other {Give up after {count} deliveries, to a dead-letter queue}}",
   "findings.skippedTitle": "Failed records are skipped",
   "findings.skipped":
     "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: records that fail {deliveries, plural, =1 {once} one {{deliveries} time} other {{deliveries} times}} are skipped and never processed.",

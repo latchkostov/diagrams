@@ -99,6 +99,8 @@ export type ResolvedProps = Required<
     /** P4 delivery policy: present only on brokers in p4 and later documents, so older resolutions are unchanged. */
     deadLetter?: NonNullable<NodeSimProps["deadLetter"]>;
     redeliveryMs?: number;
+    /** p4-w4: a Lambda function reads this log's failed records again (VendorDelivery.lambda, deliveryLimit). */
+    lambdaDeliveries?: number;
     queue?: NodeSimProps["queue"];
     resources?: ComputeResources;
     autoscaling?: AutoscalingConfig;
@@ -149,7 +151,8 @@ export function resolveProps(
   const ha = device?.ha ?? "standalone";
   const broker = brokerSpec(stencil, role, planning);
   // P4: vendor delivery defaults, and the authored policy keys, execute only from p4 (older files keep the lesson).
-  const delivery = vendorDelivery(stencil, role, planning)?.policy ?? LESSON_DELIVERY;
+  const vendor = vendorDelivery(stencil, role, planning);
+  const delivery = vendor?.policy ?? LESSON_DELIVERY;
   const policyEnabled = deliveryPolicyEnabled(planning);
   const managed =
     revisionAtLeast(planning?.revision, "p3") &&
@@ -319,6 +322,12 @@ export function resolveProps(
           deadLetter: runsDeadLetterMode(props.deadLetter, planning) ? props.deadLetter : delivery.deadLetter,
           redeliveryMs: number("redeliveryMs", delivery.redeliveryMs),
         }
+      : {}),
+    ...(vendor?.lambda &&
+    revisionAtLeast(planning?.revision, "p4-w4") &&
+    !number("maxDeliveryCount", 0) &&
+    (!runsDeadLetterMode(props.deadLetter, planning) || props.deadLetter === "skip")
+      ? { lambdaDeliveries: vendor.lambda }
       : {}),
     partitions: Math.floor(number("partitions", 3, 1)),
     emits: emitsMapping(props.emits),

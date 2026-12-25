@@ -4,6 +4,8 @@ import { acceptsType, type CompiledEdge } from "../../sim/topology";
 import { isBroker, listNames, type CheckContext } from "../context";
 import type { CheckFix, CheckRule, Finding } from "../types";
 import type { RouteGap } from "../words";
+import { rereads } from "../../model/deliveryPolicy";
+import { deliveryLimit } from "../../sim/retryPolicy";
 import { deadLetterFor } from "../../stencils/deadLetter";
 import { resolveNodeProps } from "../../sim/defaults";
 
@@ -20,6 +22,8 @@ export { deadLetterFor };
 // broker (SQS, Pub/Sub) without a dead-letter route redelivers instead of dropping: a Warning when a consumer can fail,
 // because a message that always fails is received again until retention ends. A log (`skip`, Kafka) without a
 // dead-letter topic commits past a record that runs out of deliveries: it stays in the log but is never processed.
+// From p4-w4 a Lambda function that reads a log (Kinesis, Kafka) retries a failed record until it expires: a Warning
+// when it can fail, also with a dead-letter route where the default never uses that (Kinesis).
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 const formatSeconds = (ms: number) => (ms % 1000 ? `${ms} ms` : `${ms / 1000} s`);
@@ -83,6 +87,19 @@ export function isDeadLetterQueue(ctx: CheckContext, id: string): boolean {
   );
 }
 
+/** Deliveries for a log that Lambda reads, where its own default is no limit at all. */
+const GIVE_UP_AFTER = 5;
+function giveUp(ctx: CheckContext, broker: DiagramNode, routed: boolean): CheckFix {
+  return {
+    label: `Give up after ${GIVE_UP_AFTER} deliveries, to a dead-letter queue`,
+    words: { kind: "give-up", count: GIVE_UP_AFTER },
+    ops: [
+      { op: "update", target: broker.id, props: { maxDeliveryCount: GIVE_UP_AFTER } },
+      ...(routed ? [] : addDeadLetterQueue(ctx, broker).ops!),
+    ],
+  };
+}
+
 /**
  * Which failed messages the broker's dead-letter route misses, as playback routes them: undefined when it
  * catches every type that reaches the broker (in free play or a saved simulation); otherwise the route (if
@@ -120,9 +137,10 @@ export const deadLetter: CheckRule = {
         ),
       ];
       if (!consumers.length) continue;
-      const gap = deadLetterGap(ctx, id);
-      if (!gap) continue;
+      const gap = deadLetterGap(ctx, id) ?? { missed: [] };
+      const caught = !deadLetterGap(ctx, id);
       const policy = resolveNodeProps(ctx.diagram, broker);
+      if (caught && !policy.lambdaDeliveries) continue;
       // Built-in keeps whatever a route misses.
       if (policy.deadLetter === "built-in") continue;
       const failing = consumers.flatMap((c) => {
@@ -130,7 +148,13 @@ export const deadLetter: CheckRule = {
         return failure ? [{ id: c, ...failure }] : [];
       });
       const name = ctx.name(id);
-      const words = (policyKind: "redrive" | "skip" | "drop", missing: RouteGap): Finding["words"] => ({
+      const dlq = ctx.deadLetterRoute(id);
+      const endless = failing.filter(
+        (f) =>
+          rereads(ctx.nodes.get(f.id)!.stencil) && deliveryLimit({ props: policy, dlq }, "aws.lambda") === Infinity,
+      );
+      const deliveries = policy.maxDeliveryCount;
+      const words = (policyKind: "redrive" | "blocked" | "skip" | "drop", missing: RouteGap): Finding["words"] => ({
         kind: "dead-letter",
         broker: name,
         policy: policyKind,
@@ -141,11 +165,30 @@ export const deadLetter: CheckRule = {
           more: failing.length - 1,
         },
         gap: missing,
-        deliveries: policy.maxDeliveryCount,
+        deliveries,
         ...(policy.redeliveryMs ? { redeliveryMs: policy.redeliveryMs } : {}),
       });
       const more =
         failing.length > 1 ? ` (and ${failing.length - 1} more consumer${failing.length > 2 ? "s" : ""} can fail)` : "";
+      // A record that Lambda never gives up on holds its partition, whatever else reads the log.
+      if (endless.length) {
+        failing.splice(0, failing.length, ...endless);
+        out.push({
+          id: `dead-letter:${id}`,
+          rule: "dead-letter",
+          severity: "warning",
+          target: id,
+          elements: [id, ...failing.map((f) => f.id)],
+          title: "A failed record holds up its partition",
+          message: `${ctx.name(failing[0].id)} ${failing[0].why}${failing.length > 1 ? ` (and ${failing.length - 1} more consumer${failing.length > 2 ? "s" : ""} can fail)` : ""}, and Lambda reads a failed record from ${name} again until it expires: one that always fails keeps every record after it in its partition waiting.`,
+          words: words("blocked", { route: "none" }),
+          rationale:
+            "By default Lambda retries a failed record from Kinesis or Kafka until the record expires, which can take a week. With a limit on deliveries and a dead-letter queue, one bad record is set aside and the rest go on.",
+          fix: giveUp(ctx, broker, !!dlq),
+        });
+        continue;
+      }
+      if (caught) continue;
       // Redrive without a route never runs out of deliveries: nothing is lost, but a poison message comes back forever.
       if (policy.deadLetter === "redrive" && !gap.route) {
         if (!failing.length) continue;
@@ -167,7 +210,6 @@ export const deadLetter: CheckRule = {
         continue;
       }
       const skipped = policy.deadLetter === "skip";
-      const deliveries = policy.maxDeliveryCount;
       const rationale = skipped
         ? "A failed record can't go back into a log: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay."
         : "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.";

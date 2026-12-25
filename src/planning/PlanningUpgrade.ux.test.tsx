@@ -186,7 +186,7 @@ it("previews each broker's delivery change before adopting vendor defaults, with
       }),
     );
     await act(() => find("delivery-upgrade")!.click());
-    expect(diagram.planning?.revision).toBe("p4-w3");
+    expect(diagram.planning?.revision).toBe("p4-w4");
     expect(find("delivery-upgrade-preview")).toBeNull();
     expect(document.activeElement).toBe(find("planning-model-summary"));
     expect(find("planning-model-summary")!.textContent).toBe(t("broker.deliveryModel"));
@@ -200,10 +200,10 @@ it("previews each broker's delivery change before adopting vendor defaults, with
   }
 });
 
-it("offers the delivery upgrade to p4 documents, says who keeps refused messages, and stops at p4-w3", async () => {
+it("offers the delivery upgrade to p4 documents, says who keeps refused messages, and stops at p4-w4", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const [title, orders] = ["Logs", "orders"];
-  const diagram = (revision: "p4" | "p4-w2" | "p4-w3"): DiagramFile => ({
+  const diagram = (revision: "p4" | "p4-w2" | "p4-w4"): DiagramFile => ({
     format: "diagrams/v2",
     planning: { revision },
     title,
@@ -227,13 +227,14 @@ it("offers the delivery upgrade to p4 documents, says who keeps refused messages
     await show(diagram("p4"));
     await act(() => host.querySelector<HTMLElement>('[data-testid="delivery-upgrade-preview"]')!.click());
     expect(host.querySelector('[data-testid="delivery-upgrade-brokers"]')!.textContent).toContain(
-      t("planning.deliverySkip", { count: 10 }),
+      t("planning.deliveryRereads"),
     );
     await show(diagram("p4-w2"));
     const rows = [...host.querySelectorAll('[data-testid="delivery-upgrade-brokers"] li')];
-    expect(rows.map((row) => row.getAttribute("data-testid"))).toEqual(["delivery-upgrade-refused-fn"]);
-    expect(rows[0].textContent).toContain("Send receipt");
-    await show(diagram("p4-w3"));
+    expect(rows.map((row) => row.getAttribute("data-testid"))).toEqual([null, "delivery-upgrade-refused-fn"]);
+    expect(rows[0].textContent).toContain(t("planning.deliverySkip", { count: 10 }));
+    expect(rows[1].textContent).toContain("Send receipt");
+    await show(diagram("p4-w4"));
     expect(host.querySelector('[data-testid="delivery-upgrade-preview"]')).toBeNull();
   } finally {
     await act(() => root.unmount());

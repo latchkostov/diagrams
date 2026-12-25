@@ -104,9 +104,11 @@ export function PlanningUpgrade({
       ? t("planning.deliveryRedriveUnlimited")
       : s.deadLetter === "built-in"
         ? t("planning.deliveryBuiltIn", { count: s.deliveries })
-        : s.deadLetter === "skip"
-          ? t("planning.deliverySkip", { count: s.deliveries })
-          : t("planning.deliveryRoute", { count: s.deliveries });
+        : s.deadLetter === "skip" && !Number.isFinite(s.deliveries)
+          ? t("planning.deliveryRereads")
+          : s.deadLetter === "skip"
+            ? t("planning.deliverySkip", { count: s.deliveries })
+            : t("planning.deliveryRoute", { count: s.deliveries });
   const deliveryText = (s: DeliverySummary) =>
     s.redeliveryMs
       ? t("planning.deliveryWithDelay", {
@@ -298,7 +300,7 @@ export function PlanningUpgrade({
                         ? t("planning.current")
                         : t("planning.legacy")}
       </p>
-      {revisionAtLeast(planning?.revision, "p3-w3") && !revisionAtLeast(planning?.revision, "p4-w3") && (
+      {revisionAtLeast(planning?.revision, "p3-w3") && !revisionAtLeast(planning?.revision, "p4-w4") && (
         <>
           <button
             className="link-btn"

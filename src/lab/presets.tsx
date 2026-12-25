@@ -25,7 +25,7 @@ import inlineRateLimit from "../examples/inline-rate-limit.json";
 import recommendations from "../examples/recommendations-feature-store.json";
 import { waitingFixture } from "./waitingFixture";
 import { cacheFixture } from "./cacheFixture";
-import { deliveryPolicyFixture, queueToManagedFixture } from "./deliveryPolicyFixture";
+import { deliveryPolicyFixture, logReadersFixture, queueToManagedFixture } from "./deliveryPolicyFixture";
 import { cacheAsideFixture } from "./cacheAsideFixture";
 import { staleCalloutFixture, purgeEditorFixture } from "./cachePurgeFixture";
 import stampede from "../examples/cache-stampede.json";
@@ -459,6 +459,14 @@ const diagramPresets: Preset[] = [
     description:
       "SQS and Kafka keep what a function has no free call for; RabbitMQ gets back what a rate limit refuses.",
     diagram: queueToManagedFixture,
+  },
+  {
+    kind: "diagram",
+    id: "log-readers",
+    title: "How Lambda and Azure Functions read logs",
+    group: "Diagrams",
+    description: "A record that always fails holds up its Kinesis shard under Lambda; Azure Functions skips it.",
+    diagram: logReadersFixture,
   },
   {
     kind: "diagram",

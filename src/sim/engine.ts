@@ -2224,20 +2224,22 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     return message.request?.id === route.id ? message : { ...message, request: route };
   }
 
+  const limitOf = ({ broker, edge }: Delivery) => deliveryLimit(broker, edge.to.stencil);
+
   function retryFor(node: Node, work: Work, allowRetry = true): RetryDisposition {
     const count = work.delivery?.broker.props.maxDeliveryCount ?? 0;
     // In-place retries stop at the broker's count even when redrive leaves deliveries unlimited (P4): the
     // consumer then hands the message back and the broker redelivers it after its visibility timeout, and each
     // later receive starts a fresh in-place budget. A limited broker counts attempts across receives, as before.
-    const unlimited = !!work.delivery && !Number.isFinite(deliveryLimit(work.delivery.broker));
+    const limit = work.delivery ? limitOf(work.delivery) : 0;
+    const log = work.delivery?.broker.props.deadLetter === "skip";
     return retryDisposition({
       delivery: !!work.delivery,
       // A log (P4 `skip`, Kafka) can't take a message back: its consumer retries in place, holding the partition.
       // A consumer that is down hands it back instead: the topic keeps it as lag until it re-reads after recovery.
-      inplace:
-        node.props.retry === "inplace" || (work.delivery?.broker.props.deadLetter === "skip" && node.status !== "down"),
-      attempts: unlimited ? work.message.attempts % count : work.message.attempts,
-      maxDeliveryCount: count,
+      inplace: node.props.retry === "inplace" || (log && node.status !== "down"),
+      attempts: limit === Infinity && !log ? work.message.attempts % count : work.message.attempts,
+      maxDeliveryCount: log ? limit : count,
       retain: () => allowRetry && canRetain(node, work),
     });
   }
@@ -2253,7 +2255,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       delivery,
       // P4: a broker's visibility timeout hides the message at least this long (0 before p4). A log's
       // `redeliveryMs` is its consumer's in-place back-off, so a record handed back to it returns at once.
-      work.message.attempts < deliveryLimit(delivery.broker)
+      work.message.attempts < limitOf(delivery)
         ? Math.max(
             node.props.retryBackoffMs,
             delivery.broker.props.deadLetter === "skip" ? 0 : (delivery.broker.props.redeliveryMs ?? 0),
@@ -2273,7 +2275,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     message.attempts++;
     if (message.family.trace) {
       step(message, "reject", node.id, { reason, ...extra, attempt: message.attempts, returned: true });
-      if (message.attempts < deliveryLimit(delivery.broker))
+      if (message.attempts < limitOf(delivery))
         step(message, "retry", delivery.broker.id, { attempt: message.attempts });
     }
     log("retry", delivery.broker, message, `attempt ${message.attempts}`);
@@ -2292,7 +2294,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (work.delivery) {
       work.message.attempts++;
       log("retry", work.delivery.broker, work.message, `attempt ${work.message.attempts}`);
-      if (work.message.family.trace && work.message.attempts < deliveryLimit(work.delivery.broker))
+      if (work.message.family.trace && work.message.attempts < limitOf(work.delivery))
         step(work.message, "retry", work.delivery.broker.id, { attempt: work.message.attempts });
       if (retry === "inplace") {
         // A log's consumer (P4 `skip`) waits its back-off between attempts: the broker's redelivery delay.

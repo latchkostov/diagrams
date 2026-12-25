@@ -1,10 +1,11 @@
 import { ADMISSION_REVISION, managedKind } from "../model/admissionPresets";
 import type { DiagramFile } from "../model/types";
 import { resolveProps } from "../sim/defaults";
+import { deliveryLimit } from "../sim/retryPolicy";
 import { stencilRole } from "../stencils/roles";
 import { profileOf, FAMILIES, PROCESSOR_LESSON } from "../stencils/profiles";
 import { revisionAtLeast } from "../model/revisions";
-import { deliveryPolicyEnabled, keepsRefusedDeliveries, vendorDelivery } from "../model/deliveryPolicy";
+import { deliveryPolicyEnabled, keepsRefusedDeliveries, rereads, vendorDelivery } from "../model/deliveryPolicy";
 import { cacheCapable, type CacheTable } from "../model/caching";
 import type { EdgeSimProps } from "../sim/types";
 import { simulationEdges } from "../sim/topology";
@@ -29,6 +30,7 @@ function materialized(d: DiagramFile, node: DiagramFile["nodes"][number], props:
           // P4 delivery policy is never pinned: older revisions ignore it, and p4 resolves vendor defaults.
           key !== "deadLetter" &&
           key !== "redeliveryMs" &&
+          key !== "lambdaDeliveries" &&
           v !== undefined &&
           (typeof v !== "number" || Number.isFinite(v)),
       ),
@@ -145,10 +147,10 @@ export function upgradeCaching(d: DiagramFile): DiagramFile {
   return next;
 }
 
-/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), through p4-w3's kept refusals (keepsRefusedDeliveries); authored values are kept. */
+/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), p4-w3's kept refusals (keepsRefusedDeliveries) and p4-w4's logs (Kinesis, Event Hubs, Lambda); authored values are kept. */
 export function upgradeDelivery(d: DiagramFile): DiagramFile {
   const next = revisionAtLeast(d.planning?.revision, "p3-w3") ? structuredClone(d) : upgradeCaching(d);
-  next.planning = { ...next.planning!, revision: "p4-w3" };
+  next.planning = { ...next.planning!, revision: "p4-w4" };
   // Earlier upgrades pin the lesson's 3 deliveries; a vendor broker that never authored a limit takes its own.
   const authored = new Map(d.nodes.map((n) => [n.id, n.props?.maxDeliveryCount !== undefined]));
   for (const node of next.nodes)
@@ -160,7 +162,7 @@ export function upgradeDelivery(d: DiagramFile): DiagramFile {
 export interface DeliverySummary {
   /** A redrive broker with a dead-letter route behaves as `route`, so it reads as one. */
   deadLetter: "route" | "built-in" | "redrive" | "skip";
-  /** Deliveries before the dead-letter step; Infinity when a redrive broker has no dead-letter route. */
+  /** Deliveries before the dead-letter step; Infinity where there is none (deliveryLimit, for a Lambda reader if any). */
   deliveries: number;
   /** The wait before each redelivery (0 before p4). */
   redeliveryMs: number;
@@ -180,9 +182,13 @@ export function deliveryUpgradeBrokers(d: DiagramFile) {
       return e.from === id && !!target && isDlqEdge(e, role, target, stencilRole(target.stencil));
     });
     const mode = props.deadLetter ?? "route";
+    const reader = flowEdges(diagram.edges)
+      .filter((e) => e.from === id)
+      .map((e) => nodes.get(e.to)?.stencil)
+      .find(rereads);
     return {
       deadLetter: mode === "redrive" && routed ? "route" : mode,
-      deliveries: mode === "redrive" && !routed ? Infinity : props.maxDeliveryCount,
+      deliveries: deliveryLimit({ props, dlq: routed || undefined }, reader),
       redeliveryMs: props.redeliveryMs ?? 0,
     };
   };

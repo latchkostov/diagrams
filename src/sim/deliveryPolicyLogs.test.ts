@@ -78,7 +78,7 @@ describe("P4b vendor defaults", () => {
   it("every vendor entry cites a source for each of its values", () => {
     for (const id of Object.keys(DELIVERY_POLICIES)) {
       const sources = DELIVERY_EVIDENCE[id];
-      const keys = new Set(sources.map((s) => s.key));
+      const keys = new Set(sources.map((s) => s.key).filter((key) => key !== "lambda"));
       expect([...keys].sort(), id).toEqual(["deadLetter", "maxDeliveryCount", "redeliveryMs"]);
       for (const s of sources) expect(s.url, id).toMatch(/^https:\/\//);
     }
@@ -194,9 +194,9 @@ describe("P4b checks", () => {
 });
 
 describe("P4b upgrade", () => {
-  it("upgrades p4 to p4-w3 and lists only brokers whose policy changes", async () => {
+  it("upgrades p4 to p4-w4 and lists only brokers whose policy changes", async () => {
     const { upgradeDelivery, deliveryUpgradeBrokers } = await import("../planning/migration");
-    expect(upgradeDelivery(broker("kafka.topic", P4)).planning?.revision).toBe("p4-w3");
+    expect(upgradeDelivery(broker("kafka.topic", P4)).planning?.revision).toBe("p4-w4");
     const d = broker("kafka.topic", { revision: "p3-w3" });
     d.nodes.push(
       { id: "sb", stencil: "azure.service-bus.queue", label: "billing", x: 0, y: 300 },

@@ -377,7 +377,7 @@ export function createBroker(
       travelMs: trip.message.travelMs,
       requested: trip.message.requested,
     };
-    if (trip.message.attempts >= deliveryLimit(broker)) {
+    if (trip.message.attempts >= deliveryLimit(broker, trip.edge.to.stencil)) {
       // A denied dead-letter route blocks the message at the broker: on purpose, so not dead-lettered either.
       if (broker.dlq?.deny && accepts(broker.dlq, trip.message)) block(trip.message, broker.dlq);
       else if (broker.dlq && accepts(broker.dlq, trip.message)) {

@@ -1,4 +1,4 @@
-import { deliveryPolicyEnabled, vendorDelivery } from "../../model/deliveryPolicy";
+import { deliveryPolicyEnabled, rereads, vendorDelivery } from "../../model/deliveryPolicy";
 import { brokerRole, isDlqEdge } from "../../model/brokerRoutes";
 import { flowEdges } from "../../model/relations";
 import { stencilRole } from "../../stencils/roles";
@@ -87,19 +87,30 @@ export function NodeSimulation({
   const firstField = simFields.find((key) => SIM_FIELDS[key]);
   // P4 vendor brokers start from their own delivery limit (Service Bus 10, SQS 5), not the lesson's 3.
   const vendorLimit = vendorDelivery(stencil, role, meta.planning)?.policy.maxDeliveryCount;
-  const placeholderOf = (key: keyof typeof SIM_FIELDS) =>
-    key === "maxDeliveryCount" && vendorLimit !== undefined ? String(vendorLimit) : SIM_FIELDS[key]!.placeholder;
-  // A redrive broker (SQS) without a dead-letter route redelivers without limit, whatever its count says.
-  const unlimitedDeliveries = (() => {
-    if (!deliveryPolicyEnabled(meta.planning) || !brokerRole(role)) return false;
-    if (resolveProps(role, "", props, stencil, meta.planning).deadLetter !== "redrive") return false;
+  /** How many deliveries a file that sets none gets, where that depends on what is connected. */
+  const unsetDeliveries = (() => {
+    if (!deliveryPolicyEnabled(meta.planning) || !brokerRole(role)) return undefined;
+    const { deadLetter, lambdaDeliveries } = resolveProps(role, "", props, stencil, meta.planning);
+    if (deadLetter !== "redrive" && !lambdaDeliveries) return undefined;
     const diagram = readDiagram?.() ?? editor.getDiagram();
     const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
-    return !flowEdges(diagram.edges).some((edge) => {
-      const target = nodes.get(edge.to);
-      return edge.from === nodeId && !!target && isDlqEdge(edge, role, target, stencilRole(target.stencil));
+    const routes = flowEdges(diagram.edges).filter((edge) => edge.from === nodeId && nodes.has(edge.to));
+    const routed = routes.some((edge) => {
+      const target = nodes.get(edge.to)!;
+      return isDlqEdge(edge, role, target, stencilRole(target.stencil));
     });
+    // A Lambda function reads a failed record again until it expires (p4-w4).
+    if (lambdaDeliveries)
+      return !routes.some((edge) => rereads(nodes.get(edge.to)!.stencil))
+        ? undefined
+        : routed && Number.isFinite(lambdaDeliveries)
+          ? String(lambdaDeliveries)
+          : t("inspector.deliveriesUntilExpiry");
+    // A redrive broker (SQS) without a dead-letter route redelivers without limit, whatever its count says.
+    return routed ? undefined : t("inspector.unlimitedDeliveries");
   })();
+  const placeholderOf = (key: keyof typeof SIM_FIELDS) =>
+    key === "maxDeliveryCount" && vendorLimit !== undefined ? String(vendorLimit) : SIM_FIELDS[key]!.placeholder;
   const autoscaling = props.autoscaling as NodeSimProps["autoscaling"];
   const admission = managed || inlineLimiter ? resolveProps(role, "", props, stencil, { revision: "p3" }) : undefined;
   const admissionField = admission
@@ -151,8 +162,8 @@ export function NodeSimulation({
                             ? (assignment ?? assignmentLabel(broker))
                             : SIM_FIELDS[firstField]!.label,
                         value:
-                          firstField === "maxDeliveryCount" && unlimitedDeliveries
-                            ? t("inspector.unlimitedDeliveries")
+                          firstField === "maxDeliveryCount" && unsetDeliveries
+                            ? unsetDeliveries
                             : String(props[firstField] ?? placeholderOf(firstField)),
                       })
                     : simRoleMeta[role].hint

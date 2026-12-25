@@ -247,7 +247,7 @@ export function LiveOutcomes({ metrics: s }: { metrics: NodeSimState }) {
     ["processed", t("hover.processed"), s.processed],
     ["inFlight", t("hover.inFlight"), s.inFlight],
     ["waiting", t("workspaceLive.waitingLabel"), s.backlog],
-    ["redelivering", t("broker.retryWaiting"), s.redelivering ?? 0],
+    ["redelivering", t("resilience.retryWaiting"), s.redelivering ?? 0],
     ["failed", t("workspaceLive.failed"), s.failed],
     ["deadLettered", t("workspaceLive.deadLettered"), s.deadLettered],
     ["lost", t("hover.lost"), s.dropped],
