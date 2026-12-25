@@ -353,6 +353,8 @@ describe("stencil display text", () => {
       const term = glossary.terms.firewall;
       const accepted = [term.use, ...(term.match ?? [])].map((text) => text.toLocaleLowerCase(code));
       for (const [key] of Object.entries(en).filter(([, english]) => /\bfirewalls?\b/i.test(english))) {
+        // A new message shows its English until the next translation pass.
+        if (messages[key] === undefined) continue;
         expect(
           accepted.some((word) => messages[key].toLocaleLowerCase(code).includes(word)),
           key,

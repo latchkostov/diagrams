@@ -19,6 +19,7 @@ export function freePlaySimulation(d: DiagramFile): Simulation {
   const inputs = emptyInputs();
   return {
     id: "free-play",
+    // eslint-disable-next-line local/no-literal-ui-text -- internal: never shown
     title: "Free play",
     seed: DEFAULT_SEED,
     scale: freePlayScale(d, inputs),

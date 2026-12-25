@@ -654,6 +654,9 @@ const en = {
   "inspector.selectedCount": "{count, plural, one {# selected} other {# selected}}",
   "inspector.stencilValue": "Stencil: {stencil} ({vendor}). Change stencil",
   "inspector.inertValue": "{field} {value} is kept in the file, but {why}, so it doesn't change the run.",
+  // The end of "…, but {why}, so it doesn't change the run".
+  "inspector.inertGateway": "a gateway takes any number of messages at once in the simulation",
+  "inspector.inertSink": "a sink finishes each message the moment it arrives",
   "inspector.inertGroup":
     "Consumer group “{group}” is kept in the file, but only edges out of a topic or stream have groups, so it doesn't change the run.",
   "inspector.suggestRelation": "Looks like a {relation} dependency, not a flow.",
@@ -721,6 +724,12 @@ const en = {
   "fileToast.privateLink": "Private diagrams can't be shared as links. Export Interactive HTML instead.",
   "fileToast.linksOff": "Share links are turned off here. Export Interactive HTML instead.",
   "fileToast.linkOpenOff": "Opening shared links is turned off here. Ask for the diagram file instead.",
+  "fileToast.shareDamaged":
+    "This share link is damaged or incomplete. Ask for the link again, and make sure it was copied in full.",
+  "fileToast.shareTooLarge":
+    "This share link's diagram is too large. It expands to more than {size}, which is too large to open.",
+  "fileToast.shareUnreadable": "This share link doesn't contain a readable diagram.",
+  "fileToast.shareRefused": "This share link's diagram can't be opened: {error}",
   "passwordLink.tooLong": "This share link is too long to open.",
   "passwordLink.newer":
     "This link was made by a newer version of Live Diagrams. Reload the page to update, then open the link again.",
@@ -1276,6 +1285,10 @@ const en = {
   "view.edge.smoothstep": "Orthogonal",
   "view.edge.bezier": "Bezier",
   "view.edge.straight": "Straight",
+  // View menu: the heat map, and the list of likely problems.
+  "view.capacity": "Show capacity",
+  "view.capacityDesc": "Colour services by how busy they are",
+  "view.checksDesc": "Likely design problems, with fixes",
   "view.dependencies": "Show dependencies",
   "view.dependenciesDesc": "Config, secret, identity and other dotted edges",
   "view.language": "Language…",
@@ -1360,6 +1373,10 @@ const en = {
   "start.about": "<b>Live Diagrams</b> is a free, open-source diagram tool that runs in your browser.",
   "start.privacy": "Privacy",
   "start.terms": "Terms",
+  "start.exampleFailed": "Couldn't load that example. Check your connection and try again, or reload the app.",
+  "start.openFailed": "Couldn't open it. {error}",
+  // Said by screen readers while an example downloads.
+  "start.loadingExample": "Loading {name}…",
   "start.recentDetail": "{count, plural, one {# node} other {# nodes}} · edited {ago}",
   "share.title": "Share",
   "share.subtitle": "Safest first. Each says who can open what it makes.",
@@ -1740,6 +1757,10 @@ const en = {
   "menu.fitView": "Fit view",
   "menu.selectSomethingFirst": "Select something first",
   "menu.capacity": "Capacity",
+  // Commands: play the diagram's saved simulations for Checks, and why there's nothing to check on an empty canvas.
+  "menu.runSimulations": "Run simulations",
+  "menu.stopSimulations": "Stop simulations",
+  "menu.nothingToCheck": "Add something to check first",
   "menu.dependencies": "Dependencies",
   "menu.diagramProperties": "Diagram properties",
   "menu.editSubtitle": "Edit subtitle",
@@ -2066,12 +2087,21 @@ const en = {
   "chrome.reconnectEdge": "Reconnect edge",
   "chrome.backToEditing": "Back to editing",
   "chrome.goLive": "Go live",
+  // The Live button over the canvas, and its tooltip. L is its shortcut key.
+  "live.toggle": "Live",
+  "live.toggleBack": "Back to editing (L or Esc)",
+  "live.toggleWatch": "Go live: watch messages flow through this diagram (L)",
+  "live.toggleReplay":
+    "{count, plural, =1 {Go live: watch messages flow, or replay the saved simulation (L)} one {Go live: watch messages flow, or replay {count} saved simulations (L)} other {Go live: watch messages flow, or replay {count} saved simulations (L)}}",
   "chrome.runValue": "Run “{name}”",
   "chrome.goesLive": "goes live",
   "chrome.afterValue": "after {name}",
   "chrome.exampleValue": "Example · {theme}",
   "chrome.example": "Example",
   "chrome.yourDiagram": "Your diagram",
+  // Said by screen readers when the arrow keys find no connection, or nothing on that side, to go to.
+  "canvas.noEdges": "{name} has no {side, select, out {outgoing} other {incoming}} edges.",
+  "canvas.nothingThere": "Nothing {side, select, right {to the right} left {to the left} up {above} other {below}}.",
   "canvas.addAConnectedNode": "Add a connected node",
   "canvas.addANode": "Add a node…",
   "canvas.addANodeText": "Add a node",
@@ -6144,5 +6174,1120 @@ const en = {
     "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas; over-limit calls are rejected. Without quotas, its ceiling is unknown rather than unlimited.",
   "stencil.education.genericExternalApi.fix":
     "Enter the provider’s real quota and latency, cut outbound calls with caching or batching and add caller timeouts, backoff and circuit breakers. Scaling your own callers will not raise a vendor quota.",
+  // Checks: findings of the rules in src/checks/rules, worded in src/checks/rulePresentation.ts. {name}, {broker},
+  // {service}, {path} and the like are names from the person's diagram; a list placeholder ("{consumers}") already
+  // reads "A", "A and B" or "A, B and 2 more".
+  "findings.namesMore": "{first}, {second} and {count, plural, one {{count} more} other {{count} more}}",
+  "findings.quoted": "“{name}”",
+  "findings.deadLetterName": "Failed messages are dropped",
+  "findings.deadLetterAbout":
+    "A message that keeps failing is redelivered up to the broker's delivery limit, then dropped unless there's a dead-letter route. Fires for a broker with consumers and no dead-letter route that takes their failed messages: a warning when a consumer can fail in this diagram, a suggestion for a queue. A broker that redelivers until a message expires (SQS, Pub/Sub) gets a warning when a consumer can fail; one with a built-in dead-letter queue (Service Bus) gets none.",
+  "findings.expireTitle": "Failed messages come back until they expire",
+  "findings.expire":
+    "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {broker} has no dead-letter queue: a message that always fails is received again{waits, select, true { every {wait}} other {}} until the broker's retention ends, taking consumer time on each try.",
+  "findings.expireWhy":
+    "Without a redrive policy the broker keeps redelivering a message its consumers can't handle. A dead-letter queue with a receive limit sets it aside to inspect and replay.",
+  "findings.skippedTitle": "Failed records are skipped",
+  "findings.skipped":
+    "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: records that fail {deliveries, plural, =1 {once} one {{deliveries} time} other {{deliveries} times}} are skipped and never processed.",
+  "findings.skippedWhy":
+    "A log can't take a record back: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay.",
+  "findings.lost":
+    "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: messages that run out of deliveries ({deliveries}) are lost.",
+  "findings.lostWhy":
+    "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.",
+  "findings.noDeadLetterTitle": "{broker} has no dead-letter queue",
+  "findings.someFailedTitle": "Some failed messages in {broker} are {skipped, select, true {skipped} other {dropped}}",
+  "findings.noDeadLetter":
+    "If {consumers} can't handle a message, it's {skipped, select, true {skipped} other {dropped}} after {deliveries, plural, one {{deliveries} delivery} other {{deliveries} deliveries}}{gap, select, none {} any {: {broker}'s dead-letter route doesn't take any message} other {: {broker}'s dead-letter route doesn't take {types}}}. A command queue is where losing messages hurts most.",
+  "findings.addDeadLetter": "Add dead-letter queue",
+  "findings.takeAll": "Send every failed message to {name}",
+  "findings.noReaderName": "Nobody reads a topic or queue",
+  "findings.noReaderAbout":
+    "A topic or queue that receives messages and has no consumer: a topic keeps every message unread, a queue's backlog only grows. Fires for a broker with incoming flows and no route out: a suggestion when it's a dead-letter queue.",
+  // Dead letters: failed messages set aside in a dead-letter queue.
+  "findings.pileUpTitle": "Dead letters pile up in {broker}",
+  "findings.pileUp":
+    "Nothing in the diagram reads or alerts on {broker}: failed messages stay there until someone looks.",
+  "findings.pileUpWhy":
+    "A dead-letter queue has no automatic cleanup. Someone should be told when messages land there, and be able to replay them.",
+  "findings.noReaderTitle": "Nobody reads {broker}",
+  "findings.noReaderDenied":
+    "{producers} {queue, select, true {{count, plural, one {sends} other {send}}} other {{count, plural, one {publishes} other {publish}}}} to {broker}, but its only {denied, plural, =1 {route out is a deny rule} one {routes out are deny rules} other {routes out are deny rules}}: every message is blocked, and nothing reads it.",
+  "findings.noReaderTopic":
+    "{producers} {count, plural, one {publishes} other {publish}} to {broker}, but nothing consumes it: it keeps every message, unread.",
+  "findings.noReaderQueue":
+    "{producers} {count, plural, one {sends} other {send}} to {broker}, but nothing consumes it: messages pile up.",
+  "findings.noReaderTopicWhy":
+    "A topic keeps what's published until its retention ends, whether anything reads it or not. With no consumer group, nothing acts on its messages, and more partitions don't change that.",
+  "findings.noReaderQueueWhy":
+    "A queue with producers and no consumers only grows. Every queue should have a consumer that takes its messages.",
+  "findings.addReader": "Add a reader…",
+  "findings.addConsumer": "Add a consumer…",
+  // {id}: the node's id in the file, shown as typed.
+  "findings.pickReader": "Pick what reads {name}, then add it and connect {id} to it.",
+  "findings.cycleName": "Requests go round in a circle",
+  "findings.cycleAbout":
+    "When requests go round in a circle, a slow call holds every service on the loop, and timeouts and retries multiply around it. Fires for every loop of requests (sync flows); messages and dependencies don't count.",
+  // {path}: the services in order, "A → B → A".
+  "findings.cycle":
+    "{path}: each waits for the next. A slow call holds all of them, and timeouts and retries multiply around the loop.",
+  "findings.cycleMany":
+    "{path}: each waits for the next ({count, plural, one {{count} services are on loops like this one} other {{count} services are on loops like this one}}). A slow call holds all of them, and timeouts and retries multiply around the loop.",
+  "findings.cycleWhy":
+    "A loop of synchronous requests is a distributed-monolith trait: none of the services can be deployed, scaled or fail on its own. Making one call a message breaks the loop.",
+  // {name}: a connection, by its label or "From → To". It becomes a message instead of a request that waits.
+  "findings.makeMessage": "Make {name} a message",
+  "findings.chainName": "Requests chained too deep",
+  "findings.chainAbout":
+    "Every service a request waits on must be up for it to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. Fires when requests go from service to service {count, plural, one {{count} or more times} other {{count} or more times}} in a row; calls from clients and gateways, and into stores, don't count.",
+  "findings.chainTitle": "{count, plural, one {{count} requests deep} other {{count} requests deep}}",
+  "findings.chain":
+    "{path}: each waits for the next, so all {count} must be up, and their latencies add up. Making the last call a message means {head} no longer waits for {tail}.",
+  "findings.chainWhy":
+    "Each synchronous hop multiplies availability and adds latency: a request succeeds only when every service it waits on does. Turning a call into a message lets the caller finish without waiting.",
+  "findings.databaseName": "A service uses another's database",
+  "findings.databaseAbout":
+    "Each service's data should be private to it and reached through its API: a second service using the same tables couples their deploys and schemas. Fires for a flow from a service into a database in a boundary that holds the service using it; warehouses, object storage and connectors don't count.",
+  "findings.databaseTitle": "{user} uses {owner}'s database",
+  "findings.database":
+    "{store} sits in {boundary} with {owner}, which uses it. {user}, outside {boundary}, goes to it directly: a change to its tables now has to ship in both.",
+  "findings.databaseInTitle": "{user} uses a database in {boundary}",
+  "findings.databaseIn":
+    "{store} is used by {owners} in {boundary}, and {user}, outside it, goes to it directly. If {boundary} is one team, ask its services instead; if it's a network, ignore this here.",
+  "findings.databaseWhy":
+    "Database per service: each service's data stays private to it and is reached only through its API. A second service using the same tables couples their deploys and schemas, so neither can change them alone.",
+  // Send the request to that service instead of to its database.
+  "findings.askInstead": "Ask {name} instead",
+  "findings.gatewayName": "A client goes around the gateway",
+  "findings.gatewayAbout":
+    "Traffic from outside should come in through a gateway or firewall that filters attacks and limits the rate. Fires for an outside client calling a service you run directly, when the diagram's other traffic comes in through a gateway; managed platforms with their own front door don't count.",
+  "findings.gatewayTitle": "{clients} {count, plural, one {calls} other {call}} {service} directly",
+  "findings.gateway":
+    "Traffic from outside comes in through {door}, but {clients} {count, plural, one {reaches} other {reach}} {service} around it: nothing in front of {service} filters attacks or limits the rate.",
+  "findings.gatewaySettings":
+    "Its direct connections carry settings (a filter, a message type, timing) or mix requests and messages, which a gateway in between would change: put one in front by hand.",
+  "findings.gatewayShared":
+    "Each gateway here also routes elsewhere, so this traffic would be shared out among its routes: put one in front by hand.",
+  "findings.gatewayWhy":
+    "Traffic from the internet should pass a gateway or web application firewall before it reaches a service: it terminates TLS, filters attacks, checks who's calling and limits the rate, in one place.",
+  "findings.goThrough": "Go through {name}",
+  "findings.putInFront": "Put {name} in front",
+  "findings.capacityName": "Can't keep up",
+  "findings.capacityAbout":
+    "A service or broker over 100% at the diagram's own rates has a backlog that only grows. Uses Show capacity's analysis at free-play rates (each source's rate), and reports the busiest service or broker.",
+  "findings.capacityTitle": "{name} can't keep up",
+  "findings.capacity":
+    "At the diagram's own rates{rates, select, own {} all { ({rate} per source)} other { (sources without a rate send {rate})}}, it gets {offered} and {handles, select, true {handles {capacity} ({percent})} other {can't handle any}}: {managed, select, true {{rejected} may be rejected.} other {its backlog only grows.}}",
+  "findings.capacityIdle":
+    "{idle, plural, one {{idle} of its {replicas} replicas sit idle} other {{idle} of its {replicas} replicas sit idle}}: a consumer group can't use more consumers than partitions.",
+  "findings.capacityEstimate": "A feedback loop didn't settle, so these are estimates.",
+  "findings.capacityWhy":
+    "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+  "findings.outageTitle": "{name} is {status, select, down {down} other {paused}}",
+  "findings.outage":
+    "It's saved {status, select, down {down} other {paused}}, so it handles nothing: {where, select, broker {messages wait in {brokers}} wait {messages wait} other {messages sent to it fail}} until it's back.",
+  "findings.outageWhy":
+    "A service saved down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
+  "findings.setReplicas": "Set replicas to {count}",
+  "findings.setPartitions": "Set {name} partitions to {count}",
+  "findings.setBoth": "Set replicas to {replicas} and {name} partitions to {partitions}",
+  // A network device's size, as its stencil offers them.
+  "findings.useSize": "Use the {size, select, branch {branch} campus {campus} other {data centre}} size ({model})",
+  "findings.singleName": "Every request goes through one replica",
+  "findings.singleAbout":
+    "A service or gateway with one replica that an entry point's every request goes through stops that entry when it stops. Fires when the diagram says it runs one replica, and as a warning when it's also {percent} busy or more at the diagram's own rates; managed gateways, serverless and async consumers don't count.",
+  "findings.singleTitle": "Every request goes through one {name}",
+  "findings.singleDevice":
+    "It's a single unit, and every request from {entries} goes through it: if it fails, {entries} {count, plural, one {gets} other {get}} nothing.",
+  "findings.singleDeviceBusy":
+    "It's a single unit at {busy} of its throughput, and every request from {entries} goes through it: if it fails, {entries} {count, plural, one {gets} other {get}} nothing. A standby unit keeps traffic flowing; more throughput needs a bigger size.",
+  "findings.singleDeviceWhy":
+    "Network devices fail like any other box: a power supply, a crash, an upgrade. An active-standby pair keeps the path up while one unit is out.",
+  "findings.makePair": "Make it an HA pair",
+  "findings.single":
+    "It runs 1 replica, and every request from {entries} goes through it: if it stops, {entries} {count, plural, one {gets} other {get}} nothing.",
+  "findings.singleBusy":
+    "It runs 1 replica at {busy} of what it can handle, and every request from {entries} goes through it: if it stops or slows, {entries} {count, plural, one {gets} other {get}} nothing.",
+  "findings.singleMore":
+    "More replicas alone can't bring it under its limit: it needs faster processing or more concurrency too.",
+  "findings.singleWhy":
+    "Redundancy is what turns one instance's availability into a service's: with two replicas, one can stop (a deploy, a crash, a node drained) while the other answers.",
+  // An identity a service signs in with (Azure's managed identity, AWS's IAM role, Google Cloud's service account).
+  "findings.identityName": "Services read secrets without an identity",
+  "findings.identityAbout":
+    "A service needs a credential to open a vault; stored with the service, it's one more secret. A workload identity (managed identity, IAM role, service account) needs none. Fires once per diagram, for services on a cloud with a Secret dependency and no Identity dependency; config stores and Kubernetes Secrets don't count.",
+  "findings.identityTitle":
+    "{count, plural, =1 {{services} reads secrets without an identity} one {{count} services read secrets without an identity} other {{count} services read secrets without an identity}}",
+  "findings.identity":
+    "{services} {count, plural, =1 {reads} one {read} other {read}} secrets from {stores}, but the diagram doesn't say what {count, plural, =1 {it signs} one {they sign} other {they sign}} in as. With {cloud, select, azure {a managed identity} aws {an IAM role} gcp {a service account} other {a workload identity}}, {count, plural, =1 {it gets} one {they get} other {they get}} in with no stored credential to leak or rotate.",
+  "findings.identityByHand": "That's too big a change for one step (an edit batch): add the identity by hand.",
+  "findings.identityShares":
+    "One for each service is too big a change for one step (an edit batch), so the fix adds one they share.",
+  "findings.identityWhy":
+    "A service needs a credential to open a vault, and one stored with the service is just one more secret. A workload identity (an Azure managed identity, an AWS IAM role, a Google Cloud service account) signs it in with nothing to store or rotate, and one per service gives each only the access it needs (least privilege).",
+  "findings.addIdentity":
+    "{cloud, select, azure {{count, plural, =1 {Add a managed identity} one {Add managed identities} other {Add managed identities}}} aws {{count, plural, =1 {Add an IAM role} one {Add IAM roles} other {Add IAM roles}}} gcp {{count, plural, =1 {Add a service account} one {Add service accounts} other {Add service accounts}}} other {{count, plural, =1 {Add a workload identity} one {Add workload identities} other {Add workload identities}}}}",
+  "findings.shareIdentity":
+    "{cloud, select, azure {Add one shared managed identity} aws {Add one shared IAM role} gcp {Add one shared service account} other {Add one shared identity per cloud}}",
+  "findings.oneIdentity": "One shared identity",
+  "findings.onePerCloud": "One shared per cloud",
+  "findings.registryName": "Avro or Protobuf without a schema registry",
+  "findings.registryAbout":
+    "Kafka's Avro and Protobuf serializers put a schema id from a registry in every record: without one, consumers can't decode them and nothing stops an incompatible schema change. Fires once per diagram, for Kafka topics whose content type or label says Avro or Protobuf when no schema registry is drawn.",
+  "findings.topicsMore": "{topic} and {count, plural, one {{count} more topic} other {{count} more topics}}",
+  // {formats}: Avro, Protobuf, or both. {topics}: a topic's name, or "orders and 2 more topics".
+  "findings.registryTitle": "{formats} on {topics}, but no schema registry",
+  "findings.registry":
+    "{topics} {count, plural, =1 {carries} one {carry} other {carry}} {formats}{clients, select, both {; {writers} {writerCount, plural, one {writes} other {write}} it and {readers} {readerCount, plural, one {reads} other {read}} it} writers {; {writers} {writerCount, plural, one {writes} other {write}} it} readers {; {readers} {readerCount, plural, one {reads} other {read}} it} other {}}. With no schema registry, consumers can't look up the schema a record was written with, and nothing checks that a new one is compatible.",
+  "findings.registryByHand": "That's too big a change for one step (an edit batch): add the registry by hand.",
+  "findings.registryWhy":
+    "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that would break its readers. Without it, producers and consumers have to agree on schemas some other way.",
+  // A product name (Confluent Schema Registry); the node it adds is called that.
+  "findings.addRegistry": "Add Schema Registry",
+  "findings.droppedName": "Messages are lost in a simulation",
+  "findings.droppedAbout":
+    "Run simulations plays the diagram's saved simulations and reports messages they lose that no other check explains. Only on demand, and never for losses a simulation causes on purpose: at a node it takes down or makes fail, or counts its own expectations name.",
+  "findings.droppedAtTitle": "Messages are lost at {broker}",
+  "findings.droppedAt":
+    "Messages {known, select, true {{consumers} kept failing} other {that kept failing}} ran out of deliveries and were lost: {cause, select, route {{broker}'s dead-letter route doesn't take them} self {{broker} is itself a dead-letter queue} other {{broker} has no dead-letter queue}}.",
+  "findings.droppedToTitle": "Failed {requests, select, true {requests} other {messages}} to {name} are lost",
+  "findings.droppedTo":
+    "{name} fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+  "findings.droppedWhy":
+    "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+  // Counts of messages. {simulation}: a saved simulation's title. "The first minute of" when its playback was cut at a minute.
+  "findings.evidenceDropped":
+    "{count, plural, one {# dropped} other {# dropped}} in {capped, select, true {the first minute of “{simulation}”} other {“{simulation}”}}",
+  "findings.evidenceUnread":
+    "{count, plural, one {# left unread} other {# left unread}} in {capped, select, true {the first minute of “{simulation}”} other {“{simulation}”}}",
+
+  // The Checks card.
+  "checksCard.warning": "Warning",
+  "checksCard.suggestion": "Suggestion",
+  "checksCard.warnings": "Warnings",
+  "checksCard.suggestions": "Suggestions",
+  "checksCard.select": "Select and show what it involves",
+  "checksCard.evidence": "In the simulations",
+  "checksCard.moreSimulations": "and {count, plural, one {{count} more simulation} other {{count} more simulations}}",
+  // A label before the names of the nodes and connections a finding is about.
+  "checksCard.involves": "Involves",
+  "checksCard.selectName": "Select {name}",
+  "checksCard.checkingChange": "Checking your change…",
+  "checksCard.more": "More: ignore, turn off, about",
+  "checksCard.moreDiagram": "More: turn off, about",
+  "checksCard.moreTip": "Ignore, turn off, about",
+  "checksCard.moreDiagramTip": "Turn off, about",
+  // "or" stands before other ways to make the same fix, each a button.
+  "checksCard.orInstead": "Or instead",
+  "checksCard.or": "or",
+  "checksCard.options": "Finding options",
+  // Ignore this finding for this node or connection only; "Turn off this check" stops the check in the whole diagram.
+  "checksCard.ignoreHere": "Ignore here…",
+  "checksCard.turnOff": "Turn off this check",
+  "checksCard.about": "About this check",
+  "checksCard.reason": "Why it's fine here (optional)",
+  "checksCard.ignore": "Ignore",
+  "checksCard.close": "Close checks",
+  "checksCard.checking": "Checking…",
+  "checksCard.warningCount": "{count, plural, one {{count} warning} other {{count} warnings}}",
+  "checksCard.suggestionCount": "{count, plural, one {{count} suggestion} other {{count} suggestions}}",
+  "checksCard.notListed": "{count, plural, one {{count} more not listed} other {{count} more not listed}}",
+  "checksCard.clean": "Nothing to check. {count, plural, one {{count} check ran} other {{count} checks ran}}.",
+  "checksCard.empty": "Nothing to check yet: add a node and its checks run as you draw.",
+  "checksCard.showMore": "Show {count} more of {total}",
+  "checksCard.ignoredCount": "{count, plural, one {{count} ignored} other {{count} ignored}}",
+  "checksCard.offCount": "{count, plural, one {{count} check off} other {{count} checks off}}",
+  "checksCard.aboutChecks": "About checks",
+  "checksCard.showAgain": "Show again",
+  "checksCard.turnOn": "Turn on",
+  "checksCard.all": "All checks",
+  "checksCard.fixFailed": "Couldn't apply the fix: {error}",
+  "checksCard.changed": "the diagram changed",
+  "checksCard.nothingToFix": "Nothing to fix: the diagram already changed.",
+  "checksCard.added": "Added {names}",
+  "checksCard.wholeDiagram": "This finding applies to the whole diagram and can't be ignored here.",
+  "checksCard.ignored": "Ignored here. It's kept in the file.",
+  "checksCard.shownAgain": "Shown again",
+  // {name}: a check's name.
+  "checksCard.isOff": "“{name}” is off for this diagram",
+  "checksCard.isOn": "“{name}” is on again",
+  // Run simulations: plays the diagram's saved simulations in the background to count lost messages.
+  "checksCard.run": "Run simulations",
+  "checksCard.runAgain": "Run again",
+  "checksCard.stop": "Stop",
+  "checksCard.runTip": "Play up to a minute of each saved simulation to check expectations and count lost messages",
+  "checksCard.stopTip": "Stop playing (Esc)",
+  "checksCard.playing": "Playing {index} of {total}: “{title}”…",
+  "checksCard.stoppedEdit": "Stopped: the diagram changed.",
+  "checksCard.stoppedFailed": "Couldn't play the simulations.",
+  "checksCard.stoppedTimeout": "Out of time: the simulations are too big to play here.",
+  "checksCard.stoppedUnsupported":
+    "This browser can't play them in the background, and the diagram is too big to play here.",
+  "checksCard.stopped": "Stopped.",
+  "checksCard.stale": "The diagram changed since the simulations played.",
+  "checksCard.allTooBig":
+    "The {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
+  "checksCard.allOutOfTime":
+    "Out of time: the {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
+  "checksCard.played": "Played {count, plural, one {# simulation} other {# simulations}}",
+  // Playback stops after a minute.
+  "checksCard.capped": "{count, plural, one {{count} stopped at a minute} other {{count} stopped at a minute}}",
+  "checksCard.allCapped": "each stopped at a minute",
+  "checksCard.counted": "counts on {count, plural, one {# finding} other {# findings}}",
+  "checksCard.noneLost": "no messages lost",
+  // Losses the simulation causes itself, by taking <node>a service</node> down or making it fail.
+  "checksCard.plannedDropped":
+    "On purpose: {count, plural, one {# dropped} other {# dropped}} at <node>{name}</node>, {why, select, down {which “{simulation}” takes down} fails {which “{simulation}” makes fail} other {as “{simulation}” expects}}.",
+  "checksCard.plannedUnread":
+    "On purpose: {count, plural, one {# left unread} other {# left unread}} in <node>{name}</node>, {why, select, down {which “{simulation}” takes down} fails {which “{simulation}” makes fail} other {as “{simulation}” expects}}.",
+  "checksCard.selectIt": "Select it",
+  "checksCard.morePlanned": "And {count, plural, one {{count} more} other {{count} more}} on purpose.",
+  "checksCard.oneTooBig": "“{title}” starts too much traffic to play here: not counted.",
+  "checksCard.manyTooBig":
+    "{count, plural, one {{count} start} other {{count} start}} too much traffic to play here: not counted.",
+  "checksCard.oneUnplayed": "Out of time before “{title}”: not counted.",
+  "checksCard.manyUnplayed":
+    "Out of time before {count, plural, one {{count} more} other {{count} more}}: not counted.",
+  // What a saved simulation says should happen; counts of expectations that held or didn't.
+  "checksCard.expectations": "Expectations",
+  "checksCard.passed": "{count, plural, one {{count} passed} other {{count} passed}}",
+  "checksCard.failed": "{count, plural, one {{count} failed} other {{count} failed}}",
+  "checksCard.unresolved": "{count, plural, one {{count} unresolved} other {{count} unresolved}}",
+  "checksCard.unmeasured": "{count, plural, one {{count} unresolved} other {{count} unresolved}} (no measurement)",
+  "checksCard.failedLabel": "Failed · <name>{label}</name>",
+  "checksCard.moreFailed": "{count, plural, one {{count} more failed} other {{count} more failed}}",
+  "checksCard.unfinished": "Unresolved · Checks stopped before this simulation finished.",
+  "checksCard.dotScale": "1 dot ≈ {count, plural, one {# messages} other {# messages}}",
+  // Compare two of the simulations that just played, A and B.
+  "checksCard.compare": "Compare runs",
+  "checksCard.runA": "Run A",
+  "checksCard.runB": "Run B",
+  "checksCard.destination": "Destination",
+  "checksCard.completed": "Completed simulations",
+  "checksCard.unavailable": "Unavailable",
+  "checksCard.time": "Time (s)",
+  "checksCard.perDot": "Messages / dot",
+  "checksCard.drops": "Drops at all nodes",
+  "checksCard.dropRate": "Drops at all nodes / s",
+  "checksCard.unread": "Unread at end",
+  "checksCard.processedRate": "Processed / s",
+  "checksCard.p95": "Approx. p95 latency (ms)",
+  "checksCard.samplingDiffers": "Sampling differs and can change the results.",
+  "checksCard.ratesNote":
+    "Rates include idle time. A failed request can count at several nodes and on each retry. Drops include planned losses and exclude admission rejections.",
+  "checksCard.latencyNote":
+    "About 95% of successful deliveries finished processing here within this time of being sent. Timing includes waits and retries but excludes animation travel and unfinished work.",
+  "checksCard.noLatencyNote":
+    "To compare p95, use an asynchronous path to a non-cache destination with samples covering both runs. Durations and messages per dot must match.",
+  "checksCard.unreadNote": "Unread counts cover brokers with no reader.",
+  "checksCard.processedNote":
+    "Processed counts work at the selected destination. Retries and redeliveries can count again.",
+  "checksCard.noShared": "No shared destination to compare.",
+  "checksCard.firstEight": "Only the first eight eligible destinations per run are compared.",
+
+  // Live: the simulation editor (src/live/SimPanel.tsx). A simulation is saved traffic, a timeline and expectations.
+  // Field labels with "(s)" are in seconds, "(/s)" in messages per second.
+  "simPanel.title": "Simulations",
+  "simPanel.all": "All simulations",
+  "simPanel.edit": "Edit simulation",
+  "simPanel.new": "New simulation",
+  // Beside a simulation with changes that aren't saved yet.
+  "simPanel.unsaved": "unsaved",
+  "simPanel.picking":
+    "Click a node on the canvas for <b>{target, select, traffic {the traffic start} focus {the note's focus} other {this step}}</b>",
+  "simPanel.name": "Name this simulation",
+  "simPanel.traffic": "Traffic",
+  "simPanel.addTraffic": "Add traffic",
+  "simPanel.timeline": "Timeline",
+  "simPanel.timelineHint": "Notes, outages and changes over time",
+  "simPanel.expectations": "Expectations",
+  "simPanel.expectationsHint": "What must hold true",
+  "simPanel.addExpectation": "Add expectation",
+  "simPanel.detailsHint": "Description, seed and length",
+  "simPanel.descriptionHint": "What question does this answer?",
+  // The number that makes a random run repeatable.
+  "simPanel.seed": "Seed",
+  "simPanel.stopAfter": "Stop after (s)",
+  // Leave the field empty to stop when no message is left ("drains").
+  "simPanel.stopAfterHint": "Empty: when it drains",
+  "simPanel.id": "Id",
+  "simPanel.delete": "Delete this simulation (undoable)",
+  "simPanel.restart": "Restart this simulation",
+  "simPanel.play": "Play this simulation now",
+  // Buttons that play a simulation.
+  "simPanel.run": "Run",
+  "simPanel.runAgain": "Run again",
+  "simPanel.runName": "Run {name}",
+  // The bold part is the menu item liveActions.stormMenu.
+  "simPanel.empty":
+    "No simulations yet. Right-click a node and choose <b>Start a storm here…</b>, or create one from scratch.",
+  // One line: "2 traffic · 3 steps · 1 checks", what a simulation contains.
+  "simPanel.trafficCount": "{count, plural, one {{count} traffic} other {{count} traffic}}",
+  "simPanel.stepCount": "{count, plural, one {{count} steps} other {{count} steps}}",
+  "simPanel.checkCount": "{count, plural, one {{count} checks} other {{count} checks}}",
+  "simPanel.chooseNode": "Choose a node…",
+  // {name}: a node's id that is no longer in the diagram.
+  "simPanel.missing": "{name} (missing)",
+  "simPanel.pick": "Pick on the canvas",
+  "simPanel.trafficNumber": "Traffic {number}",
+  "simPanel.removeTraffic": "Remove traffic",
+  // The node where this traffic starts.
+  "simPanel.startsAt": "Starts at",
+  // Messages spread over this many seconds.
+  "simPanel.over": "Over (s)",
+  "simPanel.shapeTiming": "Shape and timing",
+  // The shape of traffic over time.
+  "simPanel.burst": "Burst",
+  "simPanel.constant": "Constant",
+  "simPanel.ramp": "Ramp",
+  "simPanel.spike": "Spike",
+  // The time it happens.
+  "simPanel.at": "At (s)",
+  "simPanel.rate": "Rate (/s)",
+  // The time it starts, then how long it lasts.
+  "simPanel.from": "From (s)",
+  "simPanel.for": "For (s)",
+  "simPanel.base": "Base (/s)",
+  "simPanel.peak": "Peak (/s)",
+  "simPanel.peakAt": "Peak at (s)",
+  "simPanel.peakFor": "Peak for (s)",
+  "simPanel.total": "Total (s)",
+  "simPanel.startRate": "Start rate (/s)",
+  // One stage of a ramp, with its two number fields: "[2] s to [40] /s", 2 seconds to reach 40 messages per second.
+  "simPanel.stage": "<time>time</time><unit>s to</unit><rate>rate</rate><unit>/s</unit>",
+  "simPanel.stageSeconds": "Stage seconds",
+  "simPanel.stageRate": "Target rate",
+  "simPanel.removeStage": "Remove stage",
+  "simPanel.addStage": "+ Stage",
+  "simPanel.burstSummary": "{count, plural, one {{count} messages} other {{count} messages}} over {time}",
+  "simPanel.constantSummary": "{rate}/s for {time}, from {start}",
+  // {rates}: "20/s → 40/s".
+  "simPanel.rampSummary": "Ramps from {rate}/s through {rates}",
+  "simPanel.spikeSummary": "{rate}/s with a {peak}/s spike at {time}",
+  "simPanel.sparkline": "Rate peaks at {rate}, about {count, plural, one {{total} messages} other {{total} messages}}",
+  "simPanel.sparkPeak": "peak {rate}",
+  "simPanel.sparkTotal": "≈ {count, plural, one {{total} messages} other {{total} messages}}",
+  // What a timeline step does. "Prop": one of a node's settings.
+  "simPanel.setStatus": "Set status",
+  "simPanel.changeProp": "Change prop",
+  "simPanel.inject": "Inject",
+  "simPanel.trace": "Trace a message",
+  // The unit after a number field: seconds.
+  "simPanel.seconds": "s",
+  "simPanel.time": "Time (s)",
+  "simPanel.action": "Action",
+  "simPanel.removeStep": "Remove step",
+  "simPanel.noteHint": "What should the audience notice?",
+  "simPanel.addFocusNode": "Add a focus node",
+  // Focus: the nodes a note points the audience at.
+  "simPanel.addFocus": "+ Focus…",
+  "simPanel.pickFocus": "Pick focus on the canvas",
+  "simPanel.pause": "Pause until the presenter continues",
+  "simPanel.targetNode": "Target node",
+  "simPanel.target": "Target",
+  "simPanel.status": "Status",
+  // A node's status: not running, holding its messages, or running.
+  "simPanel.down": "down",
+  "simPanel.paused": "paused",
+  "simPanel.up": "up",
+  "simPanel.property": "Property",
+  "simPanel.value": "Value",
+  "simPanel.type": "type",
+  "simPanel.expectationHint": "What must hold?",
+  "simPanel.liveValue": "Live value from the current run",
+  "simPanel.removeExpectation": "Remove expectation",
+  "simPanel.metricNode": "Metric node",
+  "simPanel.wholeSystem": "Whole system",
+  // A metric: messages in the whole system right now.
+  "simPanel.inSystem": "in system",
+  // Metrics an expectation compares: counts of messages at a node.
+  "simPanel.processed": "processed",
+  "simPanel.backlog": "backlog",
+  "simPanel.lag": "lag",
+  "simPanel.inFlight": "in flight",
+  "simPanel.failed": "failed",
+  "simPanel.deadLettered": "dead-lettered",
+  "simPanel.dropped": "dropped",
+  "simPanel.blocked": "blocked",
+  "simPanel.throughput": "throughput",
+  "simPanel.maxOfGroups": "max of groups",
+  "simPanel.comparison": "Comparison",
+  // When an expectation is checked.
+  "simPanel.when": "When",
+  "simPanel.atEnd": "at the end",
+  "simPanel.always": "always",
+  "simPanel.eventually": "eventually",
+  "simPanel.atTime": "at time",
+  // Where a problem is: "Traffic 1: Rate (/s)". {field} is one of the field labels above.
+  "simPanel.trafficField": "Traffic {number}: {field}",
+  "simPanel.timelineField": "Timeline {number}: {field}",
+  "simPanel.expectationField": "Expectation {number}: {field}",
+  "simPanel.stageSecondsNumber": "Stage {number} seconds",
+  "simPanel.stageRateNumber": "Stage {number} target rate (/s)",
+  "simPanel.missingNode":
+    "{what, select, start {Start} focus {Focus} target {Target} other {Metric}} node “{id}” isn't in this diagram.",
+  "simPanel.needsTitle": "Give the simulation a title.",
+  "simPanel.nothingSends": "Nothing sends messages yet. Add a traffic profile.",
+  "simPanel.sendsNothing": "This profile sends no messages.",
+  "simPanel.negativeTime": "Time must be zero or more.",
+  "simPanel.notANumber": "Value must be a number.",
+  "simPanel.sharedId": "Two traffic profiles share an id.",
+  // Live view's own chrome: the control bar, its "⋯" menu, the right-click menu, badges and cards.
+  "liveView.pauseSlow": "Pause the slow motion (Space)",
+  "liveView.playSlow": "Play the slow motion (Space)",
+  "liveView.replaySlow": "Replay the slow motion from the start",
+  // Play it again from the start (a recorded slow motion).
+  "liveView.replay": "Replay",
+  "liveView.pause": "Pause",
+  "liveView.play": "Play",
+  "liveView.playAgain": "Play again",
+  "liveView.pauseKey": "Pause (Space)",
+  "liveView.playKey": "Play (Space)",
+  // The story stopped at a note; this button carries on.
+  "liveView.continue": "Continue",
+  "liveView.continueKey": "Continue (Space)",
+  "liveView.restart": "Restart",
+  // The run starts over with the same random numbers, so it plays out the same way.
+  "liveView.restartSeed": "Restart (same seed)",
+  "liveView.slowPace": "Slow motion pace",
+  "liveView.speedHint":
+    "Playback speed. Slower speeds draw fewer dots so each one is easy to follow; counts stay exact.",
+  "liveView.chooseSimulation": "Choose a saved simulation, or free play",
+  // The live view without a saved simulation: you send messages yourself.
+  "liveView.freePlay": "Free play",
+  // A simulation in the picker that isn't saved yet.
+  "liveView.unsavedTitle": "{title} (unsaved)",
+  // Opens the panel with the traffic rates, replicas and other values the run uses.
+  "liveView.inputs": "Inputs",
+  // Tooltip of the clock: the run's whole length, "of 1:05".
+  "liveView.ofTotal": "of {time}",
+  "liveView.moreControls": "More live controls",
+  // The three ways to pick which message to trace.
+  "liveView.traceSlowmo": "Next message, in slow motion",
+  "liveView.traceNext": "Next message",
+  "liveView.traceSlowest": "Slowest so far",
+  "liveView.traceDeadLettered": "One that dead-lettered",
+  "liveView.continuousTraffic": "Continuous traffic",
+  // Slow motion: jump to the message's next move between two nodes.
+  "liveView.nextHop": "Next hop",
+  "liveView.stepQuarter": "Step ¼ second",
+  "liveView.eventLog": "Event log",
+  "liveView.traceMessage": "Trace a message",
+  "liveView.recordVideo": "Record video…",
+  "liveView.editSimulation": "Edit this simulation",
+  "liveView.simulations": "Simulations…",
+  // Menu command: send messages into a node by hand.
+  "liveView.inject": "Inject",
+  "liveView.injectMessages": "{count, plural, one {1 message} other {{count} messages}}",
+  "liveView.injectCustom": "Custom…",
+  "liveView.traceFromHere": "Trace next message from here",
+  "liveView.slowFromHere": "Watch one message in slow motion from here",
+  // A storm: a sudden burst of messages.
+  "liveView.stormHere": "Start a storm here…",
+  "liveView.behaviour": "Behaviour",
+  "liveView.resume": "Resume",
+  // Network devices in a pair or cluster: take one unit out of service.
+  "liveView.failActive": "Fail the active unit",
+  "liveView.failOne": "Fail one unit",
+  "liveView.restoreUnits": "Bring back every unit ({count})",
+  "liveView.concurrency": "Concurrency",
+  "liveView.workers": "{count, plural, one {1 worker} other {{count} workers}}",
+  "liveView.showNodeEvents": "Show events for this node",
+  "liveView.saveTweaks": "Save live changes to diagram",
+  "liveView.highlightPath": "Highlight this path",
+  "liveView.injectSources": "Inject {count} at every entry point",
+  "liveView.replayTrace": "Slow motion: replay this trace",
+  "liveView.endTrace": "End trace",
+  "liveView.events": "Events",
+  "liveView.eventsFilter": "Filter by node",
+  "liveView.allNodes": "All nodes",
+  "liveView.closeEvents": "Close event log",
+  // {messages} is {count} as shown ("2.5", "1.2k").
+  "liveView.eventScale":
+    "{count, plural, other {Each event is one dot, about {messages} messages. Counters show every message.}}",
+  "liveView.noEventsAt": "Nothing has happened at {name} yet.",
+  "liveView.noEvents": "No events yet.",
+  // Very short words in the event log's narrow second column: a message came in, was dropped, was blocked.
+  "liveView.eventIn": "in",
+  "liveView.eventDrop": "drop",
+  "liveView.eventBlocked": "blocked",
+  "liveView.eventFallback": "fallback",
+  // The event log's lines: what happened at a node to one message, e.g. "Payments fail OrderPlaced #42". Write each as
+  // a short log line in your language, with the verb form a log would use.
+  "liveView.logInject": "{node} inject {message}",
+  "liveView.logDeliver": "{node} deliver {message}",
+  "liveView.logProcess": "{node} process {message}",
+  "liveView.logFail": "{node} fail {message}",
+  "liveView.logRetry": "{node} retry {message}",
+  "liveView.logDeadLetter": "{node} deadletter {message}",
+  "liveView.logDrop": "{node} drop {message}",
+  "liveView.logReject": "{node} reject {message}",
+  "liveView.logBlock": "{node} block {message}",
+  // A caller answered from its fallback because its call failed: the message is the caller's own.
+  "liveView.logFallback": "{node} fallback {message}",
+  // A node's own event, without a message: "Payments status (paused)".
+  "liveView.logStatus": "{node} status",
+  "liveView.logStatusOf": "{node} status {message}",
+  // A log line and its reason or details.
+  "liveView.logDetail": "{line} ({detail})",
+  // Details of a log line, in brackets after it.
+  "liveView.logAttempt": "attempt {count}",
+  "liveView.logDeliveries": "{count, plural, other {{count} deliveries}}",
+  "liveView.logDeliveriesKept": "{count, plural, other {{count} deliveries; built-in dead-letter queue}}",
+  "liveView.logDenyRule": "deny rule to {name}",
+  "liveView.logStandby": "failing over to the standby ({left} of {total} units left)",
+  // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
+  "liveView.logCallRetry": "{name}: attempt {attempt}/{max} after {wait} ms, {reason}",
+  // Why a call to the node {name} failed, so that its caller answered from a fallback.
+  "liveView.logFallbackCause":
+    "{cause, select, down {{name}: it is down} upstream {{name}: a call it makes timed out} shed {{name}: it shed the request} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
+  // The circuit breaker on the calls from one node to another.
+  "liveView.logBreakerOpened": "{from} → {to} breaker opened",
+  "liveView.logBreakerTesting": "{from} → {to} breaker testing",
+  "liveView.logBreakerClosed": "{from} → {to} breaker closed",
+  "liveView.logBreakerFailing": "{percent} failing over {seconds} s",
+  "liveView.logBreakerProbes": "probes inconclusive",
+  "liveView.logTrafficBudget": "continuous traffic budget reached; restart to continue",
+  "liveView.logRetryCap": "Retries capped at 10 attempts per call",
+  "liveView.logCallDepth": "call depth limit",
+  "liveView.logOpenCalls": "open call limit reached",
+  "liveView.logCachePurge": "cache purge",
+  "liveView.logCacheDeploy": "cache deploy",
+  // A node's state: working, stopped, or paused.
+  "liveView.logUp": "up",
+  "liveView.logDown": "down",
+  "liveView.logPaused": "paused",
+  // Why a message was lost, in lower case: "Dropped: link cut", "dropped: node down".
+  "liveView.lostLink": "link cut",
+  "liveView.lostNode": "node down",
+  "liveView.lostProcessing": "processing failed",
+  "liveView.lostLimit": "delivery limit; no DLQ edge",
+  "liveView.lostSkipped":
+    "{count, plural, one {skipped after {count} delivery; offset committed} other {skipped after {count} deliveries; offset committed}}",
+  "liveView.lostCacheFetch": "cache fetch",
+  "liveView.lostRefreshOrigin": "cache refresh has no origin",
+  "liveView.lostFetchOrigin": "cache fetch has no origin",
+  "liveView.lostUnknown": "lost",
+  "liveView.shedFull": "shed: queue full",
+  "liveView.shedWaited": "shed: waited too long",
+  // Admission turned it away: too many at once.
+  "liveView.refusedConcurrency": "concurrency",
+  // Why a gateway or an API refused a message, in lower case, in brackets after a line of the event log.
+  "liveView.refusedRoute": "no route matches",
+  "liveView.refusedTarget": "no eligible connection",
+  "liveView.refusedEndpoint": "unknown endpoint",
+  "liveView.refusedData": "invalid admission data",
+  "liveView.refusedSharedQuota": "conflicting shared quota",
+  "liveView.refusedAllocation": "unknown shared allocation",
+  // The API's limits count this unit, but nothing says how much of it one call uses.
+  "liveView.refusedCost":
+    "{unit, select, tokens {unknown token cost} inputTokens {unknown input token cost} outputTokens {unknown output token cost} costPoints {unknown cost in points} other {unknown byte cost}}",
+  // Over a limit: {quota} is its name, then what it counts.
+  "liveView.refusedQuota":
+    "{unit, select, requests {{quota}: requests} tokens {{quota}: tokens} inputTokens {{quota}: input tokens} outputTokens {{quota}: output tokens} costPoints {{quota}: cost points} other {{quota}: bytes}}",
+  "liveView.injectAt": "Inject at <strong>{name}</strong>",
+  // Send the messages over this many seconds.
+  "liveView.spreadOver": "Spread over (s)",
+  "liveView.expectations": "Expectations",
+  "liveView.expectationsHold": "Expectations: {passed} of {total} hold. Show each",
+  "liveView.expectationsFailed": "Expectations: {passed} of {total} hold, some failed. Show each",
+  // One expectation read aloud: "Everything arrives: holds, now 120".
+  "liveView.expectationState":
+    "{state, select, pass {{name}: holds, now {value}} fail {{name}: failed, now {value}} other {{name}: pending, now {value}}}",
+  "liveView.expectationHolds": "holds · now <mono>{value}</mono>",
+  "liveView.expectationFailed": "failed · now <mono>{value}</mono>",
+  "liveView.expectationPending": "pending · now <mono>{value}</mono>",
+  "liveView.inSystem": "Messages travelling, queued or being processed",
+  "liveView.inSystemScale": "Messages travelling, queued or being processed (real messages; 1 dot ≈ {scale})",
+  "liveView.downHint": "Down: messages fail or are dropped",
+  "liveView.pausedHint": "Paused: messages wait here",
+  "liveView.paused": "paused",
+  "liveView.blockedHint": "Blocked by a deny rule: on purpose, not lost",
+  // Badges under a node: how many messages, in very little room. {count} is short, like "1.2k".
+  "liveView.blockedCount": "<b>{count}</b> blocked",
+  "liveView.queuedCount": "<b>{count}</b> queued",
+  "liveView.lagCount": "<b>{count}</b> lag",
+  "liveView.unreadCount": "Nobody reads this yet · <b>{count}</b> kept",
+  "liveView.failingOver": "failing over",
+  // Replicas with nothing to do: "3/6 idle".
+  "liveView.idleCount": "<b>{idle}/{replicas}</b> idle",
+  // Heading of a note when the simulation has no title.
+  "liveView.note": "Note",
+  "liveView.orPressSpace": "or press <kbd>Space</kbd>",
+  "liveView.slowLoadingHint": "Live is paused until slow motion is ready. Esc goes back to live.",
+  "liveView.slowLoading": "Loading slow motion…",
+  "liveView.slowCancel": "Esc to cancel",
+  "liveView.slowHint":
+    "Live is paused while slow motion replays one message. Esc goes back to live, where it left off.",
+  "liveView.slowMotion": "Slow motion",
+  "liveView.livePaused": "live paused",
+  "liveView.journeyTime": "Journey time, in real (simulated) seconds",
+  // {now} and {total} are times such as "1.20 s". "real": simulated time, not slow-motion time.
+  "liveView.journeyClock": "{now} / {total} real",
+  "liveView.slowTime": "Slow motion time",
+  "liveView.slowTimeValue": "{now} of {total} real",
+  "liveView.downstream": "Highlighting everything downstream of this edge",
+  // Slow motion's captions over the diagram: short, what one message goes through.
+  "liveView.beatJoined": "{name} · {type} (joined in flight)",
+  "liveView.beatSends": "{name} sends {type}",
+  "liveView.beatWaited": "{name} · waited {time}",
+  "liveView.beatRetried": "{name} · ↺ retried {count}× over {time}",
+  "liveView.beatAttemptFailed": "attempt {count} failed",
+  // What a node does with a message: saves it, forwards a request ("route POST /orders"), or just works on it.
+  "liveView.beatWrite": "write {type}",
+  "liveView.beatRoute": "route {name}",
+  "liveView.beatProcessing": "processing",
+  "liveView.beatParked": "parked in {name}",
+  "liveView.beatKept": "kept in {name}: nobody reads it",
+  "liveView.beatQueued": "queued in {name}",
+  // A topic or stream adds the message at the end of its log.
+  "liveView.beatAppended": "appended to {name}",
+  "liveView.beatDeadLettered": "{count, plural, other {Dead-lettered after {count} attempts}}",
+  "liveView.beatDeadLetterKept":
+    "{count, plural, one {Dead-lettered after {count} delivery · kept in the broker's dead-letter queue} other {Dead-lettered after {count} deliveries · kept in the broker's dead-letter queue}}",
+  "liveView.beatDeadLetterKeptUnknown": "Dead-lettered after ? deliveries · kept in the broker's dead-letter queue",
+  "liveView.beatDropped": "Dropped · {reason}",
+  // How a journey ended.
+  "liveView.endedDeadLettered": "Dead-lettered",
+  "liveView.endedDropped": "Dropped",
+  "liveView.endedKept": "Kept in {name}, unread",
+  "liveView.endedWaiting": "Still waiting at {name}",
+  "liveView.endedLag": "Still waiting at {name} · lag {count, number}",
+  "liveView.endedQueued": "Still waiting at {name} · {count, number} queued",
+  "liveView.endedBehind": "Still waiting at {name} · {count, number} waiting",
+  "liveView.copies": "{count, plural, one {{count} copy} other {{count} copies}}",
+  "liveView.writes": "{count, plural, one {{count} write} other {{count} writes}}",
+  // The capacity heat map: how busy a node is, for screen readers.
+  "liveView.heatLevel":
+    "{level, select, ok {{name}: healthy, {text}} warn {{name}: busy, {text}} hot {{name}: near capacity, {text}} other {{name}: over capacity, {text}}}",
+  // Labels under a node, in little room. {rate} is messages per second, like "4.1k/s".
+  "capacityView.downWaiting": "Down · {rate} waiting in {brokers}",
+  "capacityView.downFailing": "Down · {rate} failing",
+  "capacityView.pausedWaiting": "Paused · {rate} waiting",
+  "capacityView.unreadKept": "Nobody reads this yet · {rate} kept",
+  "capacityView.noConsumer": "No consumer · {rate} waiting",
+  "capacityView.noLimit": "{rate} · no limit",
+  "capacityView.noCapacity": "No capacity · {rate} waiting",
+  // "82% · 4.1k/s of 5k/s": how much of its capacity it uses.
+  "capacityView.usage": "{percent} · {rate} of {capacity}",
+  // Names of queues and topics.
+  "capacityView.two": "{first} and {second}",
+  "capacityView.namesMore": "{name} and {count} more",
+  // A change to make: "Payments 2 → 5 replicas".
+  "capacityView.replicas": "{name} {from} → {to} replicas",
+  "capacityView.partitions": "{name} {from} → {to} partitions",
+  // {first} and {second} are changes, like "Payments 2 → 5 replicas".
+  "capacityView.fixMore": "{first}, {second} and {count} more",
+  "capacityView.outage": "{state, select, down {{name} is down} other {{name} is paused}}",
+  "capacityView.outages":
+    "{state, select, down {{name} and {count} more are down} paused {{name} and {count} more are paused} other {{name} and {count} more are down or paused}}",
+  // A consumer is down, so its messages stay in the queue or topic they came from.
+  "capacityView.waitBack": "Messages wait in {brokers} until it's back.",
+  // {messages} is a count so far, like "49" or "1.2k".
+  "capacityView.waitBackCount": "Messages wait in {brokers} until it's back ({messages} so far).",
+  "capacityView.waitAllBack": "Messages wait in {brokers} until they're back.",
+  "capacityView.failBack": "Messages sent to it fail until it's back.",
+  "capacityView.failAllBack": "Messages sent to them fail until they're back.",
+  "capacityView.pausedQueue": "Messages wait in its queue until it resumes.",
+  "capacityView.pausedQueues": "Messages wait in their queues until they resume.",
+  "capacityView.mixedWait": "Messages to them wait until they're back.",
+  "capacityView.mixedFail": "Messages to them fail or wait until they're back.",
+  // {text} is a usage label like "120% · 6k/s of 5k/s".
+  "capacityView.alsoOver": "{name} is over capacity too: {text}.",
+  "capacityView.alsoNear": "{name} is near capacity too: {text}.",
+  "capacityView.noTraffic": "No traffic to analyze",
+  "capacityView.noTrafficDetail": "Set a rate on an entry point to see where it backs up.",
+  "capacityView.nobodyReads": "Nobody reads {name}",
+  "capacityView.keepsUnread":
+    "It keeps what's published, but nothing consumes it. Partitions can't change that: add a consumer.",
+  "capacityView.waitsUnread": "Messages wait in it until a consumer takes them.",
+  "capacityView.stuck": "{name} can't keep up at all",
+  "capacityView.stuckDetail": "Its consumers can't take any of its messages.",
+  "capacityView.idle": "{name}: {idle} of {total} replicas idle",
+  "capacityView.idleDetail": "A consumer group can't use more consumers than partitions. {text}",
+  "capacityView.over": "{name} is over capacity",
+  "capacityView.near": "{name} is near capacity",
+  "capacityView.overMore": "{name} and {count} more are over capacity",
+  "capacityView.nearMore": "{name} and {count} more are near capacity",
+  "capacityView.busy": "{name} is busy",
+  "capacityView.busyDetail": "{text}. Still some headroom.",
+  "capacityView.healthy": "Healthy: every service has headroom",
+  "capacityView.busiest": "Busiest: {name} at {text}",
+  // Messages go round in a circle, so the numbers never settled.
+  "capacityView.unsettled": "A feedback loop didn't settle, so these are estimates.",
+  "capacityView.partitionsUnread": "Nobody reads it yet, so more partitions change nothing.",
+  // Partitions beyond the number of replicas in the group don't help.
+  "capacityView.partitionsGroup":
+    "{count, plural, one {Its consumer group has {count} replica: partitions past {count} add no speed.} other {Its consumer group has {count} replicas: partitions past {count} add no speed.}}",
+  "capacityView.partitionsLargest":
+    "{count, plural, one {Its largest consumer group has {count} replica: partitions past {count} add no speed.} other {Its largest consumer group has {count} replicas: partitions past {count} add no speed.}}",
+  "capacityView.fix": "Fix: {fix}",
+  "capacityView.addConsumerHint": "Add a service that reads it (undo with Ctrl+Z)",
+  "capacityView.applyHint": "Apply the fix (undo with Ctrl+Z)",
+  "capacityView.apply": "Apply fix",
+  // Saving the capacity panel's values failed. {problem} is a sentence from the file check, in English.
+  "capacityView.cannotSave": "Cannot save: {problem}",
+  "capacityView.saveLimits":
+    "Reduce the inputs: entry rates must be at most {rate, number} msg/s, and total scripted traffic at most {dots, number} dots (messages × the Traffic multiplier ÷ messages per dot).",
+  "capacityView.saveSize":
+    "Cannot save: the diagram exceeds the storage size limit. Reduce the diagram or simulation size.",
+  // The "Inputs & capacity" panel: how much traffic enters, and how big each service is.
+  "capacityPanel.name": "Inputs and capacity",
+  // Changes that aren't saved yet.
+  "capacityPanel.unsaved": "unsaved",
+  "capacityPanel.estimated": "Estimated utilization",
+  // Two percentages side by side: before the change and now.
+  "capacityPanel.before": "Before <strong>{value}</strong>",
+  "capacityPanel.now": "Now <strong>{value}</strong>",
+  "capacityPanel.unavailable": "Unavailable",
+  // {title} is a simulation's name.
+  "capacityPanel.forSimulation": "For <b>{title}</b>. Changes apply now; save to keep them.",
+  "capacityPanel.forFreePlay": "Free play: rates and sizes from the diagram. Changes apply now; save to keep them.",
+  "capacityPanel.whatIf": "What if",
+  "capacityPanel.compareHint": "Compare {name} as you change inputs",
+  "capacityPanel.noEstimate": "No settled estimate to compare yet",
+  "capacityPanel.clearComparison": "Clear comparison",
+  // Keep the busiest service's estimate in view, to compare it.
+  "capacityPanel.pinBusiest": "Pin busiest",
+  "capacityPanel.traffic": "Traffic",
+  "capacityPanel.trafficHint": "Every entry rate at once",
+  "capacityPanel.capacity": "Capacity",
+  "capacityPanel.capacityHint": "Every service's replicas at once",
+  "capacityPanel.presets": "Presets",
+  "capacityPanel.normal": "Normal",
+  "capacityPanel.normalHint": "1× traffic, 1× capacity, saved partitions",
+  // A shopping day with very high traffic; use the name your readers know it by.
+  "capacityPanel.blackFriday": "Black Friday",
+  "capacityPanel.blackFridayHint": "5× traffic",
+  "capacityPanel.halfPods": "Half the pods",
+  "capacityPanel.halfPodsHint": "Capacity × 0.5",
+  "capacityPanel.doublePartitions": "Double partitions",
+  "capacityPanel.doublePartitionsHint": "Every topic and stream gets 2× partitions",
+  "capacityPanel.entryPoints": "Entry points",
+  "capacityPanel.entryPointsHint": "How many messages enter here per second",
+  "capacityPanel.services": "Services",
+  "capacityPanel.servicesHint": "Replicas are pods; latency is the time to handle one message",
+  "capacityPanel.brokers": "Topics & queues",
+  "capacityPanel.showBusiest": "Show the busiest only",
+  "capacityPanel.showAll": "Show all ({count} more)",
+  "capacityPanel.footnote":
+    "Planning estimate at peak rates. Gateways and databases aren't capacity-limited in this simulation.",
+  "capacityPanel.resetHint": "Back to the saved values",
+  "capacityPanel.reset": "Reset",
+  "capacityPanel.saveSimulation": "Save to simulation",
+  "capacityPanel.saveDiagram": "Save to diagram",
+  "capacityPanel.whereEnters": "Where does traffic enter?",
+  "capacityPanel.addEntry":
+    "Nothing sends messages into this diagram yet. Add an entry point, then set its rate in msg/s.",
+  "capacityPanel.addSender":
+    "Nothing sends messages into this diagram yet. Add a client, partner or scheduler in front of where messages enter.",
+  // A button that adds a sender in front of the node {name}.
+  "capacityPanel.trafficInto": "Traffic into {name}",
+  "capacityPanel.rateRange": "Use 0–{max, number} msg/s.",
+  "capacityPanel.rateOf": "{name} rate",
+  // {rate} is like "4.1k/s".
+  "capacityPanel.rateValue": "{rate} (messages per second)",
+  "capacityPanel.rateLabel": "{name}: messages per second",
+  // Messages per second.
+  "capacityPanel.rateUnit": "msg/s",
+  // Labels on a service or topic: nothing limits it, it has no traffic, nothing reads it.
+  "capacityPanel.noLimit": "no limit",
+  "capacityPanel.idle": "idle",
+  "capacityPanel.noReader": "no reader",
+  "capacityPanel.useWhole": "Use a whole number from {min} to {max}.",
+  "capacityPanel.useWholeAny": "Use a whole number from {min} to a finite value.",
+  "capacityPanel.useNumber": "Use from {min} to {max}.",
+  "capacityPanel.useNumberAny": "Use from {min} to a finite value.",
+  // Buttons that lower and raise a number. {what} names it: "payments replicas", "orders partitions".
+  "capacityPanel.fewer": "Fewer {what}",
+  "capacityPanel.more": "More {what}",
+  // A field's name for screen readers: a node's name and what the field sets.
+  "capacityPanel.replicasOf": "{name} Replicas",
+  "capacityPanel.latencyOf": "{name} Latency",
+  "capacityPanel.failuresOf": "{name} Failures",
+  "capacityPanel.parallelOf": "{name} Parallel",
+  "capacityPanel.jitterOf": "{name} Jitter",
+  "capacityPanel.onFailureOf": "{name} On failure",
+  "capacityPanel.failures": "Failures",
+  // {capacity} is a multiplier: "4 replicas with Capacity × 0.5".
+  "capacityPanel.replicasWith": "{count, plural, other {{count} replicas with Capacity × {capacity}.}}",
+  "capacityPanel.advancedHint": "parallel work, jitter, retries",
+  // How many messages one replica handles at the same time; "each" is the unit after the number.
+  "capacityPanel.parallel": "Parallel",
+  "capacityPanel.each": "each",
+  // Random variation of the latency.
+  "capacityPanel.jitter": "Jitter",
+  // What happens to a message that failed: back to the queue, or tried again right here.
+  "capacityPanel.onFailure": "On failure",
+  "capacityPanel.requeue": "Requeue",
+  "capacityPanel.retryInPlace": "Retry in place",
+  "capacityPanel.competing": "Competing consumers: every replica can work.",
+  // How many real messages one dot on the canvas stands for.
+  "capacityPanel.dot":
+    "{count, plural, one {1 dot ≈ <b>{messages}</b> message} other {1 dot ≈ <b>{messages}</b> messages}}",
+  "capacityPanel.dotSampled": "Dots are sampled; counters count every message.",
+  "capacityPanel.dotHint": "How many real messages each dot stands for",
+  "capacityPanel.perDot": "Messages per dot",
+  "capacityPanel.dotAuto": "Auto ({scale})",
+  "capacityPanel.dotIsAuto": "{scale} (auto)",
+  "capacityPanel.dotSaved": "{scale} (saved)",
+  // "Check traffic limits": raises the traffic step by step until something is overloaded.
+  "capacityPanel.check": "Check traffic limits",
+  "capacityPanel.checkCancel": "Cancel check",
+  "capacityPanel.checkClear": "Clear result",
+  "capacityPanel.checkBudget": "This plan needs more work than the interactive check allows.",
+  "capacityPanel.checkUnsettled": "The workload estimate did not settle.",
+  "capacityPanel.checkNoDemand": "Add incoming traffic to check limits.",
+  "capacityPanel.checkNoLimit": "No overload found. No finite service capacity to compare.",
+  // Short reasons after a node's name.
+  "capacityPanel.checkUnknown": "Unknown capacity",
+  "capacityPanel.checkOutage": "Down or paused",
+  "capacityPanel.checkNoConsumer": "No consumer",
+  "capacityPanel.checkZero": "No capacity",
+  "capacityPanel.checkAdmission": "No usable admission capacity",
+  "capacityPanel.checkRouting": "Requests rejected by routing",
+  // {traffic} and {start} are multipliers of today's traffic, like "5×".
+  "capacityPanel.checkFine": "No modeled overload at {traffic}",
+  "capacityPanel.checkFineRange": "No modeled overload at tested settings from {start} through {traffic}",
+  "capacityPanel.checkUnable": "Unable to serve traffic at {traffic}",
+  "capacityPanel.checkInconclusive": "Inconclusive at {traffic}",
+  "capacityPanel.checkAlready": "Already over a limit at {traffic}",
+  "capacityPanel.checkFirst": "First tested overload at {traffic}",
+  "capacityPanel.checkExceeds": "<bdi>{name}</bdi> exceeds capacity",
+  // {route} is a request's address, like "POST /orders".
+  "capacityPanel.checkThrottles": "<bdi>{name}</bdi> throttles <bdi>{route}</bdi>",
+  "capacityPanel.checkUnaddressed": "unaddressed traffic",
+  "capacityPanel.checkPartial": "Some limits could not be assessed.",
+  "capacityPanel.checkMore": "{count} more",
+  "capacityPanel.checkBasis":
+    "Uses peak rates and current replicas. Tests the current setting and higher slider stops. Excludes future events, bursts and scaling changes.",
+  "capacityPanel.growth": "Project traffic growth",
+  "capacityPanel.growthMonthly": "Monthly growth",
+  "capacityPanel.growthInvalid": "Enter at least 0.01%.",
+  "capacityPanel.growthResult":
+    "{count, plural, one {Traffic grows from {start} to at least {target} in {count} month.} other {Traffic grows from {start} to at least {target} in {count} months.}}",
+  "capacityPanel.growthNone": "This result can’t be projected.",
+  "capacityPanel.growthChecking": "Checking traffic limits…",
+  "capacityPanel.growthAgain": "Check traffic limits again to update the projection.",
+  "capacityPanel.growthBasis":
+    "Assumes a fixed monthly growth rate and traffic mix. Overload may occur between tested settings.",
+  // The card that follows one message through the diagram.
+  "traceCard.name": "Message trace",
+  "traceCard.nameOf": "Message trace: {type} #{id}",
+  "traceCard.waitDeadLetter": "Waiting for a message to dead-letter…",
+  "traceCard.waitAt": "Waiting for the next message at {name}…",
+  "traceCard.waitFor": "Waiting for message #{id}…",
+  "traceCard.waitNext": "Waiting for the next message…",
+  "traceCard.sendOne": "Send one now",
+  "traceCard.escEnds": "Esc ends the trace",
+  // How the journey ended: a deny rule stopped it, it waits in a queue, or a topic keeps it.
+  "traceCard.blocked": "Blocked",
+  "traceCard.blockedHint": "A deny rule stopped it: on purpose, not lost",
+  "traceCard.waiting": "Waiting",
+  "traceCard.kept": "Kept",
+  "traceCard.waitingHint": "Nobody reads {name}: it waits there for a consumer",
+  "traceCard.keptHint": "Nobody reads {name}: it keeps the message",
+  // {name} is the node the message came from.
+  "traceCard.from": "from {name}",
+  // Small words under the journey's total time.
+  "traceCard.endToEnd": "end to end",
+  "traceCard.soFar": "so far",
+  // One hop is one move between two nodes.
+  "traceCard.hops": "{count, plural, one {{count} hop} other {{count} hops}}",
+  "traceCard.retries": "{count, plural, one {{count} retry} other {{count} retries}}",
+  "traceCard.moreCopies": "+{count} more",
+  "traceCard.moreCopiesHint": "Slow motion shows four copies leaving together; the list has them all",
+  "traceCard.hopList": "Hops",
+  "traceCard.joined": "Joined in flight: earlier hops weren't recorded.",
+  "traceCard.cutShort": "Cut short: a very long journey.",
+  "traceCard.slowHint": "Watch this message node by node, in slow motion",
+  "traceCard.slowKeys": "← → step hop by hop · Space pauses",
+  "traceCard.escReturns": "Esc returns",
+  "traceCard.travelling": "Still travelling · Esc ends",
+  "traceCard.backToLive": "Back to live (Esc)",
+  "traceCard.end": "End trace (Esc)",
+  // The lines under a node's name in the trace, in lower case: what happened to the message there.
+  "traceCard.sent": "sent {type}",
+  "traceCard.attemptsFailed": "attempts {first}–{last} failed",
+  "traceCard.deadLettered": "{count, plural, other {dead-lettered after {count} deliveries}}",
+  "traceCard.deadLetteredUnknown": "dead-lettered after ? deliveries",
+  "traceCard.dropped": "dropped: {reason}",
+  "traceCard.denied": "blocked by a deny rule",
+  "traceCard.redelivered": "redelivered, attempt {count}",
+  "traceCard.deadLetterFrom": "dead letter from {name}",
+  // The message changed its type on the way: "from Orders · as OrderPaid".
+  "traceCard.renamed": "as {type}",
+  // Tooltip of a hop: where its time went, "From Orders: waited 0.20 s, processed 0.05 s".
+  "traceCard.breakdown": "From {name}: {parts}",
+  "traceCard.waited": "waited {time}",
+  "traceCard.processed": "processed {time}",
+  "traceCard.travelled": "travelled {time}",
+  // Before a hop's own words, for screen readers.
+  "traceCard.playFrom": "Play from here:",
+  // The sequence diagram of a traced message.
+  // Under a sequence diagram's title, after its summary: tracing began while the message was on its way; its journey was
+  // too long to record whole.
+  "traceCard.seqPartial": "joined in flight",
+  "traceCard.seqTruncated": "cut short (very long journey)",
+  "traceCard.seqAlt": "Sequence diagram: {title}, {summary}",
+  "traceCard.seqReply": "reply",
+  "traceCard.seqBack": "back to the broker after attempt {count}",
+  "traceCard.seqDeadLetter": "{type} (dead letter)",
+  "traceCard.seqAttempt": "✕ attempt {count} failed",
+  "traceCard.seqAttempts": "✕ attempts {first}–{last} failed",
+  "traceCard.seqDeadLettered": "{count, plural, other {Dead-lettered after {count} deliveries}}",
+  "traceCard.seqDeadLetteredUnknown": "Dead-lettered after ? deliveries",
+  "traceCard.seqDropped": "Dropped: {reason}",
+  // The line under the title: "2.41 s end to end · 3 copies · 2 retries · dead-lettered".
+  "traceCard.seqTotal": "{time} end to end",
+  "traceCard.seqTotalSoFar": "{time} end to end so far",
+  "traceCard.seqWasDeadLettered": "dead-lettered",
+  "traceCard.seqWasDropped": "{count} dropped",
+  "traceCard.seqWasBlocked": "{count} blocked by a deny rule",
+  // Where the time went between two steps. {time} and {waited} are like "0.45 s".
+  "traceCard.gapLater": "{time} later",
+  "traceCard.gapRetrying": "{time} at {name}: failing and retrying",
+  "traceCard.gapAt": "{time} at {name}",
+  "traceCard.gapWaited": "{time} at {name}: waited {waited} for a worker",
+  "traceCard.gapProcessing": "{time} at {name}: processing",
+  "traceCard.gapWaiting": "{time} waiting in {name}",
+  // One arrow of the sequence diagram read aloud. {time} is like "+0.45 s".
+  "traceCard.seqArrow":
+    "{style, select, sync {{from} → {to}: {label} (sync), arrives {time}} async {{from} → {to}: {label} (async), arrives {time}} reply {{from} → {to}: {label} (reply), arrives {time}} retry {{from} → {to}: {label} (retry), arrives {time}} other {{from} → {to}: {label} (dlq), arrives {time}}}",
+  // Recording a video of the live view.
+  "recorder.title": "Record video",
+  "recorder.subtitle": "A video of this live view, to drop into Slack or a deck.",
+  "recorder.failed": "Recording failed. Start again and keep this tab open.",
+  "recorder.lost": "Recording failed: the browser lost the capture. Start again and keep this tab open.",
+  "recorder.notSaved": "Recording failed: the video could not be saved. Start again and keep this tab open.",
+  "recorder.downloaded": "Downloaded {file}.",
+  "recorder.discarded": "Discarded the recording.",
+  // What was shared: this tab, a window or the screen.
+  "recorder.scopeTitle": "Record the shared surface?",
+  "recorder.scopeRecord": "Record shared surface",
+  "recorder.scopeText":
+    "The browser couldn't crop to the diagram. The video will include everything you shared, including content outside the diagram. Cancel to choose a different surface, or continue with this one.",
+  "recorder.countdown": "Recording starts… <kbd>Esc</kbd> cancels",
+  "recorder.waiting": "Waiting for the browser…",
+  "recorder.start": "Start recording",
+  "recorder.slow": "Record this slow motion",
+  "recorder.slowHint": "It plays from the start and the recording stops at its end.",
+  "recorder.fromStart": "Play “{title}” from the start and stop when it ends",
+  "recorder.fromStartHint":
+    "{count, plural, one {Pausing notes hold for {count} second, then the story continues.} other {Pausing notes hold for {count} seconds, then the story continues.}}",
+  // "Allow" is the button in the browser's own question.
+  "recorder.ask": "Your browser will ask to share this tab: choose it and Allow.",
+  "recorder.exact": "We’ll try to record only the diagram, without sound.",
+  "recorder.exactPresenting":
+    "We’ll try to record only the diagram, in presentation view (no editing controls, larger text), without sound.",
+  "recorder.shared": "The shared surface is recorded as it looks, without sound.",
+  "recorder.sharedPresenting": "The shared surface is recorded as it looks, in presentation view, without sound.",
+  "recorder.cropFails": "If cropping fails, you can cancel before recording.",
+  "recorder.stopWith":
+    "Stop with <kbd>Esc</kbd> or the Stop button. The video stays on this computer until you download it.",
+  "recorder.savingLabel": "Saving the recording",
+  "recorder.recording": "Recording",
+  "recorder.saving": "Saving…",
+  "recorder.stopHint": "Stop (Esc)",
+  "recorder.stop": "Stop",
+  "recorder.yours": "Your recording",
+  "recorder.discard": "Discard",
+  "recorder.download": "Download",
+  "recorder.uncropped":
+    "This browser can't crop to the diagram, so the video shows everything you shared. Trim it in any video editor if you need to.",
+  // A tab is a browser tab.
+  "recorder.noCapture":
+    "This browser can't record a tab. Use a desktop version of Chrome, Edge or Firefox, or your system's screen recorder.",
+  "recorder.noFormat":
+    "This browser can't save video recordings. Use a recent Chrome, Edge, Firefox or Safari, or your system's screen recorder.",
+  "recorder.notAllowed":
+    "Recording didn't start: sharing this tab wasn't allowed. Start again and choose Allow (or this tab) when the browser asks.",
+  "recorder.busy":
+    "Recording didn't start: the browser couldn't capture this tab. Close other screen recordings and try again.",
+  "recorder.notStarted": "Recording didn't start. Try again, or use your system's screen recorder.",
+
+  // The canvas's own hints. {combo} is a keyboard shortcut, {stencil} an id.
+  "node.noteHint": "Double-click to write",
+  "node.unknownStencil": 'Unknown stencil "{stencil}"',
+  "node.growHint": "Add the next node ({combo}). Drag to connect",
+  "node.annotationText": "{kind, select, text {Text text} note {Note text} zone {Zone text} other {Shape text}}",
+  "edge.dragStart": "Drag to start this edge from another node",
+  "edge.dragEnd": "Drag onto another node",
+  // Configuration settings read over a connection; {secret} of them are secrets.
+  "edge.settings": "{count, plural, one {{count} setting} other {{count} settings}}",
+  "edge.settingsSecret": "{count, plural, one {{count} setting} other {{count} settings}} · {secret} secret",
+  "shared.diagramTitle": "{title} (shared)",
+  // The page shown when a view crashes.
+  "common.crashed":
+    "Something went wrong in {view, select, gallery {the stencil library} canvas {the diagram} lab {the Lab} other {the tutorials}}.",
+  "common.crashedDownload":
+    "Part of the app couldn't be downloaded. This usually happens after an update: reloading fixes it.",
+  "common.crashedDiagram":
+    "Your other diagrams are safe. If this one keeps failing, its saved edits may be the cause: clearing them restores the original.",
+  "common.crashedOther": "Try again, or open the stencil library.",
+  "common.reload": "Reload",
+  "common.clearSavedEdits": "Clear saved edits for this diagram",
+  "common.openStencils": "Open stencils",
+  "storage.nearlyFull":
+    "Your diagrams use {percent} of this browser's storage. Delete or export ones you don't need, so new edits can be saved.",
+  "storage.full":
+    "The browser's storage for this site is full or blocked, so the diagram couldn't be kept. Delete diagrams you don't need (File → Your diagrams…) or export this one to keep it.",
+  "storage.editsNotSaved":
+    "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
+  "storage.unreadable": "That diagram couldn't be read.",
+  "storage.retiredEdits":
+    "{count, plural, one {Your edits to \"{title}\", an example that has been replaced, couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.} other {Your edits to {count} examples that have been replaced couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.}}",
+  "storage.downloadEdits": "Download edits",
+  // A diagram embedded in another web page.
+  "embed.exampleFailed": "Couldn't load that example. Check your connection and reload.",
+  "embed.private":
+    "This diagram is private, so it can't be shown in an embed. Ask its owner for an Interactive HTML file instead.",
+  "embed.noExample": "There's no example called “{name}”.",
+  "embed.noDiagram": "This embed doesn't say which diagram to show. Copy the embed code again from File ▸ Share….",
+  "embed.openCopy": "Open an editable copy in {app}",
+  "embed.locked": "This diagram is password-protected.",
+  "embed.enterPassword": "Enter password",
+  "embed.madeWith": "Made with Live Diagrams",
+  "embed.hostOnly": "This viewer shows a diagram supplied by the page that embeds it. Open that page instead.",
+  "embed.waiting": "Waiting for the diagram…",
+  // The tooltip of a dotted dependency line: its kind, then what the service it starts from does with the other end
+  // ("Secret · reads secrets").
+  "dependencyCard.config": "Config · reads config",
+  "dependencyCard.secrets": "Secret · reads secrets",
+  "dependencyCard.identity": "Identity · gets tokens from",
+  "dependencyCard.telemetry": "Telemetry · sends telemetry to",
+  "dependencyCard.deploy": "Deploys · deploys to",
+  "dependencyCard.startup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
+  "dependencyCard.appConfig": "Each app resolves these with its own identity; App Configuration never calls Key Vault.",
+  "dependencyCard.parameterStore":
+    "Parameter Store passes these through to Secrets Manager; the caller still needs access to the secret.",
+  "dependencyCard.references": "Entries in the config store reference these secrets.",
+  // The headings of the card that lists the settings a connection carries.
+  "dependencyCard.settingsHead": "Settings read",
+  "dependencyCard.secretsHead": "Secret references",
+  // The tooltip of a connection that a firewall rule blocks.
+  "dependencyCard.deny": "Firewall rule: deny. What's routed here is blocked",
+  // Read after a setting's name by screen readers.
+  "dependencyCard.secret": "(secret)",
+  "dependencyCard.more": "+{count} more",
+  // Follows a lock icon: what the lock beside a setting means.
+  "dependencyCard.reference": "= a secret reference, resolved from a secret store",
+  "inspector.relationStartup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
+  "inspector.relationIdentity": "Who it authenticates as. No messages flow here in Live.",
+  "inspector.relationTelemetry": "Logs, metrics and traces. No messages flow here in Live.",
+  "inspector.relationDeploy": "Changes it: CI/CD, IaC, GitOps. No messages flow here in Live.",
+  "inspector.relationDepends": "Needed to start or connect. No messages flow here in Live.",
+  // The two tabs of a description's text box: the formatted text, and writing it.
+  "inspector.markdownPreview": "Preview",
+  "inspector.markdownEdit": "Edit",
+  // Beside those tabs: what the keys do while editing, or that a click starts editing.
+  "inspector.markdownKeys": "Ctrl+B bold · Ctrl+I italic · Ctrl+K link",
+  "inspector.markdownClick": "Click to edit",
+  "inspector.markdownEmpty": "Click to edit…",
+  // A connection whose label opens the settings it carries.
+  "edge.showSettings": "{label}: show settings",
+  // A mark on a run's timeline: a scripted step on a node ({node} is its id).
+  "planning.markerStep": "{kind, select, status {status} props {props} inject {inject} trace {trace} other {}}: {node}",
 } as const;
 export default en;

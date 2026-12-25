@@ -372,7 +372,7 @@ export function useCanvasNavigation({
           .filter((e) => (out ? e.source : e.target) === anchor)
           .sort((a, b) => (pos.get(out ? a.target : a.source) ?? 0) - (pos.get(out ? b.target : b.source) ?? 0));
         if (!list.length) {
-          announce(`${labelOf(anchor)} has no ${out ? "outgoing" : "incoming"} edges.`);
+          announce(tr("canvas.noEdges", { name: labelOf(anchor), side: out ? "out" : "in" }));
           return false;
         }
         const i = edge ? list.findIndex((e) => e.id === edge.id) : -1;
@@ -404,9 +404,7 @@ export function useCanvasNavigation({
       }
       const to = nearestInDirection(fromBox, stops, step);
       if (!to) {
-        announce(
-          `Nothing ${step === "right" ? "to the right" : step === "left" ? "to the left" : step === "up" ? "above" : "below"}.`,
-        );
+        announce(tr("canvas.nothingThere", { side: step }));
         return false;
       }
       return goNode(to);

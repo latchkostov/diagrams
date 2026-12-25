@@ -100,6 +100,7 @@ export function createStormSimulation(diagram: DiagramFile, nodeId: string, opts
     seed: DEFAULT_SEED,
     traffic: [traffic],
     // No focus: the point of a storm is watching it fan out across the whole diagram.
+    // eslint-disable-next-line local/no-literal-ui-text -- a simulation's note, saved in the diagram
     timeline: [{ atMs: 0, action: { do: "note", text: `${count} ${messageType} messages arrive at ${where}.` } }],
     expectations: [],
   };
@@ -112,6 +113,7 @@ export function blankSimulation(diagram: DiagramFile): Simulation {
       "simulation",
       (diagram.simulations ?? []).map((s) => s.id),
     ),
+    // eslint-disable-next-line local/no-literal-ui-text -- a simulation's title, saved in the diagram
     title: "New simulation",
     seed: DEFAULT_SEED,
     traffic: [],

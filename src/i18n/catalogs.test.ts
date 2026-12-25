@@ -251,6 +251,14 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
     expect(rewriteCalls(rich, none, fail)).toContain(`tRich(${ids.indexOf("share.linkDesc")},v=>`);
   });
 
+  it("leaves plain English where t() was in a bundle without catalogs", () => {
+    const code = `import { getLocale, t } from "../i18n/core";${NL}const a = ${call("t", "file.new")};${NL}const b = ${call("t", "file.libraryCount", ", { count }")};${NL}const c = getLocale() === "en";`;
+    const out = rewriteCalls(code, none, fail, "", true)!;
+    expect(out).toContain('const a = "New diagram";');
+    expect(out).toMatch(/const b = \(v=>.*\)\(\{ count \}\);/);
+    expect(out).toContain('const c = "en" === "en";');
+  });
+
   it("fails on a dotted key English hasn't", () => {
     expect(() => rewriteCalls(`${uses}${call("t", "file.nope")};`, none, fail)).toThrow("file.nope");
   });

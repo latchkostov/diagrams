@@ -144,6 +144,7 @@ describe("sync-chain", () => {
     );
     expect(finding.fix).toEqual({
       label: "Make Service 3 → Service 4 a message",
+      words: { kind: "message", name: "Service 3 → Service 4" },
       ops: [{ op: "update", target: "s3-s4", kind: "async" }],
     });
     expect(ids(fixed(chain(5), "sync-chain"), "sync-chain")).toEqual([]);
@@ -229,6 +230,7 @@ describe("shared-database", () => {
     );
     expect(finding.fix).toEqual({
       label: "Ask Order service instead",
+      words: { kind: "ask", name: "Order service" },
       ops: [
         { op: "connect", from: "billing", to: "orders", kind: "sync", key: "ask-orders-1", label: "Read order totals" },
         { op: "remove", targets: ["billing-db"] },

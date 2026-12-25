@@ -90,6 +90,7 @@ import { exampleDiagram } from "./exampleDiagram";
 import { stencils } from "../stencils/registry";
 import { CATEGORY_ORDER, categoryLabel } from "../lib/categories";
 import { nodeVariants, type NodeVariantId } from "../harness/nodeVariants";
+import { LOOK_NAMES } from "./look";
 import {
   backEdgeDiagram,
   cycleDiagram,
@@ -121,7 +122,7 @@ import {
 import { annotationCourseDiagram, obstacleCourseDiagram } from "./routingDiagrams";
 import { TraceCardInteraction, TraceCardStates, TraceSequencePreview, type TraceFlow } from "../live/TraceLab";
 
-const variantOptions = Object.entries(nodeVariants).map(([value, v]) => ({ value, label: v.label }));
+const variantOptions = Object.keys(nodeVariants).map((value) => ({ value, label: LOOK_NAMES[value] }));
 const variantsOf = (v: unknown): NodeVariantId[] =>
   v === "all" ? (Object.keys(nodeVariants) as NodeVariantId[]) : [v as NodeVariantId];
 

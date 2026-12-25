@@ -3,6 +3,7 @@ import { preloadCanvasView } from "../../canvas/loadCanvasView";
 import type { CanvasViewerOptions } from "../../canvas/CanvasView";
 import type { LiveHandle } from "../../live/LiveView";
 import { useSettings } from "../../harness/settings";
+import { t } from "../../i18n";
 import { appBaseUrl } from "../share";
 import {
   envelope,
@@ -74,6 +75,7 @@ export function HostEmbedView() {
           type: "error",
           ...(id === undefined ? {} : { id }),
           code: "rate_limited",
+          // eslint-disable-next-line local/no-literal-ui-text -- the protocol's error, for the page's developer
           message: "Too many messages: slow down and try again.",
         });
       }
@@ -116,11 +118,7 @@ export function HostEmbedView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generation, onLive]);
 
-  const message = !origin.ok
-    ? origin.error
-    : !framed
-      ? "This viewer shows a diagram supplied by the page that embeds it. Open that page instead."
-      : (state.error ?? "Waiting for the diagram…");
+  const message = !origin.ok ? origin.error : !framed ? t("embed.hostOnly") : (state.error ?? t("embed.waiting"));
 
   return (
     <div
@@ -155,7 +153,7 @@ export function HostEmbedView() {
             rel="noopener noreferrer"
             data-testid="host-embed-brand"
           >
-            Made with Live Diagrams
+            {t("embed.madeWith")}
           </a>
         </>
       ) : (

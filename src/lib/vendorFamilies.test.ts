@@ -38,7 +38,7 @@ describe("vendor families", () => {
 
   it("sends unknown vendors to 'other'", () => {
     expect(familyOfVendor("Acme Quantum Bus")).toBe("other");
-    expect(getFamily("other").label).toBe("Other");
+    expect(getFamily("other").id).toBe("other");
   });
 
   it("keeps the filter row short", () => {

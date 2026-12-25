@@ -21,6 +21,7 @@ export function addConsumer(editor: EditorApi, brokerId: string): string | null 
     const made = editor.createConnected({ from: brokerId, stencil: producer?.stencil ?? "generic.service" });
     if (!made) return null;
     // Same tick and the creation's own merge key: the node, its edge and its name are one undo step.
+    // eslint-disable-next-line local/no-literal-ui-text -- a node's name, saved in the diagram
     editor.updateNode(made.id, { label: `${broker.label || broker.id} consumer` }, { merge: made.merge });
     return made.id;
   });
@@ -38,6 +39,7 @@ export function addDeadLetterQueue(editor: EditorApi, brokerId: string): string 
     const made = editor.createConnected({ from: brokerId, stencil: dlq.kind });
     if (!made?.edge) return null;
     editor.updateNode(made.id, { label: dlq.label, sublabel: dlq.sublabel }, { merge: made.merge });
+    // eslint-disable-next-line local/no-literal-ui-text -- a connection's label, saved in the diagram
     editor.updateEdge(made.edge, { label: "dead letters" }, { merge: made.merge });
     editor.setEdgeProps(made.edge, { dlq: true }, { merge: made.merge });
     return made.id;

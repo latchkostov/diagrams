@@ -1,3 +1,4 @@
+import { t } from "../../i18n/core";
 import { notify, toast } from "../../interop/ui/toast";
 import { threads } from "./threadStore";
 
@@ -15,14 +16,14 @@ import { threads } from "./threadStore";
 export function offerToClearConversation(documentId: string, shown: number, stillCurrent: () => boolean): void {
   if (!stillCurrent() || !threads.get(documentId).length) return;
   toast.attach(shown, {
-    label: "Clear conversation",
+    label: t("ai.clearConversation"),
     testId: "private-clear-conversation",
     run: () => {
       const previous = threads.get(documentId);
       threads.set(documentId, []);
-      notify("Conversation cleared.", {
+      notify(t("ai.conversationCleared"), {
         action: {
-          label: "Undo",
+          label: t("ai.undo"),
           run: () => threads.update(documentId, (t) => (t.length ? t : previous)),
           testId: "private-clear-undo",
         },

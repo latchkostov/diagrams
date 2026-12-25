@@ -15,8 +15,8 @@ export type RelationChoiceId = "message" | "request" | DependencyRelation;
 
 export interface RelationChoice {
   id: RelationChoiceId;
-  label: string;
   icon: IconName;
+  /** What it is, as palette search words. */
   hint: string;
   relation: EdgeRelation;
   kind?: "async" | "sync";
@@ -28,8 +28,6 @@ export const relationIcon = (relation: EdgeRelation, kind?: "async" | "sync"): I
 export const RELATION_CHOICES: readonly RelationChoice[] = [
   {
     id: "message",
-    // eslint-disable-next-line local/no-literal-ui-text -- inspector metadata belongs to its later batch
-    label: "Message",
     icon: "rel-message",
     hint: "Async: queued, dashed",
     relation: "flow",
@@ -37,8 +35,6 @@ export const RELATION_CHOICES: readonly RelationChoice[] = [
   },
   {
     id: "request",
-    // eslint-disable-next-line local/no-literal-ui-text -- inspector metadata belongs to its later batch
-    label: "Request",
     icon: "rel-request",
     hint: "Sync: waits for a reply",
     relation: "flow",
@@ -46,12 +42,15 @@ export const RELATION_CHOICES: readonly RelationChoice[] = [
   },
   ...DEPENDENCY_RELATIONS.map((r): RelationChoice => ({
     id: r,
-    label: RELATION_META[r].label,
     icon: relationIcon(r),
     hint: RELATION_META[r].hint,
     relation: r,
   })),
 ];
+
+/** A choice's name in the reader's language. */
+export const choiceLabel = (c: RelationChoice): string =>
+  c.relation !== "flow" ? relationLabel[c.relation] : c.kind === "sync" ? t("chrome.request") : t("chrome.message");
 
 /** Separators go before these (flows | reads | changes). */
 const GROUP_STARTS = new Set<RelationChoiceId>(["config", "deploy"]);
@@ -90,12 +89,7 @@ export function relationMenu(ctx: ActionContext): MenuNode[] {
     {
       type: "item",
       id: `relation:${c.id}`,
-      label:
-        c.relation === "flow"
-          ? c.kind === "sync"
-            ? t("chrome.request")
-            : t("chrome.message")
-          : relationLabel[c.relation],
+      label: choiceLabel(c),
       icon: c.icon,
       hint: c.relation === "flow" ? (c.kind === "sync" ? "sync" : "async") : undefined,
       keywords: `relationship ${c.hint} ${c.relation === "flow" ? "flow" : `dependency ${RELATION_META[c.relation].implicit}`}`,

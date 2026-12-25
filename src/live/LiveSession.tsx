@@ -6,13 +6,14 @@ import { activateDock } from "../canvas/inspector/dockActions";
 import { workbenchDock } from "../canvas/inspector/dockState";
 import { boundaryRestoreHint } from "../model/faultWords";
 import { ViewportPortal, useStoreApi } from "@xyflow/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useCameraController } from "../canvas/camera";
 import { InteractionContext, useInteractionOrLocal } from "../canvas/interaction";
 import type { DiagramFlowEdge, FlowNode } from "../canvas/types";
 import { actionRegistry } from "../editor/actions";
 import { useSettings } from "../harness/settings";
 import { t, useLocale } from "../i18n";
+import { withCatalogs } from "../i18n/surfaces";
 import { planningHost } from "../planning/host";
 import { BottleneckCallout } from "./lazyBottleneckCallout";
 // A failed download's notice and Retry are part of this chunk: recovering never waits for another download.
@@ -42,7 +43,11 @@ const EventLog = defineLazySurface({
 import { InjectLoading } from "./InjectLoading";
 const InjectDialog = defineLazySurface({
   id: "live.inject",
-  load: () => import("./InjectDialog").then((m) => m.InjectDialog),
+  load: () =>
+    withCatalogs(
+      ["inspector"],
+      import("./InjectDialog").then((m) => m.InjectDialog),
+    ),
   placeholder: {
     render: (props, status) => <InjectLoading {...props} status={status} />,
   },
@@ -63,7 +68,11 @@ import { SimPanelFrame } from "./SimPanelFrame";
 import { SimPanel } from "./lazySimPanel";
 const TraceCard = defineLazySurface({
   id: "live.trace",
-  load: () => import("./TraceCard").then((m) => m.TraceCard),
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./TraceCard").then((m) => m.TraceCard),
+    ),
   placeholder: {},
   focus: {},
   export: "skip",
@@ -82,18 +91,36 @@ import { useLiveKeyboard } from "./session/useLiveKeyboard";
 import { useLivePanelLayout, useLiveSessionBridge, useLiveSessionState } from "./session/useLiveSessionState";
 import { useSlowTraceCard, useTraceActions, useTraceSlowMotion, useTraceSpotlight } from "./session/useTraceSpotlight";
 import { SlowCaption } from "./slowmo/SlowBar";
-import { SequenceLoading } from "./SequenceLoading";
+import { RecorderLoading, SequenceLoading } from "./SequenceLoading";
 // The modal frame owns focus, Escape and Retry while the sequence writer loads.
 const SequenceDialog = defineLazySurface({
   id: "live.sequence",
-  load: () => import("./SequenceDialog").then((m) => m.SequenceDialog),
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./SequenceDialog").then((m) => m.SequenceDialog),
+    ),
   placeholder: { render: (props, status) => <SequenceLoading {...props} status={status} /> },
   focus: {},
   export: "skip",
   retryToast: false,
 });
-// Record video's code (its dialogs, capture and WebM fix-up) loads just after the session is up, not with it.
-type RecorderView = typeof import("./record/Recorder").Recorder;
+// Record video's code (its dialogs, capture and WebM fix-up) loads just after the session is up, not with it. Asked for
+// before it's in, or after its download failed, it shows the modal frame above, with Retry.
+const Recorder = defineLazySurface({
+  id: "live.recorder",
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./record/Recorder").then((m) => m.Recorder),
+    ),
+  placeholder: {
+    render: ({ dispatch }, status) => <RecorderLoading onClose={() => dispatch({ type: "close" })} status={status} />,
+  },
+  focus: {},
+  export: "skip",
+  retryToast: false,
+});
 
 import type { LiveSessionHandle, LiveViewProps } from "./LiveView";
 import type { Simulation } from "../model/types";
@@ -243,14 +270,9 @@ export function RunningLiveSession({
   );
 
   const { rec, dispatchRec, capturing } = useLiveRecordingState();
-  const [Recorder, setRecorder] = useState<RecorderView | null>(null);
-  useEffect(() => {
-    let mounted = true;
-    void import("./record/Recorder").then((m) => mounted && setRecorder(() => m.Recorder));
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  // Once in, it stays mounted: it holds the take, whose phases come and go.
+  const recorderReady = useSyncExternalStore(Recorder.subscribe, () => Recorder.getSnapshot().value === "loaded");
+  useEffect(() => Recorder.preload(), []);
 
   const motion = useTraceSlowMotion({ session, spotlight, store, camera, presenting, capturing });
   const { slow, slowMotionTrace } = motion;
@@ -442,7 +464,7 @@ export function RunningLiveSession({
       >
         {trace && (
           <div className="lv-trace-chip" data-testid="live-trace">
-            <LiveIcon name="target" size={13} /> Highlighting everything downstream of this edge
+            <LiveIcon name="target" size={13} /> {t("liveView.downstream")}
             <button
               onClick={() => setTrace(null)}
               data-testid="live-trace-clear"
@@ -587,7 +609,7 @@ export function RunningLiveSession({
           onClose={() => setSequence(null)}
         />
       )}
-      {Recorder && (
+      {(recorderReady || rec.phase !== "idle") && (
         <Recorder
           rec={rec}
           dispatch={dispatchRec}
@@ -613,6 +635,6 @@ export const preloadRuns = async ({ editor, diagram, simulations }: LiveViewProp
 
 // eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
 export async function liveWhenReady() {
-  await import("../i18n/surfaces").then((m) => m.surfaceCatalogs(["simulation"]));
+  await import("../i18n/surfaces").then((m) => m.surfaceCatalogs(["simulation", "liveView"]));
   return LiveSession;
 }

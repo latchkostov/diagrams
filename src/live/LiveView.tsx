@@ -1,3 +1,4 @@
+import { t, useLocale } from "../i18n";
 import { defineLazySurface } from "../lib/lazySurface";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useNodesInitialized, useStore } from "@xyflow/react";
@@ -103,6 +104,7 @@ export interface LiveViewProps {
 }
 
 export function LiveView(props: LiveViewProps) {
+  useLocale();
   const enabled = !props.readOnly || !!props.initial || new URLSearchParams(window.location.search).get("live") === "1";
   const [params] = useState(() => ({
     ...(props.alwaysOn || (props.readOnly && props.initial)
@@ -205,16 +207,16 @@ export function LiveView(props: LiveViewProps) {
           aria-keyshortcuts="L"
           title={
             live
-              ? "Back to editing (L or Esc)"
+              ? t("live.toggleBack")
               : props.simulations?.length
-                ? `Go live: watch messages flow, or replay ${props.simulations.length === 1 ? "the saved simulation" : `${props.simulations.length} saved simulations`} (L)`
-                : "Go live: watch messages flow through this diagram (L)"
+                ? t("live.toggleReplay", { count: props.simulations.length })
+                : t("live.toggleWatch")
           }
           data-testid="live-toggle"
           data-canvas-overlay
         >
           <span className="lv-toggle-dot" aria-hidden />
-          Live
+          {t("live.toggle")}
           {/* The key is aria-keyshortcuts: the toggle's name is "Live" (pressed while live), not "Live L". */}
           <kbd aria-hidden>L</kbd>
         </button>

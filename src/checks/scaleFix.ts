@@ -8,6 +8,7 @@ import type { CheckContext } from "./context";
 import { SIZE_LABEL } from "../stencils/netDevices";
 
 import type { CheckFix } from "./types";
+import type { FixWords } from "./words";
 
 /** Live view's capacity fix (src/sim/capacityPlanning.ts) for this one node, as edit ops. */
 export function scaleFix(ctx: CheckContext, n: NodeCapacity, fixed = false): CheckFix | undefined {
@@ -32,7 +33,13 @@ export function scaleFix(ctx: CheckContext, n: NodeCapacity, fixed = false): Che
   }
   // A device's next size (and the throughput typed over its old one) is one change: say it as the size.
   const size = changes.find((c) => c.key === "size");
-  if (size) return { label: `Use the ${SIZE_LABEL[size.to].toLowerCase()} size (${size.model})`, ops };
+  if (size)
+    return {
+      label: `Use the ${SIZE_LABEL[size.to].toLowerCase()} size (${size.model})`,
+      words: { kind: "size", size: size.to, model: size.model },
+      ops,
+    };
+  const sizing: Extract<FixWords, { kind: "sizing" }>["changes"] = [];
   const brokerChanges: NonNullable<CheckFix["brokerChanges"]> = [];
   const words = changes.map((c) => {
     const spec =
@@ -43,9 +50,18 @@ export function scaleFix(ctx: CheckContext, n: NodeCapacity, fixed = false): Che
       const name = ctx.name(c.nodeId);
       const text = `${name}: ${englishAssignmentLabel(spec)} → ${c.to}`;
       brokerChanges.push({ text, name, spec, count: c.to as number });
+      sizing.push({ broker: brokerChanges.length - 1 });
       return text;
     }
+    sizing.push(
+      c.key === "replicas" ? { replicas: c.to as number } : { partitions: c.to as number, name: ctx.name(c.nodeId) },
+    );
     return c.key === "replicas" ? `replicas to ${c.to}` : `${ctx.name(c.nodeId)} partitions to ${c.to}`;
   });
-  return { label: `Set ${words.join(" and ")}`, ops, ...(brokerChanges.length ? { brokerChanges } : {}) };
+  return {
+    label: `Set ${words.join(" and ")}`,
+    words: { kind: "sizing", changes: sizing },
+    ops,
+    ...(brokerChanges.length ? { brokerChanges } : {}),
+  };
 }

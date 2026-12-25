@@ -131,6 +131,7 @@ describe("secret-identity", () => {
     // Each service its own identity (least privilege); one shared identity is the chip.
     expect(finding.fix).toEqual({
       label: "Add managed identities",
+      words: { kind: "identity", cloud: "azure", count: 2, shared: false },
       ops: [
         {
           op: "add_node",
@@ -153,6 +154,7 @@ describe("secret-identity", () => {
         {
           label: "Add one shared managed identity",
           short: "One shared identity",
+          words: { kind: "identity", cloud: "azure", count: 2, shared: true },
           ops: [
             {
               op: "add_node",
@@ -466,6 +468,7 @@ describe("schema-registry", () => {
     );
     expect(finding.fix).toEqual({
       label: "Add Schema Registry",
+      words: { kind: "add-registry" },
       ops: [
         {
           op: "add_node",

@@ -708,7 +708,7 @@ export interface SimulationRunState {
   /** The latest note reached (stays visible until the next note or 6 s pass). */
   note?: { text: string; focus: string[]; atMs: number };
   expectations: ExpectationState[];
-  /** Static markers for drawing the timeline (computed once per load). */
+  /** Static markers for drawing the timeline (computed once per load; a copy keeps today's words). */
   markers: TimelineMarker[];
   scale?: number;
   multipliers?: { traffic: number; capacity: number };

@@ -1,8 +1,11 @@
 import { capacityView } from "./capacityView";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DIAGRAM_FORMAT, type DiagramFile, type DiagramNode } from "../model/types";
-import { emptyInputs, freePlaySimulation, partitionsNotes } from "./capacityModel";
-import { heldWords } from "./format";
+import { emptyInputs, freePlaySimulation } from "./capacityModel";
+import { partitionsNotes } from "./capacityWords";
+import { heldCount } from "./heldCount";
 import { createEngine } from "../sim/engine";
 import { stencilRole } from "../stencils/roles";
 import { traceOnce } from "../trace/headless";
@@ -99,21 +102,16 @@ describe("the live banner and heat map", () => {
 
 describe("badge and hover-card words", () => {
   it.each([
-    [{ role: "queue" }, { unit: "queued", row: "Queued" }],
-    [
-      { role: "queue", noConsumer: true },
-      { unit: "queued", row: "Queued" },
-    ],
-    [{ role: "topic" }, { unit: "lag", row: "Lag (max group)" }],
-    [
-      { role: "topic", noConsumer: true },
-      { lead: "Nobody reads this yet", unit: "kept", row: "Kept" },
-    ],
-    [
-      { role: "stream", noConsumer: true },
-      { lead: "Nobody reads this yet", unit: "kept", row: "Kept" },
-    ],
-  ])("%o", (s, words) => expect(heldWords(s)).toEqual(words));
+    [{ role: "queue" }, "@ queued"],
+    [{ role: "queue", noConsumer: true }, "@ queued"],
+    [{ role: "topic" }, "@ lag"],
+    [{ role: "topic", noConsumer: true }, "Nobody reads this yet · @ kept"],
+    [{ role: "stream", noConsumer: true }, "Nobody reads this yet · @ kept"],
+  ])("%o", (s, words) =>
+    expect(renderToStaticMarkup(createElement("p", null, heldCount(s, "297")))).toBe(
+      `<p>${words.replace("@", '<b class="mono">297</b>')}</p>`,
+    ),
+  );
 
   it("the engine says which brokers have no consumer: a topic with none has no lag at all", () => {
     for (const [d, expected] of [

@@ -17,10 +17,9 @@ export {
   ANNOTATION_TEXT_SIZES,
   ANNOTATION_COLOR_IDS,
 } from "../model/annotations";
-import { shapeLabel } from "../i18n/chrome";
-export { shapeLabel };
+import { kindLabel, shapeLabel } from "../i18n/chrome";
+export { kindLabel, shapeLabel };
 
-export const kindLabel: Record<AnnotationKind, string> = { text: "Text", note: "Note", zone: "Zone", shape: "Shape" };
 export const textSizeLabel: Record<AnnotationTextSize, string> = { s: "S", m: "M", l: "L", xl: "XL" };
 /** Font size (px) per text size. Titles read at a distance; notes stay compact. */
 export const textSizePx: Record<AnnotationTextSize, number> = { s: 12, m: 14, l: 18, xl: 26 };
@@ -29,17 +28,18 @@ export const textSizePx: Record<AnnotationTextSize, number> = { s: 12, m: 14, l:
  * The curated palette. One hue per colour; the CSS (annotations.css) derives fills and ink per theme
  * from it, so every colour reads in light and dark. The hex also goes to draw.io.
  */
-export const ANNOTATION_COLORS: Record<AnnotationColor, { label: string; hex: string; fill: string }> = {
-  white: { label: "White", hex: "#F8FAFC", fill: "#FFFFFF" },
-  neutral: { label: "Grey", hex: "#64748B", fill: "#F1F5F9" },
-  yellow: { label: "Yellow", hex: "#E0A800", fill: "#FFF4C2" },
-  green: { label: "Green", hex: "#1F9D61", fill: "#DCF5E8" },
-  blue: { label: "Blue", hex: "#3B82F6", fill: "#DFEBFE" },
-  purple: { label: "Purple", hex: "#8B5CF6", fill: "#EDE7FE" },
-  red: { label: "Red", hex: "#E5484D", fill: "#FDE3E4" },
+export const ANNOTATION_COLORS: Record<AnnotationColor, { hex: string; fill: string }> = {
+  white: { hex: "#F8FAFC", fill: "#FFFFFF" },
+  neutral: { hex: "#64748B", fill: "#F1F5F9" },
+  yellow: { hex: "#E0A800", fill: "#FFF4C2" },
+  green: { hex: "#1F9D61", fill: "#DCF5E8" },
+  blue: { hex: "#3B82F6", fill: "#DFEBFE" },
+  purple: { hex: "#8B5CF6", fill: "#EDE7FE" },
+  red: { hex: "#E5484D", fill: "#FDE3E4" },
 };
 
 export const defaultColor: Record<AnnotationKind, AnnotationColor> = {
+  // eslint-disable-next-line local/no-literal-ui-text -- a colour's id
   text: "neutral",
   note: "yellow",
   zone: "blue",
@@ -61,6 +61,7 @@ export const minSize: Record<AnnotationKind, { width: number; height: number }> 
   shape: { width: 40, height: 30 },
 };
 
+// eslint-disable-next-line local/no-literal-ui-text -- a new annotation's text, saved in the diagram
 export const defaultText: Record<AnnotationKind, string> = { text: "Text", note: "", zone: "Zone", shape: "" };
 
 /**
@@ -77,7 +78,6 @@ export const annotationColor = (a: Pick<DiagramAnnotation, "kind" | "color">): A
 export interface ResolvedAnnotationColor {
   hex: string;
   fill: string;
-  label: string;
   isPreset: boolean;
   presetKey?: AnnotationColor;
 }
@@ -89,7 +89,7 @@ export function resolveAnnotationColor(color?: string, kind: AnnotationKind = "t
     return { ...preset, isPreset: true, presetKey: c as AnnotationColor };
   }
   if (typeof c === "string" && c.startsWith("#")) {
-    return { hex: c, fill: c, label: c, isPreset: false };
+    return { hex: c, fill: c, isPreset: false };
   }
   const fallback = ANNOTATION_COLORS[defaultColor[kind]];
   return { ...fallback, isPreset: true, presetKey: defaultColor[kind] };

@@ -1155,6 +1155,17 @@ describe("retired examples", () => {
     expect(storage.getItem(`${AUTOSAVE}iot-telemetry`)).toBeNull();
   });
 
+  it("the notice about retired edits waits for the reader's language", async () => {
+    storage.setItem(`${AUTOSAVE}iot-telemetry`, JSON.stringify(good));
+    storage.beforeWrite = failEntries;
+    const before = toast.toast.current;
+    let ready!: () => void;
+    await io.adoptRetiredExampleEdits(new Promise<void>((resolve) => (ready = resolve)));
+    expect(toast.toast.current).toBe(before);
+    ready();
+    await vi.waitFor(() => expect(toast.toast.current?.text).toMatch(/storage is full/));
+  });
+
   it("several failed migrations share one notice that downloads them all", async () => {
     storage.setItem(`${AUTOSAVE}iot-telemetry`, JSON.stringify({ ...good, title: "Plant" }));
     storage.setItem(`${AUTOSAVE}aws-fanout`, JSON.stringify({ ...good, title: "Fan-out" }));

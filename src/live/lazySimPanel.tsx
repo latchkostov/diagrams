@@ -1,4 +1,5 @@
 import { defineLazySurface } from "../lib/lazySurface";
+import { withCatalogs } from "../i18n/surfaces";
 import { LoadingPanel } from "./LoadingSimPanel";
 import { useState, type ComponentProps } from "react";
 import { domActive } from "../canvas/interaction";
@@ -6,7 +7,11 @@ import { domActive } from "../canvas/interaction";
 // Authoring (including drill presets) is only needed once the simulation panel opens.
 const LazySimPanel = defineLazySurface({
   id: "live.simulations",
-  load: () => import("./SimPanel").then((m) => m.SimPanel),
+  load: () =>
+    withCatalogs(
+      ["livePanels", "inspector"],
+      import("./SimPanel").then((m) => m.SimPanel),
+    ),
   placeholder: {
     size: {},
     testId: "live.simulations-loading",

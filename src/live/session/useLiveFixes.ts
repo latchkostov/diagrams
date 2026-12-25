@@ -1,9 +1,9 @@
 import { nodeFaultLabel } from "../../model/faultWords";
 import { faultTrouble } from "../faultTrouble";
 import { boundaryOutage, nodeOutage } from "../../model/faultRuntime";
-import { t } from "../../i18n";
+import { t, useLocale } from "../../i18n";
 import { effectiveCallerPolicy } from "../../editor/callerPolicy";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { EditorApi } from "../../editor/types";
 import { notify } from "../../interop/ui/toast";
 import { addConsumer, addDeadLetterQueue } from "../addConsumer";
@@ -43,6 +43,7 @@ export function useLiveFixes({
   capturing: boolean;
   setCapacityError: Dispatch<SetStateAction<string | null>>;
 }) {
+  const locale = useLocale();
   const { controller, sync, capacityOpen, flash } = session;
   const { slowRef } = spotlight;
   const { showEvents, saveSimulation } = commands;
@@ -79,10 +80,14 @@ export function useLiveFixes({
   } = useObservedTrouble(controller);
   const [dismissedFault, setDismissedFault] = useState<string | null>(null);
   const top = capacity?.top;
+  // The fault itself, never its words: dismissing it must survive a language change.
+  const topFault = JSON.stringify(
+    session.state.snapshot.faults?.filter((f) => (f.kind === "slow" || f.kind === "fail") && f.node === top?.id),
+  );
   const capacityFault: Trouble | undefined =
     top && nodeFaultLabel(top.id, session.state.snapshot.faults)
       ? {
-          key: `fault:${session.state.generation}:${top.id}:${nodeFaultLabel(top.id, session.state.snapshot.faults)}`,
+          key: `fault:${session.state.generation}:${top.id}:${topFault}`,
           kind: "lag",
           node: top.id,
           headline: capacity.headline,
@@ -154,10 +159,16 @@ export function useLiveFixes({
   const troubleAnnouncement = useRef<HTMLSpanElement>(null);
   // A failed detection download is said here too: its notice mounts already worded, which a status may not announce.
   const announcement = troubleDownloadFailed ? t("resilience.troubleUnavailable") : (troubleOnScreen?.announce ?? "");
-  useEffect(() => {
-    // Even a run that starts with trouble mounts an empty region before its announcement changes.
-    if (troubleAnnouncement.current) troubleAnnouncement.current.textContent = announcement;
-  }, [announcement]);
+  const cause = troubleDownloadFailed ? "download" : (troubleOnScreen?.key ?? "");
+  const said = useRef({ cause: "", locale });
+  const announceTrouble = useEffectEvent((words: string) => {
+    const translated = said.current.cause === cause && said.current.locale !== locale;
+    said.current = { cause, locale };
+    // The same trouble in another language is no news: the region keeps what it said.
+    if (!translated && troubleAnnouncement.current) troubleAnnouncement.current.textContent = words;
+  });
+  // Even a run that starts with trouble mounts an empty region before its announcement changes.
+  useEffect(() => announceTrouble(announcement), [announcement]);
   // Editing the diagram (a consumer, a dead-letter queue) needs the editor; reviving and reading don't.
   const troubleActionHere = (t: Trouble) =>
     !presenting &&

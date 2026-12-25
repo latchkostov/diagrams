@@ -39,7 +39,7 @@ export const categoryBlurb: Record<StencilCategory, string> = {
 /** Two quiet headings inside the existing category, rather than another filter or fold control. */
 export function clientSections(items: readonly Stencil[]) {
   return [
-    { id: "sources", label: "Clients & webhooks", items: items.filter((s) => s.simRole === "source") },
-    { id: "external", label: "External systems", items: items.filter((s) => s.simRole !== "source") },
+    { id: "sources", items: items.filter((s) => s.simRole === "source") },
+    { id: "external", items: items.filter((s) => s.simRole !== "source") },
   ].filter((section) => section.items.length);
 }

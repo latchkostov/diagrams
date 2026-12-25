@@ -1,3 +1,4 @@
+import { t } from "../i18n/core";
 import type { DiagramFile } from "../model/types";
 import {
   base64UrlToBytes,
@@ -28,9 +29,6 @@ export async function encodeShare(d: DiagramFile): Promise<string> {
   return bytesToBase64Url(await compressDiagram(d));
 }
 
-const DAMAGED =
-  "This share link is damaged or incomplete. Ask for the link again, and make sure it was copied in full.";
-
 /** Inflates and validates what `compressDiagram` made (a plain payload, or a decrypted one). */
 export async function diagramFromCompressed(bytes: Uint8Array): Promise<DiagramFile> {
   let json: string;
@@ -38,25 +36,27 @@ export async function diagramFromCompressed(bytes: Uint8Array): Promise<DiagramF
     json = bytesToText(await inflateRaw(bytes, LIMITS.maxTextChars));
   } catch (err) {
     if (err instanceof TooLargeError)
-      throw new Error(`This share link's diagram is too large. ${err.message}`, { cause: err });
-    throw new Error(DAMAGED, { cause: err });
+      throw new Error(t("fileToast.shareTooLarge", { size: `${Math.round(LIMITS.maxTextChars / 1_000_000)} MB` }), {
+        cause: err,
+      });
+    throw new Error(t("fileToast.shareDamaged"), { cause: err });
   }
   // The same validator as every other way in (files, paste, Drive, storage).
   const result = await parseOpenedNative(json);
   if (!result.ok) {
-    if (/isn't valid JSON/.test(result.error)) throw new Error("This share link doesn't contain a readable diagram.");
-    throw new Error(`This share link's diagram can't be opened: ${result.error}`);
+    if (/isn't valid JSON/.test(result.error)) throw new Error(t("fileToast.shareUnreadable"));
+    throw new Error(t("fileToast.shareRefused", { error: result.error }));
   }
   return result.diagram;
 }
 
 export async function decodeShare(payload: string): Promise<DiagramFile> {
-  if (payload.length > LIMITS.maxTextChars) throw new Error("This share link is too long to open.");
+  if (payload.length > LIMITS.maxTextChars) throw new Error(t("passwordLink.tooLong"));
   let bytes: Uint8Array;
   try {
     bytes = base64UrlToBytes(payload.trim());
   } catch (err) {
-    throw new Error(DAMAGED, { cause: err });
+    throw new Error(t("fileToast.shareDamaged"), { cause: err });
   }
   return diagramFromCompressed(bytes);
 }

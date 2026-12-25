@@ -438,11 +438,10 @@ export function builtinActions(): Action[] {
       id: "canvas.check-diagram",
       section: "arrange",
       targets: ["canvas"],
-      // eslint-disable-next-line local/no-literal-ui-text -- Checks wording is excluded from this batch
-      label: "Check diagram",
+      label: () => t("workbench.checkDiagram"),
       icon: "checklist",
       enabled: (ctx) => !!menuDiagram(ctx)?.nodes.length,
-      hint: (ctx) => (menuDiagram(ctx)?.nodes.length ? undefined : "Add something to check first"),
+      hint: (ctx) => (menuDiagram(ctx)?.nodes.length ? undefined : t("menu.nothingToCheck")),
       run: () => checksPanel.open(),
     },
     // The Checks card's Run simulations, while editing a diagram with saved ones: Run opens the card and plays them
@@ -452,8 +451,7 @@ export function builtinActions(): Action[] {
       id: "canvas.run-simulations",
       section: "arrange",
       targets: ["canvas"],
-      // eslint-disable-next-line local/no-literal-ui-text -- Checks wording is excluded from this batch
-      label: "Run simulations",
+      label: () => t("menu.runSimulations"),
       icon: "bolt",
       when: (ctx) => simulationsShown(ctx) && !editingRuns()!.isRunning(),
       run: () => {
@@ -467,8 +465,7 @@ export function builtinActions(): Action[] {
       id: "canvas.stop-simulations",
       section: "arrange",
       targets: ["canvas"],
-      // eslint-disable-next-line local/no-literal-ui-text -- Checks wording is excluded from this batch
-      label: "Stop simulations",
+      label: () => t("menu.stopSimulations"),
       icon: "bolt",
       when: (ctx) => simulationsShown(ctx) && editingRuns()!.isRunning(),
       run: () => void editingRuns()?.stop(),

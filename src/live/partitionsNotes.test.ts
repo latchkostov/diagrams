@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DIAGRAM_FORMAT, type DiagramFile } from "../model/types";
-import { emptyInputs, partitionsNotes } from "./capacityModel";
+import { emptyInputs } from "./capacityModel";
+import { partitionsNotes } from "./capacityWords";
 import { compileTopology } from "../sim/topology";
 import * as defaults from "../sim/defaults";
 

@@ -21,7 +21,11 @@ export const catalogBuckets = {
   // The inspector's own panels and fields: its shell, tabs and names stay in core.
   inspector: ["inspector", "messageTypes", "workspaceInspector", "routing"],
   // Findings and their fixes: the Checks card and the canvas's markers.
-  checks: ["resilienceChecks", "waitChecks", "messageLoop", "whatBreaks"],
+  checks: ["resilienceChecks", "waitChecks", "messageLoop", "findings", "checksCard", "whatBreaks"],
+  // Live's own chrome: the control bar, badges, menus, cards and announcements.
+  liveView: ["liveView", "capacityView"],
+  // Live's panels and dialogs, each its own download: simulations, capacity, a traced message, recording.
+  livePanels: ["simPanel", "capacityPanel", "traceCard", "recorder"],
   // The File dialogs: share, embed, export, paste, passwords, Private diagram and Clear everything.
   exports: [
     "htmlExport",
@@ -34,11 +38,13 @@ export const catalogBuckets = {
     "passwordLink",
     "privateDialog",
     "clear",
+    "embed",
   ],
   shortcuts: ["shortcuts"],
   // Edit together: the room chip, its panels and prompts.
   collab: ["collab", "workspaceRoom"],
-  selection: ["selection"],
+  // The canvas's small extras: the selection dialogs, and what a dependency's tooltip lists.
+  selection: ["selection", "dependencyCard"],
   ai: ["ai"],
   // Never in the app's catalogs: pages and apps with their own bundles. The Confluence app is English-only.
   standalone: ["staticAuth", "staticSkill", "viewerForge"],

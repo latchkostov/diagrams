@@ -56,6 +56,13 @@ export const sharedDatabase: CheckRule = {
       for (const [from, into] of foreign) {
         const user = ctx.name(from);
         const elements = [into[0].id, from, id, ...owners, ...into.slice(1).map((e) => e.id)];
+        const words: Finding["words"] = {
+          kind: "shared-database",
+          user,
+          store,
+          boundary: where,
+          owners: owners.map(ctx.name),
+        };
         const rationale =
           "Database per service: each service's data stays private to it and is reached only through its API. A second service using the same tables couples their deploys and schemas, so neither can change them alone.";
         if (owners.length === 1) {
@@ -90,8 +97,9 @@ export const sharedDatabase: CheckRule = {
             elements,
             title: `${user} uses ${ownerName}'s database`,
             message: `${store} sits in ${where} with ${ownerName}, which uses it. ${user}, outside ${where}, goes to it directly: a change to its tables now has to ship in both.`,
+            words,
             rationale,
-            fix: { label: `Ask ${ownerName} instead`, ops },
+            fix: { label: `Ask ${ownerName} instead`, words: { kind: "ask", name: ownerName }, ops },
           });
         } else {
           findings.push({
@@ -102,6 +110,7 @@ export const sharedDatabase: CheckRule = {
             elements,
             title: `${user} uses a database in ${where}`,
             message: `${store} is used by ${listNames(owners.map(ctx.name))} in ${where}, and ${user}, outside it, goes to it directly. If ${where} is one team, ask its services instead; if it's a network, ignore this here.`,
+            words,
             rationale,
           });
         }

@@ -1,4 +1,3 @@
-import { revisionAtLeast } from "../model/revisions";
 // Inputs & capacity: the pure model behind the "Inputs & capacity" panel and the capacity heat map.
 // No React, no DOM. It turns a diagram plus an optional saved simulation plus the panel's what-if
 // inputs into (a) the simulation to run, (b) a planning analysis per node, (c) a bottleneck headline
@@ -6,11 +5,9 @@ import { revisionAtLeast } from "../model/revisions";
 
 import { flowEdges } from "../model/relations";
 import { brokerSpec } from "../model/brokers";
-import { t } from "../i18n/core";
 import type { DiagramFile, DiagramNode, SimRole, Simulation } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import type { NodeCapacity } from "../sim/capacity";
-import { compileTopology } from "../sim/topology";
 import type { NodeStatus } from "../sim/types";
 import { peakRate } from "../sim/scale";
 import { type SizingChange } from "../sim/capacityInputs";
@@ -154,70 +151,6 @@ export interface CapacityView {
 /** A run's node statuses right now (only the ones that aren't up need to be listed). */
 export type RunStatus = Readonly<Record<string, NodeStatus | undefined>>;
 
-/** "orders", "orders and payments", "orders and 2 more". */
-export function brokerList(names: readonly string[]): string {
-  if (names.length <= 2) return names.join(" and ");
-  return `${names[0]} and ${names.length - 1} more`;
-}
-
-/**
- * Where a down consumer's messages are: "Messages wait in orders until it's back (49 so far)". The live callout and
- * the capacity callout say the same, the live one with the count it sees.
- */
-export function waitDetail(brokers: readonly string[], count?: number): string {
-  const sofar = count !== undefined && count > 0 ? ` (${formatCount(count)} so far)` : "";
-  return `Messages wait in ${brokerList(brokers)} until it's back${sofar}.`;
-}
-
-// ---------------------------------------------------------------- partitions
-
-/**
- * Why raising a topic's partitions changes nothing, by topic id, for the notes under Partitions in the Inputs panel:
- * only topics raised past their saved value, and only where that can't help. Partitions cap how many consumers in
- * one group work in parallel; they don't speed up publishing. One topology and one node index for every row (none
- * at all while nothing is raised), so a panel of hundreds of topics stays linear.
- */
-export function partitionsNotes(d: DiagramFile, sim: Simulation | null, inputs: LiveInputs): Map<string, string> {
-  const notes = new Map<string, string>();
-  const raised = d.nodes.filter(
-    (n) =>
-      brokerSpec(n.stencil, roleOf(n), d.planning)?.partitioned &&
-      baseProps(d, n, sim, inputs.props[n.id]).partitions > baseProps(d, n, sim).partitions,
-  );
-  if (!raised.length) return notes;
-  const groupsOf = compileTopology(d).groups;
-  const byId = new Map(d.nodes.map((n) => [n.id, n]));
-  const capacity = inputs.capacity ?? resolveMultiplier(sim?.multipliers?.capacity);
-  const replicas = (id: string) => {
-    const member = byId.get(id)!;
-    if (roleOf(member) !== "processor") return Infinity;
-    return Math.max(1, Math.round(baseProps(d, member, sim, inputs.props[id]).replicas * capacity));
-  };
-  for (const node of raised) {
-    const groups = groupsOf.get(node.id) ?? [];
-    if (!groups.length) {
-      notes.set(
-        node.id,
-        revisionAtLeast(d.planning?.revision, "p2")
-          ? t("broker.noReader")
-          : "Nobody reads it yet, so more partitions change nothing.",
-      );
-      continue;
-    }
-    const now = baseProps(d, node, sim, inputs.props[node.id]).partitions;
-    const most = Math.max(...groups.map((g) => g.members.reduce((sum, id) => sum + replicas(id), 0)));
-    if (!(most < now)) continue;
-    const which = groups.length > 1 ? "Its largest consumer group has" : "Its consumer group has";
-    notes.set(
-      node.id,
-      revisionAtLeast(d.planning?.revision, "p2")
-        ? t("broker.assignmentNote")
-        : `${which} ${most} ${most === 1 ? "replica" : "replicas"}: partitions past ${most} add no speed.`,
-    );
-  }
-  return notes;
-}
-
 // ---------------------------------------------------------------- rows
 
 export interface PanelRows {
@@ -271,12 +204,7 @@ export function selectRows(
 
 export type PresetId = "normal" | "black-friday" | "half-pods" | "double-partitions";
 
-export const PRESETS: readonly { id: PresetId; label: string; hint: string }[] = [
-  { id: "normal", label: "Normal", hint: "1× traffic, 1× capacity, saved partitions" },
-  { id: "black-friday", label: "Black Friday", hint: "5× traffic" },
-  { id: "half-pods", label: "Half the pods", hint: "Capacity × 0.5" },
-  { id: "double-partitions", label: "Double partitions", hint: "Every topic and stream gets 2× partitions" },
-];
+export const PRESETS: readonly PresetId[] = ["normal", "black-friday", "half-pods", "double-partitions"];
 
 const partitionedIds = (d: DiagramFile) =>
   d.nodes.filter((n) => brokerSpec(n.stencil, roleOf(n), d.planning)?.partitioned);

@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test as base, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import en from "../../src/i18n/en";
+import { LOCALE_KEY } from "../../src/i18n/core";
+import { parse, textOf } from "../../src/i18n/icu";
+import { PSEUDO_LOCALE, pseudoLocalize } from "../../src/i18n/pseudo";
 import type { DiagramFile } from "../../src/model/types";
 import type { FlowProbe } from "../../src/canvas/interaction/flowProbe";
 import { pauseClocks } from "../../scripts/e2e-clock";
@@ -9,6 +13,15 @@ import { withSlowmoDiagnostic, slowmoDiagnosticEnabled, slowmoDiagnosticTest } f
 
 export const TEXT_START = textBoundaryKey("start");
 export const TEXT_END = textBoundaryKey("end");
+
+/** A plain message as the page shows it, for typing it: the palette finds commands by their translated names. */
+export async function inPageLanguage(page: Page, key: keyof typeof en): Promise<string> {
+  const code = await page.evaluate((key) => localStorage.getItem(key), LOCALE_KEY);
+  if (!code || code === "en") return en[key];
+  if (code === PSEUDO_LOCALE) return textOf(pseudoLocalize(parse(en[key])));
+  const messages = JSON.parse(readFileSync(`src/i18n/locales/${code}.json`, "utf8")) as Partial<typeof en>;
+  return messages[key] ?? en[key];
+}
 
 /** Diagram details moved from the canvas card into Properties. */
 export async function openDiagramProperties(page: Page) {

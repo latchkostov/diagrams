@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Solution text in these fixtures is test input, not UI copy. */
 import { expect, it } from "vitest";
 import { mobileApi } from "./catalog/mobileApi";
 import { runnerInitial } from "./machine";

@@ -9,6 +9,7 @@ import type { DiagramFile } from "../../src/model/types";
 import {
   gotoCanvas,
   gotoLive,
+  inPageLanguage,
   pauseClock,
   waitForStableViewport,
   waitForInteractionIdle,
@@ -98,7 +99,7 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
     await gotoCanvas(page, SLUG);
     await page.getByTestId("canvas-wrap").focus();
     await page.keyboard.press("ControlOrMeta+k");
-    await page.getByTestId("command-input").fill("Check diagram");
+    await page.getByTestId("command-input").fill(await inPageLanguage(page, "workbench.checkDiagram"));
     await page.getByTestId("command-item-action:canvas.check-diagram").click();
     return;
   }
@@ -235,10 +236,12 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
       await page.getByTestId("capacity-overlay-toggle").click();
       return;
     case "live.more":
+    case "live.recorder":
     case "live.events":
     case "live.simulations":
     case "live.trace":
       await page.getByTestId("live-more").click();
+      if (id === "live.recorder") await page.getByTestId("live-record").click();
       if (id === "live.events") await page.getByTestId("live-events-toggle").click();
       if (id === "live.simulations") await page.getByTestId("live-edit-sims").click();
       if (id === "live.trace") {

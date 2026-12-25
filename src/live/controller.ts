@@ -1760,6 +1760,7 @@ export class LiveController {
       // Free play as a simulation with no script of its own: the diagram's entry rates run while traffic is on.
       start = {
         id: "free-play",
+        // eslint-disable-next-line local/no-literal-ui-text -- internal: never shown
         title: "Free play",
         seed: this.#opts.seed ?? DEFAULT_SEED,
         scale: this.#freeScale,

@@ -2,6 +2,7 @@ import { DIAGRAM_FORMAT, type DiagramFile } from "../model/types";
 import { examples, getLoadedExample } from "../examples";
 import { RETIRED_EXAMPLES } from "../examples/retired";
 import { parseNative, preserveUnknown, validateDiagram } from "../interop/native";
+import { t } from "../i18n/core";
 import { notify } from "../interop/ui/toast";
 import { safeStorage } from "./storage";
 import { diagramThumb, isThumb, type Thumb } from "./thumbnail";
@@ -89,15 +90,14 @@ function readDiagram(key: string, identity?: string): DiagramFile | undefined {
   }
 }
 
-const STORAGE_FULL =
-  "The browser's storage for this site is full or blocked, so the diagram couldn't be kept. Delete diagrams you don't need (File → Your diagrams…) or export this one to keep it.";
+const storageFull = () => new Error(t("storage.full"));
 
 /** Validates, then stores. Throws (with a readable message) on invalid input or full storage, so callers never replace a slot with something that can't render. */
 function storeSession(key: string, session: DocumentSession) {
   const d = session.diagram;
   const r = validateDiagram(d);
   if (!r.ok) throw new Error(r.error);
-  if (!safeStorage.setItem(key, JSON.stringify({ ...session, diagram: r.diagram }))) throw new Error(STORAGE_FULL);
+  if (!safeStorage.setItem(key, JSON.stringify({ ...session, diagram: r.diagram }))) throw storageFull();
 }
 
 export function getShared(): DiagramFile | undefined {
@@ -448,10 +448,7 @@ export function writeAutosave(
 function warnAutosave() {
   if (autosaveWarned) return;
   autosaveWarned = true;
-  notify(
-    "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
-    { kind: "error", duration: 12_000 },
-  );
+  notify(t("storage.editsNotSaved"), { kind: "error", duration: 12_000 });
 }
 
 // ---------------------------------------------------------------- the library index
@@ -604,7 +601,7 @@ function commitWrites(writes: [string, string | null, string?][]): void {
         if (old === null) safeStorage.removeItem(written);
         else safeStorage.setItem(written, old);
       }
-      throw new Error(STORAGE_FULL);
+      throw storageFull();
     }
     completed.push([key, previous]);
   }
@@ -691,7 +688,7 @@ function updateFlags(slug: string, next: (f: PrivacyFlags) => PrivacyFlags): boo
   const current = getCurrent(slug);
   if (!entry || !current) return false;
   const updated = summarize(slug, current, entry.updatedAt, entry.createdAt, next(flagsOf(entry)));
-  if (!writeEntry(updated)) throw new Error(STORAGE_FULL);
+  if (!writeEntry(updated)) throw storageFull();
   changed();
   return true;
 }
@@ -850,7 +847,7 @@ export function copyEditedExample(
 /** Duplicates an entry (its latest content, extension fields included) and returns the copy's slug. */
 export function duplicateLibraryDiagram(slug: string): string {
   const current = getCurrent(slug);
-  if (!current) throw new Error("That diagram couldn't be read.");
+  if (!current) throw new Error(t("storage.unreadable"));
   const taken = readIndex().map((e) => e.title);
   return createLibraryDiagram({ ...current, title: copyTitle(current.title, taken) }, undefined, undefined, {
     sourceSlug: slug,
@@ -863,7 +860,7 @@ export function renameLibraryDiagram(slug: string, title: string): void {
   const next = title.trim() || UNTITLED;
   const stored = key ? read<Partial<DocumentSession>>(key) : undefined;
   const original = getOriginal(slug);
-  if (!key || !original) throw new Error("That diagram couldn't be read.");
+  if (!key || !original) throw new Error(t("storage.unreadable"));
   const edits = getAutosave(slug);
   const renamed = { ...original, title: next };
   const current = { ...(edits ?? original), title: next };
@@ -905,7 +902,7 @@ export function deleteLibraryDiagram(slug: string): () => boolean {
   const threadKey = AI_THREAD_PREFIX + getDiagramIdentity(slug);
   const thread = safeStorage.getItem(threadKey);
   // The index goes first: if it can't be written, nothing is deleted.
-  if (!safeStorage.setItem(deletedKey(slug), JSON.stringify({ slug, deleted: true }))) throw new Error(STORAGE_FULL);
+  if (!safeStorage.setItem(deletedKey(slug), JSON.stringify({ slug, deleted: true }))) throw storageFull();
   safeStorage.removeItem(key);
   safeStorage.removeItem(AUTOSAVE_PREFIX + slug);
   safeStorage.removeItem(entryKey(slug));
@@ -951,18 +948,15 @@ export function warnIfNearlyFull(): boolean {
   const { ratio } = storageUsage();
   if (ratio < NEARLY_FULL) return false;
   fullWarned = true;
-  notify(
-    `Your diagrams use ${Math.min(100, Math.round(ratio * 100))}% of this browser's storage. Delete or export ones you don't need, so new edits can be saved.`,
-    {
-      kind: "error",
-      duration: 12_000,
-      action: {
-        label: "Your diagrams",
-        run: () => window.dispatchEvent(new Event(OPEN_LIBRARY)),
-        testId: "storage-warning-open",
-      },
+  notify(t("storage.nearlyFull", { percent: `${Math.min(100, Math.round(ratio * 100))}%` }), {
+    kind: "error",
+    duration: 12_000,
+    action: {
+      label: t("start.yourDiagrams"),
+      run: () => window.dispatchEvent(new Event(OPEN_LIBRARY)),
+      testId: "storage-warning-open",
     },
-  );
+  });
   return true;
 }
 
@@ -1004,23 +998,20 @@ function retiredCopySlug(slug: string, raw: string): string {
 /** When Your diagrams can't take them, the edits stay where they are and one notice offers them all as downloads. */
 function offerRetiredEdits(failed: readonly DiagramFile[]): void {
   const titles = failed.map((d) => d.title.trim() || UNTITLED);
-  notify(
-    `${failed.length === 1 ? `Your edits to "${titles[0]}", an example that has been replaced,` : `Your edits to ${failed.length} examples that have been replaced`} couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.`,
-    {
-      kind: "error",
-      duration: 60_000,
-      action: {
-        label: "Download edits",
-        testId: "retired-edits-download",
-        run: () =>
-          void import("../interop/files").then(({ downloadText }) =>
-            failed.forEach((d, i) =>
-              downloadText(JSON.stringify(d, null, 2), `${titles[i]}.diagram.json`, "application/json"),
-            ),
+  notify(t("storage.retiredEdits", { count: failed.length, title: titles[0] }), {
+    kind: "error",
+    duration: 60_000,
+    action: {
+      label: t("storage.downloadEdits"),
+      testId: "retired-edits-download",
+      run: () =>
+        void import("../interop/files").then(({ downloadText }) =>
+          failed.forEach((d, i) =>
+            downloadText(JSON.stringify(d, null, 2), `${titles[i]}.diagram.json`, "application/json"),
           ),
-      },
+        ),
     },
-  );
+  });
 }
 
 /** The adopted copy holds exactly these edits, at least as private, and Your diagrams lists it: only then may the source go. */
@@ -1052,7 +1043,7 @@ function ensureAdopted(copy: string, edited: DiagramFile): boolean {
   }
 }
 
-function adoptRetired(exclusive: boolean): string[] {
+function adoptRetired(exclusive: boolean, language?: Promise<unknown>): string[] {
   const adopted: string[] = [];
   const failed: DiagramFile[] = [];
   for (const slug of Object.keys(RETIRED_EXAMPLES)) {
@@ -1071,7 +1062,11 @@ function adoptRetired(exclusive: boolean): string[] {
     // Without the cross-tab lock another tab may still be writing: keep the source, the copy is found again next time.
     if (exclusive && adoptionVerified(copy, edited)) safeStorage.removeItem(key);
   }
-  if (failed.length) offerRetiredEdits(failed);
+  if (failed.length) {
+    const offer = () => offerRetiredEdits(failed);
+    if (language) void language.then(offer, offer);
+    else offer();
+  }
   if (adopted.length) changed();
   return adopted;
 }
@@ -1085,10 +1080,10 @@ export const ADOPT_RETIRED_LOCK = "livediagrams-adopt-retired";
  * same entry instead of adding another. Tabs adopt one at a time under a Web Lock, and the old key is removed only
  * once Your diagrams lists the copy and it reads back the same edits; where Web Locks are missing, the old key is
  * always kept. When storage is full, the edits stay put and a notice offers them as downloads. Resolves to the copies'
- * slugs. Runs at startup, after the storage lifecycle (src/main.tsx).
+ * slugs. Runs at startup, after the storage lifecycle (src/main.tsx); the notice waits for `language`, the reader's.
  */
-export async function adoptRetiredExampleEdits(): Promise<string[]> {
+export async function adoptRetiredExampleEdits(language?: Promise<unknown>): Promise<string[]> {
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  if (!locks?.request) return adoptRetired(false);
-  return locks.request(ADOPT_RETIRED_LOCK, () => adoptRetired(true));
+  if (!locks?.request) return adoptRetired(false, language);
+  return locks.request(ADOPT_RETIRED_LOCK, () => adoptRetired(true, language));
 }

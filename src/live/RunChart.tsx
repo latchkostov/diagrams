@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { TimelineMarker } from "../sim/types";
+import { markerWords } from "./markerWords";
 import type { HoverFact } from "./hoverSummary";
 import type { RunHistory } from "./runHistory";
 import { chartWindow, groupRunFlags, niceMaximum, runGrid } from "./runChartMath";
@@ -146,7 +147,7 @@ export function RunChart({
           const at = Math.max(6, Math.min(W - 6, f.x + shift));
           return (
             <g key={index} className={f.kind === "note" ? "run-note" : "run-fault"}>
-              <title>{f.markers.map((m) => m.marker.label).join(", ")}</title>
+              <title>{f.markers.map((m) => markerWords(m.marker)).join(", ")}</title>
               <line
                 x1={at}
                 x2={at}

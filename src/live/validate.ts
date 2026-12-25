@@ -43,38 +43,42 @@ export function simulationFieldErrors(sim: Simulation, diagram: DiagramFile): Si
   if (!sim.title.trim()) add("sim-panel-title", t("workspaceValidation.title"));
   if (!sim.id) add("sim-panel-id", t("workspaceValidation.id"));
   if (sim.seed !== undefined && !Number.isFinite(sim.seed))
-    add("sim-panel-seed", t("workspaceValidation.number", { field: "Seed" }));
-  time("sim-panel-duration", "Stop after (s)", sim.durationMs);
+    add("sim-panel-seed", t("workspaceValidation.number", { field: t("simPanel.seed") }));
+  time("sim-panel-duration", t("simPanel.stopAfter"), sim.durationMs);
   sim.traffic.forEach((p, i) => {
     const id = `sim-panel-traffic-${i}`;
-    const label = `Traffic ${i + 1}`;
-    target(`${id}-node`, `${label}: Starts at`, nodes.has(p.node));
+    const label = (field: string) => t("simPanel.trafficField", { number: i + 1, field });
+    target(`${id}-node`, label(t("simPanel.startsAt")), nodes.has(p.node));
     const s = p.shape;
     if (s.kind === "burst") {
-      range(`${id}-count`, `${label}: Messages`, s.count, LIMITS.maxMessageCount, true);
-      time(`${id}-at`, `${label}: At (s)`, s.atMs);
-      time(`${id}-spread`, `${label}: Over (s)`, s.spreadMs);
+      range(`${id}-count`, label(t("messageTypes.messages")), s.count, LIMITS.maxMessageCount, true);
+      time(`${id}-at`, label(t("simPanel.at")), s.atMs);
+      time(`${id}-spread`, label(t("simPanel.over")), s.spreadMs);
     } else {
-      time(`${id}-from`, `${label}: From (s)`, "fromMs" in s ? s.fromMs : undefined);
+      time(`${id}-from`, label(t("simPanel.from")), "fromMs" in s ? s.fromMs : undefined);
       time(
         `${id}-duration`,
-        `${label}: ${s.kind === "spike" ? "Total" : "For"} (s)`,
+        label(s.kind === "spike" ? t("simPanel.total") : t("simPanel.for")),
         "durationMs" in s ? s.durationMs : undefined,
       );
-      if (s.kind === "constant") range(`${id}-rate`, `${label}: Rate (/s)`, s.ratePerSec, LIMITS.maxRatePerSec);
+      if (s.kind === "constant") range(`${id}-rate`, label(t("simPanel.rate")), s.ratePerSec, LIMITS.maxRatePerSec);
       if (s.kind === "spike") {
-        range(`${id}-base`, `${label}: Base (/s)`, s.baseRate, LIMITS.maxRatePerSec);
-        range(`${id}-peak`, `${label}: Peak (/s)`, s.peakRate, LIMITS.maxRatePerSec);
-        time(`${id}-at`, `${label}: Peak at (s)`, s.atMs);
-        time(`${id}-peak-for`, `${label}: Peak for (s)`, s.peakMs);
+        range(`${id}-base`, label(t("simPanel.base")), s.baseRate, LIMITS.maxRatePerSec);
+        range(`${id}-peak`, label(t("simPanel.peak")), s.peakRate, LIMITS.maxRatePerSec);
+        time(`${id}-at`, label(t("simPanel.peakAt")), s.atMs);
+        time(`${id}-peak-for`, label(t("simPanel.peakFor")), s.peakMs);
       }
       if (s.kind === "ramp") {
-        range(`${id}-start-rate`, `${label}: Start rate (/s)`, s.startRate, LIMITS.maxRatePerSec);
+        range(`${id}-start-rate`, label(t("simPanel.startRate")), s.startRate, LIMITS.maxRatePerSec);
         s.stages.forEach((stage, j) => {
-          time(`${id}-stage-${j}-duration`, `${label}: Stage ${j + 1} seconds`, stage.durationMs);
+          time(
+            `${id}-stage-${j}-duration`,
+            label(t("simPanel.stageSecondsNumber", { number: j + 1 })),
+            stage.durationMs,
+          );
           range(
             `${id}-stage-${j}-rate`,
-            `${label}: Stage ${j + 1} target rate (/s)`,
+            label(t("simPanel.stageRateNumber", { number: j + 1 })),
             stage.targetRate,
             LIMITS.maxRatePerSec,
           );
@@ -98,14 +102,14 @@ export function simulationFieldErrors(sim: Simulation, diagram: DiagramFile): Si
   }
   sim.timeline?.forEach((step, i) => {
     const id = `sim-panel-step-${i}`;
-    const label = `Timeline ${i + 1}`;
-    time(`${id}-time`, `${label}: Time (s)`, step.atMs);
+    const label = (field: string) => t("simPanel.timelineField", { number: i + 1, field });
+    time(`${id}-time`, label(t("simPanel.time")), step.atMs);
     const a = step.action;
     if (a.do === "fault") {
       const effective = stepCaches.get(i);
       target(
         `${id}-fault-target`,
-        `${label}: Target`,
+        label(t("simPanel.target")),
         // The effective targets are purge targets; every other Fault kind targets the diagram itself.
         a.fault.kind === "purge"
           ? !!effective?.valid
@@ -120,20 +124,22 @@ export function simulationFieldErrors(sim: Simulation, diagram: DiagramFile): Si
             t("cache.missingPurgeRule", { step: i + 1, rule: fault.rule || t("cache.everythingElse") }),
           );
       }
-    } else if (a.do !== "note") target(`${id}-node`, `${label}: Target node`, nodes.has(a.node));
-    if (a.do === "inject") range(`${id}-count`, `${label}: Messages`, a.count, LIMITS.maxMessageCount, true);
+    } else if (a.do !== "note") target(`${id}-node`, label(t("simPanel.targetNode")), nodes.has(a.node));
+    if (a.do === "inject")
+      range(`${id}-count`, label(t("messageTypes.messages")), a.count, LIMITS.maxMessageCount, true);
     if (a.do === "props") {
       const key = Object.keys(a.props)[0];
       const property = editableProperties.find((property) => property.key === key);
-      if (property) range(`${id}-value`, `${label}: ${key}`, Number(a.props[key]), property.maximum);
+      if (property) range(`${id}-value`, label(key), Number(a.props[key]), property.maximum);
     }
   });
   sim.expectations?.forEach((e, i) => {
+    const label = (field: string) => t("simPanel.expectationField", { number: i + 1, field });
     const id = `sim-panel-expectation-${i}`;
-    if ("node" in e.metric) target(`${id}-node`, `Expectation ${i + 1}: Metric node`, nodes.has(e.metric.node));
+    if ("node" in e.metric) target(`${id}-node`, label(t("simPanel.metricNode")), nodes.has(e.metric.node));
     if (!Number.isFinite(e.value))
-      add(`${id}-value`, t("workspaceValidation.number", { field: `Expectation ${i + 1}: Value` }));
-    if (e.when === "at") time(`${id}-at`, `Expectation ${i + 1}: At (s)`, e.atMs);
+      add(`${id}-value`, t("workspaceValidation.number", { field: label(t("simPanel.value")) }));
+    if (e.when === "at") time(`${id}-at`, label(t("simPanel.at")), e.atMs);
   });
   return errors;
 }
@@ -147,26 +153,26 @@ export interface SimWarning {
 export function simulationWarnings(sim: Simulation, diagram: DiagramFile): SimWarning[] {
   const nodes = new Set(diagram.nodes.map((n) => n.id));
   const out: SimWarning[] = [];
-  const missing = (where: string, id: string, what: string) => {
-    if (!nodes.has(id)) out.push({ where, text: `${what} node “${id}” isn't in this diagram.` });
+  const missing = (where: string, id: string, what: "start" | "focus" | "target" | "metric") => {
+    if (!nodes.has(id)) out.push({ where, text: t("simPanel.missingNode", { what, id }) });
   };
-  if (!sim.title.trim()) out.push({ where: "simulation", text: "Give the simulation a title." });
+  if (!sim.title.trim()) out.push({ where: "simulation", text: t("simPanel.needsTitle") });
   if (!sim.traffic.length && !(sim.timeline ?? []).some((s) => s.action.do === "inject")) {
-    out.push({ where: "simulation", text: "Nothing sends messages yet. Add a traffic profile." });
+    out.push({ where: "simulation", text: t("simPanel.nothingSends") });
   }
   for (const p of sim.traffic) {
-    missing(`traffic:${p.id}`, p.node, "Start");
+    missing(`traffic:${p.id}`, p.node, "start");
     const s = p.shape;
     const bad =
       (s.kind === "burst" && !(s.count > 0)) ||
       (s.kind === "constant" && (!(s.ratePerSec > 0) || !(s.durationMs > 0))) ||
       (s.kind === "ramp" && !s.stages.some((st) => st.durationMs > 0)) ||
       (s.kind === "spike" && !(s.durationMs > 0));
-    if (bad) out.push({ where: `traffic:${p.id}`, text: "This profile sends no messages." });
+    if (bad) out.push({ where: `traffic:${p.id}`, text: t("simPanel.sendsNothing") });
   }
   (sim.timeline ?? []).forEach((step, i) => {
     const a = step.action;
-    if (a.do === "note") (a.focus ?? []).forEach((id) => missing(`timeline:${i}`, id, "Focus"));
+    if (a.do === "note") (a.focus ?? []).forEach((id) => missing(`timeline:${i}`, id, "focus"));
     else if (a.do === "fault") {
       const f = a.fault;
       const valid =
@@ -176,14 +182,14 @@ export function simulationWarnings(sim: Simulation, diagram: DiagramFile): SimWa
             ? canCutLink(diagram, f.edge)
             : nodes.has(f.node);
       if (!valid) out.push({ where: `timeline:${i}`, text: t("fault.chooseTarget", { target: faultTarget(f) }) });
-    } else missing(`timeline:${i}`, a.node, "Target");
-    if (!(step.atMs >= 0)) out.push({ where: `timeline:${i}`, text: "Time must be zero or more." });
+    } else missing(`timeline:${i}`, a.node, "target");
+    if (!(step.atMs >= 0)) out.push({ where: `timeline:${i}`, text: t("simPanel.negativeTime") });
   });
   for (const e of sim.expectations ?? []) {
-    if ("node" in e.metric) missing(`expectation:${e.id}`, e.metric.node, "Metric");
-    if (!Number.isFinite(e.value)) out.push({ where: `expectation:${e.id}`, text: "Value must be a number." });
+    if ("node" in e.metric) missing(`expectation:${e.id}`, e.metric.node, "metric");
+    if (!Number.isFinite(e.value)) out.push({ where: `expectation:${e.id}`, text: t("simPanel.notANumber") });
   }
   const ids = sim.traffic.map((p) => p.id);
-  if (new Set(ids).size !== ids.length) out.push({ where: "simulation", text: "Two traffic profiles share an id." });
+  if (new Set(ids).size !== ids.length) out.push({ where: "simulation", text: t("simPanel.sharedId") });
   return out;
 }

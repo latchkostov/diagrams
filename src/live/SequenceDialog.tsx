@@ -16,7 +16,7 @@ import { LiveIcon } from "./icons";
 import { createSequenceExporter } from "./sequenceExport";
 import { currentObservationSource } from "../palette/observationSource";
 import { observationPorts } from "../lib/observations";
-import { t } from "../i18n";
+import { t, useLocale } from "../i18n";
 
 let canvas: HTMLCanvasElement | undefined;
 /** Real text widths in the app's fonts, so labels fit their boxes exactly. */
@@ -57,7 +57,9 @@ export function SequenceDialog({
   theme: "light" | "dark";
   onClose(): void;
 }) {
-  const model = useMemo(() => buildSequence(trace, diagram), [trace, diagram]);
+  const locale = useLocale();
+  // t() reads the language store; retain the language with the translated model.
+  const { model } = useMemo(() => ({ locale, model: buildSequence(trace, diagram) }), [trace, diagram, locale]);
   const participantName = (id: string) => model.participants.find((p) => p.id === id)?.label ?? id;
   const picture = useMemo(() => toSvg(model, SEQUENCE_THEMES[theme], measureText), [model, theme]);
   const file = `${slugify(diagram.title)}-${slugify(model.title)}-sequence`;
@@ -132,9 +134,11 @@ export function SequenceDialog({
       footer={
         <>
           <button className="btn" onClick={() => void exportSequence("svg")} data-testid="sequence-download-svg">
+            {/* eslint-disable-next-line local/no-literal-ui-text -- a file format's name */}
             <Glyph name="download" size={14} /> SVG
           </button>
           <button className="btn" onClick={() => void exportSequence("png")} data-testid="sequence-download-png">
+            {/* eslint-disable-next-line local/no-literal-ui-text -- a file format's name */}
             <Glyph name="image" size={14} /> PNG
           </button>
           <span className="ix-grow" />
@@ -193,7 +197,13 @@ export function SequenceDialog({
             <li key={i}>
               {formatOffset(item.t)}:{" "}
               {item.kind === "arrow"
-                ? `${participantName(item.from)} → ${participantName(item.to)}: ${item.label} (${item.style}), arrives ${formatOffset(item.until)}${item.detail ? `. ${item.detail}` : ""}`
+                ? `${t("traceCard.seqArrow", {
+                    style: item.style,
+                    from: participantName(item.from),
+                    to: participantName(item.to),
+                    label: item.label,
+                    time: formatOffset(item.until),
+                  })}${item.detail ? `. ${item.detail}` : ""}`
                 : item.kind === "note"
                   ? `${participantName(item.over)}: ${item.text}`
                   : `${item.node ? `${participantName(item.node)}: ` : ""}${item.text}`}

@@ -1,6 +1,7 @@
 import { LIMITS, simulationProblem, validateDiagram } from "../interop/native";
 import type { DiagramFile, Simulation } from "../model/types";
 import { autoScale } from "../sim/scale";
+import { t } from "../i18n/core";
 import { effectiveSimulation, freePlaySaveProps, type LiveInputs } from "./playbackInputs";
 
 /** Construct the complete prospective document; callers validate it before touching editor state. */
@@ -26,15 +27,15 @@ export function capacitySaveCandidate(diagram: DiagramFile, base: Simulation | n
 }
 
 export function capacitySaveError(diagram: DiagramFile): string | null {
-  const guidance = ` Reduce the inputs: entry rates must be at most ${LIMITS.maxRatePerSec.toLocaleString("en-US")} msg/s, and total scripted traffic at most ${LIMITS.maxTrafficVolume.toLocaleString("en-US")} dots (messages × the Traffic multiplier ÷ messages per dot).`;
+  const cannot = (problem: string) =>
+    `${t("capacityView.cannotSave", { problem })} ${t("capacityView.saveLimits", { rate: LIMITS.maxRatePerSec, dots: LIMITS.maxTrafficVolume })}`;
   // Native loading can gently discard invalid simulations; saving must treat that as a failure.
   for (const sim of diagram.simulations ?? []) {
     const problem = simulationProblem(sim);
-    if (problem) return `Cannot save: ${problem}.` + guidance;
+    if (problem) return cannot(`${problem}.`);
   }
   const validated = validateDiagram(diagram);
-  if (!validated.ok) return `Cannot save: ${validated.error}` + guidance;
-  if (JSON.stringify(diagram).length > LIMITS.maxTextChars)
-    return "Cannot save: the diagram exceeds the storage size limit. Reduce the diagram or simulation size.";
+  if (!validated.ok) return cannot(validated.error);
+  if (JSON.stringify(diagram).length > LIMITS.maxTextChars) return t("capacityView.saveSize");
   return null;
 }

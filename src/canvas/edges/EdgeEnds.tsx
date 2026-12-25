@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { ViewportPortal, useReactFlow, useStoreApi } from "@xyflow/react";
 import { useDiagram } from "../DiagramContext";
+import { t } from "../../i18n";
 import { connectionPreview, requestDots } from "../interaction/connectDots";
 import type { EdgeEnd } from "../../editor/edgeEdits";
 import type { AnnotationKind } from "../../model/types";
@@ -86,7 +87,7 @@ export function EdgeEnds({
             className={`edge-end nodrag nopan${drag?.which === which ? " is-dragging" : ""}`}
             style={{ transform: `translate(${p.x}px, ${p.y}px)` }}
             onPointerDown={begin(which)}
-            title={which === "source" ? "Drag to start this edge from another node" : "Drag onto another node"}
+            title={which === "source" ? t("edge.dragStart") : t("edge.dragEnd")}
             data-testid={`reconnect-${id}-${which}`}
           />
         );

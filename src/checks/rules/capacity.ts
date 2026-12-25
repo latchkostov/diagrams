@@ -167,6 +167,7 @@ export const capacity: CheckRule = {
           message: `It's saved ${status}, so it handles nothing: ${
             waits || status === "paused" ? `messages wait${waits ? ` in ${where}` : ""}` : "messages sent to it fail"
           } until it's back.`,
+          words: { kind: "outage", name, status, brokers: (brokers ?? []).map((id) => ctx.name(id)) },
           rationale:
             "A service saved down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
         },
@@ -208,6 +209,17 @@ export const capacity: CheckRule = {
         elements: [top.id],
         title: `${name} can't keep up`,
         message: `At ${rates}, ${load}: ${top.managed ? admissionRejection!.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
+        words: {
+          kind: "capacity",
+          name,
+          ...(unset.length ? { unset: { rate: DEFAULT_RATE, all: unset.length === sources.length } } : {}),
+          offered: top.offered,
+          ...(finite ? { capacity: top.capacity, percent: Math.round(top.utilization * 100) } : {}),
+          ...(top.idleReplicas > 0 && !top.assignment
+            ? { idle: { replicas: top.idleReplicas, of: top.replicas } }
+            : {}),
+          estimate: !analysis.converged,
+        },
         rationale:
           "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
         ...(brokerAssignment ? { brokerAssignment } : {}),

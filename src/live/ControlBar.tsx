@@ -66,8 +66,8 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
         <button
           className="lv-btn lv-play"
           onClick={() => ui.slowmo.toggle()}
-          title={slow.playing ? "Pause the slow motion (Space)" : slow.done ? "Replay" : "Play the slow motion (Space)"}
-          aria-label={slow.playing ? "Pause" : "Play"}
+          title={slow.playing ? t("liveView.pauseSlow") : slow.done ? t("liveView.replay") : t("liveView.playSlow")}
+          aria-label={slow.playing ? t("liveView.pause") : t("liveView.play")}
           data-testid="live-play"
           data-state="slowmo"
           data-playing={slow.playing ? "1" : "0"}
@@ -79,8 +79,16 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
           className="lv-btn lv-play"
           onClick={() => (waiting ? c.resume() : c.togglePlaying())}
           disabled={lookingAhead || state.needsRestart}
-          title={waiting ? "Continue (Space)" : state.playing ? "Pause (Space)" : done ? "Play again" : "Play (Space)"}
-          aria-label={state.playing && !waiting ? "Pause" : "Play"}
+          title={
+            waiting
+              ? t("liveView.continueKey")
+              : state.playing
+                ? t("liveView.pauseKey")
+                : done
+                  ? t("liveView.playAgain")
+                  : t("liveView.playKey")
+          }
+          aria-label={state.playing && !waiting ? t("liveView.pause") : t("liveView.play")}
           data-testid="live-play"
           data-state={waiting ? "waiting" : state.playing ? "playing" : done ? "done" : "paused"}
         >
@@ -91,16 +99,16 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
         className="lv-btn"
         onClick={() => (slowOn ? ui.slowmo.restart() : c.restart())}
         disabled={lookingAhead}
-        title={slowOn ? "Replay the slow motion from the start" : "Restart (same seed)"}
-        aria-label={slowOn ? "Replay" : "Restart"}
+        title={slowOn ? t("liveView.replaySlow") : t("liveView.restartSeed")}
+        aria-label={slowOn ? t("liveView.replay") : t("liveView.restart")}
         data-testid="live-restart"
       >
         <LiveIcon name="restart" size={15} />
       </button>
 
       {!phone && (
-        <label className="lv-select lv-speed" title={slowOn ? "Slow motion pace" : SPEED_HINT}>
-          <span className="sr-only">Speed</span>
+        <label className="lv-select lv-speed" title={slowOn ? t("liveView.slowPace") : t("liveView.speedHint")}>
+          <span className="sr-only">{t("workbench.speed")}</span>
           <select
             value={String(state.speed)}
             onChange={(e) => c.setSpeed(Number(e.target.value))}
@@ -120,19 +128,18 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
         <SlowBar slow={ui.slowmo} />
       ) : (
         <>
-          <label className="lv-select lv-sim" title="Choose a saved simulation, or free play">
-            <span className="sr-only">Simulation</span>
+          <label className="lv-select lv-sim" title={t("liveView.chooseSimulation")}>
+            <span className="sr-only">{t("threads.simulation")}</span>
             <select
               value={simId}
               onChange={(e) => ui.selectSimulation(e.target.value || null)}
               data-testid="live-sim-picker"
               name="live-sim"
             >
-              <option value="">Free play</option>
+              <option value="">{t("liveView.freePlay")}</option>
               {options.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.title}
-                  {ui.draft?.id === s.id ? " (unsaved)" : ""}
+                  {ui.draft?.id === s.id ? t("liveView.unsavedTitle", { title: s.title }) : s.title}
                 </option>
               ))}
             </select>
@@ -144,12 +151,12 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
               className={`lv-btn lv-inputs${ui.capacityOpen ? " is-on" : ""}`}
               onClick={() => ui.openCapacity(!ui.capacityOpen)}
               aria-pressed={ui.capacityOpen}
-              aria-label="Inputs"
+              aria-label={t("liveView.inputs")}
               title={t("broker.inputs")}
               data-testid="live-capacity"
             >
               <LiveIcon name="gauge" size={15} />
-              <span>Inputs</span>
+              <span>{t("liveView.inputs")}</span>
             </button>
           )}
 
@@ -160,7 +167,7 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
                   className="lv-clock"
                   data-testid="live-clock"
                   data-ms={Math.round(run.time)}
-                  title={`of ${formatClock(Math.max(run.totalMs, run.time))}`}
+                  title={t("liveView.ofTotal", { time: formatClock(Math.max(run.totalMs, run.time)) })}
                 >
                   {formatSeconds(run.time)}
                 </span>
@@ -206,9 +213,6 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
   );
 }
 
-/** Below 1×, fewer dots are drawn (slowmo/sampler.ts); the counts never change. */
-const SPEED_HINT = "Playback speed. Slower speeds draw fewer dots so each one is easy to follow; counts stay exact.";
-
 /** The "⋯" overflow: the less common controls. */
 /** Same words as the right-click's "Trace a message ▸" (src/live/liveActions.ts). */
 
@@ -238,8 +242,8 @@ function MoreMenu({ state }: { state: LiveState }) {
         onClick={toggle}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="More"
-        aria-label="More live controls"
+        title={t("planning.more")}
+        aria-label={t("liveView.moreControls")}
         data-testid="live-more"
         {...{ [PANEL_OPENER_ATTR]: "" }}
       >

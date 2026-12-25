@@ -263,10 +263,8 @@ function ViewMenu({ edges, overlays }: { edges: boolean; overlays: boolean }) {
               {
                 type: "item" as const,
                 testId: "capacity-overlay-toggle",
-                // eslint-disable-next-line local/no-literal-ui-text -- the live batch (docs/I18N.md): wording in flux
-                title: "Show capacity",
-                // eslint-disable-next-line local/no-literal-ui-text -- the live batch
-                desc: "Colour services by how busy they are",
+                title: t("view.capacity"),
+                desc: t("view.capacityDesc"),
                 shortcut: "C",
                 checked: capacityOverlay.get(),
                 onSelect: () => capacityOverlay.toggle(),
@@ -282,10 +280,8 @@ function ViewMenu({ edges, overlays }: { edges: boolean; overlays: boolean }) {
               {
                 type: "item" as const,
                 testId: "view-checks",
-                // eslint-disable-next-line local/no-literal-ui-text -- the checks batch (docs/I18N.md): wording in flux
-                title: "Checks",
-                // eslint-disable-next-line local/no-literal-ui-text -- the checks batch
-                desc: "Likely design problems, with fixes",
+                title: t("rail.checks"),
+                desc: t("view.checksDesc"),
                 checked: checksPanel.isOpen(),
                 disabled: !checksPanel.isAvailable(),
                 onSelect: () => checksPanel.toggle(),

@@ -3,7 +3,9 @@ import { pointAlong } from "../geometry/path";
 import type { EdgeRelationInfo } from "./relationInfo";
 import type { CSSProperties } from "react";
 import type { useTooltip } from "../../components/useTooltip";
-import { RELATION_META, type DependencyRelation } from "../../model/relations";
+import type { DependencyRelation } from "../../model/relations";
+import { msg, t, useLocale } from "../../i18n";
+import { settingsWords } from "../../i18n/settingsWords";
 import { Icon } from "../../components/Icon";
 import { useReadableScale } from "../useReadableScale";
 
@@ -24,7 +26,7 @@ export function SettingsCard({
   x: number;
   y: number;
 }) {
-  const heading = relation === "secret" ? "Secret references" : "Settings read";
+  useLocale();
   const scale = useReadableScale();
   return (
     <div
@@ -41,7 +43,9 @@ export function SettingsCard({
       id={`edge-settings-${id}`}
       data-testid={`edge-settings-${id}`}
     >
-      <div className="fe-card-head">{heading}</div>
+      <div className="fe-card-head">
+        {relation === "secret" ? t("dependencyCard.secretsHead") : t("dependencyCard.settingsHead")}
+      </div>
       <ul>
         {settings.slice(0, 24).map((s, i) => (
           <li key={s.key} data-testid={`edge-setting-${id}-${i}`} data-secret={s.secret ? "1" : undefined}>
@@ -49,14 +53,16 @@ export function SettingsCard({
               {s.secret && <Icon name="lock" size={11} />}
             </span>
             <span className="fe-card-key">{s.key}</span>
-            {s.secret && <span className="sr-only"> (secret)</span>}
+            {s.secret && <span className="sr-only"> {t("dependencyCard.secret")}</span>}
           </li>
         ))}
-        {settings.length > 24 && <li className="fe-card-more">+{settings.length - 24} more</li>}
+        {settings.length > 24 && (
+          <li className="fe-card-more">{t("dependencyCard.more", { count: settings.length - 24 })}</li>
+        )}
       </ul>
       {relation === "config" && settings.some((s) => s.secret) && (
         <div className="fe-card-note">
-          <Icon name="lock" size={10} /> = a secret reference, resolved from a secret store
+          <Icon name="lock" size={10} /> {t("dependencyCard.reference")}
         </div>
       )}
       {note && <div className="fe-card-note">{note}</div>}
@@ -64,19 +70,24 @@ export function SettingsCard({
   );
 }
 
+const TIPS: Record<DependencyRelation, () => string> = {
+  config: msg("dependencyCard.config"),
+  secret: msg("dependencyCard.secrets"),
+  identity: msg("dependencyCard.identity"),
+  telemetry: msg("dependencyCard.telemetry"),
+  deploy: msg("dependencyCard.deploy"),
+  depends: msg("chrome.dependsOn"),
+};
+
 /** "Secret · reads secrets", plus what a derived label summarises and how references resolve. */
 export function dependencyTip(relation: DependencyRelation, dep: EdgeRelationInfo | undefined, sourceStencil?: string) {
-  const meta = RELATION_META[relation];
-  // "Depends on" says its verb already ("Depends on · depends on" read twice).
-  const same = meta.label.toLowerCase() === meta.implicit.toLowerCase();
-  const parts = [same ? meta.label : `${meta.label} · ${meta.implicit}`];
-  if (meta.why) parts.push(meta.why);
-  const n = dep?.settings.length ?? 0;
-  if (relation === "config" && n && !dep?.derived) {
-    const secret = dep!.settings.filter((s) => s.secret).length;
-    parts.push(`${n} setting${n === 1 ? "" : "s"}${secret ? ` · ${secret} secret` : ""}`);
+  const parts = [TIPS[relation]()];
+  if (relation === "config" || relation === "secret") parts.push(t("dependencyCard.startup"));
+  if (relation === "config" && !dep?.derived) {
+    const settings = settingsWords(dep?.settings ?? []);
+    if (settings) parts.push(settings);
   }
-  const note = n ? referenceNote(relation, sourceStencil) : undefined;
+  const note = dep?.settings.length ? referenceNote(relation, sourceStencil) : undefined;
   if (note) parts.push(note);
   return parts.join("\n");
 }
@@ -84,11 +95,9 @@ export function dependencyTip(relation: DependencyRelation, dep: EdgeRelationInf
 /** How a config store's secret references really resolve (the app reads them, not the store). */
 export function referenceNote(relation: DependencyRelation, sourceStencil?: string): string | undefined {
   if (relation !== "secret") return undefined;
-  if (sourceStencil === "azure.app-config")
-    return "Each app resolves these with its own identity; App Configuration never calls Key Vault.";
-  if (sourceStencil === "aws.parameter-store")
-    return "Parameter Store passes these through to Secrets Manager; the caller still needs access to the secret.";
-  return "Entries in the config store reference these secrets.";
+  if (sourceStencil === "azure.app-config") return t("dependencyCard.appConfig");
+  if (sourceStencil === "aws.parameter-store") return t("dependencyCard.parameterStore");
+  return t("dependencyCard.references");
 }
 
 /**
@@ -102,7 +111,7 @@ export function denyPoint(points: readonly { x: number; y: number }[]) {
   return total > 0 ? pointAlong(points, Math.min(34, total / 3) / total).point : undefined;
 }
 
-export const denyTip = "Firewall rule: deny. What's routed here is blocked";
+export const denyTip = () => t("dependencyCard.deny");
 
 export function DenyMarker({ id, x, y }: { id: string; x: number; y: number }) {
   return (

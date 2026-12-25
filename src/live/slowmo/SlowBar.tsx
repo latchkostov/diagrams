@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import "../../styles/slowmo.css";
 import { LiveIcon } from "../icons";
 import type { SlowMotion } from "./session";
+import { t, useLocale } from "../../i18n";
 const SlowTimeline = defineLazySurface({
   id: "live.slow-timeline",
   load: () => import("./SlowTimeline").then((m) => m.SlowTimeline),
@@ -18,6 +19,7 @@ const SlowTimeline = defineLazySurface({
  * moment). It stands in for the simulation picker and its timeline, so the bar gains no control.
  */
 export function SlowBar({ slow }: { slow: SlowMotion }) {
+  useLocale();
   const s = useSyncExternalStore(slow.subscribe, slow.getState, slow.getState);
   const script = s.script;
   if (!script)
@@ -28,27 +30,24 @@ export function SlowBar({ slow }: { slow: SlowMotion }) {
         role="status"
         aria-live="polite"
         data-testid="slowmo-loading"
-        title="Live is paused until slow motion is ready. Esc goes back to live."
+        title={t("liveView.slowLoadingHint")}
       >
         <LiveIcon name="slowmo" size={13} />
         <span>
-          Loading slow motion…<span className="lv-slowmo-sep"> · </span>
-          <span className="lv-slowmo-paused">Esc to cancel</span>
+          {t("liveView.slowLoading")}
+          <span className="lv-slowmo-sep"> · </span>
+          <span className="lv-slowmo-paused">{t("liveView.slowCancel")}</span>
         </span>
       </span>
     ) : null;
   return (
     <>
-      <span
-        className="lv-slowmo-chip"
-        role="status"
-        data-testid="slowmo-chip"
-        title="Live is paused while slow motion replays one message. Esc goes back to live, where it left off."
-      >
+      <span className="lv-slowmo-chip" role="status" data-testid="slowmo-chip" title={t("liveView.slowHint")}>
         <LiveIcon name="slowmo" size={13} />
         <span>
-          Slow motion<span className="lv-slowmo-sep"> · </span>
-          <span className="lv-slowmo-paused">live paused</span>
+          {t("liveView.slowMotion")}
+          <span className="lv-slowmo-sep"> · </span>
+          <span className="lv-slowmo-paused">{t("liveView.livePaused")}</span>
         </span>
       </span>
       <SlowTimeline slow={slow} state={s} />

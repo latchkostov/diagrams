@@ -468,9 +468,8 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     path: "/src/live/liveActions.ts",
     stub: () =>
       [
-        'export const EXIT_SLOW_MOTION_HINT = "Exit slow motion (Esc) first";',
         "export function liveMutationGuard(active) {",
-        "  return { enabled: () => !active(), hint: () => (active() ? EXIT_SLOW_MOTION_HINT : undefined) };",
+        '  return { enabled: () => !active(), hint: () => (active() ? "Exit slow motion (Esc) first" : undefined) };',
         "}",
         "export const liveActions = () => [];",
       ].join("\n"),
@@ -669,6 +668,17 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     stub: () =>
       'const EMPTY = {}; export const PRIVACY_REQUEST = "diagrams:privacy-request"; export const usePrivacyFlags = () => EMPTY;',
   },
+  // A file is English: what the engine writes already is what people read (eventWords.test.ts checks they agree).
+  {
+    name: "event log translation",
+    path: "/src/live/eventWords.ts",
+    stub: () => "export const eventWords = (e) => e.text;",
+  },
+  {
+    name: "loss reason translation",
+    path: "/src/trace/lossWords.ts",
+    stub: () => 'export const lossWords = (reason) => reason ?? "lost";',
+  },
   // Editing zoom controls and minimap sit behind !hideChrome; viewers keep ZoomVar and DotGrid.
   {
     name: "editing zoom toolbar and minimap",
@@ -799,8 +809,10 @@ export function viewerSwaps(root: string): Plugin {
         // Keep pointer capture and autoscroll prevention, which also serve the read-only pan gesture.
         const start = code.indexOf("  const [spaceHeld, setSpaceHeld] = useState(false);");
         const end = code.indexOf("  // The middle button pans", start);
-        if (start < 0 || end < start) this.error("interactive viewer: authoring pan modifiers changed");
-        return `${code.slice(0, start)}${code.slice(end)}`.replace("  return spaceHeld;", "  return false;");
+        const held = "  return spaceHeld;";
+        if (start < 0 || end < start || !code.includes(held, end))
+          this.error("interactive viewer: authoring pan modifiers changed");
+        return `${code.slice(0, start)}${code.slice(end)}`.replace(held, "  return false;");
       }
       if (!own(id, "/src/live/liveRenderer.ts")) return null;
       const pick = 'return canRenderInWorker() ? "worker" : "main";';

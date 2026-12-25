@@ -105,16 +105,18 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
   // The script builder needs the screen: where the path's nodes are and how long its edges are.
   session.configure({
     unavailable: (source) => unavailable(source),
-    build: (trace, waiting) => {
+    build: (trace, waiting, said) => {
       const diagram = controller.currentDiagram;
       const nodes = tracePath(trace).nodes;
-      const still = live.reducedMotion;
-      plan = slowScript()!.planCamera(boxes(nodes), boxes([trace.origin]), pane(), insets(), overlays(), still);
+      const still = said?.reduced ?? live.reducedMotion;
+      // Only its words are said again: the camera keeps the plan it's following.
+      if (!said)
+        plan = slowScript()!.planCamera(boxes(nodes), boxes([trace.origin]), pane(), insets(), overlays(), still);
       const zoom = plan?.zoom ?? store.getState().transform[2];
       return slowScript()!.screenScript({
         trace,
         diagram,
-        reduced: live.reducedMotion,
+        reduced: still,
         waiting,
         root: store.getState().domNode,
         zoom,

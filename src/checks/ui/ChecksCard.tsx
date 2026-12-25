@@ -1,13 +1,13 @@
 import "../../styles/checks.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Icon } from "../../components/Icon";
-import { RULES, summarize } from "../run";
+import { RULES } from "../run";
 import type { CheckResult, Finding } from "../types";
 import { turnOn, unignore } from "./actions";
 import { FindingRow, type RowHost, type RowState } from "./FindingRow";
 import { SimulationsBar, type SimulationsHost } from "./SimulationsBar";
 import { WhatBreaks, type SweepSlot } from "./WhatBreaks";
-import { presentRule } from "../presentation";
+import { presentFinding, presentRule } from "../presentation";
 import { t, useLocale } from "../../i18n";
 import { useFallbackOnUnmount, useSurvivingCheckFocus } from "./survivingFocus";
 import { findingOrder, selectedFinding } from "../../canvas/checks/findingOrder";
@@ -44,7 +44,6 @@ export interface ChecksCardProps extends RowHost {
   };
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const ruleName = (id: string) => {
   const rule = RULES.find((r) => r.id === id);
   return rule ? presentRule(rule).name : id;
@@ -164,7 +163,7 @@ export function ChecksCard(p: ChecksCardProps) {
             data-testid={`checks-more-${id}`}
             onClick={() => setShown(shown + PAGE)}
           >
-            Show {Math.min(PAGE, list.length - shown)} more of {list.length - shown}
+            {t("checksCard.showMore", { count: Math.min(PAGE, list.length - shown), total: list.length - shown })}
           </button>
         )}
       </div>
@@ -179,7 +178,7 @@ export function ChecksCard(p: ChecksCardProps) {
       data-check-fallback-scope={p.placement === "dock" || undefined}
       tabIndex={p.placement === "dock" ? -1 : undefined}
       data-canvas-overlay={p.placement !== "dock" || undefined}
-      aria-label="Checks"
+      aria-label={t("rail.checks")}
       ref={self}
       style={
         p.placement === "dock"
@@ -196,13 +195,13 @@ export function ChecksCard(p: ChecksCardProps) {
       {p.placement !== "dock" && (
         <header className="checks-head">
           <h2>
-            <Icon name="checklist" size={14} /> Checks
+            <Icon name="checklist" size={14} /> {t("rail.checks")}
           </h2>
           <button
             type="button"
             className="icon-btn icon-btn-quiet"
-            aria-label="Close checks"
-            title="Close (Esc)"
+            aria-label={t("checksCard.close")}
+            title={t("gallery.closeEsc")}
             data-testid="checks-close"
             data-check-fallback
             onClick={p.onClose}
@@ -213,15 +212,15 @@ export function ChecksCard(p: ChecksCardProps) {
       )}
       {!r ? (
         <p className="checks-note" data-testid="checks-running">
-          Checking…
+          {t("checksCard.checking")}
         </p>
       ) : r.findings.length || r.omitted?.length || r.notChecked?.retryStorm || r.notChecked?.cache ? (
         // Findings too many to list are counted here: a bounded result never reads as all clear.
         <p className="checks-note" data-testid="checks-summary">
           {[
-            warnings.length ? plural(warnings.length, "warning") : "",
-            suggestions.length ? plural(suggestions.length, "suggestion") : "",
-            r.omitted?.length ? `${r.omitted.reduce((n, o) => n + o.count, 0)} more not listed` : "",
+            warnings.length ? t("checksCard.warningCount", { count: warnings.length }) : "",
+            suggestions.length ? t("checksCard.suggestionCount", { count: suggestions.length }) : "",
+            r.omitted?.length ? t("checksCard.notListed", { count: r.omitted.reduce((n, o) => n + o.count, 0) }) : "",
             r.notChecked?.retryStorm ? t("resilienceChecks.notChecked", { count: r.notChecked.retryStorm }) : "",
             r.notChecked?.cache ? t("cacheChecks.notChecked", { count: r.notChecked.cache }) : "",
           ]
@@ -231,9 +230,7 @@ export function ChecksCard(p: ChecksCardProps) {
       ) : (
         <p className="checks-note checks-empty" data-testid="checks-empty">
           <Icon name="check" size={14} />{" "}
-          {r.ran.length
-            ? `${summarize({ ...r, ignored: [], off: [] }).replace(/.$/, "")}.`
-            : "Nothing to check yet: add a node and its checks run as you draw."}
+          {r.ran.length ? t("checksCard.clean", { count: r.ran.length }) : t("checksCard.empty")}
         </p>
       )}
       {/* One place in the tree, findings or none: a run that adds the first finding keeps focus on its link. */}
@@ -258,8 +255,8 @@ export function ChecksCard(p: ChecksCardProps) {
         // Arrow keys between the rows' heads (each row's head is a button).
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions
         <div className="checks-list" onKeyDown={onListKeys}>
-          {group("Warnings", warnings, "warnings")}
-          {group("Suggestions", suggestions, "suggestions")}
+          {group(t("checksCard.warnings"), warnings, "warnings")}
+          {group(t("checksCard.suggestions"), suggestions, "suggestions")}
         </div>
       )}
       {r && (
@@ -272,7 +269,7 @@ export function ChecksCard(p: ChecksCardProps) {
               data-testid="checks-ignored-toggle"
               onClick={() => setFoot(foot === "ignored" ? null : "ignored")}
             >
-              {r.ignored.length} ignored
+              {t("checksCard.ignoredCount", { count: r.ignored.length })}
             </button>
           )}
           {r.off.length > 0 && (
@@ -283,7 +280,7 @@ export function ChecksCard(p: ChecksCardProps) {
               data-testid="checks-off-toggle"
               onClick={() => setFoot(foot === "off" ? null : "off")}
             >
-              {plural(r.off.length, "check")} off
+              {t("checksCard.offCount", { count: r.off.length })}
             </button>
           )}
           <button
@@ -293,7 +290,7 @@ export function ChecksCard(p: ChecksCardProps) {
             data-testid="checks-about-toggle"
             onClick={() => setFoot(foot === "about" ? null : "about")}
           >
-            About checks
+            {t("checksCard.aboutChecks")}
           </button>
         </footer>
       )}
@@ -304,8 +301,8 @@ export function ChecksCard(p: ChecksCardProps) {
             return (
               <li key={f.id}>
                 <span>
-                  {f.title}
-                  {reason && <em> “{reason}”</em>}
+                  {presentFinding(f).title}
+                  {reason && <em> {t("findings.quoted", { name: reason })}</em>}
                 </span>
                 <button
                   type="button"
@@ -313,7 +310,7 @@ export function ChecksCard(p: ChecksCardProps) {
                   data-testid={`check-unignore-${f.id}`}
                   onClick={() => unignore(p.editor, f.rule, f.target)}
                 >
-                  Show again
+                  {t("checksCard.showAgain")}
                 </button>
               </li>
             );
@@ -331,7 +328,7 @@ export function ChecksCard(p: ChecksCardProps) {
                 data-testid={`check-turn-on-${id}`}
                 onClick={() => turnOn(p.editor, id, ruleName(id))}
               >
-                Turn on
+                {t("checksCard.turnOn")}
               </button>
             </li>
           ))}
@@ -365,6 +362,7 @@ export function TargetFindings({
   host: RowHost & { open(): void };
   state: RowState;
 }) {
+  useLocale();
   const { id, diagram, result } = target;
   const [scoped, setScoped] = useState<{
     id: string;
@@ -461,6 +459,7 @@ export function InspectorFindings({
   host: RowHost & { open(): void };
   state: RowState;
 }) {
+  useLocale();
   const self = useRef<HTMLDivElement>(null);
   // A new result can remove the focused finding and the one focus moved on to: focus goes to a survivor, or, when
   // the whole group goes, to the inspector's body (which stays), never the page.
@@ -473,7 +472,7 @@ export function InspectorFindings({
       <div
         className="insp-findings-list"
         role="list"
-        aria-label="Checks"
+        aria-label={t("rail.checks")}
         data-testid="inspector-findings"
         data-stale={state.stale}
       >
@@ -482,7 +481,7 @@ export function InspectorFindings({
         ))}
       </div>
       <button type="button" className="link-btn" data-testid="inspector-open-checks" onClick={host.open}>
-        All checks
+        {t("checksCard.all")}
       </button>
     </div>
   );

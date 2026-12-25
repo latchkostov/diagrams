@@ -15,7 +15,7 @@ import { BROKERS } from "../src/model/brokers";
 import { baseStencilId } from "../src/stencils/vendorParents";
 import { catalog } from "../src/stencils/catalog";
 import { STENCIL_ALIASES } from "../src/lib/stencilSearch";
-import { FAMILIES, familyOf } from "../src/lib/vendorFamilies";
+import { FAMILIES, familyOf, type FamilyId } from "../src/lib/vendorFamilies";
 import { LIMITS } from "../src/interop/native";
 import { SHARE_WARN_LENGTH } from "../src/interop/share";
 import { edgeSimPropsSchema, nodeSimPropsSchema } from "../src/model/simProps";
@@ -179,6 +179,19 @@ export function spec() {
 
 const MOST_USED = 30;
 
+/** Each vendor family's heading in reference/stencils.md: English, like the rest of the skill. */
+const FAMILY_HEADINGS: Record<FamilyId, string> = {
+  azure: "Azure",
+  aws: "AWS",
+  gcp: "Google Cloud",
+  streaming: "Kafka & streaming",
+  oss: "Open source",
+  saas: "SaaS",
+  generic: "Generic & clients",
+  network: "Network vendors",
+  other: "Other",
+};
+
 /** reference/stencils.md: the most used stencils, then every stencil by vendor family. */
 export function stencilsDoc(examples: Example[]): string {
   const uses = new Map<string, number>();
@@ -211,7 +224,7 @@ export function stencilsDoc(examples: Example[]): string {
   for (const family of FAMILIES) {
     const list = catalog.filter((s) => familyOf(s) === family.id);
     if (!list.length) continue;
-    out.push("", `## ${family.label}`, "");
+    out.push("", `## ${FAMILY_HEADINGS[family.id]}`, "");
     const vendors = [...new Set(list.map((s) => s.vendor))];
     for (const v of vendors) for (const s of list.filter((x) => x.vendor === v)) out.push(line(s));
   }

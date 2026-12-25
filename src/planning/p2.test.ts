@@ -206,7 +206,8 @@ describe("P2 broker assignment", () => {
   });
 
   it("partition controls and presets remain absent on a subscription-only input panel", async () => {
-    const { applyPreset, emptyInputs, partitionsNotes } = await import("../live/capacityModel");
+    const { applyPreset, emptyInputs } = await import("../live/capacityModel");
+    const { partitionsNotes } = await import("../live/capacityWords");
     const d = planningP2Fixture();
     const inputs = applyPreset("double-partitions", emptyInputs(), d, null);
     expect(inputs.props).toEqual({});

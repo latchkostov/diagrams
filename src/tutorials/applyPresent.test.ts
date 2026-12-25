@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Public diagram labels are authored tutorial fixture input. */
 import { afterEach, expect, it, vi } from "vitest";
 import { tutorials } from "./catalog";
 import { chapters } from "./chapters";

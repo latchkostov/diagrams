@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Saved diagram labels in regression fixtures, not application copy. */
 import { readFileSync } from "node:fs";
 import { catalogLocales } from "../../scripts/i18n-plugin";
 import { afterAll, afterEach, expect, it } from "vitest";

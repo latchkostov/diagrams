@@ -1,10 +1,12 @@
 import { memo, useState } from "react";
 import type { OutcomeSummary } from "../evidence";
+import { t, useLocale } from "../../i18n";
+import { formatNumber } from "../../i18n/number";
 
-const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+const number = { format: (n: number) => formatNumber(n, { maximumFractionDigits: 3 }) };
 
 function rate(count: number, ms: number) {
-  return ms > 0 ? number.format((count * 1000) / ms) : "Unavailable";
+  return ms > 0 ? number.format((count * 1000) / ms) : t("checksCard.unavailable");
 }
 
 function choices(items: { id: string; title: string }[]) {
@@ -23,6 +25,7 @@ function choices(items: { id: string; title: string }[]) {
 
 /** Only the completed runs from this pass. Comparing never starts another simulation. */
 export const RunComparison = memo(function RunComparison({ runs }: { runs: ReadonlyMap<string, OutcomeSummary> }) {
+  useLocale();
   const [pair, setPair] = useState<[string, string]>();
   const [destination, setDestination] = useState<string>();
   const available = [...runs.values()];
@@ -49,7 +52,7 @@ export const RunComparison = memo(function RunComparison({ runs }: { runs: Reado
   function picker(side: "A" | "B", run: OutcomeSummary) {
     return (
       <label>
-        Run {side}
+        {side === "A" ? t("checksCard.runA") : t("checksCard.runB")}
         <select
           data-testid={`checks-compare-${side}`}
           value={run.id}
@@ -78,12 +81,12 @@ export const RunComparison = memo(function RunComparison({ runs }: { runs: Reado
 
   return (
     <details className="checks-expectations checks-compare" data-testid="checks-compare">
-      <summary data-testid="checks-compare-toggle">Compare runs</summary>
+      <summary data-testid="checks-compare-toggle">{t("checksCard.compare")}</summary>
       {picker("A", a)}
       {picker("B", b)}
       {target && (
         <label>
-          Destination
+          {t("checksCard.destination")}
           <select
             data-testid="checks-compare-destination"
             value={target.id}
@@ -93,66 +96,52 @@ export const RunComparison = memo(function RunComparison({ runs }: { runs: Reado
           </select>
         </label>
       )}
-      <table aria-label="Completed simulations" aria-live="polite">
+      <table aria-label={t("checksCard.completed")} aria-live="polite">
         <thead>
           <tr>
-            <th scope="col">Metric</th>
-            <th scope="col">Run A</th>
-            <th scope="col">Run B</th>
+            <th scope="col">{t("autoscaling.metric")}</th>
+            <th scope="col">{t("checksCard.runA")}</th>
+            <th scope="col">{t("checksCard.runB")}</th>
           </tr>
         </thead>
         <tbody>
-          {row("duration", "Time (s)", number.format(a.playedMs / 1000), number.format(b.playedMs / 1000))}
-          {row("scale", "Messages / dot", number.format(a.scale), number.format(b.scale))}
-          {row("drops", "Drops at all nodes", number.format(a.dropped), number.format(b.dropped))}
-          {row("drop-rate", "Drops at all nodes / s", rate(a.dropped, a.playedMs), rate(b.dropped, b.playedMs))}
+          {row("duration", t("checksCard.time"), number.format(a.playedMs / 1000), number.format(b.playedMs / 1000))}
+          {row("scale", t("checksCard.perDot"), number.format(a.scale), number.format(b.scale))}
+          {row("drops", t("checksCard.drops"), number.format(a.dropped), number.format(b.dropped))}
+          {row("drop-rate", t("checksCard.dropRate"), rate(a.dropped, a.playedMs), rate(b.dropped, b.playedMs))}
           {a.unread !== undefined &&
             b.unread !== undefined &&
-            row("unread", "Unread at end", number.format(a.unread), number.format(b.unread))}
+            row("unread", t("checksCard.unread"), number.format(a.unread), number.format(b.unread))}
           {target &&
-            row("processed", "Processed", number.format(target.left.processed), number.format(target.right.processed))}
+            row(
+              "processed",
+              t("hover.processed"),
+              number.format(target.left.processed),
+              number.format(target.right.processed),
+            )}
           {target &&
             row(
               "throughput",
-              "Processed / s",
+              t("checksCard.processedRate"),
               rate(target.left.processed, a.playedMs),
               rate(target.right.processed, b.playedMs),
             )}
           {latency &&
             row(
               "p95",
-              "Approx. p95 latency (ms)",
+              t("checksCard.p95"),
               number.format(Math.round(latency[0])),
               number.format(Math.round(latency[1])),
             )}
         </tbody>
       </table>
-      {a.scale !== b.scale && <div className="checks-failed">Sampling differs and can change the results.</div>}
-      <div>
-        Rates include idle time. A failed request can count at several nodes and on each retry. Drops include planned
-        losses and exclude admission rejections.
-      </div>
-      {latency && (
-        <div data-testid="checks-compare-latency-note">
-          About 95% of successful deliveries finished processing here within this time of being sent. Timing includes
-          waits and retries but excludes animation travel and unfinished work.
-        </div>
-      )}
-      {!latency && target && (
-        <div data-testid="checks-compare-latency-note">
-          To compare p95, use an asynchronous path to a non-cache destination with samples covering both runs. Durations
-          and messages per dot must match.
-        </div>
-      )}
-      {a.unread !== undefined && <div>Unread counts cover brokers with no reader.</div>}
-      {target ? (
-        <div>Processed counts work at the selected destination. Retries and redeliveries can count again.</div>
-      ) : (
-        <div>No shared destination to compare.</div>
-      )}
-      {(a.moreDestinations > 0 || b.moreDestinations > 0) && (
-        <div>Only the first eight eligible destinations per run are compared.</div>
-      )}
+      {a.scale !== b.scale && <div className="checks-failed">{t("checksCard.samplingDiffers")}</div>}
+      <div>{t("checksCard.ratesNote")}</div>
+      {latency && <div data-testid="checks-compare-latency-note">{t("checksCard.latencyNote")}</div>}
+      {!latency && target && <div data-testid="checks-compare-latency-note">{t("checksCard.noLatencyNote")}</div>}
+      {a.unread !== undefined && <div>{t("checksCard.unreadNote")}</div>}
+      {target ? <div>{t("checksCard.processedNote")}</div> : <div>{t("checksCard.noShared")}</div>}
+      {(a.moreDestinations > 0 || b.moreDestinations > 0) && <div>{t("checksCard.firstEight")}</div>}
     </details>
   );
 });

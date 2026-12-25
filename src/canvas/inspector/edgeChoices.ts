@@ -1,5 +1,5 @@
 import type { DropdownItem } from "../../components/Dropdown";
-import { RELATION_CHOICES, type RelationChoiceId } from "../../editor/relationActions";
+import { RELATION_CHOICES, choiceLabel, type RelationChoiceId } from "../../editor/relationActions";
 import type { EditorApi } from "../../editor/types";
 import { t } from "../../i18n";
 import type { SimRole } from "../../model/types";
@@ -12,7 +12,7 @@ export const relationDropdownItems = (): readonly DropdownItem<RelationChoiceId>
     },
     options: RELATION_CHOICES.filter((c) => c.relation === "flow").map((c) => ({
       value: c.id,
-      label: c.label,
+      label: choiceLabel(c),
       icon: c.icon,
       hint: c.kind,
     })),
@@ -23,7 +23,7 @@ export const relationDropdownItems = (): readonly DropdownItem<RelationChoiceId>
     },
     options: RELATION_CHOICES.filter((c) => c.relation !== "flow").map((c) => ({
       value: c.id,
-      label: c.label,
+      label: choiceLabel(c),
       icon: c.icon,
       className: `fe-rel-${c.relation}`,
     })),

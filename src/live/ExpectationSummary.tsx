@@ -1,5 +1,6 @@
 import { t, useLocale } from "../i18n";
-import { useEffect, useRef } from "react";
+import { tRich } from "../i18n/rich";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { ExpectationState } from "../sim/types";
 import { formatCount } from "./format";
 import { LiveIcon } from "./icons";
@@ -49,7 +50,11 @@ function ExpectationSummary({
         onClick={toggle}
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={`Expectations: ${passed} of ${expectations.length} hold${failed ? ", some failed" : ""}. Show each`}
+        aria-label={
+          failed
+            ? t("liveView.expectationsFailed", { passed, total: expectations.length })
+            : t("liveView.expectationsHold", { passed, total: expectations.length })
+        }
         data-testid="live-expectations-summary"
       >
         <LiveIcon name={failed ? "x" : "check"} size={11} />
@@ -58,14 +63,14 @@ function ExpectationSummary({
       <div
         className={open ? "lv-checks-pop" : undefined}
         role={open ? "dialog" : undefined}
-        aria-label={open ? "Expectations" : undefined}
+        aria-label={open ? t("liveView.expectations") : undefined}
         data-testid={open ? "live-expectations-list" : undefined}
         hidden={!open}
       >
         <ul data-testid="live-expectations">
           {expectations.map((e) => {
             const value = Number.isInteger(e.value) ? formatCount(e.value) : e.value.toFixed(1);
-            const word = e.status === "pass" ? "holds" : e.status === "fail" ? "failed" : "pending";
+            const now = { value, mono: (chunks: ReactNode) => <span className="mono">{chunks}</span> };
             return (
               <li key={e.id} className={`is-${e.status}`} data-testid={`expectation-row-${e.id}`}>
                 <span
@@ -73,7 +78,7 @@ function ExpectationSummary({
                   role="img"
                   // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users can focus each informational verdict and read its accessible name.
                   tabIndex={0}
-                  aria-label={`${e.label}: ${word}, now ${value}`}
+                  aria-label={t("liveView.expectationState", { state: e.status, name: e.label, value })}
                   data-testid={`expectation-${e.id}`}
                   data-status={e.status}
                   data-value={e.value}
@@ -86,7 +91,11 @@ function ExpectationSummary({
                 </span>
                 <b>{e.label}</b>
                 <span>
-                  {word} · now <span className="mono">{value}</span>
+                  {e.status === "pass"
+                    ? tRich("liveView.expectationHolds", now)
+                    : e.status === "fail"
+                      ? tRich("liveView.expectationFailed", now)
+                      : tRich("liveView.expectationPending", now)}
                 </span>
               </li>
             );

@@ -21,10 +21,10 @@ import {
   effectiveSimulation,
   emptyInputs,
   freePlaySimulation,
-  partitionsNotes,
   PRESETS,
   type CapacityView,
 } from "../../../src/live/capacityModel";
+import { partitionsNotes } from "../../../src/live/capacityWords";
 import { autoScale } from "../../../src/sim/scale";
 import { planningDiagrams as allDiagrams, examples } from "../lib/corpus";
 import { expectGolden } from "../lib/golden";
@@ -125,10 +125,10 @@ function viewRecord(view: CapacityView) {
 /** The Inputs panel's presets on free play: what each does to the inputs, the heat map and the partition notes. */
 function presets(d: DiagramFile) {
   return Object.fromEntries(
-    PRESETS.map((preset) => {
-      const inputs = applyPreset(preset.id, emptyInputs(), d, null);
+    PRESETS.map((id) => {
+      const inputs = applyPreset(id, emptyInputs(), d, null);
       return [
-        preset.id,
+        id,
         {
           inputs,
           view: viewRecord(capacityView(d, freePlaySimulation(d, inputs))),

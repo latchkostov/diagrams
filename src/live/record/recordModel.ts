@@ -1,3 +1,6 @@
+import { getLocale, t } from "../../i18n/core";
+import { formatBytes as localBytes } from "../../i18n/format";
+
 // Recording formats and download messages load with the recorder.
 export {
   COUNTDOWN,
@@ -19,6 +22,7 @@ export interface RecordingType {
   label: string;
 }
 
+/* eslint-disable local/no-literal-ui-text -- file formats' names */
 /** Preference order: WebM (VP9, then VP8), then H.264 MP4 where WebM can't be recorded (Safari). */
 export const RECORDING_TYPES: readonly RecordingType[] = [
   { mime: "video/webm;codecs=vp9", ext: "webm", label: "WebM (VP9)" },
@@ -27,12 +31,13 @@ export const RECORDING_TYPES: readonly RecordingType[] = [
   { mime: "video/mp4;codecs=avc1", ext: "mp4", label: "MP4 (H.264)" },
   { mime: "video/mp4", ext: "mp4", label: "MP4" },
 ];
+/* eslint-enable local/no-literal-ui-text */
 
 /** The first type the browser's MediaRecorder can write, or null when it can't write any of them. */
 export function pickRecordingType(isTypeSupported: (mime: string) => boolean): RecordingType | null {
-  for (const t of RECORDING_TYPES) {
+  for (const type of RECORDING_TYPES) {
     try {
-      if (isTypeSupported(t.mime)) return t;
+      if (isTypeSupported(type.mime)) return type;
     } catch {
       // A throwing check counts as unsupported.
     }
@@ -43,7 +48,9 @@ export function pickRecordingType(isTypeSupported: (mime: string) => boolean): R
 /** The extension and words for what the recorder actually wrote (it can differ from what was asked). */
 export function describeMime(mime: string): Pick<RecordingType, "ext" | "label"> {
   const m = mime.toLowerCase();
+  // eslint-disable-next-line local/no-literal-ui-text -- file formats' names
   if (m.includes("mp4")) return { ext: "mp4", label: /avc1|h264/.test(m) ? "MP4 (H.264)" : "MP4" };
+  // eslint-disable-next-line local/no-literal-ui-text -- file formats' names
   return { ext: "webm", label: m.includes("vp9") ? "WebM (VP9)" : m.includes("vp8") ? "WebM (VP8)" : "WebM" };
 }
 
@@ -78,6 +85,7 @@ export function formatDuration(ms: number): string {
 /** 812 KB, 4.3 MB (decimal units, as file managers and Slack show them). */
 export function formatBytes(bytes: number): string {
   const b = Math.max(0, Number.isFinite(bytes) ? bytes : 0);
+  if (getLocale() !== "en") return localBytes(b, { storage: true });
   if (b < 1000) return `${Math.round(b)} B`;
   if (b < 1_000_000) return `${Math.round(b / 1000)} KB`;
   if (b < 1_000_000_000) return `${(b / 1_000_000).toFixed(b < 10_000_000 ? 1 : 0)} MB`;
@@ -95,10 +103,8 @@ export interface CaptureSupport {
 
 /** Null when recording can work here; otherwise what to tell people. */
 export function unsupportedReason(s: CaptureSupport): string | null {
-  if (!s.displayMedia)
-    return "This browser can't record a tab. Use a desktop version of Chrome, Edge or Firefox, or your system's screen recorder.";
-  if (!s.type)
-    return "This browser can't save video recordings. Use a recent Chrome, Edge, Firefox or Safari, or your system's screen recorder.";
+  if (!s.displayMedia) return t("recorder.noCapture");
+  if (!s.type) return t("recorder.noFormat");
   return null;
 }
 
@@ -106,10 +112,8 @@ export function unsupportedReason(s: CaptureSupport): string | null {
 export function captureErrorMessage(err: unknown): string {
   const name = err && typeof err === "object" && "name" in err ? String((err as { name: unknown }).name) : "";
   if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "AbortError")
-    return "Recording didn't start: sharing this tab wasn't allowed. Start again and choose Allow (or this tab) when the browser asks.";
-  if (name === "NotFoundError" || name === "NotReadableError")
-    return "Recording didn't start: the browser couldn't capture this tab. Close other screen recordings and try again.";
-  if (name === "NotSupportedError" || name === "TypeError")
-    return "This browser can't record a tab. Use a desktop version of Chrome, Edge or Firefox, or your system's screen recorder.";
-  return "Recording didn't start. Try again, or use your system's screen recorder.";
+    return t("recorder.notAllowed");
+  if (name === "NotFoundError" || name === "NotReadableError") return t("recorder.busy");
+  if (name === "NotSupportedError" || name === "TypeError") return t("recorder.noCapture");
+  return t("recorder.notStarted");
 }

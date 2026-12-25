@@ -12,7 +12,8 @@ import type { LiveState } from "./controller";
 import type { DiagramFile } from "../model/types";
 import { edgeReadoutKind, flowSummary, nodeSummary, requestSummary, requestHealthy } from "./hoverSummary";
 import { EdgeDetailSection } from "./EdgeDetailSection";
-import { RELATION_META, relationOf } from "../model/relations";
+import { relationNoun } from "../i18n/chrome";
+import { relationOf } from "../model/relations";
 import type { CompiledTopology } from "../sim/topology";
 import { NodeSections as Sections } from "./lazyNodeSections";
 import { HoverCard } from "./HoverCard";
@@ -111,6 +112,7 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
                   {t("hover.cpu")}: {Math.round(s.resources.cpuRequestPct ?? s.resources.cpuAllocatedPct ?? 0)}%
                 </p>
                 <p>
+                  {/* eslint-disable-next-line local/no-literal-ui-text -- a unit's symbol */}
                   {t("hover.memory")}: {formatCount(s.resources.memoryMiB)} MiB
                 </p>
               </>
@@ -168,7 +170,7 @@ export function EdgeDetails({
         name={name}
         type={
           relation !== "flow"
-            ? RELATION_META[relation].noun
+            ? relationNoun[relation]
             : edge.kind === "sync"
               ? t("chrome.request")
               : t("chrome.message")

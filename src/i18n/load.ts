@@ -185,6 +185,7 @@ export function suggestUrl(code: string): string {
   const name = languageName(code, "en");
   // In English: it's for the maintainers, on GitHub.
   const params = new URLSearchParams({
+    // eslint-disable-next-line local/no-literal-ui-text -- a developer's console
     title: `Translation (${name}, ${code}): `,
     labels: "translation",
     body: [

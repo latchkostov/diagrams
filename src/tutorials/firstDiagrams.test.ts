@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Invented fixture labels are test input. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { importFiles } from "../interop/formats";
