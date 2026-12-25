@@ -614,13 +614,8 @@ describe("Brave (Zipkin) and OpenTracing", () => {
     const { diagram } = imported(zipkin(spans("p")));
     expect(lines(diagram)).toEqual(expected);
     expect(node(diagram, "mail")?.stencil).toBe("rabbitmq.queue");
-    // Continuing the request around the send, when that isn't in the file. When it is, it isn't a send.
-    expect(lines(imported(zipkin(spans("a"))).diagram)).toEqual([
-      "mail ~> mailer",
-      "orders ~> rabbitmq-queue",
-      "untraced-callers ~> mail",
-      "users -> orders",
-    ]);
+    // Continuing the request around the send, in the file or not.
+    expect(lines(imported(zipkin(spans("a"))).diagram)).toEqual(expected);
     const lost = zipkin([
       { service: "orders", id: "s", kind: "SERVER", at: [0, 1] },
       ...spans("x")
@@ -694,6 +689,53 @@ describe("Brave (Zipkin) and OpenTracing", () => {
         '"parentId":"undefined"',
       );
       expect(lines(imported(text).diagram)).toContain("orders ~> rabbitmq-queue");
+    });
+  });
+
+  describe("a consumer beside a send, under a parent that is in the file", () => {
+    const under = (over: Partial<BraveSpan>): BraveSpan => ({
+      service: "orders",
+      id: "p",
+      parent: "a",
+      kind: "PRODUCER",
+      remote: "rabbitmq",
+      at: [5, 6],
+      ...over,
+    });
+    const taken: BraveSpan = {
+      ...under({ service: "mailer", id: "c", kind: "CONSUMER", at: [30, 40] }),
+      tags: { "rabbit.queue": "mail" },
+    };
+    const drawn = (...spans: BraveSpan[]) =>
+      lines(imported(zipkin([{ service: "orders", id: "a", kind: "SERVER", at: [0, 50] }, ...spans])).diagram).filter(
+        (l) => l !== "users -> orders",
+      );
+    const apart = ["mail ~> mailer", "orders ~> rabbitmq-queue", "untraced-callers ~> mail"];
+
+    it("is joined to the only one that fits, also when others don't", () => {
+      const joined = ["mail ~> mailer", "orders ~> mail"];
+      expect(drawn(under({}), taken)).toEqual(joined);
+      const kafka = under({ id: "k", remote: "kafka", tags: { "kafka.topic": "audit" } });
+      expect(drawn(under({}), kafka, taken)).toEqual([...joined.slice(0, 1), "orders ~> audit", "orders ~> mail"]);
+      // One that names no topic differs by its broker alone.
+      const unnamed = drawn(under({}), under({ id: "k", remote: "kafka" }), taken);
+      expect(unnamed).toHaveLength(3);
+      expect(unnamed).toEqual(expect.arrayContaining(joined));
+    });
+
+    it("isn't joined between two that fit, or to one sent after it was taken", () => {
+      expect(drawn(under({}), under({ id: "q", at: [7, 8] }), taken)).toEqual([apart[0], `${apart[1]} [×2]`, apart[2]]);
+      expect(drawn(under({ at: [35, 36] }), taken)).toEqual(apart);
+    });
+
+    it("isn't joined to its own service's send, or to another broker's", () => {
+      expect(drawn(under({ service: "mailer" }), taken)).toEqual(
+        expect.arrayContaining(["mailer ~> rabbitmq-queue", "untraced-callers ~> mail"]),
+      );
+      const other = drawn(under({ remote: "kafka" }), taken);
+      expect(other).toHaveLength(3);
+      expect(other).toEqual(expect.arrayContaining(["mail ~> mailer", "untraced-callers ~> mail"]));
+      expect(other).not.toContain("orders ~> mail");
     });
   });
 

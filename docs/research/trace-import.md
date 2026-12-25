@@ -53,10 +53,11 @@ Older instrumentation says less, so its own names count too (`products.ts`, and 
 - **Brokers.** Brave names the broker as the remote endpoint and the topic or queue in `kafka.topic`, `rabbit.queue`,
   `rabbit.exchange`, `rabbit.routing_key`, `jms.queue` or `jms.topic`; OpenTracing has `message_bus.destination` and
   `peer.service`. A send is never drawn as a request. A sender that names only the broker sends to the queue its
-  message was taken from, or to several. Brave's consumer may continue the sender's request instead of its send. When that
-  request isn't in the file, the two are matched by the parent they both miss, if they share a broker or a queue and
-  disagree on neither. A send that names the queue goes first, and between several that name none, none is taken: an
-  **Untraced callers** too many is better than an arrow that isn't true.
+  message was taken from, or to several. Brave's consumer may continue the sender's request instead of its send. Then
+  the two are matched by the parent they share, if they also share a broker or a queue and disagree on neither. When that
+  parent isn't in the file, a send that names the queue goes first. When it is, there must be exactly one send that fits,
+  by another service and no later than the consumer. Between several that could be it, none is taken: an **Untraced
+  callers** too many is better than an arrow that isn't true.
 - **Taking a message** is a moment in Brave ("poll"), with the work in a span below it. Both count, not the gap,
   and an error in either is the request's.
 - **Databases.** A query tag (`sql.query`, `cql.query`…) says it's a database. Only its presence is used, never its text.

@@ -9,6 +9,8 @@ import type { Service, Span, TraceFile } from "./spans";
 export const ENOUGH = 50;
 /** A rate needs a stretch of time too. */
 const ENOUGH_MS = 10_000;
+/** Sends looked at under one parent: more, and every lookup would be long. */
+const MAX_BESIDE = 50;
 /** Nothing for this long, and for this many times the usual pause, is a gap between two stretches of traffic. */
 const GAP_MS = 60_000;
 const GAP_TIMES = 20;
@@ -435,26 +437,33 @@ export function measure(file: TraceFile): Measured {
     const key = `${n.s.trace}\u0000${n.s.parent}`;
     const list = sends.get(key);
     if (!list) sends.set(key, [n]);
-    else if (list.length < 50) list.push(n);
+    else if (list.length < MAX_BESIDE) list.push(n);
   }
   /**
-   * The send of a message whose parent isn't in the file, when a send has the same missing parent: Brave's consumer may
-   * continue the sender's request rather than its send. They must share a broker or a queue, and disagree on neither;
-   * between several that could be it, none is. A caller too many outside the file is better than an arrow that isn't true.
+   * The send of a message, when the two hang under the same parent: Brave's consumer may continue the sender's request
+   * rather than its send. They must share a broker or a queue, and disagree on neither; between several that could be
+   * it, none is. A caller too many outside the file is better than an arrow that isn't true.
+   *
+   * With the parent in the file there must be one such send only, by another service and no later than the consumer: the
+   * parent can have reached the consumer's service with nothing else.
    */
   const sentBeside = ({ s }: Node): Node | undefined => {
     const key = `${s.trace}\u0000${s.parent}`;
     const mine = brokerOf(s);
-    if (!mine || !s.parent || byId.has(key)) return undefined;
-    const fits = (sends.get(key) ?? []).filter((o) => {
+    if (!mine || !s.parent) return undefined;
+    const inFile = byId.has(key);
+    const beside = sends.get(key) ?? [];
+    const fits = beside.filter((o) => {
       const theirs = brokerOf(o.s);
       if (!theirs || differ(mine.system, theirs.system) || differ(mine.destination, theirs.destination)) return false;
-      if (o.s.service === s.service && o.s.start > s.start) return false;
+      if (inFile && o.s.service === s.service) return false;
+      if ((inFile || o.s.service === s.service) && o.s.start > s.start) return false;
       return (!!mine.system && !!theirs.system) || (!!mine.destination && !!theirs.destination);
     });
     // Two sends to one queue come to the same.
-    const exact = fits.find((o) => mine.destination && brokerOf(o.s)!.destination);
-    return exact ?? (fits.length === 1 ? fits[0] : undefined);
+    const exact = inFile ? undefined : fits.find((o) => mine.destination && brokerOf(o.s)!.destination);
+    // A full list may have left out another one that fits.
+    return exact ?? (fits.length === 1 && beside.length < MAX_BESIDE ? fits[0] : undefined);
   };
   const senderOf = (n: Node): Node | undefined => {
     const call = n.up && (n.up.out ?? n.up);
