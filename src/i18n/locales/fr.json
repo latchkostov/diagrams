@@ -890,7 +890,7 @@
   "cost.noteReadersBehind": "Il arrive plus que ce que ses lecteurs peuvent absorber. Tout est compté ici.",
   "cost.noteAutoscaled": "Nombre d’instances stabilisé par la mise à l’échelle automatique pour ce trafic.",
   "cost.noteScalesToZero": "Peut descendre à zéro, donc les heures creuses consommeraient moins.",
-  "cost.noteSize": "Les messages sont comptés jusqu’à {size} kB. Les plus gros compteraient plusieurs fois.",
+  "cost.noteSize": "Les messages sont comptés comme faisant au plus {size} kB. Les plus gros compteraient plusieurs fois.",
   "cost.noteDeadLetters": "Inclut les messages en échec déplacés ici.",
   "cost.noteWaits": "Le temps d’attente des réponses compte aussi.",
   "cost.noteLeastTime": "Chaque exécution est facturée au moins {time}.",
