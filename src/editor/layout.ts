@@ -1,7 +1,7 @@
 // Cheap layered auto-layout (no deps): longest-path layering with back-edges ignored, a few
-// barycenter sweeps and a search (layerOrder.ts) to reduce crossings, then a size-aware grid: each column is as wide as its
-// widest node plus a gap wide enough for the labels of the edges crossing it, and rows are spaced
-// by the tallest node, so nodes never overlap and labels have room between them.
+// barycenter sweeps and a search (layerOrder.ts) to reduce crossings, then a size-aware grid: each
+// column is as wide as its widest node plus a gap wide enough for the labels of the edges crossing
+// it, and rows are spaced by the tallest node, so nodes never overlap and labels have room between them.
 
 import { estimateCardSize } from "../canvas/nodes/size";
 import { improveOrder } from "./layerOrder";

@@ -1,7 +1,7 @@
 {
   "autoLayout": {
     "LR": { "partners": [40, 100], "operator": [40, 220], "edge": [421, 160], "receiver": [791.76, 160], "raw": [1153.76, 40], "exchange": [1153.76, 160], "vault": [1153.76, 280], "queue": [1521.76, 160], "workers": [1902.76, 100], "dlq": [1902.76, 220], "dedupe": [2262.76, 40], "integration-db": [2262.76, 160], "replay": [2262.76, 280] },
-    "TB": { "partners": [200, 40], "operator": [510, 40], "edge": [350, 200], "receiver": [350, 360], "raw": [40, 520], "exchange": [350, 520], "vault": [670, 520], "queue": [350, 680], "dlq": [200, 840], "workers": [510, 840], "replay": [40, 1000], "dedupe": [350, 1000], "integration-db": [670, 1000] }
+    "TB": { "operator": [200, 40], "partners": [510, 40], "edge": [350, 200], "receiver": [350, 360], "exchange": [40, 520], "raw": [350, 520], "vault": [670, 520], "queue": [350, 680], "dlq": [200, 840], "workers": [510, 840], "replay": [40, 1000], "dedupe": [350, 1000], "integration-db": [670, 1000] }
   },
   "tidy": { "partners": [40, 180], "edge": [421, 240], "raw": [1154, 120], "receiver": [792, 240], "exchange": [1154, 240], "replay": [2263, 360], "queue": [1522, 240], "dlq": [1903, 300], "workers": [1903, 180], "dedupe": [2263, 120], "integration-db": [2263, 240], "operator": [40, 300], "vault": [1154, 360] },
   "arrange": {

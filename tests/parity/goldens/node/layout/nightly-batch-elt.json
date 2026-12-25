@@ -16,7 +16,7 @@
     "laidOut": true,
     "fitted": ["snowflake"],
     "placedNotes": [],
-    "nodes": { "airflow": [40, 40], "app-db": [40, 160], "crm": [40, 280], "billing": [40, 400], "airbyte": [414, 580], "raw": [774, 280], "dbt": [414, 220], "marts": [774, 400], "tableau": [40, 520], "slack": [774, 40] },
-    "groups": { "snowflake": [374, 156, 687, 356] }
+    "nodes": { "airflow": [40, 560], "app-db": [40, 40], "crm": [40, 210], "billing": [40, 380], "airbyte": [414, 380], "raw": [1174, 334], "dbt": [814, 394], "marts": [1174, 454], "tableau": [40, 730], "slack": [1601, 380] },
+    "groups": { "snowflake": [774, 270, 687, 296] }
   }
 }

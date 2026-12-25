@@ -24,11 +24,11 @@
       "segment-cache": [3902.35, 280]
     },
     "TB": {
-      "billing-webhooks": [40, 40],
-      "airflow": [360, 40],
-      "bi": [670, 40],
-      "storefront": [990, 40],
-      "accounts-db": [1300, 40],
+      "airflow": [40, 40],
+      "billing-webhooks": [360, 40],
+      "storefront": [670, 40],
+      "accounts-db": [990, 40],
+      "bi": [1300, 40],
       "webhook-receiver": [360, 200],
       "checkout": [670, 200],
       "debezium": [990, 200],
@@ -48,9 +48,9 @@
     }
   },
   "tidy": {
-    "billing-webhooks": [40, 80],
-    "storefront": [40, 440],
-    "accounts-db": [40, 560],
+    "billing-webhooks": [40, 200],
+    "storefront": [40, 320],
+    "accounts-db": [40, 440],
     "segment-cache": [3902, 320],
     "webhook-receiver": [441, 200],
     "checkout": [441, 320],
@@ -66,9 +66,9 @@
     "reverse-etl": [2757, 320],
     "raw": [1607, 380],
     "marts": [2364, 320],
-    "airflow": [40, 200],
+    "airflow": [40, 80],
     "dbt": [1994, 320],
-    "bi": [40, 320]
+    "bi": [40, 560]
   },
   "arrange": {
     "alignLeft": {
@@ -193,28 +193,28 @@
     "fitted": ["kafka", "snowflake"],
     "placedNotes": [],
     "nodes": {
-      "billing-webhooks": [40, 40],
-      "storefront": [40, 400],
-      "accounts-db": [40, 520],
-      "segment-cache": [3902.35, 280],
-      "webhook-receiver": [441.36, 160],
-      "checkout": [441.36, 280],
-      "debezium": [441.36, 400],
-      "personalization": [3503.5, 220],
-      "marketing": [3503.5, 340],
-      "billing-topic": [849.6700000000001, 160],
-      "orders-topic": [849.6700000000001, 280],
-      "accounts-topic": [849.6700000000001, 400],
-      "segments-topic": [3118.52, 280],
-      "schema-registry": [1607, -20],
-      "snowpipe": [1238, 560],
-      "reverse-etl": [2757, 560],
-      "raw": [1607, 660],
-      "marts": [2364, 640],
-      "airflow": [40, 160],
-      "dbt": [1994, -40],
-      "bi": [40, 280]
+      "billing-webhooks": [40, 560],
+      "storefront": [40, 210],
+      "accounts-db": [40, 730],
+      "segment-cache": [1721.7, 670],
+      "webhook-receiver": [441.36, 380],
+      "checkout": [441.36, 210],
+      "debezium": [441.36, 560],
+      "personalization": [1322.65, 560],
+      "marketing": [1322.65, 380],
+      "billing-topic": [889.6700000000001, 214],
+      "orders-topic": [889.6700000000001, 334],
+      "accounts-topic": [889.6700000000001, 454],
+      "segments-topic": [889.6700000000001, 574],
+      "schema-registry": [1721.7, 100],
+      "snowpipe": [1322.65, 210],
+      "reverse-etl": [2203.91, 470],
+      "raw": [1761.7, 334],
+      "marts": [1761.7, 454],
+      "airflow": [40, 40],
+      "dbt": [2203.91, 300],
+      "bi": [40, 380]
     },
-    "groups": { "kafka": [810, 96, 2582, 416], "snowflake": [1567, 576, 1090, 196] }
+    "groups": { "kafka": [850, 150, 321, 536], "snowflake": [1722, 270, 333, 296] }
   }
 }

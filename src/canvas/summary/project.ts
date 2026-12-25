@@ -152,13 +152,21 @@ function listed(own: readonly DiagramFlowEdge[], nameOf: (id: string) => string)
   ];
 }
 
-/** One drawing's projection. It reuses what it drew last time, so React Flow redraws only what changed. */
-export function createProjection() {
+/** How long (ms) nothing has to move before lines may change sides. */
+export const STILL = 400;
+
+/**
+ * One drawing's projection. It reuses what it drew last time, so React Flow redraws only what changed. `redraw` asks
+ * for the same drawing once more, when what somebody in a room was moving has come to rest.
+ */
+export function createProjection(redraw?: () => void) {
   const drawnNodes = new WeakMap<FlowNode, FlowNode>();
   const drawnEdges = new WeakMap<DiagramFlowEdge, DiagramFlowEdge>();
   let lines = new Map<string, DiagramFlowEdge>();
   const drawnSides = new WeakMap<DiagramFlowEdge, DiagramFlowEdge>();
-  let chosen: { key: string; sides?: Map<string, Sides> } | undefined;
+  let chosen: { key: string; same: string; sides?: Map<string, Sides> } | undefined;
+  let moving: ReturnType<typeof setTimeout> | undefined;
+  let still = false;
   // The canvas draws with it too, so it searches for each line once.
   const router = new Router();
 
@@ -231,7 +239,10 @@ export function createProjection() {
     return copy;
   };
 
-  /** The lines at a card, leaving and entering where they cross least. Only a change of place or ends is looked at. */
+  /**
+   * The lines at a card, leaving and entering where they cross least. Only a change of place or ends is looked at, and
+   * while things only move, the lines keep the sides chosen before.
+   */
   const withSides = (
     nodes: readonly FlowNode[],
     edges: DiagramFlowEdge[],
@@ -245,14 +256,24 @@ export function createProjection() {
       { style: "smoothstep", direction, captions },
     );
     const key = JSON.stringify([input.direction, input.nodes, input.groups, input.edges]);
-    if (chosen?.key !== key) {
+    const sizes = input.nodes.map(({ id, rect }) => [id, rect.width, rect.height]);
+    const same = JSON.stringify([input.direction, sizes, input.edges]);
+    let found: Router | undefined;
+    clearTimeout(moving);
+    if (redraw && !still && chosen?.same === same && chosen.key !== key)
+      moving = setTimeout(() => {
+        still = true;
+        redraw();
+      }, STILL);
+    else if (chosen?.key !== key) {
       const free = edges.flatMap(({ id, source, target, data }) =>
         (cards.has(source) || cards.has(target)) && !data?.sourceSide && !data?.targetSide ? [id] : [],
       );
-      chosen = { key, sides: chooseSides(input, new Set(free), router) };
-      if (chosen.sides) warm.router = router;
+      chosen = { key, same, sides: chooseSides(input, new Set(free), router) };
+      found = chosen.sides && router;
     }
-    const { sides } = chosen;
+    still = false;
+    const sides = chosen?.sides;
     const drawn = edges.map((e) => {
       const own = sides?.get(e.id);
       if (!own) return e;
@@ -262,7 +283,7 @@ export function createProjection() {
       drawnSides.set(e, copy);
       return copy;
     });
-    warm.edges = drawn;
+    if (found) Object.assign(warm, { router: found, edges: drawn });
     return drawn;
   };
 

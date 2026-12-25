@@ -22,7 +22,7 @@ import { ROUTE_PAD, Router, type RouteInput } from "../geometry/router";
 export type Sides = { sourceSide: Side; targetSide: Side };
 
 /** With more lines than this, the router's own sides stay: checking others would take too long. */
-export const MOST_LINES = 80;
+export const MOST_LINES = 70;
 /** What a line through a card, a corner and a length of 4,000 px count for, in crossings. */
 const THROUGH = 1;
 const BEND = 0.1;
@@ -31,7 +31,7 @@ const LENGTH = 1 / 4000;
 const WORTH = 0.5;
 const ROUNDS = 3;
 /** Searches for a path the router may do to check other sides, over all tries: fewer when each try draws more lines. */
-const searchesFor = (lines: number) => 44 - 0.4 * lines;
+const searchesFor = (lines: number) => 24 - 0.3 * lines;
 /** What drawing one line again without a search counts for, in searches. */
 const REDRAW = 0.15;
 /** Pairs of lines, and of lines and cards, compared at most for the estimates. */

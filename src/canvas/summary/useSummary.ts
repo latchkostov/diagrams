@@ -47,7 +47,7 @@ export function useSummary(
 ) {
   const [state, setState] = useState<SummaryState>({ ids: start });
   const on = state.ids.size ? code : undefined;
-  const project = useMemo(() => on?.createProjection(), [on]);
+  const project = useMemo(() => on?.createProjection(() => setState((s) => ({ ...s }))), [on]);
   const summary: Summary | undefined = useMemo(
     () =>
       project?.(

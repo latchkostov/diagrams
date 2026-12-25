@@ -4,7 +4,7 @@
 // move together to the nearest free place (the shared search in placement.ts). When there's none, or the
 // caller's constraints (boundaries) refuse every place within reach, nothing moves. Pure geometry.
 
-import { allOrders, fewestCrossings } from "./fewestCrossings";
+import { allOrders, fewestCrossings, type Picture } from "./fewestCrossings";
 import { layeredLayout } from "./layout";
 import type { Positions } from "./arrange";
 import { COPY_MARGIN, findClearTranslation } from "../canvas/placement";
@@ -111,10 +111,10 @@ export function tidyLayout(input: TidyInput): Positions | null {
   const { nodes, direction } = input;
   const ids = new Set(nodes.map((n) => n.id));
   const edges = input.edges.filter((e) => ids.has(e.from) && ids.has(e.to));
+  const own = (at: Positions) => ({ nodes: nodes.map((n) => ({ ...n, ...at.get(n.id) })), edges, direction });
   return fewestCrossings(
     allOrders(edges.length).map((order) => () => tidyWith(input, order)),
-    (at) => ({ nodes: nodes.map((n) => ({ ...n, ...at.get(n.id) })), edges, direction }),
-    edges.length,
+    input.picture ?? own,
   );
 }
 
@@ -124,6 +124,8 @@ export interface TidyInput {
   direction?: "LR" | "TB";
   others?: readonly Rect[];
   accept?: (positions: Positions) => boolean;
+  /** What is drawn with these places, to choose by. The nodes and the lines between them when it isn't given. */
+  picture?: (positions: Positions) => Picture;
 }
 
 function tidyWith({ nodes, edges, direction = "LR", others = [], accept }: TidyInput, order: number): Positions | null {

@@ -79,10 +79,11 @@ export function nestedLayout(
   };
   return new Map(
     [...units].flatMap(([g, list]) =>
-      list.map((u): [string, { x: number; y: number }] => [
-        u.id,
-        { x: u.x + by.x + (moved.get(g)?.x ?? 0), y: u.y + by.y + (moved.get(g)?.y ?? 0) },
-      ]),
+      list.flatMap((u): [string, { x: number; y: number }][] =>
+        home.has(u.id)
+          ? [[u.id, { x: u.x + by.x + (moved.get(g)?.x ?? 0), y: u.y + by.y + (moved.get(g)?.y ?? 0) }]]
+          : [],
+      ),
     ),
   );
 }
