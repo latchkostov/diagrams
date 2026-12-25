@@ -48,11 +48,11 @@
     },
     "throughput": {
       "use": "معدل النقل",
-      "match": ["معدل النقل"]
+      "match": ["معدل النقل", "معدل نقل"]
     },
     "latency": {
       "use": "زمن الانتقال",
-      "match": ["زمن الانتقال", "أزمنة انتقال", "أزمنة الانتقال"]
+      "match": ["زمن الانتقال", "زمن انتقال", "أزمنة انتقال", "أزمنة الانتقال"]
     },
     "replica": {
       "use": "نسخة متماثلة",
@@ -60,7 +60,8 @@
     },
     "load balancer": {
       "use": "موازن التحميل",
-      "match": ["موازن التحميل", "موازنات التحميل"]
+      "match": ["موازن التحميل", "موازن تحميل", "موازنات التحميل"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "بوابة",
@@ -95,7 +96,12 @@
     },
     "retry": {
       "use": "إعادة المحاولة",
-      "match": ["إعادة المحاولة", "أعد المحاولة", "إعادة محاولة"]
+      "match": ["إعادة المحاولة", "أعد المحاولة", "إعادة محاولة"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "مخطط",
@@ -179,7 +185,8 @@
     "present": {
       "use": "تقديم",
       "match": ["تقديم"],
-      "note": "presentation: العرض التقديمي."
+      "note": "presentation: العرض التقديمي.",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "تضمين",
@@ -213,7 +220,13 @@
     },
     "checks": {
       "use": "عمليات التحقق",
-      "match": ["تحقق"]
+      "match": ["تحقق"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "تعليق توضيحي",
@@ -227,7 +240,8 @@
     "binding": {
       "use": "ارتباط",
       "match": ["ارتباط", "الارتباطات"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "جدار الحماية",
