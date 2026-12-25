@@ -68,7 +68,7 @@ export function useRevealIds(
       const st = store.getState();
       const nodeIds = ids.filter((id) => st.nodeLookup.get(id)?.type === "diagram");
       const edgeIds = ids.filter((id) => st.edgeLookup.has(id));
-      const groups = ids.filter((id) => id.startsWith(GROUP_PREFIX) && st.nodeLookup.has(id));
+      const groups = ids.filter((id) => st.nodeLookup.get(id)?.type === "boundary");
       editor.select({ nodeIds, edgeIds, groupIds: groups.map((id) => id.slice(GROUP_PREFIX.length)) });
       // Once the selection has drawn.
       controller.whenSelectionMeasured(() => {

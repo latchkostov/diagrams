@@ -27,17 +27,13 @@ export const checksPanel = {
     opener = at instanceof HTMLElement && at !== document.body ? at : null;
     emit();
   },
-  /** Opens the card for What breaks first?. */
-  ask(what: OutageTarget | "all") {
+  /** Opens the card for What breaks first?; null once the card has taken it. */
+  ask(what: typeof asked) {
     asked = what;
-    checksPanel.open();
+    if (what) checksPanel.open();
     emit();
   },
   asked: () => asked,
-  answer() {
-    asked = null;
-    emit();
-  },
   /** What had focus when the card opened, while it's still on the page. */
   opener: (): HTMLElement | null => (opener?.isConnected ? opener : null),
   close() {

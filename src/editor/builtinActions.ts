@@ -48,7 +48,7 @@ import type { EdgeEnd } from "./edgeEdits";
 // Built-in context-menu actions. Each reads the target from ctx and mutates through ctx.editor.
 
 /** What What breaks first? is found by in Ctrl+K. */
-const OUTAGE_WORDS = "outage down fail blast radius impact resilience cut zone";
+const OUTAGE_WORDS = "outage fail blast radius resilience cut";
 /** A connection that messages go over, and that its outage can be asked of. */
 const canAskCut = (ctx: ActionContext) => {
   const { dlq, deny } = ctx.editor.getEdge(ctx.edgeId!)?.props ?? {};
@@ -514,7 +514,7 @@ export function builtinActions(): Action[] {
       label: () => t("menu.whatBreaks"),
       icon: "bolt",
       keywords: OUTAGE_WORDS,
-      when: (ctx) => checksPanel.isAvailable() && !!menuDiagram(ctx)?.nodes.length,
+      when: checksPanel.isAvailable,
       run: () => checksPanel.ask("all"),
     },
     {
@@ -527,13 +527,10 @@ export function builtinActions(): Action[] {
       label: () => t("menu.whatBreaksDown"),
       icon: "bolt",
       keywords: OUTAGE_WORDS,
-      when: (ctx) => {
-        if (!checksPanel.isAvailable()) return false;
-        if (ctx.target === "group") return true;
-        const node = ctx.editor.getNode(ctx.nodeId!);
-        // What sends the traffic, or has none, isn't taken down.
-        return !!node && !["source", "none"].includes(getStencil(node.stencil).simRole ?? "");
-      },
+      // What sends the traffic, or has none, isn't taken down.
+      when: ({ editor, nodeId }) =>
+        checksPanel.isAvailable() &&
+        !(nodeId && /source|none/.test(getStencil(editor.getNode(nodeId)?.stencil ?? "").simRole ?? "")),
       run: ({ nodeId, groupId }) =>
         checksPanel.ask(groupId ? { kind: "boundary", id: groupId } : { kind: "component", id: nodeId! }),
     },

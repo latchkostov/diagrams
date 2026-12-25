@@ -465,7 +465,7 @@ export function WhatBreaks({
   // Asked for in a menu or Ctrl+K, which opened the card. What is known already only has to be shown.
   useEffect(() => {
     if (!asked) return;
-    checksPanel.answer();
+    checksPanel.ask(null);
     const only = asked === "all" ? undefined : asked;
     const now = editor.getDiagram();
     const known =
