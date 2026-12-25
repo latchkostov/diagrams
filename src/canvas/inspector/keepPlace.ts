@@ -29,8 +29,11 @@ export function keepPlace(body: HTMLElement): () => void {
     if (!shown(held)) return hold(document.activeElement);
     const moved = top(held) - at;
     if (Math.abs(moved) < 1) return;
-    // Twice: the first may only fill what was blank below the content.
-    for (let i = 0; i < 2 && moved > spare(); i++) setRoom(room + Math.ceil(moved - spare()));
+    if (moved > spare()) {
+      // More than enough first: some of it only fills what was blank below the content.
+      setRoom(room + body.clientHeight + moved);
+      setRoom(room - Math.floor(spare() - moved));
+    }
     body.scrollTop += moved;
     at = top(held);
   };
@@ -69,10 +72,11 @@ export function keepPlace(body: HTMLElement): () => void {
   };
 }
 
-/** For the panels whose content can arrive late: a component's and a connection's. */
-export function useKeepPlace(): void {
-  useEffect(() => {
-    const body = document.querySelector<HTMLElement>(".insp-body");
-    return body ? keepPlace(body) : undefined;
-  }, []);
+/** The Inspector's own body. */
+export function keepInspectorPlace(): (() => void) | undefined {
+  const body = document.querySelector<HTMLElement>(".insp-body");
+  return body ? keepPlace(body) : undefined;
 }
+
+/** For a connection's panel, whose content can arrive late. A component's names come before its settings: NodePanel. */
+export const useKeepPlace = (): void => useEffect(keepInspectorPlace, []);

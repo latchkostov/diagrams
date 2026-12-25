@@ -1,4 +1,3 @@
-import { useKeepPlace } from "./keepPlace";
 import { costRule } from "../../cost/rules";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { revisionAtLeast } from "../../model/revisions";
@@ -60,7 +59,6 @@ export function NodeSettings({
   liveMode?: boolean;
 }) {
   useLocale();
-  useKeepPlace();
   const stencil = getStencil(stencilId);
   const role = stencil.simRole;
   const props = nodeProps ?? EMPTY_PROPS;

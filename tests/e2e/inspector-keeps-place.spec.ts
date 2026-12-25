@@ -58,3 +58,26 @@ test("with nothing in use, findings show at the top", async ({ page }) => {
   await arrive();
   await expect(page.getByTestId("inspector-findings")).toBeInViewport({ ratio: 0.9 });
 });
+
+test("a name typed while the settings are still loading stays where it is", async ({ page }) => {
+  const settings = await holdChunk(page, chunk("NodeSettings", "src/canvas/inspector/NodeSettings.tsx"));
+  const findings = await holdChunk(page, FINDINGS);
+  await openMissingDlq(page);
+  await waitForBackgroundChecks(page);
+  await page.getByTestId("node-posting-sub").click();
+  await expect.poll(findings.requested).toBe(true);
+  await expect.poll(settings.requested).toBe(true);
+  const label = page.getByTestId("inspector-field-label");
+  await label.fill("Ledger");
+  await waitForStableBox(label);
+  const before = await top(label);
+  findings.release();
+  await expect(page.getByTestId("inspector-findings")).toBeAttached();
+  await animationFrames(page);
+  expect(Math.abs((await top(label)) - before)).toBeLessThan(1);
+  settings.release();
+  await expect(page.getByTestId("inspector-cost")).toBeAttached();
+  await animationFrames(page);
+  expect(Math.abs((await top(label)) - before)).toBeLessThan(1);
+  await expect(label).toBeFocused();
+});
