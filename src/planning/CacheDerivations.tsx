@@ -24,7 +24,7 @@ export function CacheDerivations({
         .map((node) => {
           const cache = configured.cacheExplanation(node.id);
           return (
-            <div className="insp-note" data-testid={`cache-derivation-${node.id}`} key={node.id}>
+            <div className="insp-note cache-derivations" data-testid={`cache-derivation-${node.id}`} key={node.id}>
               {cache
                 ?.filter((r) => !r.policy.noStore)
                 .map((r) => (
