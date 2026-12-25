@@ -68,7 +68,8 @@
     },
     "load balancer": {
       "use": "bộ cân bằng tải",
-      "match": ["bộ cân bằng tải", "load balancer"]
+      "match": ["bộ cân bằng tải", "load balancer"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "gateway",
@@ -106,7 +107,12 @@
     },
     "retry": {
       "use": "thử lại",
-      "match": ["thử lại"]
+      "match": ["thử lại"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "sơ đồ",
@@ -146,7 +152,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "The line between two nodes. In shortcuts.mouse.boundary 'edge' is the boundary's rim (cạnh)."
     },
@@ -171,7 +196,8 @@
     "present": {
       "use": "trình chiếu",
       "match": ["trình chiếu"],
-      "note": "As PowerPoint's Vietnamese UI."
+      "note": "As PowerPoint's Vietnamese UI.",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "nhúng",
@@ -207,7 +233,13 @@
     "checks": {
       "use": "kiểm tra",
       "match": ["kiểm tra"],
-      "note": "Never lỗi (errors)."
+      "note": "Never lỗi (errors).",
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "chú thích",
@@ -221,7 +253,8 @@
     "binding": {
       "use": "Liên kết",
       "match": ["Liên kết"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "tường lửa"

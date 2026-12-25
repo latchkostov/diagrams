@@ -7,6 +7,7 @@ import { test, expect, gotoCanvas, gotoGallery, expectNoErrors, openMissingDlq, 
 import { MOD, SLUG, openAdvanced } from "./ai-helpers";
 import { animationFrames } from "./fixtures";
 import { chunk, holdChunk } from "./chunk";
+import { everythingStored } from "./stored";
 
 // The privacy audit's fixes (docs/PRIVACY-AUDIT.md): what a private diagram must never leave behind in the address
 // bar, the browser's history, a request, a third party's script, a link embed or this browser's storage. Every
@@ -506,6 +507,8 @@ test.describe("this browser's storage", () => {
           .join(""),
       );
 
+    // The version kept before that edit: removing it is what the page has to say as well.
+    await expect.poll(() => everythingStored(page)).toContain('"cause":"');
     await page.keyboard.press(`${MOD}+k`);
     await page.getByTestId("command-input").fill("private");
     await page.getByTestId("command-item-action:file.private").click();
@@ -518,6 +521,8 @@ test.describe("this browser's storage", () => {
     await page.getByTestId("dock-tab-ai").click();
     await expect(page.getByTestId("ai-turn-0")).toBeVisible();
     expect((await thread()).toLowerCase()).toContain(WORD);
+    // Said once those two have had their turn, instead of taking the place of either.
+    await expect(page.getByTestId("toast")).toContainText("private diagrams keep none", { timeout: 15_000 });
     expectNoErrors(consoleErrors);
   });
 

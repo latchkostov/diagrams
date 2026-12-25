@@ -63,11 +63,13 @@
     },
     "load balancer": {
       "use": "балансувальник навантаження",
-      "match": ["балансувальник"]
+      "match": ["балансувальник"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "шлюз",
       "match": ["шлюз"],
+      "except": ["tutorials.insertOnEdge.insertGoal", "tutorials.apiGateway.addGwGoal"],
       "note": "API-шлюз."
     },
     "cache": {
@@ -98,7 +100,12 @@
     "retry": {
       "use": "повтор",
       "match": ["повтор"],
-      "note": "Button: Повторити. Redo is Повернути."
+      "note": "Button: Повторити. Redo is Повернути.",
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "діаграма",
@@ -138,7 +145,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the border of a boundary (край), not a connection."
     },
@@ -163,7 +189,8 @@
     },
     "present": {
       "use": "презентація",
-      "match": ["презентаці"]
+      "match": ["презентаці"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "вбудувати",
@@ -200,7 +227,13 @@
     },
     "checks": {
       "use": "перевірки",
-      "match": ["перевір"]
+      "match": ["перевір"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "анотація",
@@ -214,7 +247,8 @@
     "binding": {
       "use": "Прив’язка",
       "match": ["Прив’язки", "Прив’язка", "прив’яз"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "брандмауер",

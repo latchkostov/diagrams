@@ -67,14 +67,20 @@ it.each([
  * lands (they never had one to lose); drop them from here then.
  */
 const AWAITING = new Set<string>([
-  "tutorials.handoff.notSet",
   "trafficImport.perSecond",
+  "trafficImport.time",
+  "compare.annotationKind",
   "compare.comparison",
   "compare.connections",
   "compare.dotScale",
   "compare.kindEdges",
   "compare.quotaBurst",
   "compare.quotaMethod",
+  "challenge.startOver",
+  "challenge.stop",
+  "challenge.part.checkout",
+  "challenge.part.payments",
+  "challenge.part.orders",
 ]);
 
 it("keeps a borrowed translation in core or in the borrower's own catalog", () => {

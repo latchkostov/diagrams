@@ -3238,7 +3238,7 @@ const en = {
   "tutorials.partitions.title": "Partitions limit consumers",
   "tutorials.partitions.idleTitle": "Read idle consumers",
   "tutorials.partitions.idleGoal":
-    "Hover over the Kafka consumers and read how many replicas are idle. Press Done when you have read it.",
+    "Hover over Kafka readers and read how many replicas are idle. Press Done when you have read it.",
   "tutorials.partitions.idleDone": "A consumer group can use at most one replica per partition.",
   "tutorials.partitions.editTitle": "Set six partitions",
   "tutorials.partitions.editGoal":
@@ -4673,7 +4673,7 @@ const en = {
   "tutorials.dependencies.hideTip": "Right-click empty canvas, open Show, then turn off Dependencies.",
   "tutorials.dependencies.hideDone": "Dependencies can be hidden without removing them from the diagram.",
   "tutorials.arrange.title": "Tidy up a messy diagram",
-  "tutorials.arrange.summary": "Use a selection box, Align middles and Tidy up.",
+  "tutorials.arrange.summary": "Use a selection box, Align and Tidy up.",
   "tutorials.arrange.finish": "Select a region to arrange just that part of a diagram.",
   "tutorials.arrange.diagramTitle": "Drawing practice",
   "tutorials.arrange.service1": "Service 1",
@@ -4686,9 +4686,9 @@ const en = {
   "tutorials.arrange.boxTip": "Drag a selection box on empty canvas around at least four services.",
   "tutorials.arrange.boxDone": "A selection box picks the things it touches.",
   "tutorials.arrange.alignTitle": "Align middles",
-  "tutorials.arrange.alignGoal": "Right-click a selected service, open Align, and pick Align middles.",
-  "tutorials.arrange.alignTip": "Right-click a selected service, open Align, and pick Align middles.",
-  "tutorials.arrange.alignDone": "Align middles puts the selected services on one horizontal line.",
+  "tutorials.arrange.alignGoal": "Right-click a selected service, open Align, and pick Vertical middles.",
+  "tutorials.arrange.alignTip": "Right-click a selected service, open Align, and pick Vertical middles.",
+  "tutorials.arrange.alignDone": "Vertical middles puts the selected services on one horizontal line.",
   "tutorials.arrange.tidyTitle": "Tidy up",
   "tutorials.arrange.tidyGoal": "Right-click a selected service and pick Tidy up, then click Done.",
   "tutorials.arrange.tidyTip": "Right-click a selected service and pick Tidy up, then click Done.",
@@ -5522,10 +5522,10 @@ const en = {
     "This records a prediction; the Live counters will test the shared-work explanation.",
   "tutorials.cacheAside.cacheShareTitle": "Set the cache share",
   "tutorials.cacheAside.cacheShareGoal":
-    "Select Redis and its incoming connection. In Simulation, set Message share to 80%; observe that only this connection changed.",
+    "Select Redis and its incoming connection. In Simulation, set Share of messages to 80%; observe that only this connection changed.",
   "tutorials.cacheAside.databaseShareTitle": "Set the database share",
   "tutorials.cacheAside.databaseShareGoal":
-    "Select {database} and its incoming connection. In Simulation, set Message share to 20%; both independent shares are now configured.",
+    "Select {database} and its incoming connection. In Simulation, set Share of messages to 20%; both independent shares are now configured.",
   "tutorials.outbox.compensationTitle": "Read the compensation point",
   "tutorials.outbox.compensationGoal":
     "Read the paused compensation note, then press Done. The run simulates message routing; the narrative assumes an atomic database-and-outbox write, which this model does not prove.",
@@ -5550,7 +5550,7 @@ const en = {
   "tutorials.outbox.summaryVerified":
     "Find the saga’s compensation point in a repeatable checkout run. Compensation explains recovery after a decline; first learn Live narration (three minutes). Atomic outbox persistence is an assumption here.",
   "tutorials.outbox.declineGoalVerified":
-    "Pick Declines and retries, then wait for the paused fraud-rule note. Read where the saga releases reserved stock and cancels the order before moving on.",
+    "Pick Declines and flaky payments, then wait for the paused fraud-rule note. Read where the saga releases reserved stock and cancels the order before moving on.",
   "tutorials.outbox.finishVerified":
     "You traced a checkout and reached the paused compensation point; its saved run showed the message flow while narration explained the stock release. Atomic outbox persistence remains a modeling assumption.",
   "tutorials.dependencies2.summaryVerified":
@@ -5685,7 +5685,7 @@ const en = {
   "tutorials.authorASimulation.expectationText": "Worker completes 10",
   "tutorials.authorASimulation.burstTitle": "Run a ten-job draft",
   "tutorials.authorASimulation.burstGoal":
-    "Go Live → More → Simulations… → New simulation. Name it {run}. Add traffic: ten jobs from {client}, spread over 1 s. In Details set length to 4 s; keep seed 7 and scale one. Choose Run before Save.",
+    "Go Live → More → Simulations… → New simulation. Name it {run}. Add traffic: ten jobs from {client}, spread over 1 s. In Details set Stop after to 4 s; keep seed 7. Choose Run before Save.",
   "tutorials.authorASimulation.burstDone":
     "Run plays the working draft immediately; the diagram has no saved definition yet.",
   "tutorials.authorASimulation.noteTitle": "Add a paused note",
@@ -5726,7 +5726,7 @@ const en = {
   "tutorials.ratesAndInputs.watchGoalV2":
     "Hover {service}, or select it and open Properties, and watch at least 30 requests complete.",
   "tutorials.ratesAndInputs.finishV2":
-    "You changed source Rate and Traffic ×; the configured offered rate and completed requests showed the effect. Free play uses source rates, saved runs use their profiles and setup, and Scale changes requests per dot rather than offered traffic.",
+    "You changed source Rate and Traffic ×; the configured offered rate and completed requests showed the effect. Free play uses source rates, saved runs use their profiles and setup, and Messages per dot sets how many requests one dot stands for, not the offered traffic.",
   "tutorials.ratesAndInputs.freePlayTitle": "Try the source in Free play",
   "tutorials.ratesAndInputs.freePlayGoal":
     "Go Live without selecting a simulation. Free play uses {client}’s Rate of 6 requests/s; observe {service} complete a request.",
@@ -5737,8 +5737,9 @@ const en = {
   "tutorials.ratesAndInputs.offeredDone": "Offered demand is eighteen requests/s in this configured run.",
   "tutorials.ratesAndInputs.scaleTitle": "Separate dots from traffic",
   "tutorials.ratesAndInputs.scaleGoal":
-    "In the still-open Inputs panel set Scale to 2. Each dot represents two requests; leave Traffic × at 3.",
-  "tutorials.ratesAndInputs.scaleDone": "Scale changes representation; Traffic × still controls the offered workload.",
+    "In the still-open Inputs panel set Messages per dot to 2. Each dot represents two requests; leave Traffic × at 3.",
+  "tutorials.ratesAndInputs.scaleDone":
+    "Messages per dot changes representation; Traffic × still controls the offered workload.",
   "tutorials.readANode.summaryV2":
     "Read selected-node vitals and distinguish waiting from work, then find a completion event. First try Rates and Inputs; about three minutes.",
   "tutorials.readANode.readoutGoalV2":
@@ -5795,7 +5796,7 @@ const en = {
   "tutorials.authorADrill.summaryV2":
     "Save a targeted slowdown at a known time and observe it process traffic. First try Make a repeatable experiment; about three minutes.",
   "tutorials.authorADrill.saveGoalV2":
-    "Choose Back, then New simulation. In Timeline add Slow dependency. Confirm {db} is the target and time is 0 s. In Details set length to 600 s to leave room for practice traffic, then Save.",
+    "Choose All simulations, then New simulation. In Timeline add Slow dependency. Confirm {db} is the target and time is 0 s. In Details set Stop after to 600 s to leave room for practice traffic, then Save.",
   "tutorials.authorADrill.saveDoneV2": "The saved Drill targets {db} with a slowdown at the start.",
   "tutorials.authorADrill.runGoalV2":
     "Close the panel, select your saved Drill, then More → Continuous traffic. Observe {db} slowed while requests still complete. To extend the experiment later, restore its Fault and compare.",
@@ -6044,7 +6045,7 @@ const en = {
     "Export a picture and a runnable story for different audiences. Match the artifact to the decision; first learn Present and saved simulations (four minutes).",
   "tutorials.exportAudience.svgTitle": "Export a scalable picture",
   "tutorials.exportAudience.svgGoal":
-    "Open File → More formats → Image, open Options and choose SVG, then Export. A static picture explains structure but cannot replay traffic.",
+    "Open File → Export as → Image, open Options and choose SVG, then Export. A static picture explains structure but cannot replay traffic.",
   "tutorials.exportAudience.svgDone":
     "The SVG writer produced bytes from this diagram; opening a dialog alone would not export it.",
   "tutorials.exportAudience.pngTitle": "Export a PNG for a slide",
@@ -6053,7 +6054,7 @@ const en = {
   "tutorials.exportAudience.pngDone": "PNG bytes were downloaded; a picture has no editable model or simulation.",
   "tutorials.exportAudience.htmlTitle": "Give a reader an offline replay",
   "tutorials.exportAudience.htmlGoal":
-    "In File → More formats, choose Interactive HTML and Download with the saved simulations. Open the file in a browser to replay the story offline.",
+    "In File → Export as, choose Interactive HTML and Download with the saved simulations. Open the file in a browser to replay the story offline.",
   "tutorials.exportAudience.htmlDone":
     "The HTML writer completed a self-contained file with saved runs; no upload was required.",
   "tutorials.exportAudience.audienceTitle": "Choose who receives the file",
@@ -6374,7 +6375,7 @@ const en = {
     "One fetch protects the origin, but waiting readers cannot use the expired reply yet.",
   "tutorials.staleRefresh.windowTitle": "Add a stale window",
   "tutorials.staleRefresh.windowGoal":
-    "Open Edge CDN's Edit properties → Cache rules → product rule → When an item expires. Set Serve stale while refreshing to 10 s.",
+    "Open Edge CDN's Edit properties → Cache rules → product rule → When an item expires. Set Serve stale for to 10 s.",
   "tutorials.staleRefresh.windowDone":
     "The expired copy may now answer during the stale window while one background fetch updates it.",
   "tutorials.staleRefresh.refreshTitle": "Watch expiry misses vanish",
@@ -6393,7 +6394,7 @@ const en = {
   "tutorials.coldCache.liveDone": "A warm cache keeps most demand away from the four-thread origin.",
   "tutorials.coldCache.authorTitle": "Author a Cold cache Drill",
   "tutorials.coldCache.authorGoal":
-    "Open More → Simulations, return to the list and choose New. In Timeline add Cold cache at 0 s on Edge CDN, keeping Empty the cache. Set Details → Duration to 10 s and Save.",
+    "Open More → Simulations, return to the list and choose New. In Timeline add Cold cache at 0 s on Edge CDN, keeping Empty the cache. Set Details → Stop after to 10 s and Save.",
   "tutorials.coldCache.authorDone":
     "The saved Drill contains a hard purge on the edge at the start. Saving alone has not run it.",
   "tutorials.coldCache.openEditor": "Open More → Simulations to edit the Drill.",
@@ -6401,7 +6402,7 @@ const en = {
     "Fault → Empty the cache and Soft purge offer the same purge modes for a one-off experiment.",
   "tutorials.coldCache.surgeTitle": "Watch the origin surge",
   "tutorials.coldCache.surgeGoal":
-    "Close Simulations, select your new run and turn Traffic on in More. Watch Product API's backlog grow past 50: the hard purge removed even the stale copies.",
+    "Close Simulations, select your new run and turn on Continuous traffic in More. Watch Product API's backlog grow past 50: the hard purge removed even the stale copies.",
   "tutorials.coldCache.surgeDone": "The origin was healthy, but refilling a cold cache overwhelmed its four threads.",
   "tutorials.coldCache.softTitle": "Keep copies with a soft purge",
   "tutorials.coldCache.softGoal":
@@ -8532,6 +8533,215 @@ const en = {
   "compare.focus": "Highlighted",
   "compare.expectationNamed": "Expectation “{name}”",
   "compare.expectationNumber": "Expectation {number, number}",
+  // Challenges (src/challenges): small systems with a problem, on the Tutorials page. The person changes the diagram
+  // and presses "Test my fix"; goals say whether it works. Plain and friendly, no jokes. Names in this block, such as
+  // Shoppers and Packers, are the components on the challenge's diagram: use the same words for them everywhere.
+  // In the command palette: opens a broken system to fix.
+  "challenge.palette.title": "Challenge: {title}",
+  "challenge.section": "Challenges",
+  "challenge.sectionIntro": "Something is broken. Fix it your way: any design that meets the goals is right.",
+  "challenge.count": "{solved} of {total} solved",
+  "challenge.level": "{level, select, easy {Easy} medium {Medium} other {Hard}}",
+  "challenge.solved": "Solved",
+  "challenge.open": "Try it",
+  "challenge.openAgain": "Open again",
+  // Read by screen readers for the button on a challenge's row.
+  "challenge.openNamed": "{action}: {title}. {state}",
+  "challenge.exit": "Leave the challenge",
+  "challenge.startOver": "Start over",
+  "challenge.startOverDone": "Back to the start.",
+  "challenge.chip": "Challenge",
+  "challenge.unknown": "There's no challenge called “{id}”.",
+  "challenge.goals": "Goals",
+  "challenge.replicasGoal":
+    "At most {max, plural, one {# replica} other {# replicas}} in all, over every service. You have {count, number}.",
+  "challenge.watchFail": "Watch it fail",
+  "challenge.watch": "Watch it run",
+  "challenge.watchGoal": "Watch what happened",
+  "challenge.test": "Test my fix",
+  "challenge.testing": "Testing…",
+  "challenge.stop": "Stop",
+  "challenge.held": "Holds",
+  "challenge.failed": "Doesn't hold yet",
+  "challenge.notTested": "Not tested",
+  "challenge.stale": "This is from before your last change.",
+  "challenge.unfinished": "The test couldn't finish, so it says nothing about your fix. Try again.",
+  // {held} of the {total} goals hold.
+  "challenge.some": "{held, number} of {total, number} goals hold. Every goal has to.",
+  "challenge.solvedTitle": "Solved!",
+  "challenge.solvedCost":
+    "Your fix runs on {count, plural, one {# replica} other {# replicas}}. The broken system had {before, number}.",
+  "challenge.next": "Next challenge",
+  "challenge.allSolved": "You've solved every challenge.",
+  "challenge.shareSolution": "Share my solution…",
+  "challenge.copyLink": "Copy link to this challenge",
+  "challenge.linkCopied": "Link copied. It opens this challenge from the start.",
+  "challenge.linkFailed": "Couldn't copy the link. It's the address of this page.",
+  "challenge.hint": "Give me a hint",
+  "challenge.nextHint": "Another hint",
+  "challenge.hints": "Hints",
+  "challenge.fold": "Fold the challenge",
+  "challenge.unfold": "Unfold the challenge",
+  "challenge.sandbox": "Your own diagrams stay as they are. This attempt is kept in this browser.",
+  "challenge.sandboxPrivate":
+    "Your own diagrams stay as they are. This attempt is private, so it's gone when you leave.",
+  // Shown with every challenge. “Checks” and “What breaks first?” are the app's own tools, by their names.
+  "challenge.toolsHint":
+    "Checks and “What breaks first?” work here too. They say what's wrong, and leave the fix to you.",
+  // In Reset progress, next to "Everything".
+  "challenge.resetToo": "Your solved challenges and the attempts you left go too.",
+  "challenge.rules": "What can't change",
+  "challenge.rulesText":
+    "How much traffic comes, how long each part takes, what one replica does at once, and the test itself. Autoscaling stays off. Everything else is yours: add, remove and connect parts, and change how many there are and how they wait, retry, queue and cache.",
+  // {names} lists components or connections, already joined: "Payments and Checkout → Payments".
+  "challenge.locked": "You changed {names}, but what you changed is part of the problem. The test puts it back.",
+  "challenge.putBack": "Put it back",
+  "challenge.putBackDone": "Put back as it was: {names}.",
+  // {names} are components the person added; each does the same work as one that was there.
+  "challenge.matched": "New, so it works at the same speed as the one you had: {names}.",
+  // In {names} above, for the simulation that tests the fix.
+  "challenge.theTest": "the test",
+  // Why a diagram can't pass, whatever its numbers. {part}, {from} and {to} are components.
+  "challenge.missing": "{part} is missing. It's part of the problem, so put it back with Undo.",
+  "challenge.around": "Some of the traffic goes around {part}. All of it has to pass through.",
+  "challenge.unreached": "Nothing reaches {part}.",
+  "challenge.unasked": "Every request from {from} has to wait for an answer from {to}. Now some or all of them don't.",
+  // {other} is a database, or a cache without cache rules, which someone put in front of {to}.
+  "challenge.answersItself":
+    "{cache, select, true {{other} answers by itself, so {to} is never asked. A cache only passes requests on once it has cache rules.} other {{other} answers by itself, so {to} is never asked.}}",
+  // In place of "At the worst moment it was … seconds", when no request was ever answered.
+  "challenge.nobodyTimed": "Nobody got an answer, so there was nothing to time.",
+  // {other} is a service the person added to do {part}'s work, of another kind than {part}.
+  "challenge.otherKind":
+    "{other} does work meant for {part}, but it's another kind of service, so the test can't tell how fast it would be. To add another {part}, copy it.",
+  // Why a goal doesn't hold: a fallback answered, so {part} (a component, such as Products) had no say in it.
+  "challenge.standInWhy":
+    "{count, plural, one {# answer was} other {# answers were}} a fallback, with nothing from {part}.",
+  // In "What can't change". {part} is a component that breaks down during the test.
+  "challenge.copies": "A second {part} has the same trouble at the same time.",
+  // In "What can't change", where the test puts out a new release.
+  "challenge.emptied": "The release makes every cache out of date at the same time, also one you add.",
+  "challenge.part.shoppers": "Shoppers",
+  "challenge.part.shop": "Shop",
+  "challenge.part.orders": "Orders",
+  "challenge.part.packers": "Packers",
+  "challenge.part.shipped": "Shipped",
+  "challenge.part.checkout": "Checkout",
+  "challenge.part.mail": "Mail service",
+  "challenge.part.inbox": "Inbox",
+  "challenge.part.scooters": "Scooters",
+  "challenge.part.positions": "Positions",
+  "challenge.part.trackers": "Trackers",
+  "challenge.part.map": "Map",
+  "challenge.part.visitors": "Visitors",
+  "challenge.part.page": "Product page",
+  "challenge.part.products": "Products",
+  "challenge.part.reviews": "Reviews",
+  "challenge.part.readers": "Readers",
+  "challenge.part.cache": "Page cache",
+  "challenge.part.api": "News API",
+  "challenge.part.articles": "Articles",
+  "challenge.part.payments": "Payments",
+  "challenge.afterTheSale.title": "After the sale",
+  "challenge.afterTheSale.problem":
+    "A 15-second sale brings eight times the usual orders. They wait in a queue, and the packers are still far behind long after it ends.",
+  "challenge.afterTheSale.packed": "15 seconds after the sale, the orders are packed",
+  "challenge.afterTheSale.packedWhy":
+    "{count, plural, one {Only # order was packed} other {Only # orders were packed}} by then, of about 700.",
+  "challenge.afterTheSale.hint1": "Watch the number on the queue. Does it start to fall when the sale ends? How fast?",
+  "challenge.afterTheSale.hint2":
+    "One packer replica packs 5 orders a second. The sale brings 40 a second for 15 seconds.",
+  "challenge.afterTheSale.hint3":
+    "Select Packers, open Simulation and raise Replicas. Work out how many clear the queue in 15 seconds.",
+  "challenge.afterTheSale.lesson":
+    "A queue saves work for later. It doesn't do any of it. What empties it is the difference between how fast the packers work and how fast orders still come in, so that difference decides how long people wait after a rush.",
+  "challenge.mailIsDown.title": "The mail is down",
+  "challenge.mailIsDown.problem":
+    "Checkout sends the confirmation mail before it answers. When the mail service goes down for 8 seconds, nobody can buy anything.",
+  "challenge.mailIsDown.checkout": "Every checkout succeeds",
+  "challenge.mailIsDown.checkoutWhy": "{count, plural, one {# checkout failed} other {# checkouts failed}}.",
+  "challenge.mailIsDown.servedWhy":
+    "{count, plural, =0 {No shopper} one {Only # shopper of 250} other {Only # shoppers of 250}} got an answer.",
+  "challenge.mailIsDown.quick": "95% of checkouts take less than a second, at any moment",
+  "challenge.mailIsDown.quickWhy": "At the worst moment it was {seconds, number} seconds.",
+  "challenge.mailIsDown.mail": "Every confirmation mail arrives in the end",
+  "challenge.mailIsDown.mailWhy": "{count, plural, one {# mail} other {# mails}} arrived, of 250.",
+  "challenge.mailIsDown.hint1": "Does a shopper have to wait until the mail is sent?",
+  "challenge.mailIsDown.hint2": "The mail has to wait somewhere while the mail service is down, or it's lost.",
+  "challenge.mailIsDown.hint3": "Right-click the connection to Mail service, choose Insert node and pick a queue.",
+  "challenge.mailIsDown.lesson":
+    "A call only works while the other side is up. A queue in between keeps the work until the other side is back, so an outage there becomes a delay instead of a failure. That suits work nobody is waiting for.",
+  "challenge.idleTrackers.title": "Idle trackers",
+  "challenge.idleTrackers.problem":
+    "Scooters report where they are, and the map falls further and further behind. Someone added trackers, and nothing changed.",
+  "challenge.idleTrackers.fresh": "The map is up to date at the end",
+  "challenge.idleTrackers.freshWhy":
+    "{count, plural, one {# position was} other {# positions were}} still on the way when the run ended.",
+  "challenge.idleTrackers.all": "Every position reaches the map",
+  "challenge.idleTrackers.allWhy": "{count, plural, one {# position} other {# positions}} reached it, of about 1,350.",
+  "challenge.idleTrackers.hint1": "Watch Live, and look at Trackers. How many of them have something to do?",
+  "challenge.idleTrackers.hint2": "In a log like Kafka, each partition is read by one replica of a group at a time.",
+  "challenge.idleTrackers.hint3":
+    "Select Positions, open Simulation and raise Partitions. Then give Trackers as many replicas as the work needs.",
+  "challenge.idleTrackers.lesson":
+    "In a log, a group can't use more replicas than there are partitions. The rest sit idle. Choose the number of partitions for the busiest day you expect, because adding them later changes which partition a key goes to.",
+  "challenge.oneSlowService.title": "One slow service",
+  "challenge.oneSlowService.problem":
+    "The product page asks Reviews before it answers. For 10 seconds Reviews is ten times slower, and soon every page takes seconds, reviews or not.",
+  "challenge.oneSlowService.pages": "Every visitor gets a page",
+  "challenge.oneSlowService.pagesWhy": "{count, plural, one {# visitor} other {# visitors}} got an error.",
+  "challenge.oneSlowService.servedWhy":
+    "{count, plural, =0 {No visitor} one {Only # visitor of 1,000} other {Only # visitors of 1,000}} got a page.",
+  "challenge.oneSlowService.fast": "95% of pages take less than a second, at any moment",
+  "challenge.oneSlowService.fastWhy": "At the worst moment it was {seconds, number} seconds.",
+  "challenge.oneSlowService.reviews": "While Reviews is well, pages show its reviews",
+  "challenge.oneSlowService.reviewsWhy":
+    "{count, plural, one {# page of 1,000 went} other {# pages of 1,000 went}} out without reviews. About 400 is all the slow spell explains.",
+  "challenge.oneSlowService.hint1": "Reviews never fails. What are the page's threads doing while it's slow?",
+  "challenge.oneSlowService.hint2": "How long is a review worth waiting for? It normally takes 0.2 seconds.",
+  "challenge.oneSlowService.hint3":
+    "Select the connection to Reviews and open Simulation. Give it a Timeout, and a Fallback so the page still answers without reviews.",
+  "challenge.oneSlowService.lesson":
+    "A slow service is worse than a dead one: every caller waits, and waiting takes up the threads everyone else needs. A limit on the wait frees them, and an answer without the missing part keeps the page useful.",
+  "challenge.everyoneAsksAgain.title": "Everyone asks again",
+  "challenge.everyoneAsksAgain.problem":
+    "400 readers a second open the same page, and a cache answers them. A new release makes the cached page out of date, and everyone's request goes to the News API at once.",
+  "challenge.everyoneAsksAgain.queue": "Fewer than 10 requests ever wait at News API",
+  "challenge.everyoneAsksAgain.queueWhy":
+    "At the worst moment, {count, plural, one {# request} other {# requests}} waited.",
+  "challenge.everyoneAsksAgain.asked": "News API is asked no more than 30 times in the whole run",
+  "challenge.everyoneAsksAgain.askedWhy": "It was asked {count, plural, one {# time} other {# times}}.",
+  "challenge.everyoneAsksAgain.answered": "Every reader gets the real page",
+  "challenge.everyoneAsksAgain.answeredWhy": "{count, plural, one {# reader} other {# readers}} didn't.",
+  "challenge.everyoneAsksAgain.servedWhy":
+    "{count, plural, =0 {No reader} one {Only # reader of 10,000} other {Only # readers of 10,000}} got a page by the end.",
+  "challenge.everyoneAsksAgain.hint1": "How many copies of the same page does the cache ask for when it's out of date?",
+  "challenge.everyoneAsksAgain.hint2": "Is a page that's a tenth of a second old worse than no page?",
+  "challenge.everyoneAsksAgain.hint3":
+    "Select Page cache and, under Cache rules, open Everything else. Look for what happens when an item expires, and for one fetch per item.",
+  "challenge.everyoneAsksAgain.lesson":
+    "Until the first answer is back, every reader misses the cache, so a busy page sends a crowd to the service behind it. Let one request fetch the page while the others wait for it, or give them the old copy meanwhile. A longer lifetime only makes it happen less often.",
+  "challenge.outageThatStays.title": "The outage that stays",
+  "challenge.outageThatStays.problem":
+    "Payments was slow for 3 seconds. It's been fine ever since, but checkouts still fail and nobody knows why.",
+  "challenge.outageThatStays.back": "Checkouts work again by the end of the run",
+  "challenge.outageThatStays.backWhy":
+    "At the end, {count, plural, =0 {no checkout succeeded} one {# checkout a second succeeded} other {# checkouts a second succeeded}}, of 100.",
+  "challenge.outageThatStays.lineWhy":
+    "At the end, {count, plural, one {# request was} other {# requests were}} still waiting somewhere.",
+  "challenge.outageThatStays.fast": "95% of successful checkouts take less than 2 seconds",
+  "challenge.outageThatStays.fastWhy": "At the worst moment it was {seconds, number} seconds.",
+  "challenge.outageThatStays.paid": "Nobody checks out without paying",
+  "challenge.outageThatStays.paidWhy": "{count, plural, one {# order} other {# orders}} went through unpaid.",
+  "challenge.outageThatStays.unasked":
+    "Checkout no longer waits for an answer from Payments, so orders go through unpaid.",
+  "challenge.outageThatStays.hint1": "100 shoppers a second check out. How many requests a second reach Payments?",
+  "challenge.outageThatStays.hint2":
+    "A request that timed out still waits at Payments. Payments answers it later, when nobody is listening.",
+  "challenge.outageThatStays.hint3":
+    "Send fewer repeats, or let Payments refuse work it can't do in time. The connection to Payments and Payments itself both have settings for that, under Simulation.",
+  "challenge.outageThatStays.lesson":
+    "Retries turned a short slowdown into three times the load, and that load kept Payments too busy to recover. Limit how much a caller may repeat, stop calling for a while when most calls fail, or refuse early. Then the system recovers by itself.",
   // File ▸ Versions ▸ Version history…: earlier versions of the open diagram, kept in this browser. "Version" is always
   // an earlier state of the person's own diagram, never of the app.
   // The one sentence that explains when versions are kept.

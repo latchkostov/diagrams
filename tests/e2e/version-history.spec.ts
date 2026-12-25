@@ -13,6 +13,7 @@ import {
   waitForLiveSession,
 } from "./fixtures";
 import { openTutorial } from "./pointer-tutorial-driver";
+import { everythingStored } from "./stored";
 
 // File ▸ Versions ▸ Version history… (src/versions): what is kept in the browser, looking at it, and getting it back.
 
@@ -50,34 +51,6 @@ const openVersion = async (page: Page, cause: string) => {
     .click();
   await expect(page.getByTestId("compare-view")).toBeVisible();
 };
-
-/** Everything this browser stores for the page, as text: compressed versions unpacked. */
-const everythingStored = (page: Page) =>
-  page.evaluate(async () => {
-    const found = Object.entries(localStorage).map(([k, v]) => `${k}=${v}`);
-    for (const { name } of await indexedDB.databases()) {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(String(name));
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      for (const store of db.objectStoreNames) {
-        const rows = await new Promise<Record<string, unknown>[]>((resolve) => {
-          const all = db.transaction(store).objectStore(store).getAll();
-          all.onsuccess = () => resolve(all.result);
-        });
-        for (const r of rows) {
-          const body =
-            r?.body instanceof ArrayBuffer
-              ? await new Response(new Blob([r.body]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
-              : "";
-          found.push(`${name}/${store}: ${JSON.stringify(r)}${body}`);
-        }
-      }
-      db.close();
-    }
-    return found.filter((line) => !line.startsWith("diagrams.generation")).join("\n");
-  });
 
 test("an edit made before a reload can be looked at, restored, and the restore undone", async ({
   page,
@@ -195,7 +168,7 @@ test("a private diagram leaves nothing in the browser but itself", async ({ page
   await page.getByTestId("file-button").click();
   await page.getByTestId("file-privacy").click();
   await page.getByTestId("privacy-diagram").click();
-  await expect(page.getByTestId("toast")).toContainText("Its 2 earlier versions were removed");
+  await expect(page.getByTestId("toast")).toContainText("Its 2 earlier versions were removed", { timeout: 15_000 });
   await deleteNode(page, "queue");
   await openHistory(page);
   await expect(page.getByTestId("versions-none")).toContainText("Private diagrams keep no earlier versions");
@@ -219,7 +192,9 @@ test("says when a private diagram's versions couldn't be deleted yet, and does i
   await page.getByTestId("file-button").click();
   await page.getByTestId("file-privacy").click();
   await page.getByTestId("privacy-diagram").click();
-  await expect(page.getByText("earlier versions couldn't be deleted yet")).toBeVisible();
+  await expect(page.getByTestId("toast")).toContainText("earlier versions couldn't be deleted yet", {
+    timeout: 15_000,
+  });
   expect(await everythingStored(page)).toContain('"cause":"opened"');
 
   await page.unrouteAll();

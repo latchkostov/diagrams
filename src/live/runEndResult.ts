@@ -152,7 +152,7 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
     call && effective.edges.find((e) => e.to === call.from && (e.props?.caller as EdgeSimProps["caller"])?.deadlineMs);
   const gatewayDeadline = (gatewayEdge?.props?.caller as EdgeSimProps["caller"])?.deadlineMs;
   const name = (call && nodes.get(call.from)?.label) ?? call?.from ?? "";
-  if (call && status && statusNode && policy?.poolConnections)
+  if (call && status && statusNode && callPolicy("", policy).pool)
     return t("runResult.poolLesson", {
       name,
       mode: callPolicy(nodes.get(call.from)?.stencil ?? "", policy).blocking ? "held" : "free",

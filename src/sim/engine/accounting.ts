@@ -36,7 +36,7 @@ export function createAccounting(
   edges: Edge[],
   events: SimEvent[],
   lineage: Lineage,
-  opts: Pick<EngineOptions, "onLoss" | "luck">,
+  opts: Pick<EngineOptions, "onLoss" | "onProcessed" | "luck">,
   recordEvent: AccountingQueries["recordEvent"],
   allocate: AccountingQueries["allocate"],
   remove: AccountingQueries["remove"],
@@ -153,6 +153,7 @@ export function createAccounting(
     function processed(node: Node, message: Message, cache?: CacheTrace): void {
       const units = dotsOf(message);
       node.processed += units;
+      opts.onProcessed?.(node.id, message.family.root);
       node.completedThisStep += units;
       log("process", node, message, "", cache);
       if (message.family.trace) step(message, "done", node.id);

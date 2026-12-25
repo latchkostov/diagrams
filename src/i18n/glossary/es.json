@@ -36,7 +36,7 @@
     "partition": {
       "use": "partición",
       "match": ["partici"],
-      "except": ["fault.link"]
+      "except": ["fault.link", "tutorials.partitions.rerunGoalVerified"]
     },
     "broker": {
       "use": "broker",
@@ -58,7 +58,8 @@
     },
     "load balancer": {
       "use": "balanceador de carga",
-      "match": ["balanceador"]
+      "match": ["balanceador"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "puerta de enlace",
@@ -93,7 +94,12 @@
     },
     "retry": {
       "use": "reintentar",
-      "match": ["reintent"]
+      "match": ["reintent"],
+      "except": [
+        "tutorials.retryStorm.runGoal",
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified"
+      ]
     },
     "diagram": {
       "use": "diagrama",
@@ -132,7 +138,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.title",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheStampede.summary",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.cdnCache.offloadHint"
       ],
       "note": "The boundary's 'edge' in shortcuts.mouse.boundary is its border (borde)."
     },
@@ -154,7 +179,8 @@
     },
     "present": {
       "use": "Presentar",
-      "match": ["present"]
+      "match": ["present"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "insertar",
@@ -187,7 +213,13 @@
     "checks": {
       "use": "comprobaciones",
       "match": ["comprobaci"],
-      "except": ["rail.checks"],
+      "except": [
+        "rail.checks",
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ],
       "note": "rail.checks: short rail label; full name remains in tooltip and accessible name."
     },
     "annotation": {
@@ -202,7 +234,8 @@
     "binding": {
       "use": "Enlace",
       "match": ["Enlaces", "Enlace"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "firewall",

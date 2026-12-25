@@ -4,6 +4,8 @@ export const catalogBuckets = {
   ),
   tutorials: ["tutorials"],
   tutorialTitles: [],
+  // The challenges on the Tutorials page. Their titles are with the lessons' titles (scripts/i18n-plugin.ts).
+  challenges: ["challenge"],
   stencils: ["stencil"],
   // Full "About" education text (headings, limits, fixes): loads only when About or a stencil drawer opens.
   stencilAbout: [],

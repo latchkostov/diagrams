@@ -166,6 +166,10 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
     await page.goto("./?tutorial=mobile-api");
     return;
   }
+  if (id === "challenge.app") {
+    await page.goto("./?tutorial=challenge-after-the-sale");
+    return;
+  }
   if (id === "tutorial.list") {
     await page.goto("./?view=tutorials");
     return;

@@ -656,6 +656,9 @@ export interface MessageLuck {
 
 export interface EngineOptions {
   onLoss?: (loss: LossProvenance) => void;
+  /** Told each time a component finishes a message, and which original it descends from: twice for the same one is work
+   *  that was repeated or duplicated, which `processed` counts and this can tell apart. Not told of brokers. */
+  onProcessed?: (node: string, root: number) => void;
   /** Told of each message a component finishes handling, and where it goes next. Needs LUCK (luck.ts). */
   onHandled?: (handled: HandledMessage) => void;
   /** Off by default: decisions come from the run's own streams, and targets take turns. Needs LUCK (luck.ts). */
