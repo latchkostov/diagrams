@@ -36,6 +36,7 @@ import { getRecentCommands, pushRecentCommand, rememberable } from "./recent";
 import { openModalLayer } from "../lib/modalLayers";
 import { isLocalOnly } from "../lib/localOnly";
 import { collectCommands } from "./sources";
+import { addPattern } from "../patterns/add";
 import { LANGUAGE_CHOICE } from "../lib/deployment";
 import { openLanguageDialog } from "../i18n/start";
 import type { TypeAhead } from "../canvas/typeAhead";
@@ -132,7 +133,7 @@ export function PaletteDialog({
             : undefined,
         sendStencilToCanvas: addToCurrentDiagram,
         onStencilUsed: pushRecentStencil,
-        addPattern: (patternId) => void host.canvas?.addStencil(`pattern:${patternId}`),
+        addPattern: (patternId) => host.canvas && addPattern(host.canvas.editor, patternId),
         runSimulation: (simId) => {
           if (!paletteHost.runSimulation(simId))
             notify(t("chrome.liveViewIsnTAvailableForThisDiagram"), { kind: "error" });

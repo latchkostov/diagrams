@@ -11,7 +11,6 @@ import { connectHitAt, connectTarget } from "../gestures";
 import { dragged, landing } from "../landing";
 import type { EdgeHover } from "../edgeHover";
 import type { useRevealSelection } from "../camera";
-import { addPattern } from "./addPattern";
 
 export function useRailPlacement(
   editGestures: boolean,
@@ -84,7 +83,8 @@ export function useRailPlacement(
     controller.placing();
     const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     const split = into && !(e.ctrlKey || e.metaKey) ? into : undefined;
-    if (addPattern(editor, id, { after: after?.id, into: split, at })) return;
+    // "pattern:…": it brings what adds it, except from another window.
+    if (id.includes(":")) return dragged.piece?.drop({ after: after?.id, into: split, at });
     // Onto a node: after it, connected (as a rail click does with it selected).
     if (after) {
       if (editor.createConnected({ from: after.id, stencil: id })) revealSelection();

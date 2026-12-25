@@ -3,7 +3,6 @@ import { useReactFlow } from "@xyflow/react";
 import type { EditorApi } from "../editor/types";
 import { paletteHost, publish, type CanvasHost } from "./host";
 import { placeNextTo, type Box } from "../canvas/placement";
-import { addPattern } from "../canvas/placement/addPattern";
 
 // The canvas half of the palette host. Kept apart from ./host so the palette itself never pulls in
 // React Flow: only the canvas (which already has it) imports this file.
@@ -105,7 +104,6 @@ export function useCanvasHost(
       // With one node selected the stencil goes after it, connected (the rail does the same). Keyboard first:
       // the new node takes focus once drawn, so Enter names it and Alt+arrow grows the flow from it.
       addStencil: (stencilId) => {
-        if (addPattern(editor, stencilId)) return null;
         const id = editor.addStencil(stencilId);
         if (id) focus?.(id, true);
         return id;

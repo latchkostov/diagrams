@@ -5,6 +5,7 @@ import type { Stencil } from "../model/types";
 import { exampleThemeLabel } from "../examples/gallery";
 import type { ExampleTheme } from "../examples/themes";
 import { scoreStencil } from "../lib/stencilDisplaySearch";
+import type { PatternId } from "../patterns/catalog";
 import { patternHint } from "../patterns/hint";
 import { patternMetadata, patternWords } from "../patterns/metadata";
 import { SCORE, scoreQuery, tokens } from "./fuzzy";
@@ -47,7 +48,7 @@ export interface SourceInput {
   /** Outside the canvas (gallery): queue the stencil and open the last diagram. */
   sendStencilToCanvas(stencilId: string): void;
   /** Adds a pattern to the canvas, once its code is here. */
-  addPattern?(id: string): void;
+  addPattern?(id: PatternId): void;
   /** Called after a stencil is added from the canvas (shared "recent stencils"). */
   onStencilUsed?(stencilId: string): void;
   runSimulation(id: string): void;

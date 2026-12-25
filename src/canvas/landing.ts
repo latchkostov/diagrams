@@ -6,8 +6,10 @@ export type LandingBox = { x: number; y: number; width: number; height: number }
 let current: LandingBox | null = null;
 const listeners = new Set<() => void>();
 
-/** What is dragged from the drawer when it isn't one card: a pattern's size. */
-export const dragged: { piece?: { width: number; height: number } } = {};
+/** What is dragged from the drawer when it isn't one card: a pattern's size, and what puts it where it's dropped. */
+export const dragged: {
+  piece?: { width: number; height: number; drop(to: import("../patterns/place").PatternTarget): void };
+} = {};
 
 export const landing = {
   get: () => current,

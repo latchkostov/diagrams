@@ -11,6 +11,7 @@ import { t, useLocale } from "../i18n";
 import type { EditorApi } from "../editor/types";
 import { paletteHost } from "../palette/host";
 import { patternAbout } from "./about";
+import { addPattern } from "./add";
 import { patternDiagram, type PatternId } from "./catalog";
 import { patternNote } from "./hint";
 import { patternTitle } from "./metadata";
@@ -63,10 +64,18 @@ function PatternCard({ id, onAdd, note }: Pick<ListProps, "onAdd"> & { id: Patte
   const startDrag = (e: DragEvent<HTMLButtonElement>) => {
     e.dataTransfer.setData(STENCIL_DND_MIME, `pattern:${id}`);
     e.dataTransfer.effectAllowed = "copy";
-    // The canvas can't read what is dragged before it's dropped: how big it is.
+    // The canvas can't read what is dragged before it's dropped: how big it is. What adds it comes along, so that the
+    // canvas needn't have it.
     const { nodes } = patternDiagram(id);
     const box = boundsOf(nodes.map((n) => ({ x: n.x, y: n.y, width: 220, height: 72 })))!;
-    dragged.piece = { width: box.width, height: box.height };
+    dragged.piece = {
+      width: box.width,
+      height: box.height,
+      drop(to) {
+        const editor = paletteHost.get().canvas?.editor;
+        if (editor) addPattern(editor, id, to);
+      },
+    };
     const picture = e.currentTarget.querySelector(".diagram-thumb");
     if (picture) e.dataTransfer.setDragImage(picture, 60, 30);
   };
