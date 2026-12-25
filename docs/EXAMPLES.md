@@ -44,6 +44,23 @@ second (p95 reaches 6.2 s), a timeout and breaker fail the first (467 views lost
 with 467 pages sent without reviews. Reviews slows down rather than going down: a component that is down refuses at
 once, which would leave the timeout nothing to do. Its Checks findings for lost views come from the second run.
 
+## One order that keeps failing
+
+**One bad order, five queues** (`one-bad-order`) sends the same orders through SQS, Service Bus, RabbitMQ, Kafka and
+Pub/Sub, each read by three workers that pack one order at a time. Orders for an old item need the archive, and that call
+fails by message, not by chance, so every queue meets the same bad orders. All five keep their product's defaults.
+
+| Queue       | Three orders that can never be packed             | The archive is down for 15 s | With a pause between tries |
+| ----------- | ------------------------------------------------- | ---------------------------- | -------------------------- |
+| SQS         | Come back every 30 s, for days                    | All packed, after 30 s       | All packed                 |
+| Service Bus | Set aside after 10 tries                          | 4 good orders set aside      | All packed                 |
+| RabbitMQ    | Lost after 20 tries                               | All packed                   | All packed                 |
+| Kafka       | Block their partitions for 10 tries, then skipped | 4 good orders skipped        | All packed, late           |
+| Pub/Sub     | Come back at once, for days                       | All packed                   | All packed                 |
+
+The five expectations ask that no queue loses or sets aside an order, so the first two runs fail some on purpose. The
+Checks finding on RabbitMQ (no dead-letter queue) is part of the lesson.
+
 ## Long polling
 
 Open **Browse examples → Cloud apps → Long polling: fewer requests, bigger bill**. Phones ask whether an order has

@@ -22,5 +22,3 @@ Left out of `p4-w3` ([research](../research/queue-to-managed.md)):
   capacity check hints at ("may be rejected").
 - **Reserved concurrency without maximum concurrency** on SQS can dead-letter a few messages. The simulation takes the
   recommended setup.
-- **Messages waiting out a redelivery delay** are in no count on their queue: it says "0 queued" while hundreds are about
-  to come back. That was already so for failed messages, and a rate limit now makes it easier to see.

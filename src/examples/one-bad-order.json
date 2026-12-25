@@ -12,7 +12,7 @@
       "label": "Online shop",
       "sublabel": "Every queue gets each order",
       "x": 0,
-      "y": 280,
+      "y": 208,
       "props": {
         "messageType": "Order",
         "ratePerSec": 4
@@ -32,7 +32,7 @@
       "label": "Service Bus queue",
       "sublabel": "Set aside after 10 tries",
       "x": 360,
-      "y": 140
+      "y": 104
     },
     {
       "id": "rabbit",
@@ -40,15 +40,15 @@
       "label": "RabbitMQ queue",
       "sublabel": "Dropped after 20 tries",
       "x": 360,
-      "y": 280
+      "y": 208
     },
     {
       "id": "kafka",
       "stencil": "kafka.topic",
       "label": "Kafka topic",
-      "sublabel": "10 tries on the spot, then skipped",
+      "sublabel": "Skipped after 10 tries",
       "x": 360,
-      "y": 420,
+      "y": 312,
       "props": {
         "partitions": 3
       }
@@ -59,7 +59,7 @@
       "label": "Pub/Sub topic",
       "sublabel": "Again at once, for days",
       "x": 360,
-      "y": 560
+      "y": 416
     },
     {
       "id": "sqs-worker",
@@ -81,7 +81,7 @@
       "label": "Service Bus worker",
       "sublabel": "3 workers, one order each",
       "x": 740,
-      "y": 140,
+      "y": 104,
       "props": {
         "latencyMs": 200,
         "jitter": 0,
@@ -95,7 +95,7 @@
       "label": "RabbitMQ worker",
       "sublabel": "3 workers, one order each",
       "x": 740,
-      "y": 280,
+      "y": 208,
       "props": {
         "latencyMs": 200,
         "jitter": 0,
@@ -109,7 +109,7 @@
       "label": "Kafka worker",
       "sublabel": "3 workers, one order each",
       "x": 740,
-      "y": 420,
+      "y": 312,
       "props": {
         "latencyMs": 200,
         "jitter": 0,
@@ -123,7 +123,7 @@
       "label": "Pub/Sub worker",
       "sublabel": "3 workers, one order each",
       "x": 740,
-      "y": 560,
+      "y": 416,
       "props": {
         "latencyMs": 200,
         "jitter": 0,
@@ -137,7 +137,7 @@
       "label": "Item archive",
       "sublabel": "Asked about old items only",
       "x": 1120,
-      "y": 280,
+      "y": 208,
       "props": {
         "latencyMs": 50,
         "jitter": 0,

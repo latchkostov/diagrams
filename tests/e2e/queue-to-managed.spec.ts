@@ -26,7 +26,7 @@ test("an older diagram previews what its queues will keep, and one Undo brings i
   for (const id of ["sqs-target", "kafka-target", "rabbit-target"])
     await expect(page.getByTestId(`delivery-upgrade-refused-${id}`)).toContainText("they wait in the queue");
   await page.getByTestId("delivery-upgrade").click();
-  await expect.poll(async () => (await savedDiagram(page)).planning?.revision).toBe("p4-w3");
+  await expect.poll(async () => (await savedDiagram(page)).planning?.revision).toBe("p4-w4");
   await expect(page.getByTestId("planning-model-summary")).toBeFocused();
   await expect(preview).toHaveCount(0);
   await page.getByTestId("delivery-upgrade-undo").click();

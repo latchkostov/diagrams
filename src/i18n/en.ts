@@ -8013,7 +8013,7 @@ const en = {
   "traceCard.denied": "blocked by a deny rule",
   "traceCard.redelivered": "redelivered, attempt {count}",
   // After a failed attempt: how long the message waits at its queue. {time} is like "30.0 s".
-  "traceCard.retryWait": "waits {time} at {name}, then it's delivered again",
+  "traceCard.retryWait": "waits {time} at {name}",
   "traceCard.deadLetterFrom": "dead letter from {name}",
   // The message changed its type on the way: "from Orders · as OrderPaid".
   "traceCard.renamed": "as {type}",
