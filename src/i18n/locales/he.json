@@ -4336,7 +4336,7 @@
   "checksCard.allTooBig": "{count, plural, =1 {הסימולציה גדולה} other {הסימולציות גדולות}} מדי להרצה כאן.",
   "checksCard.allOutOfTime": "אזל הזמן: {count, plural, =1 {הסימולציה גדולה} other {הסימולציות גדולות}} מדי להרצה כאן.",
   "checksCard.played": "{count, plural, one {הורצה סימולציה #} two {הורצו # סימולציות} other {הורצו # סימולציות}}",
-  "checksCard.capped": "{count, plural, one {{count} נעצרה בדקה} two {{count} נעצרו בדקה} other {{count} נעצרו בדקה}}",
+  "checksCard.capped": "{count, plural, one {{count} נעצרה אחרי דקה} two {{count} נעצרו אחרי דקה} other {{count} נעצרו אחרי דקה}}",
   "checksCard.allCapped": "כל אחת נעצרה בדקה",
   "checksCard.counted": "ספירות ב-{count, plural, one {ממצא #} two {# ממצאים} other {# ממצאים}}",
   "checksCard.noneLost": "לא אבדו הודעות",

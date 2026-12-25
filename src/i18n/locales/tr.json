@@ -4856,7 +4856,7 @@
   "traceCard.blockedHint": "Bir ret kuralı durdurdu: kasıtlı, kayıp değil",
   "traceCard.waiting": "Bekliyor",
   "traceCard.kept": "Saklandı",
-  "traceCard.waitingHint": "{name} bileşenini kimse okumuyor: orada tüketici bekliyor",
+  "traceCard.waitingHint": "{name} bileşenini kimse okumuyor: ileti orada bir tüketicinin okumasını bekliyor",
   "traceCard.keptHint": "{name} bileşenini kimse okumuyor: iletiyi saklıyor",
   "traceCard.from": "kaynak: {name}",
   "traceCard.endToEnd": "uçtan uca",
