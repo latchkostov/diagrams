@@ -32,7 +32,13 @@
         "tutorials.partitions.editDone",
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
-        "tutorials.kafkaTopic.watchDone"
+        "tutorials.kafkaTopic.watchDone",
+        "tutorials.kafkaTopic.billingGroupGoal",
+        "tutorials.kafkaTopic.emailGroupGoal",
+        "tutorials.kafkaTopic.groupDone",
+        "tutorials.kafkaTopic.summaryVerified",
+        "tutorials.kafkaTopic.finishVerified",
+        "tutorials.scaleOnBacklog.signalDone"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -72,7 +78,8 @@
     },
     "load balancer": {
       "use": "slodzes līdzsvarotājs",
-      "match": ["slodzes līdzsvarot"]
+      "match": ["slodzes līdzsvarot"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "vārteja",
@@ -107,7 +114,12 @@
     },
     "retry": {
       "use": "mēģināt vēlreiz",
-      "match": ["vēlreiz", "atkārto"]
+      "match": ["vēlreiz", "atkārto"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagramma",
@@ -146,7 +158,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "A boundary's edge is its mala."
     },
@@ -172,7 +203,8 @@
     "present": {
       "use": "prezentācija",
       "match": ["prezent"],
-      "note": "Command Prezentēt."
+      "note": "Command Prezentēt.",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "iegulšana",
@@ -207,7 +239,13 @@
     },
     "checks": {
       "use": "pārbaudes",
-      "match": ["pārbaud"]
+      "match": ["pārbaud", "pārbauž"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "anotācija",
@@ -221,7 +259,8 @@
     "binding": {
       "use": "Sasaiste",
       "match": ["Sasaistes", "Sasaiste", "sasaiš"],
-      "note": "P2 broker vocabulary; singular and plural forms (genitive plural sasaišu)."
+      "note": "P2 broker vocabulary; singular and plural forms (genitive plural sasaišu).",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "ugunsmūris",
