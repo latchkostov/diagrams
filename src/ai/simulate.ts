@@ -3,7 +3,7 @@ import type { DiagramFile, Simulation, TrafficShape, TimelineStep } from "../mod
 import { simulationProblem, simulationReferenceWarnings } from "../interop/native";
 import { autoScale } from "../sim/scale";
 import { analyzeCapacity } from "../sim/capacity";
-import { hasCacheRules } from "../model/caching";
+import { cacheScale } from "../sim/cache/cacheScale";
 import { uniqueId } from "../editor/ids";
 import { resolveRef, normalizeRef, ReferenceError } from "./refs";
 import { checkBudget, checkSchema, validated } from "./validation";
@@ -141,10 +141,8 @@ export function buildSimulation(diagram: DiagramFile, spec: SimulationSpec): Sim
         }
       : {}),
   };
-  simulation.scale = autoScale(
-    simulation,
-    diagram,
-    hasCacheRules(diagram) ? (analyzeCapacity(diagram, simulation).cacheDemand ?? {}) : undefined,
+  simulation.scale = autoScale(simulation, diagram, (d, s, scale) =>
+    cacheScale(d, s, scale, analyzeCapacity(d, s).cacheDemand ?? {}),
   );
   const problem = simulationProblem(simulation);
   if (problem) throw new Error(problem);

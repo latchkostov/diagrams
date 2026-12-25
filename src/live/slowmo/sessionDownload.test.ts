@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { DiagramFile, Simulation } from "../../model/types";
 import { stencilRole } from "../../stencils/roles";
 import { LiveController } from "../controller";
+import * as record from "./record";
 import { buildScript, frameAt, stepStop } from "./script";
 import { SlowMotion, type SlowSource } from "./session";
 
@@ -18,7 +19,7 @@ vi.mock("./scriptChunk", () => ({
     new Promise((resolve, reject) =>
       loader.pending.push({
         resolve: () => {
-          loader.code = { buildScript, frameAt, stepStop };
+          loader.code = { buildScript, frameAt, stepStop, ...record };
           resolve(loader.code);
         },
         reject: () => reject(new Error("download failed")),

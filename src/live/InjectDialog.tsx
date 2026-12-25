@@ -3,7 +3,8 @@ import { t, useLocale } from "../i18n";
 import { tRich } from "../i18n/rich";
 import { InjectFrame } from "./InjectFrame";
 import { useLive } from "./context";
-import { knownMessageTypes, suggestedMessageType } from "./storm";
+import { knownMessageTypes } from "./simDrafts";
+import { suggestedMessageType } from "./storm";
 import { LiveIcon } from "./icons";
 
 export interface InjectRequest {

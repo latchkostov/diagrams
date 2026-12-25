@@ -17,6 +17,7 @@ import { engineVersion } from "./scripts/engine-version";
 import { viewerBundleFixture } from "./scripts/viewer-bundle";
 import { lazySurfaceHmr } from "./scripts/lazy-surface-hmr";
 import { panZoomTransitions } from "./scripts/pan-zoom-transitions";
+import { reactFlowBuild } from "./scripts/react-flow-build";
 
 /**
  * `VITE_E2E=1` builds the app for the e2e suite: a production build that keeps the dev-only test hooks
@@ -220,6 +221,9 @@ export default defineConfig({
     process.env.E2E_GATE === "1"
       ? `tests/.output/vite-cache-${process.env.E2E_DEV_PORT ?? process.env.E2E_PORT ?? "default"}`
       : undefined,
+  // React Flow's store asks for the package's entry for React 17, which carries its own useSyncExternalStore. This is
+  // the same code on React's.
+  resolve: { alias: { "use-sync-external-store/shim/with-selector.js": "use-sync-external-store/with-selector.js" } },
   // Reports contain HTML snapshots. Watching them adds work and broadcasts reloads
   // during the same test run, even though none is application source.
   server: { watch: { ignored: ["**/tests/.output/**"] } },
@@ -233,6 +237,7 @@ export default defineConfig({
     ...(process.env.VITEST ? [] : [lazySurfaceHmr()]),
     react(),
     panZoomTransitions(),
+    reactFlowBuild(),
     messageLuck((command) => command !== "build"),
     noPrivateExamples(),
     noTestHooks(),

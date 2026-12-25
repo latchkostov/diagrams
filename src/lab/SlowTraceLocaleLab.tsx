@@ -4,6 +4,7 @@ import { TraceCard } from "../live/TraceCard";
 import type { TraceFlow } from "../live/TraceLab";
 import { useSlowTraceCard } from "../live/session/useTraceSpotlight";
 import { buildScript, frameAt, stepStop, PACING } from "../live/slowmo/script";
+import * as record from "../live/slowmo/record";
 import { SlowMotion } from "../live/slowmo/session";
 import type { SlowMotionView } from "../live/slowmo/useSlowMotion";
 import { stencilRole } from "../stencils/roles";
@@ -18,7 +19,7 @@ export function SlowTraceLocaleLab({ flow }: { flow: TraceFlow }) {
     if (!trace) throw new Error("The slow-motion locale fixture needs a finished trace");
     const session = new SlowMotion(new LiveController(flow.diagram), {
       build: () => script,
-      code: { buildScript, frameAt, stepStop },
+      code: { buildScript, frameAt, stepStop, ...record },
     });
     const script = buildScript({
       trace,

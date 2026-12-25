@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import type { DiagramFile } from "../../model/types";
 import { stencilRole } from "../../stencils/roles";
 import { LiveController } from "../controller";
+import * as record from "./record";
 import { buildScript, frameAt, stepStop } from "./script";
 import { SlowMotion } from "./session";
 
@@ -11,7 +12,7 @@ it("publishes camera commands before rendering and preserves a paused snapshot o
   const controller = new LiveController(diagram);
   const stencils = new Map(diagram.nodes.map((n) => [n.id, n.stencil]));
   const slow = new SlowMotion(controller, {
-    code: { buildScript, frameAt, stepStop },
+    code: { buildScript, frameAt, stepStop, ...record },
     build: (trace) => buildScript({ trace, diagram, roleOf: (id) => stencilRole(stencils.get(id) ?? "") }),
     schedule: (work) => {
       work();

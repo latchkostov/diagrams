@@ -19,7 +19,7 @@ import { installThreadVerification, waitForThreadVerification } from "./thread-v
 // it fails and Retry brings it.
 
 const CALLOUT = chunk("TroubleCallout", "src/live/TroubleCallout.tsx");
-const SCRIPT = chunk("script", "src/live/slowmo/script.ts");
+const SCRIPT = chunk("replay", "src/live/slowmo/replay.ts");
 const SLOW_READOUT = chunk("SlowTimeline", "src/live/slowmo/SlowTimeline.tsx");
 const TIMELINE = chunk("Timeline", "src/live/Timeline.tsx");
 const PLACEMENT = chunk("useFloatingPlacement", "src/live/useFloatingPlacement.ts");
