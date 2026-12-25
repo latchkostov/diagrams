@@ -1,4 +1,4 @@
-import { test, expect, savedDiagram, gotoCanvas, waitForSelectionSettled, STORAGE_KEYS } from "./fixtures";
+import { test, expect, savedDiagram, gotoCanvas, gotoLive, waitForSelectionSettled, STORAGE_KEYS } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { lazySurfaces, type LazySurfaceId } from "../../src/lib/lazySurfaces";
 import { readFileSync } from "node:fs";
@@ -185,10 +185,9 @@ test("Add a consumer downloads what it needs once: a second press or a retry nev
   );
   const held = await holdChunk(page, chunk("addConsumer", "src/live/addConsumer.ts"));
   try {
-    await page.goto("./?view=canvas&example=blocking-call&live=1");
+    await gotoLive(page, "./?view=canvas&example=blocking-call&live=1");
     await page.getByTestId("view-button").click();
     await page.getByTestId("capacity-overlay-toggle").click();
-    await page.keyboard.press("Escape");
     const add = page.getByTestId("bottleneck-add-consumer");
     await expect(add).toBeVisible();
     // Nobody downloads it to open Live.
@@ -209,6 +208,9 @@ test("Add a consumer downloads what it needs once: a second press or a retry nev
     await expect.poll(async () => (await savedDiagram(page)).nodes.length).toBe(4);
     await expect(page.getByTestId("bottleneck-headline")).not.toHaveText("Nobody reads Orders");
     expect((await savedDiagram(page)).nodes).toHaveLength(4);
+    // One step, which its own Undo takes back.
+    await page.getByTestId("add-consumer-undo").click();
+    await expect.poll(async () => (await savedDiagram(page)).nodes.length).toBe(3);
   } finally {
     held.release();
   }

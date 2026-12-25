@@ -2,6 +2,7 @@ import { boundaryOutage, nodeOutage } from "../../model/faultRuntime";
 import { t, useLocale } from "../../i18n";
 import { effectiveCallerPolicy } from "../../editor/callerPolicy";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { loadFailed, loadOnce } from "../../lib/lazyLoad";
 import { capacitySaveCandidate, capacitySaveError } from "../capacityPersistence";
 import type { Trouble, TroubleAction } from "../observedTrouble";
@@ -86,7 +87,8 @@ export function useLiveFixes({
     (brokerId: string) => {
       withAdding((m) => {
         if (slowRef.current?.session.active || !editor || !here.current) return;
-        if (!m.addConsumer(editor, brokerId)) return;
+        // Rendered now, as in the click before the download: the toast's Undo names the newest rendered step.
+        if (!flushSync(() => m.addConsumer(editor, brokerId))) return;
         m.sayConsumerAdded(editor, brokerId);
         revealAdded();
       });
@@ -129,7 +131,7 @@ export function useLiveFixes({
       } else if (action.kind === "add-consumer") addReader(action.node);
       else if (action.kind === "add-dlq") {
         withAdding((m) => {
-          if (editor && here.current && m.addDeadLetterQueue(editor, action.node)) {
+          if (editor && here.current && flushSync(() => m.addDeadLetterQueue(editor, action.node))) {
             flash(t("liveSession.addedDeadLetter"));
             revealAdded();
           }
