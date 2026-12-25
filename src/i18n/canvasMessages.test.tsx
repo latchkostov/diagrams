@@ -31,11 +31,6 @@ afterEach(() => {
 
 /** New in English, and not translated yet: take a key out once every language has it. */
 const AWAITING = new Set([
-  "menu.runSimulations",
-  "menu.stopSimulations",
-  "menu.nothingToCheck",
-  "canvas.noEdges",
-  "canvas.nothingThere",
   "menu.collapse",
   "menu.expand",
   "menu.collapseAll",

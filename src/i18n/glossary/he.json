@@ -36,7 +36,10 @@
         "tutorials.kafkaTopic.watchDone",
         "planning.analysisLimit",
         "hover.groups",
-        "hover.readers"
+        "hover.readers",
+        "findings.noReaderTopicWhy",
+        "capacityView.partitionsGroup",
+        "capacityView.partitionsLargest"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -179,7 +182,7 @@
     },
     "embed": {
       "use": "הטמעה",
-      "match": ["הטמע", "להטמיע"]
+      "match": ["הטמע", "להטמיע", "מטמיע"]
     },
     "share link": {
       "use": "קישור לשיתוף",

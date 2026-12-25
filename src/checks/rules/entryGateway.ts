@@ -203,7 +203,7 @@ export const entryGateway: CheckRule = {
         elements: [service, ...callers, ...edges.map((e) => e.id)],
         title: `${who} call${callers.length === 1 ? "s" : ""} ${name} directly`,
         message:
-          `Traffic from outside comes in through ${door}, but ${who} reach${callers.length === 1 ? "es" : ""} ${name} around it: nothing in front of ${name} filters attacks or limits the rate.` +
+          `Traffic from outside comes in through ${door}, but ${who} reach${callers.length === 1 ? "es" : ""} ${name} without going through it: nothing in front of ${name} filters attacks or limits the rate.` +
           (fix
             ? ""
             : !keeps

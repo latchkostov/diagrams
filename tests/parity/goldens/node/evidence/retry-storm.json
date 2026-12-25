@@ -355,7 +355,7 @@
           "894 left unread in “Jittered backoff”",
           "8,193 left unread in “A retry budget”"
         ],
-        "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads Orders, then add it and connect orders to it." }
+        "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from Orders, then add it and connect orders to it." }
       }
     ],
     "summary": "4 warnings, 2 suggestions.",

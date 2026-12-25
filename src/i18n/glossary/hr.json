@@ -46,7 +46,10 @@
         "hover.readers",
         "hover.unread",
         "stencil.education.kafkaTopic.does",
-        "autoscaling.bindingRequired"
+        "autoscaling.bindingRequired",
+        "findings.noReaderTopicWhy",
+        "capacityView.partitionsGroup",
+        "capacityView.partitionsLargest"
       ]
     },
     "consumer group": {
@@ -228,7 +231,7 @@
     },
     "shard": {
       "use": "Shardovi",
-      "match": ["Shardovi"],
+      "match": ["Shardovi", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {

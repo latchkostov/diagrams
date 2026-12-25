@@ -87,7 +87,7 @@ it("lists the worst first, opens the worst, and says each harm in words", async 
   expect(text("detail-payments")).toContain("Answered from a fallback: Checkout saga, 60 requests");
   expect(text("detail-payments")).toContain("Not back to normal 15 s after it came back");
   await click("head-events");
-  expect(text("share-events")).toBe("no share");
+  expect(text("share-events")).toBe("no percentage");
   expect(text("detail-events")).toContain("No percentage: in this diagram, its messages aren't on the way");
   expect(text("detail-events")).toContain("Batch import, and 2 more");
   await click("head-email");
@@ -204,11 +204,11 @@ it("picks other traffic, and says the result isn't for it", async () => {
   });
   expect(p.onTraffic).toHaveBeenCalledWith("s1");
   await show("complete", { simulations, traffic: "s1" });
-  expect(text("status")).toBe("This result isn't for “Rush”. Run again to use it.");
+  expect(text("status")).toBe("This result isn't for “Rush”. Run again with this traffic.");
   await show("complete", { simulations, traffic: "s2" });
-  expect(text("status")).toBe("This result isn't for “Night”. Run again to use it.");
+  expect(text("status")).toBe("This result isn't for “Night”. Run again with this traffic.");
   await show("complete", { simulations, traffic: null, used: "s1" });
-  expect(text("status")).toBe("This result isn't for “As on the diagram”. Run again to use it.");
+  expect(text("status")).toBe("This result isn't for “As on the diagram”. Run again with this traffic.");
   await show("complete", { simulations, traffic: "s1", used: "s1" });
   expect(text("status")).toBe("Took down 8 components, one at a time.");
   expect(text("assumption")).toContain("5 s into “Rush”, without that simulation's own outages");
@@ -219,7 +219,7 @@ it("asks for other traffic only until it's picked", async () => {
   await show("no-traffic", { simulations, traffic: "s1", used: "s1" });
   expect(text("status")).toContain("Pick other traffic.");
   await show("no-traffic", { simulations, traffic: null, used: "s1" });
-  expect(text("status")).toBe("This result isn't for “As on the diagram”. Run again to use it.");
+  expect(text("status")).toBe("This result isn't for “As on the diagram”. Run again with this traffic.");
 });
 
 it("moves between rows with the arrow keys, Home and End", async () => {

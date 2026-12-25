@@ -216,12 +216,12 @@
     },
     "shard": {
       "use": "Shardi",
-      "match": ["Shardi"],
+      "match": ["Shardi", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
       "use": "Vezava",
-      "match": ["Vezave", "Vezava"],
+      "match": ["Vezave", "Vezava", "vezav"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "firewall": {

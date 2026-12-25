@@ -1,7 +1,7 @@
 {
   "summary": "1 warning, 1 suggestion.",
   "findings": {
-    "capacity:orders": { "title": "Orders can't keep up", "message": "At the diagram's own rates, it gets 3/s and handles 1/s (300%): its backlog only grows.", "rationale": "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers." },
+    "capacity:orders": { "title": "Orders can't keep up", "message": "At the diagram's own rates, it gets 3/s and handles 1/s (300%): its backlog only grows.", "rationale": "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers." },
     "dead-letter:queue": {
       "title": "Queue has no dead-letter queue",
       "message": "If Orders and Other can't handle a message, it's dropped after 3 deliveries. A command queue is where losing messages hurts most.",
