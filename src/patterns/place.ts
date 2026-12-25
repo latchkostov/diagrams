@@ -168,7 +168,7 @@ export function placePattern(
         : { x: startBox.x + startBox.width + FLOW_GAP - unit.x, y: from.y - entry.y };
   } else {
     const ends = join?.end && boundsOf([startBox!, rectBox(join.end, nodeSize)]);
-    const c = to.at ?? (ends ? middle(ends) : canvas.viewCenter);
+    const c = to.at ?? (ends ? middle(ends) : canvas.viewCenter());
     want = { x: c.x - unit.width / 2 - unit.x, y: c.y - unit.height / 2 - unit.y };
   }
   const by = { x: snap(want.x), y: snap(want.y) };

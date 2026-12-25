@@ -94,7 +94,7 @@ export interface PieceCanvas {
   nodeSize: { width: number; height: number };
   /** Cards, notes, shapes and the drawn connections. */
   obstacles: EdgeMark[];
-  viewCenter: XY;
+  viewCenter(): XY;
   /** A room's own ids, or the next free one. */
   allocateId(base: string, taken: ReadonlySet<string>): string;
 }
@@ -216,9 +216,9 @@ export interface EditorApi {
   stencilAnchor(): string | undefined;
   /**
    * Adds what code loaded for it makes of the canvas as it is now (a pattern: src/patterns/place.ts), as one undo
-   * step brought into view. False when it made nothing, or the change was refused.
+   * step brought into view. False when the change was refused.
    */
-  addPiece(make: (canvas: PieceCanvas) => Piece | null): boolean;
+  addPiece(make: (canvas: PieceCanvas) => Piece): boolean;
   /** Moves one end of an edge onto another node, keeping its label, relationship and settings. */
   reconnectEdge(edgeId: string, end: EdgeEnd, nodeId: string, side?: Side): boolean;
   /** Splits an edge around a node: A→B becomes A→N→B, both keeping the edge's meaning. */

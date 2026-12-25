@@ -798,28 +798,21 @@ export function createEditor(
     },
     addPiece: (make) =>
       command(() => {
-        const { meta, nodeSize } = latest();
-        const piece = make({
+        const { nodes, edges, meta } = make({
+          ...latest(),
           nodes: currentNodes(),
           edges: currentEdges(),
-          meta,
-          nodeSize,
           obstacles: obstacles(),
-          viewCenter: deps().viewCenter(),
           allocateId,
         });
-        if (
-          !piece ||
-          !commitNodes(
-            () => piece.nodes,
-            () => piece.edges,
-            undefined,
-            piece.meta,
-          )
-        )
-          return false;
-        deps().reveal?.();
-        return true;
+        const added = commitNodes(
+          () => nodes,
+          () => edges,
+          undefined,
+          meta,
+        );
+        if (added) deps().reveal?.();
+        return added;
       }),
     reconnectEdge: (edgeId, end, nodeId, side) =>
       command(() => {
