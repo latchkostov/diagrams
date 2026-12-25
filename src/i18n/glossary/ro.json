@@ -44,7 +44,13 @@
         "stencil.education.kafkaTopic.does",
         "findings.noReaderTopicWhy",
         "capacityView.partitionsGroup",
-        "capacityView.partitionsLargest"
+        "capacityView.partitionsLargest",
+        "tutorials.kafkaTopic.billingGroupGoal",
+        "tutorials.kafkaTopic.emailGroupGoal",
+        "tutorials.kafkaTopic.groupDone",
+        "tutorials.kafkaTopic.summaryVerified",
+        "tutorials.kafkaTopic.finishVerified",
+        "tutorials.scaleOnBacklog.signalDone"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -84,7 +90,8 @@
     },
     "load balancer": {
       "use": "echilibrator de încărcare",
-      "match": ["echilibrator", "echilibrato"]
+      "match": ["echilibrator", "echilibrato"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "gateway",
@@ -121,7 +128,12 @@
     },
     "retry": {
       "use": "reîncercați",
-      "match": ["reîncerc"]
+      "match": ["reîncerc", "reîncearc"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagramă",
@@ -161,7 +173,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's border (margine)."
     },
@@ -186,7 +217,8 @@
     "present": {
       "use": "prezentați",
       "match": ["prezent"],
-      "note": "Prezentați, prezentare"
+      "note": "Prezentați, prezentare",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "încorporați",
@@ -221,7 +253,13 @@
     },
     "checks": {
       "use": "verificări",
-      "match": ["verific"]
+      "match": ["verific"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "adnotare",
@@ -235,7 +273,8 @@
     "binding": {
       "use": "Legătură",
       "match": ["Legături", "Legătură"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "firewall"

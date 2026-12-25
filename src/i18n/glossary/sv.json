@@ -63,7 +63,8 @@
     },
     "load balancer": {
       "use": "lastbalanserare",
-      "match": ["lastbalanser"]
+      "match": ["lastbalanser"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "gateway",
@@ -100,7 +101,12 @@
     "retry": {
       "use": "nytt försök",
       "match": ["försök"],
-      "note": "The Retry button: Försök igen"
+      "note": "The Retry button: Försök igen",
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagram",
@@ -140,7 +146,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's kant"
     },
@@ -169,7 +194,8 @@
     "present": {
       "use": "presentera",
       "match": ["present"],
-      "note": "Presentera (button), presentation (the mode)"
+      "note": "Presentera (button), presentation (the mode)",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "bädda in",
@@ -205,7 +231,13 @@
     "checks": {
       "use": "kontroller",
       "match": ["kontroll"],
-      "avoid": ["fel", "problem"]
+      "avoid": ["fel", "problem"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "anteckning",
@@ -219,7 +251,8 @@
     "binding": {
       "use": "Bindning",
       "match": ["Bindningar", "Bindning"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "Brandväggar",
