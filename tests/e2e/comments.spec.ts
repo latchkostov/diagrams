@@ -36,8 +36,9 @@ async function openShop(page: Page, diagram: DiagramFile = commentsFixture()) {
   await waitForStableViewport(page);
 }
 const plainShop = (): DiagramFile => {
-  const { comments: _comments, ...rest } = commentsFixture();
-  return rest;
+  const d = commentsFixture();
+  delete d.comments;
+  return d;
 };
 /** Writes in the open conversation; the first time, a name too. */
 async function send(page: Page, text: string, name?: string) {
@@ -218,6 +219,17 @@ test("the file carries comments, or leaves them out; links ask, embeds and pages
     await expect(page.getByTestId("comments-left-out")).toHaveCount(0);
   }
 
+  // A picture has neither the markers nor a word of what was said.
+  await page.getByTestId("canvas-wrap").click({ button: "right", position: await emptyCanvasPoint(page) });
+  await page.getByTestId("context-menu-item-canvas.export").click();
+  await page.getByTestId("context-menu-item-export:image").click();
+  await page.getByTestId("image-options-toggle").click();
+  await page.getByTestId("image-format-svg").click();
+  const [picture] = await Promise.all([page.waitForEvent("download"), page.getByTestId("image-export").click()]);
+  const svg = await readFile(await picture.path(), "utf8");
+  expect(svg).toContain("Orders DB");
+  expect(svg).not.toMatch(/comment-marker|open comment|Mira/);
+
   const other = await page.context().newPage();
   await other.goto(bare);
   await expect(other.getByTestId("node-orders")).toBeVisible({ timeout: pageLoadTimeout() });
@@ -254,8 +266,8 @@ test("on a phone the conversation leaves what it's about in view", async ({ page
   await list(page).getByTestId("comment-row").filter({ hasText: "queue" }).click();
   await expect(list(page)).toHaveCount(0);
   await waitForStableViewport(page);
-  const sheet = (await thread(page).boundingBox())!;
-  const at = (await marker(page, "place").boundingBox())!;
+  const [sheet, at] = await Promise.all([thread(page).boundingBox(), marker(page, "place").boundingBox()]);
+  if (!sheet || !at) throw new Error("Not on screen");
   expect(at.y).toBeGreaterThan(sheet.y + sheet.height - 1);
   expect(at.y + at.height).toBeLessThan(780);
   expect(at.x).toBeGreaterThan(0);

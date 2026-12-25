@@ -5,7 +5,7 @@ Status: first half of roadmap feature 8. Version history and merging two copies 
 ## What people get
 
 - Comment on a component, connection, boundary, note or other annotation, or on any place on the canvas: right-click,
-  a shortcut, or Ctrl+K.
+  M, or Ctrl+K.
 - A small marker shows where open threads are. Opening one shows the conversation beside the thing: reply, edit or
   delete what you wrote, resolve, reopen.
 - One list of all threads, open ones first, that leads to each.

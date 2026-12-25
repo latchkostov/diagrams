@@ -415,6 +415,11 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   meanwhile (Copied, Couldn't copy, Retry) shows beside the dialog, never over its controls; it stays on
   the page if it outlives the dialog. When several parts of the app fail to download, whichever toast shows, its
   Retry brings back all of them. A loading dialog keeps its frame, its size and the keyboard while it tries again.
+- **Comments** are people's conversations on parts of a diagram (never "threads", "notes" or "annotations"; a **Note** is
+  drawn on the canvas). A comment is **open** or **resolved**. They show while editing only, and nothing about them shows
+  until a diagram has one. They can be frank: every way out that carries them says so where it's chosen and can leave them
+  out, and pictures, embeds, Interactive HTML, other formats and AI never get them. A name on a comment is what somebody
+  typed, never presented as proof of who wrote it.
 - **Checks** find likely design problems (failed messages that are dropped, a topic nobody reads, requests that go
   round in a circle or chain too deep, a service using another's database, a client going around the gateway, a
   service that can't keep up or that every request goes through on one replica) and offer a **fix** for each. Never

@@ -85,11 +85,9 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px 8px 14px;
+  padding-block: 8px;
+  padding-inline: 14px 8px;
   border-block-end: 1px solid var(--line);
-}
-[dir="rtl"] .comment-head {
-  padding: 8px 14px 8px 8px;
 }
 .comment-head h2 {
   flex: 1;
