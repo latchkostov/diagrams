@@ -30,7 +30,7 @@ export const catalogBuckets = {
   // Live's own chrome: the control bar, badges, menus, cards and announcements.
   liveView: ["liveView", "capacityView"],
   // Live's panels and dialogs, each its own download: simulations, capacity, a traced message, recording.
-  livePanels: ["simPanel", "capacityPanel", "traceCard", "recorder", "trafficImport"],
+  livePanels: ["simPanel", "capacityPanel", "traceCard", "recorder", "trafficImport", "deploy"],
   // The File dialogs: share, embed, export, paste, passwords, Private diagram and Clear everything.
   exports: [
     "htmlExport",

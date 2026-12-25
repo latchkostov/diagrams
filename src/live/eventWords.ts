@@ -32,6 +32,11 @@ const STATUS: Record<string, () => string> = {
   "open call limit reached": () => t("liveView.logOpenCalls"),
   "cache purge": () => t("liveView.logCachePurge"),
   "cache deploy": () => t("liveView.logCacheDeploy"),
+  "new version going out": () => t("liveView.logDeployStarted"),
+  "too many errors, rolling back": () => t("liveView.logDeployNoticed"),
+  "rolling back": () => t("liveView.logDeployUndoing"),
+  "new version out": () => t("liveView.logDeployOut"),
+  "old version back": () => t("liveView.logDeployUndone"),
 };
 
 /** Why a call's caller answered from its fallback (src/sim/engine/fallbacks.ts). */

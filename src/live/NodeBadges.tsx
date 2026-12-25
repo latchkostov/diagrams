@@ -9,6 +9,7 @@ import { useReadoutFocus } from "./useReadoutFocus";
 import { DetailsLoading } from "./DetailsLoading";
 import { profileOf } from "../stencils/profiles";
 import { ThreadMeter, CallPills } from "./lazyWaitingVisuals";
+import { RolloutChip } from "./deploy/lazyRolloutChip";
 import { nodeFaultLabels } from "../model/faultWords";
 import { nodeOutage, outageMembership } from "../model/faultRuntime";
 import { useInteraction } from "../canvas/interaction";
@@ -215,6 +216,7 @@ export function NodeBadges({
             s={s}
             showOutageLoss={!!outageMembers?.has(n.id) || nodeOutage(faults, n.id)}
             fault={labels.get(n.id) ?? ""}
+            rollout={shownRollout(s, state.snapshot.time)}
             properties={ui.canEdit && !presenting}
             hovered={hovered === n.id}
             pinned={pointed?.pinned ?? false}
@@ -308,7 +310,12 @@ function useHoveredNode(nodes: FlowNode[], state: LiveState) {
   return pointed;
 }
 
+/** A deployment that has ended well says so for ten seconds; a bad version that stayed, for as long as it does. */
+const shownRollout = ({ rollout: r }: NodeSimState, time: number) =>
+  r && (r.bad || !(r.endedAt! + 10_000 < time)) ? r : undefined;
+
 export interface BadgeProps {
+  rollout?: NodeSimState["rollout"];
   visible?: boolean;
   focusClaim?: () => boolean;
   configuration: LiveState["configuration"];
@@ -333,7 +340,7 @@ export interface BadgeProps {
 const NodeBadge = memo(function NodeBadge(
   props: BadgeProps & { topology: ReturnType<typeof readoutDiagram>["topology"] },
 ) {
-  const { node, s, hovered, cap, assignment, showOutageLoss, fault } = props;
+  const { node, s, hovered, cap, assignment, showOutageLoss, fault, rollout } = props;
   // Each broker owns one immutable peak observation; publishing no longer clones a diagram-wide Map.
   const broker = BROKERS.has(s.role);
   const [[previous, peak], setDepth] = useState(() => [s, Math.max(20, s.backlog)] as const);
@@ -417,7 +424,7 @@ const NodeBadge = memo(function NodeBadge(
 
       {s.threads && <ThreadMeter id={node.id} threads={s.threads} noun={threadNoun} />}
 
-      {(fault || active || (cap && cap.level !== "idle") || !!s.idleReplicas || !!s.fleet || !!s.shed) && (
+      {(fault || rollout || active || (cap && cap.level !== "idle") || !!s.idleReplicas || !!s.fleet || !!s.shed) && (
         <div className="lv-strip">
           {!!s.threads?.inFlight && (
             <span className="lv-metric" data-testid={`thread-flight-${node.id}`}>
@@ -434,6 +441,7 @@ const NodeBadge = memo(function NodeBadge(
               {fault}
             </span>
           )}
+          {rollout && <RolloutChip id={node.id} name={node.data.label || node.id} rollout={rollout} />}
           {!showMetric ? null : broker ? (
             <span
               className={`lv-metric is-backlog${recent.growing ? " is-hot" : ""}`}

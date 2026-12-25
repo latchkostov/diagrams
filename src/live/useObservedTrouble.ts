@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { LiveController } from "./controller";
 import type { Trouble } from "./observedTrouble";
+import type { explainTrouble, TroubleTracker } from "./troubleTracker";
 import { loadOnce } from "../lib/lazyLoad";
 
 // Detection and its messages load beside the callouts, apart from the live session.
@@ -10,13 +11,16 @@ const noTrouble = () => undefined;
 
 export function useObservedTrouble(controller: LiveController): {
   trouble?: Trouble;
+  /** Words and a way out for a trouble a fault caused; here once detection is, which any observed trouble follows. */
+  explain?: typeof explainTrouble;
   dismiss: () => void;
   /** The callout is on screen with this cause: it has had its turn this run. */
   shown: (key: string) => void;
   failed: boolean;
   retry: () => void;
 } {
-  const [tracker, setTracker] = useState<import("./troubleTracker").TroubleTracker>();
+  const [loaded, setLoaded] = useState<{ tracker: TroubleTracker; explain: typeof explainTrouble }>();
+  const tracker = loaded?.tracker;
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -24,7 +28,7 @@ export function useObservedTrouble(controller: LiveController): {
     void load().then(
       (m) => {
         if (active) {
-          setTracker(new m.TroubleTracker(controller));
+          setLoaded({ tracker: new m.TroubleTracker(controller), explain: m.explainTrouble });
           setFailed(false);
         }
       },
@@ -42,5 +46,5 @@ export function useObservedTrouble(controller: LiveController): {
     tracker?.dismiss(trouble.key);
   }, [tracker, trouble]);
   const shown = useCallback((key: string) => tracker?.shown(key), [tracker]);
-  return { trouble, dismiss, shown, failed, retry };
+  return { trouble, explain: loaded?.explain, dismiss, shown, failed, retry };
 }

@@ -31,6 +31,7 @@ const EXPECTED: Record<string, string[]> = {
     "warning retry-storm:pay",
   ],
   "optional-reviews": [],
+  "bad-release": [],
   "scale-on-busy-threads": [
     "warning blocked-threads:caller",
     "warning scaling-blind:caller",
@@ -157,6 +158,7 @@ const PLANNED: Record<string, string[]> = {
     "30 dropped payments in A circuit breaker (fails)",
     "30 dropped payments in Shed load at Payments (fails)",
   ],
+  "bad-release": ["15 dropped checkout in Canary, rolled back (fails)", "514 dropped checkout in All at once (down)"],
   "slow-payment-provider": [
     "1059 dropped shop in No timeouts (expected)",
     "1059 dropped gateway in No timeouts (expected)",
@@ -251,6 +253,18 @@ describe("simulation evidence on the public examples", () => {
         ["dropped:page", evidence],
       ]);
       expect(shown.counted).toBe(2);
+    } else if (slug === "bad-release") {
+      // What Checkout loses is the deployment's doing (PLANNED); its shoppers are still told.
+      expect(shown.result.findings.map((f) => [f.id, f.evidence])).toEqual([
+        [
+          "dropped:shoppers",
+          [
+            { simulation: "Canary, rolled back", what: "dropped", count: 15 },
+            { simulation: "All at once", what: "dropped", count: 514 },
+          ],
+        ],
+      ]);
+      expect(shown.counted).toBe(1);
     } else {
       expect(shown.result).toEqual(runChecks(d));
       expect(shown.counted).toBe(0);

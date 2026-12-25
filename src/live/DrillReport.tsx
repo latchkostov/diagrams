@@ -3,13 +3,24 @@ import "../styles/drill-report.css";
 import { t } from "../i18n";
 import type { DiagramFile } from "../model/types";
 import type { DrillWindow } from "../sim/drillReport";
+import type { VerificationContext } from "../sim/headless";
 import { drillWindowWords } from "./drillWords";
+import { DeployReport } from "./deploy/lazy";
 
 /** Windows shown before the rest fold into "and N more". */
 export const DRILL_REPORT_ROWS = 3;
 
 /** The run-end drill report: what each timeline fault window cost and how the system came back. */
-export function DrillReport({ windows, diagram }: { windows: readonly DrillWindow[]; diagram: DiagramFile }) {
+export function DrillReport({
+  windows,
+  diagram,
+  context,
+}: {
+  windows: readonly DrillWindow[];
+  diagram: DiagramFile;
+  /** The run as it played, to play a deployment again with other strategies. */
+  context?: () => VerificationContext;
+}) {
   const heading = useId();
   if (!windows.length) return null;
   const shown = windows.slice(0, DRILL_REPORT_ROWS);
@@ -23,16 +34,27 @@ export function DrillReport({ windows, diagram }: { windows: readonly DrillWindo
       <ol className="lv-drill-windows" role="list">
         {shown.map((window, i) => {
           const words = drillWindowWords(window, diagram);
+          const rest = (
+            <>
+              <span data-testid={`live-drill-window-${i}-callers`}>{words.callers}</span>
+              {words.fallback && <span data-testid={`live-drill-window-${i}-fallback`}>{words.fallback}</span>}
+              {words.latency && <span data-testid={`live-drill-window-${i}-latency`}>{words.latency}</span>}
+              {words.recovery && <span data-testid={`live-drill-window-${i}-recovery`}>{words.recovery}</span>}
+            </>
+          );
           return (
             <li key={`${window.startMs}:${i}`} data-testid={`live-drill-window-${i}`}>
               <span className="lv-drill-window-title" data-testid={`live-drill-window-${i}-title`}>
                 {words.title}
               </span>
-              <span data-testid={`live-drill-window-${i}-lost`}>{words.lost}</span>
-              <span data-testid={`live-drill-window-${i}-callers`}>{words.callers}</span>
-              {words.fallback && <span data-testid={`live-drill-window-${i}-fallback`}>{words.fallback}</span>}
-              {words.latency && <span data-testid={`live-drill-window-${i}-latency`}>{words.latency}</span>}
-              {words.recovery && <span data-testid={`live-drill-window-${i}-recovery`}>{words.recovery}</span>}
+              {words.lost && <span data-testid={`live-drill-window-${i}-lost`}>{words.lost}</span>}
+              {window.deploy ? (
+                <DeployReport window={window} index={i} diagram={diagram} context={context}>
+                  {rest}
+                </DeployReport>
+              ) : (
+                rest
+              )}
             </li>
           );
         })}

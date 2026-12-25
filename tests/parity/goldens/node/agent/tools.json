@@ -3142,7 +3142,7 @@
           },
           "include": { "type": "string", "enum": ["warnings", "all"], "default": "all", "description": "warnings: likely real problems only; all: suggestions too." },
           "simulations": { "type": "boolean", "default": false, "description": "Also play the diagram's saved simulations (each at most 60 s of simulated time, all within about 15 s) and report the messages they lose: counts on findings, and dropped findings. Losses a simulation causes on purpose aren't findings." },
-          "drills": { "type": "boolean", "default": false, "description": "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery), to compare runs." }
+          "drills": { "type": "boolean", "default": false, "description": "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery; for a deployment, what its new version handled and failed and when it was undone), to compare runs." }
         },
         "$defs": {
           "Ref": { "type": "string", "minLength": 1, "maxLength": 200, "description": "An element: id from describe_diagram (preferred), a key set earlier in this call, an exact label, 'label (sublabel)', or for a connection 'From -> To'." },
@@ -12579,7 +12579,7 @@
     {
       "name": "set_simulation",
       "title": "Set a simulation",
-      "description": "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, dependency-outage (take a node down, then restore it with another step), slow-dependency, error-spike or cold-cache. Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary or a node, slow a node, inject failures or cut a flow between boundaries; use another fault step to restore it.",
+      "description": "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, dependency-outage (take a node down, then restore it with another step), slow-dependency, error-spike, cold-cache or deployment (a new version going out). Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary or a node, slow a node, inject failures or cut a flow between boundaries; use another fault step to restore it.",
       "annotations": {},
       "inputSchema": {
         "type": "object",
@@ -12614,7 +12614,7 @@
           "faults": {
             "type": "array",
             "maxItems": 50,
-            "description": "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
+            "description": "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Or a new version going out ({kind:'deploy', node, strategy}: rolling, canary, blue-green or all-at-once, on a node that runs the person's own code; factor and rate say how much slower it is and what share of its requests it fails, rollbackAt the error percent that rolls it back after watchMs, absent for never; it ends by itself, and strategy undo rolls it back at a set time). Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
             "items": {
               "type": "object",
               "required": ["atSec", "fault"],
@@ -12684,10 +12684,38 @@
                         "edge": { "type": "string", "minLength": 1 },
                         "cut": { "type": "boolean" }
                       }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "node", "strategy"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "deploy" },
+                        "node": { "type": "string", "minLength": 1 },
+                        "strategy": { "enum": ["rolling", "canary", "blue-green", "all-at-once"] },
+                        "factor": { "enum": [1, 2, 5, 10] },
+                        "rate": { "type": "number", "minimum": 0, "maximum": 1 },
+                        "rollbackAt": { "type": "number", "minimum": 0, "maximum": 100 },
+                        "watchMs": { "type": "number", "minimum": 0, "maximum": 600000 },
+                        "startMs": { "type": "number", "minimum": 0, "maximum": 600000 },
+                        "share": { "type": "number", "minimum": 1, "maximum": 100 },
+                        "surge": { "type": "number", "minimum": 0, "maximum": 100 },
+                        "unavailable": { "type": "number", "minimum": 0, "maximum": 100 }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "node", "strategy"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "deploy" },
+                        "node": { "type": "string", "minLength": 1 },
+                        "strategy": { "const": "undo" }
+                      }
                     }
                   ]
                 },
-                "drill": { "enum": ["zone-outage", "region-connectivity", "dependency-outage", "slow-dependency", "error-spike", "cold-cache"] },
+                "drill": { "enum": ["zone-outage", "region-connectivity", "dependency-outage", "slow-dependency", "error-spike", "cold-cache", "deployment"] },
                 "note": { "type": "string", "maxLength": 300 }
               }
             }

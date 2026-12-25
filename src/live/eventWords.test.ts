@@ -197,6 +197,7 @@ it("reads the lines real runs write: none stays as the engine wrote it", () => {
     "cache-stampede",
     "azure-service-bus-integration",
     "optional-reviews",
+    "bad-release",
   ]) {
     const { events, names } = lines(name);
     for (const e of events) if (!e.cache) expect(eventWords(e, "en", names), e.text).not.toBe(e.text);

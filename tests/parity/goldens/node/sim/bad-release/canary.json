@@ -1,0 +1,133 @@
+{
+  "run": {
+    "time": 30000,
+    "totalMs": 30000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [{ "id": "orders-lost", "label": "At most 1% of orders fail", "status": "pass", "value": 15 }],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "orders" },
+      { "atMs": 1000, "kind": "note", "label": "Checkout runs five instances. At 5 s a new version goes out. Nobody knows yet that it fails half of its orders." },
+      { "atMs": 5000, "kind": "fault", "label": "Deployment: Checkout" },
+      { "atMs": 8500, "kind": "note", "label": "One new instance is up and gets a tenth of the orders. The old version still takes the rest, at full strength." },
+      { "atMs": 14000, "kind": "note", "label": "Half of the canary's orders failed, far over the 5% limit, so it was rolled back. Everyone is on the old version again." },
+      { "atMs": 30000, "kind": "traffic", "label": "orders ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "shoppers": { "replicas": [1, 1, 0] },
+        "checkout": { "replicas": [5, 5, 0] },
+        "stock": { "replicas": [3, 3, 0] },
+        "orders-db": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 14,
+      "nodes": {
+        "shoppers": { "processed": 592, "failed": 3, "dropped": 3, "throughput": 58.596882532692014, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 592, "failed": 3, "dropped": 3, "inFlight": 4, "throughput": 58.596882532692014, "replicas": [6, 6, 0] },
+        "stock": { "processed": 592, "backlog": 1, "inFlight": 1, "throughput": 58.596882532692014, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 592, "backlog": 1, "inFlight": 1, "throughput": 58.01383380971126, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 14,
+      "nodes": {
+        "shoppers": { "processed": 1180, "failed": 15, "dropped": 15, "throughput": 60.19471498216558, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 1180, "failed": 15, "dropped": 15, "inFlight": 4, "throughput": 60.19471498216558, "replicas": [5, 5, 0] },
+        "stock": { "processed": 1180, "backlog": 1, "inFlight": 1, "throughput": 60.19471498216558, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 1180, "backlog": 1, "inFlight": 1, "throughput": 59.59576756067159, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 14,
+      "nodes": {
+        "shoppers": { "processed": 1780, "failed": 15, "dropped": 15, "throughput": 60.19900320991792, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 1780, "failed": 15, "dropped": 15, "inFlight": 4, "throughput": 60.19900320991792, "replicas": [5, 5, 0] },
+        "stock": { "processed": 1780, "backlog": 1, "inFlight": 1, "throughput": 60.19900320991792, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 1780, "backlog": 1, "inFlight": 1, "throughput": 59.600013119844874, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 30000,
+    "inSystem": 14,
+    "real": {
+      "shoppers": { "processed": 1780, "failed": 15, "dropped": 15, "throughput": 60.19900320991792, "replicas": [1, 1, 0] },
+      "checkout": { "processed": 1780, "failed": 15, "dropped": 15, "inFlight": 4, "throughput": 60.19900320991792, "replicas": [5, 5, 0] },
+      "stock": { "processed": 1780, "backlog": 1, "inFlight": 1, "throughput": 60.19900320991792, "replicas": [3, 3, 0] },
+      "orders-db": { "processed": 1780, "backlog": 1, "inFlight": 1, "throughput": 59.600013119844874, "replicas": [1, 1, 0] }
+    },
+    "edges": { "place": 1799, "reserve": 1782, "save": 1782 }
+  },
+  "events": {
+    "total": 14346,
+    "byKind": { "inject": 1800, "deliver": 5363, "process": 7120, "status": 3, "fail": 30, "drop": 30 },
+    "byNode": {
+      "shoppers": { "inject": 1800, "process": 1780, "fail": 15, "drop": 15 },
+      "checkout": { "deliver": 1799, "process": 1780, "status": 3, "fail": 15, "drop": 15 },
+      "stock": { "deliver": 1782, "process": 1780 },
+      "orders-db": { "deliver": 1782, "process": 1780 }
+    },
+    "perSecond": [
+      "5cf269c75216",
+      "fedd386eaf94",
+      "8b1b42b83e11",
+      "cc7e6bf17f93",
+      "08848d37ba75",
+      "96be54129f98",
+      "d5bf8496ffe6",
+      "40844cee6907",
+      "91003ad7cd61",
+      "5946b109e87b",
+      "ef74e0dcda71",
+      "7b2a5717b11f",
+      "b16092f9246a",
+      "251011dc497d",
+      "70d2aa08a271",
+      "0a73a82b6c87",
+      "1006a4cac4f4",
+      "f15e6e6ee869",
+      "db90a3b134ef",
+      "b4de96cc5265",
+      "795bb4e8fb95",
+      "d70409b81476",
+      "f2f9e05eedbe",
+      "7195752bc4c3",
+      "d69b54ed2dcc",
+      "907d3981f182",
+      "e16f7f044c39",
+      "27de0e38cd02",
+      "acfae9b77dc9",
+      "787b99ea18ec",
+      "6e52a8a253d2"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "Checkout runs five instances. At 5 s a new version goes out. Nobody knows yet that it fails half of its orders.", "focus": ["checkout"] },
+    { "atMs": 8500, "text": "One new instance is up and gets a tenth of the orders. The old version still takes the rest, at full strength.", "focus": ["shoppers", "checkout"] },
+    { "atMs": 14000, "text": "Half of the canary's orders failed, far over the 5% limit, so it was rolled back. Everyone is on the old version again.", "focus": ["checkout"] }
+  ],
+  "latency": {
+    "journeys": { "done": 1795, "retried": 0, "deadLettered": 0, "dropped": 15, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 1795, "min": 50, "mean": 79.74930362116991, "p50": 80, "p90": 80, "max": 80 },
+    "waitMs": {
+      "checkout": { "count": 1795, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "stock": { "count": 1780, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "orders-db": { "count": 1780, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "checkout": { "count": 1780, "min": 70, "mean": 70, "p50": 70, "p90": 70, "max": 70 },
+      "stock": { "count": 1780, "min": 20, "mean": 20, "p50": 20, "p90": 20, "max": 20 },
+      "orders-db": { "count": 1780, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    }
+  }
+}

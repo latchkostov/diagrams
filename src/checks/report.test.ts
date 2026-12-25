@@ -1,4 +1,5 @@
 import { opGrowth } from "../test/opCounter";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyOps } from "../ai";
 import type { DiagramFile } from "../model/types";
@@ -238,6 +239,21 @@ describe("agentReport's drills", () => {
     expect(drills![0].lost).toBeGreaterThan(300);
     expect(drills![0]).not.toHaveProperty("fallback");
     expect(drills![1].fallback!.page).toBeGreaterThan(380);
+  });
+
+  it("tells what a new version handled and failed, and what else was lost meanwhile", () => {
+    const d = JSON.parse(readFileSync("src/examples/bad-release.json", "utf8")) as DiagramFile;
+    d.simulations = d.simulations!.filter((s) => s.id === "canary");
+    const [one] = report(d).drills!;
+    expect(one).toMatchObject({ simulation: d.simulations[0].title, fault: "deploy", target: "checkout" });
+    const { served, failed, failedAll, noticedSec, undoneSec } = one.deploy!;
+    expect(served).toBeGreaterThan(failed);
+    expect(failed).toBeGreaterThan(0);
+    expect(failedAll).toBe(failed);
+    expect(undoneSec).toBeGreaterThanOrEqual(noticedSec!);
+    // Its callers lost the same requests, which is no second loss.
+    expect(one.deploy).not.toHaveProperty("lostElsewhere");
+    expect(one.deploy).not.toHaveProperty("outSec");
   });
 
   it("keeps whole windows in file order and counts the rest", () => {

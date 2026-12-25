@@ -4046,6 +4046,8 @@ const en = {
   "latency.windowCut": "{label} was cut",
   "latency.windowSlow": "{label} became {factor}× slower",
   "latency.windowFail": "{label} began failing {rate}%",
+  "latency.windowDeploy": "a new version of {label} started going out",
+  "latency.windowRolledBack": "{label} was rolled back",
   "latency.seconds": "{value} s",
   "latency.compactBreakdown": "Waiting {wait} · work {work}",
   "latency.finishedScope":
@@ -4080,6 +4082,25 @@ const en = {
   "fault.reportTitle": "Drill report",
   "fault.reportWindow": "{fault} at {at} s, for {duration} s",
   "fault.reportHeld": "{fault} at {at} s, never restored",
+  // A deployment that lasted to the end of the run. {fault} names it, like "Deployment: Checkout", {at} is when it began.
+  // {state} is never shown: "stayed" when the new version is fully out, "undoing" when it was being rolled back, "out"
+  // when it was still going out.
+  "fault.reportDeployHeld":
+    "{state, select, stayed {{fault} at {at} s, never rolled back} undoing {{fault} at {at} s, still rolling back} other {{fault} at {at} s, still going out}}",
+  // The headline of a finished run in which a new version of a component went out. {name} is the component where the
+  // requests failed, {seconds} a number like "8" or "5.4", counted from the start of the deployment.
+  "fault.deployUndone":
+    "{count, plural, one {Rolled back after {seconds} s: # request failed at {name}} other {Rolled back after {seconds} s: # requests failed at {name}}}",
+  // Nobody rolled the bad version back.
+  "fault.deployStayed":
+    "{count, plural, one {The new version stayed: # request failed at {name}} other {The new version stayed: # requests failed at {name}}}",
+  // A good version is fully out; the requests failed while nothing was running.
+  "fault.deployOut":
+    "{count, plural, one {New version out after {seconds} s: # request failed at {name}} other {New version out after {seconds} s: # requests failed at {name}}}",
+  "fault.deployUnfinished":
+    "{count, plural, one {The new version was still going out: # request failed at {name}} other {The new version was still going out: # requests failed at {name}}}",
+  "fault.deployUndoing":
+    "{count, plural, one {The new version was still being rolled back: # request failed at {name}} other {The new version was still being rolled back: # requests failed at {name}}}",
   "fault.reportLost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
   "fault.reportCallers": "Callers hit: {names}",
   "fault.reportNoCallers": "No callers hit",
@@ -4093,6 +4114,13 @@ const en = {
   "fault.reportMore": "and {count, plural, one {# more fault window} other {# more fault windows}}",
   "fault.slowDependency": "Slow dependency",
   "fault.errorSpike": "Error spike",
+  // A new version of a component's code going out ("deployment"), as something a simulation tries.
+  "fault.deployVersion": "Deploy a new version…",
+  "fault.rollBack": "Roll back the new version",
+  // The button beside fault.deployCause: a verb.
+  "fault.rollBackAction": "Roll back",
+  "fault.deployCause": "A new version of {label} went out. Roll it back to return to the old one.",
+  "fault.needsDeployable": "needs a component that runs your code",
   "fault.preset": "Preset: {name}",
   "fault.addStep": "Add step",
   "fault.note": "Note",
@@ -4133,6 +4161,7 @@ const en = {
     "Jittered backoff, a 20% retry budget, a circuit breaker and a bounded queue recover this replay.",
   "resilience.gallery": "Retries & breakers",
   "examples.fallbackSummary": "An outage three ways: with no protection, with a breaker and with a fallback",
+  "examples.badReleaseSummary": "A bad version goes out: to a tenth of the shoppers first, then to everyone at once",
   "examples.retryStormSummary": "Retries, retry limits and circuit breakers",
   "examples.retryStormGallerySummary":
     "A brief slowdown: compare repeated calls, retry limits and a breaker that pauses failing calls.",
@@ -7159,6 +7188,102 @@ const en = {
   "checksCard.noShared": "No shared destination to compare.",
   "checksCard.firstEight": "Only the first eight eligible destinations per run are compared.",
 
+  // Deploying a new version of a component in a simulation (src/live/deploy). "Version" is always a version of its code.
+  // An "instance" is one running copy of the component. {name} is the component's name.
+  "deploy.title": "Deploy a new version of <strong>{name}</strong>",
+  "deploy.submit": "Deploy",
+  "deploy.strategy": "How it goes out",
+  // The four usual ways to replace a running version, as deployment tools name them.
+  "deploy.rolling": "Rolling",
+  "deploy.canary": "Canary",
+  "deploy.blueGreen": "Blue-green",
+  "deploy.allAtOnce": "All at once",
+  "deploy.undoNow": "Roll back now",
+  "deploy.rollingHint": "A few instances at a time.",
+  "deploy.canaryHint": "A small share of requests first, then the rest.",
+  "deploy.blueGreenHint": "A full second set starts, then takes every request.",
+  "deploy.allAtOnceHint": "Every instance stops, then the new ones start. It is down in between.",
+  "deploy.trafficHint": "It has no instances to replace, so every request moves at once.",
+  "deploy.undoHint": "Goes back to the old version, if a new one is out or on its way.",
+  "deploy.speed": "The new version is",
+  "deploy.sameSpeed": "As fast as the old one",
+  // A choice after "The new version is". {factor} is 2, 5 or 10.
+  "deploy.slower": "{factor}× slower",
+  "deploy.failures": "Requests it fails",
+  "deploy.noFailures": "None",
+  "deploy.rollback": "Roll back when it fails",
+  "deploy.never": "Never",
+  // A choice after "Roll back when it fails". {percent} is like "5%": a share of the new version's requests.
+  "deploy.moreThan": "More than {percent}",
+  "deploy.more": "More settings",
+  // Labels of number fields; the unit is in brackets, "s" for seconds. How long the new version is watched before it is
+  // judged, or before the rest follow it.
+  "deploy.watch": "Watch it for (s)",
+  // How long one instance takes until it is ready.
+  "deploy.start": "An instance starts in (s)",
+  "deploy.startOwn": "Instances start in the time set under its compute resources.",
+  // The share of requests a canary gets while it is watched.
+  "deploy.share": "Canary share (%)",
+  // How many instances more than usual may exist while old ones are replaced ("max surge" in Kubernetes).
+  "deploy.surge": "Extra instances (%)",
+  // How many fewer than usual may be ready meanwhile ("max unavailable" in Kubernetes).
+  "deploy.unavailable": "Instances that may be missing (%)",
+  "deploy.simulated": "Times are simulated. Real rollouts usually watch for minutes.",
+  // On the component while two versions run. {fresh} of {total} instances run the new version; {share} is its share of
+  // requests, like "10%".
+  "deploy.chipInstances": "New {fresh, number} of {total, number} · {share}",
+  "deploy.chipTraffic": "New version · {share}",
+  // Every old instance has stopped and no new one is ready yet.
+  "deploy.chipStarting": "New version starting",
+  // The old version is coming back. {fresh} instances still run the new one.
+  "deploy.chipUndoing": "Rolling back · {fresh, plural, one {# still new} other {# still new}}",
+  "deploy.chipOut": "New version is out",
+  "deploy.chipBad": "New version stayed",
+  "deploy.chipUndone": "Rolled back",
+  // One of the lines above, and what share of the new version's requests failed, like "50%".
+  "deploy.chipErrors": "{words} · {percent} errors",
+  // The chip in full, for screen readers and as hover text.
+  "deploy.chipServed":
+    "The new version handled {served, plural, one {# request} other {# requests}} and failed {failed, number}.",
+  "deploy.statusOut": "{name}: a new version is going out",
+  "deploy.statusUndoing": "{name}: rolling back the new version",
+  "deploy.statusDone": "{name}: the new version is out",
+  "deploy.statusUndone": "{name}: the old version is back",
+  // The story at the end of a run. {seconds} is a number like "5" or "5.4".
+  "deploy.storyMet":
+    "{served, plural, =0 {No request met the new version} one {# request met the new version} other {# requests met the new version}}",
+  "deploy.storyFailed": "{failed, plural, =0 {None failed there} one {# failed there} other {# failed there}}",
+  // Requests the component failed while it lasted that never met the new version: it was down, or full.
+  "deploy.storyOthers":
+    "{count, plural, one {# more request failed at the component meanwhile} other {# more requests failed at the component meanwhile}}",
+  // Messages lost elsewhere that those failed requests don't explain. {name} is a component.
+  "deploy.storyElsewhere": "{count, plural, one {# message lost at {name}} other {# messages lost at {name}}}",
+  "deploy.storyNoticed": "Noticed after {seconds} s",
+  "deploy.storyNeverNoticed": "Its errors never passed the limit",
+  "deploy.storyNoLimit": "Nothing was set to roll it back",
+  "deploy.storyUndone": "The old version was back after {seconds} s",
+  "deploy.storyUndoneAtOnce": "The old version was back at once",
+  "deploy.storyOut": "Fully out after {seconds} s",
+  "deploy.storyUnfinished": "Still going out when the run ended",
+  "deploy.storyUndoing": "Still rolling back when the run ended",
+  // A second new version went out over this one.
+  "deploy.storyReplaced": "Another version replaced it after {seconds} s",
+  "deploy.compare": "Compare strategies",
+  "deploy.comparing": "Playing the same run with each strategy…",
+  // Said to screen readers when the table has come.
+  "deploy.compareReady": "The comparison is ready",
+  "deploy.compareCaption": "The same run with each strategy",
+  "deploy.compareStrategy": "Strategy",
+  "deploy.compareMet": "Met the new version",
+  // Requests the component failed, whichever version had them, and those it refused while nothing was running.
+  "deploy.compareFailedThere": "Failed, downtime included",
+  "deploy.compareUndone": "Undone after",
+  "deploy.compareSeconds": "{seconds} s",
+  // In the column "Undone after": the new version stayed.
+  "deploy.compareNotUndone": "Not undone",
+  // The row of the strategy this run used. {strategy} is its name, like "Canary".
+  "deploy.thisRun": "{strategy} <small>(this run)</small>",
+  "deploy.compareFailed": "This run is too big to play again here.",
   // Traffic from a CSV file (src/traffic): someone's own requests over time become the traffic stages of a simulation.
   // A "stage" is one straight stretch of the traffic curve, as in the simulation editor. {rate} is like "312/s", {time}
   // and {from} a date or a clock time, {length} and {play} a duration ("24 hours"), {total} a short number ("8.6M").
@@ -7604,6 +7729,12 @@ const en = {
   "liveView.logCacheDeploy": "cache deploy",
   // A node's state, after its name: working, stopped, or paused.
   "liveView.logUp": "up",
+  // A new version of a component: what the event log says about it, after the component's name.
+  "liveView.logDeployStarted": "a new version is going out",
+  "liveView.logDeployNoticed": "the new version fails too much, rolling back",
+  "liveView.logDeployUndoing": "rolling back the new version",
+  "liveView.logDeployOut": "the new version is out",
+  "liveView.logDeployUndone": "the old version is back",
   "liveView.logDown": "down",
   "liveView.logPaused": "paused",
   // Why a message was lost, in lower case: "Dropped: link cut", "dropped: node down".

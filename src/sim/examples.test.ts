@@ -92,6 +92,7 @@ describe("saved example simulations with the real stencil registry", () => {
               (path === "../examples/optional-reviews.json" &&
                 ((simulation.id === "no-protection" && e.id === "quick") ||
                   (simulation.id === "timeout-breaker" && e.id === "answered"))) ||
+              (path === "../examples/bad-release.json" && simulation.id === "all-at-once") ||
               (path === "../examples/zone-outage-drill.json" &&
                 simulation.id === "no-health-checks" &&
                 e.id === "api-b-loss")

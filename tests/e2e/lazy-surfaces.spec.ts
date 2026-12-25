@@ -1,10 +1,10 @@
-import { test, expect, savedDiagram, gotoCanvas, waitForSelectionSettled, STORAGE_KEYS } from "./fixtures";
+import { test, expect, savedDiagram, gotoCanvas, gotoLive, waitForSelectionSettled, STORAGE_KEYS } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { lazySurfaces, type LazySurfaceId } from "../../src/lib/lazySurfaces";
 import { readFileSync } from "node:fs";
 import { chunk, holdChunk } from "./chunk";
 import { openSurface as open, surfaceChunk } from "./lazy-surface-helpers";
-import { pauseClock } from "./fixtures";
+import { animationFrames, pauseClock } from "./fixtures";
 import { cacheFixture } from "../../src/lab/cacheFixture";
 
 test("Cache rules loads only on disclosure, keeping its pending shell and keyboard focus", async ({ page }) => {
@@ -134,6 +134,117 @@ test("live.note: exported SVG excludes awaited narration", async ({ page }) => {
 const framed = (id: LazySurfaceId) =>
   id === "live.sequence" || id === "live.recorder" || id === "canvas.selection-area";
 
+test("a simulation with a fault waits at its start for what records it, after a failed download too", async ({
+  page,
+  consoleErrors,
+}) => {
+  const held = await holdChunk(page, chunk("scalingRuntime", "src/sim/scalingRuntime.ts"));
+  try {
+    await page.goto("./?view=canvas&example=bad-release&live=1&sim=canary");
+    await expect.poll(held.requested).toBe(true);
+    await expect(page.getByTestId("node-checkout")).toBeVisible();
+    held.fail = true;
+    held.release();
+    const retry = page.getByTestId("lazy-load-retry");
+    await expect(retry).toBeVisible();
+    await expect(page.getByTestId("live-drill-report")).toHaveCount(0);
+    held.fail = false;
+    await retry.press("Enter");
+    await expect(retry).toHaveCount(0);
+    // It plays from the start: the version goes out at five seconds.
+    await expect(page.getByTestId("node-rollout-checkout")).toHaveAttribute("data-phase", "canary", {
+      timeout: 20_000,
+    });
+    expect(consoleErrors.filter((text) => !/Failed to load resource|ERR_FAILED/.test(text))).toEqual([]);
+  } finally {
+    held.release();
+  }
+});
+
+/** Live over a topic nobody reads, with the callout that offers a consumer; its download is held. */
+async function unreadTopic(page: Page) {
+  await page.addInitScript(
+    ({ key, diagram }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, diagram);
+    },
+    {
+      key: STORAGE_KEYS.autosavePrefix + "blocking-call",
+      diagram: JSON.stringify({
+        format: "diagrams/v1",
+        title: "Unread",
+        nodes: [
+          { id: "in", stencil: "client.user", label: "Traffic", x: 0, y: 200 },
+          { id: "api", stencil: "service.dotnet", label: "API", x: 300, y: 200 },
+          { id: "topic", stencil: "kafka.topic", label: "Orders", x: 600, y: 200 },
+        ],
+        edges: [
+          { id: "in-api", from: "in", to: "api" },
+          { id: "api-topic", from: "api", to: "topic" },
+        ],
+      }),
+    },
+  );
+  const held = await holdChunk(page, chunk("addConsumer", "src/live/addConsumer.ts"));
+  await gotoLive(page, "./?view=canvas&example=blocking-call&live=1");
+  await page.getByTestId("view-button").click();
+  await page.getByTestId("capacity-overlay-toggle").click();
+  const add = page.getByTestId("bottleneck-add-consumer");
+  await expect(add).toBeVisible();
+  return { held, add };
+}
+
+test("leaving Live while its download runs adds nothing, and offers no Retry", async ({ page }) => {
+  const { held, add } = await unreadTopic(page);
+  try {
+    await add.click();
+    await expect.poll(held.requested).toBe(true);
+    // The overlay's own readout in Edit needs the same file, and rightly offers its Retry there.
+    await page.getByTestId("view-button").click();
+    await page.getByTestId("capacity-overlay-toggle").click();
+    await expect(add).toHaveCount(0);
+    await page.getByTestId("live-toggle").click();
+    await expect(page.getByTestId("live-controls")).toHaveCount(0);
+    const failed = page.waitForEvent("requestfailed", (r) => /addConsumer/.test(r.url()));
+    held.fail = true;
+    held.release();
+    await failed;
+    await animationFrames(page);
+    await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+    expect((await savedDiagram(page)).nodes).toHaveLength(3);
+  } finally {
+    held.release();
+  }
+});
+
+test("Add a consumer downloads what it needs once: a second press or a retry never adds two", async ({ page }) => {
+  const { held, add } = await unreadTopic(page);
+  try {
+    // Nobody downloads it to open Live.
+    expect(held.requested()).toBe(false);
+    await add.click();
+    await expect.poll(held.requested).toBe(true);
+    await add.click();
+    // The button stays until there is a consumer, so nothing moves.
+    await expect(add).toBeVisible();
+    held.fail = true;
+    held.release();
+    const retry = page.getByTestId("lazy-load-retry");
+    await expect(retry).toHaveCount(1);
+    expect((await savedDiagram(page)).nodes).toHaveLength(3);
+    held.fail = false;
+    await retry.press("Enter");
+    await expect(page.getByTestId("add-consumer-undo")).toHaveCount(1);
+    await expect.poll(async () => (await savedDiagram(page)).nodes.length).toBe(4);
+    await expect(page.getByTestId("bottleneck-headline")).not.toHaveText("Nobody reads Orders");
+    expect((await savedDiagram(page)).nodes).toHaveLength(4);
+    // One step, which its own Undo takes back.
+    await page.getByTestId("add-consumer-undo").click();
+    await expect.poll(async () => (await savedDiagram(page)).nodes.length).toBe(3);
+  } finally {
+    held.release();
+  }
+});
+
 async function retrySurface(page: Page, id: LazySurfaceId) {
   await page.getByTestId(framed(id) ? "lazy-dialog-retry" : "lazy-load-retry").focus();
   await page.keyboard.press("Enter");
@@ -223,7 +334,7 @@ for (const [id, , , policy] of lazySurfaces) {
           ? "examples-search"
           : framed(id)
             ? "lazy-dialog-close"
-            : id === "live.inject"
+            : id === "live.inject" || id === "live.deploy"
               ? "inject-loading-close"
               : id === "live.simulations"
                 ? "sim-panel-close"

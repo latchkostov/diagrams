@@ -33,6 +33,10 @@ export interface ScalingRuntime {
   waiting(node: Node, groups: readonly Group[]): number;
   /** A pause ended: the policy's clocks move on by its length. */
   shift(f: Fleet, duration: number): void;
+  /** Only a run with faults needs these two, so they come with the policies: a new version of a component going out
+   * (./rollout.ts), and what each fault of a timeline cost (./drillReport.ts). */
+  rollout: Pick<typeof import("./rollout"), "apply" | "tick" | "take" | "pace" | "readRollout">;
+  drills: typeof import("./drillReport").createDrillRecorder;
 }
 let installed: ScalingRuntime | undefined;
 export function installScalingRuntime(runtime: ScalingRuntime | undefined): void {
@@ -52,7 +56,7 @@ interface Nodes {
 const scales = (props?: Props) => (props?.autoscaling as AutoscalingConfig | undefined)?.mode === "on";
 /**
  * Whether runs of `diagram`, with these simulations, need the policies and they aren't here: a node scales, or a
- * simulation turns scaling on. Only a question: `loadScaling` gets them.
+ * simulation turns scaling on or has a fault. Only a question: `loadScaling` gets them.
  */
 export function needsScaling(
   diagram: Nodes & { simulations?: readonly Sets[] },
@@ -64,7 +68,7 @@ export function needsScaling(
       simulations.some(
         (s) =>
           Object.values(s.setup?.props ?? {}).some(scales) ||
-          s.timeline?.some((e) => e.action.do === "props" && scales(e.action.props)),
+          s.timeline?.some(({ action }) => action.do === "fault" || (action.do === "props" && scales(action.props))),
       ))
   );
 }

@@ -126,7 +126,7 @@ its menu or the trouble callout, which clears the fault and keeps the node's own
 **Restore link**. No toolbar controls are added.
 
 Timeline **Add step** offers named drill presets: **Zone outage**, **Region connectivity**, **Dependency outage**,
-**Slow dependency**, **Error spike** and **Cold cache**. Each inserts an editable fault step; select its target,
+**Slow dependency**, **Error spike**, **Cold cache** and **Deployment**. Each inserts an editable fault step; select its target,
 magnitude and time. Add another fault step to restore it. **Dependency outage** inserts a window: a node outage on
 a data store, outside dependency or model API (the first something calls, else sends to), and its restore 10 s
 later. The saved representation is, for example:
@@ -150,6 +150,22 @@ or `cut: false`. Faults overlay configuration; repeated slowdown choices replace
 Slowdown applies to new processing attempts (including managed service latency and resource CPU work). Clearing
 reveals any configuration edits made underneath it. Boundary restoration preserves each node's underlying status,
 and overlapping outages compose.
+
+### Deploying a new version
+
+**Fault → Deploy a new version…** on a component that runs your code, or the **Deployment** preset in the timeline,
+rolls a new version out over it: `{ "kind": "deploy", "node": "api", "strategy": "canary", "rate": 0.5, "rollbackAt": 5 }`.
+`strategy` is `rolling`, `canary`, `blue-green`, `all-at-once` or `undo` (roll back now, with no other setting). `factor` makes the new
+version slower and `rate` is the share of requests it fails, 0 to 1. With `rollbackAt`, it is rolled back once more
+than that percent failed after `watchMs` of serving. `startMs`, `share`, `surge` and `unavailable` have the defaults in
+`src/model/deploy.ts`. Instances being replaced take no work, a surge adds some first, and a component with nothing
+ready is down. Functions have no instances to replace, so only their traffic moves.
+
+The state machine is `src/sim/rollout.ts`. It loads with the scaling policies, draws no random numbers, and lives on the
+node, so checkpoints hold it. A deployment's fault ends by itself: when the new version is out and fine, or undone. The
+drill report then tells how many requests met it, how many the component failed, and when it was noticed and undone.
+**Compare strategies** replays the run with the same seed and each other strategy. The sources and decisions are in
+[the plan](research/deployments.md); **A release that goes wrong** in the gallery shows it.
 
 A cut prevents broker deliveries: queued messages wait and in-flight deliveries return without spending an attempt.
 Pushed messages drop, including Requests until caller waits are implemented. Health-check gateways skip cut links

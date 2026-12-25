@@ -1,0 +1,11 @@
+---
+title: A release that goes wrong
+---
+flowchart LR
+  shoppers(["Shoppers<br/>60 orders / s"])
+  checkout["Checkout<br/>5 instances"]
+  stock["Stock<br/>Holds the items"]
+  orders_db[("Orders<br/>One row per order")]
+  shoppers -->|"Place an order"| checkout
+  checkout -->|"Reserve"| stock
+  checkout -->|"Save"| orders_db

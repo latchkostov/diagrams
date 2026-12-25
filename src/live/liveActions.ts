@@ -2,6 +2,7 @@ import { announcePurge } from "./cachePurgeBridge";
 import { boundaryRestoreHint } from "../model/faultWords";
 import { t } from "../i18n";
 import { type Fault } from "../model/faults";
+import { deployable } from "../model/deployable";
 import { canCutLink, nodeOutage } from "../model/faultRuntime";
 import { cacheEnabled, type CacheTable } from "../model/caching";
 // Context-menu entries for the live view, registered in the "simulation" section of the action
@@ -19,7 +20,8 @@ export interface LiveActionsHost {
   controller: LiveController;
   slowMotionActive(): boolean;
   /** "Custom…" injection: opens the small inject dialog at a screen point. */
-  openInject(nodeId: string, at: XY | undefined): void;
+  /** The dialog for a message of your own, or (`deploy`) for a new version of the component. */
+  openInject(nodeId: string, at: XY | undefined, deploy?: true): void;
   /** "Start a storm here…". */
   startStorm(nodeId: string): void;
   showEvents(nodeId: string | null): void;
@@ -260,20 +262,25 @@ export function liveActions(host: LiveActionsHost): Action[] {
                 },
               ]
             : []),
-          {
-            type: "item",
-            id: "sim.kill",
-            disabled: !!restoreHint,
-            hint: restoreHint,
-            label: status(node) === "down" ? t("fault.restore") : t("fault.takeDown"),
-            run: () => {
-              const faults = c.snapshot().faults;
-              if (boundaryRestoreHint(c.currentDiagram, node, faults)) return;
-              // A node outage fault (a drill step) holds it down: Restore clears the fault, keeping its own status.
-              if (nodeOutage(faults, node)) c.setFault({ kind: "node", node, down: false });
-              else c.setNodeStatus(node, status(node) === "down" ? "up" : "down");
-            },
-          },
+          // Down only until its new version has started: Roll back is the way out, and Restore would do nothing.
+          ...(c.snapshot().nodes[node]?.rollout?.gap
+            ? []
+            : [
+                {
+                  type: "item" as const,
+                  id: "sim.kill",
+                  disabled: !!restoreHint,
+                  hint: restoreHint,
+                  label: status(node) === "down" ? t("fault.restore") : t("fault.takeDown"),
+                  run: () => {
+                    const faults = c.snapshot().faults;
+                    if (boundaryRestoreHint(c.currentDiagram, node, faults)) return;
+                    // A node outage fault (a drill step) holds it down: Restore clears the fault, keeping its own status.
+                    if (nodeOutage(faults, node)) c.setFault({ kind: "node", node, down: false });
+                    else c.setNodeStatus(node, status(node) === "down" ? "up" : "down");
+                  },
+                },
+              ]),
           ...(["processor", "gateway", "store"].includes(role(node)) || props(node).admission
             ? [
                 {
@@ -305,6 +312,24 @@ export function liveActions(host: LiveActionsHost): Action[] {
                     checked: fail?.kind === "fail" && fail.rate === rate,
                     run: apply({ kind: "fail", node, rate }),
                   })),
+                },
+              ]
+            : []),
+          ...(deployable(diagramNode.stencil, role(node))
+            ? [
+                {
+                  type: "item" as const,
+                  ...(faults.some((f) => f.kind === "deploy" && f.node === node)
+                    ? {
+                        id: "sim.deploy-undo",
+                        label: t("fault.rollBack"),
+                        run: apply({ kind: "deploy", node, strategy: "undo" }),
+                      }
+                    : {
+                        id: "sim.deploy",
+                        label: t("fault.deployVersion"),
+                        run: () => host.openInject(node, ctx.point, true),
+                      }),
                 },
               ]
             : []),

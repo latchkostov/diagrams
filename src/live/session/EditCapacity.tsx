@@ -9,10 +9,9 @@ import { edgeSemanticSignature } from "../../model/relations";
 import type { DiagramFile } from "../../model/types";
 import { CapacityLayer } from "../CapacityLayer";
 import { BottleneckCallout } from "../lazyBottleneckCallout";
-import { addConsumer } from "../addConsumer";
+import { addConsumer, sayConsumerAdded } from "../addConsumer";
 import { emptyInputs, freePlaySimulation, type CapacityFix } from "../capacityModel";
 
-import { sayConsumerAdded } from "./useLiveFixes";
 /** Edit mode's capacity heat map: the diagram's own rates and sizes, with the bottleneck callout. */
 export function EditCapacity({
   editor,

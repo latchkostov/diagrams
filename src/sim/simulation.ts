@@ -6,9 +6,8 @@ import type { DiagramFile, Expectation, Simulation, TrafficShape } from "../mode
 import { stencilRole } from "../stencils/roles";
 import { createRealCountInjector } from "./injection";
 import { checkpointBytes } from "./engine/checkpoint";
-import { createDrillRecorder } from "./drillReport";
 import { createEngine, seedEngine, SOURCE_VOLUME_CAP, WorkBudgetError } from "./engine";
-import { assertScaling } from "./scalingBridge";
+import { assertScaling, requireScalingRuntime } from "./scalingBridge";
 import { realFrame, realSnapshot, resolveScale, resolveMultiplier, toRealUnits } from "./units";
 export { autoScale } from "./scale";
 import type {
@@ -183,7 +182,9 @@ export function createSimulationRun(
   const drilled = timeline.some((step) => step.action.do === "fault");
   engine.setLatencySinceFault(drilled);
   const drills = drilled
-    ? createDrillRecorder(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) => toRealUnits(n, scale))
+    ? requireScalingRuntime().drills(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) =>
+        toRealUnits(n, scale),
+      )
     : undefined;
   const totalMs = estimateTotalMs(simulation);
   const trafficEnd = Math.max(0, ...simulation.traffic.map((p) => trafficWindow(p.shape).endMs));

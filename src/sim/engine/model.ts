@@ -134,6 +134,8 @@ export interface Work extends ExecutionWork<Group> {
   via?: Edge;
   delivery?: Delivery;
   remaining: number;
+  /** Which version of the component handles it, while or after a new one goes out. */
+  version?: import("../rollout").Version;
   retained?: boolean;
   injected?: boolean;
   /** Holds one of its delivery group's slots at the node (see admit). */
@@ -173,6 +175,8 @@ export interface Node {
   faultRate?: number;
   slowFactor?: number;
   outages: Set<string>;
+  /** A new version going out, or gone out, since the last restart. */
+  rollout?: import("../rollout").Rollout;
   /** A node outage fault (`{kind: "node"}`) holds it down over its underlying status. Absent when none. */
   nodeOutage?: true;
   scriptedFailure?: boolean;
@@ -441,6 +445,7 @@ class WorkRecord implements Work {
   workedAt: Work["workedAt"] = undefined;
   waitRemaining: Work["waitRemaining"] = undefined;
   errorRate: Work["errorRate"] = undefined;
+  version: Work["version"] = undefined;
   retained: Work["retained"] = undefined;
   held: Work["held"] = undefined;
   lane: Work["lane"] = undefined;

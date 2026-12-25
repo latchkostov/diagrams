@@ -97,7 +97,7 @@ export const check_diagramSchema: JsonSchema = {
         type: "boolean",
         default: false,
         description:
-          "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery), to compare runs.",
+          "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery; for a deployment, what its new version handled and failed and when it was undone), to compare runs.",
       },
     },
   },
@@ -515,7 +515,7 @@ export const set_simulationSchema: JsonSchema = {
         type: "array",
         maxItems: 50,
         description:
-          "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
+          "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Or a new version going out ({kind:'deploy', node, strategy}: rolling, canary, blue-green or all-at-once, on a node that runs the person's own code; factor and rate say how much slower it is and what share of its requests it fails, rollbackAt the error percent that rolls it back after watchMs, absent for never; it ends by itself, and strategy undo rolls it back at a set time). Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
         items: {
           type: "object",
           required: ["atSec", "fault"],
@@ -653,7 +653,7 @@ export const toolDescriptions = {
   edit_diagram:
     "Add, connect, change or remove diagram elements in one atomic step (one undo). Describe kinds in plain words ('.NET consumer', 'Kafka topic'); the app picks the icon and position. Put a whole request in one call. Collapsed boundaries can be edited like any other: one you change something in opens, so the person sees it, unless the same call sets collapsed: true on it. To give an overview of a big diagram, collapse its boundaries.",
   set_simulation:
-    "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, dependency-outage (take a node down, then restore it with another step), slow-dependency, error-spike or cold-cache. Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary or a node, slow a node, inject failures or cut a flow between boundaries; use another fault step to restore it.",
+    "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, dependency-outage (take a node down, then restore it with another step), slow-dependency, error-spike, cold-cache or deployment (a new version going out). Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary or a node, slow a node, inject failures or cut a flow between boundaries; use another fault step to restore it.",
   new_diagram: "Start a new, empty diagram. The current one stays in the library.",
   get_share_link:
     "Get a link that opens the current diagram. The diagram is stored in the link itself; nothing is uploaded.",

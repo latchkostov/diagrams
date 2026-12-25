@@ -369,7 +369,9 @@ export function SimPanel({
                                     ? translate("cache.needsRules")
                                     : preset === "dependency-outage"
                                       ? translate("fault.needsDependency")
-                                      : translate("fault.needsNode"),
+                                      : preset === "deployment"
+                                        ? translate("fault.needsDeployable")
+                                        : translate("fault.needsNode"),
                           })}
                     </option>
                   ))}
