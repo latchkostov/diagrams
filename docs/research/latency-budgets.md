@@ -19,9 +19,10 @@ and names the slowest hops on asynchronous paths.
 
 - One dialog, loaded when it's opened. No new permanent control.
 - It goes into the simulation chosen in Live, or else the first saved one. With more than one, a select shows which.
-- In free play, or with no saved simulation, saving creates a simulation from the diagram's own rates, together with
-  the budget: one Undo step.
-- The value starts from the last measured p95 with some room, and the dialog says so. With nothing measured it's empty.
+- In free play, a new simulation is offered first and the saved ones can be chosen. With no saved simulation there is
+  only the new one. Saving makes it from the diagram's own rates (or free play's), together with the budget: one Undo
+  step.
+- The value starts from what Live measures now, with 10% room, and the dialog says so. With nothing measured it's empty.
 - A budget for the same component and percentile in that simulation is opened for editing instead of added twice.
 - A connection has no percentile of its own in the simulation, so the budget is measured at the component it leads to,
   and the dialog says so. Components without a measured time (brokers, notes) don't offer the action.
@@ -35,8 +36,8 @@ and names the slowest hops on asynchronous paths.
 - **The parts add up.** Walk back from the moment the call ended along what it was waiting for: the call that answered
   last, before that the one it waited for, down to the start. Calls made at the same time count once, along the last to
   answer, so the parts are the critical path and their sum is the measured time.
-- Time that can't be given to a step has its own part with a reason: a cache entry fetched by another request, or the
-  simulator's 10 ms step.
+- Time that can't be given to a step has its own part with a reason: the simulator's 10 ms step, or a component that was
+  paused when its answer came.
 - The report says which calls the numbers are from: how many, and from which time to which.
 - The engine's recording is compiled only into the worker. Live, the canvas and the skill's viewer don't carry it.
 - The replay is limited in time and messages. Past the limit, the report keeps what the first round shows.

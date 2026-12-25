@@ -2,7 +2,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { LatencyBudgetDialog, type BudgetEditor, type BudgetTarget } from "./LatencyBudgetDialog";
 import { planningHost } from "./planningHost";
 
-// The dialog mounts on a root of its own (./openLatencyBudget.ts loads it), so neither the canvas nor Live carries it.
+// The dialog mounts on a root of its own (../editor/simulationEdits.ts loads it), so neither the canvas nor Live carries it.
 
 let root: Root | null = null;
 

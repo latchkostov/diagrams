@@ -1371,6 +1371,25 @@ not-cached replies. At a source, `p95` retains its existing call response-time s
 nodes retain their existing root-to-node latency semantics.
 Public lessons: A blocking call caps throughput, Scale on busy threads, and the merged A slow payment provider.
 
+### Where a call's time went
+
+`CallPaths` (`src/sim/callPath.ts`) follows real simulated calls, never averages. The engine tells it what happens to
+each message and call (`EngineOptions.paths`); that code is compiled only into the worker that asks (`src/sim/luck.ts`).
+When a call ends, it walks back from the end along whatever the call was waiting for at each moment: the call that
+answered last, before that the one this one waited for, down to the start. So calls made at the same time count once,
+along the last to answer, calls made one after another count each, and the parts add up to the measured time.
+
+The calls "near p95" are all those in the percentile's own bucket of the 128-bucket recorder, which are at most 12%
+apart. The report gives their number and range, and the parts are the mean over exactly those calls. A part is one of:
+waiting for a turn at a component, its work, waiting for a free connection, the way there, the way back, a cut link,
+failed tries and the pauses between them, a component's own failed attempts, a fallback, waiting in a queue or topic, or
+time that isn't from the design. The last has a reason: the simulation's 10 ms step (what arrives in one step is often
+taken up in the next), or a component paused when its answer came. A request that waits for a cache entry someone else
+is fetching is charged with that fetch. A timed-out call counts until its deadline, as the caller measures it.
+
+`src/sim/callPath.heavy.test.ts` holds the sum to the measured time, within a millionth of a millisecond, on 400
+random designs.
+
 ## Retries, breakers and shedding
 
 Revision `p3-w2` executes `caller.retry` on Requests. `maxAttempts` includes the first attempt and execution

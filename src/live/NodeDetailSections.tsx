@@ -10,7 +10,7 @@ import { formatCount, formatRate } from "./format";
 import { NodePlanning } from "../planning/lazy";
 import { useLive } from "./context";
 import { LatencyReadout } from "./LatencyReadout";
-import { openLatencyBudget } from "./openLatencyBudget";
+import { simulationEdit } from "../editor/loadSimulationEdits";
 import { ThreadCeiling } from "./ThreadCeiling";
 import type { BadgeProps } from "./NodeBadges";
 import { nodeOutcome } from "./nodeOutcome";
@@ -156,7 +156,9 @@ export function NodeDetailSections({
             <button
               type="button"
               className="btn"
-              onClick={() => void openLatencyBudget({ getDiagram: live.diagram }, { nodeId: node.id })}
+              onClick={() =>
+                simulationEdit((m) => m.setLatencyBudget({ getDiagram: live.diagram }, { nodeId: node.id }))
+              }
               data-testid={`node-latency-budget-${node.id}`}
             >
               {t("latencyBudget.set")}
