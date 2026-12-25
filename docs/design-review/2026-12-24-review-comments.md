@@ -9,7 +9,7 @@ How it works and why: [the plan](../research/review-comments.md). This is the UX
   count of open ones. It's blue, not the amber of Checks: a comment is not a warning.
 - **M**, because C already colours by capacity. M comments on the one selected thing; with none or several selected, on
   the place under the pointer.
-- **Menus stay within 12 rows.** The row reads "2 comments" when there are some to read.
+- **Menus stay within 12 rows**, the canvas's menu exactly: the next row there has to take another's place. The row reads "2 comments" when there are some to read.
 
 ### On the canvas
 
@@ -22,7 +22,8 @@ How it works and why: [the plan](../research/review-comments.md). This is the UX
 
 ### A conversation
 
-- Opens beside its thing: right, else left, below or above, and never outside the canvas. It follows when the canvas moves. On a phone it's a sheet at the
+- Opens beside its thing: right, else left, below or above, never outside the canvas and never over the open list. It
+  follows when the canvas moves. On a phone it's a sheet at the
   top, since the keyboard takes the bottom, and the canvas moves so that the thing is visible below it.
 - A click elsewhere closes it and keeps every word. Esc gives the keyboard back to what opened it.
 - Ctrl+Enter sends; Enter is a new line.
@@ -30,6 +31,11 @@ How it works and why: [the plan](../research/review-comments.md). This is the UX
 - With several threads on one thing, each has its own Resolve and Reply, and the text box opens on Reply.
 - The name is asked for with the first comment, required, with the sentence that anyone can type any name. In a room it's
   the name used there.
+
+### Ctrl+K
+
+- Typing `>` lists the actions, and stopped at 60. The app had exactly 60, so the comment actions pushed **Add shape…**
+  out. That list now shows every action; the long lists of stencils and diagrams keep the limit.
 
 ### Honest about where comments go
 
@@ -40,4 +46,4 @@ How it works and why: [the plan](../research/review-comments.md). This is the UX
 
 ### Checked
 
-Light and dark, 1280×720 and a 390 px phone, 15% zoom, keyboard only, axe on the markers, the conversation and the list.
+Light and dark, 1280×720 and a 390 px phone, right to left (Arabic), long text (`en-XA`), 15% zoom, keyboard only, axe on the markers, the conversation and the list.

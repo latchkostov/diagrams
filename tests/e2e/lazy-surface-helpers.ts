@@ -103,6 +103,12 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
     await page.getByTestId("command-item-action:canvas.check-diagram").click();
     return;
   }
+  if (id === "canvas.comments") {
+    await gotoCanvas(page, SLUG);
+    await page.getByTestId("canvas-wrap").focus();
+    await page.keyboard.press("m");
+    return;
+  }
   if (id === "canvas.presence") {
     await page.addInitScript(() => {
       window.__collabEndpoints = { trackers: [], iceServers: [] };

@@ -259,6 +259,22 @@ test("keyboard alone, with names for screen readers", async ({ page }) => {
   await expect(page.getByTestId("rail-comments")).toBeFocused();
 });
 
+test("from the list, a conversation stands beside it and never over it", async ({ page }) => {
+  await openShop(page);
+  await page.getByTestId("rail-comments").click();
+  for (const dir of ["ltr", "rtl"]) {
+    await page.evaluate((d) => (document.documentElement.dir = d), dir);
+    for (const words of ["on call", "queue", "payment provider"]) {
+      await list(page).getByTestId("comment-row").filter({ hasText: words }).click();
+      await expect(thread(page)).toContainText(words);
+      await waitForStableViewport(page);
+      const [a, b] = await Promise.all([list(page).boundingBox(), thread(page).boundingBox()]);
+      if (!a || !b) throw new Error("Not on screen");
+      expect(b.x >= a.x + a.width || b.x + b.width <= a.x, `${dir}: ${words}`).toBe(true);
+    }
+  }
+});
+
 test("on a phone the conversation leaves what it's about in view", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await openShop(page);
