@@ -6,11 +6,16 @@ import {
   isAnnotationNode,
   isDiagramNode,
   isGroupNode,
+  isSummaryCard,
   type DiagramFlowEdge,
   type FlowNode,
   type GroupFlowNode,
   type SummaryCardNode,
 } from "../types";
+import type { InternalNode } from "@xyflow/react";
+import { routeInputFromStore, warm } from "../edges/useEdgeRoute";
+import { Router } from "../geometry/router";
+import { chooseSides, MOST_LINES, type Sides } from "./sides";
 import { insideOf, lineOf, nameOf as nameOfNode, type InsideOf } from "./inside";
 import { around, boxOf, filled, owners, type Box } from "./members";
 
@@ -152,6 +157,10 @@ export function createProjection() {
   const drawnNodes = new WeakMap<FlowNode, FlowNode>();
   const drawnEdges = new WeakMap<DiagramFlowEdge, DiagramFlowEdge>();
   let lines = new Map<string, DiagramFlowEdge>();
+  const drawnSides = new WeakMap<DiagramFlowEdge, DiagramFlowEdge>();
+  let chosen: { key: string; sides?: Map<string, Sides> } | undefined;
+  // The canvas draws with it too, so it searches for each line once.
+  const router = new Router();
 
   /** `n` drawn in `box`: as it is when that's its place, else last time's copy when nothing changed. */
   const placed = (n: FlowNode, box: Box, sized: boolean): FlowNode => {
@@ -222,12 +231,49 @@ export function createProjection() {
     return copy;
   };
 
+  /** The lines at a card, leaving and entering where they cross least. Only a change of place or ends is looked at. */
+  const withSides = (
+    nodes: readonly FlowNode[],
+    edges: DiagramFlowEdge[],
+    direction: "LR" | "TB",
+    captions: boolean,
+  ) => {
+    const cards = new Set(nodes.flatMap((n) => (isSummaryCard(n) ? [n.id] : [])));
+    const input = routeInputFromStore(
+      nodes.map((n) => ({ ...n, internals: { positionAbsolute: n.position } })) as unknown as InternalNode<FlowNode>[],
+      edges,
+      { style: "smoothstep", direction, captions },
+    );
+    const key = JSON.stringify([input.direction, input.nodes, input.groups, input.edges]);
+    if (chosen?.key !== key) {
+      const free = edges.flatMap(({ id, source, target, data }) =>
+        (cards.has(source) || cards.has(target)) && !data?.sourceSide && !data?.targetSide ? [id] : [],
+      );
+      chosen = { key, sides: chooseSides(input, new Set(free), router) };
+      if (chosen.sides) warm.router = router;
+    }
+    const { sides } = chosen;
+    const drawn = edges.map((e) => {
+      const own = sides?.get(e.id);
+      if (!own) return e;
+      const last = drawnSides.get(e);
+      if (last?.data?.sourceSide === own.sourceSide && last.data.targetSide === own.targetSide) return last;
+      const copy: DiagramFlowEdge = { ...e, data: { ...e.data!, ...own } };
+      drawnSides.set(e, copy);
+      return copy;
+    });
+    warm.edges = drawn;
+    return drawn;
+  };
+
   return function project(
     nodes: readonly FlowNode[],
     edges: readonly DiagramFlowEdge[],
     collapsed: ReadonlySet<string>,
     direction: "LR" | "TB" = "LR",
     anchor?: Anchor,
+    /** How it's drawn, to choose the sides of lines. Without it they're the router's to choose. */
+    look?: { captions: boolean },
   ): Summary | undefined {
     const owner = owners(nodes);
     const full = filled(nodes);
@@ -379,15 +425,16 @@ export function createProjection() {
 
     let sources: Map<string, string> | undefined;
     const resized = new Set([...boundaries.values(), ...frames].map((n) => n.id));
+    const shown = nodes.flatMap((n) => {
+      const box = at.get(n.id);
+      if (!box) return [];
+      return isGroupNode(n) && boundaries.has(n.data.groupId)
+        ? [card(n, box, inside.get(n.data.groupId) ?? [])]
+        : [placed(n, box, resized.has(n.id))];
+    });
     return {
-      nodes: nodes.flatMap((n) => {
-        const box = at.get(n.id);
-        if (!box) return [];
-        return isGroupNode(n) && boundaries.has(n.data.groupId)
-          ? [card(n, box, inside.get(n.data.groupId) ?? [])]
-          : [placed(n, box, resized.has(n.id))];
-      }),
-      edges: drawn,
+      nodes: shown,
+      edges: look && drawn.length <= MOST_LINES ? withSides(shown, drawn, direction, look.captions) : drawn,
       cardOf,
       cards: new Set(boundaries.keys()),
       hiddenBy: (id) => around(id, owner).filter((g) => collapsed.has(g)),

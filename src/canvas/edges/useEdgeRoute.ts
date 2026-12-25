@@ -47,6 +47,9 @@ interface Entry {
   ms: number;
 }
 
+/** A router that has just routed what a canvas is about to draw (summary/project.ts), so it needn't search again. */
+export const warm: { router?: Router; edges?: readonly DiagramFlowEdge[] } = {};
+
 const entries = new WeakMap<object, Map<string, Entry>>();
 
 /** Every canvas consumer uses the same view options, including dependency visibility. */
@@ -201,6 +204,10 @@ export function selectRoutes(
   if (same) return e.routes;
   const t0 = performance.now();
   e.optsKey = optsKey;
+  if (warm.router && warm.edges === s.edges) {
+    e.router = warm.router;
+    warm.router = undefined;
+  }
   e.routes = e.router.route(routeInputFromStore(e.nodes, s.edges, opts));
   e.ms = performance.now() - t0;
   return e.routes;

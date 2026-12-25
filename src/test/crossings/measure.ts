@@ -4,7 +4,8 @@ import type { InternalNode } from "@xyflow/react";
 import { toFlow } from "../../canvas/convert";
 import { routeInputFromStore } from "../../canvas/edges/useEdgeRoute";
 import { auditLayout, countViolations } from "../../canvas/geometry/audit";
-import { segmentHitsRect, type Point, type Rect } from "../../canvas/geometry/rect";
+import { countCrossings } from "../../canvas/geometry/crossings";
+import { segmentHitsRect, type Rect } from "../../canvas/geometry/rect";
 import { Router, type RouteInput, type RouteResult } from "../../canvas/geometry/router";
 import * as geometry from "../../canvas/geometry/shaped";
 import { createProjection } from "../../canvas/summary/project";
@@ -21,23 +22,6 @@ export interface Drawn {
   throughLabels: number;
   /** Two lines on top of each other, labels on labels, cards on cards: everything the overlap audit finds. */
   overlaps: number;
-}
-
-/** Whether a horizontal or slanted pair of segments really crosses: touching at an end isn't crossing. */
-function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
-  const turn = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
-  const [p, q, r, s] = [turn(a, b, c), turn(a, b, d), turn(c, d, a), turn(c, d, b)];
-  return p * q < -1e-6 && r * s < -1e-6;
-}
-
-export function countCrossings(lines: readonly (readonly Point[])[]): number {
-  let n = 0;
-  for (let i = 0; i < lines.length; i++)
-    for (let j = i + 1; j < lines.length; j++)
-      for (let k = 1; k < lines[i].length; k++)
-        for (let l = 1; l < lines[j].length; l++)
-          if (crosses(lines[i][k - 1], lines[i][k], lines[j][l - 1], lines[j][l])) n++;
-  return n;
 }
 
 export function measureRoutes(input: RouteInput, routes: RouteResult): Drawn {
@@ -119,6 +103,8 @@ export function measureFlow(nodes: readonly FlowNode[], edges: readonly DiagramF
 export function measureDiagram(d: DiagramFile, collapsed: readonly string[] = []): Drawn {
   const { nodes, edges } = toFlow(d);
   const direction = d.direction ?? "LR";
-  const s = collapsed.length ? createProjection()(nodes, edges, new Set(collapsed), direction) : undefined;
+  const s = collapsed.length
+    ? createProjection()(nodes, edges, new Set(collapsed), direction, undefined, { captions: false })
+    : undefined;
   return measureFlow(s?.nodes ?? nodes, s?.edges ?? edges, direction);
 }

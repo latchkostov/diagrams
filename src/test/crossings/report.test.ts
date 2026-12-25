@@ -47,7 +47,9 @@ function views(name: string, d: DiagramFile, add: (view: string, name: string, r
   const { nodes, edges } = toFlow(d);
   const all = collapseAll(nodes);
   const collapse = (view: string, key: string, ids: string[]) => {
-    const [, ms] = timed(() => createProjection()(nodes, edges, new Set(ids), direction));
+    const [, ms] = timed(() =>
+      createProjection()(nodes, edges, new Set(ids), direction, undefined, { captions: false }),
+    );
     add(view, key, { ...measureDiagram(d, ids), ms });
   };
   if (all.length) collapse("collapse all", name, all);

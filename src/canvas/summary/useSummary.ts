@@ -12,6 +12,7 @@ import {
 import type { NodeProps, OnNodesChange } from "@xyflow/react";
 import { flushSync } from "react-dom";
 import type { SummaryControl } from "../../editor/types";
+import type { Settings } from "../../harness/settings";
 import { withCollapsed } from "../../model/collapsed";
 import { loadFailed, loadOnce, whenIdle } from "../../lib/lazyLoad";
 import { isGroupNode, type DiagramFlowEdge, type FlowNode, type SummaryCardNode } from "../types";
@@ -42,14 +43,24 @@ export function useSummary(
   start: ReadonlySet<string>,
   direction: "LR" | "TB",
   locale: string,
+  { edgeStyle, nodeVariant }: Partial<Pick<Settings, "edgeStyle" | "nodeVariant">> = {},
 ) {
   const [state, setState] = useState<SummaryState>({ ids: start });
   const on = state.ids.size ? code : undefined;
   const project = useMemo(() => on?.createProjection(), [on]);
   const summary: Summary | undefined = useMemo(
-    () => project?.(nodes, edges, state.ids, direction, state.anchor),
+    () =>
+      project?.(
+        nodes,
+        edges,
+        state.ids,
+        direction,
+        state.anchor,
+        // Curves and straight lines cross wherever they leave from.
+        edgeStyle === "smoothstep" ? { captions: nodeVariant === "iconOnly" } : undefined,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a card's spoken name and a line's count follow the language
-    [project, nodes, edges, state, direction, locale],
+    [project, nodes, edges, state, direction, locale, edgeStyle, nodeVariant],
   );
   const hasBoundary = nodes.some(isGroupNode);
   useEffect(() => (hasBoundary ? whenIdle(() => void load().catch(() => {})) : undefined), [hasBoundary]);
