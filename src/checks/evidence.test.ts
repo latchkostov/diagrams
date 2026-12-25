@@ -697,6 +697,43 @@ describe("simulation evidence", () => {
     ]);
   });
 
+  it("keeps each expectation's value and moment when it was decided, only when asked", () => {
+    const d = flaky({ durationMs: 10_000 }, 1);
+    const metric = { node: "api", field: "failed" } as const;
+    d.simulations![0].expectations = [
+      { id: "end", label: "All 40", metric, op: "==", value: 40 },
+      { id: "always", label: "At most 5", metric, op: "<=", value: 5, when: "always" },
+      { id: "eventually", label: "Some", metric, op: ">", value: 9, when: "eventually" },
+      { id: "at", label: "None at first", metric, op: "==", value: 0, when: "at", atMs: 0 },
+    ];
+    const plain = collectEvidence(d);
+    expect(plain.expectationResults).toBeUndefined();
+    const { expectationResults, ...rest } = collectEvidence(d, { results: true });
+    // Nothing the panels show changes because someone asked for more.
+    expect(rest).toEqual(plain);
+    const [end, always, eventually, at] = expectationResults!.get("s")!;
+    expect(end).toMatchObject({ status: "pass", value: 40 });
+    // The sixth failure broke it, however many came later.
+    expect(always).toMatchObject({ status: "fail", value: 6 });
+    expect(eventually).toMatchObject({ status: "pass", value: 10 });
+    expect(always.atMs).toBeLessThan(eventually.atMs!);
+    expect(eventually.atMs).toBeLessThan(end.atMs!);
+    expect(at).toMatchObject({ status: "pass", value: 0 });
+    const summary = plain.expectationSummaries![0];
+    expect(summary).toMatchObject({ passed: 3, failed: 1 });
+  });
+
+  it("decides nothing for a run that stopped before its end, and names a latency budget's slowest step", () => {
+    const budget = { id: "b", label: "Fast", metric: { node: "db", field: "p95" }, op: "<=", value: 200 } as const;
+    const d = flaky({ durationMs: 5000, expectations: [budget] }, 0);
+    d.nodes.find((n) => n.id === "api")!.props = { latencyMs: 400, jitter: 0, concurrency: 4 };
+    d.edges = d.edges.map((e) => ({ ...e, kind: "async" }));
+    const [missed] = collectEvidence(d, { results: true }).expectationResults!.get("s")!;
+    expect(missed).toMatchObject({ status: "fail", hop: { node: "api" } });
+    const long = flaky({ durationMs: 61_000, expectations: [{ ...budget, when: "always" }] }, 0);
+    expect(collectEvidence(long, { results: true }).expectationResults!.get("s")).toEqual([{ status: "pending" }]);
+  });
+
   it("caps each simulation at 60 s of simulated time, and can stop between any two ticks", () => {
     const d = flaky({
       traffic: [{ id: "t", node: "web", shape: { kind: "constant", ratePerSec: 2, durationMs: 600_000 } }],

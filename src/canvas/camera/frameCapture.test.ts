@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { registerFrameCapture, suspendFrameCapture } from "./frameCapture";
+import { registerFrameCapture, registerLiveMarks, suspendFrameCapture, takeOffLiveMarks } from "./frameCapture";
 it("suspends and restores identity and frame decoration together", () => {
   const viewport = {} as Element;
   const identity = vi.fn();
@@ -63,4 +63,58 @@ it("captures natural identity size even before any canvas surface has registered
   expect(props.get("--rf-zoom-exact")).toBe("1");
   again();
   expect(props.get("--rf-zoom-exact")).toBe("0.24");
+});
+it("takes Live's marks off only when asked, and not once Live has ended", () => {
+  const viewport = {} as Element;
+  const putBack = vi.fn();
+  const takeOff = vi.fn(() => putBack);
+  const unregister = registerLiveMarks(viewport, takeOff);
+  suspendFrameCapture(viewport)();
+  expect(takeOff).not.toHaveBeenCalled();
+  takeOffLiveMarks(viewport)();
+  expect(takeOff).toHaveBeenCalledOnce();
+  expect(putBack).toHaveBeenCalledOnce();
+  unregister();
+  takeOffLiveMarks(viewport)();
+  expect(takeOff).toHaveBeenCalledOnce();
+});
+it("keeps Live's marks off until the last of overlapping pictures is taken, each counted once", () => {
+  const viewport = {} as Element;
+  const putBack = vi.fn();
+  const takeOff = vi.fn(() => putBack);
+  registerLiveMarks(viewport, takeOff);
+  const first = takeOffLiveMarks(viewport);
+  const second = takeOffLiveMarks(viewport);
+  expect(takeOff).toHaveBeenCalledOnce();
+  first();
+  first();
+  expect(putBack).not.toHaveBeenCalled();
+  second();
+  expect(putBack).toHaveBeenCalledOnce();
+});
+it("tells a Live that starts during a picture, and puts nothing back into one that ended", () => {
+  const viewport = {} as Element;
+  const release = takeOffLiveMarks(viewport);
+  const putBack = vi.fn();
+  const takeOff = vi.fn(() => putBack);
+  const unregister = registerLiveMarks(viewport, takeOff);
+  expect(takeOff).toHaveBeenCalledOnce();
+  unregister();
+  expect(putBack).toHaveBeenCalledOnce();
+  release();
+  expect(putBack).toHaveBeenCalledOnce();
+});
+it("leaves nothing aside when something fails to step aside", () => {
+  const viewport = {} as Element;
+  const putBack = vi.fn();
+  registerFrameCapture(viewport, () => putBack);
+  const broken = registerFrameCapture(viewport, () => {
+    throw new Error("no");
+  });
+  expect(() => suspendFrameCapture(viewport)).toThrow("no");
+  expect(putBack).toHaveBeenCalledOnce();
+  broken();
+  // The count is right again: the next picture suspends and resumes.
+  suspendFrameCapture(viewport)();
+  expect(putBack).toHaveBeenCalledTimes(2);
 });

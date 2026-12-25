@@ -95,6 +95,27 @@ describe("the run as drawn", () => {
     }
   });
 
+  it("says nothing of a card's trouble while hushed, and the same as before afterwards", () => {
+    const { live, seen } = summarize(shop, ["orders", "mail"]);
+    const c = run(shop, 1_000);
+    draw(live, c.snapshot());
+    const trouble = { text: "Bank is down" } as NonNullable<ReturnType<typeof live.trouble>>;
+    seen.trouble = new Map([["orders", trouble]]);
+    const told = vi.fn();
+    live.subscribe(told);
+    live.hush(true);
+    expect(live.trouble("orders")).toBeUndefined();
+    live.hush(false);
+    expect(live.trouble("orders")).toBe(trouble);
+    expect(told).toHaveBeenCalledTimes(2);
+    // Live that ends during a picture doesn't leave the next one hushed.
+    live.hush(true);
+    seen.clear();
+    seen.trouble = new Map([["orders", trouble]]);
+    expect(live.trouble("orders")).toBe(trouble);
+    c.dispose();
+  });
+
   it("adds up a line's deliveries, and leaves the run itself alone", () => {
     const { live } = summarize(shop, ["orders", "mail"]);
     const c = run(shop, 5_000);

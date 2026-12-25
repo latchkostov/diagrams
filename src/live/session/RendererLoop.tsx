@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from "react";
 import type { useStoreApi } from "@xyflow/react";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import type { SummaryStore } from "../../canvas/summary/live";
+import { registerLiveMarks } from "../../canvas/camera/frameCapture";
 import type { LiveController } from "../controller";
 import { currentHealth } from "../healthWindow";
 import { snapshotContinuity } from "../snapshotContinuity";
@@ -64,6 +65,20 @@ export function RendererLoop({
     if (testHooks)
       (window as unknown as { __liveProbe?: LiveRenderer["probe"] }).__liveProbe = (l, r) => renderer.probe(l, r);
     const decorator = new Decorator(root);
+    let bare = false;
+    const viewport = root.querySelector(".react-flow__viewport");
+    const unregister =
+      viewport &&
+      registerLiveMarks(viewport, () => {
+        const cards = (store.getState() as SummaryStore).ldSummary;
+        bare = true;
+        decorator.clear();
+        cards?.hush(true);
+        return () => {
+          bare = false;
+          cards?.hush(false);
+        };
+      });
     let raf = 0;
     // Slow frames catch the simulation up as far as the engine can afford; a hidden page resumes where it was
     // (frameClock.ts).
@@ -124,13 +139,14 @@ export function RendererLoop({
         lastUi = now;
         if (controller.isPlaying) controller.publish();
         // Before the frame, so an edge marked active marches in the same frame its SVG stops.
-        decorator.apply({
-          zones: ldChips?.zones,
-          snapshot: snap,
-          health: controller.getState().snapshot,
-          spotlight: summary ? summary.spot(spotlightRef.current) : spotlightRef.current,
-          still,
-        });
+        if (!bare)
+          decorator.apply({
+            zones: ldChips?.zones,
+            snapshot: snap,
+            health: controller.getState().snapshot,
+            spotlight: summary ? summary.spot(spotlightRef.current) : spotlightRef.current,
+            still,
+          });
         if (!lowZoom) renderer.tick();
       }
       if (!lowZoom) renderer.frame({ snap, now, speed, focus: slow ? undefined : controller.tracedRoot, slow, march });
@@ -154,6 +170,7 @@ export function RendererLoop({
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisibility);
+      unregister?.();
       decorator.clear();
       root.style.removeProperty(LIVE_BAR_VAR);
       renderer.dispose();

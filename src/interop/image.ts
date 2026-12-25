@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { suspendFrameCapture } from "../canvas/camera/frameCapture";
+import { suspendFrameCapture, takeOffLiveMarks } from "../canvas/camera/frameCapture";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { MarkdownView, loadMarkdown } from "../components/markdown/lazy";
@@ -28,12 +28,16 @@ export interface ImageOptions {
   padding?: number;
   /** A header above the diagram: its title and description, as presentation shows them. */
   header?: { title: string; description?: string };
+  /** The diagram alone: without what Live or Inputs & capacity shows on it. */
+  bare?: boolean;
   /** Cancels the export: it stops at the next slice and puts the canvas back as it was. */
   signal?: AbortSignal;
   /** How far the export has got (0 to 1), told between slices. */
   onProgress?: (done: number) => void;
   /** Escape pressed while the export runs (its owner cancels it). */
   onEscape?: () => void;
+  /** False behind a dialog, which already keeps every key and click from the canvas and has a Cancel of its own. */
+  holdInput?: false;
   /** Throws when the captured document identity or edit revision changes. */
   check?: () => void;
 }
@@ -147,11 +151,15 @@ export async function renderDiagramImage(kind: "png" | "svg", opts: ImageOptions
     await unlessCancelled(routeReadiness, opts.signal);
     flushSync(() => {});
   }
-  const restoreDetail = suspendFrameCapture(viewport);
+  let putLiveBack: (() => void) | undefined;
+  let restoreDetail: (() => void) | undefined;
   try {
+    if (opts.bare) putLiveBack = takeOffLiveMarks(viewport);
+    restoreDetail = suspendFrameCapture(viewport);
     return await captureDiagramImage(kind, opts, viewport);
   } finally {
-    restoreDetail();
+    putLiveBack?.();
+    restoreDetail?.();
   }
 }
 
@@ -162,7 +170,7 @@ async function captureDiagramImage(kind: "png" | "svg", opts: ImageOptions, view
   let defsClone: SVGElement | undefined;
   let unselect = () => {};
   const paint = new SvgPaint();
-  const releaseInput = holdInput(opts.onEscape);
+  const releaseInput = opts.holdInput === false ? () => {} : holdInput(opts.onEscape);
   let slicer: import("./imageClone").Slicer | undefined;
   try {
     await unlessCancelled(
@@ -240,7 +248,7 @@ async function captureDiagramImage(kind: "png" | "svg", opts: ImageOptions, view
       },
       // Editing affordances aren't part of the picture: connection and resize handles (the "+" too), and the
       // "Double-click to write" placeholder of an empty note.
-      filter: imageNodeFilter,
+      filter: opts.bare ? bareNodeFilter : imageNodeFilter,
     };
     const image =
       kind === "png"
@@ -387,3 +395,8 @@ export function imageNodeFilter(node: Node): boolean {
     !(node instanceof SVGElement && EDITING_ONLY_SVG.some((cls) => node.classList.contains(cls)))
   );
 }
+
+const LIVE_ONLY = ["lv-canvas", "lv-badges"];
+/** The same for a picture of the diagram alone (`bare`). */
+export const bareNodeFilter = (node: Node): boolean =>
+  imageNodeFilter(node) && !(node instanceof HTMLElement && LIVE_ONLY.some((cls) => node.classList.contains(cls)));
