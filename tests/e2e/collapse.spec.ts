@@ -250,14 +250,14 @@ test("it's saved with the diagram, is no step to undo, and a shipped example sta
   await expect(page.getByTestId("node-apigw")).toBeVisible();
 });
 
-test("Live shows everything, says so, and the cards come back", async ({ page }) => {
+test("Live runs on the cards, and leaves them as they were", async ({ page }) => {
   await gotoCanvas(page, ORDERS);
   await collapseAll(page);
   await page.keyboard.press("l");
-  await expect(page.getByText(/^Live shows the whole diagram/)).toBeVisible();
-  await expect(cards(page)).toHaveCount(0);
-  await expect(page.getByTestId("node-apigw")).toBeVisible();
+  await expect(page.getByTestId("live-controls")).toBeVisible();
+  await expect(cards(page)).toHaveCount(PARTS.length);
   await page.keyboard.press("l");
+  await expect(page.getByTestId("live-controls")).toHaveCount(0);
   await expect(cards(page)).toHaveCount(PARTS.length);
 });
 
@@ -281,10 +281,8 @@ test("an Interactive HTML file opens collapsed and can expand, offline", async (
   await (await download).saveAs(file);
   const own = await context.newPage();
   await own.goto(`file://${file.replaceAll("\\", "/")}`);
-  // It opens in Live, which shows the whole diagram.
+  // It opens in Live, running on the cards.
   await expect(own.getByTestId("live-controls")).toBeVisible();
-  await expect(cards(own)).toHaveCount(0);
-  await own.keyboard.press("l");
   await expect(cards(own)).toHaveCount(PARTS.length);
   await own.getByTestId("summary-expand-updates").click();
   await expect(own.getByTestId("node-sns")).toBeVisible();

@@ -249,6 +249,54 @@ describe("Watch together and privacy", () => {
   });
 });
 
+it("shares no view of a summary, and doesn't move one", async () => {
+  const seat = (sender: string, more: object) =>
+    ({ sender, alias: "Heron", host: true, ...more }) as unknown as PeerPresence;
+  const now = {
+    transform: [0, 0, 1] as [number, number, number],
+    width: 800,
+    height: 600,
+    ldSummary: undefined as object | undefined,
+  };
+  const heard = new Set<() => void>();
+  const store = { getState: () => now, subscribe: (l: () => void) => (heard.add(l), () => void heard.delete(l)) };
+  const collapse = (on: boolean) => {
+    now.ldSummary = on ? {} : undefined;
+    for (const l of heard) l();
+    vi.advanceTimersByTime(300);
+  };
+  {
+    const { session, presence } = fakeSession();
+    show({ ...live("room-a", false, shared), store }, false);
+    const watch = new WatchTogether(session, roster("creator"), room(), notices);
+    await settle();
+    vi.advanceTimersByTime(1_000);
+    const view = () => presence.filter((p) => "view" in p).at(-1)?.view;
+    expect(view()).toEqual({ x: 400, y: 300, zoom: 1 });
+    collapse(true);
+    expect(view()).toBeUndefined();
+    collapse(false);
+    expect(view()).toEqual({ x: 400, y: 300, zoom: 1 });
+    watch.dispose();
+  }
+  const playing = { live: { run: "r.1", title: "Steady checkouts", playing: true }, view: { x: 0, y: 0, zoom: 1 } };
+  const { session, setPeers } = fakeSession([seat("h", playing)]);
+  const dispatch = vi.fn();
+  const camera = { dispatch, state: { owner: "fit" }, subscribe: () => () => {} };
+  show({ ...live("room-a", false, shared), store, camera }, false);
+  const watch = new WatchTogether(session, roster("joiner"), room(), notices);
+  watch.watch();
+  await settle();
+  collapse(true);
+  watch.setFollowView(true);
+  const moved = () => dispatch.mock.calls.filter(([e]) => e.type === "host.view" && e.view).length;
+  expect(moved()).toBe(0);
+  collapse(false);
+  setPeers([seat("h", { ...playing, view: { x: 50, y: 0, zoom: 1 } })]);
+  expect(moved()).toBe(1);
+  watch.dispose();
+});
+
 describe("Watch together's lifetime", () => {
   it("a follower on the room's diagram follows: it asks the host for the run", async () => {
     const host = {

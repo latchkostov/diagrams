@@ -506,6 +506,7 @@ export function builtinActions(): Action[] {
     // The View menu offers both where they're of use; the palette's list for browsing is full.
     {
       id: "view.collapse-all",
+      modes: ["edit", "live"],
       paletteOnly: true,
       paletteSearchOnly: true,
       section: "view",
@@ -520,6 +521,7 @@ export function builtinActions(): Action[] {
     },
     {
       id: "view.expand-all",
+      modes: ["edit", "live"],
       paletteOnly: true,
       paletteSearchOnly: true,
       section: "view",
@@ -1374,6 +1376,7 @@ export function builtinActions(): Action[] {
     },
     {
       id: "group.collapse",
+      modes: ["edit", "live"],
       section: "edit",
       targets: ["group"],
       get label() {
@@ -1387,6 +1390,7 @@ export function builtinActions(): Action[] {
     },
     {
       id: "group.expand",
+      modes: ["edit", "live"],
       section: "edit",
       targets: ["group"],
       get label() {

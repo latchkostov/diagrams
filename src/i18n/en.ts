@@ -2448,8 +2448,17 @@ const en = {
   // A message, when Collapse all was chosen but the diagram has no boundaries around its parts. Ctrl+G adds one.
   "canvas.collapseNeedsBoundaries":
     "First draw a boundary around each part of the diagram: select its components and press Ctrl+G",
-  // A message, once, on going Live with something collapsed. Live is the view where messages move.
-  "canvas.liveShowsAll": "Live shows the whole diagram. Your collapsed view comes back when you leave Live.",
+  // On a collapsed boundary's card while Live runs the simulation: what's wrong with one component inside it. {name} is
+  // the component's. Kept short: a card has room for about 30 letters. The first is about messages it can't process.
+  "canvas.troubleFailing": "{name} is failing",
+  // It answers "too many requests", because of a limit someone set or because it's full.
+  "canvas.troubleRefusing": "{name} is turning requests away",
+  "canvas.troublePaused": "{name} is paused",
+  // It was down, and is up again; what it lost still shows elsewhere.
+  "canvas.troubleRecovering": "{name} is recovering",
+  // In Live, the last line of the hover text of one line drawn for several connections. {rate} counts messages per
+  // second, and a message that is sent again counts again.
+  "canvas.lineRate": "{rate, number}/s on these connections, every attempt counted",
   // Messages, with Undo, after deleting collapsed boundaries: everything inside is deleted too.
   "canvas.cardDeleted": "Deleted {name} and {count, plural, one {its # component} other {its # components}}",
   "canvas.cardsDeleted":

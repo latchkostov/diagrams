@@ -346,7 +346,7 @@ function CanvasInner({
   const [livePanelOpen, setLivePanelOpen] = useState(false);
   // `nodes` and `edges` are the document. What's drawn is a summary of it while boundaries are collapsed: React Flow,
   // the camera, the keyboard and the pointer work with `drawn`; commands, history and saving never do.
-  const drawn = useSummary(nodes, edges, opensCollapsed, meta.direction ?? "LR", live, locale);
+  const drawn = useSummary(nodes, edges, opensCollapsed, meta.direction ?? "LR", locale);
   const { summary } = drawn;
   const onNodesChange = useShapeResize(
     useMemo(() => drawn.measuring(applyNodesChange), [drawn.measuring, applyNodesChange]),
@@ -1104,8 +1104,8 @@ function CanvasInner({
       reconnect: placing ? editor.reconnectEdge : undefined,
       reshape: placing ? editor.updateEdge : undefined,
       fixed: !!summary,
-      expand: live ? undefined : (id) => summaryControl.run("expand", id),
-      collapse: editGestures ? (id) => summaryControl.run("collapse", id) : undefined,
+      expand: (id) => summaryControl.run("expand", id),
+      collapse: canOpenInspector ? (id) => summaryControl.run("collapse", id) : undefined,
       announce: (text) => setAnnouncement((a) => ({ text, seq: a.seq + 1 })),
       boundaryResized: placing ? boundaryResized : undefined,
     }),
@@ -1120,7 +1120,6 @@ function CanvasInner({
       editGestures,
       placing,
       summary,
-      live,
       summaryControl,
       canOpenInspector,
       growFromChip,
@@ -1812,6 +1811,7 @@ function CanvasInner({
                     host={summaryHost}
                     editor={readOnly ? undefined : editor}
                     wrapper={wrapper}
+                    live={live}
                   />
                 )}
 
