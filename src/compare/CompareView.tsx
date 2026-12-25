@@ -1,4 +1,14 @@
-import { useDeferredValue, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../components/Icon";
 import { useDialogInteraction } from "../components/useDialogInteraction";
@@ -52,22 +62,38 @@ export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewPro
   );
   const total = useMemo(() => countEntries(comparison.entries), [comparison]);
   const entries = useMemo(() => (moves ? comparison.entries : withoutMoves(comparison.entries)), [comparison, moves]);
-  // The list answers the switch at once; a big drawing's marks follow.
-  const drawn = useDeferredValue(entries);
+  // The list answers the switch at once; a big drawing and its marks follow, together.
+  const drawing = useDeferredValue(useMemo(() => ({ comparison, entries }), [comparison, entries]));
+  const drawable = [older, newer].some((d) => d.nodes.length || d.groups?.length || d.annotations?.length);
   const groups = useMemo(() => groupByKind(entries), [entries]);
   const index = entries.findIndex((e) => e.key === current);
   const selected = entries[index] as Entry | undefined;
   const names = { older: pair.older.name, newer: pair.newer.name };
 
-  const show = (key: string, from: "list" | "canvas" | "step") => {
-    setCurrent(key);
-    const entry = entries.find((e) => e.key === key);
-    const id = entry && canvasId(entry);
-    if (id && from !== "canvas") stage.current?.goTo(id);
-    const row = list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
-    row?.scrollIntoView({ block: "nearest" });
-    if (from === "step" && list.current?.contains(document.activeElement)) row?.focus({ preventScroll: true });
-  };
+  const show = useCallback(
+    (key: string, from: "list" | "canvas" | "step") => {
+      setCurrent(key);
+      const entry = entries.find((e) => e.key === key);
+      const id = entry && canvasId(entry);
+      if (id && from !== "canvas") stage.current?.goTo(id);
+      const row = list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
+      row?.scrollIntoView({ block: "nearest" });
+      if (from === "step" && list.current?.contains(document.activeElement)) row?.focus({ preventScroll: true });
+    },
+    [entries],
+  );
+  // Stable, so a step draws the two rows it's about and not a thousand.
+  const showFromCanvas = useCallback((key: string) => show(key, "canvas"), [show]);
+  const showFromList = useCallback((key: string) => show(key, "list"), [show]);
+  const toggle = useCallback(
+    (key: string) =>
+      setOpen((was) => {
+        const next = new Set(was);
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
+    [],
+  );
   const step = (by: 1 | -1) => {
     if (!entries.length) return;
     const next = index < 0 ? (by > 0 ? 0 : entries.length - 1) : (index + by + entries.length) % entries.length;
@@ -184,11 +210,9 @@ export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewPro
         <div className="cmp-body">
           <section className="cmp-stage" aria-label={t("compare.canvas")}>
             <CompareStage
-              key={`${names.older}|${names.newer}|${guess}`}
-              comparison={comparison}
-              entries={drawn}
+              drawing={drawing}
               selected={selected && canvasId(selected)}
-              onSelect={(key) => show(key, "canvas")}
+              onSelect={showFromCanvas}
               stageRef={stage}
             />
             <div className="cmp-zoom">
@@ -283,14 +307,8 @@ export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewPro
                         entry={e}
                         current={e.key === current}
                         open={open.has(e.key)}
-                        onSelect={() => show(e.key, "list")}
-                        onToggle={() =>
-                          setOpen((was) => {
-                            const next = new Set(was);
-                            if (!next.delete(e.key)) next.add(e.key);
-                            return next;
-                          })
-                        }
+                        onSelect={showFromList}
+                        onToggle={toggle}
                       />
                     ))}
                   </ul>
@@ -349,14 +367,16 @@ export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewPro
                   >
                     {t("compare.copyMarkdown")}
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => void exportPng()}
-                    data-testid="compare-export-png"
-                  >
-                    {t("file.exportPng")}
-                  </button>
+                  {drawable && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => void exportPng()}
+                      data-testid="compare-export-png"
+                    >
+                      {t("file.exportPng")}
+                    </button>
+                  )}
                 </div>
               </footer>
             )}
@@ -377,7 +397,7 @@ export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewPro
   );
 }
 
-function Row({
+const Row = memo(function Row({
   entry: e,
   current,
   open,
@@ -387,8 +407,8 @@ function Row({
   entry: Entry;
   current: boolean;
   open: boolean;
-  onSelect(): void;
-  onToggle(): void;
+  onSelect(key: string): void;
+  onToggle(key: string): void;
 }) {
   // One more line takes no more room than the button that would hide it.
   const cut = !open && e.lines.length > LINES + 1;
@@ -398,7 +418,7 @@ function Row({
       <button
         type="button"
         className="cmp-row"
-        onClick={onSelect}
+        onClick={() => onSelect(e.key)}
         aria-current={current || undefined}
         data-key={e.key}
         data-testid={`compare-row-${e.key}`}
@@ -424,7 +444,7 @@ function Row({
         <button
           type="button"
           className="btn btn-ghost cmp-more"
-          onClick={onToggle}
+          onClick={() => onToggle(e.key)}
           aria-expanded={open}
           data-testid={`compare-more-${e.key}`}
         >
@@ -433,4 +453,4 @@ function Row({
       )}
     </li>
   );
-}
+});

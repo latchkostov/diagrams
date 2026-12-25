@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { diagramToMermaid } from "../../src/interop/mermaid/write";
 import { shopAfter, shopBefore } from "../../src/lab/compareFixture";
 import { MOD, must, openAdvanced } from "./ai-helpers";
@@ -18,6 +18,15 @@ async function openShop(page: Page) {
   await gotoCanvas(page, "new");
   await page.getByTestId("import-input").setInputFiles(file("shop.diagram.json", JSON.stringify(shopAfter)));
   await expect(page.getByTestId("node-invoices")).toBeVisible();
+}
+
+/** On a phone the canvas hides what's outside its frame, so this waits for the title instead of a component. */
+async function openShopOnPhone(page: Page) {
+  await gotoCanvas(page, "new");
+  await page.getByTestId("import-input").setInputFiles(file("shop.diagram.json", JSON.stringify(shopAfter)));
+  await expect(page.getByTestId("diagram-title").first()).toContainText("Online shop");
+  await page.getByTestId("topbar-more").click();
+  await compareWithFile(page);
 }
 
 async function openChooser(page: Page) {
@@ -120,8 +129,128 @@ test("matches a Mermaid copy by name and says it's a guess", async ({ page }) =>
   const renamed = diagramToMermaid(shopBefore, { metadata: false });
   await page.getByTestId("compare-file-input").setInputFiles(file("shop.mmd", renamed));
   await expect(page.getByTestId("compare-view")).toBeVisible();
-  await expect(page.getByTestId("compare-row-nodes:invoices")).toContainText("Invoices");
-  await expect(page.getByTestId("compare-list")).toContainText("Basket cache");
+  // Mermaid numbers the connections anew. Paired by what they join, only the new one is added.
+  await expect(page.getByTestId("compare-guess")).toBeChecked();
+  const place = page.getByTestId("compare-row-edges:e-web-orders");
+  await expect(place).toContainText("Changed");
+  await expect(place).toContainText("matched by name");
+  await expect(page.getByTestId("compare-row-edges:e-orders-invoices")).toContainText("Added");
+  await expect(page.getByTestId("compare-row-edges:e-queue-email")).toHaveCount(0);
+
+  // Without the guess no connection is the same one.
+  await page.getByTestId("compare-guess").uncheck();
+  await expect(place).toContainText("Added");
+  await expect(page.getByTestId("compare-row-edges:e-queue-email")).toContainText("Added");
+  await expect(page.getByTestId("compare-list")).not.toContainText("matched by name");
+});
+
+/** The compared diagram, one card replaced by another at the same place. */
+const replaced = (id: string, stencil: string, label: string) => ({
+  format: "diagrams/v1",
+  title: "Shop storage",
+  nodes: [
+    { id: "orders", stencil: "azure.functions", label: "Orders API", x: 0, y: 0 },
+    { id, stencil, label, x: 400, y: 0 },
+  ],
+  edges: [],
+});
+/** The test id of what a click in the middle of this element would hit. */
+const onTop = (at: Locator) =>
+  at.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return document
+      .elementFromPoint(x + width / 2, y + height / 2)
+      ?.closest("[data-testid]")
+      ?.getAttribute("data-testid");
+  });
+
+test("draws the swapped versions, even when both have the same name", async ({ page }) => {
+  await openShop(page);
+  await compareWithFile(page, file("Online shop (now)", JSON.stringify(shopBefore)));
+  await expect(page.getByTestId("compare-older")).toContainText("Online shop (now)");
+  await expect(page.getByTestId("compare-newer")).toContainText("Online shop (now)");
+  const boundary = page.getByTestId("compare-canvas").getByTestId("group-backend");
+  await expect(boundary).toHaveText("Shop backend");
+  await page.getByTestId("compare-swap").click();
+  await expect(boundary).toHaveText("Backend");
+  await expect(page.getByTestId("compare-mark-cache")).toHaveAttribute("data-status", "added");
+});
+
+test("a removed thing stays behind what took its place, and comes forward when stepped to", async ({ page }) => {
+  await gotoCanvas(page, "new");
+  const now = replaced("db", "postgres", "Order store");
+  await page.getByTestId("import-input").setInputFiles(file("now.diagram.json", JSON.stringify(now)));
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-db")).toBeVisible();
+  const before = replaced("old", "redis.cache", "Old cache");
+  await compareWithFile(page, file("before.diagram.json", JSON.stringify(before)));
+  const canvas = page.getByTestId("compare-canvas");
+  await expect(canvas.getByTestId("node-old")).toBeVisible();
+  expect(await onTop(page.getByTestId("compare-pin-db"))).toBe("compare-pin-db");
+  expect(await onTop(canvas.getByTestId("node-db"))).toBe("node-db");
+
+  await page.getByTestId("compare-row-nodes:old").click();
+  await expect.poll(() => onTop(canvas.getByTestId("node-old"))).toBe("node-old");
+  await page.getByTestId("compare-row-nodes:db").click();
+  await expect.poll(() => onTop(canvas.getByTestId("node-db"))).toBe("node-db");
+});
+
+test("reads from the older value to the newer one in Arabic", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagrams.locale", "ar"));
+  await openShop(page);
+  await compareWithFile(page);
+  // Where each value and the arrow are on the screen: "3 → 5" read from the right would say 5 became 3.
+  const at = await page.getByTestId("compare-row-nodes:queue").evaluate((row) => {
+    const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const text = node.nodeValue ?? "";
+      const arrow = text.indexOf("←");
+      if (arrow < 0) continue;
+      const x = (i: number) => {
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        return range.getBoundingClientRect().x;
+      };
+      return { before: x(text.search(/[3٣]/)), arrow: x(arrow), after: x(text.search(/[5٥]/)) };
+    }
+  });
+  expect(must(at).before).toBeGreaterThan(must(at).arrow);
+  expect(must(at).arrow).toBeGreaterThan(must(at).after);
+});
+
+test("a changed connection has a pattern of its own, for when its sign gives way", async ({ page }) => {
+  await openShop(page);
+  await compareWithFile(page);
+  const pattern = (id: string) =>
+    page.getByTestId(`compare-line-${id}`).evaluate((el) => getComputedStyle(el).strokeDasharray);
+  const patterns = [await pattern("e-orders-invoices"), await pattern("e-orders-cache"), await pattern("e-web-orders")];
+  expect(new Set(patterns).size).toBe(3);
+});
+
+test("offers no picture when neither version has anything on the canvas", async ({ page }) => {
+  await gotoCanvas(page, "new");
+  await openChooser(page);
+  const empty = { format: "diagrams/v1", title: "Nothing yet", nodes: [], edges: [] };
+  await page.getByTestId("compare-file-input").setInputFiles(file("empty.diagram.json", JSON.stringify(empty)));
+  await expect(page.getByTestId("compare-list")).toContainText("Title");
+  await expect(page.getByTestId("compare-copy-text")).toBeVisible();
+  await expect(page.getByTestId("compare-export-png")).toHaveCount(0);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("every button and row is large enough to touch", async ({ page }) => {
+    await openShopOnPhone(page);
+    const small = await page.getByTestId("compare-view").evaluate((view) =>
+      [...view.querySelectorAll<HTMLElement>("button, label")]
+        .filter((el) => el.checkVisibility() && !el.dataset.testid?.startsWith("compare-pin-"))
+        .map((el) => ({ el, box: el.getBoundingClientRect() }))
+        .filter(({ box }) => box.width < 44 || box.height < 44)
+        .map(({ el, box }) => `${el.dataset.testid} ${box.width}×${box.height}`),
+    );
+    expect(small).toEqual([]);
+  });
 });
 
 test("offers the diagram as first opened and says when nothing differs", async ({ page }) => {

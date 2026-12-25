@@ -9,10 +9,9 @@ import { Dialog } from "../interop/ui/Dialog";
 import { Glyph } from "../interop/ui/glyphs";
 import { LIMITS } from "../interop/native";
 import { isolate } from "../live/bidi";
-import { diagramDiff } from "../model/diagramDiff";
 import type { DiagramFile } from "../model/types";
 import { threads } from "../ai/ui/threadStore";
-import { comparable } from "./match";
+import { compareVersions } from "./compare";
 import { CompareView } from "./CompareView";
 import type { Version, VersionPair } from "./request";
 
@@ -77,7 +76,7 @@ function Chooser({
 
   const { opened, ai, library, updatedAt } = useMemo(() => {
     const differs = (d: DiagramFile | undefined) =>
-      d?.nodes.length && diagramDiff(comparable(d), comparable(diagram)).hasChanges ? d : undefined;
+      d?.nodes.length && compareVersions(d, diagram).entries.length ? d : undefined;
     const entries = listLibrary();
     return {
       opened: differs(getOriginal(slug)),

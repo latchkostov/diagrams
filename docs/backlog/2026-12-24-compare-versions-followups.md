@@ -6,5 +6,6 @@
 - **A version saved in the cloud.** "The file as last saved" is offered for files on this device only: reading a provider
   needs a sign-in and a download.
 - **From Your diagrams.** Selecting two entries there and comparing them, without opening either first.
-- **Translations.** The `compare` messages are English until the next round. In Arabic and Hebrew the arrows in
-  `compare.fromTo` and `compare.edgeName` must point left (their notes say so).
+- **Translations.** The `compare` messages are English until the next round.
+- **Arrows elsewhere in Arabic and Hebrew.** The comparison writes "before → after" in reading order. Older messages
+  (`planning.upgradeNode`, `hover.edge`) still have a "→" in right-to-left text, which reads the wrong way round.

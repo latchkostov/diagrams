@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ConnectionMode,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
+  useNodesInitialized,
   useStore,
+  useStoreApi,
   ViewportPortal,
   type EdgeTypes,
   type NodeTypes,
@@ -46,42 +48,95 @@ export interface StageHandle {
   viewport(): HTMLElement | null;
 }
 
-export interface CompareStageProps {
+/** A comparison and which of its entries to mark (moves are left out until asked for): always from each other. */
+export interface Drawing {
   comparison: Comparison;
-  /** The entries to mark (moves are left out until asked for). */
   entries: readonly Entry[];
+}
+
+export interface CompareStageProps {
+  drawing: Drawing;
   /** The canvas id of the entry being looked at. */
   selected?: string;
+  /** Stable, or every step draws the diagram again. */
   onSelect(key: string): void;
   stageRef: RefObject<StageHandle | null>;
 }
 
-export function CompareStage(props: CompareStageProps) {
+export function CompareStage({ drawing, selected, onSelect, stageRef }: CompareStageProps) {
+  const { theme } = useSettings();
+  const { comparison, entries } = drawing;
+  const flow = useMemo(() => toFlow(drawnTogether(comparison)), [comparison]);
+  const marked = useMemo(() => markedOnCanvas(comparison, entries), [comparison, entries]);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const ghost = selected !== undefined && marked.get(selected)?.status === "removed" ? selected : undefined;
+  useLayoutEffect(() => {
+    // A removed card is under what took its place, until it's the one being looked at.
+    if (ghost === undefined) return;
+    const card = wrapper.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(ghost)}"]`);
+    if (!card || card.classList.contains("react-flow__node-group")) return;
+    card.setAttribute("data-forward", "");
+    return () => card.removeAttribute("data-forward");
+  }, [ghost, flow]);
+  const ui = useMemo<DiagramUi>(
+    () => ({
+      theme,
+      direction: flow.meta.direction ?? "LR",
+      canvasColor: flow.meta.color,
+      // Hides every affordance a card has: handles, "+" and hints.
+      presenting: true,
+      allDependencies: true,
+      editing: null,
+      setEditing: () => {},
+      openEdgeMenu: () => {},
+    }),
+    [theme, flow],
+  );
   return (
     <ReactFlowProvider>
-      <Stage {...props} />
+      <DiagramContext.Provider value={ui}>
+        <Stage flow={flow} marked={marked} onSelect={onSelect} stageRef={stageRef} wrapper={wrapper} />
+        <Marks marked={marked} selected={selected} onSelect={onSelect} />
+      </DiagramContext.Provider>
     </ReactFlowProvider>
   );
 }
 
-function Stage({ comparison, entries, selected, onSelect, stageRef }: CompareStageProps) {
+type Flow = ReturnType<typeof toFlow>;
+
+/** Each thing's look by what happened to it. One that looks the same stays the same object, so it isn't drawn again. */
+const look = <T extends { id: string; className?: string }>(items: T[], marked: ReadonlyMap<string, Marked>): T[] =>
+  items.map((item) => {
+    const status = marked.get(item.id)?.status;
+    const className = status === "removed" ? "cmp-ghost" : status ? "" : "cmp-plain";
+    return item.className === className ? item : { ...item, className };
+  });
+
+/** The drawing itself. It doesn't know which change is being looked at, so stepping leaves it as it is. */
+const Stage = memo(function Stage({
+  flow,
+  marked,
+  onSelect,
+  stageRef,
+  wrapper,
+}: {
+  flow: Flow;
+  marked: ReadonlyMap<string, Marked>;
+  onSelect(key: string): void;
+  stageRef: RefObject<StageHandle | null>;
+  wrapper: RefObject<HTMLDivElement | null>;
+}) {
   const { theme } = useSettings();
-  const wrapper = useRef<HTMLDivElement>(null);
-  const flow = useMemo(() => toFlow(drawnTogether(comparison)), [comparison]);
-  const marked = useMemo(() => markedOnCanvas(comparison, entries), [comparison, entries]);
-  const look = <T extends { id: string }>(items: T[]): T[] =>
-    items.map((item) => {
-      const status = marked.get(item.id)?.status;
-      return { ...item, className: status === "removed" ? "cmp-ghost" : status ? "" : "cmp-plain" };
-    });
-  const [nodes, setNodes, applyNodesChange] = useNodesState<FlowNode>(look(flow.nodes));
-  const [edges, setEdges, onEdgesChange] = useEdgesState<DiagramFlowEdge>(look(flow.edges));
-  const [shown, setShown] = useState(marked);
-  if (shown !== marked) {
-    // The same drawing (CompareView remounts it for another comparison): only which things are marked changed.
-    setShown(marked);
-    setNodes(look);
-    setEdges(look);
+  const [shown, setShown] = useState({ flow, marked });
+  const [first] = useState(() => ({ nodes: look(flow.nodes, marked), edges: look(flow.edges, marked) }));
+  const [nodes, setNodes, applyNodesChange] = useNodesState<FlowNode>(first.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<DiagramFlowEdge>(first.edges);
+  if (shown.flow !== flow || shown.marked !== marked) {
+    setShown({ flow, marked });
+    // The same drawing keeps what React Flow measured. Another one replaces it, whatever its things are called.
+    const same = shown.flow === flow;
+    setNodes((was) => look(same ? was : flow.nodes, marked));
+    setEdges((was) => look(same ? was : flow.edges, marked));
   }
   const onNodesChange = useShapeResize(applyNodesChange);
   useCaptionContrast(wrapper, nodes, theme, flow.meta.color);
@@ -97,70 +152,60 @@ function Stage({ comparison, entries, selected, onSelect, stageRef }: CompareSta
     return () => {
       stageRef.current = null;
     };
-  }, [stageRef, controller]);
-  const ui = useMemo<DiagramUi>(
-    () => ({
-      theme,
-      direction: flow.meta.direction ?? "LR",
-      canvasColor: flow.meta.color,
-      // Hides every affordance a card has: handles, "+" and hints.
-      presenting: true,
-      allDependencies: true,
-      editing: null,
-      setEditing: () => {},
-      openEdgeMenu: () => {},
-    }),
-    [theme, flow],
+  }, [stageRef, controller, wrapper]);
+  // Another drawing starts in full view, once it's measured (the store has it before this runs).
+  const store = useStoreApi();
+  const measured = useNodesInitialized();
+  const fitted = useRef(flow);
+  useEffect(() => {
+    if (fitted.current === flow || !store.getState().nodesInitialized) return;
+    fitted.current = flow;
+    controller.dispatch({ type: "fit", reason: "command" });
+  }, [flow, measured, store, controller]);
+  const pick = useCallback(
+    (_: unknown, item: { id: string }) => {
+      const entry = marked.get(item.id)?.entry;
+      if (entry) onSelect(entry.key);
+    },
+    [marked, onSelect],
   );
-  // Stable, so stepping from change to change doesn't draw three hundred components again.
-  const latest = useRef({ marked, onSelect });
-  useLayoutEffect(() => {
-    latest.current = { marked, onSelect };
-  });
-  const pick = useCallback((_: unknown, item: { id: string }) => {
-    const entry = latest.current.marked.get(item.id)?.entry;
-    if (entry) latest.current.onSelect(entry.key);
-  }, []);
 
   return (
-    <DiagramContext.Provider value={ui}>
-      <div className="cmp-canvas canvas-wrap" data-testid="compare-canvas" ref={wrapper}>
-        <EdgeMarkers />
-        <ReactFlow<FlowNode, DiagramFlowEdge>
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onNodeClick={pick}
-          onEdgeClick={pick}
-          onMoveStart={camera.onMoveStart}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          colorMode={theme}
-          fitView
-          fitViewOptions={FIT}
-          minZoom={0.05}
-          maxZoom={2.5}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          nodesFocusable={false}
-          edgesFocusable={false}
-          elementsSelectable={false}
-          elevateNodesOnSelect={false}
-          zoomOnDoubleClick={false}
-          deleteKeyCode={null}
-          disableKeyboardA11y
-          connectionMode={ConnectionMode.Loose}
-          attributionPosition="bottom-center"
-        >
-          <ZoomVar host={wrapper} />
-          <DotGrid />
-          <Marks marked={marked} selected={selected} onSelect={onSelect} />
-        </ReactFlow>
-      </div>
-    </DiagramContext.Provider>
+    <div className="cmp-canvas canvas-wrap" data-testid="compare-canvas" ref={wrapper}>
+      <EdgeMarkers />
+      <ReactFlow<FlowNode, DiagramFlowEdge>
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onNodeClick={pick}
+        onEdgeClick={pick}
+        onMoveStart={camera.onMoveStart}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        colorMode={theme}
+        fitView
+        fitViewOptions={FIT}
+        minZoom={0.05}
+        maxZoom={2.5}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        nodesFocusable={false}
+        edgesFocusable={false}
+        elementsSelectable={false}
+        elevateNodesOnSelect={false}
+        zoomOnDoubleClick={false}
+        deleteKeyCode={null}
+        disableKeyboardA11y
+        connectionMode={ConnectionMode.Loose}
+        attributionPosition="bottom-center"
+      >
+        <ZoomVar host={wrapper} />
+        <DotGrid />
+      </ReactFlow>
+    </div>
   );
-}
+});
 
 // ---------------------------------------------------------------- the marks
 
@@ -240,6 +285,76 @@ const sameMarks = (a: Mark[], b: Mark[]) =>
 
 const place = ({ x, y, width, height }: Box) => ({ transform: `translate(${x}px, ${y}px)`, width, height });
 
+const middle = (b: Box) => `${b.x + b.width / 2} ${b.y + b.height / 2}`;
+
+function Line({ mark: m, testId }: { mark: Mark; testId?: string }) {
+  return (
+    <g data-status={m.status}>
+      {m.path && <path className="cmp-line" d={m.path} vectorEffect="non-scaling-stroke" data-testid={testId} />}
+      {m.from && m.box && (
+        <path className="cmp-moved" d={`M${middle(m.from)}L${middle(m.box)}`} vectorEffect="non-scaling-stroke" />
+      )}
+    </g>
+  );
+}
+
+function Pin({ mark: m, onSelect }: { mark: Mark; onSelect?(key: string): void }) {
+  const className = m.box ? "cmp-pin" : "cmp-pin is-line";
+  const style = {
+    transform: `translate(${m.badge.x}px, ${m.badge.y}px) scale(calc(var(--pin) / var(--rf-zoom-exact, 1))) translate(-10px, -14px)`,
+  };
+  if (!onSelect)
+    return (
+      <span className={className} style={style}>
+        <StatusBadge status={m.status} />
+      </span>
+    );
+  const label = t("compare.line", { setting: statusWord(m.status), change: m.name });
+  return (
+    <button
+      type="button"
+      // The list beside the canvas is the keyboard's and a screen reader's way to the same change.
+      tabIndex={-1}
+      className={className}
+      style={style}
+      aria-label={label}
+      title={label}
+      onClick={() => onSelect(m.key)}
+      data-testid={`compare-pin-${m.id}`}
+    >
+      <StatusBadge status={m.status} />
+    </button>
+  );
+}
+
+const Outlines = ({ mark: m }: { mark: Mark }) => (
+  <>
+    {m.from && <span className="cmp-outline cmp-from" style={place(m.from)} />}
+    {m.box && <span className="cmp-outline" style={place(m.box)} />}
+  </>
+);
+
+/** Every change's mark. Which one is being looked at is drawn over them, so a step leaves these alone. */
+const AllMarks = memo(function AllMarks({ marks, onSelect }: { marks: readonly Mark[]; onSelect(key: string): void }) {
+  // Last is on top: what's removed goes under what is there now, its sign too.
+  const ordered = [...marks].sort((a, b) => Number(b.status === "removed") - Number(a.status === "removed"));
+  return (
+    <div className="cmp-marks" data-testid="compare-marks">
+      <svg className="cmp-lines" aria-hidden>
+        {ordered.map((m) => (
+          <Line key={m.key} mark={m} testId={`compare-line-${m.id}`} />
+        ))}
+      </svg>
+      {ordered.map((m) => (
+        <div key={m.key} className="cmp-mark" data-status={m.status} data-testid={`compare-mark-${m.id}`}>
+          <Outlines mark={m} />
+          <Pin mark={m} onSelect={onSelect} />
+        </div>
+      ))}
+    </div>
+  );
+});
+
 function Marks({
   marked,
   selected,
@@ -250,56 +365,25 @@ function Marks({
   onSelect(key: string): void;
 }) {
   const routes = useAllRoutes(useRoutingOptions());
-  const marks = useStore((s: ReactFlowState) => findMarks(s, routes, marked), sameMarks);
-  // Last is on top: boundaries under what they hold, the one being looked at over everything.
-  const ordered = useMemo(
-    () => [...marks].sort((a, b) => Number(a.id === selected) - Number(b.id === selected)),
-    [marks, selected],
+  const marks = useStore(
+    useCallback((s: ReactFlowState) => findMarks(s, routes, marked), [routes, marked]),
+    sameMarks,
   );
+  const current = marks.find((m) => m.id === selected);
   return (
     <ViewportPortal>
-      <div className="cmp-marks" data-testid="compare-marks">
-        <svg className="cmp-lines" aria-hidden>
-          {ordered.map((m) => (
-            <g key={m.key} data-status={m.status} className={m.id === selected ? "is-current" : undefined}>
-              {m.path && <path className="cmp-line" d={m.path} vectorEffect="non-scaling-stroke" />}
-              {m.from && m.box && (
-                <path
-                  className="cmp-moved"
-                  d={`M${m.from.x + m.from.width / 2} ${m.from.y + m.from.height / 2}L${m.box.x + m.box.width / 2} ${m.box.y + m.box.height / 2}`}
-                  vectorEffect="non-scaling-stroke"
-                />
-              )}
-            </g>
-          ))}
-        </svg>
-        {ordered.map((m) => (
-          <div
-            key={m.key}
-            className={`cmp-mark${m.id === selected ? " is-current" : ""}`}
-            data-status={m.status}
-            data-testid={`compare-mark-${m.id}`}
-          >
-            {m.from && <span className="cmp-outline cmp-from" style={place(m.from)} />}
-            {m.box && <span className="cmp-outline" style={place(m.box)} />}
-            <button
-              type="button"
-              // The list beside the canvas is the keyboard's and a screen reader's way to the same change.
-              tabIndex={-1}
-              className={m.box ? "cmp-pin" : "cmp-pin is-line"}
-              style={{
-                transform: `translate(${m.badge.x}px, ${m.badge.y}px) scale(calc(var(--pin) / var(--rf-zoom-exact, 1))) translate(-10px, -14px)`,
-              }}
-              aria-label={t("compare.line", { setting: statusWord(m.status), change: m.name })}
-              title={t("compare.line", { setting: statusWord(m.status), change: m.name })}
-              onClick={() => onSelect(m.key)}
-              data-testid={`compare-pin-${m.id}`}
-            >
-              <StatusBadge status={m.status} />
-            </button>
+      <AllMarks marks={marks} onSelect={onSelect} />
+      {current && (
+        <div className="cmp-marks is-current" aria-hidden data-testid="compare-current" data-id={current.id}>
+          <svg className="cmp-lines">
+            <Line mark={current} />
+          </svg>
+          <div className="cmp-mark" data-status={current.status}>
+            <Outlines mark={current} />
+            <Pin mark={current} />
           </div>
-        ))}
-      </div>
+        </div>
+      )}
     </ViewportPortal>
   );
 }

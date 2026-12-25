@@ -1,5 +1,5 @@
 /* Comparing two versions (CompareView.tsx): the whole window, loaded with it. Colour never tells a change alone:
-   each status has its own sign, and its own outline (solid, dashed, double, dotted). */
+   each status has its own sign, its own outline (solid, dashed, double, dotted) and its own line pattern. */
 
 .cmp-backdrop {
   position: fixed;
@@ -120,6 +120,11 @@
   opacity: 0.6;
   filter: grayscale(0.8);
 }
+/* Over React Flow's inline z-index: the removed card being looked at, out from under what took its place. */
+.cmp-canvas .react-flow__node[data-forward] {
+  z-index: 10 !important;
+  opacity: 1;
+}
 
 .cmp-canvas .react-flow__edge.cmp-ghost .fe-path.react-flow__edge-path {
   stroke-dasharray: 7 5;
@@ -177,10 +182,13 @@
 [data-status="removed"] > .cmp-line {
   stroke-dasharray: 9 7;
 }
+[data-status="changed"] > .cmp-line {
+  stroke-dasharray: 16 4 3 4;
+}
 [data-status="moved"] > .cmp-line {
   stroke-dasharray: 2 5;
 }
-.is-current > .cmp-line {
+.is-current .cmp-line {
   stroke-width: 10px;
   stroke-opacity: 0.6;
 }
@@ -211,7 +219,7 @@
   outline-offset: 0;
   opacity: 0.7;
 }
-.cmp-mark.is-current > .cmp-outline:not(.cmp-from) {
+.is-current .cmp-outline:not(.cmp-from) {
   background: color-mix(in oklab, var(--cmp) 12%, transparent);
   box-shadow: 0 0 0 calc(13px / var(--rf-zoom-exact, 1)) color-mix(in oklab, var(--cmp) 28%, transparent);
 }
@@ -236,15 +244,16 @@
   --pin: clamp(0, calc((var(--rf-zoom-exact, 1) - 0.3) * 20), 1);
 }
 
-.cmp-mark.is-current > .cmp-pin {
+.is-current .cmp-pin {
   --pin: 1;
+  pointer-events: none;
 }
 
 .cmp-pin .cmp-badge {
   display: grid;
 }
 
-.cmp-mark.is-current > .cmp-pin {
+.is-current .cmp-pin {
   box-shadow:
     0 0 0 2px var(--bg),
     0 0 0 4px var(--cmp);
@@ -254,7 +263,8 @@
   .cmp-pin::after {
     content: "";
     position: absolute;
-    inset: -12px;
+    /* 44 px on the screen, however small the sign is drawn. */
+    inset: calc(10px - 22px / max(var(--pin), 0.5));
   }
 }
 
@@ -563,8 +573,12 @@
   .cmp-option {
     min-block-size: 44px;
   }
-  .cmp .icon-btn {
+  .cmp .icon-btn,
+  .cmp-step .btn {
     min-inline-size: 44px;
+  }
+  .cmp-row {
+    min-block-size: 44px;
   }
   .cmp-option {
     align-items: center;

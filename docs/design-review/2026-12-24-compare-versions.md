@@ -26,6 +26,15 @@ shop and with 300 components and 93 changes. The plan is `docs/research/compare-
 - A new expectation repeated its own name as a setting. The format's number is no longer listed either: it follows from
   what the file uses.
 
+### After the code review
+
+- Swapping two files with the same name left the old drawing under the new list. The drawing now follows its data.
+- A changed connection far out looked like an added one: each kind of change has its own line pattern.
+- A removed card under its replacement comes forward, at full strength, while it's the one being looked at.
+- Rows, step buttons and the signs on the canvas are at least 44 px to touch.
+- With nothing on the canvas in either version there is no picture to export, so there's no button for it.
+- In Arabic and Hebrew "3 → 5" read as "5 → 3". The whole now runs right to left.
+
 ### Known limits
 
 - Two files laid out differently (a Mermaid sketch against the finished diagram) put ghosts over other components.

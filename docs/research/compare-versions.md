@@ -25,10 +25,13 @@ list, settings included. For design reviews, and for checking what an AI agent d
 2. **One engine.** `diagramDiff` still decides what was added, removed, updated or moved. `src/compare/` adds what a
    reader needs on top of it, and loads only with the view: matching, words and the merged drawing.
 3. **Compare like with like.** Both sides are first put in the form the canvas gives them (absent = default, whole
-   pixels), so a file from an older release or an agent doesn't show dozens of changes nobody made.
+   pixels), so a file from an older release or an agent doesn't show dozens of changes nobody made. A default written
+   out equals one left out: `src/compare/standards.ts` takes the defaults from the code that applies them, and the few
+   that have no such place are listed there, with a test that fails when one changes. A simulation's scale isn't one of
+   them: left out, Live chooses it.
 4. **Layout isn't a change.** Position, size, connection bends, attachment sides and stacking order are "moves", off by
    default behind one switch. If most of the diagram moved by the same distance (another origin), ghosts shift with it.
-   Which boundaries open collapsed, whether this copy is private and the format's number aren't differences in what a
+   The front-to-back order is compared as it is drawn and said once. Which boundaries open collapsed, whether this copy is private and the format's number aren't differences in what a
    diagram holds, so they are left out; the view shows everything expanded.
 5. **Same thing = same id; otherwise a marked guess.** What's left unmatched is paired only when it's unambiguous:
    the same name and kind, then the same name, then the same kind with the same neighbours; connections by their
@@ -37,8 +40,15 @@ list, settings included. For design reviews, and for checking what an AI agent d
 6. **Every setting has words.** A table maps each path in the file's settings to the label the inspector uses. A test
    walks the settings' JSON schemas and fails when a new one has no words. A field the table doesn't know is still
    listed, under "Other data", with its raw name.
+   Nothing is listed without saying what differs: a difference without words for it counts as none.
 7. **Older and newer.** Saved, opened and before-AI versions are older by definition. One of Your diagrams is ordered by
    its last edit. A file's date says when it was downloaded, not made, so a file counts as the older one until swapped.
+   Swapping says the exact opposite, guesses included: matching prefers neither side, and a test over the examples with
+   random edits (`compare.properties.test.ts`) holds it to that.
+8. **Read in the language's direction.** `fromTo.ts` writes "3 → 5", in Arabic and Hebrew right to left as a whole with
+   the arrow pointing left, also in a copied list.
+9. **Stepping leaves the drawing alone.** The mark of the change being looked at is drawn over the others, so a step
+   draws two rows and one mark, not a thousand components.
 
 ## File format
 
