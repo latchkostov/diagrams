@@ -66,6 +66,8 @@ export type FlowEdgeData = {
   props?: Record<string, unknown>;
   /** A line that stands for several connections (src/canvas/summary): their labels, one per line. */
   names?: string;
+  /** Such a line between two that depend on each other: an arrowhead at both ends, and this sentence to say so. */
+  mutual?: string;
 };
 export type DiagramFlowEdge = Edge<FlowEdgeData, "flow">;
 

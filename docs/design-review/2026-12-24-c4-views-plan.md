@@ -248,6 +248,6 @@ phone layout.
 | **Owner decides:** is a system always a boundary?   | Yes. The other answer is separate elements in v3, and a much larger first release                                    |
 | Should a room share it?                             | No. Each person opens what they need. Watch together may follow the host later                                       |
 | Should new files or examples open collapsed?        | No. One example with parts can show it off, expanded                                                                 |
-| Merge connections of different kinds into one line? | Keep one line for messages, one for calls and one for dependencies, per direction                                    |
+| Merge connections of different kinds into one line? | One line for messages and one for calls, per direction; one for dependencies, with a head at each end that has one   |
 | What does a line that stands for several say?       | "5 connections", and the list on hover. A single one keeps its own label                                             |
 | Do nested boundaries remember their own state?      | Yes. Expanding the outer one shows the inner ones as they were                                                       |

@@ -85,6 +85,16 @@ describe("settled chips", () => {
     expect(lanes.get("a")).toBe(lanes.get("b"));
     expect(routes.get("a")!.points[0].y).toBe(0);
   });
+  it("points a line both ways when asked to", () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+    ];
+    const at = (mutual?: Set<string>) => chipEdges(new Map([["a", { points }]]), 0.5, mutual).paths.get("a")!;
+    expect(at(new Set(["b"]))).toBe(at());
+    // The tip of the second head is on the line's start.
+    expect(at(new Set(["a"])).slice(at().length)).toMatch(/^ M9,[-\d.]+ L0,0 L9,[-\d.]+$/);
+  });
   it("merges a whole chain once rather than resnapping the middle lane", () => {
     const routes = new Map(
       [0, 10, 20].map((y, i) => [

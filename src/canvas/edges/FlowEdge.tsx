@@ -149,6 +149,7 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
           denyMarker,
           shown === value.path ? value.shared : undefined,
         )}
+        {title(data?.names)}
         {controls}
         {settingsCard && <EdgeLabelRenderer>{settingsCard}</EdgeLabelRenderer>}
       </>
@@ -238,6 +239,7 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
         data-testid={`connection-stroke-${id}`}
         d={path}
         className="fe-path react-flow__edge-path"
+        markerStart={data?.mutual && `url(#${marker})`}
         markerEnd={`url(#${marker})`}
       />
       <path

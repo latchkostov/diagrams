@@ -15,8 +15,9 @@ its room to the name below 42%. "EKS · fulfilment and messaging" fits at 27%.
 
 **Lines.** At the zoom of a whole picture, ordinary lines fade to 1 px grey. A summary has few lines and they are its
 point, so there they keep their strength, and rolled-up ones are thicker. Two parts that depend on each other get one
-dependency line, pointing where most of the dependencies do; hovering it lists the names. That halved the crossings in
-Payments ledger (14 to 7) and shortened Black Friday's lines by 16%. The plates that make a card look like a stack are
+line, not two, which halved the crossings in Payments ledger (14 to 7) and shortened Black Friday's lines by 16%. It
+has an arrowhead at both ends, and its hover text and accessible name say "“Mail” and “Orders” depend on each other".
+Hovering a rolled-up line lists the names it stands for, at every zoom. The plates that make a card look like a stack are
 drawn inside its box, where lines end, so they never cover an arrowhead.
 
 **Nothing you can't see.** Every command of the editor is on one of two lists (`src/canvas/summary/lock.ts` and its test):

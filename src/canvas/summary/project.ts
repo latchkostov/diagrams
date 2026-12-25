@@ -1,6 +1,7 @@
 import { isDependency, relationOf } from "../../model/relations";
 import { isDenyRule } from "../../stencils/netDevices";
 import { t } from "../../i18n";
+import { annotationTitle } from "../annotations";
 import { estimateCardSize } from "../nodes/size";
 import {
   GROUP_PREFIX,
@@ -337,6 +338,12 @@ export function createProjection() {
       for (const b of at.values()) Object.assign(b, { x: b.x + by.x, y: b.y + by.y });
     }
 
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const nameOf = (id: string) => {
+      const n = byId.get(id)!;
+      if (isAnnotationNode(n)) return annotationTitle(n.data);
+      return n.data.label || (isGroupNode(n) ? t("chrome.untitledBoundary") : id);
+    };
     const drawnAs = new Map<string, string>();
     const rolled = new Map<string, { source: string; target: string; own: DiagramFlowEdge[]; back: number }>();
     const ends = new Map<string, string>(
@@ -347,7 +354,7 @@ export function createProjection() {
       const target = ends.get(e.target);
       if (source === undefined || target === undefined || source === target) continue;
       // One line per direction and per way of talking. Dependencies share one per pair, pointing where most of them
-      // do: at this level it says "these two depend on each other's things", and it halves the crossings.
+      // do, with a second arrowhead when some point the other way: one line in place of two halves the crossings.
       const what = isDependency(e.data) ? "needs" : isDenyRule(e.data?.props) ? "deny" : (e.data?.kind ?? "async");
       const whole = source === e.source && target === e.target;
       const pair = what === "needs" && source > target ? `${target}>${source}` : `${source}>${target}`;
@@ -373,7 +380,11 @@ export function createProjection() {
           : "depends"
         : undefined;
       const label = t("canvas.rolledConnections", { count: own.length });
-      const names = [...new Set(own.flatMap((e) => (e.data?.label ? [e.data.label] : [])))].join("\n");
+      // Only dependencies share a line both ways, and then it has to say so: in its arrowheads, its hover text and its name.
+      const mutual =
+        back && back < own.length ? t("canvas.dependMutually", { a: nameOf(source), b: nameOf(target) }) : "";
+      const labels = own.flatMap((e) => (e.data?.label ? [e.data.label] : []));
+      const names = [...new Set(mutual ? [mutual, ...labels] : labels)].join("\n");
       const last = before.get(key);
       const same =
         last?.data?.label === label &&
@@ -395,6 +406,7 @@ export function createProjection() {
           ...(relation ? { relation } : {}),
           label,
           names,
+          ...(mutual ? { mutual } : {}),
           // A deny rule must never be drawn as something that gets through.
           ...(isDenyRule(first.data?.props) ? { props: first.data?.props } : {}),
         },

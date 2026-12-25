@@ -106,6 +106,36 @@ test("nothing of a card covers the end of a line that comes in from below or fro
   }
 });
 
+test("two parts that depend on each other share a line with two arrowheads, which says so", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await gotoCanvas(page, "payments-ledger");
+  await command(page, "Collapse all", "view.collapse-all");
+  await expect(page.getByTestId("summary-card-platform")).toBeVisible();
+  await waitForCameraIdle(page);
+  const id = "rolled:group:core>group:platform:needs";
+  const said = "“EKS · payments core” and “Platform” depend on each other";
+  const wrapper = page.getByTestId(`relationship-wrapper-${id}`);
+  const stroke = page.getByTestId(`connection-stroke-${id}`);
+  const hover = () => wrapper.evaluate((el) => el.querySelector("title")?.textContent?.split("\n")[0]);
+  // The whole picture (35%): both heads are part of the line. Its first point is the tip of one of them.
+  const heads = () =>
+    stroke.evaluate((el) => {
+      const d = el.getAttribute("d") ?? "";
+      const [line, , back = ""] = d.split("M").filter(Boolean);
+      const [x, y] = (line.match(/-?[\d.]+/g) ?? []).map(Number);
+      const tip = (back.split("L")[1] ?? "").split(",").map(Number);
+      return { count: d.split("M").length - 2, atStart: Math.hypot(tip[0] - x, tip[1] - y) < 1 };
+    });
+  await expect.poll(heads).toEqual({ count: 2, atStart: true });
+  expect(await hover()).toBe(said);
+  await expect(wrapper).toHaveAttribute("aria-label", `${said}: 5 connections`);
+  // Close up, both ends have the arrowhead of their kind.
+  await page.keyboard.press("Shift+Digit0");
+  await expect(stroke).toHaveAttribute("marker-start", /df-arrow-dep-/);
+  await expect(stroke).toHaveAttribute("marker-end", /df-arrow-dep-/);
+  expect(await hover()).toBe(said);
+});
+
 test("a boundary collapses from its menu, its button and Properties", async ({ page }) => {
   await gotoCanvas(page, ORDERS);
   await fitDiagram(page);

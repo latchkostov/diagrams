@@ -2342,6 +2342,10 @@ const en = {
   "canvas.componentCount": "{count, plural, one {# component} other {# components}}",
   // The label of one line drawn for several connections between two collapsed boundaries. {count} is at least 2.
   "canvas.rolledConnections": "{count, plural, one {# connection} other {# connections}}",
+  // Hover text and screen-reader name of one line with an arrowhead at both ends: some things in boundary {a} depend on
+  // things in boundary {b}, and the other way round. Both are the boundaries' own names, quoted because a name can have
+  // an "and" of its own.
+  "canvas.dependMutually": "“{a}” and “{b}” depend on each other",
   // The button on a collapsed boundary's card, for screen readers. {name} is the boundary's.
   "canvas.expandNamed": "Expand {name}",
   "canvas.collapseNamed": "Collapse {name}",

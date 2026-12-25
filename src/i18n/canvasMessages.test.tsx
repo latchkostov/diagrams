@@ -43,6 +43,7 @@ const AWAITING = new Set([
   "canvas.collapsedBoundary",
   "canvas.componentCount",
   "canvas.rolledConnections",
+  "canvas.dependMutually",
   "canvas.expandNamed",
   "canvas.collapseNamed",
   "canvas.boundaryCollapsed",

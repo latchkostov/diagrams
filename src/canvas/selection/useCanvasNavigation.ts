@@ -10,7 +10,6 @@ import {
   type SetStateAction,
 } from "react";
 import type { ReactFlowInstance, useStoreApi } from "@xyflow/react";
-import { isDenyRule } from "../../stencils/netDevices";
 import { edgeSettings, isDependency, RELATION_META, settingsSummary } from "../../model/relations";
 import type { FlowSelection } from "../../editor/historySelection";
 import { inCanvas, type NavStep } from "../../editor/useCanvasShortcuts";
@@ -18,7 +17,7 @@ import { isEditableTarget } from "../../editor/shortcuts";
 import type { EditorApi } from "../../editor/types";
 import { getNodeVariant, type NodeVariantId } from "../../harness/nodeVariants";
 import { t as tr } from "../../i18n";
-import { nodeAriaLabel, edgeAriaLabel, withEdgeAria, withNodeAria, withRovingFocus } from "../convert";
+import { nodeAriaLabel, edgeName, withEdgeAria, withNodeAria, withRovingFocus } from "../convert";
 import { dependencyVisibility, projectDependencies, useShowDependencies } from "../dependencyVisibility";
 import { pipsByNode } from "../nodes/dependencyRows";
 import { nearestInDirection, readingOrder, stepInOrder, tabOrder, type NavBox } from "../keyboardNav";
@@ -263,8 +262,9 @@ export function useCanvasNavigation({
         interaction.dispatch({ type: "selection.changed", cause: "keyboard", target: { kind: "node", id } });
         revealSelection(undefined, 0, "navigation", undefined, extend ? { kind: "node", id, frame: [id] } : undefined);
         const at = `${order.indexOf(id) + 1} of ${order.length}`;
-        const outs = es.filter((e) => e.source === id).length;
-        const ins = es.filter((e) => e.target === id).length;
+        // A line between two that depend on each other goes both ways.
+        const outs = es.filter((e) => e.source === id || (e.data?.mutual && e.target === id)).length;
+        const ins = es.filter((e) => e.target === id || (e.data?.mutual && e.source === id)).length;
         if (isSummaryCard(n)) say(`${n.ariaLabel}. ${at}. ${outs} out, ${ins} in.`);
         else if (isDiagramNode(n)) {
           const inGroup = n.data.group ? editor.getGroup(n.data.group)?.label : undefined;
@@ -298,14 +298,7 @@ export function useCanvasNavigation({
           undefined,
           extend ? { kind: "edge", id, frame: [e.source, e.target] } : undefined,
         );
-        const said = edgeAriaLabel(
-          labelOf(e.source),
-          labelOf(e.target),
-          e.data?.kind,
-          e.data?.label,
-          e.data?.relation,
-          isDenyRule(e.data?.props),
-        );
+        const said = edgeName(e, labelOf);
         const settings = settingsSummary(edgeSettings(e.data));
         const extension = !extend
           ? ""

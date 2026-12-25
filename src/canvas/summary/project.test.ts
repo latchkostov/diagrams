@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../../model/types";
-import { fromFlow, toFlow } from "../convert";
+import { edgeName, fromFlow, toFlow } from "../convert";
 import { isSummaryCard, type DiagramFlowEdge, type FlowNode } from "../types";
 import { collapseAll, createProjection } from "./project";
 
@@ -99,6 +99,16 @@ describe("collapsing", () => {
     });
     const rolled = s.edges.find((e) => e.id.endsWith(":async"))!;
     expect(rolled).toMatchObject({ selectable: false, data: { label: "2 connections", names: "CDC\nOrderPlaced" } });
+    // One of the three points the other way: the line says so, by the names of its ends.
+    const mutual = "“Mail” and “Orders” depend on each other";
+    const needs = s.edges.find((e) => e.id.endsWith(":needs"))!;
+    expect(needs.data).toMatchObject({ label: "3 connections", mutual, names: mutual });
+    expect(rolled.data!.mutual).toBeUndefined();
+    expect(edgeName(needs, String)).toBe(`${mutual}: 3 connections`);
+    const d = nested();
+    d.edges = d.edges.filter((e) => e.id !== "a-dep");
+    const oneWay = project(d, "orders", "mail").edges.find((e) => e.id.endsWith(":needs"))!;
+    expect(oneWay.data!.mutual).toBeUndefined();
     // Inside a card: not drawn.
     expect(s.drawnAs.has("a-p")).toBe(false);
     // A bend belongs to the document's places.

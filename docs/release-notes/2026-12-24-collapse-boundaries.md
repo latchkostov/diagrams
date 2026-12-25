@@ -1,7 +1,8 @@
 ## Collapse a boundary to one card
 
 A big diagram can now be shown as its parts. **Collapse** a boundary, and it becomes one card with its name and what's
-in it. The connections to and from it become one line per direction: "3 connections".
+in it. The connections to and from it become one line per direction: "3 connections". Two parts that depend on each other
+share one line with an arrowhead at both ends. Hover a line to see what it stands for.
 
 - **View ▸ Collapse all** (under the zoom controls), or Ctrl+K, collapses every part at once. A boundary around most of the diagram,
   such as "AWS · us-east-1", stays open, and the parts inside it collapse. If the diagram has no such parts, it tells
