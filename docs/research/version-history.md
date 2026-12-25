@@ -87,8 +87,10 @@ Measured on six kinds of diagrams with 1,000 components: 157–359 KB of JSON, 1
 - **Clear everything on this device** deletes the database's contents in the same step as everything else, and the dialog
   lists them. A tab that hasn't heard yet can't write one back (the storage generation, as for rooms).
 - **Review comments aren't part of a version.** They are a conversation, not the design: restoring last week's design must
-  not delete this week's answers. So a version is kept without them, a restore leaves them as they are, and "Remove all
-  comments" has nothing to remove here.
+  not delete this week's answers. So a version is kept without them (also what's put aside as the page
+  closes), a restore leaves them as they are, a copy opened from a version has none, and "Remove all comments" has nothing
+  to remove here. Changing only comments, or what's collapsed, keeps no version. One that was due then is kept with the
+  next change of the diagram.
 - A version never leaves the device: files, links, rooms, exports and embeds are made from the diagram, which doesn't
   know its history.
 

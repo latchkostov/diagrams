@@ -18,7 +18,8 @@ How it works and why: [the plan](../research/review-comments.md). This is the UX
   nor what Checks puts there. It keeps its size as the canvas zooms, and shows a number from two threads on.
 - Below 30% zoom, where cards are tiles hardly bigger than a marker, it's a dot on the corner, without a number.
 - On a collapsed boundary's card, the marker counts everything inside. Markers that would cover each other become one with their
-  sum; opening that one lists just those threads, and what waits to be sent there.
+  sum; opening that one lists just those threads, and what waits to be sent there. The number is of open comments; the tooltip
+  also says how many of yours weren't sent.
 - Resolved threads have no marker. A new comment that was typed and not sent has a dashed one, because otherwise nobody
   would find it again.
 - Markers show while editing only: not in Live, presenting, read-only views or any picture.
@@ -34,6 +35,9 @@ How it works and why: [the plan](../research/review-comments.md). This is the UX
   what it was about is gone, and can be copied, sent as a comment on the whole diagram, or discarded.
 - When a full or view-only room doesn't take a comment, the text stays in the box and nothing claims it was sent.
 - Ctrl+Enter sends; Enter is a new line.
+- Somebody who loses the right to edit while typing keeps the text, not to be changed, with Copy and Discard and a sentence
+  that says why.
+- Comment stays disabled while there's nothing in it anyone could see.
 - People who can only view a room read comments. They have no text box, Resolve, Delete, M or menu row.
 - A comment without a name says "No name", in grey italics, so it can't be mistaken for somebody called that.
 - Edit and Delete are on your own comments only. Delete and Resolve act at once, with Undo in the message.

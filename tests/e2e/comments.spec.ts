@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { commentsFixture } from "../../src/lab/commentsFixture";
+import { decodeShare, SHARE_PARAM } from "../../src/interop/share";
 import type { DiagramFile } from "../../src/model/types";
 import { emulateTracker } from "./collab-tracker";
 import {
@@ -12,8 +13,10 @@ import {
   gotoCanvas,
   openShareChooser,
   pageLoadTimeout,
+  waitForAutosave,
   waitForStableViewport,
 } from "./fixtures";
+import { everythingStored } from "./stored";
 
 // Review comments (docs/research/review-comments.md): conversations on parts of a diagram that travel in its file.
 // The shop is made up; every name in it too.
@@ -34,7 +37,12 @@ const apart = async (a: Locator, b: Locator) => {
   return p.x >= q.x + q.width || q.x >= p.x + p.width || p.y >= q.y + q.height || q.y >= p.y + p.height;
 };
 
-async function openShop(page: Page, diagram: DiagramFile = commentsFixture(), shows?: string) {
+async function openShop(
+  page: Page,
+  diagram: DiagramFile = commentsFixture(),
+  shows?: string,
+  said: (toast: Locator) => Promise<void> = async () => {},
+) {
   await gotoCanvas(page, "kafka-order-pipeline");
   await page.getByTestId("import-input").setInputFiles({
     name: "shop.diagram.json",
@@ -43,6 +51,7 @@ async function openShop(page: Page, diagram: DiagramFile = commentsFixture(), sh
   });
   await expect(page.getByTestId("diagram-title")).toHaveText("Corner shop");
   await expect(page.getByTestId(shows ?? "node-orders")).toBeVisible();
+  await said(page.getByTestId("toast"));
   await page.getByTestId("toast-dismiss").click();
   await waitForStableViewport(page);
 }
@@ -91,6 +100,15 @@ test("a comment from the menu, M or Ctrl+K; answer, change, delete, resolve and 
   await expect(thread(page).getByTestId("comment-title")).toHaveText("Orders");
   await expect(thread(page).getByTestId("comment-input")).toBeFocused();
   // Sent without a name: it asks, once.
+  // Characters nobody sees are nothing to send.
+  for (const nothing of ["\u200b", "\u202e", "\u2800"]) {
+    await thread(page).getByTestId("comment-input").fill(nothing);
+    await expect(thread(page).getByTestId("comment-send")).toBeDisabled();
+    await page.keyboard.press(`${MOD}+Enter`);
+    await expect(thread(page).getByTestId("comment-name-note")).not.toHaveRole("alert");
+    await expect(thread(page).getByTestId("comment-message")).toHaveCount(0);
+  }
+  await thread(page).getByTestId("comment-input").fill("");
   await page.keyboard.type("Is there a timeout?");
   await page.keyboard.press(`${MOD}+Enter`);
   await expect(thread(page).getByTestId("comment-name")).toBeFocused();
@@ -105,6 +123,8 @@ test("a comment from the menu, M or Ctrl+K; answer, change, delete, resolve and 
   await send(page, "I'd say 2 seconds.");
   await thread(page).getByTestId("comment-edit").last().click();
   await expect(thread(page).getByTestId("comment-input").first()).toBeFocused();
+  await thread(page).getByTestId("comment-input").first().fill("\u200b");
+  await expect(thread(page).getByTestId("comment-send").first()).toBeDisabled();
   await page.keyboard.press(`${MOD}+a`);
   await page.keyboard.type("I'd say 3 seconds.");
   await page.keyboard.press(`${MOD}+Enter`);
@@ -115,6 +135,16 @@ test("a comment from the menu, M or Ctrl+K; answer, change, delete, resolve and 
   await expect(thread(page).getByTestId("comment-message-deleted")).toHaveCount(1);
   await page.getByTestId("comments-undo").click();
   await expect(thread(page).getByTestId("comment-text").last()).toHaveText("I'd say 3 seconds.");
+
+  // A button that gives way to a field gives it the keyboard.
+  await thread(page).getByTestId("comment-rename").click();
+  await expect(thread(page).getByTestId("comment-name")).toBeFocused();
+  await expect(thread(page).getByTestId("comment-name")).toHaveValue("Mira");
+  await thread(page).getByTestId("comment-another").click();
+  await expect(thread(page).getByTestId("comment-input").last()).toBeFocused();
+  await expect(thread(page).getByTestId("comment-input")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await marker(page, "orders").click();
 
   await thread(page).getByTestId("comment-resolve").click();
   await expect(thread(page)).toHaveCount(0);
@@ -490,8 +520,13 @@ test("comments on what a collapsed boundary holds are counted on its card", asyn
 
 test("comments that were deleted leave nothing to ask about when sharing", async ({ page }) => {
   const shop = plainShop();
-  shop.comments = [{ id: "t-1", messages: [{ id: "m-1", time: "2026-11-02T09:00:00.000Z", deleted: true }] }];
-  await openShop(page, shop);
+  shop.comments = [
+    { id: "t-1", messages: [{ id: "m-1", time: "2026-11-02T09:00:00.000Z", deleted: "2026-11-02T09:01:00.000Z" }] },
+  ];
+  await openShop(page, shop, undefined, (toast) => expect(toast).not.toContainText("ignored"));
+  await openShareChooser(page);
+  // The file still says that something was there, for whoever merges it with an older copy.
+  expect((await download(page, () => page.getByTestId("share-option-file").click())).comments).toEqual(shop.comments);
   await expect(page.getByTestId("rail-comments")).toHaveCount(0);
   await openShareChooser(page);
   await expect(page.getByTestId("share-option-file")).toBeVisible();
@@ -500,6 +535,60 @@ test("comments that were deleted leave nothing to ask about when sharing", async
   await page.getByTestId("share-option-link").click();
   await expect(page.getByTestId("share-link-copy")).toBeEnabled();
   await expect(page.getByTestId("share-include-comments")).toHaveCount(0);
+  const link = await page.getByTestId("share-link-url").inputValue();
+  const sent = await decodeShare(new URLSearchParams(new URL(link).hash.slice(1)).get(SHARE_PARAM)!);
+  expect(sent.title).toBe("Corner shop");
+  expect(sent).not.toHaveProperty("comments");
+});
+
+test("comments aren't in the version history: not in a version, a copy of one, or what a restore puts back", async ({
+  page,
+}) => {
+  await openShop(page);
+  await marker(page, "place").click();
+  await send(page, "Yes, a queue. zebra-crossing", "Ade");
+  await page.keyboard.press("Escape");
+  await waitForAutosave(page);
+  const history = async () => {
+    await page.getByTestId("file-button").click();
+    await page.getByTestId("file-versions").click();
+    await page.getByTestId("file-version-history").click();
+    await expect(page.getByTestId("versions")).toBeVisible();
+  };
+  const versions = page.getByTestId(/^version-open-/);
+  await history();
+  await expect(page.getByTestId("versions-none")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Now a change to the diagram, and an answer after it.
+  await page.getByTestId("node-stock").click();
+  await page.keyboard.press("Delete");
+  await waitForAutosave(page);
+  await page.getByTestId("node-orders").click();
+  await page.keyboard.press("m");
+  await send(page, "Today's remark");
+  await page.keyboard.press("Escape");
+  await waitForAutosave(page);
+  await history();
+  await expect(versions).toHaveCount(1);
+  const kept = (await everythingStored(page)).split("\n").filter((line) => line.startsWith("livediagrams-versions"));
+  expect(kept.join()).toContain("Orders DB");
+  expect(kept.join()).not.toMatch(/zebra-crossing|Mira|t-retry/);
+
+  await versions.click();
+  await page.getByTestId("versions-restore").click();
+  await expect(page.getByTestId("node-stock")).toBeVisible();
+  await expect(marker(page, "place")).toBeVisible();
+  await marker(page, "orders").click();
+  await expect(thread(page)).toContainText("Today's remark");
+  await page.keyboard.press("Escape");
+
+  await history();
+  await versions.last().click();
+  await page.getByTestId("versions-copy").click();
+  await expect(page.getByTestId("diagram-title").first()).toContainText("(copy)");
+  await expect(page.getByTestId("node-stock")).toBeVisible();
+  await expect(page.getByTestId("rail-comments")).toHaveCount(0);
 });
 
 test("who may only view a room reads the comments and has nothing to write with", async ({

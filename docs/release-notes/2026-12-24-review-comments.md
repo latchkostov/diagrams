@@ -12,6 +12,8 @@ answers in their copy and sends it back. When you edit together, comments appear
 only view a room can read them. A comment deleted in a room is deleted for everyone, so Ctrl+Z doesn't bring it back there,
 but the message's **Undo** does.
 
+Earlier versions of a diagram are kept without its comments, and restoring one leaves today's comments as they are.
+
 Comments can be frank, so you decide who gets them. A link asks whether to include them, and the file can be downloaded
 without. When you save to the cloud, a message says that they go along. Embeds, Interactive HTML, pictures, Mermaid, draw.io and the AI panel never get them.
 

@@ -1,6 +1,6 @@
 # Review comments
 
-Status: first half of roadmap feature 8. Version history and merging two copies come later.
+Status: first half of roadmap feature 8. The second is [version history](version-history.md). Merging two copies comes later.
 
 ## What people get
 
@@ -88,6 +88,16 @@ moment, and that must not stop anyone. Beyond the room's limits the state is ref
 are, and everyone keeps the last good diagram: leaving some out would let one person choose whose. A file made of such a
 room holds the oldest.
 
+What two people do at the same moment can leave a rest that neither would have. One resolves a comment while the other
+deletes it: the name of who resolved it would stay in the document, with nothing on screen to remove it by. So once two
+people's documents are the same, whoever of them may edit takes such rests out, in one step outside Undo. They may both do
+it: they write the same. It waits for that moment because half of a large document can look like an empty conversation.
+Somebody who may only view never writes. If everyone else left before that, it happens with the next person who joins.
+
+One answers while the other deletes the last message: the answer stays where the conversation was. For that the room's
+document keeps the component's id (or the place) of an emptied conversation, though not what it was called. The diagram,
+and so every file made of it, doesn't have it.
+
 **A reply never sorts above what it answers**: its time is at least a millisecond after the last message in the thread,
 whatever the device's clock says.
 
@@ -100,7 +110,11 @@ take a comment, the text stays where it was typed.
 
 **Not sent yet.** What's typed is kept with the diagram until it's sent or discarded, as long as the page is open: through
 clicks elsewhere, other diagrams, and an example becoming one's own copy. If its component is deleted meanwhile, it can
-still be sent as a comment on the whole diagram.
+still be sent as a comment on the whole diagram. Should someone lose the right to edit a room while they type, the text
+stays to be read, with Copy and Discard.
+
+**Nothing to say.** A comment of only characters nobody sees is no comment, neither new, as an answer, nor as an edit. One
+function decides (`whatIsSaid`), for the button, the shortcut and what's written.
 
 **Undo.** Commenting, editing, resolving and deleting are undo steps, each on its own. In a room they aren't: see above.
 
@@ -114,12 +128,21 @@ still be sent as a comment on the whole diagram.
 | Embed, Interactive HTML                | No                                            | They're for an audience, often public.                                                                        |
 | SVG, PNG                               | No                                            |                                                                                                               |
 | History of AI changes, on the device   | No                                            | A deleted comment would stay in it.                                                                           |
+| Version history, on the device         | No                                            | A deleted comment would live on in it, and restoring would undo answers.                                      |
 | Compare two versions, its copied list  | No                                            | They're about the diagram, not in it, and the list is made to be pasted.                                      |
 | Mermaid, draw.io                       | No                                            | Other apps would show or drop them unpredictably. The result says so.                                         |
 | AI panel and agent tools               | No; the text isn't sent                       | Comments can be candid, and they're data an agent would read as instructions.                                 |
 
 Read-only views leave them out rather than showing them: a visitor can't answer there, and nobody would expect to publish
 them.
+
+## Version history
+
+A version is the diagram without its comments, however it was kept: by itself, saved by hand, or put aside as the page
+closed. Changing only comments is no reason for one. A version due at that moment (after a break, say) is kept with the
+next change of the diagram, so it isn't lost. Restoring leaves today's comments. Those on something the older version
+doesn't have stay in the list, as when it's deleted, and Undo of the restore brings their marker back. A copy opened from
+a version has none.
 
 ## Collapsed boundaries
 
@@ -129,5 +152,5 @@ are collapsed, so comments on places have no marker then, and a new one is about
 
 ## Left out
 
-Merging two copies, version history, mentions, notifications, read and unread, reactions, formatting, attachments, and
+Merging two copies, mentions, notifications, read and unread, reactions, formatting, attachments, and
 comments in embeds.
