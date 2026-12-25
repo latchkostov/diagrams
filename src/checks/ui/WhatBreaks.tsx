@@ -233,10 +233,17 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
               simulation: isolate(saved?.title ?? plan.simulation.title),
             })}
       </p>
-      {plan.baselineLoses && (
-        <p className="checks-breaks-note" data-testid="checks-breaks-loses-anyway">
-          {t("whatBreaks.losesAnyway")}
+      {/* One or the other: with both, that the percentages are rough is what matters for reading them. */}
+      {plan.baselinePilesUp && worst.length > 0 ? (
+        <p className="checks-breaks-note" data-testid="checks-breaks-piles-up">
+          {t("whatBreaks.pilesUp")}
         </p>
+      ) : (
+        plan.baselineLoses && (
+          <p className="checks-breaks-note" data-testid="checks-breaks-loses-anyway">
+            {t("whatBreaks.losesAnyway")}
+          </p>
+        )
       )}
       {worst.length > 0 && <p className="checks-breaks-note checks-breaks-column">{t("whatBreaks.shareTitle")}</p>}
       {worst.length > 0 && (
@@ -335,7 +342,7 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
         <p>{t("whatBreaks.aboutRank")}</p>
         <p>{t("whatBreaks.aboutLost")}</p>
         <p>{t("whatBreaks.aboutBaseline")}</p>
-        {plan.baselineLoses && <p>{t("whatBreaks.aboutBaselineLoses")}</p>}
+        {(plan.baselineLoses || plan.baselinePilesUp) && <p>{t("whatBreaks.aboutBaselineLoses")}</p>}
         <p>{t("whatBreaks.aboutLeftOut")}</p>
         {plan.cut && <p>{t("whatBreaks.aboutCut")}</p>}
       </details>

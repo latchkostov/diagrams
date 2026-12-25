@@ -32,6 +32,8 @@ export interface OutagePlan {
   rare: string[];
   /** The run with nothing down already loses messages; every count here is on top of those. */
   baselineLoses: boolean;
+  /** The run with nothing down ends with messages piling up faster than they're handled: the shares are rough. */
+  baselinePilesUp: boolean;
 }
 
 /** What one component's outage did, on top of what the same run does with nothing down. Real messages. */

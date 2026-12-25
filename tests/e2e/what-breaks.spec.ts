@@ -118,6 +118,23 @@ test("on a diagram that scales, Play waits for the scaling policies, then plays 
   }
 });
 
+test("says that the percentages are rough only for traffic that piles up with nothing down", async ({ page }) => {
+  // At its own rates more comes in than the buffer's worker handles; its simulation of twenty jobs at once is worked off.
+  await gotoCanvas(page, "serverless-burst-buffer");
+  await openChecks(page);
+  await part(page, "run").click();
+  await swept(page);
+  await expect(part(page, "piles-up")).toHaveText(
+    "With nothing down, messages already come in faster than they're handled, so these percentages are rough.",
+  );
+  await part(page, "traffic").selectOption("sim:burst");
+  await part(page, "run").click();
+  await swept(page);
+  await expect(part(page, "assumption")).toContainText("Twenty jobs at once");
+  await expect(part(page, "rows")).toBeVisible();
+  await expect(part(page, "piles-up")).toHaveCount(0);
+});
+
 test("an edit marks the result out of date until Undo, and Run again renews it", async ({ page }) => {
   await gotoCanvas(page, SLUG);
   await openChecks(page);

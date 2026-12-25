@@ -154,6 +154,8 @@ Rejected:
   callers that had something to send.
 - When the traffic loses messages with nothing down, one muted line above the list says so. Without it, a small share
   beside thousands of lost messages looks broken.
+- When messages pile up with nothing down, that line says instead that the percentages are rough. Whether some are lost
+  too is then left to **How it's worked out**: two lines that both say "this system is in trouble" are one too many.
 - A row's percentage is read out as a sentence ("93% of the traffic didn't arrive").
 - Showcase: **Outbox and saga checkout**. The Outbox relay takes 93% of the traffic with it; the Checkout saga, in the
   middle of the drawing, loses nothing. Every state is in the Lab under **What breaks first**.
@@ -201,7 +203,12 @@ result then says so.
   the moment it does decides the numbers: in **Cache stampede** all three components move by 49 to 75 points.
 - Where the normal run falls ever further behind, shares can be far off what is missing in this run, both ways: a message
   counts for what it would deliver in the end, and the outage meets only the few that got there in time. In
-  **Serverless burst buffer**, where each outage costs 16 to 22 of the 110 arrivals, they read from 27% to 77%.
+  **Serverless burst buffer**, where each outage costs 16 to 22 of the 110 arrivals, they read from 27% to 77%. The card
+  says so above the list: "With nothing down, messages already come in faster than they're handled, so these percentages
+  are rough." It goes by what waits at each component in the last 15 s of the normal run, in three parts of 5 s: more in
+  each than in the one before, and in all over 10% of what a queue took in, or a worker handled, meanwhile and over 3 messages. A worker shows it in
+  almost no run up to its capacity and in nearly all from 10% over it (at 20 messages a second or more). A queue that works
+  off a burst doesn't, and neither does one nobody reads or one that only feeds monitoring.
 - What doesn't get to the end of a very long path within the run can't be seen missing: a store 20 s behind the
   component that feeds it may read 0%, while that component reads its real share.
 - Counts are messages, copies and retries, so more can be lost than were sent.

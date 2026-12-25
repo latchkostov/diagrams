@@ -4325,6 +4325,8 @@ const en = {
   "whatBreaks.assumeSaved":
     "Each one down for {seconds, number} s, {start} s into “{simulation}”, without that simulation's own outages. It simulates the diagram, not your real system.",
   "whatBreaks.losesAnyway": "This traffic loses messages even with nothing down. The outages below are on top of that.",
+  "whatBreaks.pilesUp":
+    "With nothing down, messages already come in faster than they're handled, so these percentages are rough.",
   "whatBreaks.traffic": "Traffic",
   "whatBreaks.ownRates": "As on the diagram",
   "whatBreaks.shareTitle": "Traffic that didn't arrive",
