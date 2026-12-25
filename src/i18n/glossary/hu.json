@@ -64,7 +64,8 @@
     },
     "load balancer": {
       "use": "terheléselosztó",
-      "match": ["terheléselosztó"]
+      "match": ["terheléselosztó"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "átjáró",
@@ -101,7 +102,12 @@
     "retry": {
       "use": "újra",
       "match": ["újra"],
-      "note": "The button is Újra; running text újrapróbálkozás."
+      "note": "The button is Újra; running text újrapróbálkozás.",
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagram",
@@ -140,7 +146,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "Visio's word for a connector. Not kapcsolat (kept for Relationship). A boundary's edge is its széle."
     },
@@ -165,7 +190,8 @@
     },
     "present": {
       "use": "bemutató",
-      "match": ["bemutat"]
+      "match": ["bemutat"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "beágyazás",
@@ -199,7 +225,13 @@
     },
     "checks": {
       "use": "ellenőrzések",
-      "match": ["ellenőrz"]
+      "match": ["ellenőrz"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "annotáció",
@@ -213,7 +245,8 @@
     "binding": {
       "use": "Kötés",
       "match": ["Kötések", "Kötés"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "tűzfal",
