@@ -164,6 +164,8 @@ test("from Live, with a boundary collapsed: covers what's in it, and leaves ever
   await page.getByTestId("live-play").click();
   await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "paused");
   await waitForCameraIdle(page);
+  const live = page.getByTestId("canvas-wrap").locator("[data-live]");
+  await expect(live).toHaveCount(1);
   const stopped = [await clock(), await viewportTransform(page), page.url()];
 
   await openReport(page);
@@ -175,10 +177,13 @@ test("from Live, with a boundary collapsed: covers what's in it, and leaves ever
   await expect(preview.getByRole("main")).toContainText("is drawn closed, as one card.");
   // Drawn as on the canvas: the card is a fraction of the boundary's 1,700 px.
   expect(Number(await preview.getByRole("img").getAttribute("width"))).toBeLessThan(1200);
+  // The diagram, without this moment of the run on it: the very picture that Edit gives.
+  const drawn = await preview.getByRole("img").getAttribute("src");
   await expectNoErrorsOrScripts(page, consoleErrors);
 
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("report-dialog")).toHaveCount(0);
+  await expect(live).toHaveCount(1);
   await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "paused");
   await expect(page.getByTestId("summary-card-orders")).toBeVisible();
   await expect(page.getByTestId("node-api")).toHaveCount(0);
@@ -186,6 +191,13 @@ test("from Live, with a boundary collapsed: covers what's in it, and leaves ever
   // And the run goes on from there.
   await page.getByTestId("live-play").click();
   await expect.poll(clock).toBeGreaterThan(stopped[0] as number);
+
+  await page.getByTestId("live-toggle").click();
+  await expect(page.getByTestId("live-controls")).toHaveCount(0);
+  await waitForCameraIdle(page);
+  await openReport(page);
+  await waitForReport(page);
+  expect((await preview.getByRole("img").getAttribute("src")) === drawn).toBe(true);
 });
 
 test("every state in the Lab shows without errors", async ({ page, consoleErrors }) => {

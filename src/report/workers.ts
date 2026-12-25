@@ -3,7 +3,7 @@ import { OutageRuns } from "../checks/outageRuns";
 import { runChecksOffThread } from "../canvas/checks/runner";
 import { noOutages } from "../checks/outageWords";
 import { t } from "../i18n";
-import { imageNodeFilter, renderDiagramImage } from "../interop/image";
+import { bareNodeFilter, renderDiagramImage } from "../interop/image";
 import { trafficHeadroom } from "../live/trafficHeadroom";
 import type { Result } from "../live/trafficCheckWords";
 import type { DiagramFile } from "../model/types";
@@ -45,7 +45,7 @@ function smallestText(): number | undefined {
   let smallest: number | undefined;
   const look = (el: Element) => {
     // What the picture leaves out, with everything in it.
-    if (!imageNodeFilter(el)) return;
+    if (!bareNodeFilter(el)) return;
     if (
       el.getClientRects().length &&
       [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim())
@@ -72,6 +72,8 @@ export function reportWorkers(diagram: DiagramFile, unchanged: () => boolean): W
       let text: number | undefined;
       const blob = await renderDiagramImage("png", {
         scale: PICTURE_SCALE,
+        // The report is about the diagram: a moment of a run would be in it without a word.
+        bare: true,
         signal,
         check,
         // The dialog covers the canvas and makes it inert, and its own buttons must keep working.

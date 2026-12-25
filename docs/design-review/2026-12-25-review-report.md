@@ -32,9 +32,16 @@ too). No new button, panel or setting.
 
 ### On paper
 
-Checked as PDFs on A4 and Letter. A wide diagram gets a landscape page of its own, table headings repeat on each page,
-rows and headings aren't split from what follows, and only a word too long for its column breaks. A report with a
-landscape page has a half-empty first page: the summary stands alone there, as a cover.
+Checked as PDFs on A4 and Letter. The picture is on the first page while its smallest text prints at 6 pt or more. A
+diagram too wide for that gets the last page to itself (landscape, if that shows it larger), the first page says so, and
+the text goes on below the summary, so no page is left half empty in the middle. Table headings repeat on each page, rows
+and headings aren't split from what follows, and only a word too long for its column breaks.
+
+### Collapsed boundaries and Live
+
+A collapsed boundary is one card in the picture, and a line under it says so: the tables cover what's inside. What breaks
+first names the boundary, as its panel does. Opened from Live, the picture is still of the diagram alone: no messages,
+counts or dimming. They are back when it's taken, and the run isn't touched.
 
 ### Not as good as it could be
 

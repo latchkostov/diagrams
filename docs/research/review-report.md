@@ -50,7 +50,8 @@ outlives the tab.
    simulation or an expectation that failed behind ones that passed.
 10. **The language of the app**, with its number and date formats, and right-to-left pages where the language is.
 11. **The picture is what the canvas shows**, as with Export image: collapsed boundaries stay collapsed, and the colours
-    are the current theme's. The dialog says so in the dark theme, because most reports are printed.
+    are the current theme's. The dialog says so in the dark theme, because most reports are printed. What Live or
+    Inputs & capacity draws on the diagram is left out (`bare` in `src/interop/image.ts`).
 
 ## Text from the diagram is data
 
