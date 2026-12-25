@@ -95,11 +95,15 @@
   inset-block-end: calc(-6 * var(--sum-px));
   inset-inline-start: calc(-6 * var(--sum-px));
 }
-/* React Flow leaves out lines that can't be selected. This one still says what it stands for, to a pointer that hovers. */
-@media (hover: hover) {
-  .react-flow__edge.is-rolled.inactive {
-    pointer-events: visibleStroke;
-  }
+/* A line for several connections is only looked at (React Flow already leaves its stroke out): a press on it, or on its
+   words, does what it does beside it. SummaryLayer finds the line under a resting pointer. */
+.fe-label[data-edge^="rolled:"] {
+  pointer-events: none;
+}
+.sum-tip {
+  width: max-content;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .is-rolled .fe-path {
   stroke-width: 2.6px;
@@ -114,4 +118,8 @@
 }
 [data-summary][data-low-zoom] .react-flow__edge .fe-chip.fe-dep .fe-path {
   opacity: 0.6;
+}
+/* Reached with the keyboard: it can't be selected, so it's focus that shows. */
+[data-summary] .react-flow__edge.is-rolled:focus .fe .fe-path.react-flow__edge-path {
+  stroke: var(--accent);
 }

@@ -5,7 +5,8 @@ import { t } from "../../i18n";
 import type { CameraController } from "../camera";
 import type { FocusApi } from "../interaction";
 import { GROUP_PREFIX, isGroupNode, type DiagramFlowEdge, type FlowNode, type SummaryCardNode } from "../types";
-import { collapseAll, createProjection, filled, type Summary } from "./project";
+import { filled } from "./members";
+import { collapseAll, createProjection, type Summary } from "./project";
 import type { SummaryState } from "./useSummary";
 
 /** What the canvas lends the summary's commands. Read-only canvases have no document commands. */
@@ -54,6 +55,21 @@ export function openAround(
   return true;
 }
 
+/** What's selected inside a card becomes the card. Connections in one line have nothing of their own to select. */
+export function selectCards(editor: SummaryHost["editor"], drawn: Summary, edges: readonly DiagramFlowEdge[]) {
+  const sel = editor.getSelection();
+  const gone = new Set(sel.edgeIds.filter((e) => drawn.drawnAs.get(e) !== e));
+  const inside = edges.filter((e) => gone.has(e.id) && !drawn.drawnAs.has(e.id)).map((e) => e.source);
+  const picked = [...sel.nodeIds, ...sel.groupIds.map((g) => GROUP_PREFIX + g), ...inside];
+  const into = picked.flatMap((n) => drawn.cardOf.get(n) ?? []);
+  if (!into.length && !gone.size) return;
+  editor.select({
+    nodeIds: sel.nodeIds.filter((n) => !drawn.cardOf.has(n)),
+    groupIds: [...new Set([...sel.groupIds.filter((g) => !drawn.cardOf.has(GROUP_PREFIX + g)), ...into])],
+    edgeIds: sel.edgeIds.filter((e) => !gone.has(e)),
+  });
+}
+
 /** Collapses or expands. The selection follows into a card that just closed over it. */
 export function runSummary(command: SummaryCommand, groups: readonly string[], now: SummaryNow) {
   const { nodes, edges, summary, host } = now;
@@ -74,16 +90,7 @@ export function runSummary(command: SummaryCommand, groups: readonly string[], n
   const at = (summary?.nodes ?? nodes).find((n) => n.id === flowId)?.position;
   const next = createProjection()(nodes, edges, ids, now.direction);
   if (host && next) {
-    const sel = host.editor.getSelection();
-    const picked = [...sel.nodeIds, ...sel.groupIds.map((g) => GROUP_PREFIX + g)];
-    const into = new Set(picked.flatMap((n) => next.cardOf.get(n) ?? []));
-    const gone = sel.edgeIds.filter((e) => next.drawnAs.get(e) !== e);
-    if (into.size || gone.length)
-      host.editor.select({
-        nodeIds: sel.nodeIds.filter((n) => !next.cardOf.has(n)),
-        groupIds: [...new Set([...sel.groupIds.filter((g) => !next.cardOf.has(GROUP_PREFIX + g)), ...into])],
-        edgeIds: sel.edgeIds.filter((e) => !gone.includes(e)),
-      });
+    selectCards(host.editor, next, edges);
   }
   now.setState({ ids: next ? ids : new Set(), anchor: flowId && at && next ? { id: flowId, ...at } : undefined });
   if (!host) return;

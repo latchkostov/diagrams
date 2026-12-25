@@ -1,3 +1,4 @@
+import type { NodeChange } from "@xyflow/react";
 import type { EditorApi } from "../../editor/types";
 import type { DiagramFile } from "../../model/types";
 import { notify } from "../../interop/ui/toast";
@@ -54,7 +55,13 @@ export const PATCHES = [
   "updateAnnotation",
   "updateAnnotations",
 ] as const satisfies (keyof EditorApi)[];
-export const PLACES = ["x", "y", "width", "height", "group", "waypoints", "from", "to"] as const;
+export const PLACES = [
+  ...["x", "y", "width", "height", "group"],
+  // A connection's: the sides it leaves and arrives on aren't drawn at a card.
+  ...["waypoints", "from", "to", "sourceSide", "targetSide"],
+] as const;
+/** A note grows with its words, and its height is the document's own here: words are never refused. */
+const moves = (patch: object) => PLACES.some((key) => key in patch && !(key === "height" && "text" in patch));
 
 export const LOCKED = Object.keys(REFUSED) as (keyof typeof REFUSED)[];
 
@@ -73,6 +80,27 @@ interface LockHost {
   expandAll(): void;
 }
 
+/**
+ * React Flow's changes to what's drawn, for the document: a place or a size computed for the summary stays out of it.
+ * Whatever replaces a whole node (a note growing with its words) started from the drawn copy.
+ */
+export function documentChanges(
+  changes: NodeChange<FlowNode>[],
+  { resized, cards }: Summary,
+  nodes: readonly FlowNode[],
+): NodeChange<FlowNode>[] {
+  return changes.flatMap((c): NodeChange<FlowNode>[] => {
+    if (c.type === "position" || (c.type === "dimensions" && resized.has(c.id))) return [];
+    if (c.type !== "replace") return [c];
+    const own = nodes.find((n) => n.id === c.id);
+    if (!own || (isGroupNode(own) && cards.has(own.data.groupId))) return [];
+    const { position, width, height, measured } = own;
+    return [
+      { ...c, item: { ...c.item, position, ...(resized.has(c.id) ? { width, height, measured } : {}) } as FlowNode },
+    ];
+  });
+}
+
 /** Holds the editor's commands to what a summary can show. Returns how to put them back. */
 export function lockEditor(editor: EditorApi, host: LockHost): () => void {
   const own: Partial<EditorApi> = { ...editor };
@@ -89,9 +117,11 @@ export function lockEditor(editor: EditorApi, host: LockHost): () => void {
   for (const name of PATCHES)
     Object.assign(changed, {
       [name]: (...args: [unknown, object, unknown?]) =>
-        PLACES.some((key) => key in args[1]) ? refuse() : (own[name] as (...args: unknown[]) => void)(...args),
+        moves(args[1]) ? refuse() : (own[name] as (...args: unknown[]) => void)(...args),
     });
   Object.assign(changed, {
+    /** Tidies up after an edit nobody asked to move anything: it would measure, and write, places in the summary. */
+    keepTextClear: () => null,
     /** What a card holds would spill onto the canvas. */
     ungroup: (id) => (host.summary().cards.has(id) ? refuse() : own.ungroup!(id)),
     /** Everything on screen; what's inside a card goes with its card. */

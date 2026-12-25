@@ -1455,7 +1455,7 @@ function CanvasInner({
         )}
         {viewer?.controls && <CanvasFitContext.Provider value={fit}>{viewer.controls}</CanvasFitContext.Provider>}
         {checksOn && checksCard && <ChecksMarkersView store={checks} />}
-        <EdgeMessages meta={meta} />
+        <EdgeMessages meta={meta} graph={summary && { nodes, edges }} />
         {presence && <PresenceLayer presence={presence} onChange={presenceChanged} cardOf={summary?.cardOf} />}
       </>
     ),
@@ -1729,6 +1729,7 @@ function CanvasInner({
                 // Without a history of its own, what Undo would cancel is a layout still waiting.
                 data-layout-pending={editor.canUndo(false) || undefined}
                 data-toast-area
+                data-summary={summary && ""}
                 tabIndex={-1}
                 ref={wrapper}
                 style={diagramColor ? ({ "--diagram-color": diagramColor } as CSSProperties) : undefined}

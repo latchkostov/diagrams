@@ -2,29 +2,21 @@ import { isDependency, relationOf } from "../../model/relations";
 import { isDenyRule } from "../../stencils/netDevices";
 import { t } from "../../i18n";
 import { annotationTitle } from "../annotations";
-import { estimateCardSize } from "../nodes/size";
 import {
   GROUP_PREFIX,
   isAnnotationNode,
   isDiagramNode,
   isGroupNode,
-  isSummaryCard,
   type DiagramFlowEdge,
   type FlowNode,
   type GroupFlowNode,
   type SummaryCardNode,
 } from "../types";
+import { around, boxOf, filled, owners, type Box } from "./members";
 
 // What the canvas draws while some boundaries are collapsed (docs/design-review/2026-12-24-c4-views-plan.md): one card
 // for each, their connections rolled up, and the empty stretches between things shortened. Computed from the document
 // and never written back: ids stay the document's own, and everything inside a card is left out.
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 export interface Summary {
   nodes: FlowNode[];
@@ -55,65 +47,7 @@ const GAP = { LR: { x: 150, y: 80 }, TB: { x: 90, y: 120 } };
 /** Cards never touch anything, even where their boundary was smaller than a card. */
 const APART = 32;
 
-const nominal = (n: FlowNode) =>
-  isDiagramNode(n) ? estimateCardSize(n.data.label, n.data.sublabel) : { width: 0, height: 0 };
-/** A backdrop's own size; a component's as drawn (the document gives it none). */
-const boxOf = (n: FlowNode): Box => {
-  const own = isDiagramNode(n) ? undefined : n;
-  const { width, height } = nominal(n);
-  return {
-    x: n.position.x,
-    y: n.position.y,
-    width: own?.width ?? n.measured?.width ?? width,
-    height: own?.height ?? n.measured?.height ?? height,
-  };
-};
-const holds = (a: Box, b: Box) =>
-  a.x <= b.x && a.y <= b.y && a.x + a.width >= b.x + b.width && a.y + a.height >= b.y + b.height;
 const isZone = (n: FlowNode) => isAnnotationNode(n) && n.data.kind === "zone";
-
-/**
- * Which boundary everything sits in, as flow id → boundary id. Its `group`, or, for what never got one (a file from
- * before boundaries could nest), the smallest boundary drawn around it: people see it inside.
- */
-function owners(nodes: readonly FlowNode[]) {
-  const groups = nodes
-    .filter(isGroupNode)
-    .map((n) => ({ id: n.data.groupId, box: boxOf(n) }))
-    .sort((a, b) => a.box.width * a.box.height - b.box.width * b.box.height);
-  const known = new Set(groups.map((g) => g.id));
-  const owner = new Map<string, string>();
-  for (const n of nodes) {
-    let group = n.data.group;
-    if (!group || !known.has(group)) {
-      const box = boxOf(n);
-      const area = box.width * box.height;
-      const self = isGroupNode(n) ? n.data.groupId : undefined;
-      group = groups.find((g) => g.id !== self && g.box.width * g.box.height > area && holds(g.box, box))?.id;
-    }
-    if (group) owner.set(n.id, group);
-  }
-  return owner;
-}
-
-/** The boundaries around something, innermost first. */
-function around(id: string, owner: ReadonlyMap<string, string>): string[] {
-  const out: string[] = [];
-  for (let at = owner.get(id); at !== undefined && !out.includes(at); at = owner.get(GROUP_PREFIX + at)) out.push(at);
-  return out;
-}
-
-const filledBy = new WeakMap<readonly FlowNode[], ReadonlySet<string>>();
-/** The boundaries with a component somewhere in them: the ones a card can stand for. Also of what's drawn, cards included. */
-export function filled(nodes: readonly FlowNode[], owner?: ReadonlyMap<string, string>): ReadonlySet<string> {
-  const known = filledBy.get(nodes);
-  if (known) return known;
-  const by = owner ?? owners(nodes);
-  const out = new Set<string>();
-  for (const n of nodes) if (isDiagramNode(n) || isSummaryCard(n)) for (const g of around(n.id, by)) out.add(g);
-  filledBy.set(nodes, out);
-  return out;
-}
 
 /**
  * What "Collapse all" collapses: the outermost boundaries. One that holds more than half of the components, and others
@@ -290,7 +224,7 @@ export function createProjection() {
     anchor?: Anchor,
   ): Summary | undefined {
     const owner = owners(nodes);
-    const full = filled(nodes, owner);
+    const full = filled(nodes);
     /** The outermost collapsed boundary around something, or the thing itself. */
     const cardAt = (n: FlowNode) => {
       const own = isGroupNode(n) ? [n.data.groupId] : [];

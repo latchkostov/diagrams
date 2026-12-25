@@ -3,7 +3,7 @@ import { memo, type CSSProperties } from "react";
 import { NodeResizeControl, ResizeControlVariant, type NodeProps } from "@xyflow/react";
 import { useDiagram } from "../DiagramContext";
 import type { FlowNode, GroupFlowNode } from "../types";
-import { canCollapse } from "../summary/useSummary";
+import { canCollapse } from "../summary/members";
 import { useGraphStore } from "../useGraphStore";
 
 import { isHexColor } from "../../model/colors";

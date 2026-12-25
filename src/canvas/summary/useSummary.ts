@@ -19,6 +19,7 @@ import { loadFailed, loadOnce, whenIdle } from "../../lib/lazyLoad";
 import { isGroupNode, type DiagramFlowEdge, type FlowNode, type SummaryCardNode } from "../types";
 import type { Anchor, Summary } from "./project";
 import type { SummaryHost, SummaryNow } from "./code";
+import { canCollapse, filled } from "./members";
 
 // The canvas's side of collapsing boundaries: which ones are collapsed, and the drawn graph while any are. That state
 // is this person's, like the view: beside the document, so it's never an Undo step and never sent to a room. All that
@@ -33,9 +34,6 @@ const READY: Promise<unknown> = Object.assign(Promise.resolve(), { status: "fulf
 /** What a canvas waits for before its first paint when its file opens collapsed. Failed, it opens expanded. */
 export const summaryNeeded = (collapsed: ReadonlySet<string>) =>
   !collapsed.size || code ? READY : (first ??= load().catch(() => {}));
-
-/** Whether a boundary holds a component, here or in the canvas's drawn nodes. Assumed until the code is in. */
-export const canCollapse = (nodes: readonly FlowNode[], id: string) => !code || code.filled(nodes).has(id);
 
 export type SummaryState = { ids: ReadonlySet<string>; anchor?: Anchor };
 const NONE: ReadonlySet<string> = new Set();
@@ -90,16 +88,16 @@ export function useSummary(
     [direction],
   );
   // Messages need every component to travel between, so Live opens everything. Said, as that is a surprise.
-  const shownWhole = whole && !!code && [...state.ids].some((id) => code!.filled(nodes).has(id));
+  const shownWhole = whole && [...state.ids].some((id) => filled(nodes).has(id));
   useEffect(() => {
     if (shownWhole) notify(t("canvas.liveShowsAll"), { kind: "info" });
   }, [shownWhole]);
-  /** React Flow measures what's drawn: a card's size is never the document's boundary. */
+  /** What React Flow says about what's drawn, as changes to the document. */
   const measuring = useCallback(
     (change: OnNodesChange<FlowNode>): OnNodesChange<FlowNode> =>
       (changes) => {
-        const { summary } = now.current;
-        const own = summary ? changes.filter((c) => c.type !== "dimensions" || !summary.resized.has(c.id)) : changes;
+        const { summary, nodes } = now.current;
+        const own = summary ? code!.documentChanges(changes, summary, nodes) : changes;
         if (own.length) change(own);
       },
     [],

@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
-import { expect, expectNoErrors, gotoCanvas, STORAGE_KEYS, test, waitForCameraIdle } from "./fixtures";
+import { expect, expectNoErrors, gotoCanvas, savedDiagram, STORAGE_KEYS, test, waitForCameraIdle } from "./fixtures";
 import { openHtmlExport } from "./html-export-dialog";
 import { encodeShare } from "../../src/interop/share";
+import { messageTypesFixture } from "../../src/lab/messageTypesFixture";
 import type { DiagramFile } from "../../src/model/types";
 
 // Getting to what's inside a collapsed boundary: from Checks, Ctrl+K, the keyboard and the pointer.
@@ -33,13 +34,13 @@ const shop: DiagramFile = {
 };
 const FINDING = "dead-letter:jobs";
 const cards = (page: Page) => page.locator('[data-testid^="summary-card-"]');
-const open = async (page: Page, d = shop) => {
+const open = async (page: Page, d = shop, count = 2) => {
   await page.addInitScript(({ key, d }) => localStorage.setItem(key, JSON.stringify(d)), {
     key: STORAGE_KEYS.autosavePrefix + "aws-serverless-orders",
     d,
   });
   await gotoCanvas(page, "aws-serverless-orders");
-  await expect(cards(page)).toHaveCount(2);
+  await expect(cards(page)).toHaveCount(count);
   await waitForCameraIdle(page);
 };
 const flowNode = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
@@ -114,28 +115,167 @@ test("the keyboard opens a card in an Interactive HTML file, offline", async ({ 
   await expandByKeyboard(own);
 });
 
-test("hovering a rolled-up line at the zoom of a whole picture says what it stands for", async ({ page }) => {
-  await page.setViewportSize({ width: 700, height: 600 });
+const ROLLED = "rolled:group:orders>group:mail:async";
+/** A point on the screen this far along a drawn line. */
+const along = (page: Page, id: string, share: number) =>
+  page.getByTestId(`connection-stroke-${id}`).evaluate((el, share) => {
+    const line = el as SVGPathElement;
+    const m = line.getScreenCTM();
+    if (!m) throw new Error("not drawn");
+    const p = line.getPointAtLength(line.getTotalLength() * share).matrixTransform(m);
+    return { x: p.x, y: p.y };
+  }, share);
+const middleOf = async (page: Page, testId: string) => {
+  const box = await page.getByTestId(testId).boundingBox();
+  if (!box) throw new Error(testId);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+/** Rests the pointer there, coming from beside it, and reads what appears. */
+const rest = async (page: Page, { x, y }: { x: number; y: number }) => {
+  await page.mouse.move(x, y + 60);
+  await page.mouse.move(x, y, { steps: 3 });
+  return page.getByTestId("summary-line-tip");
+};
+
+test("resting on a rolled-up line says what it stands for, at any zoom, on the line and on its words", async ({
+  page,
+}) => {
+  const names = "2 connections\nShipped\nWorker → Log";
+  const text = (at: { x: number; y: number }) => rest(page, at).then((tip) => tip.evaluate((el) => el.textContent));
   await open(page);
+  expect(await text(await middleOf(page, `edge-label-${ROLLED}`))).toBe(names);
+  expect(await text(await along(page, ROLLED, 0.1))).toBe(names);
+  await page.mouse.move(5, 300);
+  await expect(page.getByTestId("summary-line-tip")).toHaveCount(0);
+  await page.setViewportSize({ width: 700, height: 600 });
   await page.keyboard.press("Shift+Digit1");
   await waitForCameraIdle(page);
   await expect(page.locator("[data-low-zoom]")).toHaveCount(1);
-  const line = page.locator('[data-testid="connection-stroke-rolled:group:orders>group:mail:async"]');
-  const at = await line.evaluate((el: SVGPathElement) => {
-    const p = el.getPointAtLength(el.getTotalLength() * 0.3);
-    const m = el.getScreenCTM();
-    return m ? { x: p.x * m.a + m.e, y: p.y * m.d + m.f } : { x: 0, y: 0 };
+  // A summary's lines stay stronger than a whole diagram's at this size.
+  await expect(page.getByTestId(`connection-stroke-${ROLLED}`)).toHaveCSS("stroke-width", "2px");
+  expect(await text(await along(page, ROLLED, 0.3))).toBe(names);
+});
+
+test("a rolled-up line of deny rules names them", async ({ page }) => {
+  const props = { deny: true };
+  await open(page, { ...shop, edges: shop.edges.map((e) => (e.from === "worker" ? { ...e, props } : e)) });
+  const tip = await rest(page, await along(page, "rolled:group:orders>group:mail:deny", 0.7));
+  await expect(tip).toContainText("Shipped");
+  await expect(tip).toContainText("Worker → Log");
+});
+
+test("a connection's message types come through what a card hides", async ({ page }) => {
+  const d = messageTypesFixture();
+  d.groups = [{ id: "people", label: "People", x: 0, y: 40, width: 300, height: 180, collapsed: true }];
+  d.nodes[0].group = "people";
+  await open(page, d, 1);
+  const label = page.getByTestId("edge-label-send");
+  await label.hover();
+  await expect(label).toHaveAttribute("title", /Message types: Send, Callback/);
+});
+
+for (const on of ["line", "words"] as const)
+  test(`a gesture starts on a rolled-up line's ${on} as it does beside it`, async ({ page }) => {
+    await open(page);
+    const at = () => (on === "line" ? along(page, ROLLED, 0.1) : middleOf(page, `edge-label-${ROLLED}`));
+    const drag = async (during?: () => Promise<void>) => {
+      const { x, y } = await at();
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 60, y + 90, { steps: 6 });
+      await during?.();
+      await page.mouse.up();
+      await waitForCameraIdle(page);
+    };
+    const card = () => middleOf(page, "summary-card-orders");
+    await drag(() => expect(page.locator(".react-flow__selection")).toBeVisible());
+
+    const before = await card();
+    await page.keyboard.down("Space");
+    await drag();
+    await page.keyboard.up("Space");
+    const panned = await card();
+    expect(panned.x - before.x).toBeGreaterThan(40);
+    expect(panned.y - before.y).toBeGreaterThan(60);
+
+    await page.getByTestId("present-toggle").click();
+    await waitForCameraIdle(page);
+    const presented = await card();
+    await drag();
+    expect((await card()).y - presented.y).toBeGreaterThan(60);
   });
-  await page.mouse.move(at.x, at.y);
-  // The browser shows the title of the nearest thing under the pointer that has one.
-  const said = await page.evaluate(({ x, y }) => {
-    for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) {
-      const title = [...el.children].find((c) => c.tagName === "title")?.textContent ?? el.getAttribute("title");
-      if (title) return title;
+
+const NOTE = "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight";
+const withNote: DiagramFile = {
+  ...shop,
+  annotations: [{ id: "note", kind: "note", text: "Short", x: 3300, y: 200, width: 180, height: 80 }],
+};
+const savedNote = async (page: Page) => (await savedDiagram(page)).annotations?.find((a) => a.id === "note");
+
+for (const where of ["on the canvas", "in Properties"])
+  test(`a longer note typed ${where} is kept, and only grows`, async ({ page }) => {
+    await open(page, withNote);
+    if (where === "on the canvas") {
+      await page.getByTestId("annotation-note").dblclick();
+      await page.getByTestId("annotation-editor").fill(NOTE);
+      await page.keyboard.press("ControlOrMeta+Enter");
+    } else {
+      await page.getByTestId("annotation-note").click();
+      await page.getByTestId("inspector-field-text").fill(NOTE);
     }
-    return "";
-  }, at);
-  expect(said).toBe("2 connections\nShipped\nWorker → Log");
+    await expect.poll(async () => (await savedNote(page))?.text).toBe(NOTE);
+    await expect.poll(async () => (await savedNote(page))?.height).toBeGreaterThan(120);
+    expect(await savedNote(page)).toMatchObject({ x: 3300, y: 200, width: 180 });
+    await expect(cards(page)).toHaveCount(2);
+    await expect(page.getByTestId("toast-expand-all")).toHaveCount(0);
+  });
+
+test("the keyboard follows a line that goes both ways from either end, and selects nothing by it", async ({ page }) => {
+  const depends = (id: string, from: string, to: string) => ({ id, from, to, relation: "depends" as const });
+  await open(page, {
+    ...shop,
+    edges: [depends("d1", "api", "sender"), depends("d2", "worker", "log"), depends("d3", "sender", "api")],
+  });
+  const line = page.locator('.react-flow__edge[data-id="rolled:group:mail>group:orders:needs"]');
+  const said = page.getByTestId("canvas-announce");
+  const stroke = page.getByTestId("connection-stroke-rolled:group:mail>group:orders:needs");
+  // Before anything is selected: a selected card's lines stand out too.
+  const plain = await stroke.evaluate((el) => getComputedStyle(el).stroke);
+  const sentence = /“(Orders|Mail)” and “(Orders|Mail)” depend on each other: 3 connections/;
+  for (const [card, other, arrow] of [
+    ["orders", "mail", "ArrowRight"],
+    ["mail", "orders", "ArrowLeft"],
+  ]) {
+    await page.getByTestId(`summary-name-${card}`).click();
+    for (const [key, where] of [
+      ["]", "Outgoing 1 of 1"],
+      ["[", "Incoming 1 of 1"],
+    ]) {
+      await page.keyboard.press(`ControlOrMeta+Alt+${key}`);
+      await expect(said).toContainText(sentence);
+      await expect(said).toContainText(where);
+      await expect(line).toBeFocused();
+      await expect(stroke).not.toHaveCSS("stroke", plain);
+      await expect(line).not.toHaveClass(/selected/);
+    }
+    // On to the card at the other end.
+    await page.keyboard.press(`ControlOrMeta+Alt+${arrow}`);
+    await expect(flowNode(page, `group:${other}`)).toBeFocused();
+    await expect(said).toContainText("1 out, 1 in");
+  }
+});
+
+test("leaving Live brings the collapsed view back, with the card of what was selected there", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("l");
+  await expect(page.getByTestId("node-api")).toBeVisible();
+  await waitForCameraIdle(page);
+  await page.getByTestId("node-api").click();
+  await expect(flowNode(page, "api")).toHaveClass(/selected/);
+  await page.keyboard.press("l");
+  await expect(cards(page)).toHaveCount(2);
+  await expect(page.getByTestId("summary-card-orders")).toHaveClass(/is-selected/);
+  await expect(page.getByTestId("node-api")).toHaveCount(0);
 });
 
 test("a card reads right to left in Hebrew, and the diagram isn't mirrored", async ({ page }) => {

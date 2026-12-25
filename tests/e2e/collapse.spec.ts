@@ -116,7 +116,16 @@ test("two parts that depend on each other share a line with two arrowheads, whic
   const said = "“EKS · payments core” and “Platform” depend on each other";
   const wrapper = page.getByTestId(`relationship-wrapper-${id}`);
   const stroke = page.getByTestId(`connection-stroke-${id}`);
-  const hover = () => wrapper.evaluate((el) => el.querySelector("title")?.textContent?.split("\n")[0]);
+  /** Rests the pointer on the line, off its words, and reads what appears. */
+  const hover = async () => {
+    const at = await stroke.evaluate((el: SVGPathElement) => {
+      const p = el.getPointAtLength(el.getTotalLength() * 0.15).matrixTransform(el.getScreenCTM() ?? undefined);
+      return { x: p.x, y: p.y };
+    });
+    await page.mouse.move(at.x, at.y + 40);
+    await page.mouse.move(at.x, at.y, { steps: 3 });
+    return (await page.getByTestId("summary-line-tip").textContent())?.split("\n")[0];
+  };
   // The whole picture (35%): both heads are part of the line. Its first point is the tip of one of them.
   const heads = () =>
     stroke.evaluate((el) => {
@@ -133,6 +142,7 @@ test("two parts that depend on each other share a line with two arrowheads, whic
   await page.keyboard.press("Shift+Digit0");
   await expect(stroke).toHaveAttribute("marker-start", /df-arrow-dep-/);
   await expect(stroke).toHaveAttribute("marker-end", /df-arrow-dep-/);
+  await waitForCameraIdle(page);
   expect(await hover()).toBe(said);
 });
 

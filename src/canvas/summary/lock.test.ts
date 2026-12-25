@@ -4,7 +4,7 @@ import { editorHarness } from "../../test/editorHarness";
 import type { DiagramAnnotation, DiagramEdge, DiagramFile, DiagramGroup, DiagramNode } from "../../model/types";
 import * as toast from "../../interop/ui/toast";
 import type { DiagramFlowEdge, FlowNode } from "../types";
-import { LOCKED, PATCHES, PLACES, lockEditor } from "./lock";
+import { documentChanges, LOCKED, PATCHES, PLACES, lockEditor } from "./lock";
 import { createProjection } from "./project";
 
 const file: DiagramFile = {
@@ -32,18 +32,20 @@ const WORKS = [
   "getDocumentVersion getDiagram getNode getEdge getGroup getAnnotation getSelection undoTarget hasClipboard isPrivate prefs setPref",
   "canUndo canRedo undo redo creating stencilAnchor summary asOne",
   // Names, settings and looks: the card, or what's drawn, changes.
-  "setNodeProps setNodesProps setEdgeProps updateMeta reverseEdge deleteGroupWithContents bringToFront sendToBack",
+  // Turning a connection round shows at once, on the line it's drawn as, and moves nothing (reverses below).
+  "reverseEdge",
+  "setNodeProps setNodesProps setEdgeProps updateMeta deleteGroupWithContents bringToFront sendToBack",
   "copy cut",
   // The canvas's own: selection, camera, panels.
   "select clearSelection selectSimilar selectionTool openSelectionArea fitView zoomTo100 zoomToSelection startEditing",
   "beginNaming beginEdit endEdit doneNaming openInspector showShortcuts nameNew",
   // Only ever end a drag or a resize, which a summary doesn't start, or a text's own edit.
-  "keepClear carryRoutes settleMembership settleBoundaryMembership adoptAfterResize keepTextClear",
+  "keepClear carryRoutes settleMembership settleBoundaryMembership adoptAfterResize",
 ]
   .join(" ")
   .split(" ");
 /** Overridden one by one: work, but not for a place, a size or a boundary to be in. */
-const PARTLY = [...PATCHES, "ungroup", "selectAll", "deleteElements", "applyDiagram"];
+const PARTLY = [...PATCHES, "keepTextClear", "ungroup", "selectAll", "deleteElements", "applyDiagram"];
 
 const setUp = (collapsed = ["core"], d = file) => {
   const h = editorHarness(d);
@@ -85,7 +87,7 @@ describe("the editor while something is collapsed", () => {
     const looks: Record<Exclude<Field, (typeof PLACES)[number]>, true> = {
       ...{ id: true, label: true, sublabel: true, description: true, stencil: true, props: true, tone: true },
       ...{ kind: true, text: true, shape: true, color: true, textSize: true, borderRadius: true, collapsed: true },
-      ...{ sourceSide: true, targetSide: true, relation: true, relationOrigin: true },
+      ...{ relation: true, relationOrigin: true },
     };
     expect(PLACES.filter((key) => key in looks)).toEqual([]);
   });
@@ -115,6 +117,74 @@ describe("the editor while something is collapsed", () => {
     editor.updateNode("web", { label: "Shop" });
     expect(nodes().find((n) => n.id === "web")!.data).toMatchObject({ label: "Shop" });
     expect(say).toHaveBeenCalledTimes(3);
+  });
+
+  it("never refuses words: a note may grow with them, and nothing else about its place changes", () => {
+    const { editor, nodes } = setUp();
+    editor.updateAnnotation("note", { text: "Much longer", height: 300 });
+    expect(nodes().find((n) => n.id === "note")).toMatchObject({ height: 300, data: { text: "Much longer" } });
+    expect(say).not.toHaveBeenCalled();
+    editor.updateAnnotation("note", { text: "Elsewhere", y: 0 });
+    editor.updateAnnotation("note", { height: 500 });
+    expect(say).toHaveBeenCalledTimes(2);
+    expect(nodes().find((n) => n.id === "note")).toMatchObject({ height: 300, position: { x: 0, y: 600 } });
+  });
+
+  it("leaves a text where it is after an edit, though it lies over something in the summary", () => {
+    const d = { ...file, annotations: [{ ...file.annotations![0], kind: "text" as const, x: 340, y: 20 }] };
+    // It grew downwards, over API.
+    const before = { x: 340, y: 20, width: 160, height: 40 };
+    const { editor, nodes, unlock } = setUp(["core"], d);
+    expect(editor.keepTextClear("note", before)).toBeNull();
+    expect(nodes().find((n) => n.id === "note")!.position).toEqual({ x: 340, y: 20 });
+    expect(say).not.toHaveBeenCalled();
+    unlock();
+    expect(editor.keepTextClear("note", before)).toBe("node");
+  });
+
+  it("reverses a connection to a card, with its sides and bends as they are once expanded", () => {
+    const bends = [
+      { x: 250, y: 60 },
+      { x: 300, y: 90 },
+    ];
+    const edge = {
+      id: "w-a",
+      from: "web",
+      to: "api",
+      sourceSide: "top",
+      targetSide: "left",
+      waypoints: bends,
+    } as const;
+    const { editor, unlock } = setUp(["core"], { ...file, edges: [{ ...edge, waypoints: [...bends] }] });
+    editor.reverseEdge("w-a");
+    unlock();
+    expect(editor.getEdge("w-a")).toMatchObject({
+      ...{ from: "api", to: "web", sourceSide: "left", targetSide: "top" },
+      waypoints: [bends[1], bends[0]],
+    });
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it("keeps places and sizes computed for the summary out of the document", () => {
+    const { nodes, edges } = setUp();
+    const project = createProjection();
+    const summary = project(nodes(), edges(), new Set(["core"]))!;
+    const drawn = (id: string) => summary.nodes.find((n) => n.id === id)!;
+    const own = (id: string) => nodes().find((n) => n.id === id)!;
+    expect(drawn("cdn").position).not.toEqual(own("cdn").position);
+    const run = (...changes: Parameters<typeof documentChanges>[0]) => documentChanges(changes, summary, nodes());
+    // As React Flow's updateNode sends it: the drawn node, changed.
+    const grown = { ...drawn("cdn"), height: 300 } as FlowNode;
+    expect(run({ type: "replace", id: "cdn", item: grown })).toEqual([
+      { type: "replace", id: "cdn", item: { ...grown, position: own("cdn").position } },
+    ]);
+    const edge = own("group:edge");
+    expect(run({ type: "replace", id: "group:edge", item: drawn("group:edge") })).toEqual([
+      { type: "replace", id: "group:edge", item: expect.objectContaining({ position: edge.position, width: 400 }) },
+    ]);
+    expect(run({ type: "replace", id: "group:core", item: drawn("group:core") })).toEqual([]);
+    expect(run({ type: "position", id: "web", position: { x: 1, y: 1 } })).toEqual([]);
+    expect(run({ type: "select", id: "web", selected: true })).toHaveLength(1);
   });
 
   it("removes an open boundary, never one drawn as a card: what it holds would spill out", () => {

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../../model/types";
 import { edgeName, fromFlow, toFlow } from "../convert";
 import { isSummaryCard, type DiagramFlowEdge, type FlowNode } from "../types";
-import { collapseAll, createProjection, filled } from "./project";
+import { filled } from "./members";
+import { collapseAll, createProjection } from "./project";
 
 const shipped = Object.entries(
   import.meta.glob<DiagramFile>("../../examples/*.json", { eager: true, import: "default" }),

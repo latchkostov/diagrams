@@ -4,6 +4,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type RefObject,
@@ -37,6 +38,11 @@ import {
   type SelectionTarget,
 } from "../../editor/selectionCommands";
 import { selectionBoxes } from "./selectionBoxes";
+
+/** Whether a connection leaves (or reaches) this. A line between two that depend on each other does both at each end. */
+const leads = (e: DiagramFlowEdge, id: string, out: boolean) =>
+  (out ? e.source : e.target) === id || (!!e.data?.mutual && (out ? e.target : e.source) === id);
+const otherEnd = (e: DiagramFlowEdge, id: string) => (e.source === id ? e.target : e.source);
 
 /** Memoize a filtered projection by its members, rather than by the whole graph's identity. */
 function sharedFilter<T, U extends T>(predicate: (value: T) => value is U) {
@@ -208,6 +214,8 @@ export function useCanvasNavigation({
       return navOrder(getNodes().filter((n) => !n.hidden)).filter((id) => picked.has(id));
     }),
   );
+  /** Which end the last connection was reached from. */
+  const cameFrom = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     navigateRef.current = (step, from, extend = false, explicit) => {
       const ns = getNodes().filter((n) => !n.hidden);
@@ -262,9 +270,8 @@ export function useCanvasNavigation({
         interaction.dispatch({ type: "selection.changed", cause: "keyboard", target: { kind: "node", id } });
         revealSelection(undefined, 0, "navigation", undefined, extend ? { kind: "node", id, frame: [id] } : undefined);
         const at = `${order.indexOf(id) + 1} of ${order.length}`;
-        // A line between two that depend on each other goes both ways.
-        const outs = es.filter((e) => e.source === id || (e.data?.mutual && e.target === id)).length;
-        const ins = es.filter((e) => e.target === id || (e.data?.mutual && e.source === id)).length;
+        const outs = es.filter((e) => leads(e, id, true)).length;
+        const ins = es.filter((e) => leads(e, id, false)).length;
         if (isSummaryCard(n)) say(`${n.ariaLabel}. ${at}. ${outs} out, ${ins} in.`);
         else if (isDiagramNode(n)) {
           const inGroup = n.data.group ? editor.getGroup(n.data.group)?.label : undefined;
@@ -287,16 +294,18 @@ export function useCanvasNavigation({
       const goEdge = (id: string, where = "") => {
         const e = es.find((x) => x.id === id);
         if (!e) return false;
-        const added = extend && !currentPick().edges.includes(id);
-        if (extend) applyPick(extendPick(currentPick(), { kind: "edge", id }));
-        else editor.select({ edgeIds: [e.id] });
+        // A line drawn for several connections is none of them: it can be followed, never selected.
+        const picks = e.selectable !== false;
+        const added = extend && picks && !currentPick().edges.includes(id);
+        if (!extend) editor.select({ edgeIds: picks ? [id] : [] });
+        else if (picks) applyPick(extendPick(currentPick(), { kind: "edge", id }));
         interaction.dispatch({ type: "selection.changed", cause: "keyboard", target: { kind: "edge", id: e.id } });
         revealSelection(
           undefined,
           0,
           "edge-navigation",
           undefined,
-          extend ? { kind: "edge", id, frame: [e.source, e.target] } : undefined,
+          extend || !picks ? { kind: "edge", id, frame: [e.source, e.target] } : undefined,
         );
         const said = edgeName(e, labelOf);
         const settings = settingsSummary(edgeSettings(e.data));
@@ -357,19 +366,22 @@ export function useCanvasNavigation({
         // From a node: its first outgoing (or incoming) edge; again from that edge: the node's next one.
         const edge = focusedEdge ? es.find((e) => e.id === focusedEdge) : undefined;
         const out = step === "edge-out";
-        const anchor = edge ? (out ? edge.source : edge.target) : current;
+        // A line that goes both ways is followed on from the end it was reached from.
+        const from = edge?.data?.mutual && cameFrom.current === (out ? edge.target : edge.source);
+        const anchor = from ? cameFrom.current : edge ? (out ? edge.source : edge.target) : current;
         const base = ns.find((n) => n.id === anchor);
         if (!base || isGroupNode(base)) return false;
         const pos = new Map(order.map((id, i) => [id, i]));
         const list = es
-          .filter((e) => (out ? e.source : e.target) === base.id)
-          .sort((a, b) => (pos.get(out ? a.target : a.source) ?? 0) - (pos.get(out ? b.target : b.source) ?? 0));
+          .filter((e) => leads(e, base.id, out))
+          .sort((a, b) => (pos.get(otherEnd(a, base.id)) ?? 0) - (pos.get(otherEnd(b, base.id)) ?? 0));
         if (!list.length) {
           announce(tr("canvas.noEdges", { name: labelOf(base.id), side: out ? "out" : "in" }));
           return false;
         }
         const i = edge ? list.findIndex((e) => e.id === edge.id) : -1;
         const e = list[(i + 1) % list.length];
+        cameFrom.current = base.id;
         return goEdge(e.id, ` ${out ? "Outgoing" : "Incoming"} ${list.indexOf(e) + 1} of ${list.length}.`);
       }
 
@@ -410,7 +422,9 @@ export function useCanvasNavigation({
       if (command.type === "extend") return navigateRef.current("next", document.activeElement, true, command.target);
       const s = store.getState();
       const ns = getNodes().filter((n) => !n.hidden && n.selectable !== false);
-      const es = s.edges.filter((e) => !e.hidden && (dependencyVisibility.get() || !isDependency(e.data)));
+      const es = s.edges.filter(
+        (e) => !e.hidden && e.selectable !== false && (dependencyVisibility.get() || !isDependency(e.data)),
+      );
       const order: SelectionTarget[] = readingOrder(
         [
           ...ns.map((n) => ({ ...navBox(n), kind: "node" as const })),

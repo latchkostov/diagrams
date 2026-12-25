@@ -1,14 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useStoreApi } from "@xyflow/react";
 import type { EditorApi } from "../../editor/types";
 import { isGroupNode, type DiagramFlowEdge, type FlowNode } from "../types";
 import type { SummaryControl } from "../../editor/types";
 import { lockEditor, sayLocked } from "./lock";
-import { reveal, type SummaryHost } from "./commands";
+import { reveal, selectCards, type SummaryHost } from "./commands";
 import type { Summary } from "./project";
 
 /** How far a press moves before it's a drag, in screen pixels. */
 const DRAG = 4;
+/** How long the pointer rests on a line before it says what it stands for, about a browser's own delay. */
+const REST = 400;
 
 interface Props {
   summary: Summary;
@@ -56,9 +58,13 @@ export function SummaryLayer(props: Props) {
         .map((e) => e.id),
     });
   }, [covered, opening]);
+  /** Until the selection this started with is dealt with. */
+  const starting = useRef(true);
   useEffect(() => {
-    if (!opening) return;
-    const { nodes, edges, uncover, host } = now.current;
+    if (!opening) return void (starting.current = false);
+    const { nodes, edges, uncover, host, summary } = now.current;
+    // Back from Live, which shows everything: the view is the one that was left, so it's the card that is selected.
+    if (starting.current) return selectCards(host.editor, summary, edges);
     const wanted = [
       ...nodes.flatMap((n) => (n.selected ? [n.id] : [])),
       ...edges.flatMap((e) => (e.selected ? [e.source, e.target] : [])),
@@ -82,13 +88,6 @@ export function SummaryLayer(props: Props) {
     [editor],
   );
 
-  // For the lines' strength in summary.css.
-  useLayoutEffect(() => {
-    const root = wrapper.current;
-    root?.setAttribute("data-summary", "");
-    return () => root?.removeAttribute("data-summary");
-  }, [wrapper]);
-
   // A drag on something: nothing moves, and it says why.
   const store = useStoreApi();
   useEffect(() => {
@@ -105,29 +104,85 @@ export function SummaryLayer(props: Props) {
       from = undefined;
       if (!store.getState().paneDragging) sayLocked(expandAll);
     };
-    // A double-click adds something here, or names the one connection a line stands for: it's neither.
-    const rolled = (e: MouseEvent) =>
-      e.target instanceof Element && !!e.target.closest(".is-rolled, [data-edge^='rolled:']");
+    // A double-click adds something here, and there's no place to add it.
     const twice = (e: MouseEvent) => {
-      const pane = e.target instanceof Element && e.target.classList.contains("react-flow__pane");
-      if (!pane && !rolled(e)) return;
+      if (!onPane(e)) return;
       e.stopPropagation();
-      if (pane) sayLocked(expandAll);
+      sayLocked(expandAll);
     };
-    // Such a line isn't a thing to pick: a click on it is one on the canvas.
-    const once = (e: MouseEvent) => {
-      if (rolled(e) && !e.shiftKey && !e.ctrlKey && !e.metaKey) now.current.host.editor.select({});
-    };
-    root.addEventListener("click", once);
     root.addEventListener("pointerdown", down);
     root.addEventListener("pointermove", move);
     root.addEventListener("dblclick", twice, true);
     return () => {
-      root.removeEventListener("click", once);
       root.removeEventListener("dblclick", twice, true);
       root.removeEventListener("pointerdown", down);
       root.removeEventListener("pointermove", move);
     };
   }, [editor, wrapper, store]);
-  return null;
+  return <LineTip wrapper={wrapper} edges={summary.edges} />;
+}
+
+const onPane = (e: Event) => e.target instanceof Element && e.target.classList.contains("react-flow__pane");
+
+/** The line for several connections at this point of the screen, by its stroke or its words: neither takes the pointer. */
+function lineAt(root: Element, x: number, y: number): string | undefined {
+  for (const label of root.querySelectorAll<HTMLElement>('.fe-label[data-edge^="rolled:"]')) {
+    const r = label.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return label.dataset.edge;
+  }
+  for (const line of root.querySelectorAll(".is-rolled")) {
+    // As wide as an ordinary connection is to the pointer.
+    const stroke = line.querySelector<SVGGeometryElement>(".react-flow__edge-interaction");
+    const toLine = stroke?.getScreenCTM()?.inverse();
+    if (toLine && stroke!.isPointInStroke(new DOMPoint(x, y).matrixTransform(toLine)))
+      return line.getAttribute("data-id") ?? undefined;
+  }
+  return undefined;
+}
+
+/** What such a line stands for, once the pointer rests on it. */
+function LineTip({ wrapper, edges }: { wrapper: Props["wrapper"]; edges: readonly DiagramFlowEdge[] }) {
+  const [tip, setTip] = useState<{ id: string; style: CSSProperties }>();
+  useEffect(() => {
+    const root = wrapper.current;
+    if (!root) return;
+    let over: string | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const hide = () => {
+      clearTimeout(timer);
+      over = undefined;
+      setTip(undefined);
+    };
+    const move = (e: PointerEvent) => {
+      const { clientX: x, clientY: y } = e;
+      const id = e.pointerType !== "touch" && !e.buttons && onPane(e) ? lineAt(root, x, y) : undefined;
+      if (id !== over) hide();
+      over = id;
+      if (!id) return;
+      clearTimeout(timer);
+      // Shown, it stays put while the pointer follows the line. It opens towards the middle, where there's room.
+      timer = setTimeout(() => {
+        const style: CSSProperties = {
+          ...(x < innerWidth / 2 ? { left: x + 12 } : { right: innerWidth - x + 12 }),
+          ...(y < innerHeight / 2 ? { top: y + 12 } : { bottom: innerHeight - y + 12 }),
+        };
+        setTip((now) => now ?? { id, style });
+      }, REST);
+    };
+    const gone = ["pointerdown", "pointerleave", "wheel", "keydown"] as const;
+    root.addEventListener("pointermove", move);
+    for (const type of gone) root.addEventListener(type, hide, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      root.removeEventListener("pointermove", move);
+      for (const type of gone) root.removeEventListener(type, hide);
+    };
+  }, [wrapper]);
+  const names = tip && edges.find((e) => e.id === tip.id)?.data?.names;
+  // The line's accessible name says the same to a screen reader.
+  return names ? (
+    <div className="node-tip sum-tip" style={tip.style} aria-hidden data-testid="summary-line-tip">
+      {names}
+    </div>
+  ) : null;
 }
