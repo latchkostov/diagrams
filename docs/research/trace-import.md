@@ -1,0 +1,128 @@
+# Draw it from real traces
+
+Research and plan, 24 December 2026 (roadmap feature 5). Open an exported OpenTelemetry, Jaeger, Tempo or Zipkin JSON
+file and get the services that really called each other, with measured rates, durations and error rates filled in. The
+file is read on this device, like the other [infrastructure imports](imports.md).
+
+It is one more reader for the same pipeline: `src/interop/traces/` turns a file into spans, then into the
+`ImportGraph` that `infra/pipeline.ts` maps, lays out, validates and reports on.
+
+## Formats
+
+| Format              | Shape                                                                                                                                                                                                                                                               | Where it comes from                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| **OTLP JSON**       | `resourceSpans[].scopeSpans[].spans[]` (`instrumentationLibrarySpans` before OTLP 0.19). Ids are hex, any case. Enums are integers, but some writers use the names. 64-bit integers are decimal strings or numbers ([specification][otlp], [example][otlp-example]) | `otlphttp` debug output, SDK file exporters |
+| **OTLP JSON lines** | One such object per line; metrics and logs go on lines of their own ([Collector file exporter][fileexporter])                                                                                                                                                       | the Collector's `file` exporter             |
+| **Tempo**           | `batches[]` with the same content (v1), or `trace.resourceSpans[]` (v2). Ids are base64, enums are names ([tempo.proto][tempo], [API][tempo-api])                                                                                                                   | `/api/traces/<id>`, Grafana's trace export  |
+| **Jaeger**          | `data[].spans[]` and `data[].processes`. Times in microseconds, `references[]` with `CHILD_OF` and `FOLLOWS_FROM`, the kind in the `span.kind` tag ([model.go][jaeger])                                                                                             | Jaeger UI, `/api/traces`                    |
+| **Zipkin v2**       | An array of spans, or an array of traces. Microseconds, `localEndpoint.serviceName`, client and server halves may share one id ([zipkin2-api.yaml][zipkin])                                                                                                         | Zipkin UI, `/api/v2/traces`                 |
+
+One file may hold several exports: an array, one per line, or objects one after another. Metrics and logs are counted
+in the report and skipped. A line that isn't JSON (an export cut off half-way) is counted and skipped too. No message
+repeats the text that failed to parse: the browser's own `JSON.parse` error quotes it.
+
+## From spans to a diagram
+
+A _request_ of a service is a span that enters it: its parent is in another service, it is a root, or its parent isn't
+in the file. A server span inside another span of the same service (two instrumented layers) isn't a second request.
+
+| In the file                                                                                                   | On the canvas                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `service.name`                                                                                                | One component. `service.namespace` is its subtitle when two services share a name, and a boundary when the file has several |
+| `telemetry.sdk.language`, `cloud.platform`                                                                    | The stencil: Java, .NET, Node.js, Python, Go, Browser, Lambda… else Service                                                 |
+| A span whose parent is in another service                                                                     | A request between the two; a message when it's a producer and a consumer that name no broker                                |
+| A client span nobody answered, with `db.system.name` or `db.system`                                           | The database or cache, one per system, host and database name                                                               |
+| … with `service.peer.name`, `peer.service`, `server.address`, `net.peer.name` or a URL's host                 | The service of that name if the file has it (its span was lost), a known product, or an outside service                     |
+| … with nothing that names the other side                                                                      | Not drawn, counted                                                                                                          |
+| `messaging.system(.name)` and `messaging.destination.name` (or `.template`, or `messaging.destination`)       | A topic or queue between the producer and the consumers, with the consumer group                                            |
+| A consumer with another destination than the producer it's linked to (an exchange and its queue, SNS and SQS) | Both, joined                                                                                                                |
+| Root server spans                                                                                             | **Users**, who send the measured rate                                                                                       |
+| Requests whose parent isn't in the file                                                                       | **Untraced callers**, when they're over a tenth of a service's requests; else counted                                       |
+| Root spans that aren't server spans                                                                           | A **Schedule** that starts the work                                                                                         |
+| Health checks and scrapes (`/healthz`, `/metrics`…) that call nothing                                         | Not drawn, counted, and left out of the averages                                                                            |
+
+Parents, then links, join a consumer to its producer: the messaging conventions
+[recommend links][messaging] and allow parents.
+
+Odd data: a span listed twice counts once; a span that is its own ancestor is cut loose; a service that calls itself is
+mentioned, not drawn; a retry is one more call.
+
+## Measured numbers
+
+The diagram uses planning revision `p4-w2`, where a caller waits for the services it calls, so own time plus waiting
+gives the measured total.
+
+| Number            | Setting                                | How                                                                                                                                                                                                                       |
+| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rate              | `ratePerSec` on the sources            | Requests that enter the system ÷ the time between the first and the last of them                                                                                                                                          |
+| Calls per request | `share` on the connection              | Calls ÷ requests of the caller. The model can't make more than one call per connection, so 4.2 plays as 1; the connection says ×4.2 and the report says what that does to the callee's rate                               |
+| Processing time   | `latencyMs`, `jitter`                  | The request's span minus the time covered by its outgoing calls. The average, because the average decides how much work fits; `jitter` is set so that 95% finish within the measured p95, as far as an even spread allows |
+| Error rate        | `failureRate`, `api.errorRate` outside | Failed requests in which no call failed: a failure passed on belongs to the service it came from                                                                                                                          |
+| Instances         | `replicas`                             | Distinct `service.instance.id`                                                                                                                                                                                            |
+
+**Own time.** Overlapping calls count once (a union of intervals, clipped to the request). An outgoing call is measured
+by the caller's client span, on the caller's own clock, so clock skew doesn't matter. Only when there is no client span
+is the callee's span used; if its clock puts it outside the request, it is centred in it, as Jaeger does. Sending to a
+broker stays in the service's own time, because the simulation has no cost for it.
+
+**Requests at once** isn't in a trace. Left at the default, a healthy service would show as overloaded. Live gets room
+for twice the measured load, and the report says that this is an assumption.
+
+### Sampling
+
+A trace export is usually a sample.
+
+- A `th` value in `tracestate` gives the probability (`1 − T ÷ 2^56`, [specification][th]); so do a
+  `sampling.probability` attribute and Jaeger's `sampler.type: probabilistic` with `sampler.param`. When every trace has
+  one, each counts `1 ÷ probability` times and the report says so.
+- Otherwise the rates count what's in the file, and the report says that real traffic is probably higher.
+- A mixture isn't scaled.
+
+### When the numbers are thin
+
+**50 requests** is the least for a rate, an error rate or a p95. A rate from 50 is good to about ±14%, the p95 is the
+third slowest, and no failures in 50 still allows 6%. Jaeger's search returns 20 traces by default, so many files are
+under it, and there the rate only shows how the search was limited.
+
+- Under 50 requests into the system, or under 10 seconds, no rate is claimed. The sources share a stand-in rate in the
+  measured proportions, and the report says it isn't measured.
+- Under 50 requests to a service, its average time is used, with the number it rests on. No p95 and no error rate.
+
+If the measured traffic is slower than one request a second, the import adds an "Imported traffic" simulation that
+plays it up to 100 times faster. The rates themselves stay as measured.
+
+## Privacy
+
+Spans carry customer data, so the reader works from a list of attributes it wants and never copies the rest: no URLs,
+SQL, headers, user ids or events reach the graph.
+
+- A host is used by name only. An IP address, in any attribute, is never shown.
+- Every name that is shown (service, host, topic, database, operation) has ids, e-mail addresses and long numbers cut
+  out: `orders-8f14e45f` → `orders-{id}`.
+- Operations come from `http.route` or an RPC method. Without a route, a raw path keeps its first real part only:
+  `/api/users/jane/orders` → `/api/users/…`. A free-text span name isn't used.
+- No network requests. No console output.
+
+## Size
+
+The limit stays at 8 MB for everything opened (`LIMITS.maxTextChars`), about 5,000 to 15,000 spans. Over it, a trace
+file gets its own message: export a shorter time, or split a file with one export per line. Reading time is measured
+in the tests; see the results below.
+
+## Left out
+
+- Span events, exceptions and logs.
+- Endpoints per service. The operations are in the file, but a diagram with every route is not a diagram.
+- Network delay between services (client span minus server span).
+- Files over 8 MB, compressed files, protobuf.
+- Percentiles that an even spread can't show (a p95 over 1.9 times the average): the report has the number.
+
+[otlp]: https://github.com/open-telemetry/opentelemetry-proto/blob/main/docs/specification.md#json-protobuf-encoding
+[otlp-example]: https://github.com/open-telemetry/opentelemetry-proto/blob/main/examples/trace.json
+[fileexporter]: https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/fileexporter
+[tempo]: https://github.com/grafana/tempo/blob/main/pkg/tempopb/tempo.proto
+[tempo-api]: https://grafana.com/docs/tempo/latest/api_docs/
+[jaeger]: https://github.com/jaegertracing/jaeger/blob/v1.62.0/model/json/model.go
+[zipkin]: https://github.com/openzipkin/zipkin-api/blob/master/zipkin2-api.yaml
+[messaging]: https://github.com/open-telemetry/semantic-conventions/blob/main/docs/messaging/messaging-spans.md
+[th]: https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/trace/tracestate-handling.md
