@@ -67,8 +67,9 @@ it.each([
  * lands (they never had one to lose); drop them from here then.
  */
 const AWAITING = new Set<string>([
-  "tutorials.handoff.notSet",
   "trafficImport.perSecond",
+  "trafficImport.time",
+  "compare.annotationKind",
   "compare.comparison",
   "compare.connections",
   "compare.dotScale",
