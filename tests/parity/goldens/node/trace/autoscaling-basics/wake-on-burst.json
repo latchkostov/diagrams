@@ -81,11 +81,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Poster studio sends Poster studio",
+        "caption": "Poster studio · sent Poster studio",
         "rowKey": "0",
         "i": 0,
         "color": "#309bd5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Poster studio"
       },
       { "kind": "travel", "msg": 1, "type": "Poster studio", "edge": "request-render", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 10, "caption": "Poster studio", "tone": "plain", "i": 1, "color": "#309bd5", "rowKey": "3" },
       {

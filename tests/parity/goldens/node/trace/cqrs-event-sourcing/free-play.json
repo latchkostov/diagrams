@@ -182,11 +182,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Banking app sends Deposit",
+        "caption": "Banking app · sent Deposit",
         "rowKey": "0",
         "i": 0,
         "color": "#d65cbe",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Deposit"
       },
       { "kind": "travel", "msg": 1, "type": "Deposit", "edge": "app-to-gateway", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "Deposit", "tone": "plain", "i": 1, "color": "#d65cbe", "rowKey": "3" },
       {

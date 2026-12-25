@@ -103,17 +103,17 @@ it("names timeline, expectation, duration and target failures and accepts repair
 });
 
 it.each([
-  ["latencyMs", "600,000"],
-  ["concurrency", "10,000"],
-  ["failureRate", "1"],
-  ["partitions", "10,000"],
-  ["ratePerSec", "10,000,000"],
-  ["maxDeliveryCount", "10,000"],
-])("reports the exact diagnostic for timeline property %s", (key, limit) => {
+  ["latencyMs", "600,000", "Latency (ms)"],
+  ["concurrency", "10,000", "Concurrency"],
+  ["failureRate", "1", "Failure rate (0 to 1)"],
+  ["partitions", "10,000", "Partitions"],
+  ["ratePerSec", "10,000,000", "Rate (/s)"],
+  ["maxDeliveryCount", "10,000", "Max deliveries"],
+])("reports the exact diagnostic for timeline property %s", (key, limit, name) => {
   const draft = sim({ kind: "burst", count: 10 });
   draft.timeline = [{ atMs: 0, action: { do: "props", node: "api", props: { [key]: Infinity } } }];
   expect(simulationFieldErrors(draft, diagram)).toEqual([
-    { field: "sim-panel-step-0-value", text: `Timeline 1: ${key}: enter a number from 0 to ${limit}.` },
+    { field: "sim-panel-step-0-value", text: `Timeline 1: ${name}: enter a number from 0 to ${limit}.` },
   ]);
   draft.timeline[0].action = { do: "props", node: "api", props: { [key]: 1 } };
   expect(simulationFieldErrors(draft, diagram)).toEqual([]);

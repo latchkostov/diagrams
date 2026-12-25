@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createEngine } from "../sim/engine";
 import type { DiagramFile } from "../model/types";
-import { SIM_FIELDS_BY_ROLE, edgeSimFields, inertNodeProps, nodeSimFields } from "./simFieldRules";
+import { SIM_FIELDS_BY_ROLE, edgeSimFields, nodeSimFields } from "./simFieldRules";
+import { inertNodeProps } from "./inspector/inertValues";
 
 // The inspector shows a simulation field only where it can change the run (docs/research/sim-flows-review.md,
 // F-28, F-23). Each hidden field is checked against the engine: changing it changes nothing.
@@ -59,11 +60,13 @@ describe("simulation fields that can't change the run are hidden", () => {
   });
 
   it("a value already set stays in the file and is reported as inert", () => {
-    expect(inertNodeProps("gateway", { concurrency: 8, latencyMs: 30 })).toEqual([
-      { key: "concurrency", why: expect.stringContaining("any number") },
+    const said = (...args: Parameters<typeof inertNodeProps>) =>
+      inertNodeProps(...args).map(({ key, words }) => [key, words({ field: "Field", value: "8" })]);
+    expect(said("gateway", { concurrency: 8, latencyMs: 30 })).toEqual([
+      ["concurrency", expect.stringMatching(/^Field 8 is kept in the file, but .*any number/)],
     ]);
-    expect(inertNodeProps("sink", { latencyMs: 2000 })).toEqual([
-      { key: "latencyMs", why: expect.stringContaining("arrives") },
+    expect(said("sink", { latencyMs: 2000 })).toEqual([
+      ["latencyMs", expect.stringMatching(/^Field 8 is kept in the file, but .*arrives/)],
     ]);
     expect(inertNodeProps("gateway", { latencyMs: 30 })).toEqual([]);
     expect(inertNodeProps("processor", { concurrency: 8, latencyMs: 30 })).toEqual([]);

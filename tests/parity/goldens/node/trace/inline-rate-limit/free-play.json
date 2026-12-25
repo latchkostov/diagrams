@@ -84,11 +84,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Partner client sends Partner client",
+        "caption": "Partner client · sent Partner client",
         "rowKey": "0",
         "i": 0,
         "color": "#e09a26",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Partner client"
       },
       { "kind": "travel", "msg": 1, "type": "Partner client", "edge": "partner-limiter", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "Partner client", "tone": "plain", "i": 1, "color": "#e09a26", "rowKey": "3" },
       {

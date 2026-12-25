@@ -12,7 +12,6 @@ import {
 } from "react";
 import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
 import { msg, t, useLocale } from "../i18n";
-import { plainLower } from "../i18n/plain";
 import { tRich } from "../i18n/rich";
 import { brokerSpec, type BrokerSpec } from "../model/brokers";
 import { assignmentLabel } from "../stencils/brokerVocabulary";
@@ -193,7 +192,7 @@ export const CapacityPanel = memo(function CapacityPanel({
         className="lv-panel cap-panel"
         data-testid="capacity-panel"
         data-editor-overlay
-        aria-label={t("capacityPanel.name")}
+        aria-label={t("broker.inputs")}
         onFocusCapture={(e) => {
           const row = e.target.closest<HTMLElement>("[data-capacity-node]");
           if (row) {
@@ -776,12 +775,17 @@ function Stepper({
   onChange,
   testId,
   label,
+  fewer,
+  more,
 }: {
   value: number;
   min?: number;
   onChange: (v: number) => void;
   testId: string;
   label: string;
+  /** The names of the − and + buttons. */
+  fewer: string;
+  more: string;
 }) {
   return (
     <div className="cap-stepper" role="group" aria-label={label}>
@@ -789,7 +793,7 @@ function Stepper({
         type="button"
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={value <= min}
-        aria-label={t("capacityPanel.fewer", { what: plainLower(label) })}
+        aria-label={fewer}
         data-testid={`${testId}-dec`}
       >
         <LiveIcon name="minus" size={12} />
@@ -808,7 +812,7 @@ function Stepper({
         type="button"
         onClick={() => onChange(value + 1)}
         disabled={value >= SIM_LIMITS.count}
-        aria-label={t("capacityPanel.more", { what: plainLower(label) })}
+        aria-label={more}
         data-testid={`${testId}-inc`}
       >
         <LiveIcon name="plus" size={12} />
@@ -908,6 +912,8 @@ function ServiceRow({
             onChange={(v) => onProp("replicas", v)}
             testId={`capacity-replicas-${node.id}`}
             label={t("capacityPanel.replicasOf", { name })}
+            fewer={t("capacityPanel.fewerReplicas", { name })}
+            more={t("capacityPanel.moreReplicas", { name })}
           />
         </div>
         <NumberBox
@@ -1004,6 +1010,7 @@ function BrokerRow({
   onPartitions: (n: number) => void;
 }) {
   const role = stencilRole(node.stencil);
+  const names = { name: node.label || node.id, kind: broker?.assignment ?? "partitions" };
   return (
     <div
       className={`cap-row cap-broker is-${heat?.level ?? "idle"}`}
@@ -1033,7 +1040,9 @@ function BrokerRow({
               value={partitions}
               onChange={onPartitions}
               testId={`capacity-partitions-${node.id}`}
-              label={`${node.label || node.id} ${assignmentLabel(broker)}`}
+              label={t("capacityPanel.partitionsOf", names)}
+              fewer={t("capacityPanel.fewerPartitions", names)}
+              more={t("capacityPanel.morePartitions", names)}
             />
           </div>
         </div>

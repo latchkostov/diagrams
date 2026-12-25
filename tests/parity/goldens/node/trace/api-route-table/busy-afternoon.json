@@ -85,11 +85,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Parcelpoint app sends Parcelpoint app",
+        "caption": "Parcelpoint app · sent Parcelpoint app",
         "rowKey": "0",
         "i": 0,
         "color": "#E69F00",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Parcelpoint app"
       },
       { "kind": "travel", "msg": 1, "type": "Parcelpoint app", "edge": "app-gateway", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 250, "caption": "Parcelpoint app", "tone": "plain", "i": 1, "color": "#E69F00", "rowKey": "3" },
       {

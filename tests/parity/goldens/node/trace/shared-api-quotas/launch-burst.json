@@ -108,11 +108,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Acme help desk sends Question",
+        "caption": "Acme help desk · sent Question",
         "rowKey": "0",
         "i": 0,
         "color": "#8b6cef",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Question"
       },
       { "kind": "travel", "msg": 1, "type": "Question", "edge": "ask", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "Question", "tone": "plain", "i": 1, "color": "#8b6cef", "rowKey": "3" },
       {

@@ -86,11 +86,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Commuter apps sends Commuter apps",
+        "caption": "Commuter apps · sent Commuter apps",
         "rowKey": "0",
         "i": 0,
         "color": "#8b6cef",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Commuter apps"
       },
       { "kind": "travel", "msg": 1, "type": "Commuter apps", "edge": "requests", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 10, "caption": "Commuter apps", "tone": "plain", "i": 1, "color": "#8b6cef", "rowKey": "3" },
       {

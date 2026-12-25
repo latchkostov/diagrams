@@ -125,11 +125,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Contoso visitors sends WebRequest",
+        "caption": "Contoso visitors · sent WebRequest",
         "rowKey": "0",
         "i": 0,
         "color": "#309bd5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent WebRequest"
       },
       { "kind": "travel", "msg": 1, "type": "WebRequest", "edge": "web-in", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "WebRequest", "tone": "plain", "i": 1, "color": "#309bd5", "rowKey": "3" },
       {

@@ -34,14 +34,14 @@ test("paused slow-motion notes update after a language switch", async ({ page, c
   await gotoLab(page, "slow-trace-locale");
   const note = page.getByTestId("trace-slowmo-note");
   const english =
-    "Recorded for 30 s of simulated time: still moving. This slow motion runs 1 min: → skips to the next hop.";
+    "Recorded for 30 s of simulated time: Still moving. This slow motion runs 1 min: → skips to the next hop.";
   await expect(note).toHaveText(english);
   const mounted = await note.elementHandle();
   if (!mounted) throw new Error("Expected a mounted slow-motion note");
   await page.getByTestId("slow-trace-locale-pseudo").click();
   await expect(note).toContainText(pseudoText("Recorded for "));
   await expect(note).toContainText(pseudoText("30 s"));
-  await expect(note).toContainText(`${pseudoText("of simulated time: ")}still moving.`);
+  await expect(note).toContainText(`${pseudoText("of simulated time: ")}Still moving.`);
   await expect(note).toContainText(
     `${pseudoText("This slow motion runs ")}1 min${pseudoText(": → skips to the next hop.")}`,
   );

@@ -6,8 +6,10 @@ import { PlanningUpgrade } from "./PlanningUpgrade";
 import { cacheFixture } from "../lab/cacheFixture";
 import type { EditorApi } from "../editor/types";
 import type { DiagramFile } from "../model/types";
-import { t } from "../i18n";
+import { catalogs } from "virtual:i18n/catalogs";
+import { state, t, type Catalog } from "../i18n";
 import { notify } from "../interop/ui/toast";
+import { LEGACY_LOSSES } from "./migration";
 import { PLANNING_REVISIONS, revisionAtLeast } from "../model/revisions";
 
 vi.mock("../interop/ui/toast", () => ({ notify: vi.fn() }));
@@ -66,6 +68,39 @@ it.each(PLANNING_REVISIONS)(
     }
   },
 );
+
+it("says what an older file can't do in the reader's language, and names the fields as they are", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const diagram = cacheFixture();
+  diagram.planning!.revision = PLANNING_REVISIONS.at(-1)!;
+  const editor = { getDiagram: () => diagram } as unknown as EditorApi;
+  const details = async () => {
+    const host = document.createElement("div"),
+      root = createRoot(host);
+    try {
+      await act(() => root.render(<PlanningUpgrade editor={editor} planning={diagram.planning} />));
+      await act(() => host.querySelector<HTMLElement>('[data-testid="planning-preview"]')!.click());
+      return host.querySelector('[data-testid="planning-legacy-details"]')!.textContent;
+    } finally {
+      await act(() => root.unmount());
+    }
+  };
+  const losses = Object.values(LEGACY_LOSSES);
+  const english = await details();
+  for (const loss of losses) expect(english).toContain(loss);
+  try {
+    state.l = "en-XA";
+    state.c = (await catalogs["en-XA"]()).default as Catalog;
+    const pseudo = await details();
+    for (const loss of losses) expect(pseudo).not.toContain(loss);
+    for (const words of [t("planning.lostWaits"), t("planning.lostResilience"), t("planning.lostDelivery")])
+      expect(pseudo).toContain(words);
+    expect(pseudo).toContain("planning.revision");
+  } finally {
+    state.l = "en";
+    state.c = undefined;
+  }
+});
 
 it("explains consequences, folds capacity machinery, and focuses the new model with a bound Undo toast", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

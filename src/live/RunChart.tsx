@@ -19,6 +19,7 @@ export function RunChart({
   total,
   markers,
   vitals,
+  nodeName,
 }: {
   history: RunHistory;
   node: string;
@@ -27,6 +28,7 @@ export function RunChart({
   total: number;
   markers: readonly TimelineMarker[];
   vitals: readonly HoverFact[];
+  nodeName?: (id: string) => string | undefined;
 }) {
   const id = useId();
   const svg = useRef<SVGSVGElement>(null);
@@ -147,7 +149,7 @@ export function RunChart({
           const at = Math.max(6, Math.min(W - 6, f.x + shift));
           return (
             <g key={index} className={f.kind === "note" ? "run-note" : "run-fault"}>
-              <title>{f.markers.map((m) => markerWords(m.marker)).join(", ")}</title>
+              <title>{f.markers.map((m) => markerWords(m.marker, nodeName)).join(", ")}</title>
               <line
                 x1={at}
                 x2={at}

@@ -126,11 +126,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Billing webhooks sends InvoicePaid",
+        "caption": "Billing webhooks · sent InvoicePaid",
         "rowKey": "0",
         "i": 0,
         "color": "#18a6b5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent InvoicePaid"
       },
       { "kind": "travel", "msg": 1, "type": "InvoicePaid", "edge": "billing-webhooks-to-webhook-receiver", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "InvoicePaid", "tone": "plain", "i": 1, "color": "#18a6b5", "rowKey": "3" },
       {

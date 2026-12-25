@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { tRich } from "../i18n/rich";
+import { formatCount } from "./format";
 
 /** The number in a badge's words, in digits that don't move as they change. */
 export const monoCount = (chunks: ReactNode) => <b className="mono">{chunks}</b>;
@@ -9,8 +10,8 @@ export const monoCount = (chunks: ReactNode) => <b className="mono">{chunks}</b>
  * consumer group, the largest shown); one with no consumer has no lag at all, it keeps what's published: "Nobody
  * reads this yet · 297 kept".
  */
-export function heldCount(s: { role: string; noConsumer?: boolean }, count: string): ReactNode {
-  const values = { count, b: monoCount };
+export function heldCount(s: { role: string; noConsumer?: boolean }, count: number): ReactNode {
+  const values = { count, shown: formatCount(count), b: monoCount };
   if (s.role === "queue") return tRich("liveView.queuedCount", values);
   return s.noConsumer ? tRich("liveView.unreadCount", values) : tRich("liveView.lagCount", values);
 }
