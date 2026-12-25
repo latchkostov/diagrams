@@ -452,7 +452,7 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         `export { useLiveDiagramChanges } from ${JSON.stringify(normalizePath(resolve(root, "src/live/session/useLiveDiagramChanges.ts")))};`,
         "const none = () => {};",
         "const fixes = { addReader: none, runTroubleAction: none, troubleOnScreen: undefined, troubleDownloadFailed: false, retryTroubleDownload: none, troubleAnnouncement: { current: null }, troubleActionHere: () => false, troubleShown: none, dismissTrouble: none, saveInputs: none };",
-        "export const useLiveFixes = () => fixes; export const sayConsumerAdded = none;",
+        "export const useLiveFixes = () => fixes;",
       ].join("\n"),
   },
   {
@@ -802,7 +802,7 @@ export function viewerSwaps(root: string): Plugin {
       if (own(id, "/src/sim/latencyHops.ts")) return "export const latencyHops = () => undefined;";
       const drillHooks: Record<string, [string, string]> = {
         "/src/sim/simulation.ts": [
-          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled\n    ? createDrillRecorder(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) => toRealUnits(n, scale))\n    : undefined;',
+          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled\n    ? requireScalingRuntime().drills(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) =>\n        toRealUnits(n, scale),\n      )\n    : undefined;',
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [

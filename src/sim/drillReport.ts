@@ -1,7 +1,7 @@
 import { faultTarget, type DrillPreset, type Fault } from "../model/faults";
 import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
-import { requireScalingRuntime } from "./scalingBridge";
+import { follow } from "./rollout";
 import type { EdgeSimProps, SimEngine } from "./types";
 
 /** One fault window of a run: what a timeline fault cost while it held and after its restore. */
@@ -144,7 +144,7 @@ export function createDrillRecorder(
     const { fault } = open.window;
     // A deployment ends by itself, so its window does too: when it is undone, or out and fine.
     if (fault.kind === "deploy")
-      requireScalingRuntime().rollout.follow(
+      follow(
         open.window,
         engine.deployment(fault.node),
         read(fault.node, "failed") - open.scratch!.failedBase!,

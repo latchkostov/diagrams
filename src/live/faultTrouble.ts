@@ -3,11 +3,41 @@ import { type Fault } from "../model/faults";
 import { nodeOutage, outageMembership } from "../model/faultRuntime";
 import { nodeFaultLabel } from "../model/faultWords";
 import { t } from "../i18n";
+import type { LiveState } from "./controller";
 import type { Trouble } from "./observedTrouble";
 import type { RolloutReadout } from "../sim/rollout";
 import type { CacheDetails } from "../sim/cache/cacheState";
 import { formatNumber } from "../i18n/number";
 import { isolate } from "./bidi";
+
+/** The callout's trouble: what playback shows, or else the plan's bottleneck when a fault slows it or makes it fail. */
+export function explainTrouble(
+  observed: Trouble | undefined,
+  capacity: { headline: string; detail: string; top?: { id: string } } | null | undefined,
+  diagram: DiagramFile,
+  { generation, snapshot: { faults, nodes, time } }: LiveState,
+): Trouble | undefined {
+  const node = capacity?.top?.id;
+  return faultTrouble(
+    observed ??
+      (node && nodeFaultLabel(node, faults)
+        ? {
+            // The fault itself, never its words: dismissing it must survive a language change.
+            key: `fault:${generation}:${node}:${JSON.stringify(faults!.filter((f) => (f.kind === "slow" || f.kind === "fail") && f.node === node))}`,
+            kind: "lag",
+            node,
+            headline: capacity.headline,
+            announce: capacity.headline,
+            detail: capacity.detail,
+            action: { kind: "inputs" },
+          }
+        : undefined),
+    diagram,
+    faults,
+    nodes,
+    time,
+  );
+}
 
 export function faultTrouble(
   trouble: Trouble | undefined,

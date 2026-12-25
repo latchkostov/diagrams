@@ -1,12 +1,8 @@
-import { nodeFaultLabel } from "../../model/faultWords";
-import { faultTrouble } from "../faultTrouble";
 import { boundaryOutage, nodeOutage } from "../../model/faultRuntime";
 import { t, useLocale } from "../../i18n";
 import { effectiveCallerPolicy } from "../../editor/callerPolicy";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import type { EditorApi } from "../../editor/types";
-import { notify } from "../../interop/ui/toast";
-import { addConsumer, addDeadLetterQueue } from "../addConsumer";
+import { loadFailed, loadOnce } from "../../lib/lazyLoad";
 import { capacitySaveCandidate, capacitySaveError } from "../capacityPersistence";
 import type { Trouble, TroubleAction } from "../observedTrouble";
 import { troubleLeads } from "../troubleLeads";
@@ -22,6 +18,12 @@ import type { TraceSpotlight } from "./useTraceSpotlight";
 import { useInteraction } from "../../canvas/interaction";
 import type { ApplyThreadFix } from "../threadFixes";
 export { useLiveDiagramChanges } from "./useLiveDiagramChanges";
+
+/** What adds a consumer or a dead-letter queue downloads when someone first asks for one. */
+const adding = loadOnce(() => import("../addConsumer"));
+function withAdding(add: (m: typeof import("../addConsumer")) => void): void {
+  adding().then(add, () => loadFailed(() => withAdding(add), undefined, true));
+}
 
 export function useLiveFixes({
   session,
@@ -58,10 +60,12 @@ export function useLiveFixes({
   /** "Nobody reads X" › Add a consumer: a service reading it, one undoable edit (the run restarts with it). */
   const addReader = useCallback(
     (brokerId: string) => {
-      if (slowRef.current?.session.active || !editor) return;
-      if (!addConsumer(editor, brokerId)) return;
-      sayConsumerAdded(editor, brokerId);
-      revealAdded();
+      withAdding((m) => {
+        if (slowRef.current?.session.active || !editor) return;
+        if (!m.addConsumer(editor, brokerId)) return;
+        m.sayConsumerAdded(editor, brokerId);
+        revealAdded();
+      });
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,36 +77,14 @@ export function useLiveFixes({
   // The run's trouble the plan can't see (a node down, messages lost, a lag that keeps rising), for the callout.
   const {
     trouble: observed,
+    explain,
     dismiss: dismissTrouble,
     shown: troubleShown,
     failed: troubleDownloadFailed,
     retry: retryTroubleDownload,
   } = useObservedTrouble(controller);
   const [dismissedFault, setDismissedFault] = useState<string | null>(null);
-  const top = capacity?.top;
-  // The fault itself, never its words: dismissing it must survive a language change.
-  const topFault = JSON.stringify(
-    session.state.snapshot.faults?.filter((f) => (f.kind === "slow" || f.kind === "fail") && f.node === top?.id),
-  );
-  const capacityFault: Trouble | undefined =
-    top && nodeFaultLabel(top.id, session.state.snapshot.faults)
-      ? {
-          key: `fault:${session.state.generation}:${top.id}:${topFault}`,
-          kind: "lag",
-          node: top.id,
-          headline: capacity.headline,
-          announce: capacity.headline,
-          detail: capacity.detail,
-          action: { kind: "inputs" },
-        }
-      : undefined;
-  const trouble = faultTrouble(
-    observed ?? capacityFault,
-    controller.currentDiagram,
-    session.state.snapshot.faults,
-    session.state.snapshot.nodes,
-    session.state.snapshot.time,
-  );
+  const trouble = explain?.(observed, capacity, controller.currentDiagram, session.state);
   const runTroubleAction = useCallback(
     (action: TroubleAction, label: string, applyFix?: ApplyThreadFix) => {
       if (slowRef.current?.session.active && action.kind !== "events" && action.kind !== "inputs") return;
@@ -122,10 +104,12 @@ export function useLiveFixes({
         else controller.setNodeStatus(action.node, "up");
       } else if (action.kind === "add-consumer") addReader(action.node);
       else if (action.kind === "add-dlq") {
-        if (editor && addDeadLetterQueue(editor, action.node)) {
-          flash(t("liveSession.addedDeadLetter"));
-          revealAdded();
-        }
+        withAdding((m) => {
+          if (editor && m.addDeadLetterQueue(editor, action.node)) {
+            flash(t("liveSession.addedDeadLetter"));
+            revealAdded();
+          }
+        });
       } else if (
         action.kind === "free-thread" ||
         action.kind === "add-timeout" ||
@@ -222,16 +206,8 @@ export function useLiveFixes({
     troubleShown,
     dismissTrouble: () => {
       if (observed) dismissTrouble();
-      else if (capacityFault) setDismissedFault(capacityFault.key);
+      else if (trouble) setDismissedFault(trouble.key);
     },
     saveInputs,
   };
-}
-
-/** The toast after Add a consumer, with Undo. */
-export function sayConsumerAdded(editor: EditorApi, brokerId: string): void {
-  const name = editor.getNode(brokerId)?.label || brokerId;
-  notify(t("liveSession.addedConsumer", { name }), {
-    action: { label: t("shortcuts.undo"), run: () => editor.undo(), testId: "add-consumer-undo", undoes: true },
-  });
 }

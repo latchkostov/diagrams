@@ -1,5 +1,6 @@
 import { currentHealth } from "./healthWindow";
 import type { LiveController } from "./controller";
+export { explainTrouble } from "./faultTrouble";
 import { TroubleWatcher, pickTrouble, type Trouble, type TroubleMemory } from "./observedTrouble";
 import { simulationEdges } from "../sim/topology";
 import { state as language } from "../i18n";
