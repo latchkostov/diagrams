@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "75b5ad972adca011320a671180e61dbce480c9231d5b75e1600d9b215156ca95",
-    "bytes": 15146,
+    "sha256": "598d3a590aecc3c1f4c34556a6921b1d02d29fb546e93ef585f427f228cf477d",
+    "bytes": 16245,
     "inlined": { "client.browser": "client-browser 0022934839e05a07", "generic.database": "generic-database e85b3d97d2e8de44", "generic.service": "generic-service 6ec0da29f56c9e80" }
   },
   "readBack": [
@@ -128,6 +128,10 @@
               {
                 "atMs": 16000,
                 "action": { "do": "note", "text": "Reviews is fast again, but the page still has its queue to work through.", "focus": ["page"] }
+              },
+              {
+                "atMs": 21000,
+                "action": { "do": "note", "text": "The budget is missed: 95% of pages should arrive within a second, and p95 ends at 6.2 s. Reviews itself takes 2 of those seconds. The other 4 are pages waiting for a thread, because calls to Reviews hold all 40. See Where the time went when the run ends.", "focus": ["page", "reviews"] }
               }
             ],
             "expectations": [
@@ -188,6 +192,10 @@
               {
                 "atMs": 16000,
                 "action": { "do": "note", "text": "Reviews is healthy again. The breaker lets a few calls through to check, then closes.", "focus": ["page", "reviews"] }
+              },
+              {
+                "atMs": 21000,
+                "action": { "do": "note", "text": "p95 is 240 ms, well within the budget: no page waits long enough to hold up the others. But 467 views got an error and only 523 a page, so this isn't enough on its own.", "focus": ["visitors", "page"] }
               }
             ],
             "expectations": [
@@ -263,6 +271,10 @@
               {
                 "atMs": 16000,
                 "action": { "do": "note", "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] }
+              },
+              {
+                "atMs": 21000,
+                "action": { "do": "note", "text": "The budget holds, with p95 at 240 ms, and every visitor got a page. The change that brought it back is on the call to Reviews, not in Reviews: it was just as slow in all three runs.", "focus": ["page", "reviews"] }
               }
             ],
             "expectations": [

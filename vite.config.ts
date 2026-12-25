@@ -189,15 +189,15 @@ function canvasChunks() {
   };
 }
 /**
- * Message luck (src/sim/luck.ts): only What breaks first plays with it, in its own worker, so the engine Live downloads
- * leaves it out. In dev and tests one engine serves both.
+ * Message luck and following calls (src/sim/luck.ts): only What breaks first and latency budgets use them, each in a
+ * worker of its own, so the engine Live downloads leaves them out. In dev and tests one engine serves both.
  */
 const messageLuck = (on: (command: "build" | "serve") => boolean): Plugin => ({
   name: "message-luck",
   enforce: "pre",
   config: (_config, { command }) => ({ define: { __MESSAGE_LUCK__: JSON.stringify(on(command)) } }),
 });
-/** Workers take the app's `define`. The one that plays with luck has it replaced, in the one module that reads it. */
+/** Workers take the app's `define`. The two that need it have it replaced, in the one module that reads it. */
 const messageLuckInWorkers = (): Plugin => {
   let plays = false;
   return {
@@ -205,7 +205,9 @@ const messageLuckInWorkers = (): Plugin => {
     enforce: "pre",
     // Each worker is a build of its own, with this plugin made anew.
     buildStart({ input }) {
-      plays = Object.values(input).some((id) => /[/\\]src[/\\]checks[/\\]outageWorker\.ts$/.test(id));
+      plays = Object.values(input).some((id) =>
+        /[/\\]src[/\\](?:checks[/\\]outageWorker|live[/\\]followCallsWorker)\.ts$/.test(id),
+      );
     },
     transform(code, id) {
       if (plays && /[/\\]src[/\\]sim[/\\]luck\.ts$/.test(id))

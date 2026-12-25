@@ -1,5 +1,5 @@
 import { NodeSettings } from "./lazyNodeSettings";
-import { useCallback, useMemo, useState, useSyncExternalStore, type FocusEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FocusEvent } from "react";
 import { planningHost } from "../../planning/host";
 import { NodePlanning } from "../../planning/lazy";
 import { DockIdentity } from "./DockIdentity";
@@ -28,6 +28,14 @@ export function NodePanel({
   checksStore,
 }: InspectorProps & { node: DiagramFlowNode }) {
   useLocale();
+  useEffect(() => {
+    // Its own small download, so that the names keep their place while the settings are still on their way.
+    const keep = import("./keepPlace").then(
+      (m) => m.keepInspectorPlace(),
+      () => {},
+    );
+    return () => void keep.then((stop) => stop?.());
+  }, []);
   const liveMode = useSyncExternalStore(planningHost.subscribe, () => !!planningHost.get());
   const warnings = useSyncExternalStore(
     checksStore?.subscribe ?? noSubscribe,
