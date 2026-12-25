@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { annotationTitle } from "../canvas/annotations";
 import { tools } from "../canvas/chrome/tools";
 import { boundsOf } from "../canvas/placement";
@@ -76,7 +77,8 @@ export async function insertPattern(
     return editor.getNode(node)?.label || (note && annotationTitle(note)) || node;
   };
   let placed: ReturnType<typeof placePattern> | undefined;
-  if (!editor.addPiece((canvas) => (placed = placePattern(id, canvas, to))) || !placed) return;
+  // Rendered before its message, so that Undo there is bound to this step.
+  if (!flushSync(() => editor.addPiece((canvas) => (placed = placePattern(id, canvas, to)))) || !placed) return;
   const { join, parts } = placed;
   const text = join?.end
     ? t("pattern.addedBetween", { from: nameOf(join.start.id), to: nameOf(join.end.id), pattern })

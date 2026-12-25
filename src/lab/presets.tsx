@@ -40,6 +40,7 @@ import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
 import { DeployLab } from "./DeployLab";
+import { PatternsLab } from "./PatternsLab";
 import { ReportLab } from "./ReportLab";
 import { WhatBreaksLab } from "./WhatBreaksLab";
 import { ChallengeLab } from "./ChallengeLab";
@@ -773,6 +774,14 @@ const playgroundPresets: Preset[] = [
     group: "Simulation",
     description: "A new version on a card, in every phase, and what the drill report says about three deployments.",
     render: () => <DeployLab />,
+  },
+  {
+    kind: "render",
+    id: "patterns",
+    title: "Patterns",
+    group: "Playground",
+    description: "Every pattern as the stencil drawer lists it: its preview, what it's for, what it costs.",
+    render: () => <PatternsLab />,
   },
   {
     kind: "render",

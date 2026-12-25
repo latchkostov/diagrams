@@ -8,6 +8,7 @@ import { retainRemoteSelection } from "../editor/remoteSnapshot";
 import { createEditor, type EditorDeps } from "../editor/useEditor";
 import type { CanvasSnapshot } from "../editor/useHistory";
 import { makePayload } from "../editor/clipboard";
+import { placePattern } from "../patterns/place";
 import { present } from "../editor/history";
 import { snapshotDiagram, withSelection } from "../editor/historySelection";
 import { FakeClock } from "./clock";
@@ -250,6 +251,35 @@ it("binds an Undo notification to this person's undo-stack item, through peers' 
   expect(undo).toHaveBeenCalledTimes(1);
   expect(B.api.getNode("api")?.label).toBe("Gateway");
   expect(B.api.getNode("web")?.label).toBe("Storefront");
+});
+
+it("two people add a pattern at once: both arrive whole, and each Undo takes back its own", async () => {
+  const { A, B, settle } = await setup();
+  const before = A.diagram();
+  const add = (who: typeof A, after?: string) => {
+    let added: string[] = [];
+    who.api.addPiece((canvas) => {
+      const piece = placePattern("outbox", canvas, { after });
+      added = piece.nodes.filter((n) => n.selected).map((n) => n.id);
+      return piece;
+    });
+    who.flush();
+    return added;
+  };
+  const mine = add(A, "api");
+  const theirs = add(B);
+  await settle();
+  expect(new Set([...mine, ...theirs]).size).toBe(mine.length + theirs.length);
+  const ids = () => B.diagram().nodes.map((n) => n.id);
+  expect(ids()).toEqual(expect.arrayContaining([...mine, ...theirs]));
+  expect(A.diagram()).toEqual(B.diagram());
+  A.api.undo();
+  await settle();
+  expect(ids().filter((id) => mine.includes(id))).toEqual([]);
+  expect(ids()).toEqual(expect.arrayContaining(theirs));
+  B.api.undo();
+  await settle();
+  expect(A.diagram()).toEqual(before);
 });
 
 it("does not resurrect a remotely deleted property-sheet target or echo remote steps", async () => {
