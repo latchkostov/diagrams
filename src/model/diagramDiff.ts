@@ -39,9 +39,8 @@ export function diagramDiff(a: DiagramFile, b: DiagramFile): DiagramDiff {
     const next = new Map((after[field] ?? []).map((e) => [e.id, e]));
     for (const [id, value] of next) {
       if (!old.has(id)) added[field].push(id);
-      else if (structuralText(old.get(id)) !== structuralText(value)) {
-        if (structuralText(content(old.get(id), field)) !== structuralText(content(value, field)))
-          updated[field].push(id);
+      else if (!sameStructure(old.get(id), value)) {
+        if (!sameStructure(content(old.get(id), field), content(value, field))) updated[field].push(id);
         else moved[field].push(id);
       }
     }
@@ -51,23 +50,35 @@ export function diagramDiff(a: DiagramFile, b: DiagramFile): DiagramDiff {
     changes.ids = FIELDS.flatMap((field) => changes[field]);
     changes.count = changes.ids.length;
   }
-  const metaChanged = structuralText(meta(before)) !== structuralText(meta(after));
+  const metaChanged = !sameStructure(meta(before), meta(after));
   return {
     added,
     updated,
     removed,
     moved,
     metaChanged,
-    pricesChanged: structuralText(before.prices) !== structuralText(after.prices),
-    hasChanges: structuralText(before) !== structuralText(after),
+    pricesChanged: !sameStructure(before.prices, after.prices),
+    hasChanges: !sameStructure(before, after),
   };
+}
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Equal once saved: the order of settings doesn't matter, and one that's undefined isn't there. */
+export function sameStructure(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => sameStructure(x, b[i]));
+  if (!isObject(a) || !isObject(b)) return false;
+  for (const key in a) if (!sameStructure(a[key], b[key])) return false;
+  for (const key in b) if (b[key] !== undefined && a[key] === undefined) return false;
+  return true;
 }
 
 /** Compare persisted structure without treating property order as a change. */
 export function structuralText(value: unknown): string {
   return JSON.stringify(value, (_key, child: unknown) => {
     if (child && typeof child === "object" && !Array.isArray(child))
-      return Object.fromEntries(Object.entries(child).sort(([a], [b]) => a.localeCompare(b)));
+      return Object.fromEntries(Object.entries(child).sort(([a], [b]) => (a < b ? -1 : 1)));
     return child;
   });
 }

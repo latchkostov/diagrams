@@ -8,6 +8,7 @@ import { MarkdownEditor } from "../../components/markdown/lazy";
 import { t } from "../../i18n";
 import { colorLabel, shapeLabel } from "../../i18n/chrome";
 import { ANNOTATION_LIMITS, annotationText } from "../../model/annotations";
+import { ZONE_RADIUS } from "../../model/borderRadius";
 import {
   ANNOTATION_COLORS,
   ANNOTATION_COLOR_IDS,
@@ -251,7 +252,7 @@ export function AnnotationPanel({
         <Field label={t("inspector.borderRadius")} group>
           <Slider
             label={t("inspector.borderRadius")}
-            value={note.data.borderRadius ?? 18}
+            value={note.data.borderRadius ?? ZONE_RADIUS}
             min={0}
             max={40}
             testId="inspector-field-border-radius"

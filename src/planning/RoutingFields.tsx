@@ -25,13 +25,13 @@ import {
   type RequestAddress,
   type RequestRoute,
   type RouteAction,
-  type RouteMarker,
   type RouteMatch,
   type RouteRule,
   type RouteTable,
   type TrafficMix,
 } from "../model/requestRouting";
-import { matchText, routeLook, routeName, addressText, ROUTE_PALETTE } from "../model/routingAppearance";
+import { matchText, routeName, addressText } from "../model/routingAppearance";
+import { lookText } from "./routeLook";
 import {
   addMixRow,
   addRoute,
@@ -68,30 +68,6 @@ import type { RouteCounts } from "../sim/types";
  */
 
 type Doc = Pick<DiagramFile, "planning" | "nodes" | "edges" | "simulations">;
-
-const markerName = (marker: RouteMarker) =>
-  ({
-    circle: t("routing.markerCircle"),
-    square: t("routing.markerSquare"),
-    diamond: t("routing.markerDiamond"),
-    triangle: t("routing.markerTriangle"),
-  })[marker];
-/** The colour's name for screen readers: the palette slot's plain word. */
-const colourName = (color: string) =>
-  [
-    t("routing.colourOrange"),
-    t("routing.colourSkyBlue"),
-    t("routing.colourGreen"),
-    t("routing.colourYellow"),
-    t("routing.colourBlue"),
-    t("routing.colourVermilion"),
-    t("routing.colourPurple"),
-  ][ROUTE_PALETTE.indexOf(color as (typeof ROUTE_PALETTE)[number])] ?? color;
-/** "orange circle": how a route looks, in words. */
-export const lookText = (route: RequestRoute) => {
-  const look = routeLook(route);
-  return t("routing.look", { colour: colourName(look.color), marker: markerName(look.marker) });
-};
 
 /** Turns routing on for the document if needed, in the same change as `edit`. */
 function applyRouted(editor: EditorApi, edit: (d: DiagramFile) => void, merge?: string): boolean {

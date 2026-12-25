@@ -5,6 +5,7 @@ import { ColorPickerModal } from "../../components/ColorPickerModal";
 import { Icon } from "../../components/Icon";
 import { t } from "../../i18n";
 import { toneLabel } from "../../i18n/chrome";
+import { BOUNDARY_RADIUS } from "../../model/borderRadius";
 import { eligibleParentGroupIds } from "../../model/groupHierarchy";
 import { Slider } from "../../components/Slider";
 import { isPresetGroupTone, resolveGroupTone, toneColor } from "../groupTones";
@@ -125,7 +126,7 @@ export function GroupPanel({ group, editor, groups, cards }: InspectorProps & { 
           <Field label={t("inspector.borderRadius")} group>
             <Slider
               label={t("inspector.borderRadius")}
-              value={group.data.borderRadius ?? 20}
+              value={group.data.borderRadius ?? BOUNDARY_RADIUS}
               min={0}
               max={40}
               testId="inspector-field-border-radius"
