@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,6 +52,41 @@ it("keeps cached icon URLs when another glyph is added or edited", async () => {
     expect(edited.iconUrl("two")).not.toBe(before.iconUrl("two"));
     expect(edited.iconUrl("three")).toBe(added.iconUrl("three"));
     expect(edited.iconUrl("unknown")).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("fails the build when two different icons would share a file, on any file system", async () => {
+  const root = mkdtempSync(join(tmpdir(), "stencil-icons-"));
+  const icons = join(root, "src", "stencils", "icons");
+  mkdirSync(icons, { recursive: true });
+  const input = join(root, "src", "stencils", "iconUrls.ts");
+  writeFileSync(input, "export {};");
+  const run = () =>
+    build({
+      configFile: false,
+      root,
+      plugins: [stencilIconAssets()],
+      logLevel: "silent",
+      build: { write: false, lib: { entry: input, formats: ["es"] } },
+    });
+  // Two sources whose first four characters differ in case at most.
+  const seen = new Map<string, string>();
+  let pair: string[] = [];
+  for (let i = 0; !pair.length; i++) {
+    const source = `<svg id="${i}"/>`;
+    const name = createHash("sha256").update(source).digest("base64url").slice(0, 4).toLowerCase();
+    const other = seen.get(name);
+    if (other) pair = [other, source];
+    seen.set(name, source);
+  }
+  try {
+    writeFileSync(join(icons, "one.svg"), pair[0]);
+    writeFileSync(join(icons, "two.svg"), pair[0]);
+    await expect(run()).resolves.toBeDefined();
+    writeFileSync(join(icons, "two.svg"), pair[1]);
+    await expect(run()).rejects.toThrow("Icons share the hash");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

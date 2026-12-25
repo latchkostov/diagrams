@@ -5,6 +5,7 @@ import { WorkBudgetError } from "../sim/engine";
 import * as simulations from "../sim/simulation";
 import { emptyInputs } from "./capacityModel";
 import { LiveController } from "./controller";
+import * as record from "./slowmo/record";
 import { SlowMotion } from "./slowmo/session";
 import { buildScript, frameAt, stepStop } from "./slowmo/script";
 
@@ -218,7 +219,7 @@ describe("budget recovery requires a rebuild", () => {
     c.setInputs({ ...emptyInputs(), traffic: 10 });
     c.setPlaying(true);
     const slow = new SlowMotion(c, {
-      code: { buildScript, frameAt, stepStop },
+      code: { buildScript, frameAt, stepStop, ...record },
       build: () => {
         throw new Error("No trace expected");
       },
