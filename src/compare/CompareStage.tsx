@@ -74,7 +74,8 @@ export function CompareStage({ drawing, selected, onSelect, stageRef }: CompareS
     // A removed card is under what took its place, until it's the one being looked at.
     if (ghost === undefined) return;
     const card = wrapper.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(ghost)}"]`);
-    if (!card || card.classList.contains("react-flow__node-group")) return;
+    // Not a boundary or a zone: what they hold would be covered.
+    if (!card || card.matches(".react-flow__node-boundary") || card.querySelector(".ann-zone")) return;
     card.setAttribute("data-forward", "");
     return () => card.removeAttribute("data-forward");
   }, [ghost, flow]);

@@ -34,6 +34,10 @@ shop and with 300 components and 93 changes. The plan is `docs/research/compare-
 - Rows, step buttons and the signs on the canvas are at least 44 px to touch.
 - With nothing on the canvas in either version there is no picture to export, so there's no button for it.
 - In Arabic and Hebrew "3 → 5" read as "5 → 3". The whole now runs right to left.
+- Stepping to a removed boundary or zone no longer lifts it over the components inside it.
+- Going Back to the stencil library closes the comparison with the diagram.
+- An error in the comparison closes it with a message. The canvas and its undo history stay.
+- The close button of every dialog is 44 px on touch screens; its extra size takes no room from the title.
 
 ### Known limits
 

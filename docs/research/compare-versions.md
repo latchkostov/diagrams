@@ -67,6 +67,8 @@ Nothing changes. The comparison is never saved.
 | A ghost under a component in the same place   | Its badge stays on top; stepping to it brings it forward                 |
 | Multi-page draw.io file                       | The page picker, as in Open                                              |
 | Unreadable file                               | The reason, in the chooser; nothing else changes                         |
+| Settings with odd names or values             | Shown by name and value, whatever they are called or hold                |
+| An error in the comparison itself             | It closes with a message; the canvas and its undo history stay           |
 | Private diagrams                              | Work as usual: nothing leaves the device                                 |
 
 ## Left out

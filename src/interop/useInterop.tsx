@@ -1077,7 +1077,7 @@ export function useInterop({
   // So are Share… (its rows act on the diagram open now) and a comparison with it.
   if (
     (dialog?.kind === "privacy" || dialog?.kind === "chooser" || dialog?.kind === "compare") &&
-    dialog.source !== slug
+    (dialog.source !== slug || (dialog.kind === "compare" && view !== "canvas"))
   )
     setDialog(null);
 

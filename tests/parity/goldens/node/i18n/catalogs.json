@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 6519,
-    "fallback": 1234,
+    "messages": 6520,
+    "fallback": 1235,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "0ddbb1f214f3",
@@ -20,7 +20,7 @@
       "collab": "48c633f84a0f",
       "command": "5c958411f106",
       "common": "c82c07ba7f1b",
-      "compare": "cd2ba95810d5",
+      "compare": "7910ae7ab79b",
       "cost": "0def96d08811",
       "dependencyCard": "05ddef6864d3",
       "edge": "63af6021eff4",
@@ -104,8 +104,8 @@
     }
   },
   "bg": {
-    "messages": 6519,
-    "fallback": 1341,
+    "messages": 6520,
+    "fallback": 1342,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "fd803aca6701",
@@ -124,7 +124,7 @@
       "collab": "b797091b9333",
       "command": "d0b208a557a4",
       "common": "4b7c1bc7f2dd",
-      "compare": "0492a13ba152",
+      "compare": "351ac5e0a0f1",
       "cost": "1ca6c8a5d8c9",
       "dependencyCard": "6d9027839d5f",
       "edge": "4ec2bddf734d",
@@ -208,8 +208,8 @@
     }
   },
   "cs": {
-    "messages": 6519,
-    "fallback": 1344,
+    "messages": 6520,
+    "fallback": 1345,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "fa013e4b12f6",
@@ -228,7 +228,7 @@
       "collab": "9b23832341dd",
       "command": "9cb4c0167d8b",
       "common": "bf9da7bdf942",
-      "compare": "4bb7d1a0bfbd",
+      "compare": "3c57f58f654b",
       "cost": "3b5b3f77ee99",
       "dependencyCard": "4bbaddffd005",
       "edge": "0c4757affc26",
@@ -312,8 +312,8 @@
     }
   },
   "da": {
-    "messages": 6519,
-    "fallback": 1325,
+    "messages": 6520,
+    "fallback": 1326,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "44416cf29c60",
@@ -332,7 +332,7 @@
       "collab": "fced5d11a7fc",
       "command": "128e7dbf72c1",
       "common": "6669d32c9368",
-      "compare": "d0c3bc1fac0a",
+      "compare": "d5c88680d50e",
       "cost": "cc86ded6fdb6",
       "dependencyCard": "54f6aa2aa0e4",
       "edge": "2940b5f3ad5b",
@@ -416,8 +416,8 @@
     }
   },
   "de": {
-    "messages": 6519,
-    "fallback": 1337,
+    "messages": 6520,
+    "fallback": 1338,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "4cc5dc4a55b9",
@@ -436,7 +436,7 @@
       "collab": "f44b739b1d52",
       "command": "eb813cb0ec86",
       "common": "9e2e33dc800b",
-      "compare": "84c273542e6d",
+      "compare": "6fac965f6488",
       "cost": "2fc1d76fc9ec",
       "dependencyCard": "f81dbf2cc7d7",
       "edge": "6e9c780b1677",
@@ -520,8 +520,8 @@
     }
   },
   "el": {
-    "messages": 6519,
-    "fallback": 1341,
+    "messages": 6520,
+    "fallback": 1342,
     "areas": {
       "admission": "59b2fbc9b913",
       "ai": "fe0675142afb",
@@ -540,7 +540,7 @@
       "collab": "ac58944132ce",
       "command": "19b372dd21ef",
       "common": "72b7efea0cd4",
-      "compare": "377e728c755b",
+      "compare": "a4cdfbdf97cb",
       "cost": "33ca7dc99364",
       "dependencyCard": "d7014e1e3be7",
       "edge": "d3d37478eaf2",
@@ -624,7 +624,7 @@
     }
   },
   "en-XA": {
-    "messages": 6519,
+    "messages": 6520,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -644,7 +644,7 @@
       "collab": "f62e59c64b1e",
       "command": "bd91d128902d",
       "common": "8e640cc0b65f",
-      "compare": "cb8bed1e81a9",
+      "compare": "40aedb622804",
       "cost": "616df7325711",
       "dependencyCard": "4322891b804c",
       "edge": "a46531ad0e37",
@@ -728,8 +728,8 @@
     }
   },
   "es": {
-    "messages": 6519,
-    "fallback": 1352,
+    "messages": 6520,
+    "fallback": 1353,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "0fde170317b6",
@@ -748,7 +748,7 @@
       "collab": "44ea65538a86",
       "command": "576c7458e1e9",
       "common": "0042a0019bbd",
-      "compare": "786402b4fc0c",
+      "compare": "fa35dc38af2f",
       "cost": "9b7851628093",
       "dependencyCard": "f0dd4e1c6f4c",
       "edge": "b64a525c9569",
@@ -832,8 +832,8 @@
     }
   },
   "et": {
-    "messages": 6519,
-    "fallback": 1344,
+    "messages": 6520,
+    "fallback": 1345,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "65689a7d8136",
@@ -852,7 +852,7 @@
       "collab": "c3d2edfad887",
       "command": "53a983f9560c",
       "common": "48b2462e68c9",
-      "compare": "77b847e73c41",
+      "compare": "c0a12e6a24b4",
       "cost": "5030735d1268",
       "dependencyCard": "7b65ebca421f",
       "edge": "6c2f2b9419b7",
@@ -936,8 +936,8 @@
     }
   },
   "fi": {
-    "messages": 6519,
-    "fallback": 1347,
+    "messages": 6520,
+    "fallback": 1348,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "7491a5839993",
@@ -956,7 +956,7 @@
       "collab": "01be6ae80b6f",
       "command": "6066166b9374",
       "common": "058794f31431",
-      "compare": "0b73e24c9391",
+      "compare": "7cbe3b1c14a2",
       "cost": "7cf670df3a8e",
       "dependencyCard": "f9e174b03ba7",
       "edge": "93acfea1933b",
@@ -1040,8 +1040,8 @@
     }
   },
   "fr": {
-    "messages": 6519,
-    "fallback": 1347,
+    "messages": 6520,
+    "fallback": 1348,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "3c677d42fc63",
@@ -1060,7 +1060,7 @@
       "collab": "2bbdf47f4768",
       "command": "2ba04fb97636",
       "common": "983a5de5621d",
-      "compare": "6d18cbadb931",
+      "compare": "c9bd3dc41cf7",
       "cost": "6cfb06427a5a",
       "dependencyCard": "0caaf871400f",
       "edge": "c7b9d5e0ce70",
@@ -1144,8 +1144,8 @@
     }
   },
   "he": {
-    "messages": 6519,
-    "fallback": 1350,
+    "messages": 6520,
+    "fallback": 1351,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "777499fa101e",
@@ -1164,7 +1164,7 @@
       "collab": "39997fcf78f9",
       "command": "c09c9bf20aa8",
       "common": "02450314584a",
-      "compare": "c744e478efee",
+      "compare": "3c0cc6ae9286",
       "cost": "a7d9e5263c71",
       "dependencyCard": "a5f358d0665e",
       "edge": "6eb0669cc4e7",
@@ -1248,8 +1248,8 @@
     }
   },
   "hi": {
-    "messages": 6519,
-    "fallback": 1342,
+    "messages": 6520,
+    "fallback": 1343,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "a6ca68aa0e87",
@@ -1268,7 +1268,7 @@
       "collab": "49299baa365f",
       "command": "70d60d2290c2",
       "common": "c7a8a6ac1a9d",
-      "compare": "19e77f2c7fb9",
+      "compare": "8f130bb934a2",
       "cost": "3846313df67d",
       "dependencyCard": "9942e0ecfc55",
       "edge": "48e151266dde",
@@ -1352,8 +1352,8 @@
     }
   },
   "hr": {
-    "messages": 6519,
-    "fallback": 1332,
+    "messages": 6520,
+    "fallback": 1333,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "453a5fa3f54f",
@@ -1372,7 +1372,7 @@
       "collab": "56ebb1521f2c",
       "command": "06cbe1697e43",
       "common": "5a6a82b44320",
-      "compare": "e2c81e99f422",
+      "compare": "ea1d51a9493a",
       "cost": "0c15e3d64778",
       "dependencyCard": "983a059c50d7",
       "edge": "a559b5891387",
@@ -1456,8 +1456,8 @@
     }
   },
   "hu": {
-    "messages": 6519,
-    "fallback": 1326,
+    "messages": 6520,
+    "fallback": 1327,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "127b72a800f6",
@@ -1476,7 +1476,7 @@
       "collab": "9115c8d4aaf3",
       "command": "27cff1284d1d",
       "common": "ac14bc77dc71",
-      "compare": "20fc3bec78a5",
+      "compare": "227128211ccd",
       "cost": "6d6aa9a1056b",
       "dependencyCard": "c9f24b656830",
       "edge": "58efdea94ef5",
@@ -1560,8 +1560,8 @@
     }
   },
   "id": {
-    "messages": 6519,
-    "fallback": 1344,
+    "messages": 6520,
+    "fallback": 1345,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "2d149b1de3e8",
@@ -1580,7 +1580,7 @@
       "collab": "dd792d0a5fd1",
       "command": "3482c399656a",
       "common": "1cca597c7709",
-      "compare": "f037ed17fac4",
+      "compare": "41669f63ef55",
       "cost": "3341dcf6ac06",
       "dependencyCard": "3398b97165cd",
       "edge": "5048b0528c6d",
@@ -1664,8 +1664,8 @@
     }
   },
   "it": {
-    "messages": 6519,
-    "fallback": 1333,
+    "messages": 6520,
+    "fallback": 1334,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "c923dde95c33",
@@ -1684,7 +1684,7 @@
       "collab": "00b82a2ace20",
       "command": "e785e7ec9a2d",
       "common": "02a6b0b3f2ca",
-      "compare": "b93cb84c2fd9",
+      "compare": "336ccc9ccda3",
       "cost": "8f2422a3ab02",
       "dependencyCard": "ca0fa5750766",
       "edge": "24dd2383ba1a",
@@ -1768,8 +1768,8 @@
     }
   },
   "ja": {
-    "messages": 6519,
-    "fallback": 1329,
+    "messages": 6520,
+    "fallback": 1330,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "6de34932bb90",
@@ -1788,7 +1788,7 @@
       "collab": "a2689cc32182",
       "command": "d299128dd107",
       "common": "88535eb4ea6f",
-      "compare": "17476bf7d8d8",
+      "compare": "fbede433cdec",
       "cost": "bd8bbaf8784c",
       "dependencyCard": "a9cb48cd333c",
       "edge": "9ce566a672ab",
@@ -1872,8 +1872,8 @@
     }
   },
   "ko": {
-    "messages": 6519,
-    "fallback": 1314,
+    "messages": 6520,
+    "fallback": 1315,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "000d7ae78f96",
@@ -1892,7 +1892,7 @@
       "collab": "5dc986f84447",
       "command": "b885494e8428",
       "common": "4b44114971c7",
-      "compare": "18c1be454361",
+      "compare": "c0c0fe2f36ba",
       "cost": "fea01c2e87d4",
       "dependencyCard": "357871e1435a",
       "edge": "4d48641f4a47",
@@ -1976,8 +1976,8 @@
     }
   },
   "lt": {
-    "messages": 6519,
-    "fallback": 1359,
+    "messages": 6520,
+    "fallback": 1360,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "c88dcb05385c",
@@ -1996,7 +1996,7 @@
       "collab": "5c3810399b3f",
       "command": "ca572fd99c5e",
       "common": "976bdbf03782",
-      "compare": "d656b597806c",
+      "compare": "b752ee5040c3",
       "cost": "bf6ae9b34f4d",
       "dependencyCard": "f8f8370275fb",
       "edge": "55b2dd57dcfd",
@@ -2080,8 +2080,8 @@
     }
   },
   "lv": {
-    "messages": 6519,
-    "fallback": 1354,
+    "messages": 6520,
+    "fallback": 1355,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "f537152dd1ac",
@@ -2100,7 +2100,7 @@
       "collab": "4fde7d7fb30a",
       "command": "6eaa3e6e5e3d",
       "common": "d14f546426e1",
-      "compare": "4420f64e0159",
+      "compare": "9df09617e1f9",
       "cost": "f8fd4df10234",
       "dependencyCard": "72538fc78a81",
       "edge": "eaa038870083",
@@ -2184,8 +2184,8 @@
     }
   },
   "nb": {
-    "messages": 6519,
-    "fallback": 1335,
+    "messages": 6520,
+    "fallback": 1336,
     "areas": {
       "admission": "372ad7583632",
       "ai": "329a7f542ecd",
@@ -2204,7 +2204,7 @@
       "collab": "5e1ed1f45ecd",
       "command": "98f506caa6bd",
       "common": "cbb7d098b0f4",
-      "compare": "9b3f06e56fb8",
+      "compare": "78f91d93c033",
       "cost": "0b879ea2cf56",
       "dependencyCard": "ab478586df7d",
       "edge": "6232268cc2ec",
@@ -2288,8 +2288,8 @@
     }
   },
   "nl": {
-    "messages": 6519,
-    "fallback": 1337,
+    "messages": 6520,
+    "fallback": 1338,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "d3754b7430c7",
@@ -2308,7 +2308,7 @@
       "collab": "aa06b10dc33a",
       "command": "54b894f20e23",
       "common": "a62fed1a8fb1",
-      "compare": "43b4e1ab0a5d",
+      "compare": "37f48815248d",
       "cost": "733ab2c64068",
       "dependencyCard": "32fe7b5e97ef",
       "edge": "d4e07de478cd",
@@ -2392,8 +2392,8 @@
     }
   },
   "pl": {
-    "messages": 6519,
-    "fallback": 1351,
+    "messages": 6520,
+    "fallback": 1352,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "27a04cdadfa7",
@@ -2412,7 +2412,7 @@
       "collab": "512b49127598",
       "command": "041479e159cb",
       "common": "f1801e0150fc",
-      "compare": "dea1c28f3823",
+      "compare": "2e49b63c4f16",
       "cost": "a2c610b048be",
       "dependencyCard": "2537c02c9605",
       "edge": "be2042937a48",
@@ -2496,8 +2496,8 @@
     }
   },
   "pt-BR": {
-    "messages": 6519,
-    "fallback": 1349,
+    "messages": 6520,
+    "fallback": 1350,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "2c87b3991e13",
@@ -2516,7 +2516,7 @@
       "collab": "28ec0f38dfed",
       "command": "ce211cda6a59",
       "common": "f5840a698b0a",
-      "compare": "6a2ddd380c06",
+      "compare": "c9f1114f80bb",
       "cost": "f956613cf8a1",
       "dependencyCard": "70955e551d47",
       "edge": "7d7e22fe12a3",
@@ -2600,8 +2600,8 @@
     }
   },
   "pt-PT": {
-    "messages": 6519,
-    "fallback": 1349,
+    "messages": 6520,
+    "fallback": 1350,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "e66542dd1f4c",
@@ -2620,7 +2620,7 @@
       "collab": "9980da9427c2",
       "command": "25965b909db6",
       "common": "5b3242b2a004",
-      "compare": "67512c70041c",
+      "compare": "3242c3a50c04",
       "cost": "457c9f78e09f",
       "dependencyCard": "0f5fb5ad11ce",
       "edge": "9d3a48195440",
@@ -2704,8 +2704,8 @@
     }
   },
   "ro": {
-    "messages": 6519,
-    "fallback": 1330,
+    "messages": 6520,
+    "fallback": 1331,
     "areas": {
       "admission": "814853f645fb",
       "ai": "b6e202d44694",
@@ -2724,7 +2724,7 @@
       "collab": "1cfd27ef5e6e",
       "command": "c9bb88c90eec",
       "common": "ca313555744d",
-      "compare": "492ba730cc23",
+      "compare": "48bedfc87c00",
       "cost": "5022f9ee9978",
       "dependencyCard": "d8ec13081a81",
       "edge": "76fd5c65731e",
@@ -2808,8 +2808,8 @@
     }
   },
   "ru": {
-    "messages": 6519,
-    "fallback": 1360,
+    "messages": 6520,
+    "fallback": 1361,
     "areas": {
       "admission": "63f3caf225f6",
       "ai": "c10393c97156",
@@ -2828,7 +2828,7 @@
       "collab": "e058b5a35785",
       "command": "7b4580312ffb",
       "common": "9b76a9881856",
-      "compare": "54eb856a3582",
+      "compare": "f9b1f9c51ffa",
       "cost": "eb2ad2bd9264",
       "dependencyCard": "bdd54f07606d",
       "edge": "441e23fe5511",
@@ -2912,8 +2912,8 @@
     }
   },
   "sk": {
-    "messages": 6519,
-    "fallback": 1351,
+    "messages": 6520,
+    "fallback": 1352,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "b165e3bd0c12",
@@ -2932,7 +2932,7 @@
       "collab": "6f99069d25e1",
       "command": "6bd7a63dddbf",
       "common": "56b7ffd75b42",
-      "compare": "995f5693062a",
+      "compare": "a40d4d8473bf",
       "cost": "12f70d4ca29c",
       "dependencyCard": "bd388a213390",
       "edge": "358959ab8017",
@@ -3016,8 +3016,8 @@
     }
   },
   "sl": {
-    "messages": 6519,
-    "fallback": 1336,
+    "messages": 6520,
+    "fallback": 1337,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "629804406cdf",
@@ -3036,7 +3036,7 @@
       "collab": "717d37a8ee18",
       "command": "ce85e54d4319",
       "common": "94356483d569",
-      "compare": "1e708aba4650",
+      "compare": "253db08876cd",
       "cost": "4908efd319b6",
       "dependencyCard": "6f1959f43549",
       "edge": "4c79ef66890f",
@@ -3120,8 +3120,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 6519,
-    "fallback": 1344,
+    "messages": 6520,
+    "fallback": 1345,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "dff7e7e38955",
@@ -3140,7 +3140,7 @@
       "collab": "32452f42f9cc",
       "command": "9cb4123e2e90",
       "common": "f73eacb3bc8a",
-      "compare": "86848a7de727",
+      "compare": "d9c57be93b43",
       "cost": "b684cbd60009",
       "dependencyCard": "fedbec738eac",
       "edge": "0b72ba0a4048",
@@ -3224,8 +3224,8 @@
     }
   },
   "sv": {
-    "messages": 6519,
-    "fallback": 1333,
+    "messages": 6520,
+    "fallback": 1334,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "b92dd0ca486a",
@@ -3244,7 +3244,7 @@
       "collab": "fe5ca2e34c4b",
       "command": "c52fbace6954",
       "common": "821bece5f03c",
-      "compare": "d0733e2490e8",
+      "compare": "1fc855186f41",
       "cost": "42eea6ba8d6e",
       "dependencyCard": "0b2f48177c0d",
       "edge": "126f8bc8ee29",
@@ -3328,8 +3328,8 @@
     }
   },
   "th": {
-    "messages": 6519,
-    "fallback": 1356,
+    "messages": 6520,
+    "fallback": 1357,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "2c333a73d47a",
@@ -3348,7 +3348,7 @@
       "collab": "38413ce34763",
       "command": "46d7b85301b8",
       "common": "fa2219a31db6",
-      "compare": "6007dad4cfde",
+      "compare": "0353533fb26a",
       "cost": "be271b6aded5",
       "dependencyCard": "9bce8373a095",
       "edge": "f50a959cfea4",
@@ -3432,8 +3432,8 @@
     }
   },
   "tr": {
-    "messages": 6519,
-    "fallback": 1353,
+    "messages": 6520,
+    "fallback": 1354,
     "areas": {
       "admission": "98f66806864d",
       "ai": "bee924802bfa",
@@ -3452,7 +3452,7 @@
       "collab": "c2064e0aa60f",
       "command": "94593399657a",
       "common": "b8ad242428d7",
-      "compare": "9da73f8bf657",
+      "compare": "b452a5ecf4f8",
       "cost": "dd441158c91f",
       "dependencyCard": "80db03050632",
       "edge": "92dccd6adf34",
@@ -3536,8 +3536,8 @@
     }
   },
   "uk": {
-    "messages": 6519,
-    "fallback": 1344,
+    "messages": 6520,
+    "fallback": 1345,
     "areas": {
       "admission": "11ff783d9d8f",
       "ai": "817fae2e915c",
@@ -3556,7 +3556,7 @@
       "collab": "85b9401a2759",
       "command": "44a85e8429df",
       "common": "2e6f160318dd",
-      "compare": "82eb631bcb64",
+      "compare": "130e2804ad68",
       "cost": "0f65e703a734",
       "dependencyCard": "32f630b15a34",
       "edge": "8dd497262d5b",
@@ -3640,8 +3640,8 @@
     }
   },
   "vi": {
-    "messages": 6519,
-    "fallback": 1347,
+    "messages": 6520,
+    "fallback": 1348,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "836a633de816",
@@ -3660,7 +3660,7 @@
       "collab": "7c2ee037fd8d",
       "command": "cf28afb4529b",
       "common": "f9a31216408e",
-      "compare": "d3792179c605",
+      "compare": "8515ffd47eb3",
       "cost": "c900d8bb89b5",
       "dependencyCard": "b134cd4ddfcf",
       "edge": "7f3681a9fcd5",
@@ -3744,8 +3744,8 @@
     }
   },
   "zh-CN": {
-    "messages": 6519,
-    "fallback": 1342,
+    "messages": 6520,
+    "fallback": 1343,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "17700815269c",
@@ -3764,7 +3764,7 @@
       "collab": "b8a20671f9cd",
       "command": "339b00c3b683",
       "common": "31310f14ea44",
-      "compare": "ee2a2d39cb32",
+      "compare": "63ebdfb6ca15",
       "cost": "82af2acffbef",
       "dependencyCard": "b80eed74aa1b",
       "edge": "861931d378d7",
@@ -3848,8 +3848,8 @@
     }
   },
   "zh-TW": {
-    "messages": 6519,
-    "fallback": 1343,
+    "messages": 6520,
+    "fallback": 1344,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "b17e6dbc9b2c",
@@ -3868,7 +3868,7 @@
       "collab": "48f0ac9e0ea7",
       "command": "6f70f747dcc9",
       "common": "572b4f1f0580",
-      "compare": "253e67bbd29e",
+      "compare": "d3bef5439e3a",
       "cost": "bb13fd4b047d",
       "dependencyCard": "da8414817de0",
       "edge": "06fabc12ae5f",

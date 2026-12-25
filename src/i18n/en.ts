@@ -8062,6 +8062,8 @@ const en = {
   "compare.copied": "List of changes copied",
   "compare.copyFailed": "The list wasn't copied: the browser refused. Try again.",
   "compare.exportFailed": "The picture couldn't be made. Try again.",
+  // A message shown when an error in the app closed the comparison. The open diagram isn't affected.
+  "compare.failed": "The comparison stopped working and was closed. Your diagram is as it was.",
   "compare.fit": "Show everything",
   "compare.zoomIn": "Zoom in",
   "compare.zoomOut": "Zoom out",
