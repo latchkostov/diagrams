@@ -109,8 +109,11 @@ export function restore(challenge: Challenge, now: DiagramFile): Restored {
   const nodes = now.nodes.map((node) => {
     const next = restoreNode(node, start, planning);
     if (next.stencil === node.stencil && same(next.props, node.props)) return node;
-    const asAdded = merged(node.props, fresh(node.stencil, planning), YOURS);
-    const added = !start.nodes.some((n) => n.id === node.id) && same(asAdded, node.props);
+    const facts = fresh(node.stencil, planning) as Props | undefined;
+    const untouched = Object.entries(node.props ?? {}).every(
+      ([key, value]) => (YOURS as readonly string[]).includes(key) || equal(value, facts?.[key]),
+    );
+    const added = untouched && !start.nodes.some((n) => n.id === node.id);
     (added ? matched : changed.nodes).push(node.id);
     return next;
   });

@@ -1,5 +1,7 @@
 import { surfaceCatalogs } from "../i18n/surfaces";
 import "./routeActions";
+import { challengeMetadata } from "../challenges/metadata";
+import { CHALLENGE } from "../challenges/route";
 import { tutorialMetadata } from "../tutorials/metadata";
 import { t, useLocale } from "../i18n";
 import { ROOMS } from "../lib/localOnly";
@@ -119,6 +121,7 @@ export function PaletteDialog({
         present: opened.onPresent,
         openTutorials: opened.onTutorials,
         tutorials: opened.tutorials ?? tutorialMetadata.map((x) => ({ id: x.id, title: x.title() })),
+        challenges: challengeMetadata.map((x) => ({ id: `${CHALLENGE}${x.id}`, title: x.title() })),
         startTutorial: opened.onOpenTutorial,
         language: LANGUAGE_CHOICE ? openLanguageDialog : undefined,
         editTogether: ROOMS ? () => void window.dispatchEvent(new Event(EDIT_TOGETHER)) : undefined,

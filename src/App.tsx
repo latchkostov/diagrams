@@ -191,7 +191,7 @@ if (EMBED) {
 /** The address check stays in startup; tutorial UI loads through its two lazy surfaces. */
 const useTutorial = () => useSyncExternalStore(tutorialRoute.subscribe, tutorialRoute.get);
 const TutorialSurface = lazyComponent(
-  () => import("./tutorials/lazyTutorial").then((m) => m.TutorialSurface),
+  () => import("./tutorials/lazyTutorial").then((m) => m.LessonSurface),
   () => <ViewLoading />,
   true,
 );

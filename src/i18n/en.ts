@@ -7907,6 +7907,8 @@ const en = {
   // Challenges (src/challenges): small systems with a problem, on the Tutorials page. The person changes the diagram
   // and presses "Test my fix"; goals say whether it works. Plain and friendly, no jokes. Names in this block, such as
   // Shoppers and Packers, are the components on the challenge's diagram: use the same words for them everywhere.
+  // In the command palette: opens a broken system to fix.
+  "challenge.palette.title": "Challenge: {title}",
   "challenge.section": "Challenges",
   "challenge.sectionIntro": "Something is broken. Fix it your way: any design that meets the goals is right.",
   "challenge.count": "{solved} of {total} solved",
@@ -7921,7 +7923,6 @@ const en = {
   "challenge.startOverDone": "Back to the start.",
   "challenge.chip": "Challenge",
   "challenge.unknown": "There's no challenge called “{id}”.",
-  "challenge.loading": "Loading the challenge…",
   "challenge.goals": "Goals",
   "challenge.replicasGoal":
     "At most {max, plural, one {# replica} other {# replicas}} in all, over every service. You have {count, number}.",
@@ -7939,8 +7940,7 @@ const en = {
   // {held} of the {total} goals hold.
   "challenge.some": "{held, number} of {total, number} goals hold. Every goal has to.",
   "challenge.solvedTitle": "Solved!",
-  "challenge.solvedCost": "Your fix runs on {count, plural, one {# replica} other {# replicas}}.",
-  "challenge.solvedCostStart":
+  "challenge.solvedCost":
     "Your fix runs on {count, plural, one {# replica} other {# replicas}}. The broken system had {before, number}.",
   "challenge.next": "Next challenge",
   "challenge.allSolved": "You've solved every challenge.",
@@ -7953,13 +7953,14 @@ const en = {
   "challenge.hints": "Hints",
   "challenge.fold": "Fold the challenge",
   "challenge.unfold": "Unfold the challenge",
+  "challenge.sandbox": "Your own diagrams stay as they are. This attempt is kept in this browser.",
   "challenge.rules": "What can't change",
   "challenge.rulesText":
     "How much traffic comes, how long each part takes, what one replica does at once, and the test itself. Autoscaling stays off. Everything else is yours: add, remove and connect parts, and change how many there are and how they wait, retry, queue and cache.",
   // {names} lists components or connections, already joined: "Payments and Checkout → Payments".
   "challenge.locked": "You changed {names}, but what you changed is part of the problem. The test puts it back.",
   "challenge.putBack": "Put it back",
-  "challenge.putBackDone": "Put back before the test: {names}.",
+  "challenge.putBackDone": "Put back as it was: {names}.",
   // {names} are components the person added; each does the same work as one that was there.
   "challenge.matched": "New, so it works at the same speed as the one you had: {names}.",
   // In {names} above, for the simulation that tests the fix.
@@ -7999,7 +8000,8 @@ const en = {
   "challenge.afterTheSale.hint1": "Watch the number on the queue. Does it start to fall when the sale ends? How fast?",
   "challenge.afterTheSale.hint2":
     "One packer replica packs 5 orders a second. The sale brings 40 a second for 15 seconds.",
-  "challenge.afterTheSale.hint3": "Select Packers and raise Replicas. Work out how many clear the queue in 15 seconds.",
+  "challenge.afterTheSale.hint3":
+    "Select Packers, open Simulation and raise Replicas. Work out how many clear the queue in 15 seconds.",
   "challenge.afterTheSale.lesson":
     "A queue saves work for later. It doesn't do any of it. What empties it is the difference between how fast the packers work and how fast orders still come in, so that difference decides how long people wait after a rush.",
   "challenge.mailIsDown.title": "The mail is down",
@@ -8026,7 +8028,7 @@ const en = {
   "challenge.idleTrackers.hint1": "Give Trackers more replicas and watch Live. How many of them have something to do?",
   "challenge.idleTrackers.hint2": "In a log like Kafka, each partition is read by one replica of a group at a time.",
   "challenge.idleTrackers.hint3":
-    "Select Positions and raise Partitions, then give Trackers as many replicas as the work needs.",
+    "Select Positions, open Simulation and raise Partitions. Then give Trackers as many replicas as the work needs.",
   "challenge.idleTrackers.lesson":
     "In a log, a group can't use more replicas than there are partitions. The rest sit idle. Choose the number of partitions for the busiest day you expect, because adding them later changes which partition a key goes to.",
   "challenge.oneSlowService.title": "One slow service",
@@ -8042,7 +8044,7 @@ const en = {
   "challenge.oneSlowService.hint1": "Reviews never fails. What are the page's threads doing while it's slow?",
   "challenge.oneSlowService.hint2": "How long is a review worth waiting for? It normally takes 0.2 seconds.",
   "challenge.oneSlowService.hint3":
-    "Select the connection to Reviews. Give it a Timeout, and a Fallback so the page still answers without reviews.",
+    "Select the connection to Reviews and open Simulation. Give it a Timeout, and a Fallback so the page still answers without reviews.",
   "challenge.oneSlowService.lesson":
     "A slow service is worse than a dead one: every caller waits, and waiting takes up the threads everyone else needs. A limit on the wait frees them, and an answer without the missing part keeps the page useful.",
   "challenge.everyoneAsksAgain.title": "Everyone asks again",
@@ -8056,7 +8058,7 @@ const en = {
   "challenge.everyoneAsksAgain.hint1": "How many copies of the same page does the cache ask for when it's out of date?",
   "challenge.everyoneAsksAgain.hint2": "Is a page that's a tenth of a second old worse than no page?",
   "challenge.everyoneAsksAgain.hint3":
-    "Select Page cache and open its caching rule. Look for what happens when an item expires, and for one fetch per item.",
+    "Select Page cache and, under Cache rules, open Everything else. Look for what happens when an item expires, and for one fetch per item.",
   "challenge.everyoneAsksAgain.lesson":
     "Until the first answer is back, every reader misses the cache, so a busy page sends a crowd to the service behind it. Let one request fetch the page while the others wait for it, or give them the old copy meanwhile. A longer lifetime only makes it happen less often.",
   "challenge.outageThatStays.title": "The outage that stays",
@@ -8075,7 +8077,7 @@ const en = {
   "challenge.outageThatStays.hint2":
     "A request that timed out still waits at Payments. Payments answers it later, when nobody is listening.",
   "challenge.outageThatStays.hint3":
-    "Send fewer repeats, or let Payments refuse work it can't do in time. The connection to Payments and Payments itself both have settings for that.",
+    "Send fewer repeats, or let Payments refuse work it can't do in time. The connection to Payments and Payments itself both have settings for that, under Simulation.",
   "challenge.outageThatStays.lesson":
     "Retries turned a short slowdown into three times the load, and that load kept Payments too busy to recover. Limit how much a caller may repeat, stop calling for a while when most calls fail, or refuse early. Then the system recovers by itself.",
 } as const;
