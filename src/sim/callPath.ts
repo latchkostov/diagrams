@@ -1,4 +1,5 @@
 import { isBroker, type Call, type Edge, type Message, type Node, type Work } from "./engine/model";
+import { fallbackDelay } from "./fallback";
 import type { Family } from "./lineage";
 import { latencyBucket } from "./latency";
 import { STEP } from "./timing";
@@ -24,9 +25,10 @@ export type PartKind =
 
 /**
  * Why time belongs to nothing in the design. `step`: the simulator moves in steps of 10 ms, so what arrives in one is
- * often taken up in the next. `paused`: a component was paused when the answer it waited for came.
+ * often taken up in the next. `paused`: `node` was paused. `unknown`: nothing here says what it was; no design is known
+ * to cause it, and the parts still add up.
  */
-export type OtherReason = "paused" | "step";
+export type OtherReason = "paused" | "step" | "unknown";
 
 export interface PathPart {
   kind: PartKind;
@@ -47,6 +49,8 @@ export interface PathReport {
   meanMs: number;
   /** In the order the time passed. */
   parts: PathPart[];
+  /** Some of them waited for calls made at the same time, of which only the one that answered last is in `parts`. */
+  together?: true;
 }
 
 type StayState = "queue" | "work" | "pause" | "calls" | "shared" | "over";
@@ -56,6 +60,10 @@ interface StayMark {
   join?: Join;
   /** shared: the fetch it waits for, which another request may have started. */
   stay?: Stay;
+  /** queue: how often its component had given out turns when it began to wait (CallPaths.turn). */
+  turns?: number;
+  /** queue: it was passed over at least once, so it really waited for a turn. */
+  waited?: boolean;
 }
 /** One message's time at one component, from its arrival. */
 interface Stay {
@@ -73,7 +81,10 @@ interface Branch {
   edge: string;
   /** The connection's own network delay, each way. */
   delayMs: number;
-  marks: { at: number; state: BranchState; stay?: Stay; join?: Join }[];
+  /** What the caller's own fallback takes. */
+  fallbackMs: number;
+  /** shared: `join` is the wait of `node`, which makes the call. */
+  marks: { at: number; state: BranchState; stay?: Stay; join?: Join; node?: string }[];
   settled?: number;
 }
 interface Join {
@@ -88,16 +99,50 @@ interface Lifetime {
   stays: Stay[];
 }
 
-/** Collects parts in the order time passed; the walks below run backwards. */
-type Add = (kind: PartKind, ms: number, of: { node?: string; edge?: string; reason?: OtherReason }) => void;
+/** A part without its length. */
+type Of = Omit<PathPart, "ms">;
+interface Span {
+  from: number;
+  to: number;
+}
+/** What the walks below know and collect. They run backwards, from the end of a call to its start. */
+interface Walk {
+  add: (of: Of, ms: number) => void;
+  /** When a component was paused, in order. */
+  pauses: (node: string) => readonly Span[];
+  /** How often a component has given out turns. */
+  turns: (node: string) => number;
+  together?: true;
+}
 
 const EPS = 1e-6;
 /** Shared fetches can wait for each other in long chains; the walk stops following them here. */
 const MAX_DEPTH = 64;
 
-function walkStay(stay: Stay, from: number, to: number, add: Add, depth: number): void {
+/** Time at `node`, whose pauses are nobody's work and nobody's wait for a turn. */
+function spend(walk: Walk, node: string, from: number, to: number, of: (ms: number) => Of): void {
+  const pauses = walk.pauses(node);
+  let cur = to;
+  for (let i = pauses.length - 1; i >= 0 && cur - from > EPS; i--) {
+    const a = Math.max(from, pauses[i].from);
+    const b = Math.min(cur, pauses[i].to);
+    if (b - a <= EPS) continue;
+    if (cur - b > EPS) walk.add(of(cur - b), cur - b);
+    walk.add({ kind: "other", node, reason: "paused" }, b - a);
+    cur = a;
+  }
+  if (cur - from > EPS) walk.add(of(cur - from), cur - from);
+}
+
+/** Time at `node` that none of its marks explains. */
+const gap = (walk: Walk, node: string, from: number, to: number): void =>
+  spend(walk, node, from, to, (ms) =>
+    ms <= STEP + EPS ? { kind: "other", reason: "step" } : { kind: "other", node, reason: "unknown" },
+  );
+
+function walkStay(stay: Stay, from: number, to: number, walk: Walk, depth: number): void {
   const { marks, node } = stay;
-  // Everything before the last pause was an attempt that failed.
+  // Everything before the last pause between two attempts was an attempt that failed.
   let restart = 0;
   marks.forEach((mark, i) => {
     if (mark.state === "pause" && mark.at < to - EPS) restart = i + 1;
@@ -108,24 +153,29 @@ function walkStay(stay: Stay, from: number, to: number, add: Add, depth: number)
     const a = Math.max(from, tried, at);
     const b = Math.min(to, marks[i + 1]?.at ?? to);
     if (b - a <= EPS) continue;
-    if (state === "calls" && join && depth < MAX_DEPTH) walkJoin(join, a, b, node, add, depth + 1);
-    else if (state === "shared" && other && depth < MAX_DEPTH) walkShared(other, a, b, node, add, depth + 1);
-    else if (state === "queue" && b - a <= STEP + EPS) add("other", b - a, { reason: "step" });
-    else if (state === "queue" || state === "work") add(state, b - a, { node });
-    else add("other", b - a, { node, reason: "paused" });
+    if (state === "calls" && join && depth < MAX_DEPTH) walkJoin(join, a, b, node, walk, depth + 1);
+    else if (state === "shared" && other && depth < MAX_DEPTH) walkShared(other, a, b, node, walk, depth + 1);
+    else if (state === "work") spend(walk, node, a, b, () => ({ kind: "work", node }));
+    else if (state === "queue") {
+      const waited = marks[i].waited ?? walk.turns(node) > marks[i].turns!;
+      spend(walk, node, a, b, (ms) =>
+        waited || ms > STEP + EPS ? { kind: "queue", node } : { kind: "other", reason: "step" },
+      );
+    } else gap(walk, node, a, b);
   }
-  if (restart && tried - from > EPS) add("attempts", tried - from, { node });
-  else if (!restart && stay.from - from > EPS) add("other", stay.from - from, { node, reason: "paused" });
+  if (restart) spend(walk, node, from, tried, () => ({ kind: "attempts", node }));
+  else gap(walk, node, from, stay.from);
 }
 
 /** A shared fetch, from when it began: until then its readers had only just joined. */
-function walkShared(fetch: Stay, from: number, to: number, node: string, add: Add, depth: number): void {
+function walkShared(fetch: Stay, from: number, to: number, node: string, walk: Walk, depth: number): void {
   const start = Math.min(to, Math.max(from, fetch.from));
-  if (to - start > EPS) walkStay(fetch, start, to, add, depth);
-  if (start - from > EPS) add("other", start - from, { node, reason: "paused" });
+  if (to - start > EPS) walkStay(fetch, start, to, walk, depth);
+  gap(walk, node, from, start);
 }
 
-function walkJoin(join: Join, from: number, to: number, node: string, add: Add, depth: number): void {
+/** The calls `node` waits for. */
+function walkJoin(join: Join, from: number, to: number, node: string, walk: Walk, depth: number): void {
   const left = new Set(join.branches.values());
   let cur = to;
   while (cur - from > EPS) {
@@ -142,41 +192,47 @@ function walkJoin(join: Join, from: number, to: number, node: string, add: Add, 
     if (!next) break;
     left.delete(next);
     const end = Math.min(cur, next.settled ?? cur);
-    if (cur - end > EPS) add("other", cur - end, { node, reason: "paused" });
+    gap(walk, node, end, cur);
     const start = Math.max(from, next.marks[0].at);
-    walkBranch(next, start, Math.max(start, end), add, depth);
+    for (const other of left)
+      if ((other.marks[0]?.at ?? Infinity) < end - EPS && (other.settled ?? Infinity) > start + EPS)
+        walk.together = true;
+    walkBranch(next, start, Math.max(start, end), node, walk, depth);
     cur = start;
   }
-  if (cur - from > EPS) add("other", cur - from, { node, reason: "paused" });
+  gap(walk, node, from, cur);
 }
 
-function walkBranch(branch: Branch, from: number, to: number, add: Add, depth: number): void {
-  const { marks, edge, delayMs } = branch;
+/** One call `caller` made. */
+function walkBranch(branch: Branch, from: number, to: number, caller: string, walk: Walk, depth: number): void {
+  const { marks, edge, delayMs, fallbackMs } = branch;
   let first = 0;
   marks.forEach((mark, i) => {
-    // A pause runs until the next try leaves; a fallback starts where the last failed try ended.
-    if (mark.at < to - EPS)
-      if (mark.state === "tries") first = i + 1;
-      else if (mark.state === "fallback") first = i;
+    // A pause runs until the next try leaves. A fallback starts where the last failed try ended, and can take no time.
+    if (mark.state === "tries" && mark.at < to - EPS) first = i + 1;
+    else if (mark.state === "fallback" && mark.at <= to + EPS) first = i;
   });
   const tried = first ? Math.min(to, marks[first]?.at ?? to) : from;
   for (let i = marks.length - 1; i >= first; i--) {
-    const { state, at, stay, join } = marks[i];
+    const { state, at, stay, join, node } = marks[i];
     const a = Math.max(from, tried, at);
     const b = Math.min(to, marks[i + 1]?.at ?? to);
     if (b - a <= EPS) continue;
-    if (state === "callee" && stay && depth < MAX_DEPTH) walkStay(stay, a, b, add, depth + 1);
-    else if (state === "shared" && join && depth < MAX_DEPTH) walkJoin(join, a, b, stay?.node ?? "", add, depth + 1);
-    else if (state === "callee" || state === "shared") add("other", b - a, { edge, reason: "paused" });
+    if (state === "callee" && stay && depth < MAX_DEPTH) walkStay(stay, a, b, walk, depth + 1);
+    else if (state === "shared" && join && depth < MAX_DEPTH) walkJoin(join, a, b, node!, walk, depth + 1);
+    else if (state === "callee" || state === "shared") gap(walk, caller, a, b);
     else {
-      // It's delivered in the simulator's next step.
-      const late = state === "there" || state === "back" ? b - a - delayMs : 0;
-      const step = late > EPS && late <= STEP + EPS ? late : 0;
-      if (step) add("other", step, { reason: "step" });
-      if (b - a - step > EPS) add(state, b - a - step, { edge });
+      // What's due arrives in the simulator's next step.
+      const due = state === "there" || state === "back" ? delayMs : state === "fallback" ? fallbackMs : b - a;
+      const over = b - a - due;
+      const late = over > EPS && over <= STEP + EPS ? over : 0;
+      if (late) walk.add({ kind: "other", reason: "step" }, late);
+      // A paused caller can't use its fallback. Nothing else on the way waits for the caller.
+      if (state === "fallback") spend(walk, caller, a, b - late, () => ({ kind: state, edge }));
+      else if (b - a - late > EPS) walk.add({ kind: state, edge }, b - a - late);
     }
   }
-  if (first && tried - from > EPS) add("tries", tried - from, { edge });
+  if (first && tried - from > EPS) walk.add({ kind: "tries", edge }, tried - from);
 }
 
 /** What the asked budgets are about: a component, and the percentile the run on screen measured there. */
@@ -191,6 +247,7 @@ interface Tally {
   to: number;
   sum: number;
   parts: Map<string, PathPart & { order: number }>;
+  together?: true;
 }
 
 /** Whether `message` is `call`'s try now: one it gave up on can still arrive after the next has left. */
@@ -206,6 +263,8 @@ export class CallPaths {
   #lifetimes = new WeakMap<Family, Map<number, Lifetime>>();
   #tallies = new Map<string, Tally>();
   #buckets = new Map<string, Set<number>>();
+  #pauses = new Map<string, Span[]>();
+  #turns = new Map<string, number>();
 
   constructor(
     targets: readonly PathTarget[],
@@ -216,6 +275,37 @@ export class CallPaths {
       const buckets = this.#buckets.get(node) ?? new Set();
       this.#buckets.set(node, buckets.add(latencyBucket(ms)));
     }
+  }
+
+  /** The engine measures from here on (a drill's fault): calls that ended before don't count. Open ones go on. */
+  reset(): void {
+    this.#tallies.clear();
+  }
+
+  /** A component was paused, or goes on. */
+  status(node: Node, at: number): void {
+    const pauses = this.#pauses.get(node.id) ?? [];
+    this.#pauses.set(node.id, pauses);
+    const last = pauses.at(-1);
+    if (node.status === "paused") pauses.push({ from: at, to: Infinity });
+    else if (last?.to === Infinity) last.to = at;
+  }
+
+  /** The component has given out the turns it had: what still waits was passed over. */
+  turn(node: Node): void {
+    if (node.status === "up") this.#turns.set(node.id, this.#turnsOf(node.id) + 1);
+  }
+
+  #turnsOf(node: string): number {
+    return this.#turns.get(node) ?? 0;
+  }
+
+  #push(stay: Stay, mark: StayMark): void {
+    const last = stay.marks.at(-1);
+    const turns = this.#turnsOf(stay.node);
+    if (last?.state === "queue") last.waited = turns > last.turns!;
+    if (mark.state === "queue") mark.turns = turns;
+    stay.marks.push(mark);
   }
 
   #life(message: Message, at: number): Lifetime {
@@ -234,8 +324,9 @@ export class CallPaths {
         broker: isBroker(node),
         from: at,
         travelMs: work.message.travelMs,
-        marks: [{ at, state: "queue" }],
+        marks: [],
       };
+      this.#push(stay, { at, state: "queue" });
       this.#stays.set(work, stay);
       this.#life(work.message, at).stays.push(stay);
     }
@@ -257,10 +348,10 @@ export class CallPaths {
   }
 
   mark(node: Node, work: Work, state: Exclude<StayState, "calls" | "shared">, at: number): void {
-    const { marks } = this.#stay(node, work, at);
-    const last = marks[marks.length - 1];
+    const stay = this.#stay(node, work, at);
+    const last = stay.marks.at(-1)!;
     if (last.state === state || last.state === "over") return;
-    marks.push({ at, state });
+    this.#push(stay, { at, state });
   }
 
   /** The delivery failed: it goes back to its broker. */
@@ -271,20 +362,24 @@ export class CallPaths {
 
   /** `work` waits for `fetch`, which another request may have started. */
   shares(node: Node, work: Work, fetch: Work, at: number): void {
-    this.#stay(node, work, at).marks.push({ at, state: "shared", stay: this.#stay(node, fetch, at) });
+    this.#push(this.#stay(node, work, at), { at, state: "shared", stay: this.#stay(node, fetch, at) });
   }
 
   called(node: Node, call: Call, at: number): void {
     const join: Join = { from: at, branches: new Map() };
     this.#joins.set(call, join);
-    this.#stay(node, call.work, at).marks.push({ at, state: "calls", join });
+    this.#push(this.#stay(node, call.work, at), { at, state: "calls", join });
   }
 
   branch(call: Call, edge: Edge, state: Exclude<BranchState, "callee" | "shared">, at: number): void {
     const join = this.#joins.get(call);
     if (!join || join.end !== undefined) return;
     let branch = join.branches.get(edge.id);
-    if (!branch) join.branches.set(edge.id, (branch = { edge: edge.id, delayMs: edge.networkDelayMs, marks: [] }));
+    if (!branch) {
+      const { id, networkDelayMs: delayMs, fallback } = edge;
+      branch = { edge: id, delayMs, fallbackMs: fallback ? fallbackDelay(fallback) : 0, marks: [] };
+      join.branches.set(id, branch);
+    }
     if (branch.settled === undefined) branch.marks.push({ at, state });
   }
 
@@ -292,7 +387,7 @@ export class CallPaths {
   leases(call: Call, edge: Edge, owner: Call | undefined, at: number): void {
     this.branch(call, edge, "connection", at);
     const mark = this.#joins.get(call)?.branches.get(edge.id)?.marks.at(-1);
-    if (mark) Object.assign(mark, { state: "shared", join: owner && this.#joins.get(owner) });
+    if (mark) Object.assign(mark, { state: "shared", join: owner && this.#joins.get(owner), node: owner?.node.id });
   }
 
   /** The request was lost on a cut link. */
@@ -308,34 +403,32 @@ export class CallPaths {
       branch.marks.push({ at, state: cut ? "unanswered" : "back" });
   }
 
-  settled(call: Call, edge: Edge, at: number, fallbackMs = 0): void {
+  settled(call: Call, edge: Edge, at: number): void {
     const branch = this.#joins.get(call)?.branches.get(edge.id);
-    if (!branch || branch.settled !== undefined) return;
-    if (fallbackMs) branch.marks.push({ at: Math.max(branch.marks[0].at, at - fallbackMs), state: "fallback" });
-    branch.settled = at;
+    if (branch) branch.settled ??= at;
   }
 
   joined(call: Call, at: number): void {
     const join = this.#joins.get(call);
     if (!join || join.end !== undefined) return;
     join.end = at;
-    this.#stay(call.node, call.work, at).marks.push({ at, state: "queue" });
+    this.#push(this.#stay(call.node, call.work, at), { at, state: "queue" });
   }
 
   /** The engine measured `ms` for a call that ended at `to`: a source's call, or a component's answer. */
   answer(node: Node, work: Work, call: Call | undefined, ms: number, to: number): void {
     if (!this.#wants(node.id, ms)) return;
-    this.#tally(node.id, ms, "answer", (add) => {
+    this.#tally(node.id, ms, "answer", (walk) => {
       const join = call && this.#joins.get(call);
-      if (join) walkJoin(join, to - ms, to, node.id, add, 0);
-      else walkStay(this.#stay(node, work, to), to - ms, to, add, 0);
+      if (join) walkJoin(join, to - ms, to, node.id, walk, 0);
+      else walkStay(this.#stay(node, work, to), to - ms, to, walk, 0);
     });
   }
 
   /** The engine measured `ms` from a message's birth until `node` handled it, its travel left out. */
   path(node: Node, message: Message, ms: number, to: number): void {
     if (!this.#wants(node.id, ms)) return;
-    this.#tally(node.id, ms, "path", (add) => {
+    this.#tally(node.id, ms, "path", (walk) => {
       const family = this.#lifetimes.get(message.family);
       const stays: Stay[] = [];
       let until = to;
@@ -353,17 +446,18 @@ export class CallPaths {
         // Between leaving here and arriving there: travel, which isn't counted, and waiting in a broker.
         const over = stay.marks.at(-1)!;
         const left = Math.min(cur, over.state === "over" ? over.at : cur);
+        // A copy goes its own way: what became of this one later says nothing about it.
+        const failed = stay.failed && over.at <= cur + EPS;
         const waited = cur - left - (travelled - stay.travelMs);
-        if (Math.abs(waited) > EPS) {
-          if (stay.failed) add("attempts", waited, { node: stay.node });
-          else if (stay.broker) add("broker", waited, { node: stay.node });
-          else add("other", waited, { reason: "step" });
-        }
+        const { node: id } = stay;
+        if (waited > EPS)
+          if (failed) walk.add({ kind: "attempts", node: id }, waited);
+          else if (stay.broker) spend(walk, id, left, left + waited, () => ({ kind: "broker", node: id }));
+          else gap(walk, id, left, left + waited);
         const from = Math.min(left, stay.from);
-        if (left - from > EPS)
-          if (stay.failed) add("attempts", left - from, { node: stay.node });
-          else if (stay.broker) add("broker", left - from, { node: stay.node });
-          else walkStay(stay, from, left, add, 0);
+        if (failed) spend(walk, id, from, left, () => ({ kind: "attempts", node: id }));
+        else if (stay.broker) spend(walk, id, from, left, () => ({ kind: "broker", node: id }));
+        else if (left - from > EPS) walkStay(stay, from, left, walk, 0);
         cur = from;
         travelled = stay.travelMs;
       }
@@ -374,9 +468,14 @@ export class CallPaths {
     return !!this.each || !!this.#buckets.get(node)?.has(latencyBucket(ms));
   }
 
-  #tally(node: string, ms: number, how: "answer" | "path", walk: (add: Add) => void): void {
+  #tally(node: string, ms: number, how: "answer" | "path", follow: (walk: Walk) => void): void {
     const parts: PathPart[] = [];
-    walk((kind, part, of) => parts.push({ kind, ...of, ms: part }));
+    const walk: Walk = {
+      add: (of, part) => parts.push({ ...of, ms: part }),
+      pauses: (id) => this.#pauses.get(id) ?? [],
+      turns: (id) => this.#turnsOf(id),
+    };
+    follow(walk);
     parts.reverse();
     this.each?.(node, ms, parts, how);
     const key = JSON.stringify([node, how, latencyBucket(ms)]);
@@ -386,6 +485,7 @@ export class CallPaths {
     tally.from = Math.min(tally.from, ms);
     tally.to = Math.max(tally.to, ms);
     tally.sum += ms;
+    tally.together ||= walk.together;
     parts.forEach((part, i) => {
       const id = JSON.stringify([part.kind, part.node, part.edge, part.reason]);
       const known = tally.parts.get(id);
@@ -414,6 +514,7 @@ export class CallPaths {
       parts: [...tally.parts.values()]
         .sort((a, b) => a.order / a.ms - b.order / b.ms)
         .map(({ order: _order, ms: total, ...part }) => ({ ...part, ms: total / calls })),
+      ...(tally.together && { together: true }),
     };
   }
 }

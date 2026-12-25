@@ -2,10 +2,11 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { cacheAsideFixture } from "../lab/cacheAsideFixture";
 import type { DiagramEdge, DiagramFile, DiagramNode, Simulation } from "../model/types";
-import { addTo, follow, followed, followRandom, noSums, type Followed } from "../test/callPathChecks";
+import { addTo, follow, followed, followRandom, followRough, noSums, type Followed } from "../test/callPathChecks";
 import { propertyRuns } from "../test/fastCheck";
 import { CallPaths } from "./callPath";
 import { createEngine } from "./engine";
+import { latencyBucket } from "./latency";
 import { createSimulationRun } from "./simulation";
 import "./cache/cacheRuntime";
 
@@ -159,6 +160,204 @@ describe("where a call's time went", () => {
   });
 });
 
+describe("time that is easily given to the wrong part", () => {
+  const queue = (props: Record<string, unknown>, stencil = "aws.sqs"): DiagramNode => ({
+    id: "orders",
+    stencil,
+    label: "Orders",
+    x: 0,
+    y: 0,
+    props,
+  });
+  const through = (from: string, to: string, travelMs: number): DiagramEdge => ({
+    id: `${from}-${to}`,
+    from,
+    to,
+    kind: "async",
+    props: { travelMs },
+  });
+  /** Plays `d`, and pauses `node` between two moments. */
+  const paused = (d: DiagramFile, sim: Simulation, node: string, from: number, to: number) => {
+    const calls: Followed[] = [];
+    const run = createSimulationRun(d, sim, { paths: follow((one) => calls.push(one)) });
+    run.step(from);
+    run.engine.setNodeStatus(node, "paused");
+    run.step(to - from);
+    run.engine.setNodeStatus(node, "up");
+    run.step(5000);
+    return calls;
+  };
+  const of = (calls: Followed[], id: string) => calls.filter(({ node }) => node === id).sort((a, b) => b.ms - a.ms);
+
+  it("a delivery that was refused and came again is failed attempts, never less than nothing", () => {
+    const quotas = [{ id: "rate", unit: "requests", amount: 1, windowMs: 1000, algorithm: "token-bucket", burst: 1 }];
+    const d = design(
+      [
+        queue({ redeliveryMs: 200, maxDeliveryCount: 5 }),
+        { ...service("worker", 40, { api: { quotas } }), stencil: "generic.external-api" },
+      ],
+      [through("client", "orders", 200), through("orders", "worker", 300)],
+      "p4-w3",
+    );
+    const calls = of(followed(d, burst(5), 10_000), "worker");
+    const again = calls.filter(({ parts }) => parts.some(({ kind }) => kind === "attempts"));
+    expect(again.length, JSON.stringify(calls)).toBeGreaterThan(0);
+    for (const { ms, parts } of again) {
+      expect(parts.every((part) => part.ms > 0)).toBe(true);
+      expect(parts.reduce((sum, part) => sum + part.ms, 0)).toBeCloseTo(ms, 6);
+      expect(parts.filter(({ kind }) => kind === "work").map((part) => part.ms)).toEqual([40]);
+      expect(parts.some(({ kind }) => kind === "queue")).toBe(false);
+    }
+  });
+
+  it("a pause between two attempts in place isn't the work after it", () => {
+    const d = design(
+      [
+        queue({ deadLetter: "skip", redeliveryMs: 0, maxDeliveryCount: 5 }, "kafka.topic"),
+        service("worker", 50, { retry: "inplace", retryBackoffMs: 500, failureRate: 1 }),
+      ],
+      [through("client", "orders", 10), through("orders", "worker", 10)],
+      "p4-w2",
+    );
+    const calls: Followed[] = [];
+    const run = createSimulationRun(d, burst(1), { paths: follow((one) => calls.push(one)) });
+    // Failed about 180 ms in; it waits 500 ms, 1,000 of which it is paused.
+    run.step(300);
+    run.engine.setNodeProps("worker", { failureRate: 0 });
+    run.engine.setNodeStatus("worker", "paused");
+    run.step(1000);
+    run.engine.setNodeStatus("worker", "up");
+    run.step(3000);
+    const [only] = of(calls, "worker");
+    expect(only.parts.find(({ kind }) => kind === "work")!.ms).toBe(50);
+    expect(only.parts.filter(({ reason }) => reason === "paused")).toEqual([
+      { kind: "other", node: "worker", reason: "paused", ms: 1000 },
+    ]);
+    expect(only.parts.some(({ kind }) => kind === "attempts")).toBe(true);
+  });
+
+  it("a fallback that takes no time still ends a failed try", () => {
+    const d = design(
+      [service("shop", 20), service("review", 5000)],
+      [call("client", "shop"), call("shop", "review", { deadlineMs: 100, fallback: { latencyMs: 0 } })],
+    );
+    expect(words(clientCalls(d, burst(1))[0])).toEqual(["work shop 20", "tries shop-review 100"]);
+  });
+
+  it("a pause during a fallback is neither the fallback nor the failed try", () => {
+    const d = design(
+      [service("shop", 20), service("review", 5000)],
+      [call("client", "shop"), call("shop", "review", { deadlineMs: 100, fallback: { latencyMs: 30 } })],
+    );
+    // The try fails 230 ms in. What's left of the 30 ms when the shop goes on has passed meanwhile.
+    const [only] = of(paused(d, burst(1), "shop", 240, 740), "client");
+    const sum = (kind: string) => only.parts.reduce((ms, part) => ms + (part.kind === kind ? part.ms : 0), 0);
+    expect([sum("tries"), sum("fallback")]).toEqual([100, 20]);
+    expect(only.parts.filter(({ reason }) => reason === "paused").map(({ node, ms }) => [node, ms])).toEqual([
+      ["shop", 500],
+    ]);
+  });
+
+  it("a wait of 10 ms for a turn is a wait, and what one step of the simulator adds isn't", () => {
+    const d = design([service("shop", 10, { concurrency: 1, replicas: 1 })], [call("client", "shop")]);
+    const calls = clientCalls(d, burst(2)).map((one) => words(one));
+    expect(calls).toEqual([["queue shop 10", "work shop 10"], ["work shop 10"]]);
+  });
+
+  it("a caller that is paused when its answer comes isn't waiting for a turn", () => {
+    const d = design(
+      [service("shop", 20), service("review", 50)],
+      [call("client", "shop"), call("shop", "review", {})],
+    );
+    const [only] = of(paused(d, burst(1), "shop", 150, 650), "client");
+    const named = only.parts.filter(({ reason }) => reason !== "step");
+    expect(named.map(({ kind, node }) => [kind, node])).toEqual([
+      ["work", "shop"],
+      ["work", "review"],
+      ["other", "shop"],
+    ]);
+    expect(named[1].ms).toBe(50);
+    expect(named[2].reason).toBe("paused");
+  });
+
+  it("a pause in the middle of the work is taken out of it", () => {
+    const d = design([service("shop", 200)], [call("client", "shop")]);
+    const [only] = of(paused(d, burst(1), "shop", 200, 500), "client");
+    const sum = (kind: string) =>
+      only.parts.filter((part) => part.kind === kind && part.reason !== "step").reduce((ms, part) => ms + part.ms, 0);
+    expect([sum("work"), sum("other")]).toEqual([200, 300]);
+  });
+
+  it("says when calls were made at the same time, and only then", () => {
+    const report = (d: DiagramFile) => {
+      const ms = clientCalls(d, burst(1))[0].ms;
+      const paths = new CallPaths([{ node: "client", ms }]);
+      createSimulationRun(d, burst(1), { paths }).step(5000);
+      return paths.report({ node: "client", ms })!;
+    };
+    const nodes = [service("shop", 20), service("price", 40), service("review", 300)];
+    const inTurn = design(nodes, [call("client", "shop"), call("shop", "price"), call("price", "review")]);
+    const atOnce = design(nodes, [call("client", "shop"), call("shop", "price"), call("shop", "review")]);
+    expect(report(inTurn).together).toBeUndefined();
+    expect(report(atOnce).together).toBe(true);
+  });
+});
+
+it("counts only the calls the engine still measures after a drill's fault", () => {
+  const d = design([service("shop", 40, { jitter: 0.2 })], [call("client", "shop")]);
+  const sim = burst(1, {
+    traffic: [{ id: "t", node: "client", shape: { kind: "constant", ratePerSec: 40, durationMs: 8000 } }],
+    timeline: [
+      { atMs: 2000, action: { do: "fault", fault: { kind: "slow", node: "shop", factor: 2 } } },
+      { atMs: 5000, action: { do: "fault", fault: { kind: "slow", node: "shop", factor: 1 } } },
+    ],
+  });
+  // Every bucket a call can fall in, so that the calls of all reports are all calls.
+  const targets = Array.from({ length: 400 }, (_, i) => ({ node: "client", ms: i + 1 }));
+  const paths = new CallPaths(targets);
+  const run = createSimulationRun(d, sim, { paths });
+  run.step(10_000);
+  const calls = new Map(targets.map((target) => [latencyBucket(target.ms), paths.report(target)?.calls ?? 0]));
+  const { samples } = run.engine.snapshot().nodes.client.latency!;
+  expect(samples).toBeLessThan(140);
+  expect([...calls.values()].reduce((sum, n) => sum + n, 0)).toBe(samples);
+});
+
+it("names the component, whichever of its two versions handled the call, and still adds up", () => {
+  const d = design(
+    [
+      { ...service("shop", 40, { replicas: 4, concurrency: 5 }), stencil: "generic.service" },
+      service("stock", 30, { replicas: 2 }),
+    ],
+    [call("client", "shop"), call("shop", "stock")],
+  );
+  const sim = burst(1, {
+    traffic: [{ id: "t", node: "client", shape: { kind: "constant", ratePerSec: 40, durationMs: 20_000 } }],
+  });
+  for (const strategy of ["canary", "rolling", "blue-green", "all-at-once"] as const) {
+    const sums = noSums();
+    const calls: Followed[] = [];
+    const run = createSimulationRun(d, sim, {
+      paths: follow((one) => {
+        addTo(sums, one);
+        if (one.node === "client") calls.push(one);
+      }),
+    });
+    run.step(2000);
+    run.engine.setFault({ kind: "deploy", node: "shop", strategy, factor: 5, watchMs: 5000 });
+    run.step(20_000);
+    expect(sums.worstMs, strategy).toBeLessThan(1e-6);
+    expect(sums.odd, strategy).toEqual([]);
+    // The old version's 40 ms and the new one's 200, each under the name both have. All at once also ends work halfway.
+    const work = calls.flatMap(({ parts }) => parts.filter(({ kind, node }) => kind === "work" && node === "shop"));
+    const times = new Set(work.map(({ ms }) => ms).filter((ms) => strategy !== "all-at-once" || ms >= 40));
+    expect(
+      [...times].sort((a, b) => a - b),
+      strategy,
+    ).toEqual([40, 200]);
+  }
+});
+
 /** A tree of calls where nothing waits, fails or varies: its critical path can be worked out by hand. */
 interface Tree {
   latency: number;
@@ -218,9 +417,19 @@ it("adds up to the measured time on random designs", () => {
   expect(sums.calls).toBeGreaterThan(5000);
   expect(sums.worstMs).toBeLessThan(1e-6);
   expect(sums.odd).toEqual([]);
-  expect((sums.other.paused ?? 0) / sums.measuredMs).toBeLessThan(0.001);
+  expect(sums.other.unknown ?? 0).toBe(0);
   for (const kind of ["queue", "work", "connection", "there", "back", "tries", "attempts", "broker"])
     expect(sums.kinds, kind).toContain(kind);
+});
+
+it("adds up when deliveries are refused, components pause and new versions go out", () => {
+  const sums = noSums();
+  for (let seed = 1; seed <= 36; seed++) followRough(seed, sums);
+  expect(sums.calls).toBeGreaterThan(5000);
+  expect(sums.worstMs).toBeLessThan(1e-6);
+  expect(sums.odd).toEqual([]);
+  expect(sums.other.paused).toBeGreaterThan(0);
+  expect(sums.other.unknown ?? 0).toBe(0);
 });
 
 it("adds up when requests share a cache's fetch", () => {
@@ -272,7 +481,8 @@ it("adds up when requests share a cache's fetch", () => {
   expect(sums.calls).toBeGreaterThan(5000);
   expect(sums.worstMs).toBeLessThan(1e-6);
   expect(sums.odd).toEqual([]);
-  expect((sums.other.paused ?? 0) / sums.measuredMs).toBeLessThan(0.001);
+  expect(sums.other.paused ?? 0).toBe(0);
+  expect(sums.other.unknown ?? 0).toBe(0);
 });
 
 it("reports the calls near the percentile the readouts show, and changes nothing about the run", () => {

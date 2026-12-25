@@ -31,7 +31,6 @@ import { admissionCeiling, admissionRoom, queueGrant, rateRoom, setAside, thrott
 import { Deque } from "./deque";
 import { createLineage } from "./lineage";
 import { createLatencyBudget, createLatencyRecorder, recordLatency, latencyMetrics } from "./latency";
-import { fallbackDelay } from "./fallback";
 import { LUCK } from "./luck";
 import { mulberry32 } from "./rng";
 import { forwardingShare, forwardingTargets, outputType, compileTopology, type CompiledTopology } from "./topology";
@@ -589,6 +588,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (f.paused) f.pausedAt = time;
     }
     node.status = status;
+    if (LUCK) opts.paths?.status(node, time);
     if (status === "down") {
       for (const call of [...node.calls.values()]) settleAttempt(call, "callee-down", true);
       shutdownOwner(node);
@@ -710,7 +710,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     if (node.status === "down") return;
     assignVersion(node, work);
-    if (LUCK) opts.paths?.mark(node, work, "work", time + (work.waitRemaining ?? 0));
+    // Between two attempts in place it waits first: tick() says when that's over.
+    if (LUCK && !work.waitRemaining) opts.paths?.mark(node, work, "work", time);
     work.workSegment = true;
     if (!callerReservations(node)) {
       if (!reacquireCapacity(node, work)) throw new Error("Processor admitted without thread capacity");
@@ -1453,7 +1454,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             ? fetch.causes?.get(origin.id)
             : fetch.causes?.values().next().value
           : cause;
-        if (failed && startFallback(waiter.call, origin, failed)) continue;
+        if (failed && startFallback(waiter.call, origin, failed)) {
+          if (LUCK) opts.paths?.branch(waiter.call, origin, "fallback", time);
+          continue;
+        }
         failure ??= failed;
         skipAside(waiter.call, origin);
       }
@@ -2070,13 +2074,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   function settleBranch(call: Call, edge: Edge, event: Logical, cause: OutcomeKind): void {
     const branch = call.branches.get(edge.id)!;
     call.outstanding.delete(edge.id);
-    if (LUCK)
-      opts.paths?.settled(
-        call,
-        edge,
-        event.timeout ? branch.expiresAt : time,
-        event.fallback ? fallbackDelay(edge.fallback!) : 0,
-      );
+    if (LUCK) opts.paths?.settled(call, edge, event.timeout ? branch.expiresAt : time);
     if (event.degraded) degradedReply(call, edge, event.degraded);
     if (event.ok && call.deferred?.length) continueAside(call, edge, event);
     if (call.aside) settleAside(call, edge, !!event.ok, cause, event.degraded);
@@ -2177,7 +2175,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         const cause: OutcomeKind = event.ok ? "success" : event.timeout ? "deadline" : (event.outcome?.kind ?? "error");
         if (!event.ok) {
           edge!.calls.failed += dotsOf(event);
-          if (maybeRetry(call, edge!, event) || startFallback(call, edge!, cause, dotsOf(event))) continue;
+          if (maybeRetry(call, edge!, event)) continue;
+          if (startFallback(call, edge!, cause, dotsOf(event))) {
+            if (LUCK) opts.paths?.branch(call, edge!, "fallback", time);
+            continue;
+          }
           call.work.failureCode = event.code;
           call.work.timeoutOrigin = event.timeout ? edge!.id : event.timeoutOrigin;
         }
@@ -2301,6 +2303,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const { delivery, message } = work;
     if (!keepsRefused || !delivery) return false;
     finishResident(node, work);
+    if (LUCK) opts.paths?.failed(node, work, time);
     message.attempts++;
     if (message.family.trace) {
       step(message, "reject", node.id, { reason, ...extra, attempt: message.attempts, returned: true });
@@ -3002,6 +3005,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /** Back in front of the node's queue. Only managed components (p4-w3) do this, whose queue is a plain one. */
   function queueFirst(node: Node, work: Work): void {
+    if (LUCK) opts.paths?.mark(node, work, "queue", time);
     work.queuedAt ??= time;
     node.pendingUnits += work.queuedUnits = dotsOf(work.message);
     (node.pending as Deque<Work>).unshift(work);
@@ -3032,6 +3036,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   /** A delivery between two attempts lost its thread (an outage, a lower limit): it queues for one, without a call. */
   function requeue(node: Node, work: Work): void {
     if (node.props.admission?.holds && work.delivery && work.retryAdmissionAt !== undefined) endCall(work);
+    if (LUCK) opts.paths?.mark(node, work, "queue", time);
     admit(node, work);
   }
 
@@ -3106,6 +3111,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if ("rejected" in outcome) {
       if (outcome.waiting) {
         endResources(node, work);
+        if (LUCK) opts.paths?.mark(node, work, "queue", time);
         admit(node, work);
         return false;
       }
@@ -3347,7 +3353,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     arrive(node, createWork(message, latency(node, message), undefined, undefined, injected));
   }
   function admitPending(node: Node): void {
-    if (!node.pending.length && !node.resume.length && !node.takeovers.length) return;
+    if (!node.pending.length && !node.resume.length && !node.takeovers.length) {
+      if (LUCK && node.staged) opts.paths?.turn(node);
+      return;
+    }
     // Managed components take the calls and budgets they may share in turn, once the tick's work is done (takeTurns).
     if (turns && node.props.admission?.holds) {
       turns.add(node);
@@ -3366,6 +3375,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     } finally {
       node.admitting = false;
     }
+    if (LUCK) opts.paths?.turn(node);
   }
 
   /** The one that started a delivery longest ago comes first. */
@@ -3769,6 +3779,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
                 work.slotted = false;
                 continue;
               }
+              if (LUCK) opts.paths?.mark(node, work, "work", time);
             }
             work.remaining -= waits() ? Math.max(0, time - Math.max(work.workedAt ?? time, time - STEP)) : STEP;
             let worked = Math.max(0, time - Math.max(work.workedAt ?? time, time - STEP));
@@ -3776,6 +3787,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               const waiting = Math.min(worked, work.waitRemaining);
               work.waitRemaining -= waiting;
               worked -= waiting;
+              if (LUCK && !work.waitRemaining) opts.paths?.mark(node, work, "work", time - worked);
             }
             if (waits() && !work.attempt && !work.waitRemaining) attempt(node, work);
             work.message.workMs += worked;
@@ -4446,6 +4458,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
                 : value;
       if (previous && magnitude(previous) === magnitude(fault)) return;
       if (latencySinceFault) {
+        if (LUCK) opts.paths?.reset();
         latencyBudget = createLatencyBudget();
         sinceFault = Object.freeze({ atMs: time, fault: Object.freeze(structuredClone(fault)) });
         for (const node of nodes.values()) {

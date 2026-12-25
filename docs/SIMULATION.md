@@ -1384,11 +1384,17 @@ apart. The report gives their number and range, and the parts are the mean over 
 waiting for a turn at a component, its work, waiting for a free connection, the way there, the way back, a cut link,
 failed tries and the pauses between them, a component's own failed attempts, a fallback, waiting in a queue or topic, or
 time that isn't from the design. The last has a reason: the simulation's 10 ms step (what arrives in one step is often
-taken up in the next), or a component paused when its answer came. A request that waits for a cache entry someone else
+taken up in the next), or a component that was paused, named. A pause is cut out of whatever part it falls in, so no
+component is charged for time it stood still. Time with no known reason would be listed as unknown rather than given to
+the nearest component; the tests below find none. A request that waits for a cache entry someone else
 is fetching is charged with that fetch. A timed-out call counts until its deadline, as the caller measures it.
 
-`src/sim/callPath.heavy.test.ts` holds the sum to the measured time, within a millionth of a millisecond, on 400
-random designs.
+A drill's fault can start the measurement anew (`latencySinceFault`); the followed calls then start anew with it, so both
+are about the same calls. During a deployment the two versions of a component are one part, under the component's name.
+
+`src/sim/callPath.heavy.test.ts` holds the sum to the measured time, within a millionth of a millisecond, on 800
+random designs, 400 of them with pauses, quotas, refused deliveries, instant fallbacks and deployments. No part may be
+negative or unnamed, and none may show more paused time than there was.
 
 ## Retries, breakers and shedding
 
