@@ -476,6 +476,8 @@ function Hop({
       backoff: row.backoffMs,
       reason: row.reason === "timed out" ? t("resilience.timeout") : (row.reason ?? ""),
     });
+  if (row.retryWait)
+    sub += ` · ${t("traceCard.retryWait", { time: formatDuration(row.retryWait.ms), name: name(row.retryWait.node) })}`;
   // An addressed request says its address, and on a router's hop the rule and split that chose it.
   const routed = words?.hop(row.route, row.from, row.rule, row.weight);
   if (routed) sub = `${routed} · ${sub}`;

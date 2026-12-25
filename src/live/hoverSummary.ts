@@ -144,6 +144,9 @@ export function nodeSummary(
         rate,
         queue,
         { key: "groups", label: t("hover.groupCount"), value: formatCount(Object.keys(s.lag).length) },
+        ...(s.redelivering
+          ? [{ key: "retrying", label: t("broker.retryWaiting"), value: formatCount(s.redelivering) }]
+          : []),
         { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
       ]
     : [

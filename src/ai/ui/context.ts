@@ -79,7 +79,9 @@ export function liveText(
     }. ${round(state.snapshot.inSystem)} messages in flight.`,
   ];
   const nodes = Object.values(state.snapshot.nodes)
-    .filter((n) => n.status !== "up" || n.backlog || n.inFlight || n.failed || n.deadLettered || n.dropped)
+    .filter(
+      (n) => n.status !== "up" || n.backlog || n.redelivering || n.inFlight || n.failed || n.deadLettered || n.dropped,
+    )
     .sort((a, b) => b.backlog + b.inFlight - (a.backlog + a.inFlight))
     .slice(0, maxNodes);
   if (nodes.length) {
@@ -88,6 +90,7 @@ export function liveText(
       const parts = [
         n.status !== "up" ? n.status : "",
         `backlog ${round(n.backlog)}`,
+        n.redelivering ? `${round(n.redelivering)} waiting to be delivered again` : "",
         `in process ${round(n.inFlight)}`,
         `${round(n.throughput)}/s`,
         n.failed ? `${round(n.failed)} failed` : "",

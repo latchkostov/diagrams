@@ -37,7 +37,7 @@ import type { LiveState } from "./controller";
 import { useLive } from "./context";
 import { useDiagram } from "../canvas/DiagramContext";
 import { formatCount, formatRate, heatOf } from "./format";
-import { heldCount, monoCount } from "./heldCount";
+import { heldCount, heldValues, monoCount } from "./heldCount";
 import { LiveIcon } from "./icons";
 import type { CapacityView, NodeHeat } from "./capacityModel";
 import { CapacityChip, CapacityRing, IdleChip } from "./CapacityLayer";
@@ -453,6 +453,11 @@ const NodeBadge = memo(function NodeBadge(
             >
               <LiveIcon name="bolt" size={10} />
               <b className="mono">{formatRate(s.throughput)}</b>
+            </span>
+          )}
+          {!!s.redelivering && (
+            <span className="lv-metric" title={t("liveView.retryHint")} data-testid={`node-retry-${node.id}`}>
+              ↺ {tRich("liveView.retryCount", heldValues(s.redelivering))}
             </span>
           )}
           {s.status !== "down" && latencyBadge && s.latency && (

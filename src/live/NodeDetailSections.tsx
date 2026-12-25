@@ -202,6 +202,9 @@ export function NodeDetailSections({
               ) : (
                 s.backlog > 0 && <Row label={t("hover.queue")} value={formatCount(s.backlog)} />
               )}
+              {!!s.redelivering && (
+                <Row testId="node-retry-total" label={t("broker.retryWaiting")} value={formatCount(s.redelivering)} />
+              )}
               {s.role === "processor" && <Row label={t("hover.inFlight")} value={formatCount(s.inFlight)} />}
               {s.role === "processor" && s.replicas !== undefined && (
                 <Row

@@ -228,6 +228,8 @@ export interface Node {
   failed: number;
   deadLettered: number;
   dropped: number;
+  /** Dots back here from a consumer that wait out their redelivery delay. */
+  redelivering: number;
   outageDropped: number;
   timeoutLosses: Map<string, number>;
   /** Stopped by a deny rule on an outgoing connection (on purpose, so never `dropped`). */
@@ -350,6 +352,8 @@ export interface Trip {
   /** A reply refusing the request: 404 (no route) or 429 (a route quota). */
   code?: number;
   echo?: boolean;
+  /** A delayed redelivery, and the echo that draws its way back: when it is back at its broker. */
+  held?: number;
 }
 export interface EchoExpiry {
   id: number;

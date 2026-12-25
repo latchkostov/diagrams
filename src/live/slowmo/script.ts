@@ -432,6 +432,11 @@ export function buildScript(input: ScriptInput): SlowScript {
         tr.arrivedReal = tr.real;
         tr.startReal = undefined;
         reach(edge.from);
+        if ((step.waitMs ?? 0) > PACING.waitThreshold)
+          atNode(tr, "wait", waitDwell(step.waitMs!), tr.real, tr.real + step.waitMs!, {
+            tone: "warn",
+            caption: t("liveView.beatRetryWait", { name: name(edge.from), time: formatDuration(step.waitMs!) }),
+          });
       }
     });
   };
@@ -768,7 +773,10 @@ export function buildScript(input: ScriptInput): SlowScript {
 
   const lastEnd = beats.reduce((m, b) => Math.max(m, b.kind === "reply" ? 0 : b.start + b.duration), 0);
   const replyEnd = beats.reduce((m, b) => Math.max(m, b.start + b.duration), 0);
-  const realTotal = Math.max(0, (trace.done ? (trace.endedAt ?? t0) : (steps.at(-1)?.t ?? t0)) - t0);
+  // Unfinished: up to the last thing told, such as a wait at the queue that is still going on.
+  const realTotal = trace.done
+    ? Math.max(0, (trace.endedAt ?? t0) - t0)
+    : beats.reduce((m, b) => Math.max(m, b.realTo), Math.max(0, (steps.at(-1)?.t ?? t0) - t0));
   const copies = new Set(steps.map((s) => s.id)).size - 1;
   const writes = steps.filter((s) => s.kind === "arrive" && s.node && roleOf(s.node) === "store").length;
   const deadLettered = steps.some((s) => s.kind === "deadletter");

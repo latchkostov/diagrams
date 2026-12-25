@@ -2612,6 +2612,8 @@ const en = {
   "broker.named": "{kind}: {name}",
   "broker.assigned": "Assigned instances: {active, number} / {configured, number}",
   "broker.noReader": "No readers. Add a reader.",
+  // At a broker: messages whose delivery failed. They wait there and are then delivered again. Label of a count.
+  "broker.retryWaiting": "Waiting to retry",
   "broker.inputs": "Inputs & capacity",
   "broker.assignmentNote": "All configured reader instances already have an assignment.",
   "broker.fix": "{name}: {kind} → {count, number}",
@@ -7661,6 +7663,10 @@ const en = {
   // Badges under a node: how many messages, in very little room. {shown} is {count} as shown, like "1.2k".
   "liveView.blockedCount": "{count, plural, one {<b>{shown}</b> blocked} other {<b>{shown}</b> blocked}}",
   "liveView.queuedCount": "{count, plural, one {<b>{shown}</b> queued} other {<b>{shown}</b> queued}}",
+  // A broker's messages whose delivery failed: they wait there, then the broker delivers them again.
+  "liveView.retryCount":
+    "{count, plural, one {<b>{shown}</b> waiting to retry} other {<b>{shown}</b> waiting to retry}}",
+  "liveView.retryHint": "Their delivery failed. They wait here for a while, then they are delivered again.",
   "liveView.lagCount": "{count, plural, one {<b>{shown}</b> lag} other {<b>{shown}</b> lag}}",
   "liveView.unreadCount":
     "{count, plural, one {Nobody reads this yet · <b>{shown}</b> kept} other {Nobody reads this yet · <b>{shown}</b> kept}}",
@@ -7688,6 +7694,8 @@ const en = {
   "liveView.beatJoined": "{name} · {type} (joined in flight)",
   "liveView.beatSends": "{name} · sent {type}",
   "liveView.beatWaited": "{name} · waited {time}",
+  // At a queue, after a failed delivery. {time} is like "30.0 s".
+  "liveView.beatRetryWait": "{name} · waits {time}, then it's delivered again",
   "liveView.beatRetried": "{name} · ↺ retried {count}× over {time}",
   "liveView.beatAttemptFailed": "attempt {count} failed",
   // What a node does with a message: saves it, forwards a request ("route POST /orders"), or just works on it.
@@ -7994,6 +8002,8 @@ const en = {
   "traceCard.dropped": "dropped: {reason}",
   "traceCard.denied": "blocked by a deny rule",
   "traceCard.redelivered": "redelivered, attempt {count}",
+  // After a failed attempt: how long the message waits at its queue. {time} is like "30.0 s".
+  "traceCard.retryWait": "waits {time} at {name}, then it's delivered again",
   "traceCard.deadLetterFrom": "dead letter from {name}",
   // The message changed its type on the way: "from Orders · as OrderPaid".
   "traceCard.renamed": "as {type}",
@@ -8012,6 +8022,7 @@ const en = {
   "traceCard.seqAlt": "Sequence diagram: {title}, {summary}",
   "traceCard.seqReply": "reply",
   "traceCard.seqBack": "back to the broker after attempt {count}",
+  "traceCard.seqBackWait": "back to the broker after attempt {count}, waits {time}",
   "traceCard.seqDeadLetter": "{type} (dead letter)",
   "traceCard.seqAttempt": "✕ attempt {count} failed",
   "traceCard.seqAttempts": "✕ attempts {first}–{last} failed",
@@ -8032,6 +8043,7 @@ const en = {
   "traceCard.gapAt": "{time} at {name}",
   "traceCard.gapWaited": "{time} at {name}: waited {waited} for a worker",
   "traceCard.gapProcessing": "{time} at {name}: processing",
+  "traceCard.gapRetryWait": "{time} at {name}: waiting to be delivered again",
   "traceCard.gapWaiting": "{time} waiting in {name}",
   // One arrow of the sequence diagram read aloud. {time} is like "+0.45 s".
   "traceCard.seqArrow":

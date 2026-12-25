@@ -263,8 +263,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       recountWorking(node);
       node.pendingUnits = requeue(node.pending);
       node.resumeUnits = requeue(node.resume);
-      node.stagedUnits = node.incomingUnits = 0;
+      node.stagedUnits = node.incomingUnits = node.redelivering = 0;
     }
+    for (const { held, echo, edge, message } of trips)
+      if (held! <= time && !echo) edge.from.redelivering += dotsOf(message);
     for (const node of nodes.values())
       for (const group of node.groups) {
         let dots = 0;
@@ -996,12 +998,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       edge.to.incoming++;
       edge.to.incomingUnits += dotsOf(message);
     }
-    const end = time + Math.max(STEP, edge.travelMs) + delay;
+    const until = time + Math.max(STEP, edge.travelMs);
+    const end = until + delay;
     const trip: Trip = { id: nextParticle++, edge, message, kind, delivery, start: time, end, drawn: visible };
     if (code) trip.code = code;
-    if (waits() && (message.visualAt ?? 0) > time) {
+    // A delayed redelivery is back at its broker after the travel time and waits there: its dot lands, the trip goes on.
+    if (delay || (waits() && (message.visualAt ?? 0) > time)) {
       trip.drawn = false;
-      const start = message.visualAt!;
+      const start = Math.max(time, message.visualAt ?? time);
       const echo: Trip = {
         ...trip,
         id: nextParticle++,
@@ -1010,8 +1014,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         drawn: visible,
         echo: true,
       };
-      edge.active++;
-      keepEcho(echo);
+      if (echo.end < end) {
+        trip.held = echo.held = echo.end;
+        pushDue(trips, echo);
+      } else {
+        edge.active++;
+        keepEcho(echo);
+      }
       if (visible) drawnTrips.set(echo.id, echo);
     }
     pushDue(trips, trip);
@@ -1020,7 +1029,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       message.visualAt = Math.max(time, message.visualAt ?? time) + Math.max(STEP, edge.travelMs);
     if (message.family.trace) {
       const back = kind === "reply" || kind === "retry";
-      step(message, "send", back ? edge.to.id : edge.from.id, { edge: edge.id, via: kind, until: end, ...extra });
+      step(message, "send", back ? edge.to.id : edge.from.id, {
+        edge: edge.id,
+        via: kind,
+        until,
+        ...(delay ? { waitMs: delay } : {}),
+        ...extra,
+      });
     }
   }
 
@@ -3564,8 +3579,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     while (trips.length && trips[0].end <= time) {
       const trip = popDue(trips);
       drawnTrips.delete(trip.id);
-      trip.edge.active--;
       if (trip.drawn) drawn--;
+      // A delayed redelivery waits at its broker from when its dot lands until it may be delivered again.
+      if (trip.held)
+        trip.edge.from.redelivering = settled(
+          trip.edge.from.redelivering + (trip.echo ? 1 : -1) * dotsOf(trip.message),
+        );
+      if (!trip.held || trip.echo) trip.edge.active--;
       if (trip.echo) continue;
       if (trip.kind === "retry") returned(trip);
       else if (trip.kind !== "reply") {
@@ -4261,6 +4281,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           failed: roundDots(node.failed),
           deadLettered: roundDots(node.deadLettered),
           dropped: roundDots(node.dropped),
+          ...(node.redelivering ? { redelivering: roundDots(node.redelivering) } : {}),
           ...(node.outageDropped ? { outageDropped: roundDots(node.outageDropped) } : {}),
           ...(node.blocked ? { blocked: roundDots(node.blocked) } : {}),
           ...(node.degraded ? { degraded: roundDots(node.degraded) } : {}),

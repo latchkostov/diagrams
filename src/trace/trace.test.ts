@@ -178,7 +178,7 @@ describe("sequence diagram", () => {
     expect(notes).toEqual([expect.objectContaining({ over: "w", tone: "warn", text: "✕ attempt 1 failed" })]);
     const gap = seq.items.find((i) => i.kind === "gap");
     expect(gap).toMatchObject({ t: 400, ms: 1000 });
-    expect(gap?.kind === "gap" && gap.text).toBe("1.00 s waiting in orders; #1");
+    expect(gap?.kind === "gap" && gap.text).toBe("1.00 s at orders; #1: waiting to be delivered again");
     expect(seq.summary).toBe("2.00 s end to end · 1 retry");
     expect(seq.title).toBe("Order #1");
   });
@@ -212,7 +212,7 @@ describe("sequence diagram", () => {
     expect(text).toContain("w->>db: Stored (+1.60 s)<br/>INSERT");
     expect(text).toContain("db-->>w: reply");
     expect(text).toContain("Note over w: ✕ attempt 1 failed");
-    expect(text).toMatch(/Note over api,db: ⏱ 1\.00 s waiting in orders#59; #35;1/);
+    expect(text).toMatch(/Note over api,db: ⏱ 1\.00 s at orders#59; #35;1: waiting to be delivered again/);
     expect(sequenceText("a;b#c\nd")).toBe("a#59;b#35;c d");
   });
 
