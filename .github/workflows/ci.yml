@@ -57,31 +57,40 @@ jobs:
             [ "$any" = true ]
           }
 
+          # The `CI` gate records every tree it passes as a `ci-tested-tree-<tree>` artifact. The same tree has
+          # nothing new to prove in a browser. Only a marker from this workflow's own passing pull_request run on
+          # a branch of this repository counts (a fork can upload an artifact under any name). The tree pins
+          # ci.yml too.
+          already_passed() {
+            local tree="$1" run_id
+            [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || return 1
+            run_id="$(gh api "repos/$REPO/actions/artifacts?name=ci-tested-tree-$tree" \
+              --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $REPO_ID)][0].workflow_run.id // empty")" || return 1
+            [ -n "$run_id" ] || return 1
+            [ "$(gh api "repos/$REPO/actions/runs/$run_id" --jq '"\(.event) \(.path) \(.conclusion)"')" \
+              = "pull_request .github/workflows/ci.yml success" ] || return 1
+            echo "Tree $tree already passed CI in run $run_id; skipping the e2e matrix."
+          }
+
           if [ "$EVENT" = "push" ]; then
             # A squash-merged pull request whose CI ran against the current master lands exactly the tree
-            # that run tested, and the `CI` gate records every tree it passes as a `ci-tested-tree-<tree>`
-            # artifact. Only a marker from this workflow's own pull_request run on a branch of this
-            # repository counts (a fork can upload an artifact under any name). The tree pins ci.yml too.
-            # If master moved in between, the tree is new and the matrix runs.
-            if [ -n "$HEAD_TREE" ] && run_id="$(gh api \
-                "repos/$REPO/actions/artifacts?name=ci-tested-tree-$HEAD_TREE" \
-                --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $REPO_ID)][0].workflow_run.id // empty")" \
-              && [ -n "$run_id" ] \
-              && [ "$(gh api "repos/$REPO/actions/runs/$run_id" --jq '"\(.event) \(.path) \(.conclusion)"')" \
-                = "pull_request .github/workflows/ci.yml success" ]; then
-              echo "Tree $HEAD_TREE already passed CI in run $run_id; skipping the e2e matrix."
-              echo "e2e=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
+            # that run tested. If master moved in between, the tree is new and the matrix runs.
+            tree="$HEAD_TREE"
             files=""
             if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
               files="$(gh api "repos/$REPO/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename' || true)"
             fi
           else
-            # The tree this run tests (the PR merged into master); the gate records it for the push above.
+            # The tree this run tests (the PR merged into its base); the gate records it for later runs. It comes
+            # back in stacked work: a branch that contained the one below it is the same tree once that one lands.
             tree="$(gh api "repos/$REPO/git/commits/$GITHUB_SHA" --jq '.tree.sha' || true)"
             [[ "$tree" =~ ^[0-9a-f]{40}$ ]] && echo "tree=$tree" >> "$GITHUB_OUTPUT"
             files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)"
+          fi
+
+          if already_passed "$tree"; then
+            echo "e2e=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
           echo "Changed files:"
