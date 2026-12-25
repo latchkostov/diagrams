@@ -2,7 +2,9 @@
 
 Open **Inputs & capacity** in Live and expand **Monthly use** to see what each component would use if this traffic ran
 all month: requests, GB-seconds, instance hours, operations, tokens, in the units the vendor's price page uses. The inspector shows the same for the selected
-component. Every number can show how it was worked out, and says so when it can't be known.
+component. Every number can show how it was worked out, and says so when it can't be known. When something that isn't
+counted would change a number, such as a circuit breaker that would open or more traffic than a component can take, its
+row says that too.
 
 Prices are optional and yours. Click **Add price**, type what your vendor quotes, press Enter. One price serves every
 component of that kind. The total says "about", the day the prices were typed and what's missing from it. The app ships

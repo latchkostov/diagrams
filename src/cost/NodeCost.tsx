@@ -28,7 +28,7 @@ export function NodeCost({
   return (
     <div className="cost">
       <p className="cost-lead">
-        {t("cost.lead")} {report.shaped && t("cost.steady")}
+        {t("cost.lead")} {report.shaped && t("cost.steady")} {report.events && t("cost.timed")}
       </p>
       <CostRowView key={id} row={row} shared={report.currency} diagram={diagram} editor={editor} alone />
       {row.cost !== undefined && asOf && (

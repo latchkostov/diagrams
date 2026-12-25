@@ -230,6 +230,22 @@ export function noteText(note: CostNote, { chunkKB = 0, leastMs = 0 }: Pick<Cost
       return t("cost.noteWaits");
     case "leastTime":
       return t("cost.noteLeastTime", { time: formatDuration(leastMs) });
+    case "behind":
+      return t("cost.noteBehind");
+    case "breaker":
+      return t("cost.noteBreaker");
+    case "down":
+      return t("cost.noteDown");
+    case "busy":
+      return t("cost.noteBusy");
+    case "timeout":
+      return t("cost.noteTimeout");
+    case "time":
+      return t("cost.noteTime");
+    case "siblings":
+      return t("cost.noteSiblings");
+    case "cache":
+      return t("cost.noteCache");
   }
 }
 

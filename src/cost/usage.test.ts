@@ -653,7 +653,8 @@ describe("messages that come back", () => {
 });
 
 describe("what Show capacity says", () => {
-  // 10 a second, 50 ms, five at a time: 10% busy. The store's 500 ms isn't in that, only in the bill.
+  // 10 a second, 50 ms, five at a time: 10% busy. The store's 500 ms isn't in that, only in the bill. With it there
+  // are 5.5 at a time, and the row says so.
   const d = file(
     [
       source(10),
@@ -673,7 +674,7 @@ describe("what Show capacity says", () => {
     );
     expect(shown.nodes.fn.capacity).toBeCloseTo(100, 6);
     const r = costReport(d);
-    expect(row(r, "fn").notes).toEqual(["waits"]);
+    expect(row(r, "fn").notes).toEqual(["behind", "waits"]);
     expect(perSecond(r, "fn", "gbSeconds")).toBeCloseTo(10 * 0.55, 9);
     d.nodes[0].props = { ratePerSec: 101 };
     expect(row(costReport(d), "fn").notes).toContain("overloaded");
@@ -1013,7 +1014,7 @@ describe("prices", () => {
     const own = { for: "aws.api-gateway", currency: "USD", asOf: "2026-01-31", drivers: price(5) };
     const r = costReport(gateways({ prices: { ...dated, stencils: { "aws.api-gateway": price(2) } } }, own));
     expect(r.total).toBeCloseTo(month * 2, 6);
-    expect(r).toMatchObject({ currency: "EUR", missing: 1, asOf: "2026-12-24" });
+    expect(r).toMatchObject({ currency: "EUR", missing: 0, foreign: 1, asOf: "2026-12-24" });
     expect(row(r, "b")).toMatchObject({ currency: "USD" });
     expect(row(r, "b").cost).toBeCloseTo(month * 5, 6);
   });

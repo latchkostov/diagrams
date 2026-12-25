@@ -54,7 +54,8 @@ export function MonthlyUse({ diagram, simulation, editor }: Props) {
   return (
     <div className="cost" data-testid="cost">
       <p className="cost-lead">
-        {t("cost.lead")} {report.shaped && <span data-testid="cost-steady">{t("cost.steady")}</span>}
+        {t("cost.lead")} {report.shaped && <span data-testid="cost-steady">{t("cost.steady")}</span>}{" "}
+        {report.events && <span data-testid="cost-timed">{t("cost.timed")}</span>}
       </p>
       <Total report={report} before={before} prices={diagram.prices} />
       <div className="cost-compare">
@@ -184,6 +185,11 @@ function Total({ report, before, prices }: { report: CostReport; before: CostRep
       {report.missing > 0 && (
         <span className="cost-missing" data-testid="cost-missing">
           {t("cost.missing", { count: report.missing })}
+        </span>
+      )}
+      {report.foreign > 0 && (
+        <span className="cost-missing" data-testid="cost-foreign-count">
+          {t("cost.foreign", { count: report.foreign, shared: currency })}
         </span>
       )}
     </div>

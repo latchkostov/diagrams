@@ -13,6 +13,8 @@ import { callOutcome, callPolicy, type CallPolicy } from "./callPolicy";
 import type { EdgeSimProps } from "./types";
 import { onMiss } from "../model/cacheAside";
 
+/** By connection: attempts and back-off per request, and the share of requests that a fallback would have to answer. */
+export type CallPlans = ReadonlyMap<string, { attempts: number; backoffMs: number; lost: number }>;
 export interface WaitCapacity {
   workMs: number;
   callMs: number;
@@ -85,6 +87,7 @@ export function waitingPlan(
   graph = compileWaitingPlan(diagram),
   missShares: Readonly<Record<string, number>> = {},
   fetchShares: Readonly<Record<string, number>> = missShares,
+  calls?: CallPlans,
 ) {
   const result = new Map<string, WaitCapacity>();
   const amplification = new Map<string, { policy: RetryPolicy; probability: number }>();
@@ -152,13 +155,15 @@ export function waitingPlan(
       if (parent.retry) {
         const retryClass = classifyOutcome(outcome.timedOut ? "deadline" : "error").class!;
         const p = parent.retry.retryOn.includes(retryClass) ? failure : 0;
-        const expected = expectedRetries(parent.retry, p, requestRates[parent.edge] ?? Infinity);
+        const expected =
+          calls?.get(parent.edge) ?? expectedRetries(parent.retry, p, requestRates[parent.edge] ?? Infinity);
         amplification.set(parent.edge, { policy: parent.retry, probability: p });
         poolDuration *= expected.attempts;
         duration = duration * expected.attempts + expected.backoffMs;
         // Each retry follows a failed attempt, so the other failures are the calls that finally failed.
         failure -= (expected.attempts - 1) * (1 - failure);
       }
+      failure = calls?.get(parent.edge)?.lost ?? failure;
       // The fallback answers what finally fails, after its own time; the time already spent stays spent.
       if (parent.fallbackMs !== undefined) duration += failure * parent.fallbackMs;
       const share = parent.onMiss ? (missShares[parent.edge] ?? 1) : 1;

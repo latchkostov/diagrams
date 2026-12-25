@@ -1175,6 +1175,7 @@ const en = {
   "cost.title": "Monthly use",
   "cost.lead": "What this would use if this traffic ran all month (730 hours).",
   "cost.steady": "Spikes, ramps and bursts count at their steady rate.",
+  "cost.timed": "Outages and other changes during the simulation aren't counted.",
   "cost.noPrices":
     "Add a price to any line to see what it costs. Prices are yours: the app has none and looks none up.",
   "cost.nothingCounted": "Nothing here has a billing rule yet. Add a function, queue, gateway, service or database.",
@@ -1183,6 +1184,8 @@ const en = {
   "cost.asOf": "Prices typed {date}",
   "cost.missing":
     "{count, plural, one {# component isn't fully priced, so it's missing or only partly in the total.} other {# components aren't fully priced, so they're missing or only partly in the total.}}",
+  "cost.foreign":
+    "{count, plural, one {# component is priced in another currency, so it isn't in the {shared} total.} other {# components are priced in other currencies, so they aren't in the {shared} total.}}",
   "cost.moreBy": "{cost} more ({percent})",
   "cost.lessBy": "{cost} less ({percent})",
   "cost.more": "+{value}",
@@ -1250,6 +1253,16 @@ const en = {
   "cost.noteDeadLetters": "Includes failed messages moved here.",
   "cost.noteWaits": "The time it waits for replies counts too.",
   "cost.noteLeastTime": "Each run is billed as at least {time}.",
+  "cost.noteBehind": "Something on the way gets more than it can handle. This counts all of it.",
+  "cost.noteBreaker":
+    "So many calls fail or time out that a circuit breaker would open. This counts as if it stayed closed.",
+  "cost.noteDown": "It's down or paused when this simulation starts. This counts it as running.",
+  "cost.noteBusy":
+    "Something on the way is close to its limit and may turn some away at busy moments. This counts all of it.",
+  "cost.noteTimeout": "Some calls take about as long as their timeout, so this is an estimate.",
+  "cost.noteTime": "Some runs are shorter: they fail early or skip a call. This counts them all at full length.",
+  "cost.noteSiblings": "When one of several calls fails, the others stop retrying. This counts all their retries.",
+  "cost.noteCache": "How much the cache answers is an estimate.",
   "cost.stepRate": "{value}/s",
   "cost.stepSeconds": "{value} seconds",
   "cost.stepHours": "{value} hours",
@@ -1293,7 +1306,7 @@ const en = {
   "cost.copied": "Table copied. Paste it into a spreadsheet.",
   "cost.copyFailed": "The table wasn't copied: the browser refused. Try again.",
   "cost.excluded":
-    "Not included: storage, network traffic without a message size, free allowances, discounts, tax and support.",
+    "Not included: storage, network traffic (except a CDN's and Pub/Sub's), free allowances, discounts, tax and support.",
   "cost.notCounted": "{count, plural, one {# component not counted} other {# components not counted}}",
   "cost.notCountedHere": "Not counted: there's no billing rule for this kind of component yet.",
   "cost.notCountedWhy": "There's no billing rule for these yet, or they aren't yours to run.",

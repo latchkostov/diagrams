@@ -1,27 +1,38 @@
 import type { DiagramFile, DiagramNode, Simulation, TrafficShape } from "../model/types";
 import { compileCacheConfiguration } from "../sim/cache/cacheAnalysis";
+import { routeTableCapable } from "../model/requestRouting";
 import { revisionAtLeast } from "../model/revisions";
 import { resolveApiBehaviour } from "../sim/admissionPolicy";
 import { callPolicy } from "../sim/callPolicy";
-import { analyzeCapacity, type CapacityAnalysis, type CapacityOptions } from "../sim/capacity";
+import {
+  analyzeCapacity,
+  type CapacityAnalysis,
+  type CapacityOptions,
+  type NodeCapacity,
+  type Rates,
+} from "../sim/capacity";
 import { analyzePlanningCapacity } from "../sim/capacityPlanning";
 import { resolveProps, type ResolvedProps } from "../sim/defaults";
 import { deliveryLimit, expectedRetries } from "../sim/retryPolicy";
-import { compileFilter, compileRoutes, type CompiledRoute } from "../sim/routeMatching";
-import { requestResponseMs } from "../sim/timing";
+import { chooseAction, compileFilter, compileRoutes, compileTable } from "../sim/routeMatching";
+import { requestResponseMs, resolvedTiming } from "../sim/timing";
 import {
   brokerRole,
   callEligible,
   compileTopology,
   deadLetterRoutes,
+  isDlqEdge,
   forwardingShare,
+  forwardingTargets,
   outputType,
   simulationEdges,
   type CompiledEdge,
 } from "../sim/topology";
 import type { EdgeSimProps, NodeSimProps, NodeStatus } from "../sim/types";
-import { waitingPlan } from "../sim/waitingPlan";
+import { compileWaitingPlan, waitingPlan, type CallPlans } from "../sim/waitingPlan";
 import { stencilRole } from "../stencils/roles";
+import { flowOrder, loopSettler } from "./loops";
+import { unsure, type Unsure } from "./unsure";
 
 // The steady rates Monthly use counts: arrivals, attempts, deliveries and dead letters on every connection, as
 // playback would settle at. The capacity analysis (src/sim/capacity.ts) routes the traffic; what it leaves out is
@@ -45,12 +56,20 @@ export interface Traffic {
   calm: CapacityAnalysis;
   /** What Show capacity goes by, dead letters included: instance counts and "more than it can handle" only. */
   shown: CapacityAnalysis;
+  /** Components more arrives at than they can handle. */
+  full: ReadonlySet<string>;
+  /** The same, but only because they wait for their calls, which Show capacity doesn't count for plain stores. */
+  stuck: ReadonlySet<string>;
   /** By connection, for the ones out of brokers. */
   deliveries: ReadonlyMap<string, Delivery>;
   /** The share of a component's attempts that fail, over all it's sent. */
   failing(id: string): number;
   /** A second, by the component they are moved to. */
   buried(analysis: CapacityAnalysis): Map<string, number>;
+  /** How long a component takes over a message, its own work and in all, waiting for replies. */
+  runs(id: string): { workMs: number; ms: number };
+  /** Components whose numbers playback would put elsewhere, by why. */
+  unsure: Unsure;
   /** Called again and again by a reader whose messages always come back. */
   endless: ReadonlySet<string>;
   sent: boolean;
@@ -95,97 +114,310 @@ function steady(diagram: DiagramFile, sim: Simulation): Simulation {
   };
 }
 
-interface Message {
-  type: string;
-  route?: CompiledRoute;
-}
-const classKey = (id: string, m: Message) => `${id}\0${m.type}\0${m.route?.id ?? ""}`;
+type Message = Parameters<NonNullable<CapacityOptions["onArrival"]>>[1];
+const classKey = (id: string, m: Message) => `${id}\0${m.type}\0${m.route?.id ?? ""}\0${m.sync ? 1 : ""}`;
 const share = (n: number) => Math.min(1, Math.max(0, n));
 
+/** The diagram as the simulation sets it up: what stays the same however much traffic there is. */
+function compile(diagram: DiagramFile, sim: Simulation) {
+  const { planning } = diagram;
+  const topology = compileTopology(diagram);
+  const inputs = new Map(diagram.edges.map((e) => [e.id, e.props]));
+  const roles = new Map(diagram.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
+  const stencils = new Map(diagram.nodes.map((n) => [n.id, n.stencil]));
+  const routes = compileRoutes(planning);
+  const caches = compileCacheConfiguration(diagram, sim);
+  const props = Object.fromEntries(
+    diagram.nodes.map((n) => [
+      n.id,
+      resolveProps(roles.get(n.id)!, n.label, { ...propsIn(sim, n) }, n.stencil, planning),
+    ]),
+  ) as Record<string, ResolvedProps>;
+  return {
+    diagram,
+    sim,
+    topology,
+    inputs,
+    roles,
+    stencils,
+    routes,
+    props,
+    caches: caches.tables,
+    order: flowOrder(roles.keys(), topology.edges),
+    graph: compileWaitingPlan(diagram, topology, caches),
+    filters: new Map(
+      routes
+        ? topology.edges.flatMap((e) => {
+            const filter = compileFilter(inputs.get(e.id)?.requestFilter);
+            return filter ? [[e.id, filter] as const] : [];
+          })
+        : [],
+    ),
+    tables: new Map(
+      routes
+        ? diagram.nodes.flatMap((n) => {
+            const table = routeTableCapable(n.stencil, roles.get(n.id)!) && compileTable(propsIn(sim, n).routeTable);
+            return table ? [[n.id, table] as const] : [];
+          })
+        : [],
+    ),
+    waits: revisionAtLeast(planning?.revision, "p3-w1"),
+    retries: revisionAtLeast(planning?.revision, "p3-w2"),
+  };
+}
+export type Design = ReturnType<typeof compile>;
+export const callerOf = (design: Design, edge: CompiledEdge) =>
+  design.inputs.get(edge.id)?.caller as EdgeSimProps["caller"];
+
+/** Requests a second by connection and class, as the latest pass of the analysis made them. */
+export type Asked = Map<string, { edge: CompiledEdge; classes: Map<string, { m: Message; rate: number }> }>;
+
+/** Everything the analysis reads, and nothing else: not where things are, what they're called or what they cost. */
+function readsOf(diagram: DiagramFile, sim: Simulation): string {
+  const roles = new Map(diagram.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
+  const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
+  const sends = new Set(sim.traffic.map((p) => p.node));
+  const costless = (props: object | undefined) => ({ ...props, costInputs: undefined });
+  return JSON.stringify([
+    diagram.planning,
+    diagram.nodes.map((n) => [
+      n.id,
+      n.stencil,
+      // What a source sends is named after it until it has a name of its own.
+      roles.get(n.id) === "source" || sends.has(n.id) ? n.label : "",
+      costless(n.props),
+    ]),
+    diagram.edges.map((e) => {
+      const to = nodes.get(e.to);
+      const from = roles.get(e.from);
+      // A queue called "dead letters" is one.
+      const grave = !!from && !!to && isDlqEdge(e, from, to, roles.get(e.to)!);
+      return [e.id, e.from, e.to, e.kind, e.relation, grave, { ...e.props, travelMs: undefined }];
+    }),
+    sim.traffic.map((p) => [p.node, p.messageType, steadyRate(p.shape)]),
+    sim.multipliers,
+    sim.setup?.edges,
+    Object.entries(sim.setup?.props ?? {}).map(([id, props]) => [id, costless(props)]),
+  ]);
+}
+
+/** The panel, what it's compared with and the inspector ask for the same few, on every frame of a drag. */
+const latest = new Map<string, Traffic>();
+
 export function trafficOf(diagram: DiagramFile, chosen: Simulation): Traffic {
+  const key = readsOf(diagram, chosen);
+  const traffic = latest.get(key) ?? analyze(diagram, chosen);
+  latest.delete(key);
+  latest.set(key, traffic);
+  for (const old of latest.keys()) if (latest.size > 4) latest.delete(old);
+  return traffic;
+}
+
+function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
   const sim = steady(diagram, chosen);
   const status: Record<string, NodeStatus> = Object.fromEntries(diagram.nodes.map((n) => [n.id, "up"]));
   const effective = simulationEdges(diagram, sim);
-  const { analysis: counted, chances, deliveries, endless, failing } = solve(diagram, effective, sim, status);
-  const retries = (e: DiagramFile["edges"][number]) => !!(e.props?.caller as EdgeSimProps["caller"])?.retry;
-  const withoutRetries = {
-    ...effective,
-    edges: effective.edges.map((e) =>
-      retries(e) ? { ...e, props: { ...e.props, caller: { ...(e.props!.caller as object), retry: undefined } } } : e,
-    ),
-  };
-  const calm = effective.edges.some(retries)
-    ? solve(withoutRetries, withoutRetries, { ...sim, setup: { ...sim.setup, edges: undefined } }, status).analysis
+  const design = compile(effective, sim);
+  const { analysis: counted, chances, brokers, asked, back, plans } = solve(design, status);
+  const calm = [...plans.values()].some((plan) => plan.attempts > 1 + 1e-9)
+    ? solve(
+        compile(
+          {
+            ...effective,
+            edges: effective.edges.map((e) =>
+              e.props?.caller
+                ? { ...e, props: { ...e.props, caller: { ...(e.props.caller as object), retry: undefined } } }
+                : e,
+            ),
+          },
+          // The setup's callers are in the connections by now, and mustn't bring the retries back.
+          { ...sim, setup: { ...sim.setup, edges: undefined } },
+        ),
+        status,
+        back,
+      ).analysis
     : counted;
-  const graves = [...deadLetterRoutes(compileTopology(effective)).values()];
+  const graves = [...deadLetterRoutes(design.topology).values()];
+  const { order } = design;
+  const deliveries = brokers.deliveries();
+  const shown = analyzePlanningCapacity(diagram, sim, {
+    status,
+    topology: design.topology,
+    onDelivery: handOver(chances).onDelivery,
+    order,
+    settle: loopSettler(),
+  });
+  /** What arrives, counted each time it's tried. */
+  const tried = new Map(Object.values(counted.nodes).map((n) => [n.id, n.offered]));
+  for (const d of deliveries.values())
+    if (d.attempts < Infinity) tried.set(d.to, tried.get(d.to)! + d.rate * (d.attempts - 1));
+  /** An autoscaled fleet is measured at its largest, not at the size it starts from. */
+  const room = (n: NodeCapacity) => (n.resourcePlan?.max === undefined ? n.capacity : n.resourcePlan.maxCapacity);
+  const over = (n: NodeCapacity, rate: number) => rate > room(n) * 1.0005;
+  const busy = new Set<string>();
+  // Show capacity takes plain gateways and stores to answer at once. Waiting for them may leave too little room.
+  const stuck = new Set<string>();
+  const full = new Set(
+    diagram.nodes.flatMap(({ id }) => {
+      const n = shown.nodes[id];
+      const real = counted.nodes[id];
+      // A broker takes what comes. Its readers may not, and they are here themselves.
+      if (brokerRole(n.role)) return [];
+      if (n.role !== "processor")
+        return over(n, real.offered) && (!real.managed || over(real, real.offered)) ? [id] : [];
+      const { workMs, threadHoldMs } = { ...resolvedTiming(design.props[id]), ...real.waits };
+      // An error of its own comes before the calls it would have waited for.
+      const early = threadHoldMs ? (chances.own(id) * (threadHoldMs - workMs)) / threadHoldMs : 0;
+      const work = tried.get(id)! * (1 - early);
+      // A stream hands each of its parts to one reader at a time, whatever that reader's own limits allow.
+      const lanes =
+        real.managed && real.assignment?.partitioned
+          ? (real.activeReplicas * design.props[id].concurrency * 1000) / Math.max(1, threadHoldMs || workMs)
+          : Infinity;
+      // Show capacity has the last word, but what it has room for may be for another mix of calls to a shared limit.
+      if ((over(n, work) && over(real, work)) || work > lanes * 1.0005) return [id];
+      const going = (rate: number) => (rate * Math.max(1, threadHoldMs)) / 1000;
+      if (over(real, work)) stuck.add(id);
+      // One that refuses what it has no room for does so now and then before it's full on average.
+      else if (
+        design.topology.edges.some((e) => e.to === id && refuses(design, e)) &&
+        going(work) + 2 * Math.sqrt(going(work)) > going(room(real))
+      )
+        busy.add(id);
+      else if (work > 0 && real.waits && work >= room(real) * 0.98) busy.add(id);
+      return [];
+    }),
+  );
+  // Behind a deny rule a full reader leaves the rest to be stopped, so its rate ends at what it can take.
+  for (const { edges } of [...design.topology.groups.values()].flat())
+    if (edges.some((e) => e.deny))
+      for (const { to } of edges) if (tried.get(to)! > counted.nodes[to].capacity * 0.9995) full.add(to);
+  let older: ReturnType<typeof waitingPlan>["nodes"] | undefined;
   return {
     counted,
     calm,
-    shown: analyzePlanningCapacity(diagram, sim, { status, onDelivery: brokers(chances).onDelivery }),
+    shown,
+    full,
+    stuck,
     deliveries,
-    failing,
+    failing: brokers.failing,
     buried({ connections }) {
       const rates = new Map<string, number>();
       for (const { id, to } of graves) rates.set(to, (rates.get(to) ?? 0) + (connections[id] ?? 0));
       return rates;
     },
-    endless,
+    runs(id) {
+      // Waiting changes what a thread can do only from p3-w1, but a bill counts it whatever the file's revision.
+      const waiting: DiagramFile = { ...effective, planning: { ...effective.planning, revision: "p3-w1" } };
+      const wait = design.waits
+        ? counted.nodes[id].waits
+        : (older ??= waitingPlan(waiting, counted.resolved).nodes).get(id);
+      // Each endpoint may take its own time.
+      let calls = 0;
+      let work = 0;
+      const usual = resolvedTiming(design.props[id]).workMs;
+      for (const edge of design.topology.edges) {
+        const rate = edge.to === id && edge.endpointId ? (counted.connections[edge.id] ?? 0) : 0;
+        calls += rate;
+        work += rate * resolvedTiming(design.props[id], 0, edge.endpointId).workMs;
+      }
+      // One that keeps a failed message is busy until it tries again.
+      let kept = 0;
+      for (const [edge, d] of deliveries) {
+        if (d.to !== id || !(d.attempts > d.deliveries) || d.attempts === Infinity) continue;
+        const broker = design.props[design.topology.edges.find((e) => e.id === edge)!.from];
+        const pause = broker.deadLetter === "skip" ? (broker.redeliveryMs ?? 0) : 0;
+        kept += d.rate * (d.attempts - d.deliveries) * Math.max(design.props[id].retryBackoffMs, pause);
+      }
+      const all = Math.max(calls, tried.get(id)!);
+      const workMs = usual + (all ? (work - calls * usual + kept) / all : 0);
+      return { workMs, ms: workMs + (wait ? wait.memoryResidenceMs - wait.workMs : 0) };
+    },
+    unsure: unsure(design, chances, asked, new Set([...full, ...stuck]), busy),
+    endless: brokers.endless(),
     sent: sim.traffic.some((p) => steadyRate(p.shape) > 0),
   };
 }
 
-type Chances = ReturnType<typeof chancesOf>;
-
-/** The settled rates. A call's outcome depends on reply times and those on retries, so it takes a round or two. */
-function solve(diagram: DiagramFile, effective: DiagramFile, sim: Simulation, status: Record<string, NodeStatus>) {
-  let nested: Record<string, Partial<NodeSimProps>> = {};
-  let analysis: CapacityAnalysis | undefined;
+/**
+ * The settled rates. How often calls are made depends on how they end, that on how long replies take, and that on how
+ * often calls are made; retry budgets and the mix of messages depend on the rates. So it takes a round or two.
+ */
+function solve(design: Design, status: Record<string, NodeStatus>, start?: Rates) {
+  let plans: CallPlans = new Map();
+  let asked: Asked = new Map();
+  let back = start;
   for (let round = 0; ; round++) {
-    const chances = chancesOf(effective, sim, nested, analysis);
-    const { onDelivery, deliveries, onPass, endless, failing } = brokers(chances);
-    // A callee whose own calls fail answers with an error too, which the plan for retries reads as its failure rate.
-    const setup = { ...sim.setup, props: { ...sim.setup?.props } };
-    for (const [id, props] of Object.entries(nested)) setup.props[id] = { ...setup.props[id], ...props };
-    const { onArrival } = chances;
-    const hooks = { onArrival, onDelivery, onPass };
-    analysis = analyzeCapacity(diagram, { ...sim, setup }, { status, unlimitedService: true, ...hooks });
-    const next = chances.nested();
-    if (round > 5 || JSON.stringify(next) === JSON.stringify(nested))
-      return { analysis, chances, deliveries: deliveries(), endless: endless(), failing };
-    nested = next;
+    let chances = chancesOf(design, plans, asked);
+    for (let i = 0; i < 8; i++) {
+      const next = chances.plans();
+      if (alike(next, plans)) break;
+      plans = next;
+      chances = chancesOf(design, plans, asked);
+    }
+    let asking: Asked = new Map();
+    const before = asked;
+    const brokers = handOver(chances, (edge, m) => {
+      const key = classKey("", m);
+      const at = [asking, asked, before].map((pass) => pass.get(edge.id)?.classes.get(key)).find(Boolean);
+      return at ? at.rate * chances.attempts(edge, m) : 0;
+    });
+    const loops = loopSettler();
+    const analysis = analyzeCapacity(design.diagram, design.sim, {
+      status,
+      unlimitedService: true,
+      topology: design.topology,
+      calls: plans,
+      order: design.order,
+      back,
+      settle(from, sent) {
+        asked = asking;
+        asking = new Map();
+        const settled = loops(from, sent);
+        if (settled) back = settled.back;
+        return settled;
+      },
+      onArrival: brokers.onArrival,
+      onShare: brokers.onShare,
+      onDelivery: brokers.onDelivery,
+      onPass: brokers.onPass,
+      onCall(edge, m, rate) {
+        let at = asking.get(edge.id);
+        if (!at) asking.set(edge.id, (at = { edge, classes: new Map() }));
+        const key = classKey("", m);
+        at.classes.set(key, { m, rate: rate + (at.classes.get(key)?.rate ?? 0) });
+        return chances.attempts(edge, m);
+      },
+    });
+    if (round > 8 || alike(chancesOf(design, plans, asked).plans(), plans))
+      return { analysis, chances, brokers, asked, back, plans };
   }
 }
 
-/** How likely an attempt at a component is to fail: its own errors, and from `p3-w1` its calls' as well. */
-function chancesOf(
-  diagram: DiagramFile,
-  sim: Simulation,
-  nested: Record<string, Partial<NodeSimProps>>,
-  before: CapacityAnalysis | undefined,
-) {
-  const { planning } = diagram;
-  const topology = compileTopology(diagram);
-  const inputs = new Map(diagram.edges.map((e) => [e.id, e]));
-  const routes = compileRoutes(planning);
-  const caches = compileCacheConfiguration(diagram, sim).tables;
-  const resolve = (more: Record<string, Partial<NodeSimProps>>) =>
-    Object.fromEntries(
-      diagram.nodes.map((n) => {
-        const props = { ...propsIn(sim, n), ...more[n.id] };
-        return [n.id, resolveProps(stencilRole(n.stencil), n.label, props, n.stencil, planning)];
-      }),
-    ) as Record<string, ResolvedProps>;
-  const props = resolve({});
-  const roles = new Map(diagram.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
-  const stencils = new Map(diagram.nodes.map((n) => [n.id, n.stencil]));
-  const waits = revisionAtLeast(planning?.revision, "p3-w1");
-  const retries = revisionAtLeast(planning?.revision, "p3-w2");
-  const { nodes: plan } = waitingPlan(diagram, resolve(nested), before?.connections);
-  const filters = new Map(
-    routes
-      ? diagram.edges.flatMap((e) => (e.props?.requestFilter ? [[e.id, compileFilter(e.props.requestFilter)]] : []))
-      : [],
+function alike(a: CallPlans, b: CallPlans): boolean {
+  const near = (x: number, y: number) => Math.abs(x - y) <= 1e-7 * Math.max(1, Math.abs(x));
+  return (
+    a.size === b.size &&
+    [...a].every(([id, x]) => {
+      const y = b.get(id);
+      return y && near(x.attempts, y.attempts) && near(x.backoffMs, y.backoffMs) && near(x.lost, y.lost);
+    })
   );
+}
+
+/** How attempts end that don't work. A refusal (404) is never tried again, and no fallback answers for it. */
+interface Ends {
+  failed: number;
+  late: number;
+  refused: number;
+}
+const WELL: Ends = { failed: 0, late: 0, refused: 0 };
+const REFUSED: Ends = { ...WELL, refused: 1 };
+
+/** How likely an attempt at a component is to fail: its own errors, and from `p3-w1` its calls' as well. */
+function chancesOf(design: Design, plans: CallPlans, asked: Asked) {
+  const { diagram, topology, inputs, roles, stencils, routes, filters, tables, caches, props, waits } = design;
+  const { nodes: plan } = waitingPlan(diagram, props, {}, design.graph, undefined, undefined, plans);
 
   /** Its own errors, as playback draws them: an API's rate before the component's. */
   function own(id: string, endpoint?: string): number {
@@ -204,104 +436,214 @@ function chancesOf(
     forwardingShare(roles.get(edge.from)!, edge, m.type, routed ? "routed" : "output", filters.get(edge.id), m.route);
   const isCall = (edge: CompiledEdge) => waits && callEligible(roles.get(edge.from)!, edge, caches.has(edge.from));
   const callerRoute = (edge: CompiledEdge, m: Message): Message => {
-    const role = roles.get(edge.from);
-    const id = inputs.get(edge.id)?.props?.requestRouteId;
-    const route = edge.sync && typeof id === "string" && role !== "gateway" ? routes?.get(id) : undefined;
+    const id = inputs.get(edge.id)?.requestRouteId;
+    const route =
+      edge.sync && typeof id === "string" && roles.get(edge.from) !== "gateway" ? routes?.get(id) : undefined;
     return route ? { ...m, route } : m;
   };
+  /** A message as it arrives at the other end. */
+  const along = (edge: CompiledEdge, m: Message): Message => ({
+    type: edge.emits ?? m.type,
+    route: m.route,
+    sync: edge.sync,
+  });
 
-  const memo = new Map<string, number>();
-  function fails(id: string, m: Message, endpoint?: string): number {
+  /** Where a gateway sends a message, one connection each time; `refused` by its rules, or stopped by a deny rule. */
+  function turns(id: string, out: Message) {
+    const edges = topology.outgoing.get(id) ?? [];
+    const table = tables.get(id);
+    const choice = table && chooseAction(table, out.route, !!out.sync);
+    if (!choice || "legacy" in choice) {
+      const taken = edges.filter((edge) => carries(edge, out));
+      return { taken: taken.map((edge) => ({ edge, part: 1 / taken.length })), refused: 0, stopped: 0 };
+    }
+    const { eligible, weights } = forwardingTargets(
+      "action" in choice ? choice.action.targets : [],
+      (edgeId) => edges.find((edge) => edge.id === edgeId),
+      (edge) => carries(edge, out) > 0,
+    );
+    const sum = weights.reduce((a, b) => a + b, 0);
+    const taken = eligible.map((edge, i) => ({ edge, part: weights[i] / sum }));
+    return {
+      taken: taken.filter((t) => !t.edge.deny),
+      refused: eligible.length ? 0 : 1,
+      // A target that a rule names and a deny rule blocks is stopped on purpose, which isn't a failure.
+      stopped: taken.reduce((all, t) => all + (t.edge.deny ? t.part : 0), 0),
+    };
+  }
+
+  const memo = new Map<string, Ends>();
+  /** How a message sent to a component ends, its calls included. `late` is only ever the caller's to say. */
+  function ends(id: string, m: Message, endpoint?: string): Ends {
     const mine = own(id, endpoint);
+    const alone = { ...WELL, failed: mine };
     // What a cache answers never reaches its origin, so its calls aren't counted against it.
-    if (!waits || caches.has(id)) return mine;
+    if (!waits || caches.has(id)) return alone;
     const key = `${classKey(id, m)}\0${endpoint ?? ""}`;
     const known = memo.get(key);
-    if (known !== undefined) return known;
-    memo.set(key, mine); // A ring has no answer; the analysis says so.
+    if (known) return known;
+    memo.set(key, alone); // A ring has no answer; the analysis says so.
     const role = roles.get(id)!;
     const out = { ...m, type: outputType(role, props[id].emits, m.type) };
-    const taken = (topology.outgoing.get(id) ?? []).flatMap((edge) => {
-      const sent = callerRoute(edge, out);
-      const part = brokerRole(role) ? 0 : carries(edge, sent);
-      return part ? [{ part, failed: isCall(edge) ? callFails(edge, sent) : 0 }] : [];
-    });
-    // A gateway takes one connection a message. Anything else makes all its calls, and one failure is enough.
-    const calls =
-      role === "gateway"
-        ? taken.reduce((sum, c) => sum + c.failed / taken.length, 0)
-        : 1 - taken.reduce((ok, c) => ok * (1 - c.part * c.failed), 1);
-    const all = 1 - (1 - mine) * (1 - calls);
+    const callOf = (edge: CompiledEdge) => (isCall(edge) ? callEnds(edge, along(edge, callerRoute(edge, out))) : WELL);
+    let all: Ends;
+    if (role === "gateway") {
+      const { taken, refused, stopped } = turns(id, out);
+      const open = 1 - refused - stopped;
+      let failed = open * mine;
+      let no = refused;
+      for (const { edge, part } of taken) {
+        const call = callOf(edge);
+        failed += (1 - mine) * part * call.failed;
+        no += (1 - mine) * part * call.refused;
+      }
+      all = { failed, late: 0, refused: no };
+    } else {
+      // Anything else makes all its calls, and one that fails is enough. A refusal is the quickest answer.
+      let well = 1;
+      let allowed = 1;
+      if (!brokerRole(role))
+        for (const edge of topology.outgoing.get(id) ?? []) {
+          const part = carries(edge, callerRoute(edge, out));
+          if (!part) continue;
+          const call = callOf(edge);
+          well *= 1 - part * (call.failed + call.refused);
+          allowed *= 1 - part * call.refused;
+        }
+      all = { failed: mine + (1 - mine) * (allowed - well), late: 0, refused: (1 - mine) * (1 - allowed) };
+    }
     memo.set(key, all);
     return all;
   }
-  /** What a call comes to after its timeout, retries and fallback. */
-  function callFails(edge: CompiledEdge, m: Message): number {
-    const input = inputs.get(edge.id)!.props;
-    if (input?.onMiss) return 0;
-    if (edge.deny) return 1;
-    const caller = input?.caller as EdgeSimProps["caller"];
-    const { deadlineMs = Infinity } = callPolicy(stencils.get(edge.from)!, caller);
-    const response = requestResponseMs(
+  const fails = (id: string, m: Message, endpoint?: string) => {
+    const { failed, refused } = ends(id, m, endpoint);
+    return share(failed + refused);
+  };
+
+  const response = (edge: CompiledEdge) =>
+    requestResponseMs(
       props[edge.to],
       plan.get(edge.to),
       edge.endpointId,
-      Number(input?.networkDelayMs ?? 0),
+      Number(inputs.get(edge.id)?.networkDelayMs ?? 0),
     );
-    const late = response >= deadlineMs;
-    let failed = late ? 1 : fails(edge.to, { ...m, type: edge.emits ?? m.type }, edge.endpointId);
-    if (retries && caller?.retry?.retryOn.includes(late ? "timeout" : "transient")) {
-      const { attempts } = expectedRetries(caller.retry, failed, before?.connections[edge.id] ?? Infinity);
-      // Each retry follows a failed attempt, so the other failures are the calls that failed in the end.
-      failed = share(failed - (attempts - 1) * (1 - failed));
-    }
-    return retries && caller?.fallback ? 0 : failed;
+  const deadline = (edge: CompiledEdge) =>
+    callPolicy(stencils.get(edge.from)!, callerOf(design, edge)).deadlineMs ?? Infinity;
+  /** One attempt at a call, by what arrives at the other end. */
+  function attempt(edge: CompiledEdge, m: Message): Ends {
+    if (edge.deny) return REFUSED;
+    const answer = ends(edge.to, m, edge.endpointId);
+    if (response(edge) < deadline(edge)) return answer;
+    // An error of its own comes back before the calls it would have waited for.
+    const quick = resolvedTiming(props[edge.to], 0, edge.endpointId).workMs < deadline(edge);
+    const failed = quick ? own(edge.to, edge.endpointId) : 0;
+    return { failed, late: 1 - failed, refused: 0 };
   }
-  /** Messages a second by component and class, as the analysis goes along. */
-  const arrivals = new Map<string, Map<string, { m: Message; rate: number }>>();
-  const onArrival: CapacityOptions["onArrival"] = (id, m, rate) => {
-    if (!arrivals.has(id)) arrivals.set(id, new Map());
-    arrivals.get(id)!.set(classKey(id, m), { m, rate });
+  const again = (edge: CompiledEdge, { failed, late }: Ends) => {
+    const on = callerOf(design, edge)?.retry?.retryOn;
+    return on ? share((on.includes("transient") ? failed : 0) + (on.includes("timeout") ? late : 0)) : 0;
   };
-  /** Over everything a component is sent, counted as often as `times` says. */
-  function average(id: string, endpoint?: string, times: (key: string) => number = () => 0): number {
-    let sum = 0;
-    let weight = 0;
-    for (const [key, { m, rate }] of arrivals.get(id) ?? []) {
-      const all = rate + times(key);
-      sum += all * fails(id, m, endpoint);
-      weight += all;
+  /** Attempts per request before any budget. */
+  const wanted = (edge: CompiledEdge, m: Message) =>
+    expectedRetries({ ...callerOf(design, edge)!.retry!, budget: undefined }, again(edge, attempt(edge, m)));
+  const averages = new Map<string, { part: number; attempts: number; backoffMs: number }>();
+  /** Over every class: the retries wanted, and the part of them that the budget lets through. */
+  function retriesOf(edge: CompiledEdge) {
+    const known = averages.get(edge.id);
+    if (known) return known;
+    let requests = 0;
+    let attempts = 0;
+    let backoffMs = 0;
+    for (const { m, rate } of asked.get(edge.id)?.classes.values() ?? []) {
+      const each = wanted(edge, m);
+      requests += rate;
+      attempts += rate * each.attempts;
+      backoffMs += rate * each.backoffMs;
     }
-    return weight ? sum / weight : own(id, endpoint);
+    const mean = (n: number, none: number) => (requests ? n / requests : none);
+    const { budget } = callerOf(design, edge)!.retry!;
+    const more = mean(attempts, 1) - 1;
+    const allowed = budget
+      ? Math.max(budget.percent / 100, requests ? (budget.minPerSec ?? 10) / requests : 0)
+      : Infinity;
+    const part = more > allowed ? allowed / more : 1;
+    const all = { part, attempts: 1 + more * part, backoffMs: mean(backoffMs, 0) * part };
+    averages.set(edge.id, all);
+    return all;
   }
-  /** Settings that say what a component's failed calls do to its own answers. */
-  function overrides(): Record<string, Partial<NodeSimProps>> {
-    if (!retries) return {};
-    return Object.fromEntries(
-      diagram.nodes.flatMap(({ id }): [string, Partial<NodeSimProps>][] => {
-        const all = average(id);
-        if (all - own(id) < 1e-9) return [];
-        const { admission } = props[id];
-        if (!admission) return [[id, { failureRate: all }]];
-        const endpoints = admission.endpoints.map((e) => ({
-          ...e,
-          behaviour: { ...e.behaviour, errorRate: average(id, e.id) },
-        }));
-        return [[id, { api: { ...admission.api, errorRate: all }, ...(endpoints.length ? { endpoints } : {}) }]];
-      }),
-    );
+  const retried = (edge: CompiledEdge) => design.retries && isCall(edge) && !!callerOf(design, edge)?.retry;
+  const attempts = (edge: CompiledEdge, m: Message) =>
+    retried(edge) ? 1 + (wanted(edge, m).attempts - 1) * retriesOf(edge).part : 1;
+  /** A request once its retries are used up, before any fallback. */
+  function lastEnds(edge: CompiledEdge, m: Message): Ends {
+    const each = attempt(edge, m);
+    const tries = attempts(edge, m);
+    if (tries <= 1) return { failed: share(each.failed + each.late), late: 0, refused: each.refused };
+    const more = again(edge, each);
+    const gaveUp = share(1 - tries * (1 - more));
+    return {
+      failed: share(gaveUp + tries * Math.max(0, each.failed + each.late - more)),
+      late: 0,
+      refused: share(tries * each.refused),
+    };
   }
-  return { topology, props, roles, own, fails, carries, isCall, average, onArrival, nested: overrides };
+  /** What a call comes to after its timeout, retries and fallback. */
+  function callEnds(edge: CompiledEdge, m: Message): Ends {
+    const caller = callerOf(design, edge);
+    if (caller?.onMiss) return WELL;
+    const last = lastEnds(edge, m);
+    return design.retries && caller?.fallback ? { ...last, failed: 0 } : last;
+  }
+  /** By connection, over everything it carries: what reply times are worked out from. */
+  function plansOf(): CallPlans {
+    const all = new Map<string, { attempts: number; backoffMs: number; lost: number }>();
+    if (!design.retries) return all;
+    for (const { edge, classes } of asked.values()) {
+      const caller = callerOf(design, edge);
+      if (!isCall(edge) || !(caller?.retry || caller?.fallback)) continue;
+      let requests = 0;
+      let lost = 0;
+      for (const { m, rate } of classes.values()) {
+        requests += rate;
+        lost += rate * lastEnds(edge, m).failed;
+      }
+      if (!requests) continue;
+      const { attempts, backoffMs } = caller.retry ? retriesOf(edge) : { attempts: 1, backoffMs: 0 };
+      all.set(edge.id, { attempts, backoffMs, lost: lost / requests });
+    }
+    return all;
+  }
+  return { design, own, fails, carries, isCall, attempt, attempts, response, deadline, plans: plansOf };
+}
+export type Chances = ReturnType<typeof chancesOf>;
+
+/**
+ * Whether what a component has no room for is refused, rather than left with whoever sent it. A stream waits for the
+ * reader of each of its parts, unless that has a limit of its own that is lower.
+ */
+function refuses(design: Design, edge: CompiledEdge): boolean {
+  const { admission, replicas, concurrency } = design.props[edge.to];
+  if (!admission || !design.props[edge.from].broker?.partitioned) return !!admission;
+  const limits = [admission.api, admission.endpoints.find((e) => e.id === edge.endpointId)?.behaviour];
+  const most = Math.min(admission.slots ?? Infinity, ...limits.map((l) => l?.maxInFlight ?? Infinity));
+  return limits.some((l) => l?.quotas?.length) || most < replicas * concurrency;
 }
 
 /** Failed deliveries come back to their broker until it gives up; what's given up on goes to its dead letters. */
-function brokers(chances: Chances) {
-  const { topology, props, roles, own, fails, carries, isCall, average } = chances;
+function handOver(chances: Chances, called: (edge: CompiledEdge, m: Message) => number = () => 0) {
+  const { design, own, fails, carries, isCall } = chances;
+  const { topology, props, roles } = design;
   const graves = deadLetterRoutes(topology);
   /** The latest pass of the analysis: messages a second by connection and class, and what became of them. */
   const handed = new Map<string, Delivery & { edge: CompiledEdge; calls: number }>();
   /** The same by who receives them, to tell a delivery from a message sent straight there. */
   const received = new Map<string, Set<string>>();
+  /** And everything a component is sent. */
+  const arrivals = new Map<string, Map<string, { m: Message; rate: number }>>();
+  const onArrival: CapacityOptions["onArrival"] = (id, m, rate, injected) => {
+    if (!arrivals.has(id)) arrivals.set(id, new Map());
+    arrivals.get(id)!.set(`${classKey(id, m)}${injected ? "\0sent" : ""}`, { m, rate });
+  };
 
   /**
    * What becomes of a group's messages, each handed to one of its readers in turn. A failed one goes back for any of
@@ -313,7 +655,7 @@ function brokers(chances: Chances) {
     const limit = deliveryLimit({ props: broker, dlq: graves.get(edges[0].from) });
     const readers = edges.map((edge, i) => ({
       part: all ? rates[i] / all : 0,
-      failed: fails(edge.to, { ...m, type: edge.emits ?? m.type }, edge.endpointId),
+      failed: fails(edge.to, { type: edge.emits ?? m.type, route: m.route }, edge.endpointId),
       keeps: props[edge.to].retry === "inplace" || broker.deadLetter === "skip",
       deliveries: 0,
       attempts: 0,
@@ -346,6 +688,51 @@ function brokers(chances: Chances) {
     };
   }
 
+  /** Endpoints may fail more or less than the rest of a component: `of` over what's sent to each. */
+  function mixed(id: string, m: Message, rate: number, of: (endpoint?: string) => number): number {
+    if (!rate || !props[id].admission?.endpoints.length) return of();
+    let left = rate;
+    let sum = 0;
+    for (const edge of topology.edges) {
+      if (edge.to !== id || !edge.endpointId) continue;
+      const part = Math.min(left, called(edge, m));
+      left -= part;
+      sum += part * of(edge.endpointId);
+    }
+    return (sum + left * of()) / rate;
+  }
+
+  /**
+   * Readers take turns. One that is full takes what it can and the others the rest, unless all are full; one that
+   * refuses is handed its turn all the same. What fails comes back for another turn, so it's deliveries they share.
+   */
+  const onShare: CapacityOptions["onShare"] = (edges, m, rate, room) => {
+    let shares = edges.map(() => rate / edges.length);
+    for (let round = 0; round < 50; round++) {
+      const { readers } = settle(edges, m, shares, rate);
+      const work = readers.map((r, i) => shares[i] * r.deliveries);
+      const all = work.reduce((a, b) => a + b, 0);
+      if (!(all > 0) || all === Infinity) return shares;
+      const fits = room.map((most, i) => {
+        const { deliveries, attempts } = readers[i];
+        return refuses(design, edges[i]) ? Infinity : deliveries ? (most * deliveries) / attempts : most;
+      });
+      let left = all;
+      let open = edges.length;
+      const turns: number[] = [];
+      for (const i of fits.map((_, i) => i).sort((a, b) => fits[a] - fits[b])) {
+        turns[i] = Math.min(left / open--, fits[i]);
+        left -= turns[i];
+      }
+      if (left > all * 1e-9) return undefined;
+      const next = turns.map((turn) => (turn / all) * rate);
+      const moved = next.some((v, i) => Math.abs(v - shares[i]) > rate * 1e-10);
+      shares = next;
+      if (!moved) break;
+    }
+    return shares;
+  };
+
   const unending = new Set<string>();
   const onDelivery: CapacityOptions["onDelivery"] = (edges, m, rates, all, send) => {
     const { lost, readers } = settle(edges, m, rates, all);
@@ -353,7 +740,7 @@ function brokers(chances: Chances) {
       const key = classKey(edge.id, m);
       const calls = readers[i].attempts * (1 - own(edge.to, edge.endpointId)) || 0;
       handed.set(key, { ...readers[i], to: edge.to, rate: rates[i], edge, calls });
-      const at = classKey(edge.to, { ...m, type: edge.emits ?? m.type });
+      const at = classKey(edge.to, { type: edge.emits ?? m.type, route: m.route });
       if (!received.has(at)) received.set(at, new Set());
       received.get(at)!.add(key);
     });
@@ -374,19 +761,33 @@ function brokers(chances: Chances) {
         on += part * (call ? (d.calls === Infinity ? 1 : d.calls) : d.handled);
       }
     // Sent straight here, each has one attempt.
-    if (left > 0) on += left * (1 - (call ? own(edge.from) : fails(edge.from, m)));
+    const failed = (endpoint?: string) => (call ? own(edge.from, endpoint) : fails(edge.from, m, endpoint));
+    if (left > 0) on += left * (1 - mixed(edge.from, m, left, failed));
     return rate ? on / rate : 0;
   };
-  /** Times a message is tried again, by the class it arrives as. */
-  const again = (key: string) => {
-    const times = [...(received.get(key) ?? [])].map((k) => handed.get(k)!.rate * (handed.get(k)!.attempts - 1));
-    const sum = times.reduce((a, b) => a + b, 0);
-    return Number.isFinite(sum) ? sum : 0;
-  };
   return {
+    onArrival,
+    onShare,
     onDelivery,
     onPass,
-    failing: (id: string) => average(id, undefined, again),
+    /** The share of a component's attempts that fail, each time a message is tried again included. */
+    failing(id: string): number {
+      let sum = 0;
+      let weight = 0;
+      for (const [key, { m, rate }] of arrivals.get(id) ?? []) {
+        let read = 0;
+        let left = rate;
+        for (const k of received.get(key) ?? []) {
+          const d = handed.get(k)!;
+          left -= d.rate;
+          read += d.rate * (d.attempts < Infinity ? d.attempts : 1);
+        }
+        left = Math.max(0, left);
+        sum += read * fails(id, m) + left * mixed(id, m, left, (endpoint) => fails(id, m, endpoint));
+        weight += read + left;
+      }
+      return weight ? sum / weight : own(id);
+    },
     endless() {
       for (const id of unending) for (const e of topology.outgoing.get(id) ?? []) unending.add(e.to);
       return unending;

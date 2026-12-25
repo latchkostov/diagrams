@@ -1,10 +1,6 @@
 import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
 import type { CostInputs, NodePrices, UnitPrice } from "../model/prices";
-import { revisionAtLeast } from "../model/revisions";
 import type { NodeCapacity } from "../sim/capacity";
-import { resolvedTiming } from "../sim/timing";
-import { simulationEdges } from "../sim/topology";
-import { waitingPlan } from "../sim/waitingPlan";
 import { costRule, type CostKind, type CostRule, type DriverId } from "./rules";
 import { propsIn, trafficOf, type Delivery } from "./traffic";
 
@@ -75,9 +71,17 @@ export type CostNote =
   | "sizeAssumed"
   | "deadLetters"
   | "waits"
-  | "leastTime";
-/** The numbers count traffic that wouldn't be served, so a row says these without being opened. */
-export const WARNINGS: ReadonlySet<CostNote> = new Set(["overloaded", "readersBehind"]);
+  | "leastTime"
+  | "behind"
+  | "breaker"
+  | "down"
+  | "busy"
+  | "timeout"
+  | "time"
+  | "siblings"
+  | "cache";
+/** The numbers count traffic that wouldn't be there, so a row says these without being opened. */
+export const WARNINGS: ReadonlySet<CostNote> = new Set(["overloaded", "readersBehind", "behind", "breaker", "down"]);
 export interface CostRow {
   id: string;
   label: string;
@@ -104,10 +108,14 @@ export interface CostReport {
   asOf?: string;
   /** Undefined until something has a price. */
   total?: number;
-  /** Components the total leaves out, whole or in part. */
+  /** Components without a price for all they use, so the total leaves them out, whole or in part. */
   missing: number;
+  /** Components priced in another currency, so the total leaves them out. */
+  foreign: number;
   /** A spike, ramp or burst was read as its steady rate. */
   shaped: boolean;
+  /** The simulation has outages or other changes on its timeline, which aren't counted. */
+  events: boolean;
   traffic: boolean;
 }
 
@@ -118,7 +126,7 @@ const product = (steps: Step[]) =>
 export const termValue = (term: Term) => product(term.steps);
 
 /** What these say is about messages, so they say nothing of a component that gets none. */
-const TRAFFIC_NOTES: readonly CostNote[] = ["sizeAssumed", "deadLetters", "waits", "leastTime"];
+const TRAFFIC_NOTES: readonly CostNote[] = ["sizeAssumed", "deadLetters", "waits", "leastTime", "time"];
 const ONCE = { to: "", deliveries: 1, attempts: 1, handled: 1, batch: 1, per: 1 };
 /** The rest of a rate, without what rounding leaves of it. */
 const without = (all: number, part: number) => (all - part > all * 1e-9 ? all - part : 0);
@@ -132,20 +140,14 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     shown,
     deliveries: handed,
     buried: deadLetters,
+    runs: timesOf,
+    full,
+    unsure,
     endless,
     sent: traffic,
   } = trafficOf(diagram, chosen);
   const byId = new Map(diagram.nodes.map((n) => [n.id, n]));
   const inputsOf = (id: string): CostInputs => props(byId.get(id)!).costInputs ?? {};
-  /** How long a function runs, replies included. */
-  let older: ReturnType<typeof waitingPlan>["nodes"] | undefined;
-  const waitOf = (id: string) => {
-    // Waiting changes what a thread can do only from p3-w1, but a bill counts it whatever the file's revision.
-    if (revisionAtLeast(diagram.planning?.revision, "p3-w1")) return counted.nodes[id].waits;
-    const effective = simulationEdges(diagram, chosen);
-    const waiting: DiagramFile = { ...effective, planning: { ...effective.planning, revision: "p3-w1" } };
-    return (older ??= waitingPlan(waiting, counted.resolved).nodes).get(id);
-  };
 
   type Handed = Delivery & { batch: number };
   const deliveries = new Map<string, Handed[]>();
@@ -212,6 +214,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
   const dates: string[] = [];
   let total: number | undefined;
   let missing = 0;
+  let abroad = 0;
   for (const row of rows) {
     const foreign = row.currency !== undefined && row.currency !== currency;
     if (!foreign) delete row.currency;
@@ -219,7 +222,8 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       total = (total ?? 0) + row.cost;
       dates.push(row.inputs.prices && !row.stale ? row.inputs.prices.asOf : prices!.asOf);
     }
-    if (foreign || !row.complete) missing++;
+    if (foreign) abroad++;
+    else if (!row.complete) missing++;
   }
   return {
     rows,
@@ -228,7 +232,9 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     ...(dates.length ? { asOf: dates.sort()[0] } : {}),
     ...(total === undefined ? {} : { total }),
     missing,
+    foreign: abroad,
     shaped: chosen.traffic.some((p) => p.shape.kind !== "constant"),
+    events: !!chosen.timeline?.length,
     traffic,
   };
 
@@ -256,9 +262,17 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     // Machines cost the same however much arrives; everything else counts traffic that wouldn't be served.
     if (!["service", "balancer", "database"].includes(rule.kind)) {
       const read = deliveries.get(node.id);
-      if (!read && overloaded(shown.nodes[node.id])) notes.add("overloaded");
-      if (read?.some((d) => overloaded(shown.nodes[d.to]))) notes.add("readersBehind");
+      if (!read && full.has(node.id)) notes.add("overloaded");
+      if (read?.some((d) => full.has(d.to))) notes.add("readersBehind");
     }
+    // Everything else playback does that isn't counted (./counted.ts). A machine's hours don't depend on any of it.
+    if (rule.kind !== "service" && rule.kind !== "balancer" && offered) {
+      if (unsure.full.has(node.id) && !notes.has("overloaded") && !notes.has("readersBehind")) notes.add("behind");
+      for (const doubt of ["breaker", "busy", "timeout", "siblings", "cache"] as const)
+        if (unsure[doubt].has(node.id) && !(doubt === "busy" && unsure.full.has(node.id))) notes.add(doubt);
+    }
+    const start = chosen.setup?.status?.[node.id];
+    if (start && start !== "up") notes.add("down");
     const kb = raw.messageKB;
     if (rule.chunkKB && kb === undefined) notes.add("sizeAssumed");
     /** Billed parts of a call that carries this many messages. */
@@ -307,9 +321,9 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       if (inputs.memoryMB === undefined) needs("gbSeconds", "memoryMB");
       else {
         // Billed until it returns: its own work and every reply it waits for, whether or not a thread is held.
-        const wait = waitOf(node.id);
-        const ms = wait?.memoryResidenceMs ?? resolvedTiming(resolved).workMs;
-        if (wait && ms > wait.workMs) notes.add("waits");
+        const { workMs, ms } = timesOf(node.id);
+        if (ms > workMs) notes.add("waits");
+        if (unsure.time.has(node.id)) notes.add("time");
         const billed = (time: number): Step[] => [
           { kind: "duration", value: time / 1000 },
           { kind: "memory", value: inputs.memoryMB! / 1024 },
@@ -461,11 +475,6 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
         ],
       }));
     }
-  }
-
-  /** An autoscaled fleet is measured at its largest, not at the size it starts from. */
-  function overloaded(n: NodeCapacity): boolean {
-    return n.offered > (n.resourcePlan?.max === undefined ? n.capacity : n.resourcePlan.maxCapacity) * 1.0005;
   }
 
   /** Instances once autoscaling settles; the diagram's count otherwise. */

@@ -23,8 +23,9 @@ or is computed until it's opened.
 - **"About", a date and what's missing** stay beside the total, so a copied screenshot carries them.
 - **Never mixing currencies.** A component priced in another currency is shown and left out of the total, in words. A
   pasted price may carry the list's own sign ("$0.20"); another currency's is refused by name.
-- **Said without opening the row:** that more arrives than a component, or a queue's readers, can handle. The number
-  counts traffic that wouldn't be served, so it belongs beside it. How the number is worked out stays behind the arrow.
+- **Said without opening the row:** that more arrives than a component, a queue's readers or something on the way can
+  handle, that a circuit breaker would open, or that a simulation starts with it down. The number counts traffic that
+  wouldn't be there, so it belongs beside it. Smaller doubts, and how the number is worked out, stay behind the arrow.
 - **The keyboard stays in the row** when a missing value is typed: the button that asked for it is gone by then, so focus
   goes to the row's arrow.
 

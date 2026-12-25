@@ -148,6 +148,22 @@ it("takes a pasted price in this currency and refuses another's by name", () => 
   expect(requests()).toBe(0.2);
 });
 
+it("tells a component priced in another currency from one that isn't fully priced", () => {
+  const report = costReport(example);
+  const all = Object.fromEntries(
+    report.rows.map((r) => [r.stencil, Object.fromEntries(r.lines.map((l) => [l.driver, { price: 1, per: 1 }]))]),
+  );
+  const own = { for: "aws.api-gateway", currency: "USD", asOf: "2026-01-31", drivers: all["aws.api-gateway"] };
+  panel({
+    ...withProps(example, "api", { costInputs: { prices: own } }),
+    prices: { currency: "EUR", asOf: "2026-01-31", stencils: all },
+  } as DiagramFile);
+  expect(at("cost-foreign-count")?.textContent).toBe(
+    "1 component is priced in another currency, so it isn't in the EUR total.",
+  );
+  expect(at("cost-missing")).toBeNull();
+});
+
 it("explains a component priced in another currency when the diagram has no list of its own", () => {
   const own = (currency: string) => ({
     costInputs: {
