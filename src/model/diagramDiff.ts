@@ -62,15 +62,11 @@ export function diagramDiff(a: DiagramFile, b: DiagramFile): DiagramDiff {
   };
 }
 
-type Json = Record<string, unknown>;
-const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 /** Equal once saved: the order of settings doesn't matter, and one that's undefined isn't there. */
 export function sameStructure(a: unknown, b: unknown): boolean {
   if (a === b) return true;
-  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => sameStructure(x, b[i]));
-  if (!isObject(a) || !isObject(b)) return false;
-  for (const key in a) if (!sameStructure(a[key], b[key])) return false;
-  for (const key in b) if (b[key] !== undefined && a[key] === undefined) return false;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  for (const key in { ...a, ...b }) if (!sameStructure(a[key as never], b[key as never])) return false;
   return true;
 }
 
