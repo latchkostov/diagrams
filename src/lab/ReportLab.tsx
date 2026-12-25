@@ -35,7 +35,10 @@ function workersFor(state: string): Partial<Workers> {
 export function ReportLab({ state }: { state: string }) {
   const [open, setOpen] = useState(true);
   const diagram = useMemo(
-    (): DiagramFile => (state === "empty" ? { ...reportShop, nodes: [], edges: [], simulations: [] } : reportShop),
+    (): DiagramFile =>
+      state === "empty"
+        ? { ...reportShop, description: undefined, groups: [], nodes: [], edges: [], annotations: [], simulations: [] }
+        : reportShop,
     [state],
   );
   const [workers] = useState(() => workersFor(state));

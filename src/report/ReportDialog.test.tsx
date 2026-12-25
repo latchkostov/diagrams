@@ -173,6 +173,58 @@ it("offers no section that has nothing to say", async () => {
   expect(at<HTMLButtonElement>("save-html").disabled).toBe(true);
 });
 
+it("reports a diagram of only notes: their words and a picture, and no numbers", async () => {
+  const d = shop({
+    nodes: [],
+    edges: [],
+    annotations: [{ id: "n", kind: "note", text: "Ask **Ops** first", x: 0, y: 0, width: 200, height: 120 }],
+  });
+  await open(d);
+  await settled();
+  expect(at("status").textContent).toBe("The report is ready.");
+  for (const id of ["picture", "components"]) expect(at<HTMLInputElement>(`include-${id}`).disabled, id).toBe(false);
+  for (const id of ["capacity", "simulations", "outages", "checks", "cost"]) {
+    expect(at<HTMLInputElement>(`include-${id}`).disabled, id).toBe(true);
+    expect(at(`section-${id}`).textContent).toContain("No components");
+  }
+  expect(at("section-components").textContent).toBe("Notes on the diagram");
+  const shown = new DOMParser().parseFromString(page(), "text/html");
+  expect([...shown.querySelectorAll("h2, h3")].map((h) => h.textContent)).toEqual(["Diagram", "Notes on the diagram"]);
+  expect(shown.querySelector("blockquote")!.innerHTML).toBe("<p>Ask <strong>Ops</strong> first</p>");
+  expect(shown.querySelector("figure img")).not.toBeNull();
+  expect(shown.querySelectorAll("ul:empty")).toHaveLength(0);
+  expect(shown.body.textContent).not.toMatch(/estimated|0 components|measured/);
+  const copy = vi.spyOn(copying, "copyText").mockResolvedValue(true);
+  await click("copy");
+  expect(copy.mock.calls[0][0]).toContain("Notes can't be drawn in Markdown.");
+  expect(copy.mock.calls[0][0]).not.toContain("mermaid");
+});
+
+it("reports a description, when that's all there is", async () => {
+  await open(shop({ nodes: [], edges: [], description: "To be drawn." }));
+  await settled();
+  expect(at<HTMLInputElement>("include-picture").disabled).toBe(true);
+  expect(page()).toContain("<p>To be drawn.</p>");
+});
+
+it("works everything out from the diagram as it is, and cleans only what's written", async () => {
+  const d = shop({ title: "Shop\u202e" });
+  d.nodes[1].label = "Orders\u2028API\u202e";
+  d.nodes[2].label = "\u202e";
+  const workers = workersOf(d);
+  const headroom = vi.fn(workers.headroom);
+  await open(d, { workers: { ...workers, headroom } });
+  await settled();
+  expect(headroom.mock.calls[0][2].workload[0]).toBe(d);
+  const copy = vi.spyOn(copying, "copyText").mockResolvedValue(true);
+  await click("copy");
+  const text = copy.mock.calls[0][0];
+  // Mermaid's own lines aren't broken by one in a name, and a name with nothing in it is the id.
+  expect(text).toContain('"Orders<br/>API"');
+  expect(text).toContain('"db"');
+  for (const made of [text, page()]) expect(made).not.toMatch(/[\u202e\u2028]/);
+});
+
 it("copies the Markdown, and says so when the clipboard is blocked", async () => {
   const copy = vi.spyOn(copying, "copyText").mockResolvedValue(true);
   await open(shop());

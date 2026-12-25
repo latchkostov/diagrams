@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Inline, ReportDocument } from "./document";
-import { cleanDiagram, cleanText } from "./clean";
+import { cleanSentence, cleanText } from "./clean";
 import { textBlocks } from "./diagramText";
 import { escapeHtml, placeOnPaper, toHtml } from "./html";
-import { shop } from "../test/reportSource";
 import { escapeMarkdown, toMarkdown } from "./markdown";
 
 const doc = (blocks: Block[], over: Partial<ReportDocument> = {}): ReportDocument => ({
@@ -90,17 +89,20 @@ describe("text on its way into the report", () => {
     expect(cleanText("one\r\ntwo\rthree\n\tfour \u200f🙂")).toBe("one\ntwo\nthree\n\tfour \u200f🙂");
   });
 
-  it("is cleaned everywhere in the diagram, and two ids stay two", () => {
-    const d = shop();
-    expect(cleanDiagram(d)).toBe(d);
-    d.nodes[1].id = "db\u202e";
-    d.edges = [{ id: "e", from: "web", to: "db\u202e", label: "\u2067pay" }];
-    d.simulations = [{ id: "s", title: "\u202eSale", traffic: [], setup: { status: { "db\u202e": "down" } } }];
-    const clean = cleanDiagram(d);
-    expect(JSON.stringify(clean)).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/);
-    expect(clean.nodes.map((n) => n.id)).toEqual(["web", "db-2", "db"]);
-    expect(clean.edges[0]).toMatchObject({ to: "db-2", label: "pay" });
-    expect(clean.simulations![0]).toMatchObject({ title: "Sale", setup: { status: { "db-2": "down" } } });
+  it("breaks a line where a separator does", () => {
+    expect(cleanText("one\u2028two\u2029three")).toBe("one\ntwo\nthree");
+    expect(md([p("one\u2028two"), { kind: "heading", text: ["a\u2029b"] }, table({ code: "x\u2028y" })])).not.toMatch(
+      /[\u2028\u2029]/,
+    );
+  });
+
+  it("keeps the app's isolates in a finished sentence, and none that reach beyond it", () => {
+    expect(cleanSentence("\u2068API\u2069 is down")).toBe("\u2068API\u2069 is down");
+    // Someone's own, in a name the app has isolated: closed too early, never closed, or the wrong way round.
+    expect(cleanSentence("\u2068A\u2069PI\u2069 is down")).toBe("\u2068A\u2069PI is down");
+    expect(cleanSentence("\u2068A\u2068PI\u2069 is down")).toBe("A\u2068PI\u2069 is down");
+    expect(cleanSentence("A\u2068PI is \u2067down\u202e")).toBe("API is down");
+    expect(cleanSentence("\u2069A\u2068")).toBe("A");
   });
 });
 
@@ -153,6 +155,11 @@ describe("a description's Markdown", () => {
     expect(html(written(text))).toBe(
       '<ul><li>Parent<ul><li>Deep</li></ul><ul><li>Shallow</li></ul></li><li>Steps<ol start="3"><li>three</li><li>four</li></ol></li></ul>',
     );
+  });
+
+  it("starts a list at nought too", () => {
+    expect(html(written("0. nought\n1. one"))).toBe('<ol start="0"><li>nought</li><li>one</li></ol>');
+    expect(md(written("0. nought\n1. one"))).toBe("0. nought\n1. one");
   });
 
   it("shows a table as the app does: its headings' words, and one without rows too", () => {

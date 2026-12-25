@@ -1,5 +1,4 @@
 import { useEffect, type RefObject } from "react";
-import { flushSync } from "react-dom";
 import type { useStoreApi } from "@xyflow/react";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import type { SummaryStore } from "../../canvas/summary/live";
@@ -74,7 +73,7 @@ export function RendererLoop({
         const cards = (store.getState() as SummaryStore).ldSummary;
         bare = true;
         decorator.clear();
-        flushSync(() => cards?.hush(true));
+        cards?.hush(true);
         return () => {
           bare = false;
           cards?.hush(false);
