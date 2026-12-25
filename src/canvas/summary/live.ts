@@ -30,6 +30,8 @@ export interface LiveSummary {
   spot(spotlight: Spotlight): Spotlight;
   /** A slow-motion frame, as drawn. */
   slow(frame: SlowFrame | null): SlowFrame | null;
+  /** For Checks: the line a connection is drawn as, or the card it or a component is in, or the thing itself. */
+  drawnFor(id: string): string;
   trouble(card: string): CardTrouble | undefined;
   /** Messages a second on a line for several connections, over the last ten seconds of the run. */
   rate(line: string): number | undefined;
@@ -273,6 +275,7 @@ export function liveSummary({ drawnAs, cardOf }: Pick<Summary, "drawnAs" | "card
       if (slow?.from !== frame) slow = { from: frame, to: slowed(frame) };
       return slow.to;
     },
+    drawnFor: (id) => drawnAs.get(id) ?? place(seen.edges.find((e) => e.id === id)?.source ?? id),
     trouble: (card) => seen.trouble.get(card),
     rate: (line) => seen.rate(lines.get(line) ?? []),
     subscribe: seen.subscribe,

@@ -316,6 +316,8 @@ export function checkDiagram(d) {
     if (!isStr(g.label)) errors.push(`${where}: add a "label".`);
     if (g.tone !== undefined && !E.tone.includes(g.tone))
       errors.push(`${where}: "tone" must be one of ${list(E.tone)}.`);
+    if (g.collapsed !== undefined && typeof g.collapsed !== "boolean")
+      errors.push(`${where}: "collapsed" must be true or false.`);
     if (!box(g)) unplacedGroups++;
     else if (g.width < 0 || g.height < 0 || tooFar(g.x, g.y, g.width, g.height))
       errors.push(`${where}: its box is out of range.`);

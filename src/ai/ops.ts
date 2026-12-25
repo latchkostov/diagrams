@@ -2,7 +2,7 @@ import { revisionAtLeast } from "../model/revisions";
 import { connectionProps } from "../model/connectionDefaults";
 import { changeNodeStencil } from "../model/changeNodeStencil";
 import { splitEdge } from "../model/edgeSplit";
-import type { DiagramFile, DiagramNode } from "../model/types";
+import type { DiagramFile, DiagramGroup, DiagramNode } from "../model/types";
 import { uniqueId, stencilIdBase } from "../editor/ids";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { placeFree, overlaps } from "../canvas/placement";
@@ -12,6 +12,7 @@ import { reinferRelations, relationChangeText } from "../stencils/relations";
 import { connectionDefaults } from "../model/connectionDefaults";
 import { placeNew } from "./place";
 import { checkBudget, checkSchema, validated } from "./validation";
+import { collapsedIds, expanded, readCollapsed } from "../model/collapsed";
 import { edit_diagramSchema } from "./schemas";
 import { diagramDiff } from "../model/diagramDiff";
 import { diffSummary } from "../model/diffSummary";
@@ -98,6 +99,34 @@ function reinferEdges(next: DiagramFile, nodeId: string, result: OpResult, budge
 const mergeProps = (old: Record<string, unknown> | undefined, patch: Record<string, unknown>) =>
   Object.fromEntries(Object.entries({ ...old, ...patch }).filter(([, v]) => v !== null));
 
+/** Whether a boundary has a component in it, by its members or, in an older file, by where they are drawn. */
+const holdsAny = (d: DiagramFile, g: DiagramGroup): boolean =>
+  d.nodes.some(
+    (n) =>
+      n.group === g.id ||
+      (!n.group && n.x >= g.x && n.y >= g.y && n.x <= g.x + g.width && n.y <= g.y + g.height) ||
+      // In a boundary of its own inside this one.
+      within(d, n.group, g.id),
+  );
+function within(d: DiagramFile, group: string | undefined, outer: string): boolean {
+  const seen = new Set<string>();
+  for (let at = group; at !== undefined && !seen.has(at); at = d.groups?.find((g) => g.id === at)?.group) {
+    if (at === outer) return true;
+    seen.add(at);
+  }
+  return false;
+}
+
+/** The batch in a line, with the boundaries it collapsed or expanded: they are no change to the diagram. */
+function withCollapsing(summary: string, changed: readonly boolean[]): string {
+  const say = (on: boolean, word: string) => {
+    const n = changed.filter((is) => is === on).length;
+    return n ? [`${n} ${n === 1 ? "boundary" : "boundaries"} ${word}`] : [];
+  };
+  const parts = [...say(true, "collapsed"), ...say(false, "expanded")];
+  return [...(parts.length && summary === "no changes" ? [] : [summary]), ...parts].join(", ");
+}
+
 export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: ApplyOpsOptions = {}): ApplyOpsResult {
   let i = -1;
   const results: OpResult[] = [];
@@ -120,6 +149,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
     const keepOutside = new Set<string>();
     const newNotes: { id: string; near?: string }[] = [];
     const touched = new Set<string>();
+    const asked = new Map<string, boolean>();
     const relationBudget = { left: MAX_RELATIONS_PER_BATCH };
     const allIds = () => new Set(index.elements.keys());
     // Kind-aware: each op resolves a name only to the kinds it acts on, and acts on the kind its target is.
@@ -216,7 +246,8 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
             a = kind === "note" && next.annotations?.find((a) => a.id === id);
           if (n) {
             if (n.group) touched.add(n.group);
-            if (op.members || op.tone) throw new Error("members and tone require a boundary.");
+            if (op.members || op.tone || op.collapsed !== undefined)
+              throw new Error("members, tone and collapsed require a boundary.");
             if (op.sublabel === null) delete n.sublabel;
             else if (op.sublabel !== undefined) n.sublabel = op.sublabel;
             if (op.kind !== undefined) {
@@ -238,7 +269,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
             } else if (op.in !== undefined) n.group = boundary(op.in);
             if (n.group) touched.add(n.group);
           } else if (e) {
-            if (op.in !== undefined || op.sublabel !== undefined || op.members || op.tone)
+            if (op.in !== undefined || op.sublabel !== undefined || op.members || op.tone || op.collapsed !== undefined)
               throw new Error("Connection updates support label, kind, props, fromSide, toSide and route.");
             if (op.kind !== undefined && op.kind !== "async" && op.kind !== "sync")
               throw new Error("Connection kind must be async or sync.");
@@ -251,11 +282,13 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
             else if (op.toSide !== undefined) e.targetSide = op.toSide;
             if (op.route === "auto") delete e.waypoints;
           } else if (g) {
-            touched.add(g.id);
+            // Collapsing changes nothing in it, so its box stays as it is.
+            if (op.label !== undefined || op.tone !== undefined || op.members) touched.add(g.id);
             if (op.kind !== undefined || op.in !== undefined || op.props || op.sublabel !== undefined)
-              throw new Error("Boundary updates support label, members and tone.");
+              throw new Error("Boundary updates support label, members, tone and collapsed.");
             if (op.label !== undefined) g.label = op.label;
             if (op.tone !== undefined) g.tone = op.tone;
+            if (op.collapsed !== undefined) asked.set(g.id, op.collapsed);
             if (op.members) {
               const members = new Set(op.members.map((r) => node(r).id));
               for (const n of next.nodes) {
@@ -272,7 +305,8 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
               op.props ||
               op.sublabel !== undefined ||
               op.members ||
-              op.tone
+              op.tone ||
+              op.collapsed !== undefined
             )
               throw new Error("Note updates support label (text).");
             if (op.label !== undefined) a.text = op.label;
@@ -367,6 +401,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
             n.group = id;
           });
           touched.add(id);
+          if (op.collapsed !== undefined) asked.set(id, op.collapsed);
           Object.assign(result, { id, label: op.label });
           break;
         }
@@ -451,6 +486,19 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
       (next.nodes.some((n) => hasNodeRouting(n.props)) || next.edges.some((e) => hasEdgeRouting(e.props)))
     )
       next.planning = { ...next.planning, requestRoutes: [] };
+    const was = collapsedIds(diagram);
+    for (const [id, on] of asked) {
+      const g = next.groups?.find((g) => g.id === id);
+      if (!g) asked.delete(id);
+      else if (on && !holdsAny(next, g)) {
+        asked.delete(id);
+        warnings.push(`Boundary ${JSON.stringify(id)} has nothing in it, so it can't be collapsed.`);
+      }
+    }
+    if (asked.size)
+      next.groups = next.groups!.map((g) =>
+        asked.has(g.id) ? { ...expanded(g), ...readCollapsed(asked.get(g.id)) } : g,
+      );
     next = validated(next);
     const nodeIds = new Set(next.nodes.map((n) => n.id));
     for (const sim of next.simulations ?? []) warnings.push(...simulationReferenceWarnings(sim, nodeIds));
@@ -460,7 +508,11 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
       results,
       errors: [],
       warnings,
-      summary: diffSummary(diagramDiff(diagram, next)),
+      summary: withCollapsing(
+        diffSummary(diagramDiff(diagram, next)),
+        [...asked].flatMap(([id, on]) => (on !== was.has(id) ? [on] : [])),
+      ),
+      ...(asked.size ? { collapsed: Object.fromEntries(asked) } : {}),
       dryRun: opts.dryRun ?? false,
     };
   } catch (error) {

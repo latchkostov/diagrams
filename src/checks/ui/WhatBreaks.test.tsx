@@ -69,6 +69,13 @@ it("says how far it is, with Stop, and shows no ranking yet", async () => {
   expect(p.onStop).toHaveBeenCalled();
 });
 
+it("names the boundary in the ranking when that helps, in the row and nowhere else", async () => {
+  await show("complete", { within: (node) => (node === "payments" ? "EKS · payments core" : undefined) });
+  expect(text("head-payments")).toContain("Payment service, in EKS · payments core");
+  expect(text("head-orders")).not.toContain(", in");
+  expect(text("rows").match(/, in /g)).toHaveLength(1);
+});
+
 it("lists the worst first, opens the worst, and says each harm in words", async () => {
   const p = await show("complete");
   expect(text("status")).toBe("Took down 8 components, one at a time.");
@@ -246,6 +253,52 @@ it("shows a long ranking a page at a time", async () => {
   expect(text("more")).toBe("Show 3 more");
   await click("more");
   expect(rows()).toHaveLength(11);
+});
+
+it("connected: names the card a component is inside of, or its boundary when its name isn't enough", async () => {
+  const node = (id: string, label: string, group?: string) => ({
+    ...{ id, stencil: "service.node", label, x: 0, y: 0 },
+    ...(group && { group }),
+  });
+  const box = { x: 0, y: 0, width: 10, height: 10 };
+  const diagram: DiagramFile = {
+    format: "diagrams/v1",
+    title: "D",
+    groups: [
+      { id: "eks", label: "EKS", ...box },
+      { id: "core", label: "Core", group: "eks", ...box },
+      { id: "mail", label: "Mail", ...box },
+    ],
+    nodes: [
+      node("orders", "Worker", "mail"),
+      node("relay", "Worker"),
+      node("payments", "PSP router", "core"),
+      node("events", "Events", "mail"),
+    ],
+    edges: [],
+  };
+  let card: string | undefined = "eks";
+  const editor = {
+    getDiagram: () => diagram,
+    summary: { cardOf: (id: string) => (id === "payments" ? card : undefined) },
+  } as unknown as RowHost["editor"];
+  const state = { name: () => undefined, stale: false };
+  const complete = whatBreaksViews.find((v) => v.id === "complete")!.view;
+  Object.assign(outageRunsOf(editor), { get: () => complete, shownStale: () => false });
+  const draw = () =>
+    act(() => root.render(<WhatBreaks editor={editor} state={state} reveal={vi.fn()} sweepRef={{ current: null }} />));
+  await draw();
+  const name = (id: string) =>
+    at(`head-${id}`)
+      .querySelector("bdi")!
+      .textContent!.replace(/[\u2068\u2069]/g, "");
+  expect(["orders", "relay", "payments", "events"].map(name)).toEqual([
+    ...["Worker, in Mail", "Worker", "PSP router, in EKS", "Events"],
+  ]);
+  // Opened, it can be seen on the canvas.
+  card = undefined;
+  await draw();
+  expect(name("payments")).toBe("PSP router");
 });
 
 it("connected: every edit counts, Undo brings the result back, and Play leaves the file alone", async () => {

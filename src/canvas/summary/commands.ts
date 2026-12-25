@@ -71,8 +71,20 @@ export function selectCards(editor: SummaryHost["editor"], drawn: Summary, edges
 }
 
 /** Collapses or expands. The selection follows into a card that just closed over it. */
-export function runSummary(command: SummaryCommand, groups: readonly string[], now: SummaryNow) {
+export function runSummary(command: SummaryCommand | "show", groups: readonly string[], now: SummaryNow) {
   const { nodes, edges, summary, host } = now;
+  if (command === "show") {
+    const ids = new Set(groups.filter((id) => filled(nodes).has(id)));
+    const changed = [...new Set([...ids, ...now.ids])].filter((id) => ids.has(id) !== now.ids.has(id));
+    if (!changed.length) return;
+    const next = createProjection()(nodes, edges, ids, now.direction);
+    if (host && next) selectCards(host.editor, next, edges);
+    // One stays where it is. Several close up the whole picture, which is then what there is to see.
+    const at = changed.length === 1 && (summary?.nodes ?? nodes).find((n) => n.id === GROUP_PREFIX + changed[0]);
+    now.setState({ ids, anchor: at && next ? { id: at.id, ...at.position } : undefined });
+    if (changed.length > 1) host?.controller.dispatch({ type: "fit", reason: "command" });
+    return;
+  }
   // Nothing in it: nothing to sum up.
   if (command === "collapse" && !groups.some((id) => filled(nodes).has(id))) return;
   const ids = new Set(command === "expand-all" ? [] : now.ids);

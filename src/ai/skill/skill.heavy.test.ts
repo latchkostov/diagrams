@@ -338,6 +338,11 @@ describe("validate.mjs", () => {
     ["the wrong format", (d) => ({ ...d, format: "drawio" }), /"format" must be "diagrams\/v1", not "drawio"/],
     ["no title", (d) => ({ ...d, title: "" }), /Add a "title"/],
     ["no edges list", ({ edges: _, ...d }) => d, /"edges" must be a list/],
+    [
+      "a collapsed that isn't true or false",
+      (d) => ({ ...d, groups: [{ ...d.groups[0], collapsed: "yes" }] }),
+      /groups\[0\] "vpc": "collapsed" must be true or false\./,
+    ],
     ["a private that isn't true", (d) => ({ ...d, private: "yes" }), /"private" must be true/],
     [
       "an unknown stencil",
@@ -464,6 +469,21 @@ describe("validate.mjs", () => {
       expect(r.out).toMatch(/annotations\[0\] "note": "color"/);
     },
   );
+
+  it("lays out, validates and opens a boundary that's collapsed", () => {
+    const { nodes, groups } = base;
+    const file = write({
+      ...base,
+      nodes: nodes.map(({ x: _x, y: _y, ...n }) => n),
+      groups: [{ id: groups[0].id, label: groups[0].label, collapsed: true }],
+    });
+    expect(run("layout.mjs", file).code).toBe(0);
+    const r = run("validate.mjs", file);
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).not.toMatch(/collapsed/);
+    const app = parseNative(readFileSync(file, "utf8"));
+    expect(app.ok && app.diagram.groups?.[0].collapsed).toBe(true);
+  });
 
   it.each(broken)("rejects %s with a useful message", (_name, breakIt, message) => {
     const r = run("validate.mjs", write(breakIt(structuredClone(base) as Fixture) as object));

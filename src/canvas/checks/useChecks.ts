@@ -5,6 +5,7 @@ import type { WithEvidence } from "../../checks/evidenceMerge";
 import { createCheckScheduler, type CheckScheduler } from "./scheduler";
 import { NO_EVIDENCE, SimulationRuns, type EvidenceSink, type EvidenceView, type SimContent } from "./simulationRuns";
 import { setEditingRuns } from "./editingRuns";
+import { filteredFindings } from "./findingOrder";
 import { FindingSelection } from "./findingSelection";
 import { checksPanel } from "./checksPanel";
 import { retryOffer } from "../../lib/lazyLoad";
@@ -161,8 +162,8 @@ export class ChecksStore implements EvidenceSink {
         ? { ...this.evidence, planned: merged.planned, counted: merged.counted }
         : this.evidence;
     this.state = { ...summarizeResult(shown, diagram), stale: !!shown && stale, evidence };
-    const element = this.selection.get().element;
-    if (element && !this.state.byElement.has(element)) this.selection.reset();
+    const { element, inside } = this.selection.get();
+    if (element && !filteredFindings(shown?.findings ?? [], element, inside).length) this.selection.reset();
     this.emit();
   }
 

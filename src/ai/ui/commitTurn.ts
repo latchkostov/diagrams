@@ -4,6 +4,7 @@
 
 import type { EditorApi } from "../../editor/types";
 import type { TurnPlan } from "./apply";
+import { changedOnScreen, showAsked } from "../collapsed";
 import { showApplied } from "./feedback";
 import { turnId, type ThreadTurn } from "./thread";
 
@@ -16,17 +17,21 @@ export function commitPlan(
 ): TurnRecord {
   const historyKey = `ai:${turnId()}`;
   const before = editor.getDiagram();
-  editor.applyDiagram(plan.next, { merge: historyKey });
-  showApplied(plan.summary, plan.changed, editor, { turnUndo: true, reveal: true });
+  const diff = editor.applyDiagram(plan.next, { merge: historyKey });
+  // Boundaries only collapsed or expanded: no step to undo.
+  const undo = !plan.collapsed || diff.hasChanges;
+  showAsked(editor, plan.collapsed);
+  const changed = changedOnScreen(plan.changed, plan.collapsed);
+  showApplied(plan.summary, changed, editor, { undo, turnUndo: undo, reveal: true });
   return {
     kind: "change",
     ...record,
     summary: plan.summary,
-    changed: plan.changed,
+    changed,
     ...(plan.choices.length ? { choices: plan.choices } : {}),
     ...(plan.warnings.length ? { warnings: plan.warnings } : {}),
     after: editor.getDiagram(),
     before,
-    historyKey,
+    ...(undo ? { historyKey } : {}),
   };
 }
