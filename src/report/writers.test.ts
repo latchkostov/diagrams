@@ -181,6 +181,11 @@ describe("a description's Markdown", () => {
     expect(md([p({ code: "a\\|b" })])).toBe("`a\\|b`");
   });
 
+  it("leaves the other backslashes in code as they are, in a cell too", () => {
+    expect(md([table({ code: "C:\\logs\\a|b" })])).toContain("| `C:\\logs\\a\\|b` |");
+    expect(md([p({ code: "C:\\logs|x\\" })])).toBe("`C:\\logs|x\\`");
+  });
+
   it("says when it's cut", () => {
     const blocks = textBlocks("word ".repeat(100), 50);
     expect(md(blocks)).toMatch(/word\n\n\(Shortened\)$/);
