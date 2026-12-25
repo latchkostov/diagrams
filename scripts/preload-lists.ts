@@ -34,7 +34,14 @@ export function neededPreloads(chunks: ReadonlyMap<string, PreloadChunk>) {
     const chunk = chunks.get(file);
     return loadedWith(chunk ? [chunk] : []);
   };
-  const page = loadedWith([...chunks.values()].filter((chunk) => chunk.isEntry));
+  const entries = [...chunks.values()].filter((chunk) => chunk.isEntry);
+  if (entries.length > 1)
+    throw new Error(
+      `preload-lists: the lists assume one page, and the build has ${entries.length} entries ` +
+        `(${entries.map((chunk) => chunk.fileName).join(", ")}). Files one page loaded aren't there on another: ` +
+        "work out the page's files per entry in scripts/preload-lists.ts",
+    );
+  const page = loadedWith(entries);
   const byHost = new Map<string, ReturnType<typeof loadedWith>>();
   return (file: string, scripts: string[], host: string): string[] => {
     const here = byHost.get(host) ?? from(host);
