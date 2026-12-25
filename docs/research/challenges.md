@@ -25,7 +25,8 @@ trackers takes the hot partition's place.
 ## Decisions
 
 - **Only the goals decide.** There's no list of accepted answers.
-- **Goals judge what the customer got.** Not how busy a part is, or how many messages passed through it:
+- **Goals judge what the customer got.** One goal is about a part instead: how many requests wait at News API, at any
+  copy of it, because that pile is the problem.
   - _Different_ orders, mails and positions are counted, each once, however many copies or repeats arrive.
   - What a person gets is measured where the person is. An answer made up by a fallback, by any part on the way, isn't an
     answer from the part that knows.
