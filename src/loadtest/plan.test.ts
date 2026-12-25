@@ -139,6 +139,95 @@ describe("what is sent", () => {
     ).toEqual([91, 201]);
   });
 
+  it("adds up the times behind a component once each, however many ways lead there", () => {
+    /** A client, then layers of services in which each calls all of the next: width ** depth ways through. */
+    const layers = (width: number, depth: number, latencyMs: number) => {
+      let reads = 0;
+      const props = {
+        get latencyMs() {
+          reads++;
+          return latencyMs;
+        },
+      };
+      const d = structuredClone(shop);
+      const id = (layer: number, i: number) => `n${layer}-${i}`;
+      const all = Array.from({ length: width * depth }, (_, n) => [Math.floor(n / width), n % width]);
+      d.nodes = [
+        d.nodes[1],
+        ...all.map(([l, i]) => ({ id: id(l, i), stencil: "service.node", label: "", x: 0, y: 0, props })),
+      ];
+      const call = (from: string, to: string) => ({ id: `${from}>${to}`, from, to, kind: "sync" as const });
+      d.edges = [
+        call("partner", id(0, 0)),
+        ...all.flatMap(([l, i]) =>
+          l + 1 < depth ? Array.from({ length: width }, (_, k) => call(id(l, i), id(l + 1, k))) : [],
+        ),
+      ];
+      const start = performance.now();
+      reads = 0;
+      const [scenario] = planLoadTest(d, d.simulations![0]).scenarios;
+      return { vus: scenario.vus, reads, ms: performance.now() - start };
+    };
+    // 1 + 2 + 4 services of 300 ms, one after another, three times over: 6.3 s at 20 a second.
+    expect(layers(2, 3, 300).vus).toBe(127);
+    // Each once; the client calls one of the first layer. With every way walked it's two million, and the next never ends.
+    expect(layers(2, 22, 0).reads).toBe(43);
+    const wide = layers(30, 40, 0);
+    expect(wide).toMatchObject({ vus: 41, reads: 1171 });
+    // Milliseconds, really.
+    expect(wide.ms).toBeLessThan(5000);
+    // One long chain: no depth is too much, and what is far down counts.
+    expect(layers(1, 20_000, 1).vus).toBe(201);
+  });
+
+  it("isn't confused by services that call each other", () => {
+    const { vus } = planOf((d) => {
+      d.nodes[3].props!.latencyMs = 1000;
+      d.edges.push(
+        { id: "x", from: "stock", to: "mailer", kind: "sync" },
+        { id: "y", from: "mailer", to: "stock", kind: "sync" },
+      );
+      d.nodes[6].props!.latencyMs = 500;
+    }).scenarios.at(-1)!;
+    expect(vus).toBe(91);
+  });
+
+  it("sends nothing over a blocked connection, and is whole without it", () => {
+    const expectations = [
+      expectation({ id: "a", metric: { node: "partner", field: "p95" } }),
+      expectation({ id: "b", metric: { node: "stock", field: "p95" } }),
+      expectation({ id: "c", metric: { node: "stock", field: "throughput" } }),
+    ];
+    const plan = planOf((d, sim) => {
+      sim.expectations = expectations;
+      const deny = { from: "partner", kind: "sync", props: { deny: true } } as const;
+      d.edges.push({ ...deny, id: "x", to: "db" }, { ...deny, id: "y", to: "stock" });
+    });
+    expect(plan.notes.filter((n) => n.kind === "denied")).toHaveLength(2);
+    expect(plan.sources[1].partly).toBe(false);
+    expect(plan.targets[1].covered).toBe(true);
+    expect(plan.checks).toEqual(planOf((_, sim) => void (sim.expectations = expectations)).checks);
+    expect(plan.checks.slice(0, 2)).toMatchObject([{ seen: "p95" }, { seen: "p95" }]);
+  });
+
+  it("names a burst of which less than one request is left", () => {
+    const burst = (count: number, share: number, traffic = 1, durationMs?: number) =>
+      planOf((d, sim) => {
+        d.edges[1].props = { share };
+        sim.traffic = [{ id: "t", node: "partner", shape: { kind: "burst", count, atMs: 500, spreadMs: 1000 } }];
+        sim.timeline = [];
+        sim.multipliers = { traffic };
+        if (durationMs) sim.durationMs = durationMs;
+      });
+    for (const plan of [burst(1, 0.5), burst(1, 1, 0.5), burst(3, 1, 1, 600)]) {
+      expect(plan.scenarios).toEqual([]);
+      expect(kinds(plan.notes)).toEqual(["tooFew"]);
+    }
+    expect(burst(2, 0.5).count).toBe(1);
+    // Nothing is planned here, so nothing is missing.
+    for (const plan of [burst(0, 1), burst(5, 1, 0), burst(5, 1, 1, 400)]) expect(plan.notes).toEqual([]);
+  });
+
   it("leaves out what is less than one request, or more than k6 can send", () => {
     const rate = (ratePerSec: number, traffic = 1) =>
       planOf((_, sim) => {

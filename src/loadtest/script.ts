@@ -265,7 +265,11 @@ export function writeScript(plan: LoadPlan, diagram: DiagramFile, base?: string)
     "  const target = TARGETS[request.target];",
     "  const headers = {};",
     "  for (const [name, value] of request.headers || []) headers[name] = value;",
-    '  if (target.token) headers["Authorization"] = "Bearer " + target.token;',
+    "  if (target.token) {",
+    // The token given for the test is the one that counts, and there's only one such header.
+    '    for (const name in headers) if (name.toLowerCase() === "authorization") delete headers[name];',
+    '    headers["Authorization"] = "Bearer " + target.token;',
+    "  }",
     '  if (request.body) headers["Content-Type"] = "application/json";',
     "  const query = (request.query || [])",
     '    .map(([name, value]) => encodeURIComponent(name) + "=" + encodeURIComponent(value))',

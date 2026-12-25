@@ -1,5 +1,6 @@
 import type { DiagramFile, Simulation } from "../model/types";
 import { resolveNodeProps } from "../sim/defaults";
+import { resolveMultiplier } from "../sim/units";
 import { stencilRole } from "../stencils/roles";
 import { FEW_ANSWERS } from "./compare";
 import { peakTogether } from "./load";
@@ -84,7 +85,7 @@ export function adoptable(
       props.endpoints !== undefined ||
       props.api !== undefined ||
       props.cache !== undefined ||
-      props.autoscaling !== undefined ||
+      (props.autoscaling !== undefined && (props.autoscaling as { mode?: unknown } | null)?.mode !== "off") ||
       props.resources !== undefined ||
       // The connection has a time of its own, which is in the client's too.
       diagram.edges.some((e) => e.to === node.id && numeric(e.props?.networkDelayMs)) ||
@@ -119,7 +120,8 @@ export function adoptable(
     // How many places its requests would take, if they really worked that long: at the plan's highest rate.
     const { concurrency, replicas } = resolveNodeProps(diagram, node);
     const loads = plan.scenarios.filter((x) => x.target === target.tag).map((x) => x.load);
-    const busy = (peakTogether(loads) * measured.p50) / 1000 / (concurrency * replicas);
+    const running = Math.max(1, Math.round(replicas * resolveMultiplier(simulation.multipliers?.capacity)));
+    const busy = (peakTogether(loads) * measured.p50) / 1000 / (concurrency * running);
     if (
       !(measured.p50 > 0) ||
       measured.p95 > measured.p50 * MAX_TAIL ||

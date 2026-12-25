@@ -13,8 +13,9 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 /** The client makes these itself, or they would change where the request goes or how it is framed. */
 const OWN_HEADER =
   /^(?:host|content-length|transfer-encoding|connection|proxy-connection|keep-alive|upgrade|te|trailer|expect)$/i;
+/** In doubt a secret: that costs a variable. "dbpass" is one, "bypass" isn't. */
 const SECRET_NAME =
-  /auth(?!ors?(?![a-z]))|cookie|token|secret|passw|pwd|session|credential|signature|bearer|hmac|(?:api|access|private|subscription)[-_]?key|^x-.*-key$|^(?:key|sig|jwt|pin|otp)$|pass(?![a-z])/i;
+  /auth(?!ors?(?![a-z]))|cookie|token|secret|passw|pwd|session|credential|signature|bearer|hmac|(?:api|access|private|subscription)[-_]?key|^x-.*-key$|^(?:key|sig|jwt|pin|otp)$|(?<!by|com|sur|tres|over|under)pass(?![a-z])/i;
 
 /** A header or query value as the diagram has it. A secret's value never leaves this module. */
 export type RawField = { name: string } & ({ value: string } | { secret: true });
@@ -54,7 +55,8 @@ function fields(entries: [string, unknown][], headers: boolean, odd: string[]): 
     const key = headers ? name.toLowerCase() : name;
     const good =
       out.length < MAX_FIELDS &&
-      !seen.has(key) &&
+      // A query can have a name more than once.
+      !(headers && seen.has(key)) &&
       typeof value === "string" &&
       value.length <= MAX_TEXT &&
       !CONTROL.test(value) &&
@@ -158,11 +160,7 @@ export function checkRequest(raw: {
   const method = HTTP_METHODS.find((m) => m === raw.method);
   const at = method && pathOf(raw.path, odd);
   if (!at) return { odd: [] };
-  const own = fields(entriesOf(raw.query, "query", odd), false, odd);
-  const query = [...at.query];
-  for (const f of own)
-    if (query.some((q) => q.name === f.name)) odd.push(f.name);
-    else query.push(f);
+  const query = [...at.query, ...fields(entriesOf(raw.query, "query", odd), false, odd)];
   const headers = fields(entriesOf(raw.headers, "headers", odd), true, odd);
   const host = hostOf(raw.host);
   if (raw.host !== undefined && !host) odd.push("host");

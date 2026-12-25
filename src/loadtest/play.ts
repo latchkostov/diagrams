@@ -2,6 +2,7 @@ import { revisionAtLeast } from "../model/revisions";
 import type { DiagramFile, Simulation } from "../model/types";
 import { advanceHeadless, createHeadlessRun, startWork } from "../sim/headless";
 import { WorkBudgetError } from "../sim/engine";
+import { isDenyRule } from "../stencils/netDevices";
 import { stencilRole } from "../stencils/roles";
 import { HARD_MS, WALL_MS } from "./limits";
 
@@ -23,12 +24,27 @@ export interface Played {
 /** How often the queues are looked at, in simulated time. */
 const LOOK_MS = 100;
 
+/**
+ * A client's call that a rule blocks fails at once in the simulation, and would be among its answers: half of them after
+ * no time at all. k6 never makes that call. So here the rule still blocks and counts it, and the client doesn't wait.
+ */
+function withoutBlockedAnswers(diagram: DiagramFile): DiagramFile {
+  const clients = new Set(diagram.nodes.filter((n) => stencilRole(n.stencil) === "source").map((n) => n.id));
+  return {
+    ...diagram,
+    edges: diagram.edges.map((e) =>
+      e.kind === "sync" && clients.has(e.from) && isDenyRule(e.props) ? { ...e, kind: "async" } : e,
+    ),
+  };
+}
+
 export function play(
-  diagram: DiagramFile,
+  file: DiagramFile,
   simulation: Simulation,
   now: () => number = () => performance.now(),
   wallMs = WALL_MS,
 ): Played {
+  const diagram = withoutBlockedAnswers(file);
   if (startWork(diagram, simulation) > 5_000_000) throw new WorkBudgetError("Too much traffic to play");
   const run = createHeadlessRun(diagram, simulation, { remaining: 20_000_000 });
   const stop = now() + wallMs;

@@ -154,6 +154,32 @@ describe("the script", () => {
     expect(script).toMatch(/\/\/ - After 6 sec: Orders goes down\. k6 can't do that/);
   });
 
+  it("sends one authorization header, and every value of a repeated parameter", () => {
+    const d = structuredClone(shop);
+    d.edges[1].label = "";
+    d.edges[1].props = { endpointId: "e" };
+    d.nodes[3].props!.endpoints = [{ id: "e", method: "GET", path: "/items?tag=red&tag=blue&token=a&token=b" }];
+    d.planning!.requestRoutes![2].address.headers = { authorization: "Bearer old" };
+    const plan = planLoadTest(d, d.simulations![0]);
+    const env = {
+      BASE_URL_SHOP_API: "http://a",
+      BASE_URL_STOCK_SERVICE: "http://b",
+      SECRET_SHOP_API__AUTHORIZATION: "Basic own",
+      SECRET_STOCK_SERVICE__TOKEN: "first",
+      SECRET_STOCK_SERVICE__TOKEN_2: "second",
+    };
+    const sent = (more: object) => runFakeK6(writeScript(plan, d), { ...env, ...more }).requests;
+    const [order] = sent({ AUTH_TOKEN_SHOP_API: "new" }).filter((r) => r.method === "POST");
+    const authorization = (headers: object) =>
+      Object.entries(headers).filter(([name]) => name.toLowerCase() === "authorization");
+    expect(authorization(order.headers)).toEqual([["Authorization", "Bearer new"]]);
+    const own = sent({}).find((r) => r.method === "POST")!;
+    expect(authorization(own.headers)).toEqual([["authorization", "Basic own"]]);
+    expect(sent({}).find((r) => r.url.startsWith("http://b"))!.url).toBe(
+      "http://b/items?tag=red&tag=blue&token=first&token=second",
+    );
+  });
+
   it("names every target's token", () => {
     expect(script).toContain("-e AUTH_TOKEN_SHOP_API=... if Shop API needs a token");
     expect(script).toContain("-e AUTH_TOKEN_STOCK_SERVICE=... if Stock service needs a token");
