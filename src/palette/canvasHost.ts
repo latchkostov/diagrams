@@ -3,6 +3,7 @@ import { useReactFlow } from "@xyflow/react";
 import type { EditorApi } from "../editor/types";
 import { paletteHost, publish, type CanvasHost } from "./host";
 import { placeNextTo, type Box } from "../canvas/placement";
+import { addPattern } from "../canvas/placement/addPattern";
 
 // The canvas half of the palette host. Kept apart from ./host so the palette itself never pulls in
 // React Flow: only the canvas (which already has it) imports this file.
@@ -105,6 +106,7 @@ export function useCanvasHost(
         if (id) focus?.(id, true);
         return id;
       },
+      addPattern: (id) => void addPattern(editor, `pattern:${id}`),
     });
     paletteHost.activateRun();
     return off;

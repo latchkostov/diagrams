@@ -1,7 +1,7 @@
 // How a pattern joins what's there: which components can take the place of its made-up ends, and what becomes of its
 // connections. The canvas (./place.ts) and agents' edits (src/ai/ops.ts) share it.
 
-import { remapPayload } from "../editor/clipboard";
+import { uniqueId } from "../editor/ids";
 import { connectionDefaults } from "../model/connectionDefaults";
 import type { DiagramEdge, DiagramNode, PlanningModel } from "../model/types";
 import type { EdgeSimProps } from "../sim/types";
@@ -39,21 +39,40 @@ export const canJoin = (id: PatternId, { start, end, edge }: Ends) => {
   return !edge || (!!end && end.id !== start.id && !!shape.ender && isFlow(edge) && canEnd(shape, end.stencil));
 };
 
+/** The settings that name one of a pattern's own connections. */
+export const REFERENCES = ["edgeId", "onMiss"];
+
 /** The pattern with ids of its own, `parts` saying which is which. */
 export function freshPattern(
   id: PatternId,
   direction: "LR" | "TB",
   taken: ReadonlySet<string>,
-  allocateId?: (base: string, used: ReadonlySet<string>) => string,
+  allocateId: (base: string, used: ReadonlySet<string>) => string = uniqueId,
 ) {
   const drawn = patternDiagram(id, direction);
-  const { nodes, edges } = remapPayload(
-    { ...drawn, groups: [] } as unknown as Parameters<typeof remapPayload>[0],
-    { nodes: taken, groups: new Set(), edges: new Set() },
-    { x: 0, y: 0 },
-    allocateId,
-  );
-  return { nodes, edges, parts: new Map(drawn.nodes.map((n, i) => [n.id, nodes[i].id])) };
+  const used = new Set(taken);
+  // A part and a connection may have the same name.
+  const rename = (all: readonly { id: string }[]) =>
+    new Map(
+      all.map(({ id: base }) => {
+        const own = allocateId(base, used);
+        used.add(own);
+        return [base, own];
+      }),
+    );
+  const parts = rename(drawn.nodes);
+  const links = rename(drawn.edges);
+  // Settings name the pattern's own connections: a router's table (`edgeId`), and what a cache miss calls (`onMiss`).
+  const settings = <T extends object>(of: T): T =>
+    JSON.parse(JSON.stringify(of), (key, value) => (REFERENCES.includes(key) ? links.get(value) : value)) as T;
+  return {
+    nodes: drawn.nodes.map((n) => ({ ...settings(n), id: parts.get(n.id)! })),
+    edges: drawn.edges.map((e) => ({
+      ...settings(e),
+      ...{ id: links.get(e.id)!, from: parts.get(e.from)!, to: parts.get(e.to)! },
+    })),
+    parts,
+  };
 }
 
 /** Its cards and connections once yours take the ends' places. The connection it goes into keeps its id. */

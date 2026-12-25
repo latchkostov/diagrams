@@ -41,6 +41,8 @@ export interface CanvasHost {
    * selected, next to it (downstream) and connected from it. Returns the new node id.
    */
   addStencil(stencilId: string): string | null;
+  /** Adds a pattern (src/patterns), joined to the one thing selected. */
+  addPattern?(id: string): void;
   /** Opens a searchable insertion menu at the canvas centre. */
   openPicker?(menu: Pick<MenuState, "label" | "testId" | "searchable" | "items">): void;
 }
