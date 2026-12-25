@@ -36,7 +36,7 @@ export function createAccounting(
   edges: Edge[],
   events: SimEvent[],
   lineage: Lineage,
-  opts: Pick<EngineOptions, "onLoss" | "onProcessed" | "luck">,
+  opts: Pick<EngineOptions, "onLoss" | "onProcessed" | "luck" | "paths">,
   recordEvent: AccountingQueries["recordEvent"],
   allocate: AccountingQueries["allocate"],
   remove: AccountingQueries["remove"],
@@ -127,6 +127,7 @@ export function createAccounting(
   function copy(node: Node, message: Message): Message {
     const next = allocate(message);
     message.family.alive++;
+    if (LUCK) opts.paths?.copied(next, message.id, time());
     if (message.family.trace) step(next, "copy", node.id, { parent: message.id });
     return next;
   }
@@ -176,6 +177,7 @@ export function createAccounting(
           message.backoffMs,
           dotsOf(message),
         );
+        if (LUCK) opts.paths?.path(node, message, elapsed - message.travelMs, time());
       }
     },
     gone,
