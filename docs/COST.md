@@ -67,7 +67,7 @@ go where or how long a component works. A test fails when the file format gets a
 | When one of several calls fails                    | In playback the first call to fail for good ends the retries of the others                                                                                                                                                               |
 | How much the cache answers is an estimate          | It is, or gets its traffic through, a cache                                                                                                                                                                                              |
 
-Whether answers are too slow, and how much runs differ, comes from 1,000 drawn reply times per component, with the same
+Whether answers are too slow, and how much runs differ, comes from 400 drawn reply times per component, with the same
 `jitter`, retries and 10 ms clock as playback. The draws are fixed, so the same diagram always gives the same notes.
 
 Outages, changes and load spikes on a simulation's timeline aren't counted either. The panel says that once, at the top.
@@ -89,6 +89,8 @@ they are:
 - **Readers of one queue that fail differently.** In playback a message that comes back at once goes to the reader whose
   turn is next, which with little traffic is always the other one. The report lets any reader take it, as real queues do.
   A gateway's turns come in a fixed order too, so a call that is retried at once gets its other target.
+- **A slow reader beside a quick one.** The report gives each reader its turns until it's full. In playback a reader that
+  is busy at its turn misses it, so one close to its limit gets less and the others more.
 - **Timeouts go by the average response time.** A service that sometimes fails quickly and is otherwise too slow counts
   as too slow every time; the row says so.
 - **What a cache's origin fails** isn't counted against the cache, nor is a failed call made after a miss.

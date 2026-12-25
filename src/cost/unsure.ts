@@ -119,42 +119,45 @@ export function unsure(
    * off by its timeout, or ended because another one failed. `work` is what an error of its own leaves of it.
    */
   const random = mulberry32(1);
-  const DRAWS = 1000;
-  const draw = (one: () => number) => Array.from({ length: DRAWS }, one);
-  const any = (times: readonly number[]) => times[Math.floor(random() * DRAWS)];
-  const drawn = new Map<string, { work: number[]; all: number[] }>();
-  function timesOf(id: string, endpoint?: string): { work: number[]; all: number[] } {
+  const DRAWS = 400;
+  const any = () => (random() * DRAWS) | 0;
+  interface Times {
+    work: Float64Array;
+    all: Float64Array;
+  }
+  const drawn = new Map<string, Times>();
+  function timesOf(id: string, endpoint?: string): Times {
     const key = `${id}\0${endpoint ?? ""}`;
     const known = drawn.get(key);
     if (known) return known;
     const mean = resolvedTiming(props[id], 0, endpoint).workMs;
-    const work = draw(() => mean * (1 + props[id].jitter * (2 * random() - 1)));
-    drawn.set(key, { work, all: work }); // A ring has no answer; the analysis says so.
-    const calls = caches.has(id)
-      ? []
-      : (topology.outgoing.get(id) ?? []).flatMap((edge) =>
-          isCall(edge) ? [callOf(edge, arrives(id) * (1 - own(id, endpoint)))] : [],
-        );
-    const turns = roles.get(id) === "gateway";
-    const all = calls.length
-      ? draw(() => {
-          let longest = 0;
-          let ended = Infinity;
-          let turn = random();
-          for (const { part, make } of calls) {
-            const made = turn < part;
-            // A gateway makes one of its calls, anything else each by itself.
-            turn = turns ? (made ? Infinity : turn - part) : random();
-            if (!made) continue;
-            const { ms, failed } = make();
-            longest = Math.max(longest, ms);
-            if (failed) ended = Math.min(ended, ms);
-          }
-          return any(work) + Math.min(longest, ended);
-        })
-      : work;
-    const times = { work, all };
+    const { jitter } = props[id];
+    // Evenly over its range, which needs fewer draws than chance does. Whoever reads them picks at random.
+    const work = new Float64Array(DRAWS);
+    for (let i = 0; i < DRAWS; i++) work[i] = mean * (1 + jitter * ((2 * i) / (DRAWS - 1) - 1));
+    const times = { work, all: work }; // A ring has no answer; the analysis says so.
     drawn.set(key, times);
+    const calls = caches.has(id) ? [] : (topology.outgoing.get(id) ?? []).filter(isCall);
+    if (!calls.length) return times;
+    const arriving = arrives(id) * (1 - own(id, endpoint));
+    const longest = new Float64Array(DRAWS);
+    const ended = new Float64Array(DRAWS).fill(Infinity);
+    // A gateway makes one of its calls, anything else each by itself.
+    const turns = roles.get(id) === "gateway" ? Float64Array.from(longest, random) : undefined;
+    for (const edge of calls) {
+      const part = partOf(edge, arriving);
+      const { ms, failed } = callsOf(edge);
+      for (let i = 0; i < DRAWS; i++) {
+        if (turns) {
+          const turn = turns[i];
+          turns[i] = turn < part ? Infinity : turn - part;
+          if (turn >= part) continue;
+        } else if (part < 1 && random() >= part) continue;
+        if (ms[i] > longest[i]) longest[i] = ms[i];
+        if (failed[i] && ms[i] < ended[i]) ended[i] = ms[i];
+      }
+    }
+    times.all = work.map((ms, i) => ms + Math.min(longest[i], ended[i]));
     return times;
   }
   const networkOf = (edge: CompiledEdge) => 2 * Number(inputs.get(edge.id)?.networkDelayMs ?? 0);
@@ -166,31 +169,61 @@ export function unsure(
     const others = mine < 1 ? Math.max(0, failed / (rate - refused) - mine) / (1 - mine) : 0;
     return { no: refused / rate, mine, others };
   };
-  /** The share of `arriving` requests that make a call, and one such call, its retries and fallback included. */
-  function callOf(edge: CompiledEdge, arriving: number) {
+  /** The share of `arriving` requests that make a call. */
+  function partOf(edge: CompiledEdge, arriving: number) {
+    if (edge.deny) return edge.share ?? 1;
     const requests = [...(asked.get(edge.id)?.classes.values() ?? [])].reduce((sum, c) => sum + c.rate, 0);
-    const { no, mine, others } = parts(edge);
+    return arriving ? requests / arriving : 0;
+  }
+  /**
+   * Calls along a connection, drawn once for all who ask: how long each takes with its retries and fallback, and
+   * whether it failed. `first` and `bad` say it of one attempt that isn't refused, its timeout apart.
+   */
+  const made = new Map<string, { ms: Float64Array; failed: Uint8Array; first: Float64Array; bad: Uint8Array }>();
+  function callsOf(edge: CompiledEdge) {
+    const known = made.get(edge.id);
+    if (known) return known;
+    const [ms, first] = [new Float64Array(DRAWS), new Float64Array(DRAWS)];
+    const [failed, bad] = [new Uint8Array(DRAWS), new Uint8Array(DRAWS)];
+    const calls = { ms, failed, first, bad };
+    made.set(edge.id, calls);
     const network = networkOf(edge);
-    const { work, all } = edge.deny ? { work: [], all: [] } : timesOf(edge.to, edge.endpointId);
+    if (edge.deny) {
+      ms.fill(network);
+      failed.fill(1);
+      return calls;
+    }
+    const { no, mine, others } = parts(edge);
+    const { work, all } = timesOf(edge.to, edge.endpointId);
     const limit = deadline(edge);
     const { retry, fallback } = (design.retries && callerOf(design, edge)) || {};
-    return {
-      part: edge.deny ? (edge.share ?? 1) : arriving ? requests / arriving : 0,
-      make() {
-        if (no && random() < no) return { ms: network, failed: true };
-        let ms = 0;
-        for (let k = 1; ; k++) {
-          const quick = random() < mine;
-          const took = any(quick ? work : all) + network;
-          ms += Math.min(took, limit);
-          const late = took >= limit;
-          if (!late && !quick && !(random() < others)) return { ms, failed: false };
-          if (!retry || k >= retry.maxAttempts || !retry.retryOn.includes(late ? "timeout" : "transient")) break;
-          ms += backoffDelay(retry, k);
+    const [onLate, onError] = [retry?.retryOn.includes("timeout"), retry?.retryOn.includes("transient")];
+    for (let i = 0; i < DRAWS; i++) {
+      const refused = no > 0 && random() < no;
+      let sum = 0;
+      for (let k = 1; ; k++) {
+        const quick = mine > 0 && random() < mine;
+        const took = (quick ? work : all)[any()] + network;
+        const wrong = quick || (others > 0 && random() < others);
+        if (k === 1) {
+          first[i] = took;
+          bad[i] = +wrong;
+          if (refused) break;
         }
-        return { ms: ms + (fallback?.latencyMs ?? 0), failed: !fallback };
-      },
-    };
+        const late = took >= limit;
+        sum += late ? limit : took;
+        if (!late && !wrong) break;
+        if (retry && k < retry.maxAttempts && (late ? onLate : onError)) sum += backoffDelay(retry, k);
+        else {
+          sum += fallback?.latencyMs ?? 0;
+          failed[i] = fallback ? 0 : 1;
+          break;
+        }
+      }
+      ms[i] = refused ? network : sum;
+      if (refused) failed[i] = 1;
+    }
+    return calls;
   }
   /** Playback's clock, in milliseconds: an answer in 191 ms comes at 200. */
   const STEP = 10;
@@ -208,7 +241,9 @@ export function unsure(
   /** The share of a call's answers, its callee's own errors apart, that take this long or longer. */
   const tail = (edge: CompiledEdge, ms: number) => {
     const least = ms - networkOf(edge) - lagOf(edge.to);
-    return timesOf(edge.to, edge.endpointId).all.reduce((sum, time) => sum + (time >= least ? 1 : 0), 0) / DRAWS;
+    let count = 0;
+    for (const time of timesOf(edge.to, edge.endpointId).all) if (time >= least) count++;
+    return count / DRAWS;
   };
   const close = (edge: CompiledEdge) =>
     tail(edge, deadline(edge) - 2 * STEP + 0.1) > 0 && tail(edge, deadline(edge)) < 1;
@@ -218,32 +253,30 @@ export function unsure(
     if (!policy) return false;
     const { failurePercent, slowPercent, windowMs, minimumCalls } = { ...BREAKER_DEFAULTS, ...policy };
     const { rate, refused } = outcome(edge);
-    if (!(rate > refused)) return false;
+    if (edge.deny || !(rate > refused)) return false;
     // It counts answers by how long they took, and not refusals. Once another call has failed and ended the run, it
     // still counts what fails here, and no more good answers.
+    const arriving = arrives(edge.from) * (1 - own(edge.from));
     const others = (roles.get(edge.from) === "gateway" ? [] : (topology.outgoing.get(edge.from) ?? []))
       .filter((other) => other !== edge && isCall(other))
-      .map((other) => callOf(other, arrives(edge.from) * (1 - own(edge.from))));
-    const its = parts(edge);
-    const times = timesOf(edge.to, edge.endpointId);
-    const more = networkOf(edge) + lagOf(edge.to);
+      .map((other) => ({ part: partOf(other, arriving), calls: callsOf(other) }))
+      .filter(({ calls }) => calls.failed.includes(1));
+    const { first, bad: wrong } = callsOf(edge);
+    const lag = lagOf(edge.to);
     const limit = deadline(edge);
+    const slowest = policy.slowCallMs ?? Infinity;
     let [seen, bad, slow] = [0, 0, 0];
     for (let i = 0; i < DRAWS; i++) {
-      let ended = Infinity;
-      for (const { part, make } of others) {
-        if (random() >= part) continue;
-        const { ms, failed } = make();
-        if (failed) ended = Math.min(ended, ms + STEP);
-      }
-      const quick = random() < its.mine;
-      const took = Math.ceil((any(quick ? times.work : times.all) + more - 1e-6) / STEP) * STEP;
-      const late = took >= limit;
-      const failed = quick || late || random() < its.others;
-      if (!failed && took > ended) continue;
+      const took = Math.ceil((first[i] + lag - 1e-6) / STEP) * STEP;
+      const failed = wrong[i] || took >= limit;
+      if (
+        !failed &&
+        others.some(({ part, calls }) => calls.failed[i] && took > calls.ms[i] + STEP && (part >= 1 || random() < part))
+      )
+        continue;
       seen++;
       if (failed) bad++;
-      if (late || took >= (policy.slowCallMs ?? Infinity)) slow++;
+      if (took >= limit || took >= slowest) slow++;
     }
     // What it counts in one window goes up and down around the average.
     const window = ((rate - refused) * (seen / DRAWS) * windowMs) / 1000;
@@ -268,7 +301,7 @@ export function unsure(
     return [undefined, ...new Set(ends)].some((endpoint) => {
       const { work, all } = timesOf(id, endpoint);
       const mine = own(id, endpoint);
-      const sum = (times: readonly number[]) => times.reduce((a, b) => a + b, 0) / DRAWS;
+      const sum = (times: Float64Array) => times.reduce((a, b) => a + b, 0) / DRAWS;
       const said = replyMs(id, endpoint);
       return Math.abs(mine * sum(work) + (1 - mine) * sum(all) - said) > said * 0.05;
     });
