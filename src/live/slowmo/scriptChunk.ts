@@ -6,7 +6,10 @@ import type * as Script from "./replay";
 // downloads the session is capturing (src/live/slowmo/session.ts), as it is while it records the journey.
 
 /** The script code slow motion runs once it has a journey. */
-export type SlowScriptCode = Pick<typeof Script, "buildScript" | "frameAt" | "stepStop">;
+export type SlowScriptCode = Pick<
+  typeof Script,
+  "buildScript" | "frameAt" | "stepStop" | "recordSlice" | "waitingAt" | "withWordsOf"
+>;
 
 type LoadedScript = SlowScriptCode &
   Pick<typeof Script, "planCamera" | "followPan" | "followTargets" | "screenScript" | "publishReplay">;

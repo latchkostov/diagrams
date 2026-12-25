@@ -9,11 +9,38 @@ import { MOD, SLUG } from "./ai-helpers";
 // Code that loads on use (src/lib/lazyLoad.tsx): while it downloads, and when the download fails, what
 // stands in for it stays usable, and the person's intent holds until it arrives.
 
+const DRAFTS = chunk("simDrafts", "src/live/simDrafts.ts");
 const LIBRARY = chunk("LibraryDialog", "src/components/LibraryDialog.tsx");
 const DIALOGS = chunk("dialogs", "src/interop/ui/dialogs.tsx");
 const SESSION = chunk("LiveSession", "src/live/LiveSession.tsx");
 const MESSAGES = chunk("fileMessages", "src/interop/ui/fileMessages.ts");
 const SHORTCUTS = chunk("ShortcutsDialog", "src/components/ShortcutsDialog.tsx");
+
+// What the simulation panel and a custom injection share is a download of its own: they wait for it as for their own.
+for (const surface of [
+  { name: "a custom injection", pick: "sim.inject", loading: "inject-loading-status", retry: "inject-loading-retry" },
+  { name: "a new storm", pick: "sim.storm", loading: "sim-panel-loading", retry: "sim-panel-load-retry" },
+])
+  test(`${surface.name} waits for the drafts it shares, and Retry fetches them after a failure`, async ({ page }) => {
+    const drafts = await gate(page, DRAFTS);
+    await gotoLive(page, `./?view=canvas&example=${SLUG}&live=1&paused=1`);
+    await waitForStableViewport(page);
+    await page.getByTestId("node-payments").click({ button: "right" });
+    await page.getByTestId(`context-menu-item-${surface.pick}`).click();
+    const injecting = surface.pick === "sim.inject";
+    if (injecting) await page.getByTestId("context-menu-item-sim.inject:custom").click();
+    await expect.poll(drafts.requested).toBe(true);
+    await expect(page.getByTestId(surface.loading)).toBeVisible();
+    // The storm runs without waiting for the panel that edits it.
+    if (!injecting) await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "playing");
+    drafts.fail = true;
+    drafts.release();
+    const retry = page.getByTestId(surface.retry);
+    await expect(retry).toBeVisible();
+    drafts.fail = false;
+    await retry.click();
+    await expect(page.getByTestId(injecting ? "live-inject-submit" : "sim-panel-title")).toBeVisible();
+  });
 
 test("a pending custom injection is modal, cancellable and returns focus to its node", async ({ page }) => {
   const dialogChunk = chunk("InjectDialog", "src/live/InjectDialog.tsx");
@@ -228,6 +255,7 @@ async function gate(page: Page, pattern: RegExp) {
     held = true;
     if (control.fail) return route.abort("failed");
     if (control.hold) await open;
+    if (control.fail) return route.abort("failed");
     await route.continue();
   });
   return control;

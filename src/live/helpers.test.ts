@@ -10,14 +10,8 @@ import {
   trackLength,
   trafficBands,
 } from "./timelineMath";
-import {
-  blankSimulation,
-  createStormSimulation,
-  defaultShape,
-  knownMessageTypes,
-  suggestedMessageType,
-  uniqueSimId,
-} from "./storm";
+import { blankSimulation, defaultShape, knownMessageTypes } from "./simDrafts";
+import { createStormSimulation, suggestedMessageType, uniqueSimId } from "./storm";
 import { simulationWarnings } from "./validate";
 import { downstreamOfEdge, edgesWithin } from "./graph";
 

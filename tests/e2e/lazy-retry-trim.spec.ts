@@ -20,7 +20,7 @@ import {
 const chunk = (name: string, source: string) =>
   new RegExp(String.raw`/(?:assets/${name}-[A-Za-z0-9_-]+\.js|${source.replace(/\./g, "\\.")})(?:\?.*)?$`);
 const FIELDS = chunk("CallWaitFields", "src/canvas/inspector/CallWaitFields.tsx");
-const SCRIPT = chunk("script", "src/live/slowmo/script.ts");
+const SCRIPT = chunk("replay", "src/live/slowmo/replay.ts");
 
 /** Holds every request for `pattern` until release(); `fail` aborts them while it's true. */
 async function gate(page: Page, pattern: RegExp) {

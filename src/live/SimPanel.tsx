@@ -33,7 +33,8 @@ import type {
 } from "../model/types";
 import type { LiveState } from "./controller";
 import { useLive } from "./context";
-import { blankSimulation, defaultShape, knownMessageTypes, suggestedMessageType, uniqueSimId } from "./storm";
+import { blankSimulation, defaultShape, knownMessageTypes } from "./simDrafts";
+import { suggestedMessageType, uniqueSimId } from "./storm";
 import { simulationWarnings, simulationFieldErrors, type SimWarning } from "./validate";
 import { Sparkline } from "./TrafficSparkline";
 import { LiveIcon } from "./icons";
