@@ -16,6 +16,7 @@
       { "atMs": 8000, "kind": "note", "label": "The breaker is open: calls to Reviews fail at once and no thread waits. Visitors get errors instead of a page." },
       { "atMs": 15000, "kind": "fault", "label": "Slow down: Reviews" },
       { "atMs": 16000, "kind": "note", "label": "Reviews is healthy again. The breaker lets a few calls through to check, then closes." },
+      { "atMs": 21000, "kind": "note", "label": "p95 is 240 ms, well within the budget: no page waits long enough to hold up the others. But 467 views got an error and only 523 a page, so this isn't enough on its own." },
       { "atMs": 25000, "kind": "traffic", "label": "views ends" }
     ]
   },
@@ -103,7 +104,8 @@
   "notes": [
     { "atMs": 1000, "text": "The same outage at 5 s. This time the page waits at most 500 ms, and a circuit breaker watches the calls.", "focus": ["page", "reviews"] },
     { "atMs": 8000, "text": "The breaker is open: calls to Reviews fail at once and no thread waits. Visitors get errors instead of a page.", "focus": ["page", "reviews"] },
-    { "atMs": 16000, "text": "Reviews is healthy again. The breaker lets a few calls through to check, then closes.", "focus": ["page", "reviews"] }
+    { "atMs": 16000, "text": "Reviews is healthy again. The breaker lets a few calls through to check, then closes.", "focus": ["page", "reviews"] },
+    { "atMs": 21000, "text": "p95 is 240 ms, well within the budget: no page waits long enough to hold up the others. But 467 views got an error and only 523 a page, so this isn't enough on its own.", "focus": ["visitors", "page"] }
   ],
   "latency": {
     "journeys": { "done": 990, "retried": 0, "deadLettered": 0, "dropped": 467, "blocked": 0, "partial": 0, "truncated": 0 },

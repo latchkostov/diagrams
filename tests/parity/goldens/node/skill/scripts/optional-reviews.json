@@ -8,7 +8,7 @@
   "shareLink": {
     "status": 0,
     "prefix": "https://www.livediagrams.dev/#d=",
-    "decoded": { "sha256": "e5cc72b22c36925b8fe64b890b9121abc98a7458a0ac26f667a729bf03ee5c95", "bytes": 6536 },
+    "decoded": { "sha256": "e4346c224601dfce2211a1c721216c0f6357fca18a2752016cc725254fbb81ca", "bytes": 7365 },
     "sameAsFile": true,
     "warned": false
   },
@@ -139,6 +139,10 @@
               {
                 "atMs": 16000,
                 "action": { "do": "note", "text": "Reviews is fast again, but the page still has its queue to work through.", "focus": ["page"] }
+              },
+              {
+                "atMs": 21000,
+                "action": { "do": "note", "text": "The budget is missed: 95% of pages should arrive within a second, and p95 ends at 6.2 s. Reviews itself takes 2 of those seconds. The other 4 are pages waiting for a thread, because calls to Reviews hold all 40. See Where the time went when the run ends.", "focus": ["page", "reviews"] }
               }
             ],
             "expectations": [
@@ -199,6 +203,10 @@
               {
                 "atMs": 16000,
                 "action": { "do": "note", "text": "Reviews is healthy again. The breaker lets a few calls through to check, then closes.", "focus": ["page", "reviews"] }
+              },
+              {
+                "atMs": 21000,
+                "action": { "do": "note", "text": "p95 is 240 ms, well within the budget: no page waits long enough to hold up the others. But 467 views got an error and only 523 a page, so this isn't enough on its own.", "focus": ["visitors", "page"] }
               }
             ],
             "expectations": [
@@ -274,6 +282,10 @@
               {
                 "atMs": 16000,
                 "action": { "do": "note", "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] }
+              },
+              {
+                "atMs": 21000,
+                "action": { "do": "note", "text": "The budget holds, with p95 at 240 ms, and every visitor got a page. The change that brought it back is on the call to Reviews, not in Reviews: it was just as slow in all three runs.", "focus": ["page", "reviews"] }
               }
             ],
             "expectations": [
