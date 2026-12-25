@@ -8,7 +8,7 @@ adds whole boundaries and single connections, shows the result on the canvas, an
 - The result has up to three lists: **Components**, **Boundaries** and **Connections**. Each is worst first, in the same
   words. The switch between them only shows when there is something in the other lists.
 - While the result is open, the canvas marks what the open list is about: each component (or boundary, or connection)
-  carries its share as a number and a pattern of more or less ink. Select a row and its component is selected; select a
+  carries its share as a number and a band that is wider and stronger the more it stops. Select a row and its component is selected; select a
   component and its row opens.
 - **Try the rest** continues a sweep that ran out of time or was stopped, and keeps what it found.
 - **What breaks if this goes down?** in the menu of a component, a boundary or a connection tries only that one.
@@ -17,8 +17,9 @@ adds whole boundaries and single connections, shows the result on the canvas, an
 
 ## Decisions
 
-**Three lists, not one ranking.** A boundary's outage is always at least as bad as its worst member's. In one ranking
-the boundaries would fill the top and push the components down, which are what someone can act on.
+**Three lists, not one ranking.** A boundary's outage is nearly always at least as bad as its worst member's (its share is
+of more traffic, so it can read a little lower: 86% for a Kafka cluster, 92% for one topic in it). In one ranking the
+boundaries would fill the top and push the components down, which are what someone can act on.
 
 **A cut connection** is the engine's existing `link` fault: nothing gets across, in either direction, and nobody is told.
 That already differs from an outage (calls are refused at once), from a slow dependency (answers come late) and from a

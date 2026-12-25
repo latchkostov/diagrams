@@ -459,7 +459,10 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     worst first. It follows Run simulations: one button that changes its words, Esc stops before it closes the card, and
     nothing goes in the file. Unlike the counts, a result stays readable after an edit, marked **This result is from
     before your last edit**, with Play off. A ranking that isn't complete says so first and names what wasn't tried.
-    Where the diagram gives no honest percentage, the row says **no share**, never 0%.
+    Where the diagram gives no honest percentage, the row says **no percentage**, never 0%. Boundaries and cut connections
+    have lists of their own beside the components, one shown at a time. While the result is current and the panel is
+    open, the canvas marks what the shown list has: a band that is wider and stronger the more an outage stops, and a tag
+    with the row's number, so never by colour alone. Selecting either one selects the other.
 - **Network devices** (routers, switches, firewalls, ADCs) are drawn as device glyphs, the vendor being the stencil's
   name and colour. A device's **Size** is a preset (branch, campus, data centre) named for the model it comes from,
   its boxes are **Units**, and **High availability** says how they work (Standalone, Active-standby pair, Active-active

@@ -10,3 +10,5 @@ public examples.
 - **A message with an early and a late arrival** (its caller's answer now, the last step 20 s later) and lost on the way:
   when the run ends before the late one would have come, only the early one counts as missing, but the message still weighs
   both. A component both ways depend on, in a run that ends during the late arrivals, read 32% to 48% instead of 55%.
+- **Two components in random systems** of the second round's comparison: 33% where ordinary runs say 28.6%, and 95% where
+  they say 100%. The first version gives the same shares.
