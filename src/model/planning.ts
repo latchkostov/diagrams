@@ -1,7 +1,7 @@
 import { revisionAtLeast } from "./revisions";
 import type { DiagramFile, PlanningModel, SimRole } from "./types";
 import { stencilRole } from "../stencils/roles";
-import { ADMISSION_PRESETS, ADMISSION_REVISION, admissionPresetFor, managedKind } from "./admissionPresets";
+import { ADMISSION_REVISION, admissionPresetFor, admissionPresetProps, managedKind } from "./admissionPresets";
 import { PROCESSOR_VALUES, deviceValues } from "./planningPresets";
 
 /** New p1 processors pin the original lesson; edits remain flat node overrides. */
@@ -14,8 +14,7 @@ export function newPlanningProps(
   const managed = revisionAtLeast(planning.revision, "p3")
     ? (admissionPresetFor(stencil) ?? (stencil && managedKind(stencil) ? "managed-measured" : undefined))
     : undefined;
-  if (managed)
-    return { preset: managed, presetRevision: ADMISSION_REVISION, ...structuredClone(ADMISSION_PRESETS[managed]) };
+  if (managed) return { preset: managed, presetRevision: ADMISSION_REVISION, ...admissionPresetProps(managed, role) };
   if (role === "processor") return { preset: "processor-lesson", presetRevision: "1", ...PROCESSOR_VALUES };
   const device = role === "gateway" ? deviceValues(stencil) : undefined;
   return device ? { preset: "device-size", presetRevision: "1", ...device } : undefined;

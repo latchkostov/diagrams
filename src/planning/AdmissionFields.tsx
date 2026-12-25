@@ -2,7 +2,13 @@ import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { useId, useState, type ReactNode } from "react";
 import type { NodeSimProps } from "../sim/types";
 import { admissionFieldBindings, admissionFieldLabel } from "./admissionFieldBindings";
-import { ADMISSION_PRESETS, ADMISSION_REVISION, admissionPresetFor, managedKind } from "../model/admissionPresets";
+import {
+  ADMISSION_PRESETS,
+  ADMISSION_REVISION,
+  admissionPresetFor,
+  admissionPresetProps,
+  managedKind,
+} from "../model/admissionPresets";
 import { resolveProps } from "../sim/defaults";
 import { stencilRole } from "../stencils/roles";
 import { revisionAtLeast } from "../model/revisions";
@@ -92,7 +98,7 @@ export function AdmissionFields({
               api: {},
               maxConcurrency: undefined,
               scaling: undefined,
-              ...structuredClone(ADMISSION_PRESETS[preset]),
+              ...admissionPresetProps(preset, stencilRole(stencil)),
               preset,
               presetRevision: ADMISSION_REVISION,
             });

@@ -15,5 +15,7 @@ About guides say the same.
 **Allocated concurrency** alone now sets how many calls a function takes. The default of 4 concurrent calls no longer
 holds it back.
 
+New API gateways (Kong, APISIX, API Management, Apigee and GraphQL) add 60 ms, as AWS API Gateway does, instead of 250 ms.
+
 Diagrams you already have play as before. To switch one over, click an empty part of the canvas, open **Planning model** and
 choose **Use vendor delivery defaults…**. It lists what changes, and you can undo it.

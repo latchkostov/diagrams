@@ -6605,13 +6605,13 @@ const en = {
   "stencil.education.apiGateway.does":
     "Gives your APIs one entry point that handles routing, access checks and rate limits.",
   "stencil.education.apiGateway.limits":
-    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Calls over a limit are rejected. No vendor limit is filled in, and without one concurrency is unlimited.",
+    "Adds latency (60 ms on a new node) and enforces the request rate and concurrent calls you set. Calls over a limit are rejected. No vendor limit is filled in, and without one concurrency is unlimited.",
   "stencil.education.apiGateway.fix":
     "Enter your gateway’s real limits and latency. Use a route table to send paths to different services. Put a CDN with cache rules in front of busy GET routes.",
   "stencil.education.graphqlApi.does":
     "Offers one endpoint where clients ask for exactly the fields they need, collected from several services.",
   "stencil.education.graphqlApi.limits":
-    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Without a limit, concurrency is unlimited. Each request goes to one connected service in turn; one query that calls several services is not simulated.",
+    "Adds latency (60 ms on a new node) and enforces the request rate and concurrent calls you set. Without a limit, concurrency is unlimited. Each request goes to one connected service in turn; one query that calls several services is not simulated.",
   "stencil.education.graphqlApi.fix":
     "Set a request rate or a limit on concurrent calls. Cache data that many queries share. Load related records together, so that one query does not become many database calls.",
   "stencil.education.edgeCdn.does":
