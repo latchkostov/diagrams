@@ -23,6 +23,15 @@ export function checkJsonSchema(
     }
     throw new Error(`${path}: invalid operation or fields; use the edit_diagram schema.`);
   }
+  if (schema.not) {
+    let fits = true;
+    try {
+      checkJsonSchema(value, schema.not as JsonSchema, path, definitions);
+    } catch {
+      fits = false;
+    }
+    if (fits) throw new Error(`${path}: fields that don't go together.`);
+  }
   if ("const" in schema && value !== schema.const) throw new Error(`${path}: expected ${String(schema.const)}.`);
   if (schema.enum && !(schema.enum as unknown[]).includes(value))
     throw new Error(`${path}: expected one of ${(schema.enum as unknown[]).join(", ")}.`);
@@ -69,6 +78,9 @@ export function checkJsonSchema(
     const object = value as Record<string, unknown>;
     for (const key of (schema.required ?? []) as string[])
       if (object[key] === undefined) throw new Error(`${path}: missing ${key}.`);
+    for (const [key, needed] of Object.entries((schema.dependentRequired ?? {}) as Record<string, string[]>))
+      for (const other of object[key] === undefined ? [] : needed)
+        if (object[other] === undefined) throw new Error(`${path}: ${key} needs ${other}.`);
     const props = (schema.properties ?? {}) as Record<string, JsonSchema>;
     for (const [key, child] of Object.entries(object)) {
       if (Object.hasOwn(props, key)) {

@@ -1,7 +1,7 @@
 import * as Y from "yjs";
 import { validateDiagram } from "../interop/native";
 import { DIAGRAM_FORMAT, type DiagramFile } from "../model/types";
-import { commentEntries, projectComments } from "./comments";
+import { commentEntries, isCommentKey } from "./comments";
 import { COLLAB_LIMITS } from "./limits";
 
 // The diagram as shared Yjs state (docs/research/collaboration.md, "Map the Live Diagrams model to shared state").
@@ -191,7 +191,7 @@ export function writeFields(
 }
 
 /** Deep copy of a value read from shared state: consumers can never mutate what Yjs holds. */
-function readValue(v: unknown): unknown {
+export function readValue(v: unknown): unknown {
   if (v instanceof Y.AbstractType) return undefined;
   return jsonClone(v);
 }
@@ -249,15 +249,14 @@ export function orderedIds(order: readonly unknown[], present: ReadonlySet<strin
   return out;
 }
 
+/** Top-level fields but the comments: those are read apart, only when they changed. */
 export function projectMeta(meta: Y.Map<unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, v] of meta.entries()) {
-    if (NOT_META.has(key) || key.startsWith("@") || key === "nodes" || key === "edges" || key === "comments") continue;
+    if (NOT_META.has(key) || key.startsWith("@") || key === "nodes" || key === "edges" || isCommentKey(key)) continue;
     const rv = readValue(v);
     if (rv !== undefined) out[key] = rv;
   }
-  const comments = projectComments(meta, readValue);
-  if (comments) out.comments = comments;
   return out;
 }
 

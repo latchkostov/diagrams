@@ -1,5 +1,5 @@
 import type { EditorApi } from "../../editor/types";
-import { keepingComments } from "../../model/comments";
+import { keepingComments, withoutComments } from "../../model/comments";
 import { diffDiagrams, summarize } from "./apply";
 import { threads } from "./threadStore";
 import { turnId, type ThreadTurn } from "./thread";
@@ -36,7 +36,7 @@ export function revertAiTurn(editor: EditorApi, documentId: string, turn: Thread
     revertLabel: label.length > 60 ? `${label.slice(0, 60)}…` : label,
     summary: summarize(diff),
     changed: diff.changed,
-    after,
+    after: withoutComments(after),
     historyKey,
   });
   return true;

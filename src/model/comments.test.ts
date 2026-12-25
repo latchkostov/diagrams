@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  cleanCommentText,
+  cleanName,
   COMMENT_LIMITS,
   commentTargets,
   keepingComments,
+  ROOM_COMMENT_LIMITS,
   retargetComments,
   sanitizeComments,
   shownThreads,
+  withinCommentLimits,
   withoutComments,
 } from "./comments";
 import type { CommentThread, DiagramFile } from "./types";
@@ -80,7 +84,9 @@ describe("reading comments", () => {
     const raw = [thread(), thread(), thread({ id: "a:b" }), { messages: [{ text: "No id or time" }] }];
     const out = read(raw).threads!;
     expect(new Set(out.map((t) => t.id)).size).toBe(4);
-    expect(new Set(out.flatMap((t) => t.messages.map((m) => m.id))).size).toBe(4);
+    expect(read([thread({ messages: [...thread().messages, ...thread().messages] })]).threads![0].messages).toEqual(
+      [thread().messages[0], { ...thread().messages[0], id: "c-2" }].sort((a, b) => (a.id < b.id ? -1 : 1)),
+    );
     expect(read(raw).threads).toEqual(out);
     expect(read(out).threads).toEqual(out);
   });
@@ -114,9 +120,62 @@ describe("reading comments", () => {
     expect(by.threads![0].messages[0].by).toMatch(/^Ana Bc/);
   });
 
+  it("removes marks that turn the text around, and keeps the ones emoji and Persian need", () => {
+    const [t] = read([
+      {
+        ...thread({ targetName: "Orders\u202e\n API" }),
+        messages: [
+          { id: "m", by: "\u2067Mi\u200bra\u2069", time: T(1), text: "\u202eabc \u{1f469}\u200d\u{1f4bb} می‌خواهم" },
+        ],
+      },
+    ]).threads!;
+    expect(t.targetName).toBe("Orders API");
+    expect(t.messages[0].by).toBe("Mira");
+    expect(t.messages[0].text).toBe("abc \u{1f469}\u200d\u{1f4bb} می‌خواهم");
+    // A name or a text that can't be seen is none.
+    for (const nothing of ["\u200b", "\u200e", "\u3164", "\u2800", "\u00ad", " \ufeff "]) {
+      expect(cleanName(nothing, 80)).toBe("");
+      expect(cleanCommentText(nothing, 80)).toBe("");
+    }
+  });
+
   it("keeps no text or name of a deleted message", () => {
     const m = { id: "m", by: "Ana", time: T(1), text: "secret", deleted: T(2) };
     expect(read([thread({ messages: [m] })]).threads![0].messages).toEqual([{ id: "m", time: T(1), deleted: T(2) }]);
+  });
+
+  it("keeps only ids and times of a thread whose messages are all deleted", () => {
+    const status = { resolved: true, by: "Mira", time: T(5) };
+    const gone = { id: "m1", time: T(1), deleted: T(3) };
+    expect(read([{ ...thread({ status }), label: "x", messages: [gone] }]).threads).toEqual([
+      { id: "t1", messages: [gone] },
+    ]);
+  });
+
+  it("keeps a newer version's status fields, and no name an object has by itself", () => {
+    const raw = JSON.parse(
+      `[{"id":"__proto__","__proto__":{"x":1},"constructor":1,"status":{"resolved":true,"time":"${T(5)}","why":"done"},
+        "messages":[{"id":"m","time":"${T(1)}","text":"t","__proto__":{"by":"Eve"},"prototype":2}]}]`,
+    ) as unknown;
+    const [t] = read(raw).threads!;
+    expect(t.id).toBe("c-1");
+    expect(t.status).toEqual({ resolved: true, time: T(5), why: "done" });
+    expect(Object.keys(t)).toEqual(["id", "status", "messages"]);
+    expect(Object.keys(t.messages[0])).toEqual(["id", "time", "text"]);
+  });
+
+  it("a time never leaves the years a file can hold", () => {
+    const last = "9999-12-31T23:59:59.999Z";
+    const out = read([
+      thread({
+        messages: [
+          { id: "a", time: last, text: "1" },
+          { id: "b", time: "?", text: "2" },
+        ],
+      }),
+    ]).threads!;
+    expect(out[0].messages.map((m) => m.time)).toEqual([last, last]);
+    expect(read(out).threads).toEqual(out);
   });
 
   it("drops a place that isn't one, and a status without a time", () => {
@@ -132,13 +191,50 @@ describe("reading comments", () => {
       thread({ id: `t${i}`, messages: [{ id: `m${i}`, time: T(1), text: "x" }] }),
     );
     expect(read(many).threads).toHaveLength(COMMENT_LIMITS.threads);
-    expect(read(many).warnings).toEqual(["Only the first 500 comment threads and 2000 comments were read."]);
+    expect(read(many).warnings).toEqual(["Only the oldest 500 comment threads and 2000 comments were read."]);
     const long = thread({
       messages: Array.from({ length: COMMENT_LIMITS.messages + 5 }, (_, i) => ({ id: `m${i}`, time: T(1), text: "x" })),
     });
     const both = read([long, thread({ id: "t2", messages: [{ id: "z", time: T(1), text: "x" }] })]);
     expect(both.threads!.flatMap((t) => t.messages)).toHaveLength(COMMENT_LIMITS.messages);
     expect(both.warnings).toHaveLength(1);
+  });
+
+  it("keeps the oldest beyond the limits, whatever their ids and places in the file", () => {
+    const old = { ...thread({ id: "zz" }), messages: [{ id: "zz", time: T(0), text: "first" }] };
+    const many = Array.from({ length: COMMENT_LIMITS.threads + 50 }, (_, i) =>
+      thread({ id: `0${i}`, messages: [{ id: "0", time: T(5), text: "x" }] }),
+    );
+    expect(read([...many, old]).threads![0]).toEqual(old);
+    // One flooded thread can't take the others' places either.
+    const flood = thread({
+      id: "00",
+      messages: Array.from({ length: COMMENT_LIMITS.messages + 50 }, (_, i) => ({
+        id: `0${i}`,
+        time: T(5),
+        text: "x",
+      })),
+    });
+    const out = read([flood, old]).threads!;
+    expect(out.map((t) => t.id)).toEqual(["zz", "00"]);
+    expect(out[1].messages).toHaveLength(COMMENT_LIMITS.messages - 1);
+    // What's malformed doesn't use up the room for what isn't.
+    const junk = { id: "junk", messages: Array.from({ length: COMMENT_LIMITS.messages }, () => null) };
+    expect(read([junk, old]).threads).toEqual([old]);
+  });
+
+  it("a room's larger number is written to a file within the limits", () => {
+    const comments = sanitizeComments(
+      Array.from({ length: COMMENT_LIMITS.threads + 3 }, (_, i) =>
+        thread({ id: `t${i}`, messages: [{ id: "m", time: T(1000 - i), text: "x" }] }),
+      ),
+      [],
+      ROOM_COMMENT_LIMITS,
+    )!;
+    expect(comments).toHaveLength(COMMENT_LIMITS.threads + 3);
+    const file = withinCommentLimits({ format: "diagrams/v1", title: "Shop", nodes: [], edges: [], comments });
+    expect(file.comments).toEqual(comments.slice(0, COMMENT_LIMITS.threads));
+    expect(withinCommentLimits(file)).toBe(file);
   });
 });
 

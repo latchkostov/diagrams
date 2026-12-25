@@ -24,7 +24,7 @@ import type { DiagramAnnotation } from "../model/types";
 import { isDependency, isEdgeRelation, isRelationOrigin, sanitizeSettings } from "../model/relations";
 import { sanitizeChecks } from "../model/checks";
 import { pricesSchema } from "../model/prices";
-import { sanitizeComments } from "../model/comments";
+import { sanitizeComments, withinCommentLimits } from "../model/comments";
 import { idClaimer } from "../model/ids";
 import { t } from "../i18n/core";
 import { checkJsonSchema } from "../model/jsonSchema";
@@ -803,7 +803,7 @@ export function parseNative(text: string): NativeResult {
 }
 
 /** Serialises a diagram the way every native export writes it. */
-export const serializeNative = (d: DiagramFile) => JSON.stringify(d, null, 2) + "\n";
+export const serializeNative = (d: DiagramFile) => JSON.stringify(withinCommentLimits(d), null, 2) + "\n";
 
 // ---------------------------------------------------------------- unknown-field preservation
 

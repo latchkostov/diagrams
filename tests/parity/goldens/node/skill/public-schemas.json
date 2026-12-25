@@ -1,7 +1,7 @@
 {
   "diagram.v1.json": {
-    "sha256": "5cd3ee8f4f3941567e4350fb43b4dff3f20c0e03bb7ac0a847c934df98b5fbdb",
-    "bytes": 78649,
+    "sha256": "825e6e2b3f1655c4d5dbb08cb626f594db8171a5d5f72c8b47fa61b47762324e",
+    "bytes": 79625,
     "properties": [
       "format",
       "title",
@@ -32,8 +32,8 @@
     ]
   },
   "diagram.v2.json": {
-    "sha256": "00d60d685e91c18c843580efd4784eaa9db605a2a978518d130bc8090e13f8bd",
-    "bytes": 251025,
+    "sha256": "3f557ef730d4b134e08bbcf3900541132f0a6c72c2ae42aec1033ad0db7024c8",
+    "bytes": 252001,
     "properties": [
       "format",
       "planning",

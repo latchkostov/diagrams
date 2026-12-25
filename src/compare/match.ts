@@ -1,6 +1,7 @@
 import { preserveUnknown } from "../interop/native";
 import { fromFlow, toFlow } from "../canvas/convert";
 import { withoutCollapsed } from "../model/collapsed";
+import { withoutComments } from "../model/comments";
 import { remapScaler, scalerGroupRemap } from "../model/kedaBindings";
 import { relationOf } from "../model/relations";
 import { baseStencilId } from "../stencils/vendorParents";
@@ -13,10 +14,11 @@ import type { DiagramEdge, DiagramFile, DiagramNode, Simulation, TimelineAction 
 
 /**
  * The diagram as the canvas would save it: defaults filled, pixels rounded, empty texts and settings left out. Which
- * boundaries it opens collapsed is how someone looks at it: everything is compared and drawn expanded.
+ * boundaries it opens collapsed is how someone looks at it: everything is compared and drawn expanded. Review comments
+ * are about the diagram and not in it, and a list of changes may be copied to anywhere: they're left out.
  */
 export function comparable(file: DiagramFile): DiagramFile {
-  const d = withoutCollapsed(file);
+  const d = withoutComments(withoutCollapsed(file));
   const f = toFlow(d);
   const out = preserveUnknown(fromFlow(f.meta, f.nodes, f.edges), d);
   const tidy = <T extends object>(item: T): T =>

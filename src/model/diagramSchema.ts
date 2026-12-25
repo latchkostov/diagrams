@@ -45,6 +45,7 @@ const ID = {
 };
 const ms = (description: string) => ({ type: "number", minimum: 0, description });
 const COMMENT_ID_SCHEMA = { type: "string", pattern: COMMENT_ID.source };
+const PLACE = { type: "number", minimum: -COMMENT_LIMITS.place, maximum: COMMENT_LIMITS.place };
 const ISO_TIME = { type: "string", format: "date-time" };
 
 const str = (maxLength: number, description?: string) => ({
@@ -138,12 +139,18 @@ function diagramSchema(a1 = false) {
       CommentThread: {
         type: "object",
         required: ["id", "messages"],
+        // On a thing or at a place, never both.
+        dependentRequired: { x: ["y"], y: ["x"] },
+        not: { required: ["target", "x"] },
         properties: {
           id: COMMENT_ID_SCHEMA,
-          target: str(COMMENT_LIMITS.target, "Id of the node, edge, boundary or annotation it's on. It may be gone."),
+          target: {
+            ...str(COMMENT_LIMITS.target, "Id of the node, edge, boundary or annotation it's on. It may be gone."),
+            minLength: 1,
+          },
           targetName: str(COMMENT_LIMITS.targetName, "What the target was called."),
-          x: { type: "number", description: "With y: the place on the canvas, for a thread without a target." },
-          y: { type: "number" },
+          x: { ...PLACE, description: "With y: the place on the canvas, for a thread without a target." },
+          y: PLACE,
           status: {
             type: "object",
             required: ["resolved", "time"],
@@ -156,14 +163,16 @@ function diagramSchema(a1 = false) {
           messages: {
             type: "array",
             minItems: 1,
+            maxItems: COMMENT_LIMITS.messages,
             items: {
               type: "object",
               required: ["id", "time"],
+              allOf: [{ anyOf: [{ required: ["text"] }, { required: ["deleted"] }] }],
               properties: {
                 id: COMMENT_ID_SCHEMA,
                 by: str(COMMENT_LIMITS.name, "The name the writer typed."),
                 time: ISO_TIME,
-                text: str(COMMENT_LIMITS.text, "Plain text. Absent once deleted."),
+                text: { ...str(COMMENT_LIMITS.text, "Plain text. Absent once deleted."), minLength: 1 },
                 edited: ISO_TIME,
                 deleted: ISO_TIME,
               } satisfies Fields<CommentMessage>,

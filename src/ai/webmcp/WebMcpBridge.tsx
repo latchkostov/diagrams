@@ -36,7 +36,7 @@ function recordChange(change: AgentChange): void {
     ...(change.choices ? { choices: change.choices } : {}),
     ...(change.warnings ? { warnings: change.warnings } : {}),
     // The snapshot (for Revert to here) is kept whether or not the change is an undo step (new_diagram isn't).
-    after: change.editor.getDiagram(),
+    after: withoutComments(change.editor.getDiagram()),
     ...(change.historyKey ? { historyKey: change.historyKey } : {}),
     engine: "agent",
     tool: change.tool,

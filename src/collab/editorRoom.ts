@@ -117,7 +117,7 @@ export class CollaborativeEditorRoom implements EditorRoom {
       if (applied) this.report(undefined);
       const top = this.session.doc.undoManager.undoStack.at(-1);
       const old = top?.meta.get(STEP) as LocalStep | undefined;
-      if (top && meta && (top !== previous || (old && old.capture === merge)))
+      if (top && meta && (top !== previous || (merge !== undefined && old?.capture === merge)))
         top.meta.set(STEP, {
           ...meta,
           start: old && old.capture === merge ? old.start : meta.start,

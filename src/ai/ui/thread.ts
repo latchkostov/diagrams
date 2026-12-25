@@ -5,6 +5,7 @@
 
 import type { DiagramFile } from "../../model/types";
 import { validateDiagram } from "../../interop/native";
+import { withoutComments } from "../../model/comments";
 import type { StencilChoice } from "./apply";
 import { readConversation, saveConversation } from "../../lib/exampleConversations";
 
@@ -60,13 +61,15 @@ export function capThread(turns: readonly ThreadTurn[]): ThreadTurn[] {
   for (let i = kept.length - 1; i >= 0; i--) {
     const t = kept[i];
     const reply = t.reply && t.reply.length > MAX_REPLY_CHARS ? `${t.reply.slice(0, MAX_REPLY_CHARS)}…` : t.reply;
-    let after = t.after;
+    // Comments are never part of the history: what someone deletes from the diagram would stay here.
+    let after = t.after && withoutComments(t.after);
     if (after && (snapshots >= MAX_SNAPSHOTS || JSON.stringify(after).length > MAX_SNAPSHOT_CHARS)) after = undefined;
     if (after) snapshots++;
     const next: ThreadTurn = { ...t, reply };
     if (after) next.after = after;
     else delete next.after;
-    if (!after || (t.before && JSON.stringify(t.before).length > MAX_SNAPSHOT_CHARS)) delete next.before;
+    if (t.before) next.before = withoutComments(t.before);
+    if (!after || (next.before && JSON.stringify(next.before).length > MAX_SNAPSHOT_CHARS)) delete next.before;
     out.unshift(next);
   }
   return out;
@@ -151,11 +154,11 @@ export function validTurn(raw: unknown): ThreadTurn | null {
     );
   if (t.after !== undefined) {
     const checked = validateDiagram(t.after);
-    if (checked.ok) turn.after = checked.diagram;
+    if (checked.ok) turn.after = withoutComments(checked.diagram);
   }
   if (t.before !== undefined) {
     const checked = validateDiagram(t.before);
-    if (checked.ok) turn.before = checked.diagram;
+    if (checked.ok) turn.before = withoutComments(checked.diagram);
   }
   return turn;
 }

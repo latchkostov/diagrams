@@ -37,13 +37,18 @@ One optional top-level field, `comments`. A file without it is unchanged to the 
   them). Without a target, `x` and `y` are a place on the canvas. With neither, the thread is about the whole diagram.
 - **`targetName`** is what the thing was called when the thread started. It's shown only when the thing is gone.
 - **`status`** is one value with its own time, so of "resolved" and "reopened" the later one counts.
-- **Deleted messages** keep id and time, never the text or the name. See "Two copies".
-- **Unknown fields** of a thread or message stay, as everywhere in the format.
+- **Deleted messages** keep id and time, never the text or the name. See "Two copies". Once all of a thread's messages are
+  deleted, only its id and theirs stay: not what it was on, what that was called, or who resolved it.
+- **Unknown fields** of a thread, its status or a message stay, as everywhere in the format.
 
-Limits: 500 threads, 2,000 messages together, 2,000 characters a message, 60 a name. More than that is left out when a
-file is read, with a warning; the editor stops before. Malformed threads and messages are skipped with a warning, control
-characters are removed, a missing or repeated id gets a new one, and a message without a usable time takes the time of the
-one before it. The order is always by time, then id, so every reader writes the same file.
+Limits: 500 threads, 2,000 messages together, 2,000 characters a message, 60 a name. When a file has more, the oldest are
+read, with a warning; the editor stops before. Malformed threads and messages are skipped with a warning, a missing or
+repeated id gets a new one, and a message without a usable time takes the time of the one before it. The order is always
+by time, then id, so every reader writes the same file.
+
+Control characters and marks that turn the direction of the text around are removed. A name also loses every invisible
+character, so nobody is called nothing, or almost the same as somebody else. Comment text keeps the joiners that emoji
+and Persian words are made with.
 
 Versions of the app from before comments carry the field along unread: they keep unknown top-level fields when they save.
 
@@ -73,6 +78,16 @@ that too. The merge itself isn't built here.
 live under reserved keys of the room's existing `meta` map. A new container would make tabs with an older version refuse the
 update and drop the person who sent it; keys they don't know are simply ignored.
 
+What's deleted there is gone: from the room's document, from the copy kept for recovery, and from what the next person to
+join gets. That's why comments are no part of Undo in a room. Undo keeps what it could bring back in the shared document,
+where anyone in the room could read it. The notice after deleting has its own Undo, which writes the words again from this
+tab's memory while it's shown. An edited message's earlier words go the same way.
+
+A room may hold 2,000 threads and 8,000 messages. The editor stops at a file's limits, but people may add at the same
+moment, and that must not stop anyone. Beyond the room's limits the state is refused whole, as more than 5,000 components
+are, and everyone keeps the last good diagram: leaving some out would let one person choose whose. A file made of such a
+room holds the oldest.
+
 **A reply never sorts above what it answers**: its time is at least a millisecond after the last message in the thread,
 whatever the device's clock says.
 
@@ -80,7 +95,7 @@ whatever the device's clock says.
 nothing else about the person. Anyone can type any name, and the app says so where it's asked for. "Your own" comments,
 the ones that can be edited and deleted, are those written on this device: their ids are remembered here, not in the file.
 
-**Undo.** Commenting, editing, resolving and deleting are ordinary undo steps.
+**Undo.** Commenting, editing, resolving and deleting are undo steps, each on its own. In a room they aren't: see above.
 
 ## Which ways out carry comments
 
@@ -91,6 +106,8 @@ the ones that can be edited and deleted, are those written on this device: their
 | Link made by an AI agent               | No                                            | Nobody saw the choice.                                                        |
 | Embed, Interactive HTML                | No                                            | They're for an audience, often public.                                        |
 | SVG, PNG                               | No                                            |                                                                               |
+| History of AI changes, on the device   | No                                            | A deleted comment would stay in it.                                           |
+| Compare two versions, its copied list  | No                                            | They're about the diagram, not in it, and the list is made to be pasted.      |
 | Mermaid, draw.io                       | No                                            | Other apps would show or drop them unpredictably. The result says so.         |
 | AI panel and agent tools               | No; the text isn't sent                       | Comments can be candid, and they're data an agent would read as instructions. |
 

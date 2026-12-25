@@ -31,7 +31,7 @@ list, settings included. For design reviews, and for checking what an AI agent d
    them: left out, Live chooses it.
 4. **Layout isn't a change.** Position, size, connection bends, attachment sides and stacking order are "moves", off by
    default behind one switch. If most of the diagram moved by the same distance (another origin), ghosts shift with it.
-   The front-to-back order is compared as it is drawn and said once. Which boundaries open collapsed, whether this copy is private and the format's number aren't differences in what a
+   The front-to-back order is compared as it is drawn and said once. Which boundaries open collapsed, whether this copy is private, review comments and the format's number aren't differences in what a
    diagram holds, so they are left out; the view shows everything expanded.
 5. **Same thing = same id; otherwise a marked guess.** What's left unmatched is paired only when it's unambiguous:
    the same name and kind, then the same name, then the same kind with the same neighbours; connections by their
