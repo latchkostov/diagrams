@@ -1,7 +1,7 @@
 import * as Y from "yjs";
 import { structuralText } from "../model/diagramDiff";
 import type { DiagramFile } from "../model/types";
-import { commentEntries, isCommentKey, writeComments } from "./comments";
+import { commentEntries, isCommentKey, withSeen, writeComments } from "./comments";
 import {
   GEOMETRY,
   hasNestedProps,
@@ -88,6 +88,7 @@ export function commandsFromDiff(before: DiagramFile, after: DiagramFile): Diagr
     Object.assign(metaAfter, commentEntries(after.comments, before.comments));
   }
   const meta = fieldPatch(metaBefore, metaAfter);
+  if (meta?.set && before.comments !== after.comments) meta.set = withSeen(meta.set, after.comments);
   if (meta) out.push({ op: "meta", ...meta });
 
   for (const kind of RECORD_KINDS) {

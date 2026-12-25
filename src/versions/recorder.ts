@@ -14,7 +14,7 @@ import { sameStructure } from "../model/diagramDiff";
 import type { DiagramFile } from "../model/types";
 import { isOff } from "./db";
 import { forgetting, saves, type Save } from "./hook";
-import { BREAK, WORK, type Cause } from "./plan";
+import { BREAK, CAUSES, WORK, type Cause } from "./plan";
 import {
   bare,
   keep,
@@ -68,8 +68,22 @@ export function changedBy(
   changes.set(documentId, [...waiting, { cause, before }]);
 }
 
-/** Reasons for a version that a save passed on: it changed only what no version has, so it replaced nothing. */
-const passed = new Map<string, Pick<Offer, "cause" | "soon" | "at">>();
+// The reason for a version that a save passed on: it changed only what no version has, so it replaced nothing. In
+// storage, for the diagram's next save may be after a reload, or in another tab.
+const OWED = "diagrams.version-owed.v1:";
+type Owed = Pick<Offer, "cause" | "soon" | "at">;
+function takeOwed(slug: string): Owed | undefined {
+  const text = safeStorage.getItem(OWED + slug);
+  if (text === null) return undefined;
+  safeStorage.removeItem(OWED + slug);
+  try {
+    const { cause, soon, at } = JSON.parse(text) as Partial<Owed>;
+    if (cause && CAUSES.includes(cause) && Number.isFinite(at)) return { cause, soon: !!soon, at: at! };
+  } catch {
+    // Damaged: as if nothing were due.
+  }
+  return undefined;
+}
 
 /**
  * Whether two states of a diagram are one version: only its review comments, or what's collapsed, differ. As the canvas
@@ -120,12 +134,11 @@ function watch({ slug, documentId, next, stored, cleared, was }: Save): void {
   const keepOne = (o: Omit<Offer, "slug" | "content">, content: Offer["content"] | null) =>
     content && offer({ slug, content, ...o });
 
-  const owed = passed.get(slug);
-  passed.delete(slug);
+  const owed = takeOwed(slug);
   if (mine && !cleared) {
     if (known?.elsewhere) keepOne({ cause: "tab", at }, overwritten());
     // A run of AI changes that already has its version needs no other.
-    let ai = !!known?.ai && !pause && !known.elsewhere;
+    let ai = !!known?.ai && !pause && !known.elsewhere && (!owed || owed.cause === "work");
     for (const { cause, before } of mine) {
       if (cause === "restore" || !ai) keepOne({ cause, at: now }, before);
       ai = cause === "ai";
@@ -146,12 +159,16 @@ function watch({ slug, documentId, next, stored, cleared, was }: Save): void {
     // after this page was opened: then this save overwrites it.
     soon = !known && !(entry.updatedAt! > performance.timeOrigin && entry.updatedAt !== entry.createdAt);
   }
-  if (!cleared && (cause || owed || known?.ai) && sameVersion(overwritten(), next)) {
-    const due = owed ?? (cause && { cause, soon, at });
-    if (due) passed.set(slug, due);
+  let why: Owed | undefined = cause && { cause, soon, at };
+  // What was due already is about the same state, from when it was last edited rather than talked about.
+  if (owed && !cleared) {
+    if (!cause || cause === "work" || (cause !== "deletion" && owed.cause !== "work")) why = owed;
+    else why = { cause, soon, at: owed.at };
+  }
+  if (!cleared && (why || known?.ai) && sameVersion(overwritten(), next)) {
+    if (why && mayKeep(slug)) safeStorage.setItem(OWED + slug, JSON.stringify(why));
     return;
   }
-  const why = owed && (!cause || cause === "work") ? owed : cause && { cause, soon, at };
   diagrams.set(slug, {
     offered: why || !known ? now : known.offered,
     ai: false,
@@ -253,7 +270,8 @@ function forget(): Promise<void> {
   return next(async () => {
     const mark = safeStorage.getItem(forgetting.MARK);
     for (const key of safeStorage.keys())
-      if (key.startsWith(ASIDE) && mustForget(key.slice(ASIDE.length))) safeStorage.removeItem(key);
+      for (const prefix of [ASIDE, OWED])
+        if (key.startsWith(prefix) && mustForget(key.slice(prefix.length))) safeStorage.removeItem(key);
     for (const slug of await slugsWithVersions()) {
       if (!mustForget(slug)) continue;
       const taken = await takeVersions((row) => row.slug === slug);

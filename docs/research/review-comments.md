@@ -89,10 +89,15 @@ are, and everyone keeps the last good diagram: leaving some out would let one pe
 room holds the oldest.
 
 What two people do at the same moment can leave a rest that neither would have. One resolves a comment while the other
-deletes it: the name of who resolved it would stay in the document, with nothing on screen to remove it by. So once two
-people's documents are the same, whoever of them may edit takes such rests out, in one step outside Undo. They may both do
-it: they write the same. It waits for that moment because half of a large document can look like an empty conversation.
-Somebody who may only view never writes. If everyone else left before that, it happens with the next person who joins.
+deletes it: the name of who resolved it would stay in the document, with nothing on screen to remove it by. So once
+everybody in the room has the same document, whoever may edit takes such rests out, in one step outside Undo. Several may
+do it: they write the same. Somebody who may only view never writes. If everyone else left before that, it happens with
+the next person who joins.
+
+A conversation that hasn't arrived whole can look like such a rest: who resolved it is here, its messages aren't yet. A
+room cut in two has the same document on each side without having everything. So resolving and deleting also note, in the
+room's document only, the ids of the other messages the person could read then (the latest 50). Nothing is taken out
+before each of those has been here.
 
 One answers while the other deletes the last message: the answer stays where the conversation was. For that the room's
 document keeps the component's id (or the place) of an emptied conversation, though not what it was called. The diagram,
