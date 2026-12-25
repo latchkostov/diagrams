@@ -250,3 +250,58 @@ it("plays from a saved simulation", () => {
   run.step(20_000);
   expect(run.engine.deployment("api")).toMatchObject({ phase: "undone" });
 });
+
+describe("beside the rest of a system", () => {
+  it("counts a request that calls on, once, whether it works or fails", () => {
+    const d = shop();
+    d.nodes.push({ id: "db", stencil: "generic.database", label: "Orders", x: 600, y: 0, props: { latencyMs: 10 } });
+    d.edges.push({
+      id: "db-call",
+      from: "api",
+      to: "db",
+      kind: "sync",
+      props: { travelMs: 20, caller: { wait: "blocking", deadlineMs: 2000 } },
+    } as DiagramFile["edges"][number]);
+    const { last, state } = play({ strategy: "blue-green", rate: 0.25 }, d);
+    expect(last.phase).toBe("done");
+    expect(last.failed / last.served).toBeCloseTo(0.25, 1);
+    expect(state.failed).toBe(last.failed);
+    // Switched after three seconds, and forty a second from then on.
+    expect(last.served).toBeGreaterThan(36 * 40);
+    expect(last.served).toBeLessThanOrEqual(37 * 40);
+  });
+
+  it("rolls a queue's readers over without losing a message, and gives a canary its share by instance", () => {
+    const queue = (strategy: DeployFault["strategy"]) => {
+      const d = shop({ concurrency: 1, latencyMs: 80 });
+      d.nodes.push({ id: "q", stencil: "aws.sqs", label: "Orders", x: 150, y: 0 });
+      d.edges = [
+        { id: "in", from: "web", to: "q", kind: "async" },
+        { id: "out", from: "q", to: "api", kind: "async" },
+      ] as DiagramFile["edges"];
+      return play({ strategy, watchMs: 20_000 }, d, 60_000);
+    };
+    const rolling = queue("rolling");
+    expect(rolling.last).toMatchObject({ phase: "done", share: 1, replicas: 4 });
+    expect(rolling.engine.lostTotal()).toBe(0);
+    const canary = queue("canary")
+      .seen.filter((s) => s.phase === "canary" && s.served)
+      .at(-1)!;
+    // One reader of five takes a fifth, whatever the traffic share says.
+    expect(canary.served / (20 * 40)).toBeCloseTo(0.2, 1);
+  });
+
+  it("plays the same shape when one dot stands for many requests", () => {
+    const run = (scale: number) => {
+      const engine = createEngine({ seed: 3, scale });
+      engine.load(shop({ replicas: 100, concurrency: 10 }));
+      engine.setTraffic(true);
+      engine.setFault({ kind: "deploy", node: "api", strategy: "canary", rate: 0.5, rollbackAt: 5 });
+      engine.step(30_000);
+      return engine.frame().nodes.api.rollout!;
+    };
+    const [one, ten] = [run(1), run(10)];
+    expect(ten.phase).toBe("undone");
+    expect(ten.noticedAt).toBe(one.noticedAt);
+  });
+});

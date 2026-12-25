@@ -41,9 +41,11 @@ export const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximum
 /** What became of the new version, one short sentence each. */
 export function deployStory({ fault, startMs, deploy }: DrillWindow): string[] {
   if (fault.kind !== "deploy" || !deploy) return [];
-  const { served, failed, noticedMs, undoneMs, outMs } = deploy;
+  const { served, failed, failedAll, noticedMs, undoneMs, outMs } = deploy;
   const lines = [t("deploy.storyMet", { served: Math.round(served) })];
   if (Math.round(served)) lines.push(t("deploy.storyFailed", { failed: Math.round(failed) }));
+  const others = Math.round(failedAll) - Math.round(failed);
+  if (others > 0) lines.push(t("deploy.storyOthers", { count: others }));
   if (noticedMs !== undefined) lines.push(t("deploy.storyNoticed", { seconds: seconds(noticedMs - startMs) }));
   else if (Math.round(failed) && undoneMs === undefined)
     lines.push(fault.rollbackAt === undefined ? t("deploy.storyNoLimit") : t("deploy.storyNeverNoticed"));

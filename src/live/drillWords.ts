@@ -20,7 +20,7 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
             at: seconds(window.startMs),
             duration: seconds(window.endMs - window.startMs),
           }),
-    lost: t("fault.reportLost", { count: Math.round(window.lost) }),
+    lost: window.deploy ? undefined : t("fault.reportLost", { count: Math.round(window.lost) }),
     callers: window.callers.length
       ? t("fault.reportCallers", { names: window.callers.map((id) => isolate(label(id))).join(", ") })
       : t("fault.reportNoCallers"),

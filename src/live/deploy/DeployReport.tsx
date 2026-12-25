@@ -44,6 +44,9 @@ export function DeployReport({
   return (
     <div className="lv-deploy-report" data-testid={testId}>
       <span data-testid={`${testId}-story`}>{deployStory(window).join(" · ")}</span>
+      <span data-testid={`live-drill-window-${index}-lost`}>
+        {t("deploy.storyLost", { count: Math.round(window.lost) })}
+      </span>
       {context && !Array.isArray(compared) && (
         <button
           type="button"
@@ -65,7 +68,7 @@ export function DeployReport({
             <tr>
               <th scope="col">{t("deploy.compareStrategy")}</th>
               <th scope="col">{t("deploy.compareMet")}</th>
-              <th scope="col">{t("deploy.compareLost")}</th>
+              <th scope="col">{t("deploy.compareFailedThere")}</th>
               <th scope="col">{t("deploy.compareUndone")}</th>
             </tr>
           </thead>
@@ -81,7 +84,7 @@ export function DeployReport({
                   {row.strategy === strategy && <small> ({t("deploy.thisRun")})</small>}
                 </th>
                 <td>{isolate(formatNumber(Math.round(row.met)))}</td>
-                <td>{isolate(formatNumber(Math.round(row.lost)))}</td>
+                <td>{isolate(formatNumber(Math.round(row.failed)))}</td>
                 <td>
                   {row.undoneMs === undefined
                     ? t("deploy.compareNotUndone")

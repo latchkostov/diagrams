@@ -39,6 +39,7 @@ import { annotationShapesFixture } from "./annotationShapesFixture";
 import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
+import { DeployLab } from "./DeployLab";
 import { WhatBreaksLab } from "./WhatBreaksLab";
 import { TrafficChartLab } from "./TrafficChartLab";
 import { LatencyBudgetLab } from "./LatencyBudgetLab";
@@ -753,6 +754,14 @@ const playgroundPresets: Preset[] = [
     group: "Simulation",
     description: "The run-end drill report: a restored outage, a slow dependency and one never restored.",
     render: () => <DrillReportLab />,
+  },
+  {
+    kind: "render",
+    id: "deployment",
+    title: "Deployment",
+    group: "Simulation",
+    description: "A new version on a card, in every phase, and what the drill report says about three deployments.",
+    render: () => <DeployLab />,
   },
   {
     kind: "render",

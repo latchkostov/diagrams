@@ -13,9 +13,9 @@ const SLICE_MS = 12;
 
 export interface StrategyRow {
   strategy: DeployStrategy;
-  /** Requests the new version handled, and messages lost anywhere, in real units. */
+  /** Requests the new version handled, and requests the component failed while it lasted, in real units. */
   met: number;
-  lost: number;
+  failed: number;
   /** From the start of the deployment until the old version had everything again. */
   undoneMs?: number;
 }
@@ -82,7 +82,7 @@ export async function compareStrategies(
       rows.push({
         strategy,
         met: played.deploy?.served ?? 0,
-        lost: played.lost,
+        failed: played.deploy?.failedAll ?? 0,
         ...(played.deploy?.undoneMs !== undefined && { undoneMs: played.deploy.undoneMs - played.startMs }),
       });
     }

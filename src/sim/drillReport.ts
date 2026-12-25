@@ -1,4 +1,4 @@
-import { faultTarget, type DrillPreset, type Fault } from "../model/faults";
+import { faultTarget, type DeployFault, type DrillPreset, type Fault } from "../model/faults";
 import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
 import type { EdgeSimProps, SimEngine } from "./types";
@@ -38,6 +38,8 @@ export interface DeployOutcome {
   /** Requests the new version handled, and how many of those failed there. */
   served: number;
   failed: number;
+  /** Requests the component failed while it lasted: by either version, or because nothing was running. */
+  failedAll: number;
   /** When its errors passed the limit, and when the old version had everything again. */
   noticedMs?: number;
   undoneMs?: number;
@@ -65,7 +67,13 @@ interface Open {
   lastDropAt?: number;
   lastFallbackAt?: number;
   /** Working state, dropped once the window settles so checkpoints stay small. */
-  scratch?: { hit: string[]; hitBase: number; callerBase: Record<string, number>; fallback?: FallbackBase[] };
+  scratch?: {
+    hit: string[];
+    hitBase: number;
+    callerBase: Record<string, number>;
+    failedBase?: number;
+    fallback?: FallbackBase[];
+  };
 }
 
 interface State {
@@ -87,7 +95,7 @@ export function createDrillRecorder(
   real: (sampled: number) => number,
 ) {
   let state: State = { open: [], lastSample: 0 };
-  const read = (node: string, field: "dropped" | "timedOut" | "shortCircuited" | "degraded" | "p95") =>
+  const read = (node: string, field: "dropped" | "failed" | "timedOut" | "shortCircuited" | "degraded" | "p95") =>
     engine.measure({ node, field }) ?? 0;
   // Zero means no request finished (no sync calls, before p3-w1, or a total outage): no reading.
   const p95 = () => Math.max(0, ...sources.map((node) => read(node, "p95"))) || undefined;
@@ -136,9 +144,11 @@ export function createDrillRecorder(
     const { window } = open;
     const r = window.fault.kind === "deploy" && engine.deployment(window.fault.node);
     if (!r || r.startedAt !== window.startMs) return;
+    const { node } = window.fault as DeployFault;
     window.deploy = {
       served: real(r.served),
       failed: real(r.failed),
+      failedAll: real(read(node, "failed") - open.scratch!.failedBase!),
       ...(r.noticedAt !== undefined && { noticedMs: r.noticedAt }),
       ...(r.undoneAt !== undefined && { undoneMs: r.undoneAt }),
       ...(r.phase === "done" && { outMs: r.endedAt }),
@@ -203,6 +213,7 @@ export function createDrillRecorder(
             hit,
             hitBase: hitDropped(hit),
             callerBase: Object.fromEntries(callers.map((id) => [id, trouble(id)])),
+            ...(fault.kind === "deploy" && { failedBase: read(fault.node, "failed") }),
             ...(withFallback.length && {
               fallback: withFallback.map((node) => {
                 const calls = engine.fallbackCalls(node);

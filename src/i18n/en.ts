@@ -4128,6 +4128,7 @@ const en = {
     "Jittered backoff, a 20% retry budget, a circuit breaker and a bounded queue recover this replay.",
   "resilience.gallery": "Retries & breakers",
   "examples.fallbackSummary": "An outage three ways: with no protection, with a breaker and with a fallback",
+  "examples.badReleaseSummary": "A bad version goes out: to a tenth of the shoppers first, then to everyone at once",
   "examples.retryStormSummary": "Retries, retry limits and circuit breakers",
   "examples.retryStormGallerySummary":
     "A brief slowdown: compare repeated calls, retry limits and a breaker that pauses failing calls.",
@@ -7201,6 +7202,12 @@ const en = {
   "deploy.storyMet":
     "{served, plural, =0 {No request met the new version} one {# request met the new version} other {# requests met the new version}}",
   "deploy.storyFailed": "{failed, plural, =0 {None failed there} one {# failed there} other {# failed there}}",
+  // Requests the component failed while it lasted that never met the new version: it was down, or full.
+  "deploy.storyOthers":
+    "{count, plural, one {# more request failed at the component meanwhile} other {# more requests failed at the component meanwhile}}",
+  // Added to a report where a failed request also counts for each component that was waiting for its answer.
+  "deploy.storyLost":
+    "{count, plural, =0 {No messages lost} one {# message lost across the diagram} other {# messages lost across the diagram, callers included}}",
   "deploy.storyNoticed": "Noticed after {seconds} s",
   "deploy.storyNeverNoticed": "Its errors never passed the limit",
   "deploy.storyNoLimit": "Nothing was set to roll it back",
@@ -7213,7 +7220,8 @@ const en = {
   "deploy.compareCaption": "The same run with each strategy",
   "deploy.compareStrategy": "Strategy",
   "deploy.compareMet": "Met the new version",
-  "deploy.compareLost": "Lost",
+  // Requests the component failed, whichever version had them, and those it refused while nothing was running.
+  "deploy.compareFailedThere": "Requests failed",
   "deploy.compareUndone": "Undone after",
   "deploy.compareSeconds": "{seconds} s",
   "deploy.compareNotUndone": "Not undone",

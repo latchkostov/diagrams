@@ -2236,6 +2236,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   function fail(node: Node, work: Work, retry: RetryDisposition): void {
     if (retry !== "inplace") finishResident(node, work);
     endWork(work, false);
+    if (work.version && node.status !== "down") {
+      work.version.served += dotsOf(work.message);
+      work.version.failed += dotsOf(work.message);
+    }
+    // Another attempt may get the other one.
+    work.version = undefined;
     // A queued retained attempt can fail again while down. Retention belongs only to this attempt.
     work.retained = false;
     node.failed += dotsOf(work.message);
@@ -2255,7 +2261,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         );
         work.failureCode = undefined;
         work.timeoutOrigin = undefined;
-        work.version = undefined;
         work.remaining = backoffMs + latency(node, work.message);
         work.waitRemaining = backoffMs;
         if (node.props.resources) {
@@ -2337,10 +2342,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const a = attempt(node, work);
       if (!commitAttempt(a, cause)) return;
       ok = a.outcome!.ok;
-    }
-    if (work.version && node.status !== "down") {
-      work.version.served += dotsOf(work.message);
-      if (!ok) work.version.failed += dotsOf(work.message);
     }
     const retry = ok ? "none" : retryFor(node, work, allowRetry);
     if (retry !== "inplace") {
@@ -2516,6 +2517,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   function complete(node: Node, work: Work): void {
     endWork(work, true);
+    if (work.version) work.version.served += dotsOf(work.message);
     if (!node.cache && work.responseAt !== undefined)
       recordLatency(
         (node.responseLatency ??= createLatencyRecorder()),

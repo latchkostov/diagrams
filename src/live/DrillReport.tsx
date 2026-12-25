@@ -39,7 +39,7 @@ export function DrillReport({
               <span className="lv-drill-window-title" data-testid={`live-drill-window-${i}-title`}>
                 {words.title}
               </span>
-              <span data-testid={`live-drill-window-${i}-lost`}>{words.lost}</span>
+              {words.lost && <span data-testid={`live-drill-window-${i}-lost`}>{words.lost}</span>}
               <span data-testid={`live-drill-window-${i}-callers`}>{words.callers}</span>
               {words.fallback && <span data-testid={`live-drill-window-${i}-fallback`}>{words.fallback}</span>}
               {window.deploy && <DeployReport window={window} index={i} context={context} />}

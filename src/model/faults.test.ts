@@ -30,6 +30,10 @@ describe("fault contracts", () => {
     { kind: "link", edge: "request", cut: false },
     ...([1, 2, 5, 10] as const).map((factor) => ({ kind: "slow" as const, node: "worker", factor })),
     ...([0, 0.1, 0.5] as const).map((rate) => ({ kind: "fail" as const, node: "worker", rate })),
+    { kind: "deploy", node: "worker", strategy: "rolling" },
+    { kind: "deploy", node: "worker", strategy: "undo" },
+    { kind: "deploy", node: "worker", strategy: "canary", factor: 2, rate: 0.03, rollbackAt: 5, watchMs: 60_000 },
+    { kind: "deploy", node: "worker", strategy: "blue-green", startMs: 0, share: 1, surge: 100, unavailable: 0 },
   ])("roundtrips $kind through native and agent/WebMCP schemas, including clearing it", (fault) => {
     expect(faultProblem(fault)).toBeUndefined();
     expect(() => checkSchema(fault, faultSchema)).not.toThrow();
@@ -53,6 +57,13 @@ describe("fault contracts", () => {
     { kind: "link", edge: "request", cut: 1 },
     { kind: "link", edge: "", cut: true },
     { kind: "unknown", node: "worker" },
+    { kind: "deploy", node: "worker" },
+    { kind: "deploy", node: "worker", strategy: "shadow" },
+    { kind: "deploy", node: "worker", strategy: "canary", rate: 2 },
+    { kind: "deploy", node: "worker", strategy: "canary", share: 0 },
+    { kind: "deploy", node: "worker", strategy: "canary", factor: 3 },
+    { kind: "deploy", node: "worker", strategy: "canary", watchMs: "5s" },
+    { kind: "deploy", node: "worker", strategy: "canary", colour: "blue" },
   ])("rejects malformed or unsupported fault %j", (fault) => {
     expect(faultProblem(fault)).toBeTypeOf("string");
     expect(() => checkSchema(fault, faultSchema)).toThrow();
