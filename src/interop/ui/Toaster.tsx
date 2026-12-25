@@ -16,6 +16,21 @@ const ICON: Record<ToastKind, Parameters<typeof Glyph>[0]["name"]> = {
 };
 
 /**
+ * Whether the pointer came to a toast, or the toast came to the pointer: one that shows where somebody just clicked (a
+ * menu item over the bottom of the page) isn't being read, and must not keep the answer to that click waiting.
+ */
+const pointer = {
+  at: undefined as { x: number; y: number } | undefined,
+  moved: true,
+  isAt: (e: { clientX: number; clientY: number }) => pointer.at?.x === e.clientX && pointer.at.y === e.clientY,
+  /** Browsers also send a move without one, when what's under a resting pointer changes. */
+  track(e: PointerEvent) {
+    pointer.moved = !pointer.isAt(e);
+    pointer.at = { x: e.clientX, y: e.clientY };
+  },
+};
+
+/**
  * The toasts' layers (docs/design-review/2026-10-25-toast-layering.md): the page's notifications, in one page-layer
  * root under every menu and modal; each open dialog's own feedback, portalled into that dialog's feedback slot; and
  * a task's progress and Cancel, portalled to the body above everything, as the task holds the page's input.
@@ -50,10 +65,12 @@ export function Toaster() {
   useLayoutEffect(() => () => pageRoot?.remove(), [pageRoot]);
   useEffect(() => {
     const endPress = () => toast.endPress();
+    window.addEventListener("pointermove", pointer.track, true);
     window.addEventListener("pointerup", endPress);
     window.addEventListener("pointercancel", endPress);
     window.addEventListener("blur", endPress);
     return () => {
+      window.removeEventListener("pointermove", pointer.track, true);
       window.removeEventListener("pointerup", endPress);
       window.removeEventListener("pointercancel", endPress);
       window.removeEventListener("blur", endPress);
@@ -141,6 +158,12 @@ function ToastView({
   // One bottom-centre stack: the toast sits above the hint or the live bar instead of over them (they
   // can appear, move or resize while it shows, so it follows them).
   const el = useRef<HTMLDivElement>(null);
+  const pointed = useRef(false);
+  const point = (on: boolean) => {
+    if (pointed.current === on) return;
+    pointed.current = on;
+    toast.contact("pointer", on, t.id);
+  };
   useLayoutEffect(() => {
     if (layer) return;
     const place = () => {
@@ -213,8 +236,9 @@ function ToastView({
       data-suspended={suspended || undefined}
       inert={suspended}
       data-editor-overlay
-      onPointerEnter={() => toast.contact("pointer", true, t.id)}
-      onPointerLeave={() => toast.contact("pointer", false, t.id)}
+      onPointerEnter={(e) => !pointer.isAt(e) && point(true)}
+      onPointerMove={() => pointer.moved && point(true)}
+      onPointerLeave={() => point(false)}
       onPointerDownCapture={() => toast.contact("press", true, t.id)}
       onFocusCapture={(e) => {
         const from = e.relatedTarget;
