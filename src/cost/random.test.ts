@@ -39,6 +39,8 @@ function randomDiagram(seed: number, { linear = false } = {}): DiagramFile {
       return add(linear && stencil === "azure.functions" ? "aws.lambda" : stencil, {
         latencyMs: pick([0, 1, 5, 40, 250]),
         failureRate: pick([0, 0, 0.1, 0.5, 1]),
+        // A reader that is full leaves more to the others.
+        ...(linear ? { concurrency: 1_000_000 } : {}),
         costInputs: {
           ...(random() < 0.8 ? { memoryMB: pick([1, 128, 1024]) } : {}),
           ...(random() < 0.6 ? { batch: pick([1, 3, 10, 500]) } : {}),

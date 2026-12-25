@@ -5,8 +5,9 @@ import autoscalingBasics from "../examples/autoscaling-basics.json";
 import { validateDiagram } from "../interop/native";
 import { analyzePlanningCapacity } from "../sim/capacityPlanning";
 import { workingText } from "./format";
+import { steadyRate } from "./traffic";
 import { RULED_STENCILS, RULES_READ, costRule } from "./rules";
-import { MONTH_HOURS, MONTH_SECONDS, costReport, steadyRate, termValue, type CostReport } from "./usage";
+import { MONTH_HOURS, MONTH_SECONDS, costReport, termValue, type CostReport } from "./usage";
 
 type N = [id: string, stencil: string, props?: Record<string, unknown>];
 type E = [from: string, to: string, extra?: Partial<DiagramEdge>];
@@ -240,10 +241,16 @@ describe("a call back on a type that never comes", () => {
       extra,
     );
 
-  it.each([undefined, "p3-w1", "p4"])("isn't a loop (planning %s)", (revision) => {
-    const r = costReport(ring("B", revision ? planned(revision) : {}));
+  // The plan for waiting works through components, not types, so it finds a ring (docs/COST.md).
+  it.each(["p3-w1", "p4"])("can't be worked out, and says so (planning %s)", (revision) => {
+    const r = costReport(ring("B", planned(revision)));
+    for (const driver of ["requests", "gbSeconds"] as const) expect(line(r, "fn", driver).unknown).toBe("loop");
+  });
+
+  it("leaves an older file only the time a function waits", () => {
+    const r = costReport(ring("B"));
     expect(quantity(r, "fn", "requests")).toBeCloseTo(26_280_000, 3);
-    expect(quantity(r, "fn", "gbSeconds")).toBeCloseTo(1_971_000, 3);
+    expect(line(r, "fn", "gbSeconds").unknown).toBe("loop");
   });
 
   it("is one when the type does come", () => {
@@ -379,7 +386,8 @@ describe("dead letters", () => {
     // 1.25 in, delivered 1.5 times each, three quarters of them deleted.
     expect(perSecond(r, "dead", "operations")).toBeCloseTo(1.25 * (1 + 1.5 + 0.75), 9);
     expect(perSecond(r, "again", "requests")).toBeCloseTo(1.25 * 1.5, 9);
-    expect(perSecond(r, "db", "operations")).toBeCloseTo(1.25, 9);
+    // What fails for good goes on to the last queue, not to the table.
+    expect(perSecond(r, "db", "operations")).toBeCloseTo(1.25 * 0.75, 9);
     expect(perSecond(r, "last", "operations")).toBeCloseTo(1.25 / 4, 9);
   });
 
@@ -432,6 +440,215 @@ describe("dead letters", () => {
       const r = costReport(base([["end", "aws.sqs"]], [["q", "end", { kind: "async", props }]]));
       expect(line(r, "end", "operations").unknown).toBe("noTraffic");
     }
+  });
+});
+
+describe("counts what playback does", () => {
+  // playback.heavy.test.ts compares the two on random diagrams. These are the cases worth working out by hand.
+  const dead: Partial<DiagramEdge> = { kind: "async", props: { dlq: true } };
+  const fed: Partial<DiagramEdge> = { kind: "async" };
+
+  it("tries a store that answers too late as often as the function is billed for", () => {
+    const retry = { maxAttempts: 3, backoffMs: 10, strategy: "fixed", retryOn: ["timeout"] };
+    const r = costReport(
+      file(
+        [
+          source(10),
+          ["fn", "aws.lambda", { latencyMs: 50, costInputs: { memoryMB: 1024 } }],
+          ["db", "aws.dynamodb", { latencyMs: 500 }],
+        ],
+        [
+          ["app", "fn"],
+          ["fn", "db", { props: { caller: { deadlineMs: 200, retry } } }],
+        ],
+        planned("p3-w2"),
+      ),
+    );
+    // Its own 50 ms, three waits of 200 ms and two pauses of 10 ms.
+    expect(perSecond(r, "fn", "gbSeconds")).toBeCloseTo(10 * 0.67, 9);
+    expect(perSecond(r, "db", "operations")).toBeCloseTo(10 * 3, 9);
+  });
+
+  it("fails a reader as often as its API says", () => {
+    const r = costReport(
+      file(
+        [
+          source(10),
+          ["q", "aws.sqs", { maxDeliveryCount: 1 }],
+          ["fn", "aws.lambda", { api: { errorRate: 1 } }],
+          ["dead", "aws.sqs"],
+        ],
+        [
+          ["app", "q", fed],
+          ["q", "fn", fed],
+          ["q", "dead", dead],
+        ],
+        planned("p3-w1"),
+      ),
+    );
+    expect(perSecond(r, "dead", "operations")).toBeCloseTo(10, 9);
+  });
+
+  it("moves only the dead letters their connection's request filter takes", () => {
+    const mix = { mode: "shares", entries: ["get", "post"].map((routeId) => ({ routeId, share: 0.5 })) };
+    const requestRoutes = ["get", "post"].map((id) => ({ id, address: { method: id.toUpperCase(), path: "/a" } }));
+    const r = costReport(
+      file(
+        [
+          ["app", "client.browser", { ratePerSec: 10, trafficMix: mix }],
+          ["q", "aws.sqs", { maxDeliveryCount: 1 }],
+          ["fn", "aws.lambda", { failureRate: 1 }],
+          ["dead", "aws.sqs"],
+        ],
+        [
+          ["app", "q", fed],
+          ["q", "fn", fed],
+          ["q", "dead", { kind: "async", props: { dlq: true, requestFilter: { methods: ["POST"] } } }],
+        ],
+        { format: "diagrams/v2", planning: { revision: "p3-w1", requestRoutes } as DiagramFile["planning"] },
+      ),
+    );
+    expect(perSecond(r, "dead", "operations")).toBeCloseTo(5, 9);
+  });
+
+  it("warns of a store that dead letters are too much for", () => {
+    const api = { quotas: [{ id: "q", unit: "requests", amount: 5, windowMs: 1000, algorithm: "token-bucket" }] };
+    const r = (failureRate: number) =>
+      costReport(
+        file(
+          [
+            source(10),
+            ["q", "aws.sqs", { maxDeliveryCount: 1 }],
+            ["fn", "aws.lambda", { failureRate }],
+            ["end", "aws.dynamodb", { api }],
+          ],
+          [
+            ["app", "q", fed],
+            ["q", "fn", fed],
+            ["q", "end", dead],
+          ],
+          planned("p3-w1"),
+        ),
+      );
+    expect(row(r(1), "end").notes).toContain("overloaded");
+    expect(row(r(0.4), "end").notes).not.toContain("overloaded");
+  });
+
+  it("shares a queue's messages among readers that fail differently", () => {
+    // Four deliveries in all: each reader gets half of what's still there, whoever failed it before.
+    const r = costReport(
+      file(
+        [
+          source(16),
+          ["q", "aws.sqs", { maxDeliveryCount: 4 }],
+          ["bad", "aws.lambda", { failureRate: 1 }],
+          ["good", "aws.lambda"],
+          ["db", "aws.dynamodb"],
+          ["dead", "aws.sqs"],
+        ],
+        [
+          ["app", "q", fed],
+          ["q", "bad", fed],
+          ["q", "good", fed],
+          ["good", "db"],
+          ["q", "dead", dead],
+        ],
+      ),
+    );
+    for (const id of ["bad", "good"]) expect(perSecond(r, id, "requests")).toBeCloseTo(15, 9);
+    expect(perSecond(r, "db", "operations")).toBeCloseTo(15, 9);
+    expect(perSecond(r, "dead", "operations")).toBeCloseTo(1, 9);
+  });
+
+  it("fills a small reader and gives the others the rest", () => {
+    const r = costReport(
+      file(
+        [
+          source(50),
+          ["q", "aws.sqs"],
+          ["small", "aws.lambda", { latencyMs: 100, concurrency: 1, replicas: 1 }],
+          ["large", "aws.lambda", { latencyMs: 100, concurrency: 100 }],
+        ],
+        [
+          ["app", "q", fed],
+          ["q", "small", fed],
+          ["q", "large", fed],
+        ],
+      ),
+    );
+    expect(perSecond(r, "small", "requests")).toBeCloseTo(10, 9);
+    expect(perSecond(r, "large", "requests")).toBeCloseTo(40, 9);
+  });
+});
+
+describe("messages that come back", () => {
+  // What fails goes to a second queue, and its reader sends it back to the first.
+  const back = (rate: number, failureRate: number, more: N[] = [], edges: E[] = []) =>
+    costReport(
+      file(
+        [
+          source(rate),
+          ["q", "aws.sqs", { maxDeliveryCount: 1 }],
+          ["fn", "aws.lambda", { failureRate, concurrency: 1000 }],
+          ["dead", "aws.sqs"],
+          ["again", "aws.lambda", { concurrency: 1000 }],
+          ...more,
+        ],
+        [
+          ["app", "q", { kind: "async" }],
+          ["q", "fn", { kind: "async" }],
+          ["q", "dead", { kind: "async", props: { dlq: true } }],
+          ["dead", "again", { kind: "async" }],
+          ["again", "q", { kind: "async" }],
+          ...edges,
+        ],
+      ),
+    );
+
+  it.each([
+    [10, 0.8, 50],
+    [100, 0.8, 500],
+    [10, 0.9, 100],
+    [10, 0.97, 1000 / 3],
+  ])("settle at %i/s when %f of them fail", (rate, failureRate, all) => {
+    expect(perSecond(back(rate, failureRate), "fn", "requests") / all).toBeCloseTo(1, 5);
+  });
+
+  it("have no number when all of them do", () => {
+    expect(line(back(10, 1), "fn", "requests").unknown).toBe("loop");
+  });
+
+  it("aren't the reason a component without traffic has no number", () => {
+    const r = back(
+      10,
+      1,
+      [
+        ["idle", "azure.functions", { latencyMs: 5, costInputs: { memoryMB: 1024 } }],
+        ["store", "aws.dynamodb", { latencyMs: 500 }],
+      ],
+      [["idle", "store"]],
+    );
+    expect(row(r, "idle").lines.map((l) => l.unknown)).toEqual(["noTraffic", "noTraffic"]);
+    expect(row(r, "idle").notes).toEqual([]);
+    expect(line(r, "store", "operations").unknown).toBe("noTraffic");
+  });
+
+  it("have no number when the queue never gives up", () => {
+    // From p4 SQS without a dead-letter queue delivers again until the message expires.
+    const r = costReport(
+      file(
+        [source(10), ["q", "aws.sqs"], ["fn", "aws.lambda", { failureRate: 1 }], ["db", "aws.dynamodb"]],
+        [
+          ["app", "q", { kind: "async" }],
+          ["q", "fn", { kind: "async" }],
+          ["fn", "db"],
+        ],
+        planned("p4"),
+      ),
+    );
+    expect(line(r, "q", "operations").unknown).toBe("neverSettles");
+    expect(line(r, "fn", "requests").unknown).toBe("neverSettles");
+    expect(line(r, "db", "operations").unknown).toBe("noTraffic");
   });
 });
 

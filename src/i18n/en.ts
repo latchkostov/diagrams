@@ -1227,7 +1227,7 @@ const en = {
   "cost.notANumber": "Type a number in range, such as 0.20.",
   "cost.wrongCurrency": "These prices are in {currency}. Type this one in {currency} too.",
   "cost.noTraffic": "No traffic reaches it",
-  "cost.loop": "Unknown: messages go round in a loop",
+  "cost.loop": "Unknown: the diagram has a loop that can't be worked out",
   "cost.neverSettles": "Unknown: failed messages come back forever",
   "cost.needMemory": "Set memory",
   "cost.needSize": "Set message size",

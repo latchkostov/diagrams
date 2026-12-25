@@ -1,29 +1,17 @@
-import type { DiagramFile, DiagramNode, Simulation, TrafficShape } from "../model/types";
+import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
 import type { CostInputs, NodePrices, UnitPrice } from "../model/prices";
 import { revisionAtLeast } from "../model/revisions";
-import { analyzeCapacity, type CapacityOptions, type NodeCapacity } from "../sim/capacity";
-import { analyzePlanningCapacity } from "../sim/capacityPlanning";
-import { resolveProps } from "../sim/defaults";
-import { deliveryLimit } from "../sim/retryPolicy";
+import type { NodeCapacity } from "../sim/capacity";
 import { resolvedTiming } from "../sim/timing";
-import {
-  callEligible,
-  compileTopology,
-  deadLetterRoutes,
-  forwardingShare,
-  outputType,
-  simulationEdges,
-  type CompiledEdge,
-} from "../sim/topology";
-import type { NodeSimProps, NodeStatus } from "../sim/types";
-import { waitingPlan, type WaitCapacity } from "../sim/waitingPlan";
-import { stencilRole } from "../stencils/roles";
+import { simulationEdges } from "../sim/topology";
+import { waitingPlan } from "../sim/waitingPlan";
 import { costRule, type CostKind, type CostRule, type DriverId } from "./rules";
+import { propsIn, trafficOf, type Delivery } from "./traffic";
 
-// What a diagram would use in a month, in the quantities cloud bills are made of. Every rate comes from the
-// analysis behind Show capacity (src/sim/capacityPlanning.ts) with each simulation's traffic held steady and its dead
-// letters sent on; this file only multiplies. That analysis takes plain gateways and stores to answer at once. A
-// function is billed while it waits for them, so its billed time alone comes from their real response times.
+// What a diagram would use in a month, in the quantities cloud bills are made of. Everything counted (rates, attempts,
+// deliveries, dead letters, billed time) comes from one analysis with real reply times (./traffic.ts); this file only
+// multiplies. Instance counts and "more than it can handle" come from the one behind Show capacity instead, because
+// those are what the panel shows beside them. It takes plain gateways and stores to answer at once.
 // Pure: the panel, the inspector and describe_diagram read the same report.
 
 /** How cloud price lists turn an hourly price into a month's. */
@@ -125,177 +113,52 @@ export interface CostReport {
 
 const FREE_PLAY: Simulation = { id: "", title: "", traffic: [] };
 
-/** The rate a traffic shape settles at: a spike's base, a ramp's last stage. A one-off burst has none. */
-export function steadyRate(shape: TrafficShape): number {
-  if (shape.kind === "constant") return shape.ratePerSec;
-  if (shape.kind === "spike") return shape.baseRate;
-  return shape.kind === "ramp" ? (shape.stages.at(-1)?.targetRate ?? shape.startRate ?? 0) : 0;
-}
-
-/** The simulation if its steady traffic ran all month: no spikes, no outages, everything up. */
-function steady(sim: Simulation): Simulation {
-  return {
-    ...sim,
-    timeline: [],
-    traffic: sim.traffic.map((p) => ({
-      ...p,
-      shape: { kind: "constant", ratePerSec: steadyRate(p.shape), durationMs: 1000 },
-    })),
-  };
-}
-
 const product = (steps: Step[]) =>
   steps.reduce((value, s) => (s.kind === "batch" ? value / s.value : value * s.value), 1);
 export const termValue = (term: Term) => product(term.steps);
 
+/** What these say is about messages, so they say nothing of a component that gets none. */
+const TRAFFIC_NOTES: readonly CostNote[] = ["sizeAssumed", "deadLetters", "waits", "leastTime"];
 const ONCE = { to: "", deliveries: 1, attempts: 1, handled: 1, batch: 1, per: 1 };
 /** The rest of a rate, without what rounding leaves of it. */
 const without = (all: number, part: number) => (all - part > all * 1e-9 ? all - part : 0);
 
-/** 1 + f + f² … up to `limit` deliveries: how often a message that fails with probability `f` is delivered. */
-const deliveriesOf = (f: number, limit: number) => (f >= 1 ? limit : (1 - f ** limit) / (1 - f));
-
 export function costReport(diagram: DiagramFile, simulation?: Simulation | null): CostReport {
   const chosen = simulation ?? FREE_PLAY;
-  // A simulation that sets one cost input keeps the component's others.
-  const props = (n: DiagramNode): NodeSimProps => {
-    const setup = chosen.setup?.props?.[n.id];
-    const base = n.props as NodeSimProps | undefined;
-    return {
-      ...base,
-      ...setup,
-      ...(base?.costInputs && setup?.costInputs ? { costInputs: { ...base.costInputs, ...setup.costInputs } } : {}),
-    };
-  };
-  let sim = steady(chosen);
-  const status: Record<string, NodeStatus> = Object.fromEntries(diagram.nodes.map((n) => [n.id, "up"]));
-  // Free play has no traffic of its own: every source sends at its own rate, as Live view plays it.
-  if (!chosen.traffic.length)
-    sim = {
-      ...sim,
-      traffic: diagram.nodes
-        .filter((n) => stencilRole(n.stencil) === "source")
-        .map((n) => ({
-          id: n.id,
-          node: n.id,
-          shape: {
-            kind: "constant",
-            ratePerSec: resolveProps("source", n.label, { ...props(n) }, n.stencil, diagram.planning).ratePerSec,
-            durationMs: 1000,
-          },
-        })),
-    };
-  const effective = simulationEdges(diagram, sim);
-  const topology = compileTopology(effective);
-  const dlq = deadLetterRoutes(topology);
-  const played = new Map(
-    diagram.nodes.map((n) => {
-      const role = stencilRole(n.stencil);
-      return [n.id, { role, props: resolveProps(role, n.label, { ...props(n) }, n.stencil, diagram.planning) }];
-    }),
-  );
-  /** The share of what `edge` delivers that fails every delivery, and how many there are. */
-  const failing = (edge: CompiledEdge) => {
-    const reader = played.get(edge.to)!;
-    const fails = reader.role === "processor" ? Math.min(1, reader.props.failureRate) : 0;
-    const limit = deliveryLimit({ props: played.get(edge.from)!.props, dlq: dlq.get(edge.from) });
-    return { fails, limit, dead: fails ** limit };
-  };
-  const options: CapacityOptions = {
-    status,
-    // What fails every delivery leaves on the broker's dead-letter route as it was published, as in playback.
-    onDelivery(edge, { type, route }, rate, send) {
-      const grave = dlq.get(edge.from);
-      if (grave && !grave.deny && forwardingShare(played.get(edge.from)!.role, grave, type, "routed"))
-        send(grave, type, rate * failing(edge).dead, route);
-    },
-  };
-  let analysis = analyzePlanningCapacity(diagram, sim, options);
-  // A call back on a message type that never comes isn't a loop, though the waiting plan takes it for one.
-  const unused = unusedCalls();
-  const used = (d: DiagramFile): DiagramFile =>
-    unused.size ? { ...d, edges: d.edges.filter((e) => !unused.has(e.id)) } : d;
-  const trimmed = !analysis.converged && unused.size > 0;
-  if (trimmed) analysis = analyzePlanningCapacity(used(diagram), sim, options);
-  const analyze = (d: DiagramFile, s: Simulation) => analyzePlanningCapacity(trimmed ? used(d) : d, s, options);
-  // The same analysis with every caller's retries off, to say how much of a rate is attempts.
-  const retry = (e: DiagramFile["edges"][number]) => (e.props?.caller as { retry?: unknown } | undefined)?.retry;
-  const calm = effective.edges.some(retry)
-    ? analyze(
-        {
-          ...effective,
-          edges: effective.edges.map((e) =>
-            retry(e)
-              ? { ...e, props: { ...e.props, caller: { ...(e.props!.caller as object), retry: undefined } } }
-              : e,
-          ),
-        },
-        { ...sim, setup: { ...sim.setup, edges: undefined } },
-      )
-    : analysis;
-
+  const props = (n: DiagramNode) => propsIn(chosen, n);
+  const {
+    counted,
+    calm,
+    shown,
+    deliveries: handed,
+    buried: deadLetters,
+    endless,
+    sent: traffic,
+  } = trafficOf(diagram, chosen);
   const byId = new Map(diagram.nodes.map((n) => [n.id, n]));
-  // How long each function runs, replies included. Waiting changes what a thread can do only from p3-w1, but a bill
-  // counts it whatever the file's revision.
-  let waits: ((id: string) => Pick<WaitCapacity, "workMs" | "memoryResidenceMs"> | undefined) | undefined;
-  const waitOf = (id: string) => {
-    if (!waits) {
-      const real = analyzeCapacity(used(diagram), sim, { ...options, unlimitedService: true });
-      if (revisionAtLeast(diagram.planning?.revision, "p3-w1")) waits = (id) => real.nodes[id].waits;
-      else {
-        const waiting: DiagramFile = { ...used(effective), planning: { ...effective.planning, revision: "p3-w1" } };
-        const { nodes } = waitingPlan(waiting, real.resolved);
-        waits = (id) => nodes.get(id);
-      }
-    }
-    return waits(id);
-  };
   const inputsOf = (id: string): CostInputs => props(byId.get(id)!).costInputs ?? {};
-
-  /** Failed deliveries: a broker delivers again, which the analysis leaves out of the reader's rate. */
-  interface Delivery {
-    to: string;
-    rate: number;
-    /** Deliveries per message, and the times the reader does its work. */
-    deliveries: number;
-    attempts: number;
-    handled: number;
-    batch: number;
-  }
-  const deliveries = new Map<string, Delivery[]>();
-  const incoming = new Map<string, Delivery[]>();
-  for (const node of diagram.nodes) {
-    const broker = analysis.nodes[node.id];
-    if (broker.role !== "queue" && broker.role !== "topic" && broker.role !== "stream") continue;
-    const list: Delivery[] = [];
-    const single = costRule(node.stencil)?.single;
-    for (const edge of topology.outgoing.get(node.id) ?? []) {
-      const rate = analysis.connections[edge.id] ?? 0;
-      if (edge.dlq || edge.deny || !(rate > 0)) continue;
-      const reader = analysis.resolved[edge.to];
-      const { fails, limit, dead } = failing(edge);
-      const attempts = deliveriesOf(fails, limit);
-      const inPlace = reader.retry === "inplace" || analysis.resolved[node.id].deadLetter === "skip";
-      const delivery: Delivery = {
-        to: edge.to,
-        rate,
-        attempts,
-        deliveries: inPlace ? 1 : attempts,
-        handled: 1 - dead,
-        batch: single ? 1 : Math.max(1, inputsOf(edge.to).batch ?? 1),
-      };
-      list.push(delivery);
-      incoming.set(edge.to, [...(incoming.get(edge.to) ?? []), delivery]);
-    }
-    deliveries.set(node.id, list);
-  }
-  /** What arrives at a component on dead-letter routes. */
-  const deadLetters = ({ connections }: typeof analysis) => {
-    const rates = new Map<string, number>();
-    for (const { id, to } of dlq.values()) rates.set(to, (rates.get(to) ?? 0) + (connections[id] ?? 0));
-    return rates;
+  /** How long a function runs, replies included. */
+  let older: ReturnType<typeof waitingPlan>["nodes"] | undefined;
+  const waitOf = (id: string) => {
+    // Waiting changes what a thread can do only from p3-w1, but a bill counts it whatever the file's revision.
+    if (revisionAtLeast(diagram.planning?.revision, "p3-w1")) return counted.nodes[id].waits;
+    const effective = simulationEdges(diagram, chosen);
+    const waiting: DiagramFile = { ...effective, planning: { ...effective.planning, revision: "p3-w1" } };
+    return (older ??= waitingPlan(waiting, counted.resolved).nodes).get(id);
   };
-  const buried = deadLetters(analysis);
+
+  type Handed = Delivery & { batch: number };
+  const deliveries = new Map<string, Handed[]>();
+  const incoming = new Map<string, Handed[]>();
+  for (const { id, from, to } of diagram.edges) {
+    const d = handed.get(id);
+    if (!d) continue;
+    const single = costRule(byId.get(from)!.stencil)?.single;
+    const taken = { ...d, batch: single ? 1 : Math.max(1, inputsOf(to).batch ?? 1) };
+    deliveries.set(from, [...(deliveries.get(from) ?? []), taken]);
+    incoming.set(to, [...(incoming.get(to) ?? []), taken]);
+  }
+  const buried = deadLetters(counted);
   const calmlyBuried = deadLetters(calm);
 
   const prices = diagram.prices;
@@ -366,12 +229,12 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     ...(total === undefined ? {} : { total }),
     missing,
     shaped: chosen.traffic.some((p) => p.shape.kind !== "constant"),
-    traffic: sim.traffic.some((p) => steadyRate(p.shape) > 0),
+    traffic,
   };
 
   function linesOf(node: DiagramNode, rule: CostRule, inputs: CostInputs, notes: Set<CostNote>): CostLine[] {
-    const n = analysis.nodes[node.id];
-    const resolved = analysis.resolved[node.id];
+    const n = counted.nodes[node.id];
+    const resolved = counted.resolved[node.id];
     const raw = props(node);
     const { offered } = n;
     /** Failed messages moved here, and everything else that arrives. */
@@ -393,8 +256,8 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     // Machines cost the same however much arrives; everything else counts traffic that wouldn't be served.
     if (!["service", "balancer", "database"].includes(rule.kind)) {
       const read = deliveries.get(node.id);
-      if (!read && overloaded(n)) notes.add("overloaded");
-      if (read?.some((d) => overloaded(analysis.nodes[d.to]))) notes.add("readersBehind");
+      if (!read && overloaded(shown.nodes[node.id])) notes.add("overloaded");
+      if (read?.some((d) => overloaded(shown.nodes[d.to]))) notes.add("readersBehind");
     }
     const kb = raw.messageKB;
     if (rule.chunkKB && kb === undefined) notes.add("sizeAssumed");
@@ -405,14 +268,15 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     const chunks: Step[] = parts > 1 ? [{ kind: "chunks", value: parts }] : [];
     const out: CostLine[] = [];
     const say = (driver: DriverId, terms: Term[]) => {
-      const unknown: Unknown | undefined = !analysis.converged
-        ? "loop"
-        : terms.some((t) => !Number.isFinite(termValue(t)))
-          ? "neverSettles"
-          : undefined;
-      if (unknown) return out.push({ driver, unknown, terms: [] });
       // No message reaches it: nothing to count, which isn't the same as a bill of nothing.
-      if (!offered) return out.push({ driver, unknown: "noTraffic", terms: [] });
+      const unknown: Unknown | undefined = !offered
+        ? "noTraffic"
+        : endless.has(node.id) || (counted.converged && terms.some((t) => !Number.isFinite(termValue(t))))
+          ? "neverSettles"
+          : counted.converged
+            ? undefined
+            : "loop";
+      if (unknown) return out.push({ driver, unknown, terms: [] });
       if (terms.some((t) => t.kind === "deadLettered")) notes.add("deadLetters");
       const some = terms.filter((t) => termValue(t) > 0);
       // A real zero ("× 0%") keeps the working that says why.
@@ -459,7 +323,8 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
         );
         const sizes = new Set(read.map((d) => d.batch));
         if (direct || !read.length) sizes.add(1);
-        if (!Number.isFinite(ms)) out.push({ driver: "gbSeconds", unknown: "loop", terms: [] });
+        if (!Number.isFinite(ms) || !offered)
+          out.push({ driver: "gbSeconds", unknown: offered ? "loop" : "noTraffic", terms: [] });
         else if ([...sizes, ...(dead ? [1] : [])].every((size) => size * ms >= least))
           say("gbSeconds", runs([...redelivered, ...billed(ms)], billed(ms)));
         else {
@@ -480,7 +345,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
         }
       }
     } else if (rule.kind === "service" || rule.kind === "balancer" || rule.kind === "database") {
-      const replicas = steadyReplicas(n, notes);
+      const replicas = steadyReplicas(shown.nodes[node.id], notes);
       if (replicas === undefined) out.push({ driver: "instanceHours", unknown: "loop", terms: [] });
       else {
         const count: Step = { kind: "replicas", value: replicas };
@@ -500,7 +365,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       const read = deliveries.get(node.id) ?? [];
       // Moving a failed message here is one more operation (vendors differ on billing it; counting it errs high).
       const terms = inbound("sent", ...chunks);
-      const size = (d: Delivery, most = 1) => Math.min(d.batch, most);
+      const size = (d: Handed, most = 1) => Math.min(d.batch, most);
       // Ten big messages don't fit in one receive, and what fits is billed by its size together.
       const fit = kb && rule.receiveKB ? Math.max(1, Math.floor((rule.receiveKB * KIB) / kb + 1e-9)) : Infinity;
       const received = read.map((d) => {
@@ -512,6 +377,10 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
         per: rule.settles === "success" ? d.handled : d.deliveries,
         batch: size(d, rule.deleteBatch),
       }));
+      // One reader may handle what another failed. Taken together that's never more than was sent.
+      const handled = read.reduce((sum, d) => sum + d.rate * d.handled, 0) / read.reduce((sum, d) => sum + d.rate, 0);
+      if (rule.settles === "success" && settled.every((d) => d.batch === settled[0].batch))
+        for (const d of settled) d.per = handled;
       terms.push(...calls("received", "deliveries", received));
       terms.push(...calls("settled", rule.settles === "success" ? "handled" : "deliveries", settled));
       say("operations", terms);
@@ -565,6 +434,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     }
     // A stream's or service's hours come before what flows through them, in the rule's own order.
     const order = Object.keys(rule.drivers);
+    if (!offered) for (const note of TRAFFIC_NOTES) notes.delete(note);
     return out.sort((a, b) => order.indexOf(a.driver) - order.indexOf(b.driver));
 
     function operations() {
@@ -574,7 +444,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       say("writes", all({ kind: "share", value: writes }));
     }
     /** Billed calls to readers. Readers that work alike share a line of the working. */
-    function calls(kind: TermKind, factor: StepKind, readers: (Delivery & { per: number; parts?: number })[]): Term[] {
+    function calls(kind: TermKind, factor: StepKind, readers: (Handed & { per: number; parts?: number })[]): Term[] {
       const alike = new Map<string, { rate: number; per: number; batch: number; parts: number }>();
       for (const { rate, per, batch, parts = 1 } of readers) {
         const key = `${per}/${batch}/${parts}`;
@@ -593,34 +463,6 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     }
   }
 
-  /** Calls whose connection takes only message types that never reach its start. */
-  function unusedCalls(): Set<string> {
-    const reached = new Set<string>();
-    const carried = new Set<string>();
-    const queue: [id: string, type: string][] = sim.traffic.map((p) => [
-      p.node,
-      p.messageType ?? analysis.resolved[p.node]?.messageType,
-    ]);
-    for (const [id, type] of queue) {
-      const props = analysis.resolved[id];
-      const key = JSON.stringify([id, type]);
-      if (!props || reached.has(key)) continue;
-      reached.add(key);
-      const { role } = analysis.nodes[id];
-      const out = outputType(role, props.emits, type);
-      for (const edge of topology.edges) {
-        if (edge.from !== id || !forwardingShare(role, edge, out, "injected")) continue;
-        carried.add(edge.id);
-        if (!edge.deny) queue.push([edge.to, edge.emits ?? out]);
-      }
-    }
-    return new Set(
-      topology.edges
-        .filter((e) => callEligible(analysis.nodes[e.from].role, e, true) && !carried.has(e.id))
-        .map((e) => e.id),
-    );
-  }
-
   /** An autoscaled fleet is measured at its largest, not at the size it starts from. */
   function overloaded(n: NodeCapacity): boolean {
     return n.offered > (n.resourcePlan?.max === undefined ? n.capacity : n.resourcePlan.maxCapacity) * 1.0005;
@@ -630,7 +472,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
   function steadyReplicas(n: NodeCapacity, notes: Set<CostNote>): number | undefined {
     const plan = n.resourcePlan;
     if (n.role !== "processor" || plan?.min === undefined || plan.max === undefined) return n.replicas;
-    if (!analysis.converged) return undefined;
+    if (n.offered && !shown.converged) return undefined;
     notes.add("autoscaled");
     if (plan.min === 0) notes.add("scalesToZero");
     if (!n.offered) return plan.min;

@@ -5,25 +5,39 @@ component drives the bill, and what a change does to it. It works without any pr
 
 ## What it counts
 
-The rates, retries, instances and warnings come from the analysis behind **Show capacity**
-(`src/sim/capacityPlanning.ts`), so the two agree, and retries, fan-out, cache hits and shares count. A month is 730 hours: the numbers say what would be used
-**if this traffic ran all month**. Spikes count at their base rate, ramps at their last stage, bursts not at all.
-Instances are the diagram's replicas, or what autoscaling settles at for this traffic.
+The traffic playback would settle at: rates, retries, fan-out, cache hits, deliveries, failures and dead letters. A
+month is 730 hours: the numbers say what would be used **if this traffic ran all month**. Spikes count at their base
+rate, ramps at their last stage, bursts not at all.
+
+All of it comes from one analysis with the real response times of gateways and stores, so an attempt that times out is
+counted at the store and billed at the function alike. Only the instances and the warnings come from the analysis behind
+**Show capacity**, because those are what the panel shows beside them. Instances are the diagram's replicas, or what
+autoscaling settles at. Show capacity's own rates can differ from the ones here: it takes plain gateways and stores to
+answer at once, passes on what fails, doesn't follow dead letters, and shares a queue between its readers by what they
+can take ([to fix there](backlog/2026-12-24-show-capacity-gaps.md)).
 
 Each row can show its working: `40/s × 2.628 million seconds × 3 attempts`. When a number can't be known the row says
 why (no traffic, a loop, a memory size nobody typed). It never shows 0 for "don't know".
 
 A function is billed until it returns, so the time its calls take counts too: the response time of gateways and
 stores, and of services behind them. That holds for calls that don't block a thread, and in files whose planning
-revision doesn't play waiting. Only this billed time uses those response times: Show capacity leaves out how long plain
-gateways and stores take, so its warnings don't count them either
-([to fix for both](backlog/2026-12-24-show-capacity-gaps.md)). Where a vendor bills a run for at least so long, a run is
-a whole batch.
+revision doesn't play waiting. Where a vendor bills a run for at least so long, a run is a whole batch.
 
-**Dead letters** are arrivals like any other (Show capacity doesn't follow them yet). What fails every delivery moves along the dead-letter connection, and
-whatever comes next is counted: the queue's own receives, a function that reads it, that queue's dead-letter queue in
-turn, or the way back into the main queue. Each row shows them on a line of their own, **Dead-lettered**. A way back
-that lets every message through again never settles, and the row says so.
+**Failures.** An attempt fails by the component's failure rate or its API's error rate, and from `p3-w1` when a call it
+makes fails. A queue delivers a failed message again, up to its limit, to any of its readers. What fails for good isn't
+passed on.
+
+**Dead letters** are arrivals like any other. What fails every delivery moves along the dead-letter connection, if its
+filters take it, and whatever comes next is counted: the queue's own receives, a function that reads it, that queue's
+dead-letter queue in turn, or the way back into the main queue. Each row shows them on a line of their own,
+**Dead-lettered**.
+
+**Loops.** A way back that lets 80 or 90% of the messages through again settles, and is counted. One that lets all of
+them through never does, and the rows say the diagram has a loop that can't be worked out. The analysis follows a loop
+for 4,096 rounds on a drawing of up to about 100 connections, fewer on larger ones and at least 256, and stops earlier
+when the rounds don't add less and less. So a loop that would settle very slowly can be given up on too: up to 99%
+coming back is worked out on 100 connections, 97% on 300, and about 80% on 2,000. Services and functions that wait for
+each other are such a loop as well, even when a filter means that one of the calls is never made.
 
 A row says **More arrives than it can handle** without being opened, and a queue, topic or stream says it of its readers:
 its number counts traffic that wouldn't be served. Machines billed by the hour cost the same either way, so they don't
@@ -34,8 +48,25 @@ How each kind of component is billed, with the vendor page and the day it was re
 is listed under **not counted**.
 
 **Not in the number:** storage, network traffic without a message size, free allowances, discounts, tiers, tax,
-support, and quiet hours. Failed messages that a queue delivers again are counted at that queue and its reader, not in
-the services the reader calls on each attempt.
+support, and quiet hours.
+
+### Where playback differs
+
+`src/cost/playback.heavy.test.ts` runs 600 random diagrams and compares every connection and component with the report.
+These differences are known and left as they are:
+
+- **More than a component can take.** Playback refuses or delays it. The report counts all of it, and the row says so.
+- **Readers of one queue that fail differently.** In playback a message that comes back at once goes to the reader whose
+  turn is next, which with little traffic is always the other one. The report lets any reader take it, as real queues do.
+- **Several calls at a time.** In playback the first one to fail for good ends the retries of the others. The report
+  counts those retries.
+- **Timeouts go by the average response time.** A service that sometimes fails quickly and is otherwise too slow counts
+  as too slow every time. A call that a filter keeps back still counts in the response time.
+- **Retries go by the average failure.** When one route or type always fails and another never does, playback repeats
+  only the first, so there are more retries than an average chance gives.
+- **What a cache's origin fails** isn't counted against the cache, nor is a failed call made after a miss.
+- **A reader that retries in place without any work of its own** (0 ms) gets stuck in playback
+  ([to fix there](backlog/2026-12-24-in-place-retry-stuck.md)).
 
 ## Prices
 
@@ -88,6 +119,7 @@ diagram's price list is. A simulation's setup can change one cost input of a com
 | File                                      | What it does                                              |
 | ----------------------------------------- | --------------------------------------------------------- |
 | `src/cost/rules.ts`                       | How each stencil is billed: drivers, units, message sizes |
+| `src/cost/traffic.ts`                     | The steady rates, failures, deliveries and dead letters   |
 | `src/cost/usage.ts`                       | Rates into monthly quantities and costs, with the working |
 | `src/model/prices.ts`                     | The file fields and their bounds                          |
 | `src/cost/edit.ts`                        | What typing or removing a price does to the file          |

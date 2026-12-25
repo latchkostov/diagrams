@@ -242,13 +242,26 @@ export interface CapacityOptions {
   topology?: import("./topology").CompiledTopology;
   /** Current eligible fleet, only for resource-enabled live nodes. Omitted means configured initial capacity. */
   readyReplicas?: Readonly<Record<string, number>>;
-  /** Told what a broker hands along each connection, it can `send` more: Monthly use's dead letters (src/cost/usage.ts). */
+  /**
+   * Told what a broker hands to a group of readers (`rates`, out of `all`; a deny rule stops the rest), it can `send`
+   * more: Monthly use's dead letters (src/cost/traffic.ts).
+   */
   onDelivery?: (
+    edges: readonly CompiledEdge[],
+    message: { type: string; route?: CompiledRoute },
+    rates: readonly number[],
+    all: number,
+    send: (edge: CompiledEdge, type: string, rate: number, route?: CompiledRoute) => void,
+  ) => void;
+  /** Told every class that arrives at a component, on every pass. */
+  onArrival?: (id: string, message: { type: string; route?: CompiledRoute }, rate: number) => void;
+  /** The share of a class arriving at a component that goes on along `edge`; all of it without this. */
+  onPass?: (
     edge: CompiledEdge,
     message: { type: string; route?: CompiledRoute },
     rate: number,
-    send: (edge: CompiledEdge, type: string, rate: number, route?: CompiledRoute) => void,
-  ) => void;
+    injected: boolean,
+  ) => number;
   /** Node statuses right now (a live run's chaos), overriding the setup's and the diagram's. */
   status?: Readonly<Record<string, NodeStatus | undefined>>;
 }
@@ -384,16 +397,22 @@ export function analyzeCapacity(
   }
   const baseIterationCap = iterationBound(
     entries.keys(),
-    compiled.edges.filter((edge) => !edge.deny && (options.onDelivery || !edge.dlq)),
+    compiled.edges.filter((edge) => !edge.deny && !edge.dlq),
   );
   // A budget's per-second floor depends on aggregate logical demand on the
   // connection, shared by every traffic class. Allow its next-pass feedback.
   const hasRetryBudget = [...waiting.amplification.values()].some((r) => r.policy.budget);
-  const iterationCap = Math.min(
-    256,
-    options.maxIterations ?? 256,
-    hasCaches ? 256 : hasRetryBudget ? baseIterationCap * 2 : baseIterationCap,
-  );
+  // Monthly use's dead letters may take many rounds of a loop to settle: as many as keep the largest drawing quick.
+  const rounds =
+    options.onDelivery && Math.max(256, Math.min(4096, Math.round(400_000 / (compiled.edges.length || 1))));
+  const iterationCap =
+    rounds ||
+    Math.min(
+      256,
+      options.maxIterations ?? 256,
+      hasCaches ? 256 : hasRetryBudget ? baseIterationCap * 2 : baseIterationCap,
+    );
+  const change = (a = 0, b = 0) => Math.abs(a - b) / (rounds ? Math.max(a, b) || 1 : 1);
   const outgoing = compiled.outgoing;
   // Request routing on connections, compiled as playback compiles it: a caller's address on its Request, a filter.
   const callerRoute = new Map<string, CompiledRoute>();
@@ -631,6 +650,8 @@ export function analyzeCapacity(
     traffic: TrafficClass;
     version: number;
     shares: number[];
+    /** What each can take a second. */
+    room: number[];
   }
   type ActiveGroups = Map<ConsumerGroup, BrokerPlan>;
   const brokerPlans = new Map<string, Map<string, ActiveGroups>>();
@@ -653,11 +674,24 @@ export function analyzeCapacity(
     return match && { accepted, edges: match.edges, multiplicity: match.multiplicity };
   }
 
+  /** Equal turns. A reader that is full takes what it can and the others the rest, unless all are full. */
+  function turnsOf(rate: number, room: readonly number[]): number[] | undefined {
+    let left = rate;
+    let open = room.length;
+    const turns: number[] = [];
+    for (const i of room.map((_, i) => i).sort((a, b) => room[a] - room[b])) {
+      turns[i] = Math.min(left / open--, room[i]);
+      left -= turns[i];
+    }
+    return left > rate * 1e-12 ? undefined : turns;
+  }
+
   function sendGroup(next: Rates, group: ConsumerGroup, plan: BrokerPlan, rate: number) {
     const { edges, accepted, multiplicity, destinations } = plan;
     const blocked = accepted !== edges.length;
     if (plan.version !== waitingVersion) {
       const weights = edges.map((edge) => groupRate(group, edge) / multiplicity.get(edge.to)!);
+      plan.room = [...weights];
       if (!blocked) {
         const infinite = weights.filter((weight) => weight === Infinity).length;
         const sum = weights.reduce((value, weight) => value + (Number.isFinite(weight) ? weight : 0), 0);
@@ -674,13 +708,15 @@ export function analyzeCapacity(
       plan.shares = weights;
       plan.version = waitingVersion;
     }
+    // Show capacity shares by what readers can take. Monthly use gives them turns, as playback does.
+    const turns = options.onPass && !blocked && turnsOf(rate, plan.room);
     // A deny rule always has room. Each allowed edge can take at most its
     // round-robin share, capped by its service rate. The rest is blocked.
-    for (let i = 0; i < edges.length; i++) {
-      const value = blocked ? Math.min(rate / accepted, plan.shares[i]) : rate * plan.shares[i];
-      add(next, edges[i].to, destinations[i], value, edges[i]);
-      options.onDelivery?.(edges[i], plan.traffic, value, send.bind(null, next));
-    }
+    const values = edges.map((_, i) =>
+      turns ? turns[i] : blocked ? Math.min(rate / accepted, plan.shares[i]) : rate * plan.shares[i],
+    );
+    for (let i = 0; i < edges.length; i++) add(next, edges[i].to, destinations[i], values[i], edges[i]);
+    options.onDelivery?.(edges, plan.traffic, values, rate, send.bind(null, next));
   }
 
   function propagateBroker(next: Rates, id: string, key: string, rate: number) {
@@ -708,6 +744,7 @@ export function analyzeCapacity(
         traffic,
         version: -1,
         shares: [],
+        room: [],
       };
       sendGroup(next, group, plan, rate);
       cells += 1 + match.edges.length;
@@ -794,6 +831,9 @@ export function analyzeCapacity(
     const c = classOf(key);
     let type = c.type;
     const route = c.route;
+    const arrived = rate;
+    const passes = (edge: CompiledEdge) => options.onPass?.(edge, c, arrived, injected) ?? 1;
+    options.onArrival?.(id, c, rate);
     if (routes) routeDemandAt(id, route).offered += rate;
     const matcher = hasCaches ? cacheMatchers.get(id) : undefined;
     const rule = typeof matcher === "function" ? matcher(c.type, route, !!c.sync) : undefined;
@@ -828,7 +868,7 @@ export function analyzeCapacity(
         if (c.aside) return;
         decision.eligible.forEach((edge, i) => {
           // A deny rule's share is blocked at this router and goes no further.
-          send(next, edge, type, (forwarded * decision.weights[i]) / decision.sum, route);
+          send(next, edge, type, ((forwarded * decision.weights[i]) / decision.sum) * passes(edge), route);
           if (rule) recordCold(id, rule.id, edge, (rate * decision.weights[i]) / decision.sum);
           recordAsideCold(edge, type, route, (forwarded * decision.weights[i]) / decision.sum);
         });
@@ -850,7 +890,7 @@ export function analyzeCapacity(
       const healthy = entry.props.healthChecks ? routesOut.filter((edge) => !entries.get(edge.to)!.down) : routesOut;
       const pool = healthy.length ? healthy : routesOut;
       for (const edge of pool) {
-        send(next, edge, type, rate / pool.length, route);
+        send(next, edge, type, (rate / pool.length) * passes(edge), route);
         if (rule) recordCold(id, rule.id, edge, offered / pool.length);
         recordAsideCold(edge, type, route, rate / pool.length);
       }
@@ -871,7 +911,7 @@ export function analyzeCapacity(
           // With that cache cold every lookup misses: this caller's own conditional call is that cache's cold demand.
           if (asideRule) recordCold(lookup.to, asideRule.id, edge, rate * share * lookupShare);
         }
-        send(next, edge, type, rate * share * missShare, branchRoute(edge, route));
+        send(next, edge, type, rate * share * missShare * passes(edge), branchRoute(edge, route));
         if (rule) recordCold(id, rule.id, edge, offered * share * missShare);
       }
     }
@@ -882,7 +922,9 @@ export function analyzeCapacity(
   }
   let rates = external,
     converged = false,
-    iterations = 0;
+    iterations = 0,
+    step = 0,
+    priorStep = Infinity;
   for (; iterations < iterationCap; iterations++) {
     connections = Object.create(null);
     retryRequests = Object.create(null);
@@ -1039,8 +1081,12 @@ export function analyzeCapacity(
     }
     let error = 0;
     for (const id of new Set([...rates.keys(), ...next.keys()])) {
-      for (const type of new Set([...(rates.get(id)?.keys() ?? []), ...(next.get(id)?.keys() ?? [])]))
-        error = Math.max(error, Math.abs((next.get(id)?.get(type) ?? 0) - (rates.get(id)?.get(type) ?? 0)));
+      for (const type of new Set([...(rates.get(id)?.keys() ?? []), ...(next.get(id)?.keys() ?? [])])) {
+        const to = next.get(id)?.get(type) ?? 0;
+        const from = rates.get(id)?.get(type) ?? 0;
+        error = Math.max(error, change(to, from));
+        step = Math.max(step, Math.abs(to - from));
+      }
     }
     rates = next;
     if (asideWaitSensitive && asideWaitChanged) {
@@ -1051,7 +1097,7 @@ export function analyzeCapacity(
     if (hasRetryBudget) {
       let retryError = 0;
       for (const id of waiting.amplification.keys())
-        retryError = Math.max(retryError, Math.abs((retryRequests[id] ?? 0) - (priorRetryRequests[id] ?? 0)));
+        retryError = Math.max(retryError, change(retryRequests[id], priorRetryRequests[id]));
       error = Math.max(error, retryError);
       if (retryError) {
         priorRetryRequests = retryRequests;
@@ -1061,6 +1107,12 @@ export function analyzeCapacity(
         if (aside.size) applyAsideWaiting();
         waitingVersion++;
       }
+    }
+    // A loop that settles changes less and less. One that doesn't isn't worth the rest of the rounds.
+    if (rounds && iterations % 128 === 127) {
+      if (step >= priorStep * 0.9) break;
+      priorStep = step;
+      step = 0;
     }
     if (error < 1e-7 && !capped) {
       converged = true;
@@ -1076,7 +1128,7 @@ export function analyzeCapacity(
   }
   const incoming = new Map<string, CompiledEdge[]>();
   for (const edge of compiled.edges) {
-    if (edge.deny || edge.dlq) continue;
+    if (edge.deny || (edge.dlq && !options.onDelivery)) continue;
     const list = incoming.get(edge.to) ?? [];
     list.push(edge);
     incoming.set(edge.to, list);
