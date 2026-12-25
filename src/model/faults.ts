@@ -23,12 +23,20 @@ export interface DeployFault {
   rate?: number;
   /** Roll back once more than this percent of the new version's requests failed. Absent: never by itself. */
   rollbackAt?: number;
-  /** How long the new version serves before it is judged. */
+  /** Roll back once it takes more than this many times as long as the old version. Absent: never for being slow. */
+  rollbackSlower?: number;
+  /** How long the new version serves before it is judged, and how long each step of a canary lasts. */
   watchMs?: number;
   /** How long an instance takes to start; a component with compute resources has its own. */
   startMs?: number;
   /** The canary's share of requests, in percent. */
   share?: number;
+  /** A canary that grows: its shares in percent, each larger than the one before. Instead of `share`. */
+  steps?: number[];
+  /** Its instances start and never get ready. */
+  neverReady?: true;
+  /** Roll back once a new instance isn't ready after this long. Absent: never, it stays half-way. */
+  deadlineMs?: number;
   /** Rolling: instances above, and instances missing from, the wanted number, in percent. */
   surge?: number;
   unavailable?: number;
@@ -51,13 +59,22 @@ export const faultTarget = (fault: Fault): string =>
 const DEPLOY_RANGES: Record<string, readonly [number, number]> = {
   rate: [0, 1],
   rollbackAt: [0, 100],
+  rollbackSlower: [1, 100],
   watchMs: [0, 600_000],
   startMs: [0, 600_000],
+  deadlineMs: [1, 600_000],
   share: [1, 100],
   surge: [0, 100],
   unavailable: [0, 100],
 };
 const STRATEGIES = ["rolling", "canary", "blue-green", "all-at-once"];
+export const MAX_STEPS = 20;
+/** Shares that rise from step to step, as `steps` wants them. */
+export const isSteps = (steps: unknown): steps is number[] =>
+  Array.isArray(steps) &&
+  steps.length > 0 &&
+  steps.length <= MAX_STEPS &&
+  steps.every((share, i) => typeof share === "number" && share <= 99 && share >= 1 && !(share <= steps[i - 1]));
 
 export function faultProblem(value: unknown): string | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "a fault needs a kind and target";
@@ -78,7 +95,7 @@ export function faultProblem(value: unknown): string | undefined {
                     "kind",
                     "node",
                     "strategy",
-                    ...(f.strategy === "undo" ? [] : ["factor", ...Object.keys(DEPLOY_RANGES)]),
+                    ...(f.strategy === "undo" ? [] : ["factor", "steps", "neverReady", ...Object.keys(DEPLOY_RANGES)]),
                   ]
                 : ["kind", "node", "rate"];
   if (Object.keys(f).some((key) => !fields.includes(key))) return "unexpected fault property";
@@ -95,8 +112,11 @@ export function faultProblem(value: unknown): string | undefined {
     (f.reason === undefined || f.reason === "purge" || f.reason === "deploy")
   )
     return;
+  if (f.steps !== undefined && (f.strategy !== "canary" || f.share !== undefined || !isSteps(f.steps)))
+    return `steps are a canary's shares instead of share: 1 to ${MAX_STEPS} rising percents from 1 to 99`;
   if (
     f.kind === "deploy" &&
+    (f.neverReady === undefined || f.neverReady === true) &&
     (f.strategy === "undo" || STRATEGIES.includes(f.strategy as string)) &&
     (f.factor === undefined || [1, 2, 5, 10].includes(f.factor as number)) &&
     Object.entries(DEPLOY_RANGES).every(([key, [min, max]]) => {
@@ -165,6 +185,13 @@ export const faultSchema: JsonSchema = {
         node: { type: "string", minLength: 1 },
         strategy: { enum: STRATEGIES },
         factor: { enum: [1, 2, 5, 10] },
+        neverReady: { const: true },
+        steps: {
+          type: "array",
+          minItems: 1,
+          maxItems: MAX_STEPS,
+          items: { type: "number", minimum: 1, maximum: 99 },
+        },
         ...Object.fromEntries(
           Object.entries(DEPLOY_RANGES).map(([key, [minimum, maximum]]) => [key, { type: "number", minimum, maximum }]),
         ),

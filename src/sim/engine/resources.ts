@@ -206,6 +206,7 @@ export function createResources(
             advanceFleet(node.fleet!, time(), () => resourceWork(node));
             return true;
           },
+          scale(),
         );
       const f = node.fleet;
       if (!f || node.status !== "up") continue;

@@ -3,11 +3,11 @@ import { commitScalingChange, evaluateHpa } from "./hpa";
 import { evaluateKeda, resetKeda } from "./keda";
 import { installScalingRuntime } from "./scalingBridge";
 import { createDrillRecorder } from "./drillReport";
-import { apply, pace, readRollout, take, tick } from "./rollout";
+import { apply, handled, pace, readRollout, take, tick } from "./rollout";
 
 // The scaling policies, installed for the engine (./scalingBridge.ts).
 installScalingRuntime({
-  rollout: { apply, tick, take, pace, readRollout },
+  rollout: { apply, tick, take, handled, pace, readRollout },
   drills: createDrillRecorder,
   reset(f, c, now, node, reads) {
     if (c.kind === "keda") resetKeda(f, c, now);

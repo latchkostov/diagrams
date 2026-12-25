@@ -2,6 +2,7 @@ import type { DeployFault } from "../model/faults";
 import { DEPLOY_DEFAULTS, deployKind } from "../model/deploy";
 import type { DrillWindow } from "./drillReport";
 import type { Node, Work } from "./engine/model";
+import { beginWatch, createPace, inHand, slice, timed, tooSlow, type Pace, type Slower } from "./rolloutPace";
 
 // A new version of a component going out (docs/research/deployments.md): two versions side by side on one node, and
 // what replaces what, when. It comes with the scaling policies (./scalingRuntime.ts), so only a run that needs it has
@@ -20,19 +21,31 @@ const NEW = 1;
 type Side = 0 | 1;
 
 export type RolloutPhase = "canary" | "rolling" | "standby" | "watching" | "undoing" | "done" | "undone";
+/** Why it was rolled back by itself, when that wasn't its errors. */
+export type RolloutCause = "slow" | "stuck";
 export interface Rollout {
   fault: DeployFault;
   /** No instances to replace: only traffic moves. */
   traffic: boolean;
   versions: [Version, Version];
   ready: [number, number];
-  starts: { at: number; count: number; side: Side }[];
+  /** `from`: when they were started, for a deadline. */
+  starts: { at: number; count: number; side: Side; from?: number }[];
   phase: RolloutPhase;
   /** Runs only while the component could run: an outage or a pause holds the rollout. */
   clock: number;
   /** On that clock: when the new version first took requests, and when watching it began. */
   servedAt?: number;
   watchedFrom?: number;
+  /** A canary's step (the first is 0), and when that one had its share. */
+  step?: number;
+  stepAt?: number;
+  /** Its work comes from a queue, which knows no shares: a canary gets it by instance. */
+  pulled?: true;
+  /** How long both versions take: only with a limit for it. */
+  pace?: Pace;
+  cause?: RolloutCause;
+  slower?: Slower;
   /** The new version's exact share of requests, where something shares them out. Absent: by instance. */
   weight?: number;
   credit: number;
@@ -52,7 +65,15 @@ export interface Rollout {
   endedAt?: number;
 }
 
-export interface RolloutReadout {
+/** What a deployment's readout and its drill report both say about how it was judged. */
+export interface Judged {
+  /** Why it was rolled back by itself, when that wasn't its errors, and how much slower it was then. */
+  cause?: RolloutCause;
+  slower?: Slower;
+  /** It has a limit for being slow, and never had enough requests to be judged by it. */
+  unjudged?: true;
+}
+export interface RolloutReadout extends Judged {
   strategy: DeployFault["strategy"];
   phase: RolloutPhase;
   /** Ready instances of each version, and new ones on their way. Zero for a component without instances. */
@@ -68,6 +89,8 @@ export interface RolloutReadout {
   others: number;
   /** Nothing runs, and nothing but the rollout keeps it so. */
   gap?: true;
+  /** A canary of several steps: which one it is at, from 1, and how many there are. */
+  step?: { at: number; of: number };
   /** It is out, and slower or failing: nobody rolled it back. */
   bad?: true;
   startedAt: number;
@@ -78,17 +101,25 @@ export interface RolloutReadout {
 
 const ended = (r: Rollout) => r.phase === "done" || r.phase === "undone";
 const isBad = (v: Version) => v.rate > 0 || v.factor > 1;
-const share = (r: Rollout, byInstance = false): number =>
+const share = (r: Rollout, instances = false): number =>
   r.phase === "done"
     ? 1
     : r.phase === "undone"
       ? 0
-      : r.weight !== undefined && !byInstance
+      : r.weight !== undefined && !instances
         ? r.weight
         : r.ready[NEW] / (r.ready[OLD] + r.ready[NEW] || 1);
 
+/** Whether a canary's share is one of instances, not of requests. */
+const byInstance = (r: Rollout) => r.phase === "canary" && !r.traffic && !!r.pulled;
+const judged = (r: Rollout): Judged => ({
+  ...(r.cause && { cause: r.cause }),
+  ...(r.slower && { slower: r.slower }),
+  ...(r.pace && !r.pace.judged && { unjudged: true as const }),
+});
+
 /** Starts a deployment on `node`. One already under way ends here: the version that serves more is the old one now. */
-function deploy(node: Node, fault: DeployFault, now: number): void {
+function deploy(node: Node, fault: DeployFault, now: number, responses: Node["responseLatency"]): void {
   const previous = node.rollout;
   const before = previous?.versions[share(previous) >= 0.5 ? NEW : OLD];
   const traffic = deployKind(node.stencil, node.role) === "traffic";
@@ -106,6 +137,7 @@ function deploy(node: Node, fault: DeployFault, now: number): void {
     ...(fault.strategy === "rolling" || fault.strategy === "all-at-once" ? {} : { weight: 0 }),
     ...(traffic ? { weight: 0 } : {}),
     credit: 0,
+    ...(fault.rollbackSlower !== undefined && { pace: createPace(node, responses) }),
     ...(previous?.gap ? { gap: true as const } : {}),
     said: ["new version going out"],
     failedFrom: node.failed,
@@ -159,10 +191,20 @@ function settle(node: Node, r: Rollout) {
   if (ended(r) && !(r.phase === "done" && isBad(r.versions[NEW]))) r.others = others(node, r);
 }
 
+function start(r: Rollout, side: Side, count: number, startMs: number) {
+  const { neverReady, deadlineMs } = r.fault;
+  r.starts.push({
+    at: side === NEW && neverReady ? Infinity : r.clock + startMs,
+    count,
+    side,
+    ...(side === NEW && deadlineMs !== undefined && { from: r.clock }),
+  });
+}
+
 /** Starts or stops instances of one version until `wanted` are there or on their way. */
 function converge(r: Rollout, side: Side, wanted: number, startMs: number) {
   const missing = wanted - r.ready[side] - starting(r, side);
-  if (missing > 0) r.starts.push({ at: r.clock + startMs, count: missing, side });
+  if (missing > 0) start(r, side, missing, startMs);
   else if (missing < 0) r.ready[side] -= cancel(r, side, -missing);
 }
 
@@ -177,13 +219,41 @@ function roll(r: Rollout, side: Side, wanted: number, startMs: number): boolean 
   for (let pass = 0; pass < 2; pass++) {
     const own = r.ready[side] + starting(r, side);
     const add = Math.min(wanted - own, wanted + surge - own - r.ready[other]);
-    if (add > 0) r.starts.push({ at: r.clock + startMs, count: add, side });
+    if (add > 0) start(r, side, add, startMs);
     r.ready[other] -= Math.max(0, Math.min(r.ready[other], r.ready[OLD] + r.ready[NEW] - (wanted - missing)));
   }
   // Scaled in half-way: the version coming in is over the number too, or over it with what is left of the other.
   const room = Math.max(0, Math.min(wanted, wanted + surge - r.ready[other]));
   if (r.ready[side] + starting(r, side) > room) converge(r, side, room, startMs);
   return r.ready[side] === wanted && !r.ready[other];
+}
+
+/**
+ * Whether the new version is to be rolled back now, and what the event log says about it. `last`: it is about to get more
+ * requests, or to stay, so it is judged by all there is.
+ */
+function judge(
+  r: Rollout,
+  watched: boolean,
+  last: boolean,
+  watchMs: number,
+  held: () => ReturnType<typeof inHand>,
+): string | undefined {
+  const { rollbackAt, rollbackSlower, deadlineMs } = r.fault;
+  const fresh = r.versions[NEW];
+  if (deadlineMs !== undefined && r.starts.some((s) => s.from !== undefined && r.clock - s.from >= deadlineMs)) {
+    r.cause = "stuck";
+    return "never ready, rolling back";
+  }
+  const over = r.pace && slice(r.pace, r.clock, watchMs);
+  if (!watched) return;
+  if (rollbackAt !== undefined && fresh.served > 0 && (fresh.failed / fresh.served) * 100 > rollbackAt)
+    return "too many errors, rolling back";
+  if (!r.pace || !(over || last)) return;
+  r.slower = tooSlow(r.pace, r.clock, watchMs, rollbackSlower!, held());
+  if (!r.slower) return;
+  r.cause = "slow";
+  return "too slow, rolling back";
 }
 
 /** Whether the engine should still call the deployment a fault: it is going out, or it stayed and is bad. */
@@ -194,13 +264,27 @@ const holds = (r: Rollout): boolean =>
  * One step of the simulation clock. `wanted`: how many instances the component should have, whatever their version.
  * Answers whether the deployment still counts as an active fault.
  */
-function advance(r: Rollout, wanted: number, startMs: number | undefined, step: number, now: number): boolean {
-  if (!ended(r)) move(r, wanted, startMs, step, now);
+function advance(
+  r: Rollout,
+  wanted: number,
+  startMs: number | undefined,
+  step: number,
+  now: number,
+  held: () => ReturnType<typeof inHand>,
+): boolean {
+  if (!ended(r)) move(r, wanted, startMs, step, now, held);
   // The component has its own number of instances again.
   if (ended(r)) r.serving = undefined;
   return holds(r);
 }
-function move(r: Rollout, wanted: number, startMs: number | undefined, step: number, now: number): void {
+function move(
+  r: Rollout,
+  wanted: number,
+  startMs: number | undefined,
+  step: number,
+  now: number,
+  held: () => ReturnType<typeof inHand>,
+): void {
   r.clock += step;
   startMs = r.traffic ? 0 : (startMs ?? r.fault.startMs ?? DEPLOY_DEFAULTS.startMs);
   const watchMs = r.fault.watchMs ?? DEPLOY_DEFAULTS.watchMs;
@@ -209,31 +293,38 @@ function move(r: Rollout, wanted: number, startMs: number | undefined, step: num
     r.ready[s.side] += s.count;
     return false;
   });
-  const fresh = r.versions[NEW];
-  const watched = r.servedAt !== undefined && r.clock - r.servedAt >= watchMs;
-  if (
-    r.phase !== "undoing" &&
-    watched &&
-    r.fault.rollbackAt !== undefined &&
-    fresh.served > 0 &&
-    (fresh.failed / fresh.served) * 100 > r.fault.rollbackAt
-  ) {
-    r.noticedAt = now;
-    r.said.push("too many errors, rolling back");
-    undo(r, now);
-    if (ended(r)) return;
+  const since = (at: number | undefined) => at !== undefined && r.clock - at >= watchMs;
+  const watched = since(r.servedAt);
+  // This step of a canary has been watched.
+  const stepped = r.phase === "canary" && since(r.stepAt);
+  if (r.phase !== "undoing") {
+    const said = judge(r, watched, stepped || (r.phase === "watching" && since(r.watchedFrom)), watchMs, held);
+    if (said) {
+      r.noticedAt = now;
+      r.said.push(said);
+      undo(r, now);
+      if (ended(r)) return;
+    }
   }
-  const count = Math.max(1, Math.round((wanted * (r.fault.share ?? DEPLOY_DEFAULTS.share)) / 100));
   // A phase that has nothing left to do makes way for the next one in the same step.
   if (r.phase === "canary") {
+    const steps = r.fault.steps ?? [r.fault.share ?? DEPLOY_DEFAULTS.share];
+    const last = (r.step ?? 0) >= steps.length - 1;
+    if (stepped && !last) {
+      r.step = (r.step ?? 0) + 1;
+      r.stepAt = undefined;
+    }
+    const percent = steps[r.step ?? 0];
     if (!r.traffic) {
       converge(r, OLD, wanted, startMs);
-      converge(r, NEW, wanted && count, startMs);
+      converge(r, NEW, wanted && Math.max(1, Math.round((wanted * percent) / 100)), startMs);
     }
-    if (r.servedAt === undefined && (r.traffic || !starting(r, NEW))) {
-      r.servedAt = r.clock;
-      r.weight = (r.fault.share ?? DEPLOY_DEFAULTS.share) / 100;
-    } else if (watched) {
+    if (r.stepAt === undefined && (r.traffic || !starting(r, NEW))) {
+      r.servedAt ??= r.clock;
+      r.stepAt = r.clock;
+      r.weight = percent / 100;
+      if (r.step) r.said.push("next canary step");
+    } else if (stepped && last) {
       r.phase = r.traffic ? "standby" : "rolling";
       if (!r.traffic) r.weight = undefined;
     }
@@ -265,11 +356,13 @@ function move(r: Rollout, wanted: number, startMs: number | undefined, step: num
   if (
     r.phase === "watching" &&
     // Nothing would come of watching on, unless the old set is what undoing it would use.
-    ((r.fault.rollbackAt === undefined && r.fault.strategy !== "blue-green") || r.clock - r.watchedFrom! >= watchMs)
+    ((r.fault.rollbackAt === undefined && !r.pace && r.fault.strategy !== "blue-green") ||
+      r.clock - r.watchedFrom! >= watchMs)
   ) {
     r.ready[OLD] = 0;
     finish(r, "done", now);
   }
+  if (r.pace && r.servedAt === r.clock) beginWatch(r.pace, r.clock);
   if (ended(r) || r.traffic) return;
   r.serving = r.weight === 0 ? r.ready[OLD] : r.phase === "watching" ? r.ready[NEW] : r.ready[OLD] + r.ready[NEW];
 }
@@ -286,6 +379,7 @@ export function tick(
   multiplier: () => number,
   told: (node: Node, held: boolean) => void,
   resize: (count: number) => boolean,
+  scale: number,
 ): void {
   const r = node.rollout!,
     f = node.fleet;
@@ -298,7 +392,9 @@ export function tick(
     return;
   const before = r.serving;
   const wanted = f?.desired ?? Math.max(1, Math.round(node.props.replicas * multiplier()));
-  const held = advance(r, wanted, f && node.props.resources!.startup.delayMs, step, now);
+  const held = advance(r, wanted, f && node.props.resources!.startup.delayMs, step, now, () =>
+    inHand(node, r.versions[NEW], scale),
+  );
   settle(node, r);
   const count = r.serving ?? wanted;
   if (f && !r.traffic && f.ready + f.starting !== count && resize(count)) {
@@ -311,8 +407,8 @@ export function tick(
 }
 
 /** Starts a deployment, or rolls back the one that is there. */
-export function apply(node: Node, fault: DeployFault, now: number): void {
-  if (fault.strategy !== "undo") return deploy(node, fault, now);
+export function apply(node: Node, fault: DeployFault, now: number, responses?: Node["responseLatency"]): void {
+  if (fault.strategy !== "undo") return deploy(node, fault, now, responses);
   undo(node.rollout!, now, node.replicas);
   settle(node, node.rollout!);
 }
@@ -320,13 +416,15 @@ export function apply(node: Node, fault: DeployFault, now: number): void {
 /** The version that handles this attempt, in turn by their shares, and what it takes. */
 export function take(r: Rollout, work: Work): void {
   // Work pulled from a queue passes no router: a canary gets it by instance.
-  r.credit += share(r, r.phase === "canary" && !r.traffic && !!work.delivery);
+  r.pulled = !!work.delivery || undefined;
+  r.credit += share(r, byInstance(r));
   const side = r.credit >= 1 - 1e-9 ? NEW : OLD;
   if (side) r.credit -= 1;
   const version = (work.version = r.versions[side]);
   const { factor } = version;
-  if (factor === 1) return;
   const wait = work.waitRemaining ?? 0;
+  if (r.pace) work.versionAt = r.clock + wait;
+  if (factor === 1) return;
   work.remaining = wait + (work.remaining - wait) * factor;
   if (!work.cpuPerRequest) return;
   work.cpuPerRequest *= factor;
@@ -336,6 +434,18 @@ export function take(r: Rollout, work: Work): void {
   const cpu = owed + (work.cpuRemaining - owed) * factor;
   for (const part of work.cpuParts ?? []) part.cpu *= cpu / work.cpuRemaining;
   work.cpuRemaining = cpu;
+}
+
+/** A version is done with an attempt: `dots` of it, failed or not. */
+export function handled(r: Rollout, work: Work, dots: number, failed = false): void {
+  const version = work.version!;
+  version.served += dots;
+  if (failed) version.failed += dots;
+  // A request that failed says nothing about how fast the version is. Nor does one an earlier deployment began.
+  const side = r.versions.indexOf(version);
+  if (r.pace && !failed && side >= 0 && work.versionAt !== undefined)
+    timed(r.pace, side as Side, Math.max(0, r.clock - work.versionAt), dots);
+  work.versionAt = undefined;
 }
 
 /** How much longer than the diagram says a request takes on average now, for pacing sampled work. */
@@ -353,12 +463,14 @@ export function readRollout(node: Node): RolloutReadout {
     old: r.traffic ? 0 : r.ready[OLD],
     fresh: r.traffic ? 0 : r.ready[NEW],
     starting: starting(r, r.phase === "undoing" ? OLD : NEW),
-    share: share(r),
+    share: share(r, byInstance(r)),
     served,
     failed,
     others: others(node, r),
     ...(r.gap && node.baseStatus === "up" && !node.outages.size && !node.nodeOutage ? { gap: true as const } : {}),
     ...(r.phase === "done" && isBad(r.versions[NEW]) ? { bad: true as const } : {}),
+    ...(r.phase === "canary" && r.fault.steps && { step: { at: (r.step ?? 0) + 1, of: r.fault.steps.length } }),
+    ...judged(r),
     startedAt: r.startedAt,
     ...(r.noticedAt === undefined ? {} : { noticedAt: r.noticedAt }),
     ...(r.undoneAt === undefined ? {} : { undoneAt: r.undoneAt }),
@@ -379,14 +491,18 @@ export function follow(
   // told, also when somebody rolls it back later.
   if (over && window.endMs !== r.undoneAt) return;
   const failed = real(r.failed);
+  const { unjudged: _, ...before } = window.deploy ?? {};
   window.deploy = {
-    ...window.deploy,
+    ...before,
     served: real(r.served),
     failed,
     failedAll: failed + real(r.others),
     ...(r.noticedAt !== undefined && { noticedMs: r.noticedAt }),
     ...(r.undoneAt !== undefined && { undoneMs: r.undoneAt }),
     ...(r.phase === "done" && { outMs: r.endedAt }),
+    ...(r.cause && { cause: r.cause }),
+    ...(r.slower && { slower: r.slower }),
+    ...(r.unjudged && { unjudged: r.unjudged }),
   };
   if (over || r.endedAt === undefined || r.bad) return;
   window.endMs = r.endedAt;
