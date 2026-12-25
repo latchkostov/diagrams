@@ -311,8 +311,8 @@ export interface EditorApi {
   // ---- view / UI ----
   fitView(): void;
   zoomTo100(): void;
-  /** Fits the selection (or, with none, the node under the pointer) in view. False: nothing to zoom to. */
-  zoomToSelection(): boolean;
+  /** Fits the selection (or, with none, the node under the pointer) in view, with `also`. False: nothing to zoom to. */
+  zoomToSelection(also?: readonly string[]): boolean;
   /** Absent where nothing can be collapsed. */
   readonly summary?: SummaryControl;
   prefs: EditorPrefs;

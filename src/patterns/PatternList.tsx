@@ -60,7 +60,7 @@ function PatternCard({ id, onAdd }: { id: PatternId; onAdd: (id: PatternId) => v
         aria-describedby={what}
         data-testid={`pattern-add-${id}`}
       >
-        <DiagramThumbnail thumb={thumbOf(id)} testId={`pattern-preview-${id}`} />
+        <DiagramThumbnail thumb={thumbOf(id)} testId={`pattern-preview-${id}`} minRatio={0.2} />
         <span id={name} className="pattern-title">
           {title}
         </span>

@@ -6,8 +6,25 @@ import { aiNodePropsSchema, simPropsPatchSchema } from "../model/aiSimProps";
 import { CHECK_RULES } from "../model/checks";
 import { pricesSchema } from "../model/prices";
 import { EDGE_RELATIONS } from "../model/relations";
+import type { PatternId } from "../patterns/catalog";
 export type { JsonSchema } from "../model/jsonSchema";
 import type { JsonSchema } from "../model/jsonSchema";
+/** Every pattern of src/patterns/catalog.ts, by name: this file loads before the patterns are wanted. */
+const PATTERN_IDS = [
+  "load-levelling",
+  "dead-letter-queue",
+  "outbox",
+  "publish-subscribe",
+  "saga",
+  "cache-aside",
+  "circuit-breaker",
+  "rate-limiter",
+  "autoscaled-workers",
+  "cqrs",
+  "strangler",
+  "failover",
+] satisfies PatternId[];
+
 /** An agent's note for the person, on every tool that changes the diagram: shown with the change. */
 const summaryField = {
   type: "string",
@@ -248,6 +265,30 @@ export const edit_diagramSchema: JsonSchema = {
                   type: "string",
                   maxLength: 50,
                   description: "Name to refer to the new node later in the same call.",
+                },
+              },
+            },
+            {
+              type: "object",
+              required: ["op", "pattern"],
+              additionalProperties: false,
+              description:
+                "Add a small working architecture pattern (3-8 connected nodes with simulation settings). With from: it follows that node, which takes the place of its sample caller. With from and to: it goes on their connection. With neither: it stands by itself. The result lists the nodes added; rename them to fit.",
+              properties: {
+                op: {
+                  const: "add_pattern",
+                },
+                pattern: { type: "string", enum: PATTERN_IDS },
+                from: {
+                  $ref: "#/$defs/Ref",
+                },
+                to: {
+                  $ref: "#/$defs/Ref",
+                },
+                key: {
+                  type: "string",
+                  maxLength: 50,
+                  description: "Names its first node.",
                 },
               },
             },

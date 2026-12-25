@@ -267,12 +267,14 @@ export const Palette = memo(function Palette({
       <div className="palette-list">
         {results ? (
           <section data-testid="palette-results">
-            <h3 className="palette-results-head">
-              {results.length
-                ? t("chrome.valueMatchOtherValueMatches", { count: results.length })
-                : t("menu.noMatches")}
-              {results.length > 0 && <span>{t("library.enterAddsTheFirst")}</span>}
-            </h3>
+            {(results.length > 0 || !patternHits.length) && (
+              <h3 className="palette-results-head">
+                {results.length
+                  ? t("chrome.valueMatchOtherValueMatches", { count: results.length })
+                  : t("menu.noMatches")}
+                {results.length > 0 && <span>{t("library.enterAddsTheFirst")}</span>}
+              </h3>
+            )}
             <div className="palette-grid">
               {results.map((s) => (
                 <PaletteItem key={s.id} stencil={s} {...item} />
@@ -281,7 +283,7 @@ export const Palette = memo(function Palette({
             {onAnnotate && annotateHits.length > 0 && (
               <AnnotateGroup items={annotateHits} onAdd={onAnnotate} className="is-results" />
             )}
-            {patternHits.length > 0 && <PatternSection ids={patternHits} onAdd={addPattern} />}
+            {patternHits.length > 0 && <PatternSection ids={patternHits} first={!results.length} onAdd={addPattern} />}
             {results.length === 0 && annotateHits.length === 0 && patternHits.length === 0 && (
               <div className="palette-empty" data-testid="palette-empty">
                 <p>

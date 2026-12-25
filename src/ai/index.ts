@@ -1,6 +1,7 @@
 // Pure TypeScript contract shared by the editor, tool adapters and Node consumers.
 import type { DiagramFile, DiagramGroup, EdgeRelation, MetricField, Side } from "../model/types";
 import type { RelationChange } from "../stencils/relations";
+import type { PatternId } from "../patterns/catalog";
 
 export type Ref = string;
 export type LayoutMode = "auto" | "full" | "none";
@@ -37,6 +38,8 @@ export type DiagramOp =
     }
   | { op: "remove"; targets: Ref[] }
   | { op: "insert_between"; from: Ref; to: Ref; kind: string; label: string; sublabel?: string; key?: string }
+  /** `from` alone: it follows that node. With `to`: it goes on their connection. Neither: it stands by itself. */
+  | { op: "add_pattern"; pattern: PatternId; from?: Ref; to?: Ref; key?: string }
   | {
       op: "add_boundary";
       label: string;
@@ -87,6 +90,8 @@ export interface OpResult {
   from?: string;
   to?: string;
   stencil?: StencilResolution;
+  /** A pattern's nodes, in order. */
+  added?: { id: string; label: string }[];
   /** A node's new stencil re-inferred these connections' relationships (an `update` with `kind`). */
   relations?: RelationChange[];
   /** Re-inferred connections left out of `relations` (it lists at most 50 per op, 200 per batch). */

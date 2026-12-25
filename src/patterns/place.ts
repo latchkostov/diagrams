@@ -6,17 +6,19 @@ import { memberBoxes } from "../canvas/memberBoxes";
 import { groupAtPoint, growToHold, growthBlocked, type MemberBox, type Rect } from "../canvas/membership";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { boundsOf, findClearTranslation, FLOW_GAP, overlaps, pastAll, type Box } from "../canvas/placement";
-import { isAnnotationNode, isDiagramNode, type DiagramFlowEdge, type FlowNode } from "../canvas/types";
+import {
+  isAnnotationNode,
+  isDiagramNode,
+  type DiagramFlowEdge,
+  type DiagramFlowNode,
+  type FlowNode,
+} from "../canvas/types";
 import { groupRects, rectOf, withGroup, withRect } from "../editor/boundaryEdits";
-import { remapPayload } from "../editor/clipboard";
 import { deselect } from "../editor/elementPatches";
 import type { Piece, PieceCanvas, XY } from "../editor/types";
-import { connectionDefaults } from "../model/connectionDefaults";
-import type { DiagramEdge, DiagramNode } from "../model/types";
-import type { EdgeSimProps } from "../sim/types";
-import { inferRelation } from "../stencils/relations";
-import { stencilRole } from "../stencils/roles";
-import { PATTERNS, patternDiagram, type PatternId, type PatternShape } from "./catalog";
+import type { DiagramNode } from "../model/types";
+import { PATTERNS, type PatternId, type PatternShape } from "./catalog";
+import { canJoin, freshPattern, joined, type Ends } from "./join";
 
 /** Where to add it: after a component, into a connection, or at a point. Nothing: a free place in the view. */
 export interface PatternTarget {
@@ -27,56 +29,29 @@ export interface PatternTarget {
 /** Room kept around a pattern (flow px): more than a copy's, since it reads as one thing. */
 const MARGIN = 30;
 
-const isBroker = (stencil: string) => ["queue", "topic", "stream"].includes(stencilRole(stencil));
-/** Only a flow between two components carries what a pattern handles. */
-const isFlow = (e: DiagramEdge) => (e.relation ?? "flow") === "flow" && !e.props?.dlq && !e.props?.deny;
-const linkInto = (shape: PatternShape, part: string) => Object.entries(shape.links).filter(([, l]) => l.to === part);
-const entryLink = (shape: PatternShape) => Object.entries(shape.links).find(([, l]) => l.from === shape.starter)!;
-
 const cardOf = (nodes: readonly FlowNode[], id: string | undefined) =>
   nodes.filter(isDiagramNode).find((n) => n.id === id);
 
-/** Whether a flow can go from this component into the pattern. */
-const canStart = (shape: PatternShape, stencil: string) =>
-  inferRelation(stencil, shape.parts[entryLink(shape)[1].to].stencil) === "flow";
-/** Whether every connection the pattern has into its made-up destination can go into this component. */
-const canEnd = (shape: PatternShape, stencil: string) =>
-  linkInto(shape, shape.ender!).every(
-    ([, l]) =>
-      inferRelation(shape.parts[l.from].stencil, stencil) === "flow" && (l.kind === "async" || !isBroker(stencil)),
-  );
-
 /** What of yours the pattern joins: the component before it and, in a connection, the one after it too. */
 export function patternJoin(id: PatternId, { nodes, edges }: Pick<PieceCanvas, "nodes" | "edges">, to: PatternTarget) {
-  const shape: PatternShape = PATTERNS[id];
   const edge = edges.find((e) => e.id === to.into);
   const start = cardOf(nodes, edge ? edge.source : to.after);
-  if (!start || !canStart(shape, start.data.stencil)) return undefined;
-  if (!edge) return { start };
-  const end = cardOf(nodes, edge.target);
-  if (!end || end === start || !shape.ender || !isFlow(edgeFromFlow(edge)) || !canEnd(shape, end.data.stencil))
-    return undefined;
-  return { start, end, edge };
+  const end = cardOf(nodes, edge?.target);
+  if (!start || (edge && !end)) return undefined;
+  const ends = endsOf({ start, end, edge });
+  return canJoin(id, ends) ? { start, end, edge } : undefined;
 }
+interface Joined {
+  start: DiagramFlowNode;
+  end?: DiagramFlowNode;
+  edge?: DiagramFlowEdge;
+}
+const endOf = (n: DiagramFlowNode) => ({ id: n.id, stencil: n.data.stencil });
+const endsOf = ({ start, end, edge }: Joined): Ends => ({
+  start: endOf(start),
+  ...(end && edge ? { end: endOf(end), edge: edgeFromFlow(edge) } : {}),
+});
 export type PatternJoin = NonNullable<ReturnType<typeof patternJoin>>;
-
-/** What A says about its own connection stays with it when a pattern goes into A → B. */
-function firstLink(link: DiagramEdge, old: DiagramEdge): DiagramEdge {
-  const { endpointId: _endpoint, caller, ...props } = (old.props ?? {}) as EdgeSimProps;
-  const kept: Partial<EdgeSimProps> = {
-    ...link.props,
-    ...props,
-    ...(caller && link.kind === "sync" && old.kind === "sync" ? { caller } : {}),
-  };
-  if (kept.groupOrigin === "inferred") kept.group = link.to;
-  return {
-    ...link,
-    id: old.id,
-    ...(old.label === undefined ? {} : { label: old.label }),
-    ...(old.sourceSide ? { sourceSide: old.sourceSide } : {}),
-    props: Object.keys(kept).length ? { ...kept } : undefined,
-  };
-}
 
 /** The boundaries grown to hold `unit`, from `home` outwards; null when one would reach something that isn't its own. */
 function hold(home: string, unit: Rect, nodes: readonly FlowNode[], members: readonly MemberBox[]) {
@@ -166,25 +141,13 @@ export function placePattern(
   const shape: PatternShape = PATTERNS[id];
   const join = patternJoin(id, canvas, to);
   const direction = meta.direction ?? "LR";
-  const drawn = patternDiagram(id, direction);
-
   // Fresh ids for everything, the made-up ends included; then yours take the ends' places.
   const taken = new Set([
     ...nodes.map((n) => (n.type === "boundary" ? n.data.groupId : n.id)),
     ...edges.map((e) => e.id),
   ]);
-  const fresh = remapPayload(
-    { ...drawn, groups: [] } as unknown as Parameters<typeof remapPayload>[0],
-    { nodes: taken, groups: new Set(), edges: new Set() },
-    { x: 0, y: 0 },
-    (base, used) => allocateId(base, used),
-  );
-  const parts = new Map(drawn.nodes.map((n, i) => [n.id, fresh.nodes[i].id]));
-  const start = parts.get(shape.starter)!;
-  const end = shape.ender && parts.get(shape.ender);
-  const isYours = (n: string) => (!!join && n === start) || (!!join?.end && n === end);
-  const cards = fresh.nodes.filter((n) => !isYours(n.id));
-  const stencils = new Map(fresh.nodes.map((n) => [n.id, n.stencil]));
+  const fresh = freshPattern(id, direction, taken, allocateId);
+  const { nodes: cards, edges: links } = joined(id, fresh, join && endsOf(join), meta.planning);
 
   const size = (n: DiagramNode): Box => {
     const { width, height } = estimateCardSize(n.label, n.sublabel);
@@ -195,7 +158,9 @@ export function placePattern(
   let want: XY;
   const startBox = join && rectBox(join.start, nodeSize);
   if (startBox && !join.end) {
-    const entry = middle(size(fresh.nodes.find((n) => n.id === fresh.edges.find((e) => e.from === start)!.to)!));
+    const entry = middle(
+      size(fresh.nodes.find((n) => n.id === fresh.edges.find((e) => e.from === fresh.parts.get(shape.starter))!.to)!),
+    );
     const from = middle(startBox);
     want =
       direction === "TB"
@@ -219,25 +184,8 @@ export function placePattern(
     ...withGroup(nodeToFlow({ ...n, x: n.x + by.x, y: n.y + by.y }), spot.home),
     selected: true,
   })) as FlowNode[];
-  const links = fresh.edges.map((e): DiagramFlowEdge => {
-    if (!join) return edgeToFlow(e);
-    let link = e;
-    if (e.from === start) {
-      const from = { id: join.start.id, stencil: join.start.data.stencil };
-      const kind = isBroker(from.stencil) ? "async" : e.kind;
-      link = {
-        ...e,
-        from: from.id,
-        ...connectionDefaults(from, { id: e.to, stencil: stencils.get(e.to) }, meta.planning, { ...e, kind }),
-      };
-      if (join.edge) link = firstLink(link, edgeFromFlow(join.edge));
-    } else if (join.end && e.to === end) {
-      const side = join.edge.data?.targetSide;
-      link = { ...e, to: join.end.id, ...(side ? { targetSide: side } : {}) };
-    }
-    return edgeToFlow(link);
-  });
-  const first = join?.edge && links.find((e) => e.id === join.edge.id);
+  const drawn = links.map(edgeToFlow);
+  const first = join?.edge && drawn.find((e) => e.id === join.edge?.id);
 
   return {
     nodes: [
@@ -249,13 +197,13 @@ export function placePattern(
     ],
     edges: [
       ...deselect(edges).map((e) => (first && e.id === first.id ? first : e)),
-      ...links.filter((e) => e !== first),
+      ...drawn.filter((e) => e !== first),
     ],
     // A router's table names the diagram's request routes, which an older file may not have a list for yet.
-    ...(meta.planning && !meta.planning.requestRoutes && drawn.nodes.some((n) => n.props?.routeTable)
+    ...(meta.planning && !meta.planning.requestRoutes && cards.some((n) => n.props?.routeTable)
       ? { meta: { ...meta, planning: { ...meta.planning, requestRoutes: [] } } }
       : {}),
-    parts,
+    parts: fresh.parts,
     ...(join ? { join } : {}),
   };
 }

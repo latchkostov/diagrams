@@ -37,14 +37,26 @@ export function matchPatterns(q: string, _locale: string): PatternId[] {
  * Ready-made pieces of architecture (src/patterns), in the stencil drawer. Folded until someone wants one; what is in
  * it downloads then. With `ids`, what a search found.
  */
-export function PatternSection({ ids, onAdd }: { ids?: readonly PatternId[]; onAdd: (id: PatternId) => void }) {
+export function PatternSection({
+  ids,
+  first,
+  onAdd,
+}: {
+  ids?: readonly PatternId[];
+  /** Enter in the search adds the first of these: no stencil comes before them. */
+  first?: boolean;
+  onAdd: (id: PatternId) => void;
+}) {
   useLocale();
   const [open, setOpen] = useState(false);
   const list = <List ids={ids ?? patternMetadata.map((p) => p.id)} onAdd={onAdd} />;
   if (ids)
     return (
       <section data-testid="palette-patterns">
-        <h3 className="palette-sec-static">{t("pattern.patterns")}</h3>
+        <h3 className="palette-results-head">
+          {t("pattern.patterns")}
+          {first && <span>{t("library.enterAddsTheFirst")}</span>}
+        </h3>
         {list}
       </section>
     );

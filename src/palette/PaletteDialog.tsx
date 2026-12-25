@@ -30,7 +30,7 @@ import { Icon } from "../components/Icon";
 import { StencilIcon } from "../components/StencilIcon";
 import { notify } from "../interop/ui/toast";
 import type { CommandPaletteProps } from "./CommandPalette";
-import { paletteHost, type CanvasHost } from "./host";
+import { paletteHost } from "./host";
 import { loadFailed } from "../lib/lazyLoad";
 import { flatten, GROUP_LABEL, PREFIXES, rank, type Command, type CommandGroup } from "./rank";
 import { getRecentCommands, pushRecentCommand, rememberable } from "./recent";
@@ -39,16 +39,14 @@ import { isLocalOnly } from "../lib/localOnly";
 import { collectCommands } from "./sources";
 import { LANGUAGE_CHOICE } from "../lib/deployment";
 import { openLanguageDialog } from "../i18n/start";
+import type { EditorApi } from "../editor/types";
 import type { TypeAhead } from "../canvas/typeAhead";
 
-/** Adds a pattern (src/patterns), downloaded on first use, and puts the keyboard on it as for a stencil. */
-function addPattern(canvas: CanvasHost, id: string) {
+/** Adds a pattern (src/patterns), downloaded on first use. */
+function addPattern(editor: EditorApi, id: string) {
   import("../patterns/insert").then(
-    async (m) => {
-      const placed = await m.insertPattern(canvas.editor, id);
-      if (placed) canvas.focusPlaced?.(placed);
-    },
-    () => loadFailed(() => addPattern(canvas, id), undefined, true),
+    (m) => m.insertPattern(editor, id),
+    () => loadFailed(() => addPattern(editor, id), undefined, true),
   );
 }
 
@@ -144,7 +142,7 @@ export function PaletteDialog({
             : undefined,
         sendStencilToCanvas: addToCurrentDiagram,
         onStencilUsed: pushRecentStencil,
-        addPattern: (patternId) => host.canvas && addPattern(host.canvas, patternId),
+        addPattern: (patternId) => host.canvas && addPattern(host.canvas.editor, patternId),
         runSimulation: (simId) => {
           if (!paletteHost.runSimulation(simId))
             notify(t("chrome.liveViewIsnTAvailableForThisDiagram"), { kind: "error" });

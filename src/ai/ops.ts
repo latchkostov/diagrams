@@ -32,6 +32,8 @@ import {
 import { nextAppearance } from "../model/routingAppearance";
 import { stencilRole } from "../stencils/roles";
 import { cacheCapable } from "../model/caching";
+import { PATTERNS, type PatternShape } from "../patterns/catalog";
+import { canJoin, freshPattern, joined } from "../patterns/join";
 
 function cachingProps(diagram: DiagramFile, node: DiagramNode): void {
   if (!node.props?.cache) return;
@@ -143,6 +145,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
     const index = new RefIndex(next);
     const fresh: string[] = [];
     const keepOutside = new Set<string>();
+    const patterns: string[][] = [];
     const newNotes: { id: string; near?: string }[] = [];
     const touched = new Set<string>();
     const asked = new Map<string, boolean>();
@@ -174,6 +177,20 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
         to = edge && next.nodes.find((n) => n.id === edge.to);
       if (from && to) return { x: (from.x + to.x) / 2 + 110, y: (from.y + to.y) / 2 + 200 };
       return { x: 150, y: 250 };
+    };
+    /** The one connection between two nodes, against the batch so far; named the other way round, the one there is. */
+    const connection = (from: string, to: string) => {
+      const [a, b] = [node(from).id, node(to).id];
+      const link = (x: string, y: string) => next.edges.filter((e) => e.from === x && e.to === y);
+      const forth = link(a, b);
+      const between = forth.length ? forth : link(b, a);
+      if (!between.length)
+        throw new Error(`No connection from ${JSON.stringify(from)} to ${JSON.stringify(to)} to insert into.`);
+      if (between.length > 1)
+        throw new Error(
+          `${between.length} connections join ${JSON.stringify(from)} and ${JSON.stringify(to)}: remove one, or add and connect instead.`,
+        );
+      return between[0];
     };
     for (i = 0; i < ops.length; i++) {
       const op = ops[i];
@@ -331,24 +348,8 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
           break;
         }
         case "insert_between": {
-          // Against the batch so far: the ends and the connection as they are at this op.
-          let a = node(op.from).id;
-          let b = node(op.to).id;
-          let between = next.edges.filter((e) => e.from === a && e.to === b);
-          if (!between.length) {
-            // Named the other way round: follow the connection that exists.
-            const back = next.edges.filter((e) => e.from === b && e.to === a);
-            if (back.length) [a, b, between] = [b, a, back];
-          }
-          if (!between.length)
-            throw new Error(
-              `No connection from ${JSON.stringify(op.from)} to ${JSON.stringify(op.to)} to insert into.`,
-            );
-          if (between.length > 1)
-            throw new Error(
-              `${between.length} connections join ${JSON.stringify(op.from)} and ${JSON.stringify(op.to)}: remove one, or add and connect instead.`,
-            );
-          const old = between[0];
+          const old = connection(op.from, op.to);
+          const { from: a, to: b } = old;
           const stencil = resolveKind(op.kind, op.label);
           const id = uniqueId(stencilIdBase(stencil.id), allIds());
           const from = next.nodes.find((n) => n.id === a);
@@ -378,6 +379,46 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
           Object.assign(result, { id, label: op.label, stencil, from: a, to: b });
           if (stencil.confidence === "low")
             warnings.push(`Kind ${JSON.stringify(op.kind)} resolved to ${stencil.id} with low confidence.`);
+          break;
+        }
+        case "add_pattern": {
+          const shape: PatternShape = PATTERNS[op.pattern];
+          if (!revisionAtLeast(next.planning?.revision, shape.since))
+            throw new Error(
+              `The ${op.pattern} pattern needs a newer model: upgrade it first (Diagram properties ▸ Upgrade model).`,
+            );
+          if (op.to && !op.from) throw new Error("to needs from: the connection the pattern goes on.");
+          const edge = op.from && op.to ? connection(op.from, op.to) : undefined;
+          const start = op.from ? (edge ? next.nodes.find((n) => n.id === edge.from)! : node(op.from)) : undefined;
+          const end = edge && next.nodes.find((n) => n.id === edge.to)!;
+          const ends = start && { start, end, edge };
+          if (ends && !canJoin(op.pattern, ends))
+            throw new Error(
+              edge
+                ? `The ${op.pattern} pattern can't go on that connection. Add it with from alone, or without from and to.`
+                : `${JSON.stringify(op.from)} can't call the ${op.pattern} pattern. Add it without from.`,
+            );
+          const drawn = freshPattern(op.pattern, next.direction ?? "LR", allIds());
+          const { nodes, edges } = joined(op.pattern, drawn, ends, next.planning);
+          const group = !end || end.group === start?.group ? start?.group : undefined;
+          if (group) touched.add(group);
+          if (edge) {
+            next.edges = next.edges.filter((e) => e !== edge);
+            index.remove(edge.id);
+          }
+          next.nodes.push(...nodes.map((n) => ({ ...n, ...(group ? { group } : {}) })));
+          next.edges.push(...edges);
+          for (const added of [...nodes, ...edges]) index.refresh(next, added.id);
+          const entry = Object.values(shape.links).find((l) => l.from === shape.starter)!.to;
+          const first = drawn.parts.get(start ? entry : shape.starter)!;
+          const ids = [first, ...nodes.map((n) => n.id).filter((id) => id !== first)];
+          fresh.push(...ids);
+          patterns.push(ids);
+          if (!group) ids.forEach((id) => keepOutside.add(id));
+          Object.assign(result, {
+            id: first,
+            added: nodes.map(({ id, label }) => ({ id, label })),
+          });
           break;
         }
         case "add_boundary": {
@@ -458,6 +499,8 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
       opts.layout,
       [...touched],
       [...keepOutside],
+      // One whose cards the same batch took out again has only what's left to place, one by one.
+      patterns.filter((ids) => ids.every((id) => index.nodes.has(id))),
     );
     // Notes follow the final card positions, including full/TB layouts in this same batch.
     for (const note of newNotes) {

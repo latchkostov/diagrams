@@ -122,7 +122,7 @@ const POINTS: Record<PatternId, (d: DiagramFile) => void> = {
     let most = 0;
     let last = 0;
     const n = play(d, spike("uploads", 10, 40), 60, (e) => {
-      last = e.snapshot().nodes.workers.replicas;
+      last = e.snapshot().nodes.workers.replicas ?? 0;
       most = Math.max(most, last);
     });
     expect(most).toBeGreaterThanOrEqual(4);

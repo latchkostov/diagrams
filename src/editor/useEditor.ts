@@ -1144,9 +1144,9 @@ export function createEditor(
 
     fitView: () => deps().fit(),
     zoomTo100: () => deps().zoom100?.(),
-    zoomToSelection: () => {
+    zoomToSelection: (also = []) => {
       const sel = api.getSelection();
-      const ids = flowIdsOf(sel);
+      const ids = new Set([...flowIdsOf(sel), ...also]);
       const edges = new Set(sel.edgeIds);
       // The hovered node stands in only when nothing at all is selected.
       const hovered = deps().hovered?.();
