@@ -121,6 +121,15 @@ the drawn graph (`src/live/LiveSession.tsx:164`). Collapsing during a run doesn'
 | **Checks**                    | A count on the card. Opening a finding expands its boundary                                                                                                                                                                           | PR 4  |
 | **Show capacity**, cost hints | Capacity never sums inside a system: the card names the limiting component. Costs do add up, so a subtotal per boundary is a good follow-up to #535                                                                                   | Later |
 
+**How PR 3 works.** Live keeps running on the document. While something is collapsed, the summary's own lazy code puts one
+object on the canvas's store, as the zoomed-out tiles do. Live asks it, once per frame, for the same snapshot as drawn:
+each particle on its drawn line, trips inside a card left out, counts added up per line and per card. Without a summary
+there is no such object and nothing to download. The engine, the controller, the event log and the run's results never see it.
+
+What points at a component in Live does one of two things. Live's own pointing (narration, a traced message, slow motion,
+trouble) lights the card and leaves the view alone. A person asking for one component (Details, Properties, a picker in
+the simulation editor) opens its boundary.
+
 **The first release (PRs 1 and 2) has none of this.** Going Live shows the diagram expanded, and your collapsed view
 comes back afterwards. That's honest, and lets us stop there.
 
