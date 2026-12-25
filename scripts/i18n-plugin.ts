@@ -208,6 +208,21 @@ const coreMessages = new Set<Key>([
   "passwordLink.newer",
   "passwordLink.tooLong",
 ]);
+/** The About guides whose first line also shows on library tiles and tooltips (src/stencils/educationSummary.ts). */
+const stencilSummaries = new Set(
+  [
+    "genericService",
+    "awsApiGateway",
+    "f5Bigip",
+    "awsSqs",
+    "kafkaTopic",
+    "postgres",
+    "redisCache",
+    "awsLambda",
+    "clientBrowser",
+    "genericExternalApi",
+  ].map((guide) => `stencil.education.${guide}.does`),
+);
 /** Keys that a surface other than their namespace's renders: they follow it. */
 const elsewhere: Partial<Record<Key, CatalogBucket>> = {
   "cache.conditionNotCopied": "selection",
@@ -258,6 +273,7 @@ export function catalogBucket(key: string): CatalogBucket {
     throw new Error(`Catalog key must belong to exactly one bucket: ${key} (${matches.length})`);
   if (coreMessages.has(key as Key) || (namespace === "stencil" && /(?:Name$|^stencil\.(?:subtitle|vendor))/.test(key)))
     return "core";
+  if (key.startsWith("stencil.education.")) return stencilSummaries.has(key) ? "stencils" : "stencilAbout";
   const other = elsewhere[key as Key];
   if (other) return other;
   if (/^tutorials\.[^.]+\.title$/.test(key) || tutorialTitleMessages.has(key)) return "tutorialTitles";
@@ -332,7 +348,8 @@ export function numberedKeys(catalogs: Partial<Record<Key, string>>[]): Set<Key>
         key.startsWith("resilienceChecks.") ||
         key.startsWith("waitChecks.") ||
         key.startsWith("workspaceChecks.") ||
-        (["tutorials", "tutorialTitles", "ai", "exports"].includes(catalogBucket(key)) && en[key].length >= 64))
+        (["tutorials", "tutorialTitles", "ai", "exports", "stencilAbout"].includes(catalogBucket(key)) &&
+          en[key].length >= 64))
     )
       out.add(key);
   for (const [text, group] of byEnglish) {

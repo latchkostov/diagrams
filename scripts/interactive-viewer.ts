@@ -81,7 +81,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["the collaboration room UI", /[/\\]src[/\\]collab[/\\]room[/\\]RoomUi\.tsx$/],
   ["HTML export authoring", /[/\\]src[/\\]export[/\\]HtmlExportDialog\.tsx$/],
   ["the app embed loader", /[/\\]src[/\\]interop[/\\]embed[/\\]EmbedView\.tsx$/],
-  ["stencil education", /[/\\]src[/\\]stencils[/\\]education\.ts$/],
+  ["stencil education", /[/\\]src[/\\]stencils[/\\]education(?:Summary)?\.ts$/],
   [
     "Markdown and annotation editing helpers",
     /[/\\]src[/\\](?:components[/\\]markdown[/\\]markdownKeys\.ts|canvas[/\\]nodes[/\\]AnnotationFormatting\.tsx)$/,

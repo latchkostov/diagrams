@@ -158,7 +158,7 @@ const TranslatedNodeTooltip = lazyComponent(
   async () => {
     const [descriptions, education] = await Promise.all([
       import("../i18n/stencilDescriptions"),
-      import("../stencils/education"),
+      import("../stencils/educationSummary"),
       surfaceCatalogs(["stencils"]),
     ]);
     describe = (stencil) => education.stencilEducationSummary(stencil, descriptions.stencilDescription);

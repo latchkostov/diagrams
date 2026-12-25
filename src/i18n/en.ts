@@ -6393,6 +6393,8 @@ const en = {
     "Choose a smaller file with at most 4,000 path and operation fields, including extensions.",
   "planning.openApiFull": "This table already has 256 rules.",
   "planning.openApiSuccess": "{count, plural, one {# route rule added} other {# route rules added}}",
+  // Stencil education ("About" section in the node inspector and Stencils drawer, plus the one-line `does` summary
+  // on library tiles, edit-mode hover cards and Add rail tooltips). Plain technical prose; no ICU placeholders.
   "inspector.about": "About",
   "stencil.education.doesHeading": "What it does",
   "stencil.education.limitsHeading": "What limits it",
@@ -6457,6 +6459,264 @@ const en = {
     "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas; over-limit calls are rejected. Without quotas, its ceiling is unknown rather than unlimited.",
   "stencil.education.genericExternalApi.fix":
     "Enter the provider’s real quota and latency, cut outbound calls with caching or batching and add caller timeouts, backoff and circuit breakers. Scaling your own callers will not raise a vendor quota.",
+  "stencil.education.genericBatchJob.does":
+    "Works through a set of records in one run, often on a schedule, and writes the results.",
+  "stencil.education.genericBatchJob.limits":
+    "Throughput is bounded by replicas, concurrency per replica and latency (default: 1 replica × 4 slots / 250 ms = 16/s), plus any CPU/memory limits, queue cap and failure rate. Schedules and restarts from a checkpoint are not simulated.",
+  "stencil.education.genericBatchJob.fix":
+    "Add replicas or raise concurrency so the run finishes sooner. If a service behind the job is the bottleneck, scale that service instead.",
+  "stencil.education.genericRateLimiter.does":
+    "Limits how many requests reach the services behind it, so a spike cannot overload them.",
+  "stencil.education.genericRateLimiter.limits":
+    "Works like a service (default: 1 replica × 4 slots / 250 ms = 16/s), and extra work waits for a free slot. Once you set a rate limit, nothing waits: requests over the limit are rejected, and so are requests that find every slot busy.",
+  "stencil.education.genericRateLimiter.fix":
+    "Set the rate limit to what the services behind it can handle. If the limiter’s own slots fill up first, lower its latency or raise concurrency. Give callers retries with backoff for rejected requests.",
+  "stencil.education.opentelemetry.does":
+    "Receives traces, metrics and logs from services, processes them and sends them on to monitoring tools.",
+  "stencil.education.opentelemetry.limits":
+    "Works like a service in the message path (default: 1 replica × 4 slots / 250 ms = 16/s), plus any CPU/memory limits, queue cap and failure rate. Dropping data when memory is full and keeping only a sample of traces are not simulated.",
+  "stencil.education.opentelemetry.fix":
+    "Add replicas or raise concurrency when telemetry backs up, or put a queue in front of it for bursts. Send telemetry over Message connections, so services do not wait for a reply.",
+  "stencil.education.serverlessFunction.does":
+    "Runs code on demand for each request or event, without servers to manage.",
+  "stencil.education.serverlessFunction.limits":
+    "Bounded by concurrent calls (default 4), latency (default 250 ms) and failure rate. Calls over the limit are rejected. The default of 4 is a placeholder, not the platform’s real limit. Cold starts and CPU time limits are not simulated.",
+  "stencil.education.serverlessFunction.fix":
+    "Set concurrent calls to your platform’s real limit and shorten the function. Give callers retries with backoff. A queue connected straight to the function does not hold work back in this engine: calls over the limit are still rejected.",
+  "stencil.education.workflowOrchestrator.does":
+    "Runs workflows with several steps across services, and keeps track of what is done and what failed.",
+  "stencil.education.workflowOrchestrator.limits":
+    "Throughput is bounded by replicas, concurrency per replica and latency (default: 1 replica × 4 slots / 250 ms = 16/s). By default, a step that waits for a reply frees its slot. Undo steps, stored history and long timers are not simulated.",
+  "stencil.education.workflowOrchestrator.fix":
+    "Add replicas or raise concurrency when work queues up. Set a timeout and retries on the requests it sends, and make each step safe to repeat.",
+  "stencil.education.streamProcessor.does":
+    "Transforms, joins or moves records between streams, databases and warehouses.",
+  "stencil.education.streamProcessor.limits":
+    "Throughput is bounded by replicas, concurrency per replica and latency (default: 1 replica × 4 slots / 250 ms = 16/s). When it reads from a partitioned log, replicas beyond the number of partitions or shards stay idle. Time windows and checkpoints are not simulated.",
+  "stencil.education.streamProcessor.fix":
+    "If it falls behind a log, raise replicas and partitions together or shorten the work per record. If a service behind it is slow, put a queue between them.",
+  "stencil.education.scheduler.does": "Starts jobs or data pipelines on a schedule, such as every hour or every night.",
+  "stencil.education.scheduler.limits":
+    "Sends messages at its rate (default 2 msg/s) or traffic mix. A saved simulation uses its own traffic instead. It has no capacity limit of its own. Calendars and dependencies between tasks are not simulated.",
+  "stencil.education.scheduler.fix":
+    "To model many jobs that start at once, add a burst to a saved simulation. Then scale the services that receive the work, or put a queue in front of them.",
+  "stencil.education.ciCdDeployer.does":
+    "Builds, tests and deploys services, or sets up the infrastructure they run on.",
+  "stencil.education.ciCdDeployer.limits":
+    "Its outgoing connections start as Deploys connections, which carry no messages. They show who deploys what, not load. If you change one to a Message or Request, it carries traffic at the node’s rate (default 2 msg/s).",
+  "stencil.education.ciCdDeployer.fix":
+    "Keep the Deploys connections, so deployments do not add load to your services. To test a webhook or an API call from a pipeline, change only that connection to a Message or Request.",
+  "stencil.education.awsKinesis.does":
+    "Keeps an ordered stream of records, split across shards. Every consumer group reads its own copy.",
+  "stencil.education.awsKinesis.limits":
+    "Bounded by shards (default 3): at most one replica per consumer group reads each shard, and extra replicas stay idle. A failing record gets up to 3 deliveries, then goes to a dead-letter route or is dropped. The MB/s and records/s limits of a real shard are not enforced yet.",
+  "stencil.education.awsKinesis.fix":
+    "Add shards when a consumer group has more replicas than shards. Speed up slow consumers to reduce lag. Connect a dead-letter route so failing records are not dropped.",
+  "stencil.education.partitionedStream.does":
+    "Keeps ordered events in a partitioned log. Every consumer group reads its own copy of each event.",
+  "stencil.education.partitionedStream.limits":
+    "Bounded by partitions (default 3): at most one replica per consumer group reads each partition, and extra replicas stay idle. A failing event gets up to 3 deliveries, then goes to a dead-letter route or is dropped. Limits on incoming data are not enforced yet.",
+  "stencil.education.partitionedStream.fix":
+    "Add partitions when a consumer group has more replicas than partitions. Speed up slow consumers to reduce lag. Connect a dead-letter route so failing events are not dropped.",
+  "stencil.education.pubsubTopic.does": "Sends a copy of each message to every subscriber.",
+  "stencil.education.pubsubTopic.limits":
+    "Has no partitions, so every replica of a subscriber can work at the same time. How fast messages leave depends on the subscribers. A failing message gets up to 3 deliveries, then goes to a dead-letter route or is dropped.",
+  "stencil.education.pubsubTopic.fix":
+    "Add replicas to slow subscribers, or give a subscriber its own queue to hold bursts. Connect a dead-letter route so failing messages are not dropped.",
+  "stencil.education.gcpPubsub.does":
+    "Delivers a copy of each message to every subscription, and sends it again until a subscriber acknowledges it.",
+  "stencil.education.gcpPubsub.limits":
+    "Has no partitions, so every replica of a subscriber can work at the same time. A failing message is delivered again at once, without end, until a dead-letter route is connected (then 5 deliveries by default). Acknowledgement deadlines are not simulated.",
+  "stencil.education.gcpPubsub.fix":
+    "Connect a dead-letter topic so failing messages stop coming back. Add replicas to slow subscribers. Set a redelivery delay to leave time between attempts.",
+  "stencil.education.azureServiceBusTopic.does":
+    "Sends a copy of each message to every subscription. Each subscription has a built-in dead-letter queue.",
+  "stencil.education.azureServiceBusTopic.limits":
+    "Has no partitions, so every replica of a subscriber can work at the same time. A failing message gets up to 10 deliveries, then moves to the built-in dead-letter queue. It is not lost, even without a dead-letter route.",
+  "stencil.education.azureServiceBusTopic.fix":
+    "Add replicas to slow subscribers to clear a backlog. If messages pile up in the dead-letter queue, fix the consumer that fails or raise its max deliveries.",
+  "stencil.education.rabbitmqExchange.does":
+    "Passes each message on to the queues bound to it, by routing key, pattern or headers.",
+  "stencil.education.rabbitmqExchange.limits":
+    "Sends a copy to every binding that accepts the message type, and discards a type that no binding accepts. With no bindings at all, messages wait. If it feeds a consumer directly, a failing message gets up to 3 deliveries, then goes to a dead-letter route or is dropped.",
+  "stencil.education.rabbitmqExchange.fix":
+    "Connect a queue for each consumer. To model routing keys, choose which message types each connection passes. Add replicas to the consumers behind busy queues.",
+  "stencil.education.messageQueue.does":
+    "Holds messages until a consumer takes them. Each message goes to one consumer.",
+  "stencil.education.messageQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. A failing message gets up to 3 deliveries, then goes to a dead-letter route or is dropped.",
+  "stencil.education.messageQueue.fix":
+    "Add consumer replicas or lower their latency to clear a backlog. Connect a dead-letter queue so failing messages are kept for inspection, not dropped.",
+  "stencil.education.azureServiceBusQueue.does":
+    "Holds messages until a consumer takes them. Failing messages go to a built-in dead-letter queue.",
+  "stencil.education.azureServiceBusQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. A failing message gets up to 10 deliveries, then moves to the built-in dead-letter queue. It is not lost, even without a dead-letter route.",
+  "stencil.education.azureServiceBusQueue.fix":
+    "Add consumer replicas or lower their latency to clear a backlog. If messages pile up in the dead-letter queue, fix the consumer that fails or raise max deliveries.",
+  "stencil.education.azureStorageQueue.does":
+    "Holds small messages in an Azure Storage account until a background worker takes them.",
+  "stencil.education.azureStorageQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. A failing message gets up to 5 deliveries, then moves to a separate poison queue. It is not lost. This is how Azure Functions reads the queue; other readers set their own rules.",
+  "stencil.education.azureStorageQueue.fix":
+    "Add consumer replicas or lower their latency to clear a backlog. If messages pile up in the poison queue, fix the consumer that fails or raise max deliveries.",
+  "stencil.education.rabbitmqQueue.does":
+    "Holds messages until a consumer takes and acknowledges them. Each message goes to one consumer.",
+  "stencil.education.rabbitmqQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. A failing message gets up to 20 deliveries, the default of a RabbitMQ quorum queue. Then it goes to a dead-letter route or is dropped.",
+  "stencil.education.rabbitmqQueue.fix":
+    "Add consumer replicas or lower their latency to clear a backlog. Connect a dead-letter queue so failing messages are kept for inspection, not dropped.",
+  "stencil.education.nosqlStore.does":
+    "Stores documents or other flexible records, and answers many reads and writes at once.",
+  "stencil.education.nosqlStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Busy partitions, the provider’s throughput limits and replication delay are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.nosqlStore.fix":
+    "Cache frequent reads in front of the database. Choose a key that spreads data evenly. Set caller timeouts, connection pools or circuit breakers, so slow queries do not hold up callers.",
+  "stencil.education.awsDynamodb.does":
+    "Stores items in serverless tables and finds them by key. The partition key decides where each item is kept.",
+  "stencil.education.awsDynamodb.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. The real limits of one partition (3,000 read units and 1,000 write units per second) are not enforced yet, though caller pools and timeouts still apply.",
+  "stencil.education.awsDynamodb.fix":
+    "Choose a partition key with many different values, so that no single partition gets most of the traffic. Cache frequent reads. Set caller timeouts, retries with backoff and circuit breakers.",
+  "stencil.education.objectStore.does": "Stores files, images, backups and other content, and serves them over HTTP.",
+  "stencil.education.objectStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Request limits, bandwidth and rules that delete old files are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.objectStore.fix":
+    "Put a CDN with cache rules in front of public files. To model an upload event, draw a Message connection out of the store. Set caller timeouts and retries for large files.",
+  "stencil.education.searchIndex.does": "Finds documents by their words, and can filter, group and count the results.",
+  "stencil.education.searchIndex.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Index size, the delay before new documents appear and rejected searches are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.searchIndex.fix":
+    "Send index updates through a queue or stream, so users do not wait for them. Cache popular searches. Set a realistic latency, and give callers a timeout and a circuit breaker.",
+  "stencil.education.vectorStore.does":
+    "Stores embeddings (numbers that describe meaning) and finds the most similar ones, for example for AI search.",
+  "stencil.education.vectorStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Memory use, search accuracy and the provider’s request limits are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.vectorStore.fix":
+    "Cache the results of common searches. Set a realistic latency and a caller timeout, so that a slow search does not hold up the AI answer.",
+  "stencil.education.dataWarehouse.does": "Stores large amounts of data for reports and analysis.",
+  "stencil.education.dataWarehouse.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Compute size and query limits are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.dataWarehouse.fix":
+    "Do not query it while a user waits for a page. Load data through a stream or pipeline. Set a realistic latency, because large queries often take seconds, and give callers a timeout.",
+  "stencil.education.apiGateway.does":
+    "Gives your APIs one entry point that handles routing, access checks and rate limits.",
+  "stencil.education.apiGateway.limits":
+    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Calls over a limit are rejected. No vendor limit is filled in, and without one concurrency is unlimited.",
+  "stencil.education.apiGateway.fix":
+    "Enter your gateway’s real limits and latency. Use a route table to send paths to different services. Put a CDN with cache rules in front of busy GET routes.",
+  "stencil.education.graphqlApi.does":
+    "Offers one endpoint where clients ask for exactly the fields they need, collected from several services.",
+  "stencil.education.graphqlApi.limits":
+    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Without a limit, concurrency is unlimited. Each request goes to one connected service in turn; one query that calls several services is not simulated.",
+  "stencil.education.graphqlApi.fix":
+    "Set a request rate or a limit on concurrent calls. Cache data that many queries share. Load related records together, so that one query does not become many database calls.",
+  "stencil.education.edgeCdn.does":
+    "Keeps copies of pages, images and other responses close to users, and asks the origin only when it has no copy.",
+  "stencil.education.edgeCdn.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency. Without cache rules, every request goes to the origin. With them, the hit ratio depends on how long items are kept, how many there are and their popularity. Separate caches per location are not simulated.",
+  "stencil.education.edgeCdn.fix":
+    "Add cache rules for busy GET routes. Turn on one fetch per item or serve stale while refreshing to protect the origin. Make sure the origin can take the load after a purge.",
+  "stencil.education.loadBalancer.does": "Passes requests or client connections on to the services behind it.",
+  "stencil.education.loadBalancer.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency. It sends requests to each connected service in turn, even to one that is down. Encryption work, sticky sessions and connection limits are not simulated.",
+  "stencil.education.loadBalancer.fix":
+    "If the services behind it fall behind, scale them. Set retries on the caller’s connection for failed requests. To skip services that are down, use the ADC stencil, which has health checks.",
+  "stencil.education.serviceMesh.does":
+    "Handles the traffic between services: encryption, retries, timeouts and splitting traffic.",
+  "stencil.education.serviceMesh.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency. Its CPU use and encryption work are not simulated. Its own retry and timeout rules are not simulated either: set them on the connections instead.",
+  "stencil.education.serviceMesh.fix":
+    "Set timeouts, retries and circuit breakers on the callers’ connections. If a service falls behind, scale that service, not the mesh.",
+  "stencil.education.dnsRouting.does":
+    "Turns domain names into addresses, and can send users to a nearby or healthy region.",
+  "stencil.education.dnsRouting.limits":
+    "Plain DNS stencils take Depends on connections, which carry no messages. Route 53 and Traffic Manager take Requests. As part of a flow, DNS adds latency (default 60 ms) with unlimited concurrency. Cached answers and slow DNS updates are not simulated.",
+  "stencil.education.dnsRouting.fix":
+    "Keep the Depends on connection unless you model traffic between regions. DNS does not check health here. To skip targets that are down, use the ADC stencil, which has health checks.",
+  "stencil.education.networkAdc.does":
+    "Spreads requests across a group of servers, and skips servers that are down while health checks are on.",
+  "stencil.education.networkAdc.limits":
+    "Bounded by the throughput of its size (Gbps, at 64 kB per message by default), its high availability setting and transit latency (default 0.2 ms). When the active unit of a standby pair fails, traffic waits (default 3 s). Custom traffic rules are not simulated.",
+  "stencil.education.networkAdc.fix":
+    "Pick a larger size when it saturates, or switch high availability to an active-active cluster and add units. If the servers behind it are the bottleneck, scale those instead.",
+  "stencil.education.wafFirewall.does":
+    "Checks traffic before it reaches your services, and allows or blocks it by rule.",
+  "stencil.education.wafFirewall.limits":
+    "Each outgoing connection has a firewall rule, Allow or Deny. Denied messages count as blocked, and a caller that waits for a reply gets an error. Adds transit latency (default 60 ms) with unlimited concurrency. Checking the content of requests is not simulated.",
+  "stencil.education.wafFirewall.fix":
+    "If wanted traffic is blocked, set the firewall rule on that connection back to Allow. To model an appliance with a throughput limit, use the Firewall (NGFW) stencil.",
+  "stencil.education.ngfwAppliance.does": "Inspects traffic between networks, and allows or blocks it by rule.",
+  "stencil.education.ngfwAppliance.limits":
+    "Bounded by the throughput of its size (Gbps, at 64 kB per message by default), its high availability setting and transit latency (default 0.5 ms). When the active unit of a standby pair fails, traffic waits (default 3 s). Threat detection is not simulated.",
+  "stencil.education.ngfwAppliance.fix":
+    "Pick a larger size when it saturates, or switch high availability to an active-active cluster. Set message size to match your traffic. If wanted traffic is blocked, set the firewall rule on that connection back to Allow.",
+  "stencil.education.networkForwarding.does": "Passes traffic between networks, sites or servers.",
+  "stencil.education.networkForwarding.limits":
+    "Bounded by the throughput of its size (Gbps, at 64 kB per message by default) and its high availability setting. Transit latency is very low (default 0.05 ms for a router, less for a switch). When the active unit of a standby pair fails, traffic waits (default 3 s).",
+  "stencil.education.networkForwarding.fix":
+    "Pick a larger size when it saturates, or switch high availability to an active-active cluster. Set message size if your messages are not close to 64 kB.",
+  "stencil.education.telemetrySink.does":
+    "Collects logs, metrics, traces or errors, and shows them on dashboards and in alerts.",
+  "stencil.education.telemetrySink.limits":
+    "Incoming connections start as Telemetry connections, which carry no messages. They show what is monitored, not load. If you change one to a Message, messages end here at once, with no queue or limit.",
+  "stencil.education.telemetrySink.fix":
+    "Keep the Telemetry connections, so monitoring does not add load. To model the load of sending telemetry, use the OpenTelemetry Collector stencil, which has replicas and a queue.",
+  "stencil.education.biAnalytics.does": "Shows dashboards and reports built from your data.",
+  "stencil.education.biAnalytics.limits":
+    "Messages end here at once (0 ms), with no queue or limit. It only receives: a connection out of it carries nothing. Report schedules and cached dashboards are not simulated.",
+  "stencil.education.biAnalytics.fix":
+    "Connect a warehouse to it with a Message, not a Request, because a store only sends Messages on. Keep reports off the database that your users depend on.",
+  "stencil.education.secretStore.does":
+    "Keeps passwords, API keys and certificates for services to read when they start.",
+  "stencil.education.secretStore.limits":
+    "Incoming connections start as Secret connections, which carry no messages. They show which services need which secrets. If you change one to a Request, it gets an answer at once, with no limit. Changing secrets on a schedule is not simulated.",
+  "stencil.education.secretStore.fix":
+    "Keep the Secret connections, and let services hold secrets in memory instead of asking on every request. To model slow or limited calls, use the External API stencil instead.",
+  "stencil.education.configStore.does":
+    "Keeps settings and feature flags outside the code, for services to load when they start or check from time to time.",
+  "stencil.education.configStore.limits":
+    "Incoming connections start as Config connections, which carry no messages. They show which services read which settings. If you change one to a Request, it gets an answer at once, with no limit. Rules that decide a feature flag are not simulated.",
+  "stencil.education.configStore.fix":
+    "Keep the Config connections, and list the settings that each service reads on them. To model slow or limited calls on every request, use the External API stencil instead.",
+  "stencil.education.identityProvider.does": "Signs in users or services, and gives them tokens or permissions.",
+  "stencil.education.identityProvider.limits":
+    "Incoming connections start as Identity connections, which carry no messages. They show who gets access from where. If you change one to a Request, it gets an answer at once, with no limit. Sign-in pages and expiring tokens are not simulated.",
+  "stencil.education.identityProvider.fix":
+    "Keep the Identity connections, and let services check tokens themselves, so they do not ask on every request. To model slow or limited calls, use the External API stencil instead.",
+  "stencil.education.messagingInfra.does":
+    "Shows the Kafka cluster or schema registry that your topics and services use.",
+  "stencil.education.messagingInfra.limits":
+    "Has no partitions, queue or limit of its own. Messages sent through it pass on with no delay (0 ms). Connections to a schema registry start as Depends on connections, which carry no messages.",
+  "stencil.education.messagingInfra.fix":
+    "Send messages through the Kafka Topic stencil, which has partitions, lag and retries. Keep the cluster as context, or draw it as a boundary around its topics.",
+  "stencil.education.clusterDeployment.does":
+    "Runs copies of your containers on Kubernetes, and replaces them step by step on an update.",
+  "stencil.education.clusterDeployment.limits":
+    "In a flow, it works like a service (default: 1 replica × 4 slots / 250 ms = 16/s). Only the Kubernetes Deployment stencil supports autoscaling. Placing containers on machines is not simulated.",
+  "stencil.education.clusterDeployment.fix":
+    "Add replicas, or turn on autoscaling on a Kubernetes Deployment. To show a whole cluster, draw a boundary around its services instead.",
+  "stencil.education.clientApp.does": "Sends requests from a person, a mobile app or a device into the system.",
+  "stencil.education.clientApp.limits":
+    "Sends messages at its rate (default 2 msg/s) or traffic mix. A saved simulation uses its own traffic instead: constant, ramp, spike or burst. It has no capacity limit of its own.",
+  "stencil.education.clientApp.fix":
+    "Set the rate or traffic mix to match the demand you expect. Use Inputs & capacity to try more traffic and see which component falls behind first.",
+  "stencil.education.eventSource.does":
+    "Sends events into the system from outside, such as webhooks, code changes or database changes.",
+  "stencil.education.eventSource.limits":
+    "Sends messages at its rate (default 2 msg/s) or traffic mix. A saved simulation uses its own traffic instead. It has no capacity limit of its own. Checking webhook signatures and delays in reading database changes are not simulated.",
+  "stencil.education.eventSource.fix":
+    "Put a queue or a stream behind it, so that bursts wait instead of overloading services. To test the peak, raise the rate or add a burst to a saved simulation.",
+  "stencil.education.stripeApi.does": "Takes payments and handles billing through Stripe’s HTTP API.",
+  "stencil.education.stripeApi.limits":
+    "Uses Stripe’s live limits by default: 100 req/s and 50 concurrent calls for the whole account, and 25 req/s for each endpoint you add. Latency is 250 ms by default. The sandbox allows 25 req/s. Calls over a limit are rejected.",
+  "stencil.education.stripeApi.fix":
+    "Put a queue and a worker service in front of payments that can wait. Give callers retries with backoff. Use webhooks instead of asking again and again. Scaling your own callers will not raise Stripe’s limit.",
+  "stencil.education.modelApi.does":
+    "Runs an AI model and returns its answer, such as text, embeddings or a prediction.",
+  "stencil.education.modelApi.limits":
+    "Bounded by latency (default 250 ms), failure rate and the request rate and concurrent calls you set. Calls over a limit are rejected. No provider limit is filled in, and without one concurrency is unlimited. The inspector has no setting for token limits yet.",
+  "stencil.education.modelApi.fix":
+    "Enter your provider’s real request limit and a realistic latency, often several seconds. Cache repeated prompts. Put a queue and a worker service in front of work that can wait.",
   // Checks: findings of the rules in src/checks/rules, worded in src/checks/rulePresentation.ts. {name}, {broker},
   // {service}, {path} and the like are names from the person's diagram; a list placeholder ("{consumers}") already
   // reads "A", "A and B" or "A, B and 2 more".

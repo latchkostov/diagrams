@@ -1871,7 +1871,7 @@ export const presets: readonly Preset[] = [
     id: "stencil-education",
     title: "Stencil education",
     group: "Playground",
-    description: "First ten P8 stencil education entries (what it does, what limits it, how to fix problems).",
+    description: "All canonical stencil education entries (what it does, what limits it, how to fix problems).",
     render: () => <StencilEducationLab />,
   },
   ...nodePresets,
