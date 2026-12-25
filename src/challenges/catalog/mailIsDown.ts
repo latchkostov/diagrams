@@ -48,6 +48,10 @@ export const mailIsDown: Challenge = {
           why: (count) => t("challenge.mailIsDown.checkoutWhy", { count }),
         },
         {
+          different: { at: "shoppers", atLeast: 245 },
+          why: (count) => t("challenge.mailIsDown.servedWhy", { count }),
+        },
+        {
           standIns: { of: "orders", atMost: 0 },
           why: (count) => t("challenge.standInWhy", { count, part: t("challenge.part.orders") }),
         },

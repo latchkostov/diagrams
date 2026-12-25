@@ -1,5 +1,5 @@
 import { newPlanningProps } from "../model/planning";
-import { cacheEnabled } from "../model/caching";
+import { cacheCapable, cacheEnabled } from "../model/caching";
 import type {
   DiagramEdge,
   DiagramFile,
@@ -169,8 +169,8 @@ export interface Restored {
   matched: string[];
 }
 
-const same = (a: Props | undefined, b: Props | undefined) => {
-  const clean = (p: Props | undefined) =>
+const same = (a: object | undefined, b: object | undefined) => {
+  const clean = (p: object | undefined) =>
     Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v !== undefined));
   return equal(clean(a), clean(b));
 };
@@ -181,7 +181,8 @@ export function restore(challenge: Challenge, now: DiagramFile): Restored {
   const run = start.simulations![0];
   const changed: Restored["changed"] = { nodes: [], edges: [], run: false };
   const matched: string[] = [];
-  const planning = { ...now.planning, revision: start.planning!.revision };
+  // All of it, not only the version: a file can bring addresses and quotas for parts that aren't there.
+  const planning = start.planning!;
   const nodes = now.nodes.map((node) => {
     const next = restoreNode(node, start, planning);
     if (next.stencil === node.stencil && same(next.props, node.props)) return node;
@@ -202,7 +203,7 @@ export function restore(challenge: Challenge, now: DiagramFile): Restored {
   const saved = now.simulations ?? [];
   const own = saved.find((s) => s.id === run.id);
   // Its words may be in another language than the one on screen now: only what plays counts.
-  changed.run = !own || !equal(played(own), played(run)) || now.planning?.revision !== planning.revision;
+  changed.run = !own || !equal(played(own), played(run)) || !same(now.planning, planning);
   const simulations = changed.run ? [run, ...saved.filter((s) => s.id !== run.id)] : saved;
   const any = matched.length > 0 || changed.run || changed.nodes.length > 0 || changed.edges.length > 0;
   return {
@@ -232,9 +233,13 @@ export type RuleProblem =
   | { kind: "missing"; part: string }
   /** `by`: another kind of service that does this part's work instead. */
   | { kind: "around"; part: string; by?: string }
-  /** `by`: a store on the way, which answers by itself instead of asking on. */
-  | { kind: "unreached"; part: string; by?: string }
-  | { kind: "unasked"; from: string; to: string; why?(): string; by?: string };
+  | { kind: "unreached"; part: string; by?: Store }
+  | { kind: "unasked"; from: string; to: string; why?(): string; by?: Store };
+/** A store on the way, which answers by itself instead of asking on. `cache`: it would ask on if it had cache rules. */
+export interface Store {
+  label: string;
+  cache: boolean;
+}
 
 interface Lines {
   role(id: string): SimRole;
@@ -316,14 +321,16 @@ export function problems(challenge: Challenge, diagram: DiagramFile): RuleProble
   const label = (id: string) => here.get(id)?.label ?? start.nodes.find((n) => n.id === id)!.label;
 
   /** A store that `from` can get to, connected on to one of `targets`. It never asks them. */
-  const answersItself = (from: string, targets: ReadonlySet<string>) =>
-    [...reach(from, flows)].find(
+  const answersItself = (from: string, targets: ReadonlySet<string>): { by?: Store } => {
+    const id = [...reach(from, flows)].find(
       (id) =>
         role(id) === "store" &&
         diagram.edges.some(
           (e) => e.from === id && e.kind === "sync" && (targets.has(e.to) || waitsFor(e.to, targets, lines)),
         ),
     );
+    return id === undefined ? {} : { by: { label: label(id), cache: cacheCapable(here.get(id)!.stencil, role(id)) } };
+  };
 
   const sources = challenge.run.traffic.map(({ node }) => node);
   for (const { from, to, why } of asks) {
@@ -335,8 +342,7 @@ export function problems(challenge: Challenge, diagram: DiagramFile): RuleProble
     );
     const failing = (asked.length ? asked : [from]).find((id) => !waitsFor(id, targets, lines));
     if (failing === undefined) continue;
-    const by = answersItself(failing, targets);
-    return { kind: "unasked", from: label(failing), to: label(to), why, ...(by && { by: label(by) }) };
+    return { kind: "unasked", from: label(failing), to: label(to), why, ...answersItself(failing, targets) };
   }
 
   for (const { part, to } of through) {
@@ -350,10 +356,12 @@ export function problems(challenge: Challenge, diagram: DiagramFile): RuleProble
       return { kind: "around", part: label(part), ...(other && { by: label(other) }) };
     };
     for (const source of sources) {
-      if (!reaches(source)) {
-        const by = answersItself(source, new Set(copiesOf(challenge, part, diagram)));
-        return { kind: "unreached", part: label(part), ...(by && { by: label(by) }) };
-      }
+      if (!reaches(source))
+        return {
+          kind: "unreached",
+          part: label(part),
+          ...answersItself(source, new Set(copiesOf(challenge, part, diagram))),
+        };
       const before = reach(source, flows, worker);
       if (to && before.has(to)) return around([...before].filter((id) => reach(id, flows, worker).has(to)));
       // A gateway or a queue sends each message one way: none of its ways may miss the part.

@@ -29,6 +29,10 @@ trackers takes the hot partition's place.
   many it's asked in the whole run, at every copy of it together. The flood is the problem: a pool that hides the pile
   in front of News API still sends it hundreds of requests. The limit is 30; answers that share one request need 1 to 5,
   a small group of readers asking at a time 16, and the ones that only spread the flood out 64 and more.
+  - **Nobody served is never a pass.** No errors, no fallbacks and a short line all hold when requests hang before they get
+    anywhere: behind a service that lets through a few at a time, or between two services that wait for each other. So
+    each challenge counts who did get an answer, and a time that was never measured isn't a fast one. All sensible
+    designs serve 1,000 of 1,000 visitors and at least 9,820 of 10,000 readers; the limits are 990 and 9,500.
   - _Different_ orders, mails and positions are counted, each once, however many copies or repeats arrive.
   - What a person gets is measured where the person is. An answer made up by a fallback, by any part on the way, isn't an
     answer from the part that knows.
@@ -39,11 +43,13 @@ trackers takes the hot partition's place.
 - **A book of answers keeps that honest** (`src/challenges/answers.fixture.ts`, for the tests only, not in the app).
   Every challenge brings at least five fixes that are right and five that are wrong, each wrong one with the goal that
   has to catch it. They're the fixes people try in good faith, and every trick a reviewer found. The aim isn't to foresee
-  every possible diagram: it's that a plausible wrong fix fails with a sentence that says why.
+  every possible diagram: it's that a plausible wrong fix fails with a sentence that says why. Nor is it to forbid what works: a cache that keeps
+  reviews for an hour outlasts the slow spell, so it's a right answer. One that expires during the spell isn't.
 - **The puzzle stays a puzzle because the test puts the facts back.** Facts: how much traffic comes, how long each part
   takes, how often it fails, how much one instance does at once, how long the network takes, and the test itself. Yours:
   which parts there are and how they're connected, how many replicas, partitions, queue and delivery settings, caching,
-  timeouts, retries, breakers and fallbacks. It's an allow list, so a setting added to the app later is a fact until
+  timeouts, retries, breakers and fallbacks. Addresses, shared quotas and allocations that a file brings along go too.
+  It's an allow list, so a setting added to the app later is a fact until
   someone decides otherwise. A copy of a part has that part's facts, and a new part of any other kind works at its normal
   speed.
 - **A locked thing says so when it's changed, not before.** The card names what you changed and offers to put it back.
@@ -52,7 +58,7 @@ trackers takes the hot partition's place.
 - **Shortcuts are caught by the drawing, not by the numbers.** Each challenge says which part the work must pass through
   and who must still ask whom. Who waits for whom is the engine's own rule (`src/sim/topology.ts`), not a copy of it: a
   database, or a Redis without cache rules, answers by itself and asks nobody, whatever is drawn behind it. The panel
-  says that. A gateway sends each request one way, so each of its ways has to ask. "Some orders reach Orders without going through Packers" is a better answer than a
+  says that, and adds the part about cache rules only for something that can cache. A gateway sends each request one way, so each of its ways has to ask. "Some orders reach Orders without going through Packers" is a better answer than a
   pass that isn't one.
 - **The app names the trouble, and doesn't fix it.** Live, Checks and the inspector's estimate normally offer the answer
   as a button, in Edit as in Live, with a sentence that says what it does. In a challenge neither is there, and what's wrong still is. A hint

@@ -5,6 +5,7 @@ import { createEngine, randomDraws } from "./engine";
 import "./cache/cacheRuntime";
 import type { CacheTable } from "../model/caching";
 import { analyzeCapacity } from "./capacity";
+import { validateRouting } from "../model/routingValidation";
 import { resourceLesson } from "../model/autoscalingLessons";
 import { assertLedgerInvariants, assertOutcomeInvariants } from "./resourceInvariants";
 import { opGrowth } from "../test/opCounter";
@@ -725,4 +726,41 @@ it.each([
   expect(cache.fetchMs).toBeCloseTo((200 * 150 + 100 * 110) / 300, 8);
   expect(a.nodes.database.offered).toBeCloseTo(cache.rate * miss, 8);
   expect(a.nodes.service.waits!.threadHoldMs).toBeCloseTo(30 + miss * 100, 8);
+});
+
+const conditional = (lookup: string) => ({ travelMs: 10, caller: { wait: "blocking" as const, onMiss: lookup } });
+it.each<[string, (d: ReturnType<typeof cacheAsideFixture>) => void]>([
+  [
+    "another part's",
+    (d) => {
+      d.nodes.push({ ...d.nodes[1], id: "other" });
+      d.edges[1].from = "other";
+    },
+  ],
+  ["a message", (d) => void (d.edges[1].kind = "async")],
+  ["a dead-letter route", (d) => void (d.edges[1].props = { ...d.edges[1].props, dlq: true })],
+  [
+    "one that waits for a miss itself",
+    (d) => {
+      d.nodes.push({ ...d.nodes[2], id: "second-cache" });
+      d.edges.push({ ...d.edges[1], id: "second-lookup", to: "second-cache", props: conditional("lookup") });
+      d.edges[1].props = conditional("second-lookup");
+      d.edges[2].props = conditional("second-lookup");
+    },
+  ],
+])("a lookup that is %s never drops the call that names it", (_, edit) => {
+  const d = cacheAsideFixture();
+  edit(d);
+  // Files and edits that say so are refused; playback must not go quiet on one that got through anyway.
+  expect(validateRouting(d)).toContain("caller.onMiss");
+  d.nodes[0].props = { ratePerSec: 0 };
+  const e = createEngine({ seed: 7, maxParticles: 0 });
+  e.load(d);
+  e.inject("source", 20);
+  e.step(5_000);
+  const { edges, nodes } = e.snapshot();
+  expect(edges.fetch.delivered).toBe(20);
+  expect(nodes.source.processed).toBe(20);
+  d.nodes[0].props = { ratePerSec: 200 };
+  expect(analyzeCapacity(d).nodes.database.offered).toBeCloseTo(200);
 });

@@ -68,6 +68,11 @@ export const everyoneAsksAgain: Challenge = {
           expect: { metric: { node: "readers", field: "degraded" }, op: "<=", value: 0 },
           why: (count) => t("challenge.everyoneAsksAgain.answeredWhy", { count }),
         },
+        // The last ones are still on their way when the run ends.
+        {
+          different: { at: "readers", atLeast: 9_500 },
+          why: (count) => t("challenge.everyoneAsksAgain.servedWhy", { count }),
+        },
       ],
     },
   ],

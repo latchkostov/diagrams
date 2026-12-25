@@ -22,8 +22,10 @@ tutorials' shell: the same bar, sandbox and way out.
   counts as you go, because it needs no test.
 - **A limit is a goal, never a hidden rule.** "News API is asked no more than 30 times in the whole run" stands in the
   list from the start, because a fix that spreads the flood out looks right until someone counts.
+- **A design in which nobody gets an answer says that**: "Only 40 visitors of 1,000 got a page", and "Nobody got an answer,
+  so there was nothing to time" instead of a time of 0 seconds.
 - **A Redis dropped into a line gets its own sentence.** It answers by itself until it has cache rules, which the drawing
-  doesn't show: "Redis answers by itself, so News API is never asked."
+  doesn't show: "Redis answers by itself, so News API is never asked." For a database it stops there; for a cache it says what to add.
 - **A result stays readable after an edit** and says it's from before. Moving or naming a part doesn't make it old, and
   undoing the edit makes it current again.
 - **Hints come one at a time**, from a question to the exact setting, and name it as the inspector does. The second is the

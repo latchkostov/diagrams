@@ -13,6 +13,7 @@ import {
   type Restored,
   type RuleProblem,
 } from "./rules";
+import { t } from "../i18n";
 import type { Challenge } from "./types";
 
 // Decides whether a diagram solves a challenge. It plays the challenge's own run three times, with fixed seeds, in the
@@ -69,11 +70,15 @@ export function verdict(
     const [from, until] = [value, (value += expectations.length)];
     const lines = "standIns" in check ? answersFrom(challenge, check.standIns.of, diagram) : [];
     const into = "asked" in check ? linesInto(challenge, check.asked.at, diagram) : [];
+    // Nobody answered is nobody timed: that reads as 0 ms, and isn't fast.
+    const timed = "expect" in check && "field" in check.expect.metric && /^p\d+$/.test(check.expect.metric.field);
     const counted = "different" in check || "without" in check ? tally++ : -1;
     /** What a run measured instead, or undefined when the check holds in it. */
     const missed = (run: NonNullable<(typeof runs)[number]>): number | undefined => {
       if ("expect" in check) {
-        const failed = run.values!.slice(from, until).filter(({ status }) => status !== "pass");
+        const measured = run.values!.slice(from, until);
+        if (timed && measured.some((v) => !v.value)) return 0;
+        const failed = measured.filter(({ status }) => status !== "pass");
         // The worst of the copies.
         const all = failed.map((v) => v.value);
         return all.length ? (check.expect.op.startsWith(">") ? Math.min(...all) : Math.max(...all)) : undefined;
@@ -95,7 +100,12 @@ export function verdict(
     for (const [n, run] of runs.entries()) {
       const count = missed(run!);
       if (count === undefined) continue;
-      goals.set(goal.id, { id: goal.id, held: false, why: () => check.why(Math.round(count)), seed: seeds[n] });
+      goals.set(goal.id, {
+        id: goal.id,
+        held: false,
+        why: () => (timed && !count ? t("challenge.nobodyTimed") : check.why(Math.round(count))),
+        seed: seeds[n],
+      });
       break;
     }
   }

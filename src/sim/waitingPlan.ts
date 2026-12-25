@@ -59,12 +59,18 @@ export function compileWaitingPlan(
     const delay = typeof props?.networkDelayMs === "number" ? props.networkDelayMs : 0;
     remaining.set(edge.from, (remaining.get(edge.from) ?? 0) + 1);
     const list = parents.get(edge.to) ?? [];
+    const ref = onMiss(inputs.get(edge.id)!);
+    const lookup = ref ? inputs.get(ref) : undefined;
     list.push({
       edge: edge.id,
       onMiss:
         revisionAtLeast(diagram.planning?.revision, "p3-w3") &&
-        caching.has(inputs.get(onMiss(inputs.get(edge.id)!) ?? "")?.to ?? "")
-          ? onMiss(inputs.get(edge.id)!)
+        lookup?.from === edge.from &&
+        lookup.kind === "sync" &&
+        !lookup.props?.dlq &&
+        !onMiss(lookup) &&
+        caching.has(lookup.to)
+          ? ref
           : undefined,
       retry: resilient ? caller?.retry : undefined,
       fallbackMs: resilient && caller?.fallback ? fallbackDelay(caller.fallback) : undefined,

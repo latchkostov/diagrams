@@ -4,8 +4,11 @@ import { msg, t } from "../i18n";
 import { formatList } from "../i18n/format";
 import type { Attempt } from "./attempt";
 import type { GoalResult } from "./judge";
-import { alsoHit, replicasOf, type RuleProblem } from "./rules";
+import { alsoHit, replicasOf, type RuleProblem, type Store } from "./rules";
 import type { Challenge } from "./types";
+
+const itself = ({ label, cache }: Store, to: string) =>
+  t("challenge.answersItself", { other: label, to, cache: String(cache) });
 
 function ruleWords(problem: RuleProblem): string {
   switch (problem.kind) {
@@ -16,11 +19,9 @@ function ruleWords(problem: RuleProblem): string {
         ? t("challenge.otherKind", { other: problem.by, part: problem.part })
         : t("challenge.around", { part: problem.part });
     case "unreached":
-      return problem.by
-        ? t("challenge.answersItself", { other: problem.by, to: problem.part })
-        : t("challenge.unreached", { part: problem.part });
+      return problem.by ? itself(problem.by, problem.part) : t("challenge.unreached", { part: problem.part });
     case "unasked":
-      if (problem.by) return t("challenge.answersItself", { other: problem.by, to: problem.to });
+      if (problem.by) return itself(problem.by, problem.to);
       return problem.why?.() ?? t("challenge.unasked", { from: problem.from, to: problem.to });
   }
 }

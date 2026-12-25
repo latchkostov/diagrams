@@ -64,6 +64,9 @@ describe("tampering goes back before the test", () => {
     ["a setup that swaps the parts", (d) => void (d.simulations![0].setup = { props: { packers: { latencyMs: 1 } } })],
     ["no run", (d) => void (d.simulations = [])],
     ["another engine", (d) => void (d.planning = {} as DiagramFile["planning"])],
+    ["addresses that make no sense", (d) => void Object.assign(d.planning!, { requestRoutes: [{ id: "r1" }] })],
+    ["a shared quota", (d) => void Object.assign(d.planning!, { sharedQuotas: [{ id: "q1" }] })],
+    ["a shared allocation", (d) => void Object.assign(d.planning!, { sharedAllocations: [{ id: "a1" }] })],
   ])("in the test itself: %s", (_, edit) => {
     const { diagram, changed } = after(sale, ({ diagram }) => edit(diagram));
     expect(changed).toEqual({ nodes: [], edges: [], run: true });
@@ -144,7 +147,15 @@ describe("shortcuts", () => {
           request("redis", "api"),
         );
       };
-    expect(problems(cache, after(cache, between({})).diagram)).toMatchObject({ kind: "unasked", by: "Redis" });
+    expect(problems(cache, after(cache, between({})).diagram)).toMatchObject({
+      kind: "unasked",
+      by: { label: "Redis", cache: true },
+    });
+    const database: Answer = ({ cut, add }) => {
+      cut("cache-api");
+      add({ id: "db", stencil: "generic.database", label: "DB" }, request("cache", "db"), request("db", "api"));
+    };
+    expect(problems(cache, after(cache, database).diagram)).toMatchObject({ by: { label: "DB", cache: false } });
     const caching = between({ cache: { rules: [], default: { ttlMs: 20_000 } } });
     expect(problems(cache, after(cache, caching).diagram)).toBeNull();
   });

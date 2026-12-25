@@ -39,6 +39,10 @@ export const oneSlowService: Challenge = {
           why: (count) => t("challenge.oneSlowService.pagesWhy", { count }),
         },
         {
+          different: { at: "visitors", atLeast: 990 },
+          why: (count) => t("challenge.oneSlowService.servedWhy", { count }),
+        },
+        {
           standIns: { of: "products", atMost: 10 },
           why: (count) => t("challenge.standInWhy", { count, part: t("challenge.part.products") }),
         },

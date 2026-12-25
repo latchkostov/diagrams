@@ -8454,9 +8454,11 @@ const en = {
   "challenge.around": "Some of the traffic goes around {part}. All of it has to pass through.",
   "challenge.unreached": "Nothing reaches {part}.",
   "challenge.unasked": "Every request from {from} has to wait for an answer from {to}. Now some or all of them don't.",
-  // {other} is a database or a cache without cache rules, which someone put in front of {to}.
+  // {other} is a database, or a cache without cache rules, which someone put in front of {to}.
   "challenge.answersItself":
-    "{other} answers by itself, so {to} is never asked. A cache only passes requests on once it has cache rules.",
+    "{cache, select, true {{other} answers by itself, so {to} is never asked. A cache only passes requests on once it has cache rules.} other {{other} answers by itself, so {to} is never asked.}}",
+  // In place of "At the worst moment it was … seconds", when no request was ever answered.
+  "challenge.nobodyTimed": "Nobody got an answer, so there was nothing to time.",
   // {other} is a service the person added to do {part}'s work, of another kind than {part}.
   "challenge.otherKind":
     "{other} does work meant for {part}, but it's another kind of service, so the test can't tell how fast it would be. To add another {part}, copy it.",
@@ -8506,6 +8508,8 @@ const en = {
     "Checkout sends the confirmation mail before it answers. When the mail service goes down for 8 seconds, nobody can buy anything.",
   "challenge.mailIsDown.checkout": "Every checkout succeeds",
   "challenge.mailIsDown.checkoutWhy": "{count, plural, one {# checkout failed} other {# checkouts failed}}.",
+  "challenge.mailIsDown.servedWhy":
+    "{count, plural, =0 {No shopper} one {Only # shopper of 250} other {Only # shoppers of 250}} got an answer.",
   "challenge.mailIsDown.quick": "95% of checkouts take less than a second, at any moment",
   "challenge.mailIsDown.quickWhy": "At the worst moment it was {seconds, number} seconds.",
   "challenge.mailIsDown.mail": "Every confirmation mail arrives in the end",
@@ -8534,6 +8538,8 @@ const en = {
     "The product page asks Reviews before it answers. For 10 seconds Reviews is ten times slower, and soon every page takes seconds, reviews or not.",
   "challenge.oneSlowService.pages": "Every visitor gets a page",
   "challenge.oneSlowService.pagesWhy": "{count, plural, one {# visitor} other {# visitors}} got an error.",
+  "challenge.oneSlowService.servedWhy":
+    "{count, plural, =0 {No visitor} one {Only # visitor of 1,000} other {Only # visitors of 1,000}} got a page.",
   "challenge.oneSlowService.fast": "95% of pages take less than a second, at any moment",
   "challenge.oneSlowService.fastWhy": "At the worst moment it was {seconds, number} seconds.",
   "challenge.oneSlowService.reviews": "While Reviews is well, pages show its reviews",
@@ -8555,6 +8561,8 @@ const en = {
   "challenge.everyoneAsksAgain.askedWhy": "It was asked {count, plural, one {# time} other {# times}}.",
   "challenge.everyoneAsksAgain.answered": "Every reader gets the real page",
   "challenge.everyoneAsksAgain.answeredWhy": "{count, plural, one {# reader} other {# readers}} didn't.",
+  "challenge.everyoneAsksAgain.servedWhy":
+    "{count, plural, =0 {No reader} one {Only # reader of 10,000} other {Only # readers of 10,000}} got a page by the end.",
   "challenge.everyoneAsksAgain.hint1": "How many copies of the same page does the cache ask for when it's out of date?",
   "challenge.everyoneAsksAgain.hint2": "Is a page that's a tenth of a second old worse than no page?",
   "challenge.everyoneAsksAgain.hint3":

@@ -90,7 +90,7 @@ describe("a check with copies", () => {
       add({ id: "second", stencil }, request("page", "second")),
     );
     const madeUp = (count: number) => {
-      const run = { values: Array(9).fill({ status: "pass", value: 0 }), tallies: Array(9).fill(0) };
+      const run = { values: Array(9).fill({ status: "pass", value: 100 }), tallies: Array(9).fill(1_000) };
       const result = verdict(
         shop,
         copied,
@@ -131,5 +131,42 @@ describe("a check with copies", () => {
       [10_000, "cache"],
       [10_000, "redis"],
     ]);
+  });
+});
+
+describe("when nothing arrives", () => {
+  /** What a run measures when every request hangs from the start: nothing at all, except a crowd that waits. */
+  const nothing = (challenge: (typeof challenges)[number]) => {
+    const start = challengeStart(challenge);
+    const { expectations = [] } = challengeRun(challenge, 1, start);
+    return verdict(challenge, start, {
+      expectationSummaries: [1, 2, 3].map((seed) => ({
+        id: `seed-${seed}`,
+        complete: true,
+        values: expectations.map(({ op }) => ({ status: op.startsWith("<") ? "pass" : "fail", value: 0 })),
+        tallies: Array(5).fill(0),
+        standIns: {},
+        arrived: {},
+      })),
+    } as unknown as Evidence);
+  };
+  it.each(challenges.map((c) => [c.id, c] as const))("%s isn't solved", (_, challenge) => {
+    expect(nothing(challenge)).toMatchObject({ kind: "played", solved: false });
+  });
+  it("says so, and never that it was fast", () => {
+    const said = (id: string) => {
+      const result = nothing(challenges.find((c) => c.id === id)!);
+      if (result.kind !== "played") throw new Error(result.kind);
+      return result.goals.flatMap((g) => (g.why ? [g.why()] : []));
+    };
+    const untimed = "Nobody got an answer, so there was nothing to time.";
+    expect(said("one-slow-service")).toEqual(["No visitor got a page.", untimed]);
+    expect(said("everyone-asks-again")).toEqual(["No reader got a page by the end."]);
+    expect(said("mail-is-down")).toEqual(["No shopper got an answer.", untimed, "0 mails arrived, of 250."]);
+    expect(said("outage-that-stays")).toContain(untimed);
+  });
+  it("counts who was served", () => {
+    const { checks } = challenges.find((c) => c.id === "one-slow-service")!.goals[0];
+    expect(checks.map((check) => check.why(40))).toContain("Only 40 visitors of 1,000 got a page.");
   });
 });

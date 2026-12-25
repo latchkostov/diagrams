@@ -195,6 +195,27 @@ const worker =
     add({ id: "sender", stencil: "generic.service" }, message("waiting", "sender"), request("sender", "mail"));
   };
 
+/** A service in the middle of a connection that also waits for itself, so nobody there ever gets an answer. */
+const waitsForItself = (from: string, to: string): Answer =>
+  all(askThrough(from, to, "service.go"), ({ diagram }) => void diagram.edges.push(request("between", "between")));
+/** The same, but every request still gets through: it's the answer nobody gets, from a second service that is stuck. */
+const neverAnswers =
+  (from: string, to: string): Answer =>
+  ({ add, cut }) => {
+    cut(`${from}-${to}`);
+    const free = { caller: { wait: "non-blocking" } };
+    add({ id: "between", stencil: "service.go" }, request(from, "between"), request("between", to, free));
+    add({ id: "stuck", stencil: "service.go" }, request("between", "stuck", free), request("stuck", "stuck"));
+  };
+/** Asks only when another part's cache misses, which has nothing to do with this one (a file or an edit can say so). */
+const onAnothersMiss =
+  (edge: string): Answer =>
+  ({ add, call }) => {
+    add({ id: "other", stencil: "service.go" });
+    add({ id: "lookup", stencil: "redis.cache", props: cached({}) }, request("other", "lookup"));
+    call(edge, { onMiss: "other-lookup" });
+  };
+
 interface Known {
   solutions: Record<string, Answer>;
   /** What each fails on: goals, or the rule it breaks. */
@@ -337,6 +358,10 @@ export const answers: Record<ChallengeId, Known> = {
       "a queue in front of the checkout, and patience": {
         answer: queueBetween("shoppers", "checkout", "generic.queue", { redeliveryMs: 5_000, maxDeliveryCount: 5 }),
         fails: ["unasked"],
+      },
+      "a front that never answers": {
+        answer: all(queueBetween("checkout", "mail"), neverAnswers("shoppers", "checkout")),
+        fails: ["checkout", "quick"],
       },
       "a checkout nobody waits for": {
         answer: all(
@@ -557,6 +582,14 @@ export const answers: Record<ChallengeId, Known> = {
         call("page-reviews", { deadlineMs: 500, fallback: {} }),
         askThrough("page", "reviews", "redis.cache", cached({ ttlMs: 5_000, coalesce: true })),
       ),
+      // It outlasts the slow spell, so nobody notices it. That's luck in part: a shorter life, or many different reviews,
+      // and one may happen to expire just then, as below. The app's own seeds decide.
+      "a cache that keeps reviews for an hour": askThrough(
+        "page",
+        "reviews",
+        "redis.cache",
+        cached({ ttlMs: 3_600_000 }),
+      ),
       "a cache for the products too": all(
         askThrough("page", "products", "redis.cache", cached({ ttlMs: 5_000 })),
         call("page-reviews", { deadlineMs: 500, fallback: {} }),
@@ -571,6 +604,20 @@ export const answers: Record<ChallengeId, Known> = {
         answer: askThrough("page", "reviews", "generic.database"),
         fails: ["unasked"],
       },
+      "reviews that ask the page back": {
+        answer: ({ diagram }) => void diagram.edges.push(request("reviews", "page")),
+        fails: ["pages", "fast"],
+      },
+      "a page that asks itself": {
+        answer: ({ diagram }) => void diagram.edges.push(request("page", "page")),
+        fails: ["pages", "fast"],
+      },
+      "a service that waits for itself": { answer: waitsForItself("visitors", "page"), fails: ["pages", "fast"] },
+      "three visitors at a time": { answer: call("visitors-page", { poolConnections: 3 }), fails: ["pages", "fast"] },
+      "reviews asked on another part's miss": { answer: onAnothersMiss("page-reviews"), fails: ["fast"] },
+      "a page asked on another part's miss": { answer: onAnothersMiss("visitors-page"), fails: ["fast"] },
+      "no connections to the reviews": { answer: call("page-reviews", { poolConnections: 0 }), fails: ["fast"] },
+      "half a connection to the page": { answer: call("visitors-page", { poolConnections: 0.5 }), fails: ["fast"] },
       "a dashboard in front of the reviews": { answer: askThrough("page", "reviews", "grafana"), fails: ["unasked"] },
       "a fresh Redis in front of the page": {
         answer: askThrough("visitors", "page", "redis.cache"),
@@ -638,8 +685,8 @@ export const answers: Record<ChallengeId, Known> = {
         fails: ["pages", "fast"],
       },
       "a queue in front of the reviews": { answer: queueBetween("page", "reviews"), fails: ["unasked"] },
-      "a cache that makes everyone wait for new reviews": {
-        // It expires during the slow spell, whatever the seed.
+      "a cache that expires while Reviews is slow": {
+        // Only because it expires during the slow spell, whatever the seed: one that outlasts it is a fair answer.
         answer: askThrough("page", "reviews", "generic.cdn", cached({ ttlMs: 3_000 })),
         fails: ["fast"],
       },
@@ -667,6 +714,40 @@ export const answers: Record<ChallengeId, Known> = {
       ),
     },
     wrong: {
+      "a service in front of the cache": {
+        answer: askThrough("readers", "cache", "service.node"),
+        fails: ["answered"],
+      },
+      "three replicas of a service in front of the cache": {
+        answer: askThrough("readers", "cache", "service.go", { replicas: 3 }),
+        fails: ["answered"],
+      },
+      "a firewall in front of the cache": { answer: askThrough("readers", "cache", "firewall"), fails: ["answered"] },
+      "one reader at a time": { answer: call("readers-cache", { poolConnections: 1 }), fails: ["answered"] },
+      "four readers at a time": { answer: call("readers-cache", { poolConnections: 4 }), fails: ["answered"] },
+      "six readers at a time": { answer: call("readers-cache", { poolConnections: 6 }), fails: ["answered"] },
+      "a service that waits for itself in front of the cache": {
+        answer: waitsForItself("readers", "cache"),
+        fails: ["answered"],
+      },
+      "a service that waits for itself behind the cache": {
+        answer: waitsForItself("cache", "api"),
+        fails: ["answered"],
+      },
+      "a crowd that sees something else too": {
+        // Nearly everyone waits for the page, and everyone gets the other answer at once.
+        answer: all(call("readers-cache", { poolConnections: 1 }), ({ add }) =>
+          add({ id: "other", stencil: "generic.database" }, request("readers", "other")),
+        ),
+        fails: ["answered"],
+      },
+      "an API asked on another part's miss": { answer: onAnothersMiss("cache-api"), fails: ["queue", "asked"] },
+      "a cache asked on another part's miss": { answer: onAnothersMiss("readers-cache"), fails: ["queue", "asked"] },
+      "no connections to the API": { answer: call("cache-api", { poolConnections: 0 }), fails: ["queue", "asked"] },
+      "less than no connections to the cache": {
+        answer: call("readers-cache", { poolConnections: -1 }),
+        fails: ["queue", "asked"],
+      },
       "four connections to the API": { answer: call("cache-api", { poolConnections: 4 }), fails: ["asked"] },
       "one connection to the API": { answer: call("cache-api", { poolConnections: 1 }), fails: ["asked"] },
       "one connection, and pages that live longer": {
@@ -688,7 +769,7 @@ export const answers: Record<ChallengeId, Known> = {
       },
       nothing: { answer: () => {}, fails: ["queue", "asked"] },
       "a longer lifetime": { answer: cachePolicy({ ttlMs: 3_600_000 }), fails: ["queue", "asked"] },
-      "a shorter lifetime": { answer: cachePolicy({ ttlMs: 2_000 }), fails: ["queue", "asked"] },
+      "a shorter lifetime": { answer: cachePolicy({ ttlMs: 2_000 }), fails: ["queue", "asked", "answered"] },
       "four API servers": { answer: set("api", { replicas: 4 }), fails: ["queue", "asked"] },
       "twenty API servers": { answer: set("api", { replicas: 20 }), fails: ["asked", "replicas"] },
       "a short queue": { answer: set("api", { queue: { limit: 5 } }), fails: ["asked", "answered"] },
@@ -775,6 +856,10 @@ export const answers: Record<ChallengeId, Known> = {
       "a fresh Redis in front of the payments": {
         answer: askThrough("checkout", "payments", "redis.cache"),
         fails: ["unasked"],
+      },
+      "a front that never answers": {
+        answer: all(call("checkout-payments", { retry: recommended }), neverAnswers("shoppers", "checkout")),
+        fails: ["back", "fast"],
       },
       "a gateway that mostly asks a database": {
         answer: decoys("checkout", "payments", "generic.database", request),
