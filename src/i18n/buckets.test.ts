@@ -68,8 +68,11 @@ it.each([
  */
 const AWAITING = new Set<string>([
   "tutorials.handoff.notSet",
+  "compare.comparison",
   "compare.connections",
+  "compare.dotScale",
   "compare.kindEdges",
+  "compare.quotaBurst",
   "compare.quotaMethod",
 ]);
 

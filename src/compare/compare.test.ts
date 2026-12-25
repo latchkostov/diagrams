@@ -509,3 +509,14 @@ it("shows a consumer group someone named as they named it, even when a component
   const [entry] = diff(at("a"), at("billing"));
   expect(entry!.lines).toMatchObject([{ before: "a", after: "billing" }]);
 });
+
+it("takes a collapsed boundary for a way of looking at it, and draws everything expanded", () => {
+  const at = (collapsed: boolean) => {
+    const group = { id: "g", label: "Zone", x: 0, y: 0, width: 400, height: 200, ...(collapsed ? { collapsed } : {}) };
+    return node("a", { group: "g" }, base({ groups: [group] }));
+  };
+  const c = compareVersions(at(true), at(false));
+  expect(c.entries).toEqual([]);
+  expect(compareVersions(at(false), at(true)).entries).toEqual([]);
+  expect(JSON.stringify(drawnTogether(compareVersions(at(true), at(true))))).not.toContain("collapsed");
+});
