@@ -4,7 +4,7 @@
 // docs/design-review/2026-12-24-use-editor-split-4.md and checked in transactions.test.ts.
 import { t } from "../i18n";
 import { notify } from "../interop/ui/toast";
-import { loadFailed } from "../lib/lazyLoad";
+import { retryOffer } from "../lib/lazyLoad";
 import { fromFlow, type DiagramMeta } from "../canvas/convert";
 import {
   isDiagramNode as isDiagram,
@@ -51,6 +51,13 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     waiting.cancel?.();
     commandsChanged();
     return true;
+  };
+  /** Retry for a layout whose code couldn't be downloaded. */
+  const layoutRetry = retryOffer();
+  /** Editing is over (Live, presenting, read-only, or the canvas is gone): no layout runs after it. */
+  const stopEditing = () => {
+    cancelLayout();
+    layoutRetry.withdraw();
   };
   // Stage editor updates in call order: React's node/edge queues may commit independently later.
   let stagedNodes: FlowNode[] | undefined;
@@ -232,6 +239,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
    */
   const layoutWhenMeasured = (run: (code: LayoutCode) => void) => {
     cancelLayout();
+    layoutRetry.withdraw();
     const before = JSON.stringify(currentDiagram());
     const waiting: NonNullable<typeof waitingLayout> = {};
     waitingLayout = waiting;
@@ -258,7 +266,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
         if (waitingLayout !== waiting) return;
         cancelLayout();
         // Retry lays out what is on this canvas then.
-        if (!closed) loadFailed(() => closed || layoutWhenMeasured(run), undefined, true);
+        if (!closed) layoutRetry.make(() => layoutWhenMeasured(run));
       },
     );
   };
@@ -298,6 +306,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     command,
     explainModelRequired,
     cancelLayout,
+    stopEditing,
     layoutWaiting: () => !!waitingLayout,
     layoutWhenMeasured,
   };

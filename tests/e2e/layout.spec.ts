@@ -1,6 +1,14 @@
 import { openLibrary, fitDiagram, emptyCanvasPoint } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { test, expect, expectNoErrors, publicExamples, waitForStableBox, pageLoadTimeout } from "./fixtures";
+import {
+  test,
+  expect,
+  expectNoErrors,
+  publicExamples,
+  waitForLayout,
+  waitForStableBox,
+  pageLoadTimeout,
+} from "./fixtures";
 
 /**
  * Overlap audit on the real canvas. Only public fixtures from src/examples/*.json,
@@ -23,8 +31,9 @@ const TOL = 0.5;
 const overlaps = (a: Box, b: Box) =>
   a.x + TOL < b.x + b.width && b.x + TOL < a.x + a.width && a.y + TOL < b.y + b.height && b.y + TOL < a.y + a.height;
 
-/** Waits until the first node stops moving (fit-view animations done). */
+/** Waits until a pressed layout is applied and the first node stops moving (fit-view animations done). */
 async function settle(page: Page) {
+  await waitForLayout(page);
   await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-fit-pending", "false");
   const first = page.getByTestId(/^node-(?!editor)/).first();
   await expect(first).toBeVisible();

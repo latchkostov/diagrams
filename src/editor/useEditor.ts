@@ -160,6 +160,8 @@ export interface EditorDeps {
   /** A room supplies session-unique ids for every create, paste and duplicate. */
   newId?: (base: string) => string;
   slug: string;
+  /** False in Live, while presenting and in a read-only canvas. */
+  editing: boolean;
   /** Already computed by history, once per committed snapshot (never in an export slice). */
   documentKey?: string;
   documentId?: string;
@@ -222,6 +224,8 @@ export function useEditor(deps: EditorDeps & EditorState): EditorApi {
     editor.updateDeps(rf, deps, deps);
     return editor.close;
   });
+  const { editing } = deps;
+  useLayoutEffect(() => (editing ? editor.stopEditing : undefined), [editing, editor]);
   // Tidy up and Auto-layout are ready before anyone gets to them.
   useEffect(() => whenIdle(() => void loadLayoutCode().catch(() => {})), []);
   return editor.api;
@@ -266,6 +270,7 @@ export function createEditor(
     command,
     explainModelRequired,
     cancelLayout,
+    stopEditing,
     layoutWaiting,
     layoutWhenMeasured,
   } = createTransactions(initialDeps, initialState, commandsChanged);
@@ -860,15 +865,15 @@ export function createEditor(
       movePositions(spreadOverlaps(boxes, distribute(boxes, axis), axis));
     },
     tidy: (ids) => {
+      const set = new Set(ids);
+      const ns = rf.getNodes();
+      const picked = ns.filter((n): n is DiagramFlowNode => set.has(n.id) && isDiagram(n));
+      if (picked.length < 2) return false;
       const code = layoutCode();
       if (!code) {
         layoutWhenMeasured(() => api.tidy(ids));
         return false;
       }
-      const set = new Set(ids);
-      const ns = rf.getNodes();
-      const picked = ns.filter((n): n is DiagramFlowNode => set.has(n.id) && isDiagram(n));
-      if (picked.length < 2) return false;
       const plan = code.planTidy(ns, picked, rf.getEdges(), latest().meta.direction, latest().nodeSize);
       if (!plan) {
         notify(t("chrome.couldnTFindRoomNothingMoved"));
@@ -1158,6 +1163,7 @@ export function createEditor(
   return {
     api,
     close,
+    stopEditing,
     updateDeps: (flow: ReactFlowInstance<FlowNode, DiagramFlowEdge>, next: EditorDeps, state?: EditorState) => {
       handover(next, state);
       rf = flow;

@@ -7,7 +7,7 @@ import { NO_EVIDENCE, SimulationRuns, type EvidenceSink, type EvidenceView, type
 import { setEditingRuns } from "./editingRuns";
 import { FindingSelection } from "./findingSelection";
 import { checksPanel } from "./checksPanel";
-import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
+import { retryOffer } from "../../lib/lazyLoad";
 import {
   beginObservedWork,
   sameObservationSource,
@@ -259,10 +259,11 @@ export function useChecks(opts: {
   // development StrictMode replays that cleanup when a command opens the card and starts a run together.
   useEffect(() => {
     if (!cardOpen) {
+      runs.withdrawRetry();
       sims.stop();
       store.selection.reset();
     }
-  }, [cardOpen, sims, store]);
+  }, [cardOpen, runs, sims, store]);
   // Leaving editing (live view, presenting) or the canvas stops a run of the simulations. While editing, Ctrl+K and
   // the canvas right-click can run them too.
   useEffect(() => {
@@ -365,11 +366,11 @@ export class CheckRuns {
       // An empty diagram has nothing to check: that's a finished check, not one still running.
       let next: CheckResult;
       try {
-        next = diagram.nodes.length ? await (run ?? (await this.runner()))(diagram) : NOTHING_TO_CHECK;
+        next = diagram.nodes.length ? await (run ?? (await this.runner(gen)))(diagram) : NOTHING_TO_CHECK;
         this.failed = false;
       } catch (error) {
         if (current()) report?.("failed", undefined, origin);
-        this.failed = true;
+        this.failed = gen === this.generation;
         throw error;
       } finally {
         work.finish();
@@ -390,17 +391,19 @@ export class CheckRuns {
    * What runs the checks, a download of its own that comes with the first run. Opening the Checks card tries a failed one
    * again; with the card open, a toast offers Retry.
    */
-  private async runner() {
+  private async runner(generation: number) {
     try {
       const { runChecksOffThread } = await import("./runner");
-      loadRecovered(this.retry);
+      this.offer.withdraw();
       return runChecksOffThread;
     } catch (error) {
-      if (checksPanel.isOpen()) loadFailed(this.retry, undefined, true);
+      if (generation === this.generation && checksPanel.isOpen()) this.offer.make(() => this.retryFailed());
       throw error;
     }
   }
-  private readonly retry = () => this.retryFailed();
+  private readonly offer = retryOffer();
+  /** The Checks card closed: opening it again tries a failed download again, so its toast goes. */
+  readonly withdrawRetry = this.offer.withdraw;
 
   setRead(read: () => DiagramFile) {
     this.read = read;
@@ -430,6 +433,8 @@ export class CheckRuns {
 
   stop() {
     this.generation++;
+    this.failed = false;
+    this.offer.withdraw();
     this.scheduler.cancel();
     this.report?.("cancelled");
   }

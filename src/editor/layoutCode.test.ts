@@ -29,8 +29,10 @@ async function open() {
     return original();
   });
   const { editorHarness: harness } = await import("../test/editorHarness");
-  const { notify } = await import("../interop/ui/toast");
-  return { ...harness(file()), notify: vi.mocked(notify) };
+  const { notify, toast } = await import("../interop/ui/toast");
+  const { retryFailed } = await import("../lib/lazyLoad");
+  // `retryFailed` is what any Retry runs: it stands for every failed download still offered.
+  return { ...harness(file()), notify: vi.mocked(notify), dismiss: vi.mocked(toast.dismiss), retryFailed };
 }
 const arrived = async () => {
   await vi.waitFor(() => expect(net.asked).toBeGreaterThan(0));
@@ -108,3 +110,62 @@ it.each(["arrives", "fails"] as const)(
     expect(h.notify).not.toHaveBeenCalled();
   },
 );
+
+it.each(commands)("%s still waiting ends with editing (Live, presenting, read-only)", async (_, press) => {
+  const h = await open();
+  const before = places(h);
+  press(h);
+  h.stopEditing();
+  expect(h.api.canUndo(false)).toBe(false);
+  await arrived();
+  expect(places(h)).toEqual(before);
+  expect(h.deps.fit).not.toHaveBeenCalled();
+});
+
+/** The command failed to download its code, and the toast with Retry is up. */
+async function failed(press: (typeof commands)[number][1]) {
+  const h = await open();
+  net.fail = true;
+  press(h);
+  await arrived();
+  await vi.waitFor(() => expect(h.notify).toHaveBeenCalledOnce());
+  Object.assign(net, { fail: false, asked: 0 });
+  return h;
+}
+
+it.each(commands)("%s that failed takes its Retry back when editing ends", async (_, press) => {
+  const h = await failed(press);
+  const before = places(h);
+  expect(h.dismiss).not.toHaveBeenCalled();
+  h.stopEditing();
+  expect(h.dismiss).toHaveBeenCalledOnce();
+  h.retryFailed();
+  expect(h.api.canUndo(false)).toBe(false);
+  expect(net.asked).toBe(0);
+  expect(places(h)).toEqual(before);
+});
+
+it.each(commands)("%s that failed takes its Retry back when a layout is asked for again", async (_, press) => {
+  const h = await failed(press);
+  const before = places(h);
+  h.api.autoLayout();
+  expect(h.dismiss).toHaveBeenCalledOnce();
+  await arrived();
+  await vi.waitFor(() => expect(places(h)).not.toEqual(before));
+  // Another download's Retry doesn't lay out again.
+  vi.mocked(h.deps.fit).mockClear();
+  h.retryFailed();
+  expect(h.deps.fit).not.toHaveBeenCalled();
+});
+
+it("Tidy up of fewer than two cards asks for nothing and leaves a waiting layout alone", async () => {
+  const h = await open();
+  expect([h.api.tidy([]), h.api.tidy(["a"])]).toEqual([false, false]);
+  expect(h.api.canUndo(false)).toBe(false);
+  expect(net.asked).toBe(0);
+  const before = places(h);
+  h.api.autoLayout();
+  h.api.tidy(["a"]);
+  await arrived();
+  await vi.waitFor(() => expect(places(h)).not.toEqual(before));
+});

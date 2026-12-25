@@ -2,7 +2,8 @@
 // The code that runs the checks comes with the first check. When it can't be downloaded, opening the Checks card tries
 // again, and with the card open a toast offers Retry.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { notify } from "../../interop/ui/toast";
+import { notify, toast } from "../../interop/ui/toast";
+import { retryFailed } from "../../lib/lazyLoad";
 import type { CheckResult } from "../../checks/types";
 import type { DiagramFile } from "../../model/types";
 import { checksPanel } from "./checksPanel";
@@ -43,6 +44,7 @@ function start() {
 beforeEach(() => {
   net.fail = true;
   vi.mocked(notify).mockClear();
+  vi.mocked(toast.dismiss).mockClear();
   checksPanel.setAvailable(true);
 });
 afterEach(() => {
@@ -73,6 +75,46 @@ it("offers Retry while the Checks card is open", async () => {
   expect(action!.testId).toBe("lazy-load-retry");
   net.fail = false;
   action!.run();
+  await settled();
+  expect(delivered).toEqual([found]);
+});
+
+it("takes Retry back when the checks stop, for good: a stopped one can't be started by it", async () => {
+  checksPanel.open();
+  const { runs, delivered, statuses, settled } = start();
+  await settled();
+  const { action } = vi.mocked(notify).mock.calls[0][1]!;
+  runs.stop();
+  expect(toast.dismiss).toHaveBeenCalledOnce();
+  net.fail = false;
+  action!.run();
+  runs.retryFailed();
+  expect(runs.pending()).toBe(false);
+  expect(statuses).toEqual(["running", "failed", "cancelled"]);
+  expect(delivered).toEqual([]);
+});
+
+it("a download that fails after the checks stopped offers nothing", async () => {
+  checksPanel.open();
+  const { runs, settled } = start();
+  await Promise.resolve();
+  runs.stop();
+  await settled();
+  expect(notify).not.toHaveBeenCalled();
+  runs.retryFailed();
+  expect(runs.pending()).toBe(false);
+});
+
+it("takes Retry back when the Checks card closes, and opening it again tries again", async () => {
+  checksPanel.open();
+  const { runs, delivered, settled } = start();
+  await settled();
+  runs.withdrawRetry();
+  expect(toast.dismiss).toHaveBeenCalledOnce();
+  net.fail = false;
+  retryFailed();
+  expect(runs.pending()).toBe(false);
+  runs.retryFailed();
   await settled();
   expect(delivered).toEqual([found]);
 });
