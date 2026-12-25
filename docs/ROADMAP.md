@@ -75,8 +75,9 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 6. **Your own traffic.** Done: drop in a CSV of time and requests per second, and a source plays that day at a chosen
    speed. The curve becomes ordinary, editable stages ([how it works](research/traffic-csv.md),
    [what is left](backlog/2026-12-24-traffic-from-a-csv.md)).
-7. **Compare two versions** (new). Open two versions of a diagram and see what was added, removed or changed, on the
-   canvas and as a list, with settings included. For design reviews, and for checking what an agent did.
+7. **Compare two versions**. **Done:** **File ▸ Compare versions…** ([how it works](research/compare-versions.md)) shows
+   what was added, removed or changed, on the canvas and as a list, with settings included. For design reviews, and for
+   checking what an agent did. Still to do: [follow-ups](backlog/2026-12-24-compare-versions-followups.md).
 8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. History uses
    the comparison from item 7.
 9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix

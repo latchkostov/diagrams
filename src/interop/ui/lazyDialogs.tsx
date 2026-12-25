@@ -128,6 +128,15 @@ export const ImportReportDialog = lazyComponent(
   () => import("./ImportReportDialog").then((m) => m.reportWhenReady()),
   loadingDialog(() => t("importReport.importReport")),
 );
+/** File ▸ Compare versions… (src/compare): choosing the other version, then both drawn together and as a list. */
+export const CompareDialog = lazyComponent(
+  () =>
+    withCatalogs(
+      ["compare", "exports", "inspector", "simulation", "livePanels", "checks"],
+      import("../../compare/CompareDialog").then((m) => m.CompareDialog),
+    ),
+  loadingDialog(() => t("file.compareTitle")),
+);
 /** Only cloud providers use the in-app file list, so it loads with the first one opened. */
 export const StorageFilesDialog = lazyComponent(
   () =>

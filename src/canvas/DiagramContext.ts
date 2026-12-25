@@ -30,6 +30,8 @@ export interface DiagramUi {
   canvasColor?: string;
   /** Presentation retains selection for return to editing, but hides its affordances. */
   presenting?: boolean;
+  /** Draws every dependency, whatever "Show ▸ Dependencies" says (comparing versions leaves nothing out). */
+  allDependencies?: boolean;
   editing: InlineEdit | null;
   setEditing: (target: InlineEdit | null) => void;
   annotationCommands?: Pick<EditorApi, "updateAnnotation" | "creating" | "doneNaming">;

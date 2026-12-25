@@ -59,6 +59,7 @@ import {
   routingSummaryFixture,
   sheetRoutingFixture,
 } from "./routingFixture";
+import { CompareLab } from "./CompareLab";
 import { ColourPickerLab } from "./ColourPickerLab";
 import { ToastInteractionLab } from "./ToastInteractionLab";
 import { customColoursFixture } from "./customColoursFixture";
@@ -1886,6 +1887,15 @@ export const presets: readonly Preset[] = [
     },
     group: "Playground",
     render: () => <WorkbenchScrimLab />,
+  },
+  {
+    kind: "render",
+    id: "compare-versions",
+    get title() {
+      return t("file.compareTitle");
+    },
+    group: "Playground",
+    render: () => <CompareLab />,
   },
   {
     kind: "render",
