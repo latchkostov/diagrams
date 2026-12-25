@@ -50,7 +50,8 @@ import { fromTo } from "./fromTo";
 // into a named entry with one line per setting that differs.
 
 export type Kind = "diagram" | (typeof FIELDS)[number];
-export type Status = "added" | "removed" | "changed" | "moved";
+/** `unseen` is for a newer trace file only (src/tracesUpdate): the diagram has it, and the file doesn't mention it. */
+export type Status = "added" | "removed" | "changed" | "moved" | "unseen";
 
 export interface Line {
   /** "Max deliveries", under any headings it has: "Circuit breaker › Window". */
@@ -80,6 +81,8 @@ export interface Entry {
   /** The two versions gave it different ids, so it was paired by its name or connections. */
   guessed?: true;
   lines: Line[];
+  /** What else to say about it: what a measurement rests on. */
+  note?: string;
 }
 
 export interface Comparison {
@@ -622,7 +625,7 @@ function restacked(before: DiagramFile, after: DiagramFile): boolean {
   return old.filter((id) => has.has(id)).some((id, i) => id !== kept[i]);
 }
 
-const STATUS_ORDER: readonly Status[] = ["added", "removed", "changed", "moved"];
+const STATUS_ORDER: readonly Status[] = ["added", "removed", "changed", "moved", "unseen"];
 
 /** Compares two versions, older first. `guess` pairs things whose ids differ by name and connections. */
 export function compareVersions(older: DiagramFile, newer: DiagramFile, guess = true): Comparison {
@@ -709,9 +712,10 @@ export interface Counts {
   removed: number;
   changed: number;
   moved: number;
+  unseen?: number;
 }
 export function countEntries(entries: readonly Entry[]): Counts {
-  const counts = { added: 0, removed: 0, changed: 0, moved: 0 };
-  for (const e of entries) counts[e.status]++;
+  const counts: Counts = { added: 0, removed: 0, changed: 0, moved: 0 };
+  for (const e of entries) counts[e.status] = (counts[e.status] ?? 0) + 1;
   return counts;
 }

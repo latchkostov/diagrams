@@ -11,6 +11,7 @@ export const statusWord = (status: Status): string =>
     removed: () => t("compare.statusRemoved"),
     changed: () => t("compare.statusChanged"),
     moved: () => t("compare.statusMoved"),
+    unseen: () => t("tracesUpdate.statusUnseen"),
   })[status]();
 
 export const kindHeading = (kind: Kind): string =>
@@ -39,8 +40,9 @@ export function countWords(counts: Counts): { status: Status; text: string }[] {
     { status: "removed", text: t("compare.countRemoved", { count: counts.removed }) },
     { status: "changed", text: t("compare.countChanged", { count: counts.changed }) },
     { status: "moved", text: t("compare.countMoved", { count: counts.moved }) },
+    { status: "unseen", text: t("tracesUpdate.countUnseen", { count: counts.unseen ?? 0 }) },
   ];
-  return all.filter(({ status }) => counts[status] > 0);
+  return all.filter(({ status }) => (counts[status] ?? 0) > 0);
 }
 
 export const groupByKind = (entries: readonly Entry[]): { kind: Kind; entries: Entry[] }[] =>
@@ -80,6 +82,7 @@ function write(
         out.push(
           `  - ${flat(t("compare.line", { setting: o.text(line.setting), change: o.text(changeWords(line, e.status)) }))}`,
         );
+      if (e.note) out.push(`  - ${flat(o.text(e.note))}`);
     }
   }
   return `${out.join("\n")}\n`;

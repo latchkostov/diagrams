@@ -55,7 +55,7 @@ export const catalogBuckets = {
   comments: ["comments"],
   ai: ["ai"],
   // Comparing two versions of a diagram, and its version history.
-  compare: ["compare", "versions"],
+  compare: ["compare", "versions", "tracesUpdate"],
   // Never in the app's catalogs: pages and apps with their own bundles. The Confluence app is English-only.
   standalone: ["staticAuth", "staticSkill", "viewerForge"],
 } as const;

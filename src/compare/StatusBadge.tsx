@@ -6,6 +6,7 @@ const SIGNS: Record<Status, string> = {
   removed: "M3.5 8h9",
   changed: "M3 9.5C4.2 6.7 6 6.4 8 8s3.8 1.3 5-1.5",
   moved: "M3 8h9.5M9 4.5 12.5 8 9 11.5",
+  unseen: "M5.5 6a2.6 2.6 0 1 1 3.7 2.4C8.3 8.8 8 9.2 8 10M8 12.6v.1",
 };
 
 export function StatusBadge({ status }: { status: Status }) {
