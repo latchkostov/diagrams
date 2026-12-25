@@ -55,10 +55,13 @@ const open = async (page: Page, d = shop, count = 2) => {
 const flowNode = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
 
 let errors: string[];
-test.beforeEach(({ page }) => {
-  errors = [];
+const watch = (page: Page) => {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+};
+test.beforeEach(({ page }) => {
+  errors = [];
+  watch(page);
 });
 test.afterEach(() => expectNoErrors(errors));
 
@@ -117,8 +120,11 @@ test("the keyboard opens a card in an Interactive HTML file, offline", async ({ 
   await page.getByTestId("html-export-download").click();
   const file = info.outputPath("shop.html");
   await (await download).saveAs(file);
-  await context.setOffline(true);
+  // The app may still be loading something in the background. Only the file has to do without a network.
   const own = await context.newPage();
+  watch(own);
+  await page.close();
+  await context.setOffline(true);
   await own.goto(`file://${file.replaceAll("\\", "/")}`);
   await expect(cards(own)).toHaveCount(2);
   await expandByKeyboard(own);
