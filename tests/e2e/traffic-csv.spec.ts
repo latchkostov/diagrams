@@ -146,6 +146,29 @@ test("dropped on a note in Live, a file starts at the source and its real rate a
   expect(rate).toBeLessThan(22);
 });
 
+test("nothing can be dropped on a presentation", async ({ page }) => {
+  await openShop(page);
+  await page.goto(`${page.url()}&present=1`);
+  await expect(page.getByTestId("app")).toHaveClass(/is-presenting/);
+  await expect(page.getByTestId("node-web")).toBeVisible({ timeout: pageLoadTimeout() });
+  for (const [name, content] of [
+    ["steady.csv", steady],
+    ["other.diagram.json", JSON.stringify({ ...SHOP, title: "Another" })],
+    ["flow.mmd", "graph LR; a-->b"],
+  ]) {
+    await dropFile(page, "node-web", name, content);
+    await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
+  }
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByTestId("node-web")).toBeVisible();
+  // The same drop opens a file again afterwards.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("app")).not.toHaveClass(/is-presenting/);
+  await expect(page.getByTestId("diagram-title")).toHaveText(SHOP.title);
+  await dropFile(page, "node-web", "steady.csv", steady);
+  await expect(dialog(page)).toBeVisible({ timeout: pageLoadTimeout() });
+});
+
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test("every control is large enough for a finger", async ({ page }) => {

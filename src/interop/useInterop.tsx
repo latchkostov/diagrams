@@ -115,6 +115,8 @@ export interface Binding {
 
 interface Options {
   view: View;
+  /** Presenting shows a diagram and changes none: files can't be dropped. */
+  presenting?: boolean;
   slug: string;
   /** The diagram asked for (the picker's choice): ahead of `slug` while an example downloads. Defaults to `slug`. */
   requestedSlug?: string;
@@ -223,6 +225,7 @@ const deviceTarget = (handle: FileHandle, savedAt?: number): SaveTarget => ({
 
 export function useInterop({
   view,
+  presenting = false,
   slug,
   requestedSlug = slug,
   canvas: canvasRef,
@@ -1222,7 +1225,10 @@ export function useInterop({
         name="import-file"
         data-testid="import-input"
       />
-      <DropOverlay onFiles={(files, node) => void importFileList(files, undefined, undefined, node)} />
+      <DropOverlay
+        closed={presenting}
+        onFiles={(files, node) => void importFileList(files, undefined, undefined, node)}
+      />
       {dialog?.kind === "traffic" && (
         <TrafficDialog file={dialog.file} node={dialog.node} onClose={() => setDialog(null)} />
       )}
