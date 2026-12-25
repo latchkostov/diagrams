@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { createPortal, flushSync } from "react-dom";
 import { Glyph } from "./glyphs";
 import { subscribe, type ToastKind, type ToastState } from "./toast";
+import { pointer } from "./toastPointer";
 import { toast } from "./toastRuntime";
 import { avoidedBars, toastBottom } from "./toastStack";
 import { feedbackPlacement } from "./toastFeedback";
@@ -13,21 +14,6 @@ const ICON: Record<ToastKind, Parameters<typeof Glyph>[0]["name"]> = {
   success: "check-circle",
   error: "alert",
   busy: "spinner",
-};
-
-/**
- * Whether the pointer came to a toast, or the toast came to the pointer: one that shows where somebody just clicked (a
- * menu item over the bottom of the page) isn't being read, and must not keep the answer to that click waiting.
- */
-const pointer = {
-  at: undefined as { x: number; y: number } | undefined,
-  moved: true,
-  isAt: (e: { clientX: number; clientY: number }) => pointer.at?.x === e.clientX && pointer.at.y === e.clientY,
-  /** Browsers also send a move without one, when what's under a resting pointer changes. */
-  track(e: PointerEvent) {
-    pointer.moved = !pointer.isAt(e);
-    pointer.at = { x: e.clientX, y: e.clientY };
-  },
 };
 
 /**
@@ -65,12 +51,10 @@ export function Toaster() {
   useLayoutEffect(() => () => pageRoot?.remove(), [pageRoot]);
   useEffect(() => {
     const endPress = () => toast.endPress();
-    window.addEventListener("pointermove", pointer.track, true);
     window.addEventListener("pointerup", endPress);
     window.addEventListener("pointercancel", endPress);
     window.addEventListener("blur", endPress);
     return () => {
-      window.removeEventListener("pointermove", pointer.track, true);
       window.removeEventListener("pointerup", endPress);
       window.removeEventListener("pointercancel", endPress);
       window.removeEventListener("blur", endPress);
@@ -159,6 +143,7 @@ function ToastView({
   // can appear, move or resize while it shows, so it follows them).
   const el = useRef<HTMLDivElement>(null);
   const pointed = useRef(false);
+  const placed = useRef(false);
   const point = (on: boolean) => {
     if (pointed.current === on) return;
     pointed.current = on;
@@ -168,7 +153,10 @@ function ToastView({
     if (layer) return;
     const place = () => {
       const node = el.current;
-      if (!node?.isConnected || suspended || paused || (!t.blocking && toast.engaged)) return;
+      if (!node?.isConnected || suspended || paused) return;
+      // It doesn't move from under somebody reading it, but it always gets its first place.
+      if (placed.current && !t.blocking && toast.engaged) return;
+      placed.current = true;
       // Centred on the canvas pane, not the window: with side panels open the window's centre is near
       // the pane's edge, and the toast reached over the AI panel and the minimap.
       const area = document.querySelector<HTMLElement>("[data-toast-area]")?.getBoundingClientRect();
@@ -179,6 +167,8 @@ function ToastView({
       node.style.bottom = `${toastBottom(r, avoidedBars(), window.innerHeight)}px`;
     };
     place();
+    // With the page's first toast, the layer it's in joins the page just after this.
+    if (!placed.current) queueMicrotask(place);
     const id = setInterval(place, 250);
     window.addEventListener("resize", place);
     return () => {
