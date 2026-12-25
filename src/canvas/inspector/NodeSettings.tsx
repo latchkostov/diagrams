@@ -13,7 +13,7 @@ import type { InspectorProps } from "./types";
 import { Section } from "./fields";
 import { Disclosure } from "./Disclosure";
 import { PropsEditor } from "./lazyPropsEditor";
-import { LazyStencilAbout } from "./lazyStencilAbout";
+import { LazyStencilAbout } from "../../components/lazyStencilAbout";
 import { hasStencilEducation } from "../../stencils/educationIds";
 import { customCount } from "./propertyValues";
 import { ADC_KEYS, DEVICE_KEYS, SIM_KEYS } from "./simKeys";

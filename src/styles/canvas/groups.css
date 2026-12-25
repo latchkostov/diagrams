@@ -103,3 +103,33 @@
   background: var(--surface);
   border: 1.5px solid var(--tone);
 }
+/* On a selected boundary's top edge, by the corner where its card has the way back. The same size at every zoom. */
+.grp-collapse {
+  --px: calc(1px / min(1, var(--rf-zoom-exact, 1)));
+  position: absolute;
+  inset-block-start: calc(-13 * var(--px));
+  inset-inline-end: calc(18 * var(--px));
+  pointer-events: all;
+  width: calc(26 * var(--px));
+  height: calc(26 * var(--px));
+  display: grid;
+  padding: calc(5 * var(--px));
+  border: var(--px) solid var(--line-strong);
+  border-radius: calc(8 * var(--px));
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.grp-collapse:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.grp-collapse::after {
+  content: "";
+  position: absolute;
+  inset: calc(-9 * var(--px)) calc(-5 * var(--px)) calc(-4 * var(--px));
+}
+.grp-collapse svg {
+  width: 100%;
+  height: 100%;
+}

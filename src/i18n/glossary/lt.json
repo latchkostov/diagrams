@@ -207,12 +207,12 @@
     },
     "shard": {
       "use": "Shardai",
-      "match": ["Shardai", "shardu"],
+      "match": ["Shardai", "shardu", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
       "use": "Susiejimas",
-      "match": ["Susiejimai", "Susiejimas"],
+      "match": ["Susiejimai", "Susiejimas", "susiejim"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "firewall": {

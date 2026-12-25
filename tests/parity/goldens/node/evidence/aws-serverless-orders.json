@@ -74,5 +74,5 @@
   "planned": [],
   "counted": 0,
   "findings": [],
-  "agentReport": { "findings": [], "summary": "Nothing to check. 25 checks ran.", "simulations": "Played 3 saved simulations (at most 60 s each)." }
+  "agentReport": { "findings": [], "summary": "Nothing to check. 25 checks ran; 2 ignored.", "simulations": "Played 3 saved simulations (at most 60 s each)." }
 }

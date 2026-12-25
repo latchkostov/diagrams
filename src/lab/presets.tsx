@@ -1,5 +1,6 @@
 import { MonthlyUseLab } from "./MonthlyUseLab";
 import { MONTHLY_USE_STATES } from "./monthlyUseStates";
+import { SummaryLab } from "./SummaryLab";
 import { endpointFixture } from "./endpointFixture";
 import { cachingPractice, coldCachePractice } from "./cachingPractice";
 import { keyboardSelectionFixture, keyboardBoundaryFarFixture } from "./keyboardSelectionFixture";
@@ -1819,6 +1820,29 @@ export const presets: readonly Preset[] = [
   },
   {
     kind: "render",
+    id: "collapsed-boundaries",
+    title: "Collapsed boundaries",
+    group: "Playground",
+    description: "A boundary as one card, its connections rolled up into one line per direction. Expand opens it.",
+    controls: [
+      {
+        type: "select",
+        key: "state",
+        label: "Collapsed",
+        default: "all",
+        options: [
+          { value: "all", label: "Every part" },
+          { value: "one", label: "One part" },
+          { value: "frame", label: "The whole cloud" },
+          { value: "open", label: "Nothing" },
+          { value: "names", label: "Names and colours" },
+        ],
+      },
+    ],
+    render: (v) => <SummaryLab state={String(v.state)} />,
+  },
+  {
+    kind: "render",
     id: "workbench-dock",
     get title() {
       return t("workbench.tools");
@@ -1858,7 +1882,7 @@ export const presets: readonly Preset[] = [
     id: "stencil-education",
     title: "Stencil education",
     group: "Playground",
-    description: "First ten P8 stencil education entries (what it does, what limits it, how to fix problems).",
+    description: "All canonical stencil education entries (what it does, what limits it, how to fix problems).",
     render: () => <StencilEducationLab />,
   },
   ...nodePresets,

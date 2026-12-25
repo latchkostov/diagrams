@@ -52,6 +52,10 @@ it.each([
   ["routing.splitShare", "simulation"],
   ["resilienceChecks.shedMetric", "simulation"],
   ["routing.shortcutReorder", "shortcuts"],
+  ["stencil.education.postgres.does", "stencils"],
+  ["stencil.education.postgres.limits", "stencilAbout"],
+  ["stencil.education.messageQueue.does", "stencilAbout"],
+  ["stencil.education.doesHeading", "stencilAbout"],
 ])("%s loads with %s", (key, bucket) => {
   expect(catalogBucket(key)).toBe(bucket);
 });
@@ -62,14 +66,7 @@ it.each([
  * New messages whose English another catalog has already translated. They show English until their own translation
  * lands (they never had one to lose); drop them from here then.
  */
-const AWAITING = new Set([
-  "liveView.concurrency",
-  "liveView.continue",
-  "liveView.freePlay",
-  "liveView.restart",
-  "inspector.markdownPreview",
-  "view.capacity",
-]);
+const AWAITING = new Set<string>(["tutorials.handoff.notSet"]);
 
 it("keeps a borrowed translation in core or in the borrower's own catalog", () => {
   const locales = catalogLocales().map((code) => ({ code, messages: readCatalog(code) as Record<string, string> }));

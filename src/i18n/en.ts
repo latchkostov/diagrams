@@ -655,9 +655,9 @@ const en = {
   "inspector.stencilValue": "Stencil: {stencil} ({vendor}). Change stencil",
   // {field} is a setting's name and {value} what it's set to: "Concurrency 8", "Latency 30 ms".
   "inspector.inertGateway":
-    "{field} {value} is kept in the file, but a gateway takes any number of messages at once in the simulation, so it doesn't change the run.",
+    "{field} {value} is kept in the file, but a gateway takes any number of messages at once in the simulation, so this setting doesn't change the run.",
   "inspector.inertSink":
-    "{field} {value} is kept in the file, but a sink finishes each message the moment it arrives, so it doesn't change the run.",
+    "{field} {value} is kept in the file, but a sink finishes each message the moment it arrives, so this setting doesn't change the run.",
   "inspector.inertGroup":
     "Consumer group “{group}” is kept in the file, but only edges out of a topic or stream have groups, so it doesn't change the run.",
   "inspector.suggestRelation": "Looks like a {relation} dependency, not a flow.",
@@ -2102,6 +2102,12 @@ const en = {
   "menu.addBoundary": "Add boundary",
   "menu.colour": "Colour",
   "menu.fitToContents": "Fit to contents",
+  // Commands. Collapse: a boundary (a box drawn around parts of a system) shows as one small card, and what's in it is
+  // hidden. Expand: it opens again. Nothing is deleted or moved. The same words as a folder's in a file list.
+  "menu.collapse": "Collapse",
+  "menu.expand": "Expand",
+  "menu.collapseAll": "Collapse all",
+  "menu.expandAll": "Expand all",
   "menu.convertToZone": "Convert to zone",
   "menu.convertToBoundary": "Convert to boundary",
   "menu.removeBoundary": "Remove boundary",
@@ -2413,6 +2419,39 @@ const en = {
   "chrome.yourDiagram": "Your diagram",
   // Said by screen readers when the arrow keys find no connection, or nothing on that side, to go to.
   "canvas.noEdges": "{name} has no {side, select, out {outgoing} other {incoming}} edges.",
+  // Said by screen readers for a collapsed boundary (shown as one card): its name and how many components it holds.
+  "canvas.collapsedBoundary": "{name}, collapsed boundary, {count, plural, one {# component} other {# components}}",
+  // On a collapsed boundary's card, under its name. Components: services, queues, databases.
+  "canvas.componentCount": "{count, plural, one {# component} other {# components}}",
+  // The label of one line drawn for several connections between two collapsed boundaries. {count} is at least 2.
+  "canvas.rolledConnections": "{count, plural, one {# connection} other {# connections}}",
+  // Hover text of such a line lists its connections, one per line, by label or as "A → B". This is the last line when
+  // there are more than fit: how many aren't listed. {count} is at least 2.
+  "canvas.andMore": "{count, plural, one {and # more} other {and # more}}",
+  // Hover text and screen-reader name of one line with an arrowhead at both ends: some things in boundary {a} depend on
+  // things in boundary {b}, and the other way round. Both are the boundaries' own names, quoted because a name can have
+  // an "and" of its own.
+  "canvas.dependMutually": "“{a}” and “{b}” depend on each other",
+  // The button on a collapsed boundary's card, for screen readers. {name} is the boundary's.
+  "canvas.expandNamed": "Expand {name}",
+  "canvas.collapseNamed": "Collapse {name}",
+  // Said by screen readers right after collapsing or expanding.
+  "canvas.boundaryCollapsed": "{name} collapsed: one card for {count, plural, one {# component} other {# components}}",
+  "canvas.boundaryExpanded": "{name} expanded",
+  "canvas.collapsedTo": "{count, plural, one {Collapsed to # card} other {Collapsed to # cards}}",
+  "canvas.expandedAll": "Everything expanded",
+  // A message, with the button "Expand all" (menu.expandAll): someone tried to move, add or connect something while
+  // some boundaries are collapsed.
+  "canvas.expandToMove": "Expand all to move, add or connect things",
+  // A message, when Collapse all was chosen but the diagram has no boundaries around its parts. Ctrl+G adds one.
+  "canvas.collapseNeedsBoundaries":
+    "First draw a boundary around each part of the diagram: select its components and press Ctrl+G",
+  // A message, once, on going Live with something collapsed. Live is the view where messages move.
+  "canvas.liveShowsAll": "Live shows the whole diagram. Your collapsed view comes back when you leave Live.",
+  // Messages, with Undo, after deleting collapsed boundaries: everything inside is deleted too.
+  "canvas.cardDeleted": "Deleted {name} and {count, plural, one {its # component} other {its # components}}",
+  "canvas.cardsDeleted":
+    "Deleted {cards, plural, one {# boundary} other {# boundaries}} and {count, plural, one {# component} other {# components}}",
   "canvas.nothingThere": "Nothing {side, select, right {to the right} left {to the left} up {above} other {below}}.",
   "canvas.addAConnectedNode": "Add a connected node",
   "canvas.addANode": "Add a node…",
@@ -4062,7 +4101,7 @@ const en = {
   "resilience.fixSheddingDetail":
     "Jittered backoff, a 20% retry budget, a circuit breaker and a bounded queue recover this replay.",
   "resilience.gallery": "Retries & breakers",
-  "examples.fallbackSummary": "An outage with no protection, a breaker and a fallback",
+  "examples.fallbackSummary": "An outage three ways: with no protection, with a breaker and with a fallback",
   "examples.retryStormSummary": "Retries, retry limits and circuit breakers",
   "examples.retryStormGallerySummary":
     "A brief slowdown: compare repeated calls, retry limits and a breaker that pauses failing calls.",
@@ -4621,7 +4660,7 @@ const en = {
   "whatBreaks.stop": "Stop",
   "whatBreaks.stopHint": "Stop trying components (Esc)",
   "whatBreaks.again": "Run again",
-  "whatBreaks.starting": "Playing the traffic with nothing down…",
+  "whatBreaks.starting": "Playing the traffic with every component up…",
   "whatBreaks.running": "Taking components down: {done, number} of {total, number} tried…",
   "whatBreaks.done":
     "Took down {count, plural, =1 {# component} one {# component, one at a time} other {# components, one at a time}}.",
@@ -4635,7 +4674,7 @@ const en = {
   "whatBreaks.stoppedEarly": "Stopped before any component was tried.",
   "whatBreaks.edited": "Stopped: the diagram changed.",
   "whatBreaks.stale": "This result is from before your last edit.",
-  "whatBreaks.otherTraffic": "This result isn't for “{traffic}”. Run again to use it.",
+  "whatBreaks.otherTraffic": "This result isn't for “{traffic}”. Run again with this traffic.",
   "whatBreaks.noTraffic":
     "No messages to lose yet. Add a source that sends to a component, or a simulation with traffic, then try again.",
   "whatBreaks.noTrafficHere": "This traffic sends nothing to a component in its first 45 seconds. Pick other traffic.",
@@ -4657,7 +4696,7 @@ const en = {
   "whatBreaks.missingSmall": "Under {percent} of the traffic didn't arrive",
   "whatBreaks.shareSmall": "under {percent}",
   // In the place of a percentage of the traffic, when there is none: "no part". Not about sharing.
-  "whatBreaks.shareNone": "no share",
+  "whatBreaks.shareNone": "no percentage",
   "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
   "whatBreaks.lost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
   "whatBreaks.deadLettered":
@@ -4680,7 +4719,7 @@ const en = {
   "whatBreaks.playUnavailable": "Live isn't available here.",
   "whatBreaks.simulation": "{name} down for {seconds, number} s",
   "whatBreaks.select": "Select it",
-  // {count} more outages of the ranking.
+  // {count} more of a list: of outages in the ranking, or of components.
   "whatBreaks.more": "{count, plural, one {Show # more} other {Show # more}}",
   "whatBreaks.safe": "Nothing lost, and caught up by the end:",
   "whatBreaks.fallbackOnly": "Nothing lost, but some answers came from a fallback:",
@@ -4693,12 +4732,12 @@ const en = {
   "whatBreaks.aboutArrived":
     "A message has arrived when a store has it, when the last component on its way has handled it, or when a caller waiting for an answer gets one, from a cache or a fallback too. Dead letters, monitoring and topics nobody reads don't count.",
   "whatBreaks.aboutShare":
-    "100% is all that the traffic of those {seconds, number} s normally delivers, in every place where traffic ends and however long it takes to get there. Every arrival counts the same, so a busy log feed weighs more than a small checkout.",
+    "100% is all that the traffic of those {seconds, number} s normally delivers, in every place where traffic ends and however long it takes to get there. Every arrival counts the same, so a busy log feed weighs more than a small checkout flow.",
   "whatBreaks.aboutRank":
-    "Ordered by the share that hadn't arrived when the run ended, then by messages lost, then by the slower recovery.",
+    "Ordered by the share still missing when the run ended, then by messages lost, then by the slower recovery.",
   "whatBreaks.aboutLost": "Every copy and every retry counts as a message, so more can be lost than were sent.",
   "whatBreaks.aboutBaseline":
-    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. While the run goes on, a message less than a second late is on time. When it ends, whatever is still on its way and normally had arrived counts as held up. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
+    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. While the run goes on, a message less than a second late counts as on time. When it ends, whatever is still on its way and normally had arrived counts as held up. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
   "whatBreaks.aboutBaselineLoses":
     "Where messages are lost or held up even with nothing down, an outage also changes which ones get through. One that gets through in the place of another like it isn't counted as missing.",
   "whatBreaks.aboutLeftOut": "Sources, clients and monitoring aren't taken down.",
@@ -6437,6 +6476,8 @@ const en = {
     "Choose a smaller file with at most 4,000 path and operation fields, including extensions.",
   "planning.openApiFull": "This table already has 256 rules.",
   "planning.openApiSuccess": "{count, plural, one {# route rule added} other {# route rules added}}",
+  // Stencil education ("About" section in the node inspector and Stencils drawer, plus the one-line `does` summary
+  // on library tiles, edit-mode hover cards and Add rail tooltips). Plain technical prose; no ICU placeholders.
   "inspector.about": "About",
   "stencil.education.doesHeading": "What it does",
   "stencil.education.limitsHeading": "What limits it",
@@ -6501,6 +6542,264 @@ const en = {
     "Bounded by configured latency (default 250 ms in managed mode), failure rate and any global or per-endpoint rate and concurrency quotas; over-limit calls are rejected. Without quotas, its ceiling is unknown rather than unlimited.",
   "stencil.education.genericExternalApi.fix":
     "Enter the provider’s real quota and latency, cut outbound calls with caching or batching and add caller timeouts, backoff and circuit breakers. Scaling your own callers will not raise a vendor quota.",
+  "stencil.education.genericBatchJob.does":
+    "Works through a set of records in one run, often on a schedule, and writes the results.",
+  "stencil.education.genericBatchJob.limits":
+    "Throughput is bounded by replicas, concurrency per replica and latency (default: 1 replica × 4 slots / 250 ms = 16/s), plus any CPU/memory limits, queue cap and failure rate. Schedules and restarts from a checkpoint are not simulated.",
+  "stencil.education.genericBatchJob.fix":
+    "Add replicas or raise concurrency so the run finishes sooner. If a service behind the job is the bottleneck, scale that service instead.",
+  "stencil.education.genericRateLimiter.does":
+    "Limits how many requests reach the services behind it, so a spike cannot overload them.",
+  "stencil.education.genericRateLimiter.limits":
+    "Works like a service (default: 1 replica × 4 slots / 250 ms = 16/s), and extra work waits for a free slot. Once you set a rate limit, nothing waits: requests over the limit are rejected, and so are requests that find every slot busy.",
+  "stencil.education.genericRateLimiter.fix":
+    "Set the rate limit to what the services behind it can handle. If the limiter’s own slots fill up first, lower its latency or raise concurrency. Give callers retries with backoff for rejected requests.",
+  "stencil.education.opentelemetry.does":
+    "Receives traces, metrics and logs from services, processes them and sends them on to monitoring tools.",
+  "stencil.education.opentelemetry.limits":
+    "Works like a service in the message path (default: 1 replica × 4 slots / 250 ms = 16/s), plus any CPU/memory limits, queue cap and failure rate. Dropping data when memory is full and keeping only a sample of traces are not simulated.",
+  "stencil.education.opentelemetry.fix":
+    "Add replicas or raise concurrency when telemetry backs up, or put a queue in front of it for bursts. Send telemetry over Message connections, so services do not wait for a reply.",
+  "stencil.education.serverlessFunction.does":
+    "Runs code on demand for each request or event, without servers to manage.",
+  "stencil.education.serverlessFunction.limits":
+    "Bounded by concurrent calls (default 4), latency (default 250 ms) and failure rate. Calls over the limit are rejected. The default of 4 is a placeholder, not the platform’s real limit. Cold starts and CPU time limits are not simulated.",
+  "stencil.education.serverlessFunction.fix":
+    "Set concurrent calls to your platform’s real limit and shorten the function. Give callers retries with backoff. A queue connected straight to the function does not hold work back in this engine: calls over the limit are still rejected.",
+  "stencil.education.workflowOrchestrator.does":
+    "Runs workflows with several steps across services, and keeps track of what is done and what failed.",
+  "stencil.education.workflowOrchestrator.limits":
+    "Throughput is bounded by replicas, concurrency per replica and latency (default: 1 replica × 4 slots / 250 ms = 16/s). By default, a step that waits for a reply frees its slot. Undo steps, stored history and long timers are not simulated.",
+  "stencil.education.workflowOrchestrator.fix":
+    "Add replicas or raise concurrency when work queues up. Set a timeout and retries on the requests it sends, and make each step safe to repeat.",
+  "stencil.education.streamProcessor.does":
+    "Transforms, joins or moves records between streams, databases and warehouses.",
+  "stencil.education.streamProcessor.limits":
+    "Throughput is bounded by replicas, concurrency per replica and latency (default: 1 replica × 4 slots / 250 ms = 16/s). When it reads from a partitioned log, replicas beyond the number of partitions or shards stay idle. Time windows and checkpoints are not simulated.",
+  "stencil.education.streamProcessor.fix":
+    "If it falls behind a log, raise replicas and partitions together or shorten the work per record. If a service behind it is slow, put a queue between them.",
+  "stencil.education.scheduler.does": "Starts jobs or data pipelines on a schedule, such as every hour or every night.",
+  "stencil.education.scheduler.limits":
+    "Sends messages at its rate (default 2 msg/s) or traffic mix. A saved simulation uses its own traffic instead. It has no capacity limit of its own. Calendars and dependencies between tasks are not simulated.",
+  "stencil.education.scheduler.fix":
+    "To model many jobs that start at once, add a burst to a saved simulation. Then scale the services that receive the work, or put a queue in front of them.",
+  "stencil.education.ciCdDeployer.does":
+    "Builds, tests and deploys services, or sets up the infrastructure they run on.",
+  "stencil.education.ciCdDeployer.limits":
+    "Its outgoing connections start as Deploys connections, which carry no messages. They show who deploys what, not load. If you change one to a Message or Request, it carries traffic at the node’s rate (default 2 msg/s).",
+  "stencil.education.ciCdDeployer.fix":
+    "Keep the Deploys connections, so deployments do not add load to your services. To test a webhook or an API call from a pipeline, change only that connection to a Message or Request.",
+  "stencil.education.awsKinesis.does":
+    "Keeps an ordered stream of records, split across shards. Every consumer group reads its own copy.",
+  "stencil.education.awsKinesis.limits":
+    "Bounded by shards (default 3): at most one replica per consumer group reads each shard, and extra replicas stay idle. A failing record gets up to 3 deliveries, then goes to a dead-letter route or is dropped. The MB/s and records/s limits of a real shard are not enforced yet.",
+  "stencil.education.awsKinesis.fix":
+    "Add shards when a consumer group has more replicas than shards. Speed up slow consumers to reduce lag. Connect a dead-letter route so failing records are not dropped.",
+  "stencil.education.partitionedStream.does":
+    "Keeps ordered events in a partitioned log. Every consumer group reads its own copy of each event.",
+  "stencil.education.partitionedStream.limits":
+    "Bounded by partitions (default 3): at most one replica per consumer group reads each partition, and extra replicas stay idle. A failing event gets up to 3 deliveries, then goes to a dead-letter route or is dropped. Limits on incoming data are not enforced yet.",
+  "stencil.education.partitionedStream.fix":
+    "Add partitions when a consumer group has more replicas than partitions. Speed up slow consumers to reduce lag. Connect a dead-letter route so failing events are not dropped.",
+  "stencil.education.pubsubTopic.does": "Sends a copy of each message to every subscriber.",
+  "stencil.education.pubsubTopic.limits":
+    "Has no partitions, so every replica of a subscriber can work at the same time. How fast messages leave depends on the subscribers. A failing message gets up to 3 deliveries, then goes to a dead-letter route or is dropped.",
+  "stencil.education.pubsubTopic.fix":
+    "Add replicas to slow subscribers, or give a subscriber its own queue to hold bursts. Connect a dead-letter route so failing messages are not dropped.",
+  "stencil.education.gcpPubsub.does":
+    "Delivers a copy of each message to every subscription, and sends it again until a subscriber acknowledges it.",
+  "stencil.education.gcpPubsub.limits":
+    "Has no partitions, so every replica of a subscriber can work at the same time. A failing message is delivered again at once, without end, until a dead-letter route is connected (then 5 deliveries by default). Acknowledgement deadlines are not simulated.",
+  "stencil.education.gcpPubsub.fix":
+    "Connect a dead-letter topic so failing messages stop coming back. Add replicas to slow subscribers. Set a redelivery delay to leave time between attempts.",
+  "stencil.education.azureServiceBusTopic.does":
+    "Sends a copy of each message to every subscription. Each subscription has a built-in dead-letter queue.",
+  "stencil.education.azureServiceBusTopic.limits":
+    "Has no partitions, so every replica of a subscriber can work at the same time. A failing message gets up to 10 deliveries, then moves to the built-in dead-letter queue. It is not lost, even without a dead-letter route.",
+  "stencil.education.azureServiceBusTopic.fix":
+    "Add replicas to slow subscribers to clear a backlog. If messages pile up in the dead-letter queue, fix the consumer that fails or raise its max deliveries.",
+  "stencil.education.rabbitmqExchange.does":
+    "Passes each message on to the queues bound to it, by routing key, pattern or headers.",
+  "stencil.education.rabbitmqExchange.limits":
+    "Sends a copy to every binding that accepts the message type, and discards a type that no binding accepts. With no bindings at all, messages wait. If it feeds a consumer directly, a failing message gets up to 3 deliveries, then goes to a dead-letter route or is dropped.",
+  "stencil.education.rabbitmqExchange.fix":
+    "Connect a queue for each consumer. To model routing keys, choose which message types each connection passes. Add replicas to the consumers behind busy queues.",
+  "stencil.education.messageQueue.does":
+    "Holds messages until a consumer takes them. Each message goes to one consumer.",
+  "stencil.education.messageQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. A failing message gets up to 3 deliveries, then goes to a dead-letter route or is dropped.",
+  "stencil.education.messageQueue.fix":
+    "Add consumer replicas or lower their latency to clear a backlog. Connect a dead-letter queue so failing messages are kept for inspection, not dropped.",
+  "stencil.education.azureServiceBusQueue.does":
+    "Holds messages until a consumer takes them. Failing messages go to a built-in dead-letter queue.",
+  "stencil.education.azureServiceBusQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. A failing message gets up to 10 deliveries, then moves to the built-in dead-letter queue. It is not lost, even without a dead-letter route.",
+  "stencil.education.azureServiceBusQueue.fix":
+    "Add consumer replicas or lower their latency to clear a backlog. If messages pile up in the dead-letter queue, fix the consumer that fails or raise max deliveries.",
+  "stencil.education.azureStorageQueue.does":
+    "Holds small messages in an Azure Storage account until a background worker takes them.",
+  "stencil.education.azureStorageQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. A failing message gets up to 5 deliveries, then moves to a separate poison queue. It is not lost. This is how Azure Functions reads the queue; other readers set their own rules.",
+  "stencil.education.azureStorageQueue.fix":
+    "Add consumer replicas or lower their latency to clear a backlog. If messages pile up in the poison queue, fix the consumer that fails or raise max deliveries.",
+  "stencil.education.rabbitmqQueue.does":
+    "Holds messages until a consumer takes and acknowledges them. Each message goes to one consumer.",
+  "stencil.education.rabbitmqQueue.limits":
+    "Drain rate is bounded by downstream consumer capacity. A failing message gets up to 20 deliveries, the default of a RabbitMQ quorum queue. Then it goes to a dead-letter route or is dropped.",
+  "stencil.education.rabbitmqQueue.fix":
+    "Add consumer replicas or lower their latency to clear a backlog. Connect a dead-letter queue so failing messages are kept for inspection, not dropped.",
+  "stencil.education.nosqlStore.does":
+    "Stores documents or other flexible records, and answers many reads and writes at once.",
+  "stencil.education.nosqlStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Busy partitions, the provider’s throughput limits and replication delay are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.nosqlStore.fix":
+    "Cache frequent reads in front of the database. Choose a key that spreads data evenly. Set caller timeouts, connection pools or circuit breakers, so slow queries do not hold up callers.",
+  "stencil.education.awsDynamodb.does":
+    "Stores items in serverless tables and finds them by key. The partition key decides where each item is kept.",
+  "stencil.education.awsDynamodb.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. The real limits of one partition (3,000 read units and 1,000 write units per second) are not enforced yet, though caller pools and timeouts still apply.",
+  "stencil.education.awsDynamodb.fix":
+    "Choose a partition key with many different values, so that no single partition gets most of the traffic. Cache frequent reads. Set caller timeouts, retries with backoff and circuit breakers.",
+  "stencil.education.objectStore.does": "Stores files, images, backups and other content, and serves them over HTTP.",
+  "stencil.education.objectStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Request limits, bandwidth and rules that delete old files are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.objectStore.fix":
+    "Put a CDN with cache rules in front of public files. To model an upload event, draw a Message connection out of the store. Set caller timeouts and retries for large files.",
+  "stencil.education.searchIndex.does": "Finds documents by their words, and can filter, group and count the results.",
+  "stencil.education.searchIndex.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Index size, the delay before new documents appear and rejected searches are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.searchIndex.fix":
+    "Send index updates through a queue or stream, so users do not wait for them. Cache popular searches. Set a realistic latency, and give callers a timeout and a circuit breaker.",
+  "stencil.education.vectorStore.does":
+    "Stores embeddings (numbers that describe meaning) and finds the most similar ones, for example for AI search.",
+  "stencil.education.vectorStore.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Memory use, search accuracy and the provider’s request limits are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.vectorStore.fix":
+    "Cache the results of common searches. Set a realistic latency and a caller timeout, so that a slow search does not hold up the AI answer.",
+  "stencil.education.dataWarehouse.does": "Stores large amounts of data for reports and analysis.",
+  "stencil.education.dataWarehouse.limits":
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Compute size and query limits are not simulated yet, though caller pools and timeouts still apply.",
+  "stencil.education.dataWarehouse.fix":
+    "Do not query it while a user waits for a page. Load data through a stream or pipeline. Set a realistic latency, because large queries often take seconds, and give callers a timeout.",
+  "stencil.education.apiGateway.does":
+    "Gives your APIs one entry point that handles routing, access checks and rate limits.",
+  "stencil.education.apiGateway.limits":
+    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Calls over a limit are rejected. No vendor limit is filled in, and without one concurrency is unlimited.",
+  "stencil.education.apiGateway.fix":
+    "Enter your gateway’s real limits and latency. Use a route table to send paths to different services. Put a CDN with cache rules in front of busy GET routes.",
+  "stencil.education.graphqlApi.does":
+    "Offers one endpoint where clients ask for exactly the fields they need, collected from several services.",
+  "stencil.education.graphqlApi.limits":
+    "Adds latency (250 ms on a new node) and enforces the request rate and concurrent calls you set. Without a limit, concurrency is unlimited. Each request goes to one connected service in turn; one query that calls several services is not simulated.",
+  "stencil.education.graphqlApi.fix":
+    "Set a request rate or a limit on concurrent calls. Cache data that many queries share. Load related records together, so that one query does not become many database calls.",
+  "stencil.education.edgeCdn.does":
+    "Keeps copies of pages, images and other responses close to users, and asks the origin only when it has no copy.",
+  "stencil.education.edgeCdn.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency. Without cache rules, every request goes to the origin. With them, the hit ratio depends on how long items are kept, how many there are and their popularity. Separate caches per location are not simulated.",
+  "stencil.education.edgeCdn.fix":
+    "Add cache rules for busy GET routes. Turn on one fetch per item or serve stale while refreshing to protect the origin. Make sure the origin can take the load after a purge.",
+  "stencil.education.loadBalancer.does": "Passes requests or client connections on to the services behind it.",
+  "stencil.education.loadBalancer.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency. It sends requests to each connected service in turn, even to one that is down. Encryption work, sticky sessions and connection limits are not simulated.",
+  "stencil.education.loadBalancer.fix":
+    "If the services behind it fall behind, scale them. Set retries on the caller’s connection for failed requests. To skip services that are down, use the ADC stencil, which has health checks.",
+  "stencil.education.serviceMesh.does":
+    "Handles the traffic between services: encryption, retries, timeouts and splitting traffic.",
+  "stencil.education.serviceMesh.limits":
+    "Adds transit latency (default 60 ms) with unlimited concurrency. Its CPU use and encryption work are not simulated. Its own retry and timeout rules are not simulated either: set them on the connections instead.",
+  "stencil.education.serviceMesh.fix":
+    "Set timeouts, retries and circuit breakers on the callers’ connections. If a service falls behind, scale that service, not the mesh.",
+  "stencil.education.dnsRouting.does":
+    "Turns domain names into addresses, and can send users to a nearby or healthy region.",
+  "stencil.education.dnsRouting.limits":
+    "Plain DNS stencils take Depends on connections, which carry no messages. Route 53 and Traffic Manager take Requests. As part of a flow, DNS adds latency (default 60 ms) with unlimited concurrency. Cached answers and slow DNS updates are not simulated.",
+  "stencil.education.dnsRouting.fix":
+    "Keep the Depends on connection unless you model traffic between regions. DNS does not check health here. To skip targets that are down, use the ADC stencil, which has health checks.",
+  "stencil.education.networkAdc.does":
+    "Spreads requests across a group of servers, and skips servers that are down while health checks are on.",
+  "stencil.education.networkAdc.limits":
+    "Bounded by the throughput of its size (Gbps, at 64 kB per message by default), its high availability setting and transit latency (default 0.2 ms). When the active unit of a standby pair fails, traffic waits (default 3 s). Custom traffic rules are not simulated.",
+  "stencil.education.networkAdc.fix":
+    "Pick a larger size when it saturates, or switch high availability to an active-active cluster and add units. If the servers behind it are the bottleneck, scale those instead.",
+  "stencil.education.wafFirewall.does":
+    "Checks traffic before it reaches your services, and allows or blocks it by rule.",
+  "stencil.education.wafFirewall.limits":
+    "Each outgoing connection has a firewall rule, Allow or Deny. Denied messages count as blocked, and a caller that waits for a reply gets an error. Adds transit latency (default 60 ms) with unlimited concurrency. Checking the content of requests is not simulated.",
+  "stencil.education.wafFirewall.fix":
+    "If wanted traffic is blocked, set the firewall rule on that connection back to Allow. To model an appliance with a throughput limit, use the Firewall (NGFW) stencil.",
+  "stencil.education.ngfwAppliance.does": "Inspects traffic between networks, and allows or blocks it by rule.",
+  "stencil.education.ngfwAppliance.limits":
+    "Bounded by the throughput of its size (Gbps, at 64 kB per message by default), its high availability setting and transit latency (default 0.5 ms). When the active unit of a standby pair fails, traffic waits (default 3 s). Threat detection is not simulated.",
+  "stencil.education.ngfwAppliance.fix":
+    "Pick a larger size when it saturates, or switch high availability to an active-active cluster. Set message size to match your traffic. If wanted traffic is blocked, set the firewall rule on that connection back to Allow.",
+  "stencil.education.networkForwarding.does": "Passes traffic between networks, sites or servers.",
+  "stencil.education.networkForwarding.limits":
+    "Bounded by the throughput of its size (Gbps, at 64 kB per message by default) and its high availability setting. Transit latency is very low (default 0.05 ms for a router, less for a switch). When the active unit of a standby pair fails, traffic waits (default 3 s).",
+  "stencil.education.networkForwarding.fix":
+    "Pick a larger size when it saturates, or switch high availability to an active-active cluster. Set message size if your messages are not close to 64 kB.",
+  "stencil.education.telemetrySink.does":
+    "Collects logs, metrics, traces or errors, and shows them on dashboards and in alerts.",
+  "stencil.education.telemetrySink.limits":
+    "Incoming connections start as Telemetry connections, which carry no messages. They show what is monitored, not load. If you change one to a Message, messages end here at once, with no queue or limit.",
+  "stencil.education.telemetrySink.fix":
+    "Keep the Telemetry connections, so monitoring does not add load. To model the load of sending telemetry, use the OpenTelemetry Collector stencil, which has replicas and a queue.",
+  "stencil.education.biAnalytics.does": "Shows dashboards and reports built from your data.",
+  "stencil.education.biAnalytics.limits":
+    "Messages end here at once (0 ms), with no queue or limit. It only receives: a connection out of it carries nothing. Report schedules and cached dashboards are not simulated.",
+  "stencil.education.biAnalytics.fix":
+    "Connect a warehouse to it with a Message, not a Request, because a store only sends Messages on. Keep reports off the database that your users depend on.",
+  "stencil.education.secretStore.does":
+    "Keeps passwords, API keys and certificates for services to read when they start.",
+  "stencil.education.secretStore.limits":
+    "Incoming connections start as Secret connections, which carry no messages. They show which services need which secrets. If you change one to a Request, it gets an answer at once, with no limit. Changing secrets on a schedule is not simulated.",
+  "stencil.education.secretStore.fix":
+    "Keep the Secret connections, and let services hold secrets in memory instead of asking on every request. To model slow or limited calls, use the External API stencil instead.",
+  "stencil.education.configStore.does":
+    "Keeps settings and feature flags outside the code, for services to load when they start or check from time to time.",
+  "stencil.education.configStore.limits":
+    "Incoming connections start as Config connections, which carry no messages. They show which services read which settings. If you change one to a Request, it gets an answer at once, with no limit. Rules that decide a feature flag are not simulated.",
+  "stencil.education.configStore.fix":
+    "Keep the Config connections, and list the settings that each service reads on them. To model slow or limited calls on every request, use the External API stencil instead.",
+  "stencil.education.identityProvider.does": "Signs in users or services, and gives them tokens or permissions.",
+  "stencil.education.identityProvider.limits":
+    "Incoming connections start as Identity connections, which carry no messages. They show who gets access from where. If you change one to a Request, it gets an answer at once, with no limit. Sign-in pages and expiring tokens are not simulated.",
+  "stencil.education.identityProvider.fix":
+    "Keep the Identity connections, and let services check tokens themselves, so they do not ask on every request. To model slow or limited calls, use the External API stencil instead.",
+  "stencil.education.messagingInfra.does":
+    "Shows the Kafka cluster or schema registry that your topics and services use.",
+  "stencil.education.messagingInfra.limits":
+    "Has no partitions, queue or limit of its own. Messages sent through it pass on with no delay (0 ms). Connections to a schema registry start as Depends on connections, which carry no messages.",
+  "stencil.education.messagingInfra.fix":
+    "Send messages through the Kafka Topic stencil, which has partitions, lag and retries. Keep the cluster as context, or draw it as a boundary around its topics.",
+  "stencil.education.clusterDeployment.does":
+    "Runs copies of your containers on Kubernetes, and replaces them step by step on an update.",
+  "stencil.education.clusterDeployment.limits":
+    "In a flow, it works like a service (default: 1 replica × 4 slots / 250 ms = 16/s). Only the Kubernetes Deployment stencil supports autoscaling. Placing containers on machines is not simulated.",
+  "stencil.education.clusterDeployment.fix":
+    "Add replicas, or turn on autoscaling on a Kubernetes Deployment. To show a whole cluster, draw a boundary around its services instead.",
+  "stencil.education.clientApp.does": "Sends requests from a person, a mobile app or a device into the system.",
+  "stencil.education.clientApp.limits":
+    "Sends messages at its rate (default 2 msg/s) or traffic mix. A saved simulation uses its own traffic instead: constant, ramp, spike or burst. It has no capacity limit of its own.",
+  "stencil.education.clientApp.fix":
+    "Set the rate or traffic mix to match the demand you expect. Use Inputs & capacity to try more traffic and see which component falls behind first.",
+  "stencil.education.eventSource.does":
+    "Sends events into the system from outside, such as webhooks, code changes or database changes.",
+  "stencil.education.eventSource.limits":
+    "Sends messages at its rate (default 2 msg/s) or traffic mix. A saved simulation uses its own traffic instead. It has no capacity limit of its own. Checking webhook signatures and delays in reading database changes are not simulated.",
+  "stencil.education.eventSource.fix":
+    "Put a queue or a stream behind it, so that bursts wait instead of overloading services. To test the peak, raise the rate or add a burst to a saved simulation.",
+  "stencil.education.stripeApi.does": "Takes payments and handles billing through Stripe’s HTTP API.",
+  "stencil.education.stripeApi.limits":
+    "Uses Stripe’s live limits by default: 100 req/s and 50 concurrent calls for the whole account, and 25 req/s for each endpoint you add. Latency is 250 ms by default. The sandbox allows 25 req/s. Calls over a limit are rejected.",
+  "stencil.education.stripeApi.fix":
+    "Put a queue and a worker service in front of payments that can wait. Give callers retries with backoff. Use webhooks instead of asking again and again. Scaling your own callers will not raise Stripe’s limit.",
+  "stencil.education.modelApi.does":
+    "Runs an AI model and returns its answer, such as text, embeddings or a prediction.",
+  "stencil.education.modelApi.limits":
+    "Bounded by latency (default 250 ms), failure rate and the request rate and concurrent calls you set. Calls over a limit are rejected. No provider limit is filled in, and without one concurrency is unlimited. The inspector has no setting for token limits yet.",
+  "stencil.education.modelApi.fix":
+    "Enter your provider’s real request limit and a realistic latency, often several seconds. Cache repeated prompts. Put a queue and a worker service in front of work that can wait.",
   // Checks: findings of the rules in src/checks/rules, worded in src/checks/rulePresentation.ts. {name}, {broker},
   // {service}, {path} and the like are names from the person's diagram; a list placeholder ("{consumers}") already
   // reads "A", "A and B" or "A, B and 2 more".
@@ -6518,13 +6817,14 @@ const en = {
   "findings.skipped":
     "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: records that fail {deliveries, plural, =1 {once} one {{deliveries} time} other {{deliveries} times}} are skipped and never processed.",
   "findings.skippedWhy":
-    "A log can't take a record back: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay.",
+    "A failed record can't go back into a log: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay.",
   "findings.lost":
     "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: messages that run out of deliveries ({deliveries}) are lost.",
   "findings.lostWhy":
     "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.",
   "findings.noDeadLetterTitle": "{broker} has no dead-letter queue",
   "findings.someFailedTitle": "Some failed messages in {broker} are {skipped, select, true {skipped} other {dropped}}",
+  // {consumers} is one name or several ("Billing and Shipping"): a sentence without them as its subject fits both.
   "findings.noDeadLetter":
     "If {consumers} can't handle a message, it's {skipped, select, true {skipped} other {dropped}} after {deliveries, plural, one {{deliveries} delivery} other {{deliveries} deliveries}}{gap, select, none {} any {: {broker}'s dead-letter route doesn't take any message} other {: {broker}'s dead-letter route doesn't take {types}}}. A command queue is where losing messages hurts most.",
   "findings.addDeadLetter": "Add dead-letter queue",
@@ -6535,7 +6835,7 @@ const en = {
   // Dead letters: failed messages set aside in a dead-letter queue.
   "findings.pileUpTitle": "Dead letters pile up in {broker}",
   "findings.pileUp":
-    "Nothing in the diagram reads or alerts on {broker}: failed messages stay there until someone looks.",
+    "Nothing in the diagram reads {broker} or alerts on it: failed messages stay there until someone looks.",
   "findings.pileUpWhy":
     "A dead-letter queue has no automatic cleanup. Someone should be told when messages land there, and be able to replay them.",
   "findings.noReaderTitle": "Nobody reads {broker}",
@@ -6552,28 +6852,30 @@ const en = {
   "findings.addReader": "Add a reader…",
   "findings.addConsumer": "Add a consumer…",
   // {id}: the node's id in the file, shown as typed.
-  "findings.pickReader": "Pick what reads {name}, then add it and connect {id} to it.",
+  "findings.pickReader": "Pick a component to read from {name}, then add it and connect {id} to it.",
   "findings.cycleName": "Requests go round in a circle",
   "findings.cycleAbout":
     "When requests go round in a circle, a slow call holds every service on the loop, and timeouts and retries multiply around it. Fires for every loop of requests (sync flows); messages and dependencies don't count.",
   // {path}: the services in order, "A → B → A".
   "findings.cycle":
-    "{path}: each waits for the next. A slow call holds all of them, and timeouts and retries multiply around the loop.",
+    "{path}: each service waits for the next. A slow call holds all of them, and timeouts and retries multiply around the loop.",
+  // {count} is 2 or more.
   "findings.cycleMany":
-    "{path}: each waits for the next ({count, plural, one {{count} services are on loops like this one} other {{count} services are on loops like this one}}). A slow call holds all of them, and timeouts and retries multiply around the loop.",
+    "{path}: each service waits for the next ({count, plural, one {{count} services are on loops like this one} other {{count} services are on loops like this one}}). A slow call holds all of them, and timeouts and retries multiply around the loop.",
   "findings.cycleWhy":
     "A loop of synchronous requests is a distributed-monolith trait: none of the services can be deployed, scaled or fail on its own. Making one call a message breaks the loop.",
   // {name}: a connection, by its label or "From → To". It becomes a message instead of a request that waits.
   "findings.makeMessage": "Make {name} a message",
   "findings.chainName": "Requests chained too deep",
   "findings.chainAbout":
-    "Every service a request waits on must be up for it to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. Fires when requests go from service to service {count, plural, one {{count} or more times} other {{count} or more times}} in a row; calls from clients and gateways, and into stores, don't count.",
+    "Every service a request waits on must be up for the request to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. Fires when requests go from service to service {count, plural, one {{count} or more times} other {{count} or more times}} in a row; calls from clients and gateways, and into stores, don't count.",
+  // {count} is 3 or more. In the next message it counts the services in {path}.
   "findings.chainTitle": "{count, plural, one {{count} requests deep} other {{count} requests deep}}",
   "findings.chain":
-    "{path}: each waits for the next, so all {count} must be up, and their latencies add up. Making the last call a message means {head} no longer waits for {tail}.",
+    "{path}: each service waits for the next, so all {count} must be up, and their latencies add up. Making the last call a message means {head} no longer waits for {tail}.",
   "findings.chainWhy":
-    "Each synchronous hop multiplies availability and adds latency: a request succeeds only when every service it waits on does. Turning a call into a message lets the caller finish without waiting.",
-  "findings.databaseName": "A service uses another's database",
+    "Each synchronous hop lowers availability and adds latency: a request succeeds only when every service it waits on does. Turning a call into a message lets the caller finish without waiting.",
+  "findings.databaseName": "A service uses another service's database",
   "findings.databaseAbout":
     "Each service's data should be private to it and reached through its API: a second service using the same tables couples their deploys and schemas. Fires for a flow from a service into a database in a boundary that holds the service using it; warehouses, object storage and connectors don't count.",
   "findings.databaseTitle": "{user} uses {owner}'s database",
@@ -6591,7 +6893,7 @@ const en = {
     "Traffic from outside should come in through a gateway or firewall that filters attacks and limits the rate. Fires for an outside client calling a service you run directly, when the diagram's other traffic comes in through a gateway; managed platforms with their own front door don't count.",
   "findings.gatewayTitle": "{clients} {count, plural, =1 {calls} other {call}} {service} directly",
   "findings.gateway":
-    "Traffic from outside comes in through {door}, but {clients} {count, plural, =1 {reaches} other {reach}} {service} around it: nothing in front of {service} filters attacks or limits the rate.",
+    "Traffic from outside comes in through {door}, but {clients} {count, plural, =1 {reaches} other {reach}} {service} without going through it: nothing in front of {service} filters attacks or limits the rate.",
   "findings.gatewaySettings":
     "Its direct connections carry settings (a filter, a message type, timing) or mix requests and messages, which a gateway in between would change: put one in front by hand.",
   "findings.gatewayShared":
@@ -6606,16 +6908,17 @@ const en = {
   "findings.capacityTitle": "{name} can't keep up",
   "findings.capacity":
     "At the diagram's own rates{rates, select, own {} all { ({rate} per source)} other { (sources without a rate send {rate})}}, it gets {offered} and {handles, select, true {handles {capacity} ({percent})} other {can't handle any}}: {managed, select, true {{rejected} may be rejected.} other {its backlog only grows.}}",
+  // {replicas} is a number too, and it decides nothing here: put it where no word has to agree with it.
   "findings.capacityIdle":
     "{idle, plural, one {{idle} of its {replicas} replicas sits idle} other {{idle} of its {replicas} replicas sit idle}}: a consumer group can't use more consumers than partitions.",
   "findings.capacityEstimate": "A feedback loop didn't settle, so these are estimates.",
   "findings.capacityWhy":
-    "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+    "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
   "findings.outageTitle": "{name} is {status, select, down {down} other {paused}}",
   "findings.outage":
-    "It's saved {status, select, down {down} other {paused}}, so it handles nothing: {where, select, broker {messages wait in {brokers}} wait {messages wait} other {messages sent to it fail}} until it's back.",
+    "It's saved as {status, select, down {down} other {paused}}, so it handles nothing: {where, select, broker {messages wait in {brokers}} wait {messages wait} other {messages sent to it fail}} until it's back.",
   "findings.outageWhy":
-    "A service saved down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
+    "A service saved as down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
   "findings.setReplicas": "Set replicas to {count}",
   "findings.setPartitions": "Set {name} partitions to {count}",
   "findings.setBoth": "Set replicas to {replicas} and {name} partitions to {partitions}",
@@ -6647,21 +6950,21 @@ const en = {
   "findings.identityTitle":
     "{count, plural, =1 {{services} reads secrets without an identity} one {{count} services read secrets without an identity} other {{count} services read secrets without an identity}}",
   "findings.identity":
-    "{services} {count, plural, =1 {reads} one {read} other {read}} secrets from {stores}, but the diagram doesn't say what {count, plural, =1 {it signs} one {they sign} other {they sign}} in as. With {cloud, select, azure {a managed identity} aws {an IAM role} gcp {a service account} other {a workload identity}}, {count, plural, =1 {it gets} one {they get} other {they get}} in with no stored credential to leak or rotate.",
+    "{services} {count, plural, =1 {reads} other {read}} secrets from {stores}, but the diagram doesn't say what {count, plural, =1 {it signs} other {they sign}} in as. With {cloud, select, azure {a managed identity} aws {an IAM role} gcp {a service account} other {a workload identity}}, {count, plural, =1 {it gets} other {they get}} in with no stored credential to leak or rotate.",
   "findings.identityByHand": "That's too big a change for one step (an edit batch): add the identity by hand.",
   "findings.identityShares":
     "One for each service is too big a change for one step (an edit batch), so the fix adds one they share.",
   "findings.identityWhy":
     "A service needs a credential to open a vault, and one stored with the service is just one more secret. A workload identity (an Azure managed identity, an AWS IAM role, a Google Cloud service account) signs it in with nothing to store or rotate, and one per service gives each only the access it needs (least privilege).",
   "findings.addIdentity":
-    "{cloud, select, azure {{count, plural, =1 {Add a managed identity} one {Add managed identities} other {Add managed identities}}} aws {{count, plural, =1 {Add an IAM role} one {Add IAM roles} other {Add IAM roles}}} gcp {{count, plural, =1 {Add a service account} one {Add service accounts} other {Add service accounts}}} other {{count, plural, =1 {Add a workload identity} one {Add workload identities} other {Add workload identities}}}}",
+    "{cloud, select, azure {{count, plural, =1 {Add a managed identity} other {Add managed identities}}} aws {{count, plural, =1 {Add an IAM role} other {Add IAM roles}}} gcp {{count, plural, =1 {Add a service account} other {Add service accounts}}} other {{count, plural, =1 {Add a workload identity} other {Add workload identities}}}}",
   "findings.shareIdentity":
     "{cloud, select, azure {Add one shared managed identity} aws {Add one shared IAM role} gcp {Add one shared service account} other {Add one shared identity per cloud}}",
   "findings.oneIdentity": "One shared identity",
   "findings.onePerCloud": "One shared per cloud",
   "findings.registryName": "Avro or Protobuf without a schema registry",
   "findings.registryAbout":
-    "Kafka's Avro and Protobuf serializers put a schema id from a registry in every record: without one, consumers can't decode them and nothing stops an incompatible schema change. Fires once per diagram, for Kafka topics whose content type or label says Avro or Protobuf when no schema registry is drawn.",
+    "Kafka's Avro and Protobuf serializers put a schema id from a registry in every record: without one, consumers can't decode the records and nothing stops an incompatible schema change. Fires once per diagram, for Kafka topics whose content type or label says Avro or Protobuf when no schema registry is drawn.",
   "findings.topicsMore": "{topic} and {count, plural, one {{count} more topic} other {{count} more topics}}",
   // {formats}: Avro, Protobuf, or both. {topics}: a topic's name, or "orders and 2 more topics".
   "findings.registryTitle": "{formats} on {topics}, but no schema registry",
@@ -6669,7 +6972,7 @@ const en = {
     "{topics} {count, plural, =1 {carries} other {carry}} {formats}{clients, select, both { (writers: {writers}; readers: {readers})} writers { (writers: {writers})} readers { (readers: {readers})} other {}}. With no schema registry, consumers can't look up the schema a record was written with, and nothing verifies that a new version of it is compatible.",
   "findings.registryByHand": "That's too big a change for one step (an edit batch): add the registry by hand.",
   "findings.registryWhy":
-    "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that would break its readers. Without it, producers and consumers have to agree on schemas some other way.",
+    "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that readers couldn't handle. Without it, producers and consumers have to agree on schemas some other way.",
   // A product name (Confluent Schema Registry); the node it adds is called that.
   "findings.addRegistry": "Add Schema Registry",
   "findings.droppedName": "Messages are lost in a simulation",
@@ -6720,7 +7023,7 @@ const en = {
   "checksCard.warningCount": "{count, plural, one {{count} warning} other {{count} warnings}}",
   "checksCard.suggestionCount": "{count, plural, one {{count} suggestion} other {{count} suggestions}}",
   "checksCard.notListed": "{count, plural, one {{count} more not listed} other {{count} more not listed}}",
-  "checksCard.clean": "Nothing to check. {count, plural, one {{count} check ran} other {{count} checks ran}}.",
+  "checksCard.clean": "Nothing found. {count, plural, one {{count} check ran} other {{count} checks ran}}.",
   "checksCard.empty": "Nothing to check yet: add a node and its checks run as you draw.",
   "checksCard.showMore": "{count, plural, one {Show {count} more of {total}} other {Show {count} more of {total}}}",
   "checksCard.ignoredCount": "{count, plural, one {{count} ignored} other {{count} ignored}}",
@@ -6754,14 +7057,14 @@ const en = {
     "This browser can't play them in the background, and the diagram is too big to play here.",
   "checksCard.stopped": "Stopped.",
   "checksCard.stale": "The diagram changed since the simulations played.",
-  "checksCard.allTooBig":
-    "The {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
+  // {count} simulations, never shown as a number.
+  "checksCard.allTooBig": "The {count, plural, =1 {simulation is} other {simulations are}} too big to play here.",
   "checksCard.allOutOfTime":
-    "Out of time: the {count, plural, =1 {simulation is} one {simulations are} other {simulations are}} too big to play here.",
+    "Out of time: the {count, plural, =1 {simulation is} other {simulations are}} too big to play here.",
   "checksCard.played": "Played {count, plural, one {# simulation} other {# simulations}}",
   // {count} simulations: each is played for a minute at most.
-  "checksCard.capped": "{count, plural, one {{count} stopped at a minute} other {{count} stopped at a minute}}",
-  "checksCard.allCapped": "each stopped at a minute",
+  "checksCard.capped": "{count, plural, one {{count} stopped after a minute} other {{count} stopped after a minute}}",
+  "checksCard.allCapped": "each stopped after a minute",
   // Part of a line, "Played 2 simulations · counts on 3 findings": that many findings now show how many messages were lost.
   "checksCard.counted": "counts on {count, plural, one {# finding} other {# findings}}",
   "checksCard.noneLost": "no messages lost",
@@ -6807,12 +7110,12 @@ const en = {
   "checksCard.p95": "Approx. p95 latency (ms)",
   "checksCard.samplingDiffers": "Sampling differs and can change the results.",
   "checksCard.ratesNote":
-    "Rates include idle time. A failed request can count at several nodes and on each retry. Drops include planned losses and exclude admission rejections.",
+    "Rates include idle time. A failed request can count at several nodes and on each retry. Drops include planned losses, but not requests turned away by a limit.",
   "checksCard.latencyNote":
-    "About 95% of successful deliveries finished processing here within this time of being sent. Timing includes waits and retries but excludes animation travel and unfinished work.",
+    "About 95% of successful deliveries finished processing here within this time of being sent. The time includes waits and retries, but not the time dots spend moving on screen, or unfinished work.",
   "checksCard.noLatencyNote":
-    "To compare p95, use an asynchronous path to a non-cache destination with samples covering both runs. Durations and messages per dot must match.",
-  "checksCard.unreadNote": "Unread counts cover brokers with no reader.",
+    "To compare p95, use an asynchronous path to a destination that isn't a cache, with samples covering both runs. Durations and messages per dot must match.",
+  "checksCard.unreadNote": "Unread messages are counted at brokers that have no reader.",
   "checksCard.processedNote":
     "Processed counts work at the selected destination. Retries and redeliveries can count again.",
   "checksCard.noShared": "No shared destination to compare.",
@@ -6842,7 +7145,7 @@ const en = {
   "simPanel.seed": "Seed",
   "simPanel.stopAfter": "Stop after (s)",
   // Leave the field empty to stop when no message is left ("drains").
-  "simPanel.stopAfterHint": "Empty: when it drains",
+  "simPanel.stopAfterHint": "Empty: once every message is handled",
   "simPanel.id": "Id",
   "simPanel.delete": "Delete this simulation (undoable)",
   "simPanel.restart": "Restart this simulation",
@@ -6851,7 +7154,7 @@ const en = {
   "simPanel.run": "Run",
   "simPanel.runAgain": "Run again",
   "simPanel.runName": "Run {name}",
-  // The bold part is the menu item liveActions.stormMenu.
+  // The bold part is the menu item liveView.stormHere.
   "simPanel.empty":
     "No simulations yet. Right-click a node and choose <b>Start a storm here…</b>, or create one from scratch.",
   // One line, what a simulation contains: "2 traffic profiles · 3 steps · 1 check". Steps are on its timeline; a check
@@ -6962,8 +7265,8 @@ const en = {
   "simPanel.when": "When",
   "simPanel.atEnd": "at the end",
   "simPanel.always": "always",
-  "simPanel.eventually": "eventually",
-  "simPanel.atTime": "at time",
+  "simPanel.eventually": "at some point",
+  "simPanel.atTime": "at a set time",
   // Where a problem is: "Traffic 1: Rate (/s)". {field} is one of the field labels above.
   "simPanel.trafficField": "Traffic {number}: {field}",
   "simPanel.timelineField": "Timeline {number}: {field}",
@@ -7089,14 +7392,15 @@ const en = {
   "liveView.logDeliveriesKept":
     "{count, plural, one {{count} delivery; built-in dead-letter queue} other {{count} deliveries; built-in dead-letter queue}}",
   "liveView.logDenyRule": "deny rule to {name}",
+  // {left} is how many units still work, of {total}, while traffic moves to the standby.
   "liveView.logStandby":
     "{left, plural, one {failing over to the standby ({left} of {total} units left)} other {failing over to the standby ({left} of {total} units left)}}",
   // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
   "liveView.logCallRetry": "{name}: attempt {attempt}/{max} after {wait} ms, {reason}",
-  // Why a call to the node {name} failed, so that its caller answered from a fallback. "A further call": one that {name}
+  // Why a call to the node {name} failed, so that its caller answered from a fallback. "An outgoing call": one that {name}
   // made itself. "Shed": turned away, as too many were waiting.
   "liveView.logFallbackCause":
-    "{cause, select, down {{name}: down} upstream {{name}: a further call timed out} shed {{name}: request shed} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
+    "{cause, select, down {{name}: down} upstream {{name}: an outgoing call timed out} shed {{name}: request shed} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
   // The circuit breaker on the calls to the node {to}; the line starts with the caller: "Orders: breaker to Payments
   // opened". Testing: it lets a few calls through to see whether they succeed.
   "liveView.logBreakerOpened": "breaker to {to} opened",
@@ -7105,7 +7409,7 @@ const en = {
   "liveView.logBreakerFailing": "{percent} failing over {seconds} s",
   "liveView.logBreakerProbes": "probes inconclusive",
   "liveView.logTrafficBudget": "continuous traffic budget reached; restart to continue",
-  "liveView.logRetryCap": "retries capped at 10 attempts per call",
+  "liveView.logRetryCap": "retries stopped at 10 attempts per call",
   "liveView.logCallDepth": "call depth limit",
   "liveView.logOpenCalls": "open call limit reached",
   "liveView.logCachePurge": "cache purge",
@@ -7121,6 +7425,7 @@ const en = {
   "liveView.lostLimit": "delivery limit; no DLQ edge",
   "liveView.lostSkipped":
     "{count, plural, one {skipped after {count} delivery; offset committed} other {skipped after {count} deliveries; offset committed}}",
+  // The cache's own request to its origin for something it doesn't hold; not a client reading from the cache.
   "liveView.lostCacheFetch": "cache fetch",
   "liveView.lostRefreshOrigin": "cache refresh has no origin",
   "liveView.lostFetchOrigin": "cache fetch has no origin",
@@ -7133,7 +7438,7 @@ const en = {
   "liveView.refusedRoute": "no route matches",
   "liveView.refusedTarget": "no eligible connection",
   "liveView.refusedEndpoint": "unknown endpoint",
-  "liveView.refusedData": "invalid admission data",
+  "liveView.refusedData": "invalid limit settings",
   "liveView.refusedSharedQuota": "conflicting shared quota",
   "liveView.refusedAllocation": "unknown shared allocation",
   // The API's limits count this unit, but nothing says how much of it one call uses.
@@ -7427,7 +7732,7 @@ const en = {
   "capacityPanel.checkOutage": "Down or paused",
   "capacityPanel.checkNoConsumer": "No consumer",
   "capacityPanel.checkZero": "No capacity",
-  "capacityPanel.checkAdmission": "No usable admission capacity",
+  "capacityPanel.checkAdmission": "The limit lets nothing through",
   "capacityPanel.checkRouting": "Requests rejected by routing",
   // {traffic} and {start} are multipliers of today's traffic, like "5×".
   "capacityPanel.checkFine": "No modelled overload at {traffic}",
@@ -7435,7 +7740,7 @@ const en = {
   "capacityPanel.checkUnable": "Unable to serve traffic at {traffic}",
   "capacityPanel.checkInconclusive": "Inconclusive at {traffic}",
   "capacityPanel.checkAlready": "Already over a limit at {traffic}",
-  "capacityPanel.checkFirst": "First tested overload at {traffic}",
+  "capacityPanel.checkFirst": "First overload found at {traffic}",
   "capacityPanel.checkExceeds": "<bdi>{name}</bdi> · Over capacity",
   // The node {name} turns some requests away. {route} is their address, like "POST /orders", or
   // capacityPanel.checkUnaddressed.
@@ -7451,7 +7756,7 @@ const en = {
   "capacityPanel.growthInvalid": "Enter at least 0.01%.",
   "capacityPanel.growthResult":
     "{count, plural, one {Traffic grows from {start} to at least {target} in {count} month.} other {Traffic grows from {start} to at least {target} in {count} months.}}",
-  "capacityPanel.growthNone": "This result can’t be projected.",
+  "capacityPanel.growthNone": "This result can't be projected.",
   "capacityPanel.growthChecking": "Checking traffic limits…",
   "capacityPanel.growthAgain": "Check traffic limits again to update the projection.",
   "capacityPanel.growthBasis":
@@ -7470,7 +7775,7 @@ const en = {
   "traceCard.blockedHint": "A deny rule stopped it: on purpose, not lost",
   "traceCard.waiting": "Waiting",
   "traceCard.kept": "Kept",
-  "traceCard.waitingHint": "Nobody reads {name}: it waits there for a consumer",
+  "traceCard.waitingHint": "Nobody reads {name}: the message waits there for a consumer",
   "traceCard.keptHint": "Nobody reads {name}: it keeps the message",
   // {name} is the node the message came from.
   "traceCard.from": "from {name}",
@@ -7563,7 +7868,7 @@ const en = {
   "recorder.slowHint": "It plays from the start and the recording stops at its end.",
   "recorder.fromStart": "Play “{title}” from the start and stop when it ends",
   "recorder.fromStartHint":
-    "{count, plural, one {Pausing notes hold for {count} second, then the story continues.} other {Pausing notes hold for {count} seconds, then the story continues.}}",
+    "{count, plural, one {Notes that pause the story stay for {count} second, then it continues.} other {Notes that pause the story stay for {count} seconds, then it continues.}}",
   // "Allow" is the button in the browser's own question.
   "recorder.ask": "Your browser will ask to share this tab: choose it and Allow.",
   "recorder.exact": "Only the diagram is recorded, without sound.",
@@ -7603,7 +7908,7 @@ const en = {
   "node.annotationText": "{kind, select, text {Text} note {Note text} zone {Zone text} other {Shape text}}",
   "edge.dragStart": "Drag to start this edge from another node",
   "edge.dragEnd": "Drag onto another node",
-  // Configuration settings read over a connection. "2 secret": {secret} of them are secret, an adjective.
+  // On a connection's label: the configuration settings read over it. "2 secret": {secret} of them are secret, an adjective.
   "edge.settings": "{count, plural, one {{count} setting} other {{count} settings}}",
   "edge.settingsSecret":
     "{count, plural, one {{count} setting} other {{count} settings}} · {secret, plural, one {{secret} secret} other {{secret} secret}}",
@@ -7626,6 +7931,7 @@ const en = {
   "storage.editsNotSaved":
     "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
   "storage.unreadable": "That diagram couldn't be read.",
+  // {title} is only there for exactly one, so it belongs in =1 alone.
   "storage.retiredEdits":
     "{count, plural, =1 {Your edits to \"{title}\", an example that has been replaced, couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.} other {Your edits to {count} examples that have been replaced couldn't be moved to Your diagrams: this browser's storage is full. Download them now, or free up space (File → Your diagrams…) and reload.}}",
   "storage.downloadEdits": "Download edits",
@@ -7649,7 +7955,7 @@ const en = {
   "dependencyCard.telemetry": "Telemetry · sends telemetry",
   "dependencyCard.deploy": "Deploys · rolls out changes",
   "dependencyCard.startup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
-  "dependencyCard.appConfig": "Each app resolves these with its own identity; App Configuration never calls Key Vault.",
+  "dependencyCard.appConfig": "Each app looks these up with its own identity; App Configuration never calls Key Vault.",
   "dependencyCard.parameterStore":
     "Parameter Store passes these through to Secrets Manager; the caller still needs access to the secret.",
   "dependencyCard.references": "Entries in the config store reference these secrets.",
@@ -7662,7 +7968,7 @@ const en = {
   "dependencyCard.secret": "(secret)",
   "dependencyCard.more": "{count, plural, one {+{count} more} other {+{count} more}}",
   // Follows a lock icon: what the lock beside a setting means.
-  "dependencyCard.reference": "= a secret reference, resolved from a secret store",
+  "dependencyCard.reference": "= a secret reference, looked up in a secret store",
   "inspector.relationStartup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
   "inspector.relationIdentity": "Who it authenticates as. No messages flow here in Live.",
   "inspector.relationTelemetry": "Logs, metrics and traces. No messages flow here in Live.",

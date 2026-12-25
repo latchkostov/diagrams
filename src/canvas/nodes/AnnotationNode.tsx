@@ -52,7 +52,7 @@ function AnnotationNodeImpl({
   positionAbsoluteY,
 }: NodeProps<AnnotationFlowNode>) {
   useLocale();
-  const { editing, setEditing, settleText, annotationCommands } = useDiagram();
+  const { editing, fixed, setEditing, settleText, annotationCommands } = useDiagram();
   const connectPort = useConnectPort(id);
   const { updateNode, deleteElements } = useReactFlow<FlowNode>();
   const kind = data.kind;
@@ -234,7 +234,7 @@ function AnnotationNodeImpl({
             />
           );
         })}
-      {selected && !isEditing && <Resizer id={id} kind={kind} />}
+      {selected && !isEditing && !fixed && <Resizer id={id} kind={kind} />}
     </div>
   );
 }

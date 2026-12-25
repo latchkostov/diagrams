@@ -505,16 +505,16 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
         "y": 196,
       },
       {
-        "x": 1861,
+        "x": 1916,
         "y": 196,
       },
       {
-        "x": 1861,
-        "y": 76,
+        "x": 1916,
+        "y": 6,
       },
       {
         "x": 1940,
-        "y": 76,
+        "y": 6,
       },
     ],
   },
@@ -539,11 +539,11 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
         "y": 429,
       },
       {
-        "x": 1861,
+        "x": 1853,
         "y": 429,
       },
       {
-        "x": 1861,
+        "x": 1853,
         "y": 443,
       },
       {
@@ -574,15 +574,15 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
       },
       {
         "x": 2446.5,
-        "y": 256,
+        "y": 384,
       },
       {
         "x": 2430,
-        "y": 256,
+        "y": 384,
       },
       {
         "x": 2430,
-        "y": 112,
+        "y": 42,
       },
     ],
   },
@@ -615,11 +615,11 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
         "y": 316,
       },
       {
-        "x": 1902,
+        "x": 1924,
         "y": 316,
       },
       {
-        "x": 1902,
+        "x": 1924,
         "y": 429,
       },
       {
@@ -637,11 +637,19 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
       },
       {
         "x": 1670,
-        "y": 556,
+        "y": 507,
+      },
+      {
+        "x": 1704,
+        "y": 507,
+      },
+      {
+        "x": 1704,
+        "y": 603,
       },
       {
         "x": 1671,
-        "y": 556,
+        "y": 603,
       },
       {
         "x": 1671,
@@ -657,11 +665,11 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
         "y": 669,
       },
       {
-        "x": 1861,
+        "x": 1916,
         "y": 669,
       },
       {
-        "x": 1861,
+        "x": 1916,
         "y": 616,
       },
       {
@@ -678,11 +686,11 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
         "y": 683,
       },
       {
-        "x": 1872,
+        "x": 1916,
         "y": 683,
       },
       {
-        "x": 1872,
+        "x": 1916,
         "y": 736,
       },
       {
@@ -720,11 +728,11 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
         "y": 443,
       },
       {
-        "x": 1850,
+        "x": 1853,
         "y": 443,
       },
       {
-        "x": 1850,
+        "x": 1853,
         "y": 896,
       },
       {
@@ -755,15 +763,15 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
       },
       {
         "x": 2430,
-        "y": 1016,
+        "y": 976,
       },
       {
         "x": 2434,
-        "y": 1016,
+        "y": 976,
       },
       {
         "x": 2434,
-        "y": 1100,
+        "y": 1020,
       },
     ],
   },
@@ -776,15 +784,15 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
       },
       {
         "x": 2077,
-        "y": 1016,
+        "y": 976,
       },
       {
         "x": 2064,
-        "y": 1016,
+        "y": 976,
       },
       {
         "x": 2064,
-        "y": 1100,
+        "y": 1020,
       },
     ],
   },
@@ -793,15 +801,15 @@ exports[`public examples route cleanly (estimated card sizes) > aws-serverless-o
     "points": [
       {
         "x": 2050,
-        "y": 1100,
+        "y": 1020,
       },
       {
         "x": 2050,
-        "y": 1016,
+        "y": 976,
       },
       {
         "x": 2063,
-        "y": 1016,
+        "y": 976,
       },
       {
         "x": 2063,

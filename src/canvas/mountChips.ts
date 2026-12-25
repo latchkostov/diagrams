@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import type { useStoreApi } from "@xyflow/react";
-import type { DiagramFlowEdge, FlowNode } from "./types";
+import { isSummaryCard, type DiagramFlowEdge, type FlowNode } from "./types";
 import { chipMeasurer, layoutChips } from "./chipLayout";
 import { ChipNode, chipEdge } from "./nodes/ChipNode";
 import { chipEdges } from "./chipEdges";
@@ -85,7 +85,7 @@ export function mountChips(
       ];
     });
     const obstacles = visible
-      .filter((n) => n.type === "annotation" && "kind" in n.data && n.data.kind !== "zone")
+      .filter((n) => isSummaryCard(n) || (n.type === "annotation" && "kind" in n.data && n.data.kind !== "zone"))
       .map((n) => ({
         ...n.internals.positionAbsolute,
         width: n.measured!.width!,
@@ -108,7 +108,9 @@ export function mountChips(
         ids.push(parent);
       }
     }
+    const mutual = new Set(state.edges.flatMap((e) => (e.data?.mutual ? [e.id] : [])));
     const key = JSON.stringify([
+      [...mutual],
       zoom,
       live,
       nodes,
@@ -125,7 +127,7 @@ export function mountChips(
     if (import.meta.env.DEV || import.meta.env.VITE_E2E === "1") root.dataset.chipFits = String(++fits);
     const shown = (state as ChipState).ldChips;
     const chips: Map<string, ChipLayout> = share(layoutChips(nodes, zoom, measure, obstacles), shown?.nodes);
-    const { paths, lanes, shared } = chipEdges(routes, zoom);
+    const { paths, lanes, shared } = chipEdges(routes, zoom, mutual);
     const edges = new Map<string, EdgeChip>();
     for (const [id, route] of routes)
       edges.set(id, {

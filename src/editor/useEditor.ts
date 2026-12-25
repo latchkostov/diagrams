@@ -103,7 +103,7 @@ import { stencilIdBase, uniqueId } from "./ids";
 import { layoutCode, loadLayoutCode } from "./layoutCode";
 import { whenIdle } from "../lib/lazyLoad";
 import type { HistoryApi } from "./useHistory";
-import type { ArrangementOperands, EditorApi, EditorPrefs, NewNode, Selection, XY } from "./types";
+import type { ArrangementOperands, EditorApi, EditorPrefs, NewNode, Selection, SummaryControl, XY } from "./types";
 import { diagramDiff } from "./diagramDiff";
 import { validateDiagram } from "../interop/native";
 import type { DiagramFile } from "../model/types";
@@ -210,6 +210,8 @@ export interface EditorDeps {
    * be (an example, a shared diagram): then nothing is pasted.
    */
   makePrivate?: () => boolean;
+  /** The boundaries drawn as one card, and what changes that. */
+  summary?: SummaryControl;
   /** Persist the whole naming transaction when Enter, Esc or leaving the fields finishes it. */
   flushSave?: (diagram: DiagramFile) => void;
 }
@@ -217,7 +219,16 @@ export interface EditorDeps {
 export type EditorState = Pick<ReactFlowInstance<FlowNode, DiagramFlowEdge>, "getNodes" | "getEdges">;
 
 export function useEditor(deps: EditorDeps & EditorState): EditorApi {
-  const rf = useReactFlow<FlowNode, DiagramFlowEdge>();
+  const flow = useReactFlow<FlowNode, DiagramFlowEdge>();
+  // React Flow has what's drawn, which a summary (src/canvas/summary) makes something else than the document: every
+  // command reads, and so writes, the document.
+  const rf = {
+    ...flow,
+    getNodes: deps.getNodes,
+    getEdges: deps.getEdges,
+    getNode: (id: string) => deps.getNodes().find((n) => n.id === id),
+    getEdge: (id: string) => deps.getEdges().find((e) => e.id === id),
+  };
   const [, invalidateCommands] = useState(0);
   const [editor] = useState(() => createEditor(rf, deps, deps, () => invalidateCommands((n) => n + 1)));
   useLayoutEffect(() => {
@@ -1118,6 +1129,9 @@ export function createEditor(
       if ((!ids.size && !edges.size) || !deps().zoomTo) return false;
       deps().zoomTo!(ids, edges);
       return true;
+    },
+    get summary() {
+      return deps().summary;
     },
     get prefs() {
       return deps().prefs;

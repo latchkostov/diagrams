@@ -26,7 +26,7 @@ export interface CheckFix {
   label: string;
   /** The change as edit_diagram ops: one applyOps call, one undo step. Absent when it needs a choice. */
   ops?: DiagramOp[];
-  /** What has to be chosen first, when there are no ops ("Pick what reads orders.dlq…"). */
+  /** What has to be chosen first, when there are no ops ("Pick a component to read from orders.dlq…"). */
   choice?: string;
   /**
    * Other ways to make the same change, one click each (a gateway of another kind): shown as chips beside the

@@ -3,7 +3,12 @@ import type { Point } from "./geometry/rect";
 import type { SharedChip } from "./lowZoom";
 
 /** Snap nearby, overlapping orthogonal lanes once per settled route layout. */
-export function chipEdges(routes: Map<string, { points: Point[] }>, zoom: number) {
+export function chipEdges(
+  routes: Map<string, { points: Point[] }>,
+  zoom: number,
+  /** Lines with an arrowhead at both ends. */
+  mutual?: ReadonlySet<string>,
+) {
   const paths = [...routes].map(([id, r]) => ({ id, points: r.points.map((p) => ({ ...p })) }));
   type Segment = { id: string; points: Point[]; i: number; horizontal: boolean; c: number; lo: number; hi: number };
   const lanes = new Map<string, string>();
@@ -137,22 +142,22 @@ export function chipEdges(routes: Map<string, { points: Point[] }>, zoom: number
     }
   }
   for (const { id } of paths) lanes.set(id, edgeGroup(id));
+  const arrow = (prev?: Point, end?: Point) => {
+    if (!end || !prev) return "";
+    const length = Math.hypot(end.x - prev.x, end.y - prev.y);
+    if (!length) return "";
+    const size = Math.min(4.5 / zoom, length / 2);
+    const x = (end.x - prev.x) / length,
+      y = (end.y - prev.y) / length;
+    return ` M${end.x - x * size - y * size * 0.6},${end.y - y * size + x * size * 0.6} L${end.x},${end.y} L${end.x - x * size + y * size * 0.6},${end.y - y * size - x * size * 0.6}`;
+  };
   const merged = new Map(
-    paths.map(({ id, points }) => {
-      const end = points.at(-1),
-        prev = points.at(-2);
-      let arrow = "";
-      if (end && prev) {
-        const length = Math.hypot(end.x - prev.x, end.y - prev.y);
-        const size = Math.min(4.5 / zoom, length / 2);
-        if (length) {
-          const x = (end.x - prev.x) / length,
-            y = (end.y - prev.y) / length;
-          arrow = ` M${end.x - x * size - y * size * 0.6},${end.y - y * size + x * size * 0.6} L${end.x},${end.y} L${end.x - x * size + y * size * 0.6},${end.y - y * size - x * size * 0.6}`;
-        }
-      }
-      return [id, roundedPath(points, 6 / zoom) + arrow];
-    }),
+    paths.map(({ id, points }) => [
+      id,
+      roundedPath(points, 6 / zoom) +
+        arrow(points.at(-2), points.at(-1)) +
+        (mutual?.has(id) ? arrow(points[1], points[0]) : ""),
+    ]),
   );
   return { paths: merged, lanes, shared };
 }

@@ -4,7 +4,7 @@
     "capacity:limiter": {
       "title": "Rate limiter can't keep up",
       "message": "At the diagram's own rates, it gets 20/s and handles 10/s (200%): 10/s may be rejected.",
-      "rationale": "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+      "rationale": "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
       "shownMessage": "At the diagram's own rates, it gets 20/s and handles 10/s (200%): 10 req/s may be rejected."
     }
   },

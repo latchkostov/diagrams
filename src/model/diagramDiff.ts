@@ -1,3 +1,4 @@
+import { withoutCollapsed } from "./collapsed";
 import type { DiagramFile } from "./types";
 
 export interface ChangeSet {
@@ -26,7 +27,9 @@ const empty = () =>
 /** Everything about the diagram itself that an edit can change. */
 const meta = (d: DiagramFile) => [d.title, d.description, d.direction, d.format, d.planning];
 
-export function diagramDiff(before: DiagramFile, after: DiagramFile): DiagramDiff {
+export function diagramDiff(a: DiagramFile, b: DiagramFile): DiagramDiff {
+  const before = withoutCollapsed(a);
+  const after = withoutCollapsed(b);
   const added = empty(),
     updated = empty(),
     moved = empty(),

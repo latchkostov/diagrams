@@ -1,6 +1,17 @@
 {
-  "summary": "Nothing to check. 25 checks ran.",
-  "findings": {},
-  "agentReport": { "findings": [], "summary": "Nothing to check. 25 checks ran." },
-  "agentReportWarnings": { "findings": [], "summary": "Nothing to check. 25 checks ran." }
+  "summary": "Nothing to check. 25 checks ran; 2 ignored.",
+  "findings": {
+    "shared-database:sfn-to-orders-table": {
+      "title": "Payment workflow uses a database in Ordering",
+      "message": "Orders table is used by CreateOrder and Stream publisher in Ordering, and Payment workflow, outside it, goes to it directly. If Ordering is one team, ask its services instead; if it's a network, ignore this here.",
+      "rationale": "Database per service: each service's data stays private to it and is reached only through its API. A second service using the same tables couples their deploys and schemas, so neither can change them alone."
+    },
+    "shared-database:reconcile-to-orders-table": {
+      "title": "Reconcile orders uses a database in Ordering",
+      "message": "Orders table is used by CreateOrder and Stream publisher in Ordering, and Reconcile orders, outside it, goes to it directly. If Ordering is one team, ask its services instead; if it's a network, ignore this here.",
+      "rationale": "Database per service: each service's data stays private to it and is reached only through its API. A second service using the same tables couples their deploys and schemas, so neither can change them alone."
+    }
+  },
+  "agentReport": { "findings": [], "summary": "Nothing to check. 25 checks ran; 2 ignored." },
+  "agentReportWarnings": { "findings": [], "summary": "Nothing to check. 25 checks ran; 2 ignored." }
 }

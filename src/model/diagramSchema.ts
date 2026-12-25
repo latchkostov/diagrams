@@ -222,6 +222,10 @@ function diagramSchema(a1 = false) {
           height: { type: "number", minimum: 0 },
           group: { type: "string", description: "Id of the outer boundary it sits in." },
           borderRadius: { type: "number", minimum: 0, maximum: 40 },
+          collapsed: {
+            type: "boolean",
+            description: "true = opens as one card, its contents rolled up. Leave it out otherwise.",
+          },
         } satisfies Fields<DiagramGroup>,
       },
       Annotation: {

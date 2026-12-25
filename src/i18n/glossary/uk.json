@@ -19,7 +19,7 @@
     },
     "queue": {
       "use": "черга",
-      "match": ["черг"]
+      "match": ["черг", "черз"]
     },
     "consumer": {
       "use": "споживач",
@@ -195,7 +195,7 @@
     },
     "capacity": {
       "use": "ємність",
-      "match": ["ємніст"],
+      "match": ["ємніст", "ємност"],
       "except": ["collab.serverFull"]
     },
     "checks": {
@@ -208,12 +208,12 @@
     },
     "shard": {
       "use": "Шарди",
-      "match": ["Шарди"],
+      "match": ["Шарди", "шард"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
       "use": "Прив’язка",
-      "match": ["Прив’язки", "Прив’язка"],
+      "match": ["Прив’язки", "Прив’язка", "прив’яз"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "firewall": {

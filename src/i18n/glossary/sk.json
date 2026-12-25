@@ -41,7 +41,10 @@
         "hover.groupLag",
         "hover.readers",
         "hover.unread",
-        "stencil.education.kafkaTopic.does"
+        "stencil.education.kafkaTopic.does",
+        "findings.noReaderTopicWhy",
+        "capacityView.partitionsGroup",
+        "capacityView.partitionsLargest"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -187,7 +190,7 @@
     },
     "embed": {
       "use": "vložiť",
-      "match": ["vlož"],
+      "match": ["vlož", "vklad"],
       "note": "vloženie (noun), vložiť (verb)"
     },
     "share link": {
@@ -228,12 +231,12 @@
     },
     "shard": {
       "use": "Shardy",
-      "match": ["Shardy"],
+      "match": ["Shardy", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
       "use": "Väzba",
-      "match": ["Väzba", "Väzby"],
+      "match": ["Väzba", "Väzby", "väzieb"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "firewall": {

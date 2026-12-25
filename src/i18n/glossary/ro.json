@@ -41,7 +41,10 @@
         "hover.groupLag",
         "hover.readers",
         "hover.unread",
-        "stencil.education.kafkaTopic.does"
+        "stencil.education.kafkaTopic.does",
+        "findings.noReaderTopicWhy",
+        "capacityView.partitionsGroup",
+        "capacityView.partitionsLargest"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -226,7 +229,7 @@
     },
     "shard": {
       "use": "Sharduri",
-      "match": ["Sharduri"],
+      "match": ["Sharduri", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {

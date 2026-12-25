@@ -188,7 +188,7 @@
             "stencil": "service.dotnet",
             "label": "Parity reader",
             "x": 640,
-            "y": 1280,
+            "y": 1168,
             "props": { "replicas": 3 }
           }
         }
@@ -208,7 +208,12 @@
     "description": "API Gateway and Lambda write orders to DynamoDB; its stream feeds EventBridge rules that fan out to a Step Functions payment workflow, an isolated fulfillment queue, an archive queue and SNS notifications, with a scheduled reconciliation.",
     "direction": "TB",
     "groups": [
-      { "id": "aws", "label": "AWS · us-east-1", "tone": "aws", "x": 380, "y": 96, "width": 2233, "height": 1116 },
+      { "id": "aws", "label": "AWS · us-east-1", "tone": "aws", "x": 350, "y": 32, "width": 2290, "height": 1128 },
+      { "id": "ordering", "label": "Ordering", "tone": "neutral", "group": "aws", "x": 391, "y": 96, "width": 1049, "height": 416 },
+      { "id": "reconciliation", "label": "Reconciliation", "tone": "neutral", "group": "aws", "x": 390, "y": 590, "width": 680, "height": 160 },
+      { "id": "fulfilment", "label": "Fulfilment", "tone": "neutral", "group": "aws", "x": 1910, "y": 230, "width": 690, "height": 280 },
+      { "id": "updates", "label": "Customer updates", "tone": "neutral", "group": "aws", "x": 1530, "y": 530, "width": 690, "height": 260 },
+      { "id": "archive", "label": "Order archive", "tone": "neutral", "group": "aws", "x": 1910, "y": 810, "width": 690, "height": 310 },
       { "id": "boundary-1", "label": "Parity zone", "tone": "neutral", "x": 0, "y": 96, "width": 701, "height": 176 }
     ],
     "nodes": [
@@ -239,7 +244,7 @@
         "sublabel": "Validate · PutItem",
         "x": 800,
         "y": 160,
-        "group": "aws",
+        "group": "ordering",
         "props": { "concurrency": 100, "latencyMs": 80, "emits": "OrderPlaced" }
       },
       {
@@ -249,7 +254,7 @@
         "sublabel": "Streams: NEW_IMAGE",
         "x": 1180,
         "y": 160,
-        "group": "aws",
+        "group": "ordering",
         "props": { "latencyMs": 1 }
       },
       {
@@ -259,7 +264,7 @@
         "sublabel": "Batch 100 · PutEvents",
         "x": 1180,
         "y": 400,
-        "group": "aws",
+        "group": "ordering",
         "props": { "concurrency": 100, "latencyMs": 60 }
       },
       {
@@ -288,7 +293,7 @@
         "label": "Stripe",
         "sublabel": "Payment intents",
         "x": 1940,
-        "y": 40,
+        "y": -30,
         "props": {}
       },
       {
@@ -298,7 +303,7 @@
         "sublabel": "Redrive when 3PL recovers",
         "x": 1940,
         "y": 280,
-        "group": "aws",
+        "group": "fulfilment",
         "props": { "isDeadLetter": true }
       },
       {
@@ -308,7 +313,7 @@
         "sublabel": "maxReceiveCount: 3",
         "x": 1940,
         "y": 400,
-        "group": "aws",
+        "group": "fulfilment",
         "props": { "maxDeliveryCount": 3, "visibilityTimeoutSec": 30 }
       },
       {
@@ -318,7 +323,7 @@
         "sublabel": "Batch 10 · partial failures",
         "x": 2320,
         "y": 400,
-        "group": "aws",
+        "group": "fulfilment",
         "props": { "concurrency": 50, "latencyMs": 150, "retryBackoffMs": 300, "emits": "ShipmentRequested" }
       },
       {
@@ -327,7 +332,7 @@
         "label": "3PL warehouse API",
         "sublabel": "POST /shipments",
         "x": 2320,
-        "y": 40,
+        "y": -30,
         "props": {}
       },
       {
@@ -337,7 +342,7 @@
         "sublabel": "Customer notifications",
         "x": 1560,
         "y": 640,
-        "group": "aws",
+        "group": "updates",
         "props": { "partitions": 64 }
       },
       {
@@ -347,7 +352,7 @@
         "sublabel": "Amazon SES",
         "x": 1940,
         "y": 580,
-        "group": "aws",
+        "group": "updates",
         "props": {}
       },
       {
@@ -357,10 +362,10 @@
         "sublabel": "End User Messaging",
         "x": 1940,
         "y": 700,
-        "group": "aws",
+        "group": "updates",
         "props": {}
       },
-      { "id": "cognito", "stencil": "generic.identity-provider", "label": "Cognito user pool", "sublabel": "Shopper sign-in", "x": 431, "y": 400, "group": "aws" },
+      { "id": "cognito", "stencil": "generic.identity-provider", "label": "Cognito user pool", "sublabel": "Shopper sign-in", "x": 431, "y": 400, "group": "ordering" },
       {
         "id": "archive-q",
         "stencil": "aws.sqs",
@@ -368,7 +373,7 @@
         "sublabel": "Batch 100 · retention 14 days",
         "x": 1940,
         "y": 860,
-        "group": "aws",
+        "group": "archive",
         "props": { "maxDeliveryCount": 5, "retentionDays": 14 }
       },
       {
@@ -377,8 +382,8 @@
         "label": "order-archive-dlq",
         "sublabel": "Redrive after 5 receives",
         "x": 1940,
-        "y": 1100,
-        "group": "aws",
+        "y": 1020,
+        "group": "archive",
         "props": { "isDeadLetter": true }
       },
       {
@@ -388,7 +393,7 @@
         "sublabel": "Batch 100 · JSONL",
         "x": 2320,
         "y": 860,
-        "group": "aws",
+        "group": "archive",
         "props": { "concurrency": 20, "latencyMs": 150, "emits": "OrderArchived" }
       },
       {
@@ -397,8 +402,8 @@
         "label": "Order archive",
         "sublabel": "s3://orders/year/month/",
         "x": 2320,
-        "y": 1100,
-        "group": "aws",
+        "y": 1020,
+        "group": "archive",
         "props": { "latencyMs": 1 }
       },
       {
@@ -408,7 +413,7 @@
         "sublabel": "rate(15 minutes)",
         "x": 420,
         "y": 640,
-        "group": "aws",
+        "group": "reconciliation",
         "props": { "ratePerSec": 0.0011111111111111111, "messageType": "ReconcileTick" }
       },
       {
@@ -418,12 +423,12 @@
         "sublabel": "Find stuck PLACED orders",
         "x": 800,
         "y": 640,
-        "group": "aws",
+        "group": "reconciliation",
         "props": { "concurrency": 10, "latencyMs": 150 }
       },
-      { "id": "topic-1", "stencil": "kafka.topic", "label": "parity.events", "x": 340, "y": 1280 },
+      { "id": "topic-1", "stencil": "kafka.topic", "label": "parity.events", "x": 340, "y": 1168 },
       { "id": "key-vault-1", "stencil": "azure.key-vault", "label": "Parity secrets", "x": 40, "y": 24 },
-      { "id": "queue-1", "stencil": "rabbitmq.queue", "label": "buffer", "x": 340, "y": 1392 }
+      { "id": "queue-1", "stencil": "rabbitmq.queue", "label": "buffer", "x": 340, "y": 1280 }
     ],
     "edges": [
       {
@@ -868,6 +873,12 @@
         "scale": 2
       }
     ],
+    "checks": {
+      "ignore": [
+        { "rule": "shared-database", "target": "sfn-to-orders-table", "reason": "The payment workflow only sets the order's status, in the same team as Ordering" },
+        { "rule": "shared-database", "target": "reconcile-to-orders-table", "reason": "Reconciliation reads the table directly on purpose: it looks for orders whose events were lost" }
+      ]
+    },
     "annotations": [
       { "id": "note-1", "kind": "note", "text": "Pinned by the parity harness", "x": 40, "y": 280, "width": 240, "height": 160 }
     ]

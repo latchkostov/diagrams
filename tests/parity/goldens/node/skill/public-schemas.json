@@ -1,8 +1,8 @@
 {
-  "diagram.v1.json": { "sha256": "c084e9040cf08f74a09cda21999c79475ff52e05f4f4fadb2bc2ac9c44c6c439", "bytes": 76057, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks", "prices"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
+  "diagram.v1.json": { "sha256": "39f1f9ac27bf6bf5dfd7d3147c4940863dc48b785a7fe9adfacba1ff9d328f95", "bytes": 76221, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks", "prices"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
   "diagram.v2.json": {
-    "sha256": "c8cf901e8210ed39c98f916939b6219ff6a7d0307fd1448a333a38b4246c26bc",
-    "bytes": 248433,
+    "sha256": "ee4ae2afd9b58b1bfb1ee191ae462405184afe15f4f4572148c76a543db4f566",
+    "bytes": 248597,
     "properties": [
       "format",
       "planning",

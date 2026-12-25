@@ -169,7 +169,7 @@ export const deadLetter: CheckRule = {
       const skipped = policy.deadLetter === "skip";
       const deliveries = policy.maxDeliveryCount;
       const rationale = skipped
-        ? "A log can't take a record back: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay."
+        ? "A failed record can't go back into a log: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay."
         : "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.";
       // A route that takes only some types: let it take every failed message (a second route would never be used).
       const route = gap.route;

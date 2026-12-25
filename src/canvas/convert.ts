@@ -16,6 +16,7 @@ import { getStencil } from "../stencils/registry";
 import { annotationAriaLabel, annotationTitle, isConnectable } from "./annotations";
 import {
   GROUP_PREFIX,
+  isSummaryCard,
   type AnnotationFlowNode,
   type DiagramFlowEdge,
   type DiagramFlowNode,
@@ -56,6 +57,12 @@ export function edgeAriaLabel(
   return `${from} to ${to}, ${implicitLabel(relation ?? "flow", kind)}${denied}${label ? `: ${label}` : ""}`;
 }
 
+/** A drawn connection's accessible name. `labelOf` names what's at its ends. */
+export const edgeName = ({ source, target, data }: DiagramFlowEdge, labelOf: (id: string) => string): string =>
+  data?.mutual
+    ? `${data.mutual}: ${data.label}`
+    : edgeAriaLabel(labelOf(source), labelOf(target), data?.kind, data?.label, data?.relation, isDenyRule(data?.props));
+
 const nodeAriaCopies = new WeakMap<object, FlowNode>();
 
 /**
@@ -66,6 +73,7 @@ const nodeAriaCopies = new WeakMap<object, FlowNode>();
 export function withNodeAria(nodes: FlowNode[]): FlowNode[] {
   let changed = false;
   const out = nodes.map((n) => {
+    if (isSummaryCard(n)) return n;
     const want =
       n.type === "boundary"
         ? groupAriaLabel(n.data.label)
@@ -89,14 +97,7 @@ const edgeAriaCopies = new WeakMap<object, DiagramFlowEdge>();
 export function withEdgeAria(edges: DiagramFlowEdge[], labelOf: (id: string) => string): DiagramFlowEdge[] {
   let changed = false;
   const out = edges.map((e) => {
-    const want = edgeAriaLabel(
-      labelOf(e.source),
-      labelOf(e.target),
-      e.data?.kind,
-      e.data?.label,
-      e.data?.relation,
-      isDenyRule(e.data?.props),
-    );
+    const want = edgeName(e, labelOf);
     if (e.ariaLabel === want) return e;
     changed = true;
     const cached = edgeAriaCopies.get(e);

@@ -4,7 +4,7 @@ import { currentObservationSource } from "../palette/observationSource";
 import { getNodeVariant } from "./nodes/variantRegistry";
 import { stencilLabel, stencilSubtitle, vendorLabel } from "../i18n/stencils";
 import { stencilDescription } from "../i18n/stencilDescriptions";
-import { stencilEducationSummary } from "../stencils/education";
+import { stencilEducationSummary } from "../stencils/educationSummary";
 import { tRich } from "../i18n/rich";
 import { formatNumber } from "../i18n/number";
 import { categoryLabel, familyLabel } from "../i18n/chrome";
