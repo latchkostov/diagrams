@@ -91,8 +91,9 @@ export function createAttempt(
 
   let seen: { identity: object; revision: number } | undefined;
   let running: Test | undefined;
-  /** The behaviour the verdict, or the running test, is about. */
+  /** The behaviour last put to the test, and the one the verdict is about: a stopped test has none. */
   let tested = "";
+  let judged = "";
   /** The start as the canvas has it (it fills in what a file may leave out), once it has been on the canvas. */
   let opened: string | undefined;
 
@@ -125,7 +126,7 @@ export function createAttempt(
       edited,
       locked: names(changed, diagram),
       testing: !!running,
-      stale: !!state.verdict && !same,
+      stale: !!state.verdict && now !== judged,
       ...(same ? {} : { putBack: [], matched: [] }),
     });
     if (!first) save(edited ? diagram : null);
@@ -167,8 +168,10 @@ export function createAttempt(
     watch(seed: number = SEEDS[0]) {
       const ed = editor();
       if (!ed) return;
-      settle(ed);
-      const draft: Simulation | undefined = seed === SEEDS[0] ? undefined : challengeRun(challenge, seed);
+      // The saved run knows the parts the challenge starts with. Copies share their trouble, as in the test.
+      const run = challengeRun(challenge, seed, settle(ed));
+      const saved = run.timeline?.length === challenge.run.timeline?.length && seed === SEEDS[0];
+      const draft: Simulation | undefined = saved ? undefined : run;
       if (host.runSimulation("challenge", documentId, draft)) set({ watched: true });
     },
     putBack() {
@@ -191,20 +194,21 @@ export function createAttempt(
       if (!ed) return;
       stop();
       const diagram = settle(ed);
-      tested = behaviour(diagram);
+      const about = (tested = behaviour(diagram));
       const mine = test(challenge, diagram);
       running = mine;
       set({ testing: true });
       void mine.done.then((verdict) => {
         if (running !== mine) return;
         running = undefined;
+        judged = about;
         set({ testing: false, verdict, stale: false });
         if (verdict.kind === "played" && verdict.solved) onSolved(verdict.replicas);
       });
     },
     stop() {
       stop();
-      set({ testing: false, stale: !!state.verdict });
+      set({ testing: false });
     },
   };
 }

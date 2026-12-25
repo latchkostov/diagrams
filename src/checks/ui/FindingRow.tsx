@@ -7,6 +7,7 @@ import { applyFix, ignoreFinding, turnOff } from "./actions";
 import { t as tr, useLocale } from "../../i18n";
 import { presentFinding, presentRule } from "../presentation";
 import { presentEvidence } from "../rulePresentation";
+import { inChallenge } from "../../challenges/route";
 import { firstSentence } from "../../canvas/checks/findingOrder";
 
 // One finding, in the Checks card and (compact) at the top of a selected node's or edge's inspector: what's
@@ -128,7 +129,7 @@ export function FindingRow({
     requestAnimationFrame(() => more.current?.focus());
   };
   const rule = ruleOf(f.rule);
-  const fix = f.fix;
+  const fix = inChallenge() ? undefined : f.fix;
   const confirmIgnore = () => {
     ignoreFinding(host.editor, f, reason);
     setPanel(null);

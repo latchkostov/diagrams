@@ -179,10 +179,6 @@
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-/* Live still says what goes wrong. Its one-press fix would be the answer. */
-[data-challenge] .cap-callout-apply.is-fix:not([data-action="events"], [data-action="inputs"]) {
-  display: none;
-}
 .challenge-unknown {
   padding: 24px;
 }

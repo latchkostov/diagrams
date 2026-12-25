@@ -5,6 +5,7 @@ import { CHALLENGE } from "../challenges/route";
 import { tutorialMetadata } from "../tutorials/metadata";
 import { t, useLocale } from "../i18n";
 import { ROOMS } from "../lib/localOnly";
+import { TUTORIAL_SLUG } from "../lib/diagramIO";
 import { EDIT_TOGETHER } from "../lib/roomEntry";
 import {
   memo,
@@ -124,7 +125,11 @@ export function PaletteDialog({
         challenges: challengeMetadata.map((x) => ({ id: `${CHALLENGE}${x.id}`, title: x.title() })),
         startTutorial: opened.onOpenTutorial,
         language: LANGUAGE_CHOICE ? openLanguageDialog : undefined,
-        editTogether: ROOMS ? () => void window.dispatchEvent(new Event(EDIT_TOGETHER)) : undefined,
+        // Not in a tutorial's or a challenge's sandbox: a room is for one of your diagrams.
+        editTogether:
+          ROOMS && opened.currentSlug !== TUTORIAL_SLUG
+            ? () => void window.dispatchEvent(new Event(EDIT_TOGETHER))
+            : undefined,
         sendStencilToCanvas: addToCurrentDiagram,
         onStencilUsed: pushRecentStencil,
         runSimulation: (simId) => {

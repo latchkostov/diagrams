@@ -11,7 +11,7 @@ const start = challengeStart(sale);
 const passed: Verdict = { kind: "played", solved: true, goals: [{ id: "packed", held: true }], replicas: 6 };
 
 /** A canvas as the palette host publishes it, and a test that finishes when told to. */
-function setup(initial: DiagramFile = start, fresh = true) {
+function setup(initial: DiagramFile = start, fresh = true, challenge = sale) {
   let diagram = initial;
   let revision = 0;
   const identity = {};
@@ -34,7 +34,7 @@ function setup(initial: DiagramFile = start, fresh = true) {
   const tests: { diagram: DiagramFile; finish(v: Verdict): Promise<void>; cancel: ReturnType<typeof vi.fn> }[] = [];
   const save = vi.fn();
   const onSolved = vi.fn();
-  const attempt = createAttempt(sale, {
+  const attempt = createAttempt(challenge, {
     documentId: "sandbox",
     fresh,
     save,
@@ -114,6 +114,24 @@ it("keeps a result readable after an edit, says it's old, and takes that back wi
   expect(s.now().stale).toBe(false);
 });
 
+it("a stopped test leaves the result it had as it was, and one for an older diagram stays old", async () => {
+  const s = setup();
+  s.attempt.test();
+  await s.tests[0].finish(passed);
+  s.attempt.test();
+  s.attempt.stop();
+  expect(s.now()).toMatchObject({ testing: false, verdict: passed, stale: false });
+  s.change({ replicas: 3 });
+  s.attempt.test();
+  s.attempt.stop();
+  expect(s.now()).toMatchObject({ testing: false, stale: true });
+  // The stopped test said nothing about this diagram, so the result stays old.
+  s.change({}, { x: 900 });
+  expect(s.now().stale).toBe(true);
+  s.change({ replicas: 2 });
+  expect(s.now().stale).toBe(false);
+});
+
 it("keeps an attempt, and forgets it back at the start", () => {
   const s = setup();
   expect(s.save).not.toHaveBeenCalled();
@@ -140,4 +158,14 @@ it("plays the saved run in Live, or the one a goal failed at", () => {
   s.attempt.watch(3);
   expect(s.runSimulation).toHaveBeenLastCalledWith("challenge", "sandbox", expect.objectContaining({ seed: 3 }));
   expect(s.now().watched).toBe(true);
+});
+
+it("in Live, a copy of a broken part breaks too, as it does in the test", () => {
+  const mail = challenges.find((c) => c.id === "mail-is-down")!;
+  const before = challengeStart(mail);
+  const service = before.nodes.find((n) => n.id === "mail")!;
+  const s = setup({ ...before, nodes: [...before.nodes, { ...service, id: "mail-2" }] }, false, mail);
+  s.attempt.watch();
+  const [, , draft] = s.runSimulation.mock.lastCall as unknown as [string, string, { timeline: { action: unknown }[] }];
+  expect(JSON.stringify(draft.timeline)).toContain('"mail-2"');
 });

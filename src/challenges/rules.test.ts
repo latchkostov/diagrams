@@ -63,7 +63,7 @@ describe("tampering goes back before the test", () => {
     ["easier expectations", (d) => void (d.simulations![0].expectations![0].value = 0)],
     ["a setup that swaps the parts", (d) => void (d.simulations![0].setup = { props: { packers: { latencyMs: 1 } } })],
     ["no run", (d) => void (d.simulations = [])],
-    ["another engine", (d) => void (d.planning = {})],
+    ["another engine", (d) => void (d.planning = {} as DiagramFile["planning"])],
   ])("in the test itself: %s", (_, edit) => {
     const { diagram, changed } = after(sale, ({ diagram }) => edit(diagram));
     expect(changed).toEqual({ nodes: [], edges: [], run: true });

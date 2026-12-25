@@ -1,5 +1,5 @@
 import { ChallengeList } from "../challenges/ChallengeList";
-import { lastOpened } from "../challenges/progress";
+import { forgetChallenges, lastOpened } from "../challenges/progress";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { tutorialAvailable } from "./availability";
 import { surfaceCatalogs } from "../i18n/surfaces";
@@ -71,6 +71,7 @@ export function TutorialsView() {
   const confirmReset = (scope: ResetScope) => {
     const previous = resetProgress(scope);
     const undo = progressUndo(previous);
+    const undoChallenges = "all" in scope ? forgetChallenges() : undefined;
     setReset(null);
     notify(t("tutorials.syllabus.resetDone"), {
       onDismiss: undo.dispose,
@@ -78,6 +79,7 @@ export function TutorialsView() {
         label: t("tutorials.syllabus.undo"),
         testId: "tutorials-reset-undo",
         run: () => {
+          undoChallenges?.();
           if (!undo.restore()) toast.info(t("tutorials.syllabus.undoUnavailable"));
         },
       },

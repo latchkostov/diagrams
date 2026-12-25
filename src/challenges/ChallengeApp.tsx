@@ -58,7 +58,7 @@ function Playing({ challenge }: { challenge: Challenge }) {
       attempt: createAttempt(challenge, {
         documentId,
         fresh: !draft,
-        // Something private was pasted here: it isn't kept, because a stored attempt wouldn't know that it's private.
+        // A private attempt isn't kept: a stored one wouldn't know that it's private.
         save: (diagram) => saveDraft(challenge, privacy.get().private ? null : diagram),
         onSolved: (replicas) => {
           recordSolved(challenge, replicas);
@@ -72,6 +72,10 @@ function Playing({ challenge }: { challenge: Challenge }) {
     lastOpened.id = challenge.id;
     return attempt.connect();
   }, [attempt, challenge]);
+  // Nor is one from before it was made private.
+  useEffect(() => {
+    if (practicePrivacy.private) saveDraft(challenge, null);
+  }, [challenge, practicePrivacy.private]);
   // This page replaced the one with the keyboard's place: start at its title, also after Next challenge.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -85,6 +89,7 @@ function Playing({ challenge }: { challenge: Challenge }) {
     openShared,
     isPublicExample: () => false,
     temporaryPrivacy: privacy,
+    fileName: challenge.id,
   });
   // As in a tutorial: Save downloads a file, and never adds the sandbox to Your diagrams.
   const files = {
@@ -135,8 +140,8 @@ function Playing({ challenge }: { challenge: Challenge }) {
           title={t("challenge.startOver")}
           data-testid="challenge-start-over"
           onClick={() => {
+            // Private stays on: Undo brings back what it was turned on for.
             attempt.startOver();
-            privacy.reset();
             notify(t("challenge.startOverDone"), {
               action: {
                 label: t("shortcuts.undo"),
@@ -189,6 +194,7 @@ function Playing({ challenge }: { challenge: Challenge }) {
           challenge={challenge}
           attempt={attempt}
           hidden={!open}
+          isPrivate={practicePrivacy.private}
           // A phone has room for one: the run comes first, and the goals are a tap away.
           onWatch={() => phone() && setOpen(false)}
           onShare={() => void interop.openShareChooser()}
@@ -217,7 +223,8 @@ function Playing({ challenge }: { challenge: Challenge }) {
         diagrams={NO_DIAGRAMS}
         currentSlug={TUTORIAL_SLUG}
         onOpenDiagram={noop}
-        onOpenTutorial={tutorialRoute.open}
+        // It takes this one's place, as Next challenge does: leaving goes back to where you came from.
+        onOpenTutorial={(id) => tutorialRoute.open(id, true)}
         onTutorials={() => tutorialRoute.openView("tutorials")}
       />
       {interop.layer}

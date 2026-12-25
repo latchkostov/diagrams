@@ -13,10 +13,12 @@ export function ChallengeList({ open, onToggle }: { open: boolean; onToggle(): v
   const list = useRef<HTMLOListElement>(null);
   // Back from a challenge: its row is where you left it.
   useEffect(() => {
-    if (lastOpened.id)
-      list.current
-        ?.querySelector(`[data-testid="challenge-card-${lastOpened.id}"]`)
-        ?.scrollIntoView({ block: "nearest" });
+    const row = lastOpened.id && list.current?.querySelector(`[data-testid="challenge-card-${lastOpened.id}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: "nearest" });
+    // The keyboard's place went with the challenge, unless something else brought you here.
+    if (!document.activeElement || document.activeElement === document.body)
+      row.querySelector("button")?.focus({ preventScroll: true });
   }, []);
   return (
     <section className="tutorials-chapter" aria-labelledby="challenges-title" data-testid="challenges">

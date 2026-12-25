@@ -17,12 +17,16 @@ tutorials' shell: the same bar, sandbox and way out.
   the panel and shows the count, so a test's result is still there when it's folded.
 - **On a phone** it's a sheet under the canvas. Watching a run folds it, because there's room for one of the two.
 - **One primary button at a time.** First **Watch it fail**. Once you've seen it or changed something, **Test my fix**.
-  Once it's solved, **Next challenge**.
+  Once it's solved, **Next challenge**, until you change something again.
 - **Goals say what happened**, not "failed": "Only 306 orders were packed by then, of about 700." The replica goal
   counts as you go, because it needs no test.
 - **A result stays readable after an edit** and says it's from before. Moving or naming a part doesn't make it old, and
   undoing the edit makes it current again.
-- **Hints come one at a time**, from a question to the exact setting, and name it as the inspector does.
+- **Hints come one at a time**, from a question to the exact setting, and name it as the inspector does. The second is the
+  same everywhere: which of the app's tools say what's wrong.
+- **The keyboard keeps its place.** After **Put it back**, whose button goes, it's on **Test my fix**. After leaving, it's
+  on the challenge's row in the list. A challenge opened from Ctrl+K takes the place of the one that was open, so leaving
+  still goes back to the list.
 
 ### What can't change
 
@@ -31,8 +35,8 @@ count. So the panel names what was changed as soon as it is, with **Put it back*
 canvas and as one step in Undo: what you see, what's tested and what Live plays are always the same diagram. The
 selection stays, so the field you changed shows its old value where you're looking.
 
-Live's callouts still name the trouble ("Retries are overloading Payments"), without their one-press fix: that would be
-the answer. Checks keeps its fixes, since you go there to ask.
+Live's callouts, Checks and the inspector's estimate still name the trouble ("Retries are overloading Payments"), without
+their one-press fix or the sentence that spells it out: that would be the answer.
 
 ### Checked
 

@@ -86,6 +86,15 @@ function faults(challenge: Challenge, diagram: DiagramFile): TimelineStep[] | un
   });
 }
 
+/** The names of the parts that break during the run: a copy breaks with them, and that has to be said. */
+export function breaking(challenge: Challenge): string[] {
+  const { nodes } = challenge.start();
+  const ids = challenge.run.timeline?.flatMap(({ action }) =>
+    action.do === "fault" && "node" in action.fault ? [action.fault.node] : [],
+  );
+  return [...new Set(ids)].map((id) => nodes.find((n) => n.id === id)!.label);
+}
+
 /** What a run watches for each check, in the goals' order. A check only the test can make has nothing to watch. */
 export function watched(challenge: Challenge, diagram: DiagramFile) {
   const id = (goal: Goal, i: number, node?: string) => `${goal.id}-${i}${node ? `-${node}` : ""}`;

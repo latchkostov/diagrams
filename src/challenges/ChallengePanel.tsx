@@ -1,10 +1,10 @@
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon";
-import { t } from "../i18n";
+import { msg, t } from "../i18n";
 import { formatList } from "../i18n/format";
 import type { Attempt } from "./attempt";
 import type { GoalResult } from "./judge";
-import { replicasOf, type RuleProblem } from "./rules";
+import { breaking, replicasOf, type RuleProblem } from "./rules";
 import type { Challenge } from "./types";
 
 function ruleWords(problem: RuleProblem): string {
@@ -28,6 +28,7 @@ export function ChallengePanel({
   challenge,
   attempt,
   hidden,
+  isPrivate = false,
   onWatch,
   onShare,
   onCopyLink,
@@ -37,6 +38,8 @@ export function ChallengePanel({
   challenge: Challenge;
   attempt: Attempt;
   hidden: boolean;
+  /** The attempt was made private, so it isn't kept. */
+  isPrivate?: boolean;
   /** Live is about to play a run. */
   onWatch(): void;
   onShare(): void;
@@ -46,7 +49,10 @@ export function ChallengePanel({
 }) {
   const state = useSyncExternalStore(attempt.subscribe, attempt.getSnapshot);
   const [hints, setHints] = useState(0);
+  const testButton = useRef<HTMLButtonElement>(null);
   const { verdict, testing, stale } = state;
+  // After the first nudge, where to look: the app's own tools say what's wrong here too.
+  const all = [challenge.hints[0], msg("challenge.toolsHint"), ...challenge.hints.slice(1)];
   const played = verdict?.kind === "played" ? verdict : undefined;
   const solved = !!played?.solved;
   const result = (goal: string) => played?.goals.find((g) => g.id === goal);
@@ -90,7 +96,7 @@ export function ChallengePanel({
             </p>
             <div className="challenge-row">
               {onNext ? (
-                <button className="btn btn-primary" data-testid="challenge-next" onClick={onNext}>
+                <button className={`btn${stale ? "" : " btn-primary"}`} data-testid="challenge-next" onClick={onNext}>
                   {t("challenge.next")}
                 </button>
               ) : (
@@ -144,7 +150,15 @@ export function ChallengePanel({
           {state.locked.length > 0 && (
             <div className="challenge-note" data-testid="challenge-locked">
               <p>{t("challenge.locked", { names: formatList(state.locked) })}</p>
-              <button className="btn" data-testid="challenge-put-back" onClick={attempt.putBack}>
+              <button
+                className="btn"
+                data-testid="challenge-put-back"
+                onClick={() => {
+                  attempt.putBack();
+                  // This button goes with the note; testing is what comes next.
+                  testButton.current?.focus();
+                }}
+              >
                 {t("challenge.putBack")}
               </button>
             </div>
@@ -160,35 +174,43 @@ export function ChallengePanel({
             </p>
           )}
         </div>
-        {hints > 0 && (
-          <>
-            <h2>{t("challenge.hints")}</h2>
-            <ol className="challenge-hints" aria-live="polite">
-              {challenge.hints.slice(0, hints).map((hint, i) => (
+        {/* Always there: a screen reader only reads what's added to a region it already knows. */}
+        <div aria-live="polite" data-testid="challenge-hints">
+          {hints > 0 && <h2>{t("challenge.hints")}</h2>}
+          {hints > 0 && (
+            <ol className="challenge-hints">
+              {all.slice(0, hints).map((hint, i) => (
                 <li key={i} data-testid={`challenge-hint-${i + 1}`}>
                   {hint()}
                 </li>
               ))}
             </ol>
-          </>
-        )}
+          )}
+        </div>
         {/* It stays, disabled, after the last hint: focus isn't lost to the page. */}
         <button
           className="link-btn"
           data-testid="challenge-hint"
-          aria-disabled={hints === challenge.hints.length}
-          onClick={() => setHints(Math.min(hints + 1, challenge.hints.length))}
+          aria-disabled={hints === all.length}
+          onClick={() => setHints(Math.min(hints + 1, all.length))}
         >
           {hints === 0 ? t("challenge.hint") : t("challenge.nextHint")}
         </button>
         <details className="challenge-rules">
           <summary data-testid="challenge-rules">{t("challenge.rules")}</summary>
           <p>{t("challenge.rulesText")}</p>
+          {breaking(challenge).map((part) => (
+            <p key={part} data-testid="challenge-copies">
+              {t("challenge.copies", { part })}
+            </p>
+          ))}
         </details>
         <button className="link-btn" data-testid="challenge-copy-link" onClick={onCopyLink}>
           {t("challenge.copyLink")}
         </button>
-        <p className="challenge-quiet">{t("challenge.sandbox")}</p>
+        <p className="challenge-quiet" data-testid="challenge-sandbox">
+          {isPrivate ? t("challenge.sandboxPrivate") : t("challenge.sandbox")}
+        </p>
       </div>
       <div className="challenge-actions">
         <button
@@ -201,6 +223,7 @@ export function ChallengePanel({
         </button>
         <button
           className={`btn${watchFirst || (solved && !stale) ? "" : " btn-primary"}`}
+          ref={testButton}
           data-testid="challenge-test"
           disabled={!state.ready}
           aria-busy={testing}

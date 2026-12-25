@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from "vitest";
 import { challenges } from "./catalog";
-import { readDraft, recordSolved, saveDraft, solvedChallenges, subscribeChallenges } from "./progress";
+import {
+  challengesKept,
+  forgetChallenges,
+  readDraft,
+  recordSolved,
+  saveDraft,
+  solvedChallenges,
+  subscribeChallenges,
+} from "./progress";
 import { challengeStart } from "./rules";
 
 const KEY = "diagrams.challenges.v1";
@@ -36,6 +44,19 @@ it.each(["", "[]", "null", "{", '{"solved":[],"drafts":7}', `{"drafts":{"${one.i
     expect(solvedChallenges().size).toBe(1);
   },
 );
+
+it("forgets everything, and brings it back next to what was kept since", () => {
+  expect(challengesKept()).toBe(false);
+  recordSolved(one, 5);
+  saveDraft(two, challengeStart(two));
+  expect(challengesKept()).toBe(true);
+  const undo = forgetChallenges();
+  expect(challengesKept()).toBe(false);
+  recordSolved(two, 7);
+  undo();
+  expect([...solvedChallenges()].sort()).toEqual([one.id, two.id].sort());
+  expect(readDraft(two)).toBeDefined();
+});
 
 it("tells the list", () => {
   const heard = vi.fn();

@@ -48,6 +48,23 @@ function write(edit: (stored: Stored) => Stored) {
   listeners.forEach((listener) => listener());
 }
 
+/** Something to forget: Reset progress says so. */
+export const challengesKept = (): boolean => {
+  const { solved, drafts } = read();
+  return Object.keys({ ...solved, ...drafts }).length > 0;
+};
+
+/** Forgets what was solved and every attempt. What it returns brings them back, next to anything kept since. */
+export function forgetChallenges(): () => void {
+  const before = read();
+  write(() => ({}));
+  return () =>
+    write((now) => ({
+      solved: { ...before.solved, ...now.solved },
+      drafts: { ...before.drafts, ...now.drafts },
+    }));
+}
+
 /** Solving an older version counts: the lesson is the same. */
 export const solvedChallenges = (raw?: string): ReadonlySet<string> => new Set(Object.keys(read(raw).solved ?? {}));
 

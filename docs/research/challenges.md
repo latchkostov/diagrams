@@ -24,8 +24,19 @@ trackers takes the hot partition's place.
 
 ## Decisions
 
-- **Only the goals decide.** There's no list of accepted answers. The known solutions and known wrong fixes are data for
-  the tests, and aren't in the app's bundle.
+- **Only the goals decide.** There's no list of accepted answers.
+- **Goals judge what the customer got.** Not how busy a part is, or how many messages passed through it:
+  - _Different_ orders, mails and positions are counted, each once, however many copies or repeats arrive.
+  - What a person gets is measured where the person is. An answer made up by a fallback, by any part on the way, isn't an
+    answer from the part that knows.
+  - A copy of a broken part breaks too, at the same moment, and a release empties every cache. **What can't change** says
+    so. Otherwise a spare that happens to stay up would solve an outage.
+  - A checkout counts as paid only if Payments was asked and answered. "Pay later", through a queue, is a fair design in
+    life, but it's a different promise to the shopper than the one in this problem, so it doesn't pass and says why.
+- **A book of answers keeps that honest** (`src/challenges/answers.fixture.ts`, for the tests only, not in the app).
+  Every challenge brings at least five fixes that are right and five that are wrong, each wrong one with the goal that
+  has to catch it. They're the fixes people try in good faith, and every trick a reviewer found. The aim isn't to foresee
+  every possible diagram: it's that a plausible wrong fix fails with a sentence that says why.
 - **The puzzle stays a puzzle because the test puts the facts back.** Facts: how much traffic comes, how long each part
   takes, how often it fails, how much one instance does at once, how long the network takes, and the test itself. Yours:
   which parts there are and how they're connected, how many replicas, partitions, queue and delivery settings, caching,
@@ -38,8 +49,9 @@ trackers takes the hot partition's place.
 - **Shortcuts are caught by the drawing, not by the numbers.** Each challenge says which part the work must pass through
   and who must still ask whom. "Some orders reach Orders without going through Packers" is a better answer than a
   pass that isn't one.
-- **Live names the trouble, and doesn't fix it.** Its callout would offer the answer as one button, so in a challenge that
-  button isn't there. Checks keeps its fixes: you go there to ask.
+- **The app names the trouble, and doesn't fix it.** Live, Checks and the inspector's estimate normally offer the answer
+  as a button, with a sentence that says what it does. In a challenge neither is there, and what's wrong still is. A hint
+  says that Checks and **What breaks first?** work here.
 - **The budget is replicas**: copies of a service, the word the inspector uses. Queues, databases and caches aren't counted. Autoscaling stays off:
   it needs to know the CPU the work takes, which would be a second say in how fast a part is. Money was the other option (monthly use at made-up prices), but a price per hour times the replicas is the same
   number with an invention in front of it, and the monthly estimate counts steady traffic while every challenge is about
@@ -48,11 +60,14 @@ trackers takes the hot partition's place.
   holds only if it holds in all three. The engine's clock doesn't depend on the computer. Limits sit well away from what any
   sensible design reaches; the tests check the distance on eight seeds.
 - **Progress stays on this device**, and so does an unfinished attempt: leaving and coming back finds your changes.
-  **Start over** drops them.
+  **Start over** drops them. A private attempt isn't kept, nor is one from before it was made private, and it stays
+  private until you leave: **Undo** can bring its contents back after **Start over**. **Reset progress**, **Everything**,
+  in Tutorials forgets challenges too.
 - **Your own diagram isn't touched.** A challenge uses the tutorials' sandbox and their address
   (`?tutorial=challenge-<id>`), so leaving, Back and "nothing here is saved to your diagrams" work as they do there.
 - **Sharing.** Copy a link to the challenge, or share your solution as an ordinary diagram with the usual dialog.
-  A solution's link says nothing about the challenge, and opens in any version of the app.
+  A solution's link says nothing about the challenge, and opens in any version of the app. **Edit together** isn't
+  offered in a sandbox: the room would outlive the diagram it's about.
 
 ## File format
 

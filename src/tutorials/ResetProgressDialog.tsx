@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDialogInteraction } from "../components/useDialogInteraction";
 import { t } from "../i18n";
+import { challengesKept } from "../challenges/progress";
 import { tracks } from "./catalog";
 import { withoutProgress, type ResetScope, type StoredTutorials } from "./progress";
 import { chapters } from "./chapters";
@@ -105,6 +106,9 @@ export function ResetProgressDialog({
           </div>
           <p id="tutorials-reset-counts" data-testid="tutorials-reset-counts" aria-live="polite">
             {t("tutorials.syllabus.resetCounts", { done, going, seals })}
+            {kind === "all" && challengesKept() && (
+              <span data-testid="tutorials-reset-challenges"> {t("challenge.resetToo")}</span>
+            )}
           </p>
           <p className="tutorials-reset-note">{t("tutorials.syllabus.resetUndoHint")}</p>
         </div>

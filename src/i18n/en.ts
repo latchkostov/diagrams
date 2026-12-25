@@ -7954,6 +7954,13 @@ const en = {
   "challenge.fold": "Fold the challenge",
   "challenge.unfold": "Unfold the challenge",
   "challenge.sandbox": "Your own diagrams stay as they are. This attempt is kept in this browser.",
+  "challenge.sandboxPrivate":
+    "Your own diagrams stay as they are. This attempt is private, so it's gone when you leave.",
+  // Shown with every challenge. “Checks” and “What breaks first?” are the app's own tools, by their names.
+  "challenge.toolsHint":
+    "Checks and “What breaks first?” work here too. They say what's wrong, and leave the fix to you.",
+  // In Reset progress, next to "Everything".
+  "challenge.resetToo": "Your solved challenges and the attempts you left go too.",
   "challenge.rules": "What can't change",
   "challenge.rulesText":
     "How much traffic comes, how long each part takes, what one replica does at once, and the test itself. Autoscaling stays off. Everything else is yours: add, remove and connect parts, and change how many there are and how they wait, retry, queue and cache.",
