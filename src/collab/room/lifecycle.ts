@@ -222,7 +222,7 @@ export class RoomLifecycle {
   private readonly random: RandomBytes;
   private navigate?: (slug: string) => void;
   /** A room that disconnected without its copy saved, and what its canvas showed then. */
-  private held?: { slug: string; kind: RoomNotice; diagram?: DiagramFile };
+  private held?: { slug: string; kind: RoomNotice; diagram?: DiagramFile; viewing: boolean };
   private capture?: (slug: string) => DiagramFile | undefined;
 
   constructor(private readonly deps: RoomDeps) {
@@ -687,6 +687,15 @@ export class RoomLifecycle {
     });
   }
 
+  /**
+   * Whether this copy is of a room where this person may only view: it shows the room's diagram as it is now, and no
+   * earlier versions of it are kept (somebody else's work, that they may have taken out again).
+   */
+  viewing(slug: string): boolean {
+    if (this.active?.slug === slug) return !this.active.session.canEdit;
+    return this.held?.slug === slug && this.held.viewing;
+  }
+
   /** Writes the copy; false only when there was something to keep and storage refused it. */
   private flushMirror(a: Active, diagram?: DiagramFile, quiet = false): boolean {
     a.mirror?.();
@@ -761,6 +770,7 @@ export class RoomLifecycle {
     a.mirror = undefined;
     // The room's canvas as it is now (with a Private paste that only the canvas knew).
     const diagram = a.slug ? (this.capture?.(a.slug) ?? a.session.doc.project().diagram) : undefined;
+    const viewing = !a.session.canEdit;
     let kept = false;
     try {
       // Quiet: if it fails, the room's own dialog says so (no second message about File ▸ Save behind it).
@@ -776,7 +786,7 @@ export class RoomLifecycle {
         this.deps.tab.clear();
         if (!kept && a.slug) {
           // Disconnected all the same; the canvas stays behind a dialog until the copy saves or is discarded.
-          this.held = { slug: a.slug, kind, diagram };
+          this.held = { slug: a.slug, kind, diagram, viewing };
           this.set({ open: { ...this.openSnapshot(a), unsaved: true } });
         } else this.set({ open: undefined, notice: this.notice(kind, a.slug) });
       }

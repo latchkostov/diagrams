@@ -268,7 +268,7 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       const diff = editor.applyDiagram(result.diagram, { merge: historyKey });
       // Already as asked: no undo step, so no turn (a retry can't crowd real changes out of the thread).
       if (!diff.hasChanges) return { ok: true, summary: "No change: the diagram already matched.", changed: false };
-      changedBy("ai", host.documentId?.(), before);
+      changedBy("ai", host.documentId?.(), before, editor.getDiagram());
       const choices = choicesFrom(result.results, ops ?? []).map((c) => ({
         ...c,
         node: result.diagram.nodes.find((n) => n.id === c.nodeId),
@@ -302,7 +302,7 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       const historyKey = `ai:${turnId()}`;
       const diff = editor.applyDiagram({ ...before, simulations }, { merge: historyKey });
       if (diff.hasChanges) {
-        changedBy("ai", host.documentId?.(), before);
+        changedBy("ai", host.documentId?.(), before, editor.getDiagram());
         host.onApplied({
           tool: "set_simulation",
           note: noteOf(input),

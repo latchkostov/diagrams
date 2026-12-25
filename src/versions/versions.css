@@ -39,6 +39,10 @@
   line-height: 1.5;
 }
 
+.ver-none:focus {
+  outline: none;
+}
+
 .ver-list {
   margin: 14px 0 0;
   padding: 0;
@@ -128,7 +132,9 @@
 
 @media (pointer: coarse) {
   .ver-row > .icon-btn,
-  .ver-save .btn {
+  .ver-save .btn,
+  .ver-more,
+  .ver-note + .btn {
     min-inline-size: 44px;
     min-block-size: 44px;
   }

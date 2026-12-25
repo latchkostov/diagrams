@@ -34,6 +34,9 @@ nothing, and the list never holds a copy of now.
 | Before a tab writes over what another tab saved                               | From another tab          |
 | Before "Clear saved edits" on a diagram that won't open                       | Before edits were cleared |
 
+What AI or a restore replaced belongs to one document and to its next save. When there is nothing to save (a restore undone
+at once), or the edit was refused, it's dropped. Several AI changes in one save keep the state before the first of them.
+
 An agent works in many small calls. Its run gives one version, not twenty: the next one comes after a person's edit or a
 break. An import never replaces a diagram (it always opens as a new one), so there is nothing to keep before it.
 
@@ -46,14 +49,14 @@ room for about 5 MB: a history there would crowd out the diagrams.
 
 A history hangs on **the entry in Your diagrams** (its `my-…` id), which never changes while the diagram exists:
 
-| What happens                 | The history                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------- |
-| Renamed, saved to a file     | Stays                                                                        |
-| Duplicated, opened as a copy | The copy starts its own                                                      |
-| The file is opened again     | That is a new entry, so it starts its own. The file has none in it           |
-| Opened from a link           | None, until **Save a copy** makes it one of your diagrams                    |
-| Shared in a room             | Everyone's own copy has its own history on their own device                  |
-| Two tabs                     | One history. The same state offered by both is kept once, in one transaction |
+| What happens                 | The history                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| Renamed, saved to a file     | Stays                                                                                              |
+| Duplicated, opened as a copy | The copy starts its own                                                                            |
+| The file is opened again     | That is a new entry, so it starts its own. The file has none in it                                 |
+| Opened from a link           | None, until **Save a copy** makes it one of your diagrams                                          |
+| Shared in a room             | An editor's copy has its own history on their device. A view-only guest's has none while connected |
+| Two tabs                     | One history. The same state offered by both is kept once, in one transaction                       |
 
 ### 3. How much
 
@@ -64,13 +67,20 @@ Measured on six kinds of diagrams with 1,000 components: 157–359 KB of JSON, 1
 - 40 MB for all diagrams together. When that's reached, the oldest automatic versions go first, whichever diagram they are
   from. The newest version of each diagram goes last, and a named one never goes by itself.
 - Named versions may take 30 MB, so there is always room for automatic ones. After that, saving a version says to delete one.
-- **Storage full:** half of the automatic versions go and it tries once more. If it's still full the app says so once and
+- **Storage full:** half of the automatic versions go and it tries once more. None go unless the new one is kept. If it's still full the app says so once and
   carries on. The diagram is saved first, in other storage, and never waits for its history.
 
 ### 4. Privacy
 
 - **Private diagrams keep nothing.** Making a diagram Private removes its versions at once and says how many. Turning
   Private off again before the page closes brings them back: a click on a switch shouldn't lose a named version.
+- **Until they are deleted, a mark says so.** Marking private and deleting write it to `localStorage` at once
+  (`diagrams.versions-to-forget.v1`, a random value without the diagram's name). If the page closes first, the next visit
+  finishes the job quietly. If the code for it can't be downloaded or the browser fails, the app says that the versions
+  couldn't be deleted yet.
+- **A guest who may only view a room keeps no earlier versions while connected.** Their copy shows the room's diagram as it
+  is now. What the others took out again is not theirs to keep. The dialog says so. Once they leave, the copy is theirs, and
+  its history starts with their first change. An editor's device keeps versions as usual.
 - **Password-protected links** open in the slot for shared diagrams, which has no history. Nothing readable is added. Once
   someone chooses **Save a copy** it is an ordinary diagram, stored readable like all of them.
 - **Deleting a diagram** deletes its versions. Undo brings both back.
@@ -100,7 +110,8 @@ The File menu was full (12 entries where cloud storage is offered), so **Compare
 `src/versions/hook.ts` is all that is always loaded: the save tells it that a diagram is about to be overwritten. The first
 time, it keeps that text in memory and loads `recorder.ts`, which decides from then on. `store.ts` compresses and writes when
 the browser is idle. If the page closes before that, the text goes to `localStorage` for a moment (only when there is
-plenty of room) and is picked up on the next edit.
+plenty of room) and is picked up on the next edit. In a build with rooms, the room tells the hook whether this person may
+only view.
 
 ## Edge cases
 
@@ -114,7 +125,9 @@ plenty of room) and is picked up on the next edit.
 | A name being typed while restoring            | The dialog takes the focus, so the edit is finished first                    |
 | Examples never edited, blank diagrams         | The dialog says when a history starts                                        |
 | Tutorials, challenges, the Lab, embeds, Watch | No history: they don't save to Your diagrams, and the menu entry isn't there |
-| IndexedDB blocked                             | The dialog says so; nothing else changes                                     |
+| IndexedDB blocked                             | The dialog says so and offers no saving; nothing else changes                |
+| Made private in another tab                   | The dialog says that private diagrams keep none, not that this one is empty  |
+| Deleted in another tab                        | The app leaves the diagram, and the dialog closes with it                    |
 
 ## Left out
 

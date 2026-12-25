@@ -28,6 +28,17 @@ shop and more than 50 versions. The plan is `docs/research/version-history.md`.
   use the width there is.
 - "Older others are thinned out" read like a riddle. It's "The others are thinned out over time".
 
+### After the code review
+
+- After deleting a version the keyboard was nowhere, and Escape did nothing. It moves to the version that takes the
+  deleted one's place, or to the name field when the list is empty. Undo puts it on the version that came back.
+- With storage blocked, the dialog offered to save a version that couldn't be saved. The field is gone then.
+- Delete all and Show older were too small for a finger.
+- "The diagram is empty" was the answer to every refusal. One made private in another tab says so now.
+- A view-only guest in a room reads why their list is empty. A lesson's Ctrl+K no longer offers a history, as its File menu
+  doesn't.
+- The message after a restore says the version's name, and the button beside a named version is read as "Rename".
+
 ### Known limits
 
 - The comparison keeps its heading, "Compare versions", when it's opened from the history.

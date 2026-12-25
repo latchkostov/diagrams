@@ -32,8 +32,8 @@ const copy = (stores: Stores): Stores =>
 export class FakeIdb {
   /** Bytes that fit, over all databases' values. */
   quota = Infinity;
-  /** Opening fails, as in a browser that denies storage. */
-  denied = false;
+  /** Opening fails, as in a browser that denies storage; or with the error of this name. */
+  denied: boolean | string = false;
   /** The one database it knows: any other is denied. */
   constructor(private readonly name: string) {}
   readonly dbs = new Map<string, { stores: Stores; line: Promise<void> }>();
@@ -56,7 +56,7 @@ export class FakeIdb {
     };
     queueMicrotask(() => {
       if (this.denied || name !== this.name) {
-        request.error = new DOMException("denied", "SecurityError");
+        request.error = new DOMException("denied", typeof this.denied === "string" ? this.denied : "SecurityError");
         return request.onerror?.();
       }
       const isNew = !this.dbs.has(name);

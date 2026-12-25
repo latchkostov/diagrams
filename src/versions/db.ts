@@ -69,7 +69,14 @@ export async function transact<T>(
   run: (tx: Tx<T>) => void,
 ): Promise<T | undefined> {
   const db = await open(mode === "create");
-  if (!db) return undefined;
+  return db && within(db, mode, run);
+}
+
+async function within<T>(
+  db: IDBDatabase,
+  mode: "read" | "change" | "create" | "wipe",
+  run: (tx: Tx<T>) => void,
+): Promise<T | undefined> {
   try {
     return await new Promise<T | undefined>((resolve, reject) => {
       const tx = db.transaction([...STORES], mode === "read" ? "readonly" : "readwrite");
@@ -93,6 +100,10 @@ export async function transact<T>(
   }
 }
 
+/** The browser has no IndexedDB for this page (site data blocked, some private windows), rather than one that failed. */
+export const isOff = (error: unknown): boolean =>
+  !factory() || ["SecurityError", "InvalidStateError"].includes((error as Error | undefined)?.name ?? "");
+
 /** Clear everything on this device: rejects when a history that may be there couldn't be emptied. */
 export async function wipeVersions(generation: string): Promise<void> {
   const idb = factory();
@@ -104,14 +115,19 @@ export async function wipeVersions(generation: string): Promise<void> {
     // Can't be listed: try to open it.
   }
   if (listed === false) return;
+  let db: IDBDatabase | undefined;
   try {
-    await transact("wipe", ({ versions, bodies, lifecycle }) => {
+    db = await open(false);
+  } catch (error) {
+    // Unlisted, and refused outright: IndexedDB is off here, so there's nothing in it. Any other failure (no answer, a
+    // damaged file) may hide a history.
+    if (listed === undefined && isOff(error)) return;
+    throw error;
+  }
+  if (db)
+    await within(db, "wipe", ({ versions, bodies, lifecycle }) => {
       versions.clear();
       bodies.clear();
       lifecycle.put({ id: "generation", value: generation });
     });
-  } catch (error) {
-    // Unlisted and unopenable: IndexedDB is off here, so nothing was ever kept in it.
-    if (listed) throw error;
-  }
 }

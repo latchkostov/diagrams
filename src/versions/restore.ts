@@ -29,15 +29,16 @@ export function restoreVersion(version: DiagramFile): "restored" | "same" | "ref
   const before = canvas.editor.getDiagram();
   const diff = canvas.editor.applyDiagram(asRestored(before, version), { merge: `restore:${++sequence}` });
   if (!diff.hasChanges) return "same";
-  if (!diagramDiff(before, canvas.editor.getDiagram()).hasChanges) return "refused";
-  changedBy("restore", canvas.documentId, before);
+  const after = canvas.editor.getDiagram();
+  if (!diagramDiff(before, after).hasChanges) return "refused";
+  changedBy("restore", canvas.documentId, before, after);
   return "restored";
 }
 
 /** Once the dialog has closed, so that Undo is on the page, where the change is. */
-export function sayRestored(when: string): void {
+export function sayRestored(version: string): void {
   requestAnimationFrame(() =>
-    notify(t("versions.restored", { when }), {
+    notify(t("versions.restored", { version }), {
       kind: "success",
       action: {
         get label() {

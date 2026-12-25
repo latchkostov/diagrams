@@ -1427,7 +1427,8 @@ export function useInterop({
 }
 
 export type Interop = ReturnType<typeof useInterop>;
-export type InteropApi = Omit<Interop, "layer">;
+/** `tutorial`: a lesson's practice diagram, which is saved nowhere. */
+export type InteropApi = Omit<Interop, "layer"> & { tutorial?: true };
 
 /** Registers built-ins before extensions when an editable canvas attaches, without importing its rendering module. */
 export function useInteropCanvasActions(canvasRef: RefObject<CanvasHandle | null>, api: InteropApi) {

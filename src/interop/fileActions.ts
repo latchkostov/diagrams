@@ -78,7 +78,7 @@ export function fileActions(get: () => InteropApi): Action[] {
       },
       run: () => get().openTraffic(),
     },
-    // Ctrl+K only: the File menu's Versions is the visible way in.
+    // Ctrl+K only: the File menu's Versions is the visible way in. A lesson's practice diagram has no history.
     ...(
       [
         ["file.versions", msg("file.versionHistory"), "list"],
@@ -93,6 +93,7 @@ export function fileActions(get: () => InteropApi): Action[] {
       paletteOnly: true,
       label,
       icon: "layout",
+      when: () => !versions || !get().tutorial,
       run: () => get().openCompare(versions),
     })),
     {

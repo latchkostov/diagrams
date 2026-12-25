@@ -19,7 +19,7 @@ export function commitPlan(
   const historyKey = `ai:${turnId()}`;
   const before = editor.getDiagram();
   editor.applyDiagram(plan.next, { merge: historyKey });
-  changedBy("ai", currentObservationSource()?.documentId, before);
+  changedBy("ai", currentObservationSource()?.documentId, before, editor.getDiagram());
   showApplied(plan.summary, plan.changed, editor, { turnUndo: true, reveal: true });
   return {
     kind: "change",

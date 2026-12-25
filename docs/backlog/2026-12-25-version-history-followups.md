@@ -1,7 +1,5 @@
 ## Version history: follow-ups
 
-- **Canvas size.** The feature adds 439 bytes (gzip) to what the canvas loads, most of it the menu, its words and the hook on a save. The
-  comparison had left 140, so the canvas is 299 bytes over its limit until room is made.
 - **The very first save of a visit.** If the page closes within moments of the first edit, before the recorder has
   downloaded, the version from before that edit isn't kept. The edit itself is.
 - **Two tabs taking turns.** While two tabs overwrite each other, at most one version a minute is kept.

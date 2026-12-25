@@ -88,12 +88,14 @@ function validRow(value: unknown): value is VersionRow {
   );
 }
 
-export type Kept = "kept" | "same" | "soon" | "full" | "refused" | "no-room" | "failed";
+/** `refused`: not one of your diagrams any more (deleted, private), or everything was cleared. */
+export type Kept = "kept" | "empty" | "same" | "soon" | "full" | "refused" | "no-room" | "failed";
 
 /** Keeps a version, and thins out the older ones, in one transaction. Never throws. */
 export async function keep(offer: Offer, now = Date.now(), limits = LIMITS): Promise<Kept> {
   const d = mayKeep(offer.slug) ? bare(offer.content) : undefined;
-  if (!d || isBlank(d) || isLocalOnlySource(offer.slug, d)) return "refused";
+  if (!d || isLocalOnlySource(offer.slug, d)) return "refused";
+  if (isBlank(d)) return "empty";
   const text = JSON.stringify(d);
   try {
     const body = await pack(text);
@@ -119,7 +121,6 @@ export async function keep(offer: Offer, now = Date.now(), limits = LIMITS): Pro
             bodies.delete(id);
           };
           const spared = new Set(halve ? olderHalf(all) : []);
-          spared.forEach(drop);
           const decided = plan(
             all.filter((r) => !spared.has(r.id)),
             { ...candidate, soon },
@@ -128,7 +129,7 @@ export async function keep(offer: Offer, now = Date.now(), limits = LIMITS): Pro
           );
           done(decided.keep ? "kept" : decided.why);
           if (!decided.keep) return;
-          decided.remove.forEach(drop);
+          for (const id of [...spared, ...decided.remove]) drop(id);
           for (const r of listing.result as { id: number }[]) if (!validRow(r)) drop(r.id);
           const added = versions.add(candidate);
           added.onsuccess = () => bodies.put({ id: added.result as number, body } satisfies Body);

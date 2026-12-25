@@ -8107,6 +8107,9 @@ const en = {
     "The browser's storage for this site is full or blocked, so the diagram couldn't be kept. Delete diagrams you don't need (File → Your diagrams…) or export this one to keep it.",
   "storage.editsNotSaved":
     "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
+  // After deleting a diagram or making it private, when its version history couldn't be deleted along with it.
+  "storage.versionsLeft":
+    "This diagram's earlier versions couldn't be deleted yet. Live Diagrams tries again the next time you open it.",
   "storage.unreadable": "That diagram couldn't be read.",
   // {title} is only there for exactly one, so it belongs in =1 alone.
   "storage.retiredEdits":
@@ -8413,6 +8416,9 @@ const en = {
     "This diagram came from a link, so it has no history here. Choose Save a copy to make it yours. Its history starts then.",
   "versions.noneExample":
     "This is an example. Its history starts with your first change, which makes it your own copy.",
+  // In a room somebody else shares.
+  "versions.noneViewing":
+    "You can only view this room, so no earlier versions are kept on this device while you're connected.",
   "versions.noneElsewhere": "Only the diagrams in Your diagrams have a version history.",
   // A version's date: {day} is "Today", "Yesterday" or a date like "Mon, 21 Dec".
   "versions.when": "{day}, {time}",
@@ -8434,6 +8440,7 @@ const en = {
   "versions.changeName": "Rename",
   // For a screen reader; {version} is its name or its date.
   "versions.nameOne": "Name {version}",
+  "versions.renameOne": "Rename {version}",
   "versions.deleteOne": "Delete {version}",
   "versions.delete": "Delete",
   "versions.deleteAll": "Delete all",
@@ -8445,7 +8452,8 @@ const en = {
   "versions.all": "All versions",
   "versions.openCopy": "Open as a copy",
   "versions.restore": "Restore this version",
-  "versions.restored": "Restored: {when}. What you had is kept as a version.",
+  // {version} is its name or its date.
+  "versions.restored": "Restored: {version}. What you had is kept as a version.",
   "versions.copied": "Opened as “{title}”.",
   "versions.refused": "Nothing was changed: this room doesn't take the restore. You can open the version as a copy.",
   "versions.noRoom":

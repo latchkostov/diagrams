@@ -23,6 +23,7 @@ import {
 } from "../lib/diagramIO";
 import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
+import { saves } from "./hook";
 import type { Cause, VersionRow } from "./plan";
 import { saveVersion, settled } from "./recorder";
 import { restoreVersion, sayRestored } from "./restore";
@@ -57,6 +58,9 @@ function whyNone(slug: string): string | undefined {
 /** How a version differs from now. */
 type Difference = { same: boolean; text: string } | "unreadable";
 
+/** Where the keyboard goes: to a version, or to the top (`id` undefined). A new object each time, so it goes again. */
+type Focus = { id?: number };
+
 interface Props {
   /** The open diagram, as it is now. */
   diagram: DiagramFile;
@@ -70,6 +74,7 @@ interface Props {
 export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
   useLocale();
   const none = whyNone(slug);
+  const viewing = saves.viewing(slug);
   const [rows, setRows] = useState<VersionRow[] | "failed">();
   const [shown, setShown] = useState(PAGE);
   const [name, setName] = useState("");
@@ -77,11 +82,14 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [renaming, setRenaming] = useState<number>();
   const [open, setOpen] = useState<{ row: VersionRow; version: DiagramFile; pair: VersionPair; same: boolean }>();
-  /** Back from a comparison: the keyboard returns to its row. */
-  const [last, setLast] = useState<number>();
+  /** Back from a comparison, or after a deletion took the button that had the keyboard. */
+  const [last, setLast] = useState<Focus>();
+  const nameField = useRef<HTMLInputElement>(null);
+  const reason = useRef<HTMLParagraphElement>(null);
   const [refused, setRefused] = useState(false);
   const hint = useId();
 
+  const list = Array.isArray(rows) ? rows : [];
   const load = useCallback(
     () =>
       settled()
@@ -92,6 +100,13 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
   useEffect(() => {
     if (!none) void load();
   }, [none, load]);
+
+  const unavailable = rows === "failed";
+  useEffect(() => {
+    // Only when what had it is gone: never away from a button in use.
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost && ((last && last.id === undefined) || unavailable)) (nameField.current ?? reason.current)?.focus();
+  }, [last, unavailable]);
 
   // One version at a time is read and compared, between frames, and only rows that have been on screen.
   const differences = useRef(new Map<number, Promise<Difference>>());
@@ -130,13 +145,14 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
       say(t("versions.saved"));
       await load();
     } else if (kept === "full" || kept === "no-room") say(t("versions.full"), true);
-    else if (kept === "refused") say(t("versions.nothingToSave"), true);
+    else if (kept === "empty") say(t("versions.nothingToSave"), true);
+    // Private by now, in another tab: `none` says so, in place of all this. (Deleted: the app has left the diagram.)
     else failed();
   };
 
   const rename = async (row: VersionRow, to: string) => {
     setRenaming(undefined);
-    setLast(row.id);
+    setLast({ id: row.id });
     if (to.trim() === (row.name ?? "")) return;
     const kept = await nameVersion(row.id, to.trim().slice(0, NAME_LIMIT)).catch(() => undefined);
     if (kept === "full") say(t("versions.full"), true);
@@ -144,14 +160,21 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
     await load();
   };
 
-  const remove = async (which: (row: VersionRow) => boolean) => {
+  /** One version, or all of them. */
+  const remove = async (one?: VersionRow) => {
     try {
-      const taken = await takeVersions((row) => row.slug === slug && which(row));
+      const taken = await takeVersions((row) => row.slug === slug && (!one || row.id === one.id));
       await load();
+      // The version now in its place, else the one above it.
+      const at = one ? list.indexOf(one) : -1;
+      setLast({ id: one && (list[at + 1] ?? list[at - 1])?.id });
       notify(t("versions.deleted", { count: taken.length }), {
         action: {
           label: t("versions.undo"),
-          run: () => void putVersionsBack(taken).then(load, failed),
+          run: () =>
+            void putVersionsBack(taken)
+              .then(load)
+              .then(() => setLast({ id: taken.at(-1)?.row.id }), failed),
           testId: "versions-delete-undo",
         },
       });
@@ -166,7 +189,7 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
     if (!version || difference === "unreadable") return say(t("versions.unreadable"), true);
     setMessage(undefined);
     setRefused(false);
-    setLast(row.id);
+    setLast({ id: row.id });
     setOpen({
       row,
       version,
@@ -187,7 +210,7 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
       const done = restoreVersion(version);
       if (done === "refused") return setRefused(true);
       onClose();
-      if (done === "restored") sayRestored(formatWhen(row.at));
+      if (done === "restored") sayRestored(row.name ? isolate(row.name) : formatWhen(row.at));
     };
     const copy = () => {
       try {
@@ -227,7 +250,6 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
     );
   }
 
-  const list = Array.isArray(rows) ? rows : [];
   return (
     <Dialog
       title={t("file.versionHistoryTitle")}
@@ -243,7 +265,7 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => void remove(() => true)}
+              onClick={() => void remove()}
               data-testid="versions-delete-all"
             >
               {t("versions.deleteAll")}
@@ -258,33 +280,39 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
         </p>
       ) : (
         <>
-          <form
-            className="ver-save"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void saveNow();
-            }}
-          >
-            <input
-              className="ix-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={NAME_LIMIT}
-              placeholder={t("versions.namePlaceholder")}
-              aria-label={t("versions.nameLabel")}
-              aria-describedby={hint}
-              name="version-name"
-              autoComplete="off"
-              data-autofocus={save && last === undefined ? true : undefined}
-              data-testid="versions-name"
-            />
-            <button type="submit" className="btn btn-primary" aria-disabled={saving} data-testid="versions-save">
-              {t("versions.save")}
-            </button>
-          </form>
-          <p className="ver-note" id={hint}>
-            {t("versions.saveHint")}
-          </p>
+          {!viewing && !unavailable && (
+            <>
+              <form
+                className="ver-save"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void saveNow();
+                }}
+              >
+                <input
+                  ref={nameField}
+                  className="ix-input"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={NAME_LIMIT}
+                  placeholder={t("versions.namePlaceholder")}
+                  aria-label={t("versions.nameLabel")}
+                  aria-describedby={hint}
+                  name="version-name"
+                  autoComplete="off"
+                  data-autofocus={save && last === undefined ? true : undefined}
+                  data-testid="versions-name"
+                />
+                <button type="submit" className="btn btn-primary" aria-disabled={saving} data-testid="versions-save">
+                  {t("versions.save")}
+                </button>
+              </form>
+              <p className="ver-note" id={hint}>
+                {t("versions.saveHint")}
+              </p>
+            </>
+          )}
+          {viewing && list.length > 0 && <p className="ver-note">{t("versions.noneViewing")}</p>}
           <p
             className={message?.error ? "cmp-error" : "ver-message"}
             role={message?.error ? "alert" : "status"}
@@ -294,14 +322,14 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
             {message?.text}
           </p>
           {rows === undefined && <p className="ver-none">{t("common.loading")}</p>}
-          {rows === "failed" && (
-            <p className="ver-none" data-testid="versions-none">
+          {unavailable && (
+            <p ref={reason} tabIndex={-1} className="ver-none" data-testid="versions-none">
               {t("versions.unavailable")}
             </p>
           )}
-          {rows && rows !== "failed" && !rows.length && (
-            <p className="ver-none" data-testid="versions-none">
-              {t("versions.empty")}
+          {rows && !unavailable && !rows.length && (
+            <p ref={reason} tabIndex={-1} className="ver-none" data-testid="versions-none">
+              {viewing ? t("versions.noneViewing") : t("versions.empty")}
             </p>
           )}
           {list.length > 0 && (
@@ -311,12 +339,12 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
                   key={row.id}
                   row={row}
                   differenceOf={differenceOf}
-                  focus={row.id === last}
+                  focus={row.id === last?.id ? last : undefined}
                   renaming={renaming === row.id}
                   onOpen={() => void look(row)}
                   onRename={() => setRenaming(row.id)}
                   onRenamed={(to) => void rename(row, to)}
-                  onDelete={() => void remove((r) => r.id === row.id)}
+                  onDelete={() => void remove(row)}
                 />
               ))}
             </ol>
@@ -340,7 +368,7 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
 function Row(o: {
   row: VersionRow;
   differenceOf(row: VersionRow): Promise<Difference>;
-  focus: boolean;
+  focus: Focus | undefined;
   renaming: boolean;
   onOpen(): void;
   onRename(): void;
@@ -407,7 +435,9 @@ function Row(o: {
             type="button"
             className="icon-btn"
             onClick={o.onRename}
-            aria-label={t("versions.nameOne", { version: title })}
+            aria-label={
+              row.name ? t("versions.renameOne", { version: title }) : t("versions.nameOne", { version: title })
+            }
             title={row.name ? t("versions.changeName") : t("versions.giveName")}
             data-testid={`version-name-${row.id}`}
           >

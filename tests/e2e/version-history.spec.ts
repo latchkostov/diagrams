@@ -12,6 +12,7 @@ import {
   waitForAutosave,
   waitForLiveSession,
 } from "./fixtures";
+import { openTutorial } from "./pointer-tutorial-driver";
 
 // File ▸ Versions ▸ Version history… (src/versions): what is kept in the browser, looking at it, and getting it back.
 
@@ -117,6 +118,31 @@ test("an edit made before a reload can be looked at, restored, and the restore u
   expectNoErrors(consoleErrors);
 });
 
+test("a restore undone at once stays out of every history", async ({ page }) => {
+  await openShop(page);
+  await deleteNode(page, "cache");
+  await openHistory(page);
+  await openVersion(page, "opened");
+  // Quicker than the autosave: Undo is pressed as soon as it's there.
+  await page.evaluate(async () => {
+    const button = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    button("versions-restore")?.click();
+    while (!button("versions-restore-undo")) await new Promise(requestAnimationFrame);
+    button("versions-restore-undo")?.click();
+  });
+  await expect(page.getByTestId("node-cache")).toHaveCount(0);
+  await waitForAutosave(page);
+  await openExample(page, "kafka-order-pipeline");
+  await deleteNode(page, "payments");
+  await expect.poll(() => currentDiagram(page)).toMatch(/^my-/);
+  await openHistory(page);
+  await expect(page.getByTestId(/^version-open-/)).toHaveCount(1);
+  // The example as it was: only the deletion lies between.
+  await openVersion(page, "opened");
+  await expect(page.getByTestId("compare-mark-payments")).toHaveAttribute("data-status", "removed");
+  await expect(page.getByTestId("compare-mark-orders")).toHaveCount(0);
+});
+
 test("restores in Live, and the message's Undo takes it back", async ({ page }) => {
   await openShop(page);
   await deleteNode(page, "cache");
@@ -134,14 +160,16 @@ test("an agent's changes leave one version from before them", async ({ page }) =
   await installFakeModelContext(page);
   await openShop(page);
   await deleteNode(page, "cache");
-  for (const label of ["Fraud check", "Loyalty"]) {
+  // Two before the first autosave, and one after it.
+  for (const label of ["Fraud check", "Loyalty", "Vouchers"]) {
+    if (label === "Vouchers") await waitForAutosave(page);
     const done = await callTool(page, "edit_diagram", { ops: [{ op: "add_node", kind: "Redis cache", label }] });
     expect(done.isError).toBe(false);
-    await waitForAutosave(page);
   }
+  await waitForAutosave(page);
   await openHistory(page);
   await expect(row(page, "ai")).toHaveCount(1);
-  await expect(since(page, "ai")).toContainText("2 added");
+  await expect(since(page, "ai")).toContainText("3 added");
   await openVersion(page, "ai");
   await page.getByTestId("versions-restore").click();
   await expect
@@ -176,6 +204,30 @@ test("a private diagram leaves nothing in the browser but itself", async ({ page
   await expect(page.getByTestId("node-orders")).toBeVisible();
   const stored = await everythingStored(page);
   expect(stored).not.toMatch(/"cause"|version-aside|\/bodies/);
+});
+
+test("says when a private diagram's versions couldn't be deleted yet, and does it on the next visit", async ({
+  page,
+}) => {
+  await openShop(page);
+  await deleteNode(page, "cache");
+  await expect.poll(() => everythingStored(page)).toContain('"cause":"opened"');
+  // A new visit that is offline before it has loaded the history's code.
+  await page.reload();
+  await expect(page.getByTestId("node-orders")).toBeVisible();
+  await page.route(/\/assets\/recorder-[^/]*\.js/, (route) => route.abort());
+  await page.getByTestId("file-button").click();
+  await page.getByTestId("file-privacy").click();
+  await page.getByTestId("privacy-diagram").click();
+  await expect(page.getByText("earlier versions couldn't be deleted yet")).toBeVisible();
+  expect(await everythingStored(page)).toContain('"cause":"opened"');
+
+  await page.unrouteAll();
+  await page.reload();
+  await expect(page.getByTestId("node-orders")).toBeVisible();
+  await expect.poll(() => everythingStored(page), { timeout: 15_000 }).not.toMatch(/"cause"|\/bodies/);
+  await expect.poll(() => everythingStored(page)).not.toContain("versions-to-forget");
+  await expect(page.getByTestId("toast")).toHaveCount(0);
 });
 
 test("deleting a diagram deletes its versions, Undo brings them back, and Clear everything takes all", async ({
@@ -220,6 +272,7 @@ test("names a version, opens it as a copy, and deletes it with Undo", async ({ p
   await expect(row(page, "opened").locator("b")).toHaveText(/With the cache/);
   // The keyboard goes back to the row, and Escape from a second try changes nothing and closes nothing.
   await expect(row(page, "opened").getByTestId(/^version-open-/)).toBeFocused();
+  await expect(row(page, "opened").getByTestId(/^version-name-/)).toHaveAccessibleName(/^Rename .*With the cache/);
   await row(page, "opened")
     .getByTestId(/^version-name-/)
     .click();
@@ -246,6 +299,94 @@ test("names a version, opens it as a copy, and deletes it with Undo", async ({ p
   // The copy starts a history of its own.
   await openHistory(page);
   await expect(page.getByTestId("versions-none")).toContainText("No earlier versions yet");
+});
+
+test("the message after a restore says the version's name", async ({ page }) => {
+  await openShop(page);
+  await openHistory(page);
+  await page.getByTestId("versions-name").fill("Before the sale");
+  await page.getByTestId("versions-save").click();
+  await expect(row(page, "saved")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await deleteNode(page, "cache");
+  await openHistory(page);
+  await openVersion(page, "saved");
+  await page.getByTestId("versions-restore").click();
+  await expect(page.getByTestId("toast")).toContainText(/Restored: .*Before the sale/);
+});
+
+test("the keyboard stays in the dialog when versions are deleted, and Escape closes it", async ({ page }) => {
+  await openShop(page);
+  await openHistory(page);
+  for (const name of ["One", "Two", "Three"]) {
+    await page.getByTestId("versions-name").fill(name);
+    await page.getByTestId("versions-save").click();
+    await expect(page.getByTestId("versions-list")).toContainText(name);
+  }
+  const named = (name: string) => page.locator('[data-testid^="version-"][data-cause="saved"]', { hasText: name });
+  const remove = (name: string) =>
+    named(name)
+      .getByTestId(/^version-delete-/)
+      .press("Enter");
+  const open = (name: string) => named(name).getByTestId(/^version-open-/);
+  // Newest first: the next one down, then the one above.
+  await remove("Two");
+  await expect(open("One")).toBeFocused();
+  await remove("One");
+  await expect(open("Three")).toBeFocused();
+  await page.getByTestId("versions-delete-all").press("Enter");
+  await expect(page.getByTestId("versions-none")).toBeVisible();
+  await expect(page.getByTestId("versions-name")).toBeFocused();
+  await page.getByTestId("versions-delete-undo").press("Enter");
+  await expect(open("Three")).toBeFocused();
+  await remove("Three");
+  await expect(page.getByTestId("versions-name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("versions")).toHaveCount(0);
+});
+
+test("offers no saving where the browser blocks storage for versions", async ({ page }) => {
+  await page.addInitScript(() => {
+    const open = indexedDB.open.bind(indexedDB);
+    IDBFactory.prototype.open = (name, version) => {
+      if (name.includes("versions")) throw new DOMException("blocked", "SecurityError");
+      return open(name, version);
+    };
+  });
+  await openShop(page);
+  await deleteNode(page, "cache");
+  await openHistory(page);
+  await expect(page.getByTestId("versions-none")).toContainText("doesn't allow storage for earlier versions");
+  await expect(page.getByTestId("versions-save")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("versions")).toHaveCount(0);
+});
+
+test("says so when another tab has made the diagram private meanwhile", async ({ page, context }) => {
+  await openShop(page);
+  await deleteNode(page, "cache");
+  await openHistory(page);
+  await expect(row(page, "opened")).toHaveCount(1);
+  const other = await context.newPage();
+  await gotoCanvas(other, await currentDiagram(page));
+  await other.getByTestId("file-button").click();
+  await other.getByTestId("file-privacy").click();
+  await other.getByTestId("privacy-diagram").click();
+  await expect.poll(() => everythingStored(other)).not.toContain('"cause"');
+  // Whether or not the dialog has heard by now: it never blames an empty diagram.
+  const save = page.getByTestId("versions-save");
+  if (await save.isVisible()) await save.click();
+  await expect(page.getByTestId("versions-none")).toContainText("Private diagrams keep no earlier versions");
+});
+
+test("a lesson offers no version history, as its File menu doesn't", async ({ page }) => {
+  await openTutorial(page, "command-palette");
+  await page.getByTestId("tutorial-start").click();
+  await page.keyboard.press(`${MOD}+k`);
+  await page.getByTestId("command-input").fill("version");
+  await expect(page.getByTestId("command-item-action:file.compare")).toBeVisible();
+  await expect(page.getByTestId("command-item-action:file.versions")).toHaveCount(0);
+  await expect(page.getByTestId("command-item-action:file.save-version")).toHaveCount(0);
 });
 
 test("says why an example and a blank diagram have no history, and starts one with the first change", async ({
@@ -276,12 +417,50 @@ test.describe("on a phone", () => {
     await page.getByTestId("versions-name").fill("A rather long name for a version, to see it wrap on a phone");
     await page.getByTestId("versions-save").click();
     await expect(row(page, "saved")).toHaveCount(1);
-    for (const id of [/^version-open-/, /^version-name-/, /^version-delete-/, "versions-save"]) {
+    // Enough of them for a second page.
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const request = indexedDB.open("livediagrams-versions-v1");
+        request.onsuccess = () => resolve(request.result);
+      });
+      const tx = db.transaction(["versions", "bodies"], "readwrite");
+      const [versions, bodies] = [tx.objectStore("versions"), tx.objectStore("bodies")];
+      versions.getAll().onsuccess = (rows) => {
+        const [first] = (rows.target as IDBRequest<{ id: number }[]>).result;
+        bodies.get(first.id).onsuccess = (found) => {
+          const { body } = (found.target as IDBRequest<{ body: unknown }>).result;
+          for (let id = 100; id < 145; id++) {
+            versions.put({ ...first, id, cause: "work" });
+            bodies.put({ id, body });
+          }
+        };
+      };
+      await new Promise((resolve) => (tx.oncomplete = resolve));
+      db.close();
+    });
+    await page.keyboard.press("Escape");
+    await openHistory(page);
+    await expect(page.getByTestId("versions-more")).toBeAttached();
+    const buttons = [
+      /^version-open-/,
+      /^version-name-/,
+      /^version-delete-/,
+      "versions-save",
+      "versions-more",
+      "versions-delete-all",
+      "versions-close",
+    ];
+    for (const id of buttons) {
+      // Once the dialog has finished growing into place.
+      await expect
+        .poll(async () => (await page.getByTestId(id).first().boundingBox())?.height)
+        .toBeGreaterThanOrEqual(44);
       const box = must(await page.getByTestId(id).first().boundingBox(), "its place");
-      expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
     }
+    await page.getByTestId("versions-more").click();
+    await expect(page.getByTestId("versions-more")).toHaveCount(0);
     await openVersion(page, "saved");
     const restore = must(await page.getByTestId("versions-copy").boundingBox(), "its place");
     expect(restore.x).toBeGreaterThanOrEqual(0);

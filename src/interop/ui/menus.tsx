@@ -3,12 +3,10 @@ import { formatCombo } from "../../editor/shortcuts";
 import { formatAgo } from "../../i18n/relativeTime";
 import { LINK_OPEN, SHARE_LINKS } from "../../lib/deployment";
 import { newDiagramsPrivate } from "../../lib/privacyPrefs";
-import type { Binding, Interop } from "../useInterop";
+import type { Binding, InteropApi as Api } from "../useInterop";
 import { Menu, type MenuEntry } from "./Menu";
 import { Glyph } from "./glyphs";
 import { t } from "../../i18n";
-
-type Api = Omit<Interop, "layer"> & { tutorial?: true };
 
 /**
  * The top bar's single File menu, grouped by intent: start or bring in a diagram, save it, share

@@ -27,8 +27,8 @@ export function revertAiTurn(editor: EditorApi, documentId: string, turn: Thread
   const before = editor.getDiagram();
   const historyKey = `ai:${turnId()}`;
   editor.applyDiagram(turn.after, { merge: historyKey });
-  changedBy("restore", documentId, before);
   const after = editor.getDiagram();
+  changedBy("restore", documentId, before, after);
   const diff = diffDiagrams(before, after);
   const label = turn.revertLabel ?? (turn.request || turn.reply || turn.summary || "");
   threads.append(documentId, {

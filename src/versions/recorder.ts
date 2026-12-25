@@ -10,7 +10,8 @@ import {
 } from "../lib/diagramIO";
 import { safeStorage } from "../lib/storage";
 import type { DiagramFile } from "../model/types";
-import { saves, type Save } from "./hook";
+import { isOff } from "./db";
+import { forgetting, saves, type Save } from "./hook";
 import { BREAK, WORK, type Cause } from "./plan";
 import {
   keep,
@@ -38,11 +39,30 @@ interface Diagram {
   elsewhere: boolean;
 }
 const diagrams = new Map<string, Diagram>();
-let change: { cause: Cause; documentId: string; before: DiagramFile } | undefined;
 
-/** The edit just made is AI's, or a restore: the save that follows keeps `before`. Call it right after the edit. */
-export function changedBy(cause: "ai" | "restore", documentId: string | undefined, before: DiagramFile): void {
-  if (documentId && documentId !== getDiagramIdentity(TUTORIAL_SLUG)) change = { cause, documentId, before };
+interface Change {
+  cause: "ai" | "restore";
+  before: DiagramFile;
+}
+/** By document: what AI or a restore changed since its last save. The document's next save takes it, or drops it. */
+const changes = new Map<string, Change[]>();
+
+/**
+ * The edit just made is AI's, or a restore: the save of this document that follows keeps `before`. Call it right after
+ * the edit. Nothing waits for a save that won't come: an edit that changed nothing, or that a room refused.
+ */
+export function changedBy(
+  cause: Change["cause"],
+  documentId: string | undefined,
+  before: DiagramFile,
+  after: DiagramFile,
+): void {
+  if (!documentId || documentId === getDiagramIdentity(TUTORIAL_SLUG)) return;
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  const waiting = changes.get(documentId) ?? [];
+  // Several AI edits before one save: the state before the first.
+  if (cause === "ai" && waiting.at(-1)?.cause === "ai") return;
+  changes.set(documentId, [...waiting, { cause, before }]);
 }
 
 interface Entry {
@@ -58,21 +78,38 @@ const parsed = (text: string | null | undefined): Entry => {
   }
 };
 
-function watch({ slug, next, stored, cleared, was }: Save): void {
+function watch({ slug, documentId, next, stored, cleared, was }: Save): void {
   const read = (part: 0 | 1 | 2) => (was ? was[part] : stored(part));
   const now = Date.now();
   const entry = parsed(read(2));
   const known = diagrams.get(slug);
-  const mine = change && (!entry.updatedAt || getDiagramIdentity(slug) === change.documentId) ? change : undefined;
-  change = undefined;
+  // Asked only when something waits: finding the document's identity parses it.
+  const id = changes.size ? (documentId ?? getDiagramIdentity(slug)) : "";
+  const mine = changes.get(id);
+  changes.delete(id);
   // Either way round: the clock may have been set back.
   const pause = Math.abs(now - (entry.updatedAt ?? now)) >= BREAK;
   const nodes = entry.nodes ?? 0;
+  // From when it was last edited.
+  const at = entry.updatedAt ?? now;
+  const overwritten = () => read(0) ?? read(1);
+  const keepOne = (o: Omit<Offer, "slug" | "content">, content: Offer["content"] | null) =>
+    content && offer({ slug, content, ...o });
 
+  if (mine && !cleared) {
+    if (known?.elsewhere) keepOne({ cause: "tab", at }, overwritten());
+    // A run of AI changes that already has its version needs no other.
+    let ai = !!known?.ai && !pause && !known.elsewhere;
+    for (const { cause, before } of mine) {
+      if (cause === "restore" || !ai) keepOne({ cause, at: now }, before);
+      ai = cause === "ai";
+    }
+    diagrams.set(slug, { offered: now, ai, elsewhere: false });
+    return;
+  }
   let cause: Cause | undefined;
   let soon = false;
   if (cleared) cause = "cleared";
-  else if (mine) cause = mine.cause === "ai" && known?.ai && !pause && !known.elsewhere ? undefined : mine.cause;
   else if (known?.elsewhere) cause = "tab";
   else if (nodes - (next?.nodes.length ?? nodes) >= Math.max(5, nodes / 2)) cause = "deletion";
   else if (!known && read(0) === null) cause = "opened";
@@ -85,12 +122,10 @@ function watch({ slug, next, stored, cleared, was }: Save): void {
   }
   diagrams.set(slug, {
     offered: cause || !known ? now : known.offered,
-    ai: mine?.cause === "ai",
+    ai: false,
     elsewhere: false,
   });
-  const content = cause && (mine?.before ?? read(0) ?? read(1));
-  // A break or another tab's save: from when it was last edited. Before a change: from now.
-  if (cause && content) offer({ slug, cause, soon, content, at: mine ? now : (entry.updatedAt ?? now) });
+  if (cause) keepOne({ cause, soon, at }, overwritten());
 }
 
 // ---------------------------------------------------------------- handing it to storage
@@ -124,7 +159,7 @@ function keepWaiting(): Promise<void> {
     for (let o = waiting[0]; o; o = waiting[0]) {
       sayFull(await keep(o));
       waiting.shift();
-      safeStorage.removeItem(ASIDE + o.slug);
+      if (!waiting.some((w) => w.slug === o.slug)) safeStorage.removeItem(ASIDE + o.slug);
     }
   });
 }
@@ -149,10 +184,10 @@ export async function saveVersion(slug: string, content: DiagramFile, name: stri
 const ASIDE = "diagrams.version-aside.v1:";
 
 function putAside(): void {
-  for (const o of waiting) {
-    const key = ASIDE + o.slug;
-    if (!mayKeep(o.slug) || safeStorage.getItem(key) !== null) continue;
-    const text = JSON.stringify(o);
+  for (const slug of new Set(waiting.map((o) => o.slug))) {
+    const key = ASIDE + slug;
+    if (!mayKeep(slug) || safeStorage.getItem(key) !== null) continue;
+    const text = JSON.stringify(waiting.filter((o) => o.slug === slug));
     if (storageUsage().used + text.length < NEARLY_FULL * STORAGE_BUDGET) safeStorage.setItem(key, text);
   }
 }
@@ -161,9 +196,9 @@ function takeAside(): void {
   for (const key of safeStorage.keys()) {
     if (!key.startsWith(ASIDE)) continue;
     try {
-      const o = JSON.parse(safeStorage.getItem(key) ?? "") as Offer;
-      if (o.slug !== key.slice(ASIDE.length) || !Number.isFinite(o.at)) throw new Error("aside");
-      offer({ ...o, soon: false });
+      const aside = JSON.parse(safeStorage.getItem(key) ?? "") as Offer[];
+      if (!aside.every((o) => o.slug === key.slice(ASIDE.length) && Number.isFinite(o.at))) throw new Error("aside");
+      for (const o of aside) offer({ ...o, soon: false });
     } catch {
       safeStorage.removeItem(key);
     }
@@ -178,13 +213,15 @@ const held = new Map<string, Taken[]>();
 /** Deleted diagrams' and private ones' versions go; what has been undone comes back. */
 function forget(): Promise<void> {
   return next(async () => {
+    const mark = safeStorage.getItem(forgetting.MARK);
     for (const key of safeStorage.keys())
       if (key.startsWith(ASIDE) && mustForget(key.slice(ASIDE.length))) safeStorage.removeItem(key);
     for (const slug of await slugsWithVersions()) {
       if (!mustForget(slug)) continue;
       const taken = await takeVersions((row) => row.slug === slug);
       held.set(slug, [...(held.get(slug) ?? []), ...taken]);
-      if (taken.length && !isGone(slug))
+      // Not about one that an earlier visit, or another tab, made private.
+      if (taken.length && !isGone(slug) && forgetting.asked.has(slug))
         void withCatalogs(["compare"], import("./notices"))
           .then((m) => m.sayPrivate(taken.length))
           .catch(() => {});
@@ -194,8 +231,17 @@ function forget(): Promise<void> {
         await putVersionsBack(taken);
         held.delete(slug);
       }
+    // Unless another diagram was deleted or made private meanwhile: its turn comes next.
+    if (safeStorage.getItem(forgetting.MARK) !== mark) return;
+    forgetting.waiting = false;
+    if (mark !== null) safeStorage.removeItem(forgetting.MARK);
   });
 }
+/** In the background: a failure is said when the person asked for it, unless this browser can't have kept anything. */
+const forgetNow = () =>
+  void forget().catch((error: unknown) => {
+    if (!isOff(error)) forgetting.failed();
+  });
 /** Deleted, rather than private. */
 const isGone = (slug: string) => !safeStorage.getItem(ENTRY_PREFIX + slug);
 
@@ -204,7 +250,7 @@ const isGone = (slug: string) => !safeStorage.getItem(ENTRY_PREFIX + slug);
 if (typeof window !== "undefined") {
   window.addEventListener(DIAGRAMS_CHANGED, (e) => {
     // An ordinary save (only a thumbnail and a time changed) says so.
-    if ((e as CustomEvent<boolean>).detail !== false) void forget().catch(() => {});
+    if ((e as CustomEvent<boolean>).detail !== false) forgetNow();
   });
   window.addEventListener("storage", (e) => {
     const known = e.key?.startsWith(ENTRY_PREFIX) && diagrams.get(e.key.slice(ENTRY_PREFIX.length));
@@ -218,5 +264,6 @@ if (typeof window !== "undefined") {
 }
 takeAside();
 saves.watch = watch;
+saves.flushed = (...documentIds) => documentIds.forEach((id) => id && changes.delete(id));
 saves.early.splice(0).forEach(watch);
-void forget().catch(() => {});
+forgetNow();

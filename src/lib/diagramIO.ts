@@ -11,7 +11,7 @@ import { newDiagramsPrivate } from "./privacyPrefs";
 import { AI_THREAD_PREFIX } from "./aiThreadKey";
 import { exampleIdentity, readConversation, withoutConversationSnapshots } from "./exampleConversations";
 import { TUTORIAL_SLUG } from "../tutorials/sandbox";
-import { loadRecorder, saves } from "../versions/hook";
+import { forgetting, loadRecorder, saves } from "../versions/hook";
 
 // Where diagrams live in the browser.
 //
@@ -434,7 +434,8 @@ export function writeAutosave(
   if (isLibrarySlug(slug) && isDeletedDiagram(slug)) return false;
   const key = AUTOSAVE_PREFIX + slug;
   // What this overwrites may be worth keeping as an earlier version.
-  if (isLibrarySlug(slug)) saves.watch({ slug, next: d, stored: storedParts(slug), cleared: !d && !identity });
+  if (isLibrarySlug(slug) && !saves.viewing(slug))
+    saves.watch({ slug, next: d, stored: storedParts(slug), cleared: !d && !identity });
   const ok = d
     ? safeStorage.setItem(
         key,
@@ -675,6 +676,7 @@ export function setDiagramPrivate(slug: string, on: boolean): boolean {
     changed();
     return true;
   }
+  if (on) forgetting.ask(resolved);
   return updateFlags(resolved, (f) => (on ? { ...f, private: true } : { localOnly: f.localOnly }));
 }
 
@@ -850,7 +852,12 @@ export function copyEditedExample(
     },
   );
   // The copy's first earlier version is the example itself.
-  saves.watch({ slug: copy, next: edited, stored: (part) => (part === 1 ? JSON.stringify(source) : null) });
+  saves.watch({
+    slug: copy,
+    documentId: identity,
+    next: edited,
+    stored: (part) => (part === 1 ? JSON.stringify(source) : null),
+  });
   warnIfNearlyFull();
   releaseExampleSaveTarget(slug);
   return { slug: copy, title };
@@ -915,6 +922,7 @@ export function deleteLibraryDiagram(slug: string): () => boolean {
   const thread = safeStorage.getItem(threadKey);
   // The index goes first: if it can't be written, nothing is deleted.
   if (!safeStorage.setItem(deletedKey(slug), JSON.stringify({ slug, deleted: true }))) throw storageFull();
+  forgetting.ask(slug);
   safeStorage.removeItem(key);
   safeStorage.removeItem(AUTOSAVE_PREFIX + slug);
   safeStorage.removeItem(entryKey(slug));
