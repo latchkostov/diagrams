@@ -4,7 +4,12 @@ import { createEngine } from "./engine";
 import { assertLedgerInvariants, assertOutcomeInvariants, assertResourceInvariants } from "./resourceInvariants";
 
 /** Orders through a topic to a function that fails half its attempts, keeps those, and calls a store that takes 500 ms. */
-function design(revision: PlanningModel["revision"], latencyMs: number, retry: string, errorRate?: number): DiagramFile {
+function design(
+  revision: PlanningModel["revision"],
+  latencyMs: number,
+  retry: string,
+  errorRate?: number,
+): DiagramFile {
   const at = (x: number) => ({ x, y: 0 });
   const failing = errorRate === undefined ? { failureRate: 0.5 } : { api: { errorRate } };
   return {

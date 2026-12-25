@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "9e0a5814ede84d1507de166016af625ee55457943125240d14db9c6b3848fcc9", "bytes": 39122 },
+  "file": { "sha256": "4d165d8b8242bde317b3118a91c07c95055452b23db5d49f1c0c6f095a6e435e", "bytes": 39325 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -131,6 +131,9 @@
           "kind": "sync",
           "props": { "travelMs": 100, "filter": ["OldItemOrder"] }
         }
+      ],
+      "annotations": [
+        { "id": "defaults", "kind": "text", "text": "Each queue has the settings its product starts with, and no dead-letter queue of your own.", "x": 360, "y": 576, "width": 640, "height": 40, "textSize": "m" }
       ],
       "simulations": [
         {

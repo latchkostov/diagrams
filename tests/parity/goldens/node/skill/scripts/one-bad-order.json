@@ -8,7 +8,7 @@
   "shareLink": {
     "status": 0,
     "prefix": "https://www.livediagrams.dev/#d=",
-    "decoded": { "sha256": "f2741a46702895d96e8ec448fa3369d00a47e05359bb8c2c4e845991bf8c1380", "bytes": 11355 },
+    "decoded": { "sha256": "518a47f276c4d11824e8e66c30c065f26ef416f63a8227973c7f656852920d86", "bytes": 11558 },
     "sameAsFile": true,
     "warned": false
   },
@@ -159,6 +159,9 @@
             "kind": "sync",
             "props": { "travelMs": 100, "filter": ["OldItemOrder"] }
           }
+        ],
+        "annotations": [
+          { "id": "defaults", "kind": "text", "text": "Each queue has the settings its product starts with, and no dead-letter queue of your own.", "x": 360, "y": 576, "width": 640, "height": 40, "textSize": "m" }
         ],
         "simulations": [
           {

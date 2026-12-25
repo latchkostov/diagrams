@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "43c564bc1b838524adb810b999e6c51abb1c7073ffb28038e22407c5d1e4998e",
-    "bytes": 38726,
+    "sha256": "6a7d6777d5bb74e6403a764116621971f40fe4f1d2253af75de8c33629b13304",
+    "bytes": 39305,
     "inlined": { "client.browser": "client-browser 0022934839e05a07", "gcp.pubsub": "gcp-pubsub 78a392aeb0a14322", "generic.service": "generic-service 6ec0da29f56c9e80", "kafka.topic": "kafka 81e432d1da74c5fe", "rabbitmq.queue": "rabbitmq 20a5353f6121d5b6" }
   },
   "readBack": [
@@ -435,6 +435,9 @@
               }
             ]
           }
+        ],
+        "annotations": [
+          { "id": "defaults", "kind": "text", "text": "Each queue has the settings its product starts with, and no dead-letter queue of your own.", "x": 360, "y": 576, "width": 640, "height": 40, "textSize": "m" }
         ]
       }
     }

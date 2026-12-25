@@ -18,7 +18,9 @@
 
 - **One lane for each queue**, all with the same worker, so the only difference is the queue. Each queue's second line says
   what it does with a failing order.
-- **Lanes are 104 px apart.** At 140 the first and last lane left the screen at 1280×720 once a note opened.
+- **All five lanes stay in view at 1280×720**, also with a story note open. At first the last lane fell off the screen, or
+  shrank to a marker at its edge. The lanes are 104 px apart, as close as their badges allow, and the caption below them
+  ("Each queue has the settings its product starts with…") keeps them clear of the note.
 - **The archive answers with an error** instead of losing the call. Otherwise it would carry the biggest red number in the
   picture, for messages nobody lost.
 - On a phone the camera follows the note, and the neighbouring lanes stay in view.

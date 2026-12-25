@@ -290,6 +290,18 @@
       }
     }
   ],
+  "annotations": [
+    {
+      "id": "defaults",
+      "kind": "text",
+      "text": "Each queue has the settings its product starts with, and no dead-letter queue of your own.",
+      "x": 360,
+      "y": 576,
+      "width": 640,
+      "height": 40,
+      "textSize": "m"
+    }
+  ],
   "simulations": [
     {
       "id": "never-works",
