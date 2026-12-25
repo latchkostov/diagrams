@@ -162,9 +162,10 @@ const ScalingSession = defineLazySurface<SessionProps>({
 
 export function LiveSession(props: SessionProps) {
   const diagram = props.editor?.getDiagram() ?? props.diagram;
-  // Asked once: scaling turned on in a running session waits in LiveSync, without restarting the session.
+  // Asked once: scaling or caching turned on in a running session waits in LiveSync, without restarting the session.
+  const [cached] = useState(() => !!diagram && hasCacheRules(diagram));
   const [scaling] = useState(() => !!diagram && needsScaling(diagram, props.simulations));
-  if (diagram && hasCacheRules(diagram)) return <CacheSession {...props} />;
+  if (cached) return <CacheSession {...props} />;
   return scaling ? <ScalingSession {...props} /> : <RunningLiveSession {...props} />;
 }
 

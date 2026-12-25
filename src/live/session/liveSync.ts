@@ -1,7 +1,7 @@
 import type { DiagramUpdate, LiveController } from "../controller";
 import type { DiagramFile, Simulation } from "../../model/types";
-import { needsScaling } from "../../sim/scalingBridge";
-import { whenScaling } from "../scalingWait";
+import { needsRuntimes } from "../../sim/cache/cacheBridge";
+import { whenRuntimes } from "../runtimeWait";
 
 // The one door into this person's run: the document's changes (its diagram, its saved simulations edited or removed)
 // and the simulation they choose. The document's are logged as "sync" (../controlLog.ts), so they never end following
@@ -9,7 +9,7 @@ import { whenScaling } from "../scalingWait";
 // src/live/watchBridge.ts): what waited is reconciled, as the document is then, once following ends. Only what isn't
 // run (prices, cost inputs, saved simulations to compare with) doesn't wait: the host's ops leave it out.
 //
-// What turns scaling on also waits for the scaling policies; the run goes on as it was meanwhile. What waits is what
+// What turns scaling or caching on also waits for the code that runs it; the run goes on as it was meanwhile. What waits is what
 // the run should become, not a list of steps: the latest document, then the latest choice. One that's taken back before
 // it's applied was never made. And one rule for what waits for what: a change waits for those it builds on, and only
 // for those. Everything builds on the diagram. A saved simulation's edit, and a save of the Inputs, build on the
@@ -50,7 +50,7 @@ export class LiveSync {
   #simulations?: readonly Simulation[];
   #save?: () => void;
   #choice?: { sim: Chosen; run: (sim: Simulation | null) => void };
-  /** Out of the wait for the policies. */
+  /** Out of the wait for the runtimes. */
   #withdraw?: () => void;
   readonly #known = new Set<string>();
   #draftId: () => string | undefined = () => undefined;
@@ -126,20 +126,20 @@ export class LiveSync {
     this.#withdraw = undefined;
   }
 
-  /** The run takes all it can of what it hasn't yet; the rest waits for the policies. */
+  /** The run takes all it can of what it hasn't yet; the rest waits for the runtimes. */
   #settle = (): void => {
     if (this.#following && this.#diagram) this.#controller.updateBeside(this.#diagram.read());
-    if (!this.#following && this.#take()) this.#withdraw ??= whenScaling(this.#settle);
+    if (!this.#following && this.#take()) this.#withdraw ??= whenRuntimes(this.#settle);
     else this.#release();
   };
 
-  /** Whether it came to something that needs the policies first. */
+  /** Whether it came to something that needs a runtime first. */
   #take(): boolean {
     const c = this.#controller;
     const edited = this.#diagram;
     if (edited) {
       const diagram = edited.read();
-      if (needsScaling(diagram, [])) return true;
+      if (needsRuntimes(diagram, [])) return true;
       this.#diagram = undefined;
       if (syncDiagram(c, diagram) === "reloaded") edited.reloaded();
     }
@@ -149,7 +149,7 @@ export class LiveSync {
       const draft = this.#draftId();
       const runs = saved.filter((s) => s.id === id && id !== draft);
       // Another choice doesn't wait for the edit; and unless the run refuses it, the edit has nothing left to wait for.
-      if (needsScaling({ nodes: [] }, runs)) return !!this.#save || !this.#choose() || this.#take();
+      if (needsRuntimes({ nodes: [] }, runs)) return !!this.#save || !this.#choose() || this.#take();
       this.#simulations = undefined;
       syncSimulation(c, saved, draft, this.#known);
     }
@@ -160,11 +160,11 @@ export class LiveSync {
     return !!this.#choice;
   }
 
-  /** Runs the choice, unless it needs the policies first (then it stays). Whether it was made. */
+  /** Runs the choice, unless it needs a runtime first (then it stays). Whether it was made. */
   #choose(): boolean {
     const choice = this.#choice;
     const sim = choice?.sim();
-    if (!choice || (sim && needsScaling({ nodes: [] }, [sim]))) return false;
+    if (!choice || (sim && needsRuntimes({ nodes: [] }, [sim]))) return false;
     this.#choice = undefined;
     if (sim !== undefined) choice.run(sim);
     return true;
