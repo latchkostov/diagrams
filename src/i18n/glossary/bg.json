@@ -68,12 +68,14 @@
     },
     "load balancer": {
       "use": "балансьор на натоварването",
-      "match": ["балансьор"]
+      "match": ["балансьор"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "шлюз",
       "match": ["шлюз"],
-      "note": "API шлюз."
+      "note": "API шлюз.",
+      "except": ["tutorials.apiGateway.addGwGoal", "tutorials.insertOnEdge.insertGoal"]
     },
     "cache": {
       "use": "кеш",
@@ -104,7 +106,12 @@
     "retry": {
       "use": "повторен опит",
       "match": ["опит", "повтор"],
-      "note": "Button: Опитай отново."
+      "note": "Button: Опитай отново.",
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "диаграма",
@@ -144,7 +151,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the border of a boundary (ръб), not a connection."
     },
@@ -155,7 +181,8 @@
     },
     "boundary": {
       "use": "рамка",
-      "match": ["рамк"]
+      "match": ["рамк"],
+      "except": ["tutorials.agentReview.limitsTitle"]
     },
     "simulation": {
       "use": "симулация",
@@ -167,7 +194,8 @@
     },
     "present": {
       "use": "представяне",
-      "match": ["представ"]
+      "match": ["представ"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "вграждане",
@@ -211,7 +239,11 @@
         "resilienceChecks.backoffAbout",
         "resilienceChecks.budgetAbout",
         "resilienceChecks.idempotencyAbout",
-        "resilienceChecks.breakerAbout"
+        "resilienceChecks.breakerAbout",
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
       ]
     },
     "annotation": {
@@ -226,7 +258,8 @@
     "binding": {
       "use": "Обвързване",
       "match": ["Обвързване", "Обвързвания"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "брандмауър",
