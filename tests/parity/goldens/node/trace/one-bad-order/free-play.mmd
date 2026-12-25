@@ -1,0 +1,25 @@
+---
+title: "Order #1 · 900 ms end to end · 4 copies"
+---
+sequenceDiagram
+  participant shop as Online shop
+  participant sqs as SQS queue
+  participant bus as Service Bus queue
+  participant rabbit as RabbitMQ queue
+  participant kafka as Kafka topic
+  participant pubsub as Pub/Sub topic
+  participant sqs_worker as SQS worker
+  participant bus_worker as Service Bus worker
+  participant rabbit_worker as RabbitMQ worker
+  participant kafka_worker as Kafka worker
+  participant pubsub_worker as Pub/Sub worker
+  shop-)sqs: Order (+0.00 s)
+  shop-)bus: Order (+0.00 s)
+  shop-)rabbit: Order (+0.00 s)
+  shop-)kafka: Order (+0.00 s)
+  shop-)pubsub: Order (+0.00 s)
+  sqs-)sqs_worker: Order (+0.40 s)
+  bus-)bus_worker: Order (+0.40 s)
+  rabbit-)rabbit_worker: Order (+0.40 s)
+  kafka-)kafka_worker: Order (+0.40 s)
+  pubsub-)pubsub_worker: Order (+0.40 s)

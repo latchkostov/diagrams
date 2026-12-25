@@ -961,7 +961,8 @@ describe("real example smoke tests", () => {
           (n) =>
             n.role === "store" ||
             n.role === "sink" ||
-            (n.role === "processor" && !input.edges.some((e) => e.from === n.id)),
+            // A worker that only asks others something is where its messages end.
+            (n.role === "processor" && !input.edges.some((e) => e.from === n.id && e.kind !== "sync")),
         )
         .reduce((sum, n) => sum + n.processed, 0),
     ).toBeGreaterThan(0);

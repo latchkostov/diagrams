@@ -1,0 +1,39 @@
+{
+  "warnings": [],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "One bad order, five queues",
+    "direction": "LR",
+    "nodes": [
+      { "id": "shop", "stencil": "generic.queue", "label": "Online shop", "sublabel": "Every queue gets each order", "x": 40, "y": 280 },
+      { "id": "sqs", "stencil": "aws.sqs", "label": "SQS queue", "sublabel": "Waits 30 s, then again", "x": 433, "y": 40 },
+      { "id": "bus", "stencil": "azure.service-bus.queue", "label": "Service Bus queue", "sublabel": "Set aside after 10 tries", "x": 433, "y": 160 },
+      { "id": "rabbit", "stencil": "rabbitmq.queue", "label": "RabbitMQ queue", "sublabel": "Dropped after 20 tries", "x": 433, "y": 280 },
+      { "id": "kafka", "stencil": "kafka.topic", "label": "Kafka topic", "sublabel": "Skipped after 10 tries", "x": 433, "y": 400 },
+      { "id": "pubsub", "stencil": "gcp.pubsub", "label": "Pub/Sub topic", "sublabel": "Again at once, for days", "x": 433, "y": 520 },
+      { "id": "sqs_worker", "stencil": "aws.sqs", "label": "SQS worker", "sublabel": "3 workers, one order each", "x": 807, "y": 40 },
+      { "id": "bus_worker", "stencil": "azure.service-bus.queue", "label": "Service Bus worker", "sublabel": "3 workers, one order each", "x": 807, "y": 160 },
+      { "id": "rabbit_worker", "stencil": "rabbitmq.queue", "label": "RabbitMQ worker", "sublabel": "3 workers, one order each", "x": 807, "y": 280 },
+      { "id": "kafka_worker", "stencil": "kafka.topic", "label": "Kafka worker", "sublabel": "3 workers, one order each", "x": 807, "y": 400 },
+      { "id": "pubsub_worker", "stencil": "gcp.pubsub", "label": "Pub/Sub worker", "sublabel": "3 workers, one order each", "x": 807, "y": 520 },
+      { "id": "archive", "stencil": "generic.service", "label": "Item archive", "sublabel": "Asked about old items only", "x": 1188, "y": 280 }
+    ],
+    "edges": [
+      { "id": "e1-shop-sqs", "from": "shop", "to": "sqs", "kind": "async" },
+      { "id": "e2-shop-bus", "from": "shop", "to": "bus", "kind": "async" },
+      { "id": "e3-shop-rabbit", "from": "shop", "to": "rabbit", "kind": "async" },
+      { "id": "e4-shop-kafka", "from": "shop", "to": "kafka", "kind": "async" },
+      { "id": "e5-shop-pubsub", "from": "shop", "to": "pubsub", "kind": "async" },
+      { "id": "e6-sqs-sqs_worker", "from": "sqs", "to": "sqs_worker", "kind": "async" },
+      { "id": "e7-bus-bus_worker", "from": "bus", "to": "bus_worker", "kind": "async" },
+      { "id": "e8-rabbit-rabbit_worker", "from": "rabbit", "to": "rabbit_worker", "kind": "async" },
+      { "id": "e9-kafka-kafka_worker", "from": "kafka", "to": "kafka_worker", "kind": "async" },
+      { "id": "e10-pubsub-pubsub_worker", "from": "pubsub", "to": "pubsub_worker", "kind": "async" },
+      { "id": "e11-sqs_worker-archive", "from": "sqs_worker", "to": "archive", "kind": "sync" },
+      { "id": "e12-bus_worker-archive", "from": "bus_worker", "to": "archive", "kind": "sync" },
+      { "id": "e13-rabbit_worker-archive", "from": "rabbit_worker", "to": "archive", "kind": "sync" },
+      { "id": "e14-kafka_worker-archive", "from": "kafka_worker", "to": "archive", "kind": "sync" },
+      { "id": "e15-pubsub_worker-archive", "from": "pubsub_worker", "to": "archive", "kind": "sync" }
+    ]
+  }
+}

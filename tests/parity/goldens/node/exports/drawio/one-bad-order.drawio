@@ -1,0 +1,147 @@
+<mxfile host="Diagrams" agent="Diagrams" version="24.0.0" type="device">
+  <diagram id="dg-1pom2nc" name="One bad order, five queues">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1600" pageHeight="900" math="0" shadow="0">
+      <root>
+        <object id="0" dg_format="diagrams/v2" dg_description="The same orders go through SQS, Service Bus, RabbitMQ, Kafka and Pub/Sub. A few name an old item, and packing those fails. Compare what each queue does with an order that always fails, with one that only fails for a while, and what a pause between tries changes. Every queue keeps its product's defaults, with no dead-letter queue of your own." dg_simulations="[{&quot;id&quot;:&quot;never-works&quot;,&quot;title&quot;:&quot;Three orders that can never be packed&quot;,&quot;description&quot;:&quot;Three orders name an item that was deleted, so packing them fails every time. Each queue does something else with them.&quot;,&quot;seed&quot;:7,&quot;scale&quot;:1,&quot;durationMs&quot;:45000,&quot;traffic&quot;:[{&quot;id&quot;:&quot;orders&quot;,&quot;node&quot;:&quot;shop&quot;,&quot;messageType&quot;:&quot;Order&quot;,&quot;shape&quot;:{&quot;kind&quot;:&quot;constant&quot;,&quot;ratePerSec&quot;:4,&quot;durationMs&quot;:40000}}],&quot;timeline&quot;:[{&quot;atMs&quot;:3000,&quot;action&quot;:{&quot;do&quot;:&quot;inject&quot;,&quot;node&quot;:&quot;shop&quot;,&quot;count&quot;:3,&quot;messageType&quot;:&quot;OldItemOrder&quot;}},{&quot;atMs&quot;:1000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Every queue gets the same orders. At 3 s come three that name a deleted item: packing those always fails.&quot;,&quot;focus&quot;:[&quot;shop&quot;,&quot;sqs&quot;,&quot;bus&quot;,&quot;rabbit&quot;,&quot;kafka&quot;,&quot;pubsub&quot;]}},{&quot;atMs&quot;:5500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Kafka can't take an order back, so its worker tries each bad one ten times on the spot. The orders behind them wait.&quot;,&quot;focus&quot;:[&quot;kafka&quot;,&quot;kafka-worker&quot;]}},{&quot;atMs&quot;:12000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;SQS holds the failed orders back for 30 seconds. Its worker packs the others meanwhile.&quot;,&quot;focus&quot;:[&quot;sqs&quot;,&quot;sqs-worker&quot;]}},{&quot;atMs&quot;:18500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Service Bus gave up after ten tries. It keeps the three orders in its own dead-letter queue, where you can look at them.&quot;,&quot;focus&quot;:[&quot;bus&quot;,&quot;bus-worker&quot;]}},{&quot;atMs&quot;:25500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;RabbitMQ and Kafka gave up too, but keep nothing aside: those orders will never be packed. A dead-letter queue would save them.&quot;,&quot;focus&quot;:[&quot;rabbit&quot;,&quot;kafka&quot;]}},{&quot;atMs&quot;:34500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;After 30 seconds SQS delivers them again. They fail again. Without a dead-letter queue that goes on for days.&quot;,&quot;focus&quot;:[&quot;sqs&quot;,&quot;sqs-worker&quot;]}},{&quot;atMs&quot;:39500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Pub/Sub never waits: the same three orders have kept its worker busy all along.&quot;,&quot;focus&quot;:[&quot;pubsub&quot;,&quot;pubsub-worker&quot;]}}],&quot;expectations&quot;:[{&quot;id&quot;:&quot;sqs-lost&quot;,&quot;label&quot;:&quot;SQS loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;sqs&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;bus-aside&quot;,&quot;label&quot;:&quot;Service Bus sets no order aside&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;bus&quot;,&quot;field&quot;:&quot;deadLettered&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;rabbit-lost&quot;,&quot;label&quot;:&quot;RabbitMQ loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;rabbit&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;kafka-lost&quot;,&quot;label&quot;:&quot;Kafka's reader skips no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;kafka&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;pubsub-lost&quot;,&quot;label&quot;:&quot;Pub/Sub loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;pubsub&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;}]},{&quot;id&quot;:&quot;short-outage&quot;,&quot;title&quot;:&quot;The archive is down for 15 seconds&quot;,&quot;description&quot;:&quot;This time nothing is wrong with the orders: the archive answers again after 15 seconds. A queue that tries again at once can use up its tries before that.&quot;,&quot;seed&quot;:7,&quot;scale&quot;:1,&quot;durationMs&quot;:50000,&quot;setup&quot;:{&quot;props&quot;:{&quot;archive&quot;:{&quot;api&quot;:{&quot;errorRate&quot;:0}}}},&quot;traffic&quot;:[{&quot;id&quot;:&quot;orders&quot;,&quot;node&quot;:&quot;shop&quot;,&quot;messageType&quot;:&quot;Order&quot;,&quot;shape&quot;:{&quot;kind&quot;:&quot;constant&quot;,&quot;ratePerSec&quot;:4,&quot;durationMs&quot;:45000}}],&quot;timeline&quot;:[{&quot;atMs&quot;:4000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;drill&quot;:&quot;dependency-outage&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;node&quot;,&quot;node&quot;:&quot;archive&quot;,&quot;down&quot;:true}}},{&quot;atMs&quot;:19000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;node&quot;,&quot;node&quot;:&quot;archive&quot;,&quot;down&quot;:false}}},{&quot;atMs&quot;:5000,&quot;action&quot;:{&quot;do&quot;:&quot;inject&quot;,&quot;node&quot;:&quot;shop&quot;,&quot;count&quot;:4,&quot;messageType&quot;:&quot;OldItemOrder&quot;}},{&quot;atMs&quot;:1000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Now the archive knows the old items, but it goes down at 4 s for 15 seconds. Four orders need it meanwhile.&quot;,&quot;focus&quot;:[&quot;archive&quot;,&quot;sqs-worker&quot;,&quot;bus-worker&quot;,&quot;rabbit-worker&quot;,&quot;kafka-worker&quot;,&quot;pubsub-worker&quot;]}},{&quot;atMs&quot;:9000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Kafka's worker and Service Bus try again at once. They use up their ten tries while the archive is still down.&quot;,&quot;focus&quot;:[&quot;bus&quot;,&quot;kafka&quot;]}},{&quot;atMs&quot;:20000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;The archive is back. RabbitMQ allows 20 tries and Pub/Sub any number, so their orders get packed now.&quot;,&quot;focus&quot;:[&quot;rabbit&quot;,&quot;pubsub&quot;,&quot;archive&quot;]}},{&quot;atMs&quot;:27000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;For two it came too late. Service Bus set four good orders aside, and Kafka's worker skipped them: they are lost.&quot;,&quot;focus&quot;:[&quot;bus&quot;,&quot;kafka&quot;]}},{&quot;atMs&quot;:36500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;SQS waited, tried again after 30 seconds, and packed all four.&quot;,&quot;focus&quot;:[&quot;sqs&quot;,&quot;sqs-worker&quot;]}}],&quot;expectations&quot;:[{&quot;id&quot;:&quot;sqs-lost&quot;,&quot;label&quot;:&quot;SQS loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;sqs&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;bus-aside&quot;,&quot;label&quot;:&quot;Service Bus sets no order aside&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;bus&quot;,&quot;field&quot;:&quot;deadLettered&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;rabbit-lost&quot;,&quot;label&quot;:&quot;RabbitMQ loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;rabbit&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;kafka-lost&quot;,&quot;label&quot;:&quot;Kafka's reader skips no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;kafka&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;pubsub-lost&quot;,&quot;label&quot;:&quot;Pub/Sub loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;pubsub&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;}]},{&quot;id&quot;:&quot;with-a-pause&quot;,&quot;title&quot;:&quot;The same outage, with a pause between tries&quot;,&quot;description&quot;:&quot;The same 15 seconds, but every queue except SQS waits three seconds before each new try, and SQS its usual 30. Nothing is lost.&quot;,&quot;seed&quot;:7,&quot;scale&quot;:1,&quot;durationMs&quot;:50000,&quot;setup&quot;:{&quot;props&quot;:{&quot;archive&quot;:{&quot;api&quot;:{&quot;errorRate&quot;:0}},&quot;bus&quot;:{&quot;redeliveryMs&quot;:3000},&quot;rabbit&quot;:{&quot;redeliveryMs&quot;:3000},&quot;kafka&quot;:{&quot;redeliveryMs&quot;:3000},&quot;pubsub&quot;:{&quot;redeliveryMs&quot;:3000}}},&quot;traffic&quot;:[{&quot;id&quot;:&quot;orders&quot;,&quot;node&quot;:&quot;shop&quot;,&quot;messageType&quot;:&quot;Order&quot;,&quot;shape&quot;:{&quot;kind&quot;:&quot;constant&quot;,&quot;ratePerSec&quot;:4,&quot;durationMs&quot;:45000}}],&quot;timeline&quot;:[{&quot;atMs&quot;:4000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;drill&quot;:&quot;dependency-outage&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;node&quot;,&quot;node&quot;:&quot;archive&quot;,&quot;down&quot;:true}}},{&quot;atMs&quot;:19000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;node&quot;,&quot;node&quot;:&quot;archive&quot;,&quot;down&quot;:false}}},{&quot;atMs&quot;:5000,&quot;action&quot;:{&quot;do&quot;:&quot;inject&quot;,&quot;node&quot;:&quot;shop&quot;,&quot;count&quot;:4,&quot;messageType&quot;:&quot;OldItemOrder&quot;}},{&quot;atMs&quot;:1000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;The same outage. Now every queue waits before a new try: three seconds, and SQS its usual 30.&quot;,&quot;focus&quot;:[&quot;sqs&quot;,&quot;bus&quot;,&quot;rabbit&quot;,&quot;kafka&quot;,&quot;pubsub&quot;]}},{&quot;atMs&quot;:9000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;The failed orders wait in their queues. Ten tries now last longer than the outage.&quot;,&quot;focus&quot;:[&quot;bus&quot;,&quot;rabbit&quot;,&quot;pubsub&quot;]}},{&quot;atMs&quot;:14000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Kafka can't take an order back for later, so its workers wait with one in hand. All three stand still, and new orders pile up.&quot;,&quot;focus&quot;:[&quot;kafka&quot;,&quot;kafka-worker&quot;]}},{&quot;atMs&quot;:24000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;The archive is back. The orders that waited get packed, and Kafka's workers catch up with the rest.&quot;,&quot;focus&quot;:[&quot;kafka&quot;,&quot;kafka-worker&quot;,&quot;archive&quot;]}},{&quot;atMs&quot;:36500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;A pause helps when a failure passes. For an order that can never be packed, you still need a dead-letter queue.&quot;,&quot;focus&quot;:[&quot;sqs&quot;,&quot;bus&quot;,&quot;rabbit&quot;,&quot;kafka&quot;,&quot;pubsub&quot;]}}],&quot;expectations&quot;:[{&quot;id&quot;:&quot;sqs-lost&quot;,&quot;label&quot;:&quot;SQS loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;sqs&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;bus-aside&quot;,&quot;label&quot;:&quot;Service Bus sets no order aside&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;bus&quot;,&quot;field&quot;:&quot;deadLettered&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;rabbit-lost&quot;,&quot;label&quot;:&quot;RabbitMQ loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;rabbit&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;kafka-lost&quot;,&quot;label&quot;:&quot;Kafka's reader skips no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;kafka&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;pubsub-lost&quot;,&quot;label&quot;:&quot;Pub/Sub loses no order&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;pubsub&quot;,&quot;field&quot;:&quot;dropped&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:0,&quot;when&quot;:&quot;always&quot;}]}]" dg_planning="{&quot;revision&quot;:&quot;p4-w4&quot;}">
+          <mxCell />
+        </object>
+        <mxCell id="1" parent="0" />
+        <object id="dg-n-shop" label="Online shop&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;Every queue gets each order&lt;/span&gt;" dg_id="shop" dg_stencil="client.browser" dg_props="{&quot;messageType&quot;:&quot;Order&quot;,&quot;ratePerSec&quot;:4}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="20" y="214" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-sqs" label="SQS queue&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;Waits 30 s, then again&lt;/span&gt;" dg_id="sqs" dg_stencil="aws.sqs">
+          <mxCell style="sketch=0;outlineConnect=0;fontColor=#232F3E;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;fillColor=#E7157B;resIcon=mxgraph.aws4.sqs;" vertex="1" parent="1">
+            <mxGeometry x="442" y="8" width="56" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-bus" label="Service Bus queue&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;Set aside after 10 tries&lt;/span&gt;" dg_id="bus" dg_stencil="azure.service-bus.queue">
+          <mxCell style="image;aspect=fixed;html=1;points=[];align=center;fontSize=12;verticalLabelPosition=bottom;verticalAlign=top;image=img/lib/azure2/integration/Service_Bus.svg;" vertex="1" parent="1">
+            <mxGeometry x="442" y="112" width="56" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-rabbit" label="RabbitMQ queue&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;Dropped after 20 tries&lt;/span&gt;" dg_id="rabbit" dg_stencil="rabbitmq.queue">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#FF66001A;strokeColor=#FF6600;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="380" y="214" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-kafka" label="Kafka topic&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;Skipped after 10 tries&lt;/span&gt;" dg_id="kafka" dg_stencil="kafka.topic" dg_props="{&quot;partitions&quot;:3}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#7C3AED1A;strokeColor=#7C3AED;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="380" y="318" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-pubsub" label="Pub/Sub topic&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;Again at once, for days&lt;/span&gt;" dg_id="pubsub" dg_stencil="gcp.pubsub">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#4285F41A;strokeColor=#4285F4;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="380" y="422" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-sqs-worker" label="SQS worker&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;3 workers, one order each&lt;/span&gt;" dg_id="sqs-worker" dg_stencil="generic.service" dg_props="{&quot;latencyMs&quot;:200,&quot;jitter&quot;:0,&quot;concurrency&quot;:1,&quot;replicas&quot;:3}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="760" y="6" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-bus-worker" label="Service Bus worker&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;3 workers, one order each&lt;/span&gt;" dg_id="bus-worker" dg_stencil="generic.service" dg_props="{&quot;latencyMs&quot;:200,&quot;jitter&quot;:0,&quot;concurrency&quot;:1,&quot;replicas&quot;:3}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="760" y="110" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-rabbit-worker" label="RabbitMQ worker&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;3 workers, one order each&lt;/span&gt;" dg_id="rabbit-worker" dg_stencil="generic.service" dg_props="{&quot;latencyMs&quot;:200,&quot;jitter&quot;:0,&quot;concurrency&quot;:1,&quot;replicas&quot;:3}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="760" y="214" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-kafka-worker" label="Kafka worker&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;3 workers, one order each&lt;/span&gt;" dg_id="kafka-worker" dg_stencil="generic.service" dg_props="{&quot;latencyMs&quot;:200,&quot;jitter&quot;:0,&quot;concurrency&quot;:1,&quot;replicas&quot;:3}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="760" y="318" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-pubsub-worker" label="Pub/Sub worker&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;3 workers, one order each&lt;/span&gt;" dg_id="pubsub-worker" dg_stencil="generic.service" dg_props="{&quot;latencyMs&quot;:200,&quot;jitter&quot;:0,&quot;concurrency&quot;:1,&quot;replicas&quot;:3}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="760" y="422" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-archive" label="Item archive&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;Asked about old items only&lt;/span&gt;" dg_id="archive" dg_stencil="generic.service" dg_props="{&quot;latencyMs&quot;:50,&quot;jitter&quot;:0,&quot;concurrency&quot;:100,&quot;api&quot;:{&quot;errorRate&quot;:1}}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="1140" y="214" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-to-sqs" label="" dg_id="to-sqs" dg_kind="async" dg_props="{&quot;travelMs&quot;:400}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-shop" target="dg-n-sqs">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-to-bus" label="" dg_id="to-bus" dg_kind="async" dg_props="{&quot;travelMs&quot;:400}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-shop" target="dg-n-bus">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-to-rabbit" label="" dg_id="to-rabbit" dg_kind="async" dg_props="{&quot;travelMs&quot;:400}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-shop" target="dg-n-rabbit">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-to-kafka" label="" dg_id="to-kafka" dg_kind="async" dg_props="{&quot;travelMs&quot;:400}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-shop" target="dg-n-kafka">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-to-pubsub" label="" dg_id="to-pubsub" dg_kind="async" dg_props="{&quot;travelMs&quot;:400}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-shop" target="dg-n-pubsub">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-sqs-pack" label="" dg_id="sqs-pack" dg_kind="async" dg_props="{&quot;travelMs&quot;:300}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-sqs" target="dg-n-sqs-worker">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-bus-pack" label="" dg_id="bus-pack" dg_kind="async" dg_props="{&quot;travelMs&quot;:300}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-bus" target="dg-n-bus-worker">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-rabbit-pack" label="" dg_id="rabbit-pack" dg_kind="async" dg_props="{&quot;travelMs&quot;:300}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-rabbit" target="dg-n-rabbit-worker">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-kafka-pack" label="" dg_id="kafka-pack" dg_kind="async" dg_props="{&quot;travelMs&quot;:300}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-kafka" target="dg-n-kafka-worker">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-pubsub-pack" label="" dg_id="pubsub-pack" dg_kind="async" dg_props="{&quot;travelMs&quot;:300}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#7C8597;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="dg-n-pubsub" target="dg-n-pubsub-worker">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-sqs-look" label="" dg_id="sqs-look" dg_kind="sync" dg_props="{&quot;travelMs&quot;:100,&quot;filter&quot;:[&quot;OldItemOrder&quot;]}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-sqs-worker" target="dg-n-archive">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-bus-look" label="" dg_id="bus-look" dg_kind="sync" dg_props="{&quot;travelMs&quot;:100,&quot;filter&quot;:[&quot;OldItemOrder&quot;]}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-bus-worker" target="dg-n-archive">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-rabbit-look" label="" dg_id="rabbit-look" dg_kind="sync" dg_props="{&quot;travelMs&quot;:100,&quot;filter&quot;:[&quot;OldItemOrder&quot;]}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-rabbit-worker" target="dg-n-archive">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-kafka-look" label="" dg_id="kafka-look" dg_kind="sync" dg_props="{&quot;travelMs&quot;:100,&quot;filter&quot;:[&quot;OldItemOrder&quot;]}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-kafka-worker" target="dg-n-archive">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-pubsub-look" label="" dg_id="pubsub-look" dg_kind="sync" dg_props="{&quot;travelMs&quot;:100,&quot;filter&quot;:[&quot;OldItemOrder&quot;]}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-pubsub-worker" target="dg-n-archive">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
