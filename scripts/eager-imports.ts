@@ -1,7 +1,10 @@
 import MagicString from "magic-string";
 import { parseAst, type Plugin } from "vite";
 
-type Node = { type: string; start: number; end: number; source?: Node; value?: unknown };
+type Node = { type: string; start: number; end: number; source?: Node; options?: Node | null; value?: unknown };
+
+/** `import(`, with any space, line break or comment before the bracket (a comment may also be in an ordinary import). */
+const LAZY = /\bimport\s*[(/]/;
 
 /**
  * For a build that is one file: turns each `import("./panel")` into an ordinary import, wrapped in a promise. With
@@ -17,7 +20,7 @@ export function eagerImports(): Plugin {
     // After TypeScript and JSX, and after Vite's own import analysis of the source.
     enforce: "post",
     transform(code, id) {
-      if (!code.includes("import(")) return null;
+      if (!LAZY.test(code)) return null;
       const names = new Map<string, string>();
       const text = new MagicString(code);
       const visit = (value: unknown): void => {
@@ -27,6 +30,7 @@ export function eagerImports(): Plugin {
         if (node.type === "ImportExpression") {
           const from = node.source?.value;
           if (typeof from !== "string") return this.error(`eager imports: ${id} imports a path made while running`);
+          if (node.options) return this.error(`eager imports: ${id} imports ${from} with options, which would be lost`);
           const name = names.get(from) ?? `__eager_${names.size}`;
           names.set(from, name);
           text.overwrite(node.start, node.end, `Promise.resolve(${name})`);

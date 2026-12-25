@@ -706,6 +706,14 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     path: "/src/trace/lossWords.ts",
     stub: () => 'export const lossWords = (reason) => reason ?? "lost";',
   },
+  // It listens to the whole window from the start, for the app's image export. A file saves pictures of sequences
+  // only (svgToPng, in the same module as that export), which holds nothing.
+  {
+    name: "holding input during an image export",
+    path: "/src/lib/inputHold.ts",
+    stub: () =>
+      'export const holdInput = () => { throw new Error("An exported file cannot hold the page\'s input."); }; export const inputHeld = () => false; export const subscribeInputHold = () => () => {};',
+  },
   // Editing zoom controls and minimap sit behind !hideChrome; viewers keep ZoomVar and DotGrid.
   {
     name: "editing zoom toolbar and minimap",
