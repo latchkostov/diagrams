@@ -95,11 +95,9 @@ export function randomSetup(seed: number): Setup {
         }
       : {}),
   });
-  // Never 0 ms, because playback then gets stuck on what a reader retries in place
-  // (docs/backlog/2026-12-24-in-place-retry-stuck.md).
   const worker = (more: Record<string, unknown> = {}) =>
     add(pick(["service.node", "aws.lambda", "azure.functions"]), {
-      latencyMs: pick([10, 20, 50]),
+      latencyMs: pick([0, 10, 20, 50]),
       concurrency: 200,
       replicas: 2,
       ...errors(),

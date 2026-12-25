@@ -3069,6 +3069,19 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     return true;
   }
 
+  /**
+   * Work that ended on arrival and is retried in place took a free slot (canRetain); the others went back to the broker.
+   * It joins the work in progress, or it would hold its thread for good.
+   */
+  function keepRetained(node: Node, work: Work): void {
+    if (!work.retained) return;
+    if (!startResources(node, work)) return scheduleWork(node, work, "pending");
+    work.workedAt = time;
+    if (node.status === "down") startAttempt(node, work);
+    scheduleWork(node, work, "working");
+    work.slotted = true;
+  }
+
   function arrive(node: Node, work: Work): void {
     if (LUCK) opts.luck?.arrived(work.message, node.id, time);
     if (waits() && work.via?.sync) work.responseAt ??= time;
@@ -3077,17 +3090,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (node.fleet && !work.delivery) node.fleet.arrivals += sizeOf(work.message);
     if (node.status === "down") {
       finish(node, work);
-      // An in-place retry took a free slot (canRetain); the others went back to the broker.
-      if (work.retained) {
-        if (!startResources(node, work)) {
-          scheduleWork(node, work, "pending");
-          return;
-        }
-        work.workedAt = time;
-        startAttempt(node, work);
-        scheduleWork(node, work, "working");
-        work.slotted = true;
-      }
+      keepRetained(node, work);
       return;
     }
     // A router with a table matches the address first: a refusal or a deny rule ends the request here, before any
@@ -3127,6 +3130,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       else if (work.remaining <= 0 && !node.props.resources?.cpuMsPerMessage) {
         startAttempt(node, work);
         finish(node, work);
+        keepRetained(node, work);
       } else {
         if (!startResources(node, work)) {
           scheduleWork(node, work, "pending");
