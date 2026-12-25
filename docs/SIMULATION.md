@@ -454,6 +454,8 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
     processor holds every partition itself and takes one message at a time from each (`laneWidth`), whatever its
     concurrency; services are unchanged.
   - Above scale 1 a dot larger than the room is split (`splitDelivery`): one part runs, the rest waits or goes back.
+  - A function with only `maxConcurrency` (Allocated concurrency) takes that many calls; the default of 4 for
+    `concurrency` applies when neither is set.
   - A pushed message or Request is still refused, and earlier revisions keep acknowledging a refused delivery.
 - `edge.props.dlq: false` always disables label inference. Consumer labels such as "no DLQ" never
   infer a dead-letter route, and nonbroker output never infers one. Explicit routes remain supported.
