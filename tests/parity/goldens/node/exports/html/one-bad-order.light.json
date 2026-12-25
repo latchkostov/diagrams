@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "4d165d8b8242bde317b3118a91c07c95055452b23db5d49f1c0c6f095a6e435e", "bytes": 39325 },
+  "file": { "sha256": "d15230311072bb8b215fb582a336184a81464d3a4eee96332afdb7d1b4c04009", "bytes": 39325 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -272,7 +272,7 @@
               "action": { "do": "note", "text": "For two it came too late. Service Bus set four good orders aside, and Kafka's worker skipped them: they are lost.", "focus": ["bus", "kafka"] }
             },
             {
-              "atMs": 36500,
+              "atMs": 37500,
               "action": { "do": "note", "text": "SQS waited, tried again after 30 seconds, and packed all four.", "focus": ["sqs", "sqs-worker"] }
             }
           ],

@@ -495,7 +495,7 @@
             "action": { "do": "note", "text": "For two it came too late. Service Bus set four good orders aside, and Kafka's worker skipped them: they are lost.", "focus": ["bus", "kafka"] }
           },
           {
-            "atMs": 36500,
+            "atMs": 37500,
             "action": { "do": "note", "text": "SQS waited, tried again after 30 seconds, and packed all four.", "focus": ["sqs", "sqs-worker"] }
           }
         ],

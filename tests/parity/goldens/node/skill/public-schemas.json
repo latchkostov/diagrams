@@ -1,8 +1,39 @@
 {
-  "diagram.v1.json": { "sha256": "39f1f9ac27bf6bf5dfd7d3147c4940863dc48b785a7fe9adfacba1ff9d328f95", "bytes": 76221, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks", "prices"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
+  "diagram.v1.json": {
+    "sha256": "20e37933ad03c65066cffaa7b600a2857535f9fcd3f7ca4751137a38ee518b75",
+    "bytes": 83400,
+    "properties": [
+      "format",
+      "title",
+      "description",
+      "color",
+      "direction",
+      "nodes",
+      "edges",
+      "groups",
+      "annotations",
+      "simulations",
+      "layerOrder",
+      "private",
+      "checks",
+      "prices",
+      "comments"
+    ],
+    "defs": [
+      "Checks",
+      "CommentThread",
+      "Node",
+      "NodeProps",
+      "Edge",
+      "EdgeProps",
+      "Boundary",
+      "Annotation",
+      "Simulation"
+    ]
+  },
   "diagram.v2.json": {
-    "sha256": "d2575e070f7612704c982a2a21124dcc745e55cd0ef8d3896c674a4d931870b6",
-    "bytes": 248697,
+    "sha256": "1019830cb564687138730ad8ab9d1ee25a84ed6c8be2b67624635be29a2c2054",
+    "bytes": 259651,
     "properties": [
       "format",
       "planning",
@@ -18,10 +49,12 @@
       "layerOrder",
       "private",
       "checks",
-      "prices"
+      "prices",
+      "comments"
     ],
     "defs": [
       "Checks",
+      "CommentThread",
       "Node",
       "NodeProps",
       "Edge",
@@ -34,6 +67,6 @@
       "LegacySimulation"
     ]
   },
-  "ops.v1.json": { "sha256": "3bab1c1c3400c4e3980f6aed0f64315565bfcd70aefa38f05e044d5453a2fde0", "bytes": 2448301, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "Collapsed", "PropsPatch", "Side"] },
+  "ops.v1.json": { "sha256": "98ae9f3027c8805fce80aa679ae1892f5b7929435dc358b292348026f9e761b6", "bytes": 2452029, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "Collapsed", "PropsPatch", "Side"] },
   "stencils.json": { "sha256": "1cae6a3ec6610ee4d986fb5e9d48ae626930a1a3bc2932b1b01202de92cbe5fb", "bytes": 99730, "properties": [], "defs": [] }
 }

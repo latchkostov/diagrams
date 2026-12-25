@@ -21,7 +21,7 @@
       { "atMs": 19000, "kind": "fault", "label": "Restore: Item archive" },
       { "atMs": 20000, "kind": "note", "label": "The archive is back. RabbitMQ allows 20 tries and Pub/Sub any number, so their orders get packed now." },
       { "atMs": 27000, "kind": "note", "label": "For two it came too late. Service Bus set four good orders aside, and Kafka's worker skipped them: they are lost." },
-      { "atMs": 36500, "kind": "note", "label": "SQS waited, tried again after 30 seconds, and packed all four." },
+      { "atMs": 37500, "kind": "note", "label": "SQS waited, tried again after 30 seconds, and packed all four." },
       { "atMs": 45000, "kind": "traffic", "label": "orders ends" }
     ]
   },
@@ -331,7 +331,7 @@
     { "atMs": 9000, "text": "Kafka's worker and Service Bus try again at once. They use up their ten tries while the archive is still down.", "focus": ["bus", "kafka"] },
     { "atMs": 20000, "text": "The archive is back. RabbitMQ allows 20 tries and Pub/Sub any number, so their orders get packed now.", "focus": ["rabbit", "pubsub", "archive"] },
     { "atMs": 27000, "text": "For two it came too late. Service Bus set four good orders aside, and Kafka's worker skipped them: they are lost.", "focus": ["bus", "kafka"] },
-    { "atMs": 36500, "text": "SQS waited, tried again after 30 seconds, and packed all four.", "focus": ["sqs", "sqs-worker"] }
+    { "atMs": 37500, "text": "SQS waited, tried again after 30 seconds, and packed all four.", "focus": ["sqs", "sqs-worker"] }
   ],
   "latency": {
     "journeys": { "done": 184, "retried": 4, "deadLettered": 4, "dropped": 4, "blocked": 0, "partial": 0, "truncated": 4 },

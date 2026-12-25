@@ -8,7 +8,7 @@
   "shareLink": {
     "status": 0,
     "prefix": "https://www.livediagrams.dev/#d=",
-    "decoded": { "sha256": "518a47f276c4d11824e8e66c30c065f26ef416f63a8227973c7f656852920d86", "bytes": 11558 },
+    "decoded": { "sha256": "4cee36c1af978ddee6806cddcc8b76e4199f7b399e20c3436cb6520c5a21e4ac", "bytes": 11558 },
     "sameAsFile": true,
     "warned": false
   },
@@ -300,7 +300,7 @@
                 "action": { "do": "note", "text": "For two it came too late. Service Bus set four good orders aside, and Kafka's worker skipped them: they are lost.", "focus": ["bus", "kafka"] }
               },
               {
-                "atMs": 36500,
+                "atMs": 37500,
                 "action": { "do": "note", "text": "SQS waited, tried again after 30 seconds, and packed all four.", "focus": ["sqs", "sqs-worker"] }
               }
             ],
