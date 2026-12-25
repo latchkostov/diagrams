@@ -1,3 +1,4 @@
+import { withoutCollapsed } from "./collapsed";
 import type { DiagramFile } from "./types";
 
 export interface ChangeSet {
@@ -28,7 +29,9 @@ const empty = (): ChangeSet => ({
   simulations: [],
 });
 
-export function diagramDiff(before: DiagramFile, after: DiagramFile): DiagramDiff {
+export function diagramDiff(a: DiagramFile, b: DiagramFile): DiagramDiff {
+  const before = withoutCollapsed(a);
+  const after = withoutCollapsed(b);
   const added = empty(),
     updated = empty(),
     moved = empty(),

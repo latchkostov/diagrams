@@ -1,4 +1,5 @@
 import { readRadius } from "./borderRadius";
+import { readCollapsed } from "../../model/collapsed";
 import {
   ANNOTATION_LIMITS,
   annotationSize,
@@ -514,6 +515,7 @@ export function drawioPageToDiagram(page: DrawioPage, fallbackTitle = "Imported 
       width: snap(c.geo!.width * sx),
       height: snap(c.geo!.height * sy),
       ...readRadius(c.data.dg_border_radius),
+      ...readCollapsed(c.data.dg_collapsed === "true"),
     });
   }
 

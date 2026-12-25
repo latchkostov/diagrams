@@ -130,7 +130,7 @@ export function diagramToDrawio(d: DiagramFile, opts: DrawioWriteOptions = {}): 
   for (const g of d.groups ?? []) {
     const tone = g.tone ?? "neutral";
     lines.push(
-      `        <object id="${escapeXml(cellId("g", g.id))}" label="${escapeXml(escapeXml(g.label, false))}" dg_id="${escapeXml(g.id)}" dg_tone="${tone}"${attr("dg_group", g.group)}${attr("dg_border_radius", json(borderRadius(g.borderRadius)))}>`,
+      `        <object id="${escapeXml(cellId("g", g.id))}" label="${escapeXml(escapeXml(g.label, false))}" dg_id="${escapeXml(g.id)}" dg_tone="${tone}"${attr("dg_group", g.group)}${attr("dg_border_radius", json(borderRadius(g.borderRadius)))}${attr("dg_collapsed", g.collapsed ? "true" : undefined)}>`,
       `          <mxCell style="${escapeXml(radiusStyle(groupStyle(tone), g.borderRadius, 20))}" vertex="1" parent="1">`,
       `            <mxGeometry x="${r(g.x)}" y="${r(g.y)}" width="${r(g.width)}" height="${r(g.height)}" as="geometry" />`,
       `          </mxCell>`,

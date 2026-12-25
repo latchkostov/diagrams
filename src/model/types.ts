@@ -363,4 +363,9 @@ export interface DiagramGroup extends DiagramBoxElement {
   tone?: GroupTone | string;
   /** Corner radius in canvas pixels of the boundary box. Default 20. */
   borderRadius?: number;
+  /**
+   * Shown as one card, with its contents' connections rolled up. Only how the diagram opens: it never changes a
+   * position, a check or a run. Absent = expanded; `false` is never written. Read and written by collapsed.ts.
+   */
+  collapsed?: true;
 }
