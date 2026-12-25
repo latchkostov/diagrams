@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 6277,
-    "fallback": 1005,
+    "messages": 6281,
+    "fallback": 1009,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "f2f5f181573f",
@@ -10,7 +10,7 @@
       "cache": "5e4b6b25db4c",
       "cacheChecks": "b224d0ff4bb7",
       "camera": "e95c812e9279",
-      "canvas": "59ab932b6df4",
+      "canvas": "bc0d3f435e86",
       "capacityPanel": "5c8f01cff1e2",
       "capacityView": "2183550905e8",
       "checksCard": "213c66611289",
@@ -103,8 +103,8 @@
     }
   },
   "bg": {
-    "messages": 6277,
-    "fallback": 1112,
+    "messages": 6281,
+    "fallback": 1116,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "42616771013c",
@@ -113,7 +113,7 @@
       "cache": "94a8c6a99b3f",
       "cacheChecks": "ba0ff66ac856",
       "camera": "43de9c45d1a1",
-      "canvas": "b3e92ba232e9",
+      "canvas": "ab39cf77f218",
       "capacityPanel": "c912964774e1",
       "capacityView": "edfe803cf751",
       "checksCard": "c5cda133af56",
@@ -206,8 +206,8 @@
     }
   },
   "cs": {
-    "messages": 6277,
-    "fallback": 1115,
+    "messages": 6281,
+    "fallback": 1119,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "f6f42df2657b",
@@ -216,7 +216,7 @@
       "cache": "bc7d6c8415f2",
       "cacheChecks": "822c2406eccf",
       "camera": "402a9595acc4",
-      "canvas": "eaefab10d0b7",
+      "canvas": "c3643808a36f",
       "capacityPanel": "4cd9f25e2cac",
       "capacityView": "575a5497fbe4",
       "checksCard": "b7c8d6e14280",
@@ -309,8 +309,8 @@
     }
   },
   "da": {
-    "messages": 6277,
-    "fallback": 1096,
+    "messages": 6281,
+    "fallback": 1100,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "03d8b0965a8d",
@@ -319,7 +319,7 @@
       "cache": "2bf9e748faed",
       "cacheChecks": "fcea066404a4",
       "camera": "12e4e058cb08",
-      "canvas": "cc3c43cbdfe5",
+      "canvas": "39eefc54f4dd",
       "capacityPanel": "e3220b8e9225",
       "capacityView": "a0d02e1af278",
       "checksCard": "3510c00f2485",
@@ -412,8 +412,8 @@
     }
   },
   "de": {
-    "messages": 6277,
-    "fallback": 1108,
+    "messages": 6281,
+    "fallback": 1112,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "17dea63c3122",
@@ -422,7 +422,7 @@
       "cache": "47c7ef1efea3",
       "cacheChecks": "cb423d5b575d",
       "camera": "f0cafe4e6168",
-      "canvas": "46cfa46ce160",
+      "canvas": "10a4bcec429b",
       "capacityPanel": "197b8074c855",
       "capacityView": "0d1553ffb7ef",
       "checksCard": "67e1d8c2978d",
@@ -515,8 +515,8 @@
     }
   },
   "el": {
-    "messages": 6277,
-    "fallback": 1112,
+    "messages": 6281,
+    "fallback": 1116,
     "areas": {
       "admission": "59b2fbc9b913",
       "ai": "48432a11fbda",
@@ -525,7 +525,7 @@
       "cache": "e6fd08b55281",
       "cacheChecks": "74e6bf95752c",
       "camera": "f90ddb1ff67c",
-      "canvas": "a71010ce1c06",
+      "canvas": "0d7725d8d20a",
       "capacityPanel": "c6b7c6e92a71",
       "capacityView": "321af3900180",
       "checksCard": "e3adf98dda9e",
@@ -618,7 +618,7 @@
     }
   },
   "en-XA": {
-    "messages": 6277,
+    "messages": 6281,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -628,7 +628,7 @@
       "cache": "44dff557032a",
       "cacheChecks": "20a3bb7a963d",
       "camera": "9616a642b96f",
-      "canvas": "b91311168a88",
+      "canvas": "2ac435cdb0f2",
       "capacityPanel": "6fb9f7feaaef",
       "capacityView": "1f084c2f4a1c",
       "checksCard": "0bea6ec51610",
@@ -721,8 +721,8 @@
     }
   },
   "es": {
-    "messages": 6277,
-    "fallback": 1123,
+    "messages": 6281,
+    "fallback": 1127,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "67089419e5c8",
@@ -731,7 +731,7 @@
       "cache": "f0aee3a6ee68",
       "cacheChecks": "6db8d2a8ac63",
       "camera": "88a4f0d96f9a",
-      "canvas": "cd5f2910c23b",
+      "canvas": "c85394e1a9dd",
       "capacityPanel": "ddcbb0a79dfb",
       "capacityView": "a132d3533009",
       "checksCard": "81d3c2b42619",
@@ -824,8 +824,8 @@
     }
   },
   "et": {
-    "messages": 6277,
-    "fallback": 1115,
+    "messages": 6281,
+    "fallback": 1119,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "dbcf358d54ac",
@@ -834,7 +834,7 @@
       "cache": "bda26da32afc",
       "cacheChecks": "7fdac24a339b",
       "camera": "85d80169db68",
-      "canvas": "704cf76b81e2",
+      "canvas": "467aef3cf8f0",
       "capacityPanel": "328ea410894a",
       "capacityView": "15b2aaa26762",
       "checksCard": "329710efac0e",
@@ -927,8 +927,8 @@
     }
   },
   "fi": {
-    "messages": 6277,
-    "fallback": 1118,
+    "messages": 6281,
+    "fallback": 1122,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "440de29249d0",
@@ -937,7 +937,7 @@
       "cache": "079c2f718e2d",
       "cacheChecks": "694da7ddd8be",
       "camera": "aa0ae60afbfd",
-      "canvas": "936e67fc9470",
+      "canvas": "b4a074351485",
       "capacityPanel": "b9a174e97000",
       "capacityView": "f82c37ff475b",
       "checksCard": "b3ce0af714d3",
@@ -1030,8 +1030,8 @@
     }
   },
   "fr": {
-    "messages": 6277,
-    "fallback": 1118,
+    "messages": 6281,
+    "fallback": 1122,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "6c992fc7dac5",
@@ -1040,7 +1040,7 @@
       "cache": "4896df7f7aa6",
       "cacheChecks": "203b9ef0a6df",
       "camera": "834aafacd337",
-      "canvas": "858467da2698",
+      "canvas": "357cff02abe7",
       "capacityPanel": "0a030e51d3d8",
       "capacityView": "4f744be26a02",
       "checksCard": "fa744edf52c4",
@@ -1133,8 +1133,8 @@
     }
   },
   "he": {
-    "messages": 6277,
-    "fallback": 1121,
+    "messages": 6281,
+    "fallback": 1125,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "db0f346ec9e9",
@@ -1143,7 +1143,7 @@
       "cache": "9b6e62cd57f3",
       "cacheChecks": "b24a43c454b4",
       "camera": "0cf2e7f85c3a",
-      "canvas": "9d6c38fad0d5",
+      "canvas": "4a8b4f49a95a",
       "capacityPanel": "2b25dfb6806f",
       "capacityView": "e91755e971e2",
       "checksCard": "5fb6b7b63172",
@@ -1236,8 +1236,8 @@
     }
   },
   "hi": {
-    "messages": 6277,
-    "fallback": 1113,
+    "messages": 6281,
+    "fallback": 1117,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "caf95c45382d",
@@ -1246,7 +1246,7 @@
       "cache": "64a651d16ac3",
       "cacheChecks": "77b8b0e7725e",
       "camera": "bb39cc0960ac",
-      "canvas": "6a195a4f8570",
+      "canvas": "a919e7259f21",
       "capacityPanel": "371ec1f83028",
       "capacityView": "c849e013ade2",
       "checksCard": "59049f5cd517",
@@ -1339,8 +1339,8 @@
     }
   },
   "hr": {
-    "messages": 6277,
-    "fallback": 1103,
+    "messages": 6281,
+    "fallback": 1107,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "d9fc928f4ae7",
@@ -1349,7 +1349,7 @@
       "cache": "b982efb14241",
       "cacheChecks": "1d743a577730",
       "camera": "cadd5d6be220",
-      "canvas": "739c7fdb7a66",
+      "canvas": "f7de10152825",
       "capacityPanel": "619e8b5f4bab",
       "capacityView": "0e4c9e79d918",
       "checksCard": "16956f134104",
@@ -1442,8 +1442,8 @@
     }
   },
   "hu": {
-    "messages": 6277,
-    "fallback": 1097,
+    "messages": 6281,
+    "fallback": 1101,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "6119fd80d556",
@@ -1452,7 +1452,7 @@
       "cache": "85cd213d53c4",
       "cacheChecks": "1f1e7ff2224e",
       "camera": "1ef77cf9d098",
-      "canvas": "da58de0b4a64",
+      "canvas": "c7cfeae3fbe7",
       "capacityPanel": "76a7ac48b337",
       "capacityView": "95d3c16194d1",
       "checksCard": "e607ae36ab82",
@@ -1545,8 +1545,8 @@
     }
   },
   "id": {
-    "messages": 6277,
-    "fallback": 1115,
+    "messages": 6281,
+    "fallback": 1119,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "51d187d8cf32",
@@ -1555,7 +1555,7 @@
       "cache": "194439e84253",
       "cacheChecks": "617152f6413c",
       "camera": "32dc4b778791",
-      "canvas": "8bb5e8a81541",
+      "canvas": "24b9be83b7c8",
       "capacityPanel": "fb76f0e83357",
       "capacityView": "aef82c9911c1",
       "checksCard": "618e59bc05b1",
@@ -1648,8 +1648,8 @@
     }
   },
   "it": {
-    "messages": 6277,
-    "fallback": 1104,
+    "messages": 6281,
+    "fallback": 1108,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "4f7859d17c22",
@@ -1658,7 +1658,7 @@
       "cache": "8f919fb29922",
       "cacheChecks": "fb7aa9a44600",
       "camera": "bfd19f5cc2e8",
-      "canvas": "547eb6d55cfa",
+      "canvas": "33e9a1bf4cbf",
       "capacityPanel": "8e2f1bae54a4",
       "capacityView": "2c47ca757d7c",
       "checksCard": "a13f778bc01b",
@@ -1751,8 +1751,8 @@
     }
   },
   "ja": {
-    "messages": 6277,
-    "fallback": 1100,
+    "messages": 6281,
+    "fallback": 1104,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "adec02015016",
@@ -1761,7 +1761,7 @@
       "cache": "1967e9633d05",
       "cacheChecks": "80eb4922f4ab",
       "camera": "0f341a5f7e3c",
-      "canvas": "19c1b914c5e5",
+      "canvas": "194b10408d36",
       "capacityPanel": "e9b31c0e1adb",
       "capacityView": "470acbb30f6f",
       "checksCard": "199c92c1b983",
@@ -1854,8 +1854,8 @@
     }
   },
   "ko": {
-    "messages": 6277,
-    "fallback": 1085,
+    "messages": 6281,
+    "fallback": 1089,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "b701c9dc5cfd",
@@ -1864,7 +1864,7 @@
       "cache": "30ff44a4f296",
       "cacheChecks": "bd70196e7565",
       "camera": "bc9b963d472b",
-      "canvas": "9ae345c30488",
+      "canvas": "d141d6f8acda",
       "capacityPanel": "387c1365ba69",
       "capacityView": "394c3947dc03",
       "checksCard": "3bf933ac6270",
@@ -1957,8 +1957,8 @@
     }
   },
   "lt": {
-    "messages": 6277,
-    "fallback": 1130,
+    "messages": 6281,
+    "fallback": 1134,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "3f4d8498d6b2",
@@ -1967,7 +1967,7 @@
       "cache": "637e3ea5386c",
       "cacheChecks": "eec10e67dc7d",
       "camera": "68cbe4ab602f",
-      "canvas": "316fff8a64a8",
+      "canvas": "467e33d3a6ee",
       "capacityPanel": "09b0445684aa",
       "capacityView": "1b4f1fd76cc2",
       "checksCard": "523263110e41",
@@ -2060,8 +2060,8 @@
     }
   },
   "lv": {
-    "messages": 6277,
-    "fallback": 1125,
+    "messages": 6281,
+    "fallback": 1129,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "dc11839cb24c",
@@ -2070,7 +2070,7 @@
       "cache": "eb83976bd250",
       "cacheChecks": "b3dc7e1dcc73",
       "camera": "0df8f61417ae",
-      "canvas": "766699b51323",
+      "canvas": "110a8968fef8",
       "capacityPanel": "fc2b466b6c72",
       "capacityView": "e28f28062e79",
       "checksCard": "61c961d80d18",
@@ -2163,8 +2163,8 @@
     }
   },
   "nb": {
-    "messages": 6277,
-    "fallback": 1106,
+    "messages": 6281,
+    "fallback": 1110,
     "areas": {
       "admission": "372ad7583632",
       "ai": "056680e1aaf9",
@@ -2173,7 +2173,7 @@
       "cache": "d855adbd94f0",
       "cacheChecks": "244a1f62d150",
       "camera": "aa6244f729e8",
-      "canvas": "22d7e18b73e4",
+      "canvas": "1dcddd38f167",
       "capacityPanel": "859bfb584ca7",
       "capacityView": "38f3abc2f42b",
       "checksCard": "4def6c87a4bb",
@@ -2266,8 +2266,8 @@
     }
   },
   "nl": {
-    "messages": 6277,
-    "fallback": 1108,
+    "messages": 6281,
+    "fallback": 1112,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "dea81d185790",
@@ -2276,7 +2276,7 @@
       "cache": "4c6df322f537",
       "cacheChecks": "267b22ac0add",
       "camera": "ce614b4f0ec2",
-      "canvas": "c71901ae9bce",
+      "canvas": "ec810530b187",
       "capacityPanel": "588c3ed15c03",
       "capacityView": "f84a49537e73",
       "checksCard": "ef80950d802a",
@@ -2369,8 +2369,8 @@
     }
   },
   "pl": {
-    "messages": 6277,
-    "fallback": 1122,
+    "messages": 6281,
+    "fallback": 1126,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "3bfa537503ac",
@@ -2379,7 +2379,7 @@
       "cache": "8e6f721d1507",
       "cacheChecks": "292108921d18",
       "camera": "5d4f7822dbb5",
-      "canvas": "9ddcf24b53ac",
+      "canvas": "5db232d8fbde",
       "capacityPanel": "f4d844f9671b",
       "capacityView": "89faff3089d2",
       "checksCard": "227e78a50c84",
@@ -2472,8 +2472,8 @@
     }
   },
   "pt-BR": {
-    "messages": 6277,
-    "fallback": 1120,
+    "messages": 6281,
+    "fallback": 1124,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "5192a3781a99",
@@ -2482,7 +2482,7 @@
       "cache": "c4be30a72b44",
       "cacheChecks": "a3ae69faf445",
       "camera": "779aee982a06",
-      "canvas": "2ccb058b9c22",
+      "canvas": "efbed65d18b6",
       "capacityPanel": "919fa7695730",
       "capacityView": "dc890c49be0c",
       "checksCard": "f8fcd3de978c",
@@ -2575,8 +2575,8 @@
     }
   },
   "pt-PT": {
-    "messages": 6277,
-    "fallback": 1120,
+    "messages": 6281,
+    "fallback": 1124,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "adae9e22f441",
@@ -2585,7 +2585,7 @@
       "cache": "8d0335032c68",
       "cacheChecks": "6b923d4aabab",
       "camera": "fa1aa4adba58",
-      "canvas": "84d73ec46747",
+      "canvas": "5a1fe7c89129",
       "capacityPanel": "430d50092892",
       "capacityView": "32b2cbef3cd2",
       "checksCard": "ad238ae0dd74",
@@ -2678,8 +2678,8 @@
     }
   },
   "ro": {
-    "messages": 6277,
-    "fallback": 1101,
+    "messages": 6281,
+    "fallback": 1105,
     "areas": {
       "admission": "814853f645fb",
       "ai": "899d12bf818f",
@@ -2688,7 +2688,7 @@
       "cache": "04e8cf58693a",
       "cacheChecks": "4114423809c4",
       "camera": "4909497c2f70",
-      "canvas": "b4e8d194e5b0",
+      "canvas": "69b54120a969",
       "capacityPanel": "e29f0a31df9a",
       "capacityView": "1ef2333b6dd1",
       "checksCard": "c32d4966d1c2",
@@ -2781,8 +2781,8 @@
     }
   },
   "ru": {
-    "messages": 6277,
-    "fallback": 1131,
+    "messages": 6281,
+    "fallback": 1135,
     "areas": {
       "admission": "63f3caf225f6",
       "ai": "1da77c8f19bf",
@@ -2791,7 +2791,7 @@
       "cache": "82bc93828be5",
       "cacheChecks": "dd7b4e8044f9",
       "camera": "006b88e53ab6",
-      "canvas": "9e0440f5c93a",
+      "canvas": "c692bce730ea",
       "capacityPanel": "1859fc2d7933",
       "capacityView": "37ddfa77ce43",
       "checksCard": "227a8afce76b",
@@ -2884,8 +2884,8 @@
     }
   },
   "sk": {
-    "messages": 6277,
-    "fallback": 1122,
+    "messages": 6281,
+    "fallback": 1126,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "91b3e4f3d665",
@@ -2894,7 +2894,7 @@
       "cache": "59fac27df8fc",
       "cacheChecks": "cc4292b9e17f",
       "camera": "ce71fe5faf7f",
-      "canvas": "0a9fec7294f6",
+      "canvas": "1d519475e185",
       "capacityPanel": "b7a129f91d69",
       "capacityView": "4a58efb47381",
       "checksCard": "e0190ab57e4d",
@@ -2987,8 +2987,8 @@
     }
   },
   "sl": {
-    "messages": 6277,
-    "fallback": 1107,
+    "messages": 6281,
+    "fallback": 1111,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "29a228f5d7c8",
@@ -2997,7 +2997,7 @@
       "cache": "b5618d90f818",
       "cacheChecks": "512a74dae379",
       "camera": "5f542df8054e",
-      "canvas": "a5a457b25883",
+      "canvas": "b3e3799984d7",
       "capacityPanel": "25e95ff4e57f",
       "capacityView": "85b966f98356",
       "checksCard": "6aef0dee5b64",
@@ -3090,8 +3090,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 6277,
-    "fallback": 1115,
+    "messages": 6281,
+    "fallback": 1119,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "fe50910b040c",
@@ -3100,7 +3100,7 @@
       "cache": "f49c93640d92",
       "cacheChecks": "7335e746a7d7",
       "camera": "0e0d786904e7",
-      "canvas": "9ef288a5b2d5",
+      "canvas": "c447281a73da",
       "capacityPanel": "ad44eb44b220",
       "capacityView": "0ec305923332",
       "checksCard": "1dc48ea33950",
@@ -3193,8 +3193,8 @@
     }
   },
   "sv": {
-    "messages": 6277,
-    "fallback": 1104,
+    "messages": 6281,
+    "fallback": 1108,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "df3836d05bfe",
@@ -3203,7 +3203,7 @@
       "cache": "10ef758f3a29",
       "cacheChecks": "06ed7a1e28e9",
       "camera": "45d856dfe3de",
-      "canvas": "52c86877ba2b",
+      "canvas": "ea9c344904db",
       "capacityPanel": "a189f2279605",
       "capacityView": "b9311933e124",
       "checksCard": "80d0977d6255",
@@ -3296,8 +3296,8 @@
     }
   },
   "th": {
-    "messages": 6277,
-    "fallback": 1127,
+    "messages": 6281,
+    "fallback": 1131,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "14b5715d1ad0",
@@ -3306,7 +3306,7 @@
       "cache": "446cadfae57e",
       "cacheChecks": "584136b5ebe2",
       "camera": "b7980d45746a",
-      "canvas": "4772926d0e27",
+      "canvas": "133c71fbc99f",
       "capacityPanel": "f48793ec2edb",
       "capacityView": "8032689b781e",
       "checksCard": "47a77bf98236",
@@ -3399,8 +3399,8 @@
     }
   },
   "tr": {
-    "messages": 6277,
-    "fallback": 1124,
+    "messages": 6281,
+    "fallback": 1128,
     "areas": {
       "admission": "98f66806864d",
       "ai": "ac322ae49ec9",
@@ -3409,7 +3409,7 @@
       "cache": "8065c69b4988",
       "cacheChecks": "514f69254c00",
       "camera": "ff1c519a8291",
-      "canvas": "1859fa51113b",
+      "canvas": "0e00a842bec0",
       "capacityPanel": "0ae712d556fa",
       "capacityView": "213ba22d180c",
       "checksCard": "034cce7ce6de",
@@ -3502,8 +3502,8 @@
     }
   },
   "uk": {
-    "messages": 6277,
-    "fallback": 1115,
+    "messages": 6281,
+    "fallback": 1119,
     "areas": {
       "admission": "11ff783d9d8f",
       "ai": "1877e698ebe4",
@@ -3512,7 +3512,7 @@
       "cache": "ff239704faa0",
       "cacheChecks": "dfc20bac17a5",
       "camera": "3a52a51bc37b",
-      "canvas": "7772947db0f1",
+      "canvas": "98a941582faa",
       "capacityPanel": "e5d93a45faae",
       "capacityView": "93339c569d52",
       "checksCard": "3d06d1a99da7",
@@ -3605,8 +3605,8 @@
     }
   },
   "vi": {
-    "messages": 6277,
-    "fallback": 1118,
+    "messages": 6281,
+    "fallback": 1122,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "f797d0b6bc3f",
@@ -3615,7 +3615,7 @@
       "cache": "1db1a58ea9dc",
       "cacheChecks": "17aae1950cb5",
       "camera": "99841e967feb",
-      "canvas": "d7e778556019",
+      "canvas": "d6542c6c0aaa",
       "capacityPanel": "0a047ef2af47",
       "capacityView": "a2bd1f0b1e59",
       "checksCard": "b326407bf6f8",
@@ -3708,8 +3708,8 @@
     }
   },
   "zh-CN": {
-    "messages": 6277,
-    "fallback": 1113,
+    "messages": 6281,
+    "fallback": 1117,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "800bd40260b7",
@@ -3718,7 +3718,7 @@
       "cache": "cbdcbf648477",
       "cacheChecks": "dff055f34765",
       "camera": "908bc40968d1",
-      "canvas": "095aabed1289",
+      "canvas": "f5ac622c1eea",
       "capacityPanel": "49958739f126",
       "capacityView": "16735b94c248",
       "checksCard": "80f3c4368476",
@@ -3811,8 +3811,8 @@
     }
   },
   "zh-TW": {
-    "messages": 6277,
-    "fallback": 1114,
+    "messages": 6281,
+    "fallback": 1118,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "bd8d5c018196",
@@ -3821,7 +3821,7 @@
       "cache": "33b6fbb80616",
       "cacheChecks": "f31912a09e1f",
       "camera": "22553d9cfced",
-      "canvas": "2c4b810464b3",
+      "canvas": "bd138e244c77",
       "capacityPanel": "d39bfd1a0861",
       "capacityView": "4fbed34fe1bf",
       "checksCard": "5ff4b735b52c",
