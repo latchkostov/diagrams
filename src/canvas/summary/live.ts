@@ -113,6 +113,7 @@ export class SummaryRun {
   clear() {
     this.#read = new WeakMap();
     this.#samples = [];
+    this.hushed = false;
     this.trouble = new Map();
     this.#inside = new TroubleInside();
     this.#tell();

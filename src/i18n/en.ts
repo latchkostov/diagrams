@@ -1268,6 +1268,8 @@ const en = {
   "report.include": "What to include",
   // Beside a section's box: there's nothing in the diagram for it.
   "report.noneSaved": "No simulations saved",
+  // The same, for a section about components when the diagram has only notes.
+  "report.noComponents": "No components",
   // The section is still being worked out.
   "report.working": "Working…",
   "report.waiting": "Waiting",
@@ -1340,6 +1342,8 @@ const en = {
   "report.empty": "There are no components on this diagram.",
   "report.noMermaid":
     "The diagram is too large to draw in Markdown. Attach a picture of it, or save the report as HTML.",
+  // The same for a diagram of only notes, which Mermaid can't draw.
+  "report.noMermaidNotes": "Notes can't be drawn in Markdown. Save the report as HTML to have the picture.",
   // Column headings.
   "report.kind": "Kind",
   "report.from": "From",

@@ -262,13 +262,119 @@ test("a file opened before what reads it is here opens when that arrives; after 
   reading.fail = true;
   reading.release();
   // It says so, and the open diagram stays.
-  await expect(page.getByTestId("toast")).toContainText("Something went wrong reading it");
+  await expect(page.getByTestId("toast")).toContainText(
+    "Couldn't import first.mmd. Part of the app couldn't be downloaded",
+  );
   await expect(title).toHaveText(before);
   await expect(page.getByTestId("node-payments")).toBeVisible();
   reading.fail = false;
   await open("second");
   await expect(title).toHaveText("second");
   await expect(page.getByTestId("node-intake")).toBeVisible();
+});
+
+const ownFile = (title: string, more: object = {}) => ({
+  name: `${title}.diagram.json`,
+  mimeType: "application/json",
+  buffer: Buffer.from(
+    JSON.stringify({
+      format: "diagrams/v1",
+      title,
+      nodes: [{ id: "intake", stencil: "generic.service", label: "Intake", x: 0, y: 0 }],
+      edges: [],
+      ...more,
+    }),
+  ),
+});
+const mermaidFile = (title: string) => ({
+  name: `${title}.mmd`,
+  mimeType: "text/plain",
+  buffer: Buffer.from("flowchart LR\n  intake --> store\n"),
+});
+
+for (const [order, older, newer] of [
+  ["its own format, then Mermaid", ownFile("first"), mermaidFile("second")],
+  ["Mermaid, then its own format", mermaidFile("first"), ownFile("second")],
+] as const) {
+  test(`of two files opened while their reader downloads, the later one opens: ${order}`, async ({ page }) => {
+    const reading = await gate(page, READING);
+    await gotoCanvas(page, SLUG);
+    await page.getByTestId("import-input").setInputFiles(older);
+    await expect.poll(reading.requested).toBe(true);
+    await page.getByTestId("import-input").setInputFiles(newer);
+    // Both files are read and waiting for the same download.
+    await settle(page);
+    reading.release();
+    await expect(page.getByTestId("diagram-title")).toHaveText("second");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("diagram-title")).toHaveText("second");
+    // The older one never opened: Back is the diagram that was there before.
+    await page.goBack();
+    await expect(page.getByTestId("node-payments")).toBeVisible();
+  });
+
+  test(`of two files opened one right after the other, the later one is what stays: ${order}`, async ({ page }) => {
+    const ready = page.waitForResponse((response) => READING.test(response.url()));
+    await gotoCanvas(page, SLUG);
+    await (await ready).finished();
+    await settle(page);
+    await page.getByTestId("import-input").setInputFiles(older);
+    await page.getByTestId("import-input").setInputFiles(newer);
+    await expect(page.getByTestId("diagram-title")).toHaveText("second");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("diagram-title")).toHaveText("second");
+  });
+}
+
+test("a slow older file doesn't replace a newer one before the canvas is here", async ({ page }) => {
+  const canvas = await gate(page, chunk("CanvasView", "src/canvas/CanvasView.tsx"));
+  const mermaid = await gate(page, chunk("import", "src/interop/mermaid/import.ts"));
+  await page.goto(`./?view=canvas&example=${SLUG}`);
+  const input = page.getByTestId("import-input");
+  await expect(input).toBeAttached();
+  await input.setInputFiles(mermaidFile("first"));
+  await expect.poll(mermaid.requested).toBe(true);
+  const before = page.url();
+  await input.setInputFiles(ownFile("second"));
+  await expect.poll(() => page.url()).not.toBe(before);
+  const opened = page.url();
+  mermaid.release();
+  await settle(page);
+  canvas.release();
+  await expect(page.getByTestId("node-intake")).toBeVisible();
+  expect(page.url()).toBe(opened);
+  await expect(page.getByTestId("diagram-title")).toHaveText("second");
+});
+
+test("offline, before anything more has arrived, the app's own files open and any other says why not", async ({
+  page,
+}) => {
+  await gotoCanvas(page, SLUG);
+  // From here on nothing more arrives, whatever the app asks for.
+  const lost =
+    /\/(?:assets\/(?:importText|dialogs|fileMessages|Toaster)-|src\/interop\/(?:importText|ui\/dialogs|ui\/fileMessages|ui\/Toaster)\.)/;
+  const held = await gate(page, lost);
+  held.fail = true;
+  await page.reload();
+  await expect(page.getByTestId("node-payments")).toBeVisible();
+  const title = page.getByTestId("diagram-title");
+  const input = page.getByTestId("import-input");
+  await input.setInputFiles(mermaidFile("flow"));
+  await expect(page.getByTestId("toast-load-error")).toBeVisible();
+  await expect(page.getByTestId("node-payments")).toBeVisible();
+  await input.setInputFiles(ownFile("Kept offline", { private: true }));
+  await expect(title).toHaveText("Kept offline");
+  await expect(page.getByTestId("node-intake")).toBeVisible();
+  await openDiagramProperties(page);
+  await expect(page.getByTestId("private-badge")).toBeVisible();
+  // Once the messages can be shown, they say what was wrong with a file.
+  await input.setInputFiles(ownFile("Too new", { format: "diagrams/v9" }));
+  await expect(page.getByTestId("toast-load-error")).toBeVisible();
+  held.fail = false;
+  held.release();
+  await page.getByTestId("toast-load-retry").click();
+  await expect(page.getByTestId("toast")).toContainText("Couldn't import Too new.diagram.json");
+  await expect(title).toHaveText("Kept offline");
 });
 
 /** Holds every request for `pattern` until release(); `fail` aborts them while it's true. */

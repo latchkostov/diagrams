@@ -45,6 +45,7 @@ import type { DiagramFile, DiagramNode, Expectation, Simulation } from "../model
 import { peakRate } from "../sim/scale";
 import { resolveMultiplier } from "../sim/units";
 import { getStencil } from "../stencils/registry";
+import { cleanReport, cleanText, theirs } from "./clean";
 import { textBlocks } from "./diagramText";
 import type {
   Block,
@@ -84,7 +85,7 @@ export const CAPS = {
 export type Outcome<T> = { ok: T } | { failed: string } | undefined;
 
 export interface ReportSource {
-  /** Cleaned (./clean.ts), and everything below worked out from that one. */
+  /** As it is, like everything below that was worked out from it: only what's written is cleaned (./clean.ts). */
   diagram: DiagramFile;
   private: boolean;
   now: Date;
@@ -131,12 +132,17 @@ function labelled(label: Inline, ...value: Inline[]): Inline[] {
 const wholeRates = (text: string) => text.replace(/\d[\d.]*(?:[kM]?\/s|×)/g, isolate);
 const rate = (perSecond: number) => isolate(formatRate(perSecond));
 
-const nodeName = (n: { id: string; label: string }) => n.label.trim().replace(/\s+/g, " ") || n.id;
+/** Someone's words on one line; "" when there's nothing to read. */
+const words = (text: string | undefined) =>
+  cleanText(text ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+const nodeName = (n: { id: string; label: string }) => words(n.label) || n.id;
 
 /** Names by id, for anything a connection, a fault or a finding can point at. */
 function naming(d: DiagramFile) {
   const names = new Map(d.nodes.map((n) => [n.id, nodeName(n)]));
-  for (const a of d.annotations ?? []) names.set(a.id, a.text.trim().split("\n")[0] || a.id);
+  for (const a of d.annotations ?? []) names.set(a.id, cleanText(a.text).trim().split("\n")[0] || a.id);
   return (id: string) => names.get(id) ?? id;
 }
 
@@ -166,16 +172,20 @@ function outageNames(d: DiagramFile) {
 function pictureNote(d: DiagramFile): string | undefined {
   const closed = new Set(d.nodes.map(cards(d)).filter((id) => id !== undefined));
   if (!closed.size) return undefined;
-  const names = (d.groups ?? []).filter((g) => closed.has(g.id)).map((g) => g.label.trim());
+  const names = (d.groups ?? []).filter((g) => closed.has(g.id)).map((g) => words(g.label));
   return t("report.collapsed", {
     count: names.length,
-    names: nameList(names.map((name) => name || t("chrome.untitledBoundary"))),
+    // A few, since the picture's own page has room for three lines (./report-page.css).
+    names: nameList(
+      names.map((name) => name || t("chrome.untitledBoundary")),
+      3,
+    ),
   });
 }
 
 /** "Orders, Payments and 3 more". */
 function nameList(names: string[], max: number = CAPS.names): string {
-  const shown = names.slice(0, max).map(isolate);
+  const shown = names.slice(0, max).map(theirs);
   if (names.length > max) shown.push(t("whatBreaks.callersRest", { count: names.length - max }));
   return formatList(shown);
 }
@@ -184,7 +194,7 @@ const trafficName = (s: ReportSource) => s.diagram.simulations?.find((x) => x.id
 
 function trafficLine(s: ReportSource): Block {
   const title = trafficName(s);
-  return note(title === undefined ? t("report.trafficOwn") : t("report.trafficSaved", { simulation: isolate(title) }));
+  return note(title === undefined ? t("report.trafficOwn") : t("report.trafficSaved", { simulation: theirs(title) }));
 }
 
 // ------------------------------------------------------------ what it's made of
@@ -194,7 +204,7 @@ function boundaryPath(d: DiagramFile, id: string): string[] {
   const groups = new Map((d.groups ?? []).map((g) => [g.id, g]));
   const path: string[] = [];
   for (let g = groups.get(id); g; g = g.group ? groups.get(g.group) : undefined) {
-    path.unshift(g.label.trim().replace(/\s+/g, " ") || g.id);
+    path.unshift(words(g.label) || g.id);
     // A file can say that two boundaries hold each other.
     groups.delete(g.id);
   }
@@ -206,7 +216,10 @@ const assumedKey = (node: string, setting: string) => `${node}\0${setting}`;
 
 function components(s: ReportSource): { blocks: Block[]; assumed: string[] } {
   const d = s.diagram;
-  if (!d.nodes.length) return { blocks: [p(t("report.empty"))], assumed: [] };
+  if (!d.nodes.length) {
+    const rest = [...connections(d, readingRank(d)), ...notes(d)];
+    return { blocks: rest.length ? rest : [p(t("report.empty"))], assumed: [] };
+  }
   // Of every component, those past the cut too.
   const settings = new Map(d.nodes.map((n) => [n.id, nodeSettings(d, n)]));
   const assumed = [...settings].flatMap(([id, own]) => own.assumed.map((key) => assumedKey(id, key)));
@@ -225,12 +238,12 @@ function components(s: ReportSource): { blocks: Block[]; assumed: string[] } {
         rows: shown.map((n) => {
           const stencil = getStencil(n.stencil);
           const kind = stencilLabel(stencil);
-          const detail = n.sublabel?.trim();
+          const detail = words(n.sublabel);
           return [
             [{ name: nodeName(n) }],
             // The subtitle a new component comes with only repeats its kind.
             detail && detail !== stencil.defaultSublabel && detail !== stencilSubtitle(stencil)
-              ? [kind, { br: true }, { name: detail.replace(/\s+/g, " ") }]
+              ? [kind, { br: true }, { name: detail }]
               : [kind],
             [settings.get(n.id)!.text],
           ];
@@ -277,7 +290,7 @@ function connections(d: DiagramFile, rank: (id: string) => number): Block[] {
         { title: t("report.details") },
       ],
       rows: order.slice(0, CAPS.connections).map((e) => {
-        const label = e.label?.trim().replace(/\s+/g, " ");
+        const label = words(e.label);
         const settings = edgeSettings(e);
         return [
           [{ name: name(e.from) }],
@@ -297,17 +310,20 @@ function connections(d: DiagramFile, rank: (id: string) => number): Block[] {
   ];
 }
 
+const onlyNotes = (d: DiagramFile) => !d.nodes.length && !d.edges.length;
+
 /** What people wrote on the diagram: about a component, on a sticky note, or as plain text. */
 function notes(d: DiagramFile): Block[] {
   const written = [
-    ...d.nodes.flatMap((n) => (n.description?.trim() ? [{ title: nodeName(n), text: n.description }] : [])),
+    ...d.nodes.map((n) => ({ title: nodeName(n), text: n.description })),
     ...(d.annotations ?? []).flatMap((a) =>
-      (a.kind === "note" || a.kind === "text") && a.text.trim() ? [{ title: "", text: a.text }] : [],
+      a.kind === "note" || a.kind === "text" ? [{ title: "", text: a.text }] : [],
     ),
-  ];
+  ].flatMap(({ title, text }) => (words(text) ? [{ title, text: text! }] : []));
   if (!written.length) return [];
   return [
-    heading(t("report.notes")),
+    // Alone in their section they are its title.
+    ...(onlyNotes(d) ? [] : [heading(t("report.notes"))]),
     ...written
       .slice(0, CAPS.notes)
       .flatMap(({ title, text }): Block[] => [
@@ -402,7 +418,7 @@ function target(e: Expectation, name: (id: string) => string): Inline[] {
       : WHENS.find((w) => w.value === (e.when ?? "end"))!.label();
   return [
     "system" in metric ? t("simPanel.wholeSystem") : { name: name(metric.node) },
-    ` · ${joined(["node" in metric && metric.group && isolate(metric.group), what])} ${OPS[e.op]} ${formatNumber(e.value, { maximumFractionDigits: 20 })} · ${when}`,
+    ` · ${joined(["node" in metric && metric.group && theirs(metric.group), what])} ${OPS[e.op]} ${formatNumber(e.value, { maximumFractionDigits: 20 })} · ${when}`,
   ];
 }
 
@@ -534,8 +550,8 @@ function simulations(s: ReportSource): Block[] {
       }));
       return [
         heading({ name: sim.title }),
-        ...(sim.description?.trim()
-          ? [{ kind: "quote", blocks: textBlocks(sim.description, CAPS.note) } as const]
+        ...(words(sim.description)
+          ? [{ kind: "quote", blocks: textBlocks(sim.description!, CAPS.note) } as const]
           : []),
         ...(traffic.length ? [p(t("report.traffic")), ...listOf(traffic)] : []),
         ...andMore(sim.traffic.length - CAPS.names),
@@ -700,11 +716,11 @@ function checks(s: ReportSource): Block[] {
           note(t("report.acceptedNote")),
           ...listOf(
             r.ignored.slice(0, CAPS.findings).map((f) => {
-              const reason = reasons.get(`${f.rule}:${f.target}`);
+              const reason = words(reasons.get(`${f.rule}:${f.target}`));
               return {
                 text: [
                   presentFinding(f).title,
-                  ...(reason ? [" ", { italic: [t("findings.quoted", { name: isolate(reason) })] }] : []),
+                  ...(reason ? [" ", { italic: [t("findings.quoted", { name: theirs(reason) })] }] : []),
                 ],
               };
             }),
@@ -800,7 +816,7 @@ function cost(s: ReportSource): Block[] {
               report.foreign > 0 && t("cost.foreign", { count: report.foreign, shared: report.currency }),
             ),
           ),
-          ...(s.diagram.prices?.note ? [note({ name: s.diagram.prices.note })] : []),
+          ...(words(s.diagram.prices?.note) ? [note({ name: s.diagram.prices!.note! })] : []),
         ]
       : []),
     ...arrange(report).flatMap(({ title, rows }): Block[] => {
@@ -884,14 +900,12 @@ function limits(s: ReportSource, assumed: number): Block[] {
   ];
   return [
     ...listOf(lines.flatMap((text) => (text ? [{ text: [text] }] : []))),
-    note(
-      joinedSentences(
-        s.build ? t("report.madeWithBuild", { build: isolate(s.build) }) : t("report.madeWith"),
-        revision && t("report.model", { revision: isolate(revision) }),
-      ),
-    ),
+    madeWith(s, revision && t("report.model", { revision: isolate(revision) })),
   ];
 }
+
+const madeWith = (s: ReportSource, model?: string) =>
+  note(joinedSentences(s.build ? t("report.madeWithBuild", { build: isolate(s.build) }) : t("report.madeWith"), model));
 
 // ------------------------------------------------------------ the whole document
 
@@ -920,7 +934,7 @@ function assumedTraffic(s: ReportSource): string | undefined {
       : few
         ? t("report.trafficUpTo", values)
         : t("report.trafficUpToMany", values),
-    title !== undefined && t("report.trafficIn", { simulation: isolate(title) }),
+    title !== undefined && t("report.trafficIn", { simulation: theirs(title) }),
   ]);
 }
 
@@ -931,6 +945,7 @@ function glance(s: ReportSource): Block[] {
   const items: ListItem[] = [];
   const add = (id: SectionId, title: string, ...text: Inline[]) =>
     items.push({ text: labelled({ bold: [{ jump: id, text: [title] }] }, ...text) });
+  if (onlyNotes(d)) return [];
   if (has("components")) add("components", t("report.components"), size);
   else items.push({ text: [size] });
   const traffic = has("capacity") || has("outages") || has("cost") ? assumedTraffic(s) : undefined;
@@ -974,12 +989,23 @@ function glance(s: ReportSource): Block[] {
   return [{ kind: "list", items }];
 }
 
-export const sectionTitle = (id: OptionalSection | "limits"): string => {
+/** What there is to report of a diagram: one without components can still have notes, and a picture of them. */
+export const contents = (d: DiagramFile) => ({
+  picture: !!(d.nodes.length || d.annotations?.length || d.groups?.length),
+  components: !!(d.nodes.length || d.edges.length || notes(d).length),
+  description: !!words(d.description),
+});
+
+/** Whether Mermaid has anything to draw: it knows no notes. */
+export const inMermaid = (d: DiagramFile) =>
+  !!(d.nodes.length || d.groups?.length || d.annotations?.some((a) => a.kind === "shape"));
+
+export const sectionTitle = (id: OptionalSection | "limits", d: DiagramFile): string => {
   switch (id) {
     case "picture":
       return t("report.picture");
     case "components":
-      return t("report.components");
+      return onlyNotes(d) && notes(d).length ? t("report.notes") : t("report.components");
     case "capacity":
       return t("report.capacity");
     case "simulations":
@@ -1010,25 +1036,28 @@ export function buildReport(s: ReportSource): ReportDocument {
   const order = Object.keys(content) as OptionalSection[];
   const sections: ReportSection[] = order
     .filter((id) => s.include.has(id))
-    .map((id) => ({ id, title: sectionTitle(id), blocks: content[id]() }));
+    .map((id) => ({ id, title: sectionTitle(id, d), blocks: content[id]() }));
   const assumed = new Set([
     ...(s.include.has("components") ? made.assumed : []),
     ...(s.include.has("cost") ? assumedInCost(s) : []),
   ]);
-  sections.push({ id: "limits", title: sectionTitle("limits"), blocks: limits(s, assumed.size) });
+  // Without components there are no numbers to explain.
+  const numbers = d.nodes.length > 0;
+  if (numbers) sections.push({ id: "limits", title: sectionTitle("limits", d), blocks: limits(s, assumed.size) });
   const locale = getLocale();
-  return {
+  return cleanReport({
     locale,
     rtl: isRtl(locale),
-    title: d.title.trim() || t("report.untitled"),
+    title: words(d.title) || t("report.untitled"),
     intro: [
       note(t("report.madeOn", { date: formatDate(s.now, { day: "numeric", month: "long", year: "numeric" }) })),
       ...(s.private ? [p({ bold: [t("report.private")] })] : []),
-      ...(d.description?.trim()
-        ? [{ kind: "quote", plain: true, blocks: textBlocks(d.description, CAPS.description) } as const]
+      ...(words(d.description)
+        ? [{ kind: "quote", plain: true, blocks: textBlocks(d.description!, CAPS.description) } as const]
         : []),
-      p(t("report.disclaimer")),
+      ...(numbers ? [p(t("report.disclaimer"))] : []),
       ...glance(s),
+      ...(numbers ? [] : [madeWith(s)]),
     ],
     sections,
     ...(s.picture && "ok" in s.picture ? { picture: s.picture.ok } : {}),
@@ -1037,6 +1066,6 @@ export function buildReport(s: ReportSource): ReportDocument {
     noPicture: t("report.failed", {
       reason: s.picture && "failed" in s.picture ? s.picture.failed : t("report.failedGeneral"),
     }),
-    noMermaid: t("report.noMermaid"),
-  };
+    noMermaid: inMermaid(d) ? t("report.noMermaid") : t("report.noMermaidNotes"),
+  });
 }

@@ -254,7 +254,7 @@ td:last-child {
     margin-top: 0;
   }
   .picture-last .picture img {
-    max-height: 225mm;
+    max-height: 210mm;
     border: 0;
   }
   .landscape > .section-picture {
@@ -262,7 +262,7 @@ td:last-child {
   }
   .landscape .picture img {
     width: 100%;
-    max-height: 160mm;
+    max-height: 150mm;
     object-fit: contain;
   }
 }

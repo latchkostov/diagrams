@@ -4,7 +4,6 @@ import {
   Background,
   BackgroundVariant,
   ConnectionMode,
-  Controls,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
@@ -19,6 +18,7 @@ import { DiagramContext, type InlineEdit } from "../canvas/DiagramContext";
 import { DiagramNode } from "../canvas/nodes/DiagramNode";
 import { GroupNode } from "../canvas/nodes/GroupNode";
 import { EdgeMarkers, FlowEdge } from "../canvas/edges/FlowEdge";
+import { LabControls } from "../lab/LabControls";
 import { EdgeMessages } from "../canvas/edges/lazyEdgeMessages";
 import type { DiagramFlowEdge, FlowNode } from "../canvas/types";
 import { CameraContext } from "../canvas/camera";
@@ -91,7 +91,7 @@ function Stage({ diagram, initial, presenting = false, alwaysOn = true }: LiveLa
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--dot)" />
           <EdgeMessages meta={flow.meta} />
-          <Controls showInteractive={false} position="bottom-left" />
+          <LabControls />
           <CameraContext.Provider value={camera.controller}>
             <LiveView diagram={diagram} presenting={presenting} initial={initial} alwaysOn={alwaysOn} />
           </CameraContext.Provider>

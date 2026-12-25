@@ -12,7 +12,7 @@ const isolates = (text: string) => (hasRtl(text) ? text : text.replace(/[\u2066-
 export function escapeMarkdown(text: string): string {
   return (
     isolates(text)
-      .replace(/\s*\n\s*/g, " ")
+      .replace(/\s*[\n\u2028\u2029]\s*/g, " ")
       .replace(/[\\`*[\]<>|~$]/g, "\\$&")
       // Inside a word an underscore is only an underscore: order_created stays readable as text.
       .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, "\\_")
@@ -25,7 +25,7 @@ export function escapeMarkdown(text: string): string {
 const longestRun = (text: string) => Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
 
 function codeSpan(text: string, cell: boolean): string {
-  const code = text.replace(/\s*\n\s*/g, " ");
+  const code = text.replace(/\s*[\n\u2028\u2029]\s*/g, " ");
   if (!code.trim()) return "";
   // A table splits its cells before it reads code, so a pipe is escaped even here. A backslash before it can't be kept
   // that way: "\\|" is an escaped backslash and the end of the cell. As text in a <code> both survive.

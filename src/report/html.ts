@@ -30,7 +30,7 @@ function inlines(parts: readonly Inline[]): string {
 
 const list = ({ items, ordered, start }: List): string => {
   const tag = ordered ? "ol" : "ul";
-  return `<${tag}${ordered && start ? ` start="${start}"` : ""}>${items
+  return `<${tag}${ordered && start !== undefined ? ` start="${start}"` : ""}>${items
     .map((item) => `<li>${inlines(item.text)}${(item.under ?? []).map(list).join("")}</li>`)
     .join("")}</${tag}>`;
 };
@@ -42,9 +42,10 @@ const SMALL_TEXT = 11;
 /**
  * The room for the picture in points, on A4 and Letter both: after the summary, on a landscape page of its own, or on a
  * portrait one. After the summary it takes less than half a page, so that a longer summary can't push it to the next
- * page and leave the first one mostly empty. ./report-page.css has the same heights in mm.
+ * page and leave the first one mostly empty. A page of its own also has room for the heading and three lines about
+ * collapsed boundaries, on the shorter of the two papers. ./report-page.css has the same heights in mm.
  */
-const ROOM = { first: [510, 312], landscape: [723, 453], portrait: [510, 638] } as const;
+const ROOM = { first: [510, 312], landscape: [723, 425], portrait: [510, 595] } as const;
 
 /** Where the picture is printed: with the summary while its text can be read there, or on a page of its own. */
 export function placeOnPaper(p: ReportPicture): keyof typeof ROOM {

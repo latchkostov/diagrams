@@ -6,6 +6,7 @@ import {
   type ListBlock,
 } from "../components/markdown/markdownParser";
 import { t } from "../i18n";
+import { cleanText } from "./clean";
 import type { Block, Inline, List } from "./document";
 
 // A description or note from the diagram as report blocks: what MarkdownView shows of the same tokens. Only headings
@@ -94,7 +95,8 @@ const blocks = (tokens: readonly BlockToken[]): Block[] =>
 
 /** Someone's text, at most `max` characters of it, saying so when it's cut. */
 export function textBlocks(source: string, max: number): Block[] {
-  const text = source.trim();
+  // Before it's read as Markdown: a mark in the middle of its syntax would change what that is.
+  const text = cleanText(source).trim();
   if (!text) return [];
   // Not in the middle of a character pair.
   const cut = text.length > max ? text.slice(0, max).replace(/[\ud800-\udbff]$/, "") : text;

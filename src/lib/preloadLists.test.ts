@@ -39,3 +39,8 @@ it("keeps the imported chunk when a stylesheet comes with it, which Vite waits f
 it("keeps every file for a chunk it doesn't know, save the page's", () => {
   expect(needed("forms.js", ["forms.js", "shell.js", "shared.js"], "other.js")).toEqual(["shared.js"]);
 });
+
+it("stops the build when there is more than one page: what one loaded isn't there on the other", () => {
+  const pages = [chunk("index.js", [], [], true), chunk("embed.js", [], [], true)];
+  expect(() => neededPreloads(new Map(pages.map((c) => [c.fileName, c])))).toThrow("2 entries (index.js, embed.js)");
+});

@@ -200,6 +200,105 @@ test("from Live, with a boundary collapsed: covers what's in it, and leaves ever
   expect((await preview.getByRole("img").getAttribute("src")) === drawn).toBe(true);
 });
 
+const kept = (page: Page, d: DiagramFile) =>
+  page.addInitScript(({ key, d }) => localStorage.setItem(key, JSON.stringify(d)), {
+    key: STORAGE_KEYS.autosavePrefix + SHOP,
+    d,
+  });
+
+test("a diagram of only notes has a report: the picture and the notes", async ({ page, consoleErrors }) => {
+  await kept(page, {
+    ...collapsed,
+    groups: [],
+    nodes: [],
+    edges: [],
+    simulations: [],
+    annotations: [{ id: "n", kind: "note", text: "Ask Ops first", x: 0, y: 0, width: 200, height: 120 }],
+  });
+  await gotoCanvas(page, SHOP);
+  await openReport(page);
+  await waitForReport(page);
+  await expect(page.getByTestId("report-include-capacity")).toBeDisabled();
+  const preview = page.getByTestId("report-page").contentFrame();
+  await expect(preview.getByRole("img")).toHaveJSProperty("complete", true);
+  await expect(preview.getByRole("heading", { level: 2 })).toHaveText(["Diagram", "Notes on the diagram"]);
+  await expect(preview.getByRole("main")).toContainText("Ask Ops first");
+  await expectNoErrorsOrScripts(page, consoleErrors);
+});
+
+for (const [shape, papers] of Object.entries({
+  // The room inside the margins of A4 and Letter, in CSS px.
+  portrait: [
+    [680, 1001],
+    [702, 935],
+  ],
+  landscape: [
+    [1031, 702],
+    [965, 725],
+  ],
+}))
+  test(`a picture on a ${shape} page of its own has room for what's said under it`, async ({ page, context }, info) => {
+    const tall = shape === "portrait";
+    const groups = Array.from({ length: 6 }, (_, i) => ({
+      id: `g${i}`,
+      label: `Orders and payments, part ${i + 1} of the platform`,
+      ...(tall ? { x: 0, y: i * 700 } : { x: i * 700, y: 0 }),
+      width: 400,
+      height: 300,
+      collapsed: true as const,
+    }));
+    await kept(page, {
+      ...collapsed,
+      direction: tall ? "TB" : "LR",
+      groups,
+      nodes: groups.map((g, i) => ({
+        id: `n${i}`,
+        stencil: "service.node",
+        label: `Part ${i}`,
+        x: g.x + 50,
+        y: g.y + 50,
+        group: g.id,
+      })),
+      edges: [],
+      simulations: [],
+    });
+    await gotoCanvas(page, SHOP);
+    await openReport(page);
+    for (const id of ["capacity", "outages", "checks", "cost"])
+      await page.getByTestId(`report-include-${id}`).uncheck();
+    await waitForReport(page);
+    const path = info.outputPath("tall.html");
+    await save(page, "report-save-html", path);
+    const reader = await watchedPage(context);
+    await reader.page.goto(pathToFileURL(path).href);
+    await reader.page.emulateMedia({ media: "print" });
+    const section = reader.page.getByRole("region", { name: "Diagram" });
+    await expect(reader.page.getByRole("main")).toHaveClass(`picture-last ${shape}`);
+    for (const [width, height] of papers) {
+      await reader.page.setViewportSize({ width, height });
+      const [all, note, line] = await section.evaluate((el) => {
+        const p = el.querySelector("p");
+        if (!p) throw new Error("Nothing is said under the picture.");
+        return [
+          el.getBoundingClientRect().height,
+          p.getBoundingClientRect().height,
+          parseFloat(getComputedStyle(p).lineHeight),
+        ];
+      });
+      expect(note / line).toBeGreaterThan(1.9);
+      // Room left for a third line, when there are only two.
+      expect(all + Math.max(0, 3 * line - note)).toBeLessThanOrEqual(height);
+    }
+    // And on real paper: what's said there takes no page more than nothing would.
+    const pages = async (format: string) =>
+      (await reader.page.pdf({ format, preferCSSPageSize: false })).toString("latin1").match(/\/Type\s*\/Page\b/g)
+        ?.length;
+    const said = [await pages("A4"), await pages("Letter")];
+    await section.evaluate((el) => el.querySelector("p")?.remove());
+    expect(said).toEqual([await pages("A4"), await pages("Letter")]);
+    expect(said[0]).toBeGreaterThan(1);
+  });
+
 test("every state in the Lab shows without errors", async ({ page, consoleErrors }) => {
   for (const state of ["ready", "working", "failed", "empty"])
     await test.step(state, async () => {
