@@ -10,13 +10,23 @@ const DropFormats = lazyComponent(
   () => null,
 );
 
+/** What can take a dropped file: a component. Not a note, a shape, a zone, a group or its card, which send nothing. */
+const COMPONENT = ".react-flow__node-diagram[data-id]";
+
 const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
 
 /**
  * Drop files anywhere on the app to open them (several at once: a compose file with its overrides). Only reacts to OS file drags (not the palette's
- * stencil drags), and shows a full-window target while a file is over the page.
+ * stencil drags), and shows a full-window target while a file is over the page. `closed`: it takes none, and the browser
+ * doesn't open the file in the diagram's place either.
  */
-export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
+export function DropOverlay({
+  onFiles,
+  closed = false,
+}: {
+  onFiles: (files: File[], node?: string) => void;
+  closed?: boolean;
+}) {
   useLocale();
   const [active, setActive] = useState(false);
   const depth = useRef(0);
@@ -26,6 +36,17 @@ export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
   });
 
   useEffect(() => {
+    if (closed) {
+      const refuse = (e: DragEvent) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
+      };
+      const listening = new AbortController();
+      for (const type of ["dragenter", "dragover", "drop"] as const)
+        window.addEventListener(type, refuse, { signal: listening.signal });
+      return () => listening.abort();
+    }
     const enter = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
@@ -48,7 +69,12 @@ export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
       depth.current = 0;
       setActive(false);
       const files = [...(e.dataTransfer?.files ?? [])];
-      if (files.length) onFilesRef.current(files);
+      // A CSV of traffic is for the component under the pointer, if any (the overlay itself is on top of it).
+      const under = document
+        .elementsFromPoint(e.clientX, e.clientY)
+        .map((el) => el.closest<HTMLElement>(COMPONENT))
+        .find((el) => el);
+      if (files.length) onFilesRef.current(files, under?.dataset.id);
     };
     const listening = new AbortController();
     const { signal } = listening;
@@ -56,8 +82,12 @@ export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
     window.addEventListener("dragover", over, { signal });
     window.addEventListener("dragleave", leave, { signal });
     window.addEventListener("drop", drop, { signal });
-    return () => listening.abort();
-  }, []);
+    return () => {
+      listening.abort();
+      depth.current = 0;
+      setActive(false);
+    };
+  }, [closed]);
 
   if (!active) return null;
   return createPortal(

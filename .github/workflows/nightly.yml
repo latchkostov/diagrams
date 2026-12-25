@@ -323,22 +323,26 @@ jobs:
           - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 7, total: 8 }
           - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 8, total: 8 }
           # Production build (as on pull requests), each test three times.
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 1, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 2, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 3, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 4, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 5, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 6, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 7, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 8, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 9, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 10, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 11, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 12, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 13, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 14, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 15, total: 16 }
-          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 16, total: 16 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 1, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 2, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 3, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 4, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 5, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 6, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 7, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 8, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 9, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 10, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 11, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 12, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 13, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 14, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 15, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 16, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 17, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 18, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 19, total: 20 }
+          - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 20, total: 20 }
     steps:
       - uses: actions/checkout@v7
       # The same setup, builds and shard run as pull requests (ci.yml), with no retries: a test that fails

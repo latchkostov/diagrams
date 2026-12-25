@@ -230,7 +230,7 @@ export function RunningLiveSession({
   useLiveDiagramChanges({ session, editor, privateDiagram, prices, planning });
 
   const spotlight = useTraceSpotlight({ session, camera });
-  const { slowRef, spotlightRef, reducedMotion } = spotlight;
+  const { slowRef, spotlightRef, reducedMotion, drawn } = spotlight;
 
   useLivePanelLayout(session);
 
@@ -329,8 +329,8 @@ export function RunningLiveSession({
 
   const noteSubject = narrationSubject(troubleOnScreen, controller.currentDiagram);
   useEffect(() => {
-    camera.dispatch({ type: "narration.subject", id: noteSubject });
-  }, [camera, noteSubject]);
+    camera.dispatch({ type: "narration.subject", id: noteSubject && drawn ? drawn.at([noteSubject])[0] : noteSubject });
+  }, [camera, noteSubject, drawn]);
   const { addEntry } = useCapacityEntry({ session, editor, store, camera, interaction });
 
   useLiveContextMenu({

@@ -10,6 +10,7 @@ import { recoveryWorkMs } from "../test/resilienceRecovery";
 import { autoScale } from "./scale";
 import { expNeg } from "./cache/cacheMath";
 import { popularityTable } from "./cache/popularity";
+import { cacheScale } from "./cache/cacheScale";
 import { createSimulationRun } from "./simulation";
 
 it("replays prefix reply particles after rewinding timeline cache activation", () => {
@@ -269,7 +270,7 @@ it("automatic scale preserves the dot budget for short-TTL statistical rules", (
   };
   const rates = cacheRuntime.plan(d, simulation);
   expect(rates.cache[""].rate).toBe(2000);
-  expect(autoScale(simulation, d, rates)).toBe(50);
+  expect(autoScale(simulation, d, (file, run, scale) => cacheScale(file, run, scale, rates))).toBe(50);
   expect(autoScale(simulation, d)).toBe(50);
   const cache = cacheRuntime.compile(d.nodes[1].props!.cache, "cache", 7, 50, { value: 4096 }, rates.cache);
   expect(cache.rules[0].tracked).toBe(0);

@@ -4,6 +4,7 @@ import { isolate } from "../live/bidi";
 import { drillName, faultLabel } from "../model/faultWords";
 import type { DrillPreset, Fault } from "../model/faults";
 import type { DiagramFile, MetricField, TimelineAction } from "../model/types";
+import { own, str } from "./own";
 import { EDGE_SETTINGS, NODE_SETTINGS, plain, type Names, type Words } from "./settingWords";
 
 // Words for a saved simulation: its traffic, timeline and expectations, as the Simulations panel says them.
@@ -15,7 +16,7 @@ const duration = (v: number) =>
   formatNumber(v / 1000, { style: "unit", unit: "second", unitDisplay: "short", maximumFractionDigits: 3 });
 const of = (label: Words["label"], value: Words["value"] = number): Words => ({ label, value });
 const text = (label: Words["label"]): Words => ({ label, value: plain });
-const node = (label: Words["label"]): Words => ({ label, value: (v, { names }) => names.node(String(v)) });
+const node = (label: Words["label"]): Words => ({ label, value: (v, { names }) => names.node(str(v)) });
 const nested = (at: string, words: Record<string, Words>) =>
   Object.fromEntries(Object.entries(words).map(([path, w]) => [`${at}.${path}`, w]));
 
@@ -120,8 +121,8 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
     id: "id",
     item: (p, _n, { names }) =>
       p.label
-        ? t("compare.trafficNamed", { name: isolate(String(p.label)) })
-        : t("compare.trafficFrom", { name: isolate(names.node(String(p.node))) }),
+        ? t("compare.trafficNamed", { name: isolate(str(p.label)) })
+        : t("compare.trafficFrom", { name: isolate(names.node(str(p.node))) }),
     says: (p) => [p.label ? "label" : "node"],
   },
   "traffic[].label": text(() => t("routing.routeName")),
@@ -131,12 +132,15 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
     kind: of(
       () => t("simPanel.trafficShape"),
       (v) =>
-        ({
-          burst: t("simPanel.burst"),
-          constant: t("simPanel.constant"),
-          ramp: t("simPanel.ramp"),
-          spike: t("simPanel.spike"),
-        })[String(v)] ?? plain(v),
+        own(
+          {
+            burst: t("simPanel.burst"),
+            constant: t("simPanel.constant"),
+            ramp: t("simPanel.ramp"),
+            spike: t("simPanel.spike"),
+          },
+          v,
+        ) ?? plain(v),
     ),
     count: shapeField(() => t("messageTypes.messages")),
     atMs: shapeField(({ parent }) => (parent.kind === "spike" ? t("simPanel.peakAt") : t("simPanel.at")), inSeconds),
@@ -178,14 +182,17 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
     do: of(
       () => t("simPanel.action"),
       (v) =>
-        ({
-          note: t("fault.note"),
-          status: t("simPanel.setStatus"),
-          props: t("simPanel.changeProp"),
-          inject: t("simPanel.inject"),
-          trace: t("simPanel.trace"),
-          fault: t("fault.action"),
-        })[String(v)] ?? plain(v),
+        own(
+          {
+            note: t("fault.note"),
+            status: t("simPanel.setStatus"),
+            props: t("simPanel.changeProp"),
+            inject: t("simPanel.inject"),
+            trace: t("simPanel.trace"),
+            fault: t("fault.action"),
+          },
+          v,
+        ) ?? plain(v),
     ),
     fault: {
       label: () => t("fault.action"),
@@ -203,7 +210,7 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
     text: text(() => t("inspector.text")),
     focus: {
       label: () => t("compare.focus"),
-      value: (v, { names }) => (Array.isArray(v) ? formatList(v.map((id) => names.node(String(id)))) : plain(v)),
+      value: (v, { names }) => (Array.isArray(v) ? formatList(v.map((id) => names.node(str(id)))) : plain(v)),
     },
     pause: of(
       () => t("simPanel.pause"),
@@ -217,7 +224,7 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
     id: "id",
     item: (e, n) =>
       e.label
-        ? t("compare.expectationNamed", { name: isolate(String(e.label)) })
+        ? t("compare.expectationNamed", { name: isolate(str(e.label)) })
         : t("compare.expectationNumber", { number: n }),
     says: () => ["label"],
   },
@@ -226,9 +233,9 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
     "metric.node": node(() => t("simPanel.metricNode")),
     "metric.field": of(
       () => t("autoscaling.metric"),
-      (v) => METRICS[v as MetricField]?.() ?? plain(v),
+      (v) => own(METRICS, v)?.() ?? plain(v),
     ),
-    "metric.group": { label: () => t("broker.group"), value: (v, { names }) => names.consumers(String(v)) },
+    "metric.group": { label: () => t("broker.group"), value: (v, { names }) => names.consumers(str(v)) },
     "metric.system": of(
       () => t("simPanel.wholeSystem"),
       () => t("simPanel.inSystem"),
@@ -238,12 +245,15 @@ export const SIMULATION_FIELDS: Record<string, Words> = {
     when: of(
       () => t("simPanel.when"),
       (v) =>
-        ({
-          always: t("simPanel.always"),
-          eventually: t("simPanel.eventually"),
-          end: t("simPanel.atEnd"),
-          at: t("simPanel.atTime"),
-        })[String(v)] ?? plain(v),
+        own(
+          {
+            always: t("simPanel.always"),
+            eventually: t("simPanel.eventually"),
+            end: t("simPanel.atEnd"),
+            at: t("simPanel.atTime"),
+          },
+          v,
+        ) ?? plain(v),
     ),
     atMs: of(() => t("simPanel.at"), inSeconds),
   }),

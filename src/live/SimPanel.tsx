@@ -33,10 +33,12 @@ import type {
 } from "../model/types";
 import type { LiveState } from "./controller";
 import { useLive } from "./context";
-import { blankSimulation, defaultShape, knownMessageTypes, suggestedMessageType, uniqueSimId } from "./storm";
+import { blankSimulation, defaultShape, knownMessageTypes } from "./simDrafts";
+import { suggestedMessageType, uniqueSimId } from "./storm";
 import { simulationWarnings, simulationFieldErrors, type SimWarning } from "./validate";
 import { Sparkline } from "./TrafficSparkline";
 import { LiveIcon } from "./icons";
+import { TrafficDialog } from "../traffic/lazyTrafficDialog";
 import { formatSeconds } from "./format";
 import { usePanelEscape } from "./usePanelEscape";
 import type { ElementHandle } from "../canvas/interaction/types";
@@ -149,6 +151,8 @@ export function SimPanel({
     return () => onEditCommand(null);
   }, [onEditCommand]);
   const [picker, setPicker] = useState<Picker>(null);
+  /** The traffic entry whose stages come from a CSV file, while that dialog is open. */
+  const [csv, setCsv] = useState<number | null>(null);
   const timelineRef = useRef<HTMLDetailsElement>(null);
   const saved = sim ? ui.simulations.find((s) => s.id === sim.id) : undefined;
   const dirty = !!sim && (!saved || JSON.stringify(saved) !== JSON.stringify(sim));
@@ -272,6 +276,7 @@ export function SimPanel({
                   onChange={(next) => edit((d) => void (d.traffic[i] = next))}
                   onRemove={() => edit((d) => void d.traffic.splice(i, 1))}
                   onPick={(apply) => setPicker({ target: "traffic", apply })}
+                  onCsv={() => setCsv(i)}
                 />
               ))}
               <button
@@ -553,6 +558,12 @@ export function SimPanel({
             </button>
           </footer>
         )}
+        {csv !== null && sim?.traffic[csv] && (
+          <TrafficDialog
+            target={{ simulation: sim, index: csv, diagram, onUse: setSim }}
+            onClose={() => setCsv(null)}
+          />
+        )}
       </aside>
     </SimErrors>
   );
@@ -823,9 +834,20 @@ interface TrafficCardProps {
   onChange: (p: TrafficProfile) => void;
   onRemove: () => void;
   onPick: (apply: (id: string) => void) => void;
+  onCsv: () => void;
 }
 
-function TrafficCard({ index, profile: p, diagram, types, warnings, onChange, onRemove, onPick }: TrafficCardProps) {
+function TrafficCard({
+  index,
+  profile: p,
+  diagram,
+  types,
+  warnings,
+  onChange,
+  onRemove,
+  onPick,
+  onCsv,
+}: TrafficCardProps) {
   const t = `sim-panel-traffic-${index}`;
   const set = (patch: Partial<TrafficProfile>) => onChange({ ...p, ...patch });
   const shape = (patch: Partial<TrafficShape>) => onChange({ ...p, shape: { ...p.shape, ...patch } as TrafficShape });
@@ -1077,6 +1099,9 @@ function TrafficCard({ index, profile: p, diagram, types, warnings, onChange, on
           )}
         </div>
         <Sparkline shape={s} testId={`${t}-sparkline`} />
+        <button className="link-btn" onClick={onCsv} data-testid={`${t}-csv`}>
+          {translate("simPanel.fromCsv")}
+        </button>
       </details>
       <Warnings list={warnings} />
     </div>

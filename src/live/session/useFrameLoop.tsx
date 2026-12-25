@@ -1,6 +1,7 @@
-import { useStoreApi } from "@xyflow/react";
+import { useStore, useStoreApi } from "@xyflow/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAllRoutes, useRoutingOptions } from "../../canvas/edges/useEdgeRoute";
+import type { SummaryStore } from "../../canvas/summary/live";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import { useSettings } from "../../harness/settings";
 import { createWorkerRenderer, pickRenderer, type LiveRenderer, type RendererKind } from "../liveRenderer";
@@ -70,9 +71,10 @@ export function useFrameLoop({
     const id = requestAnimationFrame(() => setTokens(readParticleTokens()));
     return () => cancelAnimationFrame(id);
   }, [theme]);
+  const summary = useStore((s) => !!(s as unknown as SummaryStore).ldSummary);
   const renderOpts = useMemo(
-    () => ({ theme, reducedMotion, scale: presenting ? 1.35 : 1, tokens }),
-    [theme, reducedMotion, presenting, tokens],
+    () => ({ theme, reducedMotion, scale: presenting ? 1.35 : 1, tokens, summary }),
+    [theme, reducedMotion, presenting, tokens, summary],
   );
   // Particles draw in a worker on an OffscreenCanvas where the browser can (liveRenderer.ts); if the
   // worker fails, fresh canvases (a new key) take the main-thread fallback.

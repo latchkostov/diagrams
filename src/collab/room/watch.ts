@@ -999,7 +999,8 @@ export class WatchTogether {
       timer = undefined;
       if (this.attached !== watched || !this.mayShare()) return;
       const s = watched.store.getState();
-      this.session.setPresence({ view: viewOf(s.transform, s) });
+      // Nobody else sees a summary at the same places, so there is no view to follow while this is one.
+      this.session.setPresence({ view: s.ldSummary ? undefined : viewOf(s.transform, s) });
     };
     send();
     const stop = watched.store.subscribe(() => {
@@ -1140,7 +1141,7 @@ export class WatchTogether {
   private applyView(): void {
     const view = this.state.driver?.view;
     const watched = this.attached;
-    if (!this.state.followView || !this.follower || !view || !watched) return;
+    if (!this.state.followView || !this.follower || !view || !watched || watched.store.getState().ldSummary) return;
     this.viewing = true;
     watched.camera.dispatch({ type: "host.view", view: followViewport(view, watched.store.getState()) });
   }

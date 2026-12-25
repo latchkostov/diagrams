@@ -96,6 +96,7 @@ import {
   StorageFilesDialog,
   UnlockDialog,
 } from "./ui/lazyDialogs";
+import { TrafficDialog } from "../traffic/lazyTrafficDialog";
 import type { EmbedScope } from "./ui/ShareChooser";
 import { DropOverlay } from "./ui/DropOverlay";
 
@@ -117,6 +118,8 @@ export interface Binding {
 
 interface Options {
   view: View;
+  /** Presenting shows a diagram and changes none: files can't be dropped. */
+  presenting?: boolean;
   slug: string;
   /** The diagram asked for (the picker's choice): ahead of `slug` while an example downloads. Defaults to `slug`. */
   requestedSlug?: string;
@@ -172,6 +175,8 @@ type DialogState =
    */
   | { kind: "compare"; diagram: DiagramFile; source: string; pair?: VersionPair; versions?: "list" | "save" }
   | { kind: "paste" }
+  /** A CSV of times and requests, for the traffic of a simulation that starts at `node`. */
+  | { kind: "traffic"; file?: File; node?: string }
   /** The Import report of the diagram open now (an infrastructure import, this tab). */
   | { kind: "report" }
   | { kind: "link" }
@@ -228,6 +233,7 @@ const deviceTarget = (handle: FileHandle, savedAt?: number): SaveTarget => ({
 
 export function useInterop({
   view,
+  presenting = false,
   slug,
   requestedSlug = slug,
   canvas: canvasRef,
@@ -768,8 +774,13 @@ export function useInterop({
 
   /** Files from a drop, the file input or Open…: one, or several (a compose file and its overrides). */
   const importFileList = useCallback(
-    async (files: readonly File[], target?: SaveTarget, signal?: AbortSignal): Promise<ImportResult> => {
+    async (files: readonly File[], target?: SaveTarget, signal?: AbortSignal, node?: string): Promise<ImportResult> => {
       if (!files.length || signal?.aborted) return { status: "cancelled" };
+      // Traffic for the open diagram, not a diagram: its dialog reads it, and has its own limit.
+      if (files.length === 1 && /\.[ct]sv$/i.test(files[0].name)) {
+        setDialog({ kind: "traffic", file: files[0], node });
+        return { status: "success" };
+      }
       const origin = currentObservationSource();
       const work = beginObservedWork(origin);
       const valid = () => {
@@ -1080,7 +1091,7 @@ export function useInterop({
   // So are Share… (its rows act on the diagram open now) and a comparison with it.
   if (
     (dialog?.kind === "privacy" || dialog?.kind === "chooser" || dialog?.kind === "compare") &&
-    dialog.source !== slug
+    (dialog.source !== slug || (dialog.kind === "compare" && view !== "canvas"))
   )
     setDialog(null);
 
@@ -1164,6 +1175,7 @@ export function useInterop({
     },
     openFrom,
     openPaste: () => setDialog({ kind: "paste" }),
+    openTraffic: (node?: string) => setDialog({ kind: "traffic", node }),
     /** The open diagram's Import report, when it came from an infrastructure import in this tab. */
     importReport: report,
     openImportReport: () => setDialog({ kind: "report" }),
@@ -1244,7 +1256,13 @@ export function useInterop({
         name="import-file"
         data-testid="import-input"
       />
-      <DropOverlay onFiles={(files) => void importFileList(files)} />
+      <DropOverlay
+        closed={presenting}
+        onFiles={(files, node) => void importFileList(files, undefined, undefined, node)}
+      />
+      {dialog?.kind === "traffic" && (
+        <TrafficDialog file={dialog.file} node={dialog.node} onClose={() => setDialog(null)} />
+      )}
       {dialog?.kind === "storage" && (
         <StorageFilesDialog
           label={dialog.info.label}

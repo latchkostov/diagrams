@@ -6,6 +6,7 @@
 
 import type { useStoreApi } from "@xyflow/react";
 import type { CameraController } from "../../canvas/camera";
+import type { SummaryStore } from "../../canvas/summary/live";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import { isEditableTarget } from "../../editor/shortcuts";
 import type { SimSnapshot } from "../../sim/types";
@@ -85,10 +86,12 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
     const width = l.presenting ? 392 : 352;
     return [{ x: store.getState().width - 16 - width, y: TRACE_CARD_TOP, width, height: TRACE_CARD_FOOTPRINT }];
   };
+  /** What stands for things on screen while boundaries are collapsed. */
+  const drawn = () => (store.getState() as SummaryStore).ldSummary;
   const boxes = (ids: Iterable<string>): FlowBox[] => {
     const lookup = store.getState().nodeLookup;
     const out: FlowBox[] = [];
-    for (const id of ids) {
+    for (const id of drawn()?.at(ids) ?? ids) {
       const n = lookup.get(id);
       if (!n || n.hidden || !n.measured.width) continue;
       const { x, y } = n.internals.positionAbsolute;
@@ -284,7 +287,7 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
     }
     session.advance(wallMs, speed);
     const f = session.frame();
-    painter.show(f, live.presenting ? 1.3 : 1);
+    painter.show(drawn()?.slow(f) ?? f, live.presenting ? 1.3 : 1);
     // Following: pan between hops only, never while a dot travels, one move at a time (the take's fit or the
     // last pan lands first). A pan by hand gave the view up until the next take.
     const p = plan;

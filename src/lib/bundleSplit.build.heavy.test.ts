@@ -465,6 +465,11 @@ describe("production bundle split", () => {
       found(bundled(closure([live!], b)), [
         ["capacity panel helpers", /[/\\]src[/\\]live[/\\]capacityModel\.ts$/],
         ["recording formats and messages", /[/\\]src[/\\]live[/\\]record[/\\]recordModel\.ts$/],
+        // With no boundary collapsed, Live downloads nothing of theirs.
+        [
+          "what draws a run on collapsed boundaries",
+          /[/\\]src[/\\]canvas[/\\]summary[/\\](?:live|trouble|SummaryCard|SummaryLayer|summary)\.(?:tsx?|css)$/,
+        ],
       ]),
     ).toEqual([]);
     expect(
@@ -514,6 +519,31 @@ describe("production bundle split", () => {
     expect(cache).toBeDefined();
     expect(closure([liveChunk(b)!], b).has(cache!)).toBe(false);
     expect(gzipSync(cache!.code, { level: 9 }).length).toBeLessThanOrEqual(5 * 1024);
+  });
+  it("leaves what a run with a cache, slow motion and the simulation panel alone need out of Live", () => {
+    const parts = [
+      ["recording a journey for slow motion", /[/\\]src[/\\]live[/\\]slowmo[/\\]record\.ts$/],
+      ["drafts for the simulation panel", /[/\\]src[/\\]live[/\\]simDrafts\.ts$/],
+      ["cache popularity", /[/\\]src[/\\]sim[/\\]cache[/\\]popularity\.ts$/],
+      ["cache limits on automatic scale", /[/\\]src[/\\]sim[/\\]cache[/\\]cacheScale\.ts$/],
+    ] satisfies [string, RegExp][];
+    for (const b of [plain(), rooms]) expect(found(bundled(closure([liveChunk(b)], b)), parts)).toEqual([]);
+  });
+  it("keeps React Flow's unused components, developer advice and store shim out of the canvas", () => {
+    for (const b of [plain(), rooms]) {
+      const canvas = [...closure([canvasChunk(b)], b)].filter((chunk) =>
+        bundled([chunk]).some((id) => id.includes("@xyflow")),
+      );
+      expect(canvas).toHaveLength(1);
+      const { code } = canvas[0];
+      // Its zoom buttons, its own step and straight edges, and the names of all of them.
+      for (const unused of ["react-flow__controls-interactive", ".displayName=", "Help: https", "memoize them"])
+        expect(code.includes(unused), unused).toBe(false);
+      // Still there: what the canvas is made of.
+      for (const used of ["react-flow__minimap", "react-flow__background", "react-flow__resize-control"])
+        expect(code.includes(used), used).toBe(true);
+      expect(bundled([canvas[0]]).filter((id) => /use-sync-external-store-shim/.test(id))).toEqual([]);
+    }
   });
   it("keeps cache playback out of the prefetched AI panel", () => {
     const b = plain();
@@ -566,11 +596,11 @@ describe("production bundle split", () => {
 
   it("serves every stencil glyph as a separate, byte-preserved cached asset", () => {
     const files = readdirSync("src/stencils/icons").filter((name) => name.endsWith(".svg"));
-    const emitted = assets.filter((a) => /^assets\/[\w-]{8}\.svg$/.test(a.fileName));
+    const emitted = assets.filter((a) => /^assets\/[\w-]{4}\.svg$/.test(a.fileName));
     expect(emitted).toHaveLength(files.length);
     for (const name of files) {
       const source = readFileSync(`src/stencils/icons/${name}`);
-      const hash = createHash("sha256").update(source).digest("base64url").slice(0, 8);
+      const hash = createHash("sha256").update(source).digest("base64url").slice(0, 4);
       const asset = emitted.find((a) => a.fileName === `assets/${hash}.svg`);
       expect(asset, name).toBeDefined();
       expect(Buffer.from(asset!.source)).toEqual(source);

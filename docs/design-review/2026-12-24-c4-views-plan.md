@@ -12,7 +12,8 @@ Its [simulation rules](../research/c4-views.md#4-simulation-across-levels) and i
 One thing changed since it was written: **boundaries can now sit inside each other** (`group` on a boundary,
 `src/model/groupHierarchy.ts`). The hierarchy the research wanted from a new format is already in today's files.
 
-PRs 1 and 2 are built. What building them changed is in the [UX review](2026-12-24-collapse-boundaries.md); the Lab shows
+PRs 1, 2 and 3 are built. What building them changed is in the UX reviews of
+[collapsing](2026-12-24-collapse-boundaries.md) and [Live](2026-12-25-live-on-a-summary.md); the Lab shows
 the real thing (`?view=lab&preset=collapsed-boundaries`). What the prototype showed first is [below](#7-what-the-prototype-showed).
 
 ## 1. What people do with it
@@ -121,8 +122,24 @@ the drawn graph (`src/live/LiveSession.tsx:164`). Collapsing during a run doesn'
 | **Checks**                    | A count on the card. Opening a finding expands its boundary                                                                                                                                                                           | PR 4  |
 | **Show capacity**, cost hints | Capacity never sums inside a system: the card names the limiting component. Costs do add up, so a subtotal per boundary is a good follow-up to #535                                                                                   | Later |
 
-**The first release (PRs 1 and 2) has none of this.** Going Live shows the diagram expanded, and your collapsed view
-comes back afterwards. That's honest, and lets us stop there.
+**How PR 3 works.** Live keeps running on the document. While something is collapsed, the summary's own lazy code puts one
+object on the canvas's store, as the zoomed-out tiles do. Live asks it, once per frame, for the same snapshot as drawn:
+each particle on its drawn line, trips inside a card left out, counts added up per line and per card. Without a summary
+there is no such object and nothing to download. The engine, the controller, the event log and the run's results never see it.
+
+What points at a component in Live does one of two things. Live's own pointing (narration, a traced message, slow motion,
+trouble) lights the card and leaves the view alone. A person asking for one component (Details, Properties, a picker in
+the simulation editor) opens its boundary.
+
+**What building it changed.**
+
+- Live needed no alias in its scene. Handing it a snapshot with the drawn ids was enough, so its paths, crowding, arrival
+  marks and hit-testing work as they are.
+- Trouble has more states than "down": seven, in a fixed order. Recovering had to be one of them, as the losses of an
+  outage stay in Live's rolling counts for ten seconds after it.
+- At the zoom of a whole picture a sentence doesn't fit a card. The tile counts instead ("2 failing").
+- Live drew no messages below 60% zoom. A summary is mostly seen there, so on a summary it does.
+- Collapse and Expand were in Edit only. A run is where people want them, so they are in Live too.
 
 **No "in" and "out" rates on the card.** The prototype had them, and in Payments ledger they misled: "EKS · ledger and
 payouts" said 1.3k/s in, while Kafka received 321/s. Four components inside read the same topic, so every message
@@ -169,12 +186,12 @@ React Flow in one place (`src/canvas/CanvasView.tsx:1745`). The summary is a sec
 | `CanvasView`, `useCanvasNavigation`                                   | Use the projection when anything is collapsed; turn off dragging and connecting        |
 | `src/editor/`                                                         | The collapsed set (beside the document, not in `useEditor`'s history) and four actions |
 | `native.ts`, `diagramSchema.ts`, `convert.ts`, draw.io, `diagramDiff` | The field                                                                              |
-| `src/live/liveScene.ts`, `NodeBadges.tsx`, `FrameDetail.tsx`          | PR 3: the alias, hidden badges, trouble on cards (shared with `.chip-trouble`)         |
+| `src/live/liveScene.ts`, `NodeBadges.tsx`, `FrameDetail.tsx`          | Nothing: PR 3 hands Live the drawn ids (`src/canvas/summary/live.ts`, `trouble.ts`)    |
 
 **Bytes.** Minified and gzipped, the prototype's projection is 1.5 kB and its card 0.7 kB, plus 0.8 kB of CSS. All of
 that loads later. The canvas itself gets the seam, the actions and the lazy wrapper: **I estimate 0.6 to 0.9 kB of the
-3.8 kB** that #540 leaves. That part isn't measured. PR 3 costs Live about 0.5 kB, also an estimate, and Live has 0.8 kB
-left: it's the tightest budget here and may need its own trim first.
+3.8 kB** that #540 leaves. That part isn't measured. PR 3 was estimated at 0.5 kB of Live's 0.8 kB. Measured, it
+is 150 bytes, without a trim: everything only a summary needs is in the summary's own code (now 9.9 kB).
 
 A file that opens collapsed must load the summary code before its first paint, or people see the whole diagram jump.
 
@@ -190,7 +207,7 @@ or the document's nodes. `useEditor` and the engine stay as they are.
    diagram expanded. _This is the first release._ Tests: the projection on every shipped example (no overlaps, every
    connection drawn or inside a card, order kept); browser tests for the steps in section 1, for keyboard focus and for
    "a drag changes nothing"; both themes; an example isn't copied to the library; a room partner sees no change.
-3. **Live on a summary.** Alias, trouble on cards, rates on lines. Tests: the same seed gives the same run, collapsed or
+3. **Live on a summary.** _Built._ Messages and rates on lines, trouble on cards. Tests: the same seed gives the same run, collapsed or
    not; particles stay on drawn lines; collapsing mid-run doesn't restart.
 4. **Everywhere else.** Checks counts, names in What breaks first?, agents, the skill viewer. Tests per surface and the
    size of the zip.

@@ -456,6 +456,15 @@
   background: transparent;
 }
 
+/* Large enough for a finger; the margin gives the extra size back, so the title stays where it is. */
+@media (pointer: coarse) {
+  .ix-dialog-close {
+    width: 44px;
+    height: 44px;
+    margin: -7px;
+  }
+}
+
 .ix-dialog-body {
   display: flex;
   flex-direction: column;

@@ -676,7 +676,9 @@ was)`, and is still rising (the middle and latest samples). It names the group's
 
 The live view shows the worst one in the callout **on its own**, while editing in live view (never presenting,
 recording, embedded or in the Lab), each cause once per run (a run is the engine's generation and simulation),
-until it's dismissed or over. With the heat map on, it leads the capacity callout, unless that already says the same
+until it's dismissed or over. A cache stampede comes back with every expiry, so its confirmed fix is offered at each
+herd until it's dismissed; the fix is judged from the start of a herd seen so far through the moment it was asked about
+(`src/live/cacheFixPlan.ts`), never from what is left of the run. With the heat map on, it leads the capacity callout, unless that already says the same
 with its own action (over capacity, nobody reads it). Over the 16 public examples it reports nothing in free play
 but the IoT hub (which the plan calls over capacity too), and in saved stories only what they're about (an outage, a
 throttle, a rebuild).

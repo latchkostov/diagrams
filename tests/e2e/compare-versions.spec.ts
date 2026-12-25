@@ -165,6 +165,14 @@ const onTop = (at: Locator) =>
       ?.getAttribute("data-testid");
   });
 
+/** How far forward the canvas draws this: a boundary lets clicks through, so what they hit says nothing. */
+const layer = (at: Locator) =>
+  at.evaluate((el) => {
+    let up: Element | null = el;
+    while (up && getComputedStyle(up).zIndex === "auto") up = up.parentElement;
+    return up ? Number(getComputedStyle(up).zIndex) : NaN;
+  });
+
 test("draws the swapped versions, even when both have the same name", async ({ page }) => {
   await openShop(page);
   await compareWithFile(page, file("Online shop (now)", JSON.stringify(shopBefore)));
@@ -193,6 +201,84 @@ test("a removed thing stays behind what took its place, and comes forward when s
   await expect.poll(() => onTop(canvas.getByTestId("node-old"))).toBe("node-old");
   await page.getByTestId("compare-row-nodes:db").click();
   await expect.poll(() => onTop(canvas.getByTestId("node-db"))).toBe("node-db");
+});
+
+test("a removed boundary or zone stays behind what it holds when stepped to", async ({ page }) => {
+  await gotoCanvas(page, "new");
+  const orders = { id: "orders", stencil: "azure.functions", label: "Orders API", x: 100, y: 100 };
+  const now = { format: "diagrams/v1", title: "Shop", nodes: [orders], edges: [] };
+  await page.getByTestId("import-input").setInputFiles(file("now.diagram.json", JSON.stringify(now)));
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-orders")).toBeVisible();
+  const around = { x: 0, y: 0, width: 460, height: 320 };
+  const before = {
+    ...now,
+    groups: [{ id: "backend", label: "Backend", ...around }],
+    annotations: [{ id: "zone", kind: "zone", text: "Checkout", ...around }],
+  };
+  await compareWithFile(page, file("before.diagram.json", JSON.stringify(before)));
+  const canvas = page.getByTestId("compare-canvas");
+  for (const [row, id] of [
+    ["groups:backend", "group-backend"],
+    ["annotations:zone", "annotation-zone"],
+  ]) {
+    await page.getByTestId(`compare-row-${row}`).click();
+    await expect(page.getByTestId(`compare-row-${row}`)).toHaveAttribute("aria-current", "true");
+    expect(await layer(canvas.getByTestId(id)), id).toBeLessThan(await layer(canvas.getByTestId("node-orders")));
+  }
+});
+
+test("closes with the diagram when Back leaves the canvas", async ({ page }) => {
+  await openShop(page);
+  await page.getByTestId("view-gallery").click();
+  await expect(page.getByTestId("gallery-view")).toBeVisible();
+  await page.getByTestId("view-canvas").click();
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-invoices")).toBeVisible();
+  for (const open of [openChooser, compareWithFile]) {
+    await open(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/view=gallery/);
+    await expect(page.getByTestId("compare-chooser")).toHaveCount(0);
+    await expect(page.getByTestId("compare-view")).toHaveCount(0);
+    await page.goForward();
+    await expect(page.getByTestId("canvas-wrap").getByTestId("node-invoices")).toBeVisible();
+    await expect(page.getByTestId("compare-view")).toHaveCount(0);
+  }
+});
+
+test("an error in it closes it with a message, and the diagram keeps its undo", async ({ page }) => {
+  await openShop(page);
+  await page.getByTestId("canvas-wrap").getByTestId("node-email").click();
+  await page.keyboard.press("Delete");
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-email")).toHaveCount(0);
+  await compareWithFile(page);
+  // Stepping to a removed component asks for its id, while React is drawing. The canvas behind has no such component.
+  await page.evaluate(() => {
+    const escape = CSS.escape;
+    CSS.escape = (id) => {
+      if (id === "cache") throw new Error("made to fail");
+      return escape(id);
+    };
+  });
+  await page.getByTestId("compare-row-nodes:cache").click();
+  await expect(page.getByTestId("compare-view")).toHaveCount(0);
+  await expect(page.getByTestId("toast")).toContainText("The comparison stopped working");
+  await page.keyboard.press(`${MOD}+z`);
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-email")).toBeVisible();
+});
+
+test("compares settings named like what every object has", async ({ page }) => {
+  await gotoCanvas(page, "new");
+  const shop = (props: object) => ({
+    format: "diagrams/v1",
+    title: "Shop",
+    nodes: [{ id: "orders", stencil: "azure.functions", label: "Orders API", x: 0, y: 0, props }],
+    edges: [],
+  });
+  const now = JSON.stringify(shop({ toString: "x", constructor: "y" }));
+  await page.getByTestId("import-input").setInputFiles(file("now.diagram.json", now));
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-orders")).toBeVisible();
+  await compareWithFile(page, file("before.diagram.json", JSON.stringify(shop({ valueOf: "z" }))));
+  await expect(page.getByTestId("compare-row-nodes:orders")).toContainText("toString");
 });
 
 test("draws a collapsed boundary expanded, and doesn't call it a change", async ({ page }) => {
@@ -248,6 +334,20 @@ test("offers no picture when neither version has anything on the canvas", async 
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the choice of a version closes with a finger", async ({ page }) => {
+    await openShopOnPhone(page);
+    await page.getByTestId("compare-another").click();
+    // It grows to its size as it opens.
+    await expect
+      .poll(async () => {
+        const box = await page.getByTestId("compare-chooser-close").boundingBox();
+        return box && Math.min(box.width, box.height);
+      })
+      .toBeGreaterThanOrEqual(44);
+    await page.getByTestId("compare-chooser-close").tap();
+    await expect(page.getByTestId("compare-chooser")).toHaveCount(0);
+  });
 
   test("every button and row is large enough to touch", async ({ page }) => {
     await openShopOnPhone(page);

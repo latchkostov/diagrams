@@ -1,9 +1,15 @@
-import type { Action, MenuItem, MenuNode } from "../editor/actions";
+import type { Action, ActionContext, MenuItem, MenuNode } from "../editor/actions";
 import type { InteropApi } from "./useInterop";
 // A product name, identical in every language.
 const DRAWIO = "draw.io";
 
 import { t, msg } from "../i18n";
+import { getStencil } from "../stencils/registry";
+
+const isSource = (ctx: ActionContext, id = ctx.nodeId) => {
+  const node = id ? ctx.editor.getNode(id) : undefined;
+  return !!node && getStencil(node.stencil).simRole === "source";
+};
 
 /**
  * The canvas right-click "Export" submenu. Saving and opening stay in the File menu (and Ctrl+S /
@@ -44,6 +50,33 @@ export function fileActions(get: () => InteropApi): Action[] {
       icon: "info",
       when: () => !!get().importReport,
       run: () => get().openImportReport(),
+    },
+    {
+      id: "node.csv-traffic",
+      modes: ["edit", "live"],
+      section: "simulation",
+      targets: ["node"],
+      order: 21,
+      label: msg("menu.csvTraffic"),
+      icon: "traffic",
+      when: (ctx) => isSource(ctx),
+      run: (ctx) => get().openTraffic(ctx.nodeId),
+    },
+    {
+      // Ctrl+K only: dropping the file, or a source's own menu, is the usual way.
+      id: "canvas.csv-traffic",
+      modes: ["edit", "live"],
+      section: "simulation",
+      targets: ["canvas"],
+      paletteOnly: true,
+      label: msg("menu.csvTraffic"),
+      icon: "traffic",
+      // With one source selected the palette has that source's own command.
+      when: (ctx) => {
+        const { nodeIds } = ctx.editor.getSelection();
+        return nodeIds.length !== 1 || !isSource(ctx, nodeIds[0]);
+      },
+      run: () => get().openTraffic(),
     },
     // Ctrl+K only: the File menu's Versions is the visible way in.
     ...(

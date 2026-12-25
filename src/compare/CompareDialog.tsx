@@ -1,5 +1,5 @@
 import "./compare.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t, useLocale } from "../i18n";
 import { formatAgo, formatNumber } from "../i18n/format";
 import {
@@ -14,6 +14,7 @@ import { fsAccessSupported, openWithPicker, type FileHandle } from "../interop/f
 import { importFiles, OPEN_ACCEPT, type ImportOutcome } from "../interop/formats";
 import { Dialog } from "../interop/ui/Dialog";
 import { Glyph } from "../interop/ui/glyphs";
+import { toast } from "../interop/ui/toast";
 import { LIMITS } from "../interop/native";
 import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
@@ -38,14 +39,33 @@ export interface CompareDialogProps {
 
 /** File ▸ Versions: what to compare the open diagram with, then the comparison; or its version history. */
 export function CompareDialog({ versions, ...props }: CompareDialogProps) {
-  return versions ? (
-    <VersionsDialog diagram={props.diagram} slug={props.slug} save={versions === "save"} onClose={props.onClose} />
-  ) : (
-    <Compare {...props} />
+  return (
+    <ClosesOnError onClose={props.onClose}>
+      {versions ? (
+        <VersionsDialog diagram={props.diagram} slug={props.slug} save={versions === "save"} onClose={props.onClose} />
+      ) : (
+        <Comparing {...props} />
+      )}
+    </ClosesOnError>
   );
 }
 
-function Compare({ pair: given, onClose, ...open }: CompareDialogProps) {
+/** This renders outside the view's own boundary (App.tsx), so an error here would take the canvas and its undo along. */
+class ClosesOnError extends Component<{ onClose(): void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onClose();
+    toast.error(t("compare.failed"));
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function Comparing({ pair: given, onClose, ...open }: CompareDialogProps) {
   const [pair, setPair] = useState(given);
   if (pair)
     return (

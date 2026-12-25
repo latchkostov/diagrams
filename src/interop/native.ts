@@ -737,6 +737,27 @@ function simulationListBudget(raw: unknown[]): string | undefined {
   return undefined;
 }
 
+/** The dots one simulation takes of the document's `maxTrafficVolume`. */
+export function simulationVolume(sim: Simulation): number {
+  let messages = 0;
+  for (const { shape: sh } of sim.traffic) {
+    if (sh.kind === "burst") messages += sh.count;
+    else if (sh.kind === "constant") messages += (sh.ratePerSec * sh.durationMs) / 1000;
+    else if (sh.kind === "spike") messages += (Math.max(sh.baseRate, sh.peakRate) * sh.durationMs) / 1000;
+    else {
+      let previous = sh.startRate ?? 0;
+      for (const stage of sh.stages) {
+        messages += (Math.max(previous, stage.targetRate) * stage.durationMs) / 1000;
+        previous = stage.targetRate;
+      }
+    }
+  }
+  for (const { action } of sim.timeline ?? []) if (action.do === "inject") messages += action.count;
+  // What playback draws: a saved scale samples real messages into dots, so a big rate costs no more to play.
+  const scale = isNum(sim.scale) && sim.scale >= 1 ? sim.scale : 1;
+  return (messages * Math.max(1, sim.multipliers?.traffic ?? 1)) / scale;
+}
+
 /** Document-wide budgets bound initialization and traffic even across many small simulations. */
 function simulationBudgetProblem(raw: Record<string, unknown>[]): string | undefined {
   let profiles = 0,
@@ -748,24 +769,8 @@ function simulationBudgetProblem(raw: Record<string, unknown>[]): string | undef
     profiles += sim.traffic.length;
     steps += sim.timeline?.length ?? 0;
     expectations += sim.expectations?.length ?? 0;
-    let messages = 0;
-    for (const { shape: sh } of sim.traffic) {
-      if (sh.kind === "burst") messages += sh.count;
-      else if (sh.kind === "constant") messages += (sh.ratePerSec * sh.durationMs) / 1000;
-      else if (sh.kind === "spike") messages += (Math.max(sh.baseRate, sh.peakRate) * sh.durationMs) / 1000;
-      else {
-        stages += sh.stages.length;
-        let previous = sh.startRate ?? 0;
-        for (const stage of sh.stages) {
-          messages += (Math.max(previous, stage.targetRate) * stage.durationMs) / 1000;
-          previous = stage.targetRate;
-        }
-      }
-    }
-    for (const { action } of sim.timeline ?? []) if (action.do === "inject") messages += action.count;
-    // What playback draws: a saved scale samples real messages into dots, so a big rate costs no more to play.
-    const scale = isNum(sim.scale) && sim.scale >= 1 ? sim.scale : 1;
-    volume += (messages * Math.max(1, sim.multipliers?.traffic ?? 1)) / scale;
+    for (const { shape } of sim.traffic) if (shape.kind === "ramp") stages += shape.stages.length;
+    volume += simulationVolume(sim);
   }
   if (
     profiles > LIMITS.maxTrafficProfiles ||

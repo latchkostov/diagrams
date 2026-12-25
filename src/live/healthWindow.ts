@@ -8,6 +8,8 @@ export const retryPressure = (c: Partial<NonNullable<EdgeSimState["calls"]>>) =>
   (c.windowRequests ?? 0) > 0 && (c.windowAttempts ?? 0) / c.windowRequests! >= 1.2 && (c.windowRetried ?? 0) >= 10;
 
 type Recent = {
+  /** Nodes: what they finished, in the same ten seconds as the counts below. */
+  processed: number;
   failed: number;
   timedOut: number;
   dropped: number;
@@ -26,6 +28,7 @@ type Recent = {
   cache?: NodeSimState["cacheDetails"];
 };
 const neutral: Recent = {
+  processed: 0,
   failed: 0,
   timedOut: 0,
   dropped: 0,
@@ -53,7 +56,10 @@ type Frame = {
   scale?: number;
   nodes: Record<
     string,
-    Pick<NodeSimState, "failed" | "dropped" | "rejected" | "backlog" | "shed" | "degraded" | "cacheDetails">
+    Pick<
+      NodeSimState,
+      "processed" | "failed" | "dropped" | "rejected" | "backlog" | "shed" | "degraded" | "cacheDetails"
+    >
   >;
   edges: Record<string, Pick<EdgeSimState, "calls" | "breaker">>;
 };
@@ -65,6 +71,7 @@ const nodeCounts = (n: Frame["nodes"][string]) => [
   n.backlog,
   n.shed ?? 0,
   n.degraded ?? 0,
+  n.processed,
 ];
 const callCounts = (c: EdgeSimState["calls"]) => [
   c?.failed ?? 0,
@@ -113,6 +120,7 @@ export class HealthWindow {
         n.backlog >= (last?.nodes[id]?.[3] ?? 0);
       readings.set(n, {
         ...neutral,
+        processed: delta(n.processed, before?.[6]),
         failed: delta(n.failed, before?.[0]),
         dropped: delta(n.dropped, before?.[1]),
         rejected: delta(n.rejected ?? 0, before?.[2]),

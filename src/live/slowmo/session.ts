@@ -16,13 +16,6 @@ import type { LiveController, LookAhead } from "../controller";
 import type { SlowFrame, SlowScript } from "./script";
 import { loadSlowScript, slowScript, type SlowScriptCode } from "./scriptChunk";
 
-/** How far ahead to look for the journey's end, in simulated ms. */
-export const LOOK_AHEAD_MS = 30_000;
-/** One look-ahead slice: at most this much simulated time or this many ms of work, then yield. */
-const SLICE_SIM_MS = 2000;
-const SLICE_WORK_MS = 6;
-const CHECK_EVERY_MS = 50;
-
 /** Which message to watch. */
 export type SlowSource =
   /** The next message to start at (or reach) a node, or anywhere. */
@@ -162,12 +155,7 @@ export class SlowMotion {
 
   /** The frame at the current time (cached per time). */
   frame(): SlowFrame | null {
-    const { script, t } = this.#state;
-    if (!script) return null;
-    if (this.#cached && this.#cached.t === t && this.#cached.script === script) return this.#cached.frame;
-    const frame = this.#code()!.frameAt(script, t, this.#controller.currentDiagram);
-    this.#cached = { t, script, frame };
-    return frame;
+    return this.#state.script && this.#frameFor(this.#state);
   }
 
   /** Record the chosen message's journey, then replay it. */
@@ -196,6 +184,7 @@ export class SlowMotion {
     this.#pendingStart = null;
     this.#controller.setPlaying(false);
     this.#controller.hold(true);
+    const { recordSlice } = this.#code()!;
     const sandbox = this.#controller.lookAhead();
     this.#sandbox = sandbox;
     const tracer = sandbox.tracer;
@@ -203,19 +192,9 @@ export class SlowMotion {
     else if (source.kind === "root") tracer.followRoot(source.rootId);
     const from = sandbox.time();
     const schedule = this.#env.schedule ?? defaultSchedule;
-    let stopped = false;
     const slice = () => {
       this.#cancel = null;
-      const began = Date.now();
-      const until = Math.min(from + LOOK_AHEAD_MS, sandbox.time() + SLICE_SIM_MS);
-      while (!stopped) {
-        // Done, at the cap, or nothing more can happen (no traffic, a finished run).
-        if (tracer.current()?.done || sandbox.time() >= from + LOOK_AHEAD_MS) stopped = true;
-        else if (sandbox.idle() && !tracer.current()) stopped = true;
-        else if (!sandbox.step(CHECK_EVERY_MS)) stopped = true;
-        else if (sandbox.time() >= until || Date.now() - began >= SLICE_WORK_MS) break;
-      }
-      if (stopped) this.#finish(source);
+      if (recordSlice(sandbox, from)) this.#finish(source);
       else this.#cancel = schedule(slice);
     };
     slice();
@@ -248,13 +227,8 @@ export class SlowMotion {
     const sandbox = this.#sandbox!;
     this.#sandbox = null;
     const trace = sandbox.tracer.current();
-    let waiting: { lag(nodeId: string): number | undefined } | undefined;
-    if (trace && !trace.done) {
-      // Still on its way at the cap: say where, with that node's backlog or lag, before rewinding.
-      const node = unfinishedAt(trace);
-      const lag = node ? sandbox.lag(node) : undefined;
-      waiting = { lag: (id) => (id === node ? lag : undefined) };
-    }
+    // Still on its way at the cap: say where, with that node's backlog or lag, before rewinding.
+    const waiting = trace && !trace.done ? this.#code()!.waitingAt(sandbox, trace) : undefined;
     sandbox.restore();
     if (sandbox.refused) {
       this.#send({ type: "captureRefused", epoch: this.#machine.state.epoch });
@@ -283,16 +257,8 @@ export class SlowMotion {
   reword(): void {
     const { script, trace } = this.#state;
     if (!script || !trace) return;
-    const { beats, summary } = this.#env.build(trace, this.#waiting, script);
-    if (beats.length !== script.beats.length) return; // Another journey's words are worse than the old language's.
-    this.#send({
-      type: "reworded",
-      script: {
-        ...script,
-        summary,
-        beats: script.beats.map((b, i) => ({ ...b, caption: beats[i].caption, short: beats[i].short })),
-      },
-    });
+    const reworded = this.#code()!.withWordsOf(script, this.#env.build(trace, this.#waiting, script));
+    if (reworded) this.#send({ type: "reworded", script: reworded });
   }
 
   #abortCapture(): void {
@@ -464,23 +430,4 @@ export class SlowMotion {
 
 function missingEnv(): never {
   throw new Error("SlowMotion: configure() it with a script builder first");
-}
-
-/** Where an unfinished journey is waiting: the last node of a copy that hasn't ended. */
-export function unfinishedAt(trace: MessageTrace): string | undefined {
-  const last = new Map<number, { node?: string; over: boolean }>();
-  for (const s of trace.steps) {
-    // A copy whose last step is a dead letter stayed in its broker's built-in dead-letter queue (P4).
-    const over =
-      s.kind === "end" ||
-      s.kind === "drop" ||
-      s.kind === "recover" ||
-      s.kind === "block" ||
-      s.kind === "park" ||
-      s.kind === "deadletter";
-    const prev = last.get(s.id);
-    last.set(s.id, { node: s.node ?? prev?.node, over });
-  }
-  for (const v of last.values()) if (!v.over) return v.node;
-  return trace.steps.at(-1)?.node;
 }

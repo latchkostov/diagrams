@@ -40,6 +40,7 @@ import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
 import { WhatBreaksLab } from "./WhatBreaksLab";
+import { TrafficChartLab } from "./TrafficChartLab";
 import { LatencyBudgetLab } from "./LatencyBudgetLab";
 import { StencilEducationLab } from "./StencilEducationLab";
 import { kedaFixture } from "./kedaFixture";
@@ -761,6 +762,15 @@ const playgroundPresets: Preset[] = [
     description:
       "The Checks card's outage ranking: running, complete, stopped early, out of date, nothing breaks and no traffic. For the real thing, open the Outbox and saga checkout example, then Checks → What breaks first?",
     render: () => <WhatBreaksLab />,
+  },
+  {
+    kind: "render",
+    id: "traffic-csv",
+    title: "Traffic from a CSV file",
+    group: "Simulation",
+    description:
+      "A shop's day from a made-up export and the stages it becomes: four, thirty, and its busiest ten minutes. For the real thing, drop a CSV on a source.",
+    render: () => <TrafficChartLab />,
   },
   {
     kind: "render",

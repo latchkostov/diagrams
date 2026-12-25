@@ -27,7 +27,7 @@ export function comparable(file: DiagramFile): DiagramFile {
           v !== "" &&
           // Who may share this copy, not what it holds.
           key !== "private" &&
-          !(key === "props" && !Object.values(v as object).some((x) => x !== undefined)),
+          !(key === "props" && !Object.values(v ?? {}).some((x) => x !== undefined)),
       ),
     ) as T;
   return {

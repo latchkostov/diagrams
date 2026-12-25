@@ -85,6 +85,7 @@ const OPEN_TYPES: PickerType[] = [
       "application/json": [".json", ".jsonl", ".ndjson"],
       "application/xml": [".drawio", ".xml", ".svg"],
       "text/plain": [".mmd", ".mermaid", ".env", ".tf"],
+      "text/csv": [".csv", ".tsv"],
       "application/yaml": [".yaml", ".yml"],
     },
   },

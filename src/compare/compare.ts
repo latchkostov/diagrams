@@ -18,6 +18,7 @@ import type {
 import { isolate } from "../live/bidi";
 import { getStencil } from "../stencils/registry";
 import { comparable, matchVersions, ownId } from "./match";
+import { own } from "./own";
 import {
   ANNOTATION_FIELDS,
   DIAGRAM_SETTINGS,
@@ -229,7 +230,7 @@ class Settings {
       const usual = this.standard(path, this.at(without, keys));
       if (usual !== undefined && same(usual, value)) return;
     }
-    const words = this.table.words[path];
+    const words = own(this.table.words, path);
     const shown = after.value === undefined ? before : after;
     if (words?.value || (words?.switch && !isObject(shown.value))) {
       const read = (side: Side) =>
@@ -302,18 +303,17 @@ class Settings {
     const seen = new Set([...Object.keys(old), ...Object.keys(next)].sort());
     const at = (key: string) => this.table.place.get(path ? `${path}.${key}` : key) ?? Infinity;
     const known = [...seen].map((key) => [key, at(key)] as const).sort((a, b) => (a[1] < b[1] ? -1 : +(a[1] > b[1])));
-    const identity = path.endsWith("[]") ? this.table.words[path.slice(0, -2)]?.id : undefined;
+    const identity = path.endsWith("[]") ? own(this.table.words, path.slice(0, -2))?.id : undefined;
     for (const [key] of known) {
       if (key === identity) continue;
-      const own = path ? `${path}.${key}` : key;
-      const named = Object.hasOwn(this.table.words, own) || this.table.above.has(own);
-      const next_ = named || !this.table.wild.has(path) ? own : `${path}.*`;
+      const full = path ? `${path}.${key}` : key;
+      const named = Object.hasOwn(this.table.words, full) || this.table.above.has(full);
       this.value(
-        next_,
+        named || !this.table.wild.has(path) ? full : `${path}.*`,
         [...keys, key],
         headings,
-        { ...before, value: old[key], parent: old },
-        { ...after, value: next[key], parent: next },
+        { ...before, value: own(old, key), parent: old },
+        { ...after, value: own(next, key), parent: next },
       );
     }
   }
@@ -336,13 +336,13 @@ class Settings {
       if (i === undefined || j === undefined) {
         const inner = [...headings, i === undefined ? name(after, next[j!], j!) : name(before, old[i], i)];
         this.lines.push({ setting: this.setting(inner), item: i === undefined ? "added" : "removed" });
-        const own = [...keys, String(i ?? j)];
+        const at = [...keys, String(i ?? j)];
         const item = i === undefined ? next[j!] : old[i];
         this.parts(
           () =>
             this.inside(
               `${path}[]`,
-              own,
+              at,
               inner,
               parent(before, i === undefined ? undefined : old[i]),
               parent(after, j === undefined ? undefined : next[j]),
@@ -392,7 +392,7 @@ const MAX_SCORES = 90_000;
  * Pairs the items of two lists: by id, or by content where they have none (equal ones first, then the most alike).
  * Which list is the older makes no difference. In long lists only items about as far down are compared.
  */
-function align(
+export function align(
   old: readonly unknown[],
   next: readonly unknown[],
   id?: string,
@@ -403,7 +403,7 @@ function align(
     to.set(i, j);
     taken.add(j);
   };
-  const named = (v: unknown) => !!id && isObject(v) && typeof v[id] === "string";
+  const named = (v: unknown) => !!id && isObject(v) && typeof own(v, id) === "string";
   const key = (v: unknown) => (named(v) ? `#${String((v as Json)[id!])}` : structuralText(v));
   // What stayed where it was, counted from the top and then from the end, needs no looking for.
   const all = Math.min(old.length, next.length);
@@ -435,7 +435,8 @@ function align(
     items.flatMap((v, i) => (done.has(i) || named(v) ? [] : [{ i, parts: new Set(parts(v)) }]));
   const left = rest(old, to);
   const right = rest(next, taken);
-  const reach = Math.max(1, Math.floor(MAX_SCORES / Math.max(1, left.length) / 2));
+  // By the shorter list, whichever that is: at most this many for each of its items.
+  const reach = Math.max(1, Math.floor(MAX_SCORES / Math.max(1, Math.min(left.length, right.length)) / 2));
   const found: { i: number; j: number; score: number; apart: number; sum: number }[] = [];
   left.forEach((a, at) => {
     const end = Math.min(right.length, at + reach + 1);
@@ -538,7 +539,7 @@ function linesOf(kind: Kind, before: unknown, after: unknown, names: { before: N
       words,
       names,
       under,
-      typeof standard === "function" ? standard : (path, at) => standard[path]?.(at),
+      typeof standard === "function" ? standard : (path, at) => own(standard, path)?.(at),
     ).compare(
       before === undefined ? undefined : of(before as T),
       after === undefined ? undefined : of(after as T),
@@ -635,7 +636,7 @@ export function compareVersions(older: DiagramFile, newer: DiagramFile, guess = 
   const entries: Entry[] = [];
 
   // What belongs to the diagram itself. Lists of elements have their own entries.
-  const own = (d: DiagramFile) =>
+  const settings = (d: DiagramFile) =>
     Object.fromEntries(
       Object.entries(d).filter(
         // The format's number only follows from what the file uses, and the order of layers is told by its effect.
@@ -643,7 +644,7 @@ export function compareVersions(older: DiagramFile, newer: DiagramFile, guess = 
       ),
     );
   if (diff.hasChanges || shift.x || shift.y) {
-    const lines = linesOf("diagram", own(before), own(after), names);
+    const lines = linesOf("diagram", settings(before), settings(after), names);
     if (shift.x || shift.y)
       lines.push({ setting: t("compare.position"), after: t("compare.movedTogether"), layout: true, once: true });
     if (restacked(before, after))

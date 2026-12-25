@@ -1,5 +1,14 @@
 import type { Page } from "@playwright/test";
-import { expect, expectNoErrors, gotoCanvas, savedDiagram, STORAGE_KEYS, test, waitForCameraIdle } from "./fixtures";
+import {
+  expect,
+  expectNoErrors,
+  gotoCanvas,
+  goToNode,
+  savedDiagram,
+  STORAGE_KEYS,
+  test,
+  waitForCameraIdle,
+} from "./fixtures";
 import { openHtmlExport } from "./html-export-dialog";
 import { encodeShare } from "../../src/interop/share";
 import { messageTypesFixture } from "../../src/lab/messageTypesFixture";
@@ -46,10 +55,13 @@ const open = async (page: Page, d = shop, count = 2) => {
 const flowNode = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
 
 let errors: string[];
-test.beforeEach(({ page }) => {
-  errors = [];
+const watch = (page: Page) => {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+};
+test.beforeEach(({ page }) => {
+  errors = [];
+  watch(page);
 });
 test.afterEach(() => expectNoErrors(errors));
 
@@ -108,8 +120,11 @@ test("the keyboard opens a card in an Interactive HTML file, offline", async ({ 
   await page.getByTestId("html-export-download").click();
   const file = info.outputPath("shop.html");
   await (await download).saveAs(file);
-  await context.setOffline(true);
+  // The app may still be loading something in the background. Only the file has to do without a network.
   const own = await context.newPage();
+  watch(own);
+  await page.close();
+  await context.setOffline(true);
   await own.goto(`file://${file.replaceAll("\\", "/")}`);
   await expect(cards(own)).toHaveCount(2);
   await expandByKeyboard(own);
@@ -265,17 +280,19 @@ test("the keyboard follows a line that goes both ways from either end, and selec
   }
 });
 
-test("leaving Live brings the collapsed view back, with the card of what was selected there", async ({ page }) => {
+test("Ctrl+K in Live goes to a component in a card, and it stays open after", async ({ page }) => {
   await open(page);
   await page.keyboard.press("l");
-  await expect(page.getByTestId("node-api")).toBeVisible();
-  await waitForCameraIdle(page);
-  await page.getByTestId("node-api").click();
-  await expect(flowNode(page, "api")).toHaveClass(/selected/);
-  await page.keyboard.press("l");
+  await expect(page.getByTestId("live-controls")).toBeVisible();
   await expect(cards(page)).toHaveCount(2);
-  await expect(page.getByTestId("summary-card-orders")).toHaveClass(/is-selected/);
-  await expect(page.getByTestId("node-api")).toHaveCount(0);
+  await goToNode(page, "api");
+  await expect(page.getByTestId("node-api")).toBeInViewport();
+  await expect(flowNode(page, "api")).toHaveClass(/selected/);
+  await expect(page.getByTestId("summary-card-orders")).toHaveCount(0);
+  await expect(page.getByTestId("summary-card-mail")).toBeAttached();
+  await page.keyboard.press("l");
+  await expect(page.getByTestId("live-controls")).toHaveCount(0);
+  await expect(page.getByTestId("node-api")).toBeVisible();
 });
 
 test("a card reads right to left in Hebrew, and the diagram isn't mirrored", async ({ page }) => {

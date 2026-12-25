@@ -329,7 +329,8 @@ build that bundles the test storage provider, so `pnpm build` on CI proves produ
   and an ingress/TLS chart render. Uses the same cached Chromium as the e2e shards.
 - **CI:** the one check to require for merging. It passes when every job that had to run passed; a
   skipped e2e matrix counts as passed. On a passing pull request run it uploads a
-  `ci-tested-tree-<tree>` marker, which the merge's push run looks up to skip the matrix.
+  `ci-tested-tree-<tree>` marker. A later run on exactly the same tree looks it up and skips the matrix: the
+  merge's push run, or a stacked branch that already contained the pull request below it. Everything else still runs.
 
 Shards are balanced by measured time, not by test count. `scripts/e2e-shard.mjs` deals the spec files out
 longest first, each to the least loaded shard, using the seconds per file in `tests/e2e-timings.json`.
@@ -350,7 +351,7 @@ node scripts/e2e-shard.mjs --plan 6   # each shard's files and projected seconds
 Every shard's duration summary includes the timing profile's source dates, observed/baseline ratios,
 missing weights and retained weights without fresh samples. Updates exclude interrupted checkpoints
 and failed first attempts; those cannot establish a complete file cost. Keep Dev and native profiles
-separate from Linux Build measurements. Nightly Build uses sixteen shards with three repetitions and
+separate from Linux Build measurements. Nightly Build uses twenty shards with three repetitions and
 three workers; its workflow test reserves twenty percent of the unchanged thirty-minute action deadline,
 allowing twenty percent cost variation plus three minutes for setup and the worker tail.
 
@@ -411,7 +412,7 @@ workflow). It covers what pull requests skip for speed, with no retries:
 - **Dev server 1/8 … 8/8:** the whole suite with `E2E_TARGET=dev`: the `chromium` and `dev` projects on
   the Vite dev server, and `subpath` on the production build. Checks of the e2e build itself skip
   (`E2E_TARGET` in `tests/e2e/fixtures.ts`).
-- **Build ×3 1/16 … 16/16:** the production-build suite, as on pull requests, with `--repeat-each=3`. A test
+- **Build ×3 1/20 … 20/20:** the production-build suite, as on pull requests, with `--repeat-each=3`. A test
   that fails once in three runs is a flake.
 
 Linux browser shards download the four served profiles from one same-run build job, including dev-server

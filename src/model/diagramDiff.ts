@@ -62,13 +62,18 @@ export function diagramDiff(a: DiagramFile, b: DiagramFile): DiagramDiff {
   };
 }
 
-/** Equal once saved: the order of settings doesn't matter, and one that's undefined isn't there. */
-export function sameStructure(a: unknown, b: unknown): boolean {
+/** Whether structuralText is the same for both, without writing either out (src/model/diagramDiff.test.ts). */
+export function sameStructure(a: unknown, b: unknown, listed = false): boolean {
   if (a === b) return true;
-  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
-  for (const key in { ...a, ...b }) if (!sameStructure(a[key as never], b[key as never])) return false;
+  if (!nested(a) || !nested(b) || Array.isArray(a) !== Array.isArray(b))
+    // What a list holds is never left out: undefined there is saved as null.
+    return structuralText(listed ? [a] : a) === structuralText(listed ? [b] : b);
+  if (Array.isArray(a) && a.length !== (b as unknown as unknown[]).length) return false;
+  for (const key in { ...a, ...b }) if (!sameStructure(own(a, key), own(b, key), Array.isArray(a))) return false;
   return true;
 }
+const nested = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !("toJSON" in v);
+const own = (v: Record<string, unknown>, key: string) => (Object.hasOwn(v, key) ? v[key] : undefined);
 
 /** Compare persisted structure without treating property order as a change. */
 export function structuralText(value: unknown): string {

@@ -122,6 +122,17 @@ describe("a setting written out as what it is anyway", () => {
       return { ...d, nodes: [{ ...d.nodes[0], stencil: "postgres", props: { ...p } }] };
     };
     expect(found(store(), store({ concurrency: 4 }))).toHaveLength(1);
+    // Only a zone's corners have a usual radius.
+    expect(found(annotation({ kind: "note" }), annotation({ kind: "note", borderRadius: 18 }))).toHaveLength(1);
+  });
+
+  it.each([
+    ["blocking", 0, 10],
+    ["non-blocking", 10, 0],
+  ])("knows how long reading the reply takes when the call is %s", (wait, usual, other) => {
+    const caller = (replyMs?: number) => props("ab", { caller: { wait, replyMs } });
+    expect(found(caller(), caller(usual))).toEqual([]);
+    expect(found(caller(), caller(other))).toHaveLength(1);
   });
 
   it("lists it with something that was added", () => {

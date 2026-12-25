@@ -4,10 +4,11 @@ import type { DiagramFile, Simulation } from "../../model/types";
 import type { SimEngine } from "../../sim/types";
 import { stencilRole } from "../../stencils/roles";
 import { LiveController } from "../controller";
+import * as record from "./record";
 import { buildScript, frameAt, stepStop } from "./script";
 
 /** The script code given directly: the live view downloads it on the first start (scriptChunk.ts). */
-const code = { buildScript, frameAt, stepStop };
+const code = { buildScript, frameAt, stepStop, ...record };
 import { SlowMotion } from "./session";
 import { loadSlowScript } from "./scriptChunk";
 
