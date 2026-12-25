@@ -4,7 +4,7 @@
     "capacity:api": {
       "title": "openai can't keep up",
       "message": "At the diagram's own rates, it gets 20/s and handles 5/s (400%): 15/s may be rejected.",
-      "rationale": "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+      "rationale": "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
       "shownMessage": "At the diagram's own rates, it gets 20/s and handles 5/s (400%): 15 req/s may be rejected."
     }
   },

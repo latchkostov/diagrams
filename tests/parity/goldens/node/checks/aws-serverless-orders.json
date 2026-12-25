@@ -28,6 +28,9 @@
   ],
   "off": [],
   "findings": [],
-  "ignored": [],
+  "ignored": [
+    { "id": "shared-database:sfn-to-orders-table", "rule": "shared-database", "severity": "suggestion", "target": "sfn-to-orders-table", "elements": ["sfn-to-orders-table", "sfn", "orders-table", "create-order", "stream-fn"] },
+    { "id": "shared-database:reconcile-to-orders-table", "rule": "shared-database", "severity": "suggestion", "target": "reconcile-to-orders-table", "elements": ["reconcile-to-orders-table", "reconcile", "orders-table", "create-order", "stream-fn"] }
+  ],
   "fixes": {}
 }

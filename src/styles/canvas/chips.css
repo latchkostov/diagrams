@@ -71,6 +71,7 @@ body:has([data-low-zoom]) .hover-name strong {
   stroke-linejoin: round;
   filter: none !important;
   animation: none !important;
+  marker-start: none;
   marker-end: none;
 }
 [data-low-zoom] .react-flow__edge .fe-chip.fe-dep .fe-path {

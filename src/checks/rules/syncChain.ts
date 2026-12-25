@@ -4,7 +4,7 @@ import { stronglyConnected } from "../graph";
 import type { CheckRule, Finding } from "../types";
 
 // 4. sync-chain: a request that waits on a request that waits on another, service to service. Each synchronous
-// hop multiplies availability (all of them must be up) and adds its latency. Only requests between processors
+// hop lowers availability (all of them must be up) and adds its latency. Only requests between processors
 // count: browser → gateway → API → database is normal. The longest path is worked out on the condensation of
 // the request graph (a loop counts as one stop; sync-cycle reports loops), so it's linear and never explores
 // paths one by one. One finding per chain start, and one per last hop: the fix makes that hop a message.
@@ -89,7 +89,7 @@ export const syncChain: CheckRule = {
   id: "sync-chain",
   name: "Requests chained too deep",
   about:
-    "Every service a request waits on must be up for it to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. " +
+    "Every service a request waits on must be up for the request to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. " +
     `Fires when requests go from service to service ${SYNC_CHAIN_MIN} or more times in a row; calls from clients and gateways, and into stores, don't count.`,
   detect(ctx) {
     const findings: Finding[] = [];
@@ -106,10 +106,10 @@ export const syncChain: CheckRule = {
         target: start,
         elements: [...new Set(path), ...edges.map((e) => e.id)],
         title: `${hops} requests deep`,
-        message: `${path.map(ctx.name).join(" → ")}: each waits for the next, so all ${new Set(path).size} must be up, and their latencies add up. Making the last call a message means ${head} no longer waits for ${tail}.`,
+        message: `${path.map(ctx.name).join(" → ")}: each service waits for the next, so all ${new Set(path).size} must be up, and their latencies add up. Making the last call a message means ${head} no longer waits for ${tail}.`,
         words: { kind: "sync-chain", path: path.map(ctx.name), hops, services: new Set(path).size, head, tail },
         rationale:
-          "Each synchronous hop multiplies availability and adds latency: a request succeeds only when every service it waits on does. Turning a call into a message lets the caller finish without waiting.",
+          "Each synchronous hop lowers availability and adds latency: a request succeeds only when every service it waits on does. Turning a call into a message lets the caller finish without waiting.",
         fix: {
           label: `Make ${edgeName(ctx, last)} a message`,
           words: { kind: "message", name: edgeName(ctx, last) },

@@ -103,7 +103,7 @@ export const syncCycle: CheckRule = {
         target,
         elements: [target, ...component.filter((id) => id !== target), ...inside.map((e) => e.id)],
         title: "Requests go round in a circle",
-        message: `${names}: each waits for the next${more}. A slow call holds all of them, and timeouts and retries multiply around the loop.${deadlock ? " Every thread can wait on the loop: deadlocked until a timeout breaks it." : ""}`,
+        message: `${names}: each service waits for the next${more}. A slow call holds all of them, and timeouts and retries multiply around the loop.${deadlock ? " Every thread can wait on the loop: deadlocked until a timeout breaks it." : ""}`,
         words: {
           kind: "sync-cycle",
           path: round,

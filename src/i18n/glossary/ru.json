@@ -220,12 +220,12 @@
     },
     "shard": {
       "use": "Шарды",
-      "match": ["Шарды"],
+      "match": ["Шарды", "шард"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
       "use": "Привязка",
-      "match": ["Привязка", "Привязки"],
+      "match": ["Привязка", "Привязки", "привяз"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "firewall": {

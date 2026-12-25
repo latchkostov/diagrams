@@ -40,6 +40,15 @@ function selectionItems(ctx: ActionContext): MenuNode[] {
     ...sel.groupIds.map((id) => `node:${GROUP_PREFIX}${id}`),
     ...sel.edgeIds.map((id) => `edge:${id}`),
   ]);
+  // What a card holds isn't on screen to go to; the card is.
+  const { summary } = ctx.editor;
+  const drawn = summary?.collapsed.size ? d.nodes.filter((n) => !summary.hides(n.id)) : d.nodes;
+  const reachable = [
+    ...drawn,
+    ...(d.groups ?? [])
+      .filter((g) => summary?.collapsed.has(g.id))
+      .map((g) => ({ id: GROUP_PREFIX + g.id, label: g.label || t("chrome.untitledBoundary"), sublabel: undefined })),
+  ];
   const nodeLabels = new Map(d.nodes.map((n) => [n.id, n.label || n.id]));
   const nodeLabel = (id: string) => nodeLabels.get(id) ?? id;
   const targets: { target: SelectionTarget; label: string; keywords?: string }[] = [
@@ -99,7 +108,7 @@ function selectionItems(ctx: ActionContext): MenuNode[] {
           },
         })),
         { type: "separator" },
-        ...d.nodes.map((n) => ({
+        ...reachable.map((n) => ({
           type: "item" as const,
           id: `extend:node:${n.id}`,
           documentScoped: true,
@@ -136,7 +145,7 @@ function selectionItems(ctx: ActionContext): MenuNode[] {
       id: "selection.area",
       label: t("selection.area"),
       keywords: "box region rectangle inside area select",
-      disabled: d.nodes.length === 0,
+      disabled: drawn.length === 0,
       run: () => ctx.editor.openSelectionArea(),
     },
   ];

@@ -1,4 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { collapsedIds } from "../../model/collapsed";
 import type { EditorApi } from "../../editor/types";
 import { DIAGRAM_FORMAT, type DiagramFile } from "../../model/types";
 import { fromFlow, toFlow, type DiagramMeta } from "../../canvas/convert";
@@ -13,7 +14,14 @@ export function useDocumentLoad(initial: DiagramFile | undefined) {
     const original = initial ?? EMPTY_DIAGRAM;
     const flow = toFlow(original);
     const json = JSON.stringify(fromFlow(flow.meta, flow.nodes, flow.edges));
-    return { original, flow, originalJson: json, loadedJson: json, identity: undefined };
+    return {
+      original,
+      flow,
+      originalJson: json,
+      loadedJson: json,
+      collapsed: collapsedIds(original),
+      identity: undefined,
+    };
   });
   return loaded;
 }

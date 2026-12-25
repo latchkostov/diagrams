@@ -196,7 +196,7 @@
     },
     "shard": {
       "use": "Shards",
-      "match": ["Shards"],
+      "match": ["Shards", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {

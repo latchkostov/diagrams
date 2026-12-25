@@ -4,13 +4,13 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type RefObject,
   type SetStateAction,
 } from "react";
 import type { ReactFlowInstance, useStoreApi } from "@xyflow/react";
-import { isDenyRule } from "../../stencils/netDevices";
 import { edgeSettings, isDependency, RELATION_META, settingsSummary } from "../../model/relations";
 import type { FlowSelection } from "../../editor/historySelection";
 import { inCanvas, type NavStep } from "../../editor/useCanvasShortcuts";
@@ -18,12 +18,12 @@ import { isEditableTarget } from "../../editor/shortcuts";
 import type { EditorApi } from "../../editor/types";
 import { getNodeVariant, type NodeVariantId } from "../../harness/nodeVariants";
 import { t as tr } from "../../i18n";
-import { nodeAriaLabel, edgeAriaLabel, withEdgeAria, withNodeAria, withRovingFocus } from "../convert";
+import { nodeAriaLabel, edgeName, withEdgeAria, withNodeAria, withRovingFocus } from "../convert";
 import { dependencyVisibility, projectDependencies, useShowDependencies } from "../dependencyVisibility";
 import { pipsByNode } from "../nodes/dependencyRows";
 import { nearestInDirection, readingOrder, stepInOrder, tabOrder, type NavBox } from "../keyboardNav";
 import { annotationAriaLabel, annotationTitle } from "../annotations";
-import { isAnnotationNode, isDiagramNode, isGroupNode } from "../types";
+import { isAnnotationNode, isDiagramNode, isGroupNode, isSummaryCard } from "../types";
 import { GROUP_PREFIX, type DiagramFlowEdge, type FlowNode, type GroupFlowNode } from "../types";
 import { useRevealFocused, type useRevealSelection, type CameraController } from "../camera";
 import type { FocusApi } from "../interaction";
@@ -38,6 +38,11 @@ import {
   type SelectionTarget,
 } from "../../editor/selectionCommands";
 import { selectionBoxes } from "./selectionBoxes";
+
+/** Whether a connection leaves (or reaches) this. A line between two that depend on each other does both at each end. */
+const leads = (e: DiagramFlowEdge, id: string, out: boolean) =>
+  (out ? e.source : e.target) === id || (!!e.data?.mutual && (out ? e.target : e.source) === id);
+const otherEnd = (e: DiagramFlowEdge, id: string) => (e.source === id ? e.target : e.source);
 
 /** Memoize a filtered projection by its members, rather than by the whole graph's identity. */
 function sharedFilter<T, U extends T>(predicate: (value: T) => value is U) {
@@ -209,6 +214,8 @@ export function useCanvasNavigation({
       return navOrder(getNodes().filter((n) => !n.hidden)).filter((id) => picked.has(id));
     }),
   );
+  /** Which end the last connection was reached from. */
+  const cameFrom = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     navigateRef.current = (step, from, extend = false, explicit) => {
       const ns = getNodes().filter((n) => !n.hidden);
@@ -251,7 +258,7 @@ export function useCanvasNavigation({
         if (!n) return false;
         const added = extend && !currentPick().nodes.includes(id);
         if (extend) applyPick(extendPick(currentPick(), { kind: "node", id }));
-        else if (isGroupNode(n)) editor.select({ groupIds: [n.data.groupId] });
+        else if (id.startsWith(GROUP_PREFIX)) editor.select({ groupIds: [id.slice(GROUP_PREFIX.length)] });
         else editor.select({ nodeIds: [id] });
         const say = (text: string) =>
           announce(
@@ -263,9 +270,10 @@ export function useCanvasNavigation({
         interaction.dispatch({ type: "selection.changed", cause: "keyboard", target: { kind: "node", id } });
         revealSelection(undefined, 0, "navigation", undefined, extend ? { kind: "node", id, frame: [id] } : undefined);
         const at = `${order.indexOf(id) + 1} of ${order.length}`;
-        if (isDiagramNode(n)) {
-          const outs = es.filter((e) => e.source === id).length;
-          const ins = es.filter((e) => e.target === id).length;
+        const outs = es.filter((e) => leads(e, id, true)).length;
+        const ins = es.filter((e) => leads(e, id, false)).length;
+        if (isSummaryCard(n)) say(`${n.ariaLabel}. ${at}. ${outs} out, ${ins} in.`);
+        else if (isDiagramNode(n)) {
           const inGroup = n.data.group ? editor.getGroup(n.data.group)?.label : undefined;
           const edges = outs + ins ? `${outs} out, ${ins} in` : "no connections";
           // Hidden dependencies show as pips, whose list opens on the focused node: say it too.
@@ -276,9 +284,7 @@ export function useCanvasNavigation({
           say(`${nodeAriaLabel(n.data)}${inGroup ? `, in ${inGroup}` : ""}. ${at}. ${edges}.${deps}`);
         } else if (isAnnotationNode(n)) say(`${annotationAriaLabel(n.data)}. ${at}.`);
         else {
-          const members = ns.filter(
-            (m) => (isDiagramNode(m) || isAnnotationNode(m)) && m.data.group === (n as GroupFlowNode).data.groupId,
-          );
+          const members = ns.filter((m) => !isGroupNode(m) && m.data.group === (n as GroupFlowNode).data.groupId);
           say(`${labelOf(id)}, boundary, ${members.length === 1 ? "1 node" : `${members.length} nodes`}. ${at}.`);
         }
         return true;
@@ -288,25 +294,20 @@ export function useCanvasNavigation({
       const goEdge = (id: string, where = "") => {
         const e = es.find((x) => x.id === id);
         if (!e) return false;
-        const added = extend && !currentPick().edges.includes(id);
-        if (extend) applyPick(extendPick(currentPick(), { kind: "edge", id }));
-        else editor.select({ edgeIds: [e.id] });
+        // A line drawn for several connections is none of them: it can be followed, never selected.
+        const picks = e.selectable !== false;
+        const added = extend && picks && !currentPick().edges.includes(id);
+        if (!extend) editor.select({ edgeIds: picks ? [id] : [] });
+        else if (picks) applyPick(extendPick(currentPick(), { kind: "edge", id }));
         interaction.dispatch({ type: "selection.changed", cause: "keyboard", target: { kind: "edge", id: e.id } });
         revealSelection(
           undefined,
           0,
           "edge-navigation",
           undefined,
-          extend ? { kind: "edge", id, frame: [e.source, e.target] } : undefined,
+          extend || !picks ? { kind: "edge", id, frame: [e.source, e.target] } : undefined,
         );
-        const said = edgeAriaLabel(
-          labelOf(e.source),
-          labelOf(e.target),
-          e.data?.kind,
-          e.data?.label,
-          e.data?.relation,
-          isDenyRule(e.data?.props),
-        );
+        const said = edgeName(e, labelOf);
         const settings = settingsSummary(edgeSettings(e.data));
         const extension = !extend
           ? ""
@@ -365,18 +366,22 @@ export function useCanvasNavigation({
         // From a node: its first outgoing (or incoming) edge; again from that edge: the node's next one.
         const edge = focusedEdge ? es.find((e) => e.id === focusedEdge) : undefined;
         const out = step === "edge-out";
-        const anchor = edge ? (out ? edge.source : edge.target) : current;
-        if (!anchor || anchor.startsWith(GROUP_PREFIX)) return false;
+        // A line that goes both ways is followed on from the end it was reached from.
+        const from = edge?.data?.mutual && cameFrom.current === (out ? edge.target : edge.source);
+        const anchor = from ? cameFrom.current : edge ? (out ? edge.source : edge.target) : current;
+        const base = ns.find((n) => n.id === anchor);
+        if (!base || isGroupNode(base)) return false;
         const pos = new Map(order.map((id, i) => [id, i]));
         const list = es
-          .filter((e) => (out ? e.source : e.target) === anchor)
-          .sort((a, b) => (pos.get(out ? a.target : a.source) ?? 0) - (pos.get(out ? b.target : b.source) ?? 0));
+          .filter((e) => leads(e, base.id, out))
+          .sort((a, b) => (pos.get(otherEnd(a, base.id)) ?? 0) - (pos.get(otherEnd(b, base.id)) ?? 0));
         if (!list.length) {
-          announce(tr("canvas.noEdges", { name: labelOf(anchor), side: out ? "out" : "in" }));
+          announce(tr("canvas.noEdges", { name: labelOf(base.id), side: out ? "out" : "in" }));
           return false;
         }
         const i = edge ? list.findIndex((e) => e.id === edge.id) : -1;
         const e = list[(i + 1) % list.length];
+        cameFrom.current = base.id;
         return goEdge(e.id, ` ${out ? "Outgoing" : "Incoming"} ${list.indexOf(e) + 1} of ${list.length}.`);
       }
 
@@ -417,7 +422,9 @@ export function useCanvasNavigation({
       if (command.type === "extend") return navigateRef.current("next", document.activeElement, true, command.target);
       const s = store.getState();
       const ns = getNodes().filter((n) => !n.hidden && n.selectable !== false);
-      const es = s.edges.filter((e) => !e.hidden && (dependencyVisibility.get() || !isDependency(e.data)));
+      const es = s.edges.filter(
+        (e) => !e.hidden && e.selectable !== false && (dependencyVisibility.get() || !isDependency(e.data)),
+      );
       const order: SelectionTarget[] = readingOrder(
         [
           ...ns.map((n) => ({ ...navBox(n), kind: "node" as const })),

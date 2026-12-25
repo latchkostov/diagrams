@@ -9,9 +9,59 @@
       "label": "AWS · us-east-1",
       "tone": "aws",
       "x": 380,
-      "y": 120,
+      "y": 60,
       "width": 2240,
-      "height": 1100
+      "height": 1090
+    },
+    {
+      "id": "ordering",
+      "label": "Ordering",
+      "tone": "neutral",
+      "group": "aws",
+      "x": 390,
+      "y": 110,
+      "width": 1060,
+      "height": 395
+    },
+    {
+      "id": "reconciliation",
+      "label": "Reconciliation",
+      "tone": "neutral",
+      "group": "aws",
+      "x": 390,
+      "y": 590,
+      "width": 680,
+      "height": 160
+    },
+    {
+      "id": "fulfilment",
+      "label": "Fulfilment",
+      "tone": "neutral",
+      "group": "aws",
+      "x": 1910,
+      "y": 230,
+      "width": 690,
+      "height": 280
+    },
+    {
+      "id": "updates",
+      "label": "Customer updates",
+      "tone": "neutral",
+      "group": "aws",
+      "x": 1530,
+      "y": 530,
+      "width": 690,
+      "height": 260
+    },
+    {
+      "id": "archive",
+      "label": "Order archive",
+      "tone": "neutral",
+      "group": "aws",
+      "x": 1910,
+      "y": 810,
+      "width": 690,
+      "height": 310
     }
   ],
   "nodes": [
@@ -34,7 +84,7 @@
       "sublabel": "REST · Cognito authorizer",
       "x": 420,
       "y": 160,
-      "group": "aws",
+      "group": "ordering",
       "props": {
         "latencyMs": 2
       }
@@ -46,7 +96,7 @@
       "sublabel": "Validate · PutItem",
       "x": 800,
       "y": 160,
-      "group": "aws",
+      "group": "ordering",
       "props": {
         "concurrency": 100,
         "latencyMs": 80,
@@ -60,7 +110,7 @@
       "sublabel": "Streams: NEW_IMAGE",
       "x": 1180,
       "y": 160,
-      "group": "aws",
+      "group": "ordering",
       "props": {
         "latencyMs": 1
       }
@@ -72,7 +122,7 @@
       "sublabel": "Batch 100 · PutEvents",
       "x": 1180,
       "y": 400,
-      "group": "aws",
+      "group": "ordering",
       "props": {
         "concurrency": 100,
         "latencyMs": 60
@@ -110,7 +160,7 @@
       "label": "Stripe",
       "sublabel": "Payment intents",
       "x": 1940,
-      "y": 40,
+      "y": -30,
       "props": {}
     },
     {
@@ -120,7 +170,7 @@
       "sublabel": "Redrive when 3PL recovers",
       "x": 1940,
       "y": 280,
-      "group": "aws",
+      "group": "fulfilment",
       "props": {
         "isDeadLetter": true
       }
@@ -132,7 +182,7 @@
       "sublabel": "maxReceiveCount: 3",
       "x": 1940,
       "y": 400,
-      "group": "aws",
+      "group": "fulfilment",
       "props": {
         "maxDeliveryCount": 3,
         "visibilityTimeoutSec": 30
@@ -145,7 +195,7 @@
       "sublabel": "Batch 10 · partial failures",
       "x": 2320,
       "y": 400,
-      "group": "aws",
+      "group": "fulfilment",
       "props": {
         "concurrency": 50,
         "latencyMs": 150,
@@ -159,7 +209,7 @@
       "label": "3PL warehouse API",
       "sublabel": "POST /shipments",
       "x": 2320,
-      "y": 40,
+      "y": -30,
       "props": {}
     },
     {
@@ -169,7 +219,7 @@
       "sublabel": "Customer notifications",
       "x": 1560,
       "y": 640,
-      "group": "aws",
+      "group": "updates",
       "props": {
         "partitions": 64
       }
@@ -181,7 +231,7 @@
       "sublabel": "Amazon SES",
       "x": 1940,
       "y": 580,
-      "group": "aws",
+      "group": "updates",
       "props": {}
     },
     {
@@ -191,7 +241,7 @@
       "sublabel": "End User Messaging",
       "x": 1940,
       "y": 700,
-      "group": "aws",
+      "group": "updates",
       "props": {}
     },
     {
@@ -201,7 +251,7 @@
       "sublabel": "Shopper sign-in",
       "x": 431,
       "y": 400,
-      "group": "aws"
+      "group": "ordering"
     },
     {
       "id": "archive-q",
@@ -210,7 +260,7 @@
       "sublabel": "Batch 100 · retention 14 days",
       "x": 1940,
       "y": 860,
-      "group": "aws",
+      "group": "archive",
       "props": {
         "maxDeliveryCount": 5,
         "retentionDays": 14
@@ -222,8 +272,8 @@
       "label": "order-archive-dlq",
       "sublabel": "Redrive after 5 receives",
       "x": 1940,
-      "y": 1100,
-      "group": "aws",
+      "y": 1020,
+      "group": "archive",
       "props": {
         "isDeadLetter": true
       }
@@ -235,7 +285,7 @@
       "sublabel": "Batch 100 · JSONL",
       "x": 2320,
       "y": 860,
-      "group": "aws",
+      "group": "archive",
       "props": {
         "concurrency": 20,
         "latencyMs": 150,
@@ -248,8 +298,8 @@
       "label": "Order archive",
       "sublabel": "s3://orders/year/month/",
       "x": 2320,
-      "y": 1100,
-      "group": "aws",
+      "y": 1020,
+      "group": "archive",
       "props": {
         "latencyMs": 1
       }
@@ -261,7 +311,7 @@
       "sublabel": "rate(15 minutes)",
       "x": 420,
       "y": 640,
-      "group": "aws",
+      "group": "reconciliation",
       "props": {
         "ratePerSec": 0.0011111111111111111,
         "messageType": "ReconcileTick"
@@ -274,7 +324,7 @@
       "sublabel": "Find stuck PLACED orders",
       "x": 800,
       "y": 640,
-      "group": "aws",
+      "group": "reconciliation",
       "props": {
         "concurrency": 10,
         "latencyMs": 150
@@ -876,5 +926,19 @@
         }
       ]
     }
-  ]
+  ],
+  "checks": {
+    "ignore": [
+      {
+        "rule": "shared-database",
+        "target": "sfn-to-orders-table",
+        "reason": "The payment workflow only sets the order's status, in the same team as Ordering"
+      },
+      {
+        "rule": "shared-database",
+        "target": "reconcile-to-orders-table",
+        "reason": "Reconciliation reads the table directly on purpose: it looks for orders whose events were lost"
+      }
+    ]
+  }
 }

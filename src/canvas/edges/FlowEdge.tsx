@@ -94,7 +94,10 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
   const displayedMid = displayed?.label ?? pointAlong((displayed ?? route).points, 0.5).point;
   // A firewall rule that denies: a "no entry" glyph just after the source, so it's never colour alone.
   const deny = denied ? Details?.denyPoint((displayed ?? route).points) : undefined;
-  const tip = relation ? Details?.dependencyTip(relation, dep, sourceStencil) : undefined;
+  // A line for several connections names them; the canvas shows that on hover (summary/SummaryLayer.tsx).
+  const tip =
+    data?.names ??
+    (deny ? Details?.denyTip() : relation ? Details?.dependencyTip(relation, dep, sourceStencil) : undefined);
   const marker = selected
     ? relation
       ? "df-arrow-dep-selected"
@@ -238,6 +241,7 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
         data-testid={`connection-stroke-${id}`}
         d={path}
         className="fe-path react-flow__edge-path"
+        markerStart={data?.mutual && `url(#${marker})`}
         markerEnd={`url(#${marker})`}
       />
       <path
@@ -248,7 +252,7 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
         strokeOpacity={0}
         strokeWidth={22}
       />
-      {title(deny ? Details?.denyTip() : tip)}
+      {title(tip)}
       {denyMarker}
       {controls}
       {body && (

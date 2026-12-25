@@ -23,14 +23,16 @@ describe("capacity: a node saved down", () => {
   it("is down, its messages waiting in the queue, with no replica fix", () => {
     const [finding] = runChecks(diagram("worker"), { rules: ["capacity"] }).findings;
     expect(finding).toMatchObject({ title: "Fulfilment worker is down", target: "worker" });
-    expect(finding.message).toBe("It's saved down, so it handles nothing: messages wait in orders until it's back.");
+    expect(finding.message).toBe("It's saved as down, so it handles nothing: messages wait in orders until it's back.");
     expect(finding.message).not.toMatch(/keep up|backlog only grows/);
     expect(finding.fix).toBeUndefined();
   });
 
   it("pushed to, its messages fail", () => {
     const [finding] = runChecks(diagram("api"), { rules: ["capacity"] }).findings;
-    expect(finding.message).toBe("It's saved down, so it handles nothing: messages sent to it fail until it's back.");
+    expect(finding.message).toBe(
+      "It's saved as down, so it handles nothing: messages sent to it fail until it's back.",
+    );
   });
 
   it("a broker fed by a topic waits there even when an incoming dependency comes from a service", () => {
@@ -48,6 +50,6 @@ describe("capacity: a node saved down", () => {
     );
     d.edges.push({ id: "dependency", from: "api", to: "worker", relation: "config" });
     const [finding] = runChecks(d, { rules: ["capacity"] }).findings;
-    expect(finding.message).toBe("It's saved down, so it handles nothing: messages wait in orders until it's back.");
+    expect(finding.message).toBe("It's saved as down, so it handles nothing: messages wait in orders until it's back.");
   });
 });

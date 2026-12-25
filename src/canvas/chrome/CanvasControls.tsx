@@ -11,11 +11,18 @@ import { t as tr, useLocale } from "../../i18n";
 import { platform, toolbarViewMenu, type CanvasMenus, type MenuState } from "../menus/useCanvasMenus";
 import { resolveAnnotationColor } from "../annotations";
 import { resolveGroupTone } from "../groupTones";
-import type { AnnotationFlowNode, DiagramFlowNode, FlowNode, GroupFlowNode } from "../types";
+import {
+  isSummaryCard,
+  type AnnotationFlowNode,
+  type DiagramFlowNode,
+  type FlowNode,
+  type GroupFlowNode,
+} from "../types";
 
 /** The minimap draws every node again when one of these changes identity (see SNAP_GRID). */
 const MINIMAP_STYLE = { width: 168, height: 112 };
 const minimapColor = (n: FlowNode, stroke = false): string => {
+  if (isSummaryCard(n)) return resolveGroupTone((n as GroupFlowNode).data.tone);
   if (n.type === "boundary") return stroke ? resolveGroupTone((n as GroupFlowNode).data.tone) : "transparent";
   if (n.type === "annotation") {
     const { kind, color } = (n as AnnotationFlowNode).data;

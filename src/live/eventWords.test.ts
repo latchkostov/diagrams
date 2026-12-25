@@ -115,7 +115,7 @@ const SHAPES: [SimEvent, string][] = [
   ],
   ...[
     ["it is down", "down"],
-    ["a call it makes timed out", "a further call timed out"],
+    ["a call it makes timed out", "an outgoing call timed out"],
     ["it shed the request", "request shed"],
     ["throttled", "throttled"],
     ["timed out", "timed out"],
@@ -148,7 +148,7 @@ const SHAPES: [SimEvent, string][] = [
   ],
   [
     event("status", "Orders status (Retries capped at 10 attempts per call)"),
-    "Orders: retries capped at 10 attempts per call",
+    "Orders: retries stopped at 10 attempts per call",
   ],
   [
     event("status", "Orders status OrderPlaced #42 (call depth limit)", 42),
@@ -164,7 +164,7 @@ const REASONS: [SimEvent, string][] = (
     ["route-not-found", "no route matches"],
     ["route-no-eligible-target", "no eligible connection"],
     ["unknown endpoint", "unknown endpoint"],
-    ["invalid admission data", "invalid admission data"],
+    ["invalid admission data", "invalid limit settings"],
     ["conflicting shared quota", "conflicting shared quota"],
     ["unknown shared allocation", "unknown shared allocation"],
     ["unknown inputTokens cost", "unknown input token cost"],

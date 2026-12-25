@@ -31,11 +31,26 @@ afterEach(() => {
 
 /** New in English, and not translated yet: take a key out once every language has it. */
 const AWAITING = new Set([
-  "menu.runSimulations",
-  "menu.stopSimulations",
-  "menu.nothingToCheck",
-  "canvas.noEdges",
-  "canvas.nothingThere",
+  "menu.collapse",
+  "menu.expand",
+  "menu.collapseAll",
+  "menu.expandAll",
+  "canvas.collapsedBoundary",
+  "canvas.componentCount",
+  "canvas.rolledConnections",
+  "canvas.andMore",
+  "canvas.dependMutually",
+  "canvas.expandNamed",
+  "canvas.collapseNamed",
+  "canvas.boundaryCollapsed",
+  "canvas.boundaryExpanded",
+  "canvas.collapsedTo",
+  "canvas.expandedAll",
+  "canvas.expandToMove",
+  "canvas.collapseNeedsBoundaries",
+  "canvas.liveShowsAll",
+  "canvas.cardDeleted",
+  "canvas.cardsDeleted",
 ]);
 
 it.each(Object.keys(catalogs).filter((code) => code !== "en-XA"))(
