@@ -12,6 +12,7 @@ import { sessionChannel } from "../collab/room/watch";
 import type { WatchedSession } from "../live/watchBridge";
 import { observationPorts } from "../lib/observations";
 import { currentObservationSource } from "../palette/observationSource";
+import { loadScaling } from "../sim/scalingBridge";
 import { t } from "../i18n";
 
 export type PeerAction = "join" | "edit" | "watch" | "leave";
@@ -156,7 +157,8 @@ export function createLocalPeerPractice() {
         } else if (action === "watch") {
           const diagram = host.diagram!;
           const { ensureCacheRuntime } = await import("../sim/cache/cacheBridge");
-          await Promise.all([ensureCacheRuntime(diagram), ensureCacheRuntime(peer.diagram!)]);
+          // A follower starts once it has the scaling policies, whatever the diagram: this one can't wait for them later.
+          await Promise.all([ensureCacheRuntime(diagram), ensureCacheRuntime(peer.diagram!), loadScaling()]);
           signal.throwIfAborted();
           const a = new LiveController(diagram),
             b = new LiveController(peer.diagram!);

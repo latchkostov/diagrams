@@ -1,32 +1,25 @@
 import type { EditOptions, EditorApi } from "./types";
 import type { EdgeSimProps } from "../sim/types";
-import type { LiveUi } from "../live/context";
 import { planningHost } from "../live/planningHost";
 import { callPolicy } from "../sim/callPolicy";
 import type { DiagramFile } from "../model/types";
+import { runOwner, type RunOwnerLive } from "./runOwner";
 
 /** All connection controls edit the policy playback sees, with one document-history operation. */
 export function effectiveCallerPolicy(
   editor: Pick<EditorApi, "getEdge" | "getNode" | "getDiagram" | "updateMeta" | "setEdgeProps"> &
     Partial<Pick<EditorApi, "getDocumentVersion">>,
   edgeId: string,
-  live: {
-    controller: Pick<LiveUi["controller"], "getState" | "editBase">;
-    slowmo: Pick<LiveUi["slowmo"], "active">;
-  } | null = planningHost.get(),
+  live: RunOwnerLive | null = planningHost.get(),
   rendered?: DiagramFile,
 ) {
   // Controlled canvas props can commit before React Flow's imperative store.
   const edge = rendered ? rendered.edges.find((e) => e.id === edgeId) : editor.getEdge(edgeId);
   if (!edge) return undefined;
-  const state = live?.controller.getState();
-  const active = state?.running;
-  const override = active?.setup?.edges?.[edgeId];
-  const caller = { ...(edge.props?.caller as EdgeSimProps["caller"]), ...override?.caller };
-  const saved = (rendered ?? editor.getDiagram()).simulations?.find((s) => s.id === state?.simulation?.id);
-  const draft = !!state?.simulation && (!saved || JSON.stringify(state.simulation) !== JSON.stringify(saved));
   // An unsaved draft owns its overrides; a base-only edit cannot change that run.
-  const editable = !live?.slowmo.active && !draft;
+  const { saved, running, editable } = runOwner(live, (rendered ?? editor.getDiagram()).simulations);
+  const override = running?.setup?.edges?.[edgeId];
+  const caller = { ...(edge.props?.caller as EdgeSimProps["caller"]), ...override?.caller };
   // Reads describe this render. A second choice before the next render must compare with the
   // last accepted write, even while React Flow still exposes the old edge.
   let current = saved ? (override?.caller ?? {}) : caller;

@@ -149,13 +149,19 @@ interface Watcher {
   local: number;
 }
 
-function watcher(room: Room, name: string, clock: LiveTimers = timers, from: DiagramFile = diagram): Watcher {
+function watcher(
+  room: Room,
+  name: string,
+  clock: LiveTimers = timers,
+  from: DiagramFile = diagram,
+  driver = "host",
+): Watcher {
   const controller = new LiveController(from);
   const w: Watcher = { controller, status: [], local: 0, follower: undefined as unknown as LiveFollower };
   w.follower = new LiveFollower(
     room.channel(name),
     session(controller, () => room.doc),
-    "host",
+    driver,
     (s) => w.status.push(s),
     () => w.local++,
     clock,
@@ -849,13 +855,13 @@ describe("Watch together: the scaling policies come late", () => {
   afterEach(() => installScalingRuntime(policies));
 
   /** A host on a diagram that doesn't scale yet, playing with traffic. */
-  function scalingHost() {
+  function scalingHost(name = "host") {
     const room = new Room();
     room.doc = plain;
     const host = new LiveController(plain, { replayDelayMs: 0 });
     host.setTraffic(true);
     const driver = new LiveDriver(
-      room.channel("host"),
+      room.channel(name),
       session(host, () => room.doc),
       () => {},
       undefined,
@@ -865,8 +871,13 @@ describe("Watch together: the scaling policies come late", () => {
     return { room, host, driver };
   }
   /** A guest whose every step runs in a browser without the policies, until they arrive. */
-  function lateGuest(room: Room, name = "late", adopt?: RunSnapshot): Watcher {
-    const controller = late(() => new LiveController(plain));
+  function lateGuest(
+    room: Room,
+    name = "late",
+    adopt?: RunSnapshot,
+    driver = "host",
+    controller = late(() => new LiveController(plain)),
+  ): Watcher {
     const w: Watcher = { controller, status: [], local: 0, follower: undefined as unknown as LiveFollower };
     const channel = room.channel(name);
     w.follower = late(
@@ -877,7 +888,7 @@ describe("Watch together: the scaling policies come late", () => {
             onMessage: (listener) => channel.onMessage((...args) => late(() => listener(...args))),
           },
           session(controller, () => room.doc),
-          "host",
+          driver,
           (s) => w.status.push(s),
           () => w.local++,
           {
@@ -1056,19 +1067,43 @@ describe("Watch together: the scaling policies come late", () => {
     driver.dispose();
   });
 
-  it("the former driver waits too, and goes on from its own run", async () => {
-    const { host, room, driver } = scalingHost();
-    for (let i = 0; i < 100; i++) step(host, []);
-    const next = watcher(room, "next", timers, plain);
-    framesUntil(host, [next], () => next.follower.phase === "following");
+  it("a former driver that has to wait asks for the run again: what the next driver did meanwhile isn't lost", async () => {
+    const [H, G] = ["00aa00aa", "11bb11bb"];
+    const { host, room, driver } = scalingHost(H);
+    const next = watcher(room, G, timers, plain, H);
+    const at = () => next.follower.levelWith(host.tick, 0);
+    framesUntil(host, [next], () => next.follower.phase === "following" && tickOf(host) > 100);
+    host.setPlaying(false);
+    framesUntil(host, [next], () => !!at());
     // The host hands the run over and follows: its page hasn't got the policies.
-    const snapshot = driver.handoff("next");
-    const former = lateGuest(room, "former", snapshot);
+    const level = at();
+    const snapshot = driver.handoff(G);
+    const former = lateGuest(room, H, snapshot, G, host);
+    next.follower.dispose();
+    const second = new LiveDriver(room.channel(G), session(next.controller), () => {}, undefined, timers, level);
+    next.controller.setNodeProps("worker", { concurrency: 99 });
+    // The next driver stays paused: nothing but beacons, which name no missing op.
+    for (let i = 0; i < 60; i++) step(next.controller, [], former);
     expect(former.follower.phase).toBe("joining");
     await arrive();
+    framesUntil(next.controller, [former], () => former.follower.phase === "following", 1_000);
+    for (let i = 0; i < 60; i++) frame(next.controller, [former]);
+    expect(former.controller.effectiveProps("worker").concurrency).toBe(99);
+    expect(tickOf(former.controller)).toBe(tickOf(next.controller));
+    expect(digestOf(former.controller)).toBe(digestOf(next.controller));
+    second.dispose();
+    former.follower.dispose();
+  });
+
+  it("a former driver that has the policies goes on from its own run at once", () => {
+    arrived = true;
+    const { host, room, driver } = scalingHost();
+    for (let i = 0; i < 100; i++) step(host, []);
+    const snapshot = driver.handoff("0123abcd");
+    const former = lateGuest(room, "former", snapshot, "0123abcd", host);
     expect(former.follower.phase).toBe("following");
     expect(former.follower.holds(snapshot!.id)).toBe(true);
-    next.follower.dispose();
+    expect(room.delivered.some((d) => d.from === "former")).toBe(false);
     former.follower.dispose();
   });
 

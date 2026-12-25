@@ -1,38 +1,39 @@
 import type { EditorApi, EditOptions } from "./types";
-import type { LiveUi } from "../live/context";
 import { planningHost } from "../live/planningHost";
 import { cacheEnabled, type CacheTable } from "../model/caching";
+import { runOwner, type RunOwnerLive } from "./runOwner";
 import { stencilRole } from "../stencils/roles";
 import type { RouteTable } from "../model/requestRouting";
 import type { DiagramFile } from "../model/types";
-
-type CachePolicyLive = {
-  controller: Pick<LiveUi["controller"], "getState" | "editBase">;
-  slowmo: Pick<LiveUi["slowmo"], "active">;
-};
 
 type CachePolicyDocument = {
   nodes: readonly Pick<DiagramFile["nodes"][number], "id" | "props">[];
   simulations?: DiagramFile["simulations"];
 };
 
+/** A node's settings as they play: the run's, or what they will be while the document's changes are on their way. */
+function playedProps(
+  live: RunOwnerLive | null,
+  d: CachePolicyDocument,
+  node: CachePolicyDocument["nodes"][number],
+): Record<string, unknown> | undefined {
+  const { state, waits, running } = runOwner(live, d.simulations);
+  return (!waits && state?.configuration[node.id]) || { ...node.props, ...running?.setup?.props?.[node.id] };
+}
+
 /** One owner and writer for the inspector, origin menu and verified fix. */
 export function nodeCachePolicy(
   editor: Pick<EditorApi, "getDiagram" | "setNodeProps" | "updateMeta">,
   nodeId: string,
-  live: CachePolicyLive | null = planningHost.get(),
+  live: RunOwnerLive | null = planningHost.get(),
   rendered?: CachePolicyDocument,
 ) {
   const d = rendered ?? editor.getDiagram(),
     node = d.nodes.find((n) => n.id === nodeId);
   if (!node) return;
-  const state = live?.controller.getState(),
-    props = state?.configuration[nodeId],
-    table = (props ? props.cache : node.props?.cache) as CacheTable | undefined;
+  const table = playedProps(live, d, node)?.cache as CacheTable | undefined;
   if (!table) return;
-  const saved = d.simulations?.find((s) => s.id === state?.simulation?.id);
-  const draft = !!state?.simulation && (!saved || JSON.stringify(state.simulation) !== JSON.stringify(saved));
-  const editable = !live?.slowmo.active && !draft;
+  const { saved, editable } = runOwner(live, d.simulations);
   return {
     node: nodeId,
     table,
@@ -60,7 +61,7 @@ export function nodeCachePolicy(
 export function effectiveCachePolicy(
   editor: Pick<EditorApi, "getDiagram" | "setNodeProps" | "updateMeta">,
   edgeId: string,
-  live: CachePolicyLive | null = planningHost.get(),
+  live: RunOwnerLive | null = planningHost.get(),
   rendered?: DiagramFile,
 ) {
   const d = rendered ?? editor.getDiagram(),
@@ -68,15 +69,14 @@ export function effectiveCachePolicy(
   if (!edge || edge.kind !== "sync" || edge.props?.dlq || (edge.relation && edge.relation !== "flow")) return;
   const node = d.nodes.find((n) => n.id === edge.from);
   if (!node) return;
-  const state = live?.controller.getState(),
-    props = state?.configuration[node.id];
-  const table = props ? props.cache : node.props?.cache;
+  const props = playedProps(live, d, node);
+  const table = props?.cache as CacheTable | undefined;
   if (!cacheEnabled(d.planning, node.stencil, stencilRole(node.stencil), table)) return;
   const origins = d.edges.filter(
     (e) => e.from === node.id && e.kind === "sync" && !e.props?.dlq && (!e.relation || e.relation === "flow"),
   );
   if (origins.length > 1) {
-    const routes = (props ? props.routeTable : node.props?.routeTable) as RouteTable | undefined;
+    const routes = props?.routeTable as RouteTable | undefined;
     const targets = new Set(
       [...(routes?.rules ?? []), ...(routes?.default ? [routes.default] : [])].flatMap((r) =>
         r.targets.filter((target) => target.weight > 0).map((target) => target.edgeId),

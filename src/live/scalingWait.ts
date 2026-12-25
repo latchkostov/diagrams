@@ -14,9 +14,8 @@ function attempt(): void {
   loadScaling().then(
     () => {
       trying = false;
-      const all = [...waiting];
-      waiting.clear();
-      for (const go of all) go();
+      // One of them can take another out of the wait.
+      for (const go of waiting) if (waiting.delete(go)) go();
     },
     () => {
       trying = false;

@@ -5,9 +5,9 @@ import { autoscalingFixture } from "../../lab/autoscalingFixture";
 import { hpaLesson } from "../../model/autoscalingLessons";
 import type { DiagramFile, Simulation } from "../../model/types";
 import { snapshotDigest } from "../../sim/digest";
-import { installScalingRuntime, requireScalingRuntime } from "../../sim/scalingBridge";
+import { installScalingRuntime, needsScaling, requireScalingRuntime } from "../../sim/scalingBridge";
 import { LiveController } from "../controller";
-import { LiveSync } from "./liveSync";
+import { LiveSync, type Chosen } from "./liveSync";
 import { useLiveCommands } from "./useLiveCommands";
 
 // The one door into this person's run (./liveSync.ts), with the session's real commands and a real controller: a
@@ -67,9 +67,10 @@ function session() {
   const setTrace = vi.fn();
   /** The choices made, and which of them the run took. */
   const choices: { id: string | null; applied: boolean }[] = [];
+  let last: Chosen = () => null;
   const choose = sync.choose.bind(sync);
   sync.choose = (chosen, run) => {
-    const wanted = chosen();
+    const wanted = (last = chosen)();
     // Nothing to run (what's shown runs already): only what waited goes.
     const made = { id: wanted?.id ?? null, applied: wanted === undefined };
     choices.push(made);
@@ -81,14 +82,29 @@ function session() {
   let commands!: ReturnType<typeof useLiveCommands>;
   function Session() {
     commands = useLiveCommands({
-      session: { getDiagram: () => plain, simsRef, draftRef, setDraft: () => {}, controller, sync, setTrace },
+      session: {
+        getDiagram: () => plain,
+        simsRef,
+        draftRef,
+        setDraft: () => {},
+        controller,
+        sync,
+        setTrace,
+        flash() {},
+      },
       spotlight: { slowRef },
       setCapacityError: () => {},
+      editor: {
+        getDiagram: () => ({ ...plain, simulations: simsRef.current }),
+        updateMeta: (meta: { simulations: Simulation[] }) => void (simsRef.current = meta.simulations),
+      },
     } as unknown as Parameters<typeof useLiveCommands>[0]);
     return null;
   }
   renderToStaticMarkup(<Session />);
-  const s = { controller, sync, simsRef, draftRef, slowRef, setTrace, choices, commands, doc: plain };
+  /** The last choice, as it would run now. */
+  const wanted = () => last();
+  const s = { wanted, controller, sync, simsRef, draftRef, slowRef, setTrace, choices, commands, doc: plain };
   sync.simulations(simsRef.current, () => draftRef.current?.id);
   return s;
 }
@@ -100,6 +116,7 @@ type Op =
   | { do: "select"; id: string | null }
   | { do: "show"; id: string }
   | { do: "draft"; sim: number }
+  | { do: "save"; sim: number }
   | { do: "follow"; on: boolean }
   | { do: "fail" }
   | { do: "retry" };
@@ -118,6 +135,7 @@ const LISTS = [
   [sim("b")],
   [scaled("a")],
 ];
+const none = { nodes: [] };
 const DRAFTS = [sim("a"), scaled("a"), later("b"), sim("new"), scaled("new")];
 
 /** The room's guard (src/collab/room/watch.ts): while following, this person's own changes are turned away. */
@@ -129,7 +147,10 @@ function guard(s: Session, following: boolean) {
   }
 }
 
-/** Saved simulations that tell when the run takes them (it looks for its own in them), rather than a later list. */
+/**
+ * Saved simulations that tell when the run takes them (it looks for its own in them), rather than a later list; or
+ * that delete none that runs (`keep`): those of a list the run never took.
+ */
 class List extends Array<Simulation> {
   static get [Symbol.species]() {
     return Array;
@@ -137,29 +158,34 @@ class List extends Array<Simulation> {
   constructor(
     private readonly took: (() => void) | undefined,
     list: readonly Simulation[],
+    private readonly keep?: Simulation | null,
   ) {
     super(...list);
   }
   override find(test: (s: Simulation, i: number, all: Simulation[]) => unknown) {
     this.took?.();
-    return super.find(test);
+    return super.find(test) ?? this.keep ?? undefined;
   }
 }
 
-function apply(s: Session, op: Op, took?: () => void) {
+function apply(s: Session, op: Op, took?: () => void, replaced = false) {
+  const list = () => new List(took, s.simsRef.current, replaced ? s.controller.getState().simulation : null);
   switch (op.do) {
     case "diagram":
       s.doc = DIAGRAMS[op.diagram];
       return s.sync.diagram(() => s.doc);
     case "simulations":
       s.simsRef.current = LISTS[op.list];
-      return s.sync.simulations(new List(took, LISTS[op.list]), () => s.draftRef.current?.id);
+      return s.sync.simulations(list(), () => s.draftRef.current?.id);
     case "select":
       return s.commands.selectSimulation(op.id);
     case "show":
       return s.commands.showSimulation(sim(op.id));
     case "draft":
       return s.commands.runDraft(DRAFTS[op.sim]);
+    case "save":
+      s.commands.saveSimulation(DRAFTS[op.sim]);
+      return s.sync.simulations(list(), () => s.draftRef.current?.id);
     case "follow":
       guard(s, op.on);
       return s.sync.setFollowing(op.on);
@@ -209,6 +235,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   { weight: 4, arbitrary: fc.record({ do: fc.constant("select" as const), id: fc.constantFrom("a", "b", null) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("show" as const), id: fc.constantFrom("a", "b") }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("draft" as const), sim: fc.nat(DRAFTS.length - 1) }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant("save" as const), sim: fc.nat(DRAFTS.length - 1) }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant("follow" as const), on: fc.boolean() }) },
   { weight: 3, arbitrary: fc.constant({ do: "fail" as const }) },
   { weight: 1, arbitrary: fc.constant({ do: "retry" as const }) },
@@ -218,7 +245,8 @@ describe("the one door into a session's run", () => {
   it("any order of edits, choices, following and failed downloads ends as with the policies there from the start", async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(op, { minLength: 1, maxLength: 14 }), async (ops) => {
-        page.attempts.length = 0;
+        for (const attempt of page.attempts.splice(0)) attempt.resolve();
+        await settled();
         page.failures.clear();
         page.notices = 0;
         installScalingRuntime(undefined);
@@ -228,6 +256,8 @@ describe("the one door into a session's run", () => {
         const gone: string[][] = [];
         /** The lists of simulations the run took: one replaced while it waited was never made. */
         const taken = new Set<number>();
+        /** The last choice, while it can still run. */
+        let open: Session["choices"][number] | undefined;
         for (const [i, o] of ops.entries()) {
           const made = late.choices.length;
           apply(late, o, () => taken.add(i));
@@ -235,6 +265,13 @@ describe("the one door into a session's run", () => {
           gone.push(late.simsRef.current.map((s) => s.id));
           await settled();
           expect(page.notices).toBeLessThanOrEqual(1);
+          // Nothing waits that needs nothing: not the policies, and not a change it doesn't build on.
+          if (late.choices.length > made) open = late.choices.at(-1);
+          if (open?.applied || (o.do === "follow" && o.on)) open = undefined;
+          if (!open || needsScaling(late.doc, [])) continue;
+          const wanted = late.wanted();
+          if (wanted === undefined) open = undefined;
+          else expect(needsScaling(none, wanted ? [wanted] : [])).toBe(true);
         }
         apply(late, { do: "follow", on: false });
         installScalingRuntime(policies);
@@ -245,7 +282,7 @@ describe("the one door into a session's run", () => {
         for (const attempt of page.attempts.splice(0)) attempt.resolve();
         await settled();
         expect(page.notices).toBe(0);
-        expect(late.controller.documentWaits).toBe(false);
+        expect(late.controller.documentWaits()).toBe(false);
 
         // A choice the run never took was replaced by a newer one, or by following, or its simulation was deleted.
         const never = new Set<number>();
@@ -262,9 +299,9 @@ describe("the one door into a session's run", () => {
         const ready = session();
         ops.forEach((o, i) => {
           if (never.has(i) || o.do === "fail" || o.do === "retry") return;
-          const replaced = !taken.has(i) && ops.slice(i + 1).some((next) => next.do === "simulations");
-          if (o.do === "simulations" && replaced) ready.simsRef.current = LISTS[o.list];
-          else apply(ready, o);
+          const replaced =
+            !taken.has(i) && ops.slice(i + 1).some((next) => next.do === "simulations" || next.do === "save");
+          apply(ready, o, undefined, replaced);
         });
         apply(ready, { do: "follow", on: false });
         expect(endOf(late)).toEqual(endOf(ready));
@@ -377,6 +414,107 @@ describe("the one door into a session's run", () => {
     expect(s.controller.getState().simulation).toEqual(edited);
   });
 
+  it("nor one that only waits for a quiet moment", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = session();
+      s.commands.selectSimulation("a");
+      const ops: string[] = [];
+      s.controller.onOp((e) => ops.push(e.op.kind));
+      const cancel = s.sync.diagram(() => DIAGRAMS[2], undefined, 200);
+      expect(s.controller.documentWaits()).toBe(true);
+      const edited = sim("a", { seed: 3 });
+      s.controller.editBase(edited);
+      expect(ops).toEqual([]);
+      s.sync.simulations([edited], () => undefined);
+      expect(ops).toEqual(["reload", "base"]);
+      expect(s.controller.documentWaits()).toBe(false);
+      cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("another choice doesn't wait for an edit of the simulation it leaves; coming back, the edit is there", async () => {
+    installScalingRuntime(undefined);
+    for (const next of ["b", null]) {
+      const s = session();
+      s.commands.selectSimulation("a");
+      const edited = scaled("a");
+      s.simsRef.current = [edited, sim("b")];
+      s.sync.simulations(s.simsRef.current, () => undefined);
+      await failed();
+      expect(page.notices).toBe(1);
+      s.commands.selectSimulation(next);
+      expect(s.controller.getState().simulation?.id ?? null).toBe(next);
+      expect(page.notices).toBe(0);
+      expect(s.controller.documentWaits()).toBe(false);
+      s.commands.selectSimulation("a");
+      expect(s.controller.getState().simulation?.id ?? null).toBe(next);
+      page.attempts.splice(0, page.attempts.length - 1);
+      await arrive();
+      expect(s.controller.getState().simulation).toEqual(edited);
+      installScalingRuntime(undefined);
+      s.sync.dispose();
+    }
+  });
+
+  it("unless the run refuses it, or a save of its Inputs comes first", async () => {
+    installScalingRuntime(undefined);
+    const s = session();
+    s.commands.selectSimulation("a");
+    const edited = scaled("a");
+    s.simsRef.current = [edited, sim("b")];
+    s.sync.simulations(s.simsRef.current, () => undefined);
+    const refuse = vi.spyOn(s.controller, "selectSimulation").mockReturnValueOnce("rejected");
+    s.commands.selectSimulation("b");
+    expect(refuse).toHaveBeenCalledOnce();
+    expect(s.controller.documentWaits()).toBe(true);
+    const saved = vi.fn(() => expect(s.controller.getState().simulation).toEqual(edited));
+    s.sync.save(saved);
+    s.commands.selectSimulation("b");
+    expect(s.controller.getState().simulation?.id).toBe("a");
+    await arrive();
+    expect(saved).toHaveBeenCalledOnce();
+    expect(s.controller.getState().simulation?.id).toBe("b");
+  });
+
+  it.each(["Play in the panel", "Play this outage"])(
+    "a draft saved while it waits is the saved one when it runs: %s",
+    async (way) => {
+      installScalingRuntime(undefined);
+      const s = session();
+      const draft = scaled("new");
+      if (way === "Play this outage") s.commands.selectSimulation(draft.id, draft);
+      else s.commands.runDraft(draft);
+      expect(s.commands.saveSimulation(draft)).toBe(true);
+      const list = () => s.sync.simulations(s.simsRef.current, () => s.draftRef.current?.id);
+      list();
+      await arrive();
+      expect(s.controller.getState().simulation).toEqual(draft);
+      expect(s.draftRef.current).toBeNull();
+      // So later edits, and Undo, reach the run.
+      const edited = { ...draft, seed: 99 };
+      s.simsRef.current = [edited];
+      list();
+      expect(s.controller.getState().simulation).toEqual(edited);
+      s.simsRef.current = [];
+      list();
+      expect(s.controller.getState().simulation).toBeNull();
+    },
+  );
+
+  it("while following, a simulation that's shown already asks for nothing", () => {
+    const s = session();
+    s.commands.selectSimulation("a");
+    s.sync.setFollowing(true);
+    const select = vi.spyOn(s.controller, "selectSimulation").mockReturnValue("rejected");
+    s.commands.showSimulation(sim("a"));
+    expect(select).not.toHaveBeenCalled();
+    s.commands.showSimulation(sim("b"));
+    expect(select).toHaveBeenCalledOnce();
+  });
+
   it("a choice right after an edit doesn't overtake it, though canvas edits wait for a quiet moment", async () => {
     vi.useFakeTimers();
     try {
@@ -418,6 +556,29 @@ describe("the one door into a session's run", () => {
     expect(save).toHaveBeenCalledOnce();
     s.sync.save(save);
     expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("an outage played from What breaks first waits like any choice, and stays an unsaved draft", async () => {
+    installScalingRuntime(undefined);
+    const s = session();
+    s.commands.selectSimulation("a");
+    s.setTrace.mockClear();
+    const running = s.controller.getState();
+    s.sync.diagram(() => DIAGRAMS[3]);
+    const outage = sim("outage-worker", {
+      timeline: [{ atMs: 5_000, action: { do: "fault", fault: { kind: "node", node: "worker", down: true } } }],
+    });
+    s.commands.selectSimulation(outage.id, outage);
+    expect(s.controller.getState()).toBe(running);
+    expect(s.draftRef.current).toBeNull();
+    expect(s.setTrace).not.toHaveBeenCalled();
+    await arrive();
+    expect(s.controller.getState()).toMatchObject({ simulation: outage, playing: true, traffic: false });
+    expect(s.controller.currentDiagram).toBe(DIAGRAMS[3]);
+    expect(s.draftRef.current).toEqual(outage);
+    // The document's list doesn't have it, and a change of that list leaves it running.
+    s.sync.simulations([sim("a")], () => s.draftRef.current?.id);
+    expect(s.controller.getState().simulation).toEqual(outage);
   });
 
   it("slow motion that started meanwhile keeps its run", async () => {

@@ -1,6 +1,6 @@
 import { t } from "../../i18n";
 import { useStoreApi } from "@xyflow/react";
-import { useCallback, useReducer } from "react";
+import { useCallback, useReducer, useRef } from "react";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import { notify } from "../../interop/ui/toast";
 import type { Simulation } from "../../model/types";
@@ -42,16 +42,19 @@ export function useLiveCommands({
     [controller, sync],
   );
 
+  /** The last draft asked for: `listed` if the document has one of its id, `saved` if that's the one to run. */
+  const asked = useRef<{ id: string; listed: boolean; saved: boolean }>(undefined);
   const runDraft = useCallback(
     (sim: Simulation) => {
       const find = () => simsRef.current.find((s) => s.id === sim.id);
       const listed = find();
-      const same = JSON.stringify(listed) === JSON.stringify(sim);
+      const saved = JSON.stringify(listed) === JSON.stringify(sim);
+      const ask = (asked.current = { id: sim.id, listed: !!listed, saved });
       choose(
         // The saved one, as it is by then; or this copy of it, unless it's deleted meanwhile.
-        () => (same || (listed && !find()) ? find() : sim),
+        () => (ask.saved || (ask.listed && !find()) ? find() : sim),
         (chosen) => {
-          const draft = same ? null : chosen;
+          const draft = chosen === find() ? null : chosen;
           setDraft(draft);
           draftRef.current = draft;
           controller.setTraffic(false);
@@ -115,6 +118,7 @@ export function useLiveCommands({
       }
       setCapacityError(null);
       editor.updateMeta({ simulations: list });
+      if (asked.current?.id === sim.id) asked.current.listed = asked.current.saved = true;
       onSaveDiagram?.({ ...editor.getDiagram(), simulations: list });
       if (draftRef.current?.id === sim.id) {
         setDraft(null);

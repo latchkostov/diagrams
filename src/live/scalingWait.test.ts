@@ -76,3 +76,17 @@ it("once they're here, it's now", () => {
   expect(go).toHaveBeenCalledOnce();
   expect(asked).toHaveLength(0);
 });
+
+it("someone who leaves while the others go doesn't go", async () => {
+  const went: string[] = [];
+  const ways: (() => void)[] = [];
+  whenScaling(() => {
+    went.push("a");
+    ways[0]();
+  });
+  ways.push(whenScaling(() => went.push("b")));
+  whenScaling(() => went.push("c"));
+  asked[0].resolve();
+  await settled();
+  expect(went).toEqual(["a", "c"]);
+});

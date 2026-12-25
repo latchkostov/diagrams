@@ -747,6 +747,7 @@ export class LiveFollower {
     adopt?: RunSnapshot,
   ) {
     this.clock = createFollowClock(() => this.target());
+    let waited = false;
     this.stops.push(
       channel.onMessage((sender, _from, message) => {
         if (sender !== this.host) return;
@@ -756,8 +757,10 @@ export class LiveFollower {
       }),
       // The scaling policies come first, whether this run scales or not: then none of the host's ops can ever need
       // something this browser hasn't got.
-      whenScaling(() => this.start(adopt)),
+      // Whoever had to wait missed what the next driver did meanwhile, so it asks, even for its own run.
+      whenScaling(() => this.start(waited ? undefined : adopt)),
     );
+    waited = true;
   }
 
   /** Asks for the run, or goes on from the one it has. */

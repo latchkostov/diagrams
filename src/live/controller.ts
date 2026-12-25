@@ -1216,11 +1216,11 @@ export class LiveController {
    * (LiveSync), this one is among them and comes in its turn.
    */
   editBase(sim: Simulation): void {
-    if (!this.documentWaits && !needsScaling(this.#diagram, [sim])) this.setBase(sim);
+    if (!this.documentWaits() && !needsScaling(this.#diagram, [sim])) this.setBase(sim);
   }
 
-  /** Set by LiveSync: changes of the document wait for the scaling policies. */
-  documentWaits = false;
+  /** Set by LiveSync: whether changes of the document are on their way to this run. */
+  documentWaits = (): boolean => false;
 
   /**
    * The Inputs & capacity panel's what-ifs. Multipliers and node props apply to the running engine
@@ -1230,6 +1230,7 @@ export class LiveController {
   setInputs(inputs: LiveInputs): void {
     const simulation = this.#base ? effectiveSimulation(this.#base, inputs) : undefined;
     const props = simulation?.setup?.props ?? freePlayProps(this.#diagram, inputs);
+    assertScaling(this.#diagram, [{ setup: { props } }]);
     const previous = this.#sim?.setup?.props ?? this.#freeApplied;
     if (
       revisionAtLeast(this.#diagram.planning?.revision, "p3-a1") &&
@@ -1514,6 +1515,7 @@ export class LiveController {
   }
 
   setNodeProps(nodeId: string, patch: NodeSimProps): void {
+    assertScaling({ nodes: [{ props: patch }] });
     this.#apply({ kind: "props", node: nodeId, patch });
   }
 

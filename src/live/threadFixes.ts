@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { effectiveCallerPolicy } from "../editor/callerPolicy";
 import { nodeCachePolicy } from "../editor/cachePolicy";
+import { runOwner } from "../editor/runOwner";
 import { planningHost } from "./planningHost";
 import { notify } from "../interop/ui/toast";
 import type { EditorApi } from "../editor/types";
@@ -85,9 +86,8 @@ export const applyThreadFix: ApplyThreadFix = ({ editor, controller, interaction
     sayThreadFix(undo, t("threads.freeAction"), effective.simulation);
   } else if (action.kind === "scale-threads") {
     const diagram = editor.getDiagram();
-    const st = controller.getState();
-    const saved = diagram.simulations?.find((s) => s.id === st.simulation?.id);
-    if (st.simulation && (!saved || JSON.stringify(st.simulation) !== JSON.stringify(saved))) return;
+    const { saved, editable } = runOwner({ controller, slowmo: { active: false } }, diagram.simulations);
+    if (!editable) return;
     if (saved) {
       const next = { ...saved, setup: { ...saved.setup, props: { ...saved.setup?.props } } };
       for (const change of action.changes)

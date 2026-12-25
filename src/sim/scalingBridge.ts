@@ -45,6 +45,7 @@ export function requireScalingRuntime(): ScalingRuntime {
 }
 
 type Props = { autoscaling?: unknown };
+type Sets = Pick<Simulation, "setup" | "timeline">;
 interface Nodes {
   nodes: readonly { props?: Props }[];
 }
@@ -54,8 +55,8 @@ const scales = (props?: Props) => (props?.autoscaling as AutoscalingConfig | und
  * simulation turns scaling on. Only a question: `loadScaling` gets them.
  */
 export function needsScaling(
-  diagram: Nodes & { simulations?: readonly Simulation[] },
-  simulations: readonly Simulation[] = diagram.simulations ?? [],
+  diagram: Nodes & { simulations?: readonly Sets[] },
+  simulations: readonly Sets[] = diagram.simulations ?? [],
 ): boolean {
   return (
     !installed &&
@@ -68,7 +69,7 @@ export function needsScaling(
   );
 }
 /** Refuses, before anything changes, what can't run without the policies. */
-export function assertScaling(diagram: Nodes, simulations: readonly Simulation[] = []): void {
+export function assertScaling(diagram: Nodes, simulations: readonly Sets[] = []): void {
   if (needsScaling(diagram, simulations)) requireScalingRuntime();
 }
 let request: Promise<unknown> | undefined;

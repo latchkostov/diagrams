@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Simulation } from "../model/types";
 import { autoscalingFixture } from "../lab/autoscalingFixture";
 import { hpaLesson } from "../model/autoscalingLessons";
+import { emptyInputs } from "../live/capacityModel";
 import { LiveController } from "../live/controller";
 import { snapshotDigest } from "./digest";
 import { createEngine } from "./engine";
@@ -157,6 +158,33 @@ describe("without the policies, what needs them is refused whole", () => {
     ])
       expect(refused).toThrow(REFUSED);
     expect(kept()).toEqual(before);
+    // While it replays an Inputs change too, and in free play.
+    const heard = vi.fn();
+    controller.onOp(heard);
+    const scaling = { ...emptyInputs(), props: { worker: on } };
+    const tries = [() => controller.setInputs(scaling), () => controller.setNodeProps("worker", on)];
+    for (const refused of tries) expect(refused).toThrow(REFUSED);
+    controller.setInputs({ ...emptyInputs(), rates: { source: 30 } });
+    expect(controller.busy).toBe(true);
+    heard.mockClear();
+    const replaying = { inputs: controller.getState().inputs, log: controller.controlLog().length };
+    for (const refused of tries) expect(refused).toThrow(REFUSED);
+    expect({ inputs: controller.getState().inputs, log: controller.controlLog().length }).toEqual(replaying);
+    controller.flush();
+    expect(heard).not.toHaveBeenCalled();
+    const free = new LiveController(fixed());
+    free.setInputs({ ...emptyInputs(), rates: { source: 30 } });
+    expect(() => free.setInputs(scaling)).toThrow(REFUSED);
+    expect(free.getState().inputs.props).toEqual({});
+  });
+
+  it("the canvas's own edit of the playing simulation comes with the document, once they're here", () => {
+    installScalingRuntime(undefined);
+    const plain = sim({ seed: 3 });
+    const controller = new LiveController(fixed());
+    controller.selectSimulation(plain);
+    const kept = () => controller.getState().simulation;
+    const before = kept();
     // The canvas's own edit of the playing simulation: the document brings it, once they're here.
     controller.editBase(setup);
     expect(kept()).toEqual(before);
