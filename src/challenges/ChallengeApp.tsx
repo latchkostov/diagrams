@@ -72,6 +72,9 @@ function Playing({ challenge }: { challenge: Challenge }) {
     lastOpened.id = challenge.id;
     return attempt.connect();
   }, [attempt, challenge]);
+  // This page replaced the one with the keyboard's place: start at its title, also after Next challenge.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const canvas = useRef<CanvasHandle | null>(null);
   const { openDiagram, openShared } = useMemo(() => diagramOpenActions(TUTORIAL_SLUG, tutorialRoute.openDiagram), []);
   const interop = useInterop({
@@ -121,7 +124,7 @@ function Playing({ challenge }: { challenge: Challenge }) {
     <div className="app tutorial-app" data-testid="tutorial-app" data-challenge={challenge.id}>
       <header className="topbar tutorial-bar" data-testid="tutorial-bar">
         <span className="tutorial-chip">{t("challenge.chip")}</span>
-        <h1 className="tutorial-name" data-testid="challenge-title">
+        <h1 ref={heading} tabIndex={-1} className="tutorial-name" data-testid="challenge-title">
           {challenge.title()}
         </h1>
         <span className="tutorial-count">{t("challenge.level", { level: challenge.level })}</span>

@@ -996,3 +996,28 @@ it("counts shed pushed messages with no caller as lost in drill evidence", () =>
   expect(ev.outcomeSummaries?.get("s")?.dropped).toBe(9);
   expect(ev.losses).toContainEqual(expect.objectContaining({ node: "worker", count: 9, what: "dropped" }));
 });
+
+it("keeps what each expectation measured when asked: the last value, or the worst when it must always hold", () => {
+  const d = flaky(
+    {
+      durationMs: 5_000,
+      expectations: [
+        { id: "end", label: "Few on the way", metric: { system: "inSystem" }, op: "<", value: 5 },
+        {
+          id: "always",
+          label: "Never many on the way",
+          metric: { system: "inSystem" },
+          op: "<",
+          value: 5,
+          when: "always",
+        },
+      ],
+    },
+    0,
+  );
+  expect(collectEvidence(d).expectationSummaries?.[0]).not.toHaveProperty("values");
+  const [end, always] = collectEvidence(d, { values: true }).expectationSummaries![0].values!;
+  expect(end).toEqual({ status: "pass", value: 0 });
+  expect(always.status).toBe("fail");
+  expect(always.value).toBeGreaterThanOrEqual(5);
+});

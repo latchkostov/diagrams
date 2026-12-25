@@ -188,6 +188,9 @@
 }
 
 /* The bar's title is a heading here, and looks as a tutorial's does. */
+h1.tutorial-name:focus {
+  outline: none;
+}
 h1.tutorial-name {
   line-height: normal;
 }

@@ -65,6 +65,8 @@ test("play a challenge from the list to the solution, and find it solved", async
 
   // On to the next one, and back to the list this began at.
   await page.getByTestId("challenge-next").click();
+  // The page changed under the button: the keyboard starts at the new challenge's title.
+  await expect(page.getByTestId("challenge-title")).toBeFocused();
   await expect(page.getByTestId("tutorial-app")).toHaveAttribute("data-challenge", "mail-is-down");
   await expect(page.getByTestId("node-inbox")).toBeVisible();
   await expect(page.getByTestId("challenge-locked")).toHaveCount(0);
