@@ -417,7 +417,7 @@ test.describe("on a phone", () => {
     await page.getByTestId("versions-name").fill("A rather long name for a version, to see it wrap on a phone");
     await page.getByTestId("versions-save").click();
     await expect(row(page, "saved")).toHaveCount(1);
-    // Enough of them for a second page.
+    // Enough older ones for a second page.
     await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve) => {
         const request = indexedDB.open("livediagrams-versions-v1");
@@ -429,7 +429,7 @@ test.describe("on a phone", () => {
         const [first] = (rows.target as IDBRequest<{ id: number }[]>).result;
         bodies.get(first.id).onsuccess = (found) => {
           const { body } = (found.target as IDBRequest<{ body: unknown }>).result;
-          for (let id = 100; id < 145; id++) {
+          for (let id = -45; id < 0; id++) {
             versions.put({ ...first, id, cause: "work" });
             bodies.put({ id, body });
           }
