@@ -17,7 +17,11 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
     title:
       window.endMs === undefined
         ? deploy
-          ? t("fault.reportDeployHeld", { fault: name(), at: seconds(window.startMs) })
+          ? t("fault.reportDeployHeld", {
+              fault: name(),
+              at: seconds(window.startMs),
+              state: deploy.outMs !== undefined ? "stayed" : deploy.noticedMs !== undefined ? "undoing" : "out",
+            })
           : t("fault.reportHeld", { fault: name(), at: seconds(window.startMs) })
         : t("fault.reportWindow", {
             fault: name(),
@@ -56,4 +60,32 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
                 ? t("fault.reportRecoveredAtRestore")
                 : t("fault.reportRecovered", { seconds: seconds(window.recoveredMs) }),
   };
+}
+
+/**
+ * The run's headline when a deployment is what failed: what became of it, and how many requests failed, where. `most`:
+ * what the run lost at its worst place; more than twice as much says something else failed too. Requests count once,
+ * at the component, never again for each caller that waited for them.
+ */
+export function deployResult(windows: readonly DrillWindow[] = [], most: number, diagram: DiagramFile) {
+  let found: { window: DrillWindow; at: string; count: number } | undefined;
+  for (const window of windows) {
+    if (window.fault.kind !== "deploy" || !window.deploy || window.deploy.replaced) continue;
+    const { failedAll, elsewhere } = window.deploy;
+    const { node: at, lost: count } =
+      Math.round(failedAll) || !elsewhere ? { node: window.fault.node, lost: failedAll } : elsewhere[0];
+    if (count >= Math.max(1, most / 2) && count > (found?.count ?? 0)) found = { window, at, count };
+  }
+  if (!found || found.window.fault.kind !== "deploy") return;
+  const { fault, startMs, deploy } = found.window;
+  const { undoneMs, outMs, noticedMs } = deploy!;
+  const params = {
+    count: Math.round(found.count),
+    name: isolate(diagram.nodes.find((n) => n.id === found.at)?.label || found.at),
+    seconds: seconds((undoneMs ?? outMs ?? startMs) - startMs),
+  };
+  if (undoneMs !== undefined) return t("fault.deployUndone", params);
+  if (outMs !== undefined)
+    return fault.rate || (fault.factor ?? 1) > 1 ? t("fault.deployStayed", params) : t("fault.deployOut", params);
+  return noticedMs === undefined ? t("fault.deployUnfinished", params) : t("fault.deployUndoing", params);
 }

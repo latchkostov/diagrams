@@ -183,7 +183,7 @@ it("says what a dependency's node outage cost, as a zone outage does, and leaves
 it("offers a rollback for what a deployment causes, and never a Restore that would do nothing", () => {
   const diagram = faultDrillFixture();
   const rollout = { strategy: "all-at-once", phase: "rolling", old: 0, fresh: 0, starting: 2, share: 0 } as const;
-  const more = { served: 0, failed: 0, startedAt: 0 };
+  const more = { served: 0, failed: 0, others: 0, startedAt: 0 };
   const at = (over: object) => ({ worker: { dropped: 4, rollout: { ...rollout, ...more, ...over } } });
   expect(faultTrouble(down, diagram, [], at({}))).toMatchObject({
     action: { kind: "clear-fault", node: "worker", version: expect.any(String) },

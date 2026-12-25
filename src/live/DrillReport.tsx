@@ -49,7 +49,7 @@ export function DrillReport({
               </span>
               {words.lost && <span data-testid={`live-drill-window-${i}-lost`}>{words.lost}</span>}
               {window.deploy ? (
-                <DeployReport window={window} index={i} context={context}>
+                <DeployReport window={window} index={i} diagram={diagram} context={context}>
                   {rest}
                 </DeployReport>
               ) : (

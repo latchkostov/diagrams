@@ -42,6 +42,9 @@ export interface Rollout {
   gap?: true;
   /** What the event log has still to say about it. */
   said: string[];
+  /** Dots the component had failed when it began, and, once it ended, those of them the new version never had. */
+  failedFrom: number;
+  others?: number;
   /** Simulated time, for the story. */
   startedAt: number;
   noticedAt?: number;
@@ -61,6 +64,10 @@ export interface RolloutReadout {
   /** Requests the new version finished, and how many of those failed: dots in the engine, real requests in a real frame. */
   served: number;
   failed: number;
+  /** Requests the component failed while it lasted that the new version never had, in the same units. */
+  others: number;
+  /** Nothing runs, and nothing but the rollout keeps it so. */
+  gap?: true;
   /** It is out, and slower or failing: nobody rolled it back. */
   bad?: true;
   startedAt: number;
@@ -101,6 +108,7 @@ function deploy(node: Node, fault: DeployFault, now: number): void {
     credit: 0,
     ...(previous?.gap ? { gap: true as const } : {}),
     said: ["new version going out"],
+    failedFrom: node.failed,
     startedAt: now,
   };
 }
@@ -145,6 +153,12 @@ function cancel(r: Rollout, side: Side, count: number): number {
   r.starts = r.starts.filter((s) => s.count);
   return count;
 }
+/** Failures of the component that the new version never had. They stop counting when the deployment is over. */
+const others = (node: Node, r: Rollout) => r.others ?? node.failed - r.failedFrom - r.versions[NEW].failed;
+function settle(node: Node, r: Rollout) {
+  if (ended(r) && !(r.phase === "done" && isBad(r.versions[NEW]))) r.others = others(node, r);
+}
+
 /** Starts or stops instances of one version until `wanted` are there or on their way. */
 function converge(r: Rollout, side: Side, wanted: number, startMs: number) {
   const missing = wanted - r.ready[side] - starting(r, side);
@@ -284,6 +298,7 @@ export function tick(
   const before = r.serving;
   const wanted = f?.desired ?? Math.max(1, Math.round(node.props.replicas * multiplier()));
   const held = advance(r, wanted, f && node.props.resources!.startup.delayMs, step, now);
+  settle(node, r);
   const count = r.serving ?? wanted;
   if (f && !r.traffic && f.ready + f.starting !== count && resize(count)) {
     f.desired = wanted;
@@ -296,8 +311,9 @@ export function tick(
 
 /** Starts a deployment, or rolls back the one that is there. */
 export function apply(node: Node, fault: DeployFault, now: number): void {
-  if (fault.strategy === "undo") undo(node.rollout!, now, node.replicas);
-  else deploy(node, fault, now);
+  if (fault.strategy !== "undo") return deploy(node, fault, now);
+  undo(node.rollout!, now, node.replicas);
+  settle(node, node.rollout!);
 }
 
 /** The version that handles this attempt, in turn by their shares, and what it takes. */
@@ -327,7 +343,8 @@ export function pace(r: Rollout): number {
   return r.versions[OLD].factor * (1 - s) + r.versions[NEW].factor * s;
 }
 
-export function readRollout(r: Rollout): RolloutReadout {
+export function readRollout(node: Node): RolloutReadout {
+  const r = node.rollout!;
   const { served, failed } = r.versions[NEW];
   return {
     strategy: r.fault.strategy,
@@ -338,6 +355,8 @@ export function readRollout(r: Rollout): RolloutReadout {
     share: share(r),
     served,
     failed,
+    others: others(node, r),
+    ...(r.gap && node.baseStatus === "up" && !node.outages.size && !node.nodeOutage ? { gap: true as const } : {}),
     ...(r.phase === "done" && isBad(r.versions[NEW]) ? { bad: true as const } : {}),
     startedAt: r.startedAt,
     ...(r.noticedAt === undefined ? {} : { noticedAt: r.noticedAt }),
@@ -346,27 +365,28 @@ export function readRollout(r: Rollout): RolloutReadout {
   };
 }
 
-/**
- * Brings a drill window up to date with its deployment, if that is still the one there: its story, and its end.
- * `failedAll`: what the component failed meanwhile, in dots.
- */
+/** Brings a drill window up to date with its deployment, if that is still the one there: its story, and its end. */
 export function follow(
   window: DrillWindow,
   r: RolloutReadout | undefined,
-  failedAll: number,
   real: (dots: number) => number,
   p95: () => number | undefined,
 ): void {
   if (!r || r.startedAt !== window.startMs) return;
+  const over = window.endMs !== undefined;
+  // What the new version still had in hand when it was undone met it all the same. Out and fine, its story is told.
+  if (over && r.phase !== "undone") return;
+  const failed = real(r.failed);
   window.deploy = {
+    ...window.deploy,
     served: real(r.served),
-    failed: real(r.failed),
-    failedAll: real(failedAll),
+    failed,
+    failedAll: failed + real(r.others),
     ...(r.noticedAt !== undefined && { noticedMs: r.noticedAt }),
     ...(r.undoneAt !== undefined && { undoneMs: r.undoneAt }),
     ...(r.phase === "done" && { outMs: r.endedAt }),
   };
-  if (window.endMs !== undefined || r.endedAt === undefined || r.bad) return;
+  if (over || r.endedAt === undefined || r.bad) return;
   window.endMs = r.endedAt;
   window.p95During = p95();
 }

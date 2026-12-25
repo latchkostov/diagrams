@@ -22,8 +22,7 @@ export function queueBacklog(node: Node): number {
 }
 
 /** A node's deployment since the last restart. */
-export const readDeployment = (node?: Node) =>
-  node?.rollout && requireScalingRuntime().rollout.readRollout(node.rollout);
+export const readDeployment = (node?: Node) => node?.rollout && requireScalingRuntime().rollout.readRollout(node);
 
 /**
  * Pure read-only engine metric and status queries.
@@ -71,9 +70,9 @@ export function createReadouts(
       const n = nodes.get(nodeId);
       return n?.fleet && n.props.resources ? buildReplicaPage(n.fleet, n.props.resources, time(), scale(), page) : [];
     },
-    lostTotal() {
+    lostTotal(only) {
       let lost = 0;
-      for (const node of nodes.values()) lost += node.dropped + node.shedLost;
+      for (const node of nodes.values()) if (!only || node.id === only) lost += node.dropped + node.shedLost;
       return roundDots(lost);
     },
     fallbackCalls: (nodeId) => roundDots(nodes.get(nodeId)?.fallbacks ?? 0),

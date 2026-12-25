@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import "../../styles/deploy.css";
 import { t, useLocale } from "../../i18n";
+import { tRich } from "../../i18n/rich";
+import { useInteraction } from "../../canvas/interaction";
+import type { DiagramFile } from "../../model/types";
 import { formatNumber } from "../../i18n/number";
 import type { DrillWindow } from "../../sim/drillReport";
 import type { VerificationContext } from "../../sim/headless";
@@ -14,11 +17,14 @@ type Comparison = "idle" | "playing" | "failed" | StrategyRow[];
 export function DeployReport({
   window,
   index,
+  diagram,
   context,
   children,
 }: {
   window: DrillWindow;
   index: number;
+  /** For the components' names. */
+  diagram: DiagramFile;
   /** The run as it played. Absent: there is nothing to play again. */
   context?: () => VerificationContext;
   /** What every fault window says, between the story and the comparison. */
@@ -35,24 +41,34 @@ export function DeployReport({
   }, []);
   const strategy = window.fault.kind === "deploy" ? window.fault.strategy : undefined;
   const testId = `live-deploy-report-${index}`;
+  const interaction = useInteraction();
+  const button = useRef<HTMLButtonElement>(null);
+  const table = useRef<HTMLTableElement>(null);
+  /** The button had the keyboard when the comparison took its place: the table gets it. */
+  const follow = useRef(false);
+  useLayoutEffect(() => {
+    if (!follow.current || !table.current) return;
+    follow.current = false;
+    interaction?.dispatch({ type: "dialog.tab", target: table.current });
+  }, [compared, interaction]);
   const compare = () => {
     setCompared("playing");
     void import("./compare")
       .then((m) => m.compareStrategies(context!(), window, () => gone.current))
       .catch(() => undefined)
       .then((rows) => {
-        if (!gone.current) setCompared(rows ?? "failed");
+        if (gone.current) return;
+        follow.current = !!rows && document.activeElement === button.current;
+        setCompared(rows ?? "failed");
       });
   };
   return (
     <div className="lv-deploy-report" data-testid={testId}>
-      <span data-testid={`${testId}-story`}>{deployStory(window).join(" · ")}</span>
-      <span data-testid={`live-drill-window-${index}-lost`}>
-        {t("deploy.storyLost", { count: Math.round(window.lost) })}
-      </span>
+      <span data-testid={`${testId}-story`}>{deployStory(window, diagram).join(" · ")}</span>
       {children}
       {context && !Array.isArray(compared) && (
         <button
+          ref={button}
           type="button"
           className="btn lv-deploy-compare"
           data-testid={`${testId}-compare`}
@@ -62,11 +78,17 @@ export function DeployReport({
           {t("deploy.compare")}
         </button>
       )}
-      <span role="status" data-testid={`${testId}-status`}>
-        {compared === "playing" ? t("deploy.comparing") : compared === "failed" ? t("deploy.compareFailed") : ""}
+      <span role="status" className={Array.isArray(compared) ? "sr-only" : undefined} data-testid={`${testId}-status`}>
+        {compared === "playing"
+          ? t("deploy.comparing")
+          : compared === "failed"
+            ? t("deploy.compareFailed")
+            : compared === "idle"
+              ? ""
+              : t("deploy.compareReady")}
       </span>
       {Array.isArray(compared) && (
-        <table data-testid={`${testId}-table`}>
+        <table ref={table} tabIndex={-1} data-testid={`${testId}-table`}>
           <caption>{t("deploy.compareCaption")}</caption>
           <thead>
             <tr>
@@ -84,8 +106,12 @@ export function DeployReport({
                 aria-current={row.strategy === strategy || undefined}
               >
                 <th scope="row">
-                  {strategyName(row.strategy)}
-                  {row.strategy === strategy && <small> ({t("deploy.thisRun")})</small>}
+                  {row.strategy === strategy
+                    ? tRich("deploy.thisRun", {
+                        strategy: strategyName(row.strategy),
+                        small: (chunks) => <small>{chunks}</small>,
+                      })
+                    : strategyName(row.strategy)}
                 </th>
                 <td>{isolate(formatNumber(Math.round(row.met)))}</td>
                 <td>{isolate(formatNumber(Math.round(row.failed)))}</td>

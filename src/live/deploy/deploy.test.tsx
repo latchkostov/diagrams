@@ -44,7 +44,7 @@ const window = (deploy: Partial<DrillWindow["deploy"]>, fault: Partial<DeployFau
 });
 
 describe("the story of a deployment", () => {
-  const story = (...args: Parameters<typeof window>) => deployStory(window(...args)).map(plain);
+  const story = (...args: Parameters<typeof window>) => deployStory(window(...args), diagram).map(plain);
   it("says what met it, when it was noticed and when it was undone", () => {
     expect(story({ noticedMs: 13_000, undoneMs: 13_000 })).toEqual([
       "30 requests met the new version",
@@ -109,6 +109,7 @@ describe("the two versions on a card", () => {
     share: 0.5,
     served: 40,
     failed: 10,
+    others: 0,
     startedAt: 0,
     ...over,
   });
@@ -146,7 +147,9 @@ describe("the same deployment another way", () => {
     controller.selectSimulation(diagram.simulations![0]);
     controller.seek(30_000);
     const [played] = controller.getState().run!.drills!;
-    const { get } = render(<DeployReport window={played} index={0} context={() => controller.verificationContext()} />);
+    const { get } = render(
+      <DeployReport window={played} index={0} diagram={diagram} context={() => controller.verificationContext()} />,
+    );
     expect(get("live-deploy-report-0-table")).toBeNull();
     act(() => get("live-deploy-report-0-compare")!.click());
     expect(get("live-deploy-report-0-status")!.textContent).not.toBe("");

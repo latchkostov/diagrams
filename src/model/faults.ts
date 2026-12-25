@@ -57,7 +57,7 @@ const DEPLOY_RANGES: Record<string, readonly [number, number]> = {
   surge: [0, 100],
   unavailable: [0, 100],
 };
-const STRATEGIES = ["rolling", "canary", "blue-green", "all-at-once", "undo"];
+const STRATEGIES = ["rolling", "canary", "blue-green", "all-at-once"];
 
 export function faultProblem(value: unknown): string | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "a fault needs a kind and target";
@@ -74,7 +74,12 @@ export function faultProblem(value: unknown): string | undefined {
             : f.kind === "purge"
               ? ["kind", "node", "rule", "mode", "reason"]
               : f.kind === "deploy"
-                ? ["kind", "node", "strategy", "factor", ...Object.keys(DEPLOY_RANGES)]
+                ? [
+                    "kind",
+                    "node",
+                    "strategy",
+                    ...(f.strategy === "undo" ? [] : ["factor", ...Object.keys(DEPLOY_RANGES)]),
+                  ]
                 : ["kind", "node", "rate"];
   if (Object.keys(f).some((key) => !fields.includes(key))) return "unexpected fault property";
   const target = f.kind === "boundary" ? f.boundary : f.kind === "link" ? f.edge : f.node;
@@ -92,7 +97,7 @@ export function faultProblem(value: unknown): string | undefined {
     return;
   if (
     f.kind === "deploy" &&
-    STRATEGIES.includes(f.strategy as string) &&
+    (f.strategy === "undo" || STRATEGIES.includes(f.strategy as string)) &&
     (f.factor === undefined || [1, 2, 5, 10].includes(f.factor as number)) &&
     Object.entries(DEPLOY_RANGES).every(([key, [min, max]]) => {
       const value = f[key];
@@ -164,6 +169,12 @@ export const faultSchema: JsonSchema = {
           Object.entries(DEPLOY_RANGES).map(([key, [minimum, maximum]]) => [key, { type: "number", minimum, maximum }]),
         ),
       },
+    },
+    {
+      type: "object",
+      required: ["kind", "node", "strategy"],
+      additionalProperties: false,
+      properties: { kind: { const: "deploy" }, node: { type: "string", minLength: 1 }, strategy: { const: "undo" } },
     },
   ],
 };

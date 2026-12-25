@@ -76,6 +76,10 @@ export interface AgentDrill {
     noticedSec?: number;
     undoneSec?: number;
     outSec?: number;
+    /** Another version went out over it. */
+    replaced?: true;
+    /** Lost meanwhile by other components, over what those failures explain. */
+    lostElsewhere?: Record<string, number>;
   };
   p95Ms?: { before: number; during: number };
   /** How long losses went on after the restore; null when they had not stopped. */
@@ -178,6 +182,12 @@ function drill(simulation: string, w: DrillWindow): AgentDrill {
         ...(w.deploy.noticedMs !== undefined && { noticedSec: seconds(w.deploy.noticedMs - w.startMs) }),
         ...(w.deploy.undoneMs !== undefined && { undoneSec: seconds(w.deploy.undoneMs - w.startMs) }),
         ...(w.deploy.outMs !== undefined && { outSec: seconds(w.deploy.outMs - w.startMs) }),
+        ...(w.deploy.replaced && { replaced: true as const }),
+        ...(w.deploy.elsewhere && {
+          lostElsewhere: Object.fromEntries(
+            w.deploy.elsewhere.slice(0, MAX_EVIDENCE).map((e) => [clip(e.node, MAX_OPTION), Math.round(e.lost)]),
+          ),
+        }),
       },
     }),
     ...(w.callers.length ? { callers: w.callers.slice(0, MAX_EVIDENCE).map((id) => clip(id, MAX_OPTION)) } : {}),

@@ -57,6 +57,9 @@
     height: 44px;
     font-size: 16px;
   }
+  .lv-deploy .readout-disclosure > summary {
+    min-block-size: 44px;
+  }
 }
 
 .lv-rollout-pips {

@@ -15,6 +15,7 @@ import { validateAllocationActions } from "./allocation";
 import { t } from "../i18n/core";
 import { createFleet, configureConcurrency, fleetReadout, resourceReadout } from "./autoscaling";
 import { controllerSyncMs, replicaRange } from "../model/resourceRuntime";
+import { deployable } from "../model/deployable";
 import { assertScaling, requireScalingRuntime } from "./scalingBridge";
 import type { DiagramFile } from "../model/types";
 import { stencilRole } from "../stencils/roles";
@@ -612,8 +613,17 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         }
       }
     }
-    if (status === "up") for (const [id, work] of node.threadTails) scheduleThreadGrace(id, work);
+    if (status === "up") {
+      for (const [id, work] of node.threadTails) scheduleThreadGrace(id, work);
+      // Work kept in place through a gap starts again on the version there is now.
+      for (const work of node.working) assignVersion(node, work);
+    }
     log("status", node, undefined, status);
+  }
+
+  /** Which version of the component an attempt gets, and how long that one takes. Never a second time for one attempt. */
+  function assignVersion(node: Node, work: Work): void {
+    if (node.rollout && !work.version && !work.continuation) requireScalingRuntime().rollout.take(node.rollout, work);
   }
 
   /** Owner shutdown invalidates every logical reference alongside ledger ownership. */
@@ -693,8 +703,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       attempt(node, work);
     }
     if (node.status === "down") return;
-    // Which version of the component it gets, and how long that one takes. Never a second time for one attempt.
-    if (node.rollout && !work.version && !work.continuation) requireScalingRuntime().rollout.take(node.rollout, work);
+    assignVersion(node, work);
     work.workSegment = true;
     if (!callerReservations(node)) {
       if (!reacquireCapacity(node, work)) throw new Error("Processor admitted without thread capacity");
@@ -2240,6 +2249,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       work.version.failed += dotsOf(work.message);
     }
     // Another attempt may get the other one.
+    const injected = !!work.version?.rate;
     work.version = undefined;
     // A queued retained attempt can fail again while down. Retention belongs only to this attempt.
     work.retained = false;
@@ -2313,6 +2323,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           node.status === "down" ? "node down" : "processing failed",
           work.via,
           node.status === "down" ? undefined : work.timeoutOrigin,
+          injected,
         );
     }
   }
@@ -4076,7 +4087,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
       const key = faultKey(fault);
       const previous = faults.get(key);
-      if (fault.kind !== "purge" && !previous && !faultActive(fault)) return;
+      const deployed = fault.kind === "deploy" ? nodes.get(fault.node)! : undefined;
+      if (deployed && !deployable(deployed.stencil, deployed.role)) return;
+      // A version that went well is no fault any more, and can still be rolled back.
+      if (fault.kind !== "purge" && !previous && !faultActive(fault) && deployed?.rollout?.phase !== "done") return;
       const magnitude = (value: Fault) =>
         value.kind === "boundary" || value.kind === "node"
           ? value.down
@@ -4107,7 +4121,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         const edge = faultEdges.get(fault.edge)!;
         edge.cut = fault.cut;
       } else if (fault.kind === "deploy") {
-        requireScalingRuntime().rollout.apply(nodes.get(fault.node)!, (faults.get(key) ?? fault) as DeployFault, time);
+        requireScalingRuntime().rollout.apply(deployed!, (faults.get(key) ?? fault) as DeployFault, time);
       } else if (fault.kind === "fail") {
         nodes.get(fault.node)!.faultRate = fault.rate || undefined;
       } else if (fault.kind === "boundary") {

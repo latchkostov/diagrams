@@ -6,6 +6,19 @@ import type { RolloutReadout } from "../../sim/rollout";
 /** Dots drawn at most: with more instances each one stands for several. */
 const PIPS = 8;
 
+/** How many of `most` dots each count gets: its share, and one at least for whatever there is. */
+function spread(counts: number[], most: number): number[] {
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  if (total <= most) return counts;
+  const dots = counts.map((n) => n && Math.max(1, Math.floor((n * most) / total)));
+  const over = (i: number) => dots[i] - (counts[i] * most) / total;
+  for (let left = most - dots.reduce((sum, n) => sum + n, 0); left; left -= Math.sign(left)) {
+    const from = dots.map((_, i) => i).filter((i) => (left > 0 ? counts[i] : dots[i] > 1));
+    dots[from.sort((a, b) => (left > 0 ? over(a) - over(b) : over(b) - over(a)))[0]] += Math.sign(left);
+  }
+  return dots;
+}
+
 /** Two versions of a component side by side: a dot for each instance, round and hollow for the old, square and filled
  * for the new, dashed for one that is starting. The words beside them say the same. */
 export function RolloutChip({ id, name, rollout: r }: { id: string; name: string; rollout: RolloutReadout }) {
@@ -26,8 +39,6 @@ export function RolloutChip({ id, name, rollout: r }: { id: string; name: string
         : r.starting
           ? t("deploy.chipStarting")
           : t("deploy.chipTraffic", { share });
-  const errors =
-    r.failed > 0 && t("deploy.chipErrors", { percent: plainPercent(Math.round((r.failed / r.served) * 100)) });
   const status =
     r.phase === "undone"
       ? t("deploy.statusUndone", { name })
@@ -36,13 +47,9 @@ export function RolloutChip({ id, name, rollout: r }: { id: string; name: string
         : r.phase === "done"
           ? t("deploy.statusDone", { name })
           : t("deploy.statusOut", { name });
-  const all = [
-    ...Array.from({ length: r.old }, () => "is-old"),
-    ...Array.from({ length: r.fresh }, () => "is-new"),
-    ...Array.from({ length: r.starting }, () => "is-starting"),
-  ];
-  const pips =
-    all.length <= PIPS ? all : Array.from({ length: PIPS }, (_, i) => all[Math.floor(((i + 0.5) * all.length) / PIPS)]);
+  const pips = spread([r.old, r.fresh, r.starting], PIPS).flatMap((count, i) =>
+    Array.from({ length: count }, () => ["is-old", "is-new", "is-starting"][i]),
+  );
   return (
     <>
       <span
@@ -58,8 +65,9 @@ export function RolloutChip({ id, name, rollout: r }: { id: string; name: string
             ))}
           </span>
         )}
-        {words}
-        {errors && ` · ${errors}`}
+        {r.failed > 0
+          ? t("deploy.chipErrors", { words, percent: plainPercent(Math.round((r.failed / r.served) * 100)) })
+          : words}
       </span>
       {/* Said once per change, never with every number. */}
       <span className="sr-only" role="status" data-testid={`node-rollout-status-${id}`}>

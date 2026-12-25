@@ -262,20 +262,25 @@ export function liveActions(host: LiveActionsHost): Action[] {
                 },
               ]
             : []),
-          {
-            type: "item",
-            id: "sim.kill",
-            disabled: !!restoreHint,
-            hint: restoreHint,
-            label: status(node) === "down" ? t("fault.restore") : t("fault.takeDown"),
-            run: () => {
-              const faults = c.snapshot().faults;
-              if (boundaryRestoreHint(c.currentDiagram, node, faults)) return;
-              // A node outage fault (a drill step) holds it down: Restore clears the fault, keeping its own status.
-              if (nodeOutage(faults, node)) c.setFault({ kind: "node", node, down: false });
-              else c.setNodeStatus(node, status(node) === "down" ? "up" : "down");
-            },
-          },
+          // Down only until its new version has started: Roll back is the way out, and Restore would do nothing.
+          ...(c.snapshot().nodes[node]?.rollout?.gap
+            ? []
+            : [
+                {
+                  type: "item" as const,
+                  id: "sim.kill",
+                  disabled: !!restoreHint,
+                  hint: restoreHint,
+                  label: status(node) === "down" ? t("fault.restore") : t("fault.takeDown"),
+                  run: () => {
+                    const faults = c.snapshot().faults;
+                    if (boundaryRestoreHint(c.currentDiagram, node, faults)) return;
+                    // A node outage fault (a drill step) holds it down: Restore clears the fault, keeping its own status.
+                    if (nodeOutage(faults, node)) c.setFault({ kind: "node", node, down: false });
+                    else c.setNodeStatus(node, status(node) === "down" ? "up" : "down");
+                  },
+                },
+              ]),
           ...(["processor", "gateway", "store"].includes(role(node)) || props(node).admission
             ? [
                 {

@@ -75,7 +75,12 @@ export function realNodeMetrics(node: NodeSimState, scale = 1): RealNodeMetrics 
         }
       : {}),
     ...(node.rollout && {
-      rollout: { ...node.rollout, served: real(node.rollout.served), failed: real(node.rollout.failed) },
+      rollout: {
+        ...node.rollout,
+        served: real(node.rollout.served),
+        failed: real(node.rollout.failed),
+        others: real(node.rollout.others),
+      },
     }),
     backlog: real(node.backlog),
     inFlight: real(node.inFlight),

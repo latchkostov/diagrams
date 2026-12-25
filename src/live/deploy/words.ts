@@ -1,6 +1,7 @@
 import { t } from "../../i18n";
 import { formatNumber } from "../../i18n/number";
 import type { DeployFault } from "../../model/faults";
+import type { DiagramFile } from "../../model/types";
 import type { DrillWindow } from "../../sim/drillReport";
 import { isolate } from "../bidi";
 
@@ -39,13 +40,20 @@ export function strategyHint(strategy: Strategy, traffic: boolean): string {
 export const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
 
 /** What became of the new version, one short sentence each. */
-export function deployStory({ fault, startMs, deploy }: DrillWindow): string[] {
+export function deployStory({ fault, startMs, endMs, deploy }: DrillWindow, diagram: DiagramFile): string[] {
   if (fault.kind !== "deploy" || !deploy) return [];
-  const { served, failed, failedAll, noticedMs, undoneMs, outMs } = deploy;
+  const { served, failed, failedAll, noticedMs, undoneMs, outMs, replaced } = deploy;
   const lines = [t("deploy.storyMet", { served: Math.round(served) })];
   if (Math.round(served)) lines.push(t("deploy.storyFailed", { failed: Math.round(failed) }));
   const others = Math.round(failedAll) - Math.round(failed);
   if (others > 0) lines.push(t("deploy.storyOthers", { count: others }));
+  for (const { node, lost } of deploy.elsewhere?.slice(0, 3) ?? [])
+    lines.push(
+      t("deploy.storyElsewhere", {
+        count: Math.round(lost),
+        name: isolate(diagram.nodes.find((n) => n.id === node)?.label || node),
+      }),
+    );
   if (noticedMs !== undefined) lines.push(t("deploy.storyNoticed", { seconds: seconds(noticedMs - startMs) }));
   else if (Math.round(failed) && undoneMs === undefined)
     lines.push(fault.rollbackAt === undefined ? t("deploy.storyNoLimit") : t("deploy.storyNeverNoticed"));
@@ -55,9 +63,9 @@ export function deployStory({ fault, startMs, deploy }: DrillWindow): string[] {
         ? t("deploy.storyUndone", { seconds: seconds(undoneMs - startMs) })
         : t("deploy.storyUndoneAtOnce"),
     );
-  else
-    lines.push(
-      outMs === undefined ? t("deploy.storyUnfinished") : t("deploy.storyOut", { seconds: seconds(outMs - startMs) }),
-    );
+  else if (outMs !== undefined) lines.push(t("deploy.storyOut", { seconds: seconds(outMs - startMs) }));
+  if (replaced) lines.push(t("deploy.storyReplaced", { seconds: seconds(endMs! - startMs) }));
+  else if (undoneMs === undefined && outMs === undefined)
+    lines.push(noticedMs === undefined ? t("deploy.storyUnfinished") : t("deploy.storyUndoing"));
   return lines;
 }

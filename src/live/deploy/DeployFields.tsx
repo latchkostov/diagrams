@@ -1,6 +1,7 @@
-import type { ReactNode, RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import "../../styles/deploy.css";
 import { t, useLocale } from "../../i18n";
+import { plainPercent } from "../../i18n/plain";
 import type { DeployFault } from "../../model/faults";
 import { DEPLOY_DEFAULTS, deployKind, deployStrategies } from "../../model/deploy";
 import type { DiagramFile } from "../../model/types";
@@ -40,6 +41,46 @@ function Choice({
   );
 }
 
+/** A number with limits. While it is typed it shows what was typed (empty: the default), and once left what counts. */
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  step,
+  testId,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  testId: string;
+  onChange(value: number | undefined): void;
+}) {
+  const [typed, setTyped] = useState<string>();
+  return (
+    <label>
+      <span>{label}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={typed ?? value}
+        data-testid={testId}
+        onChange={(e) => {
+          const next = e.target.valueAsNumber;
+          setTyped(e.target.value);
+          onChange(Number.isFinite(next) ? Math.min(max, Math.max(min, next)) : undefined);
+        }}
+        onBlur={() => setTyped(undefined)}
+      />
+    </label>
+  );
+}
+
 /** What a deployment is: how it goes out, and what the new version is like. The rest waits under More settings. */
 export function DeployFields({
   fault,
@@ -72,23 +113,16 @@ export function DeployFields({
     onChange(Object.fromEntries(kept) as unknown as DeployFault);
   };
   const number = (key: Setting, label: string, max: number, unit = 1, min = 0): ReactNode => (
-    <label>
-      <span>{label}</span>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        step={unit === 1 ? 1 : 0.5}
-        // Its own text while it is typed: an empty field is the default again.
-        key={`${key}:${fault.node}`}
-        defaultValue={(fault[key] ?? DEPLOY_DEFAULTS[key]) / unit}
-        data-testid={`${testId}-${key}`}
-        onChange={(e) => {
-          const value = e.target.valueAsNumber;
-          set({ [key]: Number.isFinite(value) ? Math.min(max, Math.max(min, value)) * unit : undefined });
-        }}
-      />
-    </label>
+    <NumberField
+      key={`${key}:${fault.node}`}
+      label={label}
+      value={(fault[key] ?? DEPLOY_DEFAULTS[key]) / unit}
+      min={min}
+      max={max}
+      step={unit === 1 ? 1 : 0.5}
+      testId={`${testId}-${key}`}
+      onChange={(value) => set({ [key]: value === undefined ? undefined : value * unit })}
+    />
   );
   const undo = fault.strategy === "undo";
   return (
@@ -130,7 +164,7 @@ export function DeployFields({
             label={t("deploy.failures")}
             value={Math.round((fault.rate ?? 0) * 1000) / 10}
             values={[0, 10, 50, 100]}
-            words={(value) => (value === 0 ? t("deploy.noFailures") : t("deploy.percent", { value }))}
+            words={(value) => (value === 0 ? t("deploy.noFailures") : plainPercent(value))}
             testId={`${testId}-rate`}
             onChange={(value) => set({ rate: value / 100 })}
           />
@@ -138,7 +172,9 @@ export function DeployFields({
             label={t("deploy.rollback")}
             value={fault.rollbackAt ?? Infinity}
             values={[1, 5, 20, Infinity]}
-            words={(value) => (value === Infinity ? t("deploy.never") : t("deploy.moreThan", { value }))}
+            words={(value) =>
+              value === Infinity ? t("deploy.never") : t("deploy.moreThan", { percent: plainPercent(value) })
+            }
             testId={`${testId}-rollback`}
             onChange={(value) => set({ rollbackAt: Number.isFinite(value) ? value : undefined })}
           />

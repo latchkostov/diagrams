@@ -337,7 +337,12 @@ it("offers a new version where there is one to deploy, and a rollback while it g
   const openInject = vi.fn();
   const registry = new ActionRegistry();
   registry.register(
-    liveActions({ controller, slowMotionActive: () => false, openInject } as unknown as LiveActionsHost),
+    liveActions({
+      controller,
+      slowMotionActive: () => false,
+      messageType: () => "Order",
+      openInject,
+    } as unknown as LiveActionsHost),
   );
   const rows = (nodeId: string) =>
     items(

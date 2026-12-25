@@ -6,6 +6,8 @@ import { t } from "../i18n";
 import type { LiveState } from "./controller";
 import type { Trouble } from "./observedTrouble";
 import type { RolloutReadout } from "../sim/rollout";
+import type { EdgeSimState } from "../sim/types";
+import { currentHealth } from "./healthWindow";
 import type { CacheDetails } from "../sim/cache/cacheState";
 import { formatNumber } from "../i18n/number";
 import { isolate } from "./bidi";
@@ -15,7 +17,7 @@ export function explainTrouble(
   observed: Trouble | undefined,
   capacity: { headline: string; detail: string; top?: { id: string } } | null | undefined,
   diagram: DiagramFile,
-  { generation, snapshot: { faults, nodes, time } }: LiveState,
+  { generation, snapshot: { faults, nodes, edges, time } }: LiveState,
 ): Trouble | undefined {
   const node = capacity?.top?.id;
   return faultTrouble(
@@ -36,7 +38,26 @@ export function explainTrouble(
     faults,
     nodes,
     time,
+    edges,
   );
+}
+
+/** Where the messages that failed at `node` come from, nearest first: it, and what it called or fed that failed them. */
+function failing(
+  node: string,
+  diagram: DiagramFile,
+  nodes: Record<string, object>,
+  edges: Record<string, Pick<EdgeSimState, "calls">>,
+): string[] {
+  const found = new Set([node]);
+  for (const id of found)
+    for (const e of diagram.edges) {
+      if (e.from !== id) continue;
+      const calls = edges[e.id]?.calls;
+      const { failed, timedOut } = currentHealth(calls ?? nodes[e.to]);
+      if (failed > 0 || timedOut > 0) found.add(e.to);
+    }
+  return [...found];
 }
 
 export function faultTrouble(
@@ -45,6 +66,7 @@ export function faultTrouble(
   faults: readonly Fault[] = [],
   nodes: Record<string, { dropped: number; cacheDetails?: CacheDetails; rollout?: RolloutReadout }> = {},
   now?: number,
+  edges: Record<string, Pick<EdgeSimState, "calls">> = {},
 ): Trouble | undefined {
   if (!trouble) return;
   const members = trouble.kind === "down" ? outageMembership(diagram, faults) : undefined;
@@ -64,7 +86,10 @@ export function faultTrouble(
   }
   // A deployment under way, or a bad version that stayed, has its own way out. A component that is down with instances
   // in place went down for another reason.
-  const deployed = [trouble.node, ...(trouble.related ?? [])].find((id) => {
+  const near = [trouble.node, ...(trouble.related ?? [])];
+  const deployed = (
+    trouble.kind === "dropping" ? [...near, ...failing(trouble.node, diagram, nodes, edges)] : near
+  ).find((id) => {
     const r = nodes[id]?.rollout;
     return r && (r.bad || r.endedAt === undefined) && (trouble.kind !== "down" || !(r.old + r.fresh));
   });

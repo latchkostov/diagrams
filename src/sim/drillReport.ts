@@ -46,6 +46,13 @@ export interface DeployOutcome {
   undoneMs?: number;
   /** When the new version was fully out and watched. */
   outMs?: number;
+  /** Another version went out over it, which ended its window. */
+  replaced?: true;
+  /**
+   * Messages lost meanwhile that those failures don't explain, by component, most first: real units. A request that
+   * fails also counts as lost for each caller waiting for it, so of a caller's losses only what is over them is here.
+   */
+  elsewhere?: { node: string; lost: number }[];
 }
 
 /** Losses that pause this long after a restore count as stopped. */
@@ -72,7 +79,8 @@ interface Open {
     hit: string[];
     hitBase: number;
     callerBase: Record<string, number>;
-    failedBase?: number;
+    /** For a deployment: what each component had lost when it began. */
+    lost?: Map<string, number>;
     fallback?: FallbackBase[];
   };
 }
@@ -140,17 +148,34 @@ export function createDrillRecorder(
       ? open.window.callers
       : open.window.callers.filter((id) => trouble(id) > scratch.callerBase[id]);
   };
+  /** What a deployment's own failures don't explain, once: at its end. */
+  const elsewhere = ({ window: { fault, deploy }, scratch }: Open) => {
+    const before = scratch!.lost;
+    if (fault.kind !== "deploy" || !deploy || !before) return;
+    scratch!.lost = undefined;
+    // Everything that waits for the component, however far up.
+    const waiting = new Set([fault.node]);
+    for (const id of waiting) for (const e of flow) if (e.to === id) waiting.add(e.from);
+    const more = diagram.nodes
+      .map(({ id }) => ({
+        node: id,
+        lost: real(engine.lostTotal(id) - before.get(id)!) - (waiting.has(id) ? deploy.failedAll : 0),
+      }))
+      .filter(({ lost }) => lost >= 0.5)
+      .sort((a, b) => b.lost - a.lost);
+    if (more.length) deploy.elsewhere = more;
+  };
+  /** A deployment that ended on this tick: its numbers are read now, not at the next sample. */
+  const ending = ({ scratch, window: { fault, startMs, endMs } }: Open) => {
+    if (!scratch || endMs !== undefined || fault.kind !== "deploy") return false;
+    const r = engine.deployment(fault.node);
+    return r?.endedAt !== undefined && !r.bad && r.startedAt === startMs;
+  };
   const settle = (open: Open, now: number, total: number, final: boolean) => {
     const { fault } = open.window;
     // A deployment ends by itself, so its window does too: when it is undone, or out and fine.
-    if (fault.kind === "deploy")
-      follow(
-        open.window,
-        engine.deployment(fault.node),
-        read(fault.node, "failed") - open.scratch!.failedBase!,
-        real,
-        p95,
-      );
+    if (fault.kind === "deploy") follow(open.window, engine.deployment(fault.node), real, p95);
+    if (final || open.window.endMs !== undefined) elsewhere(open);
     if (total > open.lastLost) open.lastDropAt = now;
     open.lastLost = total;
     open.window.lost = real(Math.max(0, total - open.startLost));
@@ -191,8 +216,14 @@ export function createDrillRecorder(
             held.window.fault = fault;
             return;
           }
-          // Another version over the first: a story of its own.
+          // Another version over the first: a story of its own, which ends the first one's here.
+          settle(held, now, engine.lostTotal(), false);
           held.window.endMs = now;
+          held.window.p95During = p95();
+          held.window.callers = affectedCallers(held);
+          if (held.window.deploy) held.window.deploy.replaced = true;
+          elsewhere(held);
+          held.scratch = undefined;
         }
         const { hit, callers } = target(fault);
         const total = engine.lostTotal();
@@ -205,7 +236,7 @@ export function createDrillRecorder(
             hit,
             hitBase: hitDropped(hit),
             callerBase: Object.fromEntries(callers.map((id) => [id, trouble(id)])),
-            ...(fault.kind === "deploy" && { failedBase: read(fault.node, "failed") }),
+            ...(fault.kind === "deploy" && { lost: new Map(diagram.nodes.map((n) => [n.id, engine.lostTotal(n.id)])) }),
             ...(withFallback.length && {
               fallback: withFallback.map((node) => {
                 const calls = engine.fallbackCalls(node);
@@ -222,8 +253,9 @@ export function createDrillRecorder(
     },
     /** Call after each tick; reads the engine at most every 500 ms of simulation time, and always at the end. */
     sample(now: number, done: boolean) {
-      if (!done && now - state.lastSample < SAMPLE_MS) return;
-      state.lastSample = now;
+      const due = done || now - state.lastSample >= SAMPLE_MS;
+      if (due) state.lastSample = now;
+      else if (!state.open.some(ending)) return;
       const pending = state.open.filter((o) => o.scratch);
       if (!pending.length) return;
       const total = engine.lostTotal();
