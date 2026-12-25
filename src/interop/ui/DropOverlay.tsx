@@ -10,8 +10,8 @@ const DropFormats = lazyComponent(
   () => null,
 );
 
-/** What can take a dropped file: a component. Not a note, a shape, a zone or a group, which send nothing. */
-const COMPONENT = ".react-flow__node:not(.react-flow__node-annotation, .react-flow__node-boundary)[data-id]";
+/** What can take a dropped file: a component. Not a note, a shape, a zone, a group or its card, which send nothing. */
+const COMPONENT = ".react-flow__node-diagram[data-id]";
 
 const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
 

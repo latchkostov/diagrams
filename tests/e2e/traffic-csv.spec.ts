@@ -37,12 +37,12 @@ const SHOP = {
   edges: [{ id: "e", from: "web", to: "api", kind: "sync" }],
   annotations: [{ id: "hint", kind: "note", text: "The shop's front", x: 0, y: 220, width: 200, height: 120 }],
 };
-async function openShop(page: Page) {
+async function openShop(page: Page, more: object = {}) {
   await gotoCanvas(page, SLUG);
   await page.getByTestId("import-input").setInputFiles({
     name: "shop.diagram.json",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(SHOP)),
+    buffer: Buffer.from(JSON.stringify({ ...SHOP, ...more })),
   });
   await expect(page.getByTestId("diagram-title")).toHaveText(SHOP.title);
   await expect(page.getByTestId("annotation-hint")).toBeVisible();
@@ -144,6 +144,25 @@ test("dropped on a note in Live, a file starts at the source and its real rate a
   const rate =
     (await processed(page, "api")) / (Number(await page.getByTestId("live-clock").getAttribute("data-ms")) / 1000);
   expect(rate).toBeLessThan(22);
+});
+
+test("dropped on a collapsed boundary's card, a file starts at the source and plays", async ({
+  page,
+  consoleErrors,
+}) => {
+  await openShop(page, {
+    nodes: SHOP.nodes.map((n) => (n.id === "api" ? { ...n, group: "back" } : n)),
+    groups: [{ id: "back", label: "Back office", x: 290, y: -50, width: 290, height: 180, collapsed: true }],
+  });
+  await dropFile(page, "summary-card-back", "steady.csv", steady);
+  await expect(page.getByTestId("traffic-node")).toHaveValue("web", { timeout: pageLoadTimeout() });
+  await page.getByTestId("traffic-apply").click();
+  await waitForLiveSession(page);
+  // Live shows every component, whatever is collapsed.
+  await expect.poll(async () => processed(page, "api")).toBeGreaterThan(0);
+  await page.getByTestId("live-toggle").click();
+  await expect(page.getByTestId("summary-card-back")).toBeVisible();
+  expectNoErrors(consoleErrors);
 });
 
 test("nothing can be dropped on a presentation", async ({ page }) => {
