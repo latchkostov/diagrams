@@ -76,8 +76,7 @@ test("one document from the menu: saved as a page that asks for nothing, and as 
     await reader.page.setViewportSize({ width, height: 900 });
     expect(await reader.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  // Playwright's own trace recorder puts a script into every frame, and the preview's frame refuses it.
-  expectNoErrors(consoleErrors.filter((e) => !e.includes("Blocked script execution in 'about:srcdoc'")));
+  expectNoErrors(consoleErrors);
 });
 
 test("Ctrl+K finds it; a section can be left out while it's worked on, and Escape stops the rest", async ({ page }) => {
