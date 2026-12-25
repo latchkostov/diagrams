@@ -457,7 +457,14 @@ const NodeBadge = memo(function NodeBadge(
           )}
           {!!s.redelivering && (
             <span className="lv-metric" title={t("liveView.retryHint")} data-testid={`node-retry-${node.id}`}>
-              ↺ {t("resilience.retryWaiting")} · {formatCount(s.redelivering)}
+              <span className="lv-pill-glyph" aria-hidden>
+                ↺
+              </span>
+              {tRich("liveView.retryCount", {
+                count: s.redelivering,
+                shown: formatCount(s.redelivering),
+                b: monoCount,
+              })}
             </span>
           )}
           {!down && latencyBadge && s.latency && (

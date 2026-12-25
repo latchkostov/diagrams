@@ -119,6 +119,17 @@ describe("what the app says about it", () => {
     // A drawn route doesn't help on Kinesis while nothing limits the deliveries; on Kafka it does.
     expect(finding(design("aws.kinesis", "aws.lambda", { ...failing, dlq: true }))?.fix?.ops).toHaveLength(1);
     expect(finding(design("kafka.topic", "aws.lambda", { ...failing, dlq: true }))).toBeUndefined();
+    // A route that doesn't take these records: Lambda gives up on its eleventh delivery, any other reader on its tenth.
+    for (const [reader, times] of [
+      ["aws.lambda", 11],
+      ["generic.service", 10],
+    ] as const) {
+      const d = design("kafka.topic", reader, { ...failing, dlq: true });
+      d.edges.find((e) => e.id === "dead")!.props!.filter = ["Refund"];
+      const skipped = finding(d)!;
+      expect(skipped.message).toContain(`records that fail ${times} times are skipped`);
+      expect(skipped.words).toMatchObject({ policy: "skip", deliveries: times });
+    }
     const props = { maxDeliveryCount: 5 };
     expect(finding(design("aws.kinesis", "aws.lambda", { ...failing, dlq: true, props }))).toBeUndefined();
   });

@@ -6,6 +6,7 @@ import {
   expectNoErrors,
   gotoLive,
   openInspectorLiveDetails,
+  openLiveNodeDetails,
   pauseClock,
   test,
   waitForStableViewport,
@@ -24,13 +25,26 @@ async function outage(page: Page) {
 test("a queue shows how many failed messages wait for their next try", async ({ page, consoleErrors }) => {
   await outage(page);
   const waiting = page.getByTestId("node-retry-sqs");
-  await expect(waiting).toHaveText(/Waiting to retry · [1-4]$/);
+  await expect(waiting).toHaveText(/[1-4] waiting to retry$/);
   await expect(waiting).toHaveAttribute("title", /delivered again/);
   // Kafka's reader keeps a failed order in hand, so nothing waits in the topic for another try.
   await expect(page.getByTestId("node-badge-kafka")).toBeVisible();
   await expect(page.getByTestId("node-retry-kafka")).toHaveCount(0);
 
   await page.getByTestId("live-play").click();
+  // The card has room for four numbers: what waits to be retried is one of them, whole and readable.
+  await openLiveNodeDetails(page, "sqs", "outcomes");
+  const vitals = page.getByTestId("node-detail-sqs").getByTestId("hover-vitals");
+  await expect(vitals).toContainText(/[1-4]\s*To retry$/);
+  const box = await vitals.evaluate((el) => ({
+    count: el.childElementCount,
+    cut: [el, ...el.querySelectorAll("*")].filter(
+      (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1,
+    ).length,
+  }));
+  expect(box).toEqual({ count: 4, cut: 0 });
+  await page.keyboard.press("Escape");
+
   await page.getByTestId("node-sqs").click();
   await openInspectorLiveDetails(page, "outcomes");
   await expect(page.getByTestId("inspector-live-outcome-redelivering")).toHaveText(/Waiting to retry\s*[1-4]$/);

@@ -3862,7 +3862,6 @@ const en = {
   // {name}: a function or an outside API that reads from a queue, topic or stream. Before the arrow: what happens now.
   "planning.deliveryUpgradeRefused":
     "{name}: messages it has no room for are lost → they wait in the queue or are delivered again",
-  "planning.deliveryUpgradeNone": "No broker here changes: they keep their current delivery limit.",
   "planning.deliveryRoute":
     "{count, plural, one {# delivery} other {# deliveries}}, then its dead-letter route or dropped",
   "planning.deliveryBuiltIn":
@@ -4664,6 +4663,9 @@ const en = {
   "hover.published": "Published",
   "hover.lag": "Max lag",
   "hover.kept": "Kept",
+  // Under a number in a narrow column, so at most about 12 characters: a broker's messages whose delivery failed and
+  // that wait to be delivered again ("Waiting to retry" where there is room).
+  "hover.toRetry": "To retry",
   "hover.groups": "Consumer groups",
   "hover.groupCount": "Groups",
   "hover.groupLag": "Lag by consumer group",
@@ -8020,7 +8022,10 @@ const en = {
   // Badges under a node: how many messages, in very little room. {shown} is {count} as shown, like "1.2k".
   "liveView.blockedCount": "{count, plural, one {<b>{shown}</b> blocked} other {<b>{shown}</b> blocked}}",
   "liveView.queuedCount": "{count, plural, one {<b>{shown}</b> queued} other {<b>{shown}</b> queued}}",
-  // Tooltip of the badge "Waiting to retry · 3" at a broker. "They" are the messages it counts.
+  // Badge at a broker: its messages whose delivery failed. They wait there, then the broker delivers them again.
+  "liveView.retryCount":
+    "{count, plural, one {<b>{shown}</b> waiting to retry} other {<b>{shown}</b> waiting to retry}}",
+  // Tooltip of the badge "3 waiting to retry" at a broker. "They" are the messages it counts.
   "liveView.retryHint": "Their delivery failed. After a wait, they are delivered again.",
   "liveView.lagCount": "{count, plural, one {<b>{shown}</b> lag} other {<b>{shown}</b> lag}}",
   "liveView.unreadCount":

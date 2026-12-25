@@ -203,7 +203,7 @@ it("previews each broker's delivery change before adopting vendor defaults, with
 it("offers the delivery upgrade to p4 documents, says who keeps refused messages, and stops at p4-w4", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const [title, orders] = ["Logs", "orders"];
-  const diagram = (revision: "p4" | "p4-w2" | "p4-w4"): DiagramFile => ({
+  const diagram = (revision: "p4" | "p4-w2" | "p4-w3" | "p4-w4"): DiagramFile => ({
     format: "diagrams/v2",
     planning: { revision },
     title,
@@ -234,6 +234,15 @@ it("offers the delivery upgrade to p4 documents, says who keeps refused messages
     expect(rows.map((row) => row.getAttribute("data-testid"))).toEqual([null, "delivery-upgrade-refused-fn"]);
     expect(rows[0].textContent).toContain(t("planning.deliverySkip", { count: 10 }));
     expect(rows[1].textContent).toContain("Send receipt");
+    // Nothing here would change: SQS already keeps its vendor's rules. A log that a function reads changes that.
+    const queue = diagram("p4-w3");
+    queue.nodes[0].stencil = "aws.sqs";
+    await show(queue);
+    expect(host.querySelector('[data-testid="delivery-upgrade-preview"]')).toBeNull();
+    queue.nodes.push({ id: "log", stencil: "aws.kinesis", label: "Clicks", x: 0, y: 300 });
+    queue.edges.push({ id: "log-fn", from: "log", to: "fn", kind: "async" });
+    await show(queue);
+    expect(host.querySelector('[data-testid="delivery-upgrade-brokers"]')!.textContent).toContain("Clicks");
     await show(diagram("p4-w4"));
     expect(host.querySelector('[data-testid="delivery-upgrade-preview"]')).toBeNull();
   } finally {

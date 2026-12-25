@@ -153,7 +153,7 @@ export const deadLetter: CheckRule = {
         (f) =>
           rereads(ctx.nodes.get(f.id)!.stencil) && deliveryLimit({ props: policy, dlq }, "aws.lambda") === Infinity,
       );
-      const deliveries = policy.maxDeliveryCount;
+      let deliveries = policy.maxDeliveryCount;
       const words = (policyKind: "redrive" | "blocked" | "skip" | "drop", missing: RouteGap): Finding["words"] => ({
         kind: "dead-letter",
         broker: name,
@@ -189,6 +189,9 @@ export const deadLetter: CheckRule = {
         continue;
       }
       if (caught) continue;
+      // The consumer the message names may get more of them than the broker's own limit (Lambda and Kafka: 11, not 10).
+      if (failing.length)
+        deliveries = deliveryLimit({ props: policy, dlq: true }, ctx.nodes.get(failing[0].id)!.stencil);
       // Redrive without a route never runs out of deliveries: nothing is lost, but a poison message comes back forever.
       if (policy.deadLetter === "redrive" && !gap.route) {
         if (!failing.length) continue;

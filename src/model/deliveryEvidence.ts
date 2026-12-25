@@ -101,7 +101,7 @@ const kafka: readonly DeliveryEvidence[] = [
   {
     key: "lambda",
     evidence: "default",
-    note: "A Lambda event source mapping for Kafka retries a failed batch without end; with an on-failure destination it applies at most 10 retries: eleven deliveries in all.",
+    note: "A Lambda event source mapping for Kafka retries a failed batch without end; with an on-failure destination (provisioned mode) it applies at most 10 retries: eleven deliveries in all.",
     url: LAMBDA_KAFKA,
     checked: CHECKED_LOGS,
   },

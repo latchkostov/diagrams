@@ -218,6 +218,10 @@ export function refusedUpgradeNodes(d: DiagramFile) {
   );
 }
 
+/** Whether `upgradeDelivery` would change anything here. Later, a broker added to the diagram may make it so. */
+export const deliveryUpgradeChanges = (d: DiagramFile): boolean =>
+  deliveryUpgradeBrokers(d).length > 0 || refusedUpgradeNodes(d).length > 0;
+
 /** Preview executable storing policies, including saved overrides that become active after upgrading. */
 export function cacheUpgradeNodes(d: DiagramFile) {
   const rows: { nodeId: string; node: string; simulation?: string }[] = [];

@@ -781,18 +781,24 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     node.resume.push(work);
   }
 
+  /** What lands unseen in the step that reaches `at`. */
+  function landing(id: number, at: number): EchoExpiry {
+    const end = Math.ceil(at / STEP) * STEP;
+    let expiry = echoByTime.get(end);
+    if (!expiry) {
+      expiry = { id, end, counts: new Map() };
+      echoByTime.set(end, expiry);
+      pushDue(echoExpiries, expiry);
+    }
+    return expiry;
+  }
+
   /** Invisible decoration owns counts only, never messages or their connected graph. */
   function keepEcho(trip: Trip): void {
     if (trip.drawn) pushDue(trips, trip);
     else {
-      const end = Math.ceil(trip.end / STEP) * STEP;
-      let expiry = echoByTime.get(end);
-      if (!expiry) {
-        expiry = { id: trip.id, end, counts: new Map() };
-        echoByTime.set(end, expiry);
-        pushDue(echoExpiries, expiry);
-      }
-      expiry.counts.set(trip.edge, (expiry.counts.get(trip.edge) ?? 0) + 1);
+      const { counts } = landing(trip.id, trip.end);
+      counts.set(trip.edge, (counts.get(trip.edge) ?? 0) + 1);
     }
   }
 
@@ -994,6 +1000,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
   }
 
+  /** A delayed redelivery waits at its broker from when its dot lands until it may be delivered again. */
+  function landed({ edge, message }: Trip, sign: 1 | -1): void {
+    edge.from.redelivering = settled(edge.from.redelivering + sign * dotsOf(message));
+    if (sign > 0) edge.active--;
+  }
+
   function travel(
     edge: Edge,
     message: Message,
@@ -1024,23 +1036,19 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (code) trip.code = code;
     // A delayed redelivery is back at its broker after the travel time and waits there: its dot lands, the trip goes on.
     if (delay || (waits() && start > time)) {
+      const back = start + travelMs;
+      const waiting = back < end;
       trip.drawn = false;
-      const echo: Trip = {
-        ...trip,
-        id: nextParticle++,
-        start,
-        end: start + travelMs,
-        drawn: visible,
-        echo: true,
-      };
-      if (echo.end < end) {
-        trip.held = echo.held = echo.end;
-        pushDue(trips, echo);
-      } else {
-        edge.active++;
+      if (waiting) trip.held = back;
+      else edge.active++;
+      const id = nextParticle++;
+      // Nobody sees it land, so its trip is enough: no second one for each of thousands that wait.
+      if (waiting && !visible) (landing(id, back).held ??= []).push(trip);
+      else {
+        const echo: Trip = { ...trip, id, start, end: back, drawn: visible, echo: true };
         keepEcho(echo);
+        if (visible) drawnTrips.set(id, echo);
       }
-      if (visible) drawnTrips.set(echo.id, echo);
     }
     pushDue(trips, trip);
     if (trip.drawn) drawnTrips.set(trip.id, trip);
@@ -3117,15 +3125,17 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /**
    * Work that ended on arrival and is retried in place took a free slot (canRetain); the others went back to the broker.
-   * It joins the work in progress, or it would hold its thread for good.
+   * It joins the work in progress, or it would hold its thread for good. False: it didn't, or has to wait for room.
    */
-  function keepRetained(node: Node, work: Work): void {
-    if (!work.retained) return;
-    if (!startResources(node, work)) return scheduleWork(node, work, "pending");
-    work.workedAt = time;
-    if (node.status === "down") startAttempt(node, work);
-    scheduleWork(node, work, "working");
-    work.slotted = true;
+  function keepRetained(node: Node, work: Work): boolean {
+    if (!work.retained) return false;
+    const started = startResources(node, work);
+    if (started) {
+      work.workedAt = time;
+      work.slotted = true;
+    }
+    scheduleWork(node, work, started ? "working" : "pending");
+    return started;
   }
 
   function arrive(node: Node, work: Work): void {
@@ -3136,7 +3146,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (node.fleet && !work.delivery) node.fleet.arrivals += sizeOf(work.message);
     if (node.status === "down") {
       finish(node, work);
-      keepRetained(node, work);
+      if (keepRetained(node, work)) startAttempt(node, work);
       return;
     }
     // A router with a table matches the address first: a refusal or a deny rule ends the request here, before any
@@ -3522,13 +3532,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         ) {
           finish(node, work);
           if (work.retained) {
-            if (!startResources(node, work)) {
-              scheduleWork(node, work, "pending");
-              break;
-            }
-            work.workedAt = time;
-            scheduleWork(node, work, "working");
-            work.slotted = true;
+            if (!keepRetained(node, work)) break;
           } else if (work.waitingCall === undefined) endResources(node, work);
         } else {
           work.workedAt = time;
@@ -3606,17 +3610,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const expiry = popDue(echoExpiries);
       echoByTime.delete(expiry.end);
       for (const [edge, count] of expiry.counts) edge.active -= count;
+      for (const trip of expiry.held ?? []) landed(trip, 1);
     }
     while (trips.length && trips[0].end <= time) {
       const trip = popDue(trips);
       drawnTrips.delete(trip.id);
       if (trip.drawn) drawn--;
-      // A delayed redelivery waits at its broker from when its dot lands until it may be delivered again.
-      if (trip.held)
-        trip.edge.from.redelivering = settled(
-          trip.edge.from.redelivering + (trip.echo ? 1 : -1) * dotsOf(trip.message),
-        );
-      if (!trip.held || trip.echo) trip.edge.active--;
+      if (trip.held) landed(trip, trip.echo ? 1 : -1);
+      else trip.edge.active--;
       if (trip.echo) continue;
       if (trip.kind === "retry") returned(trip);
       else if (trip.kind !== "reply") {

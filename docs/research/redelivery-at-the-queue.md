@@ -49,7 +49,7 @@ What happens to a failing record depends on the reader:
   stream), which no reader of a log does.
 - A Lambda function reading Kinesis or Kafka retries without end unless **Max deliveries** is set on the stream.
 - Numbers of saved diagrams would change, so this is the revision `p4-w4`. An older diagram keeps what it has until its
-  owner chooses **Use vendor delivery defaults…**.
+  owner chooses **Use vendor delivery defaults…**, which is offered only while it would change something.
 
 ## 4. The example
 
@@ -74,6 +74,29 @@ run also had random outages, pauses and scale changes, one checkpoint restored l
 A snapshot was compared every second, without what this change is about: the drawn dots, the dots on a connection
 (`edges.active`) and the new `redelivering`. The fix in part 2 is included; none of the designs reached the case it mends.
 Two thirds were compared again after the last change to the engine, with the same result.
+
+**With deployments.** After deployments were merged, the comparison ran again against the engine with deployments and
+without this change: 80 designs, 3.6 million events, 40 designs with 315 deployments of every strategy, some rolled back.
+In 1,475 of the seconds compared, messages waited while a deployment was there. 0 differences.
+`redeliveryDeploy.test.ts` keeps the cases that matter: a rolling update doesn't change how long a message waits;
+messages whose wait ends while nothing runs queue up and aren't counted as failed again; and what a bad version failed
+is packed by the old one after the rollback.
+
+### Cost
+
+A way back that nobody sees has no trip of its own: the step it lands in keeps a list. 1,000 messages a second for 5
+seconds from SQS to a worker that always fails, so 5,000 wait 30 seconds. Production build, fastest of about 90 runs in
+milliseconds, on a busy machine:
+
+| Drawn dots | Step                 | Before this feature | With a second trip | Now  |
+| ---------- | -------------------- | ------------------- | ------------------ | ---- |
+| None       | 5 s until all wait   | 53.6                | 58.8               | 56.5 |
+| None       | 30 s, all come again | 33.4                | 44.4               | 38.1 |
+| 1,500      | 5 s until all wait   | 49.8                | 56.1               | 57.1 |
+| 1,500      | 30 s, all come again | 28.1                | 42.6               | 40.2 |
+
+With dots nearly every way back is drawn and needs its trip, so nothing is saved there. In return a frame no longer draws
+thousands of dots that wait: 600 steps with a frame each took 40 to 200 ms before and take 2 to 5 ms now.
 
 Checked against the capacity analysis (`capacityAgreement.test.ts`): in all 21 designs of queues in front of functions
 and APIs, what it says waits for room never counts as waiting to retry, and what it says is refused does, by about

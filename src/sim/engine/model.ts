@@ -363,6 +363,8 @@ export interface EchoExpiry {
   id: number;
   end: number;
   counts: Map<Edge, number>;
+  /** Delayed redeliveries nobody sees travel, back at their brokers now. */
+  held?: Trip[];
 }
 export interface Injection {
   node: Node;
