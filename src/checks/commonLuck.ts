@@ -32,15 +32,15 @@ function hash(text: string): number {
 }
 
 /**
- * Turns are dealt in blocks: this many messages in a row, by number, get a turn each, spread evenly over the targets,
- * in an order shuffled for that block and that place. So turns are even without any message depending on another, and
- * no two load balancers ever keep pace. Divisible by 2 to 6 targets.
+ * Turns are dealt in blocks: this many messages in a row, by number, or a few more so that each target gets as many, get
+ * a turn each, in an order shuffled for that block and that place. So turns are even without any message depending on
+ * another, and no two load balancers ever keep pace.
  */
 const BLOCK = 60;
 
-function shuffled(seed: number): Uint8Array {
-  const order = Uint8Array.from({ length: BLOCK }, (_, i) => i);
-  for (let i = BLOCK - 1; i > 0; i--) {
+function shuffled(size: number, seed: number): Uint16Array {
+  const order = Uint16Array.from({ length: size }, (_, i) => i);
+  for (let i = size - 1; i > 0; i--) {
     const j = mix(seed, i) % (i + 1);
     [order[i], order[j]] = [order[j], order[i]];
   }
@@ -51,7 +51,8 @@ interface Place {
   bits: number;
   /** How many times each copy was decided about there. */
   visits: Map<number, number>;
-  blocks: Uint8Array[];
+  /** By how many messages each has. */
+  blocks: Map<number, Uint16Array[]>;
 }
 
 /** One run's luck, and the messages its sources sent, by number. */
@@ -73,17 +74,20 @@ export function createLuck(
     born(family, node, type, bornAt, route) {
       return messages.push({ family, kind: JSON.stringify([node, type, route]), bornAt, choices: [] }) - 1;
     },
-    draw({ family: { origin = -1 }, lane = 0 }: Lucky, place, what, times) {
+    draw({ family: { origin = -1 }, lane = 0 }: Lucky, place, what, times, targets = 1) {
       const known = (places[what] ??= new Map());
       let here = known.get(place);
-      if (!here) known.set(place, (here = { bits: hash(`${what} ${place}`), visits: new Map(), blocks: [] }));
+      if (!here) known.set(place, (here = { bits: hash(`${what} ${place}`), visits: new Map(), blocks: new Map() }));
       const who = mix(origin + 1, lane);
       const visit = times ?? here.visits.get(who) ?? 0;
       if (times === undefined) here.visits.set(who, visit + 1);
       if (what === "turn" && !visit && origin >= 0) {
-        const block = Math.floor(origin / BLOCK);
-        const order = (here.blocks[block] ??= shuffled(mix(mix(seed, here.bits), block)));
-        return ((order[origin % BLOCK] + 0.5) / BLOCK + lane / 2 ** 32) % 1;
+        const size = Math.ceil(BLOCK / targets) * targets;
+        let blocks = here.blocks.get(size);
+        if (!blocks) here.blocks.set(size, (blocks = []));
+        const block = Math.floor(origin / size);
+        const order = (blocks[block] ??= shuffled(size, mix(mix(seed, here.bits), block)));
+        return ((order[origin % size] + 0.5) / size + lane / 2 ** 32) % 1;
       }
       return mix(mix(mix(seed, who), here.bits), visit) / 2 ** 32;
     },

@@ -12,11 +12,14 @@ import { OUTAGE_MS, type OutagePlan } from "./outagePlan";
 
 /** A run is read this often, simulated: the drill report's own interval. */
 export const SAMPLE_MS = 500;
-/**
- * The one threshold: a message less than a second later than normal is on time. A run ends with some still on their way,
- * and a queue that has caught up hands them out a few milliseconds sooner or later than it would have.
- */
+/** A message less than a second later than normal is on time: a queue hands it out, and nobody would call that late. */
 const ON_TIME_MS = 1000;
+/**
+ * A run ends with some messages still on their way that normally had arrived a moment before. That is a queue that hasn't
+ * caught up, and they all wait in it, only where some have been due for longer than this, and more of them than have got
+ * through since (`stuckIn`). Anywhere else they're a few milliseconds from arriving, or one is slow by itself.
+ */
+const CAUGHT_UP_MS = 100;
 /** Anything less is rounding: a message can arrive, or be lost, in parts that never add up to quite one. */
 export const SOME = 1e-6;
 
@@ -33,8 +36,11 @@ interface Event {
 
 type Lists = readonly (readonly Event[] | undefined)[];
 
-/** By message number: whether it ever got to a component, and if it was first there, even in part, in the outage's 10 s. */
-const [NEVER, EVER, MEETS] = [0, 1, 2];
+/**
+ * By message number: 0 if it never got to a component, or else the reading that first shows it was handled there, plus
+ * MEETS if it was first there, even in part, in the outage's 10 s. A run has 120 readings at most.
+ */
+export const MEETS = 128;
 type Visitors = Uint8Array;
 
 /** What a run did with each message its sources sent. Plain data: it outlives the run, which can be let go. */
@@ -97,7 +103,8 @@ export function watch(
         if (of) grown.set(of);
         visitors.set(node, (of = grown));
       }
-      of[origin] ||= at >= startMs! && since < startMs! + OUTAGE_MS ? MEETS : EVER;
+      of[origin] ||=
+        Math.max(1, Math.ceil(at / SAMPLE_MS)) + (at >= startMs! && since < startMs! + OUTAGE_MS ? MEETS : 0);
     },
     onLoss({ origin, at = 0, node, dots }) {
       if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
@@ -145,8 +152,7 @@ export function watch(
   };
 }
 
-const sum = (events: readonly Event[], until = Infinity) =>
-  events.reduce((all, e) => (e.at <= until ? all + e.dots : all), 0);
+const sum = (events: readonly Event[]) => events.reduce((all, e) => all + e.dots, 0);
 
 /**
  * One message's arrivals, where a fallback counts for what it answered: a job that passes work on arrives in each store
@@ -184,21 +190,36 @@ interface Trip {
 /** Whether what is at one component can still get to another. */
 type Leads = (from: string, to: string) => boolean;
 
+/** How one run was behind another with the same message. */
+interface Behind {
+  /** From when to when. */
+  from: number;
+  to: number;
+  /** How much hasn't arrived but still can: late, or on time all the same. */
+  late: number;
+  onTime: number;
+  /** Since when the first of what is still on its way is due. */
+  since: number;
+}
+
 /**
- * From when to when `b` was behind `a`, the same message: something of it still on its way more than a second after
- * `a` had that done. A copy that never comes was lost, or turned away, unless one still on its way can get there:
- * `due` is how much can.
+ * How `b` was behind `a`, the same message: something of it still on its way more than a second after `a` had that
+ * done, or at the end in a place that hasn't caught up (`stuck`). A copy that never comes was lost, or turned away,
+ * unless one still on its way can get there.
  */
-function behind(a: Trip, b: Trip, leads: Leads): { from: number; to: number; due: number } {
-  let from = Infinity;
-  let to = 0;
-  let still = 0;
-  const late = (due: number, at: number) => {
-    if (at <= due + ON_TIME_MS) return;
-    from = Math.min(from, due + ON_TIME_MS);
-    to = Math.max(to, at);
+function behind(a: Trip, b: Trip, leads: Leads, endMs: number, stuck?: ReadonlySet<string>): Behind {
+  const span: Behind = { from: Infinity, to: 0, late: 0, onTime: 0, since: Infinity };
+  const isLate = (due: number, at: number, where: readonly string[] = []) => {
+    if (at === Infinity) span.since = Math.min(span.since, due);
+    let from = due + ON_TIME_MS;
+    if (due <= endMs && where.some((id) => stuck?.has(id))) from = Math.min(from, endMs);
+    if (at <= from || from > endMs) return false;
+    span.from = Math.min(span.from, from);
+    span.to = Math.max(span.to, at);
+    return true;
   };
-  late(a.done, b.done);
+  const still = [...(b.still ?? [])];
+  isLate(a.done, b.done, still);
   // Arrival by arrival at the same place, in order, part by part.
   const left = b.arrived.map((e) => ({ ...e }));
   for (const { at, node, dots } of a.arrived) {
@@ -206,17 +227,15 @@ function behind(a: Trip, b: Trip, leads: Leads): { from: number; to: number; due
     for (const e of left) {
       if (due <= SOME) break;
       if (e.node !== node || e.dots <= SOME) continue;
-      late(at, e.at);
+      isLate(at, e.at);
       const part = Math.min(due, e.dots);
       due -= part;
       e.dots -= part;
     }
-    if (due > SOME && b.still && [...b.still].some((id) => leads(id, node))) {
-      late(at, Infinity);
-      still += due;
-    }
+    const where = due > SOME ? still.filter((id) => leads(id, node)) : [];
+    if (where.length) span[isLate(at, Infinity, where) ? "late" : "onTime"] += due;
   }
-  return { from, to, due: still };
+  return span;
 }
 
 /**
@@ -233,9 +252,12 @@ interface Kind {
   met: number;
   metOpen: number;
   metShort: number;
-  /** What arrives of all that ever get there, and of those that never do. */
-  ever: number;
-  never: number;
+  /** Those that ever get there, those that are done and never did, and the rest: at the end nobody knows yet. */
+  ever: Ones;
+  never: Ones;
+  unknown: Ones;
+  /** Whether any of the rest still can. */
+  can: boolean;
   /** What one normally delivers: how many, and what arrived of them. Those done by the end, or all if none is. */
   done: number;
   delivered: number;
@@ -253,6 +275,40 @@ interface Kind {
   heldAt: Map<number, number>;
   lostAt: Map<number, number>;
   sparedAt: Map<number, number>;
+}
+
+/** Some messages of a kind: how many, by how many readings after they were sent that was known, and what they deliver. */
+interface Ones {
+  after: Map<number, number>;
+  /** Those done by the end, and what arrived of them. */
+  done: number;
+  delivered: number;
+}
+const ones = (): Ones => ({ after: new Map(), done: 0, delivered: 0 });
+
+/**
+ * How much of what a kind delivers is by messages that get to the component. Counting those that did by the end would
+ * leave out the last ones on a slow way, and none on a quick way. So it goes by how long after they were sent, each
+ * time out of the messages sent early enough to tell (the Aalen–Johansen estimate).
+ */
+function partOf({ ever, never, unknown, can }: Kind, each: number): number {
+  const all = [ever, never, unknown];
+  const at = ({ after }: Ones, reading: number) => after.get(reading) ?? 0;
+  let left = all.reduce((sum, { after }) => [...after.values()].reduce((a, b) => a + b, sum), 0);
+  let open = 1;
+  let gets = 0;
+  let misses = 0;
+  for (let i = 0; left > 0; i++) {
+    const now = open / left;
+    gets += now * at(ever, i);
+    misses += now * at(never, i);
+    open = Math.max(0, 1 - gets - misses);
+    for (const some of all) left -= at(some, i);
+  }
+  if (!can) misses += open;
+  const worth = ({ done, delivered }: Ones) => (done ? delivered / done : each);
+  gets *= worth(ever);
+  return gets && gets / (gets + misses * worth(never));
 }
 
 const add = (to: Map<number, number>, reading: number, count: number) =>
@@ -290,8 +346,10 @@ export function damage(
         met: 0,
         metOpen: 0,
         metShort: 0,
-        ever: 0,
-        never: 0,
+        ever: ones(),
+        never: ones(),
+        unknown: ones(),
+        can: false,
         done: 0,
         delivered: 0,
         all: 0,
@@ -311,23 +369,73 @@ export function damage(
   });
   const visitors = normal.visitors.get(node);
 
+  const trip = (of: Account, other: Account, origin: number): Trip => ({
+    arrived: answered(of.arrived[origin], other.arrived[origin]),
+    done: of.done[origin] ?? Infinity,
+    still: of.still[origin],
+  });
+  /** The places that are behind at the end of a run, against the other. */
+  const stuckIn = (of: Account, other: Account): ReadonlySet<string> => {
+    /** By place: when what is still there was due, and (`through`) what got through there and on to where it ends. */
+    const waits = new Map<string, { due: number; through: boolean }[]>();
+    for (const [origin, still] of of.still.entries()) {
+      if (!still) continue;
+      const { since } = behind(trip(other, of, origin), trip(of, other, origin), leads, endMs);
+      if (since > endMs - CAUGHT_UP_MS) continue;
+      for (const id of still) {
+        const here = waits.get(id);
+        if (here) here.push({ due: since, through: false });
+        else waits.set(id, [{ due: since, through: false }]);
+      }
+    }
+    const stuck = new Set<string>();
+    for (const [id, here] of waits) {
+      const oldest = Math.min(...here.map(({ due }) => due));
+      const were = normal.visitors.get(id);
+      if (here.length > 1)
+        for (const [origin, events] of of.arrived.entries()) {
+          if (!events?.length || !were?.[origin] || of.still[origin]?.has(id)) continue;
+          const due = other.arrived[origin]?.at(-1)?.at ?? 0;
+          if (due >= oldest && due <= endMs - CAUGHT_UP_MS) here.push({ due, through: true });
+        }
+      // Latest first: at least two more of the last ones due are there than got through.
+      let more = 0;
+      for (const { through } of here.sort((a, b) => b.due - a.due)) {
+        more += through ? -1 : 1;
+        if (more < 2) continue;
+        stuck.add(id);
+        break;
+      }
+    }
+    return stuck;
+  };
+  const stuckNow = stuckIn(now, normal);
+  const usuallyStuck = stuckIn(normal, now);
+
   for (const [origin, kind] of kindOf.entries()) {
     const { bornAt } = normal.messages[origin];
-    const usually = answered(normal.arrived[origin], now.arrived[origin]);
-    const arrivedNow = answered(now.arrived[origin], normal.arrived[origin]);
-    const all = sum(usually);
-    const due = sum(usually, endMs - ON_TIME_MS);
-    const got = sum(arrivedNow);
+    const before = trip(normal, now, origin);
+    const after = trip(now, normal, origin);
+    const nowBehind = behind(before, after, leads, endMs, stuckNow);
+    const usuallyBehind = behind(after, before, leads, endMs, usuallyStuck);
+    const all = sum(before.arrived);
+    const due = all - nowBehind.onTime;
+    const got = sum(after.arrived);
     const isDone = normal.done[origin] !== undefined;
     if (bornAt >= startMs && bornAt < backMs) {
       kind.sent++;
       kind.usual += due;
     }
-    const visitor = visitors?.[origin] ?? NEVER;
-    if (visitor !== NEVER) kind.ever += all;
-    else if (isDone) kind.never += all;
+    const visitor = visitors?.[origin] ?? 0;
+    const known = visitor ? kind.ever : isDone ? kind.never : kind.unknown;
+    const reading = visitor ? visitor % MEETS : isDone ? normal.done[origin]! / SAMPLE_MS : last;
+    add(known.after, Math.max(0, reading - Math.max(1, Math.ceil(bornAt / SAMPLE_MS))), 1);
+    if (isDone) {
+      known.done++;
+      known.delivered += all;
+    } else if (!visitor) kind.can ||= [...(before.still ?? [])].some((id) => leads(id, node));
     // At the end some aren't done. Those short of something already count for all that one of their kind delivers.
-    if (visitor === MEETS) {
+    if (visitor >= MEETS) {
       if (isDone) kind.met += due;
       else if (due > got + SOME) kind.metOpen++;
       kind.metShort += Math.max(0, due - got);
@@ -339,36 +447,28 @@ export function damage(
       kind.delivered += all;
     }
 
-    const trip = (of: Account, arrived: readonly Event[]): Trip => ({
-      arrived,
-      done: of.done[origin] ?? Infinity,
-      still: of.still[origin],
-    });
-    const before = trip(normal, usually);
-    const after = trip(now, arrivedNow);
-    const hold = (span: ReturnType<typeof behind>, count: number) => {
+    const hold = (span: Behind, count: number) => {
       const first = Math.ceil(span.from / SAMPLE_MS);
       if (first > last || first * SAMPLE_MS >= span.to) return;
       add(kind.heldAt, first, count);
       if (span.to <= endMs) add(kind.heldAt, Math.ceil(span.to / SAMPLE_MS), -count);
     };
-    const nowBehind = behind(before, after, leads);
-    const usuallyBehind = behind(after, before, leads);
     hold(nowBehind, 1);
     if (got >= all - SOME) hold(usuallyBehind, -1);
 
     const lostBefore = normal.lost[origin] ?? [];
     const lostNow = now.lost[origin] ?? [];
     if (due > got + SOME) {
-      const later = Math.min(due - got, nowBehind.due);
+      const later = Math.min(due - got, nowBehind.late);
       kind.later += later;
       kind.gone += due - got - later;
       kind.short += due - got;
-    } else if (got > all + SOME) {
-      const sooner = Math.min(got - all, usuallyBehind.due);
+    } else if (got > all + usuallyBehind.onTime + SOME) {
+      const more = got - all - usuallyBehind.onTime;
+      const sooner = Math.min(more, usuallyBehind.late);
       kind.sooner += sooner;
       // Only a message that normally doesn't get through (all the way) can take the place of one that now doesn't.
-      if (!all || lostBefore.length) kind.spared += got - all - sooner;
+      if (!all || lostBefore.length) kind.spared += more - sooner;
     }
 
     const extra = sum(lostNow) - sum(lostBefore);
@@ -386,7 +486,7 @@ export function damage(
     const { heldAt, lostAt, sparedAt } = kind;
     const each = kind.done ? kind.delivered / kind.done : kind.arrived / kind.all;
     // One in three of a kind gets to one of three equal targets.
-    const part = kind.ever && kind.ever / (kind.ever + kind.never);
+    const part = partOf(kind, each);
     const met = Math.max(kind.metShort, kind.met + each * kind.metOpen);
     const weight = kind.sent ? each * kind.sent : part && met / part;
     usual += weight;

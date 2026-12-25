@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { damage, type Account } from "./outageDamage";
+import { damage, MEETS, SAMPLE_MS, type Account } from "./outageDamage";
 
 // Down from 5 s to 15 s, and 15 s to recover: what each message's two stories add up to.
 const plan = { startMs: 5000, simulation: { id: "s", title: "", traffic: [], durationMs: 30_000 } };
@@ -10,8 +10,10 @@ interface Story {
   choices?: string[];
   /** Sent while the component is down, unless said. */
   born?: number;
-  /** Whether it would get to the component while that is down: it does, unless said. */
+  /** Whether it would get to the component while that is down: it does as soon as it's sent, unless said. */
   meets?: boolean;
+  /** When it gets there at another time. */
+  visits?: number;
   arrived?: (number | [at: number, node: string, dots?: number])[];
   lost?: number[];
   done?: number;
@@ -29,7 +31,16 @@ const account = (stories: Story[]): Account => ({
   lost: stories.map(({ lost }) => lost?.map((at) => ({ at, node: "db", dots: 1 }))),
   done: stories.map(({ done }) => done),
   still: stories.map(({ done, still = ["queue"] }) => (done === undefined ? new Set(still) : undefined)),
-  visitors: new Map([["x", Uint8Array.from(stories, ({ meets = true }) => (meets ? 2 : 0))]]),
+  visitors: new Map([
+    // They all go through the queue.
+    ["queue", Uint8Array.from(stories, () => 1)],
+    [
+      "x",
+      Uint8Array.from(stories, ({ meets = true, born = 8000, visits }) =>
+        visits !== undefined || meets ? Math.ceil((visits ?? born) / SAMPLE_MS) + (meets ? MEETS : 0) : 0,
+      ),
+    ],
+  ]),
   answering: new Set(),
   totals: new Map(),
 });
@@ -63,6 +74,39 @@ describe("one message against itself", () => {
   it("is held up for as long as it's behind, and back to normal is when none is", () => {
     expect(against([at(8000), at(18_000)])).toEqual({ ...nothing, recoveredMs: 2500 });
     expect(against([at(8000), {}])).toEqual({ missing: 10, waiting: 1, recoveredMs: null });
+  });
+
+  it("is held up at the end in a queue that is behind, however shortly it's been due itself", () => {
+    const ago = (ms: number) => at(30_000 - ms);
+    const waits = (...due: number[]) => due.map((ms): [Story, Story] => [ago(ms), {}]);
+    expect(against(...waits(600, 500, 50))).toEqual({ missing: expect.closeTo(30), waiting: 3, recoveredMs: null });
+    // They could all be a few milliseconds from arriving, or one is slow by itself.
+    expect(against(...waits(90, 60, 50))).toEqual(nothing);
+    expect(against(...waits(600, 50))).toEqual(nothing);
+    // As many got through since as wait.
+    const through = [550, 450].map((ms): [Story, Story] => [ago(ms), ago(ms)]);
+    expect(against(...waits(600, 500, 50), ...through)).toEqual(nothing);
+    // Then the queue got stuck.
+    expect(against(...waits(400, 300, 200, 50), ...through)).toMatchObject({ waiting: 4 });
+    // The last one is somewhere else.
+    expect(against(...waits(600, 500), [ago(50), { still: ["db"] }])).toMatchObject({ waiting: 2 });
+    // Lost is lost.
+    expect(against([ago(50), { done: 30_000 }])).toMatchObject({ missing: 10, waiting: 0 });
+  });
+
+  it("is held up only if it's more than normally is", () => {
+    const late = at(29_400);
+    const last = at(29_950);
+    const swapped: [Story, Story][] = [
+      [late, {}],
+      [late, {}],
+      [last, {}],
+      [{}, late],
+      [{}, late],
+      [{}, last],
+    ];
+    expect(against(...swapped)).toMatchObject({ missing: 0, waiting: 0 });
+    expect(against(...swapped.slice(0, 5))).toMatchObject({ waiting: 1 });
   });
 
   it("is held up too where it doesn't end anywhere", () => {
@@ -139,6 +183,11 @@ describe("one message in the place of another", () => {
     });
   });
 
+  it("doesn't count when it was about to get through anyway", () => {
+    const lost: Story = { lost: [8000], done: 8000 };
+    expect(against([at(8000), lost], [{}, at(29_950)]).missing).toBeGreaterThan(9);
+  });
+
   it("is another kind where a share or a weight sent it another way", () => {
     const way = (story: Story, choice: string): Story => ({ ...story, choices: [choice] });
     expect(
@@ -183,6 +232,56 @@ describe("the share", () => {
     const both = Array.from({ length: 3 }, (_, i): Story => ({ ...at(1000), born: i, meets: true }));
     expect(harm([...late, ...both], [...now(2), ...both]).missing).toBeCloseTo((100 * 2) / 13);
     expect(harm([...late, ...others], [...now(2), ...others]).missing).toBeCloseTo(20 / 4);
+  });
+
+  it("is the same for equal targets however slow one is, and however many are still there at the end", () => {
+    for (const [slowMs, still] of [
+      [2000, "slow"],
+      [10_000, "slow"],
+      [20_000, "slow"],
+      // The end comes before the first of them is done.
+      [40_000, "slow"],
+    ] as const) {
+      const sent = Array.from({ length: 300 }, (_, i): { slow: boolean; story: Story } => {
+        const slow = i % 2 > 0;
+        const born = i * 100;
+        const end = born + (slow ? slowMs : 50);
+        return { slow, story: end <= 30_000 ? { ...at(end), born } : { born, still: [still] } };
+      });
+      const share = (down: "slow" | "quick") => {
+        const normal = sent.map(({ slow, story }): Story => {
+          const { born = 0, done } = story;
+          const mine = slow === (down === "slow");
+          const visits = mine && done ? done : undefined;
+          // In it at some time from 5 s to 15 s.
+          return { ...story, visits, meets: visits !== undefined && done! >= 5000 && born < 15_000 };
+        });
+        const now = normal.map((s) => (s.meets ? { ...s, arrived: undefined } : s));
+        return harm(normal, now).missing!;
+      };
+      expect(Math.abs(share("quick") - 50), `${slowMs} ms`).toBeLessThan(1);
+      if (slowMs < 25_000) expect(Math.abs(share("slow") - 50), `${slowMs} ms`).toBeLessThan(1);
+    }
+  });
+
+  it("weighs what gets to the component by what it delivers", () => {
+    // Every other one goes to a target that writes to two places.
+    const two: Story = { arrived: [8000, [8000, "log"]], done: 8000 };
+    const one: Story = { ...at(8000), meets: false };
+    const normal = Array.from({ length: 10 }, (_, i) => (i % 2 ? two : one));
+    expect(
+      harm(
+        normal,
+        normal.map((s) => (s === two ? { done: 8000 } : s)),
+      ).missing,
+    ).toBeCloseTo(200 / 3);
+    const other = normal.map((s) => ({ ...s, meets: s === one }));
+    expect(
+      harm(
+        other,
+        other.map((s) => (s.meets ? { done: 8000 } : s)),
+      ).missing,
+    ).toBeCloseTo(100 / 3);
   });
 
   it("gives each way a share or a weight decides its own part", () => {

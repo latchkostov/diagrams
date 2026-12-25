@@ -329,3 +329,91 @@ describe("independent branches get the share they were drawn", () => {
     30_000,
   );
 });
+
+describe("however a run ends", () => {
+  it("gives targets that get equal traffic equal shares, whatever their speed", () => {
+    for (const seed of SEEDS) {
+      const next = mulberry32(seed);
+      const targets = [2, 3, 4, 5, 7][seed % 5];
+      const nodes = [
+        node("web", "client.browser", { ratePerSec: 20 }),
+        node("lb", "haproxy", { healthChecks: false }),
+        node("db", "postgres"),
+      ];
+      const edges = [edge("web", "lb")];
+      for (let i = 0; i < targets; i++) {
+        // From 10 ms to 20 s.
+        const latencyMs = i ? Math.round(10 * 2000 ** next()) : 20_000;
+        nodes.push(node(`target${i}`, "service.node", { latencyMs, concurrency: 1000 }));
+        edges.push(edge("lb", `target${i}`), edge(`target${i}`, "db"));
+      }
+      const { harm, plan } = accounts(seeded({ format: "diagrams/v1", title: "Targets", nodes, edges }, seed), "s");
+      expect(plan.candidates.filter((id) => id.startsWith("target"))).toHaveLength(targets);
+      for (let i = 0; i < targets; i++)
+        // A second of traffic, over ten, is what a block of turns can be out by.
+        expect(Math.abs(harm(`target${i}`).missing! - 100 / targets), `${seed}: target${i}`).toBeLessThan(2.5);
+    }
+  }, 30_000);
+
+  it("shows as waiting what is still there at the end, less what normally is", () => {
+    let behind = 0;
+    let caughtUp = 0;
+    for (const seed of [...SEEDS, ...SEEDS.map((s) => s + 100)]) {
+      const next = mulberry32(seed);
+      const concurrency = 1 + Math.floor(next() * 8);
+      const ratePerSec = 5 + Math.floor(next() * 20);
+      // From a third busy to not keeping up at all.
+      const latencyMs = (1000 * concurrency * (0.3 + 0.8 * next())) / ratePerSec;
+      const { normal, play, harm } = accounts(
+        seeded(
+          {
+            format: "diagrams/v1",
+            title: "Queue",
+            nodes: [
+              node("web", "client.browser", { ratePerSec }),
+              node("jobs", "azure.service-bus.queue"),
+              node("worker", "service.node", { latencyMs, concurrency, jitter: 0.5 * next() }),
+              node("db", "postgres"),
+            ],
+            edges: [edge("web", "jobs", "async"), edge("jobs", "worker", "async"), edge("worker", "db")],
+          },
+          seed,
+        ),
+        "s",
+      );
+      const now = play("worker");
+      const { waiting, missing } = harm("worker", now);
+      const left = (of: typeof normal) => of.messages.length - of.arrived.filter((list) => list?.length).length;
+      const more = left(now) - left(normal);
+      // A queue less than a tenth of a second behind has caught up.
+      expect(Math.abs(waiting - more), `${seed}: ${waiting} of ${more}`).toBeLessThanOrEqual(1 + ratePerSec / 10);
+      if (more > 5) {
+        behind++;
+        expect(Math.abs(missing! - (100 * more) / (10 * ratePerSec))).toBeLessThan(5);
+      } else caughtUp++;
+    }
+    expect(behind).toBeGreaterThan(8);
+    expect(caughtUp).toBeGreaterThan(8);
+  }, 30_000);
+
+  it("counts a backlog of seconds up to its last message", () => {
+    const { harm } = accounts(
+      seeded(
+        {
+          format: "diagrams/v1",
+          title: "Backlog",
+          nodes: [
+            node("web", "client.browser", { ratePerSec: 20 }),
+            node("jobs", "azure.service-bus.queue"),
+            node("worker", "service.node", { latencyMs: 65, concurrency: 2, jitter: 0 }),
+          ],
+          edges: [edge("web", "jobs", "async"), edge("jobs", "worker", "async")],
+        },
+        1,
+        { web: { kind: "constant", ratePerSec: 20, durationMs: 60_000 } },
+      ),
+      "s",
+    );
+    expect(harm("worker")).toMatchObject({ missing: 41, waiting: 82 });
+  });
+});

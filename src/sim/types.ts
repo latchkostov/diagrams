@@ -633,8 +633,11 @@ export interface MessageLuck {
     at: number,
     route?: string,
   ): number;
-  /** 0 up to 1. `visit` is how often this was decided before; without one, every call counts as the next. */
-  draw(who: Lucky, place: string, what: LuckKind, visit?: number): number;
+  /**
+   * 0 up to 1. `visit` is how often this was decided before; without one, every call counts as the next. `targets` is
+   * how many take turns.
+   */
+  draw(who: Lucky, place: string, what: LuckKind, visit?: number, targets?: number): number;
   /** The luck of its own that a copy taking the way `name` gets. */
   lane(from: number | undefined, name: string): number;
   /** What a share or a weight decided: whether this message takes that connection. */
