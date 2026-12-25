@@ -145,6 +145,16 @@
   font-weight: 600;
   line-height: 1.15;
 }
+/* "Mail is down" stands where the name was, and reads like it. */
+.sum-trouble:first-child {
+  font-size: max(24px, var(--sum-floor));
+  font-weight: 650;
+}
+/* A name on two lines and the count under it, in the smallest tile. */
+[data-low-zoom] .sum-card[data-trouble] :is(.sum-name, .sum-trouble) {
+  padding-bottom: 0.05em;
+  line-height: 1.02;
+}
 .sum-says {
   min-width: 0;
   display: -webkit-box;
@@ -157,8 +167,10 @@
 .sum-mark {
   --sum-px: calc(1px / min(1, var(--rf-zoom-exact, 1)));
   position: absolute;
-  inset-block-start: calc(-9 * var(--sum-px));
-  inset-inline-start: calc(-9 * var(--sum-px));
+  /* Further out on a small tile, where the name starts right at the corner. */
+  --out: calc(-9 * var(--sum-px) - clamp(0px, calc((0.42 - var(--rf-zoom-exact, 1)) * 1000px), 5 * var(--sum-px)));
+  inset-block-start: var(--out);
+  inset-inline-start: var(--out);
   width: calc(18 * var(--sum-px));
   height: calc(18 * var(--sum-px));
   display: grid;
