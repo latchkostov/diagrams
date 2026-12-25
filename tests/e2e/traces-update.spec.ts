@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { shopTraces } from "../../src/lab/shopTraces";
 import { lastWeek, thisWeek } from "../../src/lab/newerShop";
-import { SHOP, systemTraces } from "../../src/lab/systemTraces";
+import { SHOP, systemTraces, type Call } from "../../src/lab/systemTraces";
 import { expectNoViolations } from "./a11y-helpers";
 import { MOD, must } from "./ai-helpers";
 import { expect, expectNoErrors, gotoCanvas, publicExamples, savedCurrentDiagram, test } from "./fixtures";
@@ -30,6 +30,15 @@ async function openNewer(page: Page) {
   await expect(page.getByTestId("compare-view")).toBeVisible();
 }
 
+/** Traces of a few services, for the open diagram, by the menu. */
+async function updateWith(page: Page, entry: Call) {
+  await page.getByTestId("file-button").click();
+  await page.getByTestId("file-import-from").click();
+  await page.getByTestId("import-newer-traces").click();
+  await page.getByTestId("traces-update-file").setInputFiles(file("some.json", systemTraces({ entry })));
+  await expect(page.getByTestId("compare-view")).toBeVisible();
+}
+
 const propsOf = (d: Awaited<ReturnType<typeof savedCurrentDiagram>>, id: string) =>
   must(d.nodes.find((n) => n.id === id)?.props);
 const places = async (page: Page) =>
@@ -47,22 +56,24 @@ test("a newer file is compared, and what's ticked is taken over as one step", as
 
   await expect(page.getByTestId("compare-newer")).toContainText("this-week.json");
   await expect(page.getByTestId("traces-update-covers")).toContainText("2,400 requests in 2,400 traces");
-  await expect(page.getByTestId("compare-row-nodes:catalog")).toContainText("Latency: 20.6 ms → 60 ms");
-  await expect(page.getByTestId("compare-row-nodes:catalog")).toContainText("From 2,400 requests, 1,200 last time");
+  await expect(page.getByTestId("compare-row-measured:nodes:catalog")).toContainText("Latency: 20.6 ms → 60 ms");
+  await expect(page.getByTestId("compare-row-measured:nodes:catalog")).toContainText(
+    "From 2,400 requests, 1,200 last time",
+  );
   await expect(page.getByTestId("compare-mark-reviews")).toHaveAttribute("data-status", "added");
   await expect(page.getByTestId("compare-mark-stock")).toHaveAttribute("data-status", "unseen");
   // What chance explains is listed and not marked.
   await expect(page.getByTestId("compare-row-close:nodes:payments")).toBeAttached();
   await expect(page.getByTestId("compare-pick-close:nodes:payments")).not.toBeChecked();
-  await expect(page.getByTestId("compare-pick-nodes:stock")).not.toBeChecked();
-  await expect(page.getByTestId("compare-pick-nodes:catalog")).toBeChecked();
+  await expect(page.getByTestId("compare-pick-unseen:nodes:stock")).not.toBeChecked();
+  await expect(page.getByTestId("compare-pick-measured:nodes:catalog")).toBeChecked();
   await page.screenshot({ path: testInfo.outputPath("comparison.png") });
 
   // A new component's connections go with it.
-  await page.getByTestId("compare-pick-nodes:reviews-database").uncheck();
-  await expect(page.getByTestId("compare-pick-edges:reviews-reviews-database")).not.toBeChecked();
+  await page.getByTestId("compare-pick-new:nodes:reviews-database").uncheck();
+  await expect(page.getByTestId("compare-pick-new:edges:reviews-reviews-database")).not.toBeChecked();
   await expect(page.getByTestId("compare-pick-group-new")).toHaveJSProperty("indeterminate", true);
-  await page.getByTestId("compare-pick-nodes:orders").uncheck();
+  await page.getByTestId("compare-pick-measured:nodes:orders").uncheck();
   const apply = page.getByTestId("traces-update-apply");
   const count = Number(must(/\d+/.exec(await apply.innerText()))[0]);
   await apply.click();
@@ -133,7 +144,7 @@ test("matches can be corrected, by keyboard too", async ({ page, consoleErrors }
   await first.selectOption("out");
   await expect(first).toHaveValue("out");
   await page.getByTestId("traces-update-changes").click();
-  await expect(page.getByTestId("compare-row-nodes:catalog")).toBeAttached();
+  await expect(page.getByTestId("compare-row-measured:nodes:catalog")).toBeAttached();
   // Escape leaves the diagram as it was.
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("compare-view")).toHaveCount(0);
@@ -147,14 +158,78 @@ test("a renamed service is suggested, and keeps its place and name once a person
   await openFile(page, "renamed.json", systemTraces({ entry, seed: 3 }));
   await page.getByTestId("traces-update-update").click();
   await expect(page.getByTestId("traces-update-hint")).toContainText(/Is \W*billing\W* in the traces your \W*payments/);
-  await expect(page.getByTestId("compare-row-nodes:billing")).toBeAttached();
+  await expect(page.getByTestId("compare-row-new:nodes:billing")).toBeAttached();
   await page.getByTestId("traces-update-same").click();
   await expect(page.getByTestId("traces-update-hint")).toHaveCount(0);
-  await expect(page.getByTestId("compare-row-nodes:billing")).toHaveCount(0);
-  await expect(page.getByTestId("compare-row-nodes:payments")).toContainText("Latency: 40.3 ms → 90");
+  await expect(page.getByTestId("compare-row-new:nodes:billing")).toHaveCount(0);
+  await expect(page.getByTestId("compare-row-measured:nodes:payments")).toContainText("Latency: 40.3 ms → 90");
   await page.getByTestId("traces-update-apply").click();
   await expect(page.getByTestId("node-payments")).toBeVisible();
   await expect(page.getByTestId("node-billing")).toHaveCount(0);
+});
+
+test("a tick on a measurement never becomes a removal", async ({ page }) => {
+  await openShop(page);
+  await openNewer(page);
+  const measured = page.getByTestId("compare-pick-measured:nodes:catalog");
+  await measured.uncheck();
+  await measured.check();
+  await page.getByTestId("traces-update-matches").click();
+  const index = await page
+    .getByTestId(/^traces-update-match-\d+$/)
+    .evaluateAll((all) => all.findIndex((x) => x.dataset.part === "catalog"));
+  await page.getByTestId(`traces-update-match-${index}`).selectOption("out");
+  await page.getByTestId("traces-update-changes").click();
+  await expect(measured).toHaveCount(0);
+  await expect(page.getByTestId("compare-pick-unseen:nodes:catalog")).not.toBeChecked();
+  await page.getByTestId("traces-update-apply").click();
+  await expect(page.getByTestId("compare-view")).toHaveCount(0);
+  await expect(page.getByTestId("node-catalog")).toBeVisible();
+});
+
+test("closes with the canvas its diagram is on", async ({ page, consoleErrors }) => {
+  await openShop(page);
+  await page.getByTestId("view-gallery").click();
+  await expect(page.getByTestId("gallery-view")).toBeVisible();
+  await page.getByTestId("view-canvas").click();
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-catalog")).toBeVisible();
+  await openNewer(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/view=gallery/);
+  await expect(page.getByTestId("compare-view")).toHaveCount(0);
+  await page.goForward();
+  await expect(page.getByTestId("canvas-wrap").getByTestId("node-catalog")).toBeVisible();
+  await expect(page.getByTestId("compare-view")).toHaveCount(0);
+  expectNoErrors(consoleErrors);
+});
+
+test("a removal says what goes with it, and what something else needs can't be ticked", async ({ page }) => {
+  await gotoCanvas(page, "api-route-table");
+  await updateWith(page, { to: "Tracking", calls: [{ to: "Pricing" }] });
+  await expect(page.getByTestId("compare-row-unseen:nodes:labels")).toContainText(
+    /Also leaves the route table of \W*API gateway/,
+  );
+  await page.getByTestId("compare-pick-unseen:nodes:labels").check();
+  await page.getByTestId("traces-update-apply").click();
+  await expect(page.getByTestId("node-labels")).toHaveCount(0);
+  const { edges, nodes } = await savedCurrentDiagram(page);
+  expect(edges.some((e) => e.id === "to-labels")).toBe(false);
+  expect(JSON.stringify(nodes)).not.toContain("to-labels");
+
+  await gotoCanvas(page, "autoscaling-basics");
+  await updateWith(page, { to: "Thumbnail workers" });
+  const topic = page.getByTestId("compare-pick-unseen:nodes:render-requests");
+  await expect(topic).toBeDisabled();
+  await expect(page.getByTestId("compare-row-unseen:nodes:render-requests")).toContainText(
+    /Can't be removed while the scaling of \W*Poster workers\W* depends on it/,
+  );
+  // With what scales by it, it can go.
+  await page.getByTestId("compare-pick-unseen:nodes:render-workers").check();
+  await expect(topic).toBeEnabled();
+  await topic.check();
+  await page.getByTestId("compare-pick-unseen:nodes:render-workers").uncheck();
+  await expect(topic).not.toBeChecked();
+  await expect(topic).toBeDisabled();
 });
 
 for (const theme of ["light", "dark"] as const)

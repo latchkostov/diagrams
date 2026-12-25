@@ -8594,6 +8594,18 @@ const en = {
     "The file may hold only part of the traffic, so this rate may be too low. Tick it if the file holds everything.",
   "tracesUpdate.follows": "Keeps up with the new rate",
   "tracesUpdate.scales": "Would grow or shrink with the new rate",
+  // Under a component, or a connection, that could be removed. {routers} are the names of one or more components.
+  "tracesUpdate.routed":
+    "{rules, plural, =0 {Also leaves the route table of {routers}.} one {Also leaves the route table of {routers}, with # rule that has nowhere else to send.} other {Also leaves the route table of {routers}, with # rules that have nowhere else to send.}}",
+  // Why something can't be removed now, beside its disabled checkbox. {names} are names of components.
+  "tracesUpdate.keptForScaling": "Can't be removed while the scaling of {names} depends on it.",
+  // The callers look in this cache first, and call their database when it isn't there.
+  "tracesUpdate.keptForLookup": "Can't be removed while calls from {names} look in the cache first.",
+  // {names} are titles of saved simulations.
+  "tracesUpdate.keptForSimulation": "Can't be removed while a saved simulation changes its settings: {names}.",
+  "tracesUpdate.kept": "Can't be removed while something else in the diagram needs it.",
+  // Under a component. {name} is a service's name in the trace file. Ticked, the app will know it by that name.
+  "tracesUpdate.calls": "Called {name} in these traces. Remembered for the next ones.",
   "tracesUpdate.usedBy": "{count, plural, one {# simulation uses it} other {# simulations use it}}",
   // The status of something the file doesn't mention, and how many there are.
   "tracesUpdate.statusUnseen": "Not in these traces",
@@ -8621,6 +8633,8 @@ const en = {
     "{count, plural, one {# change taken over from {file}.} other {# changes taken over from {file}.}}",
   "tracesUpdate.undo": "Undo",
   "tracesUpdate.refused": "Nothing was changed: this room doesn't take the changes. You may only be able to view it.",
+  // Another diagram is open by now, or none.
+  "tracesUpdate.otherDiagram": "Nothing was changed: the diagram this was for isn't open any more.",
   "tracesUpdate.failed": "The changes couldn't be taken over. Your diagram is as it was.",
   // Compare versions: a full-screen, read-only view of what differs between two versions of a diagram, on the canvas
   // and as a list. The setting names below fill gaps: most come from the inspector's own words. A line of the list

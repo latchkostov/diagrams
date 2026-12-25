@@ -28,6 +28,8 @@ export function editorHarness(diagram: DiagramFile) {
     history: { hint: vi.fn(), undo: vi.fn() },
     nodeSize: { width: 220, height: 72 },
     prefs: { snap: true },
+    setMeta: vi.fn(),
+    setEditing: vi.fn(),
     fit: vi.fn(),
     reveal: vi.fn(),
     edgeMarks: () => [],

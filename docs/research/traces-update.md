@@ -92,6 +92,9 @@ hundredth of the traffic, so that row starts without a tick and says why.
 **Requests at once** isn't measured (the import only makes room), so it changes only where an import wrote it or nobody
 set it.
 
+**A share** isn't compared where a request's address decides its way: out of a router with a route table, or on a
+connection with a request filter.
+
 **Labels** are a person's, except "×3", which is a measurement.
 
 ## Taking over
@@ -102,11 +105,21 @@ someone in the same room meanwhile isn't lost.
 - **New components** go beside what calls them, downstream (or upstream of what they call), in the first free place.
   Nothing moves, and nothing is covered: cards, notes and boundaries. They're never put into a boundary.
 - **A new connection needs its ends**: ticking it ticks a new component it leads to; unticking the component unticks it.
-- **Removing** a component removes its connections, as Delete does. A row says when simulations use it.
+- **Removing** follows the canvas's own rules for a deletion. Connections go with a component, and ids leave the layer
+  order and the ignored checks. Where the canvas would ask (a route table loses a target), the row says which table it
+  leaves and how many rules go with it. Where the canvas would refuse (a scaling policy reads it, calls look in this
+  cache first, a saved simulation sets it up), the box is disabled and the row says what needs it. Once that goes too,
+  the box works. Saved simulations and comments keep naming what's gone, as after any deletion; the row counts the
+  simulations.
+- **A tick belongs to one action** on one thing, for one service of the file. After a change under Matches, a tick on a
+  measurement can't become a removal, nor a tick on another service's numbers.
+- **A match a person made** is a row of its own when the diagram doesn't know the name yet, ticked: "Called billing in
+  these traces". So it's kept when nothing else differs, and for queues, which have no measurements.
 - **Simulations keep their ids and their own rates.** The one the import made (**Imported traffic**) follows the new rate
   while nobody changed it. For any other with traffic from a source whose rate moved, a row under **Changed by hand**
   offers to scale it: constant rates, stages, spikes and bursts by the same factor. Faults, overrides and expectations
-  name components by id, and ids never change.
+  name components by id, and ids never change. When simulations grow past the dots a file may hold, those that grew get
+  more messages to a dot.
 - **The description** says where the numbers come from, in the import's own words. That sentence is replaced; what a
   person wrote around it stays.
 
@@ -123,7 +136,8 @@ One optional setting on components and connections that traces measured:
 - `as`: the traces' name, only when the id doesn't say it already (a match a person made, a hand-drawn component).
 
 It holds nothing the diagram doesn't show already, apart from `as`, which passed the import's [name filter](trace-import.md).
-It isn't a custom property in the inspector, nor a difference in Compare versions. A diagram that never saw traces
+It isn't a custom property in the inspector, nor a difference in Compare versions. The JSON schema and the agent
+skill's format reference describe it as the app's own note, and `describe_diagram` leaves it out. A diagram that never saw traces
 doesn't have it. Older versions of the app keep it and list it among the custom properties.
 
 ## Privacy

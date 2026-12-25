@@ -134,17 +134,20 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
     const o = s.work.origins;
     return isApp(s) ? s.work.weight : o.users.weight + o.untraced.weight + o.schedule.weight;
   };
-  const brokerFeeds = new Map<string, number>();
+  const brokerFeeds = new Map<string, Work>();
+  /** Every group reads all of a broker's messages: the one that read most says how many there were. */
+  const feed = (broker: string, n: number, weight: number) => {
+    if (weight > (brokerFeeds.get(broker)?.weight ?? 0)) brokerFeeds.set(broker, { ...work(), n, weight });
+  };
   const produced = new Set(m.calls.filter((c) => c.to.kind === "broker").map((c) => keyOf(c.to)));
   for (const c of m.calls)
-    if (c.from.kind === "broker" && !produced.has(keyOf(c.from)))
-      brokerFeeds.set(keyOf(c.from), Math.max(brokerFeeds.get(keyOf(c.from)) ?? 0, c.weight));
+    if (c.from.kind === "broker" && !produced.has(keyOf(c.from))) feed(keyOf(c.from), c.n, c.weight);
   const outside = drawn.reduce((sum, s) => sum + outsideWork(s), 0);
   // Everything goes round between services and topics: it starts with the messages whose sender isn't in the file.
   if (!outside && !brokerFeeds.size)
     for (const c of m.calls)
-      if (c.loose) brokerFeeds.set(keyOf(c.from), Math.max(brokerFeeds.get(keyOf(c.from)) ?? 0, c.loose));
-  const entering = outside + [...brokerFeeds.values()].reduce((sum, w) => sum + w, 0);
+      if (c.loose) feed(keyOf(c.from), Math.max(1, Math.round((c.n * c.loose) / c.weight)), c.loose);
+  const entering = outside + [...brokerFeeds.values()].reduce((sum, w) => sum + w.weight, 0);
   const perSec = m.rateMeasured ? 1000 / m.windowMs : STAND_IN_RATE / Math.max(entering, 1e-9);
 
   // ------------------------------------------------ services
@@ -266,7 +269,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       sample: {
         calls: w.n,
         spread: spreadOf(w),
-        ...(w.instances.size ? { instances: w.instances.size } : {}),
+        ...(w.instances.size ? { instances: Math.min(SIM_LIMITS.count, w.instances.size) } : {}),
       },
       measured: {
         calls: w.n,
@@ -357,12 +360,11 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
   }
 
   // ------------------------------------------------ where it starts: Users, callers outside the file, schedules
-  const source = (key: string, label: string, stencil: string, into: [string, Work | number, boolean][]) => {
-    const weights = into.map(([, w]) => (typeof w === "number" ? w : w.weight));
-    const total = weights.reduce((a, b) => a + b, 0);
+  const source = (key: string, label: string, stencil: string, into: [string, Work, boolean][]) => {
+    const total = into.reduce((sum, [, w]) => sum + w.weight, 0);
     if (!total) return;
-    const operations = new Set(into.flatMap(([, w]) => (typeof w === "number" ? [] : [...w.operations])));
-    const n = into.reduce((sum, [, w]) => sum + (typeof w === "number" ? 0 : w.n), 0);
+    const operations = new Set(into.flatMap(([, w]) => [...w.operations]));
+    const n = into.reduce((sum, [, w]) => sum + w.n, 0);
     components.set(key, {
       key,
       label,
@@ -375,14 +377,14 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       sample: { calls: n },
       ...(m.rateMeasured && n >= ENOUGH ? { measured: { calls: n, ratePerSec: clampRate(total * perSec) } } : {}),
     });
-    into.forEach(([to, w, async], i) => {
-      const share = Math.max(0.001, Math.round((weights[i] / total) * 1000) / 1000);
-      const ops = typeof w === "number" ? [] : [...w.operations];
-      if (weights[i])
+    into.forEach(([to, w, async]) => {
+      const share = Math.max(0.001, Math.round((w.weight / total) * 1000) / 1000);
+      const ops = [...w.operations];
+      if (w.weight)
         link(key, to, async, share < 1 ? { share } : {}, into.length > 1 && ops.length === 1 ? ops[0] : undefined, {
           requests: n,
-          calls: typeof w === "number" ? 0 : w.n,
-          perRequest: weights[i] / total,
+          calls: w.n,
+          perRequest: w.weight / total,
         });
     });
   };
@@ -394,7 +396,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
   source(USERS, "Users", "client.user", into("users"));
   source(UNTRACED, "Untraced callers", "client.user", [
     ...into("untraced"),
-    ...[...brokerFeeds].map(([key, w]): [string, number, boolean] => [key, w, true]),
+    ...[...brokerFeeds].map(([key, w]): [string, Work, boolean] => [key, w, true]),
   ]);
   for (const s of servers) {
     const key = keyOf({ kind: "service", service: s.i });

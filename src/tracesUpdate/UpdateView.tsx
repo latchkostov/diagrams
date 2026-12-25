@@ -15,7 +15,8 @@ import { paletteHost } from "../palette/host";
 import { getStencil } from "../stencils/registry";
 import { matchParts, roleOf, type Choice, type Match, type Matching, type Part } from "./match";
 import { goesWith, kindOfRole } from "./names";
-import { applyRows, GROUPS, picksOf, planUpdate, tick, type Group, type Row } from "./plan";
+import { applyRows, GROUPS, pickedOf, planUpdate, touch, type Group, type Row, type Touched } from "./plan";
+import type { Reason } from "./removal";
 
 export interface UpdateViewProps {
   /** The open diagram as it was when this opened. The changes go into it as it is by then. */
@@ -38,30 +39,31 @@ export function UpdateView({ now, graph, file, byHand = false, onNew, onClose }:
   const locale = useLocale();
   const id = useId();
   const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(new Map());
-  const [touched, setTouched] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [touched, setTouched] = useState<Touched>(new Map());
   const [list, setList] = useState<"changes" | "matches">(byHand ? "matches" : "changes");
   const [problem, setProblem] = useState<string>();
   const [documentId] = useState(() => paletteHost.get().canvas?.documentId);
 
   const matching = useMemo(() => matchParts(now, graph, choices), [now, graph, choices]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the rows are in the language on screen
-  const { rows, comparison, tooMany } = useMemo(() => planUpdate(now, graph, matching), [now, graph, matching, locale]);
-  const picked = useMemo(() => picksOf(rows, touched), [rows, touched]);
+  const plan = useMemo(() => planUpdate(now, graph, matching), [now, graph, matching, locale]);
+  const { rows, removals, comparison, tooMany } = plan;
+  const picked = useMemo(() => pickedOf(plan, touched), [plan, touched]);
+  const refused = useMemo(() => removals.refused(picked), [removals, picked]);
   const onPick = useCallback(
     (keys: readonly string[], on: boolean) => {
-      const next = tick(rows, picked, keys, on);
-      // Only what this changed, so that the rest keeps following the matches.
-      const changed = rows.filter(({ key }) => next.has(key) !== picked.has(key));
-      setTouched((was) => new Map([...was, ...changed.map(({ key }): [string, boolean] => [key, next.has(key)])]));
+      setTouched((was) => touch(plan, was, keys, on));
       setProblem(undefined);
     },
-    [rows, picked],
+    [plan],
   );
-  const picks = useMemo(() => ({ picked, label, onPick }), [picked, onPick]);
+  const picks = useMemo(() => ({ picked, refused, label, onPick }), [picked, refused, onPick]);
   const groups = useMemo(
     () =>
       GROUPS.flatMap((group): ListGroup[] => {
-        const entries = rows.filter((r) => r.group === group).map((r) => ({ ...r.entry, notes: notesOf(r) }));
+        const entries = rows
+          .filter((r) => r.group === group)
+          .map((r) => ({ ...r.entry, notes: notesOf(r, refused.get(r.key)) }));
         const heading = headings[group]();
         return entries.length
           ? [
@@ -78,7 +80,7 @@ export function UpdateView({ now, graph, file, byHand = false, onNew, onClose }:
             ]
           : [];
       }),
-    [rows],
+    [rows, refused],
   );
 
   const choose = (key: string, choice: Choice) => {
@@ -93,7 +95,7 @@ export function UpdateView({ now, graph, file, byHand = false, onNew, onClose }:
   };
   const apply = () => {
     const canvas = paletteHost.get().canvas;
-    if (!canvas || canvas.documentId !== documentId) return setProblem(t("tracesUpdate.refused"));
+    if (!canvas || canvas.documentId !== documentId) return setProblem(t("tracesUpdate.otherDiagram"));
     const chosen = rows.filter((r) => picked.has(r.key));
     try {
       const before = canvas.editor.getDiagram();
@@ -258,12 +260,30 @@ const hints: Partial<Record<Group, () => string>> = {
   close: () => t("tracesUpdate.groupCloseHint"),
 };
 
-/** What a row's numbers rest on. */
-function notesOf(r: Row): string[] {
-  const { change, calls, before, simulations } = r;
+const listed = (names: readonly string[]) =>
+  formatList([...names.slice(0, 3), ...(names.length > 3 ? ["…"] : [])].map((name) => isolate(name)));
+
+const whyNot: Record<Reason["because"], (names: string) => string> = {
+  scaling: (names) => t("tracesUpdate.keptForScaling", { names }),
+  lookup: (names) => t("tracesUpdate.keptForLookup", { names }),
+  simulation: (names) => t("tracesUpdate.keptForSimulation", { names }),
+  other: () => t("tracesUpdate.kept"),
+};
+
+/** What a row's numbers rest on, and what taking something away does or why it can't go. */
+function notesOf(r: Row, reason: Reason | undefined): string[] {
+  const { change, calls, before, simulations, routed } = r;
+  if (change.do === "name") return [t("tracesUpdate.calls", { name: isolate(change.as) })];
   if (change.do === "follow") return [t("tracesUpdate.follows")];
   if (change.do === "scale") return [t("tracesUpdate.scales")];
   return [
+    ...(reason ? [whyNot[reason.because](listed(reason.names))] : []),
+    ...(routed
+      ? [
+          t("tracesUpdate.routed", { routers: listed(routed.routers), rules: routed.rules }),
+          ...(routed.emptied ? [t("route.defaultEmptied")] : []),
+        ]
+      : []),
     ...(simulations ? [t("tracesUpdate.usedBy", { count: simulations })] : []),
     ...(calls
       ? [before ? t("tracesUpdate.basisBoth", { count: calls, before }) : t("tracesUpdate.basis", { count: calls })]

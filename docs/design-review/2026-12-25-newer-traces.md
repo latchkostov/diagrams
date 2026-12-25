@@ -11,6 +11,11 @@
   doesn't mention and what chance explains are not.
 - **"Not in these traces", never "removed".** A file of ten minutes misses what runs at night. The hint says so, and that
   a tick removes the component.
+- **A removal says what it does before it's ticked.** Which route table it leaves, how many simulations use it, or why it
+  can't go now, with the box disabled. Those are the canvas's own rules, so nothing here removes more than Delete does.
+- **A tick is never reused.** Correct a match, and the ticks on the rows it replaced are gone with them.
+- **A corrected match is a change you can see and untick**, not something saved in silence.
+- **It closes with its diagram.** Back to the gallery, or another diagram, closes the comparison.
 - **Counts on every row**: "From 2,400 requests, 1,200 last time".
 - **Noise stays off the drawing.** What is too close to call is in the list. It gets a mark once it's ticked or looked at.
 - **Nothing is guessed silently.** A name that fits two components is left out and said so. A likely rename is a question

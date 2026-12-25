@@ -9,7 +9,7 @@ import { SHOP, systemTraces, type Call, type TracedSystem } from "../lab/systemT
 import { prng } from "../lab/generators";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { matchParts, overlap, type Choice } from "./match";
-import { applyRows, picksOf, planUpdate, tick, type Plan, type Row } from "./plan";
+import { applyRows, pickedOf, picksOf, planUpdate, tick, touch, type Plan, type Row } from "./plan";
 
 // Newer traces of made-up systems on diagrams that exist (docs/research/traces-update.md).
 
@@ -149,16 +149,16 @@ describe("a changed system", () => {
 
   it("lists what's new, what moved and what the file doesn't mention", () => {
     expect(keys(found.plan, "new").sort()).toEqual([
-      "edges:reviews-reviews-database",
-      "edges:storefront-reviews",
-      "nodes:reviews",
-      "nodes:reviews-database",
+      "new:edges:reviews-reviews-database",
+      "new:edges:storefront-reviews",
+      "new:nodes:reviews",
+      "new:nodes:reviews-database",
     ]);
-    expect(words(row(found.plan, "nodes:catalog"))).toContain("Latency: 20.6 ms > 60 ms");
-    expect(words(row(found.plan, "nodes:users"))).toEqual(["Rate: 20/s > 40/s"]);
-    expect(row(found.plan, "nodes:users")).toMatchObject({ calls: 2400, before: 1200, on: true });
-    expect(keys(found.plan, "unseen")).toEqual(["nodes:stock"]);
-    expect(row(found.plan, "nodes:stock")).toMatchObject({ on: false, entry: { status: "unseen" } });
+    expect(words(row(found.plan, "measured:nodes:catalog"))).toContain("Latency: 20.6 ms > 60 ms");
+    expect(words(row(found.plan, "measured:nodes:users"))).toEqual(["Rate: 20/s > 40/s"]);
+    expect(row(found.plan, "measured:nodes:users")).toMatchObject({ calls: 2400, before: 1200, on: true });
+    expect(keys(found.plan, "unseen")).toEqual(["unseen:nodes:stock"]);
+    expect(row(found.plan, "unseen:nodes:stock")).toMatchObject({ on: false, entry: { status: "unseen" } });
   });
 
   it("takes over by default all but the removal, and moves and covers nothing", () => {
@@ -181,7 +181,7 @@ describe("a changed system", () => {
   });
 
   it("removes only what's ticked, with its connections", () => {
-    const after = found.take([row(found.plan, "nodes:stock")]);
+    const after = found.take([row(found.plan, "unseen:nodes:stock")]);
     const before = drawn();
     expect(after.nodes).toHaveLength(before.nodes.length - 1);
     expect(after.edges.filter((e) => e.to === "stock")).toEqual([]);
@@ -191,9 +191,13 @@ describe("a changed system", () => {
 
   it("ticks a connection's ends with it, and unticks it with them", () => {
     const { rows } = found.plan;
-    const one = tick(rows, new Set(), ["edges:reviews-reviews-database"], true);
-    expect([...one].sort()).toEqual(["edges:reviews-reviews-database", "nodes:reviews", "nodes:reviews-database"]);
-    expect([...tick(rows, one, ["nodes:reviews"], false)]).toEqual(["nodes:reviews-database"]);
+    const one = tick(rows, new Set(), ["new:edges:reviews-reviews-database"], true);
+    expect([...one].sort()).toEqual([
+      "new:edges:reviews-reviews-database",
+      "new:nodes:reviews",
+      "new:nodes:reviews-database",
+    ]);
+    expect([...tick(rows, one, ["new:nodes:reviews"], false)]).toEqual(["new:nodes:reviews-database"]);
   });
 
   it("applies to the diagram as it is by then", () => {
@@ -222,9 +226,9 @@ describe("whose value it is", () => {
 
   it("over a rate nobody measured, a file that may hold a part of the traffic asks first", () => {
     const { plan } = compare(byHand(), { traceState: "" });
-    expect(row(plan, "nodes:n1")).toMatchObject({ on: false, partial: true });
+    expect(row(plan, "measured:nodes:n1")).toMatchObject({ on: false, partial: true });
     // One that says nothing was left out doesn't.
-    expect(row(compare(byHand()).plan, "nodes:n1")).toMatchObject({ on: true });
+    expect(row(compare(byHand()).plan, "measured:nodes:n1")).toMatchObject({ on: true });
   });
 });
 
@@ -242,7 +246,7 @@ describe("matching a diagram drawn by hand", () => {
       "catalog database": "new",
       Users: "n1",
     });
-    expect(keys(plan, "unseen")).toEqual(["nodes:n9"]);
+    expect(keys(plan, "unseen")).toEqual(["unseen:nodes:n9"]);
     // A label isn't a measurement.
     expect(node(compare(byHand()).usual(), "n3").label).toBe("Catalog Service");
   });
@@ -313,8 +317,8 @@ describe("matching a diagram drawn by hand", () => {
     d.edges = d.edges.filter((e) => e.id !== "b");
     d.edges.push({ id: "b1", from: "n2", to: "lb", kind: "sync" }, { id: "b2", from: "lb", to: "n3", kind: "sync" });
     const { plan } = compare(d);
-    expect(keys(plan, "new").filter((k) => k.startsWith("edges:"))).toEqual(["edges:n3-catalog-database"]);
-    expect(keys(plan, "unseen")).toEqual(["nodes:n9"]);
+    expect(keys(plan, "new").filter((k) => k.startsWith("new:edges:"))).toEqual(["new:edges:n3-catalog-database"]);
+    expect(keys(plan, "unseen")).toEqual(["unseen:nodes:n9"]);
   });
 });
 
@@ -324,7 +328,7 @@ describe("a renamed or a split service", () => {
     const { matching, plan } = compare(drawn(), { seed: 3, entry: renamed });
     expect(matchedTo(matching, "billing")).toEqual(["new"]);
     expect(matching.hints).toEqual([{ key: matching.parts.find((p) => p.label === "billing")!.key, node: "payments" }]);
-    expect(keys(plan, "unseen")).toContain("nodes:payments");
+    expect(keys(plan, "unseen")).toContain("unseen:nodes:payments");
   });
 
   it("keeps its name, place and history when a person says it's the same, and is known by it from then on", () => {
@@ -382,16 +386,230 @@ describe("saved simulations", () => {
   it("offers to scale their own traffic, and leaves it alone unasked", () => {
     const d = withSimulations();
     const { plan, usual, take } = compare(d, o);
-    expect(row(plan, "hand:simulations:sale")).toMatchObject({ on: false, needs: ["nodes:users"] });
+    expect(row(plan, "hand:simulations:sale")).toMatchObject({ on: false, needs: ["measured:nodes:users"] });
     expect(usual().simulations).toEqual(d.simulations);
-    const [sale] = take([row(plan, "nodes:users"), row(plan, "hand:simulations:sale")]).simulations!;
+    const [sale] = take([row(plan, "measured:nodes:users"), row(plan, "hand:simulations:sale")]).simulations!;
     expect(sale.traffic[0].shape).toMatchObject({ startRate: 20, stages: [{ targetRate: 400 }, { targetRate: 0 }] });
     expect({ ...sale, traffic: 0 }).toEqual({ ...d.simulations![0], traffic: 0 });
   });
 
   it("says when one uses what would be removed", () => {
     const entry = changedShop((_, call) => call("catalog").calls!.shift());
-    expect(row(compare(withSimulations(), { ...o, entry }).plan, "nodes:stock").simulations).toBe(1);
+    expect(row(compare(withSimulations(), { ...o, entry }).plan, "unseen:nodes:stock").simulations).toBe(1);
+  });
+});
+
+describe("a tick is for one action on one thing", () => {
+  const o = { seed: 3, entry: changedShop((_, call) => (call("catalog").ms = 60)) };
+  const at = (choices?: Map<string, Choice>) => compare(drawn(), o, choices);
+  const key = at().matching.parts.find((p) => p.label === "catalog")!.key;
+
+  it("a measurement ticked by hand isn't a removal once its component is left out", () => {
+    const first = at();
+    let touched = touch(first.plan, new Map(), ["measured:nodes:catalog"], false);
+    touched = touch(first.plan, touched, ["measured:nodes:catalog"], true);
+    const { plan } = at(new Map([[key, "out"]]));
+    expect(row(plan, "unseen:nodes:catalog").on).toBe(false);
+    expect(pickedOf(plan, touched).has("unseen:nodes:catalog")).toBe(false);
+  });
+
+  it("nor is a removal a measurement, and nothing carries over to another service's numbers", () => {
+    const out = at(new Map([[key, "out"]])).plan;
+    const removal = touch(out, new Map(), ["unseen:nodes:catalog"], true);
+    expect(pickedOf(out, removal).has("unseen:nodes:catalog")).toBe(true);
+    // Matched again, the measurement is as it was before anyone ticked anything.
+    expect(pickedOf(at().plan, removal)).toEqual(pickedOf(at().plan, new Map()));
+    const unticked = touch(at().plan, new Map(), ["measured:nodes:catalog"], false);
+    expect(pickedOf(at().plan, unticked).has("measured:nodes:catalog")).toBe(false);
+    const payments = at().matching.parts.find((p) => p.label === "payments")!.key;
+    const other = at(
+      new Map<string, Choice>([
+        [key, "out"],
+        [payments, { node: "catalog" }],
+      ]),
+    ).plan;
+    expect(pickedOf(other, unticked).has("measured:nodes:catalog")).toBe(true);
+  });
+});
+
+describe("a match a person made", () => {
+  const billing = (ms: number) =>
+    changedShop((shop, call) => {
+      Object.assign(call("payments"), { to: "billing", ms });
+      shop.calls!.push({ to: "reviews", ms: 9 });
+    });
+
+  it("is kept when nothing was measured that differs", () => {
+    const o = { seed: 1, entry: billing(SHOP.calls!.find((c) => c.to === "orders")!.calls![0].ms!) };
+    const key = compare(drawn(), o).matching.parts.find((p) => p.label === "billing")!.key;
+    const { plan, take, graph } = compare(drawn(), o, new Map([[key, { node: "payments" }]]));
+    const name = row(plan, "name:nodes:payments");
+    expect(name).toMatchObject({ on: true, group: "new", entry: { name: "payments", lines: [] } });
+    const after = take([name]);
+    expect(node(after, "payments").props!.traced).toEqual({
+      as: "billing",
+      ...(node(drawn(), "payments").props!.traced as object),
+    });
+    // Only a name: the numbers are still the earlier file's.
+    expect(after.description).toBe(drawn().description);
+    expect(matchedTo(matchParts(after, graph), "billing")).toEqual(["payments"]);
+    expect(keys(compare(after, o).plan)).not.toContain("name:nodes:payments");
+  });
+
+  it("is kept for a queue, which has nothing measured, and says nothing of values set by hand", () => {
+    const d = drawn();
+    d.nodes.push({ id: "q", stencil: "kafka.topic", label: "Events", x: 2000, y: 0 });
+    delete node(d, "catalog").props!.traced;
+    const graph = structuredClone(graphOf());
+    graph.components.push({
+      key: "topic",
+      label: "shop.events",
+      hint: { name: "shop.events" },
+      stencil: "kafka.topic",
+      sample: { calls: 500 },
+    });
+    const choices = new Map<string, Choice>([["topic", { node: "q" }]]);
+    const { rows } = planUpdate(d, graph, matchParts(d, graph, choices));
+    const after = applyRows(d, graph, [rows.find((r) => r.key === "name:nodes:q")!]);
+    expect(node(after, "q").props).toEqual({ traced: { as: "shop.events" } });
+    expect(matchParts(after, graph).of.get("topic")).toMatchObject({ is: "matched", node: "q", by: "import" });
+    node(d, "catalog").props = { latencyMs: 500, traced: { as: "catalog" } };
+    expect(row(compare(d).plan, "measured:nodes:catalog").on).toBe(true);
+  });
+});
+
+describe("what a file may hold", () => {
+  const thin = { requests: 60, seconds: 300 };
+  const valid = (d: DiagramFile) => expect(parseNative(serializeNative(d))).toMatchObject({ ok: true, warnings: [] });
+
+  it("a simulation that follows a much higher rate gets more messages to a dot", () => {
+    const d = imported(text(thin));
+    expect(d.simulations![0].scale).toBeUndefined();
+    // One in a hundred kept: 2,000 a second.
+    const { plan, usual } = compare(d, { seed: 2, requests: 1200, seconds: 60, traceState: "ot=th:fd70a3d70a3d7" });
+    expect(row(plan, "measured:simulations:imported-traffic").on).toBe(true);
+    const [s] = usual().simulations!;
+    expect(s.traffic[0].shape).toMatchObject({ ratePerSec: 2000 });
+    expect(s.scale).toBe(2);
+    valid(usual());
+  });
+
+  it("so do others that are scaled, and only those", () => {
+    const d = drawn();
+    const steady = (id: string, ratePerSec: number, scale?: number) => ({
+      id,
+      title: id,
+      traffic: [
+        {
+          id: "t",
+          node: id === "quiet" ? "orders" : "users",
+          shape: { kind: "constant" as const, ratePerSec, durationMs: 60_000 },
+        },
+      ],
+      ...(scale ? { scale } : {}),
+    });
+    const burst = { id: "t", node: "users", shape: { kind: "burst" as const, count: 70_000 } };
+    d.simulations = [
+      steady("quiet", 100),
+      steady("sale", 1000),
+      steady("scaled", 5000, 10),
+      { id: "burst", title: "Burst", traffic: [burst], scale: 10 },
+    ];
+    valid(d);
+    const { plan, take } = compare(d, { seed: 2, requests: 6000, seconds: 60 });
+    const after = take(plan.rows);
+    expect(after.simulations!.map((s) => s.scale)).toEqual([undefined, 5, 50, 50]);
+    expect(after.simulations![3].traffic[0].shape).toMatchObject({ count: 100_000 });
+    valid(after);
+  });
+
+  it("no more instances than a diagram can have, and the same file again changes nothing", () => {
+    const big = JSON.parse(text({ requests: 60 })[0].text) as {
+      resourceSpans: {
+        resource: { attributes: { key: string; value: { stringValue: string } }[] };
+        scopeSpans: { spans: object[] }[];
+      }[];
+    };
+    const [first] = big.resourceSpans;
+    const [span] = first.scopeSpans[0].spans;
+    for (let i = 0; i < 10_050; i++) {
+      const id = (i + 1_000_000).toString(16);
+      big.resourceSpans.push({
+        resource: {
+          attributes: first.resource.attributes.map((a) =>
+            a.key === "service.instance.id" ? { ...a, value: { stringValue: `pod-${i}` } } : a,
+          ),
+        },
+        scopeSpans: [{ spans: [{ ...span, traceId: id.padStart(32, "a"), spanId: id.padStart(16, "a") }] }],
+      });
+    }
+    const files = [{ name: "big.json", text: JSON.stringify(big) }];
+    const d = imported(files);
+    const graph = readTraces(files);
+    expect(node(d, "storefront").props!.replicas).toBe(10_000);
+    expect(planUpdate(d, graph, matchParts(d, graph)).rows).toEqual([]);
+    const { rows } = planUpdate(byHand(), graph, matchParts(byHand(), graph));
+    valid(
+      applyRows(
+        byHand(),
+        graph,
+        rows.filter((r) => r.group !== "unseen"),
+      ),
+    );
+  });
+});
+
+describe("messages whose sender isn't in the file", () => {
+  /** A service that reads a topic, and nothing that writes to it. */
+  const taken = (requests: number, seed: number) => {
+    const spans = Array.from({ length: requests }, (_, i) => {
+      const start = 1_790_000_000_000 + (i * 20_000) / requests;
+      return {
+        traceId: (seed * 100_000 + i).toString(16).padStart(32, "0"),
+        spanId: (seed * 100_000 + i).toString(16).padStart(16, "0"),
+        name: "orders process",
+        kind: 5,
+        startTimeUnixNano: `${Math.round(start * 1000)}000`,
+        endTimeUnixNano: `${Math.round((start + 10) * 1000)}000`,
+        traceState: "ot=th:0",
+        attributes: [
+          { key: "messaging.system", value: { stringValue: "kafka" } },
+          { key: "messaging.destination.name", value: { stringValue: "orders" } },
+          { key: "messaging.operation.type", value: { stringValue: "process" } },
+        ],
+      };
+    });
+    const resource = { attributes: [{ key: "service.name", value: { stringValue: "billing" } }] };
+    return [{ name: "k.json", text: JSON.stringify({ resourceSpans: [{ resource, scopeSpans: [{ spans }] }] }) }];
+  };
+
+  it("count for the rate of who sends them", () => {
+    const d = imported(taken(100, 1));
+    const source = d.nodes.find((n) => n.label === "Untraced callers")!;
+    expect(source.props).toMatchObject({ ratePerSec: 5, traced: { calls: 100 } });
+    const graph = readTraces(taken(600, 2));
+    const { rows } = planUpdate(d, graph, matchParts(d, graph));
+    expect(rows.find((r) => r.key === `measured:nodes:${source.id}`)).toMatchObject({ on: true, calls: 600 });
+  });
+});
+
+describe("a way that a request's address decides", () => {
+  it("has no share to measure", () => {
+    const d = drawn();
+    const changes = { seed: 3, entry: changedShop((_, call) => (call("catalog").share = 0.4)) };
+    const edge = d.edges.find((e) => e.to === "catalog")!;
+    const shares = (x: DiagramFile) =>
+      compare(x, changes)
+        .plan.rows.filter((r) => r.key.endsWith(`edges:${edge.id}`))
+        .flatMap(words)
+        .filter((w) => /^Share/.test(w));
+    expect(shares(d).length).toBeGreaterThan(0);
+    const filtered = structuredClone(d);
+    filtered.edges.find((e) => e.id === edge.id)!.props = { requestFilter: { methods: ["GET"] } };
+    expect(shares(filtered)).toEqual([]);
+    const routed = structuredClone(d);
+    Object.assign(node(routed, "storefront").props!, { routeTable: { rules: [] } });
+    expect(shares(routed)).toEqual([]);
   });
 });
 
@@ -409,7 +627,7 @@ describe("files as they come", () => {
   it("a part of the system: the rest isn't in the file, and stays", () => {
     const entry: Call = { to: "catalog", ms: 20, calls: [{ to: "redis", db: "stock", ms: 1 }] };
     const { plan, usual } = compare(drawn(), { entry, seed: 5 });
-    expect(keys(plan, "unseen")).toEqual(expect.arrayContaining(["nodes:storefront", "nodes:orders"]));
+    expect(keys(plan, "unseen")).toEqual(expect.arrayContaining(["unseen:nodes:storefront", "unseen:nodes:orders"]));
     const after = usual();
     expect(after.nodes.length).toBeGreaterThanOrEqual(drawn().nodes.length);
     expect(after.edges.length).toBeGreaterThanOrEqual(drawn().edges.length);

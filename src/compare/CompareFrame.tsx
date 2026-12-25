@@ -31,6 +31,8 @@ const LINES = 4;
 /** Entries that can be ticked. */
 export interface Picks {
   picked: ReadonlySet<string>;
+  /** Those that can't be ticked now. Their notes say why. */
+  refused?: { has(key: string): boolean };
   /** What ticking an entry does, for a screen reader: "Take over: Orders". */
   label(entry: Entry): string;
   /** Stable, as `label` is, or one tick draws every row again. */
@@ -291,6 +293,7 @@ export function CompareFrame({
                           current={e.key === current}
                           open={open.has(e.key)}
                           picked={picks?.picked.has(e.key)}
+                          refused={picks?.refused?.has(e.key)}
                           label={picks?.label}
                           onPick={picks?.onPick}
                           onSelect={showFromList}
@@ -387,6 +390,7 @@ export function CompareFrame({
 function GroupHead({ group, id, picks }: { group: ListGroup; id: string; picks?: Picks }) {
   const ticked = picks ? group.entries.filter((e) => picks.picked.has(e.key)).length : 0;
   const all = ticked === group.entries.length;
+  const more = !!picks && group.entries.some((e) => !picks.picked.has(e.key) && !picks.refused?.has(e.key));
   const heading = (
     <>
       <h3 id={id}>{group.heading}</h3>
@@ -400,13 +404,14 @@ function GroupHead({ group, id, picks }: { group: ListGroup; id: string; picks?:
         <input
           type="checkbox"
           checked={all}
+          disabled={!ticked && !more}
           ref={(el) => {
             if (el) el.indeterminate = ticked > 0 && !all;
           }}
           onChange={() =>
             picks.onPick(
               group.entries.map((e) => e.key),
-              !all,
+              more,
             )
           }
           aria-label={group.label}
@@ -423,6 +428,7 @@ const Row = memo(function Row({
   current,
   open,
   picked,
+  refused,
   label,
   onPick,
   onSelect,
@@ -433,6 +439,7 @@ const Row = memo(function Row({
   open: boolean;
   /** Undefined where nothing can be ticked. */
   picked?: boolean;
+  refused?: boolean;
   label?: Picks["label"];
   onPick?: Picks["onPick"];
   onSelect(key: string): void;
@@ -451,6 +458,7 @@ const Row = memo(function Row({
           <input
             type="checkbox"
             checked={!!picked}
+            disabled={refused}
             onChange={(event) => onPick([e.key], event.target.checked)}
             aria-label={label?.(e)}
             data-testid={`compare-pick-${e.key}`}

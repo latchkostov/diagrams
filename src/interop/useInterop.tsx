@@ -187,8 +187,8 @@ type DialogState =
   | { kind: "paste" }
   /** A CSV of times and requests, for the traffic of a simulation that starts at `node`. */
   | { kind: "traffic"; file?: File; node?: string }
-  /** Newer traces for the open diagram: the file asked about, or none yet. */
-  | { kind: "traces-update"; opened?: OpenedTraces }
+  /** Newer traces for `source`, the open diagram: the file asked about, or none yet. */
+  | { kind: "traces-update"; source: string; opened?: OpenedTraces }
   /** The Import report of the diagram open now (an infrastructure import, this tab). */
   | { kind: "report" }
   | { kind: "link" }
@@ -783,7 +783,11 @@ export function useInterop({
         );
         if (!valid()) return { status: "cancelled" };
         if (found?.likely) {
-          setDialog({ kind: "traces-update", opened: { outcome, name: source.name, ...found } });
+          setDialog({
+            kind: "traces-update",
+            source: openSlug.current,
+            opened: { outcome, name: source.name, ...found },
+          });
           return { status: "cancelled" };
         }
       }
@@ -1170,10 +1174,11 @@ export function useInterop({
 
   // The privacy confirmation is about one document: another one opening (Back, a link, another tab's
   // navigation, even while the dialog's code is still downloading) closes it.
-  // So are Share… (its rows act on the diagram open now) and a comparison with it.
+  // So are Share… (its rows act on the diagram open now), a comparison with it and newer traces for it.
+  const compares = dialog?.kind === "compare" || dialog?.kind === "traces-update";
   if (
-    (dialog?.kind === "privacy" || dialog?.kind === "chooser" || dialog?.kind === "compare") &&
-    (dialog.source !== slug || (dialog.kind === "compare" && view !== "canvas"))
+    (dialog?.kind === "privacy" || dialog?.kind === "chooser" || compares) &&
+    (dialog.source !== slug || (compares && view !== "canvas"))
   )
     setDialog(null);
 
@@ -1262,7 +1267,7 @@ export function useInterop({
     },
     openFrom,
     openPaste: () => setDialog({ kind: "paste" }),
-    openNewerTraces: () => setDialog({ kind: "traces-update" }),
+    openNewerTraces: () => setDialog({ kind: "traces-update", source: slug }),
     openTraffic: (node?: string) => setDialog({ kind: "traffic", node }),
     /** The open diagram's Import report, when it came from an infrastructure import in this tab. */
     importReport: report,

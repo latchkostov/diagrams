@@ -1,14 +1,17 @@
 import type { ImportComponent, ImportGraph, ImportLink } from "../interop/infra/graph";
 import { PICK_OVER } from "../interop/infra/pick";
 import { fullName, idOf, readPath, saysName, tracedOf, type Traced, type TracedPath } from "../interop/traces/traced";
+import { LIMITS, simulationVolume } from "../interop/native";
 import { idClaimer } from "../model/ids";
 import { relationOf } from "../model/relations";
 import { SIM_LIMITS } from "../model/simLimits";
 import type { DiagramEdge, DiagramFile, DiagramNode, Simulation, TrafficShape } from "../model/types";
+import { getStencil } from "../stencils/registry";
 import { compareVersions, type Comparison, type Entry } from "../compare/compare";
 import { edgeDifferences, nodeDifferences, type Difference, type Weight } from "./differences";
 import { ALIKE, Flows, roleOf, type Matching } from "./match";
 import { placed, stillFree } from "./place";
+import { Removals, tidied, type Routed } from "./removal";
 
 // What a newer trace file would change in the open diagram, a row each, and the diagram with the chosen rows in it
 // (docs/research/traces-update.md § Taking over). Rows name things by id, so they apply to the diagram as it is by then.
@@ -29,12 +32,17 @@ type Change =
       as?: string;
     }
   | { do: "remove"; of: "nodes" | "edges"; id: string }
+  /** What the traces call it, because a person said which one it is. */
+  | { do: "name"; id: string; as: string }
   /** The import's own simulation follows the rates; anybody else's is scaled by them. */
   | { do: "follow"; id: string; rates: Record<string, number>; times?: number }
   | { do: "scale"; id: string; by: Record<string, number> };
 
 export interface Row {
+  /** One action on one thing: "unseen:nodes:stock" takes it away, "measured:nodes:stock" sets what was measured. */
   key: string;
+  /** What in the file it's about. After a change of the matches the same setting can come from another service. */
+  part?: string;
   group: Group;
   /** Ticked at first. */
   on: boolean;
@@ -48,23 +56,32 @@ export interface Row {
   partial?: true;
   /** Simulations that use what would be removed. */
   simulations?: number;
+  /** Route tables it's taken out of too. */
+  routed?: Routed;
   change: Change;
 }
 
 export interface Plan {
   rows: Row[];
+  removals: Removals;
   /** Everything offered, drawn together. */
   comparison: Comparison;
   /** New components the diagram has no room for. */
   tooMany: number;
 }
 
-type Draft = Omit<Row, "entry"> & { kind: Entry["kind"]; id: string };
+type Draft = Omit<Row, "entry" | "key"> & { kind: Entry["kind"]; id: string };
+type Named = Draft & Pick<Row, "key">;
+
+/** A tick belongs to one action on one thing for one service of the file, and to nothing else. */
+const keyOf = (d: Pick<Draft, "group" | "kind" | "id" | "change">) =>
+  `${d.change.do === "name" ? "name" : d.group}:${d.kind}:${d.id}`;
 
 export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Matching): Plan {
   const flows = new Flows(now);
   const { of, parted } = matching;
-  const drafts: Draft[] = [];
+  const drafts: Named[] = [];
+  const draft = (...some: Draft[]) => drafts.push(...some.map((d) => ({ ...d, key: keyOf(d) })));
   const measuredBefore = ALIKE.sentence.test(now.description ?? "");
   const taken = new Set([
     ...now.nodes.map((n) => n.id),
@@ -107,12 +124,24 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
     for (const d of differences) if (measuredBefore) delete d.partial;
     const named = tracedOf(n.props)?.as;
     const name = names.get(p.label)! > 1 ? fullName(p.c) : p.label;
-    for (const row of rowsOf("nodes", n.id, differences, p.c.sample?.calls ?? 0, tracedOf(n.props)?.calls)) {
-      if (row.change.do === "set" && named !== name && (named || names.get(p.label)! > 1 || !saysName(n.id, p.label)))
-        row.change.as = name;
-      drafts.push(row);
+    const unsaid = named !== name && (named || names.get(p.label)! > 1 || !saysName(n.id, p.label));
+    // A person's word is kept whatever was measured. Any other match is found again the way it was found now.
+    if (unsaid && m.by === "you")
+      draft({
+        kind: "nodes",
+        id: n.id,
+        part: p.key,
+        group: "new",
+        on: true,
+        needs: [],
+        change: { do: "name", id: n.id, as: name },
+      });
+    for (const row of rowsOf("nodes", n.id, p.key, differences, p.c.sample?.calls ?? 0, tracedOf(n.props)?.calls)) {
+      if (row.change.do === "set" && unsaid && m.by !== "you") row.change.as = name;
+      draft(row);
       const rate = differences.find((d) => d.path === "ratePerSec");
-      if (rate) rates.set(n.id, { before: rate.before, after: rate.after, row: row.key, group: row.group });
+      if (rate)
+        rates.set(n.id, { before: rate.before, after: rate.after, row: keyOf(row), group: row.group, part: p.key });
     }
   }
 
@@ -120,18 +149,19 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
   const seenEdges = new Set<string>();
   /** Components the file's calls go through without naming them: load balancers, and queues between two services. */
   const passed = new Set<string>();
-  const newEdges: { edge: DiagramEdge; calls?: number }[] = [];
+  const newEdges: { edge: DiagramEdge; part: string; calls?: number }[] = [];
   for (const l of graph.links) {
     const [from, to] = [at.get(l.from), at.get(l.to)];
     if (from === undefined || to === undefined || from === to) continue;
+    const part = JSON.stringify([l.from, l.to, l.kind, l.props?.group]);
     const found = edgeFor(l, flows.out.get(from) ?? [], now, from, to, seenEdges);
     if (found) {
       const again = seenEdges.has(found.id);
       seenEdges.add(found.id);
       if (again || relationOf(found) !== "flow") continue;
-      const { differences, label, weight } = edgeDifferences(found, l);
-      drafts.push(
-        ...rowsOf("edges", found.id, differences, l.sample?.requests ?? 0, tracedOf(found.props)?.calls, {
+      const { differences, label, weight } = edgeDifferences(found, l, flows.nodes.get(found.from));
+      draft(
+        ...rowsOf("edges", found.id, part, differences, l.sample?.requests ?? 0, tracedOf(found.props)?.calls, {
           label,
           weight,
         }),
@@ -149,31 +179,31 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
       }
       continue;
     }
-    newEdges.push({ edge: edgeOf(l, from, to, claimId(`${from}-${to}`.slice(0, 80))), calls: l.sample?.calls });
+    newEdges.push({ edge: edgeOf(l, from, to, claimId(`${from}-${to}`.slice(0, 80))), part, calls: l.sample?.calls });
   }
   const ready = placed(
     now,
     newNodes,
     newEdges.map((e) => e.edge),
   );
-  const isNew = new Map(ready.map((n) => [n.id, `nodes:${n.id}`]));
+  const isNew = new Map(ready.map((n) => [n.id, `new:nodes:${n.id}`]));
   const partOf = new Map([...at].map(([key, id]) => [id, key]));
   for (const node of ready)
-    drafts.push({
-      key: `nodes:${node.id}`,
+    draft({
       kind: "nodes",
       id: node.id,
+      part: partOf.get(node.id),
       group: "new",
       on: newOn,
       needs: [],
       calls: parts.get(partOf.get(node.id)!)?.c.sample?.calls || undefined,
       change: { do: "add-node", node },
     });
-  for (const { edge, calls } of newEdges)
-    drafts.push({
-      key: `edges:${edge.id}`,
+  for (const { edge, part, calls } of newEdges)
+    draft({
       kind: "edges",
       id: edge.id,
+      part,
       group: "new",
       on: newOn || !(isNew.has(edge.from) || isNew.has(edge.to)),
       needs: [edge.from, edge.to].flatMap((id) => isNew.get(id) ?? []),
@@ -182,7 +212,7 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
     });
 
   // ------------------------------------------------ simulations that send at the old rate
-  if (rates.size) drafts.push(...simulationRows(now, graph, rates));
+  if (rates.size) draft(...simulationRows(now, graph, rates));
 
   // ------------------------------------------------ what the file doesn't mention
   const unsure = new Set([...of.values()].flatMap((m) => (m.is === "unsure" ? m.nodes : [])));
@@ -192,16 +222,22 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
     const flowing = flows.out.has(n.id) || flows.into.has(n.id);
     if (known(n.id) || unsure.has(n.id) || passed.has(n.id) || !flowing) continue;
     if (roleOf(n) === "none" || (roleOf(n) === "source" && !tracedOf(n.props))) continue;
-    drafts.push(unseen("nodes", n.id, now));
+    draft(unseen("nodes", n.id, now));
   }
   for (const e of now.edges)
     if (relationOf(e) === "flow" && !seenEdges.has(e.id) && known(e.from) && known(e.to) && !e.props?.dlq)
-      drafts.push(unseen("edges", e.id, now));
+      draft(unseen("edges", e.id, now));
 
   // ------------------------------------------------ in words, by the comparison's own
   const entries = new Map<string, Entry>();
+  for (const { key, change } of drafts)
+    if (change.do === "name") {
+      const n = flows.nodes.get(change.id)!;
+      const type = getStencil(n.stencil).label;
+      entries.set(key, { key, kind: "nodes", id: n.id, status: "changed", name: n.label || type, type, lines: [] });
+    }
   const describe = (groups: readonly Group[]) => {
-    const some = drafts.filter((d) => groups.includes(d.group));
+    const some = drafts.filter((d) => groups.includes(d.group) && !entries.has(d.key));
     if (!some.length) return;
     const found = compareVersions(now, changed(now, some), false).entries;
     const byThing = new Map(found.map((e) => [`${e.kind}:${e.id}`, e]));
@@ -231,7 +267,12 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
     .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || order.get(a.key)! - order.get(b.key)!);
   for (const r of rows) r.needs = r.needs.filter((need) => entries.has(need));
   const offered = drafts.filter((d) => d.group !== "unseen");
-  return { rows, comparison: compareVersions(now, changed(now, offered), false), tooMany };
+  return {
+    rows,
+    removals: new Removals(now, rows, (some) => withRows(now, some)),
+    comparison: compareVersions(now, changed(now, offered), false),
+    tooMany,
+  };
 }
 
 /** A new component's settings, with the note of where they come from. */
@@ -273,6 +314,7 @@ function edgeFor(
 function rowsOf(
   kind: "nodes" | "edges",
   id: string,
+  part: string,
   differences: readonly Difference[],
   calls: number,
   before: number | undefined,
@@ -285,9 +327,9 @@ function rowsOf(
     const partial = mine.some((d) => d.partial);
     return [
       {
-        key: `${group === "measured" ? "" : `${group}:`}${kind}:${id}`,
         kind,
         id,
+        part,
         group,
         on: group === "measured" && !partial,
         needs: [],
@@ -310,7 +352,6 @@ function rowsOf(
 function unseen(of: "nodes" | "edges", id: string, now: DiagramFile): Draft {
   const simulations = (now.simulations ?? []).filter((s) => mentions(s, id)).length;
   return {
-    key: `${of}:${id}`,
     kind: of,
     id,
     group: "unseen",
@@ -346,6 +387,7 @@ interface NewRate {
   /** The row that changes it. */
   row: string;
   group: Group;
+  part: string;
 }
 
 function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap<string, NewRate>): Draft[] {
@@ -354,7 +396,12 @@ function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap
   for (const s of now.simulations ?? []) {
     const moved = [...new Set(s.traffic.map((p) => p.node))].filter((id) => rates.get(id)?.before);
     if (!moved.length) continue;
-    const base = { kind: "simulations" as const, id: s.id, needs: moved.map((id) => rates.get(id)!.row) };
+    const base = {
+      kind: "simulations" as const,
+      id: s.id,
+      needs: moved.map((id) => rates.get(id)!.row),
+      part: JSON.stringify(moved.map((id) => rates.get(id)!.part)),
+    };
     // Where chance explains the new rate, it explains this too.
     const close = moved.every((id) => rates.get(id)!.group === "close");
     const untouched =
@@ -363,7 +410,6 @@ function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap
     if (untouched)
       out.push({
         ...base,
-        key: `simulations:${s.id}`,
         group: close ? "close" : "measured",
         on: !close,
         change: {
@@ -376,7 +422,6 @@ function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap
     else
       out.push({
         ...base,
-        key: `hand:simulations:${s.id}`,
         group: close ? "close" : "hand",
         on: false,
         change: {
@@ -389,13 +434,14 @@ function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap
   return out;
 }
 
+const within = (least: number, n: number, most: number) => Math.min(most, Math.max(least, n));
 const scaledRate = (rate: number, by: number) =>
   rate > 0 ? Math.min(SIM_LIMITS.ratePerSec, Number((rate * by).toPrecision(3))) : rate;
 
 function scaled(shape: TrafficShape, by: number): TrafficShape {
   switch (shape.kind) {
     case "burst":
-      return { ...shape, count: shape.count > 0 ? Math.max(1, Math.round(shape.count * by)) : shape.count };
+      return { ...shape, count: shape.count > 0 ? within(1, Math.round(shape.count * by), LIMITS.maxMessageCount) : 0 };
     case "constant":
       return { ...shape, ratePerSec: scaledRate(shape.ratePerSec, by) };
     case "ramp":
@@ -422,6 +468,25 @@ function followed(s: Simulation, { rates, times }: Extract<Change, { do: "follow
         : p,
     ),
   };
+}
+
+/**
+ * A file holds only so many dots, over all its simulations. Those that grew past it get more messages to a dot, in the
+ * steps Live picks itself: 1, 2, 5, 10, 20, 50…
+ */
+function withinVolume(before: readonly Simulation[], after: Simulation[]): Simulation[] {
+  const volume = (list: readonly Simulation[]) => list.reduce((sum, s) => sum + simulationVolume(s), 0);
+  if (volume(after) <= LIMITS.maxTrafficVolume) return after;
+  const grew = new Set(after.filter((s, i) => simulationVolume(s) > simulationVolume(before[i])));
+  const room = LIMITS.maxTrafficVolume - volume(after.filter((s) => !grew.has(s)));
+  if (room <= 0) return after;
+  const times = volume([...grew]) / room;
+  return after.map((s) => {
+    if (!grew.has(s)) return s;
+    const least = Math.max(1, s.scale ?? 1) * times;
+    const power = 10 ** Math.floor(Math.log10(least));
+    return { ...s, scale: power * [1, 2, 5, 10, 20].find((n) => n * power >= least)! };
+  });
 }
 
 // ---------------------------------------------------------------- applying
@@ -451,8 +516,14 @@ function withValues<T extends DiagramNode | DiagramEdge>(item: T, c: SetChange):
   return { ...rest, ...(c.label ? { label: c.label } : {}), props } as T;
 }
 
-/** The diagram with some rows' changes in it. A row whose thing is gone by now does nothing. */
-function changed(d: DiagramFile, rows: readonly { change: Change }[]): DiagramFile {
+/** The diagram with some rows' changes in it, and what that takes away gone from everywhere the canvas takes it from. */
+const changed = (d: DiagramFile, rows: readonly { change: Change }[]): DiagramFile => {
+  const next = withRows(d, rows);
+  return rows.some((r) => r.change.do === "remove") ? tidied(next) : next;
+};
+
+/** The rows' changes alone. A row whose thing is gone by now does nothing. */
+function withRows(d: DiagramFile, rows: readonly { change: Change }[]): DiagramFile {
   const changes = rows.map((r) => r.change);
   const pick = <K extends Change["do"]>(what: K) =>
     changes.filter((c): c is Extract<Change, { do: K }> => c.do === what);
@@ -464,9 +535,14 @@ function changed(d: DiagramFile, rows: readonly { change: Change }[]): DiagramFi
     const was = sets[c.of].get(c.id);
     sets[c.of].set(c.id, was ? { ...was, ...c, values: [...was.values, ...c.values] } : c);
   }
+  const names = new Map(pick("name").map((c) => [c.id, c.as]));
   const update = <T extends DiagramNode | DiagramEdge>(item: T, of: "nodes" | "edges"): T => {
     const c = sets[of].get(item.id);
-    return c ? withValues(item, c) : item;
+    const next = c ? withValues(item, c) : item;
+    const as = of === "nodes" ? names.get(item.id) : undefined;
+    if (as === undefined) return next;
+    const { as: _was, ...noted } = (next.props?.traced ?? {}) as Traced;
+    return { ...next, props: { ...next.props, traced: { as, ...noted } } };
   };
 
   const here = new Set([...d.nodes, ...d.edges, ...(d.groups ?? []), ...(d.annotations ?? [])].map((x) => x.id));
@@ -495,7 +571,7 @@ function changed(d: DiagramFile, rows: readonly { change: Change }[]): DiagramFi
       traffic: s.traffic.map((p) => (Object.hasOwn(by, p.node) ? { ...p, shape: scaled(p.shape, by[p.node]) } : p)),
     };
   });
-  return { ...d, nodes, edges, ...(simulations ? { simulations } : {}) };
+  return { ...d, nodes, edges, ...(simulations ? { simulations: withinVolume(d.simulations!, simulations) } : {}) };
 }
 
 /** Where the numbers come from, in the import's own words. What a person wrote around that sentence stays. */
@@ -512,7 +588,7 @@ export function describedBy(was: string | undefined, graph: ImportGraph, standsI
 /** The diagram with the ticked rows taken over, as it's saved. */
 export function applyRows(d: DiagramFile, graph: ImportGraph, rows: readonly Row[]): DiagramFile {
   const next = changed(d, rows);
-  if (!rows.some((r) => r.change.do !== "remove")) return next;
+  if (!rows.some((r) => r.change.do !== "remove" && r.change.do !== "name")) return next;
   const standsIn =
     graph.coverage?.rates === "none" &&
     rows.some((r) => r.change.do === "add-node" && r.change.node.props?.ratePerSec !== undefined);
@@ -537,9 +613,27 @@ export function tick(
   return next;
 }
 
+/** What a person's tick is remembered by: the action, and the service in the file it was about. */
+export const tickOf = (r: Pick<Row, "key" | "part">) => JSON.stringify([r.key, r.part]);
+
+/** What a person ticked and unticked so far, by `tickOf`. It outlives a change of the matches; its rows may not. */
+export type Touched = ReadonlyMap<string, boolean>;
+
+/** What is ticked now. A removal is only ever ticked by a person, and only while the canvas would allow it. */
+export const pickedOf = ({ rows, removals }: Plan, touched: Touched) => removals.settle(picksOf(rows, touched));
+
+/** After a person ticked or unticked some rows. Only what that changed is theirs: the rest keeps following the matches. */
+export function touch(plan: Plan, touched: Touched, keys: readonly string[], on: boolean): Touched {
+  const { rows, removals } = plan;
+  const picked = pickedOf(plan, touched);
+  const next = removals.settle(tick(rows, picked, keys, on));
+  const changed = rows.filter(({ key }) => next.has(key) !== picked.has(key));
+  return new Map([...touched, ...changed.map((r): [string, boolean] => [tickOf(r), next.has(r.key)])]);
+}
+
 /** What is ticked: what a person ticked or unticked, else what is by itself. Never without what it needs. */
 export function picksOf(rows: readonly Row[], touched: ReadonlyMap<string, boolean> = new Map()): ReadonlySet<string> {
-  const picked = new Set(rows.filter((r) => touched.get(r.key) ?? r.on).map((r) => r.key));
+  const picked = new Set(rows.filter((r) => touched.get(tickOf(r)) ?? r.on).map((r) => r.key));
   for (const r of rows) if (r.needs.some((need) => !picked.has(need))) picked.delete(r.key);
   return picked;
 }

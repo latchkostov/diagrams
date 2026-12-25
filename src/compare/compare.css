@@ -482,6 +482,9 @@
   block-size: 16px;
   accent-color: var(--accent);
 }
+.cmp-pick:has(:disabled) {
+  cursor: default;
+}
 
 .has-pick .cmp-more {
   grid-column: 2;

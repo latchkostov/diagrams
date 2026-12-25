@@ -2,6 +2,7 @@ import type { ImportComponent, ImportGraph, ImportLink } from "../interop/infra/
 import { ENOUGH } from "../interop/traces/measure";
 import { readPath, tracedOf, type TracedPath } from "../interop/traces/traced";
 import { managedKind } from "../model/admissionPresets";
+import { SIM_LIMITS } from "../model/simLimits";
 import type { DiagramEdge, DiagramNode } from "../model/types";
 import { roleOf } from "./match";
 
@@ -55,7 +56,9 @@ function weigh(
   const traced = tracedOf(props);
   const measured = traced?.set?.[path];
   const was = before ?? USUAL[path];
-  const byHand = !!traced && (measured ?? USUAL[path]) !== was;
+  // A note with only a name in it says nothing of the values.
+  const known = !!traced && (!!traced.calls || Object.keys(traced.set ?? {}).length > 0);
+  const byHand = known && (measured ?? USUAL[path]) !== was;
   const chance =
     was === undefined
       ? 0
@@ -100,7 +103,8 @@ export function nodeDifferences(n: DiagramNode, c: ImportComponent, graph: Impor
   }
   if (role === "processor") {
     out.push(weigh(props, "failureRate", failed, calls, errorOfShare));
-    if (!props?.autoscaling) out.push(weigh(props, "replicas", c.sample?.instances, calls, () => 0));
+    const instances = c.sample?.instances && Math.min(SIM_LIMITS.count, c.sample.instances);
+    if (!props?.autoscaling) out.push(weigh(props, "replicas", instances, calls, () => 0));
     out.push(roomFor(n, c, calls));
   }
   return out.filter((d) => d !== undefined);
@@ -128,13 +132,14 @@ export interface EdgeDifference {
 
 const TIMES = /^×\d+(?:[.,]\d+)?$/;
 
-/** What the file measured of one connection. */
-export function edgeDifferences(e: DiagramEdge, l: ImportLink): EdgeDifference {
+/** What the file measured of one connection out of `from`. */
+export function edgeDifferences(e: DiagramEdge, l: ImportLink, from?: DiagramNode): EdgeDifference {
   if (!l.sample?.requests) return { differences: [] };
   const { requests, perRequest } = l.sample;
   const share = readPath(l.props, "share") ?? 1;
-  const d = weigh(e.props, "share", share, requests, errorOfShare);
-  // Every call counted, so a share that depends on routes or a mix isn't one number.
+  // Where the address of a request decides which way it goes, no share does.
+  const routed = from?.props?.routeTable !== undefined || e.props?.requestFilter !== undefined;
+  const d = routed ? undefined : weigh(e.props, "share", share, requests, errorOfShare);
   const differences = d ? [d] : [];
   const now = l.label && TIMES.test(l.label) ? l.label : undefined;
   const had = e.label && TIMES.test(e.label) ? e.label : undefined;
