@@ -395,18 +395,26 @@ describe("the same through faults, edits and checkpoints", () => {
       {
         numRuns: propertyRuns(60),
         // The scale changes while a dot waits, is retried in place or is split.
-        examples: (
+        examples: [
+          ["aws.lambda", "inplace", 10, 1, [10, "scale"], [280, "down"], [20, "pause"]] as const,
           [
-            ["aws.lambda", "inplace", 10, 1, [10, "scale"], [280, "down"], [20, "pause"]],
-            ["openai", "inplace", 3, 1, [310, "scale"], [100, "pause"], [10, "down"], [65, "pause"], [445, "pause"]],
-            ["azure.functions", "requeue", 3, 5, [10, "more"], [800, "scale"]],
-          ] as const
-        ).map(([target, retry, scale, dots, ...events]) => [
-          {
-            ...{ broker: "aws.sqs", target, calls: 1, rate: undefined, failureRate: 0, retry, dlq: false, scale, dots },
-            ...{ seed: 1, events: events.map(([after, what]) => ({ after, what })) },
-          },
-        ]),
+            "openai",
+            "inplace",
+            3,
+            1,
+            [310, "scale"],
+            [100, "pause"],
+            [10, "down"],
+            [65, "pause"],
+            [445, "pause"],
+          ] as const,
+          ["azure.functions", "requeue", 3, 5, [10, "more"], [800, "scale"]] as const,
+        ].map(([target, retry, scale, dots, ...events]) => {
+          const c = { broker: "aws.sqs" as const, target, calls: 1 as const, rate: undefined, failureRate: 0 as const };
+          return [
+            { ...c, retry, dlq: false, scale, dots, seed: 1, events: events.map(([after, what]) => ({ after, what })) },
+          ] as [typeof arbCase extends fc.Arbitrary<infer T> ? T : never];
+        }),
       },
     );
   }, 60_000);
