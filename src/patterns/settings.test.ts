@@ -112,6 +112,10 @@ describe.each(Object.keys(PATTERNS) as PatternId[])("%s", (id) => {
     for (const e of calls) if (stencils.get(e.from) === "generic.service") expect(e.props?.requestRouteId).toBe("pay");
   });
 
+  it("goes on some of these connections, so the settings above were really looked at", () => {
+    expect(cases.filter(([start, end, kind]) => put(id, start, end, edge(kind))).length).toBeGreaterThan(0);
+  });
+
   it("nothing set, nothing added but what's the pattern's", () => {
     const made = put(id, "generic.service", "generic.service", { ...edge("async", {}), props: undefined });
     if (made) expect(Object.keys(made.own.props ?? {}).filter((k) => k !== "group")).toEqual([]);
