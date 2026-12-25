@@ -61,7 +61,7 @@ export function RolloutChip({ id, name, rollout: r }: { id: string; name: string
         {moving && pips.length > 0 && (
           <span className="lv-rollout-pips" aria-hidden>
             {pips.map((kind, i) => (
-              <i key={i} className={kind} />
+              <i key={i} className={kind} data-testid={`rollout-pip-${kind}`} />
             ))}
           </span>
         )}

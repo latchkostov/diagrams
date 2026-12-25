@@ -80,10 +80,15 @@ so there the share is by instance.
     component itself gets no finding. Callers without a retry still get theirs: they did lose those requests.
 11. **After it ends** the diagram's component is the new version (or the old one, undone). A bad version that nobody rolls
     back stays bad until the run restarts. **Roll back** in the same menu undoes it by hand, and so does the warning
-    that appears while messages are being lost.
-12. **A failed request counts once in the comparison.** The drill report's "messages lost" adds up every component, so one
-    failed order counts at Checkout and again at Shoppers. The story and the table count requests the component itself
-    failed. The report still shows the other number, and says callers are included.
+    that appears while messages are being lost. The warning follows the calls that fail, through a gateway for example, to
+    the component they fail at.
+12. **A failed request counts once.** The simulation's "lost" adds up every component, so one failed order counts at
+    Checkout and again at Shoppers. The headline, the story and the table count requests the component itself failed. Other
+    losses appear only when those requests don't explain them, with the component that had them.
+13. **The headline is the deployment's** ("Rolled back after 8 s: 15 requests failed at Checkout") when its component is
+    where the run lost most. If another part of the system lost more than twice as much, that comes first as before.
+14. **While an all-at-once version starts**, the Fault menu has no **Restore**: the component comes back by itself, and
+    **Roll back** is the way out.
 
 ## File format
 
@@ -100,7 +105,7 @@ One new kind of fault in the timeline's existing `fault` action, and one new pre
 }
 ```
 
-`strategy` is `rolling`, `canary`, `blue-green`, `all-at-once`, or `undo` (roll it back now). The rest is optional:
+`strategy` is `rolling`, `canary`, `blue-green`, `all-at-once`, or `undo` (roll it back now, with no other setting). The rest is optional:
 `factor`, `rate`, `rollbackAt` (percent; absent means never), `watchMs`, `startMs`, `share`, `surge`, `unavailable`
 (percents). A setting left at its default isn't written. A file without a deployment stays byte for byte the same.
 
@@ -113,7 +118,9 @@ session ignores the deployment, and shows the component as unchanged.
 ## Edge cases
 
 - Scaled to zero: there is nothing to replace; the next instance is the new version.
-- A second deployment during a first: the version that serves more counts as the old one.
+- A second deployment during a first: the version that serves more counts as the old one. The report closes the first
+  with its own numbers and says another version replaced it.
+- A component that was down, or gets instances back by hand, during a rollout: they run the version that is going out.
 - The run ends, or is paused, half-way: the report says it wasn't finished.
 - Capacity changes while it rolls (the autoscaler, or a hand): the rollout heads for the new number.
 - Deleted component, or one that changed into something that can't be deployed: the simulation asks for a new target,

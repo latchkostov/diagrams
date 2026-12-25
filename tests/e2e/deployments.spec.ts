@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { expect, expectNoErrors, gotoLive, savedDiagram, test, waitForCameraIdle } from "./fixtures";
+import type { DiagramFile } from "../../src/model/types";
+import { expect, expectNoErrors, gotoLive, savedDiagram, STORAGE_KEYS, test, waitForCameraIdle } from "./fixtures";
 
 const URL = "./?view=canvas&example=bad-release&live=1";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -62,6 +64,9 @@ test("the report tells the story and plays the same run with every strategy", as
   await expect(page.getByTestId("live-deploy-report-0-table")).toHaveCount(0);
   await page.getByTestId("live-deploy-report-0-compare").press("Enter");
   await expect(page.getByTestId("live-deploy-report-0-table")).toBeVisible({ timeout: 30_000 });
+  // The button is gone: the keyboard is at the table, and it was said.
+  await expect(page.getByTestId("live-deploy-report-0-table")).toBeFocused();
+  await expect(page.getByTestId("live-deploy-report-0-status")).not.toBeEmpty();
   await expect(page.getByTestId("live-deploy-report-0-row-canary")).toHaveAttribute("aria-current", "true");
   const failed = async (strategy: string) =>
     Number(
@@ -76,6 +81,61 @@ test("the report tells the story and plays the same run with every strategy", as
     (await new AxeBuilder({ page }).withTags(WCAG).include('[data-testid="live-drill-report"]').analyze()).violations,
   ).toEqual([]);
   expectNoErrors(consoleErrors);
+});
+
+test("while an all-at-once version starts, Roll back is the one way out", async ({ page }) => {
+  await gotoLive(page, `${URL}&paused=1`);
+  await faultMenu(page);
+  await expect(item(page, "sim.kill")).toBeVisible();
+  await item(page, "sim.deploy").click();
+  await page.getByTestId("live-deploy-strategy").selectOption("all-at-once");
+  await page.getByTestId("live-deploy-more-toggle").click();
+  await page.getByTestId("live-deploy-startMs").fill("60");
+  await page.getByTestId("live-deploy-submit").click();
+  // Deploying starts the run.
+  await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "playing");
+  await expect(page.getByTestId("node-badge-checkout")).toHaveAttribute("data-status", "down");
+  await page.getByTestId("live-play").click();
+  await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "paused");
+  await faultMenu(page);
+  await expect(item(page, "sim.deploy-undo")).toBeVisible();
+  await expect(item(page, "sim.kill")).toHaveCount(0);
+});
+
+test("one new instance among twenty has its own mark on the card", async ({ page }) => {
+  const d = JSON.parse(readFileSync("src/examples/bad-release.json", "utf8")) as DiagramFile;
+  Object.assign(d.nodes.find((n) => n.id === "checkout")?.props ?? {}, { replicas: 20 });
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+    `${STORAGE_KEYS.autosavePrefix}bad-release`,
+    JSON.stringify(d),
+  ] as const);
+  await gotoLive(page, `${URL}&paused=1`);
+  await faultMenu(page);
+  await item(page, "sim.deploy").click();
+  await page.getByTestId("live-deploy-strategy").selectOption("canary");
+  await page.getByTestId("live-deploy-more-toggle").click();
+  await page.getByTestId("live-deploy-share").fill("5");
+  await page.getByTestId("live-deploy-rollback").selectOption("Infinity");
+  await page.getByTestId("live-deploy-submit").click();
+  const chip = page.getByTestId("node-rollout-checkout");
+  await expect(chip).toContainText("New 1 of 21");
+  await expect(chip.getByTestId("rollout-pip-is-new")).toHaveCount(1);
+  expect(await chip.getByTestId("rollout-pip-is-old").count()).toBeGreaterThan(4);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("the dialog's controls are as large as a finger", async ({ page }) => {
+    await page.goto(`${URL}&paused=1`);
+    await waitForCameraIdle(page);
+    await page.getByTestId("node-checkout").dispatchEvent("contextmenu", { button: 2 });
+    await item(page, "sim.fault").click();
+    await item(page, "sim.deploy").click();
+    for (const id of ["live-deploy-more-toggle", "live-deploy-submit", "live-inject-cancel"]) {
+      // Measured once the dialog has opened: it grows into place.
+      await expect.poll(async () => (await page.getByTestId(id).boundingBox())?.height, id).toBeGreaterThanOrEqual(44);
+    }
+  });
 });
 
 test("a deployment is a drill preset in the timeline, and is saved with its simulation", async ({ page }) => {

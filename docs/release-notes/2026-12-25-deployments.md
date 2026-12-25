@@ -10,9 +10,9 @@ requests fail. Then watch what it does to the rest of the system.
 - If too many requests fail while it is watched, the new version is rolled back. **Roll back** in the menu, or in the
   warning, does it by hand.
 
-**Deployment** is also a drill in a simulation's timeline, saved with it. At the end of the run the drill report says how
-many requests met the new version, how many failed, when that was noticed and when the old version was back. **Compare
-strategies** plays the same run again with every other strategy and puts them in a table.
+**Deployment** is also a drill in a simulation's timeline, saved with it. A finished run starts with the result, like
+"Rolled back after 8 s: 15 requests failed at Checkout". The drill report says how many requests met the new version, how
+many failed, when that was noticed and when the old version was back. **Compare strategies** plays the same run again with every other strategy and puts them in a table.
 
 Times are simulated and short. Real rollouts usually watch for minutes.
 

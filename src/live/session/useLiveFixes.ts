@@ -21,8 +21,25 @@ export { useLiveDiagramChanges } from "./useLiveDiagramChanges";
 
 /** What adds a consumer or a dead-letter queue downloads when someone first asks for one. */
 const adding = loadOnce(() => import("../addConsumer"));
-function withAdding(add: (m: typeof import("../addConsumer")) => void): void {
-  adding().then(add, () => loadFailed(() => withAdding(add), undefined, true));
+type Adding = (m: typeof import("../addConsumer")) => void;
+/** What the download is for: the last press only, so pressing twice adds one. */
+let wanted: Adding | undefined;
+function withAdding(add: Adding): void {
+  const loading = wanted;
+  wanted = add;
+  if (loading) return;
+  const take = () => {
+    const last = wanted;
+    wanted = undefined;
+    return last;
+  };
+  adding().then(
+    (m) => take()?.(m),
+    () => {
+      const last = take();
+      if (last) loadFailed(() => withAdding(last), undefined, true);
+    },
+  );
 }
 
 export function useLiveFixes({
@@ -57,11 +74,18 @@ export function useLiveFixes({
     [camera, capacityOpen],
   );
 
+  /** Off once Live is left: a download that ends after that, or its Retry, adds nothing. */
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+
   /** "Nobody reads X" › Add a consumer: a service reading it, one undoable edit (the run restarts with it). */
   const addReader = useCallback(
     (brokerId: string) => {
       withAdding((m) => {
-        if (slowRef.current?.session.active || !editor) return;
+        if (slowRef.current?.session.active || !editor || !here.current) return;
         if (!m.addConsumer(editor, brokerId)) return;
         m.sayConsumerAdded(editor, brokerId);
         revealAdded();
@@ -105,7 +129,7 @@ export function useLiveFixes({
       } else if (action.kind === "add-consumer") addReader(action.node);
       else if (action.kind === "add-dlq") {
         withAdding((m) => {
-          if (editor && m.addDeadLetterQueue(editor, action.node)) {
+          if (editor && here.current && m.addDeadLetterQueue(editor, action.node)) {
             flash(t("liveSession.addedDeadLetter"));
             revealAdded();
           }

@@ -12,13 +12,25 @@
   phase, not every number.
 - **The warning fits the cause.** Losses during a deployment said "nothing retries them" and offered Show events, and the
   gap offered a Restore that did nothing. Both now say a new version went out and offer **Roll back**.
-- **One failed order, one count.** The report added a failed order at Checkout to the same order at Shoppers. The story
-  and the table now count what the component failed; the diagram-wide number says callers are included.
+- **One failed order, one count.** The report added a failed order at Checkout to the same order at Shoppers, so a reader
+  met 15, 15 and 30. The headline, the story and the table now count what the component failed. Another loss appears only
+  when those orders don't explain it, with its component's name.
+- **The headline is about the deployment** when it is what failed, not about whichever component comes first. "Never rolled
+  back" is only said of a version that is fully out.
+- **One way out of a gap.** While an all-at-once version starts, the menu has **Roll back** and no **Restore**, which did
+  nothing then.
+- **Every state has a mark.** With twenty old instances and one new, the new one still gets a dot.
+- **The comparison keeps the keyboard.** Its button goes when the table comes, so the table takes focus and a message says
+  it is there.
 - **Compare on request.** It plays the run up to four more times, so it waits for a press, answers in the same place, and
   marks the strategy that was just seen.
 - **Honest.** The dialog says times are simulated and that real rollouts watch for minutes. Nothing recommends a strategy.
 - **Checked** in the running app at 1280 × 720 and 390 × 844, light and dark, and in the Lab
   (`?view=lab&preset=deployment`: every phase on a card, and three reports).
+
+- **44 px** for More settings, Cancel and Deploy on a touch screen.
+- **Nothing waits on opening Live.** What records a fault's cost, explains a fault's warning, or adds a consumer now
+  downloads when it is used. While it loads, the picture and the button stay; a failed download offers **Retry**.
 
 ## Known limits
 

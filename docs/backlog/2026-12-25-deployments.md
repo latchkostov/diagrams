@@ -10,6 +10,4 @@ at once, with a rollback on errors.
 - **The pause consumer groups take** while they rebalance.
 - **A report for a deployment made by hand** in Free play. Like other faults applied by hand, it has no drill window
   ([drill report evidence](2026-12-23-drill-report-evidence.md)).
-- **Restore during a gap.** While an all-at-once deployment has nothing running, the Fault menu says **Restore** for the
-  component, as it does for anything that is down. It does nothing then; **Roll back** is the way out.
 - **Gateways and load balancers** as something to deploy to.

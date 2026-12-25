@@ -155,7 +155,7 @@ and overlapping outages compose.
 
 **Fault → Deploy a new version…** on a component that runs your code, or the **Deployment** preset in the timeline,
 rolls a new version out over it: `{ "kind": "deploy", "node": "api", "strategy": "canary", "rate": 0.5, "rollbackAt": 5 }`.
-`strategy` is `rolling`, `canary`, `blue-green`, `all-at-once` or `undo` (roll back now). `factor` makes the new
+`strategy` is `rolling`, `canary`, `blue-green`, `all-at-once` or `undo` (roll back now, with no other setting). `factor` makes the new
 version slower and `rate` is the share of requests it fails, 0 to 1. With `rollbackAt`, it is rolled back once more
 than that percent failed after `watchMs` of serving. `startMs`, `share`, `surge` and `unavailable` have the defaults in
 `src/model/deploy.ts`. Instances being replaced take no work, a surge adds some first, and a component with nothing
