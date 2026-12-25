@@ -4092,7 +4092,6 @@ const en = {
   // The button beside fault.deployCause: a verb.
   "fault.rollBackAction": "Roll back",
   "fault.deployCause": "{label} is getting a new version. Roll it back to return to the old one.",
-  "fault.deployUndoing": "{label} is going back to its old version.",
   "fault.needsDeployable": "needs a component that runs your code",
   "fault.preset": "Preset: {name}",
   "fault.addStep": "Add step",

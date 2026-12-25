@@ -1,0 +1,174 @@
+{
+  "run": { "time": 60000, "scale": 1, "traffic": true },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "shoppers": { "replicas": [1, 1, 0] },
+        "checkout": { "replicas": [5, 5, 0] },
+        "stock": { "replicas": [3, 3, 0] },
+        "orders-db": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 13,
+      "nodes": {
+        "shoppers": { "processed": 595, "throughput": 59.597072328767524, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 595, "inFlight": 5, "throughput": 59.597072328767524, "replicas": [5, 5, 0] },
+        "stock": { "processed": 595, "inFlight": 2, "throughput": 59.597072328767524, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 596, "inFlight": 1, "throughput": 59.99908817611662, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 13,
+      "nodes": {
+        "shoppers": { "processed": 1195, "throughput": 59.60001317908126, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 1195, "inFlight": 5, "throughput": 59.60001317908126, "replicas": [5, 5, 0] },
+        "stock": { "processed": 1195, "inFlight": 2, "throughput": 59.60001317908126, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 1196, "inFlight": 1, "throughput": 60.001999764480814, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 13,
+      "nodes": {
+        "shoppers": { "processed": 1795, "throughput": 59.60001331259565, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 1795, "inFlight": 5, "throughput": 59.60001331259565, "replicas": [5, 5, 0] },
+        "stock": { "processed": 1795, "inFlight": 2, "throughput": 59.60001331259565, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 1796, "inFlight": 1, "throughput": 60.00199989666672, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 40000,
+      "inSystem": 13,
+      "nodes": {
+        "shoppers": { "processed": 2395, "throughput": 59.60001331260176, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 2395, "inFlight": 5, "throughput": 59.60001331260176, "replicas": [5, 5, 0] },
+        "stock": { "processed": 2395, "inFlight": 2, "throughput": 59.60001331260176, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 2396, "inFlight": 1, "throughput": 60.00199989667277, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 50000,
+      "inSystem": 13,
+      "nodes": {
+        "shoppers": { "processed": 2995, "throughput": 59.60001331260176, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 2995, "inFlight": 5, "throughput": 59.60001331260176, "replicas": [5, 5, 0] },
+        "stock": { "processed": 2995, "inFlight": 2, "throughput": 59.60001331260176, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 2996, "inFlight": 1, "throughput": 60.00199989667277, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 60000,
+      "inSystem": 13,
+      "nodes": {
+        "shoppers": { "processed": 3595, "throughput": 59.60001331260176, "replicas": [1, 1, 0] },
+        "checkout": { "processed": 3595, "inFlight": 5, "throughput": 59.60001331260176, "replicas": [5, 5, 0] },
+        "stock": { "processed": 3595, "inFlight": 2, "throughput": 59.60001331260176, "replicas": [3, 3, 0] },
+        "orders-db": { "processed": 3596, "inFlight": 1, "throughput": 60.00199989667277, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 60000,
+    "inSystem": 13,
+    "real": {
+      "shoppers": { "processed": 3595, "throughput": 59.60001331260176, "replicas": [1, 1, 0] },
+      "checkout": { "processed": 3595, "inFlight": 5, "throughput": 59.60001331260176, "replicas": [5, 5, 0] },
+      "stock": { "processed": 3595, "inFlight": 2, "throughput": 59.60001331260176, "replicas": [3, 3, 0] },
+      "orders-db": { "processed": 3596, "inFlight": 1, "throughput": 60.00199989667277, "replicas": [1, 1, 0] }
+    },
+    "edges": { "place": 3600, "reserve": 3597, "save": 3597 }
+  },
+  "events": {
+    "total": 25175,
+    "byKind": { "deliver": 10794, "process": 14381 },
+    "byNode": {
+      "checkout": { "deliver": 3600, "process": 3595 },
+      "stock": { "deliver": 3597, "process": 3595 },
+      "orders-db": { "deliver": 3597, "process": 3596 },
+      "shoppers": { "process": 3595 }
+    },
+    "perSecond": [
+      "67eaec52ab1a",
+      "0c75d6c4b67c",
+      "03d138204e56",
+      "769388f087c1",
+      "ceeab8a7a8a8",
+      "d5cf46c8ead9",
+      "0d0ad6144d11",
+      "c4802685c79f",
+      "8d16b05406e4",
+      "16c66fc3916b",
+      "8767fc18fa6b",
+      "3b2aa938279c",
+      "3c15d84b9cb4",
+      "f385b5cd155e",
+      "621dfd1f5b59",
+      "88bce79f5337",
+      "57fc48267734",
+      "c4ba0f52a8a0",
+      "1f1245551397",
+      "ecaee9d5b59b",
+      "ccd4667ad655",
+      "28f60a4ed2c3",
+      "536539538824",
+      "16dec51dba48",
+      "7b11ed5924aa",
+      "0a8caf542d95",
+      "2c3e9be5d751",
+      "48c0a3bd9a97",
+      "7a27bb6a1037",
+      "8b9edf94607f",
+      "ca612512ef3f",
+      "4d4b2fd349de",
+      "8f970549e7bf",
+      "a2b220fc7871",
+      "f4a969aaf3db",
+      "0837d292aef1",
+      "7413d6e8f8d6",
+      "a0a7c3a89fcd",
+      "a6edee618780",
+      "b01e50cd170f",
+      "cf683d0dfb40",
+      "96937e014bdf",
+      "f5ff5a153232",
+      "abf5a3aa3308",
+      "0d2f93604ac2",
+      "bbef3e7c62f4",
+      "8c11633a783d",
+      "d321e8ccf4bc",
+      "a79a4a2babd1",
+      "e1af615f5b24",
+      "31d71ce9750e",
+      "d03ddf26571f",
+      "c371f7cf4533",
+      "42623bfe468c",
+      "da0723445ce5",
+      "fe5c64c59bc6",
+      "250b5c06fa87",
+      "1aab8815de8b",
+      "cffab0329393",
+      "87be3fad5a8d",
+      "2fe34a238b26"
+    ]
+  },
+  "notes": [],
+  "latency": {
+    "journeys": { "done": 3595, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 3595, "min": 70, "mean": 70, "p50": 70, "p90": 70, "max": 70 },
+    "waitMs": {
+      "checkout": { "count": 3595, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "stock": { "count": 3595, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "orders-db": { "count": 3595, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "checkout": { "count": 3595, "min": 70, "mean": 70, "p50": 70, "p90": 70, "max": 70 },
+      "stock": { "count": 3595, "min": 20, "mean": 20, "p50": 20, "p90": 20, "max": 20 },
+      "orders-db": { "count": 3595, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    }
+  }
+}

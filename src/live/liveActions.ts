@@ -2,7 +2,7 @@ import { announcePurge } from "./cachePurgeBridge";
 import { boundaryRestoreHint } from "../model/faultWords";
 import { t } from "../i18n";
 import { type Fault } from "../model/faults";
-import { deployKind } from "../model/deploy";
+import { deployable } from "../model/deployable";
 import { canCutLink, nodeOutage } from "../model/faultRuntime";
 import { cacheEnabled, type CacheTable } from "../model/caching";
 // Context-menu entries for the live view, registered in the "simulation" section of the action
@@ -310,7 +310,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
                 },
               ]
             : []),
-          ...(deployKind(diagramNode.stencil, role(node))
+          ...(deployable(diagramNode.stencil, role(node))
             ? [
                 faults.some((f) => f.kind === "deploy" && f.node === node)
                   ? {

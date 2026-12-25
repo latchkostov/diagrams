@@ -5,7 +5,7 @@ import { faultProblem, faultTarget, type Fault } from "./faults";
 import { timelineConfigurations } from "./timelineConfiguration";
 import { cacheEnabled } from "./caching";
 import { stencilRole } from "../stencils/roles";
-import { deployKind } from "./deploy";
+import { deployable } from "./deployable";
 
 // Fault playback and outage lookup load with Live; opening a file only needs the fault grammar.
 export const faultKey = (fault: Fault): string => JSON.stringify([fault.kind, faultTarget(fault)]);
@@ -127,7 +127,7 @@ export function faultTimelineProblem(diagram: DiagramFile, simulation: Simulatio
       )
         return t("fault.repairTarget");
     }
-    if (f.kind === "deploy" && !deployKind(node!.stencil)) return t("fault.repairTarget");
+    if (f.kind === "deploy" && !deployable(node!.stencil)) return t("fault.repairTarget");
     const key = faultKey(f),
       value = faultActive(f) ? (f.kind === "slow" ? f.factor : f.kind === "fail" ? f.rate : true) : undefined;
     if (f.kind !== "purge" && f.kind !== "deploy" && active.get(key) === value) continue;

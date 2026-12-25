@@ -1,4 +1,4 @@
-import { faultTarget, type DeployFault, type DrillPreset, type Fault } from "../model/faults";
+import { faultTarget, type DrillPreset, type Fault } from "../model/faults";
 import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
 import type { EdgeSimProps, SimEngine } from "./types";
@@ -140,22 +140,22 @@ export function createDrillRecorder(
       : open.window.callers.filter((id) => trouble(id) > scratch.callerBase[id]);
   };
   /** A deployment ends by itself, so its window does too: when it is undone, or out and fine. */
-  const follow = (open: Open) => {
-    const { window } = open;
-    const r = window.fault.kind === "deploy" && engine.deployment(window.fault.node);
+  const follow = ({ window, scratch }: Open) => {
+    const { fault } = window;
+    const r = fault.kind === "deploy" && engine.deployment(fault.node);
     if (!r || r.startedAt !== window.startMs) return;
-    const { node } = window.fault as DeployFault;
     window.deploy = {
       served: real(r.served),
       failed: real(r.failed),
-      failedAll: real(read(node, "failed") - open.scratch!.failedBase!),
-      ...(r.noticedAt !== undefined && { noticedMs: r.noticedAt }),
-      ...(r.undoneAt !== undefined && { undoneMs: r.undoneAt }),
-      ...(r.phase === "done" && { outMs: r.endedAt }),
+      failedAll: real(read(fault.node, "failed") - scratch!.failedBase!),
+      noticedMs: r.noticedAt,
+      undoneMs: r.undoneAt,
+      outMs: r.phase === "done" ? r.endedAt : undefined,
     };
-    if (window.endMs !== undefined || r.endedAt === undefined || r.bad) return;
-    window.endMs = r.endedAt;
-    window.p95During = p95();
+    if (window.endMs === undefined && r.endedAt !== undefined && !r.bad) {
+      window.endMs = r.endedAt;
+      window.p95During = p95();
+    }
   };
   const settle = (open: Open, now: number, total: number, final: boolean) => {
     follow(open);
@@ -241,7 +241,6 @@ export function createDrillRecorder(
       return state.open.map((o) => ({
         ...o.window,
         callers: [...o.window.callers],
-        ...(o.window.deploy && { deploy: { ...o.window.deploy } }),
         ...(o.window.fallback && { fallback: o.window.fallback.map((f) => ({ ...f })) }),
       }));
     },

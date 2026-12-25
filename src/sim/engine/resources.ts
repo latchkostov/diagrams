@@ -193,41 +193,24 @@ export function createResources(
   }
   function advanceFleets(fleetChanges: Set<string>): void {
     for (const node of nodes.values()) {
-      if (node.rollout) advanceRollout(node, fleetChanges);
+      if (node.rollout)
+        requireScalingRuntime().rollout.tick(
+          node,
+          fleetChanges,
+          STEP,
+          time(),
+          capacityMultiplier,
+          onRollout,
+          (count) => {
+            if (!reconcileResources(node, count, true)) return false;
+            advanceFleet(node.fleet!, time(), () => resourceWork(node));
+            return true;
+          },
+        );
       const f = node.fleet;
       if (!f || node.status !== "up") continue;
       if (advanceFleet(f, time(), () => resourceWork(node))) fleetChanges.add(node.id);
     }
-  }
-  /** One step of a new version going out: how many instances take work now, and whether any does. */
-  function advanceRollout(node: Node, changes: Set<string>): void {
-    const r = node.rollout!,
-      f = node.fleet;
-    if (
-      (r.endedAt !== undefined && r.serving === undefined && !r.said.length) ||
-      node.baseStatus !== "up" ||
-      node.outages.size ||
-      node.nodeOutage
-    )
-      return;
-    const before = r.serving;
-    const wanted = f?.desired ?? Math.max(1, Math.round(node.props.replicas * capacityMultiplier()));
-    const held = requireScalingRuntime().rollout.advance(
-      r,
-      wanted,
-      f && node.props.resources!.startup.delayMs,
-      STEP,
-      time(),
-    );
-    const count = r.serving ?? wanted;
-    if (f && !r.traffic && f.ready + f.starting !== count && reconcileResources(node, count, true)) {
-      f.desired = wanted;
-      advanceFleet(f, time(), () => resourceWork(node));
-      changes.add(node.id);
-    }
-    if (r.serving !== before) changes.add(node.id);
-    r.gap = (r.serving === 0 && wanted > 0) || undefined;
-    onRollout(node, held);
   }
   function prepareCpu(node: Node) {
     const f = node.fleet,

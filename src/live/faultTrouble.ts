@@ -38,12 +38,19 @@ export function faultTrouble(
     const r = nodes[id]?.rollout;
     return r && (r.bad || r.endedAt === undefined) && (trouble.kind !== "down" || !(r.old + r.fresh));
   });
-  if (deployed && !nodeOutage(faults, deployed) && !nodeFaultLabel(deployed, faults)) {
-    const label = diagram.nodes.find((n) => n.id === deployed)?.label || deployed;
-    return nodes[deployed].rollout!.phase === "undoing"
-      ? { ...trouble, detail: t("fault.deployUndoing", { label }), action: { kind: "events", node: deployed } }
-      : { ...trouble, detail: t("fault.deployCause", { label }), action: { kind: "roll-back", node: deployed } };
-  }
+  if (deployed && !nodeOutage(faults, deployed) && !nodeFaultLabel(deployed, faults))
+    return {
+      ...trouble,
+      action:
+        // Nothing to press while the old version is on its way back.
+        nodes[deployed].rollout!.phase === "undoing"
+          ? { kind: "events", node: deployed }
+          : {
+              kind: "roll-back",
+              node: deployed,
+              label: diagram.nodes.find((n) => n.id === deployed)?.label || deployed,
+            },
+    };
   if (trouble.kind === "down") {
     if (!nodeOutage(faults, trouble.node)) return trouble;
     // A drill's node outage: say what it actually cost, as a boundary outage does (Revive clears the outage).

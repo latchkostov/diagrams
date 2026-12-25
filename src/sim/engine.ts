@@ -4108,10 +4108,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         const edge = faultEdges.get(fault.edge)!;
         edge.cut = fault.cut;
       } else if (fault.kind === "deploy") {
-        const node = nodes.get(fault.node)!;
-        const runtime = requireScalingRuntime().rollout;
-        if (fault.strategy === "undo") runtime.undo(node.rollout!, time, node.replicas);
-        else runtime.deploy(node, faults.get(key) as DeployFault, time);
+        requireScalingRuntime().rollout.apply(nodes.get(fault.node)!, (faults.get(key) ?? fault) as DeployFault, time);
       } else if (fault.kind === "fail") {
         nodes.get(fault.node)!.faultRate = fault.rate || undefined;
       } else if (fault.kind === "boundary") {

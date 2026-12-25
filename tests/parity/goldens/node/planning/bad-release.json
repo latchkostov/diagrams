@@ -1,0 +1,253 @@
+{
+  "autoScale": { "freePlay": 1, "canary": 1, "all-at-once": 1 },
+  "brokerAssignments": { "brokers": {}, "consumers": {} },
+  "edit": {
+    "configured": true,
+    "simulation": "free-play",
+    "analysis": {
+      "bottleneck": "checkout",
+      "suggestion": "Checkout: 7% utilized",
+      "converged": true,
+      "iterations": 3,
+      "nodes [capacity, offered, utilization, replicas, active, idle]": { "shoppers": ["Infinity", 60, 0, 1, 1, 0], "checkout": [833.3333333333334, 60, 0.072, 5, 5, 0], "stock": [1500, 60, 0.04, 3, 3, 0], "orders-db": ["Infinity", 60, 0, 1, 1, 0] },
+      "connections": { "place": 60, "reserve": 60, "save": 60 },
+      "offeredTypes": { "shoppers": ["Shoppers"], "checkout": ["Shoppers"], "stock": ["Shoppers"], "orders-db": ["Shoppers"] }
+    },
+    "explanations": {
+      "checkout": {
+        "waits": { "workMs": 40, "callMs": 20, "threadHoldMs": 60, "memoryResidenceMs": 60, "slots": 50, "ceiling": 833.3333333333334 },
+        "id": "checkout",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "req/s",
+        "capacity": 833.3333333333334,
+        "offered": 60,
+        "replicas": 5,
+        "baseReplicas": 5,
+        "omittedContributors": 0,
+        "activeReplicas": 5,
+        "assignments": [],
+        "slots": 10,
+        "seconds": 0.06,
+        "utilization": 0.072,
+        "growth": 0,
+        "contributors": [{ "edge": "place", "node": "shoppers", "label": "Shoppers", "rate": 60 }],
+        "target": 0.5,
+        "minimumReplicas": 5,
+        "changes": null,
+        "converged": true
+      },
+      "stock": {
+        "id": "stock",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "req/s",
+        "capacity": 1500,
+        "offered": 60,
+        "replicas": 3,
+        "baseReplicas": 3,
+        "omittedContributors": 0,
+        "activeReplicas": 3,
+        "assignments": [],
+        "slots": 10,
+        "seconds": 0.02,
+        "utilization": 0.04,
+        "growth": 0,
+        "contributors": [{ "edge": "reserve", "node": "checkout", "label": "Checkout", "rate": 60 }],
+        "target": 0.5,
+        "minimumReplicas": 3,
+        "changes": null,
+        "converged": true
+      }
+    },
+    "capabilities": {
+      "shoppers": [{ "kind": "calls", "edge": "place", "peer": "checkout" }],
+      "checkout": [
+        { "kind": "calls", "edge": "reserve", "peer": "stock" },
+        { "kind": "calls", "edge": "save", "peer": "orders-db" }
+      ]
+    },
+    "sizing": null,
+    "redundancy": {},
+    "resolved": {
+      "shoppers": {
+        "profile": { "family": "client", "revision": "p3-w2", "evidence": [], "units": "real" },
+        "ratePerSec": 60,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0.2,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Shoppers",
+        "healthChecks": false
+      },
+      "checkout": {
+        "profile": { "family": "service", "revision": "p3-w2", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 40,
+        "concurrency": 10,
+        "replicas": 5,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Checkout",
+        "healthChecks": false
+      },
+      "stock": {
+        "profile": { "family": "service", "revision": "p3-w2", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 20,
+        "concurrency": 10,
+        "replicas": 3,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Stock",
+        "healthChecks": false
+      },
+      "orders-db": {
+        "profile": { "family": "sql", "revision": "p3-w2", "evidence": [], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Orders",
+        "healthChecks": false
+      }
+    }
+  },
+  "simulations": {
+    "canary": { "configured": "(same as edit)", "simulation": "canary", "analysis": "(same as edit)", "explanations": "(same as edit)", "capabilities": "(same as edit)", "sizing": "(same as edit)", "redundancy": "(same as edit)", "resolved": "(same as edit)" },
+    "all-at-once": { "configured": "(same as edit)", "simulation": "all-at-once", "analysis": "(same as edit)", "explanations": "(same as edit)", "capabilities": "(same as edit)", "sizing": "(same as edit)", "redundancy": "(same as edit)", "resolved": "(same as edit)" }
+  },
+  "capacity": {
+    "freePlay": {
+      "normal": {
+        "inputs": { "props": {}, "rates": {}, "traffic": 1, "capacity": 1 },
+        "view": {
+          "tone": "ok",
+          "top": "checkout",
+          "headline": "Healthy: every service has headroom",
+          "detail": "Busiest: Checkout at 7% · 60/s of 833/s",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "shoppers": ["idle", "60/s · no limit", { "modeled": false }],
+            "checkout": ["ok", "7% · 60/s of 833/s"],
+            "stock": ["ok", "4% · 60/s of 1.5k/s"],
+            "orders-db": ["idle", "60/s · no limit", { "modeled": false }]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "black-friday": {
+        "inputs": { "props": {}, "rates": {}, "traffic": 5 },
+        "view": {
+          "tone": "ok",
+          "top": "checkout",
+          "headline": "Healthy: every service has headroom",
+          "detail": "Busiest: Checkout at 36% · 300/s of 833/s",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "shoppers": ["idle", "300/s · no limit", { "modeled": false }],
+            "checkout": ["ok", "36% · 300/s of 833/s"],
+            "stock": ["ok", "20% · 300/s of 1.5k/s"],
+            "orders-db": ["idle", "300/s · no limit", { "modeled": false }]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "half-pods": {
+        "inputs": { "props": {}, "rates": {}, "capacity": 0.5 },
+        "view": {
+          "tone": "ok",
+          "top": "checkout",
+          "headline": "Healthy: every service has headroom",
+          "detail": "Busiest: Checkout at 12% · 60/s of 500/s",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "shoppers": ["idle", "60/s · no limit", { "modeled": false }],
+            "checkout": ["ok", "12% · 60/s of 500/s"],
+            "stock": ["ok", "6% · 60/s of 1k/s"],
+            "orders-db": ["idle", "60/s · no limit", { "modeled": false }]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "double-partitions": {
+        "inputs": { "props": {}, "rates": {} },
+        "view": {
+          "tone": "ok",
+          "top": "checkout",
+          "headline": "Healthy: every service has headroom",
+          "detail": "Busiest: Checkout at 7% · 60/s of 833/s",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "shoppers": ["idle", "60/s · no limit", { "modeled": false }],
+            "checkout": ["ok", "7% · 60/s of 833/s"],
+            "stock": ["ok", "4% · 60/s of 1.5k/s"],
+            "orders-db": ["idle", "60/s · no limit", { "modeled": false }]
+          }
+        },
+        "partitionsNotes": {}
+      }
+    },
+    "canary": {
+      "tone": "ok",
+      "top": "checkout",
+      "headline": "Healthy: every service has headroom",
+      "detail": "Busiest: Checkout at 7% · 60/s of 833/s",
+      "fix": null,
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "shoppers": ["idle", "60/s · no limit", { "modeled": false }],
+        "checkout": ["ok", "7% · 60/s of 833/s"],
+        "stock": ["ok", "4% · 60/s of 1.5k/s"],
+        "orders-db": ["idle", "60/s · no limit", { "modeled": false }]
+      }
+    },
+    "all-at-once": {
+      "tone": "ok",
+      "top": "checkout",
+      "headline": "Healthy: every service has headroom",
+      "detail": "Busiest: Checkout at 7% · 60/s of 833/s",
+      "fix": null,
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "shoppers": ["idle", "60/s · no limit", { "modeled": false }],
+        "checkout": ["ok", "7% · 60/s of 833/s"],
+        "stock": ["ok", "4% · 60/s of 1.5k/s"],
+        "orders-db": ["idle", "60/s · no limit", { "modeled": false }]
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+---
+title: "Shoppers #1 · 80 ms end to end · 3 copies"
+---
+sequenceDiagram
+  participant shoppers as Shoppers
+  participant checkout as Checkout
+  participant stock as Stock
+  participant orders_db as Orders
+  shoppers->>checkout: Shoppers (+0.00 s)<br/>Place an order
+  checkout->>stock: Shoppers (+0.05 s)<br/>Reserve
+  checkout->>orders_db: Shoppers (+0.05 s)<br/>Save
+  orders_db-->>checkout: reply (+0.07 s)
+  stock-->>checkout: reply (+0.08 s)
+  checkout-->>shoppers: reply (+0.08 s)

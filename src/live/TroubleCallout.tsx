@@ -73,7 +73,9 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
   const detail =
     trouble.action.kind === "resilience"
       ? t("resilience.fixDescription", { reason: trouble.detail, changes: resilienceFixDetail(trouble.action.step) })
-      : trouble.detail;
+      : trouble.action.kind === "roll-back"
+        ? t("fault.deployCause", { label: trouble.action.label })
+        : trouble.detail;
   useEffect(() => {
     return () => interaction?.dispatch({ type: "callout.closed", hadFocus: focused.current });
   }, [interaction]);

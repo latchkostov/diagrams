@@ -1,0 +1,22 @@
+{
+  "autoLayout": {
+    "LR": { "shoppers": [40, 100], "checkout": [403.73, 100], "stock": [763.73, 40], "orders-db": [763.73, 160] },
+    "TB": { "shoppers": [180, 40], "checkout": [180, 200], "stock": [40, 360], "orders-db": [320, 360] }
+  },
+  "tidy": { "shoppers": [0, 60], "checkout": [364, 60], "stock": [724, 0], "orders-db": [724, 120] },
+  "arrange": {
+    "alignLeft": { "shoppers": [0, 160], "checkout": [0, 160], "stock": [0, 0], "orders-db": [0, 160] },
+    "alignMiddle": { "shoppers": [0, 80], "checkout": [340, 80], "stock": [740, 80], "orders-db": [740, 80] },
+    "distributeH": { "shoppers": [0, 160], "checkout": [247, 160], "stock": [493, 0], "orders-db": [740, 160] },
+    "distributeV": { "shoppers": [0, 53], "checkout": [340, 107], "stock": [740, 0], "orders-db": [740, 160] },
+    "spreadH": { "shoppers": [0, 0], "checkout": [340, 0], "stock": [740, 0], "orders-db": [1000, 0] },
+    "boundaryAround": { "x": -40, "y": -64, "width": 1040, "height": 336 }
+  },
+  "skillLayout": {
+    "laidOut": true,
+    "fitted": [],
+    "placedNotes": [],
+    "nodes": { "shoppers": [40, 100], "checkout": [403.73, 100], "stock": [763.73, 40], "orders-db": [763.73, 160] },
+    "groups": {}
+  }
+}

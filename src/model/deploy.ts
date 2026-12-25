@@ -2,6 +2,7 @@ import type { SimRole } from "./types";
 import { stencilRole } from "../stencils/roles";
 import { baseStencilId } from "../stencils/vendorParents";
 import type { DeployFault } from "./faults";
+import { deployable } from "./deployable";
 
 /** What a deployment uses for a setting its fault leaves out (docs/research/deployments.md says where each is from). */
 export const DEPLOY_DEFAULTS = { watchMs: 5000, startMs: 3000, share: 10, surge: 25, unavailable: 25 } as const;
@@ -21,31 +22,17 @@ const TRAFFIC = new Set([
   "vercel",
   "netlify",
 ]);
-/** Processors whose versions aren't yours to roll out: other companies' models, and whole clusters. */
-const NOT_YOURS = new Set([
-  "openai",
-  "anthropic.claude",
-  "generic.llm",
-  "generic.ml-model",
-  "google.gemini",
-  "aws.bedrock",
-  "mistral.api",
-  "azure.aks",
-  "gcp.gke",
-]);
-
 /** How a new version goes out on a component: instance by instance, by traffic only, or not at all (undefined). */
 export function deployKind(
   stencil: string,
   role: SimRole | undefined = stencilRole(stencil),
 ): "instances" | "traffic" | undefined {
-  const base = baseStencilId(stencil);
-  if (role !== "processor" || NOT_YOURS.has(stencil) || NOT_YOURS.has(base)) return undefined;
-  return TRAFFIC.has(base) ? "traffic" : "instances";
+  if (!deployable(stencil, role)) return undefined;
+  return TRAFFIC.has(baseStencilId(stencil)) ? "traffic" : "instances";
 }
 
 export const deployTargets = <T extends { stencil: string }>(nodes: readonly T[]): T[] =>
-  nodes.filter((n) => deployKind(n.stencil));
+  nodes.filter((n) => deployable(n.stencil));
 
 /** The strategies a component can use; the rest play as all at once there. */
 export const deployStrategies = (stencil: string): readonly DeployStrategy[] =>

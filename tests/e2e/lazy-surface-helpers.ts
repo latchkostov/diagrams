@@ -205,6 +205,21 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
       await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "paused");
       await page.clock.resume();
       return;
+    case "live.rollout":
+    case "live.deploy-report":
+      // A saved deployment: under way in the middle of the run, told at its end.
+      await gotoLive(page, "./?view=canvas&example=bad-release&live=1&paused=1&sim=canary");
+      await expect(page.getByTestId("live-timeline-input")).toBeEnabled();
+      await page.getByTestId("live-timeline-input").evaluate((el, end) => {
+        const max = Number(el.getAttribute("max"));
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+          el,
+          String(end ? max : max * 0.4),
+        );
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }, id === "live.deploy-report");
+      await page.getByTestId("live-timeline-input").dispatchEvent("pointerup");
+      return;
     case "live.sequence":
       await gotoLive(page, "./?view=canvas&example=kafka-order-pipeline&live=1");
       await waitForStableViewport(page);
@@ -254,6 +269,12 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
       await page.getByTestId("node-caller").click({ button: "right" });
       await page.getByTestId("context-menu-item-sim.inject").click();
       await page.getByTestId("context-menu-item-sim.inject:custom").click();
+      return;
+    case "live.deploy":
+      await waitForStableViewport(page);
+      await page.getByTestId("node-caller").click({ button: "right" });
+      await page.getByTestId("context-menu-item-sim.fault").click();
+      await page.getByTestId("context-menu-item-sim.deploy").click();
       return;
     case "live.node-details":
       await waitForStableViewport(page);

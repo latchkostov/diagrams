@@ -1,0 +1,19 @@
+{
+  "warnings": [],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "A release that goes wrong",
+    "direction": "LR",
+    "nodes": [
+      { "id": "shoppers", "stencil": "generic.service", "label": "Shoppers", "sublabel": "60 orders / s", "x": 40, "y": 100 },
+      { "id": "checkout", "stencil": "generic.service", "label": "Checkout", "sublabel": "5 instances", "x": 403.73, "y": 100 },
+      { "id": "stock", "stencil": "generic.service", "label": "Stock", "sublabel": "Holds the items", "x": 763.73, "y": 40 },
+      { "id": "orders_db", "stencil": "generic.database", "label": "Orders", "sublabel": "One row per order", "x": 763.73, "y": 160 }
+    ],
+    "edges": [
+      { "id": "e1-shoppers-checkout", "from": "shoppers", "to": "checkout", "label": "Place an order", "kind": "sync" },
+      { "id": "e2-checkout-stock", "from": "checkout", "to": "stock", "label": "Reserve", "kind": "sync" },
+      { "id": "e3-checkout-orders_db", "from": "checkout", "to": "orders_db", "label": "Save", "kind": "sync" }
+    ]
+  }
+}

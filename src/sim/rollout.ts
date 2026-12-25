@@ -80,7 +80,7 @@ const share = (r: Rollout, byInstance = false): number =>
         : r.ready[NEW] / (r.ready[OLD] + r.ready[NEW] || 1);
 
 /** Starts a deployment on `node`. One already under way ends here: the version that serves more is the old one now. */
-export function deploy(node: Node, fault: DeployFault, now: number): void {
+function deploy(node: Node, fault: DeployFault, now: number): void {
   const previous = node.rollout;
   const before = previous?.versions[share(previous) >= 0.5 ? NEW : OLD];
   const traffic = deployKind(node.stencil, node.role) === "traffic";
@@ -108,7 +108,7 @@ export function deploy(node: Node, fault: DeployFault, now: number): void {
  * Back to the old version: at once where it still stands at full size, or the way the new one went out. `count`: the
  * instances there are, which may have changed since the new version was out.
  */
-export function undo(r: Rollout, now: number, count = r.ready[NEW]): void {
+function undo(r: Rollout, now: number, count = r.ready[NEW]): void {
   if (r.phase === "undoing" || r.phase === "undone") return;
   r.starts = [];
   if (r.phase === "done") r.ready = [0, count];
@@ -178,7 +178,7 @@ const holds = (r: Rollout): boolean =>
  * One step of the simulation clock. `wanted`: how many instances the component should have, whatever their version.
  * Answers whether the deployment still counts as an active fault.
  */
-export function advance(r: Rollout, wanted: number, startMs: number | undefined, step: number, now: number): boolean {
+function advance(r: Rollout, wanted: number, startMs: number | undefined, step: number, now: number): boolean {
   if (!ended(r)) move(r, wanted, startMs, step, now);
   // The component has its own number of instances again.
   if (ended(r)) r.serving = undefined;
@@ -256,6 +256,47 @@ function move(r: Rollout, wanted: number, startMs: number | undefined, step: num
   }
   if (ended(r) || r.traffic) return;
   r.serving = r.weight === 0 ? r.ready[OLD] : r.phase === "watching" ? r.ready[NEW] : r.ready[OLD] + r.ready[NEW];
+}
+
+/**
+ * One step of the deployment on `node`: how many instances take work now, and whether any does. `changes` collects the
+ * nodes whose capacity changed, `told` hears the outcome, and `resize` gives a fleet this many instances at once.
+ */
+export function tick(
+  node: Node,
+  changes: Set<string>,
+  step: number,
+  now: number,
+  multiplier: () => number,
+  told: (node: Node, held: boolean) => void,
+  resize: (count: number) => boolean,
+): void {
+  const r = node.rollout!,
+    f = node.fleet;
+  if (
+    (ended(r) && r.serving === undefined && !r.said.length) ||
+    node.baseStatus !== "up" ||
+    node.outages.size ||
+    node.nodeOutage
+  )
+    return;
+  const before = r.serving;
+  const wanted = f?.desired ?? Math.max(1, Math.round(node.props.replicas * multiplier()));
+  const held = advance(r, wanted, f && node.props.resources!.startup.delayMs, step, now);
+  const count = r.serving ?? wanted;
+  if (f && !r.traffic && f.ready + f.starting !== count && resize(count)) {
+    f.desired = wanted;
+    changes.add(node.id);
+  }
+  if (r.serving !== before) changes.add(node.id);
+  r.gap = (r.serving === 0 && wanted > 0) || undefined;
+  told(node, held);
+}
+
+/** Starts a deployment, or rolls back the one that is there. */
+export function apply(node: Node, fault: DeployFault, now: number): void {
+  if (fault.strategy === "undo") undo(node.rollout!, now, node.replicas);
+  else deploy(node, fault, now);
 }
 
 /** The version that handles this attempt, in turn by their shares, and what it takes. */

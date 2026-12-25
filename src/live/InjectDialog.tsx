@@ -6,6 +6,7 @@ import { useLive } from "./context";
 import { knownMessageTypes } from "./simDrafts";
 import { suggestedMessageType } from "./storm";
 import { LiveIcon } from "./icons";
+import { DeployDialog } from "./deploy/lazy";
 
 export interface InjectRequest {
   nodeId: string;
@@ -16,8 +17,18 @@ export interface InjectRequest {
   deploy?: true;
 }
 
+interface InjectProps {
+  request: InjectRequest;
+  onClose: () => void;
+}
+
+/** What the menu of one node asks for in a dialog. Deploying arrives on its own, when it is first used. */
+export function InjectDialog(props: InjectProps) {
+  return props.request.deploy ? <DeployDialog {...props} /> : <CustomDialog {...props} />;
+}
+
 /** "Inject ▸ Custom…": count, message type and spread for one node. */
-export function InjectDialog({ request, onClose }: { request: InjectRequest; onClose: () => void }) {
+function CustomDialog({ request, onClose }: InjectProps) {
   useLocale();
   const ui = useLive();
   const d = ui.diagram();

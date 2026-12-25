@@ -1,0 +1,105 @@
+{
+  "evidence": {
+    "played": [
+      { "id": "canary", "title": "Canary, rolled back", "playedMs": 30000, "capped": false },
+      { "id": "all-at-once", "title": "All at once", "playedMs": 30000, "capped": false }
+    ],
+    "expectationSummaries": [
+      { "id": "canary", "title": "Canary, rolled back", "playedMs": 30000, "scale": 1, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] },
+      { "id": "all-at-once", "title": "All at once", "playedMs": 30000, "scale": 1, "total": 1, "complete": true, "passed": 0, "failed": 1, "pending": 0, "failedLabels": ["At most 1% of orders fail"] }
+    ],
+    "outcomeSummaries": [
+      [
+        "canary",
+        {
+          "id": "canary",
+          "title": "Canary, rolled back",
+          "playedMs": 30000,
+          "scale": 1,
+          "dropped": 30,
+          "destinations": [
+            { "id": "stock", "label": "Stock", "processed": 1780 },
+            { "id": "orders-db", "label": "Orders", "processed": 1780 }
+          ],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "all-at-once",
+        {
+          "id": "all-at-once",
+          "title": "All at once",
+          "playedMs": 30000,
+          "scale": 1,
+          "dropped": 1028,
+          "destinations": [
+            { "id": "stock", "label": "Stock", "processed": 1284 },
+            { "id": "orders-db", "label": "Orders", "processed": 1284 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
+    "unplayed": [],
+    "tooBig": [],
+    "losses": [
+      { "simulation": "Canary, rolled back", "node": "shoppers", "broker": false, "what": "dropped", "count": 15 },
+      {
+        "simulation": "Canary, rolled back",
+        "node": "checkout",
+        "broker": false,
+        "what": "dropped",
+        "count": 15,
+        "onPurpose": { "count": 15, "why": "fails" }
+      },
+      { "simulation": "All at once", "node": "shoppers", "broker": false, "what": "dropped", "count": 514 },
+      {
+        "simulation": "All at once",
+        "node": "checkout",
+        "broker": false,
+        "what": "dropped",
+        "count": 514,
+        "onPurpose": { "count": 514, "why": "down" }
+      }
+    ],
+    "dropped": [
+      {
+        "id": "dropped:shoppers",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "shoppers",
+        "elements": ["shoppers"],
+        "title": "Failed messages to Shoppers are lost",
+        "message": "Shoppers fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      }
+    ]
+  },
+  "planned": [
+    { "node": "checkout", "simulation": "Canary, rolled back", "what": "dropped", "count": 15, "why": "fails" },
+    { "node": "checkout", "simulation": "All at once", "what": "dropped", "count": 514, "why": "down" }
+  ],
+  "counted": 1,
+  "findings": [
+    {
+      "id": "dropped:shoppers",
+      "rule": "dropped",
+      "severity": "suggestion",
+      "target": "shoppers",
+      "elements": ["shoppers"],
+      "evidence": [
+        { "simulation": "Canary, rolled back", "what": "dropped", "count": 15 },
+        { "simulation": "All at once", "what": "dropped", "count": 514 }
+      ],
+      "evidenceText": ["15 dropped in “Canary, rolled back”", "514 dropped in “All at once”"]
+    }
+  ],
+  "agentReport": {
+    "findings": [
+      { "id": "dropped:shoppers", "rule": "dropped", "severity": "suggestion", "title": "Failed messages to Shoppers are lost", "message": "Shoppers fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.", "targets": ["shoppers"], "evidence": ["15 dropped in “Canary, rolled back”", "514 dropped in “All at once”"] }
+    ],
+    "summary": "0 warnings, 1 suggestion.",
+    "simulations": "Played 2 saved simulations (at most 60 s each). On purpose, not findings: 15 dropped at checkout in “Canary, rolled back”; 514 dropped at checkout in “All at once”."
+  }
+}
