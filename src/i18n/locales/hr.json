@@ -4621,7 +4621,7 @@
   "liveView.lostProcessing": "obrada nije uspjela",
   "liveView.lostLimit": "ograničenje isporuka; nema veze DLQ",
   "liveView.lostSkipped": "{count, plural, one {preskočeno nakon {count} isporuke; offset potvrđen} few {preskočeno nakon {count} isporuke; offset potvrđen} other {preskočeno nakon {count} isporuka; offset potvrđen}}",
-  "liveView.lostCacheFetch": "dohvat predmemorije",
+  "liveView.lostCacheFetch": "dohvat u predmemoriju",
   "liveView.lostRefreshOrigin": "osvježavanje predmemorije nema izvor",
   "liveView.lostFetchOrigin": "dohvat predmemorije nema izvor",
   "liveView.lostUnknown": "izgubljeno",
