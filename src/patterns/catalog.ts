@@ -1,5 +1,5 @@
 import { autoscaledWorkers } from "./autoscaled";
-import type { DiagramEdge, DiagramFile } from "../model/types";
+import type { DiagramEdge, DiagramFile, PlanningModel } from "../model/types";
 
 /**
  * Patterns: small, working pieces of architecture to add to a diagram (docs/research/patterns.md). Data only: their
@@ -26,6 +26,8 @@ export type PatternLink = Pick<DiagramEdge, "kind" | "label" | "props"> & { from
 export interface PatternShape {
   parts: Record<string, PatternPart>;
   links: Record<string, PatternLink>;
+  /** The oldest planning model that plays it as promised (played at both ends in patterns.play.test.ts). */
+  since: PlanningModel["revision"];
   starter: string;
   ender?: string;
 }
@@ -43,6 +45,7 @@ const patient = { deadLetter: "redrive", redeliveryMs: 1000 };
 
 export const PATTERNS = {
   "load-levelling": {
+    since: "p3-w1",
     starter: "shoppers",
     ender: "provider",
     parts: {
@@ -68,6 +71,7 @@ export const PATTERNS = {
     },
   },
   "dead-letter-queue": {
+    since: "p3-w1",
     starter: "shop",
     ender: "mail",
     parts: {
@@ -104,6 +108,7 @@ export const PATTERNS = {
     },
   },
   outbox: {
+    since: "p4",
     starter: "shoppers",
     ender: "billing",
     parts: {
@@ -158,6 +163,7 @@ export const PATTERNS = {
     },
   },
   "publish-subscribe": {
+    since: "p1",
     starter: "shop",
     ender: "billing",
     parts: {
@@ -187,6 +193,7 @@ export const PATTERNS = {
     },
   },
   saga: {
+    since: "p1",
     starter: "shoppers",
     ender: "shipping",
     parts: {
@@ -231,6 +238,7 @@ export const PATTERNS = {
     },
   },
   "cache-aside": {
+    since: "p3-w3",
     starter: "readers",
     ender: "database",
     parts: {
@@ -277,6 +285,7 @@ export const PATTERNS = {
     },
   },
   "circuit-breaker": {
+    since: "p3-w2",
     starter: "visitors",
     ender: "reviews",
     parts: {
@@ -322,6 +331,7 @@ export const PATTERNS = {
     },
   },
   "rate-limiter": {
+    since: "p3-w1",
     starter: "partners",
     ender: "api",
     parts: {
@@ -355,6 +365,7 @@ export const PATTERNS = {
     },
   },
   "autoscaled-workers": {
+    since: "p3-w1",
     starter: "uploads",
     ender: "thumbnails",
     parts: {
@@ -381,6 +392,7 @@ export const PATTERNS = {
     },
   },
   cqrs: {
+    since: "p3-w1",
     starter: "shoppers",
     parts: {
       shoppers: { stencil: "client.browser", label: "Shoppers", at: [0, 0], props: { ratePerSec: 5 } },
@@ -431,6 +443,7 @@ export const PATTERNS = {
     },
   },
   strangler: {
+    since: "p3-a1",
     starter: "users",
     ender: "old",
     parts: {
@@ -473,6 +486,7 @@ export const PATTERNS = {
     },
   },
   failover: {
+    since: "p1",
     starter: "users",
     ender: "database",
     parts: {
