@@ -70,6 +70,17 @@ Confirmed by reading the vendor's page:
 It ships as a revision: every saved diagram plays as before until its owner chooses **Use vendor delivery defaults…**
 under Planning model, which names the components it changes and can be undone.
 
+## Taking turns
+
+- **Nothing is split, charged or refused before it can start.** A delivery that arrives while its component is paused or
+  down waits whole.
+- **Endpoints don't hold each other up.** Each has its own window at the broker and its own turn at the component.
+- **Components on one shared allocation take its calls in turn**, the one that started a delivery longest ago first.
+- **A log keeps its order.** A record that waits holds up the later ones of its group at that reader, and nothing else.
+- **A record that costs more than the full rate budget is refused.** It would otherwise block its partition for good.
+- **A reader that loses its last partition gives back what it hasn't started**, and the partition's new reader takes it.
+  This applies to services too. In earlier revisions those records stay stuck.
+
 ## Simplified or inferred
 
 - With reserved concurrency alone, a few SQS messages can be dead-lettered while calls are short. The simulation takes
@@ -77,6 +88,8 @@ under Planning model, which names the components it changes and can be undone.
 - The backlog of SNS or EventBridge really sits in Lambda's asynchronous queue. It shows at the topic here.
 - No batches: one message is one call, so a log feeding a function is slower per message than with real batches. Set the
   duration for one record.
+- Turns on a shared allocation are our own rule, the simplest under which none starves. The pages read don't say which
+  function gets an account's next free call.
 - Pollers don't ramp up, and Pub/Sub's window isn't modelled.
 - A queue drawn straight to an API stands for a consumer that puts a message back after a 429.
 - Whether a Cloud Run 429 counts towards Pub/Sub's dead-letter limit is not stated on the pages read.
