@@ -1258,7 +1258,6 @@ const en = {
   "report.include": "What to include",
   // Beside a section's box: there's nothing in the diagram for it.
   "report.noneSaved": "No simulations saved",
-  "report.nothingYet": "Nothing on the diagram yet",
   // The section is still being worked out.
   "report.working": "Working…",
   "report.waiting": "Waiting",
@@ -1306,13 +1305,12 @@ const en = {
   // In place of a section that isn't ready.
   "report.pending": "Still being worked out…",
   "report.failed": "This couldn't be worked out: {reason}",
-  "report.failedGeneral": "something went wrong. Try again.",
-  "report.failedChanged": "the diagram changed. Close this and open it again.",
+  "report.failedGeneral": "something went wrong.",
+  "report.failedChanged": "the diagram changed while the report was being made.",
   // After a list that was cut.
   "report.more": "{count, plural, one {And # more.} other {And # more.}}",
   "report.shortened": "(Shortened)",
   "report.empty": "There are no components on this diagram.",
-  "report.noPicture": "The picture couldn't be taken.",
   "report.noMermaid":
     "The diagram is too large to draw in Markdown. Attach a picture of it, or save the report as HTML.",
   // Column headings.

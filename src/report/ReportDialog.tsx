@@ -42,9 +42,9 @@ export interface ReportDialogProps {
   now?: Date;
 }
 
-/** Why a section has nothing to show whatever is worked out, or undefined. */
+/** Why a section has nothing to show whatever is worked out, or undefined. "": the dialog says so for all of them. */
 function unavailable(id: OptionalSection, d: DiagramFile): string | undefined {
-  if (!d.nodes.length) return t("report.nothingYet");
+  if (!d.nodes.length) return "";
   return id === "simulations" && !d.simulations?.length ? t("report.noneSaved") : undefined;
 }
 
@@ -214,7 +214,7 @@ export function ReportDialog({ diagram, baseName, unchanged, onClose, workers, n
                   key={id}
                   id={id}
                   none={none}
-                  checked={!none && chosen.has(id)}
+                  checked={none === undefined && chosen.has(id)}
                   job={include.has(id) && job ? jobs[job] : undefined}
                   onChange={(on) =>
                     setChosen((now) => {
@@ -288,7 +288,7 @@ function SectionRow({
         <input
           type="checkbox"
           checked={checked}
-          disabled={!!none}
+          disabled={none !== undefined}
           aria-describedby={state ? about : undefined}
           onChange={(e) => onChange(e.currentTarget.checked)}
           data-testid={`report-include-${id}`}

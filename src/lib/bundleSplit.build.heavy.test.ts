@@ -24,6 +24,7 @@ const NOT_AT_STARTUP: [string, RegExp][] = [
     "toast renderer and interaction store",
     /[/\\]src[/\\]interop[/\\]ui[/\\](?:Toaster\.tsx|toastRuntime\.ts|toastEngagement\.ts|toastFeedback\.ts)$/,
   ],
+  ["the review report", /[/\\]src[/\\]report[/\\](?!lazyReportDialog\.tsx$)/],
   ["monthly use and its billing rules", /[/\\]src[/\\]cost[/\\]/],
   ["full trace journey construction", /[/\\]src[/\\]trace[/\\]journey\.ts$/],
   ["tutorial lesson data", /[/\\]src[/\\]tutorials[/\\]catalog[/\\]/],
@@ -698,7 +699,8 @@ describe("production bundle split", () => {
       Object.keys(c.modules).some((id) => /[/\\]markdown[/\\]MarkdownView\.tsx$/.test(id)),
     );
     expect(view).toBeDefined();
-    expect(Object.keys(view!.modules).some((id) => /[/\\]markdownParser\.ts$/.test(id))).toBe(true);
+    // In a file of its own: the review report reads descriptions with it too.
+    expect(bundled(closure([view!])).some((id) => /[/\\]markdownParser\.ts$/.test(id))).toBe(true);
     const editing = NOT_AT_STARTUP.filter(([what]) =>
       ["inspector Markdown editing", "annotation editing", "Markdown formatting keys"].includes(what),
     );

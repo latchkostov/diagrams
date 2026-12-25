@@ -869,7 +869,9 @@ export function buildReport(s: ReportSource): ReportDocument {
     sections,
     ...(s.picture && "ok" in s.picture ? { picture: s.picture.ok } : {}),
     ...(s.mermaid ? { mermaid: s.mermaid } : {}),
-    noPicture: s.picture && "failed" in s.picture ? s.picture.failed : t("report.noPicture"),
+    noPicture: t("report.failed", {
+      reason: s.picture && "failed" in s.picture ? s.picture.failed : t("report.failedGeneral"),
+    }),
     noMermaid: t("report.noMermaid"),
   };
 }

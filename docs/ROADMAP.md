@@ -83,6 +83,9 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
    it with the real editor, saved expectations decide whether it holds, and a link shares it. It reuses the tutorial
    runner and the cost hints.
+10. **Review report** (new). Done: File ▸ Export as makes one document of the picture, components, capacity, saved
+    simulations with their expectations, outages, checks and monthly use, as HTML, PDF or Markdown
+    ([how it works](research/review-report.md), [what is left](backlog/2026-12-25-review-report-followups.md)).
 
 ## Next, in order · 2026-12-23
 

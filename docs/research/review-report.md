@@ -1,6 +1,6 @@
 # Review report: one document from what the app already knows
 
-Status: being built on branch `review-report`, 2026-12-25.
+Status: built, 2026-12-25. What is left: [backlog](../backlog/2026-12-25-review-report-followups.md).
 
 ## What people get
 
@@ -32,10 +32,10 @@ outlives the tab.
    otherwise the first saved simulation. Each section says which traffic it used. Saved simulations always play their own.
 4. **Work starts when the dialog opens**, because the preview is the point of the dialog. Nothing heavy runs on the page:
    checks, simulations and outages stay in their workers, one after the other, so they don't slow each other down and
-   run into their time limits. Unticking a section stops its work, Cancel stops everything. Each running section has its
+   run into their time limits. Unticking a section stops its work, closing the dialog stops everything. Each running section has its
    progress. Saving and copying wait until every ticked section is ready.
-5. **A section with nothing to say isn't offered.** Without saved simulations its box is off and says "None saved". If a
-   section turns out empty after the work, the report says so in one line ("No warnings or suggestions"). Never an empty
+5. **A section with nothing to say isn't offered.** Without saved simulations its box is off and says "No simulations saved". If a
+   section turns out empty after the work, the report says so in one line ("Nothing found. 25 checks ran."). Never an empty
    table.
 6. **Assumptions can't be unticked.** A review report without "these are simulated numbers, not measurements" would be
    misleading. The first page says it in one sentence and the last section in full: what's estimated, what isn't
@@ -46,7 +46,8 @@ outlives the tab.
 8. **Private diagrams** can be exported, as with every other export that stays on the device. The dialog says that anyone
    with the file can read everything in it, and the report's first lines say that the diagram is private.
 9. **Caps, said aloud.** Tables stop at a fixed number of rows and end with "and 214 more". The limits are far above what
-   anyone reads. What's cut is always the least important end: components with defaults, small findings, small outages.
+   anyone reads. What's cut is always the least important end: small outages, suggestions before warnings, and never a
+   simulation or an expectation that failed behind ones that passed.
 10. **The language of the app**, with its number and date formats, and right-to-left pages where the language is.
 11. **The picture is what the canvas shows**, as with Export image: collapsed boundaries stay collapsed, and the colours
     are the current theme's. The dialog says so in the dark theme, because most reports are printed.
