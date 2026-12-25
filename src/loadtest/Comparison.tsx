@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { t } from "../i18n";
 import { formatBytes, formatDuration, formatList, formatNumber, formatPercent } from "../i18n/format";
 import { notify } from "../interop/ui/toast";
@@ -228,16 +229,18 @@ function Results({
         </p>
       )}
       {!totalsOnly && rows.map((row) => <Source key={row.tag} row={row} />)}
-      <section className="lt-section" data-testid="load-test-findings">
-        <h3>{t("loadTest.explains")}</h3>
-        <ul>
-          {findings.map((f, i) => (
-            <li key={i} data-testid={`load-test-finding-${f.kind}`}>
-              {findingWords(f)}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {findings.length > 0 && (
+        <section className="lt-section" data-testid="load-test-findings">
+          <h3>{t("loadTest.explains")}</h3>
+          <ul>
+            {findings.map((f, i) => (
+              <li key={i} data-testid={`load-test-finding-${f.kind}`}>
+                {findingWords(f)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {checks.length > 0 && <Checks checks={checks} />}
       <Adopt adoption={adoption} diagram={diagram} onAdopted={onAdopted} />
     </>
@@ -415,6 +418,8 @@ function findingWords(f: Finding): string {
       return t("loadTest.finding.timedOut", { count: f.count });
     case "fewAnswers":
       return t("loadTest.finding.fewAnswers", { source: isolate(f.source) });
+    case "noTimes":
+      return t("loadTest.finding.noTimes");
     case "same":
       return t("loadTest.finding.same");
   }
@@ -452,7 +457,8 @@ function apply(adoptions: Adoption[], diagram: DiagramFile): DiagramFile | null 
   const canvas = paletteHost.get().canvas;
   if (!canvas) return null;
   const changes = new Map(adoptions.map((a) => [a.node, Object.fromEntries(a.changes.map((c) => [c.setting, c.to]))]));
-  canvas.editor.setNodesProps([...changes.keys()], (_, id) => changes.get(id) ?? {});
+  // Flushed, because the editor's diagram is the one it last drew.
+  flushSync(() => canvas.editor.setNodesProps([...changes.keys()], (_, id) => changes.get(id) ?? {}));
   const now = canvas.editor.getDiagram();
   const took = [...changes].every(([id, patch]) => {
     const props = now.nodes.find((n) => n.id === id)?.props;

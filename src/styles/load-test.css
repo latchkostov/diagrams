@@ -176,6 +176,8 @@
 }
 .lt-table tbody th {
   font-weight: 500;
+}
+.lt-table :is(th, td) {
   overflow-wrap: anywhere;
 }
 .lt-table td {
@@ -249,5 +251,9 @@
   }
   .lt-section summary {
     padding-block: 12px;
+  }
+  .ix-dialog:has(.lt-top, .lt-text) .ix-dialog-close {
+    width: 44px;
+    height: 44px;
   }
 }

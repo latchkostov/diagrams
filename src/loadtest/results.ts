@@ -1,5 +1,5 @@
 import { cleanText } from "../report/clean";
-import { COUNTERS, RESULTS_FORMAT, type Counter } from "./script";
+import { COUNTERS, RESULTS_FORMAT, type Counter } from "./format";
 
 // Reads what k6 wrote: the script's own file, a `handleSummary(data)` or `--summary-export` file, or the newer
 // machine-readable summary. The file is untrusted: only own keys, only numbers that can be true, and an error names the

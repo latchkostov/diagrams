@@ -56,6 +56,8 @@ export function adoptable(
 ): { adoptions: Adoption[]; refused: { node: string; label: string; why: NotAdopted }[] } {
   const adoptions: Adoption[] = [];
   const refused: { node: string; label: string; why: NotAdopted }[] = [];
+  // Without times, the simulation can't tell a queue from slow work either. The comparison says what to do about it.
+  if (!played.timed) return { adoptions, refused };
   for (const target of plan.targets) {
     const refuse = (why: NotAdopted) => void refused.push({ node: target.node, label: target.label, why });
     const node = diagram.nodes.find((n) => n.id === target.node);

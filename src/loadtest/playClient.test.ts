@@ -17,7 +17,7 @@ const start = () => {
 
 it("resolves with what was played and ends the worker", async () => {
   const { worker, done } = start();
-  const played = { sources: {}, waits: {}, calls: {}, expectations: {} };
+  const played = { timed: true, sources: {}, waits: {}, calls: {}, expectations: {} };
   worker.onmessage!({ data: { played } });
   await expect(done).resolves.toBe(played);
   expect(worker.terminate).toHaveBeenCalledOnce();

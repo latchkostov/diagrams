@@ -3,7 +3,7 @@ import { countOf, endOf, startOf } from "./load";
 import type { LoadPlan, ScenarioPlan, Seen, Unseen } from "./plan";
 import type { Played } from "./play";
 import type { Measured, Results } from "./results";
-import { METRIC_OF } from "./script";
+import { METRIC_OF } from "./format";
 
 // Planned beside measured: how far apart they are, and what usually explains it. Never which of them is right.
 
@@ -57,6 +57,8 @@ export type Finding =
   | { kind: "refused"; count: number }
   | { kind: "timedOut"; count: number }
   | { kind: "fewAnswers"; source: string }
+  /** The diagram's model is older than the times a client waits. */
+  | { kind: "noTimes" }
   | { kind: "same" };
 
 export type Verdict = "pass" | "fail";
@@ -197,7 +199,10 @@ export function compare(plan: LoadPlan, results: Results, played: Played): Compa
     if (many(ends.refused)) findings.push({ kind: "refused", count: ends.refused });
     if (many(ends.timed_out)) findings.push({ kind: "timedOut", count: ends.timed_out });
   }
-  if (!findings.length && rows.some((r) => r.answers)) findings.push({ kind: "same" });
+  const answered = rows.filter((r) => r.answers);
+  if (!played.timed && answered.length) findings.push({ kind: "noTimes" });
+  // Only of what could be compared: a time that's missing on one side isn't the same.
+  if (!findings.length && answered.length && answered.every((r) => r.p50.difference)) findings.push({ kind: "same" });
 
   const checks = plan.checks.map((check): CheckResult => {
     const { expectation } = check;

@@ -56,6 +56,19 @@ describe("planned beside measured", () => {
     expect(usual.compared.match).toBe("same");
   });
 
+  it("says so when the diagram's model has no times to compare with", () => {
+    const r = round(
+      () => ({ status: 200, ms: 45 }),
+      (d) => {
+        d.planning = { ...d.planning!, revision: "p1" };
+      },
+    );
+    expect(r.compared.rows[0].p50).toMatchObject({ planned: undefined, measured: 45 });
+    expect(kinds(r)).toContain("noTimes");
+    expect(kinds(r)).not.toContain("same");
+    expect(r.adopt).toEqual({ adoptions: [], refused: [] });
+  });
+
   it("gives each expectation both verdicts", () => {
     expect(usual.compared.checks.map((c) => [c.planned, c.measured, c.why])).toEqual([
       ["pass", "pass", undefined],

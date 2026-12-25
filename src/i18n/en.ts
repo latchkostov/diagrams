@@ -9179,6 +9179,9 @@ const en = {
     "{count, plural, one {One request got no answer in time.} other {# requests got no answer in time.}} Usually something is saturated, or the client's deadline is shorter than the work.",
   "loadTest.finding.fewAnswers":
     "{source} got fewer than 50 answers. The slowest 5% is then only a request or two: run the test longer before you trust it.",
+  // "Planning model" is the heading in the diagram's settings: use the words of planning.model.
+  "loadTest.finding.noTimes":
+    "This diagram has an older planning model, which doesn't record how long clients wait. That's why there are no planned times. Upgrade it under Planning model in the diagram's settings, then compare again.",
   "loadTest.finding.same": "Planned and measured are about the same.",
 
   // Taking measured values over into the diagram.

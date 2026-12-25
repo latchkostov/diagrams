@@ -1,3 +1,4 @@
+import { revisionAtLeast } from "../model/revisions";
 import type { DiagramFile, Simulation } from "../model/types";
 import { advanceHeadless, createHeadlessRun, startWork } from "../sim/headless";
 import { WorkBudgetError } from "../sim/engine";
@@ -6,6 +7,8 @@ import { HARD_MS, WALL_MS } from "./limits";
 // The planned side: the simulation played to its end, as Live plays it, and what its clients saw.
 
 export interface Played {
+  /** False for a diagram with an older model, which doesn't record how long a client waits. */
+  timed: boolean;
   /** By source node: response times of its calls, errors and timeouts included, as k6 counts them too. */
   sources: Record<string, { p50: number; p95: number }>;
   /** By node: how much of a request's time there was waiting for a free place, not work. */
@@ -54,6 +57,7 @@ export function play(
         : { sent: c.requests, lost: Math.max(0, c.requests - c.succeeded - c.inFlight - (c.backingOff ?? 0)) };
   }
   return {
+    timed: revisionAtLeast(diagram.planning?.revision, "p3-w1"),
     sources,
     waits,
     calls,
