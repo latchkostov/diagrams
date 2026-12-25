@@ -71,7 +71,7 @@ it("does no speculative work, cancels between probes and retires a result on a n
     frame();
     draw(initial);
     frame();
-    expect(host.textContent).toContain("First tested overload at 1.25×");
+    expect(host.textContent).toContain("First overload found at 1.25×");
     draw(changed);
     expect(host.textContent).toBe("Check traffic limits");
     press();

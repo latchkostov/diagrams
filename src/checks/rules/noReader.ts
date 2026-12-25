@@ -26,7 +26,7 @@ export const noReader: CheckRule = {
       if (!incoming.length) continue;
       const producers = [...new Set(incoming.map((e) => e.from))];
       const name = ctx.name(id);
-      const choice = `Pick what reads ${name}, then add it and connect ${id} to it.`;
+      const choice = `Pick a component to read from ${name}, then add it and connect ${id} to it.`;
       if (isDeadLetterQueue(ctx, id)) {
         out.push({
           id: `no-reader:${id}`,
@@ -35,7 +35,7 @@ export const noReader: CheckRule = {
           target: id,
           elements: [id, ...producers],
           title: `Dead letters pile up in ${name}`,
-          message: `Nothing in the diagram reads or alerts on ${name}: failed messages stay there until someone looks.`,
+          message: `Nothing in the diagram reads ${name} or alerts on it: failed messages stay there until someone looks.`,
           words: { kind: "dead-letters-unread", broker: name },
           rationale:
             "A dead-letter queue has no automatic cleanup. Someone should be told when messages land there, and be able to replay them.",

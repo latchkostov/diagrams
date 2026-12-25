@@ -655,9 +655,9 @@ const en = {
   "inspector.stencilValue": "Stencil: {stencil} ({vendor}). Change stencil",
   // {field} is a setting's name and {value} what it's set to: "Concurrency 8", "Latency 30 ms".
   "inspector.inertGateway":
-    "{field} {value} is kept in the file, but a gateway takes any number of messages at once in the simulation, so it doesn't change the run.",
+    "{field} {value} is kept in the file, but a gateway takes any number of messages at once in the simulation, so this setting doesn't change the run.",
   "inspector.inertSink":
-    "{field} {value} is kept in the file, but a sink finishes each message the moment it arrives, so it doesn't change the run.",
+    "{field} {value} is kept in the file, but a sink finishes each message the moment it arrives, so this setting doesn't change the run.",
   "inspector.inertGroup":
     "Consumer group “{group}” is kept in the file, but only edges out of a topic or stream have groups, so it doesn't change the run.",
   "inspector.suggestRelation": "Looks like a {relation} dependency, not a flow.",
@@ -3979,7 +3979,7 @@ const en = {
   "resilience.fixSheddingDetail":
     "Jittered backoff, a 20% retry budget, a circuit breaker and a bounded queue recover this replay.",
   "resilience.gallery": "Retries & breakers",
-  "examples.fallbackSummary": "An outage with no protection, a breaker and a fallback",
+  "examples.fallbackSummary": "An outage three ways: with no protection, with a breaker and with a fallback",
   "examples.retryStormSummary": "Retries, retry limits and circuit breakers",
   "examples.retryStormGallerySummary":
     "A brief slowdown: compare repeated calls, retry limits and a breaker that pauses failing calls.",
@@ -4538,7 +4538,7 @@ const en = {
   "whatBreaks.stop": "Stop",
   "whatBreaks.stopHint": "Stop trying components (Esc)",
   "whatBreaks.again": "Run again",
-  "whatBreaks.starting": "Playing the traffic with nothing down…",
+  "whatBreaks.starting": "Playing the traffic with every component up…",
   "whatBreaks.running": "Taking components down: {done, number} of {total, number} tried…",
   "whatBreaks.done":
     "Took down {count, plural, =1 {# component} one {# component, one at a time} other {# components, one at a time}}.",
@@ -4552,7 +4552,7 @@ const en = {
   "whatBreaks.stoppedEarly": "Stopped before any component was tried.",
   "whatBreaks.edited": "Stopped: the diagram changed.",
   "whatBreaks.stale": "This result is from before your last edit.",
-  "whatBreaks.otherTraffic": "This result isn't for “{traffic}”. Run again to use it.",
+  "whatBreaks.otherTraffic": "This result isn't for “{traffic}”. Run again with this traffic.",
   "whatBreaks.noTraffic":
     "No messages to lose yet. Add a source that sends to a component, or a simulation with traffic, then try again.",
   "whatBreaks.noTrafficHere": "This traffic sends nothing to a component in its first 45 seconds. Pick other traffic.",
@@ -4574,7 +4574,7 @@ const en = {
   "whatBreaks.missingSmall": "Under {percent} of the traffic didn't arrive",
   "whatBreaks.shareSmall": "under {percent}",
   // In the place of a percentage of the traffic, when there is none: "no part". Not about sharing.
-  "whatBreaks.shareNone": "no share",
+  "whatBreaks.shareNone": "no percentage",
   "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
   "whatBreaks.lost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
   "whatBreaks.deadLettered":
@@ -4610,12 +4610,12 @@ const en = {
   "whatBreaks.aboutArrived":
     "A message has arrived when a store has it, when the last component on its way has handled it, or when a caller waiting for an answer gets one, from a cache or a fallback too. Dead letters, monitoring and topics nobody reads don't count.",
   "whatBreaks.aboutShare":
-    "100% is all that the traffic of those {seconds, number} s normally delivers, in every place where traffic ends and however long it takes to get there. Every arrival counts the same, so a busy log feed weighs more than a small checkout.",
+    "100% is all that the traffic of those {seconds, number} s normally delivers, in every place where traffic ends and however long it takes to get there. Every arrival counts the same, so a busy log feed weighs more than a small checkout flow.",
   "whatBreaks.aboutRank":
-    "Ordered by the share that hadn't arrived when the run ended, then by messages lost, then by the slower recovery.",
+    "Ordered by the share still missing when the run ended, then by messages lost, then by the slower recovery.",
   "whatBreaks.aboutLost": "Every copy and every retry counts as a message, so more can be lost than were sent.",
   "whatBreaks.aboutBaseline":
-    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. While the run goes on, a message less than a second late is on time. When it ends, whatever is still on its way and normally had arrived counts as held up. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
+    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. While the run goes on, a message less than a second late counts as on time. When it ends, whatever is still on its way and normally had arrived counts as held up. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
   "whatBreaks.aboutBaselineLoses":
     "Where messages are lost or held up even with nothing down, an outage also changes which ones get through. One that gets through in the place of another like it isn't counted as missing.",
   "whatBreaks.aboutLeftOut": "Sources, clients and monitoring aren't taken down.",
@@ -6435,7 +6435,7 @@ const en = {
   "findings.skipped":
     "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: records that fail {deliveries, plural, =1 {once} one {{deliveries} time} other {{deliveries} times}} are skipped and never processed.",
   "findings.skippedWhy":
-    "A log can't take a record back: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay.",
+    "A failed record can't go back into a log: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay.",
   "findings.lost":
     "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: messages that run out of deliveries ({deliveries}) are lost.",
   "findings.lostWhy":
@@ -6453,7 +6453,7 @@ const en = {
   // Dead letters: failed messages set aside in a dead-letter queue.
   "findings.pileUpTitle": "Dead letters pile up in {broker}",
   "findings.pileUp":
-    "Nothing in the diagram reads or alerts on {broker}: failed messages stay there until someone looks.",
+    "Nothing in the diagram reads {broker} or alerts on it: failed messages stay there until someone looks.",
   "findings.pileUpWhy":
     "A dead-letter queue has no automatic cleanup. Someone should be told when messages land there, and be able to replay them.",
   "findings.noReaderTitle": "Nobody reads {broker}",
@@ -6470,30 +6470,30 @@ const en = {
   "findings.addReader": "Add a reader…",
   "findings.addConsumer": "Add a consumer…",
   // {id}: the node's id in the file, shown as typed.
-  "findings.pickReader": "Pick what reads {name}, then add it and connect {id} to it.",
+  "findings.pickReader": "Pick a component to read from {name}, then add it and connect {id} to it.",
   "findings.cycleName": "Requests go round in a circle",
   "findings.cycleAbout":
     "When requests go round in a circle, a slow call holds every service on the loop, and timeouts and retries multiply around it. Fires for every loop of requests (sync flows); messages and dependencies don't count.",
   // {path}: the services in order, "A → B → A".
   "findings.cycle":
-    "{path}: each waits for the next. A slow call holds all of them, and timeouts and retries multiply around the loop.",
+    "{path}: each service waits for the next. A slow call holds all of them, and timeouts and retries multiply around the loop.",
   // {count} is 2 or more.
   "findings.cycleMany":
-    "{path}: each waits for the next ({count, plural, one {{count} services are on loops like this one} other {{count} services are on loops like this one}}). A slow call holds all of them, and timeouts and retries multiply around the loop.",
+    "{path}: each service waits for the next ({count, plural, one {{count} services are on loops like this one} other {{count} services are on loops like this one}}). A slow call holds all of them, and timeouts and retries multiply around the loop.",
   "findings.cycleWhy":
     "A loop of synchronous requests is a distributed-monolith trait: none of the services can be deployed, scaled or fail on its own. Making one call a message breaks the loop.",
   // {name}: a connection, by its label or "From → To". It becomes a message instead of a request that waits.
   "findings.makeMessage": "Make {name} a message",
   "findings.chainName": "Requests chained too deep",
   "findings.chainAbout":
-    "Every service a request waits on must be up for it to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. Fires when requests go from service to service {count, plural, one {{count} or more times} other {{count} or more times}} in a row; calls from clients and gateways, and into stores, don't count.",
+    "Every service a request waits on must be up for the request to succeed, and their latencies add up: three services at 99.99% give 99.97% at best. Fires when requests go from service to service {count, plural, one {{count} or more times} other {{count} or more times}} in a row; calls from clients and gateways, and into stores, don't count.",
   // {count} is 3 or more. In the next message it counts the services in {path}.
   "findings.chainTitle": "{count, plural, one {{count} requests deep} other {{count} requests deep}}",
   "findings.chain":
-    "{path}: each waits for the next, so all {count} must be up, and their latencies add up. Making the last call a message means {head} no longer waits for {tail}.",
+    "{path}: each service waits for the next, so all {count} must be up, and their latencies add up. Making the last call a message means {head} no longer waits for {tail}.",
   "findings.chainWhy":
-    "Each synchronous hop multiplies availability and adds latency: a request succeeds only when every service it waits on does. Turning a call into a message lets the caller finish without waiting.",
-  "findings.databaseName": "A service uses another's database",
+    "Each synchronous hop lowers availability and adds latency: a request succeeds only when every service it waits on does. Turning a call into a message lets the caller finish without waiting.",
+  "findings.databaseName": "A service uses another service's database",
   "findings.databaseAbout":
     "Each service's data should be private to it and reached through its API: a second service using the same tables couples their deploys and schemas. Fires for a flow from a service into a database in a boundary that holds the service using it; warehouses, object storage and connectors don't count.",
   "findings.databaseTitle": "{user} uses {owner}'s database",
@@ -6511,7 +6511,7 @@ const en = {
     "Traffic from outside should come in through a gateway or firewall that filters attacks and limits the rate. Fires for an outside client calling a service you run directly, when the diagram's other traffic comes in through a gateway; managed platforms with their own front door don't count.",
   "findings.gatewayTitle": "{clients} {count, plural, =1 {calls} other {call}} {service} directly",
   "findings.gateway":
-    "Traffic from outside comes in through {door}, but {clients} {count, plural, =1 {reaches} other {reach}} {service} around it: nothing in front of {service} filters attacks or limits the rate.",
+    "Traffic from outside comes in through {door}, but {clients} {count, plural, =1 {reaches} other {reach}} {service} without going through it: nothing in front of {service} filters attacks or limits the rate.",
   "findings.gatewaySettings":
     "Its direct connections carry settings (a filter, a message type, timing) or mix requests and messages, which a gateway in between would change: put one in front by hand.",
   "findings.gatewayShared":
@@ -6531,12 +6531,12 @@ const en = {
     "{idle, plural, one {{idle} of its {replicas} replicas sits idle} other {{idle} of its {replicas} replicas sit idle}}: a consumer group can't use more consumers than partitions.",
   "findings.capacityEstimate": "A feedback loop didn't settle, so these are estimates.",
   "findings.capacityWhy":
-    "Demand above what a service can handle never drains: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+    "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
   "findings.outageTitle": "{name} is {status, select, down {down} other {paused}}",
   "findings.outage":
-    "It's saved {status, select, down {down} other {paused}}, so it handles nothing: {where, select, broker {messages wait in {brokers}} wait {messages wait} other {messages sent to it fail}} until it's back.",
+    "It's saved as {status, select, down {down} other {paused}}, so it handles nothing: {where, select, broker {messages wait in {brokers}} wait {messages wait} other {messages sent to it fail}} until it's back.",
   "findings.outageWhy":
-    "A service saved down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
+    "A service saved as down or paused starts that way in live view. Behind a topic or queue its messages wait; pushed to it, they fail.",
   "findings.setReplicas": "Set replicas to {count}",
   "findings.setPartitions": "Set {name} partitions to {count}",
   "findings.setBoth": "Set replicas to {replicas} and {name} partitions to {partitions}",
@@ -6582,7 +6582,7 @@ const en = {
   "findings.onePerCloud": "One shared per cloud",
   "findings.registryName": "Avro or Protobuf without a schema registry",
   "findings.registryAbout":
-    "Kafka's Avro and Protobuf serializers put a schema id from a registry in every record: without one, consumers can't decode them and nothing stops an incompatible schema change. Fires once per diagram, for Kafka topics whose content type or label says Avro or Protobuf when no schema registry is drawn.",
+    "Kafka's Avro and Protobuf serializers put a schema id from a registry in every record: without one, consumers can't decode the records and nothing stops an incompatible schema change. Fires once per diagram, for Kafka topics whose content type or label says Avro or Protobuf when no schema registry is drawn.",
   "findings.topicsMore": "{topic} and {count, plural, one {{count} more topic} other {{count} more topics}}",
   // {formats}: Avro, Protobuf, or both. {topics}: a topic's name, or "orders and 2 more topics".
   "findings.registryTitle": "{formats} on {topics}, but no schema registry",
@@ -6590,7 +6590,7 @@ const en = {
     "{topics} {count, plural, =1 {carries} other {carry}} {formats}{clients, select, both { (writers: {writers}; readers: {readers})} writers { (writers: {writers})} readers { (readers: {readers})} other {}}. With no schema registry, consumers can't look up the schema a record was written with, and nothing verifies that a new version of it is compatible.",
   "findings.registryByHand": "That's too big a change for one step (an edit batch): add the registry by hand.",
   "findings.registryWhy":
-    "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that would break its readers. Without it, producers and consumers have to agree on schemas some other way.",
+    "Kafka's Avro and Protobuf serializers write a schema id from the registry in front of every record, and the registry refuses a schema change that readers couldn't handle. Without it, producers and consumers have to agree on schemas some other way.",
   // A product name (Confluent Schema Registry); the node it adds is called that.
   "findings.addRegistry": "Add Schema Registry",
   "findings.droppedName": "Messages are lost in a simulation",
@@ -6681,8 +6681,8 @@ const en = {
     "Out of time: the {count, plural, =1 {simulation is} other {simulations are}} too big to play here.",
   "checksCard.played": "Played {count, plural, one {# simulation} other {# simulations}}",
   // {count} simulations: each is played for a minute at most.
-  "checksCard.capped": "{count, plural, one {{count} stopped at a minute} other {{count} stopped at a minute}}",
-  "checksCard.allCapped": "each stopped at a minute",
+  "checksCard.capped": "{count, plural, one {{count} stopped after a minute} other {{count} stopped after a minute}}",
+  "checksCard.allCapped": "each stopped after a minute",
   // Part of a line, "Played 2 simulations · counts on 3 findings": that many findings now show how many messages were lost.
   "checksCard.counted": "counts on {count, plural, one {# finding} other {# findings}}",
   "checksCard.noneLost": "no messages lost",
@@ -6728,12 +6728,12 @@ const en = {
   "checksCard.p95": "Approx. p95 latency (ms)",
   "checksCard.samplingDiffers": "Sampling differs and can change the results.",
   "checksCard.ratesNote":
-    "Rates include idle time. A failed request can count at several nodes and on each retry. Drops include planned losses and exclude admission rejections.",
+    "Rates include idle time. A failed request can count at several nodes and on each retry. Drops include planned losses, but not requests turned away by a limit.",
   "checksCard.latencyNote":
-    "About 95% of successful deliveries finished processing here within this time of being sent. Timing includes waits and retries but excludes animation travel and unfinished work.",
+    "About 95% of successful deliveries finished processing here within this time of being sent. The time includes waits and retries, but not the time dots spend moving on screen, or unfinished work.",
   "checksCard.noLatencyNote":
-    "To compare p95, use an asynchronous path to a non-cache destination with samples covering both runs. Durations and messages per dot must match.",
-  "checksCard.unreadNote": "Unread counts cover brokers with no reader.",
+    "To compare p95, use an asynchronous path to a destination that isn't a cache, with samples covering both runs. Durations and messages per dot must match.",
+  "checksCard.unreadNote": "Unread messages are counted at brokers that have no reader.",
   "checksCard.processedNote":
     "Processed counts work at the selected destination. Retries and redeliveries can count again.",
   "checksCard.noShared": "No shared destination to compare.",
@@ -6763,7 +6763,7 @@ const en = {
   "simPanel.seed": "Seed",
   "simPanel.stopAfter": "Stop after (s)",
   // Leave the field empty to stop when no message is left ("drains").
-  "simPanel.stopAfterHint": "Empty: when it drains",
+  "simPanel.stopAfterHint": "Empty: once every message is handled",
   "simPanel.id": "Id",
   "simPanel.delete": "Delete this simulation (undoable)",
   "simPanel.restart": "Restart this simulation",
@@ -6883,8 +6883,8 @@ const en = {
   "simPanel.when": "When",
   "simPanel.atEnd": "at the end",
   "simPanel.always": "always",
-  "simPanel.eventually": "eventually",
-  "simPanel.atTime": "at time",
+  "simPanel.eventually": "at some point",
+  "simPanel.atTime": "at a set time",
   // Where a problem is: "Traffic 1: Rate (/s)". {field} is one of the field labels above.
   "simPanel.trafficField": "Traffic {number}: {field}",
   "simPanel.timelineField": "Timeline {number}: {field}",
@@ -7010,7 +7010,7 @@ const en = {
   "liveView.logDeliveriesKept":
     "{count, plural, one {{count} delivery; built-in dead-letter queue} other {{count} deliveries; built-in dead-letter queue}}",
   "liveView.logDenyRule": "deny rule to {name}",
-  // {left} is how many units still have to move, of {total}.
+  // {left} is how many units still work, of {total}, while traffic moves to the standby.
   "liveView.logStandby":
     "{left, plural, one {failing over to the standby ({left} of {total} units left)} other {failing over to the standby ({left} of {total} units left)}}",
   // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
@@ -7018,7 +7018,7 @@ const en = {
   // Why a call to the node {name} failed, so that its caller answered from a fallback. "A further call": one that {name}
   // made itself. "Shed": turned away, as too many were waiting.
   "liveView.logFallbackCause":
-    "{cause, select, down {{name}: down} upstream {{name}: a further call timed out} shed {{name}: request shed} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
+    "{cause, select, down {{name}: down} upstream {{name}: a call it made timed out} shed {{name}: request shed} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
   // The circuit breaker on the calls to the node {to}; the line starts with the caller: "Orders: breaker to Payments
   // opened". Testing: it lets a few calls through to see whether they succeed.
   "liveView.logBreakerOpened": "breaker to {to} opened",
@@ -7027,7 +7027,7 @@ const en = {
   "liveView.logBreakerFailing": "{percent} failing over {seconds} s",
   "liveView.logBreakerProbes": "probes inconclusive",
   "liveView.logTrafficBudget": "continuous traffic budget reached; restart to continue",
-  "liveView.logRetryCap": "retries capped at 10 attempts per call",
+  "liveView.logRetryCap": "retries stopped at 10 attempts per call",
   "liveView.logCallDepth": "call depth limit",
   "liveView.logOpenCalls": "open call limit reached",
   "liveView.logCachePurge": "cache purge",
@@ -7056,7 +7056,7 @@ const en = {
   "liveView.refusedRoute": "no route matches",
   "liveView.refusedTarget": "no eligible connection",
   "liveView.refusedEndpoint": "unknown endpoint",
-  "liveView.refusedData": "invalid admission data",
+  "liveView.refusedData": "invalid limit settings",
   "liveView.refusedSharedQuota": "conflicting shared quota",
   "liveView.refusedAllocation": "unknown shared allocation",
   // The API's limits count this unit, but nothing says how much of it one call uses.
@@ -7350,7 +7350,7 @@ const en = {
   "capacityPanel.checkOutage": "Down or paused",
   "capacityPanel.checkNoConsumer": "No consumer",
   "capacityPanel.checkZero": "No capacity",
-  "capacityPanel.checkAdmission": "No usable admission capacity",
+  "capacityPanel.checkAdmission": "Its limit lets nothing through",
   "capacityPanel.checkRouting": "Requests rejected by routing",
   // {traffic} and {start} are multipliers of today's traffic, like "5×".
   "capacityPanel.checkFine": "No modelled overload at {traffic}",
@@ -7358,7 +7358,7 @@ const en = {
   "capacityPanel.checkUnable": "Unable to serve traffic at {traffic}",
   "capacityPanel.checkInconclusive": "Inconclusive at {traffic}",
   "capacityPanel.checkAlready": "Already over a limit at {traffic}",
-  "capacityPanel.checkFirst": "First tested overload at {traffic}",
+  "capacityPanel.checkFirst": "First overload found at {traffic}",
   "capacityPanel.checkExceeds": "<bdi>{name}</bdi> · Over capacity",
   // The node {name} turns some requests away. {route} is their address, like "POST /orders", or
   // capacityPanel.checkUnaddressed.
@@ -7393,7 +7393,7 @@ const en = {
   "traceCard.blockedHint": "A deny rule stopped it: on purpose, not lost",
   "traceCard.waiting": "Waiting",
   "traceCard.kept": "Kept",
-  "traceCard.waitingHint": "Nobody reads {name}: it waits there for a consumer",
+  "traceCard.waitingHint": "Nobody reads {name}: the message waits there for a consumer",
   "traceCard.keptHint": "Nobody reads {name}: it keeps the message",
   // {name} is the node the message came from.
   "traceCard.from": "from {name}",
@@ -7486,7 +7486,7 @@ const en = {
   "recorder.slowHint": "It plays from the start and the recording stops at its end.",
   "recorder.fromStart": "Play “{title}” from the start and stop when it ends",
   "recorder.fromStartHint":
-    "{count, plural, one {Pausing notes hold for {count} second, then the story continues.} other {Pausing notes hold for {count} seconds, then the story continues.}}",
+    "{count, plural, one {Notes that pause the story stay for {count} second, then it continues.} other {Notes that pause the story stay for {count} seconds, then it continues.}}",
   // "Allow" is the button in the browser's own question.
   "recorder.ask": "Your browser will ask to share this tab: choose it and Allow.",
   "recorder.exact": "Only the diagram is recorded, without sound.",
@@ -7573,7 +7573,7 @@ const en = {
   "dependencyCard.telemetry": "Telemetry · sends telemetry",
   "dependencyCard.deploy": "Deploys · rolls out changes",
   "dependencyCard.startup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
-  "dependencyCard.appConfig": "Each app resolves these with its own identity; App Configuration never calls Key Vault.",
+  "dependencyCard.appConfig": "Each app looks these up with its own identity; App Configuration never calls Key Vault.",
   "dependencyCard.parameterStore":
     "Parameter Store passes these through to Secrets Manager; the caller still needs access to the secret.",
   "dependencyCard.references": "Entries in the config store reference these secrets.",
@@ -7586,7 +7586,7 @@ const en = {
   "dependencyCard.secret": "(secret)",
   "dependencyCard.more": "{count, plural, one {+{count} more} other {+{count} more}}",
   // Follows a lock icon: what the lock beside a setting means.
-  "dependencyCard.reference": "= a secret reference, resolved from a secret store",
+  "dependencyCard.reference": "= a secret reference, looked up in a secret store",
   "inspector.relationStartup": "Read at startup and refreshed, not on every request, so no messages flow over it.",
   "inspector.relationIdentity": "Who it authenticates as. No messages flow here in Live.",
   "inspector.relationTelemetry": "Logs, metrics and traces. No messages flow here in Live.",

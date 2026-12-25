@@ -31,7 +31,7 @@ test.describe("inputs & capacity", () => {
     const result = page.getByTestId("capacity-traffic-result");
     await check.focus();
     await check.press("Enter");
-    await expect(result).toContainText("First tested overload at 1.5×");
+    await expect(result).toContainText("First overload found at 1.5×");
     await expect(result).toContainText("Order service · Over capacity");
     await expect(check).toBeFocused();
     await expect(page.getByTestId("capacity-dirty")).toHaveCount(0);
@@ -54,7 +54,7 @@ test.describe("inputs & capacity", () => {
     await page.getByTestId("live-capacity").click();
     await page.getByTestId("capacity-check-traffic").click();
     const result = page.getByTestId("capacity-traffic-result");
-    await expect(result).toContainText("First tested overload at 1.5×");
+    await expect(result).toContainText("First overload found at 1.5×");
     await expect(result).toContainText("Order worker");
     await page.getByTestId("capacity-growth").click();
     await expect(page.getByTestId("capacity-growth-result")).toContainText("from 1× to at least 1.5× in 5 months");
