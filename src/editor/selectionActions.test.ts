@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { ActionRegistry, builtinSections, type ActionContext, type MenuItem, type MenuNode } from "./actions";
 import { selectionActions } from "./selectionActions";
 import { builtinActions } from "./builtinActions";
+import type { SummaryControl } from "./types";
 import { surfaceCatalogs } from "../i18n/surfaces";
 import { editorHarness } from "../test/editorHarness";
 import type { DiagramFile } from "../model/types";
@@ -177,10 +178,11 @@ it("offers what's drawn while boundaries are collapsed: cards, and nothing that'
   const registry = new ActionRegistry(builtinSections);
   registry.register(selectionActions());
   const tools = (inCard: string[]) => {
-    vi.spyOn(editor, "summary", "get").mockReturnValue({
+    const summary: Partial<SummaryControl> = {
       collapsed: new Set(inCard.length ? ["core"] : []),
-      hides: (id: string) => inCard.includes(id),
-    } as NonNullable<typeof editor.summary>);
+      hides: (id) => inCard.includes(id),
+    };
+    vi.spyOn(editor, "summary", "get").mockReturnValue(summary as SummaryControl);
     const menu = row(
       registry.build({
         target: "canvas",
