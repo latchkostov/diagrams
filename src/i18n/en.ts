@@ -2895,7 +2895,8 @@ const en = {
   "stencil.genericSagaDescription": "Coordinates a multi-step transaction and runs compensating steps when one fails.",
   "stencil.subtitleSaga": "saga",
   "stencil.genericRateLimiterName": "Rate Limiter",
-  "stencil.genericRateLimiterDescription": "Caps throughput (token bucket); work over the limit waits its turn.",
+  "stencil.genericRateLimiterDescriptionV2":
+    "Caps throughput with a token bucket; requests over the rate you set are rejected.",
   "stencil.subtitleRateLimit": "rate limit",
   "stencil.vendorGeneric": "Generic",
   "stencil.vendorClient": "Client",
