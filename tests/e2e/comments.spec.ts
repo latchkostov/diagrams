@@ -536,7 +536,7 @@ test("comments that were deleted leave nothing to ask about when sharing", async
   await expect(page.getByTestId("share-link-copy")).toBeEnabled();
   await expect(page.getByTestId("share-include-comments")).toHaveCount(0);
   const link = await page.getByTestId("share-link-url").inputValue();
-  const sent = await decodeShare(new URLSearchParams(new URL(link).hash.slice(1)).get(SHARE_PARAM)!);
+  const sent = await decodeShare(new URLSearchParams(new URL(link).hash.slice(1)).get(SHARE_PARAM) ?? "");
   expect(sent.title).toBe("Corner shop");
   expect(sent).not.toHaveProperty("comments");
 });
@@ -564,7 +564,7 @@ test("comments aren't in the version history: not in a version, a copy of one, o
   await page.getByTestId("node-stock").click();
   await page.keyboard.press("Delete");
   await waitForAutosave(page);
-  await page.getByTestId("node-orders").click();
+  await page.getByTestId("node-shop").click();
   await page.keyboard.press("m");
   await send(page, "Today's remark");
   await page.keyboard.press("Escape");
@@ -579,7 +579,7 @@ test("comments aren't in the version history: not in a version, a copy of one, o
   await page.getByTestId("versions-restore").click();
   await expect(page.getByTestId("node-stock")).toBeVisible();
   await expect(marker(page, "place")).toBeVisible();
-  await marker(page, "orders").click();
+  await marker(page, "shop").click();
   await expect(thread(page)).toContainText("Today's remark");
   await page.keyboard.press("Escape");
 

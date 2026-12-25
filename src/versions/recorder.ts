@@ -1,3 +1,4 @@
+import { fromFlow, toFlow } from "../canvas/convert";
 import { withCatalogs } from "../i18n/surfaces";
 import {
   DIAGRAMS_CHANGED,
@@ -70,9 +71,23 @@ export function changedBy(
 /** Reasons for a version that a save passed on: it changed only what no version has, so it replaced nothing. */
 const passed = new Map<string, Pick<Offer, "cause" | "soon" | "at">>();
 
-/** Whether two states of a diagram are one version: only its review comments, or what's collapsed, differ. */
-const sameVersion = (a: Offer["content"] | null, b: DiagramFile | null) =>
-  !!a && !!b && sameStructure(bare(a), bare(b));
+/**
+ * Whether two states of a diagram are one version: only its review comments, or what's collapsed, differ. As the canvas
+ * writes them: the first save of an opened file fills in what the file leaves out.
+ */
+function sameVersion(a: Offer["content"] | null, b: DiagramFile | null): boolean {
+  const [before, after] = [a && bare(a), b && bare(b)];
+  if (!before || !after || before.nodes.length !== after.nodes.length) return false;
+  try {
+    return sameStructure(asSaved(before), asSaved(after));
+  } catch {
+    return false;
+  }
+}
+const asSaved = (d: DiagramFile) => {
+  const { meta, nodes, edges } = toFlow(d);
+  return fromFlow(meta, nodes, edges);
+};
 
 interface Entry {
   createdAt?: number;

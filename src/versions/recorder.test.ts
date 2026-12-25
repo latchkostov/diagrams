@@ -392,9 +392,11 @@ describe("review comments", () => {
 
   it("a change of them alone is no reason for a version, and the next change of the diagram still has its own", async () => {
     const p = await page();
-    const slug = p.createLibraryDiagram(shop("Orders"));
+    // As a file has it. The canvas saves a boundary's tone too.
+    const team = { id: "g", label: "Team", x: 0, y: 0, width: 200, height: 100 };
+    const slug = p.createLibraryDiagram({ ...shop("Orders"), groups: [team] });
     at(1);
-    p.save(slug, talked(shop("Orders"), "one"));
+    p.save(slug, talked({ ...shop("Orders"), groups: [{ ...team, tone: "neutral" }] }, "one"));
     expect(await p.kept(slug)).toEqual([]);
     at(2);
     p.save(slug, talked(shop("Orders", "Mail"), "one"));
