@@ -44,6 +44,11 @@ second (p95 reaches 6.2 s), a timeout and breaker fail the first (467 views lost
 with 467 pages sent without reviews. Reviews slows down rather than going down: a component that is down refuses at
 once, which would leave the timeout nothing to do. Its Checks findings for lost views come from the second run.
 
+It is also the example of a latency budget missed because of one slow hop. When the first run ends, open **Where the
+time went** under **Latency budgets**: of the 6.2 s, Reviews takes 2 s and 4.2 s is waiting for one of the page's
+threads, which the calls to Reviews hold. The change that brings the budget back is on the call, not in Reviews.
+`src/examples/optional-reviews.test.ts` holds the closing notes to these numbers.
+
 ## Long polling
 
 Open **Browse examples → Cloud apps → Long polling: fewer requests, bigger bill**. Phones ask whether an order has

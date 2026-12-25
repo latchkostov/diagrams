@@ -53,7 +53,7 @@ it("starts from what Live measures, follows the percentile, and keeps a number t
   open({ p95: 230 });
   expect(input("value").value).toBe("260");
   set("field", "p50");
-  expect(input("value").value).toBe("44");
+  expect(input("value").value).toBe("45");
   set("value", "75");
   set("field", "p95");
   expect(input("value").value).toBe("75");

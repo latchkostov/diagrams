@@ -3,6 +3,7 @@ import {
   latencyBudgetDiagram,
   latencyBudgetExpectations,
   latencyBudgetNodes,
+  latencyBudgetReports,
   latencyBudgetResults,
 } from "./latencyBudgetReportFixture";
 
@@ -14,6 +15,7 @@ export function LatencyBudgetLab() {
         results={latencyBudgetResults}
         diagram={latencyBudgetDiagram}
         nodes={latencyBudgetNodes}
+        reports={latencyBudgetReports}
       />
     </div>
   );
