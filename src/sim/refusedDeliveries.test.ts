@@ -73,8 +73,15 @@ function design({
   };
 }
 
-function engine(d: DiagramFile, scale = 1, onState?: (s: ResourceState) => void, seed = 7): SimEngine {
+function engine(
+  d: DiagramFile,
+  scale = 1,
+  onState?: (s: ResourceState) => void,
+  seed = 7,
+  injectRepresented?: number,
+): SimEngine {
   const sim = createEngine({
+    injectRepresented,
     seed,
     scale,
     maxParticles: 0,
@@ -333,16 +340,20 @@ describe("the same through faults, edits and checkpoints", () => {
     dlq: fc.boolean(),
     scale: fc.constantFrom(1, 3, 10),
     dots: fc.integer({ min: 1, max: 40 }),
+    /** Its dots stand for the same messages whatever the scale becomes; a whole one otherwise follows it. */
+    sized: fc.boolean(),
     seed: fc.integer({ min: 1, max: 1000 }),
     events: fc.array(
       fc.record({
         after: fc.integer({ min: 10, max: 1500 }),
-        what: fc.constantFrom("pause", "down", "up", "more", "fewer", "checkpoint", "scale"),
+        what: fc.constantFrom("pause", "down", "up", "more", "fewer", "checkpoint", "scale", "partitions"),
       }),
       { maxLength: 6 },
     ),
   });
-  it("every message is worked on, dead-lettered, dropped by its broker or still on its way", () => {
+  type RunCase = typeof arbCase extends fc.Arbitrary<infer T> ? T : never;
+  const FAILS = { failureRate: 0.3 } as const;
+  it("every message is worked on, dead-lettered or dropped by its broker", () => {
     fc.assert(
       fc.property(arbCase, (c) => {
         const sink = stencilRole(c.target) !== "processor";
@@ -359,10 +370,20 @@ describe("the same through faults, edits and checkpoints", () => {
             ...(sink ? {} : { concurrency: c.calls, scaling: "fixed" }),
           },
         });
-        const sim = engine(d, c.scale, undefined, c.seed);
+        let parked: ResourceState | undefined;
+        const sim = engine(d, c.scale, (state) => (parked = state), c.seed, c.sized ? c.scale : undefined);
         sim.inject("broker", c.dots);
         const sent = c.dots * c.scale;
         let scale = c.scale;
+        // Counted in dots of the scale of the moment, so each stretch at one scale is added up on its own.
+        let ended = 0;
+        let counted = 0;
+        const count = () => {
+          const { target, broker } = sim.snapshot().nodes;
+          const dots = target.processed + target.dropped + broker.dropped + broker.deadLettered;
+          ended += (dots - counted) * scale;
+          counted = dots;
+        };
         for (const { after, what } of c.events) {
           sim.step(after);
           if (what === "pause") sim.setNodeStatus("target", "paused");
@@ -375,46 +396,92 @@ describe("the same through faults, edits and checkpoints", () => {
               ...(sink ? {} : { concurrency: calls }),
             });
           }
+          if (what === "partitions") sim.setNodeProps("broker", { partitions: 1 });
           if (what === "checkpoint") sim.restore(sim.checkpoint());
-          if (what === "scale") sim.setScale((scale = scale === 1 ? 10 : 1));
+          if (what === "scale") {
+            count();
+            sim.setScale((scale = scale === 1 ? 10 : 1));
+          }
         }
-        const scaled = c.events.some((e) => e.what === "scale");
         sim.setNodeStatus("target", "up");
-        sim.step(40_000);
-        const { target, broker, dlq } = realSnapshot(sim.snapshot()).nodes;
-        const ended = target.processed + broker.dropped + broker.deadLettered + target.dropped;
-        // Whole dots change size with the scale, so only an unscaled run can be added up.
-        if (!scaled) {
-          expect(ended).toBeLessThanOrEqual(sent + 1e-6);
-          if (sim.snapshot().inSystem === (dlq?.backlog ?? 0) / scale) expect(ended).toBeCloseTo(sent, 6);
-        }
+        // Whatever happened, all of it ends, and all of it is accounted for: only dead letters stay.
+        const over = () => {
+          const dead = [...(parked?.nodes ?? [])].find((node) => node.id === "dlq");
+          return sim.snapshot().inSystem === [...(dead?.queue ?? [])].length;
+        };
+        // One message a second at the slowest, and each up to four times.
+        for (let s = 0; s < 4 * 10 * c.dots + 60 && !over(); s += 10) sim.step(10_000);
+        expect(over()).toBe(true);
+        count();
+        if (c.sized || !c.events.some((e) => e.what === "scale")) expect(ended).toBeCloseTo(sent, 5);
+        const { target } = realSnapshot(sim.snapshot()).nodes;
         // With no rate limit nothing is ever refused, and with no failures either nothing is given up on.
         if (!c.rate) expect(target.rejected).toBe(0);
         if (!c.rate && !c.failureRate && !c.events.length) expect(target.processed).toBeCloseTo(sent, 6);
       }),
       {
         numRuns: propertyRuns(60),
-        // The scale changes while a dot waits, is retried in place or is split.
-        examples: [
-          ["aws.lambda", "inplace", 10, 1, [10, "scale"], [280, "down"], [20, "pause"]] as const,
+        examples: (
           [
-            "openai",
-            "inplace",
-            3,
-            1,
-            [310, "scale"],
-            [100, "pause"],
-            [10, "down"],
-            [65, "pause"],
-            [445, "pause"],
-          ] as const,
-          ["azure.functions", "requeue", 3, 5, [10, "more"], [800, "scale"]] as const,
-        ].map(([target, retry, scale, dots, ...events]) => {
-          const c = { broker: "aws.sqs" as const, target, calls: 1 as const, rate: undefined, failureRate: 0 as const };
-          return [
-            { ...c, retry, dlq: false, scale, dots, seed: 1, events: events.map(([after, what]) => ({ after, what })) },
-          ] as [typeof arbCase extends fc.Arbitrary<infer T> ? T : never];
-        }),
+            // The scale changes while a dot waits, is retried in place or is split.
+            [{ target: "aws.lambda", retry: "inplace", scale: 10 }, [10, "scale"], [280, "down"], [20, "pause"]],
+            [
+              { target: "openai", retry: "inplace", scale: 3 },
+              [310, "scale"],
+              [100, "pause"],
+              [10, "down"],
+              [65, "pause"],
+              [445, "pause"],
+            ],
+            [{ target: "azure.functions", scale: 3, dots: 5 }, [10, "more"], [800, "scale"]],
+            // It arrives while the function is paused.
+            [{ target: "aws.lambda", scale: 10 }, [144, "pause"]],
+            // Retries in place and work that has its call wait for each other's call or thread, once the limit is lower.
+            [{ target: "openai", retry: "inplace", ...FAILS, seed: 433 }, [10, "more"], [300, "fewer"], [10, "down"]],
+            [
+              { broker: "kafka.topic", target: "azure.functions", calls: 40, ...FAILS, scale: 3, dots: 8 },
+              [56, "up"],
+              [1354, "pause"],
+              [10, "fewer"],
+            ],
+            [
+              {
+                broker: "generic.queue",
+                target: "azure.functions",
+                calls: 2,
+                rate: 30,
+                retry: "inplace",
+                ...FAILS,
+                scale: 3,
+                dots: 18,
+                seed: 7,
+              },
+              [217, "checkpoint"],
+              [1354, "more"],
+              [185, "pause"],
+              [1195, "fewer"],
+              [1001, "down"],
+            ],
+            // Split time and again by a rate limit, down to its last request.
+            [{ target: "aws.api-gateway", calls: 5, rate: 1, scale: 3, dots: 32 }],
+          ] as [Partial<RunCase>, ...[number, RunCase["events"][number]["what"]][]][]
+        ).map(([given, ...events]) => [
+          {
+            broker: "aws.sqs",
+            target: "aws.lambda",
+            calls: 1,
+            rate: undefined,
+            failureRate: 0,
+            retry: "requeue",
+            dlq: false,
+            scale: 1,
+            dots: 1,
+            sized: true,
+            seed: 1,
+            ...given,
+            events: events.map(([after, what]) => ({ after, what })),
+          },
+        ]),
       },
     );
   }, 60_000);

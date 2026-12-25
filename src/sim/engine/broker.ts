@@ -175,6 +175,7 @@ export function createBroker(
       group.limit = Infinity;
       return;
     }
+    group.spare = group.members.filter((id) => !group.allocations.get(id));
     group.limit = group.members.reduce((sum, id) => {
       const target = nodes.get(id)!;
       const units = (group.allocations.get(id) ?? 0) * laneWidth(target.role, target.props);
@@ -407,7 +408,13 @@ export function createBroker(
   function consumerRoom(broker: Node, group: Group, edge: Edge): number {
     const target = edge.to;
     const limit = target.props.admission?.holds ? ceiling(target, edge) : slots(target);
-    const room = outstanding(limit, target, edge.travelMs) - outstandingAt(target);
+    let room = outstanding(limit, target, edge.travelMs) - outstandingAt(target);
+    // Each endpoint has a window of its own: what waits for a busy one doesn't keep another's messages at the broker.
+    const sharing = groupsByConsumer.get(target.id)!;
+    if (target.props.admission?.holds && sharing.length > 1)
+      for (const other of sharing)
+        if (!other.edges.some(({ to, endpointId }) => to === target && endpointId === edge.endpointId))
+          room += ((other.activeByNode[target.id] ?? 0) - (other.offByNode.get(target.id) ?? 0)) * scale();
     if (!broker.props.broker?.partitioned) return room;
     const units = (group.allocations.get(target.id) ?? 0) * laneWidth(target.role, target.props);
     return Math.min(

@@ -84,6 +84,8 @@ export interface Group {
   /** Per consumer: the longest travel time of the group's routes to it (deny rules aside), for its pipeline. */
   travelTo: Map<string, number>;
   members: string[];
+  /** A log's readers without a partition of their own (handOver). */
+  spare: string[];
   limit: number;
 }
 export interface Delivery {
@@ -156,6 +158,8 @@ export interface Node {
   activeMs: number;
   /** Last tick-loop admission phase completed by this node. */
   admittedAt?: number;
+  /** When a delivery that waited for a call last started here (p4-w3). */
+  startedAt?: number;
   latency?: LatencyRecorder;
   /** Completed awaited requests, arrival to reply; metric-only on non-caching nodes. */
   responseLatency?: LatencyRecorder;

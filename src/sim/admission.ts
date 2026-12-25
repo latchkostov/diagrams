@@ -360,7 +360,7 @@ export function admissionRoom(
   return Math.min(roomOf(state, call.limits), slots - (state.inFlight.get(compiled.slots) ?? 0));
 }
 
-/** The same under its rate budgets: which one is shortest, and whether waiting would bring it more. */
+/** The same under its rate budgets: which one is shortest, and the `most` that waiting could bring. */
 export function rateRoom(
   state: AdmissionState,
   node: string,
@@ -368,14 +368,20 @@ export function rateRoom(
   endpointId: string | undefined,
   now: number,
   extra: readonly Requirement[] = [],
-): { room: number; full?: boolean; reason?: string } {
+): { room: number; most: number; reason?: string } {
   const call = compiledNode(state, node, policy).calls.get(endpointId);
-  let least: { room: number; full?: boolean; reason?: string } = { room: Infinity };
+  const least: { room: number; most: number; reason?: string } = { room: Infinity, most: Infinity };
   if (!call || call.rejected) return least;
   for (const { key, quota, cost } of transactionRequirements(call.requirements, extra)) {
     const { tokens, capacity } = bucketAt(state, key, quota, now);
-    const room = cost > 0 ? (tokens + 1e-9) / cost : Infinity;
-    if (room < least.room) least = { room, full: tokens + 1e-9 >= capacity, reason: quotaRefusal(quota) };
+    if (!(cost > 0)) continue;
+    // Exact: with a margin of its own, parts split off by it would add up to more than their budget.
+    const room = tokens / cost;
+    if (room < least.room) {
+      least.room = room;
+      least.reason = quotaRefusal(quota);
+    }
+    least.most = Math.min(least.most, capacity / cost);
   }
   return least;
 }

@@ -179,6 +179,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   /** Admissions must not mutate a working array while its tick pass compacts it. */
   let advancingWork: Node | undefined;
   let releasingEarly = false;
+  /** During a tick, the components that wait their turn for shared calls (admitSharers). */
+  let sharers: Set<Node> | undefined;
   const ledger = new SampledLedger((reservation) => {
     if (reservation.keys) releaseAdmission(admission, { ...reservation, keys: reservation.keys });
     if (reservation.scope === "thread") {
@@ -610,7 +612,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         } else {
           work.slotted = false;
           endResources(node, work);
-          admit(node, work);
+          requeue(node, work);
         }
       }
     }
@@ -883,7 +885,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             } else {
               work.slotted = false;
               wakeDelivery(work);
-              admit(node, work);
+              requeue(node, work);
             }
           }
           for (const call of node.calls.values()) if (call.held) attachIdleResources(node, call.work);
@@ -2834,7 +2836,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /** p4-w3: this delivery waits at the component for a concurrent call, where a pushed request is refused. */
   const waitsForRoom = (node: Node, work: Work) =>
-    !!node.props.admission?.holds && !!work.delivery && !work.lease && !work.continuation && !work.recoveryCapacity;
+    !!node.props.admission?.holds &&
+    !!work.delivery &&
+    !work.lease &&
+    !work.continuation &&
+    !work.recoveryCapacity &&
+    // A retry in place asks for its call once its backoff is over (retryFits).
+    work.retryAdmissionAt === undefined;
 
   const callRoomAt = (node: Node, work: Work) => {
     const policy = node.props.admission!;
@@ -2882,30 +2890,79 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
    * admits some of a burst, and what's left keeps its place in front of the node's queue.
    */
   function fitDelivery(node: Node, work: Work): boolean {
+    const size = executionCohort(work);
+    const rate = readsLog(work) ? rateRoomAt(node, work) : undefined;
     const room = Math.min(
       callRoomAt(node, work),
       work.lane ?? Infinity,
-      readsLog(work) ? rateRoomAt(node, work).room : Infinity,
+      // One request larger than a full budget never fits: it's refused, rather than hold up the log for good.
+      rate && rate.most + 1e-9 >= Math.min(1, size) ? rate.room : Infinity,
     );
-    const fit = throttleSplit(executionCohort(work), room);
+    const fit = throttleSplit(size, room);
     if (!fit) return false;
     if (!fit.refused || !splittable(work)) return true;
     const queued = node.pending.peek() === work;
     if (queued) dequeue(node, node.pending);
     const rest = splitDelivery(node, work, fit.admitted);
-    const queue = node.pending as Deque<Work>;
-    const inFront = (next: Work) => {
-      node.pendingUnits += next.queuedUnits = dotsOf(next.message);
-      queue.unshift(next);
-    };
     if (rest.lane !== undefined && rest.lane + 1e-9 < Math.min(1, sizeOf(rest.message))) {
       // No partition of its own is free for it: it waits for one, before the group's next.
       release(rest);
-      if (hold(rest.delivery!.group, node, rest)) inFront(rest);
+      if (hold(rest.delivery!.group, node, rest)) queueFirst(node, rest);
       else stage(rest.delivery!.group, node, rest, true);
-    } else inFront(rest);
-    if (queued) inFront(work);
+    } else queueFirst(node, rest);
+    if (queued) queueFirst(node, work);
     return true;
+  }
+
+  /** Back in front of the node's queue. Only managed components (p4-w3) do this, whose queue is a plain one. */
+  function queueFirst(node: Node, work: Work): void {
+    work.queuedAt ??= time;
+    node.pendingUnits += work.queuedUnits = dotsOf(work.message);
+    (node.pending as Deque<Work>).unshift(work);
+  }
+
+  /** Resources for a waiting delivery with room for its calls. What the rate budget doesn't cover is refused then. */
+  function startWaiting(node: Node, work: Work): boolean {
+    const credit = node.fleet?.memoryCredit;
+    if (!startResources(node, work)) return false;
+    const { room, reason } = rateRoomAt(node, work);
+    const fit = throttleSplit(executionCohort(work), room);
+    if (!fit?.refused || work.message.returnCall !== undefined) return true;
+    // Sized again for the requests that stay: nothing has run yet.
+    endResources(node, work);
+    work.cpuRemaining = undefined;
+    if (node.fleet) node.fleet.memoryCredit = credit!;
+    rejectAdmission(node, splitDelivery(node, work, fit.admitted), reason!);
+    return startResources(node, work);
+  }
+
+  /** Its last call is over: retries that wait must not keep each other out after a limit is lowered. */
+  function endCall(work: Work): void {
+    endThreadAdmission(work);
+    releaseAdmission(admission, work.lease);
+    work.lease = undefined;
+  }
+
+  /** A delivery between two attempts lost its thread (an outage, a lower limit): it queues for one, without a call. */
+  function requeue(node: Node, work: Work): void {
+    if (node.props.admission?.holds && work.delivery && work.retryAdmissionAt !== undefined) endCall(work);
+    admit(node, work);
+  }
+
+  /**
+   * No room for its next attempt: it waits in front of the queue as a first one does. It gives its thread up, which
+   * work that has its call may be waiting for.
+   */
+  function retryLater(node: Node, work: Work): void {
+    retireThread(node, work, true);
+    endResources(node, work);
+    wakeDelivery(work);
+    work.slotted = work.retained = false;
+    work.retryAdmissionAt = work.cpuBackoffUntil = undefined;
+    work.waitRemaining = 0;
+    work.remaining = latency(node, work.message);
+    work.admissibleActive = node.activeMs;
+    queueFirst(node, work);
   }
 
   /** p4-w3: a delivery retried in place asks for a new call, and waits for one as a first attempt does. */
@@ -2913,25 +2970,16 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (!node.props.admission?.holds || !work.delivery) return true;
     const size = executionCohort(work);
     if (!ledger.get(work.requestLease)) {
-      // Its last call is over: several that wait must not keep each other out after a limit is lowered.
-      endThreadAdmission(work);
-      releaseAdmission(admission, work.lease);
-      work.lease = undefined;
+      endCall(work);
       if (callRoomAt(node, work) + 1e-9 < Math.min(1, size)) return false;
     }
     const rate = readsLog(work) ? rateRoomAt(node, work) : undefined;
-    return !rate || !!rate.full || rate.room >= size;
+    return !rate || rate.room + 1e-9 >= size || rate.most + 1e-9 < size;
   }
 
   function reserveAdmission(node: Node, work: Work, split = false): boolean {
     const policy = node.props.admission;
     if (!policy) return true;
-    if (split && scale > 1 && waitsForRoom(node, work) && splittable(work)) {
-      // The rate budget covers some of a sampled dot: the rest is refused by itself.
-      const { room, reason } = rateRoomAt(node, work);
-      const fit = throttleSplit(executionCohort(work), room);
-      if (fit?.refused) rejectAdmission(node, splitDelivery(node, work, fit.admitted), reason!);
-    }
     const retainedRequest = ledger.get<Group>(work.requestLease);
     const retainedThread = ledger.get<Group>(work.thread);
     endThreadAdmission(work);
@@ -2957,10 +3005,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           }
         : undefined,
       waits() && (node.fleet || usesLedger(node))
-        ? slots(node) -
-            executionOccupancy(node) +
-            (retainedThread?.weight ?? 0) +
-            (!callerReservations(node) && work.replica !== undefined ? 1 : 0)
+        ? Math.max(
+            slots(node) -
+              executionOccupancy(node) +
+              (retainedThread?.weight ?? 0) +
+              (!callerReservations(node) && work.replica !== undefined ? 1 : 0),
+            // p4-w3: a retry in place goes on in the thread it still has, also above a limit lowered meanwhile. Sent to
+            // the queue with it, several would keep each other waiting for good.
+            policy.holds && work.delivery ? (retainedThread?.weight ?? 0) : -Infinity,
+          )
         : Infinity,
       split && splittable(work),
     );
@@ -3043,8 +3096,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         stage(group, node, work);
         return;
       }
-      if (waitsForRoom(node, work) && (node.pending.length || !fitDelivery(node, work))) {
+      if (waitsForRoom(node, work)) {
+        // Nothing is split or charged before it can start; behind others, it waits for the node's next turn.
         scheduleWork(node, work, "pending");
+        if (node.pending.length === 1) admitPending(node);
         return;
       }
       if (!reserveAdmission(node, work, true)) return;
@@ -3204,6 +3259,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
   function admitPending(node: Node): void {
     if (!node.pending.length && !node.resume.length && !node.takeovers.length) return;
+    // Those that share an account's calls take them in turn, once the tick's work is done (admitSharers).
+    if (sharers && sharesCalls(node)) {
+      sharers.add(node);
+      return;
+    }
     node.admissionDirty = true;
     // A thread-tail release can call back here from finish(). Let the normal
     // post-work admission phase handle it after working has been compacted.
@@ -3217,6 +3277,18 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     } finally {
       node.admitting = false;
     }
+  }
+
+  /** p4-w3: components that draw on calls shared with others, which one of them could otherwise keep taking. */
+  const sharesCalls = ({ props: { admission: policy } }: Node) =>
+    !!policy?.holds &&
+    (!!policy.api.sharedConcurrency || policy.endpoints.some((endpoint) => endpoint.behaviour?.sharedConcurrency));
+
+  /** The one that started a delivery longest ago comes first. */
+  function admitSharers(): void {
+    const waiting = [...sharers!].sort((a, b) => (a.startedAt ?? -1) - (b.startedAt ?? -1));
+    sharers = undefined;
+    for (const node of waiting) admitPending(node);
   }
 
   function admitPendingPass(node: Node): void {
@@ -3243,7 +3315,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             endResources(node, work);
             work.admissibleActive = node.activeMs;
             wakeDelivery(work);
-            admit(node, work);
+            requeue(node, work);
             continue;
           }
           scheduleWork(node, work, "working");
@@ -3265,7 +3337,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           recountWorking(node);
         }
       }
-      while (node.resume.length || node.pending.length) {
+      // p4-w3: a delivery without room lets those that can start go first, and keeps its place. An endpoint with no
+      // call free stops only its own, a log's record all of its group's after it, and no execution slot all but
+      // the work that already has its call.
+      const holds = node.props.admission?.holds;
+      const passed: Work[] = [];
+      const blocked = new Set<unknown>();
+      let ownedOnly = false;
+      while ((node.resume.length && !ownedOnly) || node.pending.length) {
         // Brokers without consumers retain their messages until a new diagram is loaded.
         if (isBroker(node) && !node.groups.length) break;
         // A paused arrival can already own the execution keys a continuation
@@ -3274,11 +3353,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         const admittedPending = node.pending.peek()?.threadLease;
         const resume = node.resume.peek();
         const queue =
-          resume && !(admittedPending && !resume.threadLease && !ledger.get(resume.thread))
+          resume && !ownedOnly && !(admittedPending && !resume.threadLease && !ledger.get(resume.thread))
             ? node.resume
             : node.pending;
         const back = queue === node.pending && node.props.queue?.order === "lifo";
         const next = (back ? queue.peekBack() : queue.peek())!;
+        if (ownedOnly && !next.threadLease) {
+          passed.push(dequeue(node, queue));
+          continue;
+        }
         if (
           queue === node.pending &&
           queueEligible(next) &&
@@ -3299,6 +3382,18 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             : threadOccupancy(node) < slots(node))
         )
           break;
+        const waiting = node.status === "up" && waitsForRoom(node, next);
+        if (waiting) {
+          const endpoint = next.via?.endpointId ?? "",
+            reader = readsLog(next) ? next.delivery!.group : next;
+          if (!blocked.has(endpoint) && callRoomAt(node, next) + 1e-9 < Math.min(1, executionCohort(next)))
+            blocked.add(endpoint);
+          if (blocked.has(endpoint) || blocked.has(reader) || !fitDelivery(node, next)) {
+            blocked.add(reader);
+            passed.push(dequeue(node, queue));
+            continue;
+          }
+        }
         if (
           node.status === "up" &&
           ((!waits() && !node.props.admission && node.role === "processor" && scale > 1 && node.props.latencyMs > 0) ||
@@ -3323,10 +3418,17 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             scale > 1 || sizeOf(next.message) > 1 + 1e-9,
             ledger.get<Group>(next.requestLease) ?? next.lease,
           );
-          if (!next.threadLease) break;
+          if (!next.threadLease) {
+            if (!holds) break;
+            ownedOnly = true;
+            continue;
+          }
         }
-        if (node.status === "up" && waitsForRoom(node, next) && !fitDelivery(node, next)) break;
-        if (node.status === "up" && !startResources(node, next)) break;
+        if (node.status === "up" && !(waiting ? startWaiting(node, next) : startResources(node, next))) {
+          if (!holds || ownedOnly) break;
+          ownedOnly = true;
+          continue;
+        }
         if (recovering && node.status === "up" && !reacquireCapacity(node, next)) {
           endResources(node, next);
           break;
@@ -3338,12 +3440,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           !recovering &&
           node.props.admission &&
           !work.lease &&
+          !(holds && work.delivery && work.retryAdmissionAt !== undefined) &&
           node.status === "up" &&
           !reserveAdmission(node, work, true)
         ) {
           endResources(node, work);
           continue;
         }
+        if (waiting) node.startedAt = time;
         startAttempt(node, work);
         if (
           node.status === "down" ||
@@ -3368,7 +3472,44 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           if (work.message.family.trace) step(work.message, "start", node.id);
         }
       }
+      while (passed.length) queueFirst(node, passed.pop()!);
     }
+  }
+
+  /**
+   * p4-w3: a log's reader that lost its last partition hands back what it hasn't started. The records are read again
+   * by whoever has the partition now, before anything newer; without this they'd wait for good.
+   */
+  function handOver(log: Node): void {
+    if (!keepsRefused || !log.props.broker?.partitioned) return;
+    for (const group of log.groups)
+      for (const id of group.spare) {
+        const node = nodes.get(id)!,
+          staged = group.staged.get(id);
+        if (group.drainOwners.get(id) || !(group.heldByNode.get(id) || staged?.length)) continue;
+        const back: Work[] = [];
+        for (let left = node.pending.length; left > 0; left--) {
+          const work = dequeue(node, node.pending);
+          if (work.delivery?.group === group && !work.lease && !work.continuation && !work.recoveryCapacity)
+            back.push(work);
+          else enqueue(node, work);
+        }
+        while (staged?.length) {
+          const work = staged.shift()!;
+          node.stagedUnits = --node.staged ? node.stagedUnits - work.queuedUnits! : 0;
+          back.push(work);
+        }
+        for (const work of back.reverse()) {
+          const { attempts, represented, workMs, travelMs, requested } = work.message;
+          const original = work.delivery!.original;
+          finishResident(node, work);
+          release(work);
+          settleDelivery(work.delivery!);
+          group.pending.unshift({ ...original, attempts, represented, workMs, travelMs, requested });
+          group.pendingUnits += dotsOf(work.message);
+          log.brokerPending++;
+        }
+      }
   }
 
   function admitIncoming(): void {
@@ -3443,6 +3584,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   function tick(): void {
     time += STEP;
+    sharers = new Set();
     for (const node of nodes.values()) {
       if (node.status !== "up" || held(node)) continue;
       node.activeMs += STEP;
@@ -3520,14 +3662,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               endResources(node, work);
               work.admissibleActive = node.activeMs;
               wakeDelivery(work);
-              admit(node, work);
+              requeue(node, work);
               continue;
             }
             if (work.retryAdmissionAt !== undefined && time >= work.retryAdmissionAt && node.status === "up") {
               if (!retryFits(node, work)) {
-                // Its next attempt waits for the component, still holding its place there.
-                work.workedAt = time;
-                node.working[keep++] = work;
+                if (ledger.get(work.requestLease)) {
+                  work.workedAt = time;
+                  node.working[keep++] = work;
+                } else retryLater(node, work);
                 continue;
               }
               work.retryAdmissionAt = undefined;
@@ -3609,8 +3752,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         admitPending(node);
         node.admittedAt = time;
       }
+    admitSharers();
     for (const node of nodes.values()) {
-      if (isBroker(node)) pull(node);
+      if (isBroker(node)) {
+        handOver(node);
+        pull(node);
+      }
       if (ledger.state.owners.size) ledger.expireCredits(node.id, node.activeMs);
       finishTickMetrics(node);
     }

@@ -298,6 +298,7 @@ export function createGraph(
         name: group.name,
         edges: group.edges.map((edge) => edgeById.get(edge.id)!),
         members: group.members,
+        spare: [],
         limit: 0,
         pending: new Deque(),
         pendingUnits: 0,
@@ -343,7 +344,7 @@ export function createGraph(
       node.residentCount = 0;
       node.requestWeight = node.requestCount = 0;
       node.activeMs = 0;
-      node.admittedAt = undefined;
+      node.admittedAt = node.startedAt = undefined;
       node.heldCalls = 0;
       node.offThreadCalls = 0;
       node.freeFlight = 0;
