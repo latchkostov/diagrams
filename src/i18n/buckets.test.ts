@@ -62,7 +62,7 @@ it.each([
  * New messages whose English another catalog has already translated. They show English until their own translation
  * lands (they never had one to lose); drop them from here then.
  */
-const AWAITING = new Set<string>([]);
+const AWAITING = new Set<string>(["tutorials.handoff.notSet"]);
 
 it("keeps a borrowed translation in core or in the borrower's own catalog", () => {
   const locales = catalogLocales().map((code) => ({ code, messages: readCatalog(code) as Record<string, string> }));

@@ -115,7 +115,7 @@ const SHAPES: [SimEvent, string][] = [
   ],
   ...[
     ["it is down", "down"],
-    ["a call it makes timed out", "a further call timed out"],
+    ["a call it makes timed out", "a call it made timed out"],
     ["it shed the request", "request shed"],
     ["throttled", "throttled"],
     ["timed out", "timed out"],

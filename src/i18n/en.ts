@@ -7015,7 +7015,7 @@ const en = {
     "{left, plural, one {failing over to the standby ({left} of {total} units left)} other {failing over to the standby ({left} of {total} units left)}}",
   // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
   "liveView.logCallRetry": "{name}: attempt {attempt}/{max} after {wait} ms, {reason}",
-  // Why a call to the node {name} failed, so that its caller answered from a fallback. "A further call": one that {name}
+  // Why a call to the node {name} failed, so that its caller answered from a fallback. "A call it made": one that {name}
   // made itself. "Shed": turned away, as too many were waiting.
   "liveView.logFallbackCause":
     "{cause, select, down {{name}: down} upstream {{name}: a call it made timed out} shed {{name}: request shed} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
