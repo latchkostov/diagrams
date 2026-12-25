@@ -27,8 +27,22 @@ export interface DrillWindow {
   /** The slowest source's p95 just before the fault and since its last change (read at the restore), in ms; absent without a reading. */
   p95Before?: number;
   p95During?: number;
+  /** For a deployment: what became of the new version. The window ends when it is out and fine, or undone. */
+  deploy?: DeployOutcome;
   /** How long after the restore messages kept dropping; absent until known, null when still dropping at the end. */
   recoveredMs?: number | null;
+}
+
+/** A deployment's story: requests in real units, times on the simulation's clock. */
+export interface DeployOutcome {
+  /** Requests the new version handled, and how many of those failed there. */
+  served: number;
+  failed: number;
+  /** When its errors passed the limit, and when the old version had everything again. */
+  noticedMs?: number;
+  undoneMs?: number;
+  /** When the new version was fully out and watched. */
+  outMs?: number;
 }
 
 /** Losses that pause this long after a restore count as stopped. */
@@ -59,7 +73,7 @@ interface State {
   lastSample: number;
 }
 
-type Engine = Pick<SimEngine, "measure" | "lostTotal" | "fallbackCalls">;
+type Engine = Pick<SimEngine, "measure" | "lostTotal" | "fallbackCalls" | "deployment">;
 
 /**
  * Records each timeline fault window from the engine's own counters: deterministic, sampled every 500 ms of
@@ -117,7 +131,24 @@ export function createDrillRecorder(
       ? open.window.callers
       : open.window.callers.filter((id) => trouble(id) > scratch.callerBase[id]);
   };
+  /** A deployment ends by itself, so its window does too: when it is undone, or out and fine. */
+  const follow = (open: Open) => {
+    const { window } = open;
+    const r = window.fault.kind === "deploy" && engine.deployment(window.fault.node);
+    if (!r || r.startedAt !== window.startMs) return;
+    window.deploy = {
+      served: real(r.served),
+      failed: real(r.failed),
+      ...(r.noticedAt !== undefined && { noticedMs: r.noticedAt }),
+      ...(r.undoneAt !== undefined && { undoneMs: r.undoneAt }),
+      ...(r.phase === "done" && { outMs: r.endedAt }),
+    };
+    if (window.endMs !== undefined || r.endedAt === undefined || r.bad) return;
+    window.endMs = r.endedAt;
+    window.p95During = p95();
+  };
   const settle = (open: Open, now: number, total: number, final: boolean) => {
+    follow(open);
     if (total > open.lastLost) open.lastDropAt = now;
     open.lastLost = total;
     open.window.lost = real(Math.max(0, total - open.startLost));
@@ -148,13 +179,18 @@ export function createDrillRecorder(
     },
     /** Call before the engine applies a timeline fault, so the window's baseline is the moment before it. */
     fault(fault: Fault, drill: DrillPreset | undefined, now: number) {
-      if (fault.kind === "purge") return;
+      // Rolling back by hand ends a deployment's window once the old version has everything again (follow).
+      if (fault.kind === "purge" || (fault.kind === "deploy" && !faultActive(fault))) return;
       const key = `${fault.kind}:${faultTarget(fault)}`;
       const held = state.open.find((o) => o.key === key && o.window.endMs === undefined);
       if (faultActive(fault)) {
         if (held) {
-          held.window.fault = fault;
-          return;
+          if (fault.kind !== "deploy") {
+            held.window.fault = fault;
+            return;
+          }
+          // Another version over the first: a story of its own.
+          held.window.endMs = now;
         }
         const { hit, callers } = target(fault);
         const total = engine.lostTotal();
@@ -194,6 +230,7 @@ export function createDrillRecorder(
       return state.open.map((o) => ({
         ...o.window,
         callers: [...o.window.callers],
+        ...(o.window.deploy && { deploy: { ...o.window.deploy } }),
         ...(o.window.fallback && { fallback: o.window.fallback.map((f) => ({ ...f })) }),
       }));
     },

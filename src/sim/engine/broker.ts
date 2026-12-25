@@ -178,7 +178,10 @@ export function createBroker(
     const targets = new Set(changed);
     for (const id of changed) {
       const node = nodes.get(id)!;
-      node.replicas = node.fleet?.ready ?? Math.max(1, Math.round(node.props.replicas * capacityMultiplier()));
+      node.replicas =
+        node.fleet?.ready ??
+        node.rollout?.serving ??
+        Math.max(1, Math.round(node.props.replicas * capacityMultiplier()));
       for (const group of node.groups) affected.add(group);
       for (const group of groupsByConsumer.get(id) ?? []) affected.add(group);
     }

@@ -2,9 +2,11 @@ import { evaluateCloud, onDemand, resetCloud, shiftCloud } from "./cloudScalers"
 import { commitScalingChange, evaluateHpa } from "./hpa";
 import { evaluateKeda, resetKeda } from "./keda";
 import { installScalingRuntime } from "./scalingBridge";
+import * as rollout from "./rollout";
 
 // The scaling policies, installed for the engine (./scalingBridge.ts).
 installScalingRuntime({
+  rollout,
   reset(f, c, now, node, reads) {
     if (c.kind === "keda") resetKeda(f, c, now);
     else if (c.kind !== "hpa") resetCloud(f, c, now, node, reads);

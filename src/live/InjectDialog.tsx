@@ -12,6 +12,8 @@ export interface InjectRequest {
   /** Screen position the menu was opened at. */
   x: number;
   y: number;
+  /** Deploy a new version there, rather than inject messages. */
+  deploy?: true;
 }
 
 /** "Inject ▸ Custom…": count, message type and spread for one node. */

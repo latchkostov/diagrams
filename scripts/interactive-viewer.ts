@@ -507,6 +507,11 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     stub: () => "export const InjectDialog = () => null;",
   },
   {
+    name: "deploying a new version by hand, and its report",
+    path: "/src/live/deploy/lazy.tsx",
+    stub: () => "export const DeployDialog = () => null; export const DeployReport = () => null;",
+  },
+  {
     name: "the custom injection loading shell",
     path: "/src/live/InjectLoading.tsx",
     stub: () => "export const InjectLoading = () => null;",
@@ -801,7 +806,7 @@ export function viewerSwaps(root: string): Plugin {
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [
-          "{result && state.run?.drills && (\n          <DrillReport windows={state.run.drills} diagram={ui.controller.currentDiagram} />\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n          />\n        ) : null}",
+          "{result && state.run?.drills && (\n          <DrillReport\n            windows={state.run.drills}\n            diagram={ui.controller.currentDiagram}\n            context={state.needsRestart ? undefined : () => ui.controller.verificationContext()}\n          />\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n          />\n        ) : null}",
           "",
         ],
         "/src/sim/engine/readouts.ts": [

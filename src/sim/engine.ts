@@ -7,7 +7,7 @@ import { createResources } from "./engine/resources";
 import { createBroker } from "./engine/broker";
 import { createExecutionReservations } from "./executionReservations";
 import { revisionAtLeast } from "../model/revisions";
-import { faultProblem, type Fault } from "../model/faults";
+import { faultProblem, type DeployFault, type Fault } from "../model/faults";
 import { faultTopology, faultActive, faultKey } from "../model/faultRuntime";
 import { shiftWorkDeadlines, createCpuPartBudget, ownsCpu, cancelCpu } from "./resourceWork";
 import { resourceBudgetExceeded, MAX_LIFECYCLE_REPLICAS } from "../model/resourceBudget";
@@ -88,7 +88,7 @@ import { createCheckpoints } from "./engine/checkpoint";
 import { createAccounting } from "./engine/accounting";
 import { createGraph } from "./engine/graph";
 import { createFallbacks } from "./engine/fallbacks";
-import { createReadouts, queueBacklog, responseLatency } from "./engine/readouts";
+import { createReadouts, queueBacklog, readDeployment, responseLatency } from "./engine/readouts";
 import {
   isBroker,
   liveWork,
@@ -562,7 +562,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /** Whether a fault holds the node down over its underlying status: a boundary outage or a node outage. */
   function forcedDown(node: Node): boolean {
-    return node.outages.size > 0 || node.nodeOutage === true;
+    return node.outages.size > 0 || node.nodeOutage === true || node.rollout?.gap === true;
   }
 
   function changeStatus(node: Node, status: NodeStatus): void {
@@ -634,6 +634,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     for (const edge of node.outgoing) edge.poolLeases.clear();
   }
 
+  const deployKey = (node: Node) => faultKey({ kind: "deploy", node: node.id, strategy: "undo" });
+  /** After each step of a rollout: nothing ready is down, and what went well or was undone is no fault any more. */
+  function onRollout(node: Node, holds: boolean): void {
+    changeStatus(node, forcedDown(node) ? "down" : node.baseStatus);
+    if (!holds) faults.delete(deployKey(node));
+    for (const line of node.rollout!.said.splice(0)) log("status", node, undefined, line);
+  }
+
   const cut = (edge: Edge): boolean => edge.cut === true;
 
   function faultProps(node: Node, props: ResolvedProps): ResolvedProps {
@@ -686,6 +694,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       attempt(node, work);
     }
     if (node.status === "down") return;
+    // Which version of the component it gets, and how long that one takes. Never a second time for one attempt.
+    if (node.rollout && !work.version && !work.continuation) requireScalingRuntime().rollout.take(node.rollout, work);
     work.workSegment = true;
     if (!callerReservations(node)) {
       if (!reacquireCapacity(node, work)) throw new Error("Processor admitted without thread capacity");
@@ -2245,6 +2255,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         );
         work.failureCode = undefined;
         work.timeoutOrigin = undefined;
+        work.version = undefined;
         work.remaining = backoffMs + latency(node, work.message);
         work.waitRemaining = backoffMs;
         if (node.props.resources) {
@@ -2327,6 +2338,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (!commitAttempt(a, cause)) return;
       ok = a.outcome!.ok;
     }
+    if (work.version && node.status !== "down") {
+      work.version.served += dotsOf(work.message);
+      if (!ok) work.version.failed += dotsOf(work.message);
+    }
     const retry = ok ? "none" : retryFor(node, work, allowRetry);
     if (retry !== "inplace") {
       retireThread(node, work, node.status === "down" || !allowRetry);
@@ -2357,10 +2372,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
       return;
     }
+    const failing = node.faultRate ?? work.errorRate ?? node.props.failureRate;
     if (
       (node.role === "processor" || node.props.admission || node.faultRate !== undefined) &&
       (LUCK && opts.luck ? opts.luck.draw(work.message, node.id, "failure") : random()) <
-        (node.faultRate ?? work.errorRate ?? node.props.failureRate)
+        // One draw either way: it fails for its own reasons, or for its version's.
+        (work.version?.rate ? 1 - (1 - failing) * (1 - work.version.rate) : failing)
     ) {
       settleWork(node, work, "error");
       return;
@@ -3364,7 +3381,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       ) {
         node.serviceCredit = Math.min(
           Math.max(1, slots(node) / scale),
-          node.serviceCredit + (slots(node) * STEP) / (node.props.latencyMs * scale),
+          node.serviceCredit +
+            (slots(node) * STEP) /
+              (node.props.latencyMs * (node.rollout ? requireScalingRuntime().rollout.pace(node.rollout) : 1) * scale),
         );
       }
       // A network device admits at most its ceiling: real messages/s, in sampled dots.
@@ -3398,7 +3417,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               work.waitRemaining = 0;
               work.workedAt = time;
               work.retained = false;
-              work.remaining = latency(node, work.message);
+              work.remaining = latency(node, work.message) * (work.version?.factor ?? 1);
               if (!reserveAdmission(node, work)) {
                 endResources(node, work);
                 work.slotted = false;
@@ -3602,6 +3621,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     latencyBudget = createLatencyBudget();
     sinceFault = undefined;
     routeCounts = new Map();
+    for (const node of nodes.values())
+      if (node.rollout) {
+        node.rollout = undefined;
+        faults.delete(deployKey(node));
+        node.status = forcedDown(node) ? "down" : node.baseStatus;
+      }
     resetNodes();
     assignReplicas(new Set(nodes.keys()));
     resetEdges();
@@ -3685,6 +3710,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     scheduleLogical,
     scheduleThreadGrace,
     endResources,
+    onRollout,
   );
   const [compileCaches, compileNodeRouting, buildNodes, connectNodes, resetNodes, resetEdges] = createGraph(
     nodes,
@@ -3977,6 +4003,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
                 resources: resourceReadout(node.fleet, node.props.resources, memoryRequests(node), time, scale),
               }
             : {}),
+          ...(node.rollout ? { rollout: readDeployment(node) } : {}),
           replicas: node.replicas,
           activeReplicas: node.activeReplicas,
           idleReplicas: node.replicas - node.activeReplicas,
@@ -4058,7 +4085,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               ? value.factor
               : value.kind === "fail"
                 ? value.rate
-                : undefined;
+                : value;
       if (previous && magnitude(previous) === magnitude(fault)) return;
       if (latencySinceFault) {
         latencyBudget = createLatencyBudget();
@@ -4078,6 +4105,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       } else if (fault.kind === "link") {
         const edge = faultEdges.get(fault.edge)!;
         edge.cut = fault.cut;
+      } else if (fault.kind === "deploy") {
+        const node = nodes.get(fault.node)!;
+        const runtime = requireScalingRuntime().rollout;
+        if (fault.strategy === "undo") runtime.undo(node.rollout!, time, node.replicas);
+        else runtime.deploy(node, faults.get(key) as DeployFault, time);
       } else if (fault.kind === "fail") {
         nodes.get(fault.node)!.faultRate = fault.rate || undefined;
       } else if (fault.kind === "boundary") {

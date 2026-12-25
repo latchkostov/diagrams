@@ -14,6 +14,7 @@ export function InjectFrame({
   actions,
   first,
   loading = false,
+  height = 260,
 }: {
   request: InjectRequest;
   onClose(): void;
@@ -23,6 +24,8 @@ export function InjectFrame({
   actions?: ReactNode;
   first?: RefObject<HTMLElement | null>;
   loading?: boolean;
+  /** Room it needs below its corner, so that it opens inside the window. */
+  height?: number;
 }) {
   const panel = useRef<HTMLFormElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -84,7 +87,7 @@ export function InjectFrame({
   }, [request.nodeId, first, loading]);
 
   const left = Math.min(Math.max(12, request.x), window.innerWidth - 300);
-  const top = Math.min(Math.max(12, request.y), window.innerHeight - 260);
+  const top = Math.min(Math.max(12, request.y), window.innerHeight - height);
   return createPortal(
     <div
       className="lv-modal-layer"

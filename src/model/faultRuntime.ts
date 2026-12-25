@@ -5,6 +5,7 @@ import { faultProblem, faultTarget, type Fault } from "./faults";
 import { timelineConfigurations } from "./timelineConfiguration";
 import { cacheEnabled } from "./caching";
 import { stencilRole } from "../stencils/roles";
+import { deployKind } from "./deploy";
 
 // Fault playback and outage lookup load with Live; opening a file only needs the fault grammar.
 export const faultKey = (fault: Fault): string => JSON.stringify([fault.kind, faultTarget(fault)]);
@@ -17,7 +18,7 @@ export const faultActive = (fault: Fault): boolean =>
         ? fault.factor !== 1
         : fault.kind === "fail"
           ? fault.rate !== 0
-          : false;
+          : fault.kind === "deploy" && fault.strategy !== "undo";
 
 /** Whether a node outage fault holds `node` down. */
 export const nodeOutage = (faults: readonly Fault[] | undefined, node: string): boolean =>
@@ -126,9 +127,10 @@ export function faultTimelineProblem(diagram: DiagramFile, simulation: Simulatio
       )
         return t("fault.repairTarget");
     }
+    if (f.kind === "deploy" && !deployKind(node!.stencil)) return t("fault.repairTarget");
     const key = faultKey(f),
       value = faultActive(f) ? (f.kind === "slow" ? f.factor : f.kind === "fail" ? f.rate : true) : undefined;
-    if (f.kind !== "purge" && active.get(key) === value) continue;
+    if (f.kind !== "purge" && f.kind !== "deploy" && active.get(key) === value) continue;
     active.set(key, value);
     // Drill fault changes also reset every node's latency recorder.
     work += topology.nodes.size + (range ? range.end - range.start : 1);

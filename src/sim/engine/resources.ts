@@ -43,6 +43,7 @@ export function createResources(
   scheduleLogical: (event: Logical) => void,
   scheduleThreadGrace: (id: number, work: Reservation<Group>) => void,
   endResources: (node: Node, work: ResourceWork) => void,
+  onRollout: (node: Node, held: boolean) => void,
 ) {
   function initializeFleet(node: Node): void {
     if (!node.props.resources) {
@@ -99,9 +100,17 @@ export function createResources(
     return at;
   }
 
-  function reconcileResources(node: Node, desired: number): boolean {
-    const f = node.fleet!,
-      r = node.props.resources!;
+  function reconcileResources(node: Node, desired: number, rollout = false): boolean {
+    const f = node.fleet!;
+    let r = node.props.resources!;
+    if (rollout)
+      // The rollout waited for its instances itself.
+      r = { ...r, startup: { ...r.startup, delayMs: 0, jitterFraction: 0 } };
+    else if (node.rollout?.serving !== undefined) {
+      // It starts and stops them while a new version goes out; the policy only says how many.
+      f.desired = desired;
+      return true;
+    }
     const sampled = node.sampledExecution || scale() > 1 || node.threadTails.size > 0;
     if (sampled && !canDrainSampled(f, desired, resourceWork(node))) return false;
     const before = sampled ? f.ranges.slice(f.rangeHead).map((c) => ({ ...c })) : [];
@@ -184,10 +193,41 @@ export function createResources(
   }
   function advanceFleets(fleetChanges: Set<string>): void {
     for (const node of nodes.values()) {
+      if (node.rollout) advanceRollout(node, fleetChanges);
       const f = node.fleet;
       if (!f || node.status !== "up") continue;
       if (advanceFleet(f, time(), () => resourceWork(node))) fleetChanges.add(node.id);
     }
+  }
+  /** One step of a new version going out: how many instances take work now, and whether any does. */
+  function advanceRollout(node: Node, changes: Set<string>): void {
+    const r = node.rollout!,
+      f = node.fleet;
+    if (
+      (r.endedAt !== undefined && r.serving === undefined && !r.said.length) ||
+      node.baseStatus !== "up" ||
+      node.outages.size ||
+      node.nodeOutage
+    )
+      return;
+    const before = r.serving;
+    const wanted = f?.desired ?? Math.max(1, Math.round(node.props.replicas * capacityMultiplier()));
+    const held = requireScalingRuntime().rollout.advance(
+      r,
+      wanted,
+      f && node.props.resources!.startup.delayMs,
+      STEP,
+      time(),
+    );
+    const count = r.serving ?? wanted;
+    if (f && !r.traffic && f.ready + f.starting !== count && reconcileResources(node, count, true)) {
+      f.desired = wanted;
+      advanceFleet(f, time(), () => resourceWork(node));
+      changes.add(node.id);
+    }
+    if (r.serving !== before) changes.add(node.id);
+    r.gap = (r.serving === 0 && wanted > 0) || undefined;
+    onRollout(node, held);
   }
   function prepareCpu(node: Node) {
     const f = node.fleet,

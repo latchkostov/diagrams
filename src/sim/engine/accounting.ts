@@ -203,7 +203,8 @@ export function createAccounting(
           intentional:
             reason === "link cut" || reason === "node down"
               ? "down"
-              : reason === "processing failed" && (node.faultRate !== undefined || node.scriptedFailure)
+              : reason === "processing failed" &&
+                  (node.faultRate !== undefined || node.scriptedFailure || node.rollout?.fault.rate)
                 ? "fails"
                 : undefined,
           ...(LUCK && opts.luck && { origin: message.family.origin, at: time() }),

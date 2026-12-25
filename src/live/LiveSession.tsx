@@ -55,6 +55,7 @@ const InjectDialog = defineLazySurface({
   export: "skip",
   retryToast: true,
 });
+import { DeployDialog } from "./deploy/lazy";
 import { NodeBadges } from "./NodeBadges";
 const NoteCallout = defineLazySurface({
   id: "live.note",
@@ -603,7 +604,12 @@ export function RunningLiveSession({
           />
         </SimPanelFrame>
       )}
-      {inject && <InjectDialog request={inject} onClose={() => setInject(null)} />}
+      {inject &&
+        (inject.deploy ? (
+          <DeployDialog request={inject} onClose={() => setInject(null)} />
+        ) : (
+          <InjectDialog request={inject} onClose={() => setInject(null)} />
+        ))}
       {sequence && (
         <SequenceDialog
           trace={sequence}

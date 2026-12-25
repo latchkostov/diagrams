@@ -4035,6 +4035,8 @@ const en = {
   "latency.windowCut": "{label} was cut",
   "latency.windowSlow": "{label} became {factor}× slower",
   "latency.windowFail": "{label} began failing {rate}%",
+  "latency.windowDeploy": "a new version of {label} started going out",
+  "latency.windowRolledBack": "{label} was rolled back",
   "latency.seconds": "{value} s",
   "latency.compactBreakdown": "Waiting {wait} · work {work}",
   "latency.finishedScope":
@@ -4082,6 +4084,10 @@ const en = {
   "fault.reportMore": "and {count, plural, one {# more fault window} other {# more fault windows}}",
   "fault.slowDependency": "Slow dependency",
   "fault.errorSpike": "Error spike",
+  // A new version of a component's code going out ("deployment"), as something a simulation tries.
+  "fault.deployVersion": "Deploy a new version…",
+  "fault.rollBack": "Roll back the new version",
+  "fault.needsDeployable": "needs a component that runs your code",
   "fault.preset": "Preset: {name}",
   "fault.addStep": "Add step",
   "fault.note": "Note",
@@ -7141,6 +7147,78 @@ const en = {
   "checksCard.noShared": "No shared destination to compare.",
   "checksCard.firstEight": "Only the first eight eligible destinations per run are compared.",
 
+  // Deploying a new version of a component in a simulation (src/live/deploy). "Version" is always a version of its code.
+  // An "instance" is one running copy of the component. {name} is the component's name.
+  "deploy.title": "Deploy a new version of <strong>{name}</strong>",
+  "deploy.submit": "Deploy",
+  "deploy.strategy": "How it goes out",
+  // The four usual ways to replace a running version, as deployment tools name them.
+  "deploy.rolling": "Rolling",
+  "deploy.canary": "Canary",
+  "deploy.blueGreen": "Blue-green",
+  "deploy.allAtOnce": "All at once",
+  "deploy.undoNow": "Roll back now",
+  "deploy.rollingHint": "A few instances at a time.",
+  "deploy.canaryHint": "A small share of requests first, then the rest.",
+  "deploy.blueGreenHint": "A full second set starts, then takes every request.",
+  "deploy.allAtOnceHint": "Every instance stops, then the new ones start. It is down in between.",
+  "deploy.trafficHint": "It has no instances to replace, so every request moves at once.",
+  "deploy.undoHint": "Goes back to the old version, if a new one is out or on its way.",
+  "deploy.speed": "The new version is",
+  "deploy.sameSpeed": "As fast as the old one",
+  "deploy.slower": "{factor}× slower",
+  "deploy.failures": "Requests it fails",
+  "deploy.noFailures": "None",
+  "deploy.percent": "{value}%",
+  "deploy.rollback": "Roll back when it fails",
+  "deploy.never": "Never",
+  "deploy.moreThan": "More than {value}%",
+  "deploy.more": "More settings",
+  "deploy.watch": "Watch it for (s)",
+  "deploy.start": "An instance starts in (s)",
+  "deploy.startOwn": "Instances start in the time set under its compute resources.",
+  "deploy.share": "Canary share (%)",
+  "deploy.surge": "Extra instances (%)",
+  "deploy.unavailable": "Instances that may be missing (%)",
+  "deploy.simulated": "Times are simulated. Real rollouts usually watch for minutes.",
+  // On the component while two versions run. {fresh} of {total} instances run the new version; {share} is its share of
+  // requests, like "10%".
+  "deploy.chipInstances": "New {fresh} of {total} · {share}",
+  "deploy.chipTraffic": "New version · {share}",
+  "deploy.chipUndoing": "Rolling back · {fresh} still new",
+  "deploy.chipOut": "New version is out",
+  "deploy.chipBad": "New version stayed",
+  "deploy.chipUndone": "Rolled back",
+  "deploy.chipErrors": "{percent} errors",
+  // The chip in full, for screen readers and as hover text.
+  "deploy.chipServed":
+    "The new version handled {served, plural, one {# request} other {# requests}} and failed {failed}.",
+  "deploy.statusOut": "{name}: a new version is going out",
+  "deploy.statusUndoing": "{name}: rolling back the new version",
+  "deploy.statusDone": "{name}: the new version is out",
+  "deploy.statusUndone": "{name}: the old version is back",
+  // The story at the end of a run. {seconds} is a number like "5" or "5.4".
+  "deploy.storyMet":
+    "{served, plural, =0 {No request met the new version} one {# request met the new version} other {# requests met the new version}}",
+  "deploy.storyFailed": "{failed, plural, =0 {None failed there} one {# failed there} other {# failed there}}",
+  "deploy.storyNoticed": "Noticed after {seconds} s",
+  "deploy.storyNeverNoticed": "Its errors never passed the limit",
+  "deploy.storyNoLimit": "Nothing was set to roll it back",
+  "deploy.storyUndone": "The old version was back after {seconds} s",
+  "deploy.storyUndoneAtOnce": "The old version was back at once",
+  "deploy.storyOut": "Fully out after {seconds} s",
+  "deploy.storyUnfinished": "Still going out when the run ended",
+  "deploy.compare": "Compare strategies",
+  "deploy.comparing": "Playing the same run with each strategy…",
+  "deploy.compareCaption": "The same run with each strategy",
+  "deploy.compareStrategy": "Strategy",
+  "deploy.compareMet": "Met the new version",
+  "deploy.compareLost": "Lost",
+  "deploy.compareUndone": "Undone after",
+  "deploy.compareSeconds": "{seconds} s",
+  "deploy.compareNotUndone": "Not undone",
+  "deploy.thisRun": "this run",
+  "deploy.compareFailed": "This run is too big to play again here.",
   // Traffic from a CSV file (src/traffic): someone's own requests over time become the traffic stages of a simulation.
   // A "stage" is one straight stretch of the traffic curve, as in the simulation editor. {rate} is like "312/s", {time}
   // and {from} a date or a clock time, {length} and {play} a duration ("24 hours"), {total} a short number ("8.6M").
@@ -7586,6 +7664,12 @@ const en = {
   "liveView.logCacheDeploy": "cache deploy",
   // A node's state, after its name: working, stopped, or paused.
   "liveView.logUp": "up",
+  // A new version of a component: what the event log says about it, after the component's name.
+  "liveView.logDeployStarted": "a new version is going out",
+  "liveView.logDeployNoticed": "the new version fails too much, rolling back",
+  "liveView.logDeployUndoing": "rolling back the new version",
+  "liveView.logDeployOut": "the new version is out",
+  "liveView.logDeployUndone": "the old version is back",
   "liveView.logDown": "down",
   "liveView.logPaused": "paused",
   // Why a message was lost, in lower case: "Dropped: link cut", "dropped: node down".

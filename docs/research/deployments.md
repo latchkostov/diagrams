@@ -20,15 +20,15 @@ It is a simulation of a rollout, not a prediction of a real one. Every number in
 
 Read 2026-12-24, in each tool's own documentation.
 
-| Tool | What it says | What we take |
-| --- | --- | --- |
-| [Kubernetes Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) | `RollingUpdate` is the default. `maxSurge` 25% rounds up, `maxUnavailable` 25% rounds down, and they can't both be 0. `Recreate` ends every old Pod before it makes new ones. A failed rollout is reported; the controller itself does not roll back. | The rolling algorithm, its rounding and its defaults. All at once is `Recreate`. Rolling back is a setting, and can be off. |
-| [Argo Rollouts](https://argo-rollouts.readthedocs.io/en/stable/features/canary/) | A canary is a list of weights and pauses. With a traffic router the old version stays at full size, so an abort sends everything back at once. Failed analysis aborts. | One canary step, a pause, then the rest. The old version stays full while the canary runs. |
-| [Flagger](https://docs.flagger.app/usage/deployment-strategies) | Checks the success rate every interval (99% in its examples) and rolls back after a number of failed checks. | An error limit and a watch time. |
-| [AWS CodeDeploy](https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html) | `AllAtOnce`, `HalfAtATime`, canary (10% for some minutes, then the rest), linear. Automatic rollback is something you turn on. | Default canary share 10%. |
-| [Lambda aliases](https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html) | An alias splits requests between two versions by weight. | Functions shift traffic. They have no instances to replace. |
-| [App Service slots](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots) | Every instance of the new slot is warmed up, then routing is swapped. Swapping back undoes it. | Blue-green: start a full second set, switch, keep the old set for a while. |
-| [Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/revisions) | Single-revision mode keeps the old revision serving until the new one is ready. Multiple-revision mode splits traffic by percent. | The same two ideas. |
+| Tool                                                                                                     | What it says                                                                                                                                                                                                                                          | What we take                                                                                                                |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| [Kubernetes Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)           | `RollingUpdate` is the default. `maxSurge` 25% rounds up, `maxUnavailable` 25% rounds down, and they can't both be 0. `Recreate` ends every old Pod before it makes new ones. A failed rollout is reported; the controller itself does not roll back. | The rolling algorithm, its rounding and its defaults. All at once is `Recreate`. Rolling back is a setting, and can be off. |
+| [Argo Rollouts](https://argo-rollouts.readthedocs.io/en/stable/features/canary/)                         | A canary is a list of weights and pauses. With a traffic router the old version stays at full size, so an abort sends everything back at once. Failed analysis aborts.                                                                                | One canary step, a pause, then the rest. The old version stays full while the canary runs.                                  |
+| [Flagger](https://docs.flagger.app/usage/deployment-strategies)                                          | Checks the success rate every interval (99% in its examples) and rolls back after a number of failed checks.                                                                                                                                          | An error limit and a watch time.                                                                                            |
+| [AWS CodeDeploy](https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html) | `AllAtOnce`, `HalfAtATime`, canary (10% for some minutes, then the rest), linear. Automatic rollback is something you turn on.                                                                                                                        | Default canary share 10%.                                                                                                   |
+| [Lambda aliases](https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html)            | An alias splits requests between two versions by weight.                                                                                                                                                                                              | Functions shift traffic. They have no instances to replace.                                                                 |
+| [App Service slots](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots)            | Every instance of the new slot is warmed up, then routing is swapped. Swapping back undoes it.                                                                                                                                                        | Blue-green: start a full second set, switch, keep the old set for a while.                                                  |
+| [Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/revisions)                 | Single-revision mode keeps the old revision serving until the new one is ready. Multiple-revision mode splits traffic by percent.                                                                                                                     | The same two ideas.                                                                                                         |
 
 ## The model
 
@@ -36,12 +36,12 @@ One node, two versions. Each request is handled by one of them, chosen when work
 it takes and whether it fails. Which version a request gets is counted out in turn (a running share), never drawn at
 random, so it adds no random number and the rest of the run stays comparable.
 
-| Strategy | What happens | Undo |
-| --- | --- | --- |
-| Rolling | Kubernetes' algorithm: never more than desired + surge, never fewer ready than desired − unavailable. Requests go to either version by instance. | The same, backwards. It takes start times again. |
-| Canary | Some new instances start beside the full old set and get the canary's share of requests. After the watch time the rest follow, rolling. | While it is a canary: at once. Later: rolling back. |
-| Blue-green | A full second set starts, takes no requests, then takes all of them. The old set stays for the watch time. | At once, while the old set is there. |
-| All at once | Every old instance stops, then the new ones start. Until the first is ready the component is down, and work in progress is cut short. | The same again: a second gap. |
+| Strategy    | What happens                                                                                                                                     | Undo                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| Rolling     | Kubernetes' algorithm: never more than desired + surge, never fewer ready than desired − unavailable. Requests go to either version by instance. | The same, backwards. It takes start times again.    |
+| Canary      | Some new instances start beside the full old set and get the canary's share of requests. After the watch time the rest follow, rolling.          | While it is a canary: at once. Later: rolling back. |
+| Blue-green  | A full second set starts, takes no requests, then takes all of them. The old set stays for the watch time.                                       | At once, while the old set is there.                |
+| All at once | Every old instance stops, then the new ones start. Until the first is ready the component is down, and work in progress is cut short.            | The same again: a second gap.                       |
 
 **Settings.** Asked: the strategy, how much slower (1, 2, 5, 10×), what share fails (0, 10, 50, 100%), and the error limit
 that rolls it back (5%, or never). Under **More settings**: start time of an instance (3 s; a component with compute
@@ -85,8 +85,14 @@ so there the share is by instance.
 One new kind of fault in the timeline's existing `fault` action, and one new preset name, `deployment`:
 
 ```json
-{ "at": 5000, "action": { "do": "fault", "preset": "deployment",
-  "fault": { "kind": "deploy", "node": "checkout", "strategy": "canary", "rate": 0.5, "rollbackAt": 5 } } }
+{
+  "at": 5000,
+  "action": {
+    "do": "fault",
+    "drill": "deployment",
+    "fault": { "kind": "deploy", "node": "checkout", "strategy": "canary", "rate": 0.5, "rollbackAt": 5 }
+  }
+}
 ```
 
 `strategy` is `rolling`, `canary`, `blue-green`, `all-at-once`, or `undo` (roll it back now). The rest is optional:

@@ -74,6 +74,8 @@ export interface NodeSimState {
   latency?: LatencyMetrics;
   resources?: import("./autoscaling").ResourceReadout;
   fleet?: import("./autoscaling").FleetReadout;
+  /** A new version going out, or gone out, since the last restart. */
+  rollout?: import("./rollout").RolloutReadout;
   id: string;
   role: SimRole;
   status: NodeStatus;
@@ -533,6 +535,8 @@ export interface SimEngine {
   replicaPage(nodeId: string, page?: number): import("./autoscaling").ReplicaRow[];
   /** A resource-enabled node's fleet counts and latest decision, without copying other state. */
   fleet(nodeId: string): import("./autoscaling").FleetReadout | undefined;
+  /** A node's deployment since the last restart, in sampled units. */
+  deployment(nodeId: string): import("./rollout").RolloutReadout | undefined;
   /** Sampled thread counts without constructing a frame or traversing waiting calls. */
   threadUsage(nodeId: string): { working: number; waiting: number } | undefined;
   checkpoint(): EngineCheckpoint;

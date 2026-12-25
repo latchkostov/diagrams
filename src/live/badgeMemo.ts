@@ -23,6 +23,7 @@ export function sameBadge(a: BadgeProps, b: BadgeProps): boolean {
     a.cap !== b.cap ||
     a.assignment !== b.assignment ||
     a.fault !== b.fault ||
+    !equal(a.rollout, b.rollout, ROLLOUT) ||
     a.showOutageLoss !== b.showOutageLoss
   )
     return false;
@@ -52,5 +53,8 @@ const FIELDS =
   ) as (keyof BadgeProps["s"])[];
 const THREADS = "slots working waiting inFlight".split(" ") as (keyof NonNullable<BadgeProps["s"]["threads"]>)[];
 const FLEET = "ready starting desired draining".split(" ") as (keyof NonNullable<BadgeProps["s"]["fleet"]>)[];
+const ROLLOUT = "phase old fresh starting share served failed".split(" ") as (keyof NonNullable<
+  BadgeProps["rollout"]
+>)[];
 const equal = <T>(x: T | undefined, y: T | undefined, keys: readonly (keyof T)[]) =>
   keys.every((key) => x?.[key] === y?.[key]);

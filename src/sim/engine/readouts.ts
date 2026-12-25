@@ -5,6 +5,7 @@ import { roundDots } from "../units";
 import { replicaRange } from "../../model/resourceRuntime";
 import type { CacheRuntime } from "../cache/cacheBridge";
 import type { SimEngine } from "../types";
+import { requireScalingRuntime } from "../scalingBridge";
 import type { Edge, Node } from "./model";
 
 /** Completed response times are authoritative for cache nodes everywhere. */
@@ -19,6 +20,10 @@ export function queueBacklog(node: Node): number {
   for (const group of node.groups) backlog = Math.max(backlog, group.pendingUnits);
   return roundDots(backlog);
 }
+
+/** A node's deployment since the last restart. */
+export const readDeployment = (node?: Node) =>
+  node?.rollout && requireScalingRuntime().rollout.readRollout(node.rollout);
 
 /**
  * Pure read-only engine metric and status queries.
@@ -39,6 +44,7 @@ export function createReadouts(
   | "effectiveProps"
   | "fleet"
   | "threadUsage"
+  | "deployment"
   | "replicaPage"
   | "lostTotal"
   | "measure"
@@ -54,6 +60,7 @@ export function createReadouts(
       const n = nodes.get(nodeId);
       return n?.fleet && n.props.resources ? fleetReadout(n.fleet) : undefined;
     },
+    deployment: (nodeId) => readDeployment(nodes.get(nodeId)),
     threadUsage(nodeId) {
       const node = nodes.get(nodeId);
       return waits() && node?.waits
