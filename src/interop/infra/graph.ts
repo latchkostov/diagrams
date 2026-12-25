@@ -59,6 +59,19 @@ export interface ImportComponent {
   props?: Record<string, unknown>;
   /** What traces measured of it, for the report. */
   measured?: Measurement;
+  /** The service's `service.namespace`, for telling two of one name apart (src/tracesUpdate). */
+  namespace?: string;
+  /** What its numbers rest on, for telling a change from chance (src/tracesUpdate). */
+  sample?: TraceSample;
+}
+
+export interface TraceSample {
+  /** Requests, calls or messages behind the numbers. */
+  calls: number;
+  /** The standard deviation of the times, in ms. */
+  spread?: number;
+  /** Instances seen. Missing when the traces don't name them. */
+  instances?: number;
 }
 
 /** Numbers from traces. One that's missing had too few requests behind it, or doesn't apply. */
@@ -98,6 +111,8 @@ export interface ImportLink {
   kind?: "async" | "sync";
   props?: Record<string, unknown>;
   evidence: Evidence;
+  /** From traces: how many requests of the caller its share rests on, and the calls per request. */
+  sample?: { requests: number; calls: number; perRequest: number };
 }
 
 export interface ImportGroup {
@@ -135,8 +150,26 @@ export interface ImportGraph {
   traffic?: ImportTraffic[];
   /** That simulation's Traffic multiplier, for traffic too slow to watch. */
   trafficTimes?: number;
+  /** From traces: what the file covers. */
+  coverage?: TraceCoverage;
   /** The report's heading for inferred connections, when they don't come from settings. */
   connectionsTitle?: ImportText;
+}
+
+export interface TraceCoverage {
+  /** When the first span started and the last one ended, in ms since 1970. */
+  from: number;
+  to: number;
+  /** The time covered, in ms, without the gaps between exports. */
+  ms: number;
+  /** Requests that enter the system. */
+  requests: number;
+  traces: number;
+  services: number;
+  /** Whether the rates are measured, and whether the file says how it was sampled. */
+  rates: "none" | "all" | "scaled" | "mixed" | "unknown";
+  /** What to say about the rates. */
+  note: ImportText;
 }
 
 export interface ImportTraffic {

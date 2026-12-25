@@ -7,7 +7,19 @@ import type { SourceFile } from "../infra/compose";
 import { isOutsideHost, productOf } from "../infra/settings";
 import { pickFor } from "../infra/stencils";
 import { t as tr } from "../../i18n";
-import { ENOUGH, keyOf, measure, percentile, type Call, type Measured, type Target, type Work } from "./measure";
+import {
+  ENOUGH,
+  keyOf,
+  measure,
+  percentile,
+  spreadOf,
+  work,
+  type Call,
+  type Measured,
+  type Target,
+  type Work,
+} from "./measure";
+import { SCHEDULE, UNTRACED, USERS, writtenBy } from "./traced";
 import { BROKERS, CACHES, DATABASES, databaseSystem, isAnySql } from "./products";
 import { readSpans } from "./spans";
 
@@ -60,9 +72,7 @@ const MANY_CALLS = 1.5;
 const MANY_HOSTS = 3;
 const DEFAULT_CONCURRENCY = 4;
 
-const USERS = "\u0001users";
-const UNTRACED = "\u0001untraced";
-const scheduleKey = (service: string) => `\u0001schedule:${service}`;
+const scheduleKey = (service: string) => `${SCHEDULE}${service}`;
 
 /** Three figures: more would claim a precision no sample has. */
 const round = (n: number) => (n > 0 ? Number(n.toPrecision(3)) : 0);
@@ -167,7 +177,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       const at = targets.get(key) ?? {
         c: componentFor(key, target, subscriptions.has(key)),
         target,
-        w: { n: 0, weight: 0, failed: 0, ms: 0, operations: new Set<string>() },
+        w: work(),
       };
       targets.set(key, at);
       if (!into) continue;
@@ -175,6 +185,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       at.w.weight += c.weight;
       at.w.failed += c.failed;
       at.w.ms += c.ms;
+      at.w.squares += c.squares;
     }
 
   // ------------------------------------------------ who carries an error: what can fail in Live, else its caller
@@ -251,6 +262,12 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       ...(guess ? { guess } : {}),
       ...(spaces.length > 1 && s.namespace ? { group: s.namespace, context: s.namespace } : {}),
       props,
+      ...(s.namespace ? { namespace: s.namespace } : {}),
+      sample: {
+        calls: w.n,
+        spread: spreadOf(w),
+        ...(w.instances.size ? { instances: w.instances.size } : {}),
+      },
       measured: {
         calls: w.n,
         ...(m.rateMeasured && enough ? { ratePerSec: clampRate(w.weight * perSec) } : {}),
@@ -283,6 +300,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
         leaveRoom(DEFAULT_CONCURRENCY, w.weight * perSec * (mean / 1000));
       }
     }
+    if (w.n) c.sample = { calls: w.n, spread: spreadOf(w) };
     if (w.n)
       c.measured = {
         calls: w.n,
@@ -295,7 +313,14 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
   // ------------------------------------------------ connections
   const links: ImportLink[] = [];
   const many: { from: string; to: string; times: number }[] = [];
-  const link = (from: string, to: string, async: boolean, props: Record<string, unknown>, label?: string) =>
+  const link = (
+    from: string,
+    to: string,
+    async: boolean,
+    props: Record<string, unknown>,
+    label: string | undefined,
+    sample: ImportLink["sample"],
+  ) =>
     links.push({
       from,
       to,
@@ -305,6 +330,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       ...(Object.keys(props).length ? { props } : {}),
       ...(label ? { label } : {}),
       evidence: { source: "spec" },
+      ...(sample ? { sample } : {}),
     });
   for (const c of calls) {
     const from = keyOf(c.from);
@@ -324,6 +350,9 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       c.async,
       { ...(share < 0.995 ? { share } : {}), ...(c.group ? { group: c.group } : {}) },
       per >= MANY_CALLS ? `×${Number(per.toPrecision(2))}` : c.operations.size === 1 ? [...c.operations][0] : undefined,
+      c.from.kind === "service" && services.has(c.from.service)
+        ? { requests: services.get(c.from.service)!.work.n, calls: c.n, perRequest: per }
+        : undefined,
     );
   }
 
@@ -343,13 +372,18 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
         ratePerSec: Math.max(1e-6, clampRate(total * perSec)),
         ...(operations.size === 1 ? { messageType: [...operations][0] } : {}),
       },
+      sample: { calls: n },
       ...(m.rateMeasured && n >= ENOUGH ? { measured: { calls: n, ratePerSec: clampRate(total * perSec) } } : {}),
     });
     into.forEach(([to, w, async], i) => {
       const share = Math.max(0.001, Math.round((weights[i] / total) * 1000) / 1000);
       const ops = typeof w === "number" ? [] : [...w.operations];
       if (weights[i])
-        link(key, to, async, share < 1 ? { share } : {}, into.length > 1 && ops.length === 1 ? ops[0] : undefined);
+        link(key, to, async, share < 1 ? { share } : {}, into.length > 1 && ops.length === 1 ? ops[0] : undefined, {
+          requests: n,
+          calls: typeof w === "number" ? 0 : w.n,
+          perRequest: weights[i] / total,
+        });
     });
   };
   const servers = drawn.filter((s) => !isApp(s));
@@ -380,17 +414,16 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       seconds: Math.max(1, Math.round(m.coveredMs / 1000)),
     }),
   );
-  if (!m.rateMeasured) notes.push(diagnostic("importReport.tracesThin", { requests: m.entries, enough: ENOUGH }));
-  else
-    notes.push(
-      m.sampling === "all"
-        ? diagnostic("importReport.tracesAllKept")
-        : m.sampling === "scaled"
-          ? diagnostic("importReport.tracesScaled")
-          : m.sampling === "mixed"
-            ? diagnostic("importReport.tracesMixed")
-            : diagnostic("importReport.tracesUnknownSampling"),
-    );
+  const aboutRates = !m.rateMeasured
+    ? diagnostic("importReport.tracesThin", { requests: m.entries, enough: ENOUGH })
+    : m.sampling === "all"
+      ? diagnostic("importReport.tracesAllKept")
+      : m.sampling === "scaled"
+        ? diagnostic("importReport.tracesScaled")
+        : m.sampling === "mixed"
+          ? diagnostic("importReport.tracesMixed")
+          : diagnostic("importReport.tracesUnknownSampling");
+  notes.push(aboutRates);
   if (m.stretches > 1) notes.push(diagnostic("importReport.tracesStretches", { count: m.stretches }));
   if (drawn.some((s) => s.work.totalMs > s.work.ms)) notes.push(diagnostic("importReport.tracesOwn"));
   if (many.length) {
@@ -460,6 +493,11 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       : 1;
   if (faster > 1) notes.push(diagnostic("importReport.tracesFaster", { times: faster }));
 
+  // Kept in the diagram, so that a newer file can be compared with it (src/tracesUpdate).
+  for (const c of components.values())
+    if (c.sample) c.props = { ...c.props, traced: writtenBy(c.props ?? {}, countedFor(c, m.rateMeasured)) };
+  for (const l of links) if (l.sample) l.props = { ...l.props, traced: writtenBy(l.props ?? {}, l.sample.requests) };
+
   const only = file.formats.size === 1 ? [...file.formats][0] : undefined;
   return {
     format: only ? `${only} traces` : "Traces",
@@ -471,6 +509,16 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       .map((f) => f.name)
       .join(", ")
       .slice(0, 200),
+    coverage: {
+      from: m.from,
+      to: m.to,
+      ms: m.coveredMs,
+      requests: m.entries,
+      traces: m.traces,
+      services: drawn.length,
+      rates: m.rateMeasured ? m.sampling : "none",
+      note: aboutRates,
+    },
     planning: "p4-w2",
     components: [...components.values()],
     links,
@@ -491,7 +539,11 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
   };
 }
 
-function stencilOf(c: ImportComponent): string {
+/** The requests its numbers rest on; none for a stand-in rate, which rests on nothing. */
+const countedFor = (c: ImportComponent, rateMeasured: boolean) =>
+  rateMeasured || c.props?.ratePerSec === undefined ? c.sample?.calls : undefined;
+
+export function stencilOf(c: ImportComponent): string {
   if (c.stencil) return c.stencil;
   const pick = pickFor(c);
   return "id" in pick ? pick.id : "generic.service";
@@ -569,6 +621,7 @@ function joined(calls: Call[]): Call[] {
       at.weight += c.weight;
       at.failed += c.failed;
       at.ms += c.ms;
+      at.squares += c.squares;
       for (const o of c.operations) at.operations.add(o);
     }
   }
