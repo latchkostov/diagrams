@@ -4055,6 +4055,36 @@ const en = {
   "latency.budgetWithin": "{node} {metric} {measured} ms, budget {budget} ms · within budget",
   "latency.budgetOver": "{node} {metric} {measured} ms, budget {budget} ms · over budget",
   "latency.budgetHop": "Most of it is added at {hop}: about {added} of {mean} ms on average.",
+
+  // Under a latency budget at the end of a run: real calls of that run are followed to see where their time went.
+  "latencyBudget.following": "Following the calls near {metric}…",
+  // {metric} is p50 or p95. {range} is how long these calls took, such as "812–905" or "812".
+  "latencyBudget.calls":
+    "From {count, plural, one {# call} other {# calls}} near {metric}, which took {range} ms.",
+  "latencyBudget.messages":
+    "From {count, plural, one {# message} other {# messages}} near {metric}, which took {range} ms.",
+  // {part} is one of the lines below, such as "Waiting for a turn at Orders".
+  "latencyBudget.most": "Most of the time: {part} ({ms} of {total} ms).",
+  "latencyBudget.largest": "The largest part: {part} ({ms} of {total} ms).",
+  "latencyBudget.where": "Where the time went",
+  "latencyBudget.partMs": "{ms} ms",
+  "latencyBudget.total": "All of it, on average",
+  "latencyBudget.together": "Of calls made at the same time, only the one that answered last counts.",
+  // Parts of a call's time. {node}, {from} and {to} are components' names; the call goes from {from} to {to}.
+  "latencyBudget.partQueue": "Waiting for a turn at {node}",
+  "latencyBudget.partWork": "{node} handling it",
+  "latencyBudget.partConnection": "{from} waiting for a free connection to {to}",
+  "latencyBudget.partThere": "On the way from {from} to {to}",
+  "latencyBudget.partBack": "Reply on its way from {to} to {from}",
+  "latencyBudget.partUnanswered": "No answer to {from} from {to}: the link is cut",
+  "latencyBudget.partTries": "Failed tries from {from} to {to}, with the pauses between",
+  "latencyBudget.partAttempts": "Failed attempts at {node}, with the waits between",
+  "latencyBudget.partFallback": "{from} using its fallback for {to}",
+  "latencyBudget.partBroker": "Waiting in {node}",
+  "latencyBudget.partSmall": "{count, plural, one {# smaller part} other {# smaller parts}}",
+  // Time that nothing in the design causes.
+  "latencyBudget.partStep": "Not from your design: the simulation moves in steps of 10 ms",
+  "latencyBudget.partPaused": "Not from your design: a component was paused",
   "liveMenu.faultHint":
     "Right-click any node to inject messages, add a fault or trace one. Click a moving message to trace it.",
   "fault.menu": "Fault",

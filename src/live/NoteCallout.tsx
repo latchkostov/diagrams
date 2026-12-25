@@ -275,6 +275,8 @@ export function NoteCallout({
             results={state.run!.expectations}
             diagram={ui.controller.currentDiagram}
             nodes={state.snapshot.nodes}
+            run={state.needsRestart ? undefined : ui.controller}
+            untilMs={state.run!.time}
           />
         ) : null}
         {waiting && (

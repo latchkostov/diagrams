@@ -38,6 +38,8 @@ export interface PathPart {
 
 /** The calls near a percentile, and what their time consisted of on average. The parts add up to `meanMs`. */
 export interface PathReport {
+  /** Calls, from the request to its answer; or messages, from their start until the component handled them. */
+  how: "answer" | "path";
   /** Simulated calls followed: all whose time falls in the percentile's own bucket (latency.ts). */
   calls: number;
   fromMs: number;
@@ -399,10 +401,12 @@ export class CallPaths {
   report({ node, ms }: PathTarget): PathReport | undefined {
     const at = (how: string) => this.#tallies.get(JSON.stringify([node, how, latencyBucket(ms)]));
     // As the readouts choose (engine/readouts.ts): a component that answers calls is measured by its answers.
-    const tally = at("answer") ?? at("path");
+    const answers = at("answer");
+    const tally = answers ?? at("path");
     if (!tally) return undefined;
     const { calls } = tally;
     return {
+      how: answers ? "answer" : "path",
       calls,
       fromMs: tally.from,
       toMs: tally.to,
