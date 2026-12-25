@@ -19,6 +19,7 @@ import { lazySurfaceHmr } from "./scripts/lazy-surface-hmr";
 import { panZoomTransitions } from "./scripts/pan-zoom-transitions";
 import { reactFlowBuild } from "./scripts/react-flow-build";
 import { preloadLists } from "./scripts/preload-lists";
+import { catalog } from "./src/stencils/catalog";
 
 /**
  * `VITE_E2E=1` builds the app for the e2e suite: a production build that keeps the dev-only test hooks
@@ -248,7 +249,7 @@ export default defineConfig({
     skillAssetsPlugin(viewer.api.template),
     // CSP and the other security headers on `vite preview`, exactly as vercel.json sends them. Not in dev.
     securityHeaders(),
-    stencilIconAssets(),
+    stencilIconAssets(catalog.map((stencil) => stencil.icon)),
     canvas.plugin,
     preload.plugin,
     viewer,

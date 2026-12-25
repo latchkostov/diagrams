@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { APPROVED_STUN, APPROVED_TRACKERS } from "../../scripts/deployment-env";
 import { selfHostHeaderManifest } from "../../scripts/self-host-headers";
+import { catalog } from "../stencils/catalog";
 import { productionBuild } from "../test/productionBuild";
 import { checkLocaleSizes } from "../../scripts/locale-budget.mjs";
 import { UNUSED_SELECTION_METHODS } from "../../scripts/pan-zoom-transitions";
@@ -588,6 +589,15 @@ describe("production bundle split", () => {
       expect(calls).toBeGreaterThan(50);
       expect(styled).toBeGreaterThan(10);
     }
+  });
+  it("names the catalog's icons once: the canvas reads them from the catalog", () => {
+    const b = plain();
+    const icons = b.chunks.find((c) =>
+      Object.keys(c.modules).some((id) => /[/\\]stencils[/\\]iconUrls\.ts$/.test(id)),
+    )!;
+    const [, module] = Object.entries(icons.modules).find(([id]) => /[/\\]stencils[/\\]iconUrls\.ts$/.test(id))!;
+    const listed = catalog.filter((stencil) => module.code!.includes(`"${stencil.icon}"`));
+    expect(listed.map((stencil) => stencil.icon)).toEqual([]);
   });
   it("keeps cache playback out of the prefetched AI panel", () => {
     const b = plain();
