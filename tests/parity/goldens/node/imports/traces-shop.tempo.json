@@ -62,9 +62,16 @@
         "label": "storefront",
         "x": 400,
         "y": 40,
-        "props": { "latencyMs": 20 }
+        "props": { "latencyMs": 20, "traced": { "calls": 1, "set": { "latencyMs": 20 } } }
       },
-      { "id": "search", "stencil": "service.java", "label": "search", "x": 760, "y": 40, "props": { "latencyMs": 10 } },
+      {
+        "id": "search",
+        "stencil": "service.java",
+        "label": "search",
+        "x": 760,
+        "y": 40,
+        "props": { "latencyMs": 10, "traced": { "calls": 1, "set": { "latencyMs": 10 } } }
+      },
       {
         "id": "search-db",
         "stencil": "elasticsearch",
@@ -72,7 +79,7 @@
         "sublabel": "Elasticsearch",
         "x": 1120,
         "y": 40,
-        "props": { "latencyMs": 40 }
+        "props": { "latencyMs": 40, "traced": { "calls": 1, "set": { "latencyMs": 40 } } }
       },
       {
         "id": "users",
@@ -80,13 +87,20 @@
         "label": "Users",
         "x": 40,
         "y": 40,
-        "props": { "ratePerSec": 2, "messageType": "GET /search" }
+        "props": { "ratePerSec": 2, "messageType": "GET /search", "traced": { "set": { "ratePerSec": 2 } } }
       }
     ],
     "edges": [
-      { "id": "e1", "from": "storefront", "to": "search", "kind": "sync", "label": "GET /query" },
-      { "id": "e2", "from": "search", "to": "search-db", "kind": "sync" },
-      { "id": "e3", "from": "users", "to": "storefront", "kind": "sync" }
+      {
+        "id": "e1",
+        "from": "storefront",
+        "to": "search",
+        "kind": "sync",
+        "label": "GET /query",
+        "props": { "traced": { "calls": 1 } }
+      },
+      { "id": "e2", "from": "search", "to": "search-db", "kind": "sync", "props": { "traced": { "calls": 1 } } },
+      { "id": "e3", "from": "users", "to": "storefront", "kind": "sync", "props": { "traced": { "calls": 1 } } }
     ]
   }
 }

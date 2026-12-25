@@ -69,9 +69,16 @@
         "label": "storefront",
         "x": 400,
         "y": 40,
-        "props": { "latencyMs": 10 }
+        "props": { "latencyMs": 10, "traced": { "calls": 1, "set": { "latencyMs": 10 } } }
       },
-      { "id": "carts", "stencil": "service.dotnet", "label": "carts", "x": 760, "y": 40, "props": { "latencyMs": 28 } },
+      {
+        "id": "carts",
+        "stencil": "service.dotnet",
+        "label": "carts",
+        "x": 760,
+        "y": 40,
+        "props": { "latencyMs": 28, "traced": { "calls": 1, "set": { "latencyMs": 28 } } }
+      },
       {
         "id": "cache",
         "stencil": "redis.cache",
@@ -79,7 +86,7 @@
         "sublabel": "Redis Cache",
         "x": 1120,
         "y": 40,
-        "props": { "latencyMs": 2 }
+        "props": { "latencyMs": 2, "traced": { "calls": 1, "set": { "latencyMs": 2 } } }
       },
       {
         "id": "users",
@@ -87,13 +94,20 @@
         "label": "Users",
         "x": 40,
         "y": 40,
-        "props": { "ratePerSec": 2, "messageType": "GET /cart/…" }
+        "props": { "ratePerSec": 2, "messageType": "GET /cart/…", "traced": { "set": { "ratePerSec": 2 } } }
       }
     ],
     "edges": [
-      { "id": "e1", "from": "storefront", "to": "carts", "kind": "sync", "label": "GET /carts/{id}" },
-      { "id": "e2", "from": "carts", "to": "cache", "kind": "sync" },
-      { "id": "e3", "from": "users", "to": "storefront", "kind": "sync" }
+      {
+        "id": "e1",
+        "from": "storefront",
+        "to": "carts",
+        "kind": "sync",
+        "label": "GET /carts/{id}",
+        "props": { "traced": { "calls": 1 } }
+      },
+      { "id": "e2", "from": "carts", "to": "cache", "kind": "sync", "props": { "traced": { "calls": 1 } } },
+      { "id": "e3", "from": "users", "to": "storefront", "kind": "sync", "props": { "traced": { "calls": 1 } } }
     ]
   }
 }
