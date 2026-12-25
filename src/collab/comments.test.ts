@@ -209,6 +209,26 @@ describe("comments in a room", () => {
     expect(read).toBe(0);
   });
 
+  it("wait only for messages somebody could have read, however a peer writes that down", () => {
+    const left = (seen: unknown, on: Record<string, object> = {}) => {
+      const meta = new Y.Doc().getMap<unknown>("meta");
+      meta.set("@c:t1", { target: "orders" });
+      meta.set("@cs:t1", { resolved: true, by: "Ana", time: T(3), "@seen": seen });
+      meta.set("@cm:t1:m1", { time: T(1), deleted: T(2) });
+      for (const [key, value] of Object.entries(on)) meta.set(key, value);
+      return projectComments(meta, (v) => v).leftovers?.unset;
+    };
+    expect(left(["m1", "m2"])).toBeUndefined();
+    expect(left(["m1"])).toEqual(["@cs:t1"]);
+    // What can't be a message, and more than anybody writes.
+    expect(left([null, 5, {}, "", "__proto__", "a b", "m1"])).toEqual(["@cs:t1"]);
+    expect(left([...Array(50).fill("m1"), "m2"])).toEqual(["@cs:t1"]);
+    expect(left("m2")).toEqual(["@cs:t1"]);
+    // Only a status and a deletion say it.
+    expect(left([], { "@c:t1": { target: "orders", "@seen": ["m2"] } })).toEqual(["@cs:t1"]);
+    expect(left([], { "@cm:t1:m1": { time: T(1), deleted: T(2), "@seen": ["m2"] } })).toBeUndefined();
+  });
+
   it("two people adding the last allowed comment at once don't stop the room", () => {
     const full = Array.from({ length: COMMENT_LIMITS.threads - 1 }, (_, i) => ({
       id: `t${i}`,

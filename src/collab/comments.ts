@@ -105,7 +105,7 @@ export function projectComments(
   const on = new Map<string, object>();
   const statuses = new Map<string, object>();
   const messages = new Map<string, object[]>();
-  const seen = new Map<string, string[]>();
+  const seen = new Map<string, Set<string>>();
   let count = 0;
   for (const key of [...values.keys()].sort()) {
     const value = values.get(key);
@@ -114,7 +114,12 @@ export function projectComments(
     // "@c" alone has no id: a test of `undefined` would find its name.
     if (!id || !COMMENT_ID.test(id)) continue;
     const { [SEEN]: others, ...v } = value as Record<string, unknown>;
-    if (Array.isArray(others)) seen.set(id, [...(seen.get(id) ?? []), ...others.map(String)]);
+    // Only as `withSeen` writes it, since anybody in the room could have written this.
+    if (Array.isArray(others) && (kind === "@cs" || (kind === "@cm" && v.deleted))) {
+      const all = seen.get(id) ?? new Set();
+      for (const m of others.slice(0, MAX_SEEN)) if (typeof m === "string" && COMMENT_ID.test(m)) all.add(m);
+      seen.set(id, all);
+    }
     if (kind === "@cm") {
       if (message === undefined || !COMMENT_ID.test(message)) continue;
       count++;
@@ -134,10 +139,12 @@ export function projectComments(
   // Whether a message is or ever was here. Yjs keeps the key of a value that was taken out.
   const wasHere = (id: string, m: string) =>
     values.has(`${MESSAGE}${id}:${m}`) || meta._map.has(`${MESSAGE}${id}:${m}`);
-  const hadAny = (id: string) => [...meta._map.keys()].some((k) => k.startsWith(`${MESSAGE}${id}:`));
+  let had: Set<string> | undefined;
+  const hadAny = (id: string) =>
+    (had ??= new Set([...meta._map.keys()].flatMap((k) => (k.startsWith(MESSAGE) ? k.split(":")[1] : [])))).has(id);
   const isLeft = (id: string) => {
     const others = seen.get(id);
-    return !isUsed(id) && (others?.length ? others.every((m) => wasHere(id, m)) : messages.has(id) || hadAny(id));
+    return !isUsed(id) && (others?.size ? [...others].every((m) => wasHere(id, m)) : messages.has(id) || hadAny(id));
   };
   const left: Leftovers = { set: {}, unset: [] };
   for (const [id, v] of on) {
