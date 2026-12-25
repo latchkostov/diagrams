@@ -64,7 +64,6 @@ import {
 import type { ImportGraph, ImportReport } from "./infra/graph";
 import { clearUrlFragment, decodeShare, sharePayloadFromHash, sharePayloadFromInput } from "./share";
 import { wasLaidOutOnOpen } from "./openNative";
-import { sniffInfra } from "./sniff";
 import {
   BadEncryptedLinkError,
   encryptedPayloadFromHash,
@@ -804,7 +803,7 @@ export function useInterop({
             .slice(0, 65_536)
             .text()
             .catch(() => "");
-          if (words && valid()) toast.error(words.importTooLarge(name, size, sniffInfra(head) === "traces"));
+          if (words && valid()) toast.error(words.importTooLarge(name, size, words.sniffInfra(head) === "traces"));
           return { status: valid() ? "failure" : "cancelled" };
         }
         let read: { name: string; text: string }[];

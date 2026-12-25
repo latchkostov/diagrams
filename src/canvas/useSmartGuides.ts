@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
-import type { InternalNode, NodeChange, ReactFlowState } from "@xyflow/react";
-import { guideIndex, snapMove, type Box, type GuideIndex, type SnapResult } from "./guides";
+import type { NodeChange, ReactFlowState } from "@xyflow/react";
+import { snapGrid } from "./grid";
+import type { Box, GuideIndex, SnapResult } from "./guides";
+import { guidesCode, loadGuidesCode, type GuidesCode } from "./guidesCode";
+import { whenIdle } from "../lib/lazyLoad";
 import type { AnnotationFlowNode, DiagramFlowEdge, FlowNode, GroupFlowNode } from "./types";
 import { expandGroupIds } from "../model/groupHierarchy";
 
@@ -14,35 +17,13 @@ export function draggedGroupIds(dragged: readonly FlowNode[], nodes: readonly Fl
   );
 }
 
-/** One pass over visible stationary elements, including backdrops and Alt-drag originals. */
-export function guideCandidates(
-  nodes: Iterable<InternalNode<FlowNode>>,
-  view: Box,
-  moving: ReadonlyMap<string, unknown>,
-  followers: ReadonlyMap<string, unknown>,
-  draggingBackdrop = true,
-): Box[] {
-  const boxes: Box[] = [];
-  for (const n of nodes) {
-    if (n.hidden || moving.has(n.id) || followers.has(n.id)) continue;
-    if (isBackdrop(n.internals.userNode) && !draggingBackdrop) continue;
-    const width = n.measured?.width ?? n.width ?? 0;
-    const height = n.measured?.height ?? n.height ?? 0;
-    const p = n.internals.positionAbsolute;
-    if (!width || !height) continue;
-    if (p.x > view.x + view.width || p.x + width < view.x || p.y > view.y + view.height || p.y + height < view.y)
-      continue;
-    boxes.push({ x: p.x, y: p.y, width, height });
-  }
-  return boxes;
-}
-
 // Smart guides and snapping while dragging (D6). A drag session starts with React Flow's drag: it indexes
 // the other nodes' edges and centres once, then rewrites each batch of position changes so the dragged box
 // lands on a guide, an equal gap or the grid (Ctrl/Cmd held: wherever the pointer puts it). Guides engage
 // only while the pointer moves slowly, so a fast drag across the canvas isn't sticky; once it stops, they
 // catch up. They draw on one overlay over the flow, only during a drag (never in exports, presentation or
-// live view: the layer isn't there).
+// live view: the layer isn't there). Their code is a download of its own (guideLines.ts); until it is here, a drag
+// snaps to the grid.
 
 type XY = { x: number; y: number };
 type Store = { getState: () => ReactFlowState<FlowNode, DiagramFlowEdge> };
@@ -69,7 +50,10 @@ interface Session {
   /** Boundary members that move with a dragged boundary (they aren't React Flow's drag items). */
   followers: Map<string, XY>;
   box: Box;
-  index: GuideIndex;
+  /** What to line up with, and the code that does; none without guides, or while their code is on its way. */
+  guides: { index: GuideIndex; code: GuidesCode } | null;
+  /** The guides' code is on its way: they join this drag when it arrives. */
+  waiting: boolean;
   snap: boolean;
   free: boolean;
   fast: boolean;
@@ -80,7 +64,7 @@ interface Session {
   stop: () => void;
 }
 
-const isBackdrop = (n: FlowNode) =>
+export const isBackdrop = (n: FlowNode) =>
   n.type === "boundary" || (n.type === "annotation" && (n as AnnotationFlowNode).data.kind === "zone");
 
 /** The changes that put every moving node (and boundary member) at its start plus `delta`. */
@@ -92,8 +76,6 @@ function changesFor(g: Session, delta: XY, dragging: boolean): NodeChange<FlowNo
   return out;
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
 /**
  * A drag snaps here (guides first, then the grid; Ctrl/Cmd: neither), so React Flow's own grid snapping
  * stands aside while one runs; it still snaps resizes and drop points. Its drag reads the flag from the
@@ -103,60 +85,6 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 function setGridSnap(store: Store, on: boolean) {
   const state = store.getState();
   if (state.snapToGrid !== on) state.snapToGrid = on;
-}
-
-/** Shows the overlay, or clears and hides it. */
-function showOverlay(layer: SVGSVGElement | null, on: boolean) {
-  if (!layer) return;
-  if (!on) draw(layer, null, [0, 0, 1]);
-  layer.toggleAttribute("data-on", on);
-}
-
-/**
- * Draws the guides on the overlay, in screen pixels (the flow's pan and zoom applied): one thin path per
- * line or gap, so a change repaints only those paths' bounds, never the whole pane (a full-pane canvas
- * cost 8 ms a move on a 150-node diagram at 4× CPU throttling).
- */
-function draw(layer: SVGSVGElement | null, r: SnapResult | null, transform: [number, number, number]) {
-  if (!layer) return;
-  const lines = r?.lines ?? [];
-  const gaps = r?.gaps ?? [];
-  // Nothing drawn and nothing to draw: no work (most moves of a drag away from other nodes).
-  if (!lines.length && !gaps.length && layer.dataset.lines === "0" && layer.dataset.gaps === "0") return;
-  const counts = { lines: String(lines.length), gaps: String(gaps.length) };
-  const axes = [...new Set([...lines, ...gaps].map((g) => g.axis))].sort().join(",");
-  if (layer.dataset.lines !== counts.lines) layer.dataset.lines = counts.lines;
-  if (layer.dataset.gaps !== counts.gaps) layer.dataset.gaps = counts.gaps;
-  if (layer.dataset.axes !== axes) layer.dataset.axes = axes;
-  const [tx, ty, k] = transform;
-  const sx = (v: number) => Math.round(v * k + tx) + 0.5;
-  const sy = (v: number) => Math.round(v * k + ty) + 0.5;
-  const OVER = 6;
-  const T = 4;
-  const ds: string[] = [];
-  for (const l of lines)
-    ds.push(
-      l.axis === "x"
-        ? `M${sx(l.at)} ${sy(l.from) - OVER}V${sy(l.to) + OVER}`
-        : `M${sx(l.from) - OVER} ${sy(l.at)}H${sx(l.to) + OVER}`,
-    );
-  // Each equal gap: a line between the two boxes with end ticks, and a small "=" at its middle.
-  for (const g of gaps) {
-    if (g.axis === "x") {
-      const [y, a, b] = [sy(g.at), sx(g.from), sx(g.to)];
-      const m = Math.round((a + b) / 2);
-      ds.push(`M${a} ${y}H${b}M${a} ${y - T}V${y + T}M${b} ${y - T}V${y + T}M${m - 3} ${y - 6}h6M${m - 3} ${y - 9}h6`);
-    } else {
-      const [x, a, b] = [sx(g.at), sy(g.from), sy(g.to)];
-      const m = Math.round((a + b) / 2);
-      ds.push(`M${x} ${a}V${b}M${x - T} ${a}H${x + T}M${x - T} ${b}H${x + T}M${x + 6} ${m - 1}h6M${x + 6} ${m + 2}h6`);
-    }
-  }
-  while (layer.childElementCount < ds.length) layer.appendChild(document.createElementNS(SVG_NS, "path"));
-  Array.from(layer.children).forEach((p, i) => {
-    const d = ds[i] ?? "";
-    if ((p.getAttribute("d") ?? "") !== d) p.setAttribute("d", d);
-  });
 }
 
 /**
@@ -182,12 +110,17 @@ export function useSmartGuides({
   const session = useRef<Session | null>(null);
   useEffect(() => {
     if (!(import.meta.env.DEV || import.meta.env.VITE_E2E === "1")) return;
-    const probe = () => ({ active: session.current !== null, settled: !session.current?.fast });
+    const probe = () => ({
+      active: session.current !== null,
+      settled: !session.current?.fast && !session.current?.waiting,
+    });
     window.__guidesProbe = probe;
     return () => {
       if (window.__guidesProbe === probe) delete window.__guidesProbe;
     };
   }, []);
+  // The guides are ready before anyone drags; a drag that comes first fetches them itself.
+  useEffect(() => (guides ? whenIdle(() => void loadGuidesCode().catch(() => {})) : undefined), [guides]);
   const applyRef = useRef(apply);
   useEffect(() => {
     applyRef.current = apply;
@@ -198,11 +131,13 @@ export function useSmartGuides({
       const k = store.getState().transform[2];
       const moving = { ...g.box, x: g.box.x + g.raw.x, y: g.box.y + g.raw.y };
       const on = g.snap && !g.free;
-      return snapMove(g.index, moving, {
+      const grid = on ? GRID : 0;
+      if (!g.guides) return { dx: snapGrid(moving.x, grid), dy: snapGrid(moving.y, grid), lines: [], gaps: [] };
+      return g.guides.code.snapMove(g.guides.index, moving, {
         threshold: SNAP_PX / k,
         reach: REACH_PX / k,
         guides: on && !g.fast,
-        grid: on ? GRID : 0,
+        grid,
       });
     },
     [store],
@@ -214,7 +149,7 @@ export function useSmartGuides({
     if (!g) return;
     const r = compute(g);
     const delta = { x: g.raw.x + r.dx, y: g.raw.y + r.dy };
-    draw(layer.current, r, store.getState().transform);
+    g.guides?.code.drawGuides(layer.current, r, store.getState().transform);
     if (g.delta && g.delta.x === delta.x && g.delta.y === delta.y) return;
     g.delta = delta;
     applyRef.current(changesFor(g, delta, true));
@@ -226,14 +161,14 @@ export function useSmartGuides({
     if (!g) return;
     g.stop();
     setGridSnap(store, snap);
-    showOverlay(layer.current, false);
+    g.guides?.code.drawGuides(layer.current, null, [0, 0, 1]);
+    layer.current?.toggleAttribute("data-on", false);
   }, [layer, store, snap]);
 
   const start = useCallback(
     (e: { ctrlKey?: boolean; metaKey?: boolean }, dragged: FlowNode[], copies: Map<string, string> | null) => {
       stop();
       const s = store.getState();
-      const [tx, ty, k] = s.transform;
       const startPos = new Map<string, XY>();
       const originals = new Set(dragged.map((n) => n.id));
       let x1 = Infinity;
@@ -260,12 +195,6 @@ export function useSmartGuides({
           }
         }
       }
-      // Candidates: what's in view and not moving. An Alt-drag's
-      // originals stay put, so its copies line up with them.
-      const view = { x: -tx / k, y: -ty / k, width: s.width / k, height: s.height / k };
-      const draggingBackdrop = dragged.some(isBackdrop);
-      const boxes =
-        snap && guides ? guideCandidates(s.nodeLookup.values(), view, startPos, followers, draggingBackdrop) : [];
       const free = !!(e.ctrlKey || e.metaKey);
       const onKey = (ev: KeyboardEvent) => {
         const g = session.current;
@@ -286,7 +215,8 @@ export function useSmartGuides({
         start: startPos,
         followers,
         box: { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
-        index: guideIndex(boxes),
+        guides: null,
+        waiting: false,
         snap,
         free,
         fast: false,
@@ -303,7 +233,30 @@ export function useSmartGuides({
       };
       session.current = g;
       setGridSnap(store, false);
-      showOverlay(layer.current, true);
+      layer.current?.toggleAttribute("data-on", true);
+      if (!snap || !guides) return;
+      // Candidates: what's in view and not moving. An Alt-drag's originals stay put, so its copies line up with them.
+      const draggingBackdrop = dragged.some(isBackdrop);
+      const aim = (code: GuidesCode) => {
+        const s = store.getState();
+        const [tx, ty, k] = s.transform;
+        const view = { x: -tx / k, y: -ty / k, width: s.width / k, height: s.height / k };
+        const boxes = code.guideCandidates(s.nodeLookup.values(), view, startPos, followers, draggingBackdrop);
+        g.guides = { index: code.guideIndex(boxes), code };
+      };
+      const here = guidesCode();
+      if (here) return aim(here);
+      g.waiting = true;
+      void loadGuidesCode().then(
+        (code) => {
+          g.waiting = false;
+          // The drag may be over by now, or not have moved yet.
+          if (session.current !== g) return;
+          aim(code);
+          if (g.delta) refresh();
+        },
+        () => void (g.waiting = false),
+      );
     },
     [store, snap, guides, layer, stop, refresh],
   );
@@ -351,7 +304,7 @@ export function useSmartGuides({
           }, SETTLE_MS);
         // The guides follow every move, even one that lands where the node already is (the pointer slowing
         // down in the same grid cell can bring a line in).
-        if (dragging) draw(layer.current, r, store.getState().transform);
+        if (dragging) g.guides?.code.drawGuides(layer.current, r, store.getState().transform);
         // Snapped to where it already is: no change, so nothing re-renders or re-routes (as React Flow's
         // own grid snapping skipped such moves).
         if (dragging && same)

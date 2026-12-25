@@ -14,6 +14,7 @@ const LIBRARY = chunk("LibraryDialog", "src/components/LibraryDialog.tsx");
 const DIALOGS = chunk("dialogs", "src/interop/ui/dialogs.tsx");
 const SESSION = chunk("LiveSession", "src/live/LiveSession.tsx");
 const MESSAGES = chunk("fileMessages", "src/interop/ui/fileMessages.ts");
+const READING = chunk("importText", "src/interop/importText.ts");
 const SHORTCUTS = chunk("ShortcutsDialog", "src/components/ShortcutsDialog.tsx");
 
 // What the simulation panel and a custom injection share is a download of its own: they wait for it as for their own.
@@ -242,6 +243,33 @@ for (const cancel of ["cancel", "escape"] as const) {
     expectNoErrors(consoleErrors);
   });
 }
+
+test("a file opened before what reads it is here opens when that arrives; after a failure, opening it again does", async ({
+  page,
+}) => {
+  const reading = await gate(page, READING);
+  await gotoCanvas(page, SLUG);
+  const title = page.getByTestId("diagram-title");
+  const before = (await title.textContent()) ?? "";
+  const open = (name: string) =>
+    page.getByTestId("import-input").setInputFiles({
+      name: `${name}.mmd`,
+      mimeType: "text/plain",
+      buffer: Buffer.from("flowchart LR\n  intake --> store\n"),
+    });
+  await open("first");
+  await expect.poll(reading.requested).toBe(true);
+  reading.fail = true;
+  reading.release();
+  // It says so, and the open diagram stays.
+  await expect(page.getByTestId("toast")).toContainText("Something went wrong reading it");
+  await expect(title).toHaveText(before);
+  await expect(page.getByTestId("node-payments")).toBeVisible();
+  reading.fail = false;
+  await open("second");
+  await expect(title).toHaveText("second");
+  await expect(page.getByTestId("node-intake")).toBeVisible();
+});
 
 /** Holds every request for `pattern` until release(); `fail` aborts them while it's true. */
 async function gate(page: Page, pattern: RegExp) {

@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import type { InternalNode } from "@xyflow/react";
 import type { FlowNode } from "./types";
-import { draggedGroupIds, guideCandidates } from "./useSmartGuides";
+import { guideCandidates } from "./guideLines";
+import { draggedGroupIds } from "./useSmartGuides";
 import { toFlow } from "./convert";
 import { guideIndex, snapMove } from "./guides";
 import { opGrowth } from "../test/opCounter";
