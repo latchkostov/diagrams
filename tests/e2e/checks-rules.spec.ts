@@ -122,7 +122,7 @@ test("Avro without a schema registry: Add Schema Registry, in one undo step", as
   const warning = row(page, REGISTRY);
   await expect(warning).toHaveAttribute("data-severity", "warning");
   await expect(warning).toContainText("Avro on payments.v1, but no schema registry");
-  await expect(warning).toContainText("Payments API writes it and Ledger writer reads it");
+  await expect(warning).toContainText("(writers: Payments API; readers: Ledger writer)");
   await expect(page.getByTestId("check-marker-payments")).toHaveAttribute("data-severity", "warning");
 
   const nodes = page.getByTestId(/^node-(?!tooltip$|editor-)/);
