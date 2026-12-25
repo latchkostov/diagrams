@@ -1,7 +1,7 @@
 import { createWork } from "./engine/model";
 import { cacheEnabled } from "../model/caching";
 import { requireCacheRuntime, type CacheRuntime } from "./cache/cacheBridge";
-import { prepareAside, finishAside, type AsideFetch } from "./cache/cacheAside";
+import type { AsideFetch } from "./cache/cacheAside";
 import { joinCover, shareCovers } from "./covers";
 import { createResources } from "./engine/resources";
 import { createBroker } from "./engine/broker";
@@ -1311,7 +1311,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (call.held) threadPhase(node, ledger.get<Group>(work.thread), "wait");
     for (const edge of requests)
       if (joinCacheLease)
-        prepareAside(
+        cacheRuntime!.prepareAside(
           call,
           edge,
           { cache: work.cacheOwner!, lookup: { ...work.cache!, outcome: "miss" } },
@@ -1396,7 +1396,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (!cacheRuntime || !fetch) return;
     if (degraded) fetch.degraded = Math.max(fetch.degraded ?? 0, degraded);
     const real = ok && degraded < 1 && !fetch.causes?.has(edge.id);
-    const waiters = finishAside(call, edge, real, time, cacheRuntime);
+    const waiters = cacheRuntime.finishAside(call, edge, real, time, cacheRuntime);
     // Every reader is known now: what dropped below the shared fetch is theirs to answer for.
     if (!(fetch.pending! > 0)) {
       const flight = call.work.cacheFlight;
@@ -1411,7 +1411,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const origins = waiter.call.aside!.get(waiter.edge.id)!.edges ?? [waiter.edge];
       let failure: OutcomeKind | undefined;
       for (const origin of origins) {
-        finishAside(waiter.call, origin, real, time, cacheRuntime);
+        cacheRuntime.finishAside(waiter.call, origin, real, time, cacheRuntime);
         // The fetching caller's fallback answered only that caller: each reader answers from its own, or fails.
         const failed = ok
           ? waiter.edge.from === call.node
@@ -1452,7 +1452,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
     const action =
       event.cacheReply && matching.length
-        ? prepareAside(
+        ? cacheRuntime!.prepareAside(
             call,
             matching[0].edge,
             event.cacheReply,
@@ -2836,6 +2836,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   const waitsForRoom = (node: Node, work: Work) =>
     !!node.props.admission?.holds && !!work.delivery && !work.lease && !work.continuation && !work.recoveryCapacity;
 
+  const callRoomAt = (node: Node, work: Work) => {
+    const policy = node.props.admission!;
+    return admissionRoom(admission, node.id, policy, work.via?.endpointId, admissionSlots(policy, node.activeReplicas));
+  };
   const rateRoomAt = (node: Node, work: Work) =>
     rateRoom(admission, node.id, node.props.admission!, work.via?.endpointId, time, work.route?.quotas);
 
@@ -2878,10 +2882,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
    * admits some of a burst, and what's left keeps its place in front of the node's queue.
    */
   function fitDelivery(node: Node, work: Work): boolean {
-    const policy = node.props.admission!;
-    const slots = admissionSlots(policy, node.activeReplicas);
     const room = Math.min(
-      admissionRoom(admission, node.id, policy, work.via?.endpointId, slots),
+      callRoomAt(node, work),
       work.lane ?? Infinity,
       readsLog(work) ? rateRoomAt(node, work).room : Infinity,
     );
@@ -2908,17 +2910,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /** p4-w3: a delivery retried in place asks for a new call, and waits for one as a first attempt does. */
   function retryFits(node: Node, work: Work): boolean {
-    const policy = node.props.admission;
-    if (!policy?.holds || !work.delivery) return true;
+    if (!node.props.admission?.holds || !work.delivery) return true;
     const size = executionCohort(work);
     if (!ledger.get(work.requestLease)) {
       // Its last call is over: several that wait must not keep each other out after a limit is lowered.
       endThreadAdmission(work);
       releaseAdmission(admission, work.lease);
       work.lease = undefined;
-      const slots = admissionSlots(policy, node.activeReplicas);
-      if (admissionRoom(admission, node.id, policy, work.via?.endpointId, slots) + 1e-9 < Math.min(1, size))
-        return false;
+      if (callRoomAt(node, work) + 1e-9 < Math.min(1, size)) return false;
     }
     const rate = readsLog(work) ? rateRoomAt(node, work) : undefined;
     return !rate || !!rate.full || rate.room >= size;

@@ -2,7 +2,8 @@ import type { DiagramFile, DiagramNode, Simulation, TrafficShape } from "../mode
 import { compileCacheConfiguration } from "../sim/cache/cacheAnalysis";
 import { routeTableCapable } from "../model/requestRouting";
 import { revisionAtLeast } from "../model/revisions";
-import { budgetRate, resolveApiBehaviour } from "../sim/admissionPolicy";
+import { resolveApiBehaviour } from "../sim/admissionPolicy";
+import { budgetRate } from "../sim/budgetRate";
 import { callPolicy } from "../sim/callPolicy";
 import {
   analyzeCapacity,

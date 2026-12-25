@@ -6,6 +6,8 @@ import { compileMatch, drawStream, streamSeed } from "../routeMatching";
 import { firstCacheRule } from "./selectRule";
 import { cacheHitShare, itemHitShare, expNeg } from "./cacheMath";
 import { popularityTable } from "./popularity";
+import { CacheCheckpoint } from "./cacheCheckpoint";
+import { finishAside, prepareAside } from "./cacheAside";
 import { installCacheRuntime, type CacheRuntime } from "./cacheBridge";
 import type { CacheCounts, CacheRuleState } from "./cacheState";
 import { cachePlan } from "./planning";
@@ -137,6 +139,9 @@ function rate(rule: CacheRuleState, now: number, size: number): number {
   return ring.buckets.reduce((a, b) => a + b, 0) / Math.max(0.01, ring.planned > 0 ? span : Math.min(span, now / 1000));
 }
 export const cacheRuntime: CacheRuntime = {
+  prepareAside,
+  finishAside,
+  pack: (rule) => new CacheCheckpoint(rule),
   flightKey: (rule, item, refreshId) =>
     JSON.stringify(refreshId === undefined ? ["item", rule, item] : ["refresh", rule, refreshId]),
   refreshReady(cache, lookup, now, capacity) {

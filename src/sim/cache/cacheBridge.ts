@@ -1,7 +1,15 @@
 import type { DiagramFile, Simulation } from "../../model/types";
 import { hasCacheRules } from "../../model/caching";
-import type { CacheLookup, NodeCache, CacheReadout, CacheDetails, CacheItemObservation } from "./cacheState";
+import type {
+  CacheLookup,
+  NodeCache,
+  CacheReadout,
+  CacheDetails,
+  CacheItemObservation,
+  CacheRuleState,
+} from "./cacheState";
 import type { CompiledRoute } from "../routeMatching";
+import type { finishAside, prepareAside } from "./cacheAside";
 import { loadScaling, needsScaling } from "../scalingBridge";
 
 export interface CacheRuntime {
@@ -48,7 +56,18 @@ export interface CacheRuntime {
     simulation?: Simulation,
   ): Record<string, Record<string, { rate: number; fetchMs: number }>>;
   scale(diagram: DiagramFile, simulation: Simulation, scale: number): number;
+  /** Several calls waiting for one fetch of an item (cacheAside.ts). */
+  prepareAside: typeof prepareAside;
+  finishAside: typeof finishAside;
+  /** A rule's state as a checkpoint keeps it. */
+  pack(rule: CacheRuleState): PackedRule;
 }
+/** Tells a packed rule from a live one without the code that packs it (cacheCheckpoint.ts). */
+export abstract class PackedRule {
+  abstract config: Pick<CacheRuleState, "match" | "types" | "policy" | "popularity">;
+  abstract restore(): CacheRuleState;
+}
+
 let installed: CacheRuntime | undefined;
 export function installCacheRuntime(runtime: CacheRuntime | undefined): void {
   installed = runtime;

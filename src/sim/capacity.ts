@@ -32,7 +32,7 @@ import { resolveMultiplier } from "./units";
 import { iterationBound } from "./iterationBound";
 import { admissionPlan, type RoutedDemand } from "./admissionPlanning";
 import { quotaRequirements, type QuotaRequirement } from "./admission";
-import { budgetRate } from "./admissionPolicy";
+import { budgetRate } from "./budgetRate";
 import type { Quota } from "../model/admission";
 import {
   chooseAction,
