@@ -7206,8 +7206,8 @@ const en = {
   "traceCard.travelled": "travelled {time}",
   // Said by screen readers before a row of the list: "Play from here: +0.4 s Order service from Storefront".
   "traceCard.playFrom": "Play from here:",
-  // Under the title of a traced message's sequence diagram, after its summary: tracing began while the message was on its way; its journey was
-  // too long to record whole.
+  // Under the title of a traced message's sequence diagram, after its summary: tracing began while the message was on its
+  // way; its journey was too long to record whole.
   "traceCard.seqPartial": "joined in flight",
   "traceCard.seqTruncated": "cut short (very long journey)",
   "traceCard.seqAlt": "Sequence diagram: {title}, {summary}",
