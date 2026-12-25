@@ -341,6 +341,17 @@ describe("production bundle split", () => {
     // that one also imports from the group, a constant is read before it's set, and only the built app crashes.
     for (const build of [plain(), rooms]) expect(cycles(build)).toEqual(HARMLESS_CYCLES);
   });
+  // Of two stylesheets, the bundler decides which loads first, and a rule may land ahead of the one it overrides.
+  it("links one stylesheet, with the tool rail's rules after the tokens and the app's", () => {
+    for (const build of [plain(), rooms]) {
+      const linked = [...build.html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(?:\.?\/)?([^"]+)"/g)];
+      expect(linked.map(([, href]) => href.replace(/-[\w-]{8}\.css$/, ".css"))).toEqual(["assets/index.css"]);
+      const css = String(build.assets.find((a) => a.fileName === linked[0][1])!.source);
+      const at = ["--frame-rail-w:", ".app{", ".tool-rail{"].map((rule) => css.indexOf(rule));
+      expect(Math.min(...at)).toBeGreaterThan(-1);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    }
+  });
   it("keeps viewport transitions without unused DOM transition helpers", () => {
     for (const build of [plain(), rooms]) {
       const modules = bundled(closure([canvasChunk(build)], build)).map((id) => id.replaceAll("\\", "/"));

@@ -7,6 +7,7 @@ import type { ReplicaRow } from "../sim/autoscaling";
 import type { ResourcePlan } from "../sim/resourcePlanning";
 import { t } from "../i18n";
 import { formatNumber } from "../i18n/format";
+import { inChallenge } from "../challenges/route";
 import { metricPhrase, reasonText } from "./scalingPlanText";
 
 export function ResourceEstimate({ plan: p }: { plan: ResourcePlan }) {
@@ -27,7 +28,7 @@ export function ResourceEstimate({ plan: p }: { plan: ResourcePlan }) {
           [t("autoscaling.startup"), `${formatNumber(p.startupMs / 1000)} s`],
         ]}
       />
-      {p.targetReplicas !== undefined && p.max !== undefined && (
+      {p.targetReplicas !== undefined && p.max !== undefined && !inChallenge() && (
         <p>{t("autoscaling.needed", { count: p.targetReplicas, max: p.max })}</p>
       )}
       {p.baselineAboveTarget && <p>{t("autoscaling.baselineRisk")}</p>}

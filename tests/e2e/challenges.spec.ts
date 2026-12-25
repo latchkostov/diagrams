@@ -285,6 +285,18 @@ test("Reset progress says it forgets challenges too, and Undo brings them back",
   await expect(card).toContainText("Solved");
 });
 
+test("What can't change says what a second copy doesn't escape", async ({ page }) => {
+  await open(page, "everyone-asks-again");
+  await expect(page.getByTestId("challenge-goal-asked")).toContainText("no more than 30");
+  await page.getByTestId("challenge-rules").click();
+  await expect(page.getByTestId("challenge-emptied")).toBeVisible();
+  await expect(page.getByTestId("challenge-copies")).toHaveCount(0);
+  await open(page, "mail-is-down");
+  await page.getByTestId("challenge-rules").click();
+  await expect(page.getByTestId("challenge-copies")).toContainText("Mail service");
+  await expect(page.getByTestId("challenge-emptied")).toHaveCount(0);
+});
+
 test("Live and Checks say what's wrong and leave the fix to you", async ({ page }) => {
   await open(page, "idle-trackers");
   await page.getByTestId("challenge-watch").click();
@@ -294,6 +306,14 @@ test("Live and Checks say what's wrong and leave the fix to you", async ({ page 
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByTestId("command-input").fill("apply");
   await expect(page.getByTestId("command-item-action:sim.capacity-fix")).toHaveCount(0);
+
+  // The same in Edit, where the capacity view works from the diagram alone.
+  await open(page, "after-the-sale");
+  await expect(page.getByTestId("challenge-watch")).toBeEnabled();
+  await page.keyboard.press("c");
+  await expect(page.getByTestId("bottleneck-headline")).toBeVisible({ timeout: 20_000 });
+  for (const id of ["bottleneck-fix", "bottleneck-apply", "bottleneck-add-consumer"])
+    await expect(page.getByTestId(id)).toHaveCount(0);
 
   await open(page, "outage-that-stays");
   await goToNode(page, "payments");

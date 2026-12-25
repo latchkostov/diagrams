@@ -129,7 +129,10 @@ export function FindingRow({
     requestAnimationFrame(() => more.current?.focus());
   };
   const rule = ruleOf(f.rule);
-  const fix = inChallenge() ? undefined : f.fix;
+  const puzzle = inChallenge();
+  const fix = puzzle ? undefined : f.fix;
+  // A sizing plan's sentence ends in the number to set.
+  const message = puzzle && f.scalingPlan ? "" : f.message;
   const confirmIgnore = () => {
     ignoreFinding(host.editor, f, reason);
     setPanel(null);
@@ -163,8 +166,8 @@ export function FindingRow({
       )}
       <span className="check-row-text">
         <strong>{f.title}</strong>
-        {(number === undefined || !expanded) && (
-          <span className="check-msg">{number === undefined ? f.message : firstSentence(f.message)}</span>
+        {message && (number === undefined || !expanded) && (
+          <span className="check-msg">{number === undefined ? message : firstSentence(message)}</span>
         )}
       </span>
     </>
@@ -206,7 +209,7 @@ export function FindingRow({
       )}
       {expanded && (
         <div className="check-row-body">
-          {number !== undefined && <p className="check-msg">{f.message}</p>}
+          {message && number !== undefined && <p className="check-msg">{message}</p>}
           {f.evidence?.length ? (
             // What the saved simulations showed here (Run simulations): one line each, the first few.
             <ul className="check-evidence" aria-label={tr("checksCard.evidence")} data-testid={t("evidence")}>

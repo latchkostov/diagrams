@@ -1061,5 +1061,7 @@ it("counts different messages when asked, however many copies of each arrive", (
   expect(unaudited).toBeGreaterThan(5);
   expect(unaudited).toBeLessThan(35);
   expect(summary.standIns).toEqual({ e2: 40 });
+  expect(summary.arrived).toMatchObject({ e1: 40, e2: 40, e3: 40, e5: 40 });
   expect(collectEvidence(d).expectationSummaries![0]).not.toHaveProperty("tallies");
+  expect(collectEvidence(d).expectationSummaries![0]).not.toHaveProperty("arrived");
 });

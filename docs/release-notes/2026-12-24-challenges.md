@@ -12,7 +12,8 @@ your fix took.
 Checks and **What breaks first?** work here too. They say what's wrong, and leave the fix to you.
 
 Some things are part of the problem: how much traffic comes, how long each part takes, and the test. A second copy of a
-part that breaks down breaks down with it. Change one of these and the challenge says so. The test puts it back, as a step you can undo.
+part that breaks down breaks down with it, and a release makes every cache out of date at once. Change one of these and
+the challenge says so. The test puts it back, as a step you can undo.
 
 Your own diagrams aren't touched, and what you've solved or left half done is remembered in this browser, unless you make it
 private. **Reset progress** in Tutorials forgets that too, if you choose **Everything**. **Copy link to

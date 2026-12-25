@@ -49,10 +49,10 @@ describe("a check with copies", () => {
       request("second", "articles"),
     ),
   );
-  const judged = (values: number[]) =>
+  const judged = (values: number[], counts: { standIns?: object; arrived?: object } = {}, diagram = withCopy) =>
     verdict(
       news,
-      withCopy,
+      diagram,
       {
         expectationSummaries: [1, 2, 3].map((seed) => ({
           id: `seed-${seed}`,
@@ -60,6 +60,8 @@ describe("a check with copies", () => {
           values: values.map((value, i) => ({ status: value < (i < 2 ? 10 : 1) ? "pass" : "fail", value })),
           tallies: [],
           standIns: {},
+          arrived: {},
+          ...counts,
         })),
       } as unknown as Evidence,
       [1, 2, 3],
@@ -68,8 +70,44 @@ describe("a check with copies", () => {
     expect(judged([5, 5, 0, 0])).toMatchObject({ solved: true });
     const failed = judged([5, 24, 0, 0]);
     if (failed.kind !== "played") throw new Error(failed.kind);
-    expect(failed.goals.map((g) => g.held)).toEqual([false, true, true]);
+    expect(failed.goals.map((g) => g.held)).toEqual([false, true, true, true]);
     expect(failed.goals[0].why!()).toContain("24 requests");
+  });
+  it("adds up what every copy was asked", () => {
+    const into = Object.fromEntries(withCopy.edges.filter((e) => e.to === "api").map((e) => [e.id, 16]));
+    const second = withCopy.edges.find((e) => e.to === "second")!.id;
+    expect(judged([5, 5, 0, 0], { arrived: { ...into, [second]: 14 } })).toMatchObject({ solved: true });
+    const failed = judged([5, 5, 0, 0], { arrived: { ...into, [second]: 15 } });
+    if (failed.kind !== "played") throw new Error(failed.kind);
+    expect(failed.goals.filter((g) => !g.held).map((g) => [g.id, g.why!()])).toEqual([
+      ["asked", expect.stringContaining("31")],
+    ]);
+  });
+  it("counts an answer made up in front of a copy", () => {
+    const shop = challenges.find((c) => c.id === "one-slow-service")!;
+    const { stencil } = challengeStart(shop).nodes.find((n) => n.id === "products")!;
+    const copied = answered(challengeStart(shop), ({ add }) =>
+      add({ id: "second", stencil }, request("page", "second")),
+    );
+    const madeUp = (count: number) => {
+      const run = { values: Array(9).fill({ status: "pass", value: 0 }), tallies: Array(9).fill(0) };
+      const result = verdict(
+        shop,
+        copied,
+        {
+          expectationSummaries: [1, 2, 3].map((seed) => ({
+            ...run,
+            id: `seed-${seed}`,
+            complete: true,
+            standIns: { "page-second": count },
+          })),
+        } as unknown as Evidence,
+        [1, 2, 3],
+      );
+      if (result.kind !== "played") throw new Error(result.kind);
+      return result.goals.filter((g) => !g.held).length;
+    };
+    expect([madeUp(0), madeUp(5_000)]).toEqual([0, 1]);
   });
   it("breaks the copy with the part, and empties every cache", () => {
     const outage = challenges.find((c) => c.id === "mail-is-down")!;

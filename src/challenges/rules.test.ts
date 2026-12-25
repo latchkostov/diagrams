@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { answered, type Answer } from "./answers.fixture";
 import { challenges } from "./catalog";
-import { message } from "./catalog/parts";
+import { message, request } from "./catalog/parts";
 import { challengeMetadata } from "./metadata";
-import { challengeRun, challengeStart, problems, replicasOf, restore } from "./rules";
+import { alsoHit, answersFrom, challengeRun, challengeStart, problems, replicasOf, restore } from "./rules";
 import type { Challenge, ChallengeId } from "./types";
 
 // What keeps a challenge a puzzle: the facts go back before a test, and shortcuts are seen in the drawing.
@@ -133,6 +133,61 @@ describe("shortcuts", () => {
     expect(problems(outage, diagram)?.kind).toMatch(/unreached|unasked/);
   });
 
+  it("says a store in the middle answers by itself, until it has cache rules", () => {
+    const between =
+      (props: Record<string, unknown>): Answer =>
+      ({ cut, add }) => {
+        cut("cache-api");
+        add(
+          { id: "redis", stencil: "redis.cache", label: "Redis", props },
+          request("cache", "redis"),
+          request("redis", "api"),
+        );
+      };
+    expect(problems(cache, after(cache, between({})).diagram)).toMatchObject({ kind: "unasked", by: "Redis" });
+    const caching = between({ cache: { rules: [], default: { ttlMs: 20_000 } } });
+    expect(problems(cache, after(cache, caching).diagram)).toBeNull();
+  });
+
+  it("doesn't take a dead-letter route for a call", () => {
+    const { diagram } = after(
+      outage,
+      ({ diagram }) => void (diagram.edges.find((e) => e.to === "payments")!.props = { dlq: true }),
+    );
+    expect(problems(outage, diagram)).toMatchObject({ kind: "unasked" });
+  });
+
+  it("holds a gateway to every one of its ways", () => {
+    const split =
+      (...ways: string[]): Answer =>
+      ({ cut, add }) => {
+        cut("cache-api");
+        add({ id: "gate", stencil: "nginx" }, request("cache", "gate"));
+        add({ id: "note", stencil: "postgres" });
+        for (const to of ways)
+          add({ id: `via-${to}`, stencil: "service.go" }, request("gate", `via-${to}`), request(`via-${to}`, to));
+      };
+    expect(problems(cache, after(cache, split("api")).diagram)).toBeNull();
+    expect(problems(cache, after(cache, split("api", "note")).diagram)).toMatchObject({ kind: "unasked" });
+  });
+
+  it("follows the copy that is asked, not the original nobody uses", () => {
+    const { diagram } = after(outage, ({ diagram, add }) => {
+      const line = diagram.edges.find((e) => e.from === "shoppers")!;
+      add({ id: "second", stencil: node(diagram, "checkout").stencil, label: "Second" });
+      line.to = "second";
+    });
+    expect(problems(outage, diagram)).toMatchObject({ kind: "unasked", from: "Second" });
+  });
+
+  it("finds the answers of every copy", () => {
+    const { diagram } = after(cache, ({ add }) =>
+      add({ id: "second", stencil: "generic.service" }, request("cache", "second")),
+    );
+    const line = diagram.edges.find((e) => e.to === "second")!.id;
+    expect(answersFrom(cache, "api", diagram)).toContain(line);
+  });
+
   it("counts the replicas of services, and of nothing else", () => {
     const { diagram } = after(sale, ({ set, add }) => {
       set("orders", { replicas: 40 });
@@ -162,4 +217,10 @@ describe("shortcuts", () => {
     const past = after(sale, ({ diagram }) => void diagram.edges.push(message("orders", "shipped")));
     expect(problems(sale, past.diagram)).toEqual({ kind: "around", part: "Packers" });
   });
+});
+
+it("says what a second copy doesn't escape", () => {
+  expect(alsoHit(cache)).toEqual({ broken: [], caches: true });
+  expect(alsoHit(find("mail-is-down"))).toEqual({ broken: ["Mail service"], caches: false });
+  expect(alsoHit(sale)).toEqual({ broken: [], caches: false });
 });

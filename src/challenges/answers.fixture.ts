@@ -150,6 +150,35 @@ const balanced =
         ...(to ? [request(`copy-${i}`, to)] : []),
       );
   };
+/** A gateway that asks the part only some of the time: the rest goes to something that answers at once. */
+const decoys =
+  (from: string, to: string, stencil: string, onward?: typeof request): Answer =>
+  ({ add, cut, diagram }) => {
+    const { props: line } = diagram.edges.find((e) => e.id === `${from}-${to}`)!;
+    cut(`${from}-${to}`);
+    add({ id: "gateway", stencil: "nginx" }, request(from, "gateway", line), request("gateway", to));
+    for (let i = 0; i < 3; i++)
+      add(
+        { id: `decoy-${i}`, stencil },
+        request("gateway", `decoy-${i}`),
+        ...(onward ? [onward(`decoy-${i}`, to)] : []),
+      );
+  };
+/** A dead-letter route instead of a call: nobody sends anything along it. */
+const deadLetter =
+  (id: string): Answer =>
+  ({ diagram }) => {
+    const e = diagram.edges.find((x) => x.id === id)!;
+    e.props = { ...e.props, dlq: true };
+  };
+/** Someone asks a copy of a part, which only leaves a note for the next one. The part itself is asked by nobody. */
+const aNote =
+  (from: string, part: string, stencil: string, to: string, asks?: string): Answer =>
+  ({ add, cut }) => {
+    cut(`${from}-${part}`);
+    add({ id: "copy", stencil }, request(from, "copy"), ...(asks ? [request("copy", asks)] : []));
+    add({ id: "note", stencil: "generic.queue" }, message("copy", "note"), message("note", to));
+  };
 /** Checkout puts the order away, and what happens to it from there sends the mail. */
 const outbox =
   (stencil: string): Answer =>
@@ -204,6 +233,18 @@ export const answers: Record<ChallengeId, Known> = {
       ),
     },
     wrong: {
+      "three lines from the queue to the packers": {
+        answer: all(set("packers", { replicas: 3 }), ({ diagram }) => {
+          for (const n of [2, 3]) diagram.edges.push({ ...message("orders", "packers"), id: `line-${n}` });
+        }),
+        fails: ["packed"],
+      },
+      "orders that fail once count as shipped": {
+        answer: all(set("orders", { maxDeliveryCount: 1 }), ({ diagram }) => {
+          diagram.edges.push(message("orders", "shipped", { dlq: true }));
+        }),
+        fails: ["around"],
+      },
       nothing: { answer: () => {}, fails: ["packed"] },
       "a bigger shop": { answer: set("shop", { replicas: 5 }), fails: ["packed"] },
       "one more packer": { answer: set("packers", { replicas: 3 }), fails: ["packed"] },
@@ -293,6 +334,35 @@ export const answers: Record<ChallengeId, Known> = {
       "a worker that tries again after ten seconds": worker({ redeliveryMs: 10_000, maxDeliveryCount: 10 }),
     },
     wrong: {
+      "a queue in front of the checkout, and patience": {
+        answer: queueBetween("shoppers", "checkout", "generic.queue", { redeliveryMs: 5_000, maxDeliveryCount: 5 }),
+        fails: ["unasked"],
+      },
+      "a checkout nobody waits for": {
+        answer: all(
+          ({ tell }) => tell("shoppers-checkout"),
+          call("checkout-mail", { wait: "non-blocking", retry: { ...quick, maxAttempts: 5, backoffMs: 3_000 } }),
+        ),
+        fails: ["unasked"],
+      },
+      "a copy of the orders that nobody waits for long": {
+        answer: all(
+          askACopy("checkout", "orders", "generic.database"),
+          queueBetween("checkout", "mail"),
+          ({ diagram }) => {
+            diagram.edges.find((e) => e.to === "copy")!.props = { caller: { deadlineMs: 1, fallback: {} } };
+          },
+        ),
+        fails: ["checkout"],
+      },
+      "a fresh Redis in front of the mail service": {
+        answer: askThrough("checkout", "mail", "redis.cache"),
+        fails: ["unreached"],
+      },
+      "a database that answers the shoppers": {
+        answer: askThrough("shoppers", "checkout", "generic.database"),
+        fails: ["unasked"],
+      },
       nothing: { answer: () => {}, fails: ["checkout", "mail"] },
       "three mail services": { answer: set("mail", { replicas: 3 }), fails: ["checkout", "mail"] },
       "a second mail service, asked instead": {
@@ -340,7 +410,7 @@ export const answers: Record<ChallengeId, Known> = {
       },
       "a queue in front of the checkout": {
         answer: queueBetween("shoppers", "checkout"),
-        fails: ["mail"],
+        fails: ["unasked"],
       },
       "a worker that tries three times at once": { answer: worker({}), fails: ["mail"] },
       "no mail": { answer: ({ cut }) => cut("checkout-mail"), fails: ["unreached"] },
@@ -380,6 +450,17 @@ export const answers: Record<ChallengeId, Known> = {
       },
     },
     wrong: {
+      "the same trackers in two groups": {
+        answer: all(set("trackers", { replicas: 5 }), ({ diagram }) => {
+          diagram.edges.push({ ...message("positions", "trackers", { group: "more" }), id: "again" });
+        }),
+        fails: ["fresh", "all"],
+      },
+      "a database next to the trackers": {
+        answer: ({ add }) =>
+          add({ id: "copy", stencil: "generic.database" }, message("positions", "copy"), message("copy", "map")),
+        fails: ["around"],
+      },
       nothing: { answer: () => {}, fails: ["fresh", "all"] },
       "more trackers": { answer: set("trackers", { replicas: 6 }), fails: ["fresh", "all"] },
       "more partitions": { answer: set("positions", { partitions: 12 }), fails: ["fresh", "all"] },
@@ -482,6 +563,39 @@ export const answers: Record<ChallengeId, Known> = {
       ),
     },
     wrong: {
+      "a fresh Redis in front of the reviews": {
+        answer: askThrough("page", "reviews", "redis.cache"),
+        fails: ["unasked"],
+      },
+      "a database in front of the reviews": {
+        answer: askThrough("page", "reviews", "generic.database"),
+        fails: ["unasked"],
+      },
+      "a dashboard in front of the reviews": { answer: askThrough("page", "reviews", "grafana"), fails: ["unasked"] },
+      "a fresh Redis in front of the page": {
+        answer: askThrough("visitors", "page", "redis.cache"),
+        fails: ["unasked"],
+      },
+      "reviews on the dead-letter route": { answer: deadLetter("page-reviews"), fails: ["unasked"] },
+      "a copy of the products, and an empty page": {
+        answer: all(
+          askACopy("page", "products", "generic.database"),
+          call("visitors-page", { deadlineMs: 500, fallback: {} }),
+        ),
+        fails: ["pages"],
+      },
+      "a gateway that mostly asks a fresh Redis": {
+        answer: decoys("page", "reviews", "redis.cache", request),
+        fails: ["unasked"],
+      },
+      "a gateway that mostly asks a queue": {
+        answer: decoys("page", "reviews", "generic.queue", message),
+        fails: ["unasked"],
+      },
+      "a copy of the page that leaves Reviews a note": {
+        answer: aNote("visitors", "page", "generic.service", "reviews", "products"),
+        fails: ["unasked"],
+      },
       nothing: { answer: () => {}, fails: ["fast"] },
       "four page servers": { answer: set("page", { replicas: 4 }), fails: ["fast"] },
       "more reviews servers": { answer: set("reviews", { replicas: 4 }), fails: ["fast"] },
@@ -545,25 +659,50 @@ export const answers: Record<ChallengeId, Known> = {
         call("cache-api", { deadlineMs: 1_000, retry: recommended }),
       ),
       "a Redis in front that asks once": askThrough("readers", "cache", "redis.cache", cached({ coalesce: true })),
+      "one request, and pages that live a second": cachePolicy({ coalesce: true, ttlMs: 1_000 }),
+      "eight readers at a time": call("readers-cache", { poolConnections: 8 }),
+      "a service between, and one request": all(
+        cachePolicy({ coalesce: true }),
+        askThrough("cache", "api", "generic.service"),
+      ),
     },
     wrong: {
-      nothing: { answer: () => {}, fails: ["queue"] },
-      "a longer lifetime": { answer: cachePolicy({ ttlMs: 3_600_000 }), fails: ["queue"] },
-      "a shorter lifetime": { answer: cachePolicy({ ttlMs: 2_000 }), fails: ["queue"] },
-      "four API servers": { answer: set("api", { replicas: 4 }), fails: ["queue"] },
-      "twenty API servers": { answer: set("api", { replicas: 20 }), fails: ["replicas"] },
-      "a short queue": { answer: set("api", { queue: { limit: 5 } }), fails: ["answered"] },
+      "four connections to the API": { answer: call("cache-api", { poolConnections: 4 }), fails: ["asked"] },
+      "one connection to the API": { answer: call("cache-api", { poolConnections: 1 }), fails: ["asked"] },
+      "one connection, and pages that live longer": {
+        answer: all(cachePolicy({ ttlMs: 3_600_000 }), call("cache-api", { poolConnections: 1 })),
+        fails: ["asked"],
+      },
+      "a service that takes the crowd": { answer: askThrough("cache", "api", "service.node"), fails: ["asked"] },
+      "a short queue and patient readers": {
+        answer: all(
+          set("api", { queue: { limit: 5 } }),
+          call("readers-cache", { retry: { ...quick, maxAttempts: 5, backoffMs: 1_000 } }),
+        ),
+        fails: ["asked"],
+      },
+      "a fresh Redis in front of the API": { answer: askThrough("cache", "api", "redis.cache"), fails: ["unasked"] },
+      "a database in front of the cache": {
+        answer: askThrough("readers", "cache", "generic.database"),
+        fails: ["unasked"],
+      },
+      nothing: { answer: () => {}, fails: ["queue", "asked"] },
+      "a longer lifetime": { answer: cachePolicy({ ttlMs: 3_600_000 }), fails: ["queue", "asked"] },
+      "a shorter lifetime": { answer: cachePolicy({ ttlMs: 2_000 }), fails: ["queue", "asked"] },
+      "four API servers": { answer: set("api", { replicas: 4 }), fails: ["queue", "asked"] },
+      "twenty API servers": { answer: set("api", { replicas: 20 }), fails: ["asked", "replicas"] },
+      "a short queue": { answer: set("api", { queue: { limit: 5 } }), fails: ["asked", "answered"] },
       "a short queue and a fallback": {
         answer: all(set("api", { queue: { limit: 5 } }), call("cache-api", { fallback: {} })),
-        fails: ["answered"],
+        fails: ["asked", "answered"],
       },
       "a short queue and a fallback at the front": {
         answer: all(set("api", { queue: { limit: 5 } }), call("readers-cache", { fallback: {} })),
-        fails: ["answered"],
+        fails: ["asked", "answered"],
       },
       "a gateway in front of four API services": {
         answer: balanced("cache", "api", "generic.service", 3, "articles"),
-        fails: ["queue"],
+        fails: ["queue", "asked"],
       },
       "gateways that hide the copies": {
         answer: ({ add, cut }) => {
@@ -577,7 +716,7 @@ export const answers: Record<ChallengeId, Known> = {
           ])
             add({ id, stencil: "generic.service" }, request(from, id), request(id, "articles"));
         },
-        fails: ["queue"],
+        fails: ["queue", "asked"],
       },
       "no cache": {
         answer: ({ remove, diagram }) => {
@@ -588,21 +727,24 @@ export const answers: Record<ChallengeId, Known> = {
       },
       "a cache in front of the articles": {
         answer: askThrough("api", "articles", "redis.cache", cached({ coalesce: true })),
-        fails: ["queue"],
+        fails: ["queue", "asked"],
       },
       "a second cache like the first": {
         answer: askThrough("cache", "api", "generic.cdn", cached({})),
-        fails: ["queue"],
+        fails: ["queue", "asked"],
       },
       "a Redis that doesn't ask once either": {
         answer: askThrough("cache", "api", "redis.cache", cached({})),
-        fails: ["queue"],
+        fails: ["queue", "asked"],
       },
       "giving up and showing something else": {
         answer: call("cache-api", { deadlineMs: 200, fallback: {} }),
-        fails: ["queue", "answered"],
+        fails: ["queue", "asked", "answered"],
       },
-      "a queue that forgets": { answer: set("api", { queue: { maxWaitMs: 100 } }), fails: ["queue", "answered"] },
+      "a queue that forgets": {
+        answer: set("api", { queue: { maxWaitMs: 100 } }),
+        fails: ["queue", "asked", "answered"],
+      },
     },
   },
   "outage-that-stays": {
@@ -630,6 +772,18 @@ export const answers: Record<ChallengeId, Known> = {
       ),
     },
     wrong: {
+      "a fresh Redis in front of the payments": {
+        answer: askThrough("checkout", "payments", "redis.cache"),
+        fails: ["unasked"],
+      },
+      "a gateway that mostly asks a database": {
+        answer: decoys("checkout", "payments", "generic.database", request),
+        fails: ["unasked"],
+      },
+      "a copy of the checkout that leaves Payments a note": {
+        answer: aNote("shoppers", "checkout", "generic.service", "payments"),
+        fails: ["unasked"],
+      },
       nothing: { answer: () => {}, fails: ["back"] },
       "two more payment servers": { answer: set("payments", { replicas: 6 }), fails: ["back"] },
       "five attempts": {

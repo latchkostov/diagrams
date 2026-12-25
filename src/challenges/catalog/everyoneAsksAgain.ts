@@ -47,6 +47,16 @@ export const everyoneAsksAgain: Challenge = {
       ],
     },
     {
+      id: "asked",
+      label: msg("challenge.everyoneAsksAgain.asked"),
+      checks: [
+        {
+          asked: { at: "api", atMost: 30 },
+          why: (count) => t("challenge.everyoneAsksAgain.askedWhy", { count }),
+        },
+      ],
+    },
+    {
       id: "answered",
       label: msg("challenge.everyoneAsksAgain.answered"),
       checks: [

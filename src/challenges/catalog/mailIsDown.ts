@@ -74,7 +74,13 @@ export const mailIsDown: Challenge = {
       ],
     },
   ],
-  rules: { through: [{ part: "mail", to: "inbox" }], asks: [{ from: "checkout", to: "orders" }] },
+  rules: {
+    through: [{ part: "mail", to: "inbox" }],
+    asks: [
+      { from: "shoppers", to: "checkout" },
+      { from: "checkout", to: "orders" },
+    ],
+  },
   hints: [msg("challenge.mailIsDown.hint1"), msg("challenge.mailIsDown.hint2"), msg("challenge.mailIsDown.hint3")],
   lesson: msg("challenge.mailIsDown.lesson"),
 };

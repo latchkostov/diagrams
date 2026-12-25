@@ -1,6 +1,15 @@
 import { newPlanningProps } from "../model/planning";
 import { cacheEnabled } from "../model/caching";
-import type { DiagramEdge, DiagramFile, DiagramNode, Expectation, Simulation, TimelineStep } from "../model/types";
+import type {
+  DiagramEdge,
+  DiagramFile,
+  DiagramNode,
+  Expectation,
+  Simulation,
+  SimRole,
+  TimelineStep,
+} from "../model/types";
+import { activeCall, compileTopology, forwardingShare, type CompiledEdge } from "../sim/topology";
 import { stencilRole } from "../stencils/roles";
 import { equal } from "../tutorials/paths";
 import type { Challenge, Goal, GoalCheck } from "./types";
@@ -86,13 +95,17 @@ function faults(challenge: Challenge, diagram: DiagramFile): TimelineStep[] | un
   });
 }
 
-/** The names of the parts that break during the run: a copy breaks with them, and that has to be said. */
-export function breaking(challenge: Challenge): string[] {
+/** What the run does to copies as well, which has to be said: the parts that break, and caches a release empties. */
+export function alsoHit(challenge: Challenge): { broken: string[]; caches: boolean } {
   const { nodes } = challenge.start();
-  const ids = challenge.run.timeline?.flatMap(({ action }) =>
-    action.do === "fault" && "node" in action.fault ? [action.fault.node] : [],
+  const faults = (challenge.run.timeline ?? []).flatMap(({ action }) =>
+    action.do === "fault" && "node" in action.fault ? [action.fault] : [],
   );
-  return [...new Set(ids)].map((id) => nodes.find((n) => n.id === id)!.label);
+  const broken = new Set(faults.filter((f) => f.kind !== "purge").map((f) => f.node));
+  return {
+    broken: [...broken].map((id) => nodes.find((n) => n.id === id)!.label),
+    caches: faults.some((f) => f.kind === "purge"),
+  };
 }
 
 /** What a run watches for each check, in the goals' order. A check only the test can make has nothing to watch. */
@@ -219,30 +232,76 @@ export type RuleProblem =
   | { kind: "missing"; part: string }
   /** `by`: another kind of service that does this part's work instead. */
   | { kind: "around"; part: string; by?: string }
-  | { kind: "unreached"; part: string }
-  | { kind: "unasked"; from: string; to: string; why?(): string };
+  /** `by`: a store on the way, which answers by itself instead of asking on. */
+  | { kind: "unreached"; part: string; by?: string }
+  | { kind: "unasked"; from: string; to: string; why?(): string; by?: string };
 
-/** Connections messages can take, between parts that are there. */
-function flowsOf(diagram: DiagramFile): DiagramEdge[] {
-  const here = new Set(diagram.nodes.map((n) => n.id));
-  return diagram.edges.filter((e) => (!e.relation || e.relation === "flow") && here.has(e.from) && here.has(e.to));
+interface Lines {
+  role(id: string): SimRole;
+  /** Every connection messages take. */
+  flows: CompiledEdge[];
+  /** Of those, the ones that wait for an answer. */
+  requests: CompiledEdge[];
 }
-/** Of those, the ones that wait for an answer. */
-function requestsOf(diagram: DiagramFile): DiagramEdge[] {
-  const role = new Map(diagram.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
-  return flowsOf(diagram).filter((e) => e.kind === "sync" && !["queue", "topic", "stream"].includes(role.get(e.to)!));
+/**
+ * Where messages go and who waits, by the engine's own rules (src/sim/topology.ts): a store answers by itself unless it
+ * caches, and nobody waits for a queue's readers or on a dead-letter route.
+ */
+function linesOf(diagram: DiagramFile): Lines {
+  const roles = new Map(diagram.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
+  const role = (id: string) => roles.get(id)!;
+  const caches = new Set(
+    diagram.nodes.filter((n) => cacheEnabled(diagram.planning, n.stencil, role(n.id), n.props?.cache)).map((n) => n.id),
+  );
+  const { edges } = compileTopology(diagram);
+  return {
+    role,
+    flows: edges.filter(
+      (e) =>
+        !e.deny &&
+        // Only a broker sends anything along its dead-letter route.
+        !(e.dlq && role(e.from) === "processor") &&
+        forwardingShare(role(e.from), e, "", "output", undefined, undefined, caches.has(e.from)) > 0,
+    ),
+    requests: edges.filter((e) => activeCall(role(e.from), e, caches.has(e.from))),
+  };
+}
+/**
+ * Whether everyone who asks `from` waits for one of `targets`, through any number of parts. A service asks all it's
+ * connected to, so one will do. A gateway asks one at a time, so each of its ways has to.
+ */
+function waitsFor(from: string, targets: ReadonlySet<string>, { role, flows, requests }: Lines): boolean {
+  const known = new Map([...targets].map((id) => [id, true]));
+  const waits = (id: string): boolean => {
+    if (known.has(id)) return known.get(id)!;
+    known.set(id, false); // Going round in a circle isn't an answer.
+    const asked = requests.filter((e) => e.from === id);
+    const answer =
+      role(id) === "gateway"
+        ? asked.length > 0 && flows.every((e) => e.from !== id || (asked.includes(e) && waits(e.to)))
+        : asked.some((e) => waits(e.to));
+    known.set(id, answer);
+    return answer;
+  };
+  return waits(from);
 }
 /** `from` and everything its messages can get to over `lines`, going no further than a part `stop` names. */
-function reach(from: string, lines: readonly DiagramEdge[], stop: (id: string) => boolean = () => false) {
+function reach(from: string, lines: readonly CompiledEdge[], stop: (id: string) => boolean = () => false) {
   const seen = new Set([from]);
   // A Set's loop also visits what is added while it runs.
   for (const at of seen) if (at === from || !stop(at)) for (const e of lines) if (e.from === at) seen.add(e.to);
   return seen;
 }
-/** Every connection whose answer comes, at least in part, from `part`. */
-export function answersFrom(part: string, diagram: DiagramFile): string[] {
-  const requests = requestsOf(diagram);
-  return requests.filter((e) => reach(e.to, requests).has(part)).map((e) => e.id);
+/** Every connection whose answer comes, at least in part, from `part` or a copy of it. */
+export function answersFrom(challenge: Challenge, part: string, diagram: DiagramFile): string[] {
+  const { requests } = linesOf(diagram);
+  const copies = copiesOf(challenge, part, diagram);
+  return requests.filter((e) => copies.some((id) => reach(e.to, requests).has(id))).map((e) => e.id);
+}
+/** Every connection into `part` or a copy of it. */
+export function linesInto(challenge: Challenge, part: string, diagram: DiagramFile): string[] {
+  const copies = new Set(copiesOf(challenge, part, diagram));
+  return diagram.edges.filter((e) => copies.has(e.to)).map((e) => e.id);
 }
 
 export function problems(challenge: Challenge, diagram: DiagramFile): RuleProblem | null {
@@ -252,14 +311,33 @@ export function problems(challenge: Challenge, diagram: DiagramFile): RuleProble
   for (const node of start.nodes)
     if (!here.has(node.id) && !optional.includes(node.id)) return { kind: "missing", part: node.label };
 
-  const flows = flowsOf(diagram);
-  const role = (id: string) => stencilRole(here.get(id)!.stencil);
+  const lines = linesOf(diagram);
+  const { role, flows, requests } = lines;
   const label = (id: string) => here.get(id)?.label ?? start.nodes.find((n) => n.id === id)!.label;
 
-  const requests = requestsOf(diagram);
-  for (const { from, to, why } of asks)
-    if (!copiesOf(challenge, to, diagram).some((id) => reach(from, requests).has(id)))
-      return { kind: "unasked", from: label(from), to: label(to), why };
+  /** A store that `from` can get to, connected on to one of `targets`. It never asks them. */
+  const answersItself = (from: string, targets: ReadonlySet<string>) =>
+    [...reach(from, flows)].find(
+      (id) =>
+        role(id) === "store" &&
+        diagram.edges.some(
+          (e) => e.from === id && e.kind === "sync" && (targets.has(e.to) || waitsFor(e.to, targets, lines)),
+        ),
+    );
+
+  const sources = challenge.run.traffic.map(({ node }) => node);
+  for (const { from, to, why } of asks) {
+    const targets = new Set(copiesOf(challenge, to, diagram));
+    // Of the part and its copies, the ones asked first: a copy nobody asks says nothing about the others.
+    const copies = new Set(copiesOf(challenge, from, diagram));
+    const asked = sources.flatMap((source) =>
+      [...reach(source, requests, (id) => copies.has(id))].filter((id) => copies.has(id)),
+    );
+    const failing = (asked.length ? asked : [from]).find((id) => !waitsFor(id, targets, lines));
+    if (failing === undefined) continue;
+    const by = answersItself(failing, targets);
+    return { kind: "unasked", from: label(failing), to: label(to), why, ...(by && { by: label(by) }) };
+  }
 
   for (const { part, to } of through) {
     const { stencil } = start.nodes.find((n) => n.id === part)!;
@@ -271,14 +349,17 @@ export function problems(challenge: Challenge, diagram: DiagramFile): RuleProble
       const other = [...ids].find((id) => !known.has(id) && !worker(id) && role(id) === "processor");
       return { kind: "around", part: label(part), ...(other && { by: label(other) }) };
     };
-    for (const { node: source } of challenge.run.traffic) {
-      if (!reaches(source)) return { kind: "unreached", part: label(part) };
+    for (const source of sources) {
+      if (!reaches(source)) {
+        const by = answersItself(source, new Set(copiesOf(challenge, part, diagram)));
+        return { kind: "unreached", part: label(part), ...(by && { by: label(by) }) };
+      }
       const before = reach(source, flows, worker);
       if (to && before.has(to)) return around([...before].filter((id) => reach(id, flows, worker).has(to)));
       // A gateway or a queue sends each message one way: none of its ways may miss the part.
       for (const id of before) {
         if (worker(id) || !["gateway", "queue"].includes(role(id))) continue;
-        const ways = flows.filter((e) => e.from === id && !e.props?.dlq);
+        const ways = flows.filter((e) => e.from === id && !e.dlq);
         const miss = ways.filter((e) => !reaches(e.to));
         if (miss.length && miss.length < ways.length) return around(miss.flatMap((e) => [...reach(e.to, flows)]));
       }

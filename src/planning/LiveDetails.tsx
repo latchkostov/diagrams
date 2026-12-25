@@ -3,6 +3,7 @@ import { RunChart } from "../live/RunChart";
 import { DockIdentity } from "../canvas/inspector/DockIdentity";
 import type { ReplicaRow } from "../sim/autoscaling";
 import { resolveNodeProps } from "../sim/defaults";
+import { inChallenge } from "../challenges/route";
 import { groupLabel } from "../stencils/brokerVocabulary";
 import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { ScalingPlan } from "../sim/scalingPlanner";
@@ -50,7 +51,8 @@ const ScalingAnnouncement = memo(
 function useScenarioSizing(diagram: DiagramFile, simulation: string | undefined, node: string) {
   const [plans, setPlans] = useState<{ diagram: DiagramFile; plans: ScalingPlan[] } | null>(null);
   useEffect(() => {
-    if (!simulation) return;
+    // Its sentence ends in the number to set: in a challenge that is for the person to find.
+    if (!simulation || inChallenge()) return;
     let current = true;
     scenarioPlanner()?.(diagram)
       .then((result) => current && setPlans({ diagram, plans: result }))

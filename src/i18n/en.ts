@@ -8220,7 +8220,10 @@ const en = {
   "challenge.missing": "{part} is missing. It's part of the problem, so put it back with Undo.",
   "challenge.around": "Some of the traffic goes around {part}. All of it has to pass through.",
   "challenge.unreached": "Nothing reaches {part}.",
-  "challenge.unasked": "{from} no longer waits for an answer from {to}. The job isn't done without it.",
+  "challenge.unasked": "Every request from {from} has to wait for an answer from {to}. Now some or all of them don't.",
+  // {other} is a database or a cache without cache rules, which someone put in front of {to}.
+  "challenge.answersItself":
+    "{other} answers by itself, so {to} is never asked. A cache only passes requests on once it has cache rules.",
   // {other} is a service the person added to do {part}'s work, of another kind than {part}.
   "challenge.otherKind":
     "{other} does work meant for {part}, but it's another kind of service, so the test can't tell how fast it would be. To add another {part}, copy it.",
@@ -8229,6 +8232,8 @@ const en = {
     "{count, plural, one {# answer was} other {# answers were}} a fallback, with nothing from {part}.",
   // In "What can't change". {part} is a component that breaks down during the test.
   "challenge.copies": "A second {part} has the same trouble at the same time.",
+  // In "What can't change", where the test puts out a new release.
+  "challenge.emptied": "The release makes every cache out of date at the same time, also one you add.",
   "challenge.part.shoppers": "Shoppers",
   "challenge.part.shop": "Shop",
   "challenge.part.orders": "Orders",
@@ -8313,6 +8318,8 @@ const en = {
   "challenge.everyoneAsksAgain.queue": "Fewer than 10 requests ever wait at News API",
   "challenge.everyoneAsksAgain.queueWhy":
     "At the worst moment, {count, plural, one {# request} other {# requests}} waited.",
+  "challenge.everyoneAsksAgain.asked": "News API is asked no more than 30 times in the whole run",
+  "challenge.everyoneAsksAgain.askedWhy": "It was asked {count, plural, one {# time} other {# times}}.",
   "challenge.everyoneAsksAgain.answered": "Every reader gets the real page",
   "challenge.everyoneAsksAgain.answeredWhy": "{count, plural, one {# reader} other {# readers}} didn't.",
   "challenge.everyoneAsksAgain.hint1": "How many copies of the same page does the cache ask for when it's out of date?",

@@ -48,6 +48,8 @@ export type ExpectationSummary = {
   tallies?: number[];
   /** Calls each connection's own fallback answered, when tallies were asked for. */
   standIns?: Record<string, number>;
+  /** Messages and requests that got to each connection's other end, when tallies were asked for. */
+  arrived?: Record<string, number>;
 } & ({ complete: false } | { complete: true; passed: number; failed: number; pending: number; failedLabels: string[] });
 
 /**
@@ -371,8 +373,11 @@ function* play(
       return real(of ? [...roots.get(of)!].filter((root) => !there.has(root)).length : there.size);
     });
     summary.standIns = {};
-    for (const [id, { calls }] of Object.entries(snapshot.edges))
+    summary.arrived = {};
+    for (const [id, { calls, delivered }] of Object.entries(snapshot.edges)) {
       if (calls?.fallback) summary.standIns[id] = real(calls.fallback);
+      if (delivered) summary.arrived[id] = real(delivered);
+    }
   }
   const unread = new Map<string, number>();
   for (const id of watch) {

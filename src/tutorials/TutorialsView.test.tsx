@@ -4,11 +4,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { mobileApi } from "./catalog/mobileApi";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { toast } from "../interop/ui/toast";
+import { notify, toast } from "../interop/ui/toast";
 import { tutorials } from "./catalog";
 import { savedProgress, writeTutorials } from "./progress";
 import { TutorialsView } from "./TutorialsView";
 import { tracks } from "./chapters";
+import { challenges } from "../challenges/catalog";
+import { recordSolved, solvedChallenges } from "../challenges/progress";
+
+vi.mock("../interop/ui/toast", async (original) => {
+  const real = await original<typeof import("../interop/ui/toast")>();
+  return { ...real, notify: vi.fn(real.notify) };
+});
 
 let host: HTMLDivElement;
 let root: Root;
@@ -102,6 +109,24 @@ it("returns focus to More after dismissing or confirming reset from its menu", a
     });
     expect(document.activeElement).toBe(more);
   }
+});
+
+it.each([false, true])("undoes a reset of everything as a whole or not at all (progress since: %s)", async (since) => {
+  const lesson = tutorials[0];
+  const done = { [lesson.id]: { version: lesson.version, step: 0, completed: true } };
+  writeTutorials(() => ({ progress: done }));
+  recordSolved(challenges[0], 5);
+  await act(() => root.render(<TutorialsView />));
+  await act(() => control("tutorials-more").click());
+  await act(() => control("context-menu-item-tutorials-reset").click());
+  await act(() => control("tutorials-reset-scope-all").click());
+  await act(() => control("tutorials-reset-confirm").click());
+  expect(solvedChallenges().size).toBe(0);
+  const undo = vi.mocked(notify).mock.lastCall![1]!.action!;
+  if (since) writeTutorials(() => ({ progress: { [tutorials[1].id]: { version: 1, step: 0, completed: false } } }));
+  await act(() => undo.run());
+  expect(savedProgress(lesson)?.completed ?? false).toBe(!since);
+  expect(solvedChallenges().size).toBe(since ? 0 : 1);
 });
 
 for (const step of [-1, 0.5, null, "1", 1000000]) {

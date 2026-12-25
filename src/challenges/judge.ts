@@ -4,6 +4,7 @@ import {
   answersFrom,
   challengeRun,
   copiesOf,
+  linesInto,
   problems,
   replicasOf,
   restore,
@@ -66,7 +67,8 @@ export function verdict(
   const goals = new Map<string, GoalResult>(challenge.goals.map(({ id }) => [id, { id, held: true }]));
   for (const { goal, check, expectations } of watched(challenge, diagram)) {
     const [from, until] = [value, (value += expectations.length)];
-    const lines = "standIns" in check ? answersFrom(check.standIns.of, diagram) : [];
+    const lines = "standIns" in check ? answersFrom(challenge, check.standIns.of, diagram) : [];
+    const into = "asked" in check ? linesInto(challenge, check.asked.at, diagram) : [];
     const counted = "different" in check || "without" in check ? tally++ : -1;
     /** What a run measured instead, or undefined when the check holds in it. */
     const missed = (run: NonNullable<(typeof runs)[number]>): number | undefined => {
@@ -79,6 +81,10 @@ export function verdict(
       if ("standIns" in check) {
         const count = lines.reduce((sum, id) => sum + (run.standIns?.[id] ?? 0), 0);
         return count > check.standIns.atMost ? count : undefined;
+      }
+      if ("asked" in check) {
+        const count = into.reduce((sum, id) => sum + (run.arrived?.[id] ?? 0), 0);
+        return count > check.asked.atMost ? count : undefined;
       }
       const count = run.tallies![counted];
       const holds = "different" in check ? count >= check.different.atLeast : count <= check.without.atMost;

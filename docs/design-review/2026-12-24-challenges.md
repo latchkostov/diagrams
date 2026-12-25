@@ -20,6 +20,10 @@ tutorials' shell: the same bar, sandbox and way out.
   Once it's solved, **Next challenge**, until you change something again.
 - **Goals say what happened**, not "failed": "Only 306 orders were packed by then, of about 700." The replica goal
   counts as you go, because it needs no test.
+- **A limit is a goal, never a hidden rule.** "News API is asked no more than 30 times in the whole run" stands in the
+  list from the start, because a fix that spreads the flood out looks right until someone counts.
+- **A Redis dropped into a line gets its own sentence.** It answers by itself until it has cache rules, which the drawing
+  doesn't show: "Redis answers by itself, so News API is never asked."
 - **A result stays readable after an edit** and says it's from before. Moving or naming a part doesn't make it old, and
   undoing the edit makes it current again.
 - **Hints come one at a time**, from a question to the exact setting, and name it as the inspector does. The second is the
@@ -35,7 +39,10 @@ count. So the panel names what was changed as soon as it is, with **Put it back*
 canvas and as one step in Undo: what you see, what's tested and what Live plays are always the same diagram. The
 selection stays, so the field you changed shows its old value where you're looking.
 
-Live's callouts, Checks and the inspector's estimate still name the trouble ("Retries are overloading Payments"), without
+**What can't change** also says what a second copy doesn't escape: a part that breaks down breaks its copies too, and a
+release makes every cache out of date, also one you add.
+
+Live's callouts, the capacity view in Edit, Checks and the inspector's estimate still name the trouble ("Retries are overloading Payments"), without
 their one-press fix or the sentence that spells it out: that would be the answer.
 
 ### Checked

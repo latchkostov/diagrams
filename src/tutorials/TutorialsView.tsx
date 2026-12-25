@@ -79,8 +79,8 @@ export function TutorialsView() {
         label: t("tutorials.syllabus.undo"),
         testId: "tutorials-reset-undo",
         run: () => {
-          undoChallenges?.();
-          if (!undo.restore()) toast.info(t("tutorials.syllabus.undoUnavailable"));
+          if (undo.restore()) undoChallenges?.();
+          else toast.info(t("tutorials.syllabus.undoUnavailable"));
         },
       },
     });

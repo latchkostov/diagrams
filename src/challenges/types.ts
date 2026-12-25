@@ -28,6 +28,8 @@ export type GoalCheck = (
   | { without: { of: string; at: string; atMost: number } }
   /** A fallback answered in place of `of`, wherever on the way to it: at most this many times. */
   | { standIns: { of: string; atMost: number } }
+  /** Requests that got to `at` and its copies together, refused ones too: at most this many. */
+  | { asked: { at: string; atMost: number } }
 ) & {
   /** What happened instead, given the measured value: the last one, or the worst when it must always hold. */
   why(value: number): string;

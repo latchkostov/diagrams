@@ -4,7 +4,7 @@ import { msg, t } from "../i18n";
 import { formatList } from "../i18n/format";
 import type { Attempt } from "./attempt";
 import type { GoalResult } from "./judge";
-import { breaking, replicasOf, type RuleProblem } from "./rules";
+import { alsoHit, replicasOf, type RuleProblem } from "./rules";
 import type { Challenge } from "./types";
 
 function ruleWords(problem: RuleProblem): string {
@@ -16,8 +16,11 @@ function ruleWords(problem: RuleProblem): string {
         ? t("challenge.otherKind", { other: problem.by, part: problem.part })
         : t("challenge.around", { part: problem.part });
     case "unreached":
-      return t("challenge.unreached", { part: problem.part });
+      return problem.by
+        ? t("challenge.answersItself", { other: problem.by, to: problem.part })
+        : t("challenge.unreached", { part: problem.part });
     case "unasked":
+      if (problem.by) return t("challenge.answersItself", { other: problem.by, to: problem.to });
       return problem.why?.() ?? t("challenge.unasked", { from: problem.from, to: problem.to });
   }
 }
@@ -51,6 +54,7 @@ export function ChallengePanel({
   const [hints, setHints] = useState(0);
   const testButton = useRef<HTMLButtonElement>(null);
   const { verdict, testing, stale } = state;
+  const hit = alsoHit(challenge);
   // After the first nudge, where to look: the app's own tools say what's wrong here too.
   const all = [challenge.hints[0], msg("challenge.toolsHint"), ...challenge.hints.slice(1)];
   const played = verdict?.kind === "played" ? verdict : undefined;
@@ -199,11 +203,12 @@ export function ChallengePanel({
         <details className="challenge-rules">
           <summary data-testid="challenge-rules">{t("challenge.rules")}</summary>
           <p>{t("challenge.rulesText")}</p>
-          {breaking(challenge).map((part) => (
+          {hit.broken.map((part) => (
             <p key={part} data-testid="challenge-copies">
               {t("challenge.copies", { part })}
             </p>
           ))}
+          {hit.caches && <p data-testid="challenge-emptied">{t("challenge.emptied")}</p>}
         </details>
         <button className="link-btn" data-testid="challenge-copy-link" onClick={onCopyLink}>
           {t("challenge.copyLink")}
