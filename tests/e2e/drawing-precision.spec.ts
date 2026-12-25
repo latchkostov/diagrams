@@ -1,4 +1,5 @@
 import { emptyCanvasPoint } from "./fixtures";
+import { chunk, holdChunk } from "./chunk";
 import {
   waitForGuides,
   openAnnotate,
@@ -82,9 +83,9 @@ const guides = (page: Page) => page.getByTestId("smart-guides");
 /**
  * Presses on a node and drags it by a flow-space offset: quickly most of the way, then slowly (guides
  * engage once the pointer slows down), then rests. Ctrl/Cmd is held for the slow part when `free`.
- * The button stays down: the caller releases it.
+ * The button stays down: the caller releases it. `early`: the guides' code isn't here yet, so don't wait for them.
  */
-async function dragBy(page: Page, testId: string, dx: number, dy: number, free = false) {
+async function dragBy(page: Page, testId: string, dx: number, dy: number, free = false, early = false) {
   const { zoom, press } = await precisionDragStart(page, testId);
   await page.mouse.move(press.x, press.y);
   // React Flow can activate at mouse-down or at the first move. Observe the actual guide-session
@@ -133,13 +134,54 @@ async function dragBy(page: Page, testId: string, dx: number, dy: number, free =
     await page.mouse.move(p.x, p.y);
   }
   // Rest: the guides catch up with a pointer that has stopped.
-  await waitForGuides(page);
+  if (!early) await waitForGuides(page);
 }
 
 async function release(page: Page, free = false) {
   await page.mouse.up();
   if (free) await page.keyboard.up(MOD);
 }
+
+const GUIDES = chunk("guideLines", "src/canvas/guideLines.ts");
+
+test("a drag before the guides' code is here snaps to the grid, and the guides join it", async ({
+  page,
+  consoleErrors,
+}) => {
+  const code = await holdChunk(page, GUIDES);
+  await seed(page);
+  await dragBy(page, "node-c", 404, -147, false, true);
+  await expect.poll(code.requested).toBe(true);
+  await expect.poll(() => flowPos(page, "node-c")).toEqual({ x: 400, y: 150 });
+  await expect(guides(page)).not.toHaveAttribute("data-lines");
+  code.release();
+  // The pointer rests; the line it is on appears, and the card stays where it was.
+  await waitForGuides(page);
+  await expect(guides(page)).toHaveAttribute("data-lines", /^[1-9]/);
+  expect(await flowPos(page, "node-c")).toEqual({ x: 400, y: 150 });
+  await release(page);
+  await expect(guides(page)).toBeHidden();
+  await expect.poll(() => flowPos(page, "node-c")).toEqual({ x: 400, y: 150 });
+  expectNoErrors(consoleErrors);
+});
+
+test("without the guides' code a drag still snaps to the grid, quietly, and the next one fetches it", async ({
+  page,
+}) => {
+  const code = await holdChunk(page, GUIDES);
+  code.fail = true;
+  await seed(page);
+  await dragBy(page, "node-c", 404, -147);
+  await release(page);
+  await expect.poll(() => flowPos(page, "node-c")).toEqual({ x: 400, y: 150 });
+  await expect(guides(page)).not.toHaveAttribute("data-lines");
+  await expect(page.getByTestId("toast")).toHaveCount(0);
+  code.fail = false;
+  code.release();
+  await dragBy(page, "node-c", 0, 20);
+  await expect(guides(page)).toHaveAttribute("data-lines", /^[1-9]/);
+  await release(page);
+});
 
 test.describe("smart guides and snapping (D6)", () => {
   test.beforeEach(async ({ page }) => seed(page));

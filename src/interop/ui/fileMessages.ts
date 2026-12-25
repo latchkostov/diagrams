@@ -49,3 +49,5 @@ export function importTooLarge(name: string, bytes: number, traces = false): str
 }
 
 export { formatImportMessage } from "./importMessages";
+// Which of the two importTooLarge says: read with it, only when a file is too large.
+export { sniffInfra } from "../sniff";

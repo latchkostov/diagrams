@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { toFlow } from "../canvas/convert";
+import { FlowEdge } from "../canvas/edges/FlowEdge";
 import { DiagramNode } from "../canvas/nodes/DiagramNode";
 import { CallPills } from "../live/CallPills";
 import { resilienceFixture } from "./resilienceFixture";
 
 const flow = toFlow(resilienceFixture());
 const nodeTypes = { diagram: DiagramNode };
+const edgeTypes = { flow: FlowEdge };
 
 /** Stable occupancy and routing while only the memoized pill's settled counters change. */
 export function CallPillUpdatesLab() {
@@ -24,7 +26,7 @@ export function CallPillUpdatesLab() {
       </div>
       <div className="lab-canvas" style={{ height: 500 }}>
         <ReactFlowProvider>
-          <ReactFlow nodes={flow.nodes} edges={flow.edges} nodeTypes={nodeTypes} fitView>
+          <ReactFlow nodes={flow.nodes} edges={flow.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView>
             <CallPills
               calls={[
                 {
