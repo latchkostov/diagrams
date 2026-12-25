@@ -214,7 +214,7 @@ export function graphToDiagram(g: ImportGraph, total?: number): { diagram: Diagr
   );
   const summary = diagnostic("importReport.summary", {
     title: g.title,
-    format: g.format,
+    format: g.formatName ?? g.format,
     total: total && total > nodes.length ? "part" : "all",
     drawn: nodes.length,
     nodes: total && total > nodes.length ? total : nodes.length,
@@ -234,6 +234,7 @@ export function graphToDiagram(g: ImportGraph, total?: number): { diagram: Diagr
       guesses,
       inferred,
       ...(measured.length ? { measured: measured.slice(0, MAX_REPORT_LINES) } : {}),
+      ...(measured.length > MAX_REPORT_LINES ? { measuredMore: measured.length - MAX_REPORT_LINES } : {}),
       ...(g.connectionsTitle ? { connectionsTitle: g.connectionsTitle } : {}),
       notDrawn: capped([...g.notDrawn, ...omitted]),
       unread: capped(g.unread),

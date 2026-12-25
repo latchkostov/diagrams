@@ -21,6 +21,10 @@ One file may hold several exports: an array, one per line, or objects one after 
 in the report and skipped. A line that isn't JSON (an export cut off half-way) is counted and skipped too. No message
 repeats the text that failed to parse: the browser's own `JSON.parse` error quotes it.
 
+A file is recognised by its keys anywhere in the text, because Jaeger may list thousands of processes before the first
+span (`sniff.ts`). AsyncAPI, Terraform and Kubernetes are asked first. Zipkin has no key of its own, so it takes a list
+whose items have an `id` beside the `traceId`, both hex: a log line has only the second.
+
 ## From spans to a diagram
 
 A _request_ of a service is a span that enters it: its parent is in another service, it is a root, or its parent isn't
@@ -49,34 +53,53 @@ Older instrumentation says less, so its own names count too (`products.ts`, and 
 - **Brokers.** Brave names the broker as the remote endpoint and the topic or queue in `kafka.topic`, `rabbit.queue`,
   `rabbit.exchange`, `rabbit.routing_key`, `jms.queue` or `jms.topic`; OpenTracing has `message_bus.destination` and
   `peer.service`. A send is never drawn as a request. A sender that names only the broker sends to the queue its
-  message was taken from. Brave's consumer may continue the sender's request instead of its send: then the two are
-  matched by the parent they share, also when that parent isn't in the file.
-- **Taking a message** is a moment in Brave ("poll"), with the work in a span below it. Both count, not the gap.
+  message was taken from, or to several. Brave's consumer may continue the sender's request instead of its send. When that
+  request isn't in the file, the two are matched by the parent they both miss, if they share a broker or a queue and
+  disagree on neither. A send that names the queue goes first, and between several that name none, none is taken: an
+  **Untraced callers** too many is better than an arrow that isn't true.
+- **Taking a message** is a moment in Brave ("poll"), with the work in a span below it. Both count, not the gap,
+  and an error in either is the request's.
 - **Databases.** A query tag (`sql.query`, `cql.query`…) says it's a database. Only its presence is used, never its text.
   A peer `mysql-shop` is MySQL's "shop"; a peer called just `memcache` is that product.
 - **A database traced as a service of its own** (older Jaeger clients) is drawn once.
+- **A client span around other client spans** that names no target of its own (a retry policy, a repository) isn't the
+  call. The ones in it are, unless a service answered it.
 - When messages only go round between services and topics, the ones whose sender isn't in the file start the traffic.
 
 Odd data: a span listed twice counts once; a span that is its own ancestor is cut loose; a service that calls itself is
-mentioned, not drawn; a retry is one more call.
+mentioned, not drawn, and the call is part of the request that made it, so its time and errors count once; a retry is one
+more call.
 
 ## Measured numbers
 
 The diagram uses planning revision `p4-w2`, where a caller waits for the services it calls, so own time plus waiting
 gives the measured total.
 
-| Number            | Setting                                | How                                                                                                                                                                                                                        |
-| ----------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rate              | `ratePerSec` on the sources            | Requests that enter the system ÷ the time between the first and the last of them                                                                                                                                           |
-| Calls per request | `share` on the connection              | Calls ÷ requests of the caller. The model can't make more than one call per connection, so 4.2 plays as 1; the connection says ×4.2 and the report says what that does to the callee's rate                                |
-| Processing time   | `latencyMs`, `jitter`                  | The request's span minus the time covered by its outgoing calls. The average, because the average decides how much work fits; `jitter` is set so that 95% finish within the measured p95, as far as an even spread allows  |
-| Error rate        | `failureRate`, `api.errorRate` outside | Failed requests that no called service or outside service failed first: a failure passed on belongs where it started. A database or a queue can't fail in the simulation, so its failures, and timeouts, stay the caller's |
-| Instances         | `replicas`                             | Distinct `service.instance.id`                                                                                                                                                                                             |
+| Number            | Setting                                | How                                                                                                                                                                                                                       |
+| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rate              | `ratePerSec` on the sources            | Requests that enter the system ÷ the time they cover, without long gaps (below)                                                                                                                                           |
+| Calls per request | `share` on the connection              | Calls ÷ requests of the caller. The model can't make more than one call per connection, so 4.2 plays as 1; the connection says ×4.2 and the report says what that does to the callee's rate                               |
+| Processing time   | `latencyMs`, `jitter`                  | The request's span minus the time covered by its outgoing calls. The average, because the average decides how much work fits; `jitter` is set so that 95% finish within the measured p95, as far as an even spread allows |
+| Error rate        | `failureRate`, `api.errorRate` outside | Each failed request once, where it began (below)                                                                                                                                                                          |
+| Instances         | `replicas`                             | Distinct `service.instance.id`                                                                                                                                                                                            |
 
 **Own time.** Overlapping calls count once (a union of intervals, clipped to the request). An outgoing call is measured
 by the caller's client span, on the caller's own clock, so clock skew doesn't matter. Only when there is no client span
 is the callee's span used; if its clock puts it outside the request, it is centred in it, as Jaeger does. Sending to a
 broker stays in the service's own time, because the simulation has no cost for it.
+
+**Errors.** One question decides who carries an error: can what's drawn for the target fail in Live? A service and an
+outside service can. A database, a queue and a gateway can't, and neither can a target with too few calls to claim an
+error rate. If it can, it carries the error; if not, whoever called it does, up to the first that can (`attribute` in
+`measure.ts`). A later call like the failed one that goes well makes up for it: what fails after that is the caller's own.
+A timeout is the caller's.
+
+**The time covered.** A silence of over a minute, and over 20 times the usual pause between requests, separates two
+exports: only the stretches count, and the report says how many there are. Each must have 10 requests over 10 seconds, or
+it's how the traffic is (a schedule's bursts), not an export. A few requests far from the rest are a clock that's off.
+
+**A gateway** passes every request on in Live. One that calls several services, or not each time, or has errors of its
+own is drawn as a service, and the gateway is offered in the report.
 
 **Requests at once** isn't in a trace. Left at the default, a healthy service would show as overloaded. Live gets room
 for twice the measured load, and the report says that this is an assumption.
@@ -87,7 +110,8 @@ A trace export is usually a sample.
 
 - A `th` value in `tracestate` gives the probability (`1 − T ÷ 2^56`, [specification][th]); so do a
   `sampling.probability` attribute and Jaeger's `sampler.type: probabilistic` with `sampler.param`. When every trace has
-  one, each counts `1 ÷ probability` times and the report says so.
+  one, each counts `1 ÷ probability` times, in the p95 too, and the report says so. A trace has one probability, the
+  lowest of its spans: with two, a call in every request would look like one in half of them.
 - Otherwise the rates count what's in the file, and the report says that real traffic is higher if the traces are a
   sample or the export stopped at a limit.
 - A mixture isn't scaled.
@@ -103,20 +127,32 @@ under it, and there the rate only shows how the search was limited.
 - Under 50 requests to a service, its average time is used, with the number it rests on. No p95 and no error rate.
 
 If the measured traffic is slower than one request a second, the import adds an "Imported traffic" simulation that
-plays it up to 100 times faster. The rates themselves stay as measured.
+plays it up to 100 times faster, but never more than half of what the services can take at once: what kept up in the
+traces keeps up there. The rates themselves stay as measured.
 
 ## Privacy
 
 Spans carry customer data, so the reader works from a list of attributes it wants and never copies the rest: no URLs,
 SQL, headers, user ids or events reach the graph.
 
-- A host is used by name only. An IP address, in any attribute, is never shown.
-- Every name that is shown (service, host, topic, database, operation) has ids, e-mail addresses and long numbers cut
-  out: `orders-8f14e45f` → `orders-{id}`.
-- Operations come from `http.route` or an RPC method. Without a route, a raw path keeps its first real part only:
-  `/api/users/jane/orders` → `/api/users/…`. A free-text span name isn't used. A site whose pages start with a
-  person's name (`/jane`) and records no routes could still show that name; a word can't be told from a name.
+All text that does goes through one door, `names.ts`, and it's an allow-list: a piece of text stays only when it has the
+plain shape of a name.
+
+- **Names** (service, topic, database, group, AWS API): letters, a few digits and the usual separators. E-mail
+  addresses, IP addresses (dotted or with hyphens), ids, card and phone numbers, keys and tokens become `{id}`:
+  `orders-8f14e45f` → `orders-{id}`. A name that is a path is cut like one.
+- **Hosts** by name only, looked at as a whole before they're split: `ec2-10-0-1-2.compute-1.amazonaws.com` holds an
+  address. A bare address is never shown.
+- **Operations** come from `http.route` or an RPC method. Only a route is trusted to be a template, and a parameter stays
+  only when it's an identifier in its brackets (`{sku}`, `:id`, `<int:pk>`). Any other path, one in a span's name too,
+  keeps its first real part only: `/api/users/jane/orders` → `/api/users/…`. A free-text span name isn't used.
 - No network requests. No console output.
+
+A word can't be told from a person's name: a site whose pages start with one (`/jane`) and records no routes could still
+show it, and so could a topic called `jane.doe`.
+
+`tracesPrivacy.test.ts` plants the same hostile values in every string of a sample file in each format, and in every
+attribute that's read (`ATTRIBUTES` in `spans.ts`), so a new field can't be forgotten.
 
 ## Size
 

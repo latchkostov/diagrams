@@ -777,7 +777,7 @@ export function useInterop({
           const words = await loadFileMessages(valid);
           // Traces are often big: say how to get a smaller file. Only the start is read, to tell what it is.
           const head = await files[0]
-            .slice(0, 4_000)
+            .slice(0, 65_536)
             .text()
             .catch(() => "");
           if (words && valid()) toast.error(words.importTooLarge(name, size, sniffInfra(head) === "traces"));

@@ -9,6 +9,9 @@ import type { Service, Span, TraceFile } from "./spans";
 export const ENOUGH = 50;
 /** A rate needs a stretch of time too. */
 const ENOUGH_MS = 10_000;
+/** Nothing for this long, and for this many times the usual pause, is a gap between two stretches of traffic. */
+const GAP_MS = 60_000;
+const GAP_TIMES = 20;
 
 /** The other side of a call or a message, as a key and what's known about it. */
 export type Target =
@@ -18,6 +21,8 @@ export type Target =
   | { kind: "host"; host: string }
   | { kind: "peer"; name: string }
   | { kind: "broker"; system: string; destination?: string; subscription: boolean };
+
+type Broker = Extract<Target, { kind: "broker" }>;
 
 export interface Work {
   /** Spans counted. */
@@ -42,8 +47,10 @@ export interface Call extends Work {
 export type Origin = "called" | "users" | "untraced" | "schedule";
 
 export interface ServiceWork extends Work {
-  /** Own times, for the percentile. */
-  times: number[];
+  /** Own times and what each counts for, for the percentile. */
+  times: [ms: number, weight: number][];
+  /** All that ended in an error, weighted. `failed` holds the ones that began here: `attribute` finds them. */
+  errors: number;
   /** Weighted milliseconds from start to finish, waiting included. */
   totalMs: number;
   origins: Record<Origin, Work>;
@@ -57,8 +64,10 @@ export interface Measured {
   /** Requests that enter the system, and the time between the first and the last. */
   entries: number;
   windowMs: number;
-  /** From the first span's start to the last one's end. */
+  /** From the first span's start to the last one's end, without the gaps between stretches. */
   coveredMs: number;
+  /** Separate stretches of time with nothing for long between them: exports made at different times. */
+  stretches: number;
   /** Entry requests and time are enough to call it a rate. */
   rateMeasured: boolean;
   /** How the traces were sampled: every one kept, all known (and scaled up), only some known, or not said. */
@@ -69,6 +78,12 @@ export interface Measured {
   /** Requests whose parent isn't in the file, not drawn as a caller of their own. */
   lostParents: number;
   selfCalls: Map<number, number>;
+  /**
+   * Counts every failed request once, where it began, in `work.failed`. `canFail` says whether what's drawn for a target
+   * can fail in Live: if so it carries its errors, and if not whoever called it does. A question for once the
+   * drawing is known.
+   */
+  attribute: (canFail: (target: Target) => boolean) => void;
 }
 
 const work = (): Work => ({ n: 0, weight: 0, failed: 0, ms: 0, operations: new Set() });
@@ -113,9 +128,56 @@ export function covered(intervals: [number, number][], from: number, to: number)
   return total;
 }
 
-/** The value `share` of the sorted `times` are at or under. */
-export const percentile = (times: number[], share: number): number =>
-  times.sort((a, b) => a - b)[Math.max(0, Math.ceil(times.length * share) - 1)] ?? 0;
+/** The time `share` of the requests are at or under, each request counted by its weight. */
+export function percentile(times: [ms: number, weight: number][], share: number): number {
+  const sorted = [...times].sort((a, b) => a[0] - b[0]);
+  // A hair less, so that rounding never asks for one more than there are.
+  const wanted = sorted.reduce((sum, [, weight]) => sum + weight, 0) * share * (1 - 1e-9);
+  let sum = 0;
+  for (const [ms, weight] of sorted) if ((sum += weight) >= wanted) return ms;
+  return 0;
+}
+
+/**
+ * The time some requests stand for, from when each came in. A long silence, far beyond the usual pause between two, is
+ * the gap between two exports: it isn't time in which nobody called. A few strays (a clock that's off) are left out.
+ */
+export function stretchesOf(at: number[]): { windowMs: number; count: number; trimmed: boolean } {
+  const times = [...at].sort((a, b) => a - b);
+  const pauses = times.slice(1).map((t, i) => t - times[i]);
+  const usual = [...pauses].sort((a, b) => a - b)[Math.floor(pauses.length * 0.9)] ?? 0;
+  const gap = Math.max(GAP_MS, GAP_TIMES * usual);
+  const parts: number[][] = [];
+  times.forEach((t, i) => {
+    if (!i || pauses[i - 1] > gap) parts.push([t]);
+    else parts[parts.length - 1].push(t);
+  });
+  // Short bursts far apart are how the traffic is, not exports: only parts that last can stand for themselves.
+  const lasting = parts.filter((p) => p.length >= 10 && p[p.length - 1] - p[0] >= ENOUGH_MS);
+  const strays = times.length - lasting.reduce((sum, p) => sum + p.length, 0);
+  const apart = lasting.length > 0 && strays <= times.length * 0.02;
+  let windowMs = 0;
+  for (const part of apart ? lasting : [times]) {
+    // With enough requests, the outermost 0.5% don't decide the length.
+    const trim = part.length >= 200 ? Math.floor(part.length * 0.005) : 0;
+    // n requests have n − 1 pauses between them: the time they stand for is n pauses long.
+    const between = part.length - 1 - 2 * trim;
+    if (between > 0) windowMs += ((part[part.length - 1 - trim] - part[trim]) / between) * part.length;
+  }
+  return {
+    windowMs,
+    count: apart ? lasting.length : 1,
+    trimmed: times.length >= 200 || (apart && parts.length > 1),
+  };
+}
+
+/** A call that failed, and the request that answered it. */
+interface Failure {
+  call: Call;
+  key: string;
+  end: number;
+  request?: Node;
+}
 
 /** One span with its place in the tree. */
 interface Node {
@@ -131,11 +193,23 @@ interface Node {
   out?: Node;
   /** On an outgoing call: something in the file answered it. */
   answered?: boolean;
+  /** On an outgoing call: the service called itself, which is part of the same request. */
+  itself?: boolean;
+  /** There's an outgoing call below it, in its own service. */
+  inside?: boolean;
   /** On a request: the calls it waited for. */
   waits: [number, number][];
-  callFailed: boolean;
+  /** It ended in an error, itself or in the work that goes with it. */
+  failed: boolean;
+  /** On a request: its calls that failed, and when the last one like it that went well began. */
+  failures: Failure[];
+  fine: Map<string, number>;
+  /** Its failure is counted already, here or further down. */
+  carried?: boolean;
 }
 
+/** Both are known, and they aren't the same. */
+const differ = (a: string | undefined, b: string | undefined) => !!a && !!b && a !== b;
 const isSend = (s: Span) => s.kind === "producer" || (s.kind !== "consumer" && s.messaging?.action === "send");
 const isReceive = (s: Span) => s.kind !== "producer" && s.messaging?.action === "receive";
 /** Receiving and settling are part of taking a message, not calls of their own. */
@@ -143,13 +217,24 @@ const isOutgoing = (s: Span) =>
   isSend(s) ||
   (s.messaging?.action !== "receive" &&
     s.messaging?.action !== "settle" &&
-    (s.kind === "client" || (s.kind === "internal" && (!!s.db || !!s.peer || !!s.aws))));
+    (s.kind === "client" || (s.kind === "internal" && (!!s.db || !!s.peer || s.aws !== undefined))));
+/** Does it say what it called? */
+const names = (s: Span) => !!s.db || s.aws !== undefined || !!s.peer || !!s.host;
 
 /** Parents and children. Several spans may share an id (Zipkin's client and server halves). */
 function tree(spans: Span[]): { nodes: Node[]; byId: Map<string, Node[]> } {
   const byId = new Map<string, Node[]>();
   const nodes = spans.map((s) => {
-    const n = { s, down: [], lost: false, weight: 1, waits: [], callFailed: false } as unknown as Node;
+    const n = {
+      s,
+      down: [],
+      lost: false,
+      weight: 1,
+      waits: [],
+      failed: s.error,
+      failures: [],
+      fine: new Map(),
+    } as unknown as Node;
     n.owner = n;
     const key = `${s.trace}\u0000${s.id}`;
     const same = byId.get(key);
@@ -162,14 +247,16 @@ function tree(spans: Span[]): { nodes: Node[]; byId: Map<string, Node[]> } {
   for (const n of nodes) {
     const { s } = n;
     // Zipkin's server half hangs under the client half with the same id.
-    const half =
-      s.kind === "server"
-        ? byId.get(`${s.trace}\u0000${s.id}`)!.find((o) => o.s.kind === "client" && o.s.service !== s.service)
-        : undefined;
+    const halves =
+      s.kind === "server" ? byId.get(`${s.trace}\u0000${s.id}`)!.filter((o) => o !== n && o.s.kind === "client") : [];
     const ups = (s.parent ? byId.get(`${s.trace}\u0000${s.parent}`) : undefined)?.filter((o) => o !== n);
+    const own = ups?.filter((o) => o.s.service === s.service);
     n.up =
-      half ??
-      ups?.find((o) => o.s.service === s.service) ??
+      halves.find((o) => o.s.service !== s.service) ??
+      halves[0] ??
+      // A service that called itself has both halves: the work hangs under the one that answered.
+      own?.find((o) => o.s.kind === "server") ??
+      own?.[0] ??
       // From another service: the half that called, else whichever is there.
       ups?.find((o) => o.s.kind === "client" || o.s.kind === "producer") ??
       ups?.[0];
@@ -209,8 +296,7 @@ function* topDown(nodes: Node[]): Generator<Node> {
 function enters(n: Node): boolean {
   const { s, up } = n;
   if (!up || up.s.service !== s.service) return true;
-  // The service called itself, or took its own message.
-  if (s.kind === "server") return !!up.out && up.out.s.kind === "client";
+  // Its own message, taken. (A request to itself goes on with the one it's in.)
   if (s.kind === "consumer") {
     if (isReceive(s)) return false;
     // One message of several received together, its own message, or one taken in the middle of other work.
@@ -224,7 +310,7 @@ const RATE = { scaled: true, all: true, mixed: false, unknown: false } as const;
 export function measure(file: TraceFile): Measured {
   const { nodes, byId } = tree(file.spans);
 
-  // ------------------------------------------------ sampling: a trace's spans without a probability take its own
+  // ------------------------------------------------ sampling: a trace is kept or not as a whole, so it has one probability
   const traces = new Map<string, number | undefined>();
   for (const { s } of nodes) {
     const p = traces.get(s.trace);
@@ -238,7 +324,7 @@ export function measure(file: TraceFile): Measured {
       : known.every((p) => p === 1)
         ? "all"
         : "scaled";
-  if (RATE[sampling]) for (const n of nodes) n.weight = 1 / (n.s.probability ?? traces.get(n.s.trace) ?? 1);
+  if (RATE[sampling]) for (const n of nodes) n.weight = 1 / (traces.get(n.s.trace) ?? 1);
 
   const services: Measured["services"] = file.services.map((s) => ({
     ...s,
@@ -246,6 +332,7 @@ export function measure(file: TraceFile): Measured {
       ...work(),
       times: [],
       totalMs: 0,
+      errors: 0,
       instances: new Set(),
       origins: { called: work(), users: work(), untraced: work(), schedule: work() },
     },
@@ -267,40 +354,67 @@ export function measure(file: TraceFile): Measured {
     const { s, up } = n;
     if (s.kind !== "client" || !up || up.s.service === s.service || n.down.length) return false;
     const name = services[s.service].name;
-    const own = s.peer ? s.peer === name : !s.host && !s.aws && (!s.db || !!databaseSystem(name ?? ""));
+    const own = s.peer ? s.peer === name : !s.host && s.aws === undefined && (!s.db || !!databaseSystem(name ?? ""));
     if (!own) return false;
     if (s.db) services[s.service].database ??= s.db.system;
     return true;
   };
 
   // ------------------------------------------------ which request each span belongs to
-  const order: Node[] = [];
+  const order = [...topDown(nodes)];
   /** Not requests: probes that call nothing, and waiting for messages (each message taken is one, below it). */
   const health = new Set<Node>();
   const idle = new Set<Node>();
-  for (const n of topDown(nodes)) {
-    order.push(n);
-    if (enters(n)) n.owner = n;
+  const selfCalls = new Map<number, number>();
+  for (let i = order.length - 1; i >= 0; i--)
+    order[i].inside = order[i].down.some(
+      (d) =>
+        d.s.service === order[i].s.service &&
+        d.s.kind !== "server" &&
+        d.s.kind !== "consumer" &&
+        (d.inside || isOutgoing(d.s)),
+    );
+  /** A client's span around the calls it makes, which names nothing itself. They are the calls, unless it was answered. */
+  const isWrapper = (n: Node) =>
+    !!n.inside &&
+    !isSend(n.s) &&
+    !names(n.s) &&
+    !n.down.some((d) => d.s.kind === "server" || d.s.service !== n.s.service);
+  for (const n of order) {
+    const { s, up } = n;
+    if (up?.out && up.s.service === s.service && s.kind === "server" && up.out.s.kind === "client") {
+      // The service called itself: one request, whose work and errors count once.
+      n.owner = up.owner;
+      up.out.itself = true;
+      selfCalls.set(s.service, (selfCalls.get(s.service) ?? 0) + 1);
+    } else if (enters(n)) n.owner = n;
     else {
-      n.owner = n.up!.owner;
-      n.out = n.up!.out;
+      n.owner = up!.owner;
+      n.out = up!.out;
     }
-    if (!n.out && isOutgoing(n.s) && !isItself(n)) n.out = n;
+    if (!n.out && isOutgoing(s) && !isItself(n) && !isWrapper(n)) n.out = n;
     // A probe that calls nothing.
     if (n.owner === n && n.s.health && !n.down.some((d) => d.s.service !== n.s.service)) health.add(n);
     if (n.owner === n && isReceive(n.s) && (n.down.some((d) => d.s.kind === "consumer") || (!n.up && !n.down.length)))
       idle.add(n);
   }
   const counted = (n: Node) => !health.has(n) && !idle.has(n);
+  // Brave's "poll" goes well while the "on-message" below it fails: one request.
+  for (const n of order) if (n.owner === n) n.failed ||= workBelow(n).some((d) => d.s.error);
+  /** How a call from a request went. The next one like it that goes well makes up for a failure: a retry. */
+  const outcome = (owner: Node, call: Call, s: Span, failed: boolean, well: boolean, request?: Node) => {
+    const key = `${keyOf(call.to)}\u0001${s.operation ?? ""}`;
+    if (failed) owner.failures.push({ call, key, end: s.end, request });
+    else if (well) owner.fine.set(key, Math.max(owner.fine.get(key) ?? -Infinity, s.start));
+  };
 
   // ------------------------------------------------ requests, and what brought them
   const entryTimes: number[] = [];
   let lostParents = 0;
-  const selfCalls = new Map<number, number>();
   const byName = new Map(file.services.map((s, i) => [s.name?.toLowerCase(), i]));
   const serviceNamed = (name: string | undefined) => (name ? byName.get(name.toLowerCase()) : undefined);
   /** The broker of a message sent or taken: from its own attributes, else the peer, unless that's a service here. */
-  const brokerOf = (s: Span): Extract<Target, { kind: "broker" }> | undefined => {
+  const brokerOf = (s: Span): Broker | undefined => {
     const m = s.messaging;
     const side = s.peer ?? s.host;
     const peer = side !== undefined && serviceNamed(side) === undefined ? side : undefined;
@@ -314,10 +428,7 @@ export function measure(file: TraceFile): Measured {
       ? { kind: "broker", system, destination, subscription: m?.subscription === true }
       : undefined;
   };
-  /**
-   * Sends by the span they hang under, which needn't be in the file: Brave's consumer may continue the sender's request
-   * rather than its send.
-   */
+  /** Sends by the span they hang under. */
   const sends = new Map<string, Node[]>();
   for (const n of order) {
     if (!isSend(n.s) || !n.s.parent) continue;
@@ -326,54 +437,80 @@ export function measure(file: TraceFile): Measured {
     if (!list) sends.set(key, [n]);
     else if (list.length < 50) list.push(n);
   }
-  const sentBeside = (s: Span): Node | undefined => {
+  /**
+   * The send of a message whose parent isn't in the file, when a send has the same missing parent: Brave's consumer may
+   * continue the sender's request rather than its send. They must share a broker or a queue, and disagree on neither;
+   * between several that could be it, none is. A caller too many outside the file is better than an arrow that isn't true.
+   */
+  const sentBeside = ({ s }: Node): Node | undefined => {
+    const key = `${s.trace}\u0000${s.parent}`;
     const mine = brokerOf(s);
-    return sends.get(`${s.trace}\u0000${s.parent}`)?.find((o) => {
+    if (!mine || !s.parent || byId.has(key)) return undefined;
+    const fits = (sends.get(key) ?? []).filter((o) => {
       const theirs = brokerOf(o.s);
-      return (
-        (!mine?.system || !theirs?.system || mine.system === theirs.system) &&
-        (!mine?.destination || !theirs?.destination || mine.destination === theirs.destination)
-      );
+      if (!theirs || differ(mine.system, theirs.system) || differ(mine.destination, theirs.destination)) return false;
+      if (o.s.service === s.service && o.s.start > s.start) return false;
+      return (!!mine.system && !!theirs.system) || (!!mine.destination && !!theirs.destination);
     });
+    // Two sends to one queue come to the same.
+    const exact = fits.find((o) => mine.destination && brokerOf(o.s)!.destination);
+    return exact ?? (fits.length === 1 ? fits[0] : undefined);
   };
+  const senderOf = (n: Node): Node | undefined => {
+    const call = n.up && (n.up.out ?? n.up);
+    if (call && isSend(call.s)) return call;
+    const linked = n.s.links.flatMap((l) => byId.get(l) ?? []).find((o) => isSend(o.s));
+    return linked ?? sentBeside(n);
+  };
+  /** Where a send went, when only the messages taken from it say so. One send may reach several queues. */
+  const wentTo = new Map<Node, Map<string, Broker>>();
+  /** When messages were taken whose sender isn't in the file, by broker and by who took them. */
+  const loose = new Map<string, Map<string, number[]>>();
   const lost: Node[] = [];
   for (const n of order) {
     const { s, up } = n;
     if (n.owner !== n || !counted(n)) continue;
     const origins = services[s.service].work.origins;
     const add = (origin: Origin) => {
-      count(origins[origin], n.weight, 0, s.error, s.operation);
+      count(origins[origin], n.weight, 0, n.failed, s.operation);
       if (origin !== "called") entryTimes.push(s.start);
     };
     if (s.kind === "consumer" || (isReceive(s) && !up)) {
-      const linked = s.links.flatMap((l) => byId.get(l) ?? []).find((o) => isSend(o.s));
-      const producer = up && (up.out ?? up) && isSend((up.out ?? up).s) ? (up.out ?? up) : (linked ?? sentBeside(s));
+      const producer = senderOf(n);
       if (producer) producer.answered = true;
       const sent = producer && brokerOf(producer.s);
-      const broker = brokerOf(s) ?? sent;
+      const mine = brokerOf(s);
       const to = self(s.service);
+      // Named on one side only: it's the same queue.
+      const same = mine && sent && !differ(mine.system, sent.system);
+      const broker: Broker | undefined = same
+        ? { ...mine, system: mine.system || sent.system, destination: mine.destination ?? sent.destination }
+        : (mine ?? (sent && { ...sent }));
       if (broker) {
-        // Named on one side only: it's the same queue.
-        broker.destination ??= sent?.destination;
-        broker.system ||= sent?.system ?? "";
+        const into = same || !sent ? { ...broker, destination: sent?.destination ?? broker.destination } : sent;
         if (producer && (!sent?.destination || !sent.system)) {
-          const { system, destination } = {
-            ...broker,
-            ...(sent?.destination ? { destination: sent.destination } : {}),
-          };
-          producer.s.messaging = { count: 1, ...producer.s.messaging, system, destination, action: "send" };
-          if (sent) sent.system = system;
+          const list = wentTo.get(producer) ?? new Map<string, Broker>();
+          wentTo.set(producer, list.set(keyOf(into), into));
         }
         const taken = record(broker, to, true, s.messaging?.group);
-        count(taken, n.weight, 0, s.error);
-        if (!producer) taken.loose += n.weight;
-        count(origins.called, n.weight, 0, s.error);
-        if (sent?.destination && broker.destination && keyOf(sent) !== keyOf(broker))
-          count(record(sent, broker, true, undefined), n.weight, 0, false);
-        if (!producer) entryTimes.push(s.start);
+        count(taken, n.weight, 0, n.failed);
+        count(origins.called, n.weight, 0, n.failed);
+        // An exchange, and the queue behind it.
+        if (sent?.destination && broker.destination && keyOf(into) !== keyOf(broker))
+          count(record(into, broker, true, undefined), n.weight, 0, false);
+        if (!producer) {
+          taken.loose += n.weight;
+          const takers = loose.get(keyOf(broker)) ?? new Map<string, number[]>();
+          loose.set(keyOf(broker), takers);
+          const by = `${s.service}\u0001${s.messaging?.group ?? ""}`;
+          takers
+            .set(by, takers.get(by) ?? [])
+            .get(by)!
+            .push(s.start);
+        }
       } else if (producer && producer.s.service !== s.service) {
-        count(record(self(producer.s.service), to, true, undefined), n.weight, 0, s.error);
-        count(origins.called, n.weight, 0, s.error);
+        count(record(self(producer.s.service), to, true, undefined), n.weight, 0, n.failed);
+        count(origins.called, n.weight, 0, n.failed);
       } else add("untraced");
       continue;
     }
@@ -381,17 +518,18 @@ export function measure(file: TraceFile): Measured {
       const call = up.out;
       if (call) call.answered = true;
       if (up.s.service === s.service) {
-        selfCalls.set(s.service, (selfCalls.get(s.service) ?? 0) + 1);
-        count(origins.called, n.weight, 0, s.error, s.operation);
+        count(origins.called, n.weight, 0, n.failed, s.operation);
         continue;
       }
       const async = !!call && isSend(call.s);
       // The caller's clock where there is one: it includes the network, and needs no trust in the callee's.
       const ms = call ? call.s.end - call.s.start : s.end - s.start;
-      count(record(self(up.s.service), self(s.service), async, undefined), n.weight, ms, s.error, s.operation);
-      count(origins.called, n.weight, 0, s.error, s.operation);
+      const c = record(self(up.s.service), self(s.service), async, undefined);
+      count(c, n.weight, ms, n.failed, s.operation);
+      count(origins.called, n.weight, 0, n.failed, s.operation);
       if (call?.s.db) services[s.service].database ??= call.s.db.system;
-      if (s.error) up.owner.callFailed = true;
+      if (!async)
+        outcome(up.owner, c, call ? { ...s, start: call.s.start, end: call.s.end } : s, n.failed, !call?.s.error, n);
       if (!call) {
         // No client span: the callee's, moved into the request when its clock is off (as Jaeger does).
         const o = up.owner.s;
@@ -419,7 +557,7 @@ export function measure(file: TraceFile): Measured {
     if (list.length * 9 < others) lostParents += list.length;
     for (const n of list) {
       const origin = list.length * 9 < others ? "called" : n.s.kind === "server" ? "untraced" : "schedule";
-      count(origins[origin], n.weight, 0, n.s.error, n.s.operation);
+      count(origins[origin], n.weight, 0, n.failed, n.s.operation);
       if (origin !== "called") entryTimes.push(n.s.start);
     }
   }
@@ -427,16 +565,18 @@ export function measure(file: TraceFile): Measured {
   // ------------------------------------------------ outgoing calls
   let unknownCalls = 0;
   for (const n of order) {
-    if (n.out !== n || !counted(n.owner)) continue;
+    if (n.out !== n || n.itself || !counted(n.owner)) continue;
     const { s, owner } = n;
     const send = isSend(s);
     // Sending has no cost in the simulation, so it stays in the service's own time.
     if (!send) owner.waits.push([s.start, s.end]);
-    const broker = send ? brokerOf(s) : undefined;
-    if (broker) {
+    const direct = send ? brokerOf(s) : undefined;
+    const brokers = [...(wentTo.get(n)?.values() ?? (direct ? [direct] : []))];
+    if (brokers.length) {
       // Per message: a batch's create spans link to the send, which then only counts what they don't.
       if (s.links.some((l) => byId.get(l)?.some((o) => o !== n && isSend(o.s) && o.s.service === s.service))) continue;
-      count(record(self(s.service), broker, true, undefined), n.weight * (s.messaging?.count ?? 1), 0, s.error);
+      for (const broker of brokers)
+        count(record(self(s.service), broker, true, undefined), n.weight * (s.messaging?.count ?? 1), 0, s.error);
       continue;
     }
     if (n.answered) continue;
@@ -448,14 +588,13 @@ export function measure(file: TraceFile): Measured {
       // What was sent is never waited for, whatever took it.
       const c = record(self(s.service), target, send, undefined);
       count(c, n.weight, s.end - s.start, s.error, target.kind === "db" ? undefined : s.operation);
-      // Outside services can fail in the simulation. A store or a queue can't, so what it broke stays the caller's.
-      if (s.error && (target.kind === "host" || target.kind === "peer")) owner.callFailed = true;
+      if (!send) outcome(owner, c, s, s.error, true);
     }
   }
 
   function targetOf(s: Span, from: number): Target | undefined {
     if (s.db) return { kind: "db", system: s.db.system, name: s.db.name, host: s.host };
-    if (s.aws) return { kind: "aws", api: s.aws };
+    if (s.aws !== undefined) return { kind: "aws", api: s.aws };
     const short = s.host?.split(".")[0];
     const service =
       serviceNamed(s.peer) ?? serviceNamed(s.host) ?? (isInternal(s.host) ? serviceNamed(short) : undefined);
@@ -463,8 +602,19 @@ export function measure(file: TraceFile): Measured {
     const database = s.peer && databaseSystem(s.peer);
     if (database) return { kind: "db", system: database };
     if (s.peer) return { kind: "peer", name: s.peer };
-    if (s.host) return { kind: "host", host: isInternal(s.host) ? short! : s.host };
-    return undefined;
+    const host = isInternal(s.host) ? short : s.host;
+    // A pod by its address: nothing to call it by.
+    return host && /[a-z]/.test(host.replaceAll("{id}", "")) ? { kind: "host", host } : undefined;
+  }
+
+  // Messages whose sender isn't in the file enter here: once each, however many read them. If the file has senders for
+  // that broker, theirs count, unless nothing else enters at all.
+  const senders = new Set([...calls.values()].map((c) => keyOf(c.to)));
+  const others = entryTimes.length > 0;
+  for (const [broker, takers] of loose) {
+    if (others && senders.has(broker)) continue;
+    const most = [...takers.values()].reduce((a, b) => (b.length > a.length ? b : a));
+    for (const at of most) entryTimes.push(at);
   }
 
   // ------------------------------------------------ what each request took
@@ -475,51 +625,58 @@ export function measure(file: TraceFile): Measured {
     last = Math.max(last, n.s.end);
     if (n.owner !== n || !counted(n)) continue;
     const w = services[n.s.service].work;
-    const { total, end } = busy(n);
-    const own = Math.max(0, total - covered(n.waits, n.s.start, end));
-    // A failure passed on belongs to the service it came from. A call that failed while its callee did well (a
-    // timeout) is the caller's own.
-    count(w, n.weight, own, n.s.error && !n.callFailed, n.s.operation);
+    // A moment to take the message, and the work on it that starts later: without the wait between them.
+    const spans = [n, ...workBelow(n)].map((d): [number, number] => [d.s.start, d.s.end]);
+    const end = spans.reduce((latest, [, to]) => Math.max(latest, to), 0);
+    const total = covered(spans, n.s.start, end);
+    // What's covered by the work and the waits, without the waits: only waiting that took time from the work counts.
+    const own = Math.max(0, covered([...spans, ...n.waits], n.s.start, end) - covered([...n.waits], n.s.start, end));
+    count(w, n.weight, own, false, n.s.operation);
+    if (n.failed) w.errors += n.weight;
     w.totalMs += total * n.weight;
-    w.times.push(own);
+    w.times.push([own, n.weight]);
     if (n.s.instance) w.instances.add(n.s.instance);
   }
 
-  // A stray clock can stretch the time covered by hours: with enough requests, the outermost 0.5% don't decide it.
-  entryTimes.sort((a, b) => a - b);
-  const trim = entryTimes.length >= 200 ? Math.floor(entryTimes.length * 0.005) : 0;
-  // n requests have n − 1 gaps between them: the time they stand for is n gaps long.
-  const gaps = entryTimes.length - 1 - 2 * trim;
-  const windowMs =
-    gaps > 0 ? ((entryTimes[entryTimes.length - 1 - trim] - entryTimes[trim]) / gaps) * entryTimes.length : 0;
+  const { windowMs, count: stretches, trimmed } = stretchesOf(entryTimes);
   return {
     services,
     calls: [...calls.values()],
     traces: traces.size,
     entries: entryTimes.length,
     windowMs,
-    coveredMs: trim ? windowMs : Math.max(0, last - first),
+    coveredMs: trimmed ? windowMs : Math.max(0, last - first),
+    stretches,
     rateMeasured: entryTimes.length >= ENOUGH && windowMs >= ENOUGH_MS,
     sampling,
     healthChecks: health.size,
     unknownCalls,
     lostParents,
     selfCalls,
+    attribute,
   };
+
+  function attribute(canFail: (target: Target) => boolean): void {
+    // From the inside out: what a request passed on is settled before the request.
+    for (let i = order.length - 1; i >= 0; i--) {
+      const n = order[i];
+      if (n.owner !== n || !n.failed || !counted(n)) continue;
+      const passedOn = n.failures.some(
+        (f) => (n.fine.get(f.key) ?? -Infinity) < f.end && (f.request ? f.request.carried : canFail(f.call.to)),
+      );
+      const here = !passedOn && canFail(self(n.s.service));
+      if (here) services[n.s.service].work.failed += n.weight;
+      n.carried = passedOn || here;
+    }
+  }
 }
 
 /**
- * How long a request took. Taking a message may be a span of a moment with the work in a span below it that starts
- * later (Brave's "poll" and "on-message"): the time covered by both, without the wait between them.
+ * Taking a message may be a span of a moment, with the work in a span below it that starts later (Brave's "poll" and
+ * "on-message"). Those spans.
  */
-function busy(n: Node): { total: number; end: number } {
-  const { s } = n;
-  const below = s.kind === "consumer" ? n.down.filter((d) => d.owner === n && d.out !== d && d.s.end > s.end) : [];
-  if (!below.length) return { total: s.end - s.start, end: s.end };
-  const end = below.reduce((last, d) => Math.max(last, d.s.end), s.end);
-  const spans = [n, ...below].map((d): [number, number] => [d.s.start, d.s.end]);
-  return { total: covered(spans, s.start, end), end };
-}
+const workBelow = (n: Node): Node[] =>
+  n.s.kind === "consumer" ? n.down.filter((d) => d.owner === n && d.out !== d && d.s.end > n.s.end) : [];
 
 /** `catalog`, `catalog.shop.svc.cluster.local`: a name inside the cluster. */
 const isInternal = (host: string | undefined) =>
@@ -528,7 +685,7 @@ const isInternal = (host: string | undefined) =>
 function firstNamed(n: Node): Node | undefined {
   const queue = [n];
   for (const at of queue) {
-    if (at.s.db || at.s.aws || at.s.peer || at.s.host) return at;
+    if (names(at.s)) return at;
     queue.push(...at.down.filter((d) => d.s.service === n.s.service));
   }
   return undefined;

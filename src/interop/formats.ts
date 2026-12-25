@@ -112,7 +112,9 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
     return {
       ok: false,
       error:
-        sniffInfra(text.slice(0, 4000)) === "traces" ? t("fileToast.tracesTooLargeWhy") : tooLargeMessage(text.length),
+        sniffInfra(text.slice(0, 65_536)) === "traces"
+          ? t("fileToast.tracesTooLargeWhy", { limit: LIMITS.maxTextChars / 1_000_000 })
+          : tooLargeMessage(text.length),
     };
   const format = detectFormat(text, fileName);
   /** Recognised, but not imported (a Helm template, Terraform source): the infrastructure reader says what to do. */
@@ -156,7 +158,7 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
     }
   } catch (err) {
     if (readerErrors.some((type) => err instanceof type)) return { ok: false, error: (err as Error).message };
-    return { ok: false, error: `Something went wrong reading it: ${err instanceof Error ? err.message : String(err)}` };
+    return unexpected(err);
   }
   return {
     ok: false,
@@ -164,6 +166,12 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
       "That doesn't look like a diagram we can read. Supported: Live Diagrams files (.diagram.json), draw.io (.drawio / .xml), Mermaid flowcharts (.mmd), docker-compose files, Kubernetes manifests, AsyncAPI documents, Terraform plans (terraform show -json) and exported traces (OpenTelemetry, Jaeger, Tempo or Zipkin JSON).",
   };
 }
+
+/** An error no reader meant to show: a mistake of ours, or a file odder than any we've seen. */
+const unexpected = (err: unknown): ImportOutcome => ({
+  ok: false,
+  error: `Something went wrong reading it: ${err instanceof Error ? err.message : String(err)}`,
+});
 
 export interface ImportFile {
   name: string;
@@ -176,5 +184,10 @@ export interface ImportFile {
  */
 export async function importFiles(files: readonly ImportFile[]): Promise<ImportOutcome> {
   if (files.length < 2) return importText(files[0]?.text ?? "", files[0]?.name);
-  return (await infraReader()).importMany(files, detectFormat, importText);
+  const reader = await infraReader();
+  try {
+    return await reader.importMany(files, detectFormat, importText);
+  } catch (err) {
+    return unexpected(err);
+  }
 }

@@ -8,46 +8,47 @@ import { isOutsideHost, productOf } from "../infra/settings";
 import { pickFor } from "../infra/stencils";
 import { t as tr } from "../../i18n";
 import { ENOUGH, keyOf, measure, percentile, type Call, type Measured, type Target, type Work } from "./measure";
-import { BROKERS, CACHES, DATABASES, databaseSystem } from "./products";
+import { BROKERS, CACHES, DATABASES, databaseSystem, isAnySql } from "./products";
 import { readSpans } from "./spans";
 
 // Measured traffic → ImportGraph (docs/research/trace-import.md): the same graph the other infrastructure readers
-// build, so stencils, layout, boundaries and the Import report are shared. The names were made safe in spans.ts.
+// build, so stencils, layout, boundaries and the Import report are shared. The names were made safe in spans.ts. What
+// the file calls things is looked up in Maps only: "constructor" is a property of every object.
 
 /** rpc.service of an AWS SDK call → stencil. */
-const AWS: Record<string, string> = {
-  s3: "aws.s3",
-  dynamodb: "aws.dynamodb",
-  sqs: "aws.sqs",
-  sns: "aws.sns",
-  kinesis: "aws.kinesis",
-  lambda: "aws.lambda",
-  sfn: "aws.step-functions",
-  "secrets manager": "aws.secrets-manager",
-  secretsmanager: "aws.secrets-manager",
-  ssm: "aws.parameter-store",
-  ses: "aws.ses",
-  eventbridge: "aws.eventbridge",
-  "bedrock runtime": "aws.bedrock",
-};
+const AWS = new Map([
+  ["s3", "aws.s3"],
+  ["dynamodb", "aws.dynamodb"],
+  ["sqs", "aws.sqs"],
+  ["sns", "aws.sns"],
+  ["kinesis", "aws.kinesis"],
+  ["lambda", "aws.lambda"],
+  ["sfn", "aws.step-functions"],
+  ["secrets manager", "aws.secrets-manager"],
+  ["secretsmanager", "aws.secrets-manager"],
+  ["ssm", "aws.parameter-store"],
+  ["ses", "aws.ses"],
+  ["eventbridge", "aws.eventbridge"],
+  ["bedrock runtime", "aws.bedrock"],
+]);
 /** telemetry.sdk.language → stencil. */
-const LANGUAGES: Record<string, string> = {
-  java: "service.java",
-  dotnet: "service.dotnet",
-  nodejs: "service.node",
-  python: "service.python",
-  go: "service.go",
-  webjs: "client.browser",
-  swift: "client.mobile",
-};
-const PLATFORMS: Record<string, string> = {
-  aws_lambda: "aws.lambda",
-  "aws.lambda": "aws.lambda",
-  azure_functions: "azure.functions",
-  "azure.functions": "azure.functions",
-  gcp_cloud_run: "gcp.cloud-run",
-  gcp_cloud_functions: "gcp.cloud-functions",
-};
+const LANGUAGES = new Map([
+  ["java", "service.java"],
+  ["dotnet", "service.dotnet"],
+  ["nodejs", "service.node"],
+  ["python", "service.python"],
+  ["go", "service.go"],
+  ["webjs", "client.browser"],
+  ["swift", "client.mobile"],
+]);
+const PLATFORMS = new Map([
+  ["aws_lambda", "aws.lambda"],
+  ["aws.lambda", "aws.lambda"],
+  ["azure_functions", "azure.functions"],
+  ["azure.functions", "azure.functions"],
+  ["gcp_cloud_run", "gcp.cloud-run"],
+  ["gcp_cloud_functions", "gcp.cloud-functions"],
+]);
 
 /** What sources send when the file is too thin to measure a rate: the app's own default. */
 const STAND_IN_RATE = 2;
@@ -138,18 +139,66 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
 
   // ------------------------------------------------ services
   function stencilFor(s: (typeof drawn)[number]): string | undefined {
-    const database = s.database ?? (s.language ? undefined : databaseSystem(s.name ?? ""));
-    if (database && DATABASES[database]) return DATABASES[database];
-    return PLATFORMS[s.platform ?? ""] ?? LANGUAGES[s.language ?? ""];
+    const said = s.language ? undefined : databaseSystem(s.name ?? "");
+    const database = s.database && !(said && isAnySql(s.database)) ? s.database : said;
+    return DATABASES.get(database ?? "") ?? PLATFORMS.get(s.platform ?? "") ?? LANGUAGES.get(s.language ?? "");
   }
-  const calledBy = new Map<string, number>();
-  for (const c of m.calls) calledBy.set(keyOf(c.from), (calledBy.get(keyOf(c.from)) ?? 0) + 1);
+  const calls = joined(m.calls);
+  const serviceKey = (s: (typeof drawn)[number]) => keyOf({ kind: "service", service: s.i });
+  const handled = new Map(drawn.map((s) => [serviceKey(s), s.work.weight]));
+  /** Calls per request of the caller. */
+  const perRequest = (c: Call) => (c.from.kind === "service" ? c.weight / (handled.get(keyOf(c.from)) || c.weight) : 1);
+  const callsFrom = new Map<string, Call[]>();
+  for (const c of calls) callsFrom.set(keyOf(c.from), [...(callsFrom.get(keyOf(c.from)) ?? []), c]);
+
+  // ------------------------------------------------ what they call: databases, brokers, outside services
+  const subscriptions = new Set<string>();
+  const targets = new Map<string, { c: ImportComponent; target: Exclude<Target, { kind: "service" }>; w: Work }>();
+  for (const c of m.calls)
+    for (const target of [c.to, c.from])
+      if (target.kind === "broker" && target.subscription) subscriptions.add(keyOf(target));
+  for (const c of m.calls)
+    for (const [target, into] of [
+      [c.to, true],
+      [c.from, false],
+    ] as const) {
+      if (target.kind === "service") continue;
+      const key = keyOf(target);
+      const at = targets.get(key) ?? {
+        c: componentFor(key, target, subscriptions.has(key)),
+        target,
+        w: { n: 0, weight: 0, failed: 0, ms: 0, operations: new Set<string>() },
+      };
+      targets.set(key, at);
+      if (!into) continue;
+      at.w.n += c.n;
+      at.w.weight += c.weight;
+      at.w.failed += c.failed;
+      at.w.ms += c.ms;
+    }
+
+  // ------------------------------------------------ who carries an error: what can fail in Live, else its caller
+  const services = new Map(drawn.map((s) => [s.i, s]));
+  /** A gateway can't fail in Live, so a service that has errors to carry is never drawn as one: see below. */
+  const canFail = (target: Target): boolean => {
+    const s = target.kind === "service" ? services.get(target.service) : undefined;
+    const at = targets.get(keyOf(target));
+    const n = s?.work.n ?? at?.w.n ?? 0;
+    // Too few to claim an error rate for it: then it has none in the drawing.
+    return n >= ENOUGH && fails(roleOf(s ? (stencilFor(s) ?? "generic.service") : at ? stencilOf(at.c) : ""));
+  };
+  m.attribute(canFail);
   const named = new Map<string, number>();
   for (const s of drawn) named.set(s.name ?? "", (named.get(s.name ?? "") ?? 0) + 1);
   const spaces = [...new Set(drawn.flatMap((s) => (s.namespace ? [s.namespace] : [])))];
   let roomFor = 0;
+  /** How many times the measured traffic they can take, with as much room again: the least of all services. */
+  let headroom = Infinity;
+  const leaveRoom = (slots: number, atOnce: number) => {
+    if (atOnce > 0) headroom = Math.min(headroom, slots / (2 * atOnce));
+  };
   for (const s of drawn) {
-    const key = keyOf({ kind: "service", service: s.i });
+    const key = serviceKey(s);
     // Persisted diagram content, not UI copy, as are the sources' names below.
     const label = s.name ?? "Unnamed service";
     const w = s.work;
@@ -157,18 +206,22 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
     let stencil = stencilFor(s);
     let guess: ImportComponent["guess"];
     if (!stencil) {
-      // A gateway shares requests out evenly in Live, so one that calls several services keeps its measured shares
-      // as a service, and the gateway is offered in the report.
+      // In Live a gateway passes every request on, shared out evenly, and never fails. One that calls several services,
+      // or not each time, or has errors of its own keeps its numbers as a service, and the gateway is offered in the
+      // report.
       const pick = pickFor({ hint });
-      const gateway = "id" in pick && getStencil(pick.id).simRole === "gateway" ? pick.id : undefined;
-      stencil = gateway && (calledBy.get(key) ?? 0) <= 1 ? gateway : "generic.service";
+      const gateway = "id" in pick && roleOf(pick.id) === "gateway" ? pick.id : undefined;
+      const out = callsFrom.get(key) ?? [];
+      const passesOn = !out.length || (out.length === 1 && perRequest(out[0]) >= 0.995);
+      stencil = gateway && passesOn && !w.failed ? gateway : "generic.service";
       if (gateway && stencil !== gateway) guess = { alternatives: [gateway] };
     }
     const enough = w.n >= ENOUGH;
     const mean = w.ms / w.weight;
     const p95 = enough ? percentile(w.times, 0.95) : undefined;
-    const errorRate = enough ? w.failed / w.weight : undefined;
-    const role = getStencil(stencil).simRole;
+    const role = roleOf(stencil);
+    // Its own errors, or all it answered with when its callers carry them.
+    const errorRate = enough ? (fails(role) ? w.failed : w.errors) / w.weight : undefined;
     const props: Record<string, unknown> = {};
     if (role === "source") props.ratePerSec = clampRate(w.weight * perSec);
     else {
@@ -183,10 +236,11 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       // Requests at once = arrivals per second × seconds each. Twice that is room for the measured load.
       const atOnce = w.weight * perSec * (w.totalMs / w.weight / 1000);
       const slots = Math.ceil((2 * atOnce) / ((props.replicas as number | undefined) ?? 1));
-      if (slots > DEFAULT_CONCURRENCY && !PLATFORMS[s.platform ?? ""]) {
+      if (slots > DEFAULT_CONCURRENCY && !PLATFORMS.has(s.platform ?? "")) {
         props.concurrency = Math.min(SIM_LIMITS.count, slots);
         roomFor++;
       }
+      leaveRoom(Number(props.concurrency ?? DEFAULT_CONCURRENCY) * Number(props.replicas ?? 1), atOnce);
     }
     components.set(key, {
       key,
@@ -207,31 +261,11 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
     });
   }
 
-  // ------------------------------------------------ what they call: databases, brokers, outside services
-  const targets = new Map<string, { target: Exclude<Target, { kind: "service" }>; w: Work }>();
-  for (const c of m.calls)
-    for (const [target, into] of [
-      [c.to, true],
-      [c.from, false],
-    ] as const) {
-      if (target.kind === "service") continue;
-      const at = targets.get(keyOf(target)) ?? {
-        target,
-        w: { n: 0, weight: 0, failed: 0, ms: 0, operations: new Set<string>() },
-      };
-      targets.set(keyOf(target), at);
-      if (target.kind === "broker" && target.subscription && at.target.kind === "broker") at.target.subscription = true;
-      if (!into) continue;
-      at.w.n += c.n;
-      at.w.weight += c.weight;
-      at.w.failed += c.failed;
-      at.w.ms += c.ms;
-    }
-  for (const [key, { target, w }] of targets) {
-    const c = componentFor(key, target);
+  // ------------------------------------------------ the numbers of what they call
+  for (const [key, { c, target, w }] of targets) {
     // A service and its database often share a name. Two boxes called "orders" can't be told apart in a message.
     // Persisted diagram content, not UI copy.
-    const role = getStencil(stencilOf(c)).simRole;
+    const role = roleOf(stencilOf(c));
     if (named.has(c.label)) {
       if (target.kind === "db") c.label += CACHES.has(target.system) ? " cache" : " database";
       if (target.kind === "broker") c.label += role === "topic" || role === "stream" ? " topic" : " queue";
@@ -244,7 +278,10 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       if (role === "store" || role === "processor" || role === "gateway") c.props = { latencyMs: clampMs(mean) };
       if (role === "sink")
         c.props = { api: { latencyMs: clampMs(mean), ...(errorRate ? { errorRate: round(errorRate) } : {}) } };
-      if (role === "processor" && errorRate && target.kind !== "aws") c.props!.failureRate = round(errorRate);
+      if (role === "processor") {
+        if (errorRate) c.props!.failureRate = round(errorRate);
+        leaveRoom(DEFAULT_CONCURRENCY, w.weight * perSec * (mean / 1000));
+      }
     }
     if (w.n)
       c.measured = {
@@ -258,7 +295,6 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
   // ------------------------------------------------ connections
   const links: ImportLink[] = [];
   const many: { from: string; to: string; times: number }[] = [];
-  const handled = new Map(drawn.map((s) => [keyOf({ kind: "service", service: s.i }), s.work.weight]));
   const link = (from: string, to: string, async: boolean, props: Record<string, unknown>, label?: string) =>
     links.push({
       from,
@@ -270,11 +306,11 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       ...(label ? { label } : {}),
       evidence: { source: "spec" },
     });
-  for (const c of joined(m.calls)) {
+  for (const c of calls) {
     const from = keyOf(c.from);
     const to = keyOf(c.to);
     if (from === to || !components.has(from) || !components.has(to)) continue;
-    const per = c.from.kind === "service" ? c.weight / (handled.get(from) || c.weight) : 1;
+    const per = perRequest(c);
     const share = Math.max(0.001, Math.round(per * 1000) / 1000);
     if (per >= MANY_CALLS)
       many.push({
@@ -355,6 +391,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
             ? diagnostic("importReport.tracesMixed")
             : diagnostic("importReport.tracesUnknownSampling"),
     );
+  if (m.stretches > 1) notes.push(diagnostic("importReport.tracesStretches", { count: m.stretches }));
   if (drawn.some((s) => s.work.totalMs > s.work.ms)) notes.push(diagnostic("importReport.tracesOwn"));
   if (many.length) {
     many.sort((a, b) => b.times - a.times);
@@ -362,7 +399,7 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
       diagnostic("importReport.tracesManyCalls", {
         caller: many[0].from,
         callee: many[0].to,
-        times: String(many[0].times),
+        times: many[0].times,
         more: many.length - 1,
       }),
     );
@@ -416,15 +453,18 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
   // ------------------------------------------------ slow traffic, sped up so there's something to watch
   const sources = [...components.values()].filter((c) => c.stencil && getStencil(c.stencil).simRole === "source");
   const total = sources.reduce((sum, c) => sum + Number(c.props?.ratePerSec ?? 0), 0);
+  // Never faster than the services can take: what kept up in the traces keeps up here.
   const faster =
-    m.rateMeasured && total > 0 && total < VISIBLE_RATE ? Math.min(100, Math.ceil(VISIBLE_RATE / total)) : 1;
+    m.rateMeasured && total > 0 && total < VISIBLE_RATE
+      ? Math.max(1, Math.min(100, Math.ceil(VISIBLE_RATE / total), Math.floor(headroom)))
+      : 1;
   if (faster > 1) notes.push(diagnostic("importReport.tracesFaster", { times: faster }));
 
+  const only = file.formats.size === 1 ? [...file.formats][0] : undefined;
   return {
-    format:
-      [...file.formats].length === 1
-        ? tr("fileType.tracesFrom", { source: [...file.formats][0] })
-        : tr("fileType.traces"),
+    format: only ? `${only} traces` : "Traces",
+    // Told in the reader's language, also after they change it.
+    formatName: only ? diagnostic("fileType.tracesFrom", { source: only }) : diagnostic("fileType.traces"),
     title: titleOf(files, drawn),
     description: descriptionOf(spans, m, drawn.length),
     source: files
@@ -457,10 +497,18 @@ function stencilOf(c: ImportComponent): string {
   return "id" in pick ? pick.id : "generic.service";
 }
 
-function componentFor(key: string, target: Exclude<Target, { kind: "service" }>): ImportComponent {
+const roleOf = (stencil: string) => getStencil(stencil).simRole;
+/** What can fail in Live: a service by its failure rate, an outside one by its API's error rate. */
+const fails = (role: string | undefined) => role === "processor" || role === "sink";
+
+function componentFor(
+  key: string,
+  target: Exclude<Target, { kind: "service" }>,
+  subscription: boolean,
+): ImportComponent {
   switch (target.kind) {
     case "db": {
-      const stencil = DATABASES[target.system];
+      const stencil = DATABASES.get(target.system);
       const known = stencil ? product(stencil) : undefined;
       const label = target.name ?? target.host ?? known ?? "Database";
       return {
@@ -473,8 +521,8 @@ function componentFor(key: string, target: Exclude<Target, { kind: "service" }>)
       };
     }
     case "broker": {
-      let stencil = BROKERS[target.system];
-      if (stencil === "azure.service-bus.queue" && target.subscription) stencil = "azure.service-bus.topic";
+      let stencil = BROKERS.get(target.system);
+      if (stencil === "azure.service-bus.queue" && subscription) stencil = "azure.service-bus.topic";
       const label = target.destination ?? (stencil ? product(stencil) : "Queue");
       return {
         key,
@@ -485,10 +533,11 @@ function componentFor(key: string, target: Exclude<Target, { kind: "service" }>)
       };
     }
     case "aws": {
-      const stencil = AWS[target.api] ?? "generic.external-api";
+      const known = AWS.get(target.api);
+      const stencil = known ?? "generic.external-api";
       return {
         key,
-        label: AWS[target.api] ? product(stencil) : `AWS ${target.api.replace(/[^a-z ]/g, "").slice(0, 40)}`.trim(),
+        label: known ? product(stencil) : `AWS ${target.api}`.trim(),
         hint: { name: "aws" },
         stencil,
       };
@@ -551,15 +600,15 @@ function titleOf(files: readonly SourceFile[], drawn: Measured["services"]): str
 
 /** Kept in the file, so whoever opens it later knows where the numbers come from. */
 function descriptionOf(spans: number, m: Measured, services: number): string {
-  const n = (v: number) => v.toLocaleString("en-US");
+  const n = (v: number, one: string) => `${v.toLocaleString("en-US")} ${one}${v === 1 ? "" : "s"}`;
   const time =
     m.coveredMs >= 90_000
-      ? `${n(Math.round(m.coveredMs / 60_000))} minutes`
-      : `${n(Math.max(1, Math.round(m.coveredMs / 1000)))} seconds`;
+      ? n(Math.round(m.coveredMs / 60_000), "minute")
+      : n(Math.max(1, Math.round(m.coveredMs / 1000)), "second");
   const rates = !m.rateMeasured
     ? "Too few requests to measure rates: they are stand-ins."
     : m.sampling === "all" || m.sampling === "scaled"
       ? "Rates allow for sampling."
       : "Rates count only the traces in the file, so real traffic may be higher.";
-  return `Drawn from ${n(m.traces)} traces (${n(spans)} spans, ${n(services)} services) covering ${time}. ${rates}`;
+  return `Drawn from ${n(m.traces, "trace")} (${n(spans, "span")}, ${n(services, "service")}) covering ${time}. ${rates}`;
 }

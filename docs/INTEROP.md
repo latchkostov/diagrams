@@ -434,15 +434,16 @@ reader for the same pipeline, in a lazy chunk of its own.
 - **Steps.** `spans.ts` reads every format into one small `Span`, taking only the attributes in its list; `names.ts`
   cuts ids, addresses and e-mails out of every name; `measure.ts` finds who called whom and each service's own time,
   rate and errors; `graph.ts` builds the `ImportGraph`.
-- **Recognising it.** `resourceSpans`, `resourceMetrics`, `resourceLogs` or `batches` (OTLP, Tempo), `traceID` with
-  `spans` (Jaeger), `traceId` with `localEndpoint`, `parentId` or `timestamp` (Zipkin) in the first 4,000 characters.
+- **Recognising it.** `resourceSpans`, `resourceMetrics`, `resourceLogs` or `batches` with spans (OTLP, Tempo), `traceID`
+  with `spans` (Jaeger), or a list with an `id` beside each `traceId` (Zipkin), anywhere in the text. AsyncAPI, Terraform
+  and Kubernetes go first.
 - **Report.** A **Measured** section lists each component's rate, average, p95 and errors. A note says whether the
   rates allow for sampling, and that they are stand-ins when the file holds under 50 requests or 10 seconds.
 - **Live.** The diagram uses `p4-w2`, so callers wait for the services they call. Rates are on the sources, own time
   on the services.
 - **Privacy.** Nothing from an attribute outside the list is read, and errors never quote the file. A test plants
   personal values in every format and looks for them in everything that comes out.
-- **Tests.** `traces/traces.test.ts`, `tests/e2e/imports-traces.spec.ts`, the `traces-*` parity goldens and the Lab's
+- **Tests.** `traces/traces.test.ts`, `traces/tracesNumbers.test.ts` (with Live), `traces/tracesPrivacy.test.ts`, `tests/e2e/imports-traces.spec.ts`, the `traces-*` parity goldens and the Lab's
   "Imported: traces". Fixtures: `tests/fixtures/imports/traces/` and the generator `src/lab/shopTraces.ts`, both made up.
 
 ### draw.io (`src/interop/drawio/`)

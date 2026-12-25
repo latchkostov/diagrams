@@ -6,7 +6,15 @@
     "summary": {
       "code": "importReport.summary",
       "args": [
-        { "title": "shop", "format": "OpenTelemetry traces", "total": "all", "drawn": 7, "nodes": 7, "connections": 6, "guesses": 0 }
+        {
+          "title": "shop",
+          "format": { "code": "fileType.tracesFrom", "args": [{ "source": "OpenTelemetry" }] },
+          "total": "all",
+          "drawn": 7,
+          "nodes": 7,
+          "connections": 6,
+          "guesses": 0
+        }
       ]
     },
     "format": "OpenTelemetry traces",
@@ -48,7 +56,7 @@
     "format": "diagrams/v2",
     "planning": { "revision": "p4-w2" },
     "title": "shop",
-    "description": "Drawn from 2 traces (8 spans, 4 services) covering 1 seconds. Too few requests to measure rates: they are stand-ins.",
+    "description": "Drawn from 2 traces (8 spans, 4 services) covering 1 second. Too few requests to measure rates: they are stand-ins.",
     "direction": "LR",
     "nodes": [
       {

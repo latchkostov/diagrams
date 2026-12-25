@@ -888,13 +888,17 @@ const en = {
     "The rates count only the traces in this file. Some of them say they are a sample, so real traffic is higher",
   "importReport.tracesUnknownSampling":
     "The rates count only the traces in this file. If your system keeps a sample of its traces, or the export stopped at a limit, real traffic is higher",
+  // The file holds traces from {count} separate times, for example two exports made hours apart. The time between them,
+  // from which there are no traces, isn't used to work out the rates.
+  "importReport.tracesStretches":
+    "{count, plural, one {The requests come from # stretch of time} other {The requests come from # separate stretches of time}}. The rates are for the time they cover, without the gaps between them",
   // About the Measured section and the numbers set on each service.
   "importReport.tracesOwn":
     "Times and errors are each service's own: time spent waiting for another service, and failures it passed on, count there",
   // {caller} and {callee} are names from the diagram, {times} a number such as 4.2 (calls per request). {more} counts
   // other connections like it.
   "importReport.tracesManyCalls":
-    "{caller} calls {callee} {times} times per request. Live plays one call per connection, so {callee} gets less traffic there than was measured{more, plural, =0 {} one { (and # more connection like it)} other { (and # more connections like it)}}",
+    "{caller} calls {callee} {times, number} times per request. Live plays one call per connection, so {callee} gets less traffic there than was measured{more, plural, =0 {} one { (and # more connection like it)} other { (and # more connections like it)}}",
   "importReport.tracesRoom":
     "Traces don't say how many requests a service can handle at once. Live assumes twice what the measured traffic needs; set Concurrency if you know it",
   // {times} is a whole number: how much faster than measured the saved simulation "Imported traffic" runs.
@@ -908,6 +912,8 @@ const en = {
   "importReport.measuredAverage": "{time} on average",
   "importReport.measuredP95": "95% within {time}",
   "importReport.measuredErrors": "{percent} errors",
+  // Used as {percent} above for a share too small to write out: "<0.1% errors".
+  "importReport.lessThan": "<{value}",
   // "Not drawn" and "Couldn't read" rows: what it is, then the reason beside it.
   // Health checks: small automatic requests that only ask whether a service is running.
   "importDetail.tracesHealthChecks": "{count, plural, one {# health check} other {# health checks}}",
@@ -964,8 +970,8 @@ const en = {
   // The toast for a trace file over the size limit. {size} and {limit} are written out ("12.4 MB", "8 MB").
   "fileToast.tracesTooLarge":
     "{name} is too large to open ({size}; the limit is {limit}). Export fewer traces or a shorter time. A file with one export per line can also be cut into parts by lines.",
-  // The same for pasted traces, after "Couldn't import pasted text:".
-  "fileToast.tracesTooLargeWhy": "it's over 8 MB. Export fewer traces or a shorter time.",
+  // The same for pasted traces, after "Couldn't import pasted text:". {limit} is a number of megabytes, 8.
+  "fileToast.tracesTooLargeWhy": "it's over {limit, number} MB. Export fewer traces or a shorter time.",
   "password.useAtLeastCountPluralOneCharacter": "Use at least {count, plural, one {# character} other {# characters}}.",
   "exportToast.drawio":
     "Exported a .drawio file. {private, select, yes {This diagram is private: keep it where your team controls access.} other {Open it at app.diagrams.net or in draw.io Desktop.}}",

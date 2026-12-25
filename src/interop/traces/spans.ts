@@ -1,8 +1,8 @@
 import { t as tr } from "../../i18n";
 import { ImportError, isMap, list, own } from "../infra/yaml";
 import type { SourceFile } from "../infra/compose";
-import { isHealthCheck, operationOf, safeHost, safeName } from "./names";
-import { databaseOfPeer } from "./products";
+import { isHealthCheck, operationOf, safeHost, safeName, safeService } from "./names";
+import { BROKERS, DATABASES, databaseOfPeer, isAnySql } from "./products";
 
 // Trace files → spans (docs/research/trace-import.md § Formats). OTLP JSON (one object, an array, or one per line),
 // Tempo, Jaeger and Zipkin v2 all end as the same small Span. Attributes are read against a list of the ones the
@@ -178,6 +178,9 @@ const SAYS = new Map<string, [Field, string]>([
   ["jms.topic", ["msg", "jms.topic"]],
 ]);
 
+/** Every attribute that is looked at, so a test can plant something in each of them. */
+export const ATTRIBUTES: readonly string[] = [...new Set([...FIELD.keys(), ...SAYS.keys()])];
+
 type Values = Partial<Record<Field, string>>;
 
 const text = (v: unknown): string | undefined =>
@@ -238,7 +241,8 @@ function probabilityOf(v: Values): number | undefined {
     (v.probability !== undefined ? Number(v.probability) : undefined) ??
     (v.sampler === "probabilistic" ? Number(v.samplerParam) : undefined) ??
     (v.sampler === "const" && (v.samplerParam === "true" || v.samplerParam === "1") ? 1 : undefined);
-  return p !== undefined && p > 0 && p <= 1 ? p : undefined;
+  // Nobody keeps one trace in a billion: a smaller number is a mistake, and would make the rates absurd.
+  return p !== undefined && p >= 1e-9 && p <= 1 ? p : undefined;
 }
 
 const ACTIONS: [RegExp, NonNullable<NonNullable<Span["messaging"]>["action"]>][] = [
@@ -279,17 +283,27 @@ const idText = (v: unknown): string | undefined => {
   const id = /^[0-9a-f]+$/i.test(v) ? v.toLowerCase() : v;
   return /^0+$|^A+={0,2}$/.test(id) ? undefined : id;
 };
-/** Jaeger and Zipkin drop leading zeros of 64-bit ids at times. */
-const spanId = (v: unknown) => {
+/** Jaeger and Zipkin drop leading zeros at times, or the whole first half of a trace's id. */
+const padded = (v: unknown, length: number) => {
   const id = idText(v);
-  return id && /^[0-9a-f]{1,15}$/.test(id) ? id.padStart(16, "0") : id;
+  return id && id.length < length && /^[0-9a-f]+$/.test(id) ? id.padStart(length, "0") : id;
 };
+const spanId = (v: unknown) => padded(v, 16);
+const traceId = (v: unknown) => padded(v, 32);
 const linkId = (trace: unknown, id: unknown): string[] => {
-  const t = idText(trace);
+  const t = traceId(trace);
   const s = spanId(id);
   return t && s ? [`${t}\u0000${s}`] : [];
 };
 
+/** A product's name: one that's known, or safe to compare and show. */
+const systemOf = (raw: string, known: ReadonlyMap<string, string>): string => {
+  const name = raw.toLowerCase();
+  return known.has(name) ? name : (safeName(name) ?? "");
+};
+
+/** The last moment a date can stand for. */
+const MAX_TIME = 8.64e15;
 const num = (v: unknown): number =>
   typeof v === "number" ? v : typeof v === "string" && /^\d{1,20}$/.test(v) ? Number(v) : NaN;
 
@@ -310,7 +324,7 @@ class Collector {
 
   service(v: Values): number {
     // Names that differ in an id only ("report-job-8f14e45f") are one service.
-    const name = safeName(v.service);
+    const name = safeService(v.service);
     const namespace = safeName(v.namespace);
     const key = `${namespace ?? ""}\u0000${name ?? ""}`;
     let at = this.services.get(key);
@@ -326,9 +340,9 @@ class Collector {
   }
 
   add(raw: RawSpan, service: number, resource: Values, v: Values): void {
-    const trace = idText(raw.trace);
+    const trace = traceId(raw.trace);
     const id = spanId(raw.id);
-    if (!trace || !id || !(raw.start > 0) || !(raw.duration >= 0) || !Number.isFinite(raw.duration)) {
+    if (!trace || !id || !(raw.start > 0) || !(raw.duration >= 0) || !(raw.start + raw.duration <= MAX_TIME)) {
       this.out.broken++;
       return;
     }
@@ -369,18 +383,18 @@ class Collector {
     };
     if (!span.health && (kind === "server" || kind === "client" || kind === "internal") && !v.db && !v.msg)
       span.operation = operationOf(http);
-    const peer = safeName(v.peer ?? raw.remote);
+    const peer = safeService(v.peer ?? raw.remote);
     if (v.db) {
-      span.db = { system: v.db.toLowerCase(), name: safeName(v.dbName) };
+      span.db = { system: systemOf(v.db, DATABASES), name: safeName(v.dbName) };
       // Only SQL, or no database name: the peer may say more.
       const from = peer ? databaseOfPeer(peer) : {};
-      if (/^(?:other_)?sql$/.test(span.db.system) && from.system) span.db.system = from.system;
+      if (isAnySql(span.db.system) && from.system) span.db.system = from.system;
       if (!v.dbName && !v.host && (!from.system || from.system === span.db.system)) span.db.name = from.name;
     }
     if (v.msg || v.destination) {
       const batch = Number(v.batch);
       span.messaging = {
-        system: (v.msg ?? "").toLowerCase(),
+        system: systemOf(v.msg ?? "", BROKERS),
         destination: v.temporary === "true" ? undefined : safeName(v.template ?? v.destination),
         action: ACTIONS.find(([re]) => re.test(v.action ?? ""))?.[1],
         group: safeName(v.group ?? v.subscription),
@@ -389,7 +403,7 @@ class Collector {
       };
     }
     if (kind !== "server") {
-      if (v.rpc === "aws-api") span.aws = v.rpcService?.toLowerCase();
+      if (v.rpc === "aws-api") span.aws = safeName(v.rpcService)?.toLowerCase() ?? "";
       span.peer = peer;
       span.host = safeHost(v.host) ?? safeHost(v.url);
     }
@@ -428,31 +442,31 @@ class Collector {
     }
   }
 
-  jaeger(trace: unknown): void {
+  jaeger(data: unknown): void {
     this.out.formats.add("Jaeger");
-    const processes = own(trace, "processes");
+    const processes = own(data, "processes");
     const known = new Map<unknown, { service: number; values: Values }>();
     const process = (p: unknown) => {
       const values = jaegerValues(own(p, "tags"));
       values.service = text(own(p, "serviceName")) ?? values.service;
       return { service: this.service(values), values };
     };
-    for (const s of list(own(trace, "spans"))) {
+    for (const s of list(own(data, "spans"))) {
       const pid = own(s, "processID");
       let from = known.get(pid);
       if (!from) {
         from = process(own(s, "process") ?? (typeof pid === "string" ? own(processes, pid) : undefined));
         if (pid !== undefined) known.set(pid, from);
       }
-      const traceId = own(s, "traceID");
+      const trace = own(s, "traceID");
       const refs = list(own(s, "references"));
-      const inTrace = (r: unknown) => idText(own(r, "traceID")) === idText(traceId);
+      const inTrace = (r: unknown) => traceId(own(r, "traceID")) === traceId(trace);
       const parent =
         refs.find((r) => own(r, "refType") === "CHILD_OF" && inTrace(r)) ??
         refs.find((r) => own(r, "refType") === "FOLLOWS_FROM" && inTrace(r));
       this.add(
         {
-          trace: traceId,
+          trace,
           id: own(s, "spanID"),
           parent: own(parent, "spanID") ?? own(s, "parentSpanID"),
           links: refs.filter((r) => r !== parent).flatMap((r) => linkId(own(r, "traceID"), own(r, "spanID"))),
@@ -535,25 +549,15 @@ class Collector {
   }
 }
 
-/** Every top-level JSON value in `source`, when it isn't one: a value per line, or values one after another. */
-function* parts(source: string): Generator<string> {
-  const lines = source.split(/\r?\n/).filter((l) => l.trim());
-  // A log's first line may be cut off, so the first few are tried. Otherwise the values are found by their braces.
-  const whole = (line: string) => {
-    try {
-      const v: unknown = JSON.parse(line);
-      return isMap(v) && Object.keys(v).length > 0;
-    } catch {
-      return false;
-    }
-  };
-  if (lines.length > 1 && lines.slice(0, 3).some(whole)) return yield* lines;
+/** The top-level JSON values in `source`, found by their braces. A string can't hold a line break, so a line cut off in the middle of one can't hide the lines after it. */
+function* braced(source: string): Generator<string> {
   let depth = 0;
   let from = -1;
   let quoted = false;
   for (let i = 0; i < source.length; i++) {
     const c = source.charCodeAt(i);
-    if (quoted) {
+    if (c === 10) quoted = false;
+    else if (quoted) {
       if (c === 92) i++;
       else if (c === 34) quoted = false;
     } else if (c === 34) quoted = true;
@@ -564,6 +568,39 @@ function* parts(source: string): Generator<string> {
   if (depth) yield source.slice(from);
 }
 
+const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    // JSON.parse quotes the text in its error, so the error is never passed on.
+    return undefined;
+  }
+};
+
+/**
+ * What's in a text that isn't one JSON value: a value per line, or values one after another over several lines, mixed in
+ * any order and cut off anywhere. Each part is a list of its values, undefined for what couldn't be read.
+ */
+function* parts(source: string): Generator<unknown[]> {
+  let block: string[] = [];
+  function* rest(): Generator<unknown[]> {
+    // Only a value written over several lines has lines that are indented, or hold just a brace.
+    const spread = block.some((line) => /^\s|^[[{\]}],?$/.test(line));
+    for (const text of spread ? [block.join("\n")] : block) yield [...braced(text)].map(parsed);
+    block = [];
+  }
+  for (const line of source.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const whole = /^[[{]./.test(line) ? parsed(line) : undefined;
+    if (whole === undefined) block.push(line);
+    else {
+      yield* rest();
+      yield [whole];
+    }
+  }
+  yield* rest();
+}
+
 /** The spans in some files. Throws ImportError when there are none; never quotes what it read. */
 export function readSpans(files: readonly SourceFile[]): TraceFile {
   const c = new Collector();
@@ -571,17 +608,15 @@ export function readSpans(files: readonly SourceFile[]): TraceFile {
     const source = file.text.replace(/^\uFEFF/, "").trim();
     let found = false;
     let bad = 0;
-    try {
-      // JSON.parse quotes the text in its error, so the error is never passed on.
-      found = c.value(JSON.parse(source));
-    } catch {
-      for (const part of parts(source))
-        try {
-          if (c.value(JSON.parse(part))) found = true;
-        } catch {
-          bad++;
-        }
-    }
+    const whole = parsed(source);
+    if (whole !== undefined) found = c.value(whole);
+    else
+      for (const part of parts(source)) {
+        const held = part.map((v) => v !== undefined && c.value(v)).some(Boolean);
+        found ||= held;
+        // Pieces of a line that was cut off may be JSON of their own.
+        bad += held ? part.filter((v) => v === undefined).length : 1;
+      }
     if (bad) c.out.badParts.push({ file: file.name, count: bad });
     if (!found) c.out.otherFiles.push(file.name);
   }

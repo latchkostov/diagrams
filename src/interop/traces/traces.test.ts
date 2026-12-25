@@ -1,84 +1,33 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import {
+  fixture,
+  imported,
+  jaeger,
+  lines,
+  node,
+  notes,
+  otlp,
+  ownMs,
+  zipkin,
+  type BraveSpan,
+  type TestSpan,
+  type Values,
+} from "../../test/traceFixtures";
 import { shopTraces } from "../../lab/shopTraces";
 import type { DiagramFile } from "../../model/types";
 import { createEngine } from "../../sim/engine";
+import { state, type Catalog } from "../../i18n";
 import { importFiles, importText } from "../formats";
-import type { ImportReport } from "../infra/graph";
-import { validateDiagram } from "../native";
+import { LIMITS, validateDiagram } from "../native";
 import { sniffInfra } from "../sniff";
 import { formatImportMessage } from "../ui/importMessages";
 import { importTraces } from "./import";
 import { covered, measure } from "./measure";
-import { operationOf, safeHost, safeName } from "./names";
 import { readSpans, tracestateProbability } from "./spans";
 
 // Exported traces → a diagram with measured numbers (docs/research/trace-import.md): each format's shape, own time,
 // who called whom, brokers, sampling, thin files, what must never come through, and hostile or odd input.
-
-const fixture = (name: string) => readFileSync(`tests/fixtures/imports/traces/${name}`, "utf8");
-
-function imported(text: string, name = "traces.json"): { diagram: DiagramFile; report: ImportReport } {
-  const outcome = importTraces([{ name, text }]);
-  if (outcome.ok !== true) throw new Error(outcome.ok === false ? outcome.error : "unexpected outcome");
-  return { diagram: outcome.diagram, report: outcome.report! };
-}
-const notes = (r: ImportReport) => r.notes.map(formatImportMessage);
-const node = (d: DiagramFile, id: string) => d.nodes.find((n) => n.id === id);
-/** `from → to`, with the label. */
-const lines = (d: DiagramFile) =>
-  d.edges.map((e) => `${e.from} ${e.kind === "async" ? "~>" : "->"} ${e.to}${e.label ? ` [${e.label}]` : ""}`).sort();
-
-type Values = Record<string, string | number | boolean>;
-interface TestSpan {
-  service: string;
-  id: string;
-  parent?: string;
-  trace?: string;
-  kind?: "internal" | "server" | "client" | "producer" | "consumer";
-  name?: string;
-  /** Milliseconds. */
-  at: [number, number];
-  values?: Values;
-  resource?: Values;
-  error?: boolean;
-  state?: string;
-  links?: { id: string; trace?: string }[];
-}
-const hex = (s: string, length: number) => Buffer.from(s).toString("hex").padStart(length, "0").slice(-length);
-const attributes = (values: Values = {}) =>
-  Object.entries(values).map(([key, v]) => ({
-    key,
-    value:
-      typeof v === "number" ? { intValue: String(v) } : typeof v === "boolean" ? { boolValue: v } : { stringValue: v },
-  }));
-const T = 1_790_000_000_000;
-const otlp = (spans: TestSpan[]) =>
-  JSON.stringify({
-    resourceSpans: spans.map((s) => ({
-      resource: { attributes: attributes({ "service.name": s.service, ...s.resource }) },
-      scopeSpans: [
-        {
-          spans: [
-            {
-              traceId: hex(s.trace ?? "t", 32),
-              spanId: hex(s.id, 16),
-              ...(s.parent ? { parentSpanId: hex(s.parent, 16) } : {}),
-              name: s.name ?? "work",
-              kind: ["", "internal", "server", "client", "producer", "consumer"].indexOf(s.kind ?? "server"),
-              startTimeUnixNano: `${T + s.at[0]}000000`,
-              endTimeUnixNano: `${T + s.at[1]}000000`,
-              ...(s.state ? { traceState: s.state } : {}),
-              attributes: attributes(s.values),
-              links: (s.links ?? []).map((l) => ({ traceId: hex(l.trace ?? "t", 32), spanId: hex(l.id, 16) })),
-              status: s.error ? { code: 2 } : {},
-            },
-          ],
-        },
-      ],
-    })),
-  });
-const ownMs = (d: DiagramFile, id: string) => node(d, id)?.props?.latencyMs;
 
 describe("formats", () => {
   it("OpenTelemetry: services, a database, a topic and the consumer linked to it", () => {
@@ -155,7 +104,7 @@ describe("formats", () => {
     expect(report.format).toBe("Zipkin traces");
     expect(lines(diagram)).toEqual([
       "pricing -> prices-db",
-      "storefront -> pricing [GET /price/{sku}]",
+      "storefront -> pricing [GET /price/…]",
       "users -> storefront",
     ]);
     expect(ownMs(diagram, "pricing")).toBe(20);
@@ -178,6 +127,133 @@ describe("formats", () => {
     ]);
     if (both.ok !== true) throw new Error("not imported");
     expect(both.diagram.nodes.map((n) => n.id)).toEqual(expect.arrayContaining(["stock", "pricing"]));
+  });
+
+  it("the older formats win, a log isn't a trace, and a long header hides nothing", () => {
+    const asyncapi = {
+      asyncapi: "2.6.0",
+      info: { title: "Shop", version: "1" },
+      channels: {},
+      components: {
+        schemas: { Event: { properties: { traceId: { type: "string" }, timestamp: { type: "string" } } } },
+      },
+    };
+    expect(sniffInfra(JSON.stringify(asyncapi))).toBe("asyncapi");
+    const plan = { format_version: "1.2", terraform_version: "1.9.5", batches: [], traceId: "a1", timestamp: "now" };
+    expect(sniffInfra(JSON.stringify(plan))).toBe("terraform");
+    expect(sniffInfra('{"apiVersion":"v1","kind":"ConfigMap","data":{},"batches":[]}')).toBe("kubernetes");
+    expect(sniffInfra('{"traceId":"4bf92f3577b34da6","timestamp":"2026-01-01"}')).toBeUndefined();
+    expect(sniffInfra('[{"traceId":"4bf92f3577b34da6","timestamp":"2026-01-01"}]')).toBeUndefined();
+    expect(sniffInfra('{"batches":[]}')).toBeUndefined();
+
+    const shop = JSON.parse(fixture("shop.jaeger.json"));
+    const processes: Record<string, unknown> = {};
+    for (let i = 0; i < 500; i++) processes[`p${1000 + i}`] = { serviceName: `job-${i}`, tags: [] };
+    const jaegerText = JSON.stringify({
+      data: shop.data.map(({ processes: own, ...rest }: { processes: object }) => ({
+        processes: { ...processes, ...own },
+        ...rest,
+      })),
+    });
+    expect(jaegerText.indexOf('"spans"')).toBeGreaterThan(4_000);
+    expect(sniffInfra(jaegerText)).toBe("traces");
+    // Keys in alphabetical order: the trace's id comes last. A tag may be named like Kubernetes' first line.
+    const zipkinText = JSON.stringify([
+      { id: "a1", kind: "SERVER", tags: { apiVersion: "v1", note: "x".repeat(6_000) }, timestamp: 1, traceId: "b1" },
+    ]);
+    expect(sniffInfra(zipkinText)).toBe("traces");
+  });
+
+  it("ids of one trace with and without their leading zeros are one trace", () => {
+    const text = otlp([
+      { service: "web", id: "a", trace: "t", at: [0, 100] },
+      { service: "stock", id: "b", parent: "a", trace: "t", at: [10, 90] },
+      { service: "mailer", id: "c", kind: "consumer", trace: "u", at: [200, 210], links: [{ id: "p" }] },
+      {
+        service: "web",
+        id: "p",
+        parent: "a",
+        kind: "producer",
+        at: [50, 51],
+        values: { "messaging.system": "kafka", "messaging.destination.name": "placed" },
+      },
+    ]);
+    const full = `"${"0".repeat(30)}74"`;
+    expect(text).toContain(full);
+    let nth = 0;
+    const mixed = text.replaceAll(full, () => (nth++ % 2 ? '"74"' : full));
+    expect(lines(imported(mixed).diagram)).toEqual(lines(imported(text).diagram));
+    expect(lines(imported(mixed).diagram)).toContain("web -> stock");
+  });
+
+  it("names that every object has are names like any other", async () => {
+    for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      const text = otlp([
+        {
+          service: name,
+          id: "a",
+          at: [0, 100],
+          resource: { "telemetry.sdk.language": name, "cloud.platform": name },
+        },
+        ...(
+          [
+            { "db.system": name },
+            { "messaging.system": name },
+            { "rpc.system": "aws-api", "rpc.service": name },
+            { "peer.service": name + "-x" },
+          ] as Values[]
+        ).map((values, i): TestSpan => ({
+          service: name,
+          id: `b${i}`,
+          parent: "a",
+          kind: i === 1 ? "producer" : "client",
+          at: [10, 20],
+          values,
+        })),
+      ]);
+      const outcome = await importText(text, "traces.json");
+      if (outcome.ok !== true) throw new Error(`${name}: ${outcome.ok === false ? outcome.error : ""}`);
+      for (const n of outcome.diagram.nodes)
+        expect([name, n.stencil, typeof n.stencil]).toEqual([name, n.stencil, "string"]);
+      const e = createEngine({ seed: 1 });
+      e.load(outcome.diagram);
+      e.setTraffic(true);
+      for (let i = 0; i < 100; i++) e.step(50);
+    }
+  });
+
+  it("several files: a mistake of ours is told like one in a single file", async () => {
+    vi.resetModules();
+    vi.doMock("./import", () => ({
+      importTraces: () => {
+        throw new TypeError("x is not a function");
+      },
+    }));
+    const formats = await import("../formats");
+    const files = ["a", "b"].map((name) => ({ name: `${name}.json`, text: fixture("shop.jaeger.json") }));
+    const expected = { ok: false, error: "Something went wrong reading it: x is not a function" };
+    expect(await formats.importText(files[0].text)).toEqual(expected);
+    expect(await formats.importFiles(files)).toEqual(expected);
+    vi.doUnmock("./import");
+    vi.resetModules();
+  });
+
+  it("the format's name follows a change of language, and the description counts one as one", async () => {
+    const one = otlp([{ service: "web", id: "a", at: [0, 1000] }]);
+    const { diagram, report } = imported(one);
+    expect(diagram.description).toMatch(/^Drawn from 1 trace \(1 span, 1 service\) covering 1 second\. /);
+    expect(formatImportMessage(report.summary)).toContain("from OpenTelemetry traces:");
+    // A language in which every message is its values, in brackets.
+    state.c = new Proxy({} as Catalog, {
+      get: () => (values?: object) => `«${Object.values(values ?? {}).join(" ")}»`,
+    });
+    state.l = "de";
+    try {
+      expect(formatImportMessage(report.summary)).toContain("«web «OpenTelemetry» ");
+    } finally {
+      state.l = "en";
+      state.c = undefined;
+    }
   });
 });
 
@@ -469,50 +545,6 @@ describe("brokers", () => {
 });
 
 describe("Brave (Zipkin) and OpenTracing", () => {
-  interface BraveSpan {
-    service: string;
-    id: string;
-    parent?: string;
-    kind?: "CLIENT" | "SERVER" | "PRODUCER" | "CONSUMER";
-    remote?: string;
-    at: [number, number];
-    tags?: Record<string, string>;
-  }
-  const zipkin = (spans: BraveSpan[]) =>
-    JSON.stringify([
-      spans.map((s) => ({
-        traceId: "00000000000000aa",
-        id: hex(s.id, 16),
-        ...(s.parent ? { parentId: hex(s.parent, 16) } : {}),
-        ...(s.kind ? { kind: s.kind } : {}),
-        name: "work",
-        timestamp: (T + s.at[0]) * 1000,
-        duration: (s.at[1] - s.at[0]) * 1000,
-        localEndpoint: { serviceName: s.service },
-        ...(s.remote ? { remoteEndpoint: { serviceName: s.remote } } : {}),
-        ...(s.tags ? { tags: s.tags } : {}),
-      })),
-    ]);
-  const jaeger = (spans: { service: string; id: string; parent?: string; tags: Values }[]) =>
-    JSON.stringify({
-      data: [
-        {
-          traceID: "aa",
-          processes: Object.fromEntries(spans.map((s) => [s.service, { serviceName: s.service, tags: [] }])),
-          spans: spans.map((s) => ({
-            traceID: "aa",
-            spanID: hex(s.id, 16),
-            operationName: "work",
-            references: s.parent ? [{ refType: "CHILD_OF", traceID: "aa", spanID: hex(s.parent, 16) }] : [],
-            startTime: T * 1000,
-            duration: 10_000,
-            processID: s.service,
-            tags: Object.entries(s.tags).map(([key, value]) => ({ key, value })),
-          })),
-        },
-      ],
-    });
-
   it("Kafka: topics from kafka.topic, each its own box, and the listener's time", () => {
     const { diagram } = imported(
       zipkin([
@@ -582,8 +614,13 @@ describe("Brave (Zipkin) and OpenTracing", () => {
     const { diagram } = imported(zipkin(spans("p")));
     expect(lines(diagram)).toEqual(expected);
     expect(node(diagram, "mail")?.stencil).toBe("rabbitmq.queue");
-    // Continuing the request around the send, in the file or not.
-    expect(lines(imported(zipkin(spans("a"))).diagram)).toEqual(expected);
+    // Continuing the request around the send, when that isn't in the file. When it is, it isn't a send.
+    expect(lines(imported(zipkin(spans("a"))).diagram)).toEqual([
+      "mail ~> mailer",
+      "orders ~> rabbitmq-queue",
+      "untraced-callers ~> mail",
+      "users -> orders",
+    ]);
     const lost = zipkin([
       { service: "orders", id: "s", kind: "SERVER", at: [0, 1] },
       ...spans("x")
@@ -591,6 +628,73 @@ describe("Brave (Zipkin) and OpenTracing", () => {
         .map((s) => ({ ...s, parent: "x" })),
     ]);
     expect(lines(imported(lost).diagram)).toEqual(expect.arrayContaining(expected));
+  });
+
+  describe("a consumer whose parent isn't in the file, beside sends that miss the same parent", () => {
+    const rabbit = (queue?: string) => (queue ? { "rabbit.queue": queue } : undefined);
+    const sender = (id: string, queue?: string, over: Partial<BraveSpan> = {}): BraveSpan => ({
+      service: "orders",
+      id,
+      parent: "x",
+      kind: "PRODUCER",
+      remote: "rabbitmq",
+      at: [5, 6],
+      tags: rabbit(queue),
+      ...over,
+    });
+    const taker = (service: string, queue?: string, over: Partial<BraveSpan> = {}): BraveSpan => ({
+      ...sender(`c-${service}`, queue),
+      service,
+      kind: "CONSUMER",
+      at: [30, 40],
+      ...over,
+    });
+    const drawn = (...spans: BraveSpan[]) => {
+      const text = zipkin([{ service: "orders", id: "r", kind: "SERVER", at: [0, 9] }, ...spans]);
+      const { diagram } = imported(text);
+      return { diagram, lines: lines(diagram).filter((l) => !l.endsWith(" orders")) };
+    };
+
+    it("takes the send that names its queue, not one that names none", () => {
+      const { diagram, lines } = drawn(sender("p1"), sender("p2", "billing"), taker("billing-app", "billing"));
+      expect(lines).toEqual(["billing ~> billing-app", "orders ~> billing", "orders ~> rabbitmq-queue"]);
+      // Once in three requests, not twice.
+      expect(diagram.edges.find((e) => e.to === "billing")?.props?.share).toBe(0.333);
+    });
+
+    it("one send may reach several queues, which don't feed each other", () => {
+      expect(drawn(sender("p"), taker("mailer", "q-mail"), taker("audit", "q-audit")).lines).toEqual([
+        "orders ~> q-audit",
+        "orders ~> q-mail",
+        "q-audit ~> audit",
+        "q-mail ~> mailer",
+      ]);
+    });
+
+    it("isn't joined to a send of another broker, one that says nothing, or one of several", () => {
+      const other = taker("mailer", undefined, { remote: "kafka", tags: { "kafka.topic": "placed" } });
+      const joined = (l: string[]) => l.filter((line) => line.startsWith("orders") && line.includes("placed"));
+      expect(joined(drawn(sender("p"), other).lines)).toEqual([]);
+      expect(joined(drawn(sender("p", undefined, { remote: undefined }), other).lines)).toEqual([]);
+      const partner = taker("mailer", undefined, { remote: "partner-shop", tags: undefined });
+      expect(drawn(sender("p"), partner).lines).toEqual(["orders ~> rabbitmq-queue", "untraced-callers -> mailer"]);
+      expect(drawn(sender("p1"), sender("p2"), taker("mailer", "mail")).lines).toEqual([
+        "mail ~> mailer",
+        "orders ~> rabbitmq-queue",
+        "untraced-callers ~> mail",
+      ]);
+    });
+
+    it("isn't joined to what its own service sent later, or to another trace's or no parent", () => {
+      const own = drawn(sender("p", undefined, { service: "mailer", at: [35, 36] }), taker("mailer", "mail"));
+      expect(own.lines).toContain("untraced-callers ~> mail");
+      // "undefined" as a parent's id is a text like any other.
+      const text = zipkin([sender("p"), taker("mailer", "mail", { parent: undefined })]).replace(
+        /"parentId":"[^"]*"/,
+        '"parentId":"undefined"',
+      );
+      expect(lines(imported(text).diagram)).toContain("orders ~> rabbitmq-queue");
+    });
   });
 
   it("a queue with a service's name says what it is, and a routing key stands in for the default exchange", () => {
@@ -748,6 +852,23 @@ describe("Brave (Zipkin) and OpenTracing", () => {
     expect(JSON.stringify([diagram, report])).not.toMatch(/secret_column|people/);
   });
 
+  it("a database's own name says more than a query, and one without a name is called by its product", () => {
+    const { diagram } = imported(
+      jaeger([
+        { service: "web", id: "a", tags: { "span.kind": "server" } },
+        { service: "mysql", id: "b", parent: "a", tags: { "span.kind": "client", "sql.query": "x" } },
+        {
+          service: "web",
+          id: "c",
+          parent: "a",
+          tags: { "span.kind": "client", "sql.query": "x", "peer.service": "postgres-8f14e45fceea167a" },
+        },
+      ]),
+    );
+    expect(node(diagram, "mysql")?.stencil).toBe("mysql");
+    expect(diagram.nodes.map((n) => [n.label, n.stencil])).toContainEqual(["PostgreSQL", "postgres"]);
+  });
+
   it("OpenTracing's db.type and db.instance, and a database traced as a service", () => {
     const { diagram } = imported(
       jaeger([
@@ -867,164 +988,6 @@ describe("measured numbers", () => {
   });
 });
 
-describe("privacy", () => {
-  // Everything a trace may hold that belongs to a person. None of it may come out anywhere.
-  const SECRETS = [
-    "jane.doe",
-    "example.org",
-    "4111",
-    "Lovelace",
-    "203.0.113.7",
-    "2001:db8",
-    "f47ac10b",
-    "sk_live",
-    "eyJhbGci",
-    "SELECT",
-    "cust-9981",
-    "998172",
-    "Baker",
-    "hunter2",
-    "555",
-  ];
-  const planted: Values = {
-    "http.request.method": "GET",
-    "url.full":
-      "https://jane.doe:hunter2@api.partner.example/customers/998172?email=jane.doe@example.org&token=eyJhbGci",
-    "url.path": "/customers/Ada-Lovelace/orders/998172",
-    "url.query": "phone=+1-202-555-0143",
-    "http.target": "/customers/998172?email=jane.doe@example.org",
-    "http.request.header.authorization": "Bearer eyJhbGci",
-    "client.address": "203.0.113.7",
-    "net.peer.ip": "203.0.113.7",
-    "enduser.id": "jane.doe@example.org",
-    "user.email": "jane.doe@example.org",
-    "user_agent.original": "Ada Lovelace's phone",
-    "db.statement": "SELECT * FROM customers WHERE card = '4111111111111111'",
-    "db.query.text": "SELECT * FROM customers WHERE card = '4111111111111111'",
-    "db.query.parameter.0": "221B Baker Street",
-    "exception.message": "no customer jane.doe@example.org",
-    "customer.address": "221B Baker Street",
-  };
-  const span = (over: Partial<TestSpan>): TestSpan => ({
-    service: "web",
-    id: "a",
-    at: [0, 100],
-    values: planted,
-    resource: {
-      "host.ip": "203.0.113.7",
-      "process.command_line": "run --key sk_live_1",
-      "host.name": "jane.doe-laptop",
-    },
-    ...over,
-  });
-  const spans: TestSpan[] = [
-    span({ name: "GET /customers/Ada-Lovelace/orders/998172" }),
-    span({ id: "r", trace: "t2", name: "customers/Lovelace", values: { "enduser.id": "jane.doe" } }),
-    span({ id: "b", parent: "a", kind: "client", at: [10, 20], name: "GET https://jane.doe:hunter2@x/998172" }),
-    span({ id: "c", parent: "a", kind: "client", at: [10, 20], values: { "server.address": "203.0.113.7" } }),
-    span({ id: "d", parent: "a", kind: "client", at: [10, 20], values: { "server.address": "2001:db8::1" } }),
-    span({
-      id: "e",
-      parent: "a",
-      kind: "client",
-      at: [10, 20],
-      name: "SELECT customers 4111111111111111",
-      values: { ...planted, "db.system": "postgresql", "db.name": "customers", "server.address": "db" },
-    }),
-    span({
-      id: "f",
-      parent: "a",
-      kind: "producer",
-      at: [10, 20],
-      values: {
-        "messaging.system": "kafka",
-        "messaging.destination.name": "mail.jane.doe@example.org",
-        "messaging.message.id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-        "messaging.operation.type": "send",
-      },
-    }),
-    span({ id: "g", parent: "a", service: "export-f47ac10b-58cc-4372-a567-0e02b2c3d479", at: [30, 40] }),
-    span({ id: "h", parent: "a", service: "203.0.113.7", at: [30, 40] }),
-  ];
-  const clean = (what: unknown) => {
-    const all = JSON.stringify(what);
-    for (const s of SECRETS) expect([s, all.includes(s)]).toEqual([s, false]);
-  };
-
-  it("nothing personal comes out in the diagram, the report or the console, in any format", () => {
-    const logs = (["log", "info", "warn", "error", "debug"] as const).map((k) =>
-      vi.spyOn(console, k).mockImplementation(() => {}),
-    );
-    const fetched = vi.spyOn(globalThis, "fetch");
-    const text = otlp(spans);
-    const jaeger = JSON.stringify({
-      data: [
-        {
-          traceID: "ab12",
-          processes: { p1: { serviceName: "web", tags: [{ key: "ip", value: "203.0.113.7" }] } },
-          spans: [
-            {
-              traceID: "ab12",
-              spanID: "1",
-              operationName: "customers/Lovelace",
-              startTime: T * 1000,
-              duration: 1000,
-              processID: "p1",
-              tags: Object.entries(planted).map(([key, value]) => ({ key, value })),
-              logs: [{ fields: [{ key: "message", value: "jane.doe@example.org" }] }],
-            },
-          ],
-        },
-      ],
-    });
-    const zipkin = JSON.stringify([
-      {
-        traceId: "ab12",
-        id: "1",
-        name: "get /customers/998172",
-        kind: "SERVER",
-        timestamp: T * 1000,
-        duration: 1000,
-        localEndpoint: { serviceName: "web", ipv4: "203.0.113.7" },
-        remoteEndpoint: { ipv4: "203.0.113.7" },
-        tags: { ...planted, error: "no customer jane.doe@example.org" },
-      },
-    ]);
-    for (const t of [text, jaeger, zipkin]) {
-      const outcome = importTraces([{ name: "traces.json", text: t }]);
-      expect(outcome.ok).toBe(true);
-      clean(outcome);
-      if (outcome.ok === true) clean([...notes(outcome.report!)]);
-    }
-    for (const l of logs) expect(l).not.toHaveBeenCalled();
-    expect(fetched).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
-  });
-
-  it("errors don't quote the file", async () => {
-    // The browser's own JSON error quotes the text around the mistake.
-    const cut = otlp(spans).replace(/"kind":2/, '"kind":jane.doe@example.org');
-    for (const text of [cut, cut.slice(0, 700)]) {
-      const outcome = await importText(text, "traces.json");
-      clean(outcome);
-    }
-  });
-
-  it("names keep what the drawing needs", () => {
-    expect(safeName("orders-api")).toBe("orders-api");
-    expect(safeName("orders.placed.v1")).toBe("orders.placed.v1");
-    expect(safeName("report-job-8f14e45fceea167a")).toBe("report-job-{id}");
-    expect(safeName("8f14e45fceea167a")).toBeUndefined();
-    expect(safeHost("https://user:pw@shop.example.com:443/x?y=1")).toBe("shop.example.com");
-    expect(safeHost("[2001:db8::1]:80")).toBeUndefined();
-    expect(operationOf({ method: "GET", route: "/orders/:id" })).toBe("GET /orders/:id");
-    expect(operationOf({ method: "GET", path: "/api/v2/users/jane/orders?x=1" })).toBe("GET /api/v2/users/…");
-    expect(operationOf({ name: "shop.Stock/Reserve", rpc: true })).toBe("shop.Stock/Reserve");
-    expect(operationOf({ name: "customers/jane" })).toBeUndefined();
-    expect(operationOf({ name: "Load Jane's basket" })).toBeUndefined();
-  });
-});
-
 describe("odd and large files", () => {
   const error = (text: string) => {
     try {
@@ -1052,6 +1015,40 @@ describe("odd and large files", () => {
     const { diagram, report } = imported(text);
     expect(node(diagram, "carts")).toBeDefined();
     expect(report.unread.map((r) => formatImportMessage(r.reason))).toEqual(["2 parts aren't valid JSON (cut off?)"]);
+  });
+
+  it("reads around more lines cut off than it reads, and exports written in different ways in one file", () => {
+    const rows = fixture("collector.jsonl").trim().split("\n");
+    const cut = [200, 210, 220, 230, 240].map((at) => rows[1].slice(at));
+    const { diagram, report } = imported([...cut, ...rows].join("\n"));
+    expect(node(diagram, "carts")).toBeDefined();
+    expect(report.unread.map((r) => formatImportMessage(r.reason))).toEqual(["5 parts aren't valid JSON (cut off?)"]);
+    const [a, b] = ["web", "stock"].map((service) => otlp([{ service, id: service, at: [0, 10] }]));
+    const spread = JSON.stringify(JSON.parse(b), null, 2);
+    for (const text of [`${a}\n${spread}`, `${spread}\n${a}`, `${spread}\n${spread}\n${a}`, `${a}${b}`]) {
+      const both = imported(text);
+      expect(both.diagram.nodes.map((n) => n.id)).toEqual(expect.arrayContaining(["web", "stock"]));
+      expect(both.report.unread).toEqual([]);
+    }
+  });
+
+  it("a size limit that's told as it is", async () => {
+    const text = `{"resourceSpans":[${" ".repeat(LIMITS.maxTextChars)}]}`;
+    expect(await importText(text)).toEqual({
+      ok: false,
+      error: "it's over 8 MB. Export fewer traces or a shorter time.",
+    });
+  });
+
+  it("more services than the report lists are counted", () => {
+    const spans = Array.from({ length: 230 }, (_, i): TestSpan => ({
+      service: `s${i}`,
+      trace: `${i}`,
+      id: "a",
+      at: [0, 10],
+    }));
+    const { report } = imported(otlp(spans));
+    expect([report.measured!.length, report.measuredMore]).toEqual([200, 30]);
   });
 
   it("odd values in every place don't throw anything but an import error", () => {

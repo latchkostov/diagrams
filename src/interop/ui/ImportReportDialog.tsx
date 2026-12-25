@@ -1,6 +1,7 @@
 import { surfaceCatalogs } from "../../i18n/surfaces";
 import { formatImportMessage } from "./importMessages";
-import { formatDuration, formatNumber, formatPercent, formatImportTraffic } from "../../i18n/format";
+import { measuredLine } from "./measuredLine";
+import { formatImportTraffic, formatNumber } from "../../i18n/format";
 import { t as tr, useLocale } from "../../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog";
@@ -36,20 +37,6 @@ function drewLine(r: Pick<ImportReport, "nodes" | "connections" | "boundaries">)
   return tr("importReport.drew", r);
 }
 
-/** Separate facts, side by side: "20/s · 12 ms on average · 95% within 40 ms · 1.3% errors". */
-function measuredLine(m: NonNullable<ImportReport["measured"]>[number]): string {
-  return [
-    m.ratePerSec === undefined
-      ? tr("importReport.measuredCalls", { count: m.calls })
-      : tr("format.rate", { rate: formatNumber(m.ratePerSec, { maximumSignificantDigits: 3 }) }),
-    ...(m.ms === undefined ? [] : [tr("importReport.measuredAverage", { time: formatDuration(m.ms) })]),
-    ...(m.p95 === undefined ? [] : [tr("importReport.measuredP95", { time: formatDuration(m.p95) })]),
-    // None failed: nothing to say, and the row stays on one line.
-    ...(!m.errorRate
-      ? []
-      : [tr("importReport.measuredErrors", { percent: formatPercent(m.errorRate, m.errorRate < 0.1 ? 1 : 0) })]),
-  ].join(" · ");
-}
 const editor = () => paletteHost.get().canvas?.editor ?? null;
 
 /**
@@ -260,13 +247,23 @@ export function ImportReportDialog({
         )}
         {report.measured && (
           // What the traces measured, beside the name it was set on. A row with too few requests says so.
-          <Section title={tr("importReport.measured")} count={report.measured.length} testId="import-report-measured">
+          <Section
+            title={tr("importReport.measured")}
+            count={report.measured.length + (report.measuredMore ?? 0)}
+            testId="import-report-measured"
+          >
             {report.measured.map((m, i) => (
               <li key={m.nodeId} className="ix-report-row" data-testid={`import-report-measured-${i}`}>
                 <span className="ix-report-what">{name(m.nodeId, m.label, `import-report-measured-name-${i}`)}</span>
                 <span className="ix-report-why">{measuredLine(m)}</span>
               </li>
             ))}
+            {!!report.measuredMore && (
+              <li className="ix-report-row" data-testid="import-report-measured-more">
+                <span className="ix-report-what">{tr("importReport.more", { count: report.measuredMore })}</span>
+                <span className="ix-report-why">{tr("importDetail.notListed")}</span>
+              </li>
+            )}
           </Section>
         )}
         {report.traffic && report.traffic.length > 0 && (

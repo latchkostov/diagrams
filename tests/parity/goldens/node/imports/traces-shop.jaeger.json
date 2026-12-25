@@ -6,7 +6,15 @@
     "summary": {
       "code": "importReport.summary",
       "args": [
-        { "title": "shop", "format": "Jaeger traces", "total": "all", "drawn": 4, "nodes": 4, "connections": 3, "guesses": 0 }
+        {
+          "title": "shop",
+          "format": { "code": "fileType.tracesFrom", "args": [{ "source": "Jaeger" }] },
+          "total": "all",
+          "drawn": 4,
+          "nodes": 4,
+          "connections": 3,
+          "guesses": 0
+        }
       ]
     },
     "format": "Jaeger traces",
@@ -45,7 +53,7 @@
     "format": "diagrams/v2",
     "planning": { "revision": "p4-w2" },
     "title": "shop",
-    "description": "Drawn from 1 traces (4 spans, 2 services) covering 1 seconds. Too few requests to measure rates: they are stand-ins.",
+    "description": "Drawn from 1 trace (4 spans, 2 services) covering 1 second. Too few requests to measure rates: they are stand-ins.",
     "direction": "LR",
     "nodes": [
       {

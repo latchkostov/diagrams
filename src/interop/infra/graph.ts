@@ -115,6 +115,8 @@ export interface ReportLine {
 export interface ImportGraph {
   /** "docker-compose": the format as the report and the toast name it. */
   format: string;
+  /** The same in the reader's language, when it has a translated name. */
+  formatName?: ImportText;
   title: string;
   /** Kept in the diagram: where it comes from, when its numbers need that said. */
   description?: string;
@@ -222,6 +224,8 @@ export interface ImportReport {
   traffic?: { nodeId: string; label: string; messageType?: string; ratePerSec: number; seconds: number }[];
   /** What traces measured, a row per component. */
   measured?: ({ nodeId: string; label: string } & Measurement)[];
+  /** Rows of it past the report's limit: counted, not listed. */
+  measuredMore?: number;
   /** "Connections found in settings" unless the source says otherwise ("…from subscriptions, mappings and grants"). */
   connectionsTitle?: ImportText;
   /** Too big to draw at once: the boundaries drawn, and the rest to pick from. */
