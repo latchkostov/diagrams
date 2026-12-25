@@ -9119,7 +9119,7 @@ const en = {
   "patternAbout.autoscaledWorkers.cost":
     "A new copy takes time to start, so a sudden peak still waits. The order isn't kept, and the next service gets more at once.",
   "patternAbout.autoscaledWorkers.try":
-    "In Live, set Uploads to 40 a second: more copies are started until the queue is empty.",
+    "In Live, set Uploads to 40 a second: more copies are started until the queue is empty. Set it back to 5, and it goes down to one again.",
   "patternAbout.cqrs.what":
     "Keeps a second copy of the data, laid out for reading, so that many readers don't slow down the writes.",
   "patternAbout.cqrs.cost":
@@ -9133,9 +9133,9 @@ const en = {
   "patternAbout.strangler.try":
     "In Live, compare Old system with New service, which gets one request in ten. Change the shares in Front door.",
   "patternAbout.failover.what":
-    "Two servers do the same work. When one is down, the load balancer sends everything to the other.",
+    "Two servers share the work, and both work all the time. When one is down, the load balancer sends everything to the other.",
   "patternAbout.failover.cost":
-    "You pay for a server you hardly need, and each has to manage alone. The database they share can still fail.",
+    "Each server has to manage alone, so you pay for about twice what you need. The database they share can still fail.",
   "patternAbout.failover.try":
     "In Live, take down Server A: only the requests it was working on fail, and Server B takes the rest.",
 } as const;

@@ -284,11 +284,13 @@ export const edit_diagramSchema: JsonSchema = {
                 },
                 to: {
                   $ref: "#/$defs/Ref",
+                  description: "Needs from: the pattern goes on the connection there already is between the two.",
                 },
                 key: {
                   type: "string",
                   maxLength: 50,
-                  description: "Names its first node.",
+                  description:
+                    "Name to refer to the result's id later in the same call: the sample caller, with from the first node added, or the connection when only that was changed.",
                 },
               },
             },
