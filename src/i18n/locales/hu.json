@@ -895,7 +895,7 @@
   "cost.noteWaits": "A válaszokra várakozás ideje is beleszámít.",
   "cost.noteLeastTime": "Minden futás legalább ennyi időre számlázódik: {time}.",
   "cost.noteBehind": "Az útvonalon valahol több érkezik a kezelhetőnél. Ez a szám az egészet beleszámolja.",
-  "cost.noteBreaker": "Annyi hívás sikertelen, túllépi az időtúllépést vagy túl lassú, hogy egy megszakító kinyitna. Ez zárt állapotot feltételez.",
+  "cost.noteBreaker": "Annyi hívás sikertelen, fut időtúllépésbe vagy túl lassú, hogy egy megszakító kinyitna. Ez zárt állapotot feltételez.",
   "cost.noteDown": "A szimuláció elején le van állva vagy szünetel. Ez futóként számolja.",
   "cost.noteBusy": "Az útvonalon valahol közel a határ, így csúcsidőben elutasíthat forgalmat. Ez a szám az egészet beleszámolja.",
   "cost.noteTimeout": "Egyes hívások közel az időtúllépésükig tartanak, így ez becslés.",
