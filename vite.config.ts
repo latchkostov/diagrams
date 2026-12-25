@@ -264,6 +264,19 @@ export default defineConfig({
   },
   worker: { plugins: () => [messageLuckInWorkers()] },
   build: {
+    modulePreload: {
+      // What the importing chunk loaded with (the entry's chunks, and the canvas's own for what the canvas imports) is
+      // here already: naming it again for every lazy import only makes the importing chunk larger.
+      resolveDependencies: (_file, deps, { hostId, hostType }) =>
+        hostType === "html"
+          ? deps
+          : deps.filter(
+              (dep) =>
+                !/(?:^|\/)(?:rolldown-runtime|shell-runtime|preload-helper|native|examples|index)-[^/]+\.js$/.test(
+                  dep,
+                ) && !(/(?:^|\/)CanvasView-/.test(hostId) && /(?:^|\/)canvas-shared-/.test(dep)),
+            ),
+    },
     // Icons are many small SVGs; serving them as cached files keeps them out of the main JS chunk.
     assetsInlineLimit: 0,
     rolldownOptions: {
@@ -278,10 +291,12 @@ export default defineConfig({
             canvas.group,
             // The file-format catalogue, role lookup, grammar and validators already load together.
             // Keep their initialization in one model chunk; splitting the schema constants
-            // across manual groups creates a dependency cycle and wastes compression headroom.
+            // across manual groups creates a dependency cycle and wastes compression headroom. A schema missing
+            // here lands in the shell's chunk, which runs after this one: only the built app crashes
+            // (bundleSplit.build.heavy.test.ts checks). i18n/core is the one shell module the validators use.
             {
               name: "native",
-              test: /[/\\]src[/\\](?:interop[/\\](?:native|codec)|lib[/\\]thumbnail|canvas[/\\](?:membership|nodes[/\\]size)|stencils[/\\](?:roles|catalog|vendorCatalog|vendorParents)|model[/\\](?:annotations|borderRadius|colors|groupHierarchy|requestRouting|quotaSchema|simLimits|edgeRoute|types|kedaBindings|resourceBudget|autoscalingSchema|autoscaling|faults|brokerRoutes|checks|admissionSchema|admission|ids|relations|revisions|jsonSchema|simProps|caching|cacheValidation|cacheAside|routingValidation|resourceValidation))\.ts$/,
+              test: /[/\\]src[/\\](?:interop[/\\](?:native|codec)|i18n[/\\]core|lib[/\\]thumbnail|canvas[/\\](?:membership|nodes[/\\]size)|stencils[/\\](?:roles|catalog|vendorCatalog|vendorParents)|model[/\\](?:annotations|borderRadius|colors|groupHierarchy|requestRouting|quotaSchema|simLimits|edgeRoute|types|kedaBindings|resourceBudget|autoscalingSchema|autoscaling|faults|brokerRoutes|checks|admissionSchema|admission|ids|relations|revisions|jsonSchema|prices|simProps|caching|cacheValidation|cacheAside|routingValidation|resourceValidation))\.ts$/,
               includeDependenciesRecursively: false,
             },
             // Pure playback grammar/resolution helpers: shared by Live, checks and planning. Keep the engine

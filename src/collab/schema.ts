@@ -89,7 +89,7 @@ const FIELD_ORDER: Record<RecordKind, readonly string[]> = {
   ],
 };
 const META_ORDER = ["format", "planning", "title", "description", "color", "direction"];
-const TAIL_ORDER = ["simulations", "annotations", "layerOrder", "checks"];
+const TAIL_ORDER = ["simulations", "annotations", "layerOrder", "checks", "prices"];
 
 export const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" &&

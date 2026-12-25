@@ -1,9 +1,10 @@
 // How an editor command changes the document: staged cards and lines, the checks before a commit and the repair of
-// route tables, the document's version, and an Auto-layout waiting for sizes. Outside React, like HistoryController:
+// route tables, the document's version, and an Auto-layout waiting for its code or for sizes. Outside React, like HistoryController:
 // the editor's commands drive it, and the hook hands it each render's props. What it guarantees is listed in
 // docs/design-review/2026-12-24-use-editor-split-4.md and checked in transactions.test.ts.
 import { t } from "../i18n";
 import { notify } from "../interop/ui/toast";
+import { retryOffer } from "../lib/lazyLoad";
 import { fromFlow, type DiagramMeta } from "../canvas/convert";
 import {
   isDiagramNode as isDiagram,
@@ -13,6 +14,7 @@ import {
 } from "../canvas/types";
 import { createResourceValidator } from "../model/resourceValidation";
 import { createRoutingValidator } from "../model/routingValidation";
+import { layoutCode, loadLayoutCode, type LayoutCode } from "./layoutCode";
 import type { RefusedEdit, Repair } from "./routingRepair";
 import type { Selection } from "./types";
 import type { EditorDeps, EditorState } from "./useEditor";
@@ -49,6 +51,13 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     waiting.cancel?.();
     commandsChanged();
     return true;
+  };
+  /** Retry for a layout whose code couldn't be downloaded. */
+  const layoutRetry = retryOffer();
+  /** Editing is over (Live, presenting, read-only, or the canvas is gone): no layout runs after it. */
+  const stopEditing = () => {
+    cancelLayout();
+    layoutRetry.withdraw();
   };
   // Stage editor updates in call order: React's node/edge queues may commit independently later.
   let stagedNodes: FlowNode[] | undefined;
@@ -225,25 +234,41 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     setMeta((meta) => ({ ...meta, ...patch }));
   };
   /**
-   * Runs `run` once every card has its size, unless the layout is cancelled or the document is no longer the one it
-   * was asked for.
+   * Runs `run` once its code is here and every card has its size, unless the layout is cancelled or the document is no
+   * longer the one it was asked for.
    */
-  const layoutWhenMeasured = (run: () => void) => {
+  const layoutWhenMeasured = (run: (code: LayoutCode) => void) => {
     cancelLayout();
+    layoutRetry.withdraw();
     const before = JSON.stringify(currentDiagram());
     const waiting: NonNullable<typeof waitingLayout> = {};
     waitingLayout = waiting;
     commandsChanged();
-    const ready = () => {
-      if (waitingLayout !== waiting) return;
-      waitingLayout = undefined;
-      commandsChanged();
-      // Replacements and gestures can also originate outside EditorApi (reset, drag).
-      if (JSON.stringify(diagram()) !== before) return;
-      run();
+    const measure = (code: LayoutCode) => {
+      const ready = () => {
+        if (waitingLayout !== waiting) return;
+        waitingLayout = undefined;
+        commandsChanged();
+        // Replacements and gestures can also originate outside EditorApi (reset, drag).
+        if (JSON.stringify(diagram()) !== before) return;
+        run(code);
+      };
+      if (latest.afterMeasured) waiting.cancel = latest.afterMeasured(ready);
+      else ready();
     };
-    if (latest.afterMeasured) waiting.cancel = latest.afterMeasured(ready);
-    else ready();
+    const code = layoutCode();
+    if (code) return measure(code);
+    loadLayoutCode().then(
+      (loaded) => {
+        if (waitingLayout === waiting && !closed) measure(loaded);
+      },
+      () => {
+        if (waitingLayout !== waiting) return;
+        cancelLayout();
+        // Retry lays out what is on this canvas then.
+        if (!closed) layoutRetry.make(() => layoutWhenMeasured(run));
+      },
+    );
   };
 
   /** A render's props and canvas state: what was staged is in them, or was refused elsewhere, and is dropped. */
@@ -281,6 +306,7 @@ export function createTransactions(initialDeps: EditorDeps, committed: EditorSta
     command,
     explainModelRequired,
     cancelLayout,
+    stopEditing,
     layoutWaiting: () => !!waitingLayout,
     layoutWhenMeasured,
   };

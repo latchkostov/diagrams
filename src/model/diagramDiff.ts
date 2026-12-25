@@ -15,25 +15,23 @@ export interface DiagramDiff {
   moved: ChangeSet;
   hasChanges: boolean;
   removed: ChangeSet;
+  /** The diagram's own fields, but for its prices. */
   metaChanged: boolean;
-  summary: string;
+  pricesChanged: boolean;
 }
-const empty = (): ChangeSet => ({
-  count: 0,
-  ids: [],
-  nodes: [],
-  edges: [],
-  groups: [],
-  annotations: [],
-  simulations: [],
-});
+/** The lists a diagram's elements live in, in the order changes name them. */
+export const FIELDS = ["nodes", "edges", "groups", "annotations", "simulations"] as const;
+const empty = () =>
+  ({ count: 0, ids: [], ...Object.fromEntries(FIELDS.map((field) => [field, []])) }) as unknown as ChangeSet;
+/** Everything about the diagram itself that an edit can change. */
+const meta = (d: DiagramFile) => [d.title, d.description, d.direction, d.format, d.planning];
 
 export function diagramDiff(before: DiagramFile, after: DiagramFile): DiagramDiff {
   const added = empty(),
     updated = empty(),
     moved = empty(),
     removed = empty();
-  for (const field of ["nodes", "edges", "groups", "annotations", "simulations"] as const) {
+  for (const field of FIELDS) {
     const old = new Map((before[field] ?? []).map((e) => [e.id, e]));
     const next = new Map((after[field] ?? []).map((e) => [e.id, e]));
     for (const [id, value] of next) {
@@ -47,46 +45,17 @@ export function diagramDiff(before: DiagramFile, after: DiagramFile): DiagramDif
     for (const id of old.keys()) if (!next.has(id)) removed[field].push(id);
   }
   for (const changes of [added, updated, removed, moved]) {
-    changes.ids = [
-      ...changes.nodes,
-      ...changes.edges,
-      ...changes.groups,
-      ...changes.annotations,
-      ...changes.simulations,
-    ];
+    changes.ids = FIELDS.flatMap((field) => changes[field]);
     changes.count = changes.ids.length;
   }
-  const metaChanged =
-    before.title !== after.title ||
-    before.description !== after.description ||
-    before.direction !== after.direction ||
-    before.format !== after.format ||
-    structuralText(before.planning) !== structuralText(after.planning);
-  const names = {
-    nodes: ["node", "nodes"],
-    edges: ["connection", "connections"],
-    groups: ["boundary", "boundaries"],
-    annotations: ["note", "notes"],
-    simulations: ["simulation", "simulations"],
-  };
-  const fields = ["nodes", "edges", "groups", "annotations", "simulations"] as const;
-  const count = (n: number, field: (typeof fields)[number]) => `${n} ${names[field][n === 1 ? 0 : 1]}`;
-  const summary =
-    [
-      ...fields.map((field) => (added[field].length ? `+${count(added[field].length, field)}` : "")),
-      ...fields.map((field) => (removed[field].length ? `−${count(removed[field].length, field)}` : "")),
-      updated.count ? `${updated.count} changed` : "",
-      metaChanged && !added.count && !removed.count && !updated.count ? "title or direction changed" : "",
-    ]
-      .filter(Boolean)
-      .join(", ") || (moved.count ? "layout changed" : "no changes");
+  const metaChanged = structuralText(meta(before)) !== structuralText(meta(after));
   return {
     added,
     updated,
     removed,
     moved,
     metaChanged,
-    summary,
+    pricesChanged: structuralText(before.prices) !== structuralText(after.prices),
     hasChanges: structuralText(before) !== structuralText(after),
   };
 }

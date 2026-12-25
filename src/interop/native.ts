@@ -22,6 +22,7 @@ import { isHexColor } from "../model/colors";
 import type { DiagramAnnotation } from "../model/types";
 import { isDependency, isEdgeRelation, isRelationOrigin, sanitizeSettings } from "../model/relations";
 import { sanitizeChecks } from "../model/checks";
+import { pricesSchema } from "../model/prices";
 import { idClaimer } from "../model/ids";
 import { t } from "../i18n/core";
 import { checkJsonSchema } from "../model/jsonSchema";
@@ -466,6 +467,13 @@ export function validateDiagram(data: unknown): NativeResult {
     if (checks) d.checks = checks;
     else delete d.checks;
   }
+  if (d.prices !== undefined)
+    try {
+      checkJsonSchema(d.prices, pricesSchema);
+    } catch {
+      delete d.prices;
+      warnings.push("The prices field wasn't valid and was ignored.");
+    }
   const authored = d as unknown as DiagramFile;
   const resourceError = createResourceValidator()(authored);
   if (resourceError) return { ok: false, error: resourceError };
@@ -797,6 +805,7 @@ const KNOWN_TOP = new Set([
   "annotations",
   "layerOrder",
   "checks",
+  "prices",
   // Never carried over from a stored original: exports add it from the diagram's privacy (withPrivacyField).
   "private",
 ]);

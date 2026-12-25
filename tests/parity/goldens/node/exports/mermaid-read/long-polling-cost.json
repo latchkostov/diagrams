@@ -1,0 +1,19 @@
+{
+  "warnings": [],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "Long polling: fewer requests, bigger bill",
+    "direction": "LR",
+    "nodes": [
+      { "id": "phones", "stencil": "client.user", "label": "Customer phones", "x": 40, "y": 40 },
+      { "id": "api", "stencil": "generic.service", "label": "Orders API", "x": 400, "y": 40 },
+      { "id": "status", "stencil": "generic.service", "label": "Order status", "sublabel": "512 MB", "x": 760, "y": 40 },
+      { "id": "orders", "stencil": "generic.database", "label": "Orders", "x": 1120, "y": 40 }
+    ],
+    "edges": [
+      { "id": "e1-phones-api", "from": "phones", "to": "api", "kind": "sync" },
+      { "id": "e2-api-status", "from": "api", "to": "status", "kind": "sync" },
+      { "id": "e3-status-orders", "from": "status", "to": "orders", "kind": "sync" }
+    ]
+  }
+}

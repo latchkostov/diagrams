@@ -47,6 +47,7 @@ function editor(session: CollabSession, privacy: (next: CanvasSnapshot) => Canva
   } as ReactFlowInstance<FlowNode, DiagramFlowEdge>;
   const deps = {
     slug: "room-test",
+    editing: true,
     meta: state.meta,
     newId: (base) => room.newId(base),
     setMeta: (v) => {

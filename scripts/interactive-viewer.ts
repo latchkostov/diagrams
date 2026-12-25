@@ -6,7 +6,9 @@ import react from "@vitejs/plugin-react";
 import { catalog } from "../src/stencils/catalog";
 import { PAYLOAD_BLOCK, STENCIL_ICONS_OPEN, viewerCsp } from "../src/export/inject";
 import { deploymentDefines } from "./deployment-env";
+import { eagerImports } from "./eager-imports";
 import { i18n } from "./i18n-plugin";
+import { stencilTablePlugin, type StencilField } from "./stencil-table";
 
 /**
  * The Interactive HTML export's template (File ▸ Export as ▸ Interactive HTML…, docs/INTEROP.md): the viewer
@@ -27,6 +29,9 @@ import { i18n } from "./i18n-plugin";
  *  - Fonts: Mona Sans and Geist Mono, Latin only (what the app's text needs; other scripts fall back to the
  *    system's fonts), inlined: font-src data:.
  */
+
+/** What a file reads of a stencil (scripts/stencil-table.ts). */
+export const VIEWER_STENCIL_FIELDS: readonly StencilField[] = ["label", "icon", "accent", "simRole"];
 
 export const VIEWER_ENTRY = "src/export/viewerEntry.tsx";
 const VIRTUAL = "virtual:interactive-viewer";
@@ -258,6 +263,28 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     // Keep the shared planning readout at the same cascade position without the unreachable inspector layout.
     stub: (root) =>
       `import ${JSON.stringify(normalizePath(resolve(root, "src/styles/readout.css")))}; export const AutoscalingFields = () => null;`,
+  },
+  // Monthly use shows in a file, with the prices saved in it; typing prices and the inspector's copy need an editor.
+  {
+    name: "typing into a Monthly use row",
+    path: "/src/cost/rowEditing.tsx",
+    stub: () => "export const useRowEditing = () => undefined;",
+  },
+  {
+    name: "the price list's settings",
+    path: "/src/cost/PriceList.tsx",
+    stub: () => "export const PriceList = () => null; export const NoPrices = PriceList;",
+  },
+  {
+    name: "the inspector's Monthly use",
+    path: "/src/cost/NodeCostSection.tsx",
+    stub: () => "export const NodeCostSection = () => null;",
+  },
+  // A file shows NodePlanning only as a hover readout: the connections under it belong to the inspector.
+  {
+    name: "the inspector's planning connections",
+    path: "/src/planning/PlanningConnections.tsx",
+    stub: () => "export const PlanningConnections = () => null;",
   },
   {
     name: "the docked node Live readout",
@@ -668,6 +695,14 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     stub: () =>
       'const EMPTY = {}; export const PRIVACY_REQUEST = "diagrams:privacy-request"; export const usePrivacyFlags = () => EMPTY;',
   },
+  // It listens to the whole window from the start, for the app's image export. A file saves pictures of sequences
+  // only (svgToPng, in the same module as that export), which holds nothing.
+  {
+    name: "holding input during an image export",
+    path: "/src/lib/inputHold.ts",
+    stub: () =>
+      'export const holdInput = () => { throw new Error("An exported file cannot hold the page\'s input."); }; export const inputHeld = () => false; export const subscribeInputHold = () => () => {};',
+  },
   // Editing zoom controls and minimap sit behind !hideChrome; viewers keep ZoomVar and DotGrid.
   {
     name: "editing zoom toolbar and minimap",
@@ -735,6 +770,25 @@ export function viewerSwaps(root: string): Plugin {
         const end = code.indexOf("  const card = tooltip.open;", start);
         if (start < 0 || end < start) this.error("interactive viewer: edge tooltip activation changed");
         return `${code.slice(0, start)}${code.slice(end)}`;
+      }
+      if (own(id, "/src/editor/shortcuts.ts")) {
+        // A file has Tab and the zoom keys. Nothing in it edits, copies or extends a selection by keyboard.
+        for (const [from, to] of [
+          ['  { id: "undo", keys', '  { id: "select-next", keys'],
+          ['  {\n    id: "select-toward"', '  {\n    id: "escape"'],
+        ]) {
+          const start = code.indexOf(from);
+          const end = code.indexOf(to, start);
+          if (start < 0 || end < start) this.error("interactive viewer: the shortcut table changed");
+          code = code.slice(0, start) + code.slice(end);
+        }
+        return code;
+      }
+      if (own(id, "/src/live/storm.ts")) {
+        // Starting a storm is in the editor's node menu, and making a simulation in its panel.
+        const start = code.indexOf("export function createStormSimulation(");
+        if (start < 0) this.error("interactive viewer: the storm generator changed");
+        return `${code.slice(0, start)}export const createStormSimulation = () => null;`;
       }
       // The run-end drill report and latency budgets stay in the app: the skill download keeps its size budget.
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";
@@ -913,7 +967,14 @@ async function buildTemplate(root: string, plugins: PluginOption[]): Promise<{ h
     // output stays fixed.
     envPrefix: "LIVE_DIAGRAMS_VIEWER_NEVER_",
     // The viewer stays English: its code calls t() like the app's, with no catalogs to switch to.
-    plugins: [viewerSwaps(root), i18n({ catalogs: false }), react(), ...plugins],
+    plugins: [
+      viewerSwaps(root),
+      stencilTablePlugin(VIEWER_STENCIL_FIELDS),
+      i18n({ catalogs: false }),
+      react(),
+      eagerImports(),
+      ...plugins,
+    ],
     define: {
       // A production build whatever the process says (the e2e build, Vitest), so the output never varies.
       "process.env.NODE_ENV": JSON.stringify("production"),
@@ -962,8 +1023,9 @@ async function buildTemplate(root: string, plugins: PluginOption[]): Promise<{ h
       `interactive viewer: files the page would have to fetch: ${others.map((a) => a.fileName).join(", ")}`,
     );
   const css = assets.map((a) => String(a.source)).join("");
+  // A style sheet leaves no code in the script, so it counts whenever it's part of the build.
   const modules = Object.entries(chunks[0].modules)
-    .filter(([, m]) => m.renderedLength > 0)
+    .filter(([id, m]) => m.renderedLength > 0 || id.endsWith(".css"))
     .map(([id]) => id.replaceAll("\\", "/"));
   return { html: assembleTemplate(chunks[0].code.trim(), fontFaces(root) + css.trim()), modules };
 }

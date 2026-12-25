@@ -1,7 +1,7 @@
 // What every command relies on when it changes the document: versions, staged edits, refusals, the order of the calls
 // it makes, a waiting Auto-layout, the route-table repair, and the handover of new props. The invariants are listed in
 // docs/design-review/2026-12-24-use-editor-split-4.md.
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { toFlow } from "../canvas/convert";
 import type { DiagramFlowEdge, DiagramFlowNode, FlowNode } from "../canvas/types";
 import { t as translate } from "../i18n";
@@ -11,7 +11,11 @@ import { ROUTING_TABLE, routingFixture } from "../lab/routingFixture";
 import type { RouteTable } from "../model/requestRouting";
 import type { DiagramFile } from "../model/types";
 import { makePayload } from "./clipboard";
+import { loadLayoutCode } from "./layoutCode";
 import { createEditor, type EditorDeps } from "./useEditor";
+
+// The layouts are here, as on an idle canvas; layoutCode.test.ts has them on their way.
+beforeAll(loadLayoutCode);
 
 const file = (): DiagramFile => ({
   format: "diagrams/v1",

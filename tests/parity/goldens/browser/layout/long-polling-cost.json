@@ -1,0 +1,24 @@
+{
+  "autoLayout": {
+    "viewport": "translate(-8.12308px, 347.766px) scale(1.00308)",
+    "nodes": {
+      "phones": { "kind": "node", "box": "translate(40px, 40px) 220×72", "text": "Customer phones Mobile App" },
+      "api": { "kind": "node", "box": "translate(400px, 40px) 220×72", "text": "Orders API Amazon API Gateway" },
+      "status": { "kind": "node", "box": "translate(760px, 40px) 220×72", "text": "Order status 512 MB" },
+      "orders": { "kind": "node", "box": "translate(1120px, 40px) 220×72", "text": "Orders Amazon DynamoDB" }
+    },
+    "edges": { "ask": "M260,76 L400,76", "invoke": "M620,76 L760,76", "read": "M980,76 L1120,76" },
+    "labels": {}
+  },
+  "tidy": {
+    "viewport": "translate(-93.8154px, 347.766px) scale(1.00308)",
+    "nodes": {
+      "phones": { "kind": "node", "box": "translate(0px, 180px) 220×72", "text": "Customer phones Mobile App" },
+      "api": { "kind": "node", "box": "translate(320px, 180px) 220×72", "text": "Orders API Amazon API Gateway" },
+      "status": { "kind": "node", "box": "translate(640px, 180px) 220×72", "text": "Order status 512 MB" },
+      "orders": { "kind": "node", "box": "translate(960px, 180px) 220×72", "text": "Orders Amazon DynamoDB" }
+    },
+    "edges": { "ask": "M220,216 L320,216", "invoke": "M540,216 L640,216", "read": "M860,216 L960,216" },
+    "labels": {}
+  }
+}

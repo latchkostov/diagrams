@@ -162,7 +162,12 @@ const valueKey = (value: unknown) =>
       ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
       : item,
   );
-const propsKey = (props: Record<string, unknown> | undefined) => valueKey(props ?? {}) ?? "{}";
+/** What the run takes from a node. What it would cost to run isn't part of running it. */
+const propsKey = ({ costInputs: _, ...props }: Record<string, unknown> = {}) => valueKey(props) ?? "{}";
+/** What the panels read from the diagram and the run doesn't take: what things cost, and what to compare with. */
+const besideKey = (d: DiagramFile) => valueKey([d.prices, d.simulations, d.nodes.map((n) => n.props?.costInputs)]);
+const withCost = ({ costInputs: _, ...props }: Record<string, unknown>, costInputs: unknown) =>
+  costInputs === undefined ? props : { ...props, costInputs };
 
 export interface ControllerOptions extends Pick<EngineOptions, "roleOf" | "maxParticles"> {
   /** Seed for free play; saved simulations use their own. Default 7. */
@@ -425,11 +430,13 @@ export class LiveController {
     });
   }
 
-  /** The diagram with these node props (by id) in place of its own. */
+  /** The diagram with these node props (by id) in place of its own. What a node would cost stays its own. */
   #withProps(props: Record<string, Record<string, unknown>>): DiagramFile {
     return {
       ...this.#diagram,
-      nodes: this.#diagram.nodes.map((n) => (props[n.id] ? { ...n, props: props[n.id] } : n)),
+      nodes: this.#diagram.nodes.map((n) =>
+        props[n.id] ? { ...n, props: withCost(props[n.id], n.props?.costInputs) } : n,
+      ),
     };
   }
 
@@ -1575,7 +1582,7 @@ export class LiveController {
       const k = propsKey(node.props);
       if (this.#nodeProps.get(node.id) === k) continue;
       const before = JSON.parse(this.#nodeProps.get(node.id) ?? "{}") as Record<string, unknown>;
-      const after = node.props ?? {};
+      const { costInputs: _, ...after } = node.props ?? {};
       // Keys a simulation's setup (or the panel) overrides keep their override.
       const covered = (this.#sim ? this.#sim.setup?.props?.[node.id] : this.#freeApplied[node.id]) ?? {};
       const delta = Object.fromEntries(
@@ -1592,7 +1599,7 @@ export class LiveController {
     }
     if (!patched) {
       this.engine.setNodePropsBatch(patches);
-      this.#diagram = next;
+      this.#takeBeside(next);
       return "none";
     }
     const nodes = Object.fromEntries(
@@ -1600,6 +1607,27 @@ export class LiveController {
     );
     this.#applyDiagramPatch(patches, statuses, nodes, next);
     return "patched";
+  }
+
+  /**
+   * What the run doesn't take from the document (prices, cost inputs, saved simulations): the panels show it, also
+   * while following someone's run, whose driver sends only what's run.
+   */
+  updateBeside({ prices, simulations, nodes }: DiagramFile): void {
+    const costs = new Map(nodes.map((n) => [n.id, n.props?.costInputs]));
+    this.#takeBeside({
+      ...this.#diagram,
+      prices,
+      simulations,
+      nodes: this.#diagram.nodes.map((n) => ({ ...n, props: withCost(n.props ?? {}, costs.get(n.id)) })),
+    });
+  }
+
+  /** `next` runs as the diagram does. Published if a panel would show it differently: the run may be paused. */
+  #takeBeside(next: DiagramFile): void {
+    const changed = besideKey(next) !== besideKey(this.#diagram);
+    this.#diagram = next;
+    if (changed) this.publish();
   }
 
   /**

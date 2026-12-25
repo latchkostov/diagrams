@@ -174,6 +174,8 @@ export function RunningLiveSession({
   transport,
   editor,
   presenting,
+  prices,
+  planning,
   simulations: simsProp,
   diagram,
   params,
@@ -225,7 +227,7 @@ export function RunningLiveSession({
     setInject,
   } = session;
 
-  useLiveDiagramChanges({ session, editor, privateDiagram });
+  useLiveDiagramChanges({ session, editor, privateDiagram, prices, planning });
 
   const spotlight = useTraceSpotlight({ session, camera });
   const { slowRef, spotlightRef, reducedMotion } = spotlight;
@@ -578,6 +580,7 @@ export function RunningLiveSession({
           view={capacity}
           workload={capacityInputs.workload}
           onClose={closeCapacity}
+          editor={presenting ? undefined : editor}
           onApplyFix={applyFix}
           onAddConsumer={editor && !presenting ? addReader : undefined}
           onSave={editor ? saveInputs : undefined}

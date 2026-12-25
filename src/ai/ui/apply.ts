@@ -6,6 +6,7 @@ import { migrate, validateDiagram } from "../../interop/native";
 import { DIAGRAM_FORMAT } from "../../model/types";
 import { checkBudget } from "../validation";
 import { diagramDiff, structuralText } from "../../model/diagramDiff";
+import { diffSummary } from "../../model/diffSummary";
 import { getStencil, FALLBACK_STENCIL } from "../../stencils/registry";
 import {
   applyOps,
@@ -56,6 +57,7 @@ export interface DiagramDiff {
   removed: { nodes: number; edges: number; groups: number; annotations: number };
   updated: number;
   meta: boolean;
+  prices: boolean;
   changed: string[];
 }
 
@@ -73,6 +75,7 @@ export function diffDiagrams(before: DiagramFile, after: DiagramFile): DiagramDi
     removed: counts(d.removed),
     updated: d.updated.count,
     meta: d.metaChanged,
+    prices: d.pricesChanged,
     changed: [...d.added.ids, ...d.updated.ids],
   };
 }
@@ -93,6 +96,7 @@ export function summarize(diff: DiagramDiff): string {
   if (r.annotations) parts.push(`−${plural(r.annotations, "note")}`);
   if (diff.updated) parts.push(`${diff.updated} changed`);
   if (diff.meta && !parts.length) parts.push("title or direction changed");
+  if (diff.prices) parts.push("prices changed");
   return parts.length ? parts.join(", ") : "no changes";
 }
 
@@ -262,7 +266,7 @@ export function planSteps(current: DiagramFile, steps: readonly TurnStep[]): Tur
     ok: true,
     next,
     hasChanges: d.hasChanges,
-    summary: d.summary,
+    summary: diffSummary(d),
     changed: [...new Set(plans.flatMap((p) => p.changed))].filter(
       (id) => next.nodes.some((n) => n.id === id) || next.edges.some((e) => e.id === id) || d.added.ids.includes(id),
     ),

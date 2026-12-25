@@ -65,6 +65,7 @@ const EXPECTED: Record<string, string[]> = {
   "serverless-burst-buffer": ["warning capacity:direct", "suggestion dead-letter:queue"],
   "measured-order-capacity": ["suggestion dead-letter:queue"],
   "contoso-dmz": [],
+  "long-polling-cost": [],
   "sale-day": [],
   "shared-worker-pool": ["warning capacity:worker"],
   "cloud-run-timetable-api": ["warning capacity:worker"],

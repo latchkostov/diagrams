@@ -689,9 +689,10 @@ interface FollowedRun {
   count: number;
 }
 
-/** The diagram with the run's starting node props in place of its own (its structure is the room's). */
+/** The diagram with the run's starting node props in place of its own (its structure, and what it costs, is the room's). */
 function withBaseline(d: DiagramFile, props: Record<string, Record<string, unknown>>): DiagramFile {
-  return { ...d, nodes: d.nodes.map((n) => (props[n.id] ? { ...n, props: props[n.id] } : n)) };
+  const own = (n: DiagramFile["nodes"][number]) => ({ ...props[n.id], costInputs: n.props?.costInputs });
+  return { ...d, nodes: d.nodes.map((n) => (props[n.id] ? { ...n, props: own(n) } : n)) };
 }
 
 /** Ops that rewrite the run's history: the controller replays it; that replay runs now, not after its pause. */
@@ -946,7 +947,12 @@ export class LiveFollower {
         }
         return;
       case "handoff": {
-        if (m.run !== this.run?.id) return;
+        if (m.run !== this.run?.id) {
+          // Still without this run (joining, or its start got lost): the next driver has it, and hasn't been asked yet.
+          this.host = m.to;
+          this.resyncs = 0;
+          return;
+        }
         // The run goes on with the next driver: from them from now on, holding at the handoff's tick meanwhile.
         const b = this.beacon;
         this.host = m.to;
