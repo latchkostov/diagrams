@@ -556,6 +556,39 @@ describe("production bundle split", () => {
       expect(bundled([canvas[0]]).filter((id) => /use-sync-external-store-shim/.test(id))).toEqual([]);
     }
   });
+  it("lists for an import() only scripts that aren't there yet, and never lets one wait for its styles", () => {
+    for (const b of [plain(), rooms]) {
+      const styles = (set: Iterable<Rollup.OutputChunk>) =>
+        [...set].flatMap((c) => [...(c.viteMetadata?.importedCss ?? [])]);
+      const built = new Set([...b.chunks, ...b.assets].map((out) => out.fileName));
+      const path = (file: string) => `assets/${file.replace(/^\.\//, "")}`;
+      const page = startup(b);
+      let calls = 0;
+      let styled = 0;
+      for (const chunk of b.chunks) {
+        const list = /__vite__mapDeps=.*?\[("[^\]]*")\]/.exec(chunk.code)?.[1];
+        if (!list) continue;
+        const files = (JSON.parse(`[${list}]`) as string[]).map(path);
+        expect(files.filter((file) => !built.has(file))).toEqual([]);
+        const here = [...page, ...closure([chunk], b)];
+        const known = new Set([...here.map((c) => c.fileName), ...styles(here)]);
+        // Vite adds the stylesheets itself, the page's too: it finds those in the document and doesn't wait.
+        const again = files.filter((file) => file.endsWith(".js") && known.has(file));
+        expect(again, chunk.fileName).toEqual([]);
+        for (const [, imported, indexes] of chunk.code.matchAll(
+          /import\(`(\.\/[^`]+)`\)(?:(?!import\(`)[^])*?__vite__mapDeps\(\[([\d,]+)\]\)/g,
+        )) {
+          calls++;
+          const listed = indexes.split(",").map((i) => files[Number(i)]);
+          if (!listed.some((file) => file.endsWith(".css") && !known.has(file))) continue;
+          styled++;
+          expect(listed, chunk.fileName).toContain(path(imported));
+        }
+      }
+      expect(calls).toBeGreaterThan(50);
+      expect(styled).toBeGreaterThan(10);
+    }
+  });
   it("keeps cache playback out of the prefetched AI panel", () => {
     const b = plain();
     const ai = b.chunks.find((chunk) =>
