@@ -8,6 +8,7 @@ import type { DiagramFile, Simulation } from "../model/types";
 import { isolate } from "./bidi";
 import type { LiveUi } from "./context";
 import { findBudget, ownTraffic, suggestBudget, withBudget, type BudgetField } from "./latencyBudgets";
+import { uniqueSimId } from "./storm";
 import "./latencyBudgetDialog.css";
 
 export interface BudgetTarget {
@@ -41,7 +42,7 @@ export function LatencyBudgetDialog({
     () => target.nodeId ?? editor.getDiagram().edges.find((e) => e.id === target.edgeId)?.to ?? "",
   );
   // What's there as it opens: the run goes on behind it, and the numbers shouldn't.
-  const [{ diagram, sims, own, measured, playing }] = useState(() => {
+  const [{ diagram, own, measured, playing, unsaved, ...opened }] = useState(() => {
     const diagram = editor.getDiagram();
     const state = live?.controller.getState();
     const chosen = state?.simulation;
@@ -56,8 +57,12 @@ export function LatencyBudgetDialog({
       own: ownTraffic(diagram, t("latencyBudget.simulation"), chosen ? undefined : state?.inputs),
       measured: { p50: at("p50"), p95: at("p95") },
       playing: live ? (chosen?.id ?? NEW) : undefined,
+      unsaved: sims === saved ? undefined : chosen!.id,
     };
   });
+  const [sims, setSims] = useState(opened.sims);
+  /** The chosen simulation's title, when someone deleted it before this was saved. */
+  const [gone, setGone] = useState<string>();
   const [field, setField] = useState<BudgetField>("p95");
   const [chosen, setChosen] = useState(playing ?? sims[0]?.id ?? NEW);
   const sim: Simulation | undefined = chosen === NEW ? own : sims.find((s) => s.id === chosen);
@@ -67,7 +72,7 @@ export function LatencyBudgetDialog({
   const suggested = existing?.value ?? suggestBudget(measured[field]);
   const text = typed ?? (suggested === undefined ? "" : String(suggested));
   const value = Number(text);
-  const valid = text.trim() !== "" && Number.isFinite(value) && value > 0;
+  const valid = text.trim() !== "" && Number.isFinite(value) && value >= 1;
   const name = nameOf(diagram, node);
 
   const save = (e: FormEvent) => {
@@ -80,21 +85,29 @@ export function LatencyBudgetDialog({
     const add = (s: Simulation) => withBudget(s, node, field, value, label);
     // The document may have changed since (a collaborator, the running session): the budget goes into what's there.
     const list = editor.getDiagram().simulations ?? [];
-    const next = add(list.find((s) => s.id === sim.id) ?? sim);
+    const ids = list.map((s) => s.id);
+    if (chosen !== NEW && chosen !== unsaved && !ids.includes(chosen)) {
+      // Someone deleted it, which this must not undo.
+      setSims(list);
+      setChosen(list[0]?.id ?? NEW);
+      setGone(sim.title);
+      return;
+    }
+    const next = add(
+      chosen === NEW ? { ...sim, id: uniqueSimId(sim.id, ids) } : (list.find((s) => s.id === chosen) ?? sim),
+    );
     if (live?.saveSimulation) {
-      live.editPanelCopy?.(sim.id, add);
       if (live.saveSimulation(next) === false) return;
+      live.editPanelCopy?.(next.id, add);
     } else {
       editor.updateMeta?.(
         {
-          simulations: list.some((s) => s.id === sim.id)
-            ? list.map((s) => (s.id === sim.id ? next : s))
-            : [...list, next],
+          simulations: ids.includes(next.id) ? list.map((s) => (s.id === next.id ? next : s)) : [...list, next],
         },
         // Each save is an Undo step of its own, however quickly one follows another.
         { merge: `latency-budget:${++saves}` },
       );
-      notify(t("latencyBudget.saved", { name: isolate(sim.title) }), { kind: "success" });
+      notify(t("latencyBudget.saved", { name: isolate(next.title) }), { kind: "success" });
     }
     onClose();
   };
@@ -161,13 +174,21 @@ export function LatencyBudgetDialog({
         <p id={`${id}-hint`} role="status" data-testid="latency-budget-hint">
           {hint}
         </p>
+        {gone !== undefined && (
+          <p role="alert" data-testid="latency-budget-gone">
+            {t("latencyBudget.gone", { name: isolate(gone) })}
+          </p>
+        )}
         {sims.length > 0 && (
           <label>
             <span>{t("latencyBudget.checkedIn")}</span>
             <select
               className="ix-input"
               value={chosen}
-              onChange={(e) => setChosen(e.target.value)}
+              onChange={(e) => {
+                setChosen(e.target.value);
+                setGone(undefined);
+              }}
               data-testid="latency-budget-simulation"
             >
               {sims.map((s) => (

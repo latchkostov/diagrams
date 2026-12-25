@@ -87,11 +87,20 @@ export function LatencyBudget({
                   {ui.following(row.budget.field)}
                 </span>
               ) : (
-                !waiting &&
-                row.hop && (
-                  <span className="lv-latency-budget-hop" data-testid={`${testId}-hop`}>
-                    {row.hop}
-                  </span>
+                !waiting && (
+                  <>
+                    {row.hop && (
+                      <span className="lv-latency-budget-hop" data-testid={`${testId}-hop`}>
+                        {row.hop}
+                      </span>
+                    )}
+                    {/* Nothing measured, nothing to follow: the summary says so. */}
+                    {ui && key && row.budget.ms > 0 && (
+                      <span className="lv-latency-budget-note" data-testid={`${testId}-not-followed`}>
+                        {ui.notFollowed()}
+                      </span>
+                    )}
+                  </>
                 )
               )}
             </li>

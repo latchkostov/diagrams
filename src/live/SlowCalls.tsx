@@ -42,7 +42,7 @@ export function SlowCalls({
             </tr>
           </tfoot>
         </table>
-        <p>{t("latencyBudget.together")}</p>
+        {report.together && <p data-testid={`${testId}-together`}>{t("latencyBudget.together")}</p>}
       </details>
     </>
   );

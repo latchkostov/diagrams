@@ -50,6 +50,10 @@ describe("a latency budget is an ordinary expectation", () => {
     expect(suggestBudget(measured)).toBe(suggested);
   });
 
+  it("suggests nothing without a time to start from", () => {
+    for (const none of [0, -5, NaN, Infinity]) expect(suggestBudget(none)).toBeUndefined();
+  });
+
   it("makes a simulation of the diagram's own traffic, or of free play's", () => {
     const own = ownTraffic(diagram, "Latency budget")!;
     expect(own).toMatchObject({ id: "latency-budget", title: "Latency budget", durationMs: 30_000 });

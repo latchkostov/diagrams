@@ -29,6 +29,9 @@
 .lv-latency-budget-within {
   color: var(--text);
 }
+.lv-latency-budget-note {
+  color: var(--text-3);
+}
 .lv-latency-budget-hop {
   color: var(--text-2);
 }

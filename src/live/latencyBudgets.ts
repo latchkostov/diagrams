@@ -17,7 +17,7 @@ export function findBudget(sim: Simulation | undefined, node: string, field: Bud
 
 /** A limit with some room above what was measured: a tenth more, rounded up to a number a person would pick. */
 export function suggestBudget(measuredMs: number): number | undefined {
-  if (!(measuredMs > 0)) return undefined;
+  if (!(measuredMs > 0 && Number.isFinite(measuredMs))) return undefined;
   const least = Math.max(1, measuredMs * 1.1);
   let unit = 1;
   while (least / unit > 40) unit *= least / unit > 100 ? 10 : 5;

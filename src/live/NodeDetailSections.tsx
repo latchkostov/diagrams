@@ -10,6 +10,7 @@ import { formatCount, formatRate } from "./format";
 import { NodePlanning } from "../planning/lazy";
 import { useLive } from "./context";
 import { LatencyReadout } from "./LatencyReadout";
+import { hasOwnLatency } from "../model/ownLatency";
 import { simulationEdit } from "../editor/loadSimulationEdits";
 import { ThreadCeiling } from "./ThreadCeiling";
 import type { BadgeProps } from "./NodeBadges";
@@ -152,7 +153,7 @@ export function NodeDetailSections({
               compact={!docked}
             />
           )}
-          {docked && live.canEdit && s.role !== "topic" && s.role !== "queue" && s.role !== "stream" && (
+          {docked && live.canEdit && hasOwnLatency(diagram, node.id) && (
             <button
               type="button"
               className="btn"
@@ -161,7 +162,7 @@ export function NodeDetailSections({
               }
               data-testid={`node-latency-budget-${node.id}`}
             >
-              {t("latencyBudget.set")}
+              {t("latency.budget")}
             </button>
           )}
         </>

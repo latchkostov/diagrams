@@ -3,6 +3,7 @@ import { expectNoViolations } from "./a11y-helpers";
 import {
   test,
   expect,
+  fitDiagram,
   gotoCanvas,
   gotoLive,
   openInspectorLiveDetails,
@@ -122,3 +123,29 @@ for (const width of [1280, 390])
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     await expectNoViolations(page, "live-latency-budget");
   });
+
+// The run is played again in a worker, which needs what plays caches there too. Only a production build can miss it.
+test("a run with caches says where the time went as well", async ({ page }) => {
+  await gotoLive(page, "./?view=canvas&example=cache-stampede&live=1&paused=1&sim=ttl-only");
+  await toEnd(page);
+  await expect(page.getByTestId("live-latency-budget-0-calls")).toContainText("Waiting for a turn at");
+  await expect(page.getByTestId("live-latency-budget-0-not-followed")).toHaveCount(0);
+});
+
+test("after a deployment, its report and the budget's stand side by side", async ({ page }) => {
+  await gotoLive(page, "./?view=canvas&example=bad-release&live=1&paused=1&sim=canary");
+  await toEnd(page);
+  await expect(page.getByTestId("live-run-result")).toBeVisible();
+  await fitDiagram(page);
+  await fromMenu(page, "node-shoppers", "node.latency-budget");
+  await expect(page.getByTestId("latency-budget-simulation")).toHaveValue("canary");
+  await page.getByTestId("latency-budget-value").fill("50");
+  await page.getByTestId("latency-budget-save").click();
+  await expect(page.getByTestId("latency-budget")).toHaveCount(0);
+  await toEnd(page);
+  await expect(page.getByTestId("live-latency-budget-0-calls")).toContainText(/Checkout\W* handling it/);
+  await expect(page.getByTestId("live-drill-report")).toBeVisible();
+  await page.getByTestId("live-latency-budget-0-where-toggle").click();
+  await page.getByTestId("live-latency-budget-0-total").scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("live-latency-budget-0-total")).toBeInViewport();
+});

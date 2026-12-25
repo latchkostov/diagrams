@@ -242,9 +242,10 @@ expectation's metric to `p50` or `p95` in the editor defaults the operator to `<
 the run-end callout summarizes up to two latency budgets (over-budget rows first) with each node's measured
 value, target and status.
 
-**Setting one.** A component's or connection's **Simulation ▸ Latency budgets** (also in Ctrl+K), and **Set a latency
-budget…** under Latency in Live's details, open one dialog (`src/live/LatencyBudgetDialog.tsx`): p95 or p50, the limit
-and the simulation. It writes an ordinary expectation (`op: "<"`, `when: "end"`) in one Undo step. While Live runs, the
+**Setting one.** A component's or connection's **Latency budget…** (in the right-click menu, directly or under **Simulation**, and in
+Ctrl+K) and the same button under Latency in Live's details open one dialog (`src/live/LatencyBudgetDialog.tsx`): p95 or
+p50, the limit (at least 1 ms) and the simulation. If a colleague has deleted that simulation meanwhile, it isn't brought
+back: the dialog says so and offers the others. It writes an ordinary expectation (`op: "<"`, `when: "end"`) in one Undo step. While Live runs, the
 limit starts 10% above what the same expectation would measure now, rounded up, and the dialog says so. With nothing
 measured it starts empty. A budget that exists for that component and percentile is opened and changed instead. A
 connection's budget is measured at the component it leads to. In free play, or without a saved simulation, saving also
@@ -255,7 +256,9 @@ what was done by hand, and follows the calls near the percentile (`src/sim/callP
 the largest part of their time, says which calls the numbers are from, and lists every part under **Where the time
 went**. The parts add up to those calls' measured time. See
 [Where a call's time went](SIMULATION.md#where-a-calls-time-went). If the run can't be played again (it is too long, or
-the replay doesn't measure the same percentile), the row falls back to the averages below, or says nothing.
+the replay doesn't measure the same percentile), the row falls back to the averages below, and says that single calls
+couldn't be followed. The replay's worker needs the runtimes for caches and for scaling and deployments, as every worker
+with the engine does; `src/lib/bundleSplit.build.heavy.test.ts` checks that in the build.
 
 For asynchronous paths, `latencyHops` (`src/sim/latencyHops.ts`) walks upstream over non-sync flow edges
 (choosing the predecessor with the most latency samples, up to 32 hops, with cycle protection) and attributes

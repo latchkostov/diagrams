@@ -43,22 +43,14 @@ import { capacityOverlay } from "../live/capacityOverlay";
 import { isFlowEdgeTarget, relationshipAction } from "./relationActions";
 import { dependencyVisibility } from "../canvas/dependencyVisibility";
 import type { EdgeEnd } from "./edgeEdits";
+import { hasOwnLatency } from "../model/ownLatency";
 
 // Built-in context-menu actions. Each reads the target from ctx and mutates through ctx.editor.
 
 const TONES = Object.keys(toneColor) as GroupTone[];
-/**
- * Whether a latency budget can be set for the menu's target; a connection's is about the component it leads to.
- * What holds messages has none, and a sender only where it waits for its calls.
- */
-const hasBudget = (ctx: ActionContext) => {
-  const node = ctx.editor.getNode(ctx.nodeId ?? ctx.editor.getEdge(ctx.edgeId!)?.to ?? "");
-  const role = node && getStencil(node.stencil).simRole;
-  return role === "source"
-    ? revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w1") &&
-        menuDiagram(ctx).edges.some((e) => e.from === node!.id && e.kind === "sync")
-    : !!role && !/topic|queue|stream/.test(role);
-};
+/** Whether a latency budget can be set for the menu's target; a connection's is about the component it leads to. */
+const hasBudget = (ctx: ActionContext) =>
+  hasOwnLatency(menuDiagram(ctx), ctx.nodeId ?? ctx.editor.getEdge(ctx.edgeId!)?.to);
 const simulationMenu = {
   id: "node.simulation",
   get label() {
@@ -844,6 +836,7 @@ export function builtinActions(): Action[] {
     },
     {
       id: "node.add-mix",
+      menuGroup: { ...simulationMenu, single: "direct" },
       section: "edit",
       targets: ["node"],
       get label() {
@@ -896,9 +889,9 @@ export function builtinActions(): Action[] {
       section: "edit",
       targets: ["node"],
       modes: ["edit", "live"],
-      label: () => t("latency.budgetTitle"),
+      label: () => t("latency.budget"),
       icon: "sliders",
-      keywords: "p95 p50",
+      keywords: "budgets p95 p50",
       order: 212,
       when: hasBudget,
       run: (ctx) => simulationEdit((m) => m.setLatencyBudget(ctx.editor, ctx)),
@@ -1060,7 +1053,7 @@ export function builtinActions(): Action[] {
           waiting.push({
             type: "item",
             id: "edge.latency-budget",
-            label: t("latency.budgetTitle"),
+            label: t("latency.budget"),
             run: () => simulationEdit((m) => m.setLatencyBudget(ctx.editor, ctx)),
           });
         return ctx.mode === "live"

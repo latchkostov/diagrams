@@ -4264,12 +4264,16 @@ const en = {
     "From {count, plural, one {# finished message} other {# finished messages}} since restart. Animation time not counted.",
   "latency.p50Metric": "latency p50 (ms)",
   "latency.budgetTitle": "Latency budgets",
+  // Menu and button: opens the dialog that sets a limit for a component's latency.
+  "latency.budget": "Latency budget…",
   "latency.budgetWithin": "{node} {metric} {measured} ms, budget {budget} ms · within budget",
   "latency.budgetOver": "{node} {metric} {measured} ms, budget {budget} ms · over budget",
   "latency.budgetHop": "Most of it is added at {hop}: about {added} of {mean} ms on average.",
 
   // Under a latency budget at the end of a run: real calls of that run are followed to see where their time went.
   "latencyBudget.following": "Following the calls near {metric}…",
+  // Instead of the breakdown, when the run was too long to be played again in the background.
+  "latencyBudget.notFollowed": "Single calls couldn't be followed in this run.",
   // {metric} is p50 or p95. {range} is how long these calls took, such as "812–905" or "812".
   "latencyBudget.calls": "From {count, plural, one {# call} other {# calls}} near {metric}, which took {range} ms.",
   "latencyBudget.messages":
@@ -4295,10 +4299,10 @@ const en = {
   "latencyBudget.partSmall": "{count, plural, one {# smaller part} other {# smaller parts}}",
   // Time that nothing in the design causes.
   "latencyBudget.partStep": "Not from your design: the simulation moves in steps of 10 ms",
-  "latencyBudget.partPaused": "Not from your design: a component was paused",
+  "latencyBudget.partPaused": "Not from your design: {node} was paused",
+  "latencyBudget.partUnknown": "Not known what this time went to",
 
   // The dialog that sets a latency budget: "p95 must stay under … ms", saved as an expectation of a simulation.
-  "latencyBudget.set": "Set a latency budget…",
   "latencyBudget.title": "Latency budget for {node}",
   // The dialog was opened from a connection. {node} is the component the connection leads to.
   "latencyBudget.connection": "Measured at {node}, where this connection leads",
@@ -4316,6 +4320,8 @@ const en = {
   "latencyBudget.makesOne": "Saving also makes the simulation: 30 s of the diagram's own traffic.",
   "latencyBudget.noTraffic": "Nothing sends traffic, so there would be nothing to measure. Give a sender a rate first.",
   "latencyBudget.save": "Save budget",
+  // Someone else in the room deleted the chosen simulation while the dialog was open. {name} is its title.
+  "latencyBudget.gone": "“{name}” was deleted meanwhile, so nothing was saved. Check which simulation to use now.",
   // {name} is the simulation's title.
   "latencyBudget.saved": "Budget saved in “{name}” (undo with Ctrl+Z).",
   // The new simulation's title, saved in the diagram.

@@ -110,6 +110,9 @@ describe("LatencyBudget", () => {
     );
     expect(byTestId(host, "live-latency-budget-0-hop")).toBeNull();
     await vi.waitFor(() => expect(byTestId(host, "live-latency-budget-0-hop")).toBeTruthy());
+    expect(byTestId(host, "live-latency-budget-0-not-followed")?.textContent).toBe(
+      "Single calls couldn't be followed in this run.",
+    );
     vi.unstubAllGlobals();
   });
 

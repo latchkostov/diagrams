@@ -44,7 +44,11 @@ function partText(part: PathPart, diagram: DiagramFile): string {
     case "broker":
       return t("latencyBudget.partBroker", { node });
     case "other":
-      return part.reason === "step" ? t("latencyBudget.partStep") : t("latencyBudget.partPaused");
+      return part.reason === "step"
+        ? t("latencyBudget.partStep")
+        : part.reason === "paused"
+          ? t("latencyBudget.partPaused", { node })
+          : t("latencyBudget.partUnknown");
   }
 }
 
