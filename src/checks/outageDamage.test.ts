@@ -338,6 +338,13 @@ describe("the share", () => {
     expect(harm([done, open], now).missing).toBeCloseTo(50);
   });
 
+  it("stays a number where only a message that isn't done delivered anything", () => {
+    const fails: Story = { kind: "others", lost: [8000], done: 8000 };
+    const open: Story = { kind: "others", arrived: [9000], still: ["slow"] };
+    const now: Story[] = [at(8000), fails, { kind: "others", lost: [9000], done: 9000 }];
+    expect(harm([at(8000), fails, open], now).missing).toBe(0);
+  });
+
   it("is none when nothing arrives anywhere", () => {
     expect(harm([{ done: 8000 }], [{}]).missing).toBeNull();
   });

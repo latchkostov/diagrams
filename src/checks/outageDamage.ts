@@ -479,7 +479,7 @@ export function damage(
     }
     sent += kind.sent;
     const short = gone + Math.max(0, heldUp - Math.max(0, kind.spared - kind.gone));
-    if (short > SOME) {
+    if (short > SOME && weight) {
       const own = met && (part * kind.metShort) / met;
       // Of those sent while it's down, only what normally arrives by the end can be seen missing. What those sent
       // before or after are short of (by a second pass, say) has no such limit: it's out of all that traffic delivers.
