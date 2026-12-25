@@ -312,19 +312,20 @@ export function liveActions(host: LiveActionsHost): Action[] {
             : []),
           ...(deployable(diagramNode.stencil, role(node))
             ? [
-                faults.some((f) => f.kind === "deploy" && f.node === node)
-                  ? {
-                      type: "item" as const,
-                      id: "sim.deploy-undo",
-                      label: t("fault.rollBack"),
-                      run: apply({ kind: "deploy", node, strategy: "undo" }),
-                    }
-                  : {
-                      type: "item" as const,
-                      id: "sim.deploy",
-                      label: t("fault.deployVersion"),
-                      run: () => host.openInject(node, ctx.point, true),
-                    },
+                {
+                  type: "item" as const,
+                  ...(faults.some((f) => f.kind === "deploy" && f.node === node)
+                    ? {
+                        id: "sim.deploy-undo",
+                        label: t("fault.rollBack"),
+                        run: apply({ kind: "deploy", node, strategy: "undo" }),
+                      }
+                    : {
+                        id: "sim.deploy",
+                        label: t("fault.deployVersion"),
+                        run: () => host.openInject(node, ctx.point, true),
+                      }),
+                },
               ]
             : []),
           ...(slow || fail

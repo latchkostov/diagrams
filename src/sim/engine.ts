@@ -562,7 +562,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /** Whether a fault holds the node down over its underlying status: a boundary outage or a node outage. */
   function forcedDown(node: Node): boolean {
-    return node.outages.size > 0 || node.nodeOutage === true || node.rollout?.gap === true;
+    return node.outages.size > 0 || node.nodeOutage === true || !!node.rollout?.gap;
   }
 
   function changeStatus(node: Node, status: NodeStatus): void {
@@ -634,11 +634,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     for (const edge of node.outgoing) edge.poolLeases.clear();
   }
 
-  const deployKey = (node: Node) => faultKey({ kind: "deploy", node: node.id, strategy: "undo" });
   /** After each step of a rollout: nothing ready is down, and what went well or was undone is no fault any more. */
   function onRollout(node: Node, holds: boolean): void {
     changeStatus(node, forcedDown(node) ? "down" : node.baseStatus);
-    if (!holds) faults.delete(deployKey(node));
+    if (!holds) faults.delete(faultKey(node.rollout!.fault));
     for (const line of node.rollout!.said.splice(0)) log("status", node, undefined, line);
   }
 
@@ -3625,8 +3624,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     routeCounts = new Map();
     for (const node of nodes.values())
       if (node.rollout) {
+        faults.delete(faultKey(node.rollout.fault));
         node.rollout = undefined;
-        faults.delete(deployKey(node));
         node.status = forcedDown(node) ? "down" : node.baseStatus;
       }
     resetNodes();

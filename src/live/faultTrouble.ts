@@ -46,9 +46,9 @@ export function faultTrouble(
         nodes[deployed].rollout!.phase === "undoing"
           ? { kind: "events", node: deployed }
           : {
-              kind: "roll-back",
+              kind: "clear-fault",
               node: deployed,
-              label: diagram.nodes.find((n) => n.id === deployed)?.label || deployed,
+              version: diagram.nodes.find((n) => n.id === deployed)?.label || deployed,
             },
     };
   if (trouble.kind === "down") {

@@ -1,21 +1,8 @@
 import type { SimRole } from "./types";
 import { stencilRole } from "../stencils/roles";
-import { baseStencilId } from "../stencils/vendorParents";
+import { familyOf } from "../stencils/profileFamilies";
 
-/** Processors whose versions aren't yours to roll out: other companies' models, and whole clusters. */
-const NOT_YOURS = new Set([
-  "openai",
-  "anthropic.claude",
-  "generic.llm",
-  "generic.ml-model",
-  "google.gemini",
-  "aws.bedrock",
-  "mistral.api",
-  "azure.aks",
-  "gcp.gke",
-]);
-
-/** Whether a component runs your code, so that a new version of it can go out. The rest is in ./deploy.ts, which loads
- * when one does. */
+/** Whether a component runs your code, so that a new version of it can go out: not another company's model, nor a whole
+ * cluster. The rest is in ./deploy.ts, which loads when a version does go out. */
 export const deployable = (stencil: string, role: SimRole | undefined = stencilRole(stencil)): boolean =>
-  role === "processor" && !NOT_YOURS.has(stencil) && !NOT_YOURS.has(baseStencilId(stencil));
+  role === "processor" && familyOf(stencil) !== "model-api" && !["azure.aks", "gcp.gke"].includes(stencil);

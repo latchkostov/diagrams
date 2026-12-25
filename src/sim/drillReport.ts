@@ -1,6 +1,7 @@
 import { faultTarget, type DrillPreset, type Fault } from "../model/faults";
 import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
+import { requireScalingRuntime } from "./scalingBridge";
 import type { EdgeSimProps, SimEngine } from "./types";
 
 /** One fault window of a run: what a timeline fault cost while it held and after its restore. */
@@ -144,14 +145,8 @@ export function createDrillRecorder(
     const { fault } = window;
     const r = fault.kind === "deploy" && engine.deployment(fault.node);
     if (!r || r.startedAt !== window.startMs) return;
-    window.deploy = {
-      served: real(r.served),
-      failed: real(r.failed),
-      failedAll: real(read(fault.node, "failed") - scratch!.failedBase!),
-      noticedMs: r.noticedAt,
-      undoneMs: r.undoneAt,
-      outMs: r.phase === "done" ? r.endedAt : undefined,
-    };
+    const failedAll = read(fault.node, "failed") - scratch!.failedBase!;
+    window.deploy = requireScalingRuntime().rollout.outcome(r, failedAll, real);
     if (window.endMs === undefined && r.endedAt !== undefined && !r.bad) {
       window.endMs = r.endedAt;
       window.p95During = p95();

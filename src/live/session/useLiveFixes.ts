@@ -109,11 +109,13 @@ export function useLiveFixes({
       if (action.kind === "restore-boundary")
         controller.setFault({ kind: "boundary", boundary: action.boundary, down: false });
       else if (action.kind === "clear-fault") {
-        controller.setFault({ kind: "slow", node: action.node, factor: 1 });
-        controller.setFault({ kind: "fail", node: action.node, rate: 0 });
-      } else if (action.kind === "roll-back")
-        controller.setFault({ kind: "deploy", node: action.node, strategy: "undo" });
-      else if (action.kind === "revive") {
+        const { node } = action;
+        if (action.version) controller.setFault({ kind: "deploy", node, strategy: "undo" });
+        else {
+          controller.setFault({ kind: "slow", node, factor: 1 });
+          controller.setFault({ kind: "fail", node, rate: 0 });
+        }
+      } else if (action.kind === "revive") {
         const faults = controller.snapshot().faults;
         if (boundaryOutage(controller.currentDiagram, action.node, faults)) return;
         if (nodeOutage(faults, action.node)) controller.setFault({ kind: "node", node: action.node, down: false });
@@ -155,7 +157,7 @@ export function useLiveFixes({
       (trouble.action.kind === "restore-boundary" ||
         (trouble.kind === "down" && nodeOutage(session.state.snapshot.faults, trouble.node)))
     ) &&
-    (!showCapacity || ["clear-fault", "roll-back"].includes(trouble.action.kind) || troubleLeads(trouble, capacity))
+    (!showCapacity || trouble.action.kind === "clear-fault" || troubleLeads(trouble, capacity))
       ? trouble
       : undefined;
   const troubleAnnouncement = useRef<HTMLSpanElement>(null);

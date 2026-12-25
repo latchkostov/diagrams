@@ -1,5 +1,6 @@
 import type { DeployFault } from "../model/faults";
 import { DEPLOY_DEFAULTS, deployKind } from "../model/deploy";
+import type { DeployOutcome } from "./drillReport";
 import type { Node, Work } from "./engine/model";
 
 // A new version of a component going out (docs/research/deployments.md): two versions side by side on one node, and
@@ -344,3 +345,13 @@ export function readRollout(r: Rollout): RolloutReadout {
     ...(r.endedAt === undefined ? {} : { endedAt: r.endedAt }),
   };
 }
+
+/** The deployment's story for the drill report. `failedAll`: what the component failed meanwhile, in dots. */
+export const outcome = (r: RolloutReadout, failedAll: number, real: (dots: number) => number): DeployOutcome => ({
+  served: real(r.served),
+  failed: real(r.failed),
+  failedAll: real(failedAll),
+  ...(r.noticedAt !== undefined && { noticedMs: r.noticedAt }),
+  ...(r.undoneAt !== undefined && { undoneMs: r.undoneAt }),
+  ...(r.phase === "done" && { outMs: r.endedAt }),
+});
