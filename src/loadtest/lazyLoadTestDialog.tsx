@@ -10,5 +10,6 @@ export const LoadTestDialog = lazyComponent(
       ["loadTest", "simulation"],
       import("./LoadTestDialog").then((m) => m.LoadTestDialog),
     ),
-  loadingDialog(() => t("export.loadTest")),
+  // The dialog's own title is in the catalog that is still on its way.
+  loadingDialog(() => t("export.loadTest").replace(/\s*(?:…|\.\.\.)$/, "")),
 );

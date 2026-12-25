@@ -111,7 +111,6 @@ export const loadTestShop: DiagramFile = {
           metric: { node: "web", field: "p95" },
           op: "<",
           value: 300,
-          when: "always",
         },
         {
           id: "x2",
@@ -122,10 +121,10 @@ export const loadTestShop: DiagramFile = {
         },
         {
           id: "x3",
-          label: "The partner gets 19 answers a second",
-          metric: { node: "partner", field: "goodput" },
+          label: "The partner gets 190 answers",
+          metric: { node: "stock", field: "processed" },
           op: ">=",
-          value: 19,
+          value: 190,
           when: "eventually",
         },
         { id: "x4", label: "Emails don't pile up", metric: { node: "queue", field: "backlog" }, op: "<", value: 100 },

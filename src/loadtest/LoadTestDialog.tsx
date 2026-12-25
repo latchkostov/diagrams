@@ -119,9 +119,16 @@ export function LoadTestDialog({
         data-testid="load-test-file"
       />
       {!simulation || !plan ? (
-        <p className="lt-text" data-testid="load-test-no-simulations">
-          {t("loadTest.noSimulations")}
-        </p>
+        <>
+          {file && (
+            <p className="ix-error" role="alert" data-testid="load-test-problem">
+              {t("loadTest.nothingToCompare")}
+            </p>
+          )}
+          <p className="lt-text" data-testid="load-test-no-simulations">
+            {t("loadTest.noSimulations")}
+          </p>
+        </>
       ) : (
         <>
           <div className="lt-top">

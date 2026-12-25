@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { runFakeK6, type FakeAnswer } from "../../src/loadtest/fakeK6";
 import type { DiagramFile } from "../../src/model/types";
 import { expect, gotoCanvas, gotoLab, gotoLive, pageLoadTimeout, savedDiagram, test } from "./fixtures";
 
@@ -16,6 +17,23 @@ async function openFromMenu(page: Page) {
   await page.getByTestId("file-more-formats").click();
   await page.getByTestId("export-loadtest").click();
   await expect(dialog(page)).toBeVisible({ timeout: pageLoadTimeout() });
+}
+
+/** The results file of the script the dialog shows, with this answer to each request. */
+async function resultsOf(page: Page, answer: FakeAnswer): Promise<string> {
+  const shown = page.getByTestId("load-test-script");
+  await expect(shown).toContainText("handleSummary", { timeout: pageLoadTimeout() });
+  const env = new Proxy({} as Record<string, string>, {
+    get: (_, name) => (String(name).startsWith("BASE_URL") ? "http://127.0.0.1:1" : "x"),
+  });
+  const { files } = runFakeK6((await shown.textContent()) ?? "", env, () => answer);
+  return Object.entries(files).find(([name]) => name.endsWith(".json"))?.[1] ?? "";
+}
+async function chooseResults(page: Page, content: string) {
+  await page.getByTestId("load-test-view-results").click();
+  await page
+    .getByTestId("load-test-file")
+    .setInputFiles({ name: "x-results.json", mimeType: "application/json", buffer: Buffer.from(content) });
 }
 
 test("a simulation's script, previewed, copied and saved", async ({ page, context }, info) => {
@@ -71,7 +89,31 @@ test("results are played against, and what they support is taken over in one ste
   await expect(page.getByTestId("load-test-check-1")).toHaveAttribute("data-planned", "fail");
 });
 
-/** A client and one service, and what a test of it found. */
+// The worker loads what a cache, autoscaling and a fault need by itself: unit tests have it all loaded already.
+test("a diagram with a cache is played and compared", async ({ page }) => {
+  await gotoCanvas(page, "cache-stampede");
+  await openFromMenu(page);
+  await chooseResults(page, await resultsOf(page, { status: 200, ms: 30 }));
+  await ready(page);
+  await expect(page.getByTestId("load-test-s1-rate")).toHaveAttribute("data-difference", "same");
+  await expect(page.getByTestId("load-test-play-failed")).toHaveCount(0);
+});
+
+test("faults in the timeline are played when they happened in the test too", async ({ page }) => {
+  await gotoCanvas(page, EXAMPLE);
+  await openFromMenu(page);
+  await page.getByTestId("load-test-simulation").selectOption("three-quick-retries");
+  await chooseResults(page, await resultsOf(page, { status: 503, ms: 30 }));
+  await ready(page);
+  const planned = page.getByTestId("load-test-s1-p95");
+  const before = (await planned.textContent()) ?? "";
+  await page.getByTestId("load-test-faults").check();
+  await expect(planned).not.toHaveText(before, { timeout: 40_000 });
+  await ready(page);
+  await expect(page.getByTestId("load-test-play-failed")).toHaveCount(0);
+});
+
+/** A client and one service. */
 const small: DiagramFile = {
   format: "diagrams/v2",
   title: "Small shop",
@@ -89,30 +131,6 @@ const small: DiagramFile = {
     },
   ],
 };
-const counters = (tag: string) =>
-  Object.fromEntries(
-    ["answered", "refused", "timed_out", "not_accepted", "failed", "lost"].map((name) => [
-      `${name}${tag}`,
-      { values: { count: name === "answered" ? 100 : 0 } },
-    ]),
-  );
-const measured = JSON.stringify({
-  format: "livediagrams-load-test/1",
-  simulation: { id: "day", title: "A day" },
-  plan: "an older one",
-  sources: { s1: "web" },
-  targets: { t1: "api" },
-  requests: { r1: { source: "s1", edge: "e", name: "GET /products" } },
-  scenarios: { Shoppers_1: "s1" },
-  durationMs: 5100,
-  metrics: Object.fromEntries(
-    ["", "{source:s1}", "{target:t1}", "{request:r1}"].flatMap((tag) => [
-      ...Object.entries(counters(tag)),
-      [`http_req_duration${tag}`, { values: { med: 150, "p(95)": 170 } }],
-    ]),
-  ),
-});
-
 test("a results file dropped on the app is compared, and Undo takes the change back", async ({ page }) => {
   await gotoCanvas(page, EXAMPLE);
   await page.getByTestId("import-input").setInputFiles({
@@ -121,6 +139,10 @@ test("a results file dropped on the app is compared, and Undo takes the change b
     buffer: Buffer.from(JSON.stringify(small)),
   });
   await expect(page.getByTestId("diagram-title")).toHaveText(small.title);
+  await openFromMenu(page);
+  const measured = await resultsOf(page, { status: 200, ms: 150 });
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
   await page.evaluate((content) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([content], "small-results.json", { type: "application/json" }));
@@ -130,7 +152,7 @@ test("a results file dropped on the app is compared, and Undo takes the change b
   }, measured);
   await expect(dialog(page)).toBeVisible({ timeout: pageLoadTimeout() });
   await ready(page);
-  await expect(page.getByTestId("load-test-match")).toBeVisible();
+  await expect(page.getByTestId("load-test-match")).toHaveCount(0);
   await expect(page.getByTestId("load-test-s1-p50")).toHaveAttribute("data-difference", "higher");
   await page.getByTestId("load-test-adopt-apply").click();
   // Played again with the new times: now they agree.
@@ -153,7 +175,8 @@ test("a file that isn't results says what it is", async ({ page }) => {
   await choose('{"metrics":{"secret":{"count":1}}}');
   await expect(page.getByTestId("load-test-problem")).toBeVisible();
   await expect(page.getByTestId("load-test-problem")).not.toContainText("secret");
-  await choose(measured);
+  const head = { format: "livediagrams-load-test/1", simulation: { id: "day", title: "A day" } };
+  await choose(JSON.stringify({ ...head, metrics: { http_reqs: { count: 100 } } }));
   await expect(page.getByTestId("load-test-other-simulation")).toContainText("A day");
 });
 

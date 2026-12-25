@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { loadTestShop as shop } from "../lab/loadTestFixture";
 import type { DiagramFile, Simulation } from "../model/types";
 import { adoptable } from "./adopt";
-import { compare } from "./compare";
+import { compare, isAboutOthers } from "./compare";
 import { runFakeK6, type FakeAnswer, type FakeRequest } from "./fakeK6";
 import { planLoadTest } from "./plan";
-import { play, withoutFaults } from "./play";
+import { withoutFaults } from "./faults";
+import { play } from "./play";
 import { readResults } from "./results";
 import { writeScript } from "./script";
 
@@ -22,7 +23,7 @@ function round(
     BASE_URL: "http://a",
     BASE_URL_SHOP_API: "http://a",
     BASE_URL_STOCK_SERVICE: "http://b",
-    X_API_KEY: "k",
+    SECRET_SHOP_API__X_API_KEY: "k",
   };
   const { files } = runFakeK6(writeScript(plan, d), env, answer);
   const results = readResults(Object.entries(files).find(([name]) => name !== "stdout")![1]);
@@ -76,7 +77,7 @@ describe("planned beside measured", () => {
       ["pass", "pass", undefined],
       ["pass", undefined, "inside"],
     ]);
-    expect(usual.compared.checks[2].value).toBeCloseTo(20);
+    expect(usual.compared.checks[2].value).toBe(200);
   });
 
   it("says what usually explains a difference", () => {
@@ -122,6 +123,29 @@ describe("planned beside measured", () => {
       ["Partner", 200],
       ["Shoppers", usual.compared.rows[0].answers],
     ]);
+  });
+
+  it("says nothing about another diagram's test, even with the same simulation id", () => {
+    const { plan, results, played } = usual;
+    const d = structuredClone(shop);
+    d.nodes[0].id = "mobile";
+    d.edges[0].from = "mobile";
+    d.simulations![0].traffic = [{ ...d.simulations![0].traffic[0], node: "mobile" }];
+    const other = planLoadTest(d, d.simulations![0]);
+    expect(isAboutOthers(plan, results)).toBe(false);
+    expect(isAboutOthers(other, results)).toBe(true);
+    const failing = { ...results, durationMs: 1000, dropped: 5 };
+    expect(compare(other, failing, played)).toMatchObject({ rows: [], findings: [], checks: [] });
+  });
+
+  it("doesn't compare a client's times with calls that weren't tested", () => {
+    const r = round(
+      () => ({ status: 200, ms: 45 }),
+      (d) => void d.edges.push({ id: "e9", from: "web", to: "db", kind: "sync" }),
+    );
+    expect(r.compared.rows[0].p50).toMatchObject({ planned: undefined, measured: 45 });
+    expect(kinds(r)).toContain("partly");
+    expect(r.compared.checks[0]).toMatchObject({ why: "partly" });
   });
 
   it("reads totals of another script only where there's one client", () => {
@@ -183,6 +207,62 @@ describe("what can be taken over", () => {
     const { adopt } = round(...args);
     expect(adopt.adoptions).toEqual([]);
     expect(adopt.refused.find((r) => r.node === "stock")?.why).toBe(why);
+  });
+
+  it("isn't offered where the simulation has requests waiting, or would", () => {
+    // One place and 100 ms of work for 20 requests a second: in the simulation the queue only grows.
+    const crowded = round(
+      () => ({ status: 200, ms: 30 }),
+      (d) => void (d.nodes[3].props = { concurrency: 1, latencyMs: 100 }),
+    );
+    expect(crowded.played.queued).toEqual(["stock"]);
+    expect(crowded.adopt.adoptions).toEqual([]);
+    expect(crowded.adopt.refused.find((r) => r.node === "stock")?.why).toBe("waits");
+    // Room enough for 10 ms of work, and none for the 300 ms that were measured.
+    const slower = round(
+      () => ({ status: 200, ms: 300 }),
+      (d) => void (d.nodes[3].props = { concurrency: 1, latencyMs: 10 }),
+    );
+    expect(slower.played.queued).toEqual([]);
+    expect(slower.adopt.refused.find((r) => r.node === "stock")?.why).toBe("waits");
+  });
+
+  it("isn't offered from a test of what the diagram was before", () => {
+    const r = round(
+      () => ({ status: 200, ms: 200 }),
+      () => {},
+      // The database and the queue behind the API are gone: now its time looks like its own.
+      (d) => void (d.edges = d.edges.filter((e) => e.from !== "api")),
+    );
+    expect(r.compared.match).toBe("changed");
+    expect(r.adopt.adoptions).toEqual([]);
+    expect(r.adopt.refused.map((x) => x.why)).toEqual(["changed", "changed"]);
+  });
+
+  it("isn't offered from numbers that can't be true", () => {
+    const { d, plan, results, played } = round(() => ({ status: 200, ms: 100 }));
+    const file = (part: object) => {
+      const own = { med: 100, "p(95)": 120, answered: 100, lost: 0, failed: 0, ...part };
+      const { med, "p(95)": p95, ...counts } = own;
+      const metrics = Object.fromEntries(
+        ["", "{source:s2}", "{target:t2}"].flatMap((tag) => [
+          [`http_reqs${tag}`, { count: 100 }],
+          [`http_req_duration${tag}`, { med, "p(95)": p95 }],
+          ...Object.entries(counts).map(([name, count]) => [`${name}${tag}`, { count }]),
+        ]),
+      );
+      const head = { format: "livediagrams-load-test/1", simulation: { id: "sale" }, plan: results.own!.plan };
+      const tags = { sources: { s2: "partner" }, targets: { t2: "stock" } };
+      return adoptable(d, d.simulations![0], plan, readResults(JSON.stringify({ ...head, ...tags, metrics })), played);
+    };
+    const why = (part: object) => file(part).refused.find((r) => r.node === "stock")?.why;
+    expect(file({}).adoptions).toHaveLength(1);
+    expect(why({ "p(95)": 50 })).toBe("file");
+    expect(why({ failed: 500 })).toBe("file");
+    expect(why({ failed: 40, lost: 40, answered: 60 })).toBe("waits");
+    for (const { changes } of [file({}), file({ failed: 10, lost: 10 })].flatMap((r) => r.adoptions))
+      for (const { setting, to } of changes)
+        if (setting !== "latencyMs") expect(to >= 0 && to <= 1, setting).toBe(true);
   });
 
   it("isn't offered from totals alone", () => {

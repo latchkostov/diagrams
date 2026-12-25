@@ -9,7 +9,11 @@ import { planLoadTest } from "./plan";
 import { readResults } from "./results";
 import { quote, runCommand, writeScript } from "./script";
 
-const ENV = { BASE_URL_SHOP_API: "http://127.0.0.1:1", BASE_URL_STOCK_SERVICE: "http://127.0.0.1:2/", X_API_KEY: "k" };
+const ENV = {
+  BASE_URL_SHOP_API: "http://127.0.0.1:1",
+  BASE_URL_STOCK_SERVICE: "http://127.0.0.1:2/",
+  SECRET_SHOP_API__X_API_KEY: "k",
+};
 const sale = shop.simulations![0];
 const scriptOf = (d: DiagramFile = shop, sim: Simulation = d.simulations![0]) => writeScript(planLoadTest(d, sim), d);
 
@@ -130,7 +134,7 @@ describe("the script", () => {
     expect(script.split("\n").filter((l) => l.includes("shop.example") && !/^\s*\/\//.test(l))).toEqual([]);
     const load = (env: Record<string, string>) => () => loadScript(script, env, () => expect.unreachable());
     expect(load({})).toThrow("Set BASE_URL_SHOP_API");
-    expect(load({ ...ENV, X_API_KEY: "" })).toThrow("Set X_API_KEY");
+    expect(load({ ...ENV, SECRET_SHOP_API__X_API_KEY: "" })).toThrow("Set SECRET_SHOP_API__X_API_KEY");
     expect(load({ ...ENV, BASE_URL_SHOP_API: "shop.example" })).toThrow("must start with http");
     expect(run.options.maxRedirects).toBe(0);
   });
@@ -145,14 +149,19 @@ describe("the script", () => {
     const { thresholds } = run.options;
     expect(thresholds["http_req_duration{source:s1}"]).toEqual(["p(95)<300", "max>=0"]);
     expect(thresholds["lost{source:s1}"]).toEqual(["count==0", "count>=0"]);
-    expect(thresholds["answered{source:s2}"]).toEqual(["count>=190", "count>=0"]);
+    expect(thresholds["answered{target:t2}"]).toEqual(["count>=190", "count>=0"]);
     expect(script).toMatch(/\/\/ - Emails don't pile up: only visible inside the system/);
     expect(script).toMatch(/\/\/ - After 6 sec: Orders goes down\. k6 can't do that/);
   });
 
+  it("names every target's token", () => {
+    expect(script).toContain("-e AUTH_TOKEN_SHOP_API=... if Shop API needs a token");
+    expect(script).toContain("-e AUTH_TOKEN_STOCK_SERVICE=... if Stock service needs a token");
+  });
+
   it("names every variable in the command", () => {
     expect(runCommand(planLoadTest(shop, sale), "corner-shop")).toBe(
-      "k6 run -e BASE_URL_SHOP_API=https://staging.example.com -e BASE_URL_STOCK_SERVICE=https://staging.example.com -e X_API_KEY=... corner-shop-load-test.js",
+      "k6 run -e BASE_URL_SHOP_API=https://staging.example.com -e BASE_URL_STOCK_SERVICE=https://staging.example.com -e SECRET_SHOP_API__X_API_KEY=... corner-shop-load-test.js",
     );
   });
 
@@ -200,6 +209,7 @@ describe("names can't become code", () => {
     "line\nthrow 1\r\u2028throw 2\u2029throw 3",
     "`${__ENV.X}`",
     "\u202egnirts\u2066 x",
+    "a\u200eb\u200fc\u061cd\u200be\u00adf",
     "خدمة الطلبات",
     "</script>",
     "\\",
@@ -221,7 +231,8 @@ describe("names can't become code", () => {
     const script = writeScript(plan, d);
     expect(() => parseAst(script)).not.toThrow();
     // eslint-disable-next-line no-control-regex -- what must not be in it
-    expect(script).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/);
+    const unseen = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f]/;
+    expect(script).not.toMatch(unseen);
     const env = Object.fromEntries(plan.targets.map((x) => [x.url, "http://127.0.0.1:9"]));
     const { requests } = runFakeK6(script, env);
     expect(requests.length).toBeGreaterThan(100);

@@ -41,6 +41,16 @@ export function noteWords(note: Note, diagram: DiagramFile): string {
       return t("loadTest.note.retries", { from: isolate(note.from), to: isolate(note.to) });
     case "step":
       return t("loadTest.note.step", { time: formatDuration(note.atMs), what: stepWords(note.action, diagram) });
+    case "request":
+      return t("loadTest.note.request", { from: isolate(note.from), to: isolate(note.to) });
+    case "field":
+      return t("loadTest.note.field", { from: isolate(note.from), to: isolate(note.to), name: isolate(note.name) });
+    case "tooFew":
+      return t("loadTest.note.tooFew", { from: isolate(note.from), to: isolate(note.to) });
+    case "tooMany":
+      return t("loadTest.note.tooMany", { from: isolate(note.from), to: isolate(note.to) });
+    case "unreadable":
+      return t("loadTest.note.unreadable");
     case "noAddress":
       return t("loadTest.note.noAddress", { to: isolate(note.to) });
     case "parameter":
@@ -66,6 +76,10 @@ export function unseenWords(why: Unseen): string {
       return t("loadTest.unseen.inside");
     case "others":
       return t("loadTest.unseen.others");
+    case "partly":
+      return t("loadTest.unseen.partly");
+    case "unclear":
+      return t("loadTest.unseen.unclear");
     case "notSent":
       return t("loadTest.unseen.notSent");
     case "moment":

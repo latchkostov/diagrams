@@ -58,6 +58,8 @@ export type Finding =
   | { kind: "failed"; count: number }
   | { kind: "timedOut"; count: number }
   | { kind: "fewAnswers"; source: string }
+  /** It also calls what isn't in the script. */
+  | { kind: "partly"; source: string }
   /** The diagram's model is older than the times a client waits. */
   | { kind: "noTimes" }
   | { kind: "same" };
@@ -121,7 +123,17 @@ const holds = ({ op, value }: Expectation, measured: number): boolean =>
           ? measured >= value
           : measured > value;
 
+/** Whether the script's own file is about clients or components this plan doesn't have: another diagram's, most likely. */
+export function isAboutOthers(plan: LoadPlan, { own }: Results): boolean {
+  if (!own) return false;
+  const has = (theirs: ReadonlyMap<string, string>, ours: readonly { node: string }[]) =>
+    ours.some((x) => [...theirs.values()].includes(x.node));
+  return !has(own.sources, plan.sources) || !has(own.targets, plan.targets);
+}
+
 export function compare(plan: LoadPlan, results: Results, played: Played): Comparison {
+  // Nothing in it is about this simulation: its totals aren't either.
+  if (isAboutOthers(plan, results)) return { match: "changed", rows: [], totalsOnly: false, checks: [], findings: [] };
   const file = results.own;
   const match = !file ? "unknown" : file.plan === plan.id ? "same" : "changed";
   /** What the file has for one of the plan's tags: by what the tag meant there, which a changed diagram may number anew. */
@@ -137,7 +149,9 @@ export function compare(plan: LoadPlan, results: Results, played: Played): Compa
     const seconds = secondsOf(scenarios);
     const count = scenarios.reduce((sum, s) => sum + countOf(s.load), 0);
     const measured = part("sources", source.node);
-    const times = played.sources[source.node];
+    // The simulation's times are about every call; with some of them not in the script there's nothing to compare.
+    const times =
+      source.partly || !Object.hasOwn(played.sources, source.node) ? undefined : played.sources[source.node];
     const edges = new Set(plan.requests.filter((r) => r.source === source.tag).map((r) => r.edge));
     const calls = [...edges].flatMap((id) => (Object.hasOwn(played.calls, id) ? [played.calls[id]] : []));
     const sent = calls.reduce((sum, c) => sum + c.sent, 0);
@@ -148,7 +162,12 @@ export function compare(plan: LoadPlan, results: Results, played: Played): Compa
       rate: pair(count / seconds, measured && measured.requests / seconds, RATE_SHARE, 1 / seconds),
       p50: pair(times?.p50, measured?.p50, TIME_SHARE, TIME_MS),
       p95: pair(times?.p95, measured?.p95, TIME_SHARE, TIME_MS),
-      errors: pair(sent > 0 ? Math.min(1, lost / sent) : undefined, lostShare(measured), 0, ERROR_POINTS),
+      errors: pair(
+        sent > 0 && !source.partly ? Math.min(1, lost / sent) : undefined,
+        lostShare(measured),
+        0,
+        ERROR_POINTS,
+      ),
       answers: measured?.requests ?? 0,
       requests: [],
     };
@@ -179,9 +198,10 @@ export function compare(plan: LoadPlan, results: Results, played: Played): Compa
   const cut = results.durationMs !== undefined && results.durationMs < plan.endMs * 0.95 - 1000;
   if (cut) findings.push({ kind: "cutShort", ranMs: results.durationMs!, plannedMs: plan.endMs });
   if (results.dropped > 0) findings.push({ kind: "notSent", count: results.dropped });
-  for (const row of rows) {
+  for (const [i, row] of rows.entries()) {
     const { label: source, p50, p95, errors } = row;
     if (!row.answers) continue;
+    if (plan.sources[i].partly) findings.push({ kind: "partly", source });
     if (row.rate.difference === "lower" && !cut && !results.dropped) findings.push({ kind: "fewer", source });
     if (p50.difference === "higher") findings.push({ kind: "slower", source });
     else if (p95.difference === "higher")

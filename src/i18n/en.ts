@@ -9050,6 +9050,13 @@ const en = {
   "loadTest.step.up": "{node} comes back",
   "loadTest.step.paused": "{node} is paused",
   "loadTest.step.props": "the settings of {node} change",
+  "loadTest.note.request":
+    "{from} → {to}: a request whose method or path isn't valid, leaves the given address or has a secret in it.",
+  // {name} is the name of a header or a query value.
+  "loadTest.note.field": "{from} → {to}: “{name}”. The script can't send it as the diagram has it.",
+  "loadTest.note.tooFew": "{from} → {to}: less than one request in all this time.",
+  "loadTest.note.tooMany": "{from} → {to}: far more requests than one computer can send.",
+  "loadTest.note.unreadable": "Something in this simulation or its diagram can't be read.",
   "loadTest.note.noAddress": "{to}: the diagram doesn't say what is asked of it, so the script asks for /.",
   // A parameter in the address of a request, such as the id in /orders/id.
   "loadTest.note.parameter":
@@ -9066,8 +9073,10 @@ const en = {
   // Why a client can't check an expectation. Each comes after the expectation's name and a colon.
   "loadTest.unseen.inside": "only visible inside the system",
   "loadTest.unseen.others": "other components call it too",
+  "loadTest.unseen.partly": "part of this traffic isn't in the script",
+  "loadTest.unseen.unclear": "what it asks for can't be read",
   "loadTest.unseen.notSent": "none of this traffic goes there directly",
-  "loadTest.unseen.moment": "it's about one moment, and k6 looks at the whole test",
+  "loadTest.unseen.moment": "it's about single moments, and k6 looks at the whole test",
   "loadTest.unseen.changing": "the rate changes during the test",
   "loadTest.unseen.file": "not in this results file",
 
@@ -9076,7 +9085,7 @@ const en = {
   "loadTest.script.run": "Run it with k6 1.0 or later:",
   // {name} is the name of an environment variable.
   "loadTest.script.address": "{name}: the address of {target}",
-  "loadTest.script.token": "Add -e {name}=... if it needs a token (sent as Authorization: Bearer).",
+  "loadTest.script.token": "Add -e {name}=... if {target} needs a token (sent as Authorization: Bearer).",
   "loadTest.script.after":
     "Afterwards, open {file} in Live Diagrams (File, Export as, Load test with k6) to compare it with the simulation.",
   "loadTest.script.check": "Check before you run it:",
@@ -9118,6 +9127,11 @@ const en = {
   "loadTest.problem.notK6": "This JSON file isn't a summary from k6.",
   "loadTest.problem.noRequests": "This k6 summary has no requests in it. Did the test start?",
   "loadTest.otherSimulation": "These results belong to the simulation “{title}”, which isn't in this diagram.",
+  "loadTest.anotherSimulation": "These results belong to the simulation “{title}”. Choose it above to compare them.",
+  "loadTest.otherDiagram":
+    "These results are from another diagram, or from before this one changed a lot: its clients or components aren't the ones tested.",
+  // Followed by loadTest.noSimulations.
+  "loadTest.nothingToCompare": "There's nothing to compare these results with.",
   "loadTest.changed":
     "The simulation or the diagram changed since this script was made. The planned numbers are today's.",
   "loadTest.unknownFile": "This file doesn't say which simulation it belongs to. Make sure the right one is chosen.",
@@ -9180,6 +9194,8 @@ const en = {
     "{count, plural, one {One request got no answer in time.} other {# requests got no answer in time.}} Usually something is saturated, or the client's deadline is shorter than the work.",
   "loadTest.finding.fewAnswers":
     "{source} got fewer than 50 answers. The slowest 5% is then only a request or two: run the test longer before you trust it.",
+  "loadTest.finding.partly":
+    "{source} also calls something that isn't in the script. The planned times and errors would include it, so they aren't compared.",
   // "Planning model" is the heading in the diagram's settings: use the words of planning.model.
   "loadTest.finding.noTimes":
     "This diagram has an older planning model, which doesn't record how long clients wait. That's why there are no planned times. Upgrade it under Planning model in the diagram's settings, then compare again.",
@@ -9205,8 +9221,10 @@ const en = {
     "{names}: its times are set in another way than one processing time, so nothing is offered here.",
   "loadTest.notAdopted.few": "{names}: fewer than 50 answers are too few to change a setting.",
   "loadTest.notAdopted.waits":
-    "{names}: the times include waiting or errors, so they aren't its processing time. Test again at a lower rate.",
+    "{names}: requests may have waited there, or many failed, so these times aren't its processing time. Test again at a lower rate.",
   "loadTest.notAdopted.mixed": "{names}: the test's times are mixed with those of other components.",
-  "loadTest.notAdopted.file": "{names}: this file doesn't say how long it took.",
+  "loadTest.notAdopted.changed":
+    "{names}: the diagram or the simulation changed since this test. Save the script again and repeat the test.",
+  "loadTest.notAdopted.file": "{names}: this file doesn't say how long it took, or its numbers don't add up.",
 } as const;
 export default en;

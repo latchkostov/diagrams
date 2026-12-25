@@ -8,9 +8,18 @@ import type { DiagramFile, Simulation } from "../model/types";
 import { paletteHost } from "../palette/host";
 import { cleanText } from "../report/clean";
 import { adoptable, type Adoption, type Change, type NotAdopted } from "./adopt";
-import { compare, type CheckResult, type Comparison as Compared, type Finding, type Pair, type Row } from "./compare";
+import {
+  compare,
+  isAboutOthers,
+  type CheckResult,
+  type Comparison as Compared,
+  type Finding,
+  type Pair,
+  type Row,
+} from "./compare";
 import type { LoadPlan } from "./plan";
-import { withoutFaults, type Played } from "./play";
+import { withoutFaults } from "./faults";
+import type { Played } from "./play";
 import type { playPlanned } from "./playClient";
 import { MAX_RESULTS_BYTES, readResultsFile, ResultsError, type Results, type ResultsProblem } from "./results";
 import { rateWords, unseenWords } from "./words";
@@ -81,7 +90,16 @@ export function Comparison(props: Props) {
         </div>
       </>
     );
-  const other = results.own && results.own.simulation.id !== simulation.id;
+  const own = results.own;
+  const title = own && isolate(own.simulation.title || own.simulation.id);
+  const other =
+    own && own.simulation.id !== simulation.id
+      ? simulations.some((s) => s.id === own.simulation.id)
+        ? t("loadTest.anotherSimulation", { title: title! })
+        : t("loadTest.otherSimulation", { title: title! })
+      : isAboutOthers(props.plan, results)
+        ? t("loadTest.otherDiagram")
+        : undefined;
   return (
     <div className={over ? "lt-results is-over" : "lt-results"}>
       <div className="lt-file">
@@ -94,9 +112,7 @@ export function Comparison(props: Props) {
       </div>
       {other ? (
         <p className="ix-error" role="alert" data-testid="load-test-other-simulation">
-          {t("loadTest.otherSimulation", {
-            title: isolate(results.own!.simulation.title || results.own!.simulation.id),
-          })}
+          {other}
         </p>
       ) : (
         <Played key={simulation.id} {...props} results={results} />
@@ -260,6 +276,9 @@ function differenceWords(pair: Pair, kind: "time" | "rate" | "errors"): string {
   const by = pair.measured! - pair.planned!;
   if (kind === "errors")
     return t("loadTest.points", { points: formatNumber(by * 100, signed({ maximumFractionDigits: 1 })) });
+  // Nothing planned has no percentage.
+  if (kind === "rate" && !(pair.planned! > 0))
+    return t("cache.perSecond", { rate: formatNumber(by, signed({ maximumFractionDigits: 2 })) });
   if (kind === "rate" || pair.planned! >= 1000)
     return formatNumber(by / pair.planned!, signed({ style: "percent", maximumFractionDigits: 0 }));
   return formatNumber(
@@ -422,6 +441,8 @@ function findingWords(f: Finding): string {
       return t("loadTest.finding.timedOut", { count: f.count });
     case "fewAnswers":
       return t("loadTest.finding.fewAnswers", { source: isolate(f.source) });
+    case "partly":
+      return t("loadTest.finding.partly", { source: isolate(f.source) });
     case "noTimes":
       return t("loadTest.finding.noTimes");
     case "same":
@@ -453,6 +474,8 @@ function notAdoptedWords(why: NotAdopted, names: string): string {
       return t("loadTest.notAdopted.mixed", { names });
     case "file":
       return t("loadTest.notAdopted.file", { names });
+    case "changed":
+      return t("loadTest.notAdopted.changed", { names });
   }
 }
 

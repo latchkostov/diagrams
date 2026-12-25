@@ -3,7 +3,7 @@ import { stencilRole } from "../stencils/roles";
 import { isDenyRule } from "../stencils/netDevices";
 import { cleanText } from "../report/clean";
 import { brokerRole } from "../model/brokerRoutes";
-import { flowEdges, looksLikeCredential } from "../model/relations";
+import { flowEdges } from "../model/relations";
 import type { DiagramEdge, DiagramFile, DiagramNode, Expectation, Simulation, TimelineAction } from "../model/types";
 import { callPolicy } from "../sim/callPolicy";
 import { compileFilter, compileMix, compileRoutes, matchesRequest } from "../sim/routeMatching";
@@ -11,17 +11,26 @@ import { acceptsType, simulationSetup } from "../sim/topology";
 import type { EdgeSimProps, NodeSimProps } from "../sim/types";
 import { resolveMultiplier } from "../sim/units";
 import { countOf, endOf, loadOf, MIN_BURST_MS, peakOf, peakTogether, startOf, steadyRate, type Load } from "./load";
+import { checkRequest, readableRoutes, variables, type Address, type RawField } from "./request";
 
 // What a saved simulation asks of the real system, as far as a client outside it can send it and see it
 // (docs/research/load-test.md). Pure: the script (./script.ts), the dialog and the comparison all read this one plan.
 
 /** The simulation's own limit (src/sim/simulation.ts). */
 const MAX_MS = 600_000;
-/** Virtual users are reserved for this much waiting at the peak: k6 needs one for each request on its way. */
-const WAIT_MS = 1000;
+/**
+ * k6 needs a virtual user for each request on its way. It starts more when it runs out, but gives up the requests that
+ * are due meanwhile. So those for answers of two seconds, or three times what the diagram says, are there from the start.
+ */
+const LEAST_WAIT_MS = 2000;
+const WAIT_FACTOR = 3;
+/** How long the script waits for an answer where the diagram doesn't say: k6's own limit. */
+export const TIMEOUT_MS = 60_000;
 export const MAX_VUS = 2000;
 /** From here on, one computer may not be able to send it. */
 export const HIGH_RATE = 5000;
+/** More than k6 sends from any one computer. */
+const MAX_RATE = 100_000;
 const BODY = /^(?:POST|PUT|PATCH)$/;
 
 /** A client whose requests are in the script. `tag` names it in the script and in the results: "s1". */
@@ -29,6 +38,8 @@ export interface SourcePlan {
   tag: string;
   node: string;
   label: string;
+  /** Some of its calls aren't in the script, so the simulation's times and errors for it are about more. */
+  partly: boolean;
 }
 export interface TargetPlan {
   tag: string;
@@ -66,7 +77,9 @@ export interface ScenarioPlan {
   label?: string;
   load: Load;
   requests: { tag: string; share: number }[];
+  /** Virtual users from the start, and the most there can be. */
   vus: number;
+  maxVus: number;
 }
 
 /** What of a source's or a target's answers an expectation is about, in the script's own measurements. */
@@ -77,12 +90,16 @@ export type Unseen =
   | "inside"
   /** Others call it too, so a client's numbers are only part of it. */
   | "others"
+  /** Some of what it sends or gets isn't in the script. */
+  | "partly"
   /** None of the traffic in the script goes there. */
   | "notSent"
   /** It is about one moment, and k6 looks at the whole test. */
   | "moment"
   /** A rate that changes has no single value to check. */
-  | "changing";
+  | "changing"
+  /** It compares with something that isn't a number, or in a way there isn't. */
+  | "unclear";
 export type CheckPlan = { expectation: Expectation } & (
   { tag: string; seen: Seen; /** What a rate has to be counted over. */ seconds?: number } | { why: Unseen }
 );
@@ -97,6 +114,14 @@ export type Note =
   | { kind: "denied"; from: string; to: string }
   | { kind: "retries"; from: string; to: string }
   | { kind: "step"; atMs: number; action: TimelineAction }
+  /** Its method or path isn't one, or has a secret in it. */
+  | { kind: "request"; from: string; to: string }
+  /** A header or a query value no request can have. */
+  | { kind: "field"; from: string; to: string; name: string }
+  | { kind: "tooFew"; from: string; to: string }
+  | { kind: "tooMany"; from: string; to: string }
+  /** The simulation isn't in a shape the app knows. */
+  | { kind: "unreadable" }
   // To fill in or check
   | { kind: "noAddress"; to: string }
   | { kind: "parameter"; count: number }
@@ -115,6 +140,11 @@ export const LEFT_OUT: ReadonlySet<Note["kind"]> = new Set([
   "denied",
   "retries",
   "step",
+  "request",
+  "field",
+  "tooFew",
+  "tooMany",
+  "unreadable",
 ]);
 
 export interface LoadPlan {
@@ -150,52 +180,19 @@ const ascii = (text: string) =>
     .slice(0, 40)
     .replace(/^_+|_+$/g, "");
 
-const SECRET_NAME =
-  /auth|cookie|token|secret|passw|pwd|session|credential|signature|(?:api|access|private|subscription)[-_]?key|^x-.*-key$|^(?:key|sig|jwt)$/i;
-/** The client makes these itself, or they would send the request somewhere else. */
-const OWN_HEADER = /^(?:host|content-length|transfer-encoding|connection)$/i;
-
-function fields(entries: Record<string, string> | undefined, headers: boolean): Field[] {
-  return Object.entries(entries ?? {}).flatMap(([name, value]): Field[] => {
-    if (headers && (OWN_HEADER.test(name) || /[\r\n]/.test(value))) return [];
-    return SECRET_NAME.test(name) || looksLikeCredential(value) || /^(?:basic|bearer)\s/i.test(value)
-      ? [{ name, env: ascii(name).toUpperCase() || "SECRET" }]
-      : [{ name, value }];
-  });
-}
-
-/** A path to ask for: each parameter is 1. Never a way to another host, whatever a file says. */
-function pathOf(path: string): { path: string; filled: boolean } {
-  let filled = false;
-  const real = path.replace(/\{[^{}/]*\}|(?<=\/):[A-Za-z_]\w*/g, () => {
-    filled = true;
-    return "1";
-  });
-  let encoded: string;
-  try {
-    encoded = encodeURI(real)
-      .replace(/%25([0-9a-f]{2})/gi, "%$1")
-      .replace(/#/g, "%23");
-  } catch {
-    // Half of a surrogate pair.
-    encoded = "/";
-  }
-  return { path: `/${encoded.replace(/^\/+/, "")}`, filled };
-}
-
 const LABEL = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\/[^\s?#]*)$/;
 
-interface Address {
+/** A request as the file has it: nothing about it is known yet. */
+interface Raw {
   key: string;
-  method: string;
-  path: string;
-  host?: string;
-  headers?: Record<string, string>;
-  query?: Record<string, string>;
+  address: unknown;
   share: number;
 }
 
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+/** The entries of a list from the file that are objects at all. */
+const list = <T>(value: readonly T[] | undefined): T[] => (Array.isArray(value) ? value.filter(isObject) : []) as T[];
+const finite = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
 const text = (value: unknown) => cleanText(String(value ?? "")).trim();
 
 function hash(value: unknown): string {
@@ -208,7 +205,29 @@ function hash(value: unknown): string {
   return [a, b].map((n) => (n >>> 0).toString(16).padStart(8, "0")).join("");
 }
 
+/** Plans the test. A simulation in a shape the app doesn't know has nothing in it to send, and the plan says so. */
 export function planLoadTest(diagram: DiagramFile, simulation: Simulation): LoadPlan {
+  try {
+    return planOf(diagram, simulation);
+  } catch {
+    return {
+      diagram: text(diagram.title),
+      simulation: { id: String(simulation.id), title: text(simulation.title) },
+      sources: [],
+      targets: [],
+      requests: [],
+      scenarios: [],
+      checks: [],
+      notes: [{ kind: "unreadable" }],
+      endMs: 0,
+      count: 0,
+      peak: 0,
+      id: "",
+    };
+  }
+}
+
+function planOf(diagram: DiagramFile, simulation: Simulation): LoadPlan {
   const setup = simulationSetup(diagram, simulation);
   const nodes = new Map(
     setup.diagram.nodes.map((n): [string, DiagramNode] => [
@@ -217,16 +236,20 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
     ]),
   );
   const edges = flowEdges(setup.diagram.edges).filter((e) => nodes.has(e.from) && nodes.has(e.to));
-  const routes = compileRoutes(diagram.planning);
-  const routeOf = new Map((diagram.planning?.requestRoutes ?? []).map((r) => [r.id, r]));
+  const routes = compileRoutes(
+    diagram.planning && { ...diagram.planning, requestRoutes: readableRoutes(diagram.planning.requestRoutes) },
+  );
+  const routeOf = new Map(list(diagram.planning?.requestRoutes).map((r) => [r.id, r]));
   const role = (id: string) => stencilRole(nodes.get(id)!.stencil);
   const name = (id: string) => text(nodes.get(id)!.label) || text(getStencil(nodes.get(id)!.stencil).label) || id;
 
-  const endMs = Math.min(MAX_MS, simulation.durationMs ?? MAX_MS);
+  const endMs = Math.min(MAX_MS, finite(simulation.durationMs) ?? MAX_MS);
   const factor = resolveMultiplier(simulation.multipliers?.traffic);
-  const timeline = [...(simulation.timeline ?? [])].sort((a, b) => a.atMs - b.atMs);
+  const timeline = list(simulation.timeline)
+    .filter((step) => isObject(step.action) && finite(step.atMs) !== undefined)
+    .sort((a, b) => a.atMs - b.atMs);
   const entries: Entry[] = [
-    ...simulation.traffic.map((p) => ({ node: p.node, type: p.messageType, label: p.label, shape: p.shape })),
+    ...list(simulation.traffic).map((p) => ({ node: p.node, type: p.messageType, label: p.label, shape: p.shape })),
     ...timeline.flatMap(({ atMs, action }): Entry[] =>
       action.do === "inject"
         ? [
@@ -238,7 +261,7 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
           ]
         : [],
     ),
-  ].filter((e) => nodes.has(e.node));
+  ].filter((e) => nodes.has(e.node) && isObject(e.shape));
 
   const notes = new Map<string, Note>();
   const note = (n: Note) => void notes.set(JSON.stringify(n), n);
@@ -247,10 +270,24 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
   const requests = new Map<string, RequestPlan>();
   const scenarios: ScenarioPlan[] = [];
   const sent = new Set<string>();
+  /** Connections with something on them that isn't in the script. */
+  const left = new Set<string>();
+  /** What each request asks for, until the targets' variables have their names. */
+  const addressed: { request: RequestPlan; address: Address; target: TargetPlan }[] = [];
   let [parameters, bodies] = [0, 0];
 
+  /** How long an answer takes by the diagram's own times: the component's, and those of everything it asks. */
+  const workOf = (id: string, above: readonly string[] = []): number => {
+    if (above.includes(id) || above.length > 20) return 0;
+    const own = Math.max(0, finite(nodes.get(id)!.props?.latencyMs) ?? 0);
+    let work = own;
+    for (const e of edges)
+      if (e.from === id && e.kind === "sync" && work < TIMEOUT_MS) work += workOf(e.to, [...above, id]);
+    return work;
+  };
+
   /** What a connection sends, and which part of its source's messages that is. */
-  const addressesOf = (edge: DiagramEdge, type: string): Address[] => {
+  const addressesOf = (edge: DiagramEdge, type: string): Raw[] => {
     const props = (edge.props ?? {}) as EdgeSimProps;
     if (!acceptsType(props.filter, type)) return [];
     const mix = compileMix((nodes.get(edge.from)!.props as NodeSimProps | undefined)?.trafficMix, routes);
@@ -267,16 +304,16 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
     const total = rows.reduce((sum, r) => sum + r.share, 0);
     if (!(total > 0)) return [];
     const own = routes && props.requestRouteId ? routeOf.get(props.requestRouteId) : undefined;
-    if (own) return [{ key: own.id, ...own.address, share: total }];
-    if (mix) return rows.map((r) => ({ key: r.id!, ...routeOf.get(r.id!)!.address, share: r.share }));
+    if (own) return [{ key: own.id, address: own.address, share: total }];
+    if (mix) return rows.map((r) => ({ key: r.id!, address: routeOf.get(r.id!)!.address, share: r.share }));
     const endpoint = list((nodes.get(edge.to)!.props as NodeSimProps | undefined)?.endpoints).find(
-      (e) => (e as { id?: unknown }).id === props.endpointId,
-    ) as { method: string; path: string } | undefined;
-    if (props.endpointId && endpoint) return [{ key: "", method: endpoint.method, path: endpoint.path, share: 1 }];
+      (e) => e.id === props.endpointId,
+    );
+    if (props.endpointId && endpoint) return [{ key: "", address: endpoint, share: 1 }];
     const label = LABEL.exec(text(edge.label));
-    if (label) return [{ key: "", method: label[1], path: label[2], share: 1 }];
+    if (label) return [{ key: "", address: { method: label[1], path: label[2] }, share: 1 }];
     note({ kind: "noAddress", to: name(edge.to) });
-    return [{ key: "", method: "GET", path: "/", share: 1 }];
+    return [{ key: "", address: { method: "GET", path: "/" }, share: 1 }];
   };
 
   for (const entry of entries) {
@@ -294,30 +331,52 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
       const share = typeof props.share === "number" && Number.isFinite(props.share) ? Math.min(1, props.share) : 1;
       if (!(share > 0) || !acceptsType(props.filter, type)) continue;
       const ends = { from: name(edge.from), to: name(edge.to) };
+      const leave = (kind: "denied" | "message" | "store" | "request" | "tooFew" | "tooMany") => {
+        note({ kind, ...ends });
+        left.add(edge.id);
+      };
       const at = role(edge.to);
       if (isDenyRule(edge.props)) {
-        note({ kind: "denied", ...ends });
+        leave("denied");
         continue;
       }
       if (edge.kind !== "sync" || brokerRole(at)) {
-        note({ kind: "message", ...ends });
+        leave("message");
         continue;
       }
       // A database speaks its own protocol, unless the diagram says what to ask it for (a search index, a bucket).
       const spoken = !!props.requestRouteId || !!props.endpointId || LABEL.test(text(edge.label));
       if (at === "store" && !spoken) {
-        note({ kind: "store", ...ends });
+        leave("store");
         continue;
       }
-      const addresses = addressesOf(edge, type);
+      // What can't be asked for is left out with its share of the traffic: the rest is sent as often as planned.
+      const addresses = addressesOf(edge, type).flatMap((raw) => {
+        const { address, odd } = checkRequest(isObject(raw.address) ? raw.address : {});
+        if (!address) {
+          leave("request");
+          return [];
+        }
+        for (const what of odd) note({ kind: "field", ...ends, name: text(what) || "…" });
+        return [{ ...address, key: raw.key, share: raw.share }];
+      });
       const total = addresses.reduce((sum, a) => sum + a.share, 0);
       const load = loadOf(entry.shape, factor * share * total, endMs);
       if (!load) continue;
+      if (!(peakOf(load) <= MAX_RATE)) {
+        leave("tooMany");
+        continue;
+      }
+      if (countOf(load) < 1) {
+        leave("tooFew");
+        continue;
+      }
 
       const source = sources.get(entry.node) ?? {
         tag: `s${sources.size + 1}`,
         node: entry.node,
         label: name(entry.node),
+        partly: false,
       };
       sources.set(entry.node, source);
       let target = targets.get(edge.to);
@@ -336,14 +395,14 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
         if (target.outside) note({ kind: "outside", to: target.label });
       }
       sent.add(edge.id);
-      const caller = callPolicy(own.stencil, props.caller);
+      const deadline = finite(callPolicy(own.stencil, props.caller).deadlineMs);
+      const timeoutMs = deadline && deadline >= 1 ? Math.min(MAX_MS, Math.round(deadline)) : undefined;
       if ((props.caller?.retry?.maxAttempts ?? 1) > 1) note({ kind: "retries", ...ends });
 
       const picked = addresses.map((a) => {
         const key = JSON.stringify([edge.id, a.key]);
         const known = requests.get(key);
         if (known) return { tag: known.tag, share: a.share / total };
-        const { path, filled } = pathOf(a.path);
         const body = BODY.test(a.method);
         const request: RequestPlan = {
           tag: `r${requests.size + 1}`,
@@ -351,19 +410,25 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
           target: target.tag,
           edge: edge.id,
           method: a.method,
-          path,
-          query: fields(a.query, false),
-          headers: fields(a.headers, true),
+          path: a.path,
+          query: [],
+          headers: [],
           body,
-          ...(caller.deadlineMs ? { timeoutMs: Math.round(caller.deadlineMs) } : {}),
+          ...(timeoutMs ? { timeoutMs } : {}),
         };
-        if (filled) parameters++;
+        if (a.filled) parameters++;
         if (body) bodies++;
-        if (a.host) note({ kind: "host", host: text(a.host), to: target.label });
+        if (a.host) note({ kind: "host", host: a.host, to: target.label });
+        addressed.push({ request, address: a, target });
         requests.set(key, request);
         return { tag: request.tag, share: a.share / total };
       });
-      const wanted = Math.ceil((peakOf(load) * Math.min(caller.deadlineMs ?? WAIT_MS, WAIT_MS)) / 1000) + 1;
+      // After its deadline a request is given up, so nobody has to wait for more than that. And there are never more on
+      // their way than are sent at all.
+      const longest = timeoutMs ?? TIMEOUT_MS;
+      const users = (waitMs: number) =>
+        Math.max(2, Math.min(countOf(load) + 1, Math.ceil((peakOf(load) * waitMs) / 1000) + 1));
+      const wanted = users(Math.min(longest, Math.max(LEAST_WAIT_MS, WAIT_FACTOR * workOf(edge.to))));
       if (wanted > MAX_VUS) note({ kind: "manyUsers" });
       if (load.kind === "burst" && load.spreadMs < MIN_BURST_MS && load.count > 1) note({ kind: "burst" });
       scenarios.push({
@@ -373,27 +438,44 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
         ...(entry.label ? { label: text(entry.label) } : {}),
         load,
         requests: picked,
-        vus: Math.min(MAX_VUS, Math.max(2, wanted)),
+        vus: Math.min(MAX_VUS, wanted),
+        maxVus: Math.min(MAX_VUS, users(longest)),
       });
     }
   }
 
   const all = [...targets.values()];
-  const taken = new Set<string>();
+  // Each target has a name of its own, and its secrets have that name in theirs, before "__". No cleaned name has two "_"
+  // in a row, so whatever the diagram calls things, a variable belongs to one target and to one of its fields.
+  const unique = variables();
   for (const target of all) {
-    let suffix = all.length > 1 ? ascii(target.label).toUpperCase() || target.tag.toUpperCase() : "";
-    if (taken.has(suffix)) suffix = `${suffix}_${target.tag.toUpperCase()}`;
-    taken.add(suffix);
-    target.url = suffix ? `BASE_URL_${suffix}` : "BASE_URL";
-    target.token = suffix ? `AUTH_TOKEN_${suffix}` : "AUTH_TOKEN";
+    const own = all.length > 1 ? unique(ascii(target.label).toUpperCase() || target.tag.toUpperCase()) : "";
+    target.url = own ? `BASE_URL_${own}` : "BASE_URL";
+    target.token = own ? `AUTH_TOKEN_${own}` : "AUTH_TOKEN";
+    const field = variables();
+    const names = new Map<string, string>();
+    const named = (kind: string, f: RawField): Field => {
+      if ("value" in f) return f;
+      const key = JSON.stringify([kind, kind === "header" ? f.name.toLowerCase() : f.name]);
+      if (!names.has(key)) names.set(key, field(ascii(f.name).toUpperCase() || "VALUE"));
+      return { name: f.name, env: `SECRET_${own ? `${own}__` : ""}${names.get(key)}` };
+    };
+    for (const { request, address, target: at } of addressed)
+      if (at === target) {
+        request.query = address.query.map((f) => named("query", f));
+        request.headers = address.headers.map((f) => named("header", f));
+      }
     target.covered = edges.every(
       (e) =>
         e.to !== target.node ||
-        sent.has(e.id) ||
+        (sent.has(e.id) && !left.has(e.id)) ||
         isDenyRule(e.props) ||
         (role(e.from) === "source" && !entries.some((x) => x.node === e.from)),
     );
   }
+
+  for (const source of sources.values())
+    source.partly = edges.some((e) => e.from === source.node && e.kind === "sync" && left.has(e.id));
 
   for (const { atMs, action } of timeline)
     if (action.do === "fault" || action.do === "status" || action.do === "props")
@@ -405,9 +487,16 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
   if (peak >= HIGH_RATE) note({ kind: "highRate", rate: peak });
 
   const checks = scenarios.length
-    ? (simulation.expectations ?? []).map((expectation) => ({
-        expectation,
-        ...checkOf(expectation, sources, targets, scenarios, simulation.durationMs),
+    ? list(simulation.expectations).map((expectation) => ({
+        expectation: { ...expectation, label: text(expectation.label) || "…" },
+        ...checkOf(
+          expectation,
+          sources,
+          targets,
+          scenarios,
+          simulation.durationMs,
+          (id) => left.size > 0 && edges.some((e) => left.has(e.id) && (e.from === id || e.to === id)),
+        ),
       }))
     : [];
   const plan = {
@@ -427,7 +516,16 @@ export function planLoadTest(diagram: DiagramFile, simulation: Simulation): Load
     peak,
     id: hash([
       plan.sources.map((s) => s.node),
-      all.map((t) => t.node),
+      // With what is behind it: a test of a service with a database says nothing about one without.
+      all.map((t) => [
+        t.node,
+        nodes.get(t.node)!.stencil,
+        t.covered,
+        edges
+          .filter((e) => e.from === t.node)
+          .map((e) => [e.to, e.kind])
+          .sort(),
+      ]),
       plan.requests,
       scenarios.map((s) => [s.source, s.target, s.load, s.requests]),
       checks.map(({ expectation: { metric, op, value, when } }) => [metric, op, value, when]),
@@ -452,23 +550,34 @@ const AT_TARGET: Partial<Record<string, Seen>> = {
   throughput: "rate",
 };
 
+const OPS: ReadonlySet<unknown> = new Set(["<", "<=", "==", ">=", ">"]);
+
 function checkOf(
   { metric, op, value, when }: Expectation,
   sources: ReadonlyMap<string, SourcePlan>,
   targets: ReadonlyMap<string, TargetPlan>,
   scenarios: readonly ScenarioPlan[],
   stopsAt: number | undefined,
+  /** Whether something on a node's connections isn't in the script. */
+  incomplete: (node: string) => boolean,
 ): { tag: string; seen: Seen; seconds?: number } | { why: Unseen } {
-  if (!("node" in metric) || !Number.isFinite(value)) return { why: "inside" };
+  if (!isObject(metric) || !OPS.has(op) || !(value >= 0 && value < 1e12)) return { why: "unclear" };
+  if (!("node" in metric)) return { why: "inside" };
   const source = sources.get(metric.node);
   const target = targets.get(metric.node);
-  const seen = source ? AT_SOURCE[metric.field] : AT_TARGET[metric.field];
+  const fields = source ? AT_SOURCE : AT_TARGET;
+  const seen = Object.hasOwn(fields, metric.field) ? fields[metric.field] : undefined;
   if (!seen) return { why: "inside" };
   if (!source && !target) return { why: "notSent" };
+  if (source?.partly || (seen === "rate" && incomplete(metric.node)) || (target && !source && incomplete(metric.node)))
+    return { why: "partly" };
   if (target && !source && !target.covered) return { why: "others" };
   const least = op === ">=" || op === ">";
-  // "At some point" is the same as "at the end" for a count that only rises towards it.
-  if (when === "at" || (when === "eventually" && !(least && seen !== "p95" && seen !== "p50")))
+  // The simulation looks at every moment, k6 at the whole test. That's the same only for a count, which never falls: it
+  // reached a number at some point if it has at the end, and was always below one if it still is.
+  const counted = seen !== "p95" && seen !== "p50" && seen !== "rate";
+  const most = op === "<" || op === "<=" || (op === "==" && value === 0);
+  if (when === "at" || (when === "eventually" && !(counted && least)) || (when === "always" && !(counted && most)))
     return { why: "moment" };
   const tag = (source ?? target)!.tag;
   if (seen !== "rate") return { tag, seen };
@@ -486,8 +595,6 @@ function checkOf(
   )
     return { why: "changing" };
   // The simulation looks at the rate of the last seconds: nothing, if the traffic has ended by then.
-  const asked = when ?? "end";
-  if (asked === "end" ? stopsAt === undefined || endOf(first.load) < stopsAt : asked === "always" && least)
-    return { why: "moment" };
+  if (stopsAt === undefined || endOf(first.load) < stopsAt) return { why: "moment" };
   return { tag, seen, seconds: (endOf(first.load) - startOf(first.load)) / 1000 };
 }

@@ -446,7 +446,12 @@ export function SimPanel({
                   />
                 </Field>
               )}
-              <button className="link-btn" onClick={() => setLoadTest(true)} data-testid="sim-panel-load-test">
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setLoadTest(true)}
+                data-testid="sim-panel-load-test"
+              >
                 {translate("export.loadTest")}
               </button>
             </Disclosure>

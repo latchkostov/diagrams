@@ -2,6 +2,7 @@ import { revisionAtLeast } from "../model/revisions";
 import type { DiagramFile, Simulation } from "../model/types";
 import { advanceHeadless, createHeadlessRun, startWork } from "../sim/headless";
 import { WorkBudgetError } from "../sim/engine";
+import { stencilRole } from "../stencils/roles";
 import { HARD_MS, WALL_MS } from "./limits";
 
 // The planned side: the simulation played to its end, as Live plays it, and what its clients saw.
@@ -11,19 +12,16 @@ export interface Played {
   timed: boolean;
   /** By source node: response times of its calls, errors and timeouts included, as k6 counts them too. */
   sources: Record<string, { p50: number; p95: number }>;
-  /** By node: how much of a request's time there was waiting for a free place, not work. */
-  waits: Record<string, number>;
+  /** The components a client calls that had requests waiting for a free place at some moment. */
+  queued: string[];
   /** By connection: calls sent, and those that failed or took too long. Absent where the file is too old to count calls. */
   calls: Record<string, { sent: number; lost: number }>;
   /** By id. */
   expectations: Record<string, { status: "pass" | "fail" | "pending"; value: number }>;
 }
 
-/** Without what the timeline does to the system: k6 can't do that to the real one. Traffic and notes stay. */
-export const withoutFaults = (sim: Simulation): Simulation => ({
-  ...sim,
-  timeline: sim.timeline?.filter(({ action }) => !["fault", "status", "props"].includes(action.do)),
-});
+/** How often the queues are looked at, in simulated time. */
+const LOOK_MS = 100;
 
 export function play(
   diagram: DiagramFile,
@@ -34,17 +32,25 @@ export function play(
   if (startWork(diagram, simulation) > 5_000_000) throw new WorkBudgetError("Too much traffic to play");
   const run = createHeadlessRun(diagram, simulation, { remaining: 20_000_000 });
   const stop = now() + wallMs;
-  advanceHeadless(run, HARD_MS, () => {
-    if (now() > stop) throw new WorkBudgetError("The simulation took too long to play");
-  });
+  // A request's own times don't tell its wait from the work it waited for, so the queues are looked at as it plays.
+  const clients = new Set(diagram.nodes.filter((n) => stencilRole(n.stencil) === "source").map((n) => n.id));
+  const watched = new Set(diagram.edges.filter((e) => e.kind === "sync" && clients.has(e.from)).map((e) => e.to));
+  const queued = new Set<string>();
+  advanceHeadless(
+    run,
+    HARD_MS,
+    () => {
+      if (now() > stop) throw new WorkBudgetError("The simulation took too long to play");
+      for (const node of watched) if ((run.engine.measure({ node, field: "backlog" }) ?? 0) > 0) queued.add(node);
+    },
+    LOOK_MS,
+  );
   const { nodes, edges } = run.units.realSnapshot();
   const sources: Played["sources"] = {};
-  const waits: Played["waits"] = {};
   for (const node of Object.values(nodes)) {
     const l = node.latency;
     if (!l?.samples) continue;
     sources[node.id] = { p50: l.p50, p95: l.p95 };
-    if (l.waitMs > 0) waits[node.id] = l.waitMs / (l.waitMs + l.workMs);
   }
   const calls: Played["calls"] = {};
   for (const edge of Object.values(edges)) {
@@ -59,7 +65,7 @@ export function play(
   return {
     timed: revisionAtLeast(diagram.planning?.revision, "p3-w1"),
     sources,
-    waits,
+    queued: [...queued],
     calls,
     expectations: Object.fromEntries(run.state().expectations.map(({ id, status, value }) => [id, { status, value }])),
   };

@@ -43,21 +43,40 @@ with it, against a small local server.
    - A burst is spread evenly over its own time, at least 100 ms: k6 has no "all at once".
    - A rate such as 0.35/s becomes 35 per 100 s. Rounding stays within 0.1%.
    - Everything stops when the simulation does.
+   - Less than one request in all, or more than 100,000 a second, isn't sent, and the script says so.
+   - **Virtual users.** Ready from the start: enough for answers that take 2 s, or three times what the diagram says the
+     component and what it calls take. At most: enough for the connection's deadline, or k6's own limit of 60 s. k6 loses
+     the requests that are due while it starts more users, so a maximum alone isn't enough. Never more than there are
+     requests, and at most 2,000.
 2. **Requests.** The connection's own request route, then the source's mix, then the endpoint the connection names, then a
    label such as `POST /orders`, else `GET /`, and the last is flagged. `{id}` in a path becomes `1`, flagged. The model
    has no bodies: POST, PUT and PATCH send `{}` with a comment to fill it in.
 3. **It can't hit anything by accident.** There's no address in the script. Without `BASE_URL` it stops before the first
-   request. Hosts in the diagram are comments. Redirects aren't followed, so the test can't wander to another host.
-4. **No secrets.** Headers and query values whose name or value looks like a credential come from environment variables,
-   which the script names. With several targets each has its own token variable, so one's token never goes to another.
+   request. Hosts in the diagram are comments, without a user or password. Redirects aren't followed, so the test can't
+   wander to another host. A path with `..`, however it is encoded, `//`, a backslash or a control character isn't sent,
+   so no request leaves the base address.
+4. **No secrets, and one owner for each variable.** Headers and query values whose name or value looks like a credential
+   come from environment variables, which the script names, also when they're written in the path. A secret inside the
+   path itself has no name, so that request is left out. The names are `BASE_URL[_SHOP_API]`, `AUTH_TOKEN[_SHOP_API]` and
+   `SECRET_[SHOP_API__]X_API_KEY`. Each target has its own suffix and each name is given out once, so whatever a diagram
+   calls its components and headers, a target only gets its own address, token and secrets. The prefix also matters
+   because `k6 run` can read the computer's own environment: a header can't ask for a variable of another program.
+   **The diagram can be somebody else's.** `src/loadtest/request.ts` checks every method, path, host, header and query
+   value before it gets into the script. What no ordinary request has is left out and named under "Not in the script",
+   never repaired: the reader sees everything the script does.
 5. **What isn't in it is said, in the dialog and in the script**: with a reason for every traffic entry, connection, expectation
    and timeline step that was left out. Messages to a broker, databases, traffic that starts inside the system, faults (k6 can't break
    the real system; the script lists when the simulation did), and the client's own retries.
 6. **Expectations.** p95, p50, timeouts, lost requests and steady throughput at a source become thresholds. At a
-   component they do only if every request it gets is in the script. The rest are comments with the reason.
+   component they do only if every request it gets is in the script, and at a source only if all its connections are. The
+   rest are comments with the reason. k6 looks once, at the end and at the whole test, so an expectation about every
+   moment or some moment only goes in where that is the same: "always fewer than 10 failed" and "at some point 100
+   answers", because counts never fall, but not "p95 always under 300 ms" or a rate reached "at some point".
 7. **The results file** is written by the script's `handleSummary`: k6's own numbers, plus which simulation, which plan (a
    fingerprint) and which tag means what. A person can open that, a `handleSummary` file of their own, a
-   `--summary-export` file or the new machine-readable summary. Those others have totals only, which is enough with one source. The CSV and
+   `--summary-export` file or the new machine-readable summary. Those others have totals only, which is enough with one source.
+   A file of ours in which no source is one of this diagram's belongs to another diagram, even with the same simulation
+   id: the dialog says so and compares nothing. The CSV and
    JSON streams are one line per sample and quickly hundreds of megabytes: the dialog recognises them and names the file
    it needs.
 8. **Planned** is the simulation played to its end, in a worker, without its timeline's faults, because the test didn't have them. A checkbox puts them
@@ -69,12 +88,18 @@ with it, against a small local server.
     The dialog says so, and offers no settings either: it couldn't rule out a queue.
 11. **Taking over a measurement** is offered only when the client's number is about one component: it has nothing behind
     it, plain settings, at least 50 answers, and a p95 within 1.9 times the median, which is all a processing time with
-    its variation can express. Everything else points to **Draw it from real traces**: from outside nobody can tell which component is slow.
-12. **The script's comments are in the app's language**, like the review report. Code and names are plain ASCII.
+    its variation can express. It changes somebody's model, so in doubt it isn't offered, with the reason:
+
+- The requests, or what is behind the components, have changed since the test (the plan's fingerprint covers both).
+- The simulation has requests waiting there at any moment, or the measured time would take more than 70% of its places.
+- More than 20% of the answers were errors, or more than 1% timeouts and refusals, which have times of their own.
+- It scales by itself or has resources set, or the file's numbers contradict each other.
+
+Everything else points to **Draw it from real traces**: from outside nobody can tell which component is slow. 12. **The script's comments are in the app's language**, like the review report. Code and names are plain ASCII.
 
 ## Results are untrusted
 
-At most 5 MB; numbers must be finite and not negative; at most 5,000 metrics; only own keys are read, and tags only by
+At most 5 MB; numbers must be finite and not negative, a p95 below its median or counts that don't add up aren't used; at most 5,000 metrics; only own keys are read, and tags only by
 the names this app gives (`s1`, `r1`); text is cut and cleaned of control and direction characters. Errors
 say what kind of file it is, never what's in it.
 

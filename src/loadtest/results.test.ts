@@ -117,6 +117,37 @@ describe("a hostile file", () => {
     expect(r.own!.dropped.get("s1")).toBe(2);
     expect(({} as Record<string, unknown>).count).toBeUndefined();
   });
+  it("isn't read through what every object inherits", () => {
+    const inherited = {
+      med: 5,
+      simulation: { id: "x" },
+      format: "livediagrams-load-test/1",
+      durationMs: 5,
+      values: { count: 9 },
+    };
+    for (const [key, value] of Object.entries(inherited))
+      Object.defineProperty(Object.prototype, key, { value, configurable: true });
+    let own: string[], total: string;
+    try {
+      const r = readResults('{"metrics":{"http_reqs":{"count":10},"http_req_duration":{"p(95)":8}}}');
+      own = Object.keys(r).filter((key) => r[key as keyof typeof r] !== undefined);
+      total = JSON.stringify({ ...r.total });
+    } finally {
+      for (const key of Object.keys(inherited)) Reflect.deleteProperty(Object.prototype, key);
+    }
+    expect(own).not.toContain("own");
+    expect(own).not.toContain("durationMs");
+    expect(JSON.parse(total)).toEqual({ requests: 10, p95: 8 });
+  });
+  it("has no times or counts that contradict each other", () => {
+    const file = (duration: object, counts: object) =>
+      read({ metrics: { http_reqs: { count: 100 }, http_req_duration: duration, ...counts } }).total;
+    const odd = file({ med: 100, "p(95)": 50 }, {});
+    expect([odd.requests, odd.p50, odd.p95]).toEqual([100, undefined, undefined]);
+    const counts = (lost: number) => ({ answered: { count: 100 }, lost: { count: lost }, failed: { count: 5 } });
+    expect(file({ med: 1, "p(95)": 2 }, counts(5)).ends).toMatchObject({ answered: 100, failed: 5 });
+    expect(file({ med: 1, "p(95)": 2 }, counts(0)).ends).toBeUndefined();
+  });
   it("without metrics in a file that calls itself ours is still refused", () => {
     expect(problem('{"format":"livediagrams-load-test/1"}')).toBe("notK6");
   });

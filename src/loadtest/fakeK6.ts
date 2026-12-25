@@ -15,6 +15,7 @@ export interface FakeScenario {
   duration?: string;
   stages?: Stage[];
   preAllocatedVUs: number;
+  maxVUs: number;
   tags: Record<string, string>;
 }
 export interface FakeOptions {
@@ -52,7 +53,7 @@ export function arrivals(s: FakeScenario): number[] {
   };
   const from = s.startTime ? msOf(s.startTime) : 0;
   const unit = msOf(s.timeUnit);
-  whole(s.preAllocatedVUs, 1);
+  whole(s.maxVUs, whole(s.preAllocatedVUs, 1));
   const out: number[] = [];
   if (s.executor === "constant-arrival-rate") {
     const every = unit / whole(s.rate, 1);

@@ -80,11 +80,12 @@ describe("what is sent", () => {
   });
 
   it("never lets a path lead to another host", () => {
-    for (const path of ["//evil.example/x", "/\\evil.example", "/%2F%2Fevil", "/@evil.example"]) {
-      const plan = planOf((d) => void (d.planning!.requestRoutes![0].address.path = path));
-      const url = new URL(`https://shop.example${plan.requests[0].path}`);
-      expect(url.host, path).toBe("shop.example");
-    }
+    const pathOf = (path: string) =>
+      planOf((d) => void (d.planning!.requestRoutes![2].address.path = path)).requests.find((r) => r.method === "POST")
+        ?.path;
+    expect(pathOf("/@evil.example")).toBe("/@evil.example");
+    for (const path of ["//evil.example/x", "/\\evil.example", "/%2F%2Fevil", "https://evil.example/"])
+      expect(pathOf(path), path).toBeUndefined();
   });
 
   it("keeps secrets in the environment, by name and by look", () => {
@@ -98,12 +99,12 @@ describe("what is sent", () => {
       d.planning!.requestRoutes![0].address.query = { api_key: "123", page: "2" };
     });
     expect(plan.requests[0].headers).toEqual([
-      { name: "Authorization", env: "AUTHORIZATION" },
-      { name: "X-Trace", env: "X_TRACE" },
+      { name: "Authorization", env: "SECRET_SHOP_API__AUTHORIZATION" },
+      { name: "X-Trace", env: "SECRET_SHOP_API__X_TRACE" },
       { name: "Accept", value: "application/json" },
     ]);
     expect(plan.requests[0].query).toEqual([
-      { name: "api_key", env: "API_KEY" },
+      { name: "api_key", env: "SECRET_SHOP_API__API_KEY" },
       { name: "page", value: "2" },
     ]);
   });
@@ -117,12 +118,51 @@ describe("what is sent", () => {
     expect(Math.max(...plan.scenarios.map((s) => s.vus))).toBe(2000);
   });
 
+  it("has users enough for slow answers, and room for slower ones", () => {
+    const users = (change: (d: DiagramFile, sim: Simulation) => void) => {
+      const { vus, maxVus } = planOf(change).scenarios.at(-1)!;
+      return [vus, maxVus];
+    };
+    // 20 a second: two seconds' worth of them, up to k6's own limit of a minute, but never more than there are requests.
+    expect(users(() => {})).toEqual([41, 201]);
+    expect(users((d) => void (d.nodes[3].props!.latencyMs = 1500))).toEqual([91, 201]);
+    // Nobody waits for longer than the deadline.
+    const deadline = (ms: number) => (d: DiagramFile) => void (d.edges[1].props = { caller: { deadlineMs: ms } });
+    expect(users(deadline(500))).toEqual([11, 11]);
+    expect(users(deadline(5000))).toEqual([41, 101]);
+    // What the component asks others for takes time too.
+    expect(
+      users((d) => {
+        d.edges.push({ id: "x", from: "stock", to: "db", kind: "sync" });
+        d.nodes[4].props!.latencyMs = 1470;
+      }),
+    ).toEqual([91, 201]);
+  });
+
+  it("leaves out what is less than one request, or more than k6 can send", () => {
+    const rate = (ratePerSec: number, traffic = 1) =>
+      planOf((_, sim) => {
+        sim.traffic = [{ id: "t", node: "partner", shape: { kind: "constant", ratePerSec, durationMs: 60_000 } }];
+        sim.multipliers = { traffic };
+      });
+    expect(rate(0.003858).scenarios).toEqual([]);
+    expect(kinds(rate(0.003858).notes)).toEqual(["tooFew", "step"]);
+    for (const plan of [rate(1e308, 10), rate(1e6)]) {
+      expect(plan.scenarios).toEqual([]);
+      expect(kinds(plan.notes)).toEqual(["tooMany", "step"]);
+    }
+    expect(rate(1 / 30).count).toBe(2);
+  });
+
   it("knows its own plan again, and a changed one", () => {
     const { id } = planLoadTest(shop, sale);
     expect(planOf(() => {}).id).toBe(id);
     expect(planOf((d) => void (d.nodes[0].x = 9)).id).toBe(id);
     expect(planOf((_, sim) => void (sim.multipliers = { traffic: 2 })).id).not.toBe(id);
     expect(planOf((_, sim) => void (sim.expectations![0].value = 1)).id).not.toBe(id);
+    // The service without its database is another one. With another time it's the same: that is what a test is for.
+    expect(planOf((d) => void d.edges.splice(2, 1)).id).not.toBe(id);
+    expect(planOf((d) => void (d.nodes[2].props!.latencyMs = 500)).id).toBe(id);
   });
 });
 
@@ -130,7 +170,6 @@ describe("what a client can check", () => {
   it("is its own waiting and losses, and all a component got from it", () => {
     expect(why({})).toBe("s1 p95");
     expect(why({ metric: { node: "web", field: "timedOut" } })).toBe("s1 timedOut");
-    expect(why({ metric: { node: "partner", field: "throughput" }, op: ">", when: "eventually" })).toBe("s2 rate");
     expect(why({ metric: { node: "api", field: "rejected" } })).toBe("t1 refused");
   });
   it("isn't what's inside, shared, changing or over in a moment", () => {
@@ -144,6 +183,19 @@ describe("what a client can check", () => {
     expect(why(rate, (d) => void (d.simulations![0].durationMs = 10_000))).toBe("s2 rate");
     expect(why({ when: "at", atMs: 5 })).toBe("moment");
     expect(why({ when: "eventually" })).toBe("moment");
+    // The simulation looks at each moment here, and k6 only at the end.
+    expect(why({ when: "always" })).toBe("moment");
+    const failed = { metric: { node: "api", field: "failed" } } as const;
+    expect(why({ ...failed, op: ">=", value: 10, when: "always" })).toBe("moment");
+    expect(why({ ...failed, op: "==", value: 3, when: "always" })).toBe("moment");
+    expect(why({ ...failed, op: "==", value: 0, when: "always" })).toBe("t1 failed");
+    expect(why({ ...failed, op: "<", value: 10, when: "always" })).toBe("t1 failed");
+    const stops = (d: DiagramFile) => void (d.simulations![0].durationMs = 10_000);
+    expect(why({ ...rate, when: "eventually" }, stops)).toBe("moment");
+    expect(why({ ...rate, when: "always" }, stops)).toBe("moment");
+    expect(why({ op: "~" as "<" })).toBe("unclear");
+    expect(why({ value: Infinity })).toBe("unclear");
+    expect(why({ metric: { node: "web", field: "constructor" as "p95" } })).toBe("inside");
     expect(why({ metric: { node: "api", field: "processed" }, op: ">=", when: "eventually" })).toBe("t1 answered");
     expect(
       why(

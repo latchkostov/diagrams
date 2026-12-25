@@ -123,21 +123,24 @@ export function readResults(text: string): Results {
       Counter,
       number | undefined
     >;
-    const counted = ends.answered !== undefined || ends.lost !== undefined;
+    const wrong = COUNTERS.filter((c) => c !== "answered" && c !== "lost").reduce((sum, c) => sum + (ends[c] ?? 0), 0);
+    // The script counts each request once by how it ended, and those that weren't answered once more as lost. Counts
+    // that don't add up were changed by somebody, and then none of them says anything.
+    const counted = (ends.answered !== undefined || ends.lost !== undefined) && (ends.lost ?? 0) === wrong;
     const requests = counted
       ? (ends.answered ?? 0) + (ends.lost ?? 0)
       : (value(`http_reqs${part}`, "count") ?? value(`http_req_duration${part}`, "count"));
     if (requests === undefined) return undefined;
     const rate = value("http_req_failed", "rate", "value");
+    const [p50, p95] = [
+      value(`http_req_duration${part}`, "med", "p(50)", "p50"),
+      value(`http_req_duration${part}`, "p(95)", "p95"),
+    ];
+    // Without a request, k6 writes zeros. And half of the answers can't take longer than 95% of them.
+    const times = requests > 0 && !(p50 !== undefined && p95 !== undefined && p95 < p50);
     return {
       requests,
-      // Without a request, k6 writes zeros.
-      ...(requests > 0
-        ? {
-            p50: value(`http_req_duration${part}`, "med", "p(50)", "p50"),
-            p95: value(`http_req_duration${part}`, "p(95)", "p95"),
-          }
-        : {}),
+      ...(times ? { p50, p95 } : {}),
       ...(counted
         ? {
             ends: Object.fromEntries(COUNTERS.map((c) => [c, ends[c] ?? 0])) as Record<Counter, number>,
