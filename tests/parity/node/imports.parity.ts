@@ -77,6 +77,12 @@ const cases: [string, () => Promise<ImportOutcome>][] = [
   ["asyncapi-joined", () => importFiles(files(`${IMPORTS}/asyncapi`))],
   ["kubernetes-autoscaling-a2", () => importFiles(files(IMPORTS, ["autoscaling-a2.yaml"]))],
   ["kubernetes", () => importFiles(files(`${IMPORTS}/k8s`))],
+  ...readdirSync(join(ROOT_DIR, `${IMPORTS}/traces`))
+    .sort()
+    .map((name): [string, () => Promise<ImportOutcome>] => [
+      `traces-${name.replace(/\.\w+$/, "")}`,
+      () => importFiles(files(`${IMPORTS}/traces`, [name])),
+    ]),
   ["kubernetes-orders-api", () => importFiles(files(`${IMPORTS}/k8s`, ["orders-api.yaml"]))],
   ["terraform-aws-plan", () => importFiles(files(`${IMPORTS}/terraform`, ["aws-plan.json"]))],
   ["terraform-azure-state", () => importFiles(files(`${IMPORTS}/terraform`, ["azure-state.json"]))],

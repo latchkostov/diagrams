@@ -1,6 +1,8 @@
 import type { DiagramFile } from "../model/types";
 import type { ImportOutcome } from "../interop/formats";
 import { importAsyncApi, importCompose, importKubernetes, importTerraform } from "../interop/infra/pipeline";
+import { importTraces } from "../interop/traces/import";
+import { shopTraces } from "./shopTraces";
 import composeFixture from "../../tests/fixtures/imports/compose/docker-compose.yml?raw";
 import ordersFixture from "../../tests/fixtures/imports/asyncapi/orders-service.asyncapi.yaml?raw";
 import shippingFixture from "../../tests/fixtures/imports/asyncapi/shipping-service.asyncapi.yaml?raw";
@@ -55,3 +57,7 @@ export const importedTerraform = (): DiagramFile =>
 /** The Azure state fixture: Service Bus, a Function App, Key Vault and Event Hubs in two resource groups. */
 export const importedTerraformAzure = (): DiagramFile =>
   diagramOf(importTerraform([{ name: "azure-state.json", text: tfAzureState }]));
+
+/** A made-up shop's traces (shopTraces.ts): 600 requests in a minute through five services. */
+export const importedTraces = (): DiagramFile =>
+  diagramOf(importTraces([{ name: "shop-traces.json", text: shopTraces() }]));
