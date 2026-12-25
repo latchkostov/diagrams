@@ -6556,7 +6556,7 @@ const en = {
     "Cache the results of common searches. Set a realistic latency and a caller timeout, so that a slow search does not hold up the AI answer.",
   "stencil.education.dataWarehouse.does": "Stores large amounts of data for reports and analysis.",
   "stencil.education.dataWarehouse.limits":
-    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Compute size, query limits and cost are not simulated yet, though caller pools and timeouts still apply.",
+    "Adds configured service latency (default 40 ms) with unlimited parallelism in this engine. Compute size and query limits are not simulated yet, though caller pools and timeouts still apply.",
   "stencil.education.dataWarehouse.fix":
     "Do not query it while a user waits for a page. Load data through a stream or pipeline. Set a realistic latency, because large queries often take seconds, and give callers a timeout.",
   "stencil.education.apiGateway.does":

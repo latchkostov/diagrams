@@ -6,7 +6,7 @@ import { resourceWorkload } from "../model/autoscaling";
 import { cacheCapable } from "../model/caching";
 import { newPlanningProps } from "../model/planning";
 import { routeTableCapable } from "../model/requestRouting";
-import type { NodeProps, PlanningModel } from "../model/types";
+import type { DiagramFile, PlanningModel } from "../model/types";
 import { resolveProps } from "../sim/defaults";
 import { createEngine } from "../sim/engine";
 import { DEFAULT_FAILOVER_MS, DEFAULT_MESSAGE_KB, DEVICE_SPECS, deviceSpec, isFirewallStencil } from "./netDevices";
@@ -18,6 +18,8 @@ import { STENCIL_EDUCATION, stencilEducation } from "./education";
 import { stencilRelation } from "./relations";
 import { stencilRole } from "./roles";
 import { baseStencilId, VENDOR_PARENTS } from "./vendorParents";
+
+type NodeProps = NonNullable<DiagramFile["nodes"][number]["props"]>;
 
 const planning: PlanningModel = { revision: "p4-w2", requestRoutes: [] };
 const FIELDS = ["does", "limits", "fix"] as const;
