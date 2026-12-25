@@ -44,6 +44,19 @@ in the file. A server span inside another span of the same service (two instrume
 Parents, then links, join a consumer to its producer: the messaging conventions
 [recommend links][messaging] and allow parents.
 
+Older instrumentation says less, so its own names count too (`products.ts`, and the lists in `spans.ts`):
+
+- **Brokers.** Brave names the broker as the remote endpoint and the topic or queue in `kafka.topic`, `rabbit.queue`,
+  `rabbit.exchange`, `rabbit.routing_key`, `jms.queue` or `jms.topic`; OpenTracing has `message_bus.destination` and
+  `peer.service`. A send is never drawn as a request. A sender that names only the broker sends to the queue its
+  message was taken from. Brave's consumer may continue the sender's request instead of its send: then the two are
+  matched by the parent they share, also when that parent isn't in the file.
+- **Taking a message** is a moment in Brave ("poll"), with the work in a span below it. Both count, not the gap.
+- **Databases.** A query tag (`sql.query`, `cql.query`…) says it's a database. Only its presence is used, never its text.
+  A peer `mysql-shop` is MySQL's "shop"; a peer called just `memcache` is that product.
+- **A database traced as a service of its own** (older Jaeger clients) is drawn once.
+- When messages only go round between services and topics, the ones whose sender isn't in the file start the traffic.
+
 Odd data: a span listed twice counts once; a span that is its own ancestor is cut loose; a service that calls itself is
 mentioned, not drawn; a retry is one more call.
 

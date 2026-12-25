@@ -154,7 +154,7 @@ describe("formats", () => {
     const { diagram, report } = imported(fixture("shop.zipkin.json"));
     expect(report.format).toBe("Zipkin traces");
     expect(lines(diagram)).toEqual([
-      "pricing -> postgresql",
+      "pricing -> prices-db",
       "storefront -> pricing [GET /price/{sku}]",
       "users -> storefront",
     ]);
@@ -465,6 +465,312 @@ describe("brokers", () => {
     );
     expect(lines(diagram)).toEqual(["orders ~> placed", "placed ~> mailer", "users -> orders"]);
     expect(ownMs(diagram, "mailer")).toBe(10);
+  });
+});
+
+describe("Brave (Zipkin) and OpenTracing", () => {
+  interface BraveSpan {
+    service: string;
+    id: string;
+    parent?: string;
+    kind?: "CLIENT" | "SERVER" | "PRODUCER" | "CONSUMER";
+    remote?: string;
+    at: [number, number];
+    tags?: Record<string, string>;
+  }
+  const zipkin = (spans: BraveSpan[]) =>
+    JSON.stringify([
+      spans.map((s) => ({
+        traceId: "00000000000000aa",
+        id: hex(s.id, 16),
+        ...(s.parent ? { parentId: hex(s.parent, 16) } : {}),
+        ...(s.kind ? { kind: s.kind } : {}),
+        name: "work",
+        timestamp: (T + s.at[0]) * 1000,
+        duration: (s.at[1] - s.at[0]) * 1000,
+        localEndpoint: { serviceName: s.service },
+        ...(s.remote ? { remoteEndpoint: { serviceName: s.remote } } : {}),
+        ...(s.tags ? { tags: s.tags } : {}),
+      })),
+    ]);
+  const jaeger = (spans: { service: string; id: string; parent?: string; tags: Values }[]) =>
+    JSON.stringify({
+      data: [
+        {
+          traceID: "aa",
+          processes: Object.fromEntries(spans.map((s) => [s.service, { serviceName: s.service, tags: [] }])),
+          spans: spans.map((s) => ({
+            traceID: "aa",
+            spanID: hex(s.id, 16),
+            operationName: "work",
+            references: s.parent ? [{ refType: "CHILD_OF", traceID: "aa", spanID: hex(s.parent, 16) }] : [],
+            startTime: T * 1000,
+            duration: 10_000,
+            processID: s.service,
+            tags: Object.entries(s.tags).map(([key, value]) => ({ key, value })),
+          })),
+        },
+      ],
+    });
+
+  it("Kafka: topics from kafka.topic, each its own box, and the listener's time", () => {
+    const { diagram } = imported(
+      zipkin([
+        { service: "orders", id: "a", kind: "SERVER", at: [0, 20] },
+        {
+          service: "orders",
+          id: "p",
+          parent: "a",
+          kind: "PRODUCER",
+          remote: "kafka",
+          at: [5, 6],
+          tags: { "kafka.topic": "placed", "kafka.key": "jane.doe" },
+        },
+        {
+          service: "orders",
+          id: "q",
+          parent: "a",
+          kind: "PRODUCER",
+          remote: "kafka",
+          at: [7, 8],
+          tags: { "kafka.topic": "audit" },
+        },
+        {
+          service: "mailer",
+          id: "c",
+          parent: "p",
+          kind: "CONSUMER",
+          remote: "kafka",
+          at: [30, 30],
+          tags: { "kafka.topic": "placed" },
+        },
+        { service: "mailer", id: "l", parent: "c", at: [35, 75] },
+        {
+          service: "stock",
+          id: "d",
+          parent: "p",
+          kind: "CONSUMER",
+          remote: "kafka",
+          at: [31, 31],
+          tags: { "kafka.topic": "placed" },
+        },
+      ]),
+    );
+    expect(lines(diagram)).toEqual([
+      "orders ~> audit",
+      "orders ~> placed",
+      "placed ~> mailer",
+      "placed ~> stock",
+      "users -> orders",
+    ]);
+    expect(diagram.nodes.filter((n) => n.stencil === "kafka.topic").map((n) => n.id)).toEqual(
+      expect.arrayContaining(["audit", "placed"]),
+    );
+    // The poll is a moment; the 40 ms of work are below it, 5 ms later.
+    expect(ownMs(diagram, "mailer")).toBe(40);
+    expect(JSON.stringify(diagram)).not.toContain("jane");
+  });
+
+  it("RabbitMQ: a sender that names only the broker sends to the queue its message is taken from", () => {
+    const taken = { "rabbit.exchange": "", "rabbit.routing_key": "mail", "rabbit.queue": "mail" };
+    const spans = (parent: string): BraveSpan[] => [
+      { service: "orders", id: "a", kind: "SERVER", at: [0, 20] },
+      { service: "orders", id: "p", parent: "a", kind: "PRODUCER", remote: "rabbitmq", at: [5, 6] },
+      { service: "mailer", id: "c", parent, kind: "CONSUMER", remote: "rabbitmq", at: [30, 40], tags: taken },
+    ];
+    const expected = ["mail ~> mailer", "orders ~> mail", "users -> orders"];
+    const { diagram } = imported(zipkin(spans("p")));
+    expect(lines(diagram)).toEqual(expected);
+    expect(node(diagram, "mail")?.stencil).toBe("rabbitmq.queue");
+    // Continuing the request around the send, in the file or not.
+    expect(lines(imported(zipkin(spans("a"))).diagram)).toEqual(expected);
+    const lost = zipkin([
+      { service: "orders", id: "s", kind: "SERVER", at: [0, 1] },
+      ...spans("x")
+        .slice(1)
+        .map((s) => ({ ...s, parent: "x" })),
+    ]);
+    expect(lines(imported(lost).diagram)).toEqual(expect.arrayContaining(expected));
+  });
+
+  it("a queue with a service's name says what it is, and a routing key stands in for the default exchange", () => {
+    const { diagram } = imported(
+      zipkin([
+        { service: "web", id: "a", kind: "SERVER", at: [0, 20] },
+        {
+          service: "web",
+          id: "p",
+          parent: "a",
+          kind: "PRODUCER",
+          remote: "rabbitmq",
+          at: [5, 6],
+          tags: { "rabbit.exchange": "", "rabbit.routing_key": "worker" },
+        },
+        {
+          service: "worker",
+          id: "c",
+          parent: "p",
+          kind: "CONSUMER",
+          remote: "rabbitmq",
+          at: [30, 40],
+          tags: { "rabbit.queue": "worker" },
+        },
+      ]),
+    );
+    expect(lines(diagram)).toEqual(["users -> web", "web ~> worker-queue", "worker-queue ~> worker"]);
+  });
+
+  it("JMS queues and topics, and brokers known only by a peer's name", () => {
+    const { diagram } = imported(
+      zipkin([
+        { service: "web", id: "a", kind: "SERVER", at: [0, 20] },
+        {
+          service: "web",
+          id: "p",
+          parent: "a",
+          kind: "PRODUCER",
+          remote: "jms",
+          at: [5, 6],
+          tags: { "jms.queue": "bills" },
+        },
+        {
+          service: "web",
+          id: "q",
+          parent: "a",
+          kind: "PRODUCER",
+          remote: "activemq",
+          at: [5, 6],
+          tags: { "jms.queue": "mails" },
+        },
+        {
+          service: "web",
+          id: "r",
+          parent: "a",
+          kind: "PRODUCER",
+          remote: "jms",
+          at: [5, 6],
+          tags: { "jms.topic": "news" },
+        },
+        { service: "web", id: "s", parent: "a", kind: "PRODUCER", remote: "shop-events", at: [5, 6] },
+      ]),
+    );
+    const by = Object.fromEntries(diagram.nodes.map((n) => [n.id, n.stencil]));
+    expect(by).toMatchObject({
+      bills: "generic.queue",
+      mails: "activemq.queue",
+      news: "generic.topic",
+      "shop-events": "generic.queue",
+    });
+    expect(diagram.edges.filter((e) => e.from === "web").map((e) => e.kind)).toEqual(Array(4).fill("async"));
+  });
+
+  it("OpenTracing: message_bus.destination with the broker as peer, and a peer that is a service", () => {
+    const { diagram } = imported(
+      jaeger([
+        { service: "web", id: "a", tags: { "span.kind": "server" } },
+        {
+          service: "web",
+          id: "p",
+          parent: "a",
+          tags: { "span.kind": "producer", "peer.service": "kafka", "message_bus.destination": "placed" },
+        },
+        { service: "web", id: "q", parent: "a", tags: { "span.kind": "producer", "peer.service": "mailer" } },
+        {
+          service: "mailer",
+          id: "c",
+          parent: "p",
+          tags: { "span.kind": "consumer", "message_bus.destination": "placed", "peer.service": "web" },
+        },
+      ]),
+    );
+    expect(lines(diagram)).toEqual(["placed ~> mailer", "users -> web", "web ~> mailer", "web ~> placed"]);
+    expect(node(diagram, "placed")?.stencil).toBe("kafka.topic");
+  });
+
+  it("a consumer's peer that isn't a known broker may be the sender, so it's no queue", () => {
+    const { diagram } = imported(
+      jaeger([{ service: "mailer", id: "c", tags: { "span.kind": "consumer", "peer.service": "partner-shop" } }]),
+    );
+    expect(lines(diagram)).toHaveLength(1);
+    expect(diagram.nodes.map((n) => n.stencil)).not.toContain("generic.queue");
+  });
+
+  it("messages that only go round start with the ones whose sender isn't in the file", () => {
+    const { diagram } = imported(
+      zipkin([
+        { service: "a", id: "c", kind: "CONSUMER", remote: "kafka", at: [0, 10], tags: { "kafka.topic": "loop" } },
+        {
+          service: "a",
+          id: "p",
+          parent: "c",
+          kind: "PRODUCER",
+          remote: "kafka",
+          at: [5, 6],
+          tags: { "kafka.topic": "loop" },
+        },
+      ]),
+    );
+    expect(lines(diagram)).toEqual(["a ~> loop", "loop ~> a", "untraced-callers ~> loop"]);
+  });
+
+  it("databases known by a query tag, whose text is never read, or by the peer's name", () => {
+    const text = zipkin([
+      { service: "web", id: "a", kind: "SERVER", at: [0, 100] },
+      {
+        service: "web",
+        id: "b",
+        parent: "a",
+        kind: "CLIENT",
+        remote: "app_db",
+        at: [5, 9],
+        tags: { "sql.query": "select secret_column from people" },
+      },
+      {
+        service: "web",
+        id: "c",
+        parent: "a",
+        kind: "CLIENT",
+        remote: "mysql-carts",
+        at: [15, 19],
+        tags: { "sql.query": "select 1" },
+      },
+      { service: "web", id: "d", parent: "a", kind: "CLIENT", remote: "memcache", at: [25, 29] },
+    ]);
+    const { diagram, report } = imported(text);
+    expect(diagram.nodes.map((n) => [n.label, n.stencil])).toEqual(
+      expect.arrayContaining([
+        ["app_db", "generic.database"],
+        ["carts", "mysql"],
+        ["Memcached", "memcached"],
+      ]),
+    );
+    expect(report.guesses).toEqual([]);
+    expect(JSON.stringify([diagram, report])).not.toMatch(/secret_column|people/);
+  });
+
+  it("OpenTracing's db.type and db.instance, and a database traced as a service", () => {
+    const { diagram } = imported(
+      jaeger([
+        { service: "web", id: "a", tags: { "span.kind": "server" } },
+        {
+          service: "web",
+          id: "b",
+          parent: "a",
+          tags: { "span.kind": "client", "db.type": "sql", "db.instance": "carts", "peer.service": "postgres" },
+        },
+        {
+          service: "mysql",
+          id: "c",
+          parent: "a",
+          tags: { "span.kind": "client", "peer.service": "mysql", "sql.query": "x" },
+        },
+        { service: "redis", id: "d", parent: "a", tags: { "span.kind": "client" } },
+      ]),
+    );
+    expect(lines(diagram)).toEqual(["users -> web", "web -> carts", "web -> mysql", "web -> redis"]);
+    expect(node(diagram, "carts")?.stencil).toBe("postgres");
+    expect(node(diagram, "mysql")).toMatchObject({ stencil: "mysql", props: { latencyMs: 10 } });
+    expect(node(diagram, "redis")?.stencil).toBe("redis.cache");
   });
 });
 

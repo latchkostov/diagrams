@@ -8,70 +8,12 @@ import { isOutsideHost, productOf } from "../infra/settings";
 import { pickFor } from "../infra/stencils";
 import { t as tr } from "../../i18n";
 import { ENOUGH, keyOf, measure, percentile, type Call, type Measured, type Target, type Work } from "./measure";
+import { BROKERS, CACHES, DATABASES, databaseSystem } from "./products";
 import { readSpans } from "./spans";
 
 // Measured traffic → ImportGraph (docs/research/trace-import.md): the same graph the other infrastructure readers
 // build, so stencils, layout, boundaries and the Import report are shared. The names were made safe in spans.ts.
 
-/** db.system.name and the older db.system → stencil. */
-const DATABASES: Record<string, string> = {
-  postgresql: "postgres",
-  postgres: "postgres",
-  mysql: "mysql",
-  mariadb: "mariadb",
-  "microsoft.sql_server": "sqlserver",
-  mssql: "sqlserver",
-  "oracle.db": "oracle.database",
-  oracle: "oracle.database",
-  sqlite: "sqlite",
-  mongodb: "mongodb",
-  redis: "redis.cache",
-  valkey: "valkey",
-  memcached: "memcached",
-  cassandra: "cassandra",
-  elasticsearch: "elasticsearch",
-  opensearch: "opensearch",
-  "aws.dynamodb": "aws.dynamodb",
-  dynamodb: "aws.dynamodb",
-  "aws.redshift": "aws.redshift",
-  redshift: "aws.redshift",
-  "azure.cosmosdb": "azure.cosmos-db",
-  cosmosdb: "azure.cosmos-db",
-  "gcp.spanner": "gcp.spanner",
-  spanner: "gcp.spanner",
-  clickhouse: "clickhouse",
-  influxdb: "influxdb",
-  couchbase: "couchbase",
-  snowflake: "snowflake",
-  bigquery: "gcp.bigquery",
-};
-const CACHES = new Set(["redis", "valkey", "memcached"]);
-/** messaging.system.name and the older messaging.system → stencil. */
-const BROKERS: Record<string, string> = {
-  kafka: "kafka.topic",
-  rabbitmq: "rabbitmq.queue",
-  "aws.sqs": "aws.sqs",
-  aws_sqs: "aws.sqs",
-  sqs: "aws.sqs",
-  "aws.sns": "aws.sns",
-  sns: "aws.sns",
-  "azure.servicebus": "azure.service-bus.queue",
-  servicebus: "azure.service-bus.queue",
-  "azure.eventhubs": "azure.event-hubs",
-  eventhubs: "azure.event-hubs",
-  "azure.eventgrid": "azure.event-grid",
-  eventgrid: "azure.event-grid",
-  azqueues: "azure.storage-queue",
-  "gcp.pubsub": "gcp.pubsub",
-  gcp_pubsub: "gcp.pubsub",
-  pulsar: "pulsar.topic",
-  nats: "nats.subject",
-  mqtt: "mqtt.broker",
-  activemq: "activemq.queue",
-  kinesis: "aws.kinesis",
-  aws_kinesis: "aws.kinesis",
-  redis: "redis.stream",
-};
 /** rpc.service of an AWS SDK call → stencil. */
 const AWS: Record<string, string> = {
   s3: "aws.s3",
@@ -186,13 +128,18 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
   for (const c of m.calls)
     if (c.from.kind === "broker" && !produced.has(keyOf(c.from)))
       brokerFeeds.set(keyOf(c.from), Math.max(brokerFeeds.get(keyOf(c.from)) ?? 0, c.weight));
-  const entering =
-    drawn.reduce((sum, s) => sum + outsideWork(s), 0) + [...brokerFeeds.values()].reduce((sum, w) => sum + w, 0);
+  const outside = drawn.reduce((sum, s) => sum + outsideWork(s), 0);
+  // Everything goes round between services and topics: it starts with the messages whose sender isn't in the file.
+  if (!outside && !brokerFeeds.size)
+    for (const c of m.calls)
+      if (c.loose) brokerFeeds.set(keyOf(c.from), Math.max(brokerFeeds.get(keyOf(c.from)) ?? 0, c.loose));
+  const entering = outside + [...brokerFeeds.values()].reduce((sum, w) => sum + w, 0);
   const perSec = m.rateMeasured ? 1000 / m.windowMs : STAND_IN_RATE / Math.max(entering, 1e-9);
 
   // ------------------------------------------------ services
   function stencilFor(s: (typeof drawn)[number]): string | undefined {
-    if (s.database && DATABASES[s.database]) return DATABASES[s.database];
+    const database = s.database ?? (s.language ? undefined : databaseSystem(s.name ?? ""));
+    if (database && DATABASES[database]) return DATABASES[database];
     return PLATFORMS[s.platform ?? ""] ?? LANGUAGES[s.language ?? ""];
   }
   const calledBy = new Map<string, number>();
@@ -284,8 +231,11 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
     const c = componentFor(key, target);
     // A service and its database often share a name. Two boxes called "orders" can't be told apart in a message.
     // Persisted diagram content, not UI copy.
-    if (target.kind === "db" && named.has(c.label)) c.label += CACHES.has(target.system) ? " cache" : " database";
     const role = getStencil(stencilOf(c)).simRole;
+    if (named.has(c.label)) {
+      if (target.kind === "db") c.label += CACHES.has(target.system) ? " cache" : " database";
+      if (target.kind === "broker") c.label += role === "topic" || role === "stream" ? " topic" : " queue";
+    }
     const mean = w.weight ? w.ms / w.weight : 0;
     const enough = w.n >= ENOUGH;
     const errorRate = enough ? w.failed / w.weight : undefined;

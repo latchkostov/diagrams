@@ -20,7 +20,7 @@
     "measured": [
       { "nodeId": "storefront", "label": "storefront", "calls": 1, "ms": 10 },
       { "nodeId": "pricing", "label": "pricing", "calls": 1, "ms": 20 },
-      { "nodeId": "postgresql", "label": "PostgreSQL", "calls": 1, "ms": 20 }
+      { "nodeId": "prices-db", "label": "prices-db", "calls": 1, "ms": 20 }
     ],
     "notDrawn": [],
     "unread": [],
@@ -65,9 +65,10 @@
         "props": { "latencyMs": 20 }
       },
       {
-        "id": "postgresql",
+        "id": "prices-db",
         "stencil": "postgres",
-        "label": "PostgreSQL",
+        "label": "prices-db",
+        "sublabel": "PostgreSQL",
         "x": 1120,
         "y": 40,
         "props": { "latencyMs": 20 }
@@ -83,7 +84,7 @@
     ],
     "edges": [
       { "id": "e1", "from": "storefront", "to": "pricing", "kind": "sync", "label": "GET /price/{sku}" },
-      { "id": "e2", "from": "pricing", "to": "postgresql", "kind": "sync" },
+      { "id": "e2", "from": "pricing", "to": "prices-db", "kind": "sync" },
       { "id": "e3", "from": "users", "to": "storefront", "kind": "sync" }
     ]
   }

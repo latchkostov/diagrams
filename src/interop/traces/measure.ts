@@ -1,3 +1,4 @@
+import { brokerSystem, databaseSystem } from "./products";
 import type { Service, Span, TraceFile } from "./spans";
 
 // Spans → who called whom, how often, how long and how it went (docs/research/trace-import.md § From spans to a
@@ -34,6 +35,8 @@ export interface Call extends Work {
   to: Target;
   async: boolean;
   group?: string;
+  /** The part of `weight` taken from a broker with no sender in the file. */
+  loose: number;
 }
 
 export type Origin = "called" | "users" | "untraced" | "schedule";
@@ -251,10 +254,24 @@ export function measure(file: TraceFile): Measured {
   const record = (from: Target, to: Target, async: boolean, group: string | undefined): Call => {
     const id = [keyOf(from), keyOf(to), async, group ?? ""].join("\u0001");
     let c = calls.get(id);
-    if (!c) calls.set(id, (c = { ...work(), from, to, async, ...(group ? { group } : {}) }));
+    if (!c) calls.set(id, (c = { ...work(), from, to, async, loose: 0, ...(group ? { group } : {}) }));
     return c;
   };
   const self = (service: number): Target => ({ kind: "service", service });
+
+  /**
+   * A client span that enters a service and names no other: a database traced as a service of its own (older Jaeger
+   * clients). It is the work, not a call.
+   */
+  const isItself = (n: Node): boolean => {
+    const { s, up } = n;
+    if (s.kind !== "client" || !up || up.s.service === s.service || n.down.length) return false;
+    const name = services[s.service].name;
+    const own = s.peer ? s.peer === name : !s.host && !s.aws && (!s.db || !!databaseSystem(name ?? ""));
+    if (!own) return false;
+    if (s.db) services[s.service].database ??= s.db.system;
+    return true;
+  };
 
   // ------------------------------------------------ which request each span belongs to
   const order: Node[] = [];
@@ -268,7 +285,7 @@ export function measure(file: TraceFile): Measured {
       n.owner = n.up!.owner;
       n.out = n.up!.out;
     }
-    if (!n.out && isOutgoing(n.s)) n.out = n;
+    if (!n.out && isOutgoing(n.s) && !isItself(n)) n.out = n;
     // A probe that calls nothing.
     if (n.owner === n && n.s.health && !n.down.some((d) => d.s.service !== n.s.service)) health.add(n);
     if (n.owner === n && isReceive(n.s) && (n.down.some((d) => d.s.kind === "consumer") || (!n.up && !n.down.length)))
@@ -280,15 +297,45 @@ export function measure(file: TraceFile): Measured {
   const entryTimes: number[] = [];
   let lostParents = 0;
   const selfCalls = new Map<number, number>();
-  const brokerOf = (s: Span): Extract<Target, { kind: "broker" }> | undefined =>
-    s.messaging?.destination || s.messaging?.system
-      ? {
-          kind: "broker",
-          system: s.messaging.system,
-          destination: s.messaging.destination,
-          subscription: s.messaging.subscription === true,
-        }
+  const byName = new Map(file.services.map((s, i) => [s.name?.toLowerCase(), i]));
+  const serviceNamed = (name: string | undefined) => (name ? byName.get(name.toLowerCase()) : undefined);
+  /** The broker of a message sent or taken: from its own attributes, else the peer, unless that's a service here. */
+  const brokerOf = (s: Span): Extract<Target, { kind: "broker" }> | undefined => {
+    const m = s.messaging;
+    const side = s.peer ?? s.host;
+    const peer = side !== undefined && serviceNamed(side) === undefined ? side : undefined;
+    const known = peer && brokerSystem(peer);
+    // "jms" says how, not what: an ActiveMQ peer says more.
+    const vague = !m?.system || (m.system.startsWith("jms") && known !== "jms");
+    const system = (vague ? known : undefined) ?? m?.system ?? "";
+    // An unknown peer of a sender is where it sends; of a receiver, it may be the sender.
+    const destination = m?.destination ?? (system || s.kind === "consumer" ? undefined : peer);
+    return system || destination
+      ? { kind: "broker", system, destination, subscription: m?.subscription === true }
       : undefined;
+  };
+  /**
+   * Sends by the span they hang under, which needn't be in the file: Brave's consumer may continue the sender's request
+   * rather than its send.
+   */
+  const sends = new Map<string, Node[]>();
+  for (const n of order) {
+    if (!isSend(n.s) || !n.s.parent) continue;
+    const key = `${n.s.trace}\u0000${n.s.parent}`;
+    const list = sends.get(key);
+    if (!list) sends.set(key, [n]);
+    else if (list.length < 50) list.push(n);
+  }
+  const sentBeside = (s: Span): Node | undefined => {
+    const mine = brokerOf(s);
+    return sends.get(`${s.trace}\u0000${s.parent}`)?.find((o) => {
+      const theirs = brokerOf(o.s);
+      return (
+        (!mine?.system || !theirs?.system || mine.system === theirs.system) &&
+        (!mine?.destination || !theirs?.destination || mine.destination === theirs.destination)
+      );
+    });
+  };
   const lost: Node[] = [];
   for (const n of order) {
     const { s, up } = n;
@@ -300,7 +347,7 @@ export function measure(file: TraceFile): Measured {
     };
     if (s.kind === "consumer" || (isReceive(s) && !up)) {
       const linked = s.links.flatMap((l) => byId.get(l) ?? []).find((o) => isSend(o.s));
-      const producer = up && (up.out ?? up) && isSend((up.out ?? up).s) ? (up.out ?? up) : linked;
+      const producer = up && (up.out ?? up) && isSend((up.out ?? up).s) ? (up.out ?? up) : (linked ?? sentBeside(s));
       if (producer) producer.answered = true;
       const sent = producer && brokerOf(producer.s);
       const broker = brokerOf(s) ?? sent;
@@ -309,9 +356,17 @@ export function measure(file: TraceFile): Measured {
         // Named on one side only: it's the same queue.
         broker.destination ??= sent?.destination;
         broker.system ||= sent?.system ?? "";
-        if (producer && !sent?.destination)
-          producer.s.messaging = { count: 1, ...producer.s.messaging, ...broker, action: "send" };
-        count(record(broker, to, true, s.messaging?.group), n.weight, 0, s.error);
+        if (producer && (!sent?.destination || !sent.system)) {
+          const { system, destination } = {
+            ...broker,
+            ...(sent?.destination ? { destination: sent.destination } : {}),
+          };
+          producer.s.messaging = { count: 1, ...producer.s.messaging, system, destination, action: "send" };
+          if (sent) sent.system = system;
+        }
+        const taken = record(broker, to, true, s.messaging?.group);
+        count(taken, n.weight, 0, s.error);
+        if (!producer) taken.loose += n.weight;
         count(origins.called, n.weight, 0, s.error);
         if (sent?.destination && broker.destination && keyOf(sent) !== keyOf(broker))
           count(record(sent, broker, true, undefined), n.weight, 0, false);
@@ -371,8 +426,6 @@ export function measure(file: TraceFile): Measured {
 
   // ------------------------------------------------ outgoing calls
   let unknownCalls = 0;
-  const byName = new Map(file.services.map((s, i) => [s.name?.toLowerCase(), i]));
-  const serviceNamed = (name: string | undefined) => (name ? byName.get(name.toLowerCase()) : undefined);
   for (const n of order) {
     if (n.out !== n || !counted(n.owner)) continue;
     const { s, owner } = n;
@@ -383,7 +436,7 @@ export function measure(file: TraceFile): Measured {
     if (broker) {
       // Per message: a batch's create spans link to the send, which then only counts what they don't.
       if (s.links.some((l) => byId.get(l)?.some((o) => o !== n && isSend(o.s) && o.s.service === s.service))) continue;
-      count(record(self(s.service), broker, true, undefined), n.weight * s.messaging!.count, 0, s.error);
+      count(record(self(s.service), broker, true, undefined), n.weight * (s.messaging?.count ?? 1), 0, s.error);
       continue;
     }
     if (n.answered) continue;
@@ -392,7 +445,8 @@ export function measure(file: TraceFile): Measured {
     const target = named && targetOf(named.s, s.service);
     if (!target) unknownCalls++;
     else {
-      const c = record(self(s.service), target, false, undefined);
+      // What was sent is never waited for, whatever took it.
+      const c = record(self(s.service), target, send, undefined);
       count(c, n.weight, s.end - s.start, s.error, target.kind === "db" ? undefined : s.operation);
       // Outside services can fail in the simulation. A store or a queue can't, so what it broke stays the caller's.
       if (s.error && (target.kind === "host" || target.kind === "peer")) owner.callFailed = true;
@@ -406,6 +460,8 @@ export function measure(file: TraceFile): Measured {
     const service =
       serviceNamed(s.peer) ?? serviceNamed(s.host) ?? (isInternal(s.host) ? serviceNamed(short) : undefined);
     if (service !== undefined && service !== from) return self(service);
+    const database = s.peer && databaseSystem(s.peer);
+    if (database) return { kind: "db", system: database };
     if (s.peer) return { kind: "peer", name: s.peer };
     if (s.host) return { kind: "host", host: isInternal(s.host) ? short! : s.host };
     return undefined;
@@ -419,8 +475,8 @@ export function measure(file: TraceFile): Measured {
     last = Math.max(last, n.s.end);
     if (n.owner !== n || !counted(n)) continue;
     const w = services[n.s.service].work;
-    const total = n.s.end - n.s.start;
-    const own = Math.max(0, total - covered(n.waits, n.s.start, n.s.end));
+    const { total, end } = busy(n);
+    const own = Math.max(0, total - covered(n.waits, n.s.start, end));
     // A failure passed on belongs to the service it came from. A call that failed while its callee did well (a
     // timeout) is the caller's own.
     count(w, n.weight, own, n.s.error && !n.callFailed, n.s.operation);
@@ -450,6 +506,19 @@ export function measure(file: TraceFile): Measured {
     lostParents,
     selfCalls,
   };
+}
+
+/**
+ * How long a request took. Taking a message may be a span of a moment with the work in a span below it that starts
+ * later (Brave's "poll" and "on-message"): the time covered by both, without the wait between them.
+ */
+function busy(n: Node): { total: number; end: number } {
+  const { s } = n;
+  const below = s.kind === "consumer" ? n.down.filter((d) => d.owner === n && d.out !== d && d.s.end > s.end) : [];
+  if (!below.length) return { total: s.end - s.start, end: s.end };
+  const end = below.reduce((last, d) => Math.max(last, d.s.end), s.end);
+  const spans = [n, ...below].map((d): [number, number] => [d.s.start, d.s.end]);
+  return { total: covered(spans, s.start, end), end };
 }
 
 /** `catalog`, `catalog.shop.svc.cluster.local`: a name inside the cluster. */

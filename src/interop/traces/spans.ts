@@ -2,6 +2,7 @@ import { t as tr } from "../../i18n";
 import { ImportError, isMap, list, own } from "../infra/yaml";
 import type { SourceFile } from "../infra/compose";
 import { isHealthCheck, operationOf, safeHost, safeName } from "./names";
+import { databaseOfPeer } from "./products";
 
 // Trace files → spans (docs/research/trace-import.md § Formats). OTLP JSON (one object, an array, or one per line),
 // Tempo, Jaeger and Zipkin v2 all end as the same small Span. Attributes are read against a list of the ones the
@@ -116,9 +117,21 @@ const NAMES: Record<Field, string[]> = {
   route: ["http.route"],
   path: ["url.path", "http.target", "http.path"],
   db: ["db.system.name", "db.system", "db.type"],
-  dbName: ["db.namespace", "db.name", "db.instance"],
+  dbName: ["db.namespace", "db.name", "db.instance", "cassandra.keyspace"],
   msg: ["messaging.system.name", "messaging.system"],
-  destination: ["messaging.destination.name", "messaging.destination", "message_bus.destination"],
+  // The rest are Brave's (Zipkin). A queue says more than the exchange before it; with the default exchange (its name is
+  // empty) the routing key is the queue.
+  destination: [
+    "messaging.destination.name",
+    "messaging.destination",
+    "message_bus.destination",
+    "kafka.topic",
+    "rabbit.queue",
+    "rabbit.exchange",
+    "rabbit.routing_key",
+    "jms.queue",
+    "jms.topic",
+  ],
   template: ["messaging.destination.template"],
   temporary: ["messaging.destination.temporary", "messaging.destination.anonymous", "messaging.temp_destination"],
   action: ["messaging.operation.type", "messaging.operation", "messaging.operation.name"],
@@ -146,6 +159,25 @@ const FIELD = new Map<string, [Field, number]>(
   ),
 );
 
+/**
+ * Attributes whose being there says which product was called. Older instrumentation has no attribute for it. The value
+ * (a query, a key) is never read.
+ */
+const SAYS = new Map<string, [Field, string]>([
+  ["sql.query", ["db", "sql"]],
+  ["cql.query", ["db", "cassandra"]],
+  ["cassandra.query", ["db", "cassandra"]],
+  ["cassandra.keyspace", ["db", "cassandra"]],
+  ["mongodb.collection", ["db", "mongodb"]],
+  ["redis.command", ["db", "redis"]],
+  ["kafka.topic", ["msg", "kafka"]],
+  ["rabbit.queue", ["msg", "rabbitmq"]],
+  ["rabbit.exchange", ["msg", "rabbitmq"]],
+  ["rabbit.routing_key", ["msg", "rabbitmq"]],
+  ["jms.queue", ["msg", "jms"]],
+  ["jms.topic", ["msg", "jms.topic"]],
+]);
+
 type Values = Partial<Record<Field, string>>;
 
 const text = (v: unknown): string | undefined =>
@@ -156,8 +188,15 @@ class Reader {
   readonly values: Values = {};
   private readonly ranks: Partial<Record<Field, number>> = {};
   take(key: unknown, value: () => unknown): void {
-    const field = typeof key === "string" ? FIELD.get(key) : undefined;
-    if (!field || (this.ranks[field[0]] ?? Infinity) <= field[1]) return;
+    if (typeof key !== "string") return;
+    const says = SAYS.get(key);
+    if (says && this.ranks[says[0]] === undefined) {
+      this.values[says[0]] = says[1];
+      this.ranks[says[0]] = Infinity;
+    }
+    const field = FIELD.get(key);
+    const rank = field && this.ranks[field[0]];
+    if (!field || (rank !== undefined && rank <= field[1])) return;
     const v = text(value());
     if (v === undefined || v === "") return;
     this.values[field[0]] = v;
@@ -330,7 +369,14 @@ class Collector {
     };
     if (!span.health && (kind === "server" || kind === "client" || kind === "internal") && !v.db && !v.msg)
       span.operation = operationOf(http);
-    if (v.db) span.db = { system: v.db.toLowerCase(), name: safeName(v.dbName) };
+    const peer = safeName(v.peer ?? raw.remote);
+    if (v.db) {
+      span.db = { system: v.db.toLowerCase(), name: safeName(v.dbName) };
+      // Only SQL, or no database name: the peer may say more.
+      const from = peer ? databaseOfPeer(peer) : {};
+      if (/^(?:other_)?sql$/.test(span.db.system) && from.system) span.db.system = from.system;
+      if (!v.dbName && !v.host && (!from.system || from.system === span.db.system)) span.db.name = from.name;
+    }
     if (v.msg || v.destination) {
       const batch = Number(v.batch);
       span.messaging = {
@@ -342,9 +388,9 @@ class Collector {
         count: batch >= 1 && batch <= 1e6 ? Math.floor(batch) : 1,
       };
     }
-    if (kind === "client" || kind === "producer" || kind === "internal") {
+    if (kind !== "server") {
       if (v.rpc === "aws-api") span.aws = v.rpcService?.toLowerCase();
-      span.peer = safeName(v.peer ?? raw.remote);
+      span.peer = peer;
       span.host = safeHost(v.host) ?? safeHost(v.url);
     }
     this.out.spans.push(span);
