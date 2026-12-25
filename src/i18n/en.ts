@@ -8993,5 +8993,127 @@ const en = {
     "This device is out of space, so earlier versions aren't kept for now. The diagram itself is saved.",
   "versions.removedPrivate":
     "{count, plural, one {Its earlier version was removed} other {Its # earlier versions were removed}}: private diagrams keep none. Making it not private again before you close this page brings them back.",
+  // Patterns: ready-made pieces of architecture, a few connected components, added from the stencil list and the command
+  // palette. "Pattern" is the word everywhere, never "template" or "blueprint".
+  "pattern.patterns": "Patterns",
+  // The command palette's group of them.
+  "pattern.add": "Add pattern",
+  // In the command palette, at the end of a pattern's line: it goes into the selected connection.
+  "pattern.into": "into the connection",
+  "pattern.loading": "Loading patterns…",
+  // {pattern} is one of the titles below. It is connected to what was there: {name}, {from} and {to} are components of
+  // the person's diagram.
+  "pattern.added": "Added: {pattern}.",
+  "pattern.addedAfter": "Added after {name}: {pattern}.",
+  "pattern.addedBetween": "Added between {from} and {to}: {pattern}.",
+  // It was dropped on a connection, or a component, that it can't be connected to.
+  "pattern.beside": "Added by itself: {pattern}. It can't be connected there.",
+  // The diagram uses an older version of the app's simulation rules; the button opens where they are updated.
+  "pattern.modelNeeded": "{pattern} needs a newer simulation model than this diagram uses.",
+  "pattern.seeModel": "See the model",
+  // Each pattern has a title and "words": what people may type to find it, above all the problem it solves. Search only,
+  // never shown. Translate what people in your language would type, separated by commas, and add your own.
+  "pattern.loadLevelling.title": "Queue in front of a slow service",
+  "pattern.loadLevelling.words":
+    "peak, spike, burst, slow dependency, overloaded, buffer, load leveling, smooth traffic",
+  "pattern.deadLetterQueue.title": "Dead letters with a way back",
+  "pattern.deadLetterQueue.words": "DLQ, lost messages, poison message, failed messages, retry, replay, redrive",
+  "pattern.outbox.title": "Transactional outbox",
+  "pattern.outbox.words": "lost messages, lost events, dual write, broker down, reliable events, change data capture",
+  "pattern.publishSubscribe.title": "Publish and subscribe, a queue each",
+  "pattern.publishSubscribe.words": "pub/sub, fan-out, broadcast, subscribers, one slow consumer, independent readers",
+  "pattern.saga.title": "Saga that can undo its steps",
+  "pattern.saga.words": "compensation, distributed transaction, rollback, refund, undo, long-running process",
+  "pattern.cacheAside.title": "Cache-aside",
+  "pattern.cacheAside.words": "slow database, repeated reads, too many reads, speed up, lazy loading",
+  "pattern.circuitBreaker.title": "Circuit breaker with a fallback",
+  "pattern.circuitBreaker.words":
+    "slow dependency, service down, outage, cascading failure, timeout, graceful degradation, resilience",
+  "pattern.rateLimiter.title": "Rate limiter before a slow service",
+  "pattern.rateLimiter.words": "throttling, quota, too many requests, 429, overload, protect, slow dependency, abuse",
+  "pattern.autoscaledWorkers.title": "Workers that share a queue and scale",
+  "pattern.autoscaledWorkers.words":
+    "competing consumers, autoscaling, backlog, queue grows, too slow, parallel, throughput",
+  "pattern.cqrs.title": "Separate read model (CQRS)",
+  "pattern.cqrs.words": "slow queries, reporting, reads and writes, projection, materialized view, event sourcing",
+  "pattern.strangler.title": "Strangler: replace a system bit by bit",
+  "pattern.strangler.words": "legacy, migration, monolith, modernize, gradual rollout, canary, rewrite",
+  "pattern.failover.title": "Failover behind a load balancer",
+  "pattern.failover.words": "high availability, redundancy, server down, outage, health check, single point of failure",
+  // What a pattern is for, what it costs, and something to do with it in Live. Names such as Shoppers, Slow provider and
+  // Order events are components the pattern adds. They are English in every language: leave them as they are.
+  "patternAbout.cost": "What it costs",
+  "patternAbout.try": "Try it",
+  // {source} is a website, a book or authors with a year.
+  "patternAbout.source": "Read more: {source}",
+  "patternAbout.loadLevelling.what":
+    "A queue takes the work at any speed, and a worker passes it on as fast as the slow service can take it.",
+  "patternAbout.loadLevelling.cost":
+    "The caller hears that its order was taken, not how it ended. Don't use it when someone waits for the result.",
+  "patternAbout.loadLevelling.try":
+    "In Live, set Shoppers to 30 a second for a while: orders wait in the queue, and Slow provider never gets more than two at a time.",
+  "patternAbout.deadLetterQueue.what":
+    "A message that keeps failing is set aside, so it doesn't get lost or hold up the others, and is tried again later.",
+  "patternAbout.deadLetterQueue.cost":
+    "Somebody has to look at what was set aside. A message that can never succeed goes round and round, and the order isn't kept.",
+  "patternAbout.deadLetterQueue.try":
+    "In Live, take down Mail provider for ten seconds: after three tries each, emails are set aside, and all are sent in the end.",
+  "patternAbout.outbox.what":
+    "Saves an order and the news about it in one step, so the news isn't lost when the broker is down.",
+  "patternAbout.outbox.cost":
+    "One more table, and a relay to run. Events can come a little later, or twice, so whoever reads them has to cope with repeats.",
+  "patternAbout.outbox.try":
+    "In Live, take down Order events for a while: orders go on, and Billing gets every event later.",
+  "patternAbout.publishSubscribe.what":
+    "Everyone interested gets a copy in a queue of their own, so one slow or broken reader doesn't hold up the others.",
+  "patternAbout.publishSubscribe.cost":
+    "The sender doesn't know who has handled what, and each new reader brings one more queue to watch.",
+  "patternAbout.publishSubscribe.try":
+    "In Live, take down Emails: Billing notices nothing, and Emails catches up later.",
+  "patternAbout.saga.what":
+    "An order goes through several services, each with its own data. When a later step fails, the earlier ones are undone.",
+  "patternAbout.saga.cost":
+    "For a while the money is taken and nothing is reserved, and every step needs its own way back. In one database, a transaction is simpler.",
+  "patternAbout.saga.try": "In Live, compare Shipping and Refunds: together they handle every paid order.",
+  "patternAbout.cacheAside.what": "Looks in a fast cache first and asks the database only for what isn't there.",
+  "patternAbout.cacheAside.cost":
+    "Readers can see old data until it expires. It doesn't help when nearly every read is for something else.",
+  "patternAbout.cacheAside.try":
+    "In Live, compare Product database with Catalog: fewer than one read in five gets to the database.",
+  "patternAbout.circuitBreaker.what":
+    "When a service the page can do without is down, the page stops asking for it, opens without that part, and tries again later.",
+  "patternAbout.circuitBreaker.cost":
+    "People see less than usual, perhaps without knowing. Where there's no good answer without the service, it only fails faster.",
+  "patternAbout.circuitBreaker.try": "In Live, take down Reviews: every page still opens, as quickly as before.",
+  "patternAbout.rateLimiter.what":
+    "Turns away what a slow service couldn't handle, so that it stays quick for the rest.",
+  "patternAbout.rateLimiter.cost":
+    "Some callers are refused and have to come back. When they don't need the answer at once, a queue is kinder.",
+  "patternAbout.rateLimiter.try":
+    "In Live, set Partners to 60 a second: the limiter refuses what is too much, and Slow API stays as quick as before.",
+  "patternAbout.autoscaledWorkers.what":
+    "Copies of a worker share one queue. More are started when they're busy, and stopped when it's quiet.",
+  "patternAbout.autoscaledWorkers.cost":
+    "A new copy takes time to start, so a sudden peak still waits. The order isn't kept, and the next service gets more at once.",
+  "patternAbout.autoscaledWorkers.try":
+    "In Live, set Uploads to 40 a second: more copies are started until the queue is empty.",
+  "patternAbout.cqrs.what":
+    "Keeps a second copy of the data, laid out for reading, so that many readers don't slow down the writes.",
+  "patternAbout.cqrs.cost":
+    "The copy is always a little behind, and there's more to run. It's only worth it when reading and writing really differ.",
+  "patternAbout.cqrs.try":
+    "In Live, take down History builder: customers can still read, and the view catches up later.",
+  "patternAbout.strangler.what":
+    "Puts a front door before an old system and moves its traffic to a new one, a little at a time.",
+  "patternAbout.strangler.cost":
+    "Both systems run side by side for a long time, often on the same data, and everything depends on the front door.",
+  "patternAbout.strangler.try":
+    "In Live, compare Old system with New service, which gets one request in ten. Change the shares in Front door.",
+  "patternAbout.failover.what":
+    "Two servers do the same work. When one is down, the load balancer sends everything to the other.",
+  "patternAbout.failover.cost":
+    "You pay for a server you hardly need, and each has to manage alone. The database they share can still fail.",
+  "patternAbout.failover.try":
+    "In Live, take down Server A: only the requests it was working on fail, and Server B takes the rest.",
 } as const;
 export default en;

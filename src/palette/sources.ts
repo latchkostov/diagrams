@@ -5,7 +5,8 @@ import type { Stencil } from "../model/types";
 import { exampleThemeLabel } from "../examples/gallery";
 import type { ExampleTheme } from "../examples/themes";
 import { scoreStencil } from "../lib/stencilDisplaySearch";
-import { tokens } from "./fuzzy";
+import { patternMetadata, patternWords } from "../patterns/metadata";
+import { scoreQuery, tokens } from "./fuzzy";
 import type { CanvasHost, LiveHost, SessionHost } from "./host";
 import type { Command } from "./rank";
 import { t } from "../i18n";
@@ -44,6 +45,8 @@ export interface SourceInput {
   openDiagram(slug: string): void;
   /** Outside the canvas (gallery): queue the stencil and open the last diagram. */
   sendStencilToCanvas(stencilId: string): void;
+  /** Adds a pattern to the canvas, once its code is here. */
+  addPattern?(id: string): void;
   /** Called after a stencil is added from the canvas (shared "recent stencils"). */
   onStencilUsed?(stencilId: string): void;
   runSimulation(id: string): void;
@@ -378,6 +381,29 @@ export function collectCommands(input: SourceInput): Command[] {
         },
       });
     }
+  }
+
+  // Patterns go into the open diagram only: joined to the one thing selected, as in the stencil drawer.
+  if (onCanvas && !canvas.live) {
+    const { nodeIds, edgeIds, groupIds } = editor!.getSelection();
+    const one = nodeIds.length + edgeIds.length + groupIds.length === 1;
+    const after = one && nodeIds.length ? editor!.getNode(nodeIds[0]) : undefined;
+    for (const p of patternMetadata)
+      out.push({
+        id: `pattern:${p.id}`,
+        group: "patterns",
+        label: t("chrome.addValue", { name: p.title() }),
+        icon: "canvas",
+        hint: after
+          ? t("chrome.afterValue", { name: after.label || after.id })
+          : one && edgeIds.length
+            ? t("pattern.into")
+            : undefined,
+        idle: false,
+        // "add" is the verb, as for stencils: it says nothing about which one.
+        score: (q) => scoreQuery(q.replace(/^\s*add\s+/i, ""), { label: p.title(), keywords: patternWords(p) }),
+        run: () => input.addPattern?.(p.id),
+      });
   }
 
   for (const d of input.diagrams) {

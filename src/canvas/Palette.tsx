@@ -38,6 +38,7 @@ import { modalLayers } from "../lib/modalLayers";
 
 import { AnnotateGroup } from "./AnnotateGroup";
 import { matchAnnotate } from "./annotateSearch";
+import { matchPatterns, PatternSection } from "./PatternSection";
 
 export { STENCIL_DND_MIME };
 
@@ -147,6 +148,8 @@ export const Palette = memo(function Palette({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- shared search metadata resolves the current locale
   const results = useMemo(() => (q.trim() ? searchStencils(inFamily, q) : null), [inFamily, q, locale]);
   const annotateHits = useMemo(() => (q.trim() ? matchAnnotate(q, locale) : []), [q, locale]);
+  const patternHits = useMemo(() => (q.trim() ? matchPatterns(q, locale) : []), [q, locale]);
+  const addPattern = (id: string) => onAdd(`pattern:${id}`);
   useLayoutEffect(() => {
     const source = currentObservationSource();
     if (source && !collapsed && q.trim())
@@ -201,9 +204,10 @@ export const Palette = memo(function Palette({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && results?.[0]) {
+                if (e.key === "Enter" && (results?.[0] || patternHits[0])) {
                   e.preventDefault();
-                  add(results[0].id);
+                  if (results?.[0]) add(results[0].id);
+                  else addPattern(patternHits[0]);
                 } else if (e.key === "Escape" && q) {
                   e.preventDefault();
                   e.stopPropagation();
@@ -277,7 +281,8 @@ export const Palette = memo(function Palette({
             {onAnnotate && annotateHits.length > 0 && (
               <AnnotateGroup items={annotateHits} onAdd={onAnnotate} className="is-results" />
             )}
-            {results.length === 0 && annotateHits.length === 0 && (
+            {patternHits.length > 0 && <PatternSection ids={patternHits} onAdd={addPattern} />}
+            {results.length === 0 && annotateHits.length === 0 && patternHits.length === 0 && (
               <div className="palette-empty" data-testid="palette-empty">
                 <p>
                   {chosenFamily
@@ -304,6 +309,7 @@ export const Palette = memo(function Palette({
                 </div>
               </section>
             )}
+            {family === "all" && <PatternSection onAdd={addPattern} />}
             {recent.length > 0 && (
               <section className="palette-recent" data-testid="palette-recent">
                 <h3 className="palette-sec-static">{t("menu.recentlyUsed")}</h3>

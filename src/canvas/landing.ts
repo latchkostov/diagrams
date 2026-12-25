@@ -7,6 +7,8 @@ let current: LandingBox | null = null;
 const listeners = new Set<() => void>();
 
 export const landing = {
+  /** What is dragged from the drawer when it isn't one card: a pattern's size, and whether a connection takes it. */
+  piece: undefined as { width: number; height: number; between: boolean } | undefined,
   get: () => current,
   set(next: LandingBox | null) {
     if (

@@ -1,3 +1,4 @@
+import { addPattern } from "./addPattern";
 import { useCallback, useLayoutEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { InteractionController, Placing } from "../interaction";
 import { flushSync } from "react-dom";
@@ -171,7 +172,7 @@ export function useAddFromPalette(editor: EditorApi, live: boolean, controller: 
   const addFromPalette = useCallback(
     (id: string) => {
       controller.placing();
-      void (live ? editor.addNode(id) : editor.addStencil(id));
+      void (addPattern(editor, id, live ? {} : undefined) || (live ? editor.addNode(id) : editor.addStencil(id)));
     },
     [editor, live, controller],
   );

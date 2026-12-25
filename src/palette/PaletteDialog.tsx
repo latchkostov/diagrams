@@ -30,7 +30,8 @@ import { Icon } from "../components/Icon";
 import { StencilIcon } from "../components/StencilIcon";
 import { notify } from "../interop/ui/toast";
 import type { CommandPaletteProps } from "./CommandPalette";
-import { paletteHost } from "./host";
+import { paletteHost, type CanvasHost } from "./host";
+import { loadFailed } from "../lib/lazyLoad";
 import { flatten, GROUP_LABEL, PREFIXES, rank, type Command, type CommandGroup } from "./rank";
 import { getRecentCommands, pushRecentCommand, rememberable } from "./recent";
 import { openModalLayer } from "../lib/modalLayers";
@@ -39,6 +40,17 @@ import { collectCommands } from "./sources";
 import { LANGUAGE_CHOICE } from "../lib/deployment";
 import { openLanguageDialog } from "../i18n/start";
 import type { TypeAhead } from "../canvas/typeAhead";
+
+/** Adds a pattern (src/patterns), downloaded on first use, and puts the keyboard on it as for a stencil. */
+function addPattern(canvas: CanvasHost, id: string) {
+  import("../patterns/insert").then(
+    async (m) => {
+      const placed = await m.insertPattern(canvas.editor, id);
+      if (placed) canvas.focusPlaced?.(placed);
+    },
+    () => loadFailed(() => addPattern(canvas, id), undefined, true),
+  );
+}
 
 const PAGE = 8;
 const PREFIX_HINTS: { prefix: keyof typeof PREFIXES; label: string }[] = [
@@ -132,6 +144,7 @@ export function PaletteDialog({
             : undefined,
         sendStencilToCanvas: addToCurrentDiagram,
         onStencilUsed: pushRecentStencil,
+        addPattern: (patternId) => host.canvas && addPattern(host.canvas, patternId),
         runSimulation: (simId) => {
           if (!paletteHost.runSimulation(simId))
             notify(t("chrome.liveViewIsnTAvailableForThisDiagram"), { kind: "error" });

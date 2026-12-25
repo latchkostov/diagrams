@@ -11,6 +11,7 @@ import { connectHitAt, connectTarget } from "../gestures";
 import { landing } from "../landing";
 import type { EdgeHover } from "../edgeHover";
 import type { useRevealSelection } from "../camera";
+import { addPattern } from "./addPattern";
 
 export function useRailPlacement(
   editGestures: boolean,
@@ -50,10 +51,10 @@ export function useRailPlacement(
       over?.el?.classList.add("is-connect-target");
       r.node = over?.el ?? null;
     }
-    r.hover.at(e.clientX, e.clientY, !!over || e.ctrlKey || e.metaKey);
+    r.hover.at(e.clientX, e.clientY, !!over || e.ctrlKey || e.metaKey || landing.piece?.between === false);
     if (over) return landing.set(null);
     const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    const { width, height } = getNodeVariant(nodeVariant).size;
+    const { width, height } = landing.piece ?? getNodeVariant(nodeVariant).size;
     landing.set({
       x: Math.round((p.x - width / 2) / 10) * 10,
       y: Math.round((p.y - height / 2) / 10) * 10,
@@ -81,14 +82,16 @@ export function useRailPlacement(
     e.preventDefault();
     const after = editGestures ? dropNodeAt(e.clientX, e.clientY) : null;
     controller.placing();
+    const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    const split = into && !(e.ctrlKey || e.metaKey) ? into : undefined;
+    if (addPattern(editor, id, { after: after?.id, into: split, at })) return;
     // Onto a node: after it, connected (as a rail click does with it selected).
     if (after) {
       if (editor.createConnected({ from: after.id, stencil: id })) revealSelection();
       return;
     }
-    const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     // Held over an edge: in between, where it was dropped.
-    if (into && !(e.ctrlKey || e.metaKey) && editor.getEdge(into)) return void editor.insertNode(into, id, at);
+    if (split && editor.getEdge(split)) return void editor.insertNode(split, id, at);
     // Anywhere else: where it was dropped, moved clear if it landed on something.
     const made = editor.addNode(id, at);
     if (made) requestAnimationFrame(() => editor.keepClear({ nodeIds: [made] }));
