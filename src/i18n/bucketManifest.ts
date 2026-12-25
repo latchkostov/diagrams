@@ -46,6 +46,8 @@ export const catalogBuckets = {
     "clear",
     "embed",
   ],
+  // The k6 script of a simulation, and its results beside it.
+  loadTest: ["loadTest"],
   shortcuts: ["shortcuts"],
   // Edit together: the room chip, its panels and prompts.
   collab: ["collab", "workspaceRoom"],

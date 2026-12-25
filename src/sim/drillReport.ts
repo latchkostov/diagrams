@@ -1,6 +1,7 @@
 import { faultTarget, type DrillPreset, type Fault } from "../model/faults";
 import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
+import { ownFailures } from "../model/deploy";
 import { revisionAtLeast } from "../model/revisions";
 import { follow } from "./rollout";
 import type { EdgeSimProps, SimEngine } from "./types";
@@ -51,9 +52,10 @@ export interface DeployOutcome {
   replaced?: true;
   /**
    * Messages lost meanwhile that those failures don't explain, by component, most first: real units. A request that
-   * fails also counts as lost for each caller waiting for it (`waits`), so of its losses only what is over them is here.
+   * fails also counts as lost for each caller waiting for it, so of a caller's losses only what is over them is here.
+   * `gaveUp`: how many of them because the answer didn't come in time (see `tally`).
    */
-  elsewhere?: { node: string; lost: number; waits?: true }[];
+  elsewhere?: { node: string; lost: number; gaveUp?: number }[];
 }
 
 /** Losses that pause this long after a restore count as stopped. */
@@ -80,10 +82,21 @@ interface Open {
     hit: string[];
     hitBase: number;
     callerBase: Record<string, number>;
-    /** For a deployment: what each component had lost when it began. */
-    lost?: Map<string, number>;
+    /** For a deployment: the losses when it began. */
+    before?: Tally;
     fallback?: FallbackBase[];
   };
+}
+
+/** Losses so far around one component, in dots. */
+interface Tally {
+  /** By component; `timedOut`: those that began with a timeout on the way to this one. */
+  lost: Record<string, number>;
+  timedOut: Record<string, number>;
+  /** Requests refused on the way because too many were waiting or being handled already. */
+  refused: number;
+  /** The connections on the way. */
+  calls: { failed: number; timedOut: number; shortCircuited: number }[];
 }
 
 interface State {
@@ -91,7 +104,7 @@ interface State {
   lastSample: number;
 }
 
-type Engine = Pick<SimEngine, "measure" | "lostTotal" | "fallbackCalls" | "deployment">;
+type Engine = Pick<SimEngine, "measure" | "lostTotal" | "fallbackCalls" | "deployment" | "timeoutLosses" | "snapshot">;
 
 /**
  * Records each timeline fault window from the engine's own counters: deterministic, sampled every 500 ms of
@@ -149,21 +162,59 @@ export function createDrillRecorder(
       ? open.window.callers
       : open.window.callers.filter((id) => trouble(id) > scratch.callerBase[id]);
   };
+  /** Everything that waits for the component's answer, however far up, and the calls it waits on. */
+  const waitingFor = (node: string) => {
+    const waiting = new Set([node]);
+    const way = new Set<string>();
+    // Before p3-w1 no caller waits.
+    if (revisionAtLeast(diagram.planning?.revision, "p3-w1"))
+      for (const id of waiting)
+        for (const e of flow)
+          if (e.to === id && e.kind === "sync") {
+            waiting.add(e.from);
+            way.add(e.id);
+          }
+    return { waiting, way };
+  };
+  /** Read when a deployment begins and when it ends: a slow version shows in what its callers gave up on, not at it. */
+  const tally = (node: string): Tally => {
+    const { waiting, way } = waitingFor(node);
+    const { nodes, edges } = engine.snapshot();
+    return {
+      lost: Object.fromEntries(diagram.nodes.map(({ id }) => [id, engine.lostTotal(id)])),
+      timedOut: engine.timeoutLosses(way),
+      refused: [...waiting].reduce(
+        (sum, id) => sum + (nodes[id]?.shed ?? 0) + (nodes[id]?.rejectionReasons?.concurrency ?? 0),
+        0,
+      ),
+      calls: [...way].map((id) => {
+        const { failed = 0, timedOut = 0, shortCircuited = 0 } = edges[id]?.calls ?? {};
+        return { failed, timedOut, shortCircuited };
+      }),
+    };
+  };
   /** What a deployment's own failures don't explain, once: at its end. */
   const elsewhere = ({ window: { fault, deploy }, scratch }: Open) => {
-    const before = scratch!.lost;
+    const before = scratch!.before;
     if (fault.kind !== "deploy" || !deploy || !before) return;
-    scratch!.lost = undefined;
-    // Everything that waits for the component's answer, however far up. Before p3-w1 no caller waits.
-    const waiting = new Set([fault.node]);
-    if (revisionAtLeast(diagram.planning?.revision, "p3-w1"))
-      for (const id of waiting) for (const e of flow) if (e.to === id && e.kind === "sync") waiting.add(e.from);
+    scratch!.before = undefined;
+    const { waiting } = waitingFor(fault.node);
+    const after = tally(fault.node);
+    let refused = real(after.refused - before.refused);
+    // A breaker's refusals count too, unless what opened it was mostly failures that aren't the version's.
+    const its = refused + ownFailures(fault, deploy);
+    after.calls.forEach((call, i) => {
+      const from = before.calls[i];
+      const timedOut = real(call.timedOut - from.timedOut);
+      const short = real(call.shortCircuited - from.shortCircuited);
+      if (real(call.failed - from.failed) - timedOut - short <= timedOut + its) refused += short;
+    });
     const more = diagram.nodes
-      .map(({ id }) => ({
-        node: id,
-        lost: real(engine.lostTotal(id) - before.get(id)!) - (waiting.has(id) ? deploy.failedAll : 0),
-        ...(waiting.has(id) && id !== fault.node && { waits: true as const }),
-      }))
+      .map(({ id }) => {
+        const lost = real(after.lost[id] - before.lost[id]) - (waiting.has(id) ? deploy.failedAll : 0);
+        const gaveUp = Math.min(lost, real(after.timedOut[id] - before.timedOut[id]) + refused);
+        return { node: id, lost, ...(waiting.has(id) && id !== fault.node && gaveUp >= 0.5 && { gaveUp }) };
+      })
       .filter(({ lost }) => lost >= 0.5)
       .sort((a, b) => b.lost - a.lost);
     if (more.length) deploy.elsewhere = more;
@@ -246,7 +297,7 @@ export function createDrillRecorder(
             hit,
             hitBase: hitDropped(hit),
             callerBase: Object.fromEntries(callers.map((id) => [id, trouble(id)])),
-            ...(fault.kind === "deploy" && { lost: new Map(diagram.nodes.map((n) => [n.id, engine.lostTotal(n.id)])) }),
+            ...(fault.kind === "deploy" && { before: tally(fault.node) }),
             ...(withFallback.length && {
               fallback: withFallback.map((node) => {
                 const calls = engine.fallbackCalls(node);

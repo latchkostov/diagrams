@@ -97,6 +97,7 @@ import {
   UnlockDialog,
 } from "./ui/lazyDialogs";
 import { ReportDialog } from "../report/lazyReportDialog";
+import { LoadTestDialog } from "../loadtest/lazyLoadTestDialog";
 import { TrafficDialog } from "../traffic/lazyTrafficDialog";
 import type { EmbedScope } from "./ui/ShareChooser";
 import { DropOverlay } from "./ui/DropOverlay";
@@ -170,6 +171,8 @@ type DialogState =
   | { kind: "html"; diagram: DiagramFile }
   /** The review report: about the diagram as it was when the dialog opened. */
   | { kind: "review"; diagram: DiagramFile; name: string; version: unknown; session: number }
+  /** A load test: about the diagram as it was when the dialog opened. `file`: its results, dropped on the app. */
+  | { kind: "loadtest"; diagram: DiagramFile; name: string; file?: File; session: number }
   /** Turning Private off for `source`, the document it was opened for (it closes if another one opens). */
   | { kind: "privacy"; source: string }
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
@@ -813,6 +816,15 @@ export function useInterop({
   );
 
   /** Files from a drop, the file input or Open…: one, or several (a compose file and its overrides). */
+  /** The k6 script of a saved simulation, or the comparison with a results `file` (src/loadtest). */
+  const openLoadTest = useCallback(
+    (file?: File) => {
+      const d = current();
+      setDialog({ kind: "loadtest", diagram: d, name: baseName(d), file, session: Date.now() });
+    },
+    [current, baseName],
+  );
+
   const importFileList = useCallback(
     async (files: readonly File[], target?: SaveTarget, signal?: AbortSignal, node?: string): Promise<ImportResult> => {
       if (!files.length || signal?.aborted) return { status: "cancelled" };
@@ -855,6 +867,11 @@ export function useInterop({
           return { status: valid() ? "failure" : "cancelled" };
         }
         if (!valid()) return { status: "cancelled" };
+        // What the load test's script wrote (src/loadtest/script.ts) is about the open diagram, not one itself.
+        if (canvasRef.current && /^\{\s*"format":\s*"livediagrams-load-test/.test(read[0].text)) {
+          openLoadTest(files[0]);
+          return { status: "success" };
+        }
         return await handleOutcome(
           await importFiles(read),
           { name, target: files.length === 1 ? target : undefined },
@@ -864,7 +881,7 @@ export function useInterop({
         work.finish();
       }
     },
-    [handleOutcome],
+    [handleOutcome, openLoadTest, canvasRef],
   );
 
   /** What a provider borrows while opening: the in-app file list and progress toasts. */
@@ -1209,6 +1226,7 @@ export function useInterop({
     openImageOptions: () => setDialog({ kind: "image" }),
     openHtmlExport,
     openReport,
+    openLoadTest: () => attempt("html", () => openLoadTest()),
     openShareChooser,
     openCompare: (versions?: "list" | "save") => void openCompare(versions),
     exportDrawio,
@@ -1388,6 +1406,15 @@ export function useInterop({
           diagram={dialog.diagram}
           baseName={dialog.name}
           unchanged={() => canvasRef.current?.getDocumentVersion() === dialog.version}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "loadtest" && (
+        <LoadTestDialog
+          key={dialog.session}
+          diagram={dialog.diagram}
+          baseName={dialog.name}
+          file={dialog.file}
           onClose={() => setDialog(null)}
         />
       )}

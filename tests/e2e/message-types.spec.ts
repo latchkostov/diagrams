@@ -147,8 +147,12 @@ async function open(page: Page, locale = "en", diagram = messageTypesFixture()) 
   await expect(page.getByTestId("node-api")).toBeVisible();
   await page.getByTestId("edge-label-send").click();
   await waitForSelectionSettled(page);
-  await page.getByTestId("inspector-section-edge-messages").click();
-  await expect(page.getByTestId("inspector-messages")).toBeVisible();
+  // What Checks finds arrives late and moves the section, so a click can land beside it.
+  const section = page.getByTestId("inspector-section-edge-messages");
+  await expect(async () => {
+    if ((await section.getAttribute("aria-expanded")) !== "true") await section.click();
+    await expect(page.getByTestId("inspector-messages")).toBeVisible({ timeout: 2000 });
+  }).toPass();
 }
 
 test("the message-loop Check warns with manual guidance and no automatic fix", async ({ page, consoleErrors }) => {

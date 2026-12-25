@@ -49,3 +49,10 @@ export function newDeployment(node: string, stencil = ""): DeployFault {
     rollbackAt: ROLLBACK_AT,
   };
 }
+
+/**
+ * How many of the requests a component failed are the deployment's doing: those a version that fails requests failed,
+ * and those while an all-at-once one left nothing running. The rest failed because something else did.
+ */
+export const ownFailures = (fault: DeployFault, seen: { failed: number; failedAll: number }): number =>
+  (fault.rate ? seen.failed : 0) + (fault.strategy === "all-at-once" ? seen.failedAll - seen.failed : 0);
