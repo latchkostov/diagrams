@@ -3,18 +3,19 @@ import type { IconName } from "../components/Icon";
 import { scoreQuery } from "./fuzzy";
 
 /** Result groups, in their default order. */
-export type CommandGroup = "recent" | "actions" | "nodes" | "stencils" | "simulations" | "diagrams";
+export type CommandGroup = "recent" | "actions" | "nodes" | "stencils" | "patterns" | "simulations" | "diagrams";
 
 export const GROUP_LABEL: Record<CommandGroup, () => string> = {
   recent: msg("command.recent"),
   actions: msg("command.actions"),
   nodes: msg("command.goToNode"),
   stencils: msg("command.addStencil"),
+  patterns: msg("pattern.add"),
   simulations: msg("htmlExport.simulations"),
   diagrams: msg("command.diagrams"),
 };
 
-const GROUP_ORDER: CommandGroup[] = ["recent", "actions", "nodes", "simulations", "stencils", "diagrams"];
+const GROUP_ORDER: CommandGroup[] = ["recent", "actions", "nodes", "simulations", "stencils", "patterns", "diagrams"];
 
 export interface Command {
   /** Stable id; becomes `data-testid="command-item-<id>"` and the recents key. */
@@ -58,7 +59,7 @@ export interface Ranked {
   items: Command[];
 }
 
-/** Prefixes narrow to one kind: `>` actions, `@` nodes, `+` stencils. */
+/** Prefixes narrow to one kind: `>` actions, `@` nodes, `+` what can be added (stencils, and patterns after them). */
 export const PREFIXES = { ">": "actions", "@": "nodes", "+": "stencils" } as const satisfies Record<
   string,
   CommandGroup
@@ -82,6 +83,7 @@ const GROUP_WEIGHT: Record<Command["group"], number> = {
   simulations: 1,
   diagrams: 0.95,
   stencils: 0.92,
+  patterns: 0.9,
 };
 
 export const MAX_RESULTS = 60;
@@ -101,7 +103,9 @@ export function scoreCommand(c: Command, query: string): number {
  */
 export function rank(commands: readonly Command[], raw: string, recent: readonly string[] = []): Ranked[] {
   const { query, only } = parseQuery(raw);
-  const pool = commands.filter((c) => (!only || c.group === only) && (query || !c.searchOnly));
+  const pool = commands.filter(
+    (c) => (!only || c.group === only || (only === "stencils" && c.group === "patterns")) && (query || !c.searchOnly),
+  );
   const recentIndex = new Map(recent.map((id, i) => [id, i]));
 
   if (!query) {

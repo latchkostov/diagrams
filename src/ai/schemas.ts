@@ -6,8 +6,25 @@ import { aiNodePropsSchema, simPropsPatchSchema } from "../model/aiSimProps";
 import { CHECK_RULES } from "../model/checks";
 import { pricesSchema } from "../model/prices";
 import { EDGE_RELATIONS } from "../model/relations";
+import type { PatternId } from "../patterns/catalog";
 export type { JsonSchema } from "../model/jsonSchema";
 import type { JsonSchema } from "../model/jsonSchema";
+/** Every pattern of src/patterns/catalog.ts, by name: this file loads before the patterns are wanted. */
+const PATTERN_IDS = [
+  "load-levelling",
+  "dead-letter-queue",
+  "outbox",
+  "publish-subscribe",
+  "saga",
+  "cache-aside",
+  "circuit-breaker",
+  "rate-limiter",
+  "autoscaled-workers",
+  "cqrs",
+  "strangler",
+  "failover",
+] satisfies PatternId[];
+
 /** An agent's note for the person, on every tool that changes the diagram: shown with the change. */
 const summaryField = {
   type: "string",
@@ -248,6 +265,32 @@ export const edit_diagramSchema: JsonSchema = {
                   type: "string",
                   maxLength: 50,
                   description: "Name to refer to the new node later in the same call.",
+                },
+              },
+            },
+            {
+              type: "object",
+              required: ["op", "pattern"],
+              additionalProperties: false,
+              description:
+                "Add a small working architecture pattern (3-8 connected nodes with simulation settings). With from: it joins that node; a service takes the part that does the work (keeps the cache, writes to the outbox), anything else the sample caller's. With from and to: it goes on their connection; circuit-breaker only sets it, cache-aside adds a cache beside it. With neither: it stands by itself. The result says which nodes were added (rename them to fit), which part each of yours took, and the connection as it is now.",
+              properties: {
+                op: {
+                  const: "add_pattern",
+                },
+                pattern: { type: "string", enum: PATTERN_IDS },
+                from: {
+                  $ref: "#/$defs/Ref",
+                },
+                to: {
+                  $ref: "#/$defs/Ref",
+                  description: "Needs from: the pattern goes on the connection there already is between the two.",
+                },
+                key: {
+                  type: "string",
+                  maxLength: 50,
+                  description:
+                    "Name to refer to the result's id later in the same call: the sample caller, with from the first node added, or the connection when only that was changed.",
                 },
               },
             },

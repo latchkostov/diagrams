@@ -17,7 +17,7 @@ import type { VerificationContext } from "../../sim/headless";
 import type { RolloutReadout } from "../../sim/rollout";
 import { loadScaling } from "../../sim/scalingBridge";
 import { LiveController } from "../controller";
-import { drillWindowWords } from "../drillWords";
+import { deployResult, drillWindowWords } from "../drillWords";
 import { explainTrouble } from "../faultTrouble";
 import { liveActions, type LiveActionsHost } from "../liveActions";
 import type { Trouble } from "../observedTrouble";
@@ -311,6 +311,129 @@ describe("the report's numbers", () => {
       const patience = { props: { caller: { wait: "blocking", deadlineMs: 200 } } };
       expect(result([[4000, slow]], patience)).toMatch(/^The new version stayed: \d+ requests failed at Users B$/);
     });
+  });
+  describe("with two components behind one caller", () => {
+    const node = (id: string, label: string, props: Record<string, unknown> = { replicas: 4 }) => ({
+      ...{ id, label, props, x: 0, y: 0 },
+      stencil: id === "users" ? "client.browser" : "generic.service",
+    });
+    const waits = (deadlineMs: number, over = {}) => ({ caller: { wait: "blocking", deadlineMs, ...over } });
+    const outage: [number, Fault][] = [
+      [4000, { kind: "node", node: "billing", down: true }],
+      [10_000, { kind: "node", node: "billing", down: false }],
+    ];
+    const slow = (over: Partial<DeployFault> = {}): [number, Fault] => [
+      3000,
+      { kind: "deploy", node: "orders", strategy: "rolling", factor: 10, ...over },
+    ];
+    /** Users → Gateway → Orders and Billing. */
+    const together = (
+      faults: [number, Fault][],
+      { toGateway, toOrders, orders }: Record<string, Record<string, unknown>> = {},
+    ) => {
+      const d = {
+        ...{ format: "diagrams/v2", title: "One caller", planning: { revision: "p3-w2" } },
+        nodes: [node("users", "Users", {}), node("gateway", "Gateway"), node("orders", "Orders", orders)].concat(
+          node("billing", "Billing"),
+        ),
+        edges: [
+          { id: "ug", from: "users", to: "gateway", kind: "sync", props: toGateway },
+          { id: "go", from: "gateway", to: "orders", kind: "sync", props: toOrders },
+          { id: "gb", from: "gateway", to: "billing", kind: "sync" },
+        ],
+        simulations: [
+          {
+            ...{ id: "s", title: "Both", durationMs: 25_000 },
+            traffic: [{ id: "u", node: "users", shape: { kind: "constant", ratePerSec: 10, durationMs: 25_000 } }],
+            timeline: faults.map(([atMs, fault]) => ({ atMs, action: { do: "fault", fault } })),
+          },
+        ],
+      } as unknown as DiagramFile;
+      expect(validateDiagram(d).ok).toBe(true);
+      const state = played("s", d).getState();
+      expect(state.run!.done).toBe(true);
+      const { deploy } = state.run!.drills!.find((w) => w.fault.kind === "deploy")!;
+      const users = deploy!.elsewhere?.find((e) => e.node === "users");
+      return { result: plain(runEndResult(state, d)), users, lost: Math.round(state.snapshot.nodes.users.dropped) };
+    };
+
+    it("names the bad deployment, not a slow one that made nobody give up", () => {
+      const canary: Fault = {
+        ...{ kind: "deploy", node: "billing", strategy: "canary", rate: 1, rollbackAt: 5 },
+        ...{ share: 25, startMs: 1000, watchMs: 3000 },
+      };
+      expect(together([slow({ factor: 2 }), [4000, canary]]).result).toMatch(
+        /^Rolled back after 4 s: \d+ requests failed at Billing$/,
+      );
+    });
+    it("leaves an outage's losses to the outage", () => {
+      const { result, users, lost } = together([slow({ factor: 2 }), ...outage]);
+      expect(result).toBe(`Lost ${lost} messages at Users`);
+      expect(users!.gaveUp).toBeUndefined();
+      // Nor does a breaker that the outage opened on the way make them the version's.
+      const breaker = together([slow({ factor: 2 }), ...outage], {
+        toGateway: waits(5000, { breaker: { minimumCalls: 5 } }),
+      });
+      expect(breaker.users!.gaveUp).toBeUndefined();
+    });
+    it("counts only what timed out when an outage failed the rest", () => {
+      const alone = together([slow()], { toOrders: waits(200) });
+      expect(alone.users!.gaveUp).toBeCloseTo(alone.users!.lost, 6);
+      const both = together([slow(), ...outage], { toOrders: waits(200) });
+      const { gaveUp, lost } = both.users!;
+      expect(gaveUp).toBeGreaterThan(lost / 2);
+      expect(gaveUp).toBeLessThan(lost - 40);
+      expect(both.result).toBe(`The new version stayed: ${Math.round(gaveUp!)} requests failed at Users`);
+    });
+    it.each([
+      ["timed out further up", { toGateway: waits(300) }],
+      ["were stopped by a breaker its timeouts opened", { toOrders: waits(200, { breaker: { minimumCalls: 5 } }) }],
+      [
+        "were stopped by a breaker its slow answers opened",
+        { toOrders: waits(5000, { breaker: { minimumCalls: 5, slowCallMs: 200 } }) },
+      ],
+      [
+        "were turned away from its full queue",
+        { orders: { replicas: 1, concurrency: 1, latencyMs: 50, queue: { limit: 2, whenFull: "reject-new" } } },
+      ],
+      ["were over its concurrency limit", { orders: { replicas: 4, latencyMs: 50, api: { maxInFlight: 1 } } }],
+    ])("blames a slow version for requests that %s", (_, setup) => {
+      const { result, users } = together([slow()], setup);
+      expect(users!.gaveUp).toBeCloseTo(users!.lost, 6);
+      expect(result).toMatch(/^The new version stayed: \d+ requests failed at Users$/);
+    });
+  });
+  it("weighs what failed while nothing ran as the deployment's own", () => {
+    const window = (
+      node: string,
+      fault: Partial<DeployFault>,
+      deploy: Partial<DrillWindow["deploy"]>,
+    ): DrillWindow => ({
+      fault: { kind: "deploy", node, strategy: "all-at-once", ...fault },
+      ...{ startMs: 0, lost: 0, callers: [] },
+      deploy: { served: 100, failed: 0, failedAll: 0, outMs: 5000, ...deploy },
+    });
+    const slow = window(
+      "stock",
+      { factor: 10 },
+      { failedAll: 4, elsewhere: [{ node: "shoppers", lost: 161, gaveUp: 161 }] },
+    );
+    const gap = window("checkout", { rate: 0 }, { failedAll: 247 });
+    for (const windows of [
+      [slow, gap],
+      [gap, slow],
+    ])
+      expect(plain(deployResult(windows, 247, diagram))).toBe(
+        "New version out after 5 s: 247 requests failed at Checkout",
+      );
+    // A slow version isn't to blame for what its own dependency failed.
+    expect(
+      deployResult(
+        [window("checkout", { strategy: "rolling", factor: 2 }, { failed: 50, failedAll: 61 })],
+        61,
+        diagram,
+      ),
+    ).toBeUndefined();
   });
   it("says never rolled back only of a version that is fully out", () => {
     const base: DrillWindow = {

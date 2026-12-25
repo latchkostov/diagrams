@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { Dialog } from "../interop/ui/Dialog";
 import { Glyph } from "../interop/ui/glyphs";
 import { notify } from "../interop/ui/toast";
-import { useDialogDrop } from "../interop/ui/useDialogDrop";
+import { useFileDrop } from "../interop/ui/useFileDrop";
 import { capacitySaveError } from "../live/capacityPersistence";
 import { sourceIds } from "../live/playbackInputs";
 import type { DiagramFile, Simulation } from "../model/types";
@@ -64,6 +64,7 @@ const ACCEPT = ".csv,.tsv,.txt,text/csv,text/tab-separated-values";
 /** Drop in a CSV of times and requests; its curve becomes ordinary traffic stages (docs/SIMULATIONS.md). */
 export function TrafficDialog({ file: first, node, target, onClose }: Props) {
   const [file, setFile] = useState(first);
+  const over = useFileDrop(setFile);
   const [read, setRead] = useState<{ file: File; result: OpenFile | Trouble } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const canvas = paletteHost.get().canvas;
@@ -78,8 +79,6 @@ export function TrafficDialog({ file: first, node, target, onClose }: Props) {
       wanted = false;
     };
   }, [file, ready]);
-
-  const over = useDialogDrop(([dropped]) => setFile(dropped));
 
   const result = read && read.file === file ? read.result : null;
   const open = result && typeof result === "object" ? result : null;

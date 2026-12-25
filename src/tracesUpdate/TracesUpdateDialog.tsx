@@ -7,7 +7,7 @@ import { importFiles, type ImportOutcome } from "../interop/formats";
 import { LIMITS } from "../interop/native";
 import { Dialog } from "../interop/ui/Dialog";
 import { Glyph } from "../interop/ui/glyphs";
-import { useDialogDrop } from "../interop/ui/useDialogDrop";
+import { useFileDrop } from "../interop/ui/useFileDrop";
 import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
 import { paletteHost } from "../palette/host";
@@ -167,7 +167,7 @@ function Chooser({ now, onRead, onClose }: { now: DiagramFile; onRead(traces: Op
       fail(t("tracesUpdate.unreadable"));
     }
   };
-  const over = useDialogDrop((files) => void read(files));
+  const over = useFileDrop((_, files) => void read(files));
   return (
     <Dialog
       title={t("tracesUpdate.title")}

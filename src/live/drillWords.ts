@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { formatNumber } from "../i18n/number";
+import { ownFailures } from "../model/deploy";
 import { faultLabel } from "../model/faultWords";
 import type { DiagramFile } from "../model/types";
 import type { DrillWindow } from "../sim/drillReport";
@@ -72,21 +73,18 @@ export function deployResult(windows: readonly DrillWindow[] = [], most: number,
   for (const window of windows) {
     const { fault, deploy } = window;
     if (fault.kind !== "deploy" || !deploy || deploy.replaced) continue;
-    const slow = (fault.factor ?? 1) > 1;
-    // What it is to blame for: its own failures if it is bad, and those while nothing ran. A version that is as good
-    // as the old one fails requests only because something else does.
-    let count = slow
-      ? deploy.failedAll
-      : (fault.rate ? deploy.failed : 0) + (fault.strategy === "all-at-once" ? deploy.failedAll - deploy.failed : 0);
+    const failed = ownFailures(fault, deploy);
     let at = fault.node;
-    // Callers can give up on a slow version before it fails anything.
-    const caller = slow && deploy.elsewhere?.find((e) => e.waits);
-    if (caller && caller.lost > count) {
-      at = caller.node;
-      count += caller.lost;
-    }
+    let count = failed;
+    // Callers can give up on a slow version before it fails anything. What else they lost isn't its doing.
+    if ((fault.factor ?? 1) > 1)
+      for (const { node, gaveUp = 0 } of deploy.elsewhere ?? [])
+        if (gaveUp > failed && failed + gaveUp > count) {
+          at = node;
+          count = failed + gaveUp;
+        }
     if (count < Math.max(1, most / 2)) continue;
-    const own = slow || (!!fault.rate && deploy.failed > 0);
+    const own = failed >= 0.5;
     if (!found || (own === found.own ? count > found.count : own)) found = { window, at, count, own };
   }
   if (!found || found.window.fault.kind !== "deploy") return;

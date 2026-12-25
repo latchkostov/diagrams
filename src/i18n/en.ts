@@ -1873,6 +1873,8 @@ const en = {
   "export.html": "Interactive HTML…",
   // A document for a design review, made of what the app found out about the diagram.
   "export.report": "Review report…",
+  // Turns a saved simulation into a script for k6, a load testing tool. "k6" is its name.
+  "export.loadTest": "Load test with k6…",
   "export.mermaidFile": "Mermaid file",
   "export.copyMermaid": "Copy as Mermaid",
   "present.exit": "Exit presentation",
@@ -9203,5 +9205,381 @@ const en = {
     "This device is out of space, so earlier versions aren't kept for now. The diagram itself is saved.",
   "versions.removedPrivate":
     "{count, plural, one {Its earlier version was removed} other {Its # earlier versions were removed}}: private diagrams keep none. Making it not private again before you close this page brings them back.",
+
+  // File ▸ Export as ▸ Load test with k6…: a saved simulation becomes a script that sends the same traffic to the real
+  // system, and the results of that test are compared with the simulation. k6 is the load testing tool that runs the
+  // script. "Planned" is what the simulation showed, "measured" is what the test found: neither is called right or wrong.
+  // Several of these lines are also written into the script as comments. {from}, {to}, {node}, {source} and {target} are
+  // names of components.
+  "loadTest.title": "Load test with k6",
+  "loadTest.subtitle": "Send a simulation's traffic to the real system, then compare",
+  "loadTest.simulation": "Simulation",
+  // The two parts of the dialog.
+  "loadTest.view": "What to show",
+  "loadTest.viewScript": "The script",
+  "loadTest.viewResults": "The results",
+  // {time} is a duration, {rate} is like "40/s".
+  "loadTest.size": "{count, plural, one {One request} other {# requests}} in {time}, at most {rate}.",
+  "loadTest.permission": "Only test systems you own or have permission to test.",
+  "loadTest.noSimulations":
+    "This diagram has no saved simulation yet. Go live, open Simulations and save one: its traffic becomes the test.",
+  "loadTest.nothing": "There's nothing to export from this simulation.",
+  "loadTest.nothingHelp":
+    "k6 sends requests from outside. A script needs traffic that starts at a client, such as a browser or an app, and goes over a request (a solid line) to a service. For messages, use the test tools of your broker.",
+  "loadTest.included": "What it sends",
+  // One stream of traffic: from a client to a service.
+  "loadTest.flow": "{from} → {to}: {count, plural, one {one request} other {# requests}}, at most {rate}",
+  "loadTest.checked": "What it checks",
+  "loadTest.toCheck": "Check before you run it",
+  "loadTest.leftOut": "Not in the script",
+  "loadTest.howToRun": "How to run it",
+  // {file} is a file name.
+  "loadTest.runHelp":
+    "Save the script, install k6 and run this with your own address. k6 then writes {file}: open it here under The results.",
+  "loadTest.preview": "Preview of the script",
+  "loadTest.copy": "Copy the script",
+  "loadTest.save": "Save the script",
+  "loadTest.copied": "Script copied",
+  "loadTest.copyFailed": "The browser blocked the clipboard. Use Save the script.",
+  "loadTest.saved": "Saved {name}",
+  // An item in a list: the name of an expectation, and why it isn't checked.
+  "loadTest.pair": "{name}: {value}",
+
+  // What the script can't do, or needs. Each is a sentence of its own.
+  "loadTest.note.startsInside":
+    "Traffic that starts at {node}. That's inside the system, and this test comes from outside.",
+  "loadTest.note.noConnection": "Traffic from {node}, which isn't connected to anything.",
+  "loadTest.note.message":
+    "{from} → {to}: these are messages. If {from} waits for an answer, change the connection to a request.",
+  "loadTest.note.store": "{from} → {to}: a database has its own protocol, not HTTP.",
+  "loadTest.note.denied": "{from} → {to}: a rule blocks this connection.",
+  "loadTest.note.retries": "{from} → {to}: the client's own retries. The script sends each request once.",
+  // {what} is something that happens in the simulation, such as "Payments goes down".
+  "loadTest.note.step": "After {time}: {what}. k6 can't do that to the real system.",
+  "loadTest.step.down": "{node} goes down",
+  "loadTest.step.up": "{node} comes back",
+  "loadTest.step.paused": "{node} is paused",
+  "loadTest.step.props": "the settings of {node} change",
+  "loadTest.note.request":
+    "{from} → {to}: a request whose method or path isn't valid, leaves the given address or has a secret in it.",
+  // {name} is the name of a header or a query value.
+  "loadTest.note.field": "{from} → {to}: “{name}”. The script can't send it as the diagram has it.",
+  "loadTest.note.tooFew": "{from} → {to}: less than one request in all this time.",
+  "loadTest.note.tooMany": "{from} → {to}: far more requests than one computer can send.",
+  "loadTest.note.unreadable": "Something in this simulation or its diagram can't be read.",
+  "loadTest.note.noAddress": "{to}: the diagram doesn't say what is asked of it, so the script asks for /.",
+  // A parameter in the address of a request, such as the id in /orders/id.
+  "loadTest.note.parameter":
+    "{count, plural, one {A path has a parameter. The script uses 1: put in a value that exists.} other {# paths have a parameter. The script uses 1: put in values that exist.}}",
+  "loadTest.note.body":
+    "{count, plural, one {A request sends an empty body. Fill in what your API expects.} other {# requests send an empty body. Fill in what your API expects.}}",
+  "loadTest.note.host": "{to}: the diagram names the host {host}. The script goes to the address you give it instead.",
+  "loadTest.note.outside": "{to} looks like somebody else's service. Ask them first, or use their test environment.",
+  "loadTest.note.highRate":
+    "{rate} is a lot for one computer. If k6 reports dropped iterations, the test didn't reach it.",
+  "loadTest.note.manyUsers":
+    "At this rate many requests are on their way at once. The script reserves 2,000 virtual users for each stream: raise that if k6 runs out.",
+  "loadTest.note.burst": "k6 can't send a burst all at once. The script spreads it over a tenth of a second.",
+  // Why a client can't check an expectation. Each comes after the expectation's name and a colon.
+  "loadTest.unseen.inside": "only visible inside the system",
+  "loadTest.unseen.others": "other components call it too",
+  "loadTest.unseen.partly": "part of this traffic isn't in the script",
+  "loadTest.unseen.unclear": "what it asks for can't be read",
+  "loadTest.unseen.notSent": "none of this traffic goes there directly",
+  "loadTest.unseen.moment": "it's about single moments, and k6 looks at the whole test",
+  "loadTest.unseen.changing": "the rate changes during the test",
+  "loadTest.unseen.file": "not in this results file",
+
+  // Comments in the script.
+  "loadTest.script.about": "Load test for “{diagram}”, from the simulation “{simulation}”. Made with Live Diagrams.",
+  "loadTest.script.run": "Run it with k6 1.0 or later:",
+  // {name} is the name of an environment variable.
+  "loadTest.script.address": "{name}: the address of {target}",
+  "loadTest.script.token": "Add -e {name}=... if {target} needs a token (sent as Authorization: Bearer).",
+  "loadTest.script.after":
+    "Afterwards, open {file} in Live Diagrams (File, Export as, Load test with k6) to compare it with the simulation.",
+  "loadTest.script.check": "Check before you run it:",
+  "loadTest.script.leftOut": "Not in this script:",
+  "loadTest.script.unseen": "Expectations k6 can't check from outside:",
+  "loadTest.script.targets": "Where the requests go. The script has no addresses or secrets of its own.",
+  "loadTest.script.requests": "What each request asks for.",
+  "loadTest.script.body": "The diagram has no sample data: fill in what your API expects.",
+  "loadTest.script.shares": "Which requests each scenario sends, and in what proportions.",
+  "loadTest.script.redirects": "Redirects aren't followed, so the test never leaves the addresses above.",
+  "loadTest.script.scenarios": "The simulation's traffic. Requests start on time, however slow the answers are.",
+  "loadTest.script.scenario": "{from} → {to}, {count, plural, one {one request} other {# requests}}",
+  // {name} is what a person called this traffic.
+  "loadTest.script.scenarioNamed": "{name}: {from} → {to}, {count, plural, one {one request} other {# requests}}",
+  "loadTest.script.users": "Raise this if k6 reports dropped iterations.",
+  "loadTest.script.expectations":
+    "The simulation's expectations. k6 checks them over the whole test; its times include the network.",
+  // {rate} is a number of requests a second.
+  "loadTest.script.rate": "{expectation} ({rate} a second for {time})",
+  "loadTest.script.counters":
+    "How each request ended. refused: 429 or 503. not_accepted: any other 4xx. lost: all but answered.",
+  "loadTest.script.parts": "k6 reports a part of the test only if a threshold names it. These always pass.",
+  "loadTest.script.pick": "Picks requests in their proportions, evenly mixed and the same in every run.",
+  "loadTest.script.summary": "Writes the results file, and a short summary on the screen.",
+
+  // The results of a test.
+  "loadTest.choose": "Choose a results file",
+  "loadTest.another": "Choose another file…",
+  "loadTest.dropHint": "Or drop it here. It's the file k6 wrote when the script finished: {file}",
+  "loadTest.otherFiles":
+    "Results of your own k6 script work too, from handleSummary or --summary-export. They have totals only, so nothing is said about each request.",
+  "loadTest.onDevice": "The file is read on this device and isn't kept.",
+  "loadTest.reading": "Reading the file…",
+  "loadTest.problem.tooBig": "This file is larger than {size}. A summary from k6 is much smaller.",
+  "loadTest.problem.unreadable": "The browser couldn't read this file.",
+  "loadTest.problem.notJson": "This isn't a results file: it isn't JSON.",
+  "loadTest.problem.stream":
+    "This is k6's list of every single measurement. Open the summary instead: the file the script wrote at the end.",
+  "loadTest.problem.notK6": "This JSON file isn't a summary from k6.",
+  "loadTest.problem.noRequests": "This k6 summary has no requests in it. Did the test start?",
+  "loadTest.otherSimulation": "These results belong to the simulation “{title}”, which isn't in this diagram.",
+  "loadTest.anotherSimulation": "These results belong to the simulation “{title}”. Choose it above to compare them.",
+  "loadTest.otherDiagram":
+    "These results are from another diagram, or from before this one changed a lot: its clients or components aren't the ones tested.",
+  // Followed by loadTest.noSimulations.
+  "loadTest.nothingToCompare": "There's nothing to compare these results with.",
+  "loadTest.changed":
+    "The simulation or the diagram changed since this script was made. The planned numbers are today's.",
+  "loadTest.unknownFile": "This file doesn't say which simulation it belongs to. Make sure the right one is chosen.",
+  "loadTest.totalsOnly":
+    "This file only has totals, and this simulation has several clients, so the numbers can't be told apart. Use the script from here.",
+  "loadTest.playing": "Playing the simulation to compare with…",
+  "loadTest.playFailed": "The simulation couldn't be played, so there's nothing to compare with.",
+  "loadTest.tryAgain": "Try again",
+  // A checkbox. The simulation breaks something at set times; normally that is left out of the comparison.
+  "loadTest.faultsToo": "The simulation's faults happened in the test too",
+  "loadTest.planned": "Planned",
+  "loadTest.measured": "Measured",
+  "loadTest.difference": "Difference",
+  "loadTest.measure": "Measurement",
+  "loadTest.rate": "Requests a second",
+  "loadTest.p50": "Half answered within",
+  "loadTest.p95": "95% answered within",
+  "loadTest.errors": "Without a proper answer",
+  "loadTest.same": "About the same",
+  // {points} is a signed number, like "+3.5": a share rose from 1% to 4.5%.
+  "loadTest.points": "{points} points",
+  "loadTest.byRequest": "Each request",
+  "loadTest.request": "Request",
+  "loadTest.expectations": "Expectations",
+  "loadTest.expectation": "Expectation",
+  "loadTest.passed": "Passed",
+  "loadTest.missed": "Missed",
+  // {result} is "Passed" or "Missed", {value} what was measured.
+  "loadTest.resultValue": "{result} ({value})",
+  "loadTest.notDecided": "Not decided",
+  "loadTest.explains": "What usually explains this",
+  // For a screen reader, when the comparison is ready. Each number counts expectations.
+  "loadTest.ready":
+    "The comparison is ready. {total, plural, =0 {There are no expectations a client can check.} one {The test met {passed, number} of 1 expectation.} other {The test met {passed, number} of # expectations.}}",
+
+  // Each is a full sentence or two: what differs, then what usually explains it. They never judge who is right.
+  "loadTest.finding.cutShort":
+    "The test ran for {ran}, and the simulation's traffic takes {planned}. Compare the rates and counts with that in mind.",
+  "loadTest.finding.notSent":
+    "{count, plural, one {k6 couldn't send one request} other {k6 couldn't send # requests}} because it had no virtual user free. Answers took longer than expected, or this computer couldn't keep up. Raise preAllocatedVUs or use a stronger computer.",
+  "loadTest.finding.fewer": "{source} sent fewer requests than planned. Usually the test was changed or stopped early.",
+  "loadTest.finding.slower":
+    "{source} waited longer than planned. Usually the diagram's processing times are too short, or it leaves out something slow: the network, a cold cache, a database shared with others.",
+  "loadTest.finding.tail":
+    "{source}: most answers took as long as planned, but the slowest took much longer. Usually something waits when it's busy: a connection pool, a lock, too few workers, or garbage collection.",
+  "loadTest.finding.faster":
+    "{source} waited less than planned. Usually the diagram's processing times are too long, or the test asked for the same few things and a cache answered.",
+  "loadTest.finding.quickErrors":
+    "{source} waited less than planned, but many answers were errors, and errors are often quick. Don't read these times as faster work.",
+  "loadTest.finding.moreErrors": "{source} got more errors than planned. The logs of what it called usually say why.",
+  "loadTest.finding.fewerErrors":
+    "{source} got fewer errors than planned. The real system may take more than the diagram says, or the test didn't reach the part that fails.",
+  "loadTest.finding.notAccepted":
+    "{count, plural, one {One request wasn't accepted} other {# requests weren't accepted}} (4xx). Usually the script's sample values or the token aren't real: check paths, bodies and AUTH_TOKEN first.",
+  "loadTest.finding.refused":
+    "{count, plural, one {One request was refused} other {# requests were refused}} (429 or 503). Usually a rate limit or an overloaded service: compare it with the limits in the diagram.",
+  "loadTest.finding.failed":
+    "{count, plural, one {One request failed} other {# requests failed}}: a server error, or no connection. Usually something behind the service is down or full, or the address is wrong.",
+  "loadTest.finding.timedOut":
+    "{count, plural, one {One request got no answer in time.} other {# requests got no answer in time.}} Usually something is saturated, or the client's deadline is shorter than the work.",
+  "loadTest.finding.fewAnswers":
+    "{source} got fewer than 50 answers. The slowest 5% is then only a request or two: run the test longer before you trust it.",
+  "loadTest.finding.partly":
+    "{source} also calls something that isn't in the script. The planned times and errors would include it, so they aren't compared.",
+  // "Planning model" is the heading in the diagram's settings: use the words of planning.model.
+  "loadTest.finding.noTimes":
+    "This diagram has an older planning model, which doesn't record how long clients wait. That's why there are no planned times. Upgrade it under Planning model in the diagram's settings, then compare again.",
+  "loadTest.finding.same": "Planned and measured are about the same.",
+
+  // Taking measured values over into the diagram.
+  "loadTest.adopt": "Use what was measured",
+  "loadTest.adoptHelp":
+    "Nothing in the diagram is behind these components, so the time a client waited was theirs. It includes the network between k6 and the system.",
+  // Under a component's name: a setting and its values. {from} and {to} are like "50 ms".
+  "loadTest.change": "{setting}: {from} → {to}",
+  "loadTest.changeNew": "{setting}: {to}",
+  "loadTest.latency": "Processing time",
+  "loadTest.jitter": "Variation",
+  "loadTest.failureRate": "Failure rate",
+  "loadTest.adoptApply": "{count, plural, one {Change this setting} other {Change these # settings}}",
+  "loadTest.adopted":
+    "{count, plural, one {Changed a setting. Undo brings the old one back.} other {Changed # settings. Undo brings the old ones back.}}",
+  // {names} is a list of components.
+  "loadTest.notAdopted.behind":
+    "{names}: other components do part of the work, and from outside nobody can tell which one takes the time. Export traces from your tracing tool and open them with File ▸ Open: they show it.",
+  "loadTest.notAdopted.settings":
+    "{names}: its times are set in another way than one processing time, so nothing is offered here.",
+  "loadTest.notAdopted.few": "{names}: fewer than 50 answers are too few to change a setting.",
+  "loadTest.notAdopted.waits":
+    "{names}: requests may have waited there, or many failed, so these times aren't its processing time. Test again at a lower rate.",
+  "loadTest.notAdopted.mixed": "{names}: the test's times are mixed with those of other components.",
+  "loadTest.notAdopted.changed":
+    "{names}: the diagram or the simulation changed since this test. Save the script again and repeat the test.",
+  "loadTest.notAdopted.file": "{names}: this file doesn't say how long it took, or its numbers don't add up.",
+  // Patterns: ready-made pieces of architecture, a few connected components, added from the stencil list and the command
+  // palette. "Pattern" is the word everywhere, never "template" or "blueprint".
+  "pattern.patterns": "Patterns",
+  // The command palette's group of them.
+  "pattern.add": "Add pattern",
+  // In the command palette, at the end of a pattern's line ("Add Cache-aside"): where it goes. "into": between the two
+  // ends of the selected connection. "to": to the connection, which stays, or to the selected component {name}, which
+  // then does what the pattern is about. The rest: only its settings change; it has them; it can't be connected there.
+  "pattern.hint.into": "into the connection",
+  "pattern.hint.onto": "to the connection",
+  "pattern.hint.to": "to {name}",
+  "pattern.hint.settings": "as settings of the connection",
+  "pattern.hint.there": "the connection has it",
+  "pattern.hint.alone": "by itself",
+  "pattern.hint.model": "needs a newer model",
+  // The same in the stencil drawer, a line of its own under the pattern. {name} is the selected component.
+  "pattern.note.into": "A click puts it into the connection.",
+  "pattern.note.onto": "A click adds it to the connection.",
+  "pattern.note.to": "A click adds it to {name} itself.",
+  "pattern.note.settings": "A click adds it to the connection, as settings.",
+  "pattern.note.there": "The connection has it already.",
+  "pattern.note.alone": "It can't be connected there: a click adds it by itself.",
+  "pattern.note.model": "Needs a newer simulation model.",
+  "pattern.loading": "Loading patterns…",
+  // {pattern} is one of the titles below. It is connected to what was there: {name}, {from} and {to} are components of
+  // the person's diagram.
+  "pattern.added": "Added: {pattern}.",
+  "pattern.addedAfter": "Added after {name}: {pattern}.",
+  "pattern.addedBetween": "Added between {from} and {to}: {pattern}.",
+  // {name} does what the pattern is about: it keeps the cache, or writes to the outbox.
+  "pattern.addedTo": "Added to {name}: {pattern}.",
+  // The connection stays, with the pattern's parts beside it.
+  "pattern.addedOnto": "Added to the connection from {from} to {to}: {pattern}.",
+  // Nothing was drawn: the connection got settings.
+  "pattern.stopsCalling": "{from} now stops calling {to} while it's down: {pattern}.",
+  "pattern.thereAlready": "Nothing to add: the connection from {from} to {to} has it already ({pattern}).",
+  // It was dropped on a connection, or a component, that it can't be connected to.
+  "pattern.beside": "Added by itself: {pattern}. It can't be connected there.",
+  // The diagram uses an older version of the app's simulation rules; the button opens where they are updated.
+  "pattern.modelNeeded": "{pattern} needs a newer simulation model than this diagram uses.",
+  "pattern.seeModel": "See the model",
+  // Each pattern has a title and "words": what people may type to find it, above all the problem it solves. Search only,
+  // never shown. Translate what people in your language would type, separated by commas, and add your own.
+  "pattern.loadLevelling.title": "Queue in front of a slow service",
+  "pattern.loadLevelling.words":
+    "peak, spike, burst, slow dependency, overloaded, buffer, load leveling, smooth traffic",
+  "pattern.deadLetterQueue.title": "Dead letters with a way back",
+  "pattern.deadLetterQueue.words": "DLQ, lost messages, poison message, failed messages, retry, replay, redrive",
+  "pattern.outbox.title": "Transactional outbox",
+  "pattern.outbox.words": "lost messages, lost events, dual write, broker down, reliable events, change data capture",
+  "pattern.publishSubscribe.title": "Publish and subscribe, a queue each",
+  "pattern.publishSubscribe.words": "pub/sub, fan-out, broadcast, subscribers, one slow consumer, independent readers",
+  "pattern.saga.title": "Saga that can undo its steps",
+  "pattern.saga.words": "compensation, distributed transaction, rollback, refund, undo, long-running process",
+  "pattern.cacheAside.title": "Cache-aside",
+  "pattern.cacheAside.words": "slow database, repeated reads, too many reads, speed up, lazy loading",
+  "pattern.circuitBreaker.title": "Circuit breaker with a fallback",
+  "pattern.circuitBreaker.words":
+    "slow dependency, service down, outage, cascading failure, timeout, graceful degradation, resilience",
+  "pattern.rateLimiter.title": "Rate limiter before a slow service",
+  "pattern.rateLimiter.words": "throttling, quota, too many requests, 429, overload, protect, slow dependency, abuse",
+  "pattern.autoscaledWorkers.title": "Workers that share a queue and scale",
+  "pattern.autoscaledWorkers.words":
+    "competing consumers, autoscaling, backlog, queue grows, too slow, parallel, throughput",
+  "pattern.cqrs.title": "Separate read model (CQRS)",
+  "pattern.cqrs.words": "slow queries, reporting, reads and writes, projection, materialized view, event sourcing",
+  "pattern.strangler.title": "Strangler: replace a system bit by bit",
+  "pattern.strangler.words": "legacy, migration, monolith, modernize, gradual rollout, canary, rewrite",
+  "pattern.failover.title": "Failover behind a load balancer",
+  "pattern.failover.words": "high availability, redundancy, server down, outage, health check, single point of failure",
+  // What a pattern is for, what it costs, and something to do with it in Live. Names such as Shoppers, Slow provider and
+  // Order events are components the pattern adds. They are English in every language: leave them as they are.
+  "patternAbout.cost": "What it costs",
+  "patternAbout.try": "Try it",
+  // {source} is a website, a book or authors with a year.
+  "patternAbout.source": "Read more: {source}",
+  "patternAbout.loadLevelling.what":
+    "A queue takes the work at any speed, and a worker passes it on as fast as the slow service can take it.",
+  "patternAbout.loadLevelling.cost":
+    "The caller hears that its order was taken, not how it ended. Don't use it when someone waits for the result.",
+  "patternAbout.loadLevelling.try":
+    "In Live, set Shoppers to 30 a second for a while: orders wait in the queue, and Slow provider never gets more than two at a time.",
+  "patternAbout.deadLetterQueue.what":
+    "A message that keeps failing is set aside, so it doesn't get lost or hold up the others, and is tried again later.",
+  "patternAbout.deadLetterQueue.cost":
+    "Somebody has to look at what was set aside. A message that can never succeed goes round and round, and the order isn't kept.",
+  "patternAbout.deadLetterQueue.try":
+    "In Live, take down Mail provider for ten seconds: after three tries each, emails are set aside, and all are sent in the end.",
+  "patternAbout.outbox.what":
+    "Saves an order and the news about it in one step, so the news isn't lost when the broker is down.",
+  "patternAbout.outbox.cost":
+    "One more table, and a relay to run. Events can come a little later, or twice, so whoever reads them has to cope with repeats.",
+  "patternAbout.outbox.try":
+    "In Live, take down Order events for a while: orders go on, and Billing gets every event later.",
+  "patternAbout.publishSubscribe.what":
+    "Everyone interested gets a copy in a queue of their own, so one slow or broken reader doesn't hold up the others.",
+  "patternAbout.publishSubscribe.cost":
+    "The sender doesn't know who has handled what, and each new reader brings one more queue to watch.",
+  "patternAbout.publishSubscribe.try":
+    "In Live, take down Emails: Billing notices nothing, and Emails catches up later.",
+  "patternAbout.saga.what":
+    "An order goes through several services, each with its own data. When a later step fails, the earlier ones are undone.",
+  "patternAbout.saga.cost":
+    "For a while the money is taken and nothing is reserved, and every step needs its own way back. In one database, a transaction is simpler.",
+  "patternAbout.saga.try": "In Live, compare Shipping and Refunds: together they handle every paid order.",
+  "patternAbout.cacheAside.what": "Looks in a fast cache first and asks the database only for what isn't there.",
+  "patternAbout.cacheAside.cost":
+    "Readers can see old data until it expires. It doesn't help when nearly every read is for something else.",
+  "patternAbout.cacheAside.try":
+    "In Live, compare Product database with Catalog: fewer than one read in five gets to the database.",
+  "patternAbout.circuitBreaker.what":
+    "When a service the page can do without is down, the page stops asking for it, opens without that part, and tries again later.",
+  "patternAbout.circuitBreaker.cost":
+    "People see less than usual, perhaps without knowing. Where there's no good answer without the service, it only fails faster.",
+  "patternAbout.circuitBreaker.try": "In Live, take down Reviews: every page still opens, as quickly as before.",
+  "patternAbout.rateLimiter.what":
+    "Turns away what a slow service couldn't handle, so that it stays quick for the rest.",
+  "patternAbout.rateLimiter.cost":
+    "Some callers are refused and have to come back. When they don't need the answer at once, a queue is kinder.",
+  "patternAbout.rateLimiter.try":
+    "In Live, set Partners to 60 a second: the limiter refuses what is too much, and Slow API stays as quick as before.",
+  "patternAbout.autoscaledWorkers.what":
+    "Copies of a worker share one queue. More are started when they're busy, and stopped when it's quiet.",
+  "patternAbout.autoscaledWorkers.cost":
+    "A new copy takes time to start, so a sudden peak still waits. The order isn't kept, and the next service gets more at once.",
+  "patternAbout.autoscaledWorkers.try":
+    "In Live, set Uploads to 40 a second: more copies are started until the queue is empty. Set it back to 5, and it goes down to one again.",
+  "patternAbout.cqrs.what":
+    "Keeps a second copy of the data, laid out for reading, so that many readers don't slow down the writes.",
+  "patternAbout.cqrs.cost":
+    "The copy is always a little behind, and there's more to run. It's only worth it when reading and writing really differ.",
+  "patternAbout.cqrs.try":
+    "In Live, take down History builder: customers can still read, and the view catches up later.",
+  "patternAbout.strangler.what":
+    "Puts a front door before an old system and moves its traffic to a new one, a little at a time.",
+  "patternAbout.strangler.cost":
+    "Both systems run side by side for a long time, often on the same data, and everything depends on the front door.",
+  "patternAbout.strangler.try":
+    "In Live, compare Old system with New service, which gets one request in ten. Change the shares in Front door.",
+  "patternAbout.failover.what":
+    "Two servers share the work, and both work all the time. When one is down, the load balancer sends everything to the other.",
+  "patternAbout.failover.cost":
+    "Each server has to manage alone, so you pay for about twice what you need. The database they share can still fail.",
+  "patternAbout.failover.try":
+    "In Live, take down Server A: only the requests it was working on fail, and Server B takes the rest.",
 } as const;
 export default en;

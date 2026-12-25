@@ -806,6 +806,24 @@ export function createEditor(
       deps().reveal?.();
       return id;
     },
+    addPiece: (make) =>
+      command(() => {
+        const { nodes, edges, meta } = make({
+          ...latest(),
+          nodes: currentNodes(),
+          edges: currentEdges(),
+          obstacles: obstacles(),
+          allocateId,
+        });
+        const added = commitNodes(
+          () => nodes,
+          () => edges,
+          undefined,
+          meta,
+        );
+        if (added) deps().reveal?.();
+        return added;
+      }),
     reconnectEdge: (edgeId, end, nodeId, side) =>
       command(() => {
         const target = currentNodes().find((n) => n.id === nodeId);
@@ -1131,9 +1149,9 @@ export function createEditor(
 
     fitView: () => deps().fit(),
     zoomTo100: () => deps().zoom100?.(),
-    zoomToSelection: () => {
+    zoomToSelection: (also = []) => {
       const sel = api.getSelection();
-      const ids = flowIdsOf(sel);
+      const ids = new Set([...flowIdsOf(sel), ...also]);
       const edges = new Set(sel.edgeIds);
       // The hovered node stands in only when nothing at all is selected.
       const hovered = deps().hovered?.();

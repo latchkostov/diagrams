@@ -86,10 +86,12 @@ so there the share is by instance.
     Checkout and again at Shoppers. The headline, the story and the table count requests the component itself failed. Other
     losses appear only when those requests don't explain them, with the component that had them.
 13. **The headline is the deployment's** ("Rolled back after 8 s: 15 requests failed at Checkout") when it is to blame for
-    at least half of what the run lost at its worst place. It is to blame for what a slow or failing version failed, for
-    callers that gave up on a slow one, and for what failed while an all-at-once version left nothing running. A version
-    as good as the old one is never blamed for another fault that happens meanwhile. Of two deployments, the one that
-    failed requests itself comes first.
+    at least half of what the run lost at its worst place. It is to blame for what a failing version failed, for what
+    failed while an all-at-once version left nothing running, and for callers that gave up on a slow one. Those are counted
+    one by one: timeouts on the way to it, requests turned away because too many were waiting, and what a breaker those
+    opened refused. Whatever else the same callers lost isn't its doing, so a version that is only slower, or as good as
+    the old one, is never blamed for another fault that happens meanwhile. Of two deployments, one that failed requests
+    itself comes first, and then the one that cost more.
 14. **While an all-at-once version starts**, the Fault menu has no **Restore**: the component comes back by itself, and
     **Roll back** is the way out.
 

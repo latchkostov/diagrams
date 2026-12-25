@@ -33,6 +33,8 @@ const ENGLISH_ONLY = [
   "src/ai/webmcp/publicSchemas.ts",
   "src/ai/ondevice/examples.ts",
   "src/model/diagramSchema.ts",
+  // The names a pattern's parts get in the person's file, English like every name the app writes there.
+  "src/patterns/catalog.ts",
   // What the checks tell agents, the same English everywhere. The Checks card says it again in the reader's language
   // (src/checks/presentation.ts, rulePresentation.ts), so text added here needs a message there.
   "src/checks/rules/**",

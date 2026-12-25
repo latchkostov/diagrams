@@ -71,6 +71,9 @@ View, File and Present become icon-only, so the bar fits at 1024px without scrol
 simulations, outages, checks, monthly use) as a self-contained HTML page without scripts, or as Markdown with a Mermaid
 diagram ([how it works](research/review-report.md)). Like the other exports, it's made on the device.
 
+**Export as ▸ Load test with k6…** turns a saved simulation into a k6 script (k6 1.0 or later), and the same dialog reads
+the results: the script's own file, `handleSummary` data or `--summary-export` ([how it works](research/load-test.md)).
+
 You can also drop files anywhere on the page to open them (several at once: a compose file with its overrides).
 
 **Share…** One File menu row (and the right-click's Export ▸ Share…, and Ctrl+K, where "link" finds it) replaced
