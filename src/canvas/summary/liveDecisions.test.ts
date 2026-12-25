@@ -50,6 +50,7 @@ const DECIDED: Record<string, Decision> = {
   // Names and settings from the document. One that adds or connects says "Expand all to move, add or connect things".
   "session/useCapacityInputs.ts": "whole diagram",
   "session/useLiveFixes.ts": "whole diagram",
+  "addConsumer.ts": "whole diagram",
   "threadFixes.ts": "whole diagram",
 };
 const POINTS =
