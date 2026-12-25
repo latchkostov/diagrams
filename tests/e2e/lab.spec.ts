@@ -32,6 +32,8 @@ test.describe("lab", () => {
 
   for (const preset of ["annotation-resize", "overlap-audit", "current-health"])
     test(`the zoom and fit buttons work on a stage: ${preset}`, async ({ page, consoleErrors }) => {
+      // Without motion each button's view is there at once: nothing here reads one on its way.
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await gotoLab(page, preset);
       const fit = page.getByTestId("lab-fit");
       await expect(fit).toBeVisible();
@@ -41,11 +43,6 @@ test.describe("lab", () => {
           return Number(/scale\(([\d.]+)\)/.exec(view?.style.transform ?? "")?.[1]);
         });
       await fit.click();
-      await expect(async () => {
-        const before = await zoom();
-        await page.waitForTimeout(100);
-        expect(await zoom()).toBe(before);
-      }).toPass();
       const fitted = await zoom();
       await page.getByTestId("lab-zoom-out").click();
       await expect.poll(zoom).toBeCloseTo(fitted * 0.8, 3);
