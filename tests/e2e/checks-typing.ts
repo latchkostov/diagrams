@@ -180,6 +180,8 @@ export async function checksTyping(page: Page, info: TestInfo, measureCpu = fals
         if (controlled) await scheduled();
         await flush(before);
         await due;
+        // A run is announced before it has loaded what sends its request: that has to meet this mode too.
+        await finished();
       } finally {
         await page.evaluate(() => (window.__checkResults.restoring = false));
       }
