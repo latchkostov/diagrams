@@ -796,6 +796,31 @@ export function createEditor(
       deps().reveal?.();
       return id;
     },
+    addPiece: (make) =>
+      command(() => {
+        const { meta, nodeSize } = latest();
+        const piece = make({
+          nodes: currentNodes(),
+          edges: currentEdges(),
+          meta,
+          nodeSize,
+          obstacles: obstacles(),
+          viewCenter: deps().viewCenter(),
+          allocateId,
+        });
+        if (
+          !piece ||
+          !commitNodes(
+            () => piece.nodes,
+            () => piece.edges,
+            undefined,
+            piece.meta,
+          )
+        )
+          return false;
+        deps().reveal?.();
+        return true;
+      }),
     reconnectEdge: (edgeId, end, nodeId, side) =>
       command(() => {
         const target = currentNodes().find((n) => n.id === nodeId);
