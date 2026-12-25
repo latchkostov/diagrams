@@ -167,6 +167,28 @@ test("a cache goes beside the database of the service that has one", async ({ pa
   expectNoErrors(consoleErrors);
 });
 
+test("in live view a pattern is added by itself, and the pinned drawer promises nothing else", async ({
+  page,
+  consoleErrors,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, shop());
+  await openPatterns(page);
+  await page.getByTestId("palette-toggle").click();
+  await page.getByTestId("node-checkout").click();
+  await expect(page.getByTestId("pattern-joins-outbox")).toContainText("to Checkout itself");
+  await page.getByTestId("live-toggle").click();
+  await expect(page.getByTestId("live-play")).toBeVisible();
+  await expect(page.getByTestId("pattern-add-outbox")).toBeVisible();
+  await expect(page.getByTestId("pattern-joins-outbox")).toHaveCount(0);
+  await page.getByTestId("pattern-add-outbox").click();
+  await expect(page.getByTestId("toast-pattern-undo")).toBeEnabled();
+  const d = await savedCurrentDiagram(page);
+  expect(d.nodes).toHaveLength(9);
+  expect(d.edges.filter((e) => e.from === "checkout" || e.to === "checkout")).toEqual(shop().edges);
+  expectNoErrors(consoleErrors);
+});
+
 test("an older diagram is told what a pattern needs, and stays as it is", async ({ page, consoleErrors }) => {
   const old = shop({ format: "diagrams/v1", planning: undefined });
   await open(page, old);

@@ -80,9 +80,8 @@ test("in the inspector, how the hit ratio is worked out lines up with the sectio
   await waitForSelectionSettled(page);
   const line = page.getByTestId("cache-derivation-cache").locator("p").first();
   await line.scrollIntoViewIfNeeded();
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
-  const panel = (await page.getByTestId("inspector").boundingBox())!;
-  const text = (await line.boundingBox())!;
+  const [panel, text] = [await page.getByTestId("inspector").boundingBox(), await line.boundingBox()];
+  if (!panel || !text) throw new Error("Not on the page");
   expect(text.x - panel.x).toBeGreaterThanOrEqual(12);
   expect(panel.x + panel.width - text.x - text.width).toBeGreaterThanOrEqual(12);
 });
