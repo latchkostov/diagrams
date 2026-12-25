@@ -250,7 +250,7 @@ test("a file opened before what reads it is here opens when that arrives; after 
   const reading = await gate(page, READING);
   await gotoCanvas(page, SLUG);
   const title = page.getByTestId("diagram-title");
-  const before = await title.textContent();
+  const before = (await title.textContent()) ?? "";
   const open = (name: string) =>
     page.getByTestId("import-input").setInputFiles({
       name: `${name}.mmd`,
@@ -263,7 +263,7 @@ test("a file opened before what reads it is here opens when that arrives; after 
   reading.release();
   // It says so, and the open diagram stays.
   await expect(page.getByTestId("toast")).toContainText("Something went wrong reading it");
-  await expect(title).toHaveText(before!);
+  await expect(title).toHaveText(before);
   await expect(page.getByTestId("node-payments")).toBeVisible();
   reading.fail = false;
   await open("second");
