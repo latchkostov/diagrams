@@ -203,7 +203,7 @@ describe("P4 Lab fixture", () => {
 });
 
 describe("P4 revision plumbing", () => {
-  it("enabling caching never lowers a p4 document; the delivery upgrade raises older documents to p4-w2", async () => {
+  it("enabling caching never lowers a p4 document; the delivery upgrade raises older documents to p4-w3", async () => {
     const { withCacheRules } = await import("../model/cacheEdits");
     const { upgradeDelivery } = await import("../planning/migration");
     const d: DiagramFile = {
@@ -217,7 +217,7 @@ describe("P4 revision plumbing", () => {
     expect(withCacheRules({ ...d, planning: { revision: "p3-w2" } }, "cdn").planning?.revision).toBe("p3-w3");
     const old = broker("aws.sqs", OLD);
     const next = upgradeDelivery(old);
-    expect(next.planning?.revision).toBe("p4-w2");
+    expect(next.planning?.revision).toBe("p4-w3");
     expect(old.planning?.revision).toBe("p3-w3");
     expect(resolved(next)).toMatchObject({ deadLetter: "redrive", redeliveryMs: 30_000 });
   });
@@ -228,7 +228,7 @@ describe("P4 review follow-ups", () => {
     const { upgradeDelivery, legacyExport } = await import("../planning/migration");
     const p3 = broker("azure.service-bus.queue", { revision: "p3" });
     const next = upgradeDelivery(p3);
-    expect(next.planning?.revision).toBe("p4-w2");
+    expect(next.planning?.revision).toBe("p4-w3");
     for (const node of next.nodes) {
       expect(node.props ?? {}).not.toHaveProperty("deadLetter");
       expect(node.props ?? {}).not.toHaveProperty("redeliveryMs");

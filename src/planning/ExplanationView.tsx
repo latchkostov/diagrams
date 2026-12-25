@@ -108,7 +108,7 @@ export function ExplanationView({
       )}
       {x.status === "up" && x.growth > 0 && x.reason !== "no-reader" && (
         <p data-testid="planning-growth">
-          {x.managed
+          {x.managed && !x.queued
             ? t("admission.rejectEstimate", { rate: rate(x.growth) })
             : t("planning.growth", { rate: rate(x.growth) })}
         </p>

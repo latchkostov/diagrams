@@ -46,7 +46,7 @@ Paths below are relative to this skill's folder. Run the scripts with `node`.
    ```json
    {
      "format": "diagrams/v2",
-     "planning": { "revision": "p4-w2" },
+     "planning": { "revision": "p4-w3" },
      "title": "Order events",
      "nodes": [
        { "id": "api", "stencil": "service.node", "label": "Orders API" },

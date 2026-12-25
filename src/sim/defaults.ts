@@ -21,7 +21,13 @@ import {
   type DeviceSize,
 } from "../stencils/netDevices";
 import { brokerSpec, type BrokerSpec } from "../model/brokers";
-import { LESSON_DELIVERY, deliveryPolicyEnabled, runsDeadLetterMode, vendorDelivery } from "../model/deliveryPolicy";
+import {
+  LESSON_DELIVERY,
+  deliveryPolicyEnabled,
+  keepsRefusedDeliveries,
+  runsDeadLetterMode,
+  vendorDelivery,
+} from "../model/deliveryPolicy";
 import type { NodeSimProps } from "./types";
 import { profileOf, resolvePreset, FAMILIES, PROCESSOR_LESSON, type ResolutionEvidence } from "../stencils/profiles";
 import type { PlanningModel } from "../model/types";
@@ -236,6 +242,14 @@ export function resolveProps(
             api: previousAdmission?.api ?? api,
             endpoints: resolvedEndpoints,
             slots: effectiveSlots,
+            ...(keepsRefusedDeliveries(planning)
+              ? {
+                  holds: true as const,
+                  ...(role === "processor" && (profile?.family === "serverless" || profile?.family === "model-api")
+                    ? { lanes: true as const }
+                    : {}),
+                }
+              : {}),
             fixedSlotsPerReplica: fixedWorker && !automatic ? number("concurrency", 4) : undefined,
             accountConcurrency:
               pinned?.values.api?.sharedConcurrency === api.sharedConcurrency

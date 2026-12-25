@@ -1,0 +1,16 @@
+## Queues keep what a function or API has no room for
+
+A queue, topic or stream connected straight to a function, an AI model or an outside API used to lose every message over
+the limit. In new diagrams nothing is lost that way:
+
+- **No free call:** the message waits in the queue until the function can take it, as it does in front of a service.
+- **Over a rate limit:** the message goes back and is delivered again after the queue's redelivery delay. After the last
+  delivery it goes to the dead-letter queue.
+- **Kafka, Kinesis and other logs** always wait, so the order holds. A function reads one message at a time from each
+  partition.
+
+Requests over a limit are still rejected, because nobody keeps them. Show capacity, Checks, Monthly use, slow motion and the
+About guides say the same.
+
+Diagrams you already have play as before. To switch one over, click an empty part of the canvas, open **Planning model** and
+choose **Use vendor delivery defaults…**. It lists what changes, and you can undo it.

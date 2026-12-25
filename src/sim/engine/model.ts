@@ -136,6 +136,8 @@ export interface Work extends ExecutionWork<Group> {
   injected?: boolean;
   /** Holds one of its delivery group's slots at the node (see admit). */
   held?: boolean;
+  /** Real requests of a log's partitions it holds there (p4-w3, managed components): part of a sampled dot, maybe. */
+  lane?: number;
   /** In the node's working set: it has one of the node's slots (an in-place retry keeps it). */
   slotted?: boolean;
   /** A router's table chose this connection on arrival; the work forwards there. */
@@ -437,6 +439,7 @@ class WorkRecord implements Work {
   errorRate: Work["errorRate"] = undefined;
   retained: Work["retained"] = undefined;
   held: Work["held"] = undefined;
+  lane: Work["lane"] = undefined;
   slotted: Work["slotted"] = undefined;
   route: Work["route"] = undefined;
   thread: Work["thread"] = undefined;

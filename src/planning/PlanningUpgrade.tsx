@@ -9,6 +9,7 @@ import {
   upgradeCaching,
   upgradeDelivery,
   deliveryUpgradeBrokers,
+  refusedUpgradeNodes,
   type DeliverySummary,
   cacheUpgradeNodes,
   resilienceUpgradeCalls,
@@ -97,6 +98,7 @@ export function PlanningUpgrade({
       ])
     : "";
   const deliveryRows = d && preview === "delivery" ? deliveryUpgradeBrokers(d) : [];
+  const refusedRows = d && preview === "delivery" ? refusedUpgradeNodes(d) : [];
   const deliveryPolicyText = (s: DeliverySummary) =>
     s.deadLetter === "redrive" && !Number.isFinite(s.deliveries)
       ? t("planning.deliveryRedriveUnlimited")
@@ -115,7 +117,7 @@ export function PlanningUpgrade({
   const deliveryContent = preview === "delivery" && (
     <div data-testid="delivery-upgrade-content">
       <p>{t("planning.deliveryUpgradeHint")}</p>
-      {deliveryRows.length ? (
+      {deliveryRows.length || refusedRows.length ? (
         <ul data-testid="delivery-upgrade-brokers">
           {deliveryRows.map((row) => (
             <li key={row.nodeId}>
@@ -124,6 +126,11 @@ export function PlanningUpgrade({
                 before: deliveryText(row.before),
                 after: deliveryText(row.after),
               })}
+            </li>
+          ))}
+          {refusedRows.map((n) => (
+            <li key={`refused:${n.id}`} data-testid={`delivery-upgrade-refused-${n.id}`}>
+              {t("planning.deliveryUpgradeRefused", { name: isolate(n.label) })}
             </li>
           ))}
         </ul>
@@ -291,7 +298,7 @@ export function PlanningUpgrade({
                         ? t("planning.current")
                         : t("planning.legacy")}
       </p>
-      {revisionAtLeast(planning?.revision, "p3-w3") && !revisionAtLeast(planning?.revision, "p4-w2") && (
+      {revisionAtLeast(planning?.revision, "p3-w3") && !revisionAtLeast(planning?.revision, "p4-w3") && (
         <>
           <button
             className="link-btn"

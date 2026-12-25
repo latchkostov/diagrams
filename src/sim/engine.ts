@@ -7,6 +7,7 @@ import { createResources } from "./engine/resources";
 import { createBroker } from "./engine/broker";
 import { createExecutionReservations } from "./executionReservations";
 import { revisionAtLeast } from "../model/revisions";
+import { keepsRefusedDeliveries } from "../model/deliveryPolicy";
 import { faultProblem, type Fault } from "../model/faults";
 import { faultTopology, faultActive, faultKey } from "../model/faultRuntime";
 import { shiftWorkDeadlines, createCpuPartBudget, ownsCpu, cancelCpu } from "./resourceWork";
@@ -25,7 +26,7 @@ import { pushDue, popDue, removeDue } from "./dueHeap";
 import { SampledLedger, type Reservation } from "./ledger";
 import { raceReply, settleOnce, type Attempt, type LogicalBranch } from "./attempt";
 import { ShedQueue } from "./shedQueue";
-import { queueGrant } from "./admission";
+import { admissionCeiling, admissionRoom, queueGrant, rateRoom, throttleSplit } from "./admission";
 import { Deque } from "./deque";
 import { createLineage } from "./lineage";
 import { createLatencyBudget, createLatencyRecorder, recordLatency, latencyMetrics } from "./latency";
@@ -231,6 +232,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   let waitsEnabled = false;
   const waits = () => waitsEnabled;
   const retries = () => revisionAtLeast(planning?.revision, "p3-w2");
+  let keepsRefused = false;
   /** A message's represented size and the dots its counters add (units.ts). */
   const sizeOf = (m?: { represented?: number }) => representedOf(m, scale);
   const dotsOf = (m?: { represented?: number }) => unitsOf(m, scale);
@@ -2223,6 +2225,45 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     });
   }
 
+  /** A spent delivery travels back to its broker, which offers it again after its delay, or gives up on it. */
+  function sendBack(node: Node, work: Work, delivery: Delivery): void {
+    endAdmission(work);
+    release(work);
+    travel(
+      delivery.edge,
+      work.message,
+      "retry",
+      delivery,
+      // P4: a broker's visibility timeout hides the message at least this long (0 before p4). A log's
+      // `redeliveryMs` is its consumer's in-place back-off, so a record handed back to it returns at once.
+      work.message.attempts < deliveryLimit(delivery.broker)
+        ? Math.max(
+            node.props.retryBackoffMs,
+            delivery.broker.props.deadLetter === "skip" ? 0 : (delivery.broker.props.redeliveryMs ?? 0),
+          )
+        : 0,
+    );
+  }
+
+  /**
+   * p4-w3: a refused delivery isn't acknowledged. It counts as one, waits its broker's redelivery delay and is
+   * offered again, or dead-letters after the last. False where the refusal ends the journey, as before p4-w3.
+   */
+  function handBack(node: Node, work: Work, reason: string, extra?: Partial<TraceStep>): boolean {
+    const { delivery, message } = work;
+    if (!keepsRefused || !delivery) return false;
+    finishResident(node, work);
+    message.attempts++;
+    if (message.family.trace) {
+      step(message, "reject", node.id, { reason, ...extra, attempt: message.attempts, returned: true });
+      if (message.attempts < deliveryLimit(delivery.broker))
+        step(message, "retry", delivery.broker.id, { attempt: message.attempts });
+    }
+    log("retry", delivery.broker, message, `attempt ${message.attempts}`);
+    sendBack(node, work, delivery);
+    return true;
+  }
+
   function fail(node: Node, work: Work, retry: RetryDisposition): void {
     if (retry !== "inplace") finishResident(node, work);
     endWork(work, false);
@@ -2269,24 +2310,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         work.retryAdmissionAt = node.props.admission ? time + backoffMs : undefined;
         // Retaining the pool does not retain the previous attempt's completed residence.
         if (node.status === "up") startAttempt(node, work);
-      } else {
-        endAdmission(work);
-        release(work);
-        travel(
-          work.delivery.edge,
-          work.message,
-          "retry",
-          work.delivery,
-          // P4: a broker's visibility timeout hides the message at least this long (0 before p4). A log's
-          // `redeliveryMs` is its consumer's in-place back-off, so a record handed back to it returns at once.
-          work.message.attempts < deliveryLimit(work.delivery.broker)
-            ? Math.max(
-                node.props.retryBackoffMs,
-                work.delivery.broker.props.deadLetter === "skip" ? 0 : (work.delivery.broker.props.redeliveryMs ?? 0),
-              )
-            : 0,
-        );
-      }
+      } else sendBack(node, work, work.delivery);
     } else {
       endAdmission(work);
       answer(work, false);
@@ -2621,6 +2645,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     node.rejected += units;
     node.rejectionReasons[reason] = (node.rejectionReasons[reason] ?? 0) + units;
     log("reject", node, work.message, reason);
+    if (handBack(node, work, reason)) return;
     acknowledge(node, work);
     answer(work, false);
     gone(node, work.message, "reject", reason);
@@ -2807,9 +2832,107 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     work.cpuParts === undefined &&
     work.replica === undefined;
 
+  /** p4-w3: this delivery waits at the component for a concurrent call, where a pushed request is refused. */
+  const waitsForRoom = (node: Node, work: Work) =>
+    !!node.props.admission?.holds && !!work.delivery && !work.lease && !work.continuation && !work.recoveryCapacity;
+
+  const rateRoomAt = (node: Node, work: Work) =>
+    rateRoom(admission, node.id, node.props.admission!, work.via?.endpointId, time, work.route?.quotas);
+
+  /** A log keeps its order: its reader waits for the rate budget too, where another broker's delivery goes back. */
+  const readsLog = (work: Work) => !!work.delivery?.broker.props.broker?.partitioned;
+
+  /** This work keeps `kept` real requests of its delivery; the rest becomes a delivery of its own. */
+  function splitDelivery(node: Node, work: Work, kept: number): Work {
+    const delivery = work.delivery!,
+      rest = sizeOf(work.message) - kept;
+    // Its broker counts it by the scale it was handed over at, whatever the scale is now.
+    const units = settled((delivery.units * rest) / (kept + rest));
+    const message: Message = { ...copy(node, work.message), attempts: work.message.attempts, represented: rest };
+    work.message = { ...work.message, represented: kept };
+    if (work.cohort !== undefined) work.cohort = kept;
+    if (work.attempt) work.attempt.message = work.message;
+    const sibling = Object.assign(createWork(message, work.remaining), work, {
+      message,
+      attempt: undefined,
+      cohort: undefined,
+      delivery: {
+        ...delivery,
+        units,
+        original: { ...delivery.original, id: message.id, represented: rest },
+      },
+    });
+    delivery.units = settled(delivery.units - units);
+    if (work.lane !== undefined) {
+      sibling.lane = Math.max(0, work.lane - kept);
+      work.lane = Math.min(work.lane, kept);
+    } else if (work.held) {
+      const { heldByNode } = delivery.group;
+      heldByNode.set(node.id, (heldByNode.get(node.id) ?? 0) + 1);
+    }
+    return sibling;
+  }
+
+  /**
+   * Whether a waiting delivery can be admitted now. A sampled dot larger than the room is admitted in part, as scale 1
+   * admits some of a burst, and what's left keeps its place in front of the node's queue.
+   */
+  function fitDelivery(node: Node, work: Work): boolean {
+    const policy = node.props.admission!;
+    const slots = admissionSlots(policy, node.activeReplicas);
+    const room = Math.min(
+      admissionRoom(admission, node.id, policy, work.via?.endpointId, slots),
+      work.lane ?? Infinity,
+      readsLog(work) ? rateRoomAt(node, work).room : Infinity,
+    );
+    const fit = throttleSplit(executionCohort(work), room);
+    if (!fit) return false;
+    if (!fit.refused || !splittable(work)) return true;
+    const queued = node.pending.peek() === work;
+    if (queued) dequeue(node, node.pending);
+    const rest = splitDelivery(node, work, fit.admitted);
+    const queue = node.pending as Deque<Work>;
+    const inFront = (next: Work) => {
+      node.pendingUnits += next.queuedUnits = dotsOf(next.message);
+      queue.unshift(next);
+    };
+    if (rest.lane !== undefined && rest.lane + 1e-9 < Math.min(1, sizeOf(rest.message))) {
+      // No partition of its own is free for it: it waits for one, before the group's next.
+      release(rest);
+      if (hold(rest.delivery!.group, node, rest)) inFront(rest);
+      else stage(rest.delivery!.group, node, rest, true);
+    } else inFront(rest);
+    if (queued) inFront(work);
+    return true;
+  }
+
+  /** p4-w3: a delivery retried in place asks for a new call, and waits for one as a first attempt does. */
+  function retryFits(node: Node, work: Work): boolean {
+    const policy = node.props.admission;
+    if (!policy?.holds || !work.delivery) return true;
+    const size = executionCohort(work);
+    if (!ledger.get(work.requestLease)) {
+      // Its last call is over: several that wait must not keep each other out after a limit is lowered.
+      endThreadAdmission(work);
+      releaseAdmission(admission, work.lease);
+      work.lease = undefined;
+      const slots = admissionSlots(policy, node.activeReplicas);
+      if (admissionRoom(admission, node.id, policy, work.via?.endpointId, slots) + 1e-9 < Math.min(1, size))
+        return false;
+    }
+    const rate = readsLog(work) ? rateRoomAt(node, work) : undefined;
+    return !rate || !!rate.full || rate.room >= size;
+  }
+
   function reserveAdmission(node: Node, work: Work, split = false): boolean {
     const policy = node.props.admission;
     if (!policy) return true;
+    if (split && scale > 1 && waitsForRoom(node, work) && splittable(work)) {
+      // The rate budget covers some of a sampled dot: the rest is refused by itself.
+      const { room, reason } = rateRoomAt(node, work);
+      const fit = throttleSplit(executionCohort(work), room);
+      if (fit?.refused) rejectAdmission(node, splitDelivery(node, work, fit.admitted), reason!);
+    }
     const retainedRequest = ledger.get<Group>(work.requestLease);
     const retainedThread = ledger.get<Group>(work.thread);
     endThreadAdmission(work);
@@ -2825,7 +2948,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       executionCohort(work),
       admissionSlots(policy, node.activeReplicas),
       work.route?.quotas,
-      (node.waits || node.callTarget) && node.role === "processor" && scale > 1,
+      // A dot keeps its size when the scale is lowered, so a waiting delivery can still be larger than the room.
+      (scale > 1 && (node.waits || node.callTarget) && node.role === "processor") ||
+        ((scale > 1 || executionCohort(work) > 1) && waitsForRoom(node, work)),
       retainedRequest
         ? {
             request: { ...retainedRequest, keys: retainedRequest.keys ?? [] },
@@ -2917,6 +3042,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const group = work.delivery?.group;
       if (group && !work.held && !hold(group, node, work)) {
         stage(group, node, work);
+        return;
+      }
+      if (waitsForRoom(node, work) && (node.pending.length || !fitDelivery(node, work))) {
+        scheduleWork(node, work, "pending");
         return;
       }
       if (!reserveAdmission(node, work, true)) return;
@@ -3030,6 +3159,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     node.routeRejections[key] = (node.routeRejections[key] ?? 0) + units;
     if (message.request) countRoute(message.request).rejected += units;
     log("reject", node, message, reason);
+    if (handBack(node, work, reason, rule === undefined ? undefined : { rule })) return;
     acknowledge(node, work);
     answer(work, false, undefined, legacyCode);
     gone(node, message, "reject", reason, rule === undefined ? undefined : { rule });
@@ -3196,6 +3326,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           );
           if (!next.threadLease) break;
         }
+        if (node.status === "up" && waitsForRoom(node, next) && !fitDelivery(node, next)) break;
         if (node.status === "up" && !startResources(node, next)) break;
         if (recovering && node.status === "up" && !reacquireCapacity(node, next)) {
           endResources(node, next);
@@ -3394,6 +3525,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               continue;
             }
             if (work.retryAdmissionAt !== undefined && time >= work.retryAdmissionAt && node.status === "up") {
+              if (!retryFits(node, work)) {
+                // Its next attempt waits for the component, still holding its place there.
+                work.workedAt = time;
+                node.working[keep++] = work;
+                continue;
+              }
               work.retryAdmissionAt = undefined;
               work.waitRemaining = 0;
               work.workedAt = time;
@@ -3637,6 +3774,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     settled,
     threadOccupancy,
     slots,
+    (node, edge) => {
+      const policy = node.props.admission!;
+      return admissionCeiling(admission, node.id, policy, edge.endpointId, admissionSlots(policy, node.activeReplicas));
+    },
     scheduleWork,
     enqueue,
     accepts,
@@ -3860,6 +4001,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         cacheRuntime = requireCacheRuntime();
       }
       waitsEnabled = revisionAtLeast(planning?.revision, "p3-w1");
+      keepsRefused = keepsRefusedDeliveries(planning);
       classifies = false;
       configuration = undefined;
       topology++;

@@ -193,12 +193,13 @@ export const capacity: CheckRule = {
           : ` ${top.idleReplicas} of its ${top.replicas} replicas sit idle: a consumer group can't use more consumers than partitions.`
         : "";
     const fix = scaleFix(ctx, top);
-    const admissionRejection = top.managed
-      ? {
-          text: `${formatRate(Math.max(0, top.offered - top.capacity))} may be rejected.`,
-          rate: Math.max(0, top.offered - top.capacity),
-        }
-      : undefined;
+    const admissionRejection =
+      top.managed && !top.queued
+        ? {
+            text: `${formatRate(Math.max(0, top.offered - top.capacity))} may be rejected.`,
+            rate: Math.max(0, top.offered - top.capacity),
+          }
+        : undefined;
     return [
       ...resourceFindings,
       {
@@ -208,7 +209,7 @@ export const capacity: CheckRule = {
         target: top.id,
         elements: [top.id],
         title: `${name} can't keep up`,
-        message: `At ${rates}, ${load}: ${top.managed ? admissionRejection!.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
+        message: `At ${rates}, ${load}: ${admissionRejection ? admissionRejection.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
         words: {
           kind: "capacity",
           name,

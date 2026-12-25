@@ -47,7 +47,7 @@ export const STENCIL_EDUCATION: Readonly<Record<StencilEducationId, StencilEduca
   },
   "aws.lambda": {
     does: STENCIL_SUMMARIES["aws.lambda"],
-    limits: msg("stencil.education.awsLambda.limits"),
+    limits: msg("stencil.education.awsLambda.limitsV2"),
     fix: msg("stencil.education.awsLambda.fix"),
   },
   "client.browser": {
@@ -57,7 +57,7 @@ export const STENCIL_EDUCATION: Readonly<Record<StencilEducationId, StencilEduca
   },
   "generic.external-api": {
     does: STENCIL_SUMMARIES["generic.external-api"],
-    limits: msg("stencil.education.genericExternalApi.limits"),
+    limits: msg("stencil.education.genericExternalApi.limitsV2"),
     fix: msg("stencil.education.genericExternalApi.fix"),
   },
   "generic.batch-job": {

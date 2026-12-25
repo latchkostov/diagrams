@@ -10,6 +10,23 @@ export function resolveApiBehaviour(api: ApiBehaviour, endpoint?: ApiEndpoint) {
   };
 }
 
+/** The steady calls a second its rate budgets allow, whoever else spends a shared one. */
+export function budgetRate(
+  policy: Pick<AdmissionPolicy, "api" | "endpoints">,
+  endpointId: string | undefined,
+  shared: readonly Quota[] = [],
+): number {
+  const endpoint = policy.endpoints.find((e) => e.id === endpointId);
+  const { costPerRequest } = resolveApiBehaviour(policy.api, endpoint);
+  let rate = Infinity;
+  for (const declared of [...(policy.api.quotas ?? []), ...(endpoint?.behaviour?.quotas ?? [])]) {
+    const quota = shared.find((q) => q.id === declared.sharedGroup) ?? declared;
+    const cost = quota.unit === "requests" ? (costPerRequest.requests ?? 1) : (costPerRequest[quota.unit] ?? 0);
+    if (cost > 0) rate = Math.min(rate, (quota.amount * 1000) / quota.windowMs / cost);
+  }
+  return rate;
+}
+
 /** Tagged identities shared by steady-state planning and simulation. IDs are opaque user content. */
 export type AdmissionScope = readonly ["node"] | readonly ["endpoint", string] | readonly ["rule", string];
 export const quotaKey = (node: string, scope: AdmissionScope, quota: Quota) =>

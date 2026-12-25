@@ -148,6 +148,7 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
       const note = drops.get(step.id);
       if (note) note.tone = "neutral";
     } else if (step.kind === "reject") {
+      if (step.returned) failed.set(step.id, step.attempt ?? 1);
       items.push({ kind: "note", t, over: step.node!, text: tr("admission.rejected"), tone: "neutral" });
     } else if (step.kind === "block") {
       items.push({ kind: "note", t, over: step.node!, text: tr("hover.blocked"), tone: "neutral" });

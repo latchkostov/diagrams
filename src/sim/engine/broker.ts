@@ -7,7 +7,7 @@ import { shareOut } from "../brokerDelivery";
 import { deliveryLimit } from "../retryPolicy";
 import { deliveryGroup, type ResourceWork } from "../resourceWork";
 import { sampledOwners } from "../sampledResources";
-import { allocateGroupReplicas } from "../topology";
+import { allocateGroupReplicas, laneWidth } from "../topology";
 import type { BrokerMetric, ScalerTrigger } from "../keda";
 import type { Lineage } from "../lineage";
 import type { MessageLuck, ParticleKind, SimEventKind, TraceStep, TraceStepKind } from "../types";
@@ -38,6 +38,8 @@ export function createBroker(
   settled: (value: number) => number,
   threadOccupancy: (node: Node) => number,
   slots: (node: Node) => number,
+  /** p4-w3: the most calls a managed component takes at once over `edge`. */
+  ceiling: (node: Node, edge: Edge) => number,
   scheduleWork: (node: Node, work: Work, destination: "working" | "pending" | "takeovers") => void,
   enqueue: (node: Node, work: Work) => void,
   accepts: (edge: Edge, message: Message, fanout?: boolean, injected?: boolean) => boolean,
@@ -77,10 +79,11 @@ export function createBroker(
   const place = (broker: Node, group: Group) => JSON.stringify([broker.id, group.name]);
 
   /** A delivery waits at the node for one of its group's slots there. */
-  function stage(group: Group, node: Node, work: Work): void {
+  function stage(group: Group, node: Node, work: Work, first = false): void {
     let queue = group.staged.get(node.id);
     if (!queue) group.staged.set(node.id, (queue = new Deque()));
-    queue.push(work);
+    if (first) queue.unshift(work);
+    else queue.push(work);
     node.staged++;
     node.stagedUnits += work.queuedUnits = dotsOf(work.message);
   }
@@ -124,16 +127,22 @@ export function createBroker(
    */
   function outstanding(units: number, target: Node, travelMs: number): number {
     if (!(units > 0)) return 0;
-    const processor = target.role === "processor";
+    // p4-w3: a managed component is held to its limit like a processor to its threads, whatever its role.
+    const held = !!target.props.admission?.holds;
+    const processor = target.role === "processor" || held;
     // Only processors, stores and gateways work on what arrives; the rest (sinks, brokers, decorative nodes) finish
     // on arrival whatever latency they have saved, so they never limit a delivery.
-    const works = hasServiceTime(target.role);
+    const works = held || hasServiceTime(target.role);
     if (units === Infinity || !works || (!processor && !(target.props.latencyMs > 0))) return Infinity;
     // Real requests, as at scale 1: a processor works on its slots' real requests at a time, so only that many (and
     // what's on the way to them) are held for it, whatever the dot size; the rest is lag at the broker, and a dot
     // larger than the room is delivered in part. A store or gateway serves a sampled dot as one message, so its
     // window is in dots. A 0 ms service is paced as one tick, so a burst can't pull a whole backlog onto the edge.
-    const service = processor ? Math.max(STEP, target.props.latencyMs) : target.props.latencyMs;
+    let service = processor ? Math.max(STEP, target.props.latencyMs) : target.props.latencyMs;
+    // An endpoint may answer sooner than the component does on average.
+    if (held)
+      for (const api of [target.props.admission!.api, ...target.props.admission!.endpoints.map((e) => e.behaviour)])
+        if (api?.latencyMs !== undefined) service = Math.min(service, Math.max(STEP, api.latencyMs));
     const window = Math.ceil(units) + Math.ceil((units * Math.max(STEP, travelMs)) / service) + 1;
     return processor ? window : window * scale();
   }
@@ -168,7 +177,7 @@ export function createBroker(
     }
     group.limit = group.members.reduce((sum, id) => {
       const target = nodes.get(id)!;
-      const units = (group.allocations.get(id) ?? 0) * (target.role === "processor" ? target.props.concurrency : 1);
+      const units = (group.allocations.get(id) ?? 0) * laneWidth(target.role, target.props);
       return sum + outstanding(units, target, group.travelTo.get(id) ?? 0);
     }, 0);
   }
@@ -213,7 +222,7 @@ export function createBroker(
         Math.max(0, broker.props.partitions - [...group.drainOwners.values()].reduce((sum, count) => sum + count, 0)),
         group.members.map((id) => {
           const node = nodes.get(id)!;
-          return { id, role: node.role, replicas: node.replicas };
+          return { id, role: node.role, replicas: node.replicas, lanes: node.props.admission?.lanes };
         }),
         broker.props.broker?.partitioned ?? false,
       );
@@ -235,8 +244,7 @@ export function createBroker(
   function groupUnits(group: Group, node: Node): number {
     if (!group.edges[0].from.props.broker?.partitioned) return Infinity;
     return (
-      ((group.allocations.get(node.id) ?? 0) + (group.drainOwners.get(node.id) ?? 0)) *
-      (node.role === "processor" ? node.props.concurrency : 1)
+      ((group.allocations.get(node.id) ?? 0) + (group.drainOwners.get(node.id) ?? 0)) * laneWidth(node.role, node.props)
     );
   }
 
@@ -263,6 +271,17 @@ export function createBroker(
   function hold(group: Group, node: Node, work: Work): boolean {
     if (node.fleet && groupUnits(group, node) <= 0) return false;
     const held = group.heldByNode.get(node.id) ?? 0;
+    if (node.props.admission?.holds && groupUnits(group, node) < Infinity) {
+      // Real requests: a managed component is handed as much of a sampled dot as the group's partitions have
+      // room for, and takes the rest when they do (fitDelivery).
+      const least = Math.min(1, sizeOf(work.message));
+      const room = groupUnits(group, node) - held;
+      if (held > 0 && room + 1e-9 < least) return false;
+      work.lane = Math.min(sizeOf(work.message), Math.max(room, least));
+      group.heldByNode.set(node.id, held + work.lane);
+      work.held = true;
+      return true;
+    }
     if (held > 0 && held >= groupUnits(group, node)) return false;
     group.heldByNode.set(node.id, held + 1);
     work.held = true;
@@ -274,7 +293,9 @@ export function createBroker(
     if (!work.held) return;
     work.held = false;
     const { group, edge } = work.delivery!;
-    group.heldByNode.set(edge.to.id, (group.heldByNode.get(edge.to.id) ?? 1) - 1);
+    const lane = work.lane ?? 1;
+    work.lane = undefined;
+    group.heldByNode.set(edge.to.id, settled((group.heldByNode.get(edge.to.id) ?? lane) - lane));
     unstage(group, edge.to);
   }
 
@@ -385,10 +406,10 @@ export function createBroker(
   /** Real requests `edge`'s consumer can still take from `group`: its prefetch window, and its partitions'. */
   function consumerRoom(broker: Node, group: Group, edge: Edge): number {
     const target = edge.to;
-    const room = outstanding(slots(target), target, edge.travelMs) - outstandingAt(target);
+    const limit = target.props.admission?.holds ? ceiling(target, edge) : slots(target);
+    const room = outstanding(limit, target, edge.travelMs) - outstandingAt(target);
     if (!broker.props.broker?.partitioned) return room;
-    const units =
-      (group.allocations.get(target.id) ?? 0) * (target.role === "processor" ? target.props.concurrency : 1);
+    const units = (group.allocations.get(target.id) ?? 0) * laneWidth(target.role, target.props);
     return Math.min(
       room,
       outstanding(units, target, edge.travelMs) -
