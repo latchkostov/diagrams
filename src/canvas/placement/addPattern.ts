@@ -8,7 +8,7 @@ export function addPattern(editor: EditorApi, id: string, to?: PatternTarget): b
   const pattern = id.split("pattern:")[1];
   if (pattern)
     import("../../patterns/insert").then(
-      (m) => m.insertPattern(editor, pattern, to, !!to),
+      (m) => m.insertPattern(editor, pattern, to),
       () => offer.make(() => addPattern(editor, id, to)),
     );
   return !!pattern;

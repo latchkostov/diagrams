@@ -8,7 +8,7 @@ import type { DiagramFlowEdge, FlowNode } from "../types";
 import { ANNOTATION_DND_MIME, parseAnnotationDrag } from "../annotations";
 import { STENCIL_DND_MIME } from "../../lib/canvasBridge";
 import { connectHitAt, connectTarget } from "../gestures";
-import { landing } from "../landing";
+import { dragged, landing } from "../landing";
 import type { EdgeHover } from "../edgeHover";
 import type { useRevealSelection } from "../camera";
 import { addPattern } from "./addPattern";
@@ -51,10 +51,10 @@ export function useRailPlacement(
       over?.el?.classList.add("is-connect-target");
       r.node = over?.el ?? null;
     }
-    r.hover.at(e.clientX, e.clientY, !!over || e.ctrlKey || e.metaKey || landing.piece?.between === false);
+    r.hover.at(e.clientX, e.clientY, !!over || e.ctrlKey || e.metaKey || dragged.piece?.alone);
     if (over) return landing.set(null);
     const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    const { width, height } = landing.piece ?? getNodeVariant(nodeVariant).size;
+    const { width, height } = dragged.piece ?? getNodeVariant(nodeVariant).size;
     landing.set({
       x: Math.round((p.x - width / 2) / 10) * 10,
       y: Math.round((p.y - height / 2) / 10) * 10,

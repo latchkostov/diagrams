@@ -132,7 +132,7 @@ export function PaletteDialog({
             : undefined,
         sendStencilToCanvas: addToCurrentDiagram,
         onStencilUsed: pushRecentStencil,
-        addPattern: (patternId) => host.canvas?.addPattern?.(patternId),
+        addPattern: (patternId) => void host.canvas?.addStencil(`pattern:${patternId}`),
         runSimulation: (simId) => {
           if (!paletteHost.runSimulation(simId))
             notify(t("chrome.liveViewIsnTAvailableForThisDiagram"), { kind: "error" });

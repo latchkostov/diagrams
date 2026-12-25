@@ -102,11 +102,11 @@ export function useCanvasHost(
       // With one node selected the stencil goes after it, connected (the rail does the same). Keyboard first:
       // the new node takes focus once drawn, so Enter names it and Alt+arrow grows the flow from it.
       addStencil: (stencilId) => {
+        if (addPattern(editor, stencilId)) return null;
         const id = editor.addStencil(stencilId);
         if (id) focus?.(id, true);
         return id;
       },
-      addPattern: (id) => void addPattern(editor, `pattern:${id}`),
     });
     paletteHost.activateRun();
     return off;

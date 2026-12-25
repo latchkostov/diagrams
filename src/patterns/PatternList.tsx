@@ -1,6 +1,6 @@
 import "./patterns.css";
 import { useId, useState, type DragEvent } from "react";
-import { landing } from "../canvas/landing";
+import { dragged } from "../canvas/landing";
 import { boundsOf } from "../canvas/placement";
 import { DiagramThumbnail } from "../components/DiagramThumbnail";
 import { Icon } from "../components/Icon";
@@ -43,7 +43,7 @@ function PatternCard({ id, onAdd }: { id: PatternId; onAdd: (id: PatternId) => v
     // The canvas can't read what is dragged before it's dropped: how big it is, and whether a connection can take it.
     const { nodes } = patternDiagram(id);
     const box = boundsOf(nodes.map((n) => ({ x: n.x, y: n.y, width: 220, height: 72 })))!;
-    landing.piece = { width: box.width, height: box.height, between: !!(PATTERNS[id] as PatternShape).ender };
+    dragged.piece = { width: box.width, height: box.height, alone: !(PATTERNS[id] as PatternShape).ender };
     const picture = e.currentTarget.querySelector(".diagram-thumb");
     if (picture) e.dataTransfer.setDragImage(picture, 60, 30);
   };
@@ -54,7 +54,7 @@ function PatternCard({ id, onAdd }: { id: PatternId; onAdd: (id: PatternId) => v
         className="pattern-add"
         draggable
         onDragStart={startDrag}
-        onDragEnd={() => (landing.piece = undefined)}
+        onDragEnd={() => delete dragged.piece}
         onClick={() => onAdd(id)}
         aria-label={t("chrome.addValue", { name: title })}
         aria-describedby={what}

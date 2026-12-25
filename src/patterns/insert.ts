@@ -45,17 +45,14 @@ function show(editor: EditorApi, entry: string, yours: string[], dropped: boolea
   );
 }
 
-/**
- * Adds a pattern and says where it went, with Undo. `dropped`: put there by hand, so that not joining it is worth
- * saying.
- */
+/** Adds a pattern and says where it went, with Undo. Put there by hand, not being joined is worth saying too. */
 export async function insertPattern(
   editor: EditorApi,
   id: string,
   to: PatternTarget = selectedTarget(editor),
-  dropped = false,
 ): Promise<void> {
   if (!isPattern(id)) return;
+  const dropped = !!to.at;
   await surfaceCatalogs(["stencils"]);
   const pattern = patternTitle(id);
   const shape: PatternShape = PATTERNS[id];

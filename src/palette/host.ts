@@ -39,10 +39,9 @@ export interface CanvasHost {
   /**
    * Adds a stencil as one undoable edit: at the viewport centre, or, when exactly one node is
    * selected, next to it (downstream) and connected from it. Returns the new node id.
+   * `pattern:<id>` adds a pattern (src/patterns) the same way, once its code is here, and returns null.
    */
   addStencil(stencilId: string): string | null;
-  /** Adds a pattern (src/patterns), joined to the one thing selected. */
-  addPattern?(id: string): void;
   /** Opens a searchable insertion menu at the canvas centre. */
   openPicker?(menu: Pick<MenuState, "label" | "testId" | "searchable" | "items">): void;
 }
