@@ -10,7 +10,7 @@ import { CacheDerivations } from "./CacheDerivations";
 import { planningHost } from "./host";
 import { t, useLocale } from "../i18n";
 import { PlanningConnections } from "./PlanningConnections";
-import { NodeCostSection } from "../cost/lazy";
+import { NodeCostSection } from "../cost/NodeCostSection";
 import { LiveDetails } from "./LiveDetails";
 import { formatRate } from "../i18n/format";
 

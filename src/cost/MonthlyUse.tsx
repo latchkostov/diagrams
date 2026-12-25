@@ -7,9 +7,8 @@ import { notify } from "../interop/ui/toast";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import type { DiagramFile, Simulation } from "../model/types";
 import { CostRowView } from "./CostRowView";
-import { today } from "./edit";
 import { formatDay, formatMoney, kindName } from "./format";
-import { CurrencyField } from "./fields";
+import { PriceList } from "./PriceList";
 import { costTable } from "./table";
 import { costReport, type CostReport, type CostRow } from "./usage";
 import "../styles/cost.css";
@@ -193,52 +192,5 @@ function Total({ report, before, prices }: { report: CostReport; before: CostRep
         </span>
       )}
     </div>
-  );
-}
-
-/** The whole price list's currency and day. Changing the currency never converts anything, and says so. */
-function PriceList({ diagram, editor }: { diagram: DiagramFile; editor: EditorApi }) {
-  const prices = diagram.prices!;
-  const update = (patch: Partial<typeof prices>) => {
-    const now = editor.getDiagram().prices;
-    if (now) editor.updateMeta({ prices: { ...now, ...patch } });
-  };
-  return (
-    <ReadoutDisclosure
-      testId="cost-prices"
-      title={t("cost.priceList")}
-      summary={t("cost.priceListSummary", { currency: prices.currency, date: formatDay(prices.asOf) })}
-    >
-      <div className="cost-prices">
-        <label>
-          <span>{t("cost.currency")}</span>
-          <CurrencyField
-            testId="cost-currency"
-            value={prices.currency}
-            onChange={(currency) => currency !== prices.currency && update({ currency })}
-          />
-        </label>
-        <label>
-          <span>{t("cost.typedOn")}</span>
-          <input
-            type="date"
-            className="insp-input"
-            data-testid="cost-as-of"
-            max={today()}
-            value={prices.asOf}
-            onChange={(e) => e.currentTarget.value && update({ asOf: e.currentTarget.value })}
-          />
-        </label>
-        <p>{t("cost.currencyHint")}</p>
-        <button
-          type="button"
-          className="cap-preset"
-          data-testid="cost-clear"
-          onClick={() => editor.updateMeta({ prices: undefined })}
-        >
-          {t("cost.clearPrices")}
-        </button>
-      </div>
-    </ReadoutDisclosure>
   );
 }

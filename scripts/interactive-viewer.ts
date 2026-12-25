@@ -259,6 +259,28 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     stub: (root) =>
       `import ${JSON.stringify(normalizePath(resolve(root, "src/styles/readout.css")))}; export const AutoscalingFields = () => null;`,
   },
+  // Monthly use shows in a file, with the prices saved in it; typing prices and the inspector's copy need an editor.
+  {
+    name: "typing into a Monthly use row",
+    path: "/src/cost/rowEditing.tsx",
+    stub: () => "export const useRowEditing = () => undefined;",
+  },
+  {
+    name: "the price list's settings",
+    path: "/src/cost/PriceList.tsx",
+    stub: () => "export const PriceList = () => null;",
+  },
+  {
+    name: "the inspector's Monthly use",
+    path: "/src/cost/NodeCostSection.tsx",
+    stub: () => "export const NodeCostSection = () => null;",
+  },
+  // A file shows NodePlanning only as a hover readout: the connections under it belong to the inspector.
+  {
+    name: "the inspector's planning connections",
+    path: "/src/planning/PlanningConnections.tsx",
+    stub: () => "export const PlanningConnections = () => null;",
+  },
   {
     name: "the docked node Live readout",
     path: "/src/planning/LiveDetails.tsx",

@@ -29,8 +29,7 @@
 .cost-missing {
   color: var(--text-2);
 }
-.cost-compare label,
-.cost-prices label {
+.cost-compare label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -79,12 +78,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-button.cost-name {
-  cursor: pointer;
-}
-button.cost-name:hover {
-  text-decoration: underline;
-}
 .cost-how {
   display: grid;
   place-items: center;
@@ -132,12 +125,6 @@ button.cost-name:hover {
 .cost-line .cost-price {
   grid-column: 1 / -1;
 }
-/* Nothing typed yet: the offer sits beside the name, so an unpriced list stays one line per quantity. */
-.cost-line .cost-price:has(> .cost-add) {
-  grid-column: 2;
-  grid-row: 1;
-  text-align: start;
-}
 .cost-quantity {
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -151,33 +138,6 @@ button.cost-name:hover {
   min-block-size: 24px;
   font: inherit;
 }
-.cost-add {
-  color: var(--text-3);
-}
-.cost-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  padding-block: 4px;
-}
-.cost-form > input:first-child {
-  flex: 0 1 92px;
-  min-inline-size: 64px;
-}
-.cost input.cost-currency {
-  flex: none;
-  inline-size: 76px;
-  text-transform: uppercase;
-}
-.cost-form small,
-.cost-bad {
-  flex-basis: 100%;
-}
-.cost-bad {
-  color: var(--danger);
-}
 .cost-working:not([hidden]) {
   display: grid;
   gap: 4px;
@@ -187,31 +147,13 @@ button.cost-name:hover {
 .cost-working bdi {
   color: var(--text-2);
 }
-.cost-setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  inline-size: 100%;
-}
-.cost-own {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.cost-prices,
 .cost-foot {
   display: grid;
   gap: 8px;
   justify-items: start;
 }
-.cost-prices label,
 .cost-foot .readout-disclosure {
   inline-size: 100%;
-}
-.cost-prices input[type="date"] {
-  flex: none;
-  inline-size: 140px;
 }
 .cost-foot ul {
   margin: 4px 0 0;

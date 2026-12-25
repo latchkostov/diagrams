@@ -141,17 +141,18 @@ diagram's price list is. A simulation's setup can change one cost input of a com
 
 ## In the code
 
-| File                                      | What it does                                              |
-| ----------------------------------------- | --------------------------------------------------------- |
-| `src/cost/rules.ts`                       | How each stencil is billed: drivers, units, message sizes |
-| `src/cost/traffic.ts`                     | The steady rates, failures, deliveries and dead letters   |
-| `src/cost/loops.ts`                       | The order to work in, and where a loop is heading         |
-| `src/cost/unsure.ts`                      | What isn't counted, and which rows it changes             |
-| `src/cost/counted.ts`                     | Every setting of a file, and what this does with it       |
-| `src/cost/usage.ts`                       | Rates into monthly quantities and costs, with the working |
-| `src/model/prices.ts`                     | The file fields and their bounds                          |
-| `src/cost/edit.ts`                        | What typing or removing a price does to the file          |
-| `src/cost/MonthlyUse.tsx`, `NodeCost.tsx` | The panel's section and the inspector's                   |
+| File                                       | What it does                                              |
+| ------------------------------------------ | --------------------------------------------------------- |
+| `src/cost/rules.ts`                        | How each stencil is billed: drivers, units, message sizes |
+| `src/cost/traffic.ts`                      | The steady rates, failures, deliveries and dead letters   |
+| `src/cost/loops.ts`                        | The order to work in, and where a loop is heading         |
+| `src/cost/unsure.ts`                       | What isn't counted, and which rows it changes             |
+| `src/cost/counted.ts`                      | Every setting of a file, and what this does with it       |
+| `src/cost/usage.ts`                        | Rates into monthly quantities and costs, with the working |
+| `src/model/prices.ts`                      | The file fields and their bounds                          |
+| `src/cost/edit.ts`                         | What typing or removing a price does to the file          |
+| `src/cost/MonthlyUse.tsx`, `NodeCost.tsx`  | The panel's section and the inspector's                   |
+| `src/cost/rowEditing.tsx`, `PriceList.tsx` | Typing prices; an exported HTML file leaves these out     |
 
 The analysis runs again only when something it reads has changed: not for a position, a name or a price. The panel, what
 it's compared with and the inspector share the result (`trafficOf`).

@@ -1,5 +1,17 @@
+import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { test, expect, expectNoErrors, goToNode, gotoCanvas, gotoLive, savedDiagram } from "./fixtures";
+import {
+  test,
+  expect,
+  expectNoErrors,
+  goToNode,
+  gotoCanvas,
+  gotoLive,
+  savedDiagram,
+  waitForHtmlTemplate,
+} from "./fixtures";
+import { openHtmlExport } from "./html-export-dialog";
+import { watchedPage } from "./html-viewer";
 
 // Monthly use: what a month at this traffic would use, and what it costs once someone types prices.
 
@@ -129,4 +141,27 @@ test("a missing value is typed in its closed row, and the keyboard stays there",
   await expect(page.getByTestId(`cost-line-${id}-gbSeconds`).getByTestId("cost-quantity")).toBeVisible();
   await expect(page.getByTestId(`cost-how-${id}`)).toBeFocused();
   await expect(page.getByTestId(`cost-how-${id}`)).toHaveAttribute("aria-expanded", "false");
+});
+
+test("an exported file shows the month and its prices, with nothing to type", async ({ page, context }, info) => {
+  await gotoCanvas(page, EXAMPLE);
+  await openHtmlExport(page);
+  await waitForHtmlTemplate(page);
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByTestId("html-export-download").click()]);
+  const path = info.outputPath(file.suggestedFilename());
+  await file.saveAs(path);
+
+  const viewer = await watchedPage(context);
+  await viewer.page.goto(pathToFileURL(path).href);
+  await expect(viewer.page.getByTestId("html-viewer")).toBeVisible();
+  if (!(await viewer.page.getByTestId("live-capacity").isVisible())) await viewer.page.getByTestId("live-more").click();
+  await viewer.page.getByTestId("live-capacity").click();
+  await viewer.page.getByTestId("cost-section-toggle").click();
+  await expect(viewer.page.getByTestId("cost-total-amount")).toContainText("$");
+  await viewer.page.getByTestId("cost-how-status").click();
+  await expect(viewer.page.getByTestId("cost-steps-gbSeconds")).toBeVisible();
+  for (const id of ["cost-prices-toggle", "cost-own", "cost-setting-memoryMB", "cost-select-status"])
+    await expect(viewer.page.getByTestId(id)).toHaveCount(0);
+  expect(viewer.errors).toEqual([]);
+  await viewer.page.close();
 });

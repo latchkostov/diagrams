@@ -189,3 +189,13 @@ it("dates a row by the prices it uses, not by ones typed for another kind of com
   expect(at("cost-stale")).toBeTruthy();
   expect(at("cost-dated")!.textContent).toContain("2026");
 });
+
+it("shows prices and the working without an editor, and offers nothing to type or select", () => {
+  act(() => root.render(<MonthlyUse diagram={example} simulation={long} />));
+  expect(at("cost-total-amount")!.textContent).toBe("About $5,570 a month");
+  expect(at("cost-price-gbSeconds")!.tagName).toBe("SPAN");
+  click("cost-how-status");
+  expect(at("cost-steps-gbSeconds")).not.toBeNull();
+  const controls = [...box.querySelectorAll<HTMLElement>("button, input, select")].map((el) => el.dataset.testid!);
+  expect(controls.filter((id) => !id.startsWith("cost-how-")).sort()).toEqual(["cost-compare", "cost-copy"]);
+});

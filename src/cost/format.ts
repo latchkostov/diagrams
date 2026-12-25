@@ -316,3 +316,7 @@ export function termName(kind: TermKind): string {
 /** "40/s × 2.628 million seconds × 3 attempts": arithmetic, so it reads the same in every language. */
 export const workingText = (steps: readonly Step[]): string =>
   steps.map((s, i) => `${i ? (s.kind === "batch" ? " ÷ " : " × ") : ""}${stepText(s)}`).join("");
+
+/** "$0.20 per million", as a row shows a price. */
+export const priceText = (price: { price: number; per: number }, currency: string): string =>
+  t("cost.price", { price: formatPrice(price.price, currency), unit: perUnits(price.per) });
