@@ -42,6 +42,8 @@ export interface PatternHost {
   without?: string[];
   /** On a connection of the host's: the parts its other end may be, the first that fits, each with what goes then. */
   ends: Record<string, string[]>;
+  /** The connection that carries what the host tells the other end, for a share of it. */
+  share?: string;
 }
 
 /** Column and row spacing in the flow's direction and across it, for a left-to-right and a top-to-bottom diagram. */
@@ -124,7 +126,7 @@ export const PATTERNS = {
     starter: "shoppers",
     ender: "billing",
     // To its database, to the topic it tells things, or to whoever has to hear of it.
-    host: { part: "orders", ends: { database: [], events: ["billing"], billing: [] } },
+    host: { part: "orders", ends: { database: [], events: ["billing"], billing: [] }, share: "row" },
     parts: {
       shoppers: { stencil: "client.browser", label: "Shoppers", at: [0, 0], props: { ratePerSec: 5 } },
       orders: {

@@ -86,8 +86,11 @@ function hosted(shape: PatternShape, { start, end, edge }: Ends): Join | undefin
   const as = { [part]: start.id, [place]: end.id };
   const into = linksInto(shape, place);
   const own = into.find(([, l]) => l.from === part);
-  // What a cache is told can be looked up again: nothing here is for it.
-  if (!own) return isCache(end.stencil) ? undefined : { way: "into", as, without, link: into[0][0] };
+  // What a cache is told can be looked up again, and what follows a miss is a call: neither is an event.
+  if (!own)
+    return isCache(end.stencil) || callerOf(edge).onMiss != null
+      ? undefined
+      : { way: "into", as, without, link: into[0][0] };
   // The connection is the pattern's own, if it's of the same kind: only who waits for an answer can do without one.
   const [link, { kind, props }] = own;
   if (kind !== edge.kind) return undefined;
@@ -115,10 +118,13 @@ export function joinOf(id: PatternId, ends: Ends): Join | undefined {
     // Settings are for whoever calls. More than one call for a request is for who does the work, not who passes it on.
     if (role === "processor" || (role === "gateway" && (own?.way === "settings" || own?.way === "there"))) return own;
   }
-  const [link, { to }] = linksFrom(shape, starter)[0];
+  const [link, { to, kind }] = linksFrom(shape, starter)[0];
   if (!flows(start.stencil, shape.parts[to].stencil)) return undefined;
   if (!edge) return { way: "after", as: { [starter]: start.id }, without: [] };
   if (!ender || !canEnd(shape, end!.stencil)) return undefined;
+  // A call that only follows a miss has to stay a call, and the lookup before it one into a cache.
+  if ((callerOf(edge).onMiss != null && kind !== "sync") || (edge.kind === "sync" && isCache(end!.stencil)))
+    return undefined;
   return { way: "into", as: { [starter]: start.id, [ender]: end!.id }, without: [], link };
 }
 
@@ -176,41 +182,82 @@ export function joined(
 ) {
   if (!ends || !join) return { nodes, edges };
   const shape: PatternShape = PATTERNS[id];
-  const { as, without, way, link: own } = join;
+  const { as, without, way } = join;
   const gone = new Set([...Object.keys(as), ...without].map((part) => parts.get(part)));
   const old = ends.edge;
   const stencils = new Map(nodes.map((n) => [n.id, n.stencil]));
-  return {
-    nodes: nodes.filter((n) => !gone.has(n.id)),
-    // In the catalogue's order, as the fresh ones are.
-    edges: Object.entries(shape.links).flatMap(([name, { from, to }]: [string, PatternLink], i): DiagramEdge[] => {
-      if (without.includes(from) || without.includes(to)) return [];
-      let link: DiagramEdge = { ...edges[i], ...(as[to] ? { to: as[to] } : {}) };
-      if (as[from] === ends.start.id) {
-        const kind = isBroker(ends.start.stencil) ? "async" : link.kind;
-        link = {
+  // In the catalogue's order, as the fresh ones are.
+  const links = new Map<string, DiagramEdge>();
+  Object.entries(shape.links).forEach(([name, { from, to }]: [string, PatternLink], i) => {
+    if (without.includes(from) || without.includes(to)) return;
+    let link: DiagramEdge = { ...edges[i], ...(as[to] ? { to: as[to] } : {}) };
+    if (as[from] === ends.start.id) {
+      const kind = isBroker(ends.start.stencil) ? "async" : link.kind;
+      link = {
+        ...link,
+        from: ends.start.id,
+        ...connectionDefaults(ends.start, { id: link.to, stencil: stencils.get(edges[i].to) }, planning, {
           ...link,
-          from: ends.start.id,
-          ...connectionDefaults(ends.start, { id: link.to, stencil: stencils.get(edges[i].to) }, planning, {
-            ...link,
-            kind,
-          }),
-        };
-      } else if (as[from]) link.from = as[from];
-      if (!old) return [link];
-      if (name === own)
-        return [way !== "into" ? kept(link, old, way) : as[to] ? lastLink(link, old) : firstLink(link, old)];
-      if (way !== "into") return [link];
-      const { sourceSide, targetSide } = old;
-      return [
-        {
-          ...link,
-          ...(as[from] && sourceSide ? { sourceSide } : {}),
-          ...(as[to] && targetSide ? { targetSide } : {}),
-        },
-      ];
-    }),
+          kind,
+        }),
+      };
+    } else if (as[from]) link.from = as[from];
+    links.set(name, link);
+  });
+  const own = join.link && links.get(join.link);
+  if (old && own) {
+    if (way === "into") {
+      const share = links.get(shape.host?.share ?? "");
+      handOver([...links.values()], old, own, { end: ends.end!.id, share, stencil: (of) => stencils.get(of) });
+    } else links.set(join.link!, kept(own, old, way));
+  }
+  return { nodes: nodes.filter((n) => !gone.has(n.id)), edges: [...links.values()] };
+}
+
+/**
+ * A → B is cut in two, with the pattern in between, and nothing you said about it is lost: each setting goes to the
+ * connection where it still means the same. What A does when it sends stays with A. What B is asked, and how it takes
+ * it, goes to who comes before B now; so does how to wait for B, when A no longer does. What has no meaning any more
+ * stays on the one that keeps the id, as it does when a request is made a message. Only the drawn route goes.
+ */
+function handOver(
+  links: DiagramEdge[],
+  old: DiagramEdge,
+  own: DiagramEdge,
+  { end, share: shared, stencil }: { end: string; share?: DiagramEdge; stencil: (id: string) => string | undefined },
+) {
+  const start = old.from;
+  const { caller, group, groupOrigin, priority, endpointId, requestRouteId, share, ...rest } = (old.props ??
+    {}) as EdgeSimProps;
+  const intoB = links.filter((e) => e.to === end);
+  const callsB = intoB.filter((e) => e.kind === "sync");
+  const put = (to: readonly DiagramEdge[], said: EdgeSimProps) => {
+    const set = Object.entries(said).filter(([, value]) => value !== undefined);
+    if (set.length) for (const e of to.length ? to : [own]) e.props = { ...e.props, ...Object.fromEntries(set) };
   };
+  put([own], rest);
+  put(intoB, { priority, endpointId });
+  // A gateway passes on the address a request came with; a service gives its calls one.
+  put(
+    callsB.filter((e) => stencilRole(stencil(e.from) ?? "") === "processor"),
+    { requestRouteId },
+  );
+  put(shared ? [shared] : [], { share });
+  if (caller)
+    for (const e of own.from === start && own.kind === "sync" ? [own] : callsB.length ? callsB : [own])
+      put([e], { caller: { ...callerOf(e), ...caller } });
+  if (group !== undefined) {
+    // An inferred name is the consumer's; your own stays.
+    const { groupOrigin: _inferred, ...props } = own.props ?? {};
+    own.props = groupOrigin === "inferred" ? { ...props, group: own.to, groupOrigin } : { ...props, group };
+  }
+
+  own.id = old.id;
+  if (old.label !== undefined) own.label = old.label;
+  if (old.relation) own.relation = old.relation;
+  if (old.relationOrigin) own.relationOrigin = old.relationOrigin;
+  if (old.sourceSide) for (const e of links) if (e.from === start) e.sourceSide = old.sourceSide;
+  if (old.targetSide) for (const e of intoB) e.targetSide = old.targetSide;
 }
 
 /** Your connection, with what the pattern adds to it. What it says already stays. */
@@ -222,39 +269,5 @@ function kept(link: DiagramEdge, old: DiagramEdge, way: JoinWay): DiagramEdge {
     // Its name explains it beside the parts that are new. With nothing drawn, yours has no need of one.
     ...(old.label === undefined && way === "onto" && link.label ? { label: link.label } : {}),
     ...(added.length ? { props: { ...old.props, caller: { ...caller, ...Object.fromEntries(added) } } } : {}),
-  };
-}
-
-/** B still hears of it by the connection it had, now from the pattern. How A waited for B no longer matters. */
-function lastLink(link: DiagramEdge, old: DiagramEdge): DiagramEdge {
-  const { caller: _caller, endpointId, requestRouteId, requestFilter, ...own } = (old.props ?? {}) as EdgeSimProps;
-  // Which of B's endpoints it calls, and with what address: a message has neither.
-  const address = { endpointId, requestRouteId, requestFilter };
-  const same = old.kind === link.kind ? Object.entries(address).filter(([, value]) => value !== undefined) : [];
-  const props = { ...link.props, ...own, ...Object.fromEntries(same) };
-  return {
-    ...link,
-    id: old.id,
-    ...(old.label === undefined ? {} : { label: old.label }),
-    ...(old.targetSide ? { targetSide: old.targetSide } : {}),
-    ...(Object.keys(props).length ? { props } : {}),
-  };
-}
-
-/** What A says about its own connection stays with it when a pattern goes into A → B. */
-function firstLink(link: DiagramEdge, old: DiagramEdge): DiagramEdge {
-  const { endpointId: _endpoint, caller, ...props } = (old.props ?? {}) as EdgeSimProps;
-  const kept: Partial<EdgeSimProps> = {
-    ...link.props,
-    ...props,
-    ...(caller && link.kind === "sync" && old.kind === "sync" ? { caller } : {}),
-  };
-  if (kept.groupOrigin === "inferred") kept.group = link.to;
-  return {
-    ...link,
-    id: old.id,
-    ...(old.label === undefined ? {} : { label: old.label }),
-    ...(old.sourceSide ? { sourceSide: old.sourceSide } : {}),
-    props: Object.keys(kept).length ? { ...kept } : undefined,
   };
 }
