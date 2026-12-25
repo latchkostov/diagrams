@@ -461,6 +461,7 @@ describe("production bundle split", () => {
     ).toEqual(["production badge attributes"]);
     // 359.8 kB, 1 kB to spare, and 2.8 kB for what the next features draw on the canvas itself: levels of detail,
     // comments, comparing versions, a diagram from traces. The rest of a feature loads when used.
+    console.log("SIZES canvas", gzip(canvas), "live", gzip(extra));
     expect(gzip(canvas)).toBeLessThanOrEqual(363_600);
     expect(
       [...canvas].flatMap((c) =>

@@ -80,8 +80,8 @@ Only deployments: another fault made by hand has no end of its own.
 ## Never ready
 
 The new instances start and never take a request. Rolling stops at what may be missing, a canary and blue-green never begin,
-all at once stays down. With a deadline it is rolled back after that long without progress; without one it stays so, as in
-Kubernetes. Functions have no instances, so they don't offer it.
+all at once stays down. With a deadline it is rolled back once an instance has started for that long; without one it stays so, as in
+Kubernetes. A function has no instances to wait for: its new version as a whole gets no request.
 
 ## File format
 
@@ -92,7 +92,7 @@ All optional, on the existing `deploy` fault, and left out at their defaults:
 | `rollbackSlower` | Roll back once it takes more than this many times as long as the old version, 1 to 100. Absent: never. |
 | `steps`          | A canary's shares, rising, 1 to 99, at most 20. Instead of `share`.                                    |
 | `neverReady`     | `true`: its instances never get ready.                                                                 |
-| `deadlineMs`     | Roll back after this long without progress. Absent: never.                                             |
+| `deadlineMs`     | Roll back once a new instance isn't ready after this long. Absent: never.                              |
 
 No planning revision: nobody's existing diagram can hold these, and without them nothing changes. An older app leaves out
 the one simulation that uses a new field, with its usual warning, as it did for deployments themselves.
@@ -100,6 +100,8 @@ the one simulation that uses a new field, with its usual warning, as it did for 
 ## The comparison
 
 Every strategy plays with the same limits. A run whose canary has steps gets one more row: the same canary in one step.
+After a deployment by hand nothing says when the others are over, so all are played until the last has ended, and read at the
+same moment. The table says how long that was.
 A slow version fails nothing, so the table has a column for callers who gave up waiting, when there were any, and says which
 ones were undone for being slow.
 

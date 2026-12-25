@@ -232,6 +232,20 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
       }, id === "live.deploy-report");
       await page.getByTestId("live-timeline-input").dispatchEvent("pointerup");
       return;
+    case "live.hand-report":
+      // A deployment by hand that is out at once: told a moment later, while Free play goes on.
+      await gotoLive(page, "./?view=canvas&example=bad-release&live=1&paused=1");
+      await waitForStableViewport(page);
+      await page.getByTestId("node-checkout").click({ button: "right" });
+      await page.getByTestId("context-menu-item-sim.fault").click();
+      await page.getByTestId("context-menu-item-sim.deploy").click();
+      await page.getByTestId("live-deploy-strategy").selectOption("all-at-once");
+      await page.getByTestId("live-deploy-rate").selectOption("0");
+      await page.getByTestId("live-deploy-rollback").selectOption("Infinity");
+      await page.getByTestId("live-deploy-more-toggle").click();
+      await page.getByTestId("live-deploy-startMs").fill("0");
+      await page.getByTestId("live-deploy-submit").click();
+      return;
     case "live.sequence":
       await gotoLive(page, "./?view=canvas&example=kafka-order-pipeline&live=1");
       await waitForStableViewport(page);

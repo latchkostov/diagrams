@@ -1,13 +1,14 @@
 ## Deployments: left for later
 
-From [the plan](../research/deployments.md). A deployment (`src/sim/rollout.ts`) covers rolling, canary, blue-green and all
-at once, with a rollback on errors.
+From [the first plan](../research/deployments.md) and [the second](../research/more-rollouts.md). A deployment
+(`src/sim/rollout.ts`) covers rolling, canary in one step or several, blue-green and all at once, with a rollback on errors, on
+slowness and after a deadline.
 
-- **More rollback rules.** A latency limit: today a version that is only slow is never rolled back by itself.
-- **More shapes.** Linear shifts and several canary steps.
-- **Versions that never become ready**, with a progress deadline.
 - **Finishing work in progress** before an all-at-once stop, instead of cutting it short.
 - **The pause consumer groups take** while they rebalance.
-- **A report for a deployment made by hand** in Free play. Like other faults applied by hand, it has no drill window
-  ([drill report evidence](2026-12-23-drill-report-evidence.md)).
 - **Gateways and load balancers** as something to deploy to.
+- **A report for a deployment made by hand inside a saved simulation.** Only Free play has one. The saved simulation's report
+  still tells only what its timeline did.
+- **The step on the card.** A canary's step is in the hover text and the event log. The card shows only its share.
+- **The share in the dialog with autoscaling.** For a queue's reader that scales, nobody knows the number of instances before it
+  runs, so the dialog says nothing there. The card shows the real share.
