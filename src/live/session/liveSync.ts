@@ -9,11 +9,11 @@ import { whenRuntimes } from "../runtimeWait";
 // src/live/watchBridge.ts): what waited is reconciled, as the document is then, once following ends. Only what isn't
 // run (prices, cost inputs, saved simulations to compare with) doesn't wait: the host's ops leave it out.
 //
-// What turns scaling or caching on also waits for the code that runs it; the run goes on as it was meanwhile. What waits is what
-// the run should become, not a list of steps: the latest document, then the latest choice. One that's taken back before
-// it's applied was never made. And one rule for what waits for what: a change waits for those it builds on, and only
-// for those. Everything builds on the diagram. A saved simulation's edit, and a save of the Inputs, build on the
-// simulation that runs; a choice that leaves it for another doesn't.
+// What turns scaling or caching on also waits for the code that runs it; the run goes on as it was meanwhile. What
+// waits is what the run should become, not a list of steps: the latest document, then the latest choice. One that's
+// taken back before it's applied was never made. And one rule for what waits for what: a change waits for those it
+// builds on, and only for those. Everything builds on the diagram. A saved simulation's edit, and a save of the Inputs,
+// build on the simulation that runs; a choice that leaves it for another doesn't.
 
 /** The editor's diagram into the run: prop edits patch it, structural ones restart it. */
 export function syncDiagram(controller: LiveController, diagram: DiagramFile): DiagramUpdate {
