@@ -25,7 +25,8 @@ function gate(allowed: (() => boolean) | undefined, onClose: () => void): boolea
   toast.info(t("fileToast.privateLink"));
   return false;
 }
-import { detectFormat, FORMAT_LABEL } from "../formats";
+import { FORMAT_LABEL } from "../formats";
+import { detectFormat } from "../importText";
 import { Dialog } from "./Dialog";
 import { copyText } from "./copyText";
 import { Glyph } from "./glyphs";

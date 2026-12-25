@@ -19,6 +19,7 @@ import { UNUSED_SELECTION_METHODS } from "../../scripts/pan-zoom-transitions";
 /** Never in the startup JavaScript. */
 const NOT_AT_STARTUP: [string, RegExp][] = [
   ["the layouts of Tidy up and Auto-layout", /[/\\]src[/\\]editor[/\\](?:layouts?|tidy)\.ts$/],
+  ["recognising and reading an imported file", /[/\\]src[/\\]interop[/\\](?:importText|sniff)\.ts$/],
   ["what runs the checks", /[/\\]src[/\\]canvas[/\\]checks[/\\]runner\.ts$/],
   ["D3 colours", /[/\\]d3-color[/\\]/],
   [

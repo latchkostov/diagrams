@@ -1,7 +1,8 @@
 import { patternGrowth } from "../../test/patternComplexity";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectFormat, importFiles, importText } from "../formats";
+import { importFiles, importText } from "../formats";
+import { detectFormat } from "../importText";
 import { sniffInfra } from "../sniff";
 import { interpolate } from "./compose";
 import { parseUrl, readSetting } from "./settings";

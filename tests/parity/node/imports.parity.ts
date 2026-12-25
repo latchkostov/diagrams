@@ -5,7 +5,8 @@
 import { describe, it } from "vitest";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { importFiles, importText, detectFormat, type ImportOutcome } from "../../../src/interop/formats";
+import { importFiles, importText, type ImportOutcome } from "../../../src/interop/formats";
+import { detectFormat } from "../../../src/interop/importText";
 import { replayOutcome } from "../../../src/interop/infra/pipeline";
 import { formatImportMessage } from "../../../src/interop/ui/importMessages";
 import type { ImportText } from "../../../src/interop/infra/graph";
