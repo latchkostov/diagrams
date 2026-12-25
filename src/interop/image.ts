@@ -19,6 +19,8 @@ import { t } from "../i18n";
 import { ensureLazySurfacesLoaded } from "../lib/lazySurfaces";
 
 export interface ImageOptions {
+  /** React Flow's viewport to draw, when it isn't the open canvas's (the version comparison). */
+  viewport?: HTMLElement;
   /** Pixel ratio for PNG (1 or 2). */
   scale?: number;
   transparent?: boolean;
@@ -138,7 +140,7 @@ export async function renderDiagramImage(kind: "png" | "svg", opts: ImageOptions
     await unlessCancelled(surfaces, opts.signal);
     flushSync(() => {});
   }
-  const viewport = findViewport();
+  const viewport = opts.viewport ?? findViewport();
   // A pending route is still part of the saved drawing. Wait before measuring its farthest bend.
   const routeReadiness = whenEdgeGeometryReady(viewport, opts.signal);
   if (routeReadiness) {

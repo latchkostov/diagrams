@@ -1,3 +1,4 @@
+import { requestCompare } from "../../compare/request";
 import { undoAiTurn, revertAiTurn } from "./historyActions";
 import { surfaceCatalogs } from "../../i18n/surfaces";
 import { t, msg, useLocale } from "../../i18n";
@@ -530,6 +531,10 @@ function TurnItem({
 }) {
   useLocale();
   const undone = !!turn.undone && !atThisTurn;
+  const canRevert = !!turn.after && !atThisTurn;
+  // Both snapshots, while they're kept (an old turn's and a big diagram's aren't).
+  const pair =
+    turn.kind === "change" && turn.before && turn.after ? { before: turn.before, after: turn.after } : undefined;
   const agent = turn.engine === "agent";
   const onDevice = turn.engine === "on-device";
   const mark = () => markElements(turn.changed);
@@ -595,15 +600,30 @@ function TurnItem({
             .map((c) => <ChoiceRow key={c.nodeId} choice={c} onSwap={(id) => onSwap(c, id)} />)}
         {/* Undo needs only the turn's history step; Revert to here needs its snapshot (a big diagram's
             isn't kept). */}
-        {canChange && (canUndo || (turn.after && !atThisTurn)) && (
+        {(canChange && (canUndo || canRevert)) || pair ? (
           <div className="ai-turn-actions">
-            {canUndo && (
+            {pair && (
+              <button
+                className="btn btn-ghost"
+                onClick={() =>
+                  requestCompare({
+                    older: { diagram: pair.before, name: t("ai.versionBefore", { title: pair.before.title }) },
+                    newer: { diagram: pair.after, name: t("ai.versionAfter", { title: pair.after.title }) },
+                  })
+                }
+                data-testid={`ai-turn-${n}-compare`}
+              >
+                <Icon name="layout" size={13} />
+                {t("ai.seeWhatChanged")}
+              </button>
+            )}
+            {canChange && canUndo && (
               <button className="btn btn-ghost" onClick={onUndo} data-testid={`ai-turn-${n}-undo`}>
                 <Icon name="undo" size={13} />
                 {t("ai.undoThisChange")}
               </button>
             )}
-            {turn.after && !atThisTurn && (
+            {canChange && canRevert && (
               <button
                 className="btn btn-ghost"
                 onClick={onRevert}
@@ -615,7 +635,7 @@ function TurnItem({
               </button>
             )}
           </div>
-        )}
+        ) : null}
       </div>
     </li>
   );

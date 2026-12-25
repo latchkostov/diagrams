@@ -39,9 +39,8 @@ export function diagramDiff(a: DiagramFile, b: DiagramFile): DiagramDiff {
     const next = new Map((after[field] ?? []).map((e) => [e.id, e]));
     for (const [id, value] of next) {
       if (!old.has(id)) added[field].push(id);
-      else if (structuralText(old.get(id)) !== structuralText(value)) {
-        if (structuralText(content(old.get(id), field)) !== structuralText(content(value, field)))
-          updated[field].push(id);
+      else if (!sameStructure(old.get(id), value)) {
+        if (!sameStructure(content(old.get(id), field), content(value, field))) updated[field].push(id);
         else moved[field].push(id);
       }
     }
@@ -51,23 +50,36 @@ export function diagramDiff(a: DiagramFile, b: DiagramFile): DiagramDiff {
     changes.ids = FIELDS.flatMap((field) => changes[field]);
     changes.count = changes.ids.length;
   }
-  const metaChanged = structuralText(meta(before)) !== structuralText(meta(after));
+  const metaChanged = !sameStructure(meta(before), meta(after));
   return {
     added,
     updated,
     removed,
     moved,
     metaChanged,
-    pricesChanged: structuralText(before.prices) !== structuralText(after.prices),
-    hasChanges: structuralText(before) !== structuralText(after),
+    pricesChanged: !sameStructure(before.prices, after.prices),
+    hasChanges: !sameStructure(before, after),
   };
 }
+
+/** Whether structuralText is the same for both, without writing either out (src/model/diagramDiff.test.ts). */
+export function sameStructure(a: unknown, b: unknown, listed = false): boolean {
+  if (a === b) return true;
+  if (!nested(a) || !nested(b) || Array.isArray(a) !== Array.isArray(b))
+    // What a list holds is never left out: undefined there is saved as null.
+    return structuralText(listed ? [a] : a) === structuralText(listed ? [b] : b);
+  if (Array.isArray(a) && a.length !== (b as unknown as unknown[]).length) return false;
+  for (const key in { ...a, ...b }) if (!sameStructure(own(a, key), own(b, key), Array.isArray(a))) return false;
+  return true;
+}
+const nested = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !("toJSON" in v);
+const own = (v: Record<string, unknown>, key: string) => (Object.hasOwn(v, key) ? v[key] : undefined);
 
 /** Compare persisted structure without treating property order as a change. */
 export function structuralText(value: unknown): string {
   return JSON.stringify(value, (_key, child: unknown) => {
     if (child && typeof child === "object" && !Array.isArray(child))
-      return Object.fromEntries(Object.entries(child).sort(([a], [b]) => a.localeCompare(b)));
+      return Object.fromEntries(Object.entries(child).sort(([a], [b]) => (a < b ? -1 : 1)));
     return child;
   });
 }

@@ -1,4 +1,4 @@
-import { borderRadius } from "../../model/borderRadius";
+import { ZONE_RADIUS, borderRadius } from "../../model/borderRadius";
 import { queueShapeMeasurement } from "../shapes/measurementQueue";
 import {
   memo,
@@ -182,7 +182,7 @@ function AnnotationNodeImpl({
     </div>
   );
 
-  const zoneRadius = kind === "zone" ? (borderRadius(data.borderRadius) ?? 18) : undefined;
+  const zoneRadius = kind === "zone" ? (borderRadius(data.borderRadius) ?? ZONE_RADIUS) : undefined;
   return (
     <div
       ref={root}

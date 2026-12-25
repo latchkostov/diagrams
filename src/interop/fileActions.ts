@@ -79,6 +79,17 @@ export function fileActions(get: () => InteropApi): Action[] {
       run: () => get().openTraffic(),
     },
     {
+      // Ctrl+K only: the File menu's Compare versions… is the visible way in.
+      id: "file.compare",
+      modes: ["edit", "live"],
+      section: "file",
+      targets: ["canvas"],
+      paletteOnly: true,
+      label: msg("file.compare"),
+      icon: "layout",
+      run: () => get().openCompare(),
+    },
+    {
       // Replaces the editor's built-in JSON-only Export submenu.
       id: "canvas.export",
       modes: ["edit", "live"],

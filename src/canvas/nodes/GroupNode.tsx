@@ -1,4 +1,4 @@
-import { borderRadius } from "../../model/borderRadius";
+import { BOUNDARY_RADIUS, borderRadius } from "../../model/borderRadius";
 import { memo, type CSSProperties } from "react";
 import { NodeResizeControl, ResizeControlVariant, type NodeProps } from "@xyflow/react";
 import { useDiagram } from "../DiagramContext";
@@ -15,7 +15,7 @@ import { t } from "../../i18n";
 function GroupNodeImpl({ data, selected }: NodeProps<GroupFlowNode>) {
   const { rename, collapse, fixed, boundaryResized } = useDiagram();
   const closes = useGraphStore((s) => !!selected && !!collapse && canCollapse(s.nodes as FlowNode[], data.groupId));
-  const radius = borderRadius(data.borderRadius) ?? 20;
+  const radius = borderRadius(data.borderRadius) ?? BOUNDARY_RADIUS;
   return (
     <div
       className={`grp${selected ? " is-selected" : ""}`}
