@@ -329,7 +329,8 @@ build that bundles the test storage provider, so `pnpm build` on CI proves produ
   and an ingress/TLS chart render. Uses the same cached Chromium as the e2e shards.
 - **CI:** the one check to require for merging. It passes when every job that had to run passed; a
   skipped e2e matrix counts as passed. On a passing pull request run it uploads a
-  `ci-tested-tree-<tree>` marker, which the merge's push run looks up to skip the matrix.
+  `ci-tested-tree-<tree>` marker. A later run on exactly the same tree looks it up and skips the matrix: the
+  merge's push run, or a stacked branch that already contained the pull request below it. Everything else still runs.
 
 Shards are balanced by measured time, not by test count. `scripts/e2e-shard.mjs` deals the spec files out
 longest first, each to the least loaded shard, using the seconds per file in `tests/e2e-timings.json`.

@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import console from "node:console";
 import { afterEach, expect, it, vi } from "vitest";
@@ -286,4 +287,83 @@ it("wires six unchanged check names to one artifact producer and skips browser i
   expect(jobs.e2e.steps.find((s: { name?: string }) => s.name === "Upload durations").with.name).toBe(
     "e2e-durations-${{ matrix.shard }}",
   );
+});
+
+// The step's own script, with `gh` answered from here. Windows' plain `bash` may be WSL's, so there it needs Git Bash.
+const TREE = "a".repeat(40);
+const PASSED = "pull_request .github/workflows/ci.yml success";
+function changes({
+  event = "pull_request",
+  tree = TREE,
+  marker = "",
+  run = PASSED,
+  files = "src/App.tsx",
+}: {
+  event?: string;
+  tree?: string;
+  marker?: string;
+  run?: string;
+  files?: string;
+}) {
+  const { jobs } = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
+  const step = jobs.changes.steps.find((s: { id?: string }) => s.id === "filter");
+  const out = join(fixture(), "output");
+  writeFileSync(out, "");
+  const gh = `gh() {
+    case "$*" in
+      *"artifacts?name=ci-tested-tree-${TREE} "*) echo "$MARKER" ;;
+      *"/actions/runs/"*) echo "$RUN" ;;
+      *"/git/commits/"*) echo "$PR_TREE" ;;
+      *"/files"*|*"/compare/"*) echo "$FILES" ;;
+    esac
+  }
+`;
+  const result = spawnSync("bash", ["-eo", "pipefail", "-c", gh + step.run], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      MARKER: marker,
+      RUN: run,
+      FILES: files,
+      PR_TREE: tree,
+      HEAD_TREE: event === "push" ? tree : "",
+      EVENT: event,
+      REPO: "o/r",
+      REPO_ID: "1",
+      PR_NUMBER: "2",
+      BEFORE_SHA: "b".repeat(40),
+      GITHUB_SHA: "c".repeat(40),
+      GITHUB_OUTPUT: out.replaceAll("\\", "/"),
+    },
+  });
+  expect(result.status, result.stderr).toBe(0);
+  return Object.fromEntries(
+    readFileSync(out, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => line.split("=")),
+  );
+}
+const inBash = it.skipIf(process.platform === "win32" && !process.env.MSYSTEM);
+
+inBash.each(["push", "pull_request"])(
+  "skips the browser matrix on %s for a tree that passed CI, and only then",
+  (event) => {
+    expect(changes({ event, marker: "77" }).e2e).toBe("false");
+    expect(changes({ event }).e2e).toBe("true");
+    // Another tree's marker, a run that didn't pass, or one of another workflow proves nothing.
+    expect(changes({ event, marker: "77", tree: "d".repeat(40) }).e2e).toBe("true");
+    expect(changes({ event, marker: "77", run: "pull_request .github/workflows/ci.yml failure" }).e2e).toBe("true");
+    expect(changes({ event, marker: "77", run: "push .github/workflows/ci.yml success" }).e2e).toBe("true");
+    expect(changes({ event, marker: "77", run: "pull_request .github/workflows/other.yml success" }).e2e).toBe("true");
+    // An answer that isn't a tree can't match by accident.
+    expect(changes({ event, marker: "77", tree: "" }).e2e).toBe("true");
+  },
+);
+
+inBash("still records the tree of a pull request it skips, and still skips prose", () => {
+  expect(changes({ marker: "77" })).toEqual({ tree: TREE, e2e: "false" });
+  expect(changes({ files: "docs/PLAN.md\nREADME.md" })).toEqual({ tree: TREE, e2e: "false" });
+  expect(changes({ files: "docs/PLAN.md\nsrc/App.tsx" }).e2e).toBe("true");
+  expect(changes({ files: "" }).e2e).toBe("true");
 });
