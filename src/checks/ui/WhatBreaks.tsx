@@ -12,6 +12,8 @@ import {
   NAMES,
   noOutages,
   outageAssumption,
+  outageBoundary,
+  outageHead,
   outageRecovery,
   outageShare,
   outageShareShort,
@@ -35,6 +37,8 @@ export interface WhatBreaksViewProps {
   /** The traffic the result used. */
   used: string | null;
   name(id: string): string;
+  /** The boundary to name with it in the ranking, when that helps to tell or find it. */
+  within?(id: string): string | undefined;
   rank(id: string): number;
   onTraffic(id: string | null): void;
   onRun(): void;
@@ -185,7 +189,7 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
               >
                 <span className="checks-breaks-number">{formatNumber(i + 1)}</span>
                 <strong>
-                  <bdi>{p.name(o.node)}</bdi>
+                  <bdi>{outageHead(p.name(o.node), p.within?.(o.node))}</bdi>
                 </strong>
                 {/* On its own a percentage says nothing: a screen reader hears the sentence. */}
                 <span className="checks-breaks-share" aria-hidden="true" data-testid={`checks-breaks-share-${o.node}`}>
@@ -322,6 +326,7 @@ export function WhatBreaks({
   const diagram = useMemo(() => editor.getDiagram(), [editor, state]);
   const rank = readingRank(diagram);
   const labels = useMemo(() => new Map(diagram.nodes.map((n) => [n.id, n.label.trim() || n.id])), [diagram]);
+  const within = useMemo(() => outageBoundary(diagram, (id) => editor.summary?.cardOf(id)), [diagram, editor]);
   useEffect(() => {
     // It may have changed while the card was closed.
     runs.lookNow(editor.getDiagram);
@@ -343,6 +348,7 @@ export function WhatBreaks({
       traffic={runs.traffic(diagram, sendsTraffic(diagram))}
       used={runs.usedTraffic()}
       name={name}
+      within={within}
       rank={rank}
       onTraffic={(id) => runs.pick(id)}
       onRun={() => {

@@ -16,6 +16,27 @@ export const NAMES = 6;
 const percent = (whole: number) => isolate(formatNumber(whole / 100, { style: "percent" }));
 const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
 
+/**
+ * The boundary to name with a component in the ranking: where it is, when it can't be seen on the canvas (`cardOf`: the
+ * collapsed boundary it's in) or its name alone doesn't say which one it is.
+ */
+export function outageBoundary(diagram: DiagramFile, cardOf: (id: string) => string | undefined) {
+  const boundaries = new Map(diagram.groups?.map((g) => [g.id, g.label.trim()]));
+  const nodes = new Map(diagram.nodes.map((n) => [n.id, { label: n.label.trim() || n.id, group: n.group }]));
+  const times = new Map<string, number>();
+  for (const { label } of nodes.values()) times.set(label, (times.get(label) ?? 0) + 1);
+  return (id: string): string | undefined => {
+    const node = nodes.get(id);
+    const at = cardOf(id) ?? (node && times.get(node.label)! > 1 ? node.group : undefined);
+    const name = at === undefined ? undefined : boundaries.get(at);
+    return name === "" ? t("chrome.untitledBoundary") : name;
+  };
+}
+
+/** "Orders API", or "Orders API, in Payments". */
+export const outageHead = (name: string, boundary?: string) =>
+  boundary === undefined ? name : t("whatBreaks.inBoundary", { name: isolate(name), boundary: isolate(boundary) });
+
 /** The percentage as a sentence, or why there isn't one. */
 export const outageShare = (o: OutageOutcome) =>
   o.missing === null

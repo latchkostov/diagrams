@@ -84,6 +84,8 @@ export interface ReportDocument {
   intro: Block[];
   sections: ReportSection[];
   picture?: ReportPicture;
+  /** Under the picture, and only there: Mermaid draws every component. */
+  pictureNote?: string;
   mermaid?: string;
   /** In place of a picture that couldn't be taken, or a Mermaid block that would be too large to draw. */
   noPicture: string;

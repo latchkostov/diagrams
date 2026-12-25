@@ -346,6 +346,29 @@ describe("agrees with the panels in the corners too", () => {
     expect(page).toMatch(/\u206820\/s\u2069 of \u206840\/s\u2069/);
   });
 
+  it("covers what's in a collapsed boundary, and says where that is", () => {
+    const box = { x: 0, y: 0, width: 900, height: 200 };
+    const d = shop({
+      groups: [
+        { id: "cloud", label: "Cloud", ...box, collapsed: true },
+        { id: "data", label: "Data", ...box, group: "cloud", collapsed: true },
+      ],
+    });
+    d.nodes[1].group = "cloud";
+    d.nodes[2].group = "data";
+    const s = source(d);
+    const open = source({ ...d, groups: d.groups!.map(({ collapsed: _, ...g }) => g) });
+    // Everything but the picture's caption and where a component is: the numbers are the same.
+    const text = toMarkdown(buildReport(s));
+    expect(text).toContain("1. Orders API, in Cloud |");
+    expect(text).toMatch(/\*\*Worst outage\*\*: Orders API, in Cloud · /);
+    expect(text.replace(/, in Cloud/g, "")).toBe(toMarkdown(buildReport(open)));
+    expect(plainText(toHtml(buildReport(s)))).toContain(
+      '</figure><p class="note">Cloud is drawn closed, as one card. The report covers what&#39;s inside it too.</p>',
+    );
+    expect(toHtml(buildReport(open))).not.toContain("drawn closed");
+  });
+
   it("speaks of percentages only when there are some", () => {
     const d = shop();
     const found = outagesOf(d);

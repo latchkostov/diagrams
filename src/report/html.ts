@@ -57,7 +57,7 @@ export function placeOnPaper(p: ReportPicture): keyof typeof ROOM {
 function picture(doc: ReportDocument): string {
   const p = doc.picture;
   if (!p) return `<p class="note">${escapeHtml(doc.noPicture)}</p>`;
-  return `<figure class="picture"><img src="${escapeHtml(p.url)}" alt="${escapeHtml(doc.title)}" width="${Math.round(p.width)}" height="${Math.round(p.height)}"></figure>`;
+  return `<figure class="picture"><img src="${escapeHtml(p.url)}" alt="${escapeHtml(doc.title)}" width="${Math.round(p.width)}" height="${Math.round(p.height)}"></figure>${doc.pictureNote ? `<p class="note">${escapeHtml(doc.pictureNote)}</p>` : ""}`;
 }
 
 /** Only a cell with a word longer than this may break it, so "Message" stays whole beside a long topic name. */

@@ -3,6 +3,8 @@ import {
   NAMES,
   noOutages,
   outageAssumption,
+  outageBoundary,
+  outageHead,
   outageRecovery,
   outageShare,
   outageShareShort,
@@ -119,7 +121,8 @@ const suggested = (label: string) => t("report.wouldFix", { change: label.replac
 
 /** "Orders API: more arrives than it can handle." */
 function labelled(label: Inline, ...value: Inline[]): Inline[] {
-  const [before, between, after] = t("report.labelled", { label: "\u0001", value: "\u0002" }).split(/[\u0001\u0002]/);
+  const [before, rest] = t("report.labelled", { label: "\u0001", value: "\u0002" }).split("\u0001");
+  const [between, after] = rest.split("\u0002");
   return [before, label, between, ...value, after].filter((part) => part !== "");
 }
 
@@ -134,6 +137,39 @@ function naming(d: DiagramFile) {
   const names = new Map(d.nodes.map((n) => [n.id, nodeName(n)]));
   for (const a of d.annotations ?? []) names.set(a.id, a.text.trim().split("\n")[0] || a.id);
   return (id: string) => names.get(id) ?? id;
+}
+
+/** The collapsed boundary a component is in: the outermost, which is the one that's drawn. */
+function cards(d: DiagramFile) {
+  const groups = new Map((d.groups ?? []).map((g) => [g.id, g]));
+  return (node: DiagramNode): string | undefined => {
+    let card: string | undefined;
+    const seen = new Set<string>();
+    for (let g = groups.get(node.group ?? ""); g && !seen.has(g.id); g = groups.get(g.group ?? "")) {
+      seen.add(g.id);
+      if (g.collapsed) card = g.id;
+    }
+    return card;
+  };
+}
+
+/** A component in What breaks first, called as the panel calls it. */
+function outageNames(d: DiagramFile) {
+  const byId = new Map(d.nodes.map((n) => [n.id, n]));
+  const cardOf = cards(d);
+  const boundary = outageBoundary(d, (id) => cardOf(byId.get(id)!));
+  const name = naming(d);
+  return (id: string) => outageHead(name(id), boundary(id));
+}
+
+function pictureNote(d: DiagramFile): string | undefined {
+  const closed = new Set(d.nodes.map(cards(d)).filter((id) => id !== undefined));
+  if (!closed.size) return undefined;
+  const names = (d.groups ?? []).filter((g) => closed.has(g.id)).map((g) => g.label.trim());
+  return t("report.collapsed", {
+    count: names.length,
+    names: nameList(names.map((name) => name || t("chrome.untitledBoundary"))),
+  });
 }
 
 /** "Orders, Payments and 3 more". */
@@ -524,6 +560,7 @@ function outages(s: ReportSource): Block[] {
   if (view.status === "none") return [p(noOutages(view.why, s.traffic !== null))];
   const { plan, outcomes } = view;
   const name = naming(s.diagram);
+  const headed = outageNames(s.diagram);
   const rank = readingRank(s.diagram);
   const worst = outcomes.filter(harmful).sort(outageOrder(rank));
   const safe = outcomes.filter((o) => !harmful(o)).sort((a, b) => rank(a.node) - rank(b.node));
@@ -555,7 +592,7 @@ function outages(s: ReportSource): Block[] {
               { title: t("report.whatHappens") },
             ],
             rows: worst.slice(0, CAPS.outages).map((o, i) => [
-              [`${formatNumber(i + 1)}. `, { name: name(o.node) }],
+              [`${formatNumber(i + 1)}. `, { name: headed(o.node) }],
               [outageShareShort(o)],
               sentences([
                 // "2%" beside "No messages lost" reads as a mistake: what's missing is in the dead-letter queue.
@@ -917,7 +954,7 @@ function glance(s: ReportSource): Block[] {
       add(
         "outages",
         t("report.worstOutage"),
-        { name: naming(d)(worst.node) },
+        { name: outageNames(d)(worst.node) },
         worst.missing === null ? "" : ` · ${outageShare(worst)}`,
       );
   }
@@ -989,6 +1026,7 @@ export function buildReport(s: ReportSource): ReportDocument {
     ],
     sections,
     ...(s.picture && "ok" in s.picture ? { picture: s.picture.ok } : {}),
+    pictureNote: pictureNote(d),
     ...(s.mermaid ? { mermaid: s.mermaid } : {}),
     noPicture: t("report.failed", {
       reason: s.picture && "failed" in s.picture ? s.picture.failed : t("report.failedGeneral"),

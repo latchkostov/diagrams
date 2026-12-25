@@ -29,13 +29,22 @@ export type DiagramOp =
       props?: NodeProps;
       members?: Ref[];
       tone?: DiagramGroup["tone"];
+      /** Boundaries: shown as one card. How this person sees the diagram, not a change to it. */
+      collapsed?: boolean;
       fromSide?: Side | null;
       toSide?: Side | null;
       route?: "auto";
     }
   | { op: "remove"; targets: Ref[] }
   | { op: "insert_between"; from: Ref; to: Ref; kind: string; label: string; sublabel?: string; key?: string }
-  | { op: "add_boundary"; label: string; members: Ref[]; tone?: DiagramGroup["tone"]; key?: string }
+  | {
+      op: "add_boundary";
+      label: string;
+      members: Ref[];
+      tone?: DiagramGroup["tone"];
+      collapsed?: boolean;
+      key?: string;
+    }
   | { op: "add_note"; text: string; style?: "note" | "text"; near?: Ref; key?: string }
   | {
       op: "set_meta";
@@ -92,6 +101,8 @@ export interface ApplyOpsResult {
   errors: AiError[];
   warnings: string[];
   summary: string;
+  /** The boundaries the ops named as collapsed (true) or expanded (false). `diagram` holds it too. */
+  collapsed?: Record<string, boolean>;
   dryRun?: boolean;
 }
 export interface DescribeOptions {

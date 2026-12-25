@@ -1,7 +1,6 @@
 import { isDependency, relationOf } from "../../model/relations";
 import { isDenyRule } from "../../stencils/netDevices";
 import { t } from "../../i18n";
-import { annotationTitle } from "../annotations";
 import {
   GROUP_PREFIX,
   isAnnotationNode,
@@ -12,6 +11,7 @@ import {
   type GroupFlowNode,
   type SummaryCardNode,
 } from "../types";
+import { insideOf, lineOf, nameOf as nameOfNode, type InsideOf } from "./inside";
 import { around, boxOf, filled, owners, type Box } from "./members";
 
 // What the canvas draws while some boundaries are collapsed (docs/design-review/2026-12-24-c4-views-plan.md): one card
@@ -29,6 +29,12 @@ export interface Summary {
   hiddenBy(id: string): string[];
   /** Each connection → the line drawn for it, by id. Without one, it's inside a card. */
   drawnAs: ReadonlyMap<string, string>;
+  /** For Checks: the line a connection is drawn as, or the card it or a component is in, or the thing itself. */
+  drawnFor(id: string): string;
+  /** What a card or a line for several connections stands for; nothing for what is drawn as itself. */
+  insideOf(id: string): InsideOf | undefined;
+  /** What something is called on the canvas, by its flow id. */
+  nameOf(id: string): string;
   /** Boxes drawn at a size of their own: what React Flow measures there isn't the document's. */
   resized: ReadonlySet<string>;
 }
@@ -304,11 +310,7 @@ export function createProjection() {
     }
 
     const byId = new Map(nodes.map((n) => [n.id, n]));
-    const nameOf = (id: string) => {
-      const n = byId.get(id)!;
-      if (isAnnotationNode(n)) return annotationTitle(n.data);
-      return n.data.label || (isGroupNode(n) ? t("chrome.untitledBoundary") : id);
-    };
+    const nameOf = (id: string) => nameOfNode(byId.get(id)!);
     const drawnAs = new Map<string, string>();
     const rolled = new Map<string, { source: string; target: string; own: DiagramFlowEdge[]; back: number }>();
     const ends = new Map<string, string>(
@@ -318,12 +320,8 @@ export function createProjection() {
       const source = ends.get(e.source);
       const target = ends.get(e.target);
       if (source === undefined || target === undefined || source === target) continue;
-      // One line per direction and per way of talking. Dependencies share one per pair, pointing where most of them
-      // do, with a second arrowhead when some point the other way: one line in place of two halves the crossings.
-      const what = isDependency(e.data) ? "needs" : isDenyRule(e.data?.props) ? "deny" : (e.data?.kind ?? "async");
       const whole = source === e.source && target === e.target;
-      const pair = what === "needs" && source > target ? `${target}>${source}` : `${source}>${target}`;
-      const key = whole ? e.id : `rolled:${pair}:${what}`;
+      const key = whole ? e.id : lineOf(e, source, target);
       const line = rolled.get(key);
       if (line) {
         line.own.push(e);
@@ -379,6 +377,7 @@ export function createProjection() {
       return node;
     });
 
+    let sources: Map<string, string> | undefined;
     const resized = new Set([...boundaries.values(), ...frames].map((n) => n.id));
     return {
       nodes: nodes.flatMap((n) => {
@@ -393,6 +392,17 @@ export function createProjection() {
       cards: new Set(boundaries.keys()),
       hiddenBy: (id) => around(id, owner).filter((g) => collapsed.has(g)),
       drawnAs,
+      drawnFor(id) {
+        sources ??= new Map(edges.map((e) => [e.id, e.source]));
+        return drawnAs.get(id) ?? ends.get(sources.get(id) ?? id) ?? id;
+      },
+      insideOf(id) {
+        if (id.startsWith(GROUP_PREFIX) && boundaries.has(id.slice(GROUP_PREFIX.length))) return insideOf([id]);
+        const own = rolled.get(id)?.own;
+        const line = own && own.length > 1 ? drawn.find((e) => e.id === id) : undefined;
+        return line && insideOf([line.source, line.target], id);
+      },
+      nameOf,
       resized,
     };
   };

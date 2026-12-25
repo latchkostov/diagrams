@@ -1,7 +1,19 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, expectNoErrors, gotoCanvas, gotoLab, pageLoadTimeout, test } from "./fixtures";
+import { encodeShare } from "../../src/interop/share";
+import type { DiagramFile } from "../../src/model/types";
+import {
+  expect,
+  expectNoErrors,
+  gotoCanvas,
+  gotoLab,
+  gotoLive,
+  pageLoadTimeout,
+  test,
+  viewportTransform,
+  waitForCameraIdle,
+} from "./fixtures";
 import { watchedPage } from "./html-viewer";
 
 // The review report (src/report, docs/research/review-report.md): File ▸ Export as ▸ Review report… makes one document
@@ -104,6 +116,70 @@ test("outages that can't be downloaded are a failure to try again, not an answer
   await expect(status(page)).toHaveText("The report is ready.");
 });
 
+/** Web → Orders (API → Jobs → Worker), collapsed, with a simulation of its own. */
+const collapsed: DiagramFile = {
+  format: "diagrams/v1",
+  title: "Shop",
+  groups: [{ id: "orders", label: "Orders", tone: "aws", x: 300, y: 0, width: 1700, height: 500, collapsed: true }],
+  nodes: [
+    { id: "web", stencil: "client.browser", label: "Web", x: 0, y: 200 },
+    { id: "api", stencil: "service.node", label: "API", x: 400, y: 200, group: "orders" },
+    { id: "jobs", stencil: "aws.sqs", label: "Jobs", x: 900, y: 200, group: "orders" },
+    { id: "worker", stencil: "service.node", label: "Worker", x: 1500, y: 200, group: "orders" },
+  ],
+  edges: [
+    { id: "w-a", from: "web", to: "api", kind: "sync" },
+    { id: "a-j", from: "api", to: "jobs", kind: "async" },
+    { id: "j-w", from: "jobs", to: "worker", kind: "async" },
+  ],
+  simulations: [
+    {
+      id: "busy",
+      title: "A busy minute",
+      seed: 7,
+      traffic: [
+        { id: "t", node: "web", messageType: "Order", shape: { kind: "constant", ratePerSec: 5, durationMs: 60_000 } },
+      ],
+    },
+  ],
+};
+
+test("from Live, with a boundary collapsed: covers what's in it, and leaves everything as it was", async ({
+  page,
+  consoleErrors,
+}, info) => {
+  test.slow();
+  await gotoLive(page, `/?live=1&sim=busy#d=${await encodeShare(collapsed)}`);
+  const clock = async () => Number(await page.getByTestId("live-clock").getAttribute("data-ms"));
+  await expect(page.getByTestId("summary-card-orders")).toBeVisible();
+  await expect.poll(clock, { timeout: 20_000 }).toBeGreaterThan(1500);
+  await page.getByTestId("live-play").click();
+  await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "paused");
+  await waitForCameraIdle(page);
+  const stopped = [await clock(), await viewportTransform(page), page.url()];
+
+  await openReport(page);
+  await waitForReport(page);
+  const { text } = await save(page, "report-save-markdown", info.outputPath("collapsed.md"));
+  for (const part of ["| 1. API, in Orders |", "| Jobs |", "| Worker |", "Worst outage**: API, in Orders"])
+    expect(text).toContain(part);
+  const preview = page.getByTestId("report-page").contentFrame();
+  await expect(preview.getByRole("main")).toContainText("Orders is drawn closed, as one card.");
+  // Drawn as on the canvas: the card is a fraction of the boundary's 1,700 px.
+  expect(await preview.getByRole("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeLessThan(1500);
+  await expectNoErrorsOrScripts(page, consoleErrors);
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("report-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "paused");
+  await expect(page.getByTestId("summary-card-orders")).toBeVisible();
+  await expect(page.getByTestId("node-api")).toHaveCount(0);
+  expect([await clock(), await viewportTransform(page), page.url()]).toEqual(stopped);
+  // And the run goes on from there.
+  await page.getByTestId("live-play").click();
+  await expect.poll(clock).toBeGreaterThan(stopped[0] as number);
+});
+
 test("every state in the Lab shows without errors", async ({ page, consoleErrors }) => {
   for (const state of ["ready", "working", "failed", "empty"])
     await test.step(state, async () => {
@@ -147,7 +223,7 @@ async function expectFingerSized(page: Page) {
     .getByTestId(/^report-(include-|retry-|traffic|print|copy|save-|dialog-close)/);
   const sizes = await controls.evaluateAll((all) =>
     all.map((el) => {
-      const target = (el as HTMLInputElement).type === "checkbox" ? el.closest("label")! : el;
+      const target = ((el as HTMLInputElement).type === "checkbox" && el.closest("label")) || el;
       return { id: (el as HTMLElement).dataset.testid, height: target.getBoundingClientRect().height };
     }),
   );

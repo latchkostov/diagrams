@@ -1316,6 +1316,9 @@ const en = {
   "report.trafficUpToMany": "{count, plural, one {up to {rate} from # source} other {up to {rate} from # sources}}",
   // After one of the four above: "up to 80/s from Shoppers · simulation “The sale opens”".
   "report.trafficIn": "simulation “{simulation}”",
+  // Under the picture. {names} are boundaries, each drawn as one card instead of what's in it.
+  "report.collapsed":
+    "{count, plural, one {{names} is drawn closed, as one card. The report covers what's inside it too.} other {{names} are drawn closed, as one card each. The report covers what's inside them too.}}",
   // In place of a section that isn't ready.
   "report.pending": "Still being worked out…",
   "report.failed": "This couldn't be worked out: {reason}",
@@ -1810,6 +1813,11 @@ const en = {
   "file.privacy": "Privacy",
   "file.privacyDesc": "This diagram is private",
   "file.exportPng": "Export PNG",
+  // A submenu: the open diagram's earlier versions, kept in this browser.
+  "file.versions": "Versions",
+  "file.versionHistory": "Version history…",
+  "file.versionHistoryTitle": "Version history",
+  "file.saveVersion": "Save a version…",
   // Opens a full-screen view of what differs between the open diagram and another version of it.
   "file.compare": "Compare versions…",
   "file.compareDesc": "See what was added, removed or changed",
@@ -1906,12 +1914,14 @@ const en = {
   "clear.loadingTitle": "Clear everything",
   "clear.subtitle": "Live Diagrams forgets everything it keeps in this browser, then starts over.",
   "clear.confirm": "Clear everything",
+  // Earlier versions: the version history of diagrams.
   "clear.failed":
-    "Room copies kept on this device couldn't be cleared (the browser refused). Try again, or clear this site's data in the browser's settings.",
+    "Room copies or earlier versions kept on this device couldn't be cleared (the browser refused). Try again, or clear this site's data in the browser's settings.",
   "clear.reload": "Reload page",
   "clear.failedTitle": "Couldn't clear everything",
   "clear.restCleared": "Everything else was cleared.",
   "clear.diagrams": "Every diagram in Your diagrams, private ones included, and your edits to examples",
+  "clear.versions": "Their earlier versions, the ones you named too",
   "clear.links": "A diagram opened from a link, AI conversations, and where files were saved",
   "clear.settings": "Your settings, the language included",
   "clear.stays":
@@ -4914,6 +4924,9 @@ const en = {
   "whatBreaks.playHint": "Opens Live and plays it. Nothing is added to the diagram.",
   "whatBreaks.playStale": "The diagram changed: run again first",
   "whatBreaks.playUnavailable": "Live isn't available here.",
+  // A component in the ranking, with the boundary it's in: "PSP router, in Payments". Shown when the boundary is
+  // collapsed, or when another component has the same name.
+  "whatBreaks.inBoundary": "{name}, in {boundary}",
   "whatBreaks.simulation": "{name} down for {seconds, number} s",
   "whatBreaks.select": "Select it",
   // {count} more of a list: of outages in the ranking, or of components.
@@ -7199,6 +7212,9 @@ const en = {
   "checksCard.moreSimulations": "and {count, plural, one {{count} more simulation} other {{count} more simulations}}",
   // A label before the names of the nodes and connections a finding is about.
   "checksCard.involves": "Involves",
+  // Said by screen readers for the count on a collapsed boundary's card: what Checks found on anything inside it.
+  // {name} is the boundary's.
+  "checksCard.inside": "{count, plural, one {# finding} other {# findings}} in {name}",
   "checksCard.selectName": "Select {name}",
   "checksCard.checkingChange": "Checking your change…",
   "checksCard.more": "More: ignore, turn off, about",
@@ -8277,6 +8293,9 @@ const en = {
     "The browser's storage for this site is full or blocked, so the diagram couldn't be kept. Delete diagrams you don't need (File → Your diagrams…) or export this one to keep it.",
   "storage.editsNotSaved":
     "This browser can't save your edits (storage is full or blocked). They're kept until you leave: use File → Save or Export to keep them, or delete diagrams you don't need (File → Your diagrams…).",
+  // After deleting a diagram or making it private, when its version history couldn't be deleted along with it.
+  "storage.versionsLeft":
+    "This diagram's earlier versions couldn't be deleted yet. Live Diagrams tries again the next time you open it.",
   "storage.unreadable": "That diagram couldn't be read.",
   // {title} is only there for exactly one, so it belongs in =1 alone.
   "storage.retiredEdits":
@@ -8558,5 +8577,74 @@ const en = {
   "compare.focus": "Highlighted",
   "compare.expectationNamed": "Expectation “{name}”",
   "compare.expectationNumber": "Expectation {number, number}",
+  // File ▸ Versions ▸ Version history…: earlier versions of the open diagram, kept in this browser. "Version" is always
+  // an earlier state of the person's own diagram, never of the app.
+  // The one sentence that explains when versions are kept.
+  "versions.rule":
+    "A version is kept when you come back to a diagram after a break, every 15 minutes while you work, and before AI, a large deletion or a restore changes it.",
+  "versions.onDevice": "Kept in this browser only.",
+  "versions.namePlaceholder": "Name (optional)",
+  "versions.nameLabel": "Name of the version",
+  "versions.save": "Save version",
+  // Below the button that saves the diagram as it is now.
+  "versions.saveHint": "Versions you save or name stay until you delete them. The others are thinned out over time.",
+  "versions.saved": "Version saved.",
+  "versions.nothingToSave": "There's nothing to save yet: the diagram is empty.",
+  "versions.full": "There's no room for another saved version. Delete one first.",
+  "versions.failed": "That didn't work. The diagram itself is safe. Try again.",
+  "versions.empty": "No earlier versions yet. The first is kept as soon as you change this diagram.",
+  "versions.unavailable":
+    "This browser doesn't allow storage for earlier versions, in a private window for instance. The diagram itself is saved as usual.",
+  // Why this diagram has no version history.
+  "versions.nonePrivate": "Private diagrams keep no earlier versions, so nothing you removed stays behind.",
+  "versions.noneBlank": "This diagram is still blank. Its history starts when you add something.",
+  "versions.noneShared":
+    "This diagram came from a link, so it has no history here. Choose Save a copy to make it yours. Its history starts then.",
+  "versions.noneExample":
+    "This is an example. Its history starts with your first change, which makes it your own copy.",
+  // In a room somebody else shares.
+  "versions.noneViewing":
+    "You can only view this room, so no earlier versions are kept on this device while you're connected.",
+  "versions.noneElsewhere": "Only the diagrams in Your diagrams have a version history.",
+  // A version's date: {day} is "Today", "Yesterday" or a date like "Mon, 21 Dec".
+  "versions.when": "{day}, {time}",
+  // Why a version was kept, below its date.
+  "versions.causeOpened": "As it was opened",
+  "versions.causeBreak": "Before you came back to it",
+  "versions.causeWork": "While you worked",
+  "versions.causeAi": "Before an AI change",
+  "versions.causeDeletion": "Before a large deletion",
+  "versions.causeRestore": "Before a restore",
+  "versions.causeTab": "From another tab",
+  "versions.causeCleared": "Before saved edits were cleared",
+  "versions.causeSaved": "Saved by you",
+  // How the diagram now differs from that version; {changes} is a list such as "3 added, 1 changed".
+  "versions.since": "Since then: {changes}",
+  "versions.same": "Same as now",
+  "versions.unreadable": "This version can't be read. A newer Live Diagrams may have made it, or it's damaged.",
+  "versions.giveName": "Name this version",
+  "versions.changeName": "Rename",
+  // For a screen reader; {version} is its name or its date.
+  "versions.nameOne": "Name {version}",
+  "versions.renameOne": "Rename {version}",
+  "versions.deleteOne": "Delete {version}",
+  "versions.delete": "Delete",
+  "versions.deleteAll": "Delete all",
+  "versions.deleted": "{count, plural, one {Version deleted.} other {# versions deleted.}}",
+  "versions.undo": "Undo",
+  "versions.older": "{count, plural, other {Show older (#)}}",
+  // The older side of the comparison: {title} is the diagram's title then.
+  "versions.versionFrom": "{title} ({when})",
+  "versions.all": "All versions",
+  "versions.openCopy": "Open as a copy",
+  "versions.restore": "Restore this version",
+  // {version} is its name or its date.
+  "versions.restored": "Restored: {version}. What you had is kept as a version.",
+  "versions.copied": "Opened as “{title}”.",
+  "versions.refused": "Nothing was changed: this room doesn't take the restore. You can open the version as a copy.",
+  "versions.noRoom":
+    "This device is out of space, so earlier versions aren't kept for now. The diagram itself is saved.",
+  "versions.removedPrivate":
+    "{count, plural, one {Its earlier version was removed} other {Its # earlier versions were removed}}: private diagrams keep none. Making it not private again before you close this page brings them back.",
 } as const;
 export default en;

@@ -245,6 +245,77 @@ describe("a task's Cancel owns its toast", () => {
   });
 });
 
+describe("a patient notification takes nobody's place", () => {
+  const action = { label: "Undo", run() {} };
+
+  it("waits for the one showing, whose action stays, and for the one that follows it", () => {
+    const made = toast.success("Now private");
+    const later = notify("Its versions were removed", { patient: true });
+    toast.attach(made, action);
+    expect(interaction.current).toMatchObject({ id: made, action });
+    const cleared = toast.info("Conversation cleared", { action });
+    expect(interaction.current?.id).toBe(cleared);
+    toast.dismiss(cleared);
+    expect(interaction.current?.id).toBe(later);
+    toast.dismiss(later);
+    expect(interaction.current).toBeNull();
+  });
+
+  it("steps aside for one raised while it shows, and is released once", () => {
+    const onDismiss = vi.fn();
+    const patient = notify("Its versions were removed", { patient: true, onDismiss });
+    expect(interaction.current?.id).toBe(patient);
+    const undo = toast.info("Deleted", { action });
+    expect(interaction.current?.id).toBe(undo);
+    toast.dismiss(undo);
+    expect(interaction.current?.id).toBe(patient);
+    const task = toast.busy("Exporting", { blocking: true });
+    toast.dismiss(task);
+    expect(interaction.current?.id).toBe(patient);
+    expect(onDismiss).not.toHaveBeenCalled();
+    toast.dismiss(patient);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits while another is in use, and while a task or a dialog has the screen", () => {
+    const undo = toast.info("Deleted", { action });
+    interaction.contact("pointer", true);
+    const patient = notify("Its versions were removed", { patient: true });
+    expect(interaction.current?.id).toBe(undo);
+    const task = toast.busy("Exporting", { blocking: true });
+    toast.dismiss(task);
+    interaction.contact("pointer", false);
+    toast.dismiss(undo);
+    expect(interaction.current?.id).toBe(patient);
+    toast.dismiss(patient);
+
+    const close = openModalLayer({} as HTMLElement, { feedback: {} as HTMLElement });
+    const copied = toast.success("Copied");
+    const after = notify("Its versions were removed", { patient: true });
+    expect(interaction.layered.map((l) => l.toast.id)).toEqual([copied]);
+    close();
+    expect(interaction.current?.id).toBe(copied);
+    toast.dismiss(copied);
+    expect(interaction.current?.id).toBe(after);
+  });
+
+  it("shows two in turn, and is dismissed with the rest or by its own id", () => {
+    const undo = toast.info("Deleted", { action });
+    const waiting = notify("One", { patient: true });
+    toast.dismiss(waiting);
+    toast.dismiss(undo);
+    expect(interaction.current).toBeNull();
+    const first = notify("One", { patient: true });
+    const second = notify("Two", { patient: true });
+    expect(interaction.current?.id).toBe(first);
+    toast.dismiss(first);
+    expect(interaction.current?.id).toBe(second);
+    toast.info("Deleted", { action });
+    toast.dismiss();
+    expect(interaction.current).toBeNull();
+  });
+});
+
 describe("an action found later reaches its notification by id", () => {
   const clear = { label: "Clear conversation", run: () => {} };
 

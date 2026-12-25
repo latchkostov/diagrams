@@ -50,8 +50,8 @@ export const catalogBuckets = {
   // The canvas's small extras: the selection dialogs, and what a dependency's tooltip lists.
   selection: ["selection", "dependencyCard"],
   ai: ["ai"],
-  // Comparing two versions of a diagram.
-  compare: ["compare"],
+  // Comparing two versions of a diagram, and its version history.
+  compare: ["compare", "versions"],
   // Never in the app's catalogs: pages and apps with their own bundles. The Confluence app is English-only.
   standalone: ["staticAuth", "staticSkill", "viewerForge"],
 } as const;

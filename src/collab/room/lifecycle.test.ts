@@ -963,6 +963,38 @@ describe("signed rooms (P4)", () => {
     expect(titleOf(a)).toBe("Signed");
   });
 
+  it("knows whose copy only shows somebody else's work: a guest's who may view, while they're connected", async () => {
+    const net = new MemoryNetwork(),
+      clock = new FakeClock();
+    const a = browser(net, clock, 67),
+      b = browser(net, clock, 68);
+    const slug = await start(a);
+    expect(await session(a).appendRoster("policy", { viewOnly: true })).toBe(true);
+    await settle(net, a);
+    // What it is at the moment of each save.
+    const saved: boolean[] = [];
+    const save = b.library.save.bind(b.library);
+    b.library.save = (s, d) => {
+      saved.push(b.room.viewing(s));
+      return save(s, d);
+    };
+    await join(b, linkOf(a));
+    await settle(net, a, b);
+    const copy = b.room.getSnapshot().open!.slug!;
+    expect([a.room.viewing(slug), b.room.viewing(copy), b.room.viewing("my-other")]).toEqual([false, true, false]);
+    edit(a, (d) => ({ ...d, title: "Changed" }));
+    await settle(net, a, b);
+    b.room.flush();
+    expect(b.library.read(copy)?.title).toBe("Changed");
+    edit(a, (d) => ({ ...d, title: "Changed again" }));
+    await settle(net, a, b);
+    await b.room.leave();
+    expect(b.library.read(copy)?.title).toBe("Changed again");
+    expect(saved.length).toBeGreaterThanOrEqual(2);
+    expect(saved).not.toContain(false);
+    expect(b.room.viewing(copy)).toBe(false);
+  });
+
   it("a reload keeps its identity and its verified roles, before anyone else is back", async () => {
     const net = new MemoryNetwork(),
       clock = new FakeClock();
