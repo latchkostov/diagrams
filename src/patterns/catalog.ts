@@ -387,7 +387,7 @@ export const PATTERNS = {
     starter: "uploads",
     ender: "thumbnails",
     parts: {
-      uploads: { stencil: "client.browser", label: "Uploads", at: [0, 0], props: { ratePerSec: 10 } },
+      uploads: { stencil: "client.browser", label: "Uploads", at: [0, 0], props: { ratePerSec: 5 } },
       queue: { stencil: "generic.queue", label: "Photos to resize", at: [1, 0], props: patient },
       workers: {
         stencil: "generic.service",

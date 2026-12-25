@@ -119,14 +119,23 @@ const POINTS: Record<PatternId, (d: DiagramFile) => void> = {
     expect(n.partners.latency!.p95).toBeLessThan(800);
   },
   "autoscaled-workers": (d) => {
-    let most = 0;
-    let last = 0;
-    const n = play(d, spike("uploads", 10, 40), 60, (e) => {
-      last = e.snapshot().nodes.workers.replicas ?? 0;
-      most = Math.max(most, last);
+    const copies: number[] = [];
+    const waiting: number[] = [];
+    const usual = PATTERNS["autoscaled-workers"].parts.uploads.props.ratePerSec;
+    const n = play(d, spike("uploads", usual, 40), 60, (e) => {
+      const { nodes } = e.snapshot();
+      copies.push(nodes.workers.replicas ?? 0);
+      waiting.push(nodes.queue.backlog);
     });
-    expect(most).toBeGreaterThanOrEqual(4);
-    expect(last).toBe(1);
+    // One copy is enough for the traffic it starts with.
+    expect(new Set(copies.slice(0, 10))).toEqual(new Set([1]));
+    expect(Math.max(...waiting.slice(0, 10))).toBeLessThan(5);
+    // Eight times as much: more are started, and what waited is done.
+    expect(Math.max(...copies)).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...waiting)).toBeGreaterThan(50);
+    expect(waiting[45]).toBe(0);
+    // With the usual traffic still coming in, the spare ones go again, down to one.
+    expect(copies[59]).toBe(1);
     expect(n.thumbnails.processed).toBe(n.uploads.processed);
   },
   cqrs: (d) => {
