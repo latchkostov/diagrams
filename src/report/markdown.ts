@@ -32,7 +32,8 @@ function codeSpan(text: string, cell: boolean): string {
   if (cell && code.includes("\\|")) return `<code>${escapeMarkdown(code)}</code>`;
   const fence = "`".repeat(longestRun(code) + 1);
   const pad = code.startsWith("`") || code.endsWith("`") ? " " : "";
-  return fence + pad + (cell ? code.replace(/\|/g, "\\|") : code) + pad + fence;
+  // Only the pipes: every other backslash in a code span is itself, and would show twice if it were escaped.
+  return fence + pad + (cell ? code.split("|").join("\\|") : code) + pad + fence;
 }
 
 const linkTarget = (href: string) =>
