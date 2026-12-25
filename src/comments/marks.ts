@@ -90,23 +90,36 @@ export interface Size {
   width: number;
   height: number;
 }
+/** What the open list covers of the pane's sides (its width and margin in comments.css). */
+export interface Covered {
+  left: number;
+  right: number;
+}
+const LIST = 328;
+/** The list stands at the start of the line. A pane too narrow for a conversation beside it counts as free. */
+export const coveredBy = (list: boolean, rtl: boolean, pane: number): Covered =>
+  !list || pane < LIST + 336 ? { left: 0, right: 0 } : rtl ? { left: 0, right: LIST } : { left: LIST, right: 0 };
+
 /**
  * Where a conversation opens in a pane: beside what it's on, on the side with room (right, left, below, above), else
- * at the pane's right edge. Always wholly inside.
+ * at the pane's right edge. Always wholly inside, and clear of the list.
  */
 export function besidePlace(
   anchor: { x: number; y: number; width: number; height: number } | undefined,
   size: Size,
   pane: Size,
+  covered: Covered = { left: 0, right: 0 },
   gap = 14,
 ): { x: number; y: number } {
-  const keep = (v: number, max: number) => Math.max(8, Math.min(v, max - 8));
-  if (!anchor) return { x: keep(Infinity, pane.width - size.width), y: 8 };
+  const keep = (v: number, max: number, min = 0) => Math.max(min + 8, Math.min(v, max - 8));
+  const end = pane.width - covered.right;
+  const inside = (x: number) => keep(x, end - size.width, covered.left);
+  if (!anchor) return { x: inside(Infinity), y: 8 };
   const right = anchor.x + anchor.width + gap;
   const left = anchor.x - gap - size.width;
-  const at = (x: number, y: number) => ({ x: keep(x, pane.width - size.width), y: keep(y, pane.height - size.height) });
-  if (right + size.width + 8 <= pane.width) return at(right, anchor.y);
-  if (left >= 8) return at(left, anchor.y);
+  const at = (x: number, y: number) => ({ x: inside(x), y: keep(y, pane.height - size.height) });
+  if (right >= covered.left && right + size.width + 8 <= end) return at(right, anchor.y);
+  if (left >= covered.left + 8 && left + size.width <= end) return at(left, anchor.y);
   const below = anchor.y + anchor.height + gap;
   if (below + size.height + 8 <= pane.height) return at(anchor.x, below);
   const above = anchor.y - gap - size.height;

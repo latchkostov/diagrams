@@ -7,7 +7,7 @@ import type { CommentThread, DiagramFile } from "../model/types";
 import { addReply, addThread, removeMessage } from "./commands";
 import { pieces } from "./links";
 import { commentName, draftKey, draftStore, mine } from "./local";
-import { besidePlace, marks, type MarkItem } from "./marks";
+import { besidePlace, coveredBy, marks, type MarkItem } from "./marks";
 import { thingsOf } from "./names";
 import { commentId, deleteMessage, editMessage, hasRoom, reply, setResolved, startThread } from "./threads";
 
@@ -163,6 +163,26 @@ describe("where a conversation opens", () => {
       expect(p.x + size.width).toBeLessThanOrEqual(792);
       expect(p.y + size.height).toBeLessThanOrEqual(592);
     }
+  });
+});
+
+describe("where a conversation opens with the list open", () => {
+  const pane = { width: 1200, height: 600 };
+  const size = { width: 320, height: 200 };
+  it("is clear of the list, whichever side that's on", () => {
+    for (const rtl of [false, true]) {
+      const covered = coveredBy(true, rtl, pane.width);
+      for (const x of [-500, 0, 100, 340, 500, 700, 860, 1150, 2000])
+        for (const width of [26, 270, 900]) {
+          const p = besidePlace({ x, y: 100, width, height: 80 }, size, pane, covered);
+          expect(p.x).toBeGreaterThanOrEqual(covered.left + 8);
+          expect(p.x + size.width).toBeLessThanOrEqual(pane.width - covered.right - 8);
+        }
+    }
+  });
+  it("covers it where there's no room for both", () => {
+    expect(coveredBy(true, false, 600)).toEqual({ left: 0, right: 0 });
+    expect(coveredBy(false, false, 1200)).toEqual({ left: 0, right: 0 });
   });
 });
 

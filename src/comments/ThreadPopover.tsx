@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useStore, useStoreApi, type ReactFlowState } from "@xyflow/react";
 import { useCameraController } from "../canvas/camera";
-import { commentsPanel, type CommentSpot } from "../canvas/comments/panel";
+import { commentsPanel, useCommentsPanel, type CommentSpot } from "../canvas/comments/panel";
 import type { EdgeRoute } from "../canvas/geometry/router";
 import { useInteraction } from "../canvas/interaction/context";
 import { Icon } from "../components/Icon";
@@ -24,7 +24,7 @@ import type { CommentMessage, CommentThread } from "../model/types";
 import { addReply, addThread, changeText, removeMessage, reopen, resolve } from "./commands";
 import { pieces } from "./links";
 import { commentName, draftKey, draftStore, mine, useLocalComments } from "./local";
-import { besidePlace, markPlace, type MarkItem } from "./marks";
+import { besidePlace, coveredBy, markPlace, type MarkItem } from "./marks";
 import type { ThreadPlace } from "./threads";
 
 export interface PopoverProps {
@@ -439,10 +439,12 @@ export function ThreadPopover(props: PopoverProps) {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
+  const listOpen = !!useCommentsPanel().list;
   const at = useStore(
     (s: ReactFlowState) => {
+      const covered = coveredBy(listOpen, document.documentElement.dir === "rtl", s.width);
       const box = on === undefined ? undefined : anchorBox(s, routes, on);
-      return besidePlace(box, size, { width: s.width, height: s.height });
+      return besidePlace(box, size, { width: s.width, height: s.height }, covered);
     },
     (a, b) => a.x === b.x && a.y === b.y,
   );

@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useStoreApi } from "@xyflow/react";
 import { useCameraController } from "../canvas/camera";
 import { commentsPanel, type CommentSpot } from "../canvas/comments/panel";
 import { useInteraction } from "../canvas/interaction/context";
@@ -12,6 +13,7 @@ import { saidIn } from "../model/comments";
 import type { CommentThread } from "../model/types";
 import { removeAll } from "./commands";
 import { draftKey, draftStore, useLocalComments } from "./local";
+import { coveredBy } from "./marks";
 
 const SAVE_WITHOUT = "file.export-without-comments";
 const lastTime = (th: CommentThread) => th.messages.at(-1)!.time;
@@ -40,6 +42,7 @@ export function CommentsList({
   const phone = usePhone();
   const interaction = useInteraction();
   const camera = useCameraController();
+  const store = useStoreApi();
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const heading = useId();
@@ -72,7 +75,12 @@ export function CommentsList({
 
   const goTo = (spot: CommentSpot) => {
     const at = placeOf(spot);
-    if (at) camera?.goTo(at);
+    if (at) {
+      // To the middle of what the list leaves free.
+      const { width, transform } = store.getState();
+      const { left, right } = coveredBy(!phone, document.documentElement.dir === "rtl", width);
+      camera?.goTo({ x: at.x - (left - right) / 2 / Math.max(transform[2], 0.9), y: at.y });
+    }
     commentsPanel.show(spot);
     if (phone) commentsPanel.closeList();
   };
