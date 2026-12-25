@@ -140,14 +140,14 @@ test("a guide reads in its own direction in a right-to-left language", async ({ 
   await page.addInitScript(() => localStorage.setItem("diagrams.locale", "ar"));
   await page.goto("./?view=gallery");
   const limits = page.getByTestId("drawer-about-limits");
-  const direction = () => limits.evaluate((el) => getComputedStyle(el.lastElementChild!).direction);
+  const direction = () => limits.evaluate((el) => getComputedStyle(el.lastElementChild ?? el).direction);
   await page.getByTestId("gallery-search").fill("aws.sqs");
   await page.getByTestId("stencil-tile-aws.sqs").click();
   await expect(limits).toBeVisible();
   expect(await direction()).toBe("rtl");
   await shot(page, "drawer-ar-translated");
   // Text without a translation is English: its full stops belong at the end of the line.
-  await limits.evaluate((el) => (el.lastElementChild!.textContent = "English text."));
+  await limits.evaluate((el) => ((el.lastElementChild ?? el).textContent = "English text."));
   expect(await direction()).toBe("ltr");
 });
 
