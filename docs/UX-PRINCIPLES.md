@@ -122,6 +122,10 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   node is made and closes with Enter or Esc, or when focus leaves its name fields. The same holds for a node added
   from the rail or Ctrl+K and named with Enter straight after. An edit in between (a nudge, another node) closes it,
   and the name is then a step of its own.
+- **Pattern** (never "template" or "snippet"): a small, working piece of architecture to add to a diagram (the stencil
+  drawer's **Patterns**, Ctrl+K). It's added as a stencil is: by itself, after the one component selected, or into a
+  connection. What is yours takes the place of its made-up caller and destination, in one Undo step. Once added it's
+  ordinary components. An **example** is a whole diagram to open.
 - **The next node**: a single selected node shows one **"+"** on its downstream side (right, or below in a
   top-to-bottom diagram; another side when a neighbour or a label is there). Never a "+" on every node, never
   on hover. **Alt+→ / Alt+↓** add downstream (the new node is fed by the selected one), **Alt+← / Alt+↑**

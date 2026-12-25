@@ -1,6 +1,6 @@
 # Patterns: insert a small, working piece of architecture
 
-Status: plan, 2026-12-25.
+Status: built, 2026-12-25.
 
 ## What a person gets
 
@@ -57,13 +57,14 @@ Left out, because the simulation can't show their point honestly:
   app beside a Kafka topic?), and vendor stencils have delivery rules of their own, which would change what the
   pattern shows. **Change stencil** on a part does it, one at a time.
 - **Names stay English in the file**, like every name the app writes. Names in the drawer are translated.
-- **Agents** get one operation, `add_pattern`, and the patterns in the stencil search they already have.
+- **Agents** get one operation of `edit_diagram`, `add_pattern` (by itself, `from` a node, or on the connection `from` → `to`).
+  Its schema lists the patterns, so there's no second search.
 
 ## File format
 
-Nothing new. A pattern becomes ordinary components and connections; the file doesn't remember it was one. The settings
-need planning revision `p4-w3`. A diagram on an older one is asked to update first, as for autoscaling, because updating can
-change what its own simulation shows.
+Nothing new. A pattern becomes ordinary components and connections; the file doesn't remember it was one. Each
+pattern says the oldest simulation model that plays it as promised (`since`, from `p1` to `p4`), and is played on that one and
+on the newest. A diagram on an older one is asked to update first, because updating can change what its own simulation shows.
 
 ## Edge cases
 
