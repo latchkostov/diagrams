@@ -13,6 +13,7 @@ const DRAG = 4;
 interface Props {
   summary: Summary;
   control: SummaryControl;
+  uncover(ids: readonly string[], groups?: readonly string[]): boolean;
   nodes: readonly FlowNode[];
   edges: readonly DiagramFlowEdge[];
   host: SummaryHost;
@@ -30,7 +31,7 @@ export function SummaryLayer(props: Props) {
   const { editor, wrapper, nodes, edges, summary } = props;
   const expandAll = () => now.current.control.run("expand-all");
 
-  // Something inside a card got selected: Undo, Ctrl+K, a finding. It opens, and comes into view.
+  // Something inside a card got selected without being gone to: Undo, Select similar. It opens, and comes into view.
   // Selected with its whole card (Undo of deleting one), it's the card that is meant.
   const picked = new Set(nodes.flatMap((n) => (n.selected ? [n.id] : [])));
   const inClosed = (id: string) => {
@@ -38,14 +39,10 @@ export function SummaryLayer(props: Props) {
     return card !== undefined && !picked.has(`group:${card}`);
   };
   const hidden = [
-    ...nodes.flatMap((n) => (n.selected && inClosed(n.id) ? summary.hiddenBy(n.id) : [])),
-    ...edges.flatMap((e) =>
-      e.selected && summary.drawnAs.get(e.id) !== e.id && [e.source, e.target].some(inClosed)
-        ? [e.source, e.target].flatMap(summary.hiddenBy)
-        : [],
-    ),
+    ...nodes.filter((n) => n.selected && inClosed(n.id)),
+    ...edges.filter((e) => e.selected && summary.drawnAs.get(e.id) !== e.id && [e.source, e.target].some(inClosed)),
   ];
-  const opening = [...new Set(hidden)].join("\n");
+  const opening = hidden.map((x) => x.id).join("\n");
   const covered = nodes.some((n) => n.selected && summary.cardOf.has(n.id) && !inClosed(n.id));
   useEffect(() => {
     if (!covered || opening) return;
@@ -61,14 +58,16 @@ export function SummaryLayer(props: Props) {
   }, [covered, opening]);
   useEffect(() => {
     if (!opening) return;
-    const { control, host } = now.current;
-    control.run("expand", ...opening.split("\n"));
-    const { nodes, edges } = now.current;
+    const { nodes, edges, uncover, host } = now.current;
     const wanted = [
       ...nodes.flatMap((n) => (n.selected ? [n.id] : [])),
       ...edges.flatMap((e) => (e.selected ? [e.source, e.target] : [])),
     ];
-    requestAnimationFrame(() => reveal(host.controller, wanted));
+    // After this commit: it draws again before it returns.
+    queueMicrotask(() => {
+      uncover(opening.split("\n"));
+      reveal(host.controller, wanted);
+    });
   }, [opening]);
 
   useLayoutEffect(
@@ -77,13 +76,7 @@ export function SummaryLayer(props: Props) {
       lockEditor(editor, {
         summary: () => now.current.summary,
         nodes: () => now.current.nodes,
-        open: (ids) => {
-          const { hiddenBy, cardOf } = now.current.summary;
-          const cards = new Set(
-            ids.flatMap((id) => [id, `group:${id}`].filter((x) => cardOf.has(x)).flatMap(hiddenBy)),
-          );
-          if (cards.size) now.current.control.run("expand", ...cards);
-        },
+        open: (ids, groups) => void now.current.uncover(ids, groups),
         expandAll,
       }),
     [editor],
@@ -113,17 +106,24 @@ export function SummaryLayer(props: Props) {
       if (!store.getState().paneDragging) sayLocked(expandAll);
     };
     // A double-click adds something here, or names the one connection a line stands for: it's neither.
+    const rolled = (e: MouseEvent) =>
+      e.target instanceof Element && !!e.target.closest(".is-rolled, [data-edge^='rolled:']");
     const twice = (e: MouseEvent) => {
-      const on = e.target instanceof Element ? e.target : null;
-      const pane = on?.classList.contains("react-flow__pane");
-      if (!pane && !on?.closest(".is-rolled, [data-edge^='rolled:']")) return;
+      const pane = e.target instanceof Element && e.target.classList.contains("react-flow__pane");
+      if (!pane && !rolled(e)) return;
       e.stopPropagation();
       if (pane) sayLocked(expandAll);
     };
+    // Such a line isn't a thing to pick: a click on it is one on the canvas.
+    const once = (e: MouseEvent) => {
+      if (rolled(e) && !e.shiftKey && !e.ctrlKey && !e.metaKey) now.current.host.editor.select({});
+    };
+    root.addEventListener("click", once);
     root.addEventListener("pointerdown", down);
     root.addEventListener("pointermove", move);
     root.addEventListener("dblclick", twice, true);
     return () => {
+      root.removeEventListener("click", once);
       root.removeEventListener("dblclick", twice, true);
       root.removeEventListener("pointerdown", down);
       root.removeEventListener("pointermove", move);

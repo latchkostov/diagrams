@@ -2,7 +2,9 @@ import { borderRadius } from "../../model/borderRadius";
 import { memo, type CSSProperties } from "react";
 import { NodeResizeControl, ResizeControlVariant, type NodeProps } from "@xyflow/react";
 import { useDiagram } from "../DiagramContext";
-import type { GroupFlowNode } from "../types";
+import type { FlowNode, GroupFlowNode } from "../types";
+import { canCollapse } from "../summary/useSummary";
+import { useGraphStore } from "../useGraphStore";
 
 import { isHexColor } from "../../model/colors";
 import { resolveGroupTone } from "../groupTones";
@@ -12,6 +14,7 @@ import { t } from "../../i18n";
 /** Boundary box (cloud, cluster, network) drawn behind nodes. Dragged by its label; a double-click names it. */
 function GroupNodeImpl({ data, selected }: NodeProps<GroupFlowNode>) {
   const { rename, collapse, fixed, boundaryResized } = useDiagram();
+  const closes = useGraphStore((s) => !!selected && !!collapse && canCollapse(s.nodes as FlowNode[], data.groupId));
   const radius = borderRadius(data.borderRadius) ?? 20;
   return (
     <div
@@ -52,7 +55,7 @@ function GroupNodeImpl({ data, selected }: NodeProps<GroupFlowNode>) {
         <span className="grp-swatch" />
         {data.label}
       </div>
-      {selected && collapse && (
+      {closes && collapse && (
         <button
           type="button"
           className="grp-collapse nodrag nopan"

@@ -168,9 +168,12 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
         title={
           settings.length
             ? undefined
-            : [label.mode !== "full" && label.mode !== "wrap" ? label.text : undefined, tip]
+            : // A line for several connections begins with its own label.
+              data?.names ||
+              [label.mode !== "full" && label.mode !== "wrap" ? label.text : undefined, tip]
                 .filter(Boolean)
-                .join("\n") || undefined
+                .join("\n") ||
+              undefined
         }
         {...(settings.length
           ? {

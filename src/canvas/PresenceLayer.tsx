@@ -16,13 +16,16 @@ interface Box {
   h: number;
 }
 
+/** What a peer's selection is drawn on: itself, or the card it's in, once however much of it they selected. */
+const targets = (p: RoomPeer, cardOf?: ReadonlyMap<string, string>): readonly string[] =>
+  cardOf ? [...new Set(p.selection.map((id) => (cardOf.has(id) ? `group:${cardOf.get(id)}` : id)))] : p.selection;
+
 function boxes(s: ReactFlowState, peers: readonly RoomPeer[], cardOf?: ReadonlyMap<string, string>): Map<string, Box> {
   const out = new Map<string, Box>();
   for (const p of peers)
-    for (const id of p.selection) {
+    for (const id of targets(p, cardOf)) {
       if (out.has(id)) continue;
-      const card = cardOf?.get(id);
-      const n = s.nodeLookup.get(card ? `group:${card}` : id);
+      const n = s.nodeLookup.get(id);
       if (!n || n.hidden) continue;
       const w = n.measured?.width ?? n.width ?? 0;
       const h = n.measured?.height ?? n.height ?? 0;
@@ -68,7 +71,7 @@ export function PresenceLayer({
   const selectors = new Map<string, RoomPeer[]>();
   const firstDrawn = new Map<string, string>();
   for (const p of peers)
-    for (const id of p.selection) {
+    for (const id of targets(p, cardOf)) {
       if (!placed.has(id)) continue;
       const list = selectors.get(id);
       if (list) list.push(p);

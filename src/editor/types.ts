@@ -68,6 +68,12 @@ export type SummaryCommand = "collapse" | "expand" | "collapse-all" | "expand-al
 export interface SummaryControl {
   /** The boundaries drawn as a card now. */
   readonly collapsed: ReadonlySet<string>;
+  /** Whether a boundary has a component in it, so that a card can stand for it. */
+  canCollapse(groupId: string): boolean;
+  /** Whether something (a flow id) is inside a card, so not on screen. */
+  hides(id: string): boolean;
+  /** The diagram as this person's file and share link hold it: opening as they see it. */
+  saved(diagram: DiagramFile): DiagramFile;
   /** Whether Collapse all would leave more than one card in place of nearly everything. */
   canCollapseAll(): boolean;
   run(command: SummaryCommand, ...groupIds: string[]): void;

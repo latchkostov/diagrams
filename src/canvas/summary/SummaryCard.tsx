@@ -14,7 +14,7 @@ import type { SummaryCardNode } from "../types";
 /** A collapsed boundary: its name, what's in it, and the way in. */
 export const SummaryCard = memo(function SummaryCard({ data, selected }: NodeProps<SummaryCardNode>) {
   useLocale();
-  const { rename, expand, presenting } = useDiagram();
+  const { rename, expand, collapse, presenting } = useDiagram();
   const name = data.label || t("chrome.untitledBoundary");
   const card = (
     <div
@@ -42,8 +42,9 @@ export const SummaryCard = memo(function SummaryCard({ data, selected }: NodePro
           className="sum-expand nodrag nopan"
           title={t("menu.expand")}
           aria-label={t("canvas.expandNamed", { name })}
-          // The canvas is one Tab stop: a card's actions are in its menu and in Properties.
-          tabIndex={-1}
+          // While editing, the canvas is one Tab stop: a card's actions are in its menu and in Properties. Where nothing
+          // is edited there are neither, and this is the keyboard's way in.
+          tabIndex={collapse ? -1 : 0}
           data-testid={`summary-expand-${data.groupId}`}
           onClick={(e) => {
             e.stopPropagation();

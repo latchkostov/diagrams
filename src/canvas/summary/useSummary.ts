@@ -10,7 +10,9 @@ import {
   type SetStateAction,
 } from "react";
 import type { NodeProps, OnNodesChange } from "@xyflow/react";
+import { flushSync } from "react-dom";
 import type { SummaryControl } from "../../editor/types";
+import { withCollapsed } from "../../model/collapsed";
 import { t } from "../../i18n";
 import { notify } from "../../interop/ui/toast";
 import { loadFailed, loadOnce, whenIdle } from "../../lib/lazyLoad";
@@ -31,6 +33,9 @@ const READY: Promise<unknown> = Object.assign(Promise.resolve(), { status: "fulf
 /** What a canvas waits for before its first paint when its file opens collapsed. Failed, it opens expanded. */
 export const summaryNeeded = (collapsed: ReadonlySet<string>) =>
   !collapsed.size || code ? READY : (first ??= load().catch(() => {}));
+
+/** Whether a boundary holds a component, here or in the canvas's drawn nodes. Assumed until the code is in. */
+export const canCollapse = (nodes: readonly FlowNode[], id: string) => !code || code.filled(nodes).has(id);
 
 export type SummaryState = { ids: ReadonlySet<string>; anchor?: Anchor };
 const NONE: ReadonlySet<string> = new Set();
@@ -63,6 +68,9 @@ export function useSummary(
   const control = useMemo<SummaryControl>(
     () => ({
       collapsed: summary?.cards ?? NONE,
+      canCollapse: (id) => canCollapse(now.current.nodes, id),
+      hides: (id) => !!summary?.cardOf.has(id),
+      saved: (d) => withCollapsed(d, now.current.ids),
       canCollapseAll: () => (code ? !!code.collapseAll(now.current.nodes).length : true),
       run(command, ...groups) {
         const go = () =>
@@ -73,10 +81,16 @@ export function useSummary(
         void go();
       },
     }),
-    [summary?.cards, direction],
+    [summary, direction],
+  );
+  /** Opens what hides these ids, and `groups`, drawn when it returns: true when there was something to open. */
+  const uncover = useCallback(
+    (ids: readonly string[], groups: readonly string[] = []) =>
+      !!code && flushSync(() => code!.openAround(ids, groups, { ...now.current, setState, direction })),
+    [direction],
   );
   // Messages need every component to travel between, so Live opens everything. Said, as that is a surprise.
-  const shownWhole = whole && !!state.ids.size;
+  const shownWhole = whole && !!code && [...state.ids].some((id) => code!.filled(nodes).has(id));
   useEffect(() => {
     if (shownWhole) notify(t("canvas.liveShowsAll"), { kind: "info" });
   }, [shownWhole]);
@@ -94,6 +108,7 @@ export function useSummary(
     ids: state.ids,
     summary,
     control,
+    uncover,
     measuring,
     nodes: summary?.nodes ?? nodes,
     edges: summary?.edges ?? edges,

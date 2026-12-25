@@ -155,7 +155,7 @@ export function GroupPanel({ group, editor, groups, cards }: InspectorProps & { 
         </select>
       </Field>
       <div className="insp-actions">
-        {editor.summary && (
+        {(collapsed || editor.summary?.canCollapse(id)) && (
           <button
             className="btn"
             onClick={() => editor.summary?.run(collapsed ? "expand" : "collapse", id)}

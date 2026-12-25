@@ -8,6 +8,7 @@ import {
   isAnnotationNode,
   isDiagramNode,
   isGroupNode,
+  isSummaryCard,
   type DiagramFlowEdge,
   type FlowNode,
   type GroupFlowNode,
@@ -102,6 +103,18 @@ function around(id: string, owner: ReadonlyMap<string, string>): string[] {
   return out;
 }
 
+const filledBy = new WeakMap<readonly FlowNode[], ReadonlySet<string>>();
+/** The boundaries with a component somewhere in them: the ones a card can stand for. Also of what's drawn, cards included. */
+export function filled(nodes: readonly FlowNode[], owner?: ReadonlyMap<string, string>): ReadonlySet<string> {
+  const known = filledBy.get(nodes);
+  if (known) return known;
+  const by = owner ?? owners(nodes);
+  const out = new Set<string>();
+  for (const n of nodes) if (isDiagramNode(n) || isSummaryCard(n)) for (const g of around(n.id, by)) out.add(g);
+  filledBy.set(nodes, out);
+  return out;
+}
+
 /**
  * What "Collapse all" collapses: the outermost boundaries. One that holds more than half of the components, and others
  * inside it, is the picture's frame and stays open; the ones inside it collapse instead. Empty when that would leave
@@ -173,6 +186,25 @@ function separate(boxes: Box[], cards: number): [Map1, Map1] {
   const through = (list: [number, number][]) => (v: number) =>
     list.reduce((at, [from, by]) => (at >= from ? at + by : at), v);
   return [through(pushes.x), through(pushes.y)];
+}
+
+/** How many different connections a line's hover text names. */
+const NAMED = 7;
+/** Each connection by its label, or by its ends when it has none. The same words are said once, with how often. */
+function listed(own: readonly DiagramFlowEdge[], nameOf: (id: string) => string): string[] {
+  const times = new Map<string, number>();
+  for (const e of own) {
+    const words = e.data?.label || `${nameOf(e.source)} → ${nameOf(e.target)}`;
+    times.set(words, (times.get(words) ?? 0) + 1);
+  }
+  // One left over takes the line that would say so.
+  const all = [...times];
+  const shown = all.slice(0, all.length > NAMED + 1 ? NAMED : undefined);
+  const more = own.length - shown.reduce((n, [, count]) => n + count, 0);
+  return [
+    ...shown.map(([words, count]) => (count > 1 ? `${words} ×${count}` : words)),
+    ...(more ? [t("canvas.andMore", { count: more })] : []),
+  ];
 }
 
 /** One drawing's projection. It reuses what it drew last time, so React Flow redraws only what changed. */
@@ -258,12 +290,11 @@ export function createProjection() {
     anchor?: Anchor,
   ): Summary | undefined {
     const owner = owners(nodes);
-    const filled = new Set<string>();
-    for (const n of nodes) if (isDiagramNode(n)) for (const g of around(n.id, owner)) filled.add(g);
+    const full = filled(nodes, owner);
     /** The outermost collapsed boundary around something, or the thing itself. */
     const cardAt = (n: FlowNode) => {
       const own = isGroupNode(n) ? [n.data.groupId] : [];
-      return [...own, ...around(n.id, owner)].filter((id) => collapsed.has(id) && filled.has(id)).at(-1);
+      return [...own, ...around(n.id, owner)].filter((id) => collapsed.has(id) && full.has(id)).at(-1);
     };
     const cardOf = new Map<string, string>();
     const inside = new Map<string, FlowNode[]>();
@@ -383,8 +414,7 @@ export function createProjection() {
       // Only dependencies share a line both ways, and then it has to say so: in its arrowheads, its hover text and its name.
       const mutual =
         back && back < own.length ? t("canvas.dependMutually", { a: nameOf(source), b: nameOf(target) }) : "";
-      const labels = own.flatMap((e) => (e.data?.label ? [e.data.label] : []));
-      const names = [...new Set(mutual ? [mutual, ...labels] : labels)].join("\n");
+      const names = [...(mutual ? [mutual] : []), label, ...listed(own, nameOf)].join("\n");
       const last = before.get(key);
       const same =
         last?.data?.label === label &&

@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import type { CameraController } from "../camera";
 import type { FocusApi } from "../interaction";
 import { GROUP_PREFIX, isGroupNode, type DiagramFlowEdge, type FlowNode, type SummaryCardNode } from "../types";
-import { collapseAll, createProjection, type Summary } from "./project";
+import { collapseAll, createProjection, filled, type Summary } from "./project";
 import type { SummaryState } from "./useSummary";
 
 /** What the canvas lends the summary's commands. Read-only canvases have no document commands. */
@@ -29,9 +29,36 @@ export interface SummaryNow {
 const nameOf = (nodes: readonly FlowNode[], id: string) =>
   nodes.filter(isGroupNode).find((n) => n.data.groupId === id)?.data.label || t("chrome.untitledBoundary");
 
+/**
+ * Opens whatever hides these (the document's ids: things, `group:` for boundaries, connections), and `groups`. Only
+ * that: the selection and the keyboard are the caller's. The outermost card's place stays put. False when all shows.
+ */
+export function openAround(
+  ids: readonly string[],
+  groups: readonly string[],
+  { edges, summary, ids: closed, setState }: SummaryNow,
+): boolean {
+  const hiding = new Set(groups);
+  if (summary) {
+    const ends = new Map(edges.map((e) => [e.id, [e.source, e.target]]));
+    for (const id of ids)
+      if (summary.drawnAs.get(id) !== id)
+        for (const g of (ends.get(id) ?? [id]).flatMap(summary.hiddenBy)) hiding.add(g);
+  }
+  if (![...hiding].some((g) => closed.has(g))) return false;
+  const card = summary?.nodes.find((n) => [...hiding].some((g) => summary.cards.has(g) && n.id === GROUP_PREFIX + g));
+  setState({
+    ids: new Set([...closed].filter((id) => !hiding.has(id))),
+    anchor: card && { id: card.id, ...card.position },
+  });
+  return true;
+}
+
 /** Collapses or expands. The selection follows into a card that just closed over it. */
 export function runSummary(command: SummaryCommand, groups: readonly string[], now: SummaryNow) {
   const { nodes, edges, summary, host } = now;
+  // Nothing in it: nothing to sum up.
+  if (command === "collapse" && !groups.some((id) => filled(nodes).has(id))) return;
   const ids = new Set(command === "expand-all" ? [] : now.ids);
   if (command === "collapse-all") {
     const all = collapseAll(nodes);

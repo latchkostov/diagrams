@@ -1,12 +1,14 @@
 import type { EditorApi } from "../../editor/types";
+import type { DiagramFile } from "../../model/types";
 import { notify } from "../../interop/ui/toast";
 import { t } from "../../i18n";
 import { GROUP_PREFIX, isDiagramNode, isGroupNode, type FlowNode } from "../types";
 import type { Summary } from "./project";
 
 // While something is collapsed, positions on screen are computed: a command that puts, moves or connects something
-// would write a place nobody saw. This is the one list of those commands. Each says why it did nothing, with the way
-// on. Everything else (names, settings, deleting, boundaries, Undo) works on the document, and shows.
+// would write a place nobody saw, or put it in a card that then hides it. This is the one list of those commands. Each
+// says why it did nothing, with the way on. Everything else (names, settings, deleting, Undo) works on the document,
+// and shows.
 
 /** What a refused command returns. */
 const REFUSED = {
@@ -33,9 +35,26 @@ const REFUSED = {
   fitGroupToContents: () => {},
   transferBoundary: () => Promise.resolve(false),
   moveIntoBoundary: () => Promise.resolve(false),
+  // A boundary around places nobody sees, or one that takes in whatever is really there.
+  groupNodes: () => null,
+  convertGroupToZone: () => null,
+  convertZoneToBoundary: () => null,
 } satisfies {
   [K in keyof EditorApi]?: (...args: never[]) => ReturnType<Extract<EditorApi[K], (...args: never[]) => unknown>>;
 };
+
+/** Commands that take a patch as their second argument: refused when it has one of PLACES. */
+export const PATCHES = [
+  "updateNode",
+  "updateNodes",
+  "updateEdge",
+  "updateEdges",
+  "updateGroup",
+  "updateGroups",
+  "updateAnnotation",
+  "updateAnnotations",
+] as const satisfies (keyof EditorApi)[];
+export const PLACES = ["x", "y", "width", "height", "group", "waypoints", "from", "to"] as const;
 
 export const LOCKED = Object.keys(REFUSED) as (keyof typeof REFUSED)[];
 
@@ -49,8 +68,8 @@ interface LockHost {
   /** What's drawn now. */
   summary(): Summary;
   nodes(): readonly FlowNode[];
-  /** Expands whatever hides these (the document's ids). */
-  open(ids: readonly string[]): void;
+  /** Expands whatever hides these (flow ids), and these boundaries. */
+  open(ids: readonly string[], groups: readonly string[]): void;
   expandAll(): void;
 }
 
@@ -66,12 +85,15 @@ export function lockEditor(editor: EditorApi, host: LockHost): () => void {
         return REFUSED[name]();
       },
     });
-  /** A box or a bend typed or dragged: the same as moving. */
-  const moves = (patch: object) => ["x", "y", "width", "height", "waypoints"].some((key) => key in patch);
+  /** A place typed, dragged or picked, or another boundary to be in: the same as moving. */
+  for (const name of PATCHES)
+    Object.assign(changed, {
+      [name]: (...args: [unknown, object, unknown?]) =>
+        PLACES.some((key) => key in args[1]) ? refuse() : (own[name] as (...args: unknown[]) => void)(...args),
+    });
   Object.assign(changed, {
-    updateGroup: (id, patch, opts) => (moves(patch) ? refuse() : own.updateGroup!(id, patch, opts)),
-    updateAnnotation: (id, patch, opts) => (moves(patch) ? refuse() : own.updateAnnotation!(id, patch, opts)),
-    updateEdges: (ids, patch, opts) => (moves(patch) ? refuse() : own.updateEdges!(ids, patch, opts)),
+    /** What a card holds would spill onto the canvas. */
+    ungroup: (id) => (host.summary().cards.has(id) ? refuse() : own.ungroup!(id)),
     /** Everything on screen; what's inside a card goes with its card. */
     selectAll: () => {
       const { nodes, edges } = host.summary();
@@ -115,10 +137,32 @@ export function lockEditor(editor: EditorApi, host: LockHost): () => void {
     },
     /** An agent's edit, or a command built on one: it works on the document, and what it touched is opened. */
     applyDiagram: (next, opts) => {
+      const was = { edges: editor.getDiagram().edges, hiddenBy: host.summary().hiddenBy };
       const diff = own.applyDiagram!(next, opts);
-      const touched = new Set([...diff.added.ids, ...diff.updated.ids, ...diff.moved.ids]);
-      const ends = next.edges.flatMap((e) => (touched.has(e.id) ? [e.from, e.to] : []));
-      host.open([...touched, ...ends]);
+      const things = (at: "nodes" | "groups" | "annotations", ...sets: (typeof diff.added)[]) =>
+        sets.flatMap((set) => set[at].map((id) => (at === "groups" ? GROUP_PREFIX + id : id)));
+      const ends = (edges: DiagramFile["edges"], ...sets: (typeof diff.added)[]) => {
+        const ids = new Set(sets.flatMap((set) => set.edges));
+        return edges.flatMap((e) => (ids.has(e.id) ? [e.from, e.to] : []));
+      };
+      const kept = [diff.added, diff.updated, diff.moved];
+      // Deleted, it can't be looked up any more: what hid it opens, if that's still there.
+      const gone = [
+        ...things("nodes", diff.removed),
+        ...things("annotations", diff.removed),
+        ...things("groups", diff.removed),
+        ...ends(was.edges, diff.removed),
+      ].flatMap(was.hiddenBy);
+      const left = new Set(next.groups?.map((g) => g.id));
+      host.open(
+        [
+          ...things("nodes", ...kept),
+          ...things("annotations", ...kept),
+          ...things("groups", ...kept),
+          ...ends(next.edges, ...kept),
+        ],
+        gone.filter((g) => left.has(g)),
+      );
       return diff;
     },
   } satisfies Partial<EditorApi>);

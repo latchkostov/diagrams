@@ -797,6 +797,11 @@ function CanvasInner({
       interaction.dispatch({ type: "selection.changed", cause: "palette", target: { kind: "node", id }, placed }),
     [interaction],
   );
+  const goTo = useCallback(
+    (id: string, opened: boolean) =>
+      opened ? void controller.whenSelectionMeasured(() => controller.goTo(id)) : controller.goTo(id),
+    [controller],
+  );
   const openPicker = useCallback<NonNullable<import("../palette/host").CanvasHost["openPicker"]>>(
     (menu) => {
       const rect = wrapper.current?.getBoundingClientRect();
@@ -826,9 +831,10 @@ function CanvasInner({
     allowOnDevice,
     documentId,
     revision: hostRevision,
-    goTo: controller.goTo,
+    goTo,
     focus: focusFromPalette,
     openPicker,
+    uncover: drawn.uncover,
   });
   useEffect(() => {
     room?.observe?.({ documentId, identity: editor.getDocumentVersion().identity });
@@ -931,7 +937,7 @@ function CanvasInner({
     menu,
     interaction,
   );
-  const revealIds = useRevealIds(controller, editor);
+  const revealIds = useRevealIds(controller, editor, drawn.uncover);
   const checksHost = useMemo(
     () => ({
       editor,
@@ -1799,6 +1805,7 @@ function CanvasInner({
                   <drawn.Layer
                     summary={summary}
                     control={summaryControl}
+                    uncover={drawn.uncover}
                     nodes={nodes}
                     edges={edges}
                     host={summaryHost}

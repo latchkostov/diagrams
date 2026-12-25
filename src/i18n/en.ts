@@ -2342,6 +2342,9 @@ const en = {
   "canvas.componentCount": "{count, plural, one {# component} other {# components}}",
   // The label of one line drawn for several connections between two collapsed boundaries. {count} is at least 2.
   "canvas.rolledConnections": "{count, plural, one {# connection} other {# connections}}",
+  // Hover text of such a line lists its connections, one per line, by label or as "A → B". This is the last line when
+  // there are more than fit: how many aren't listed. {count} is at least 2.
+  "canvas.andMore": "{count, plural, one {and # more} other {and # more}}",
   // Hover text and screen-reader name of one line with an arrowhead at both ends: some things in boundary {a} depend on
   // things in boundary {b}, and the other way round. Both are the boundaries' own names, quoted because a name can have
   // an "and" of its own.

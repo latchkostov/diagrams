@@ -1381,11 +1381,8 @@ export function builtinActions(): Action[] {
       },
       icon: "boundary",
       keywords: "c4 system container summary fold card",
-      // Nothing in it: nothing to sum up.
       when: (ctx) =>
-        !!ctx.editor.summary &&
-        !ctx.editor.summary.collapsed.has(ctx.groupId!) &&
-        [...menuDiagram(ctx).nodes, ...(menuDiagram(ctx).groups ?? [])].some((x) => x.group === ctx.groupId),
+        !ctx.editor.summary?.collapsed.has(ctx.groupId!) && !!ctx.editor.summary?.canCollapse(ctx.groupId!),
       run: (ctx) => ctx.editor.summary?.run("collapse", ctx.groupId!),
     },
     {

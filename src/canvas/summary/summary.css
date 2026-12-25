@@ -23,6 +23,10 @@
   color: var(--text);
   text-align: start;
 }
+/* The canvas is left to right everywhere (a diagram isn't mirrored); a card's words follow the page. */
+[dir="rtl"] .sum-card {
+  direction: rtl;
+}
 .sum-card.is-selected {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -87,7 +91,15 @@
 .sum-expand::after {
   content: "";
   position: absolute;
-  inset: calc(-14 * var(--sum-px)) calc(-14 * var(--sum-px)) calc(-6 * var(--sum-px)) calc(-6 * var(--sum-px));
+  inset: calc(-14 * var(--sum-px));
+  inset-block-end: calc(-6 * var(--sum-px));
+  inset-inline-start: calc(-6 * var(--sum-px));
+}
+/* React Flow leaves out lines that can't be selected. This one still says what it stands for, to a pointer that hovers. */
+@media (hover: hover) {
+  .react-flow__edge.is-rolled.inactive {
+    pointer-events: visibleStroke;
+  }
 }
 .is-rolled .fe-path {
   stroke-width: 2.6px;

@@ -24,3 +24,20 @@ describe("the tools' refusal", () => {
     }
   });
 });
+
+it("gives the link Share gives: opening as the person sees it", async () => {
+  const d = { format: "diagrams/v1", title: "x", groups: [{ id: "g", label: "G" }], nodes: [], edges: [] };
+  const seen = { ...d, groups: [{ id: "g", label: "G", collapsed: true }] };
+  const shareLink = vi.fn(async () => ({ url: "", length: 0 }));
+  const editor = { getDiagram: () => d, summary: { saved: () => seen } };
+  const tools = buildTools({
+    getEditor: () => editor as unknown as EditorApi,
+    canUseAi: () => true,
+    documentId: () => "doc",
+    onApplied: vi.fn(),
+    newDiagram: vi.fn(),
+    shareLink,
+  });
+  await tools.find((t) => t.name === "get_share_link")!.run({}, new AbortController().signal);
+  expect(shareLink).toHaveBeenCalledWith(seen);
+});

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../../model/types";
 import { edgeName, fromFlow, toFlow } from "../convert";
 import { isSummaryCard, type DiagramFlowEdge, type FlowNode } from "../types";
-import { collapseAll, createProjection } from "./project";
+import { collapseAll, createProjection, filled } from "./project";
 
 const shipped = Object.entries(
   import.meta.glob<DiagramFile>("../../examples/*.json", { eager: true, import: "default" }),
@@ -98,11 +98,15 @@ describe("collapsing", () => {
       "rolled:group:mail>group:orders:needs": "group:mail > group:orders",
     });
     const rolled = s.edges.find((e) => e.id.endsWith(":async"))!;
-    expect(rolled).toMatchObject({ selectable: false, data: { label: "2 connections", names: "CDC\nOrderPlaced" } });
+    expect(rolled).toMatchObject({
+      selectable: false,
+      data: { label: "2 connections", names: "2 connections\nCDC\nOrderPlaced" },
+    });
     // One of the three points the other way: the line says so, by the names of its ends.
     const mutual = "“Mail” and “Orders” depend on each other";
     const needs = s.edges.find((e) => e.id.endsWith(":needs"))!;
-    expect(needs.data).toMatchObject({ label: "3 connections", mutual, names: mutual });
+    expect(needs.data).toMatchObject({ label: "3 connections", mutual });
+    expect(needs.data!.names).toBe(`${mutual}\n3 connections\nAPI → Bounces\nSender → API\nBounces → Orders DB`);
     expect(rolled.data!.mutual).toBeUndefined();
     expect(edgeName(needs, String)).toBe(`${mutual}: 3 connections`);
     const d = nested();
@@ -113,6 +117,35 @@ describe("collapsing", () => {
     expect(s.drawnAs.has("a-p")).toBe(false);
     // A bend belongs to the document's places.
     expect(project(nested(), "mail").edges.find((e) => e.id === "p-s")!.data!.waypoints).toBeUndefined();
+  });
+
+  it("lists a line's connections by label or by their ends, once each, and no more than fit", () => {
+    const names = (edges: DiagramFile["edges"]) =>
+      project({ ...nested(), edges }, "orders", "mail").edges[0].data!.names!.split("\n");
+    const many = (count: number, label: (i: number) => string | undefined) =>
+      Array.from({ length: count }, (_, i) => ({ id: `e${i}`, from: "api", to: "send", label: label(i) }));
+    expect(names([...many(3, () => undefined), { id: "x", from: "pg", to: "send", label: "CDC" }])).toEqual([
+      "4 connections",
+      "API → Sender ×3",
+      "CDC",
+    ]);
+    expect(names(many(8, (i) => `Topic ${i}`))).toHaveLength(9);
+    // Two in one line, and what isn't listed is counted in connections.
+    const long = names(many(12, (i) => `Topic ${i >> (i < 2 ? 1 : 0)}`));
+    expect(long).toHaveLength(9);
+    expect([long[1], long[8]]).toEqual(["Topic 0 ×2", "and 4 more"]);
+  });
+
+  it("knows which boundaries hold a component, in the document and in what's drawn", () => {
+    const d = nested();
+    d.groups!.push({ id: "around", label: "Around nothing", x: -900, y: 0, width: 500, height: 500 });
+    d.groups!.push({ id: "in", label: "In it", group: "around", x: -800, y: 100, width: 200, height: 200 });
+    d.annotations = [{ id: "note", kind: "note", text: "Later", group: "in", x: -780, y: 150, width: 100, height: 80 }];
+    const { nodes, edges } = toFlow(d);
+    expect([...filled(nodes)].sort()).toEqual(["cloud", "db", "mail", "orders"]);
+    const s = createProjection()(nodes, edges, new Set(["orders", "mail"]))!;
+    // Nothing but cards in it now: still something to sum up.
+    expect([...filled(s.nodes)]).toEqual(["cloud"]);
   });
 
   it("puts what has no boundary recorded into the one drawn around it", () => {

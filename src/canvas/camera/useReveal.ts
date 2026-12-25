@@ -53,10 +53,16 @@ export function panForConnectedMenu(
  * A check's row or chip: selects the nodes and connections it names and brings them into view with the one
  * reveal (revealPan), clear of the Checks card and the other floating chrome.
  */
-export function useRevealIds(controller: CameraController, editor: EditorApi) {
+export function useRevealIds(
+  controller: CameraController,
+  editor: EditorApi,
+  /** Opens the collapsed boundaries these are in, drawn when it returns (summary/useSummary.ts). */
+  uncover: (ids: readonly string[]) => boolean,
+) {
   const store = useStoreApi<FlowNode, DiagramFlowEdge>();
   return useCallback(
     (ids: readonly string[]) => {
+      uncover(ids);
       // From React Flow's lookups: one finding may name thousands of things, and the editor's getNode/getEdge
       // each rebuild the file.
       const st = store.getState();
@@ -77,7 +83,7 @@ export function useRevealIds(controller: CameraController, editor: EditorApi) {
         });
       });
     },
-    [controller, editor, store],
+    [controller, editor, store, uncover],
   );
 }
 
