@@ -27,6 +27,9 @@ export const DropFormats = () => (
         <Glyph name="file" size={14} /> {t("fileType.terraformPlan")}
       </span>
       <span>
+        <Glyph name="file" size={14} /> {t("fileType.traces")}
+      </span>
+      <span>
         <Glyph name="file" size={14} /> {".csv"}
       </span>
     </span>

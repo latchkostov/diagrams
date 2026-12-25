@@ -33,23 +33,39 @@ export function looksLikeMermaid(text: string): boolean {
   return !!first && /^(flowchart|graph)\b/i.test(first);
 }
 
+/** Zipkin: a list of spans, each with an id beside its trace's. A log line has a traceId, but not both as hex. */
+const looksLikeZipkin = (text: string): boolean =>
+  /^\s*\[/.test(text) && /"traceId"\s*:\s*"[0-9a-f]{1,32}"/i.test(text) && /"id"\s*:\s*"[0-9a-f]{1,16}"/i.test(text);
+
 /**
- * Infrastructure and spec files (docs/research/imports.md): cheap checks on the first 4,000 characters, so
- * recognising one never loads the YAML reader.
+ * Exported traces: OpenTelemetry (its metrics and logs too, which may share the file), Tempo and Jaeger. Over the whole
+ * text, in linear scans: Jaeger may list thousands of processes before the first span.
  */
-export type InfraSniff = "helm" | "asyncapi" | "kubernetes" | "compose" | "terraform" | "hcl";
+const looksLikeTraces = (text: string): boolean =>
+  /"resource(?:Spans|Metrics|Logs)"\s*:\s*\[/.test(text) ||
+  (/"batches"\s*:\s*\[/.test(text) && /"(?:scopeSpans|instrumentationLibrarySpans)"\s*:\s*\[/.test(text)) ||
+  (/"traceID"\s*:/.test(text) && /"spans"\s*:\s*\[/.test(text) && /"(?:spanID|processes)"\s*:/.test(text));
+
+/**
+ * Infrastructure and spec files (docs/research/imports.md): cheap checks, so recognising one never
+ * loads the YAML reader.
+ */
+export type InfraSniff = "helm" | "asyncapi" | "kubernetes" | "compose" | "terraform" | "traces" | "hcl";
 
 export function sniffInfra(text: string): InfraSniff | undefined {
   const head = text.slice(0, 4000);
   // JSON first: a diagram file (or anything else in JSON) that mentions Helm or AsyncAPI in its text stays itself.
-  if (/^\s*\{/.test(head)) {
+  if (/^\s*[[{]/.test(head)) {
     if (/"format"\s*:\s*"diagrams\//.test(head)) return undefined;
     if (/^\s*\{\s*"asyncapi"\s*:\s*"[23]\./.test(head)) return "asyncapi";
     // Terraform and Kubernetes JSON: their keys in any order, anywhere in the text (linear scans). A plan that
     // manages Kubernetes objects mentions apiVersion and kind too; its root_module says it's Terraform.
     const tf = /"terraform_version"\s*:\s*"/.test(text) && /"(?:format_version|lineage)"\s*:/.test(text);
-    const k8s = /"apiVersion"\s*:\s*"/.test(text) && /"kind"\s*:\s*"/.test(text);
-    return tf && (!k8s || /"(?:root_module|lineage)"\s*:/.test(text)) ? "terraform" : k8s ? "kubernetes" : undefined;
+    // Zipkin's spans are a list, which no manifest is; one of their tags may well be called apiVersion.
+    const zipkin = looksLikeZipkin(text);
+    const k8s = !zipkin && /"apiVersion"\s*:\s*"/.test(text) && /"kind"\s*:\s*"/.test(text);
+    if (tf && (!k8s || /"(?:root_module|lineage)"\s*:/.test(text))) return "terraform";
+    return k8s ? "kubernetes" : zipkin || looksLikeTraces(text) ? "traces" : undefined;
   }
   if (/^asyncapi:\s*['"]?[23]\./m.test(head)) return "asyncapi";
   if (/^apiVersion:/m.test(head) && /^kind:/m.test(head))

@@ -39,11 +39,13 @@ export const libraryFailure = (action: string, error: string) => t("library.fail
 export const libraryStorageFull = () => t("library.storageFull");
 export const libraryRestoreFull = () => t("library.restoreFull");
 
-export const importTooLarge = (name: string, bytes: number) =>
-  t("fileToast.tooLarge", {
+export function importTooLarge(name: string, bytes: number, traces = false): string {
+  const values = {
     name,
     size: formatBytes(bytes, { unit: "megabyte", minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     limit: formatBytes(LIMITS.maxTextChars, { unit: "megabyte", minimumFractionDigits: 0, maximumFractionDigits: 0 }),
-  });
+  };
+  return traces ? t("fileToast.tracesTooLarge", values) : t("fileToast.tooLarge", values);
+}
 
 export { formatImportMessage } from "./importMessages";

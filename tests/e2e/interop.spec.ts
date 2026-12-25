@@ -646,7 +646,8 @@ test.describe("interop review regressions", () => {
     await page.keyboard.press("Escape");
     await page.getByTestId("view-canvas").click();
     await expect(page.getByTestId("canvas-view")).toBeVisible();
-    await page.getByTestId("canvas-wrap").click({ button: "right", position: { x: 700, y: 60 } });
+    // Beside the start card, which may be as tall as its words need.
+    await page.getByTestId("canvas-wrap").click({ button: "right", position: { x: 200, y: 60 } });
     await page.getByTestId("context-menu-item-canvas.export").hover();
     await expect(page.getByTestId("context-menu-item-export:json")).toBeVisible();
   });

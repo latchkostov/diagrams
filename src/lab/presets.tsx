@@ -122,6 +122,7 @@ import {
   importedKubernetes,
   importedTerraform,
   importedTerraformAzure,
+  importedTraces,
 } from "./importFixtures";
 import { annotationCourseDiagram, obstacleCourseDiagram } from "./routingDiagrams";
 import { TraceCardInteraction, TraceCardStates, TraceSequencePreview, type TraceFlow } from "../live/TraceLab";
@@ -1397,6 +1398,7 @@ const auditSources: Record<string, { label: string; diagram: () => DiagramFile }
   "imported-kubernetes": { label: "Imported: Kubernetes", diagram: importedKubernetes },
   "imported-terraform": { label: "Imported: Terraform (AWS plan)", diagram: importedTerraform },
   "imported-terraform-azure": { label: "Imported: Terraform (Azure state)", diagram: importedTerraformAzure },
+  "imported-traces": { label: "Imported: traces", diagram: importedTraces },
   annotations: { label: "Annotations among routes", diagram: () => annotationCourseDiagram() },
   "camera-regions": { label: "Region title reservations", diagram: cameraRegionsFixture },
   "annotation-shapes": { label: "Annotation shapes and label contrast", diagram: annotationShapesFixture },
@@ -1465,6 +1467,15 @@ const layoutPresets: Preset[] = [
     description:
       "The Azure state fixture: resource groups as boundaries, a Service Bus forward, Event Grid into a Function App, and role assignments read as flows and a Key Vault secret relationship.",
     diagram: importedTerraformAzure,
+  },
+  {
+    kind: "diagram",
+    id: "imported-traces",
+    title: "Imported: traces",
+    group: "Diagrams",
+    description:
+      "A made-up shop's OpenTelemetry traces (src/lab/shopTraces.ts): services, databases, a Kafka topic and Stripe, with measured rates, times and errors. Press Live to play them.",
+    diagram: importedTraces,
   },
   {
     kind: "diagram",
