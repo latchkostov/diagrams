@@ -39,6 +39,9 @@ shop and more than 50 versions. The plan is `docs/research/version-history.md`.
   doesn't.
 - The message after a restore says the version's name, and the button beside a named version is read as "Rename".
 
+- Making a diagram private said "Its earlier versions were removed" in place of the message about privacy, and took
+  **Clear conversation** away with it. It now waits until the other message, and an Undo that follows it, have gone.
+
 ### Known limits
 
 - The comparison keeps its heading, "Compare versions", when it's opened from the history.

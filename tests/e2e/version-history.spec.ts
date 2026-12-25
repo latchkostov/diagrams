@@ -195,7 +195,7 @@ test("a private diagram leaves nothing in the browser but itself", async ({ page
   await page.getByTestId("file-button").click();
   await page.getByTestId("file-privacy").click();
   await page.getByTestId("privacy-diagram").click();
-  await expect(page.getByTestId("toast")).toContainText("Its 2 earlier versions were removed");
+  await expect(page.getByTestId("toast")).toContainText("Its 2 earlier versions were removed", { timeout: 15_000 });
   await deleteNode(page, "queue");
   await openHistory(page);
   await expect(page.getByTestId("versions-none")).toContainText("Private diagrams keep no earlier versions");
@@ -219,7 +219,9 @@ test("says when a private diagram's versions couldn't be deleted yet, and does i
   await page.getByTestId("file-button").click();
   await page.getByTestId("file-privacy").click();
   await page.getByTestId("privacy-diagram").click();
-  await expect(page.getByText("earlier versions couldn't be deleted yet")).toBeVisible();
+  await expect(page.getByTestId("toast")).toContainText("earlier versions couldn't be deleted yet", {
+    timeout: 15_000,
+  });
   expect(await everythingStored(page)).toContain('"cause":"opened"');
 
   await page.unrouteAll();

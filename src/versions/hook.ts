@@ -53,7 +53,7 @@ export const forgetting = {
   failed() {
     if (!forgetting.waiting) return;
     forgetting.waiting = false;
-    notify(t("storage.versionsLeft"), { kind: "error", duration: 12_000 });
+    notify(t("storage.versionsLeft"), { kind: "error", duration: 12_000, patient: true });
   },
   /** At the start of a page: what an earlier one left is finished once there's time, without a word. */
   finish() {

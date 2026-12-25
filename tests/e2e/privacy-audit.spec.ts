@@ -518,6 +518,8 @@ test.describe("this browser's storage", () => {
     await page.getByTestId("dock-tab-ai").click();
     await expect(page.getByTestId("ai-turn-0")).toBeVisible();
     expect((await thread()).toLowerCase()).toContain(WORD);
+    // Said once those two have had their turn, instead of taking the place of either.
+    await expect(page.getByTestId("toast")).toContainText("private diagrams keep none", { timeout: 15_000 });
     expectNoErrors(consoleErrors);
   });
 
