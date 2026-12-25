@@ -76,8 +76,9 @@ const kindsOf = (view: Done) => {
 function shownOf(view: Done, focus: OutageFocus | undefined, rank: (id: string) => number) {
   const kinds = kindsOf(view);
   const kind = kinds.find((kind) => kind === focus?.kind) ?? kinds[0] ?? "component";
-  const ranked = rankOutages(view.outcomes, kind, rank);
-  const open = focus?.kind === kind && focus.open !== undefined ? focus.open : (ranked.worst[0]?.node ?? null);
+  const chosen = focus?.kind === kind ? focus.open : undefined;
+  const ranked = rankOutages(view.outcomes, kind, rank, chosen);
+  const open = chosen !== undefined ? chosen : (ranked.worst[0]?.node ?? null);
   return { kinds, kind, open, ...ranked };
 }
 

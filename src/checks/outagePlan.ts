@@ -155,11 +155,15 @@ type Down = Pick<OutageOutcome, "node" | "boundary" | "connection">;
 /** Points apart, at most, that two shares say about the same. */
 const ABOUT = 5;
 
-/** The outages of one kind, worst first, and those that do no lasting harm in the diagram's reading order. */
+/**
+ * The outages of one kind, worst first, and those that do no lasting harm in the diagram's reading order. The one that
+ * was `asked` for by itself is in the ranking whatever else it equals.
+ */
 export function rankOutages(
   outcomes: readonly OutageOutcome[],
   kind: OutageKind,
   rank: (id: string) => number,
+  asked?: string | null,
 ): { worst: OutageOutcome[]; safe: OutageOutcome[]; same: OutageOutcome[] } {
   const own = outcomes.filter((o) => targetOf(o).kind === kind);
   const components = new Map(outcomes.flatMap((o) => (o.boundary || o.connection ? [] : [[o.node, o]])));
@@ -168,6 +172,7 @@ export function rankOutages(
     const target = o.connection && components.get(o.connection.to);
     return (
       !!target &&
+      o.node !== asked &&
       harmful(target) &&
       (o.missing === null) === (target.missing === null) &&
       Math.abs(shownShare(o) - shownShare(target)) <= ABOUT &&

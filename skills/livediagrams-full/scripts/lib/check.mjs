@@ -196,7 +196,7 @@ function checkSimulation(sim, i, nodeIds, nodes, errors, warnings, diagram) {
     if (f.kind === "boundary" && !diagram.groups.some((g) => g.id === f.boundary))
       errors.push(`${where}: fault boundary ${q(f.boundary)} isn't a boundary id.`);
     if (f.kind === "link" && !canCutLink(diagram, f.edge))
-      errors.push(`${where}: fault link ${q(f.edge)} must be a flow between two boundaries.`);
+      errors.push(`${where}: fault link ${q(f.edge)} must be a flow between two nodes.`);
   }
   // Short bursts may animate many dots briefly; sustained traffic should stay near 60 dots a second.
   const scale = sim.scale ?? 1;

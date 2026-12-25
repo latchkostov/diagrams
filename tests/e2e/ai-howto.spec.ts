@@ -36,7 +36,7 @@ test.describe("with WebMCP", () => {
   }) => {
     const status = page.getByTestId("ai-agent-status");
     await expect(status).toHaveAttribute("data-available", "1");
-    await expect(status).toHaveAttribute("data-tools", "7");
+    await expect(status).toHaveAttribute("data-tools", "8");
     await expect(page.getByTestId("ai-agent-status-text")).toHaveText(
       "This page publishes 8 tools for AI agents in this browser (WebMCP).",
     );
@@ -80,19 +80,19 @@ test.describe("with WebMCP", () => {
     await page.getByTestId("ai-tools-toggle").click();
     await expect(list).toBeVisible();
     for (const name of TOOLS) await expect(page.getByTestId(`ai-tool-${name}`)).toContainText(name);
-    await expect(list.getByRole("listitem")).toHaveCount(7);
+    await expect(list.getByRole("listitem")).toHaveCount(8);
   });
 
   test("in live view the status and the list say only reading, checking and sharing are offered", async ({ page }) => {
     await page.getByTestId("live-toggle").click();
     await expect(page.getByTestId("ai-agent-status-text")).toHaveText(
-      "This page publishes 3 tools for AI agents in this browser (WebMCP).",
+      "This page publishes 4 tools for AI agents in this browser (WebMCP).",
     );
     await expect(page.getByTestId("ai-example-request")).toHaveText(
       "Explain what happens to a message when it reaches Inventory service",
     );
     await page.getByTestId("ai-tools-toggle").click();
-    await expect(page.getByTestId("ai-tools-list").getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByTestId("ai-tools-list").getByRole("listitem")).toHaveCount(4);
   });
 
   test("with a conversation, the how-to folds to one link", async ({ page }) => {

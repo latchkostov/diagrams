@@ -530,6 +530,13 @@ it("connected: a menu's question opens its row, the canvas gets the open list, a
   expect(played).toHaveLength(1);
   expect(at("head-core").getAttribute("aria-expanded")).toBe("true");
   expect(marks).toMatchObject({ kind: "boundary", open: "core" });
+  // A cut that costs what its target's outage does isn't in the ranking, unless it's the one that was asked about.
+  await act(async () => checksPanel.ask({ kind: "connection", id: "saga-to-payments" }));
+  expect(container.querySelector('[data-testid="checks-breaks-head-web-to-orders"]')).toBeNull();
+  await act(async () => checksPanel.ask({ kind: "connection", id: "web-to-orders" }));
+  expect(at("head-web-to-orders").getAttribute("aria-expanded")).toBe("true");
+  expect(marks!.marks.map((m) => m.id)).toContain("web-to-orders");
+  await act(async () => checksPanel.ask({ kind: "boundary", id: "core" }));
   // Gone with the card, and there again with it.
   await draw(false);
   expect(marks).toBeNull();
