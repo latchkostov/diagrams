@@ -22,4 +22,7 @@
     min-height: 44px;
     font-size: 16px;
   }
+  .ix-dialog:has(.latency-budget-form) .ix-dialog-foot .btn {
+    min-height: 44px;
+  }
 }

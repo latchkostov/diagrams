@@ -43,6 +43,10 @@
     display: none;
   }
 }
+/* The expanded phone sheet is one column without the row's gap. */
+.lv-note.is-expanded .lv-latency-budget {
+  margin-top: 10px;
+}
 /* Where the time of the followed calls went (src/live/SlowCalls.tsx). */
 .lv-slow-calls summary {
   width: fit-content;

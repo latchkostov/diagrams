@@ -114,8 +114,8 @@ describe("where a call's time went", () => {
     expect(words(clientCalls(d, burst(1))[0])).toEqual(["work shop 20", "work stock 160"]);
     // A link can be cut where it crosses a boundary.
     d.groups = [
-      { id: "eu", label: "EU", x: 0, y: 0, w: 10, h: 10 },
-      { id: "us", label: "US", x: 0, y: 0, w: 10, h: 10 },
+      { id: "eu", label: "EU", x: 0, y: 0, width: 10, height: 10 },
+      { id: "us", label: "US", x: 0, y: 0, width: 10, height: 10 },
     ] as DiagramFile["groups"];
     Object.assign(d.nodes[1], { group: "eu" });
     Object.assign(d.nodes[2], { group: "us" });
@@ -286,7 +286,7 @@ it("reports the calls near the percentile the readouts show, and changes nothing
   const plain = createSimulationRun(d, sim);
   plain.step(8000);
   for (const node of ["client", "shop", "stock"]) {
-    const p95 = plain.engine.measure({ node, field: "p95" });
+    const p95 = plain.engine.measure({ node, field: "p95" })!;
     const paths = new CallPaths([{ node, ms: p95 }]);
     const run = createSimulationRun(d, sim, { paths });
     run.step(8000);

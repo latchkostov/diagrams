@@ -23,7 +23,7 @@ function ended(simulation: string, change?: (c: LiveController) => void) {
   const at = (node: string, field: "p50" | "p95" = "p95"): FollowedBudget => ({
     node,
     field,
-    ms: controller!.measure({ node, field }),
+    ms: controller!.measure({ node, field })!,
   });
   return { context: controller.verificationContext(), untilMs: run!.time, at };
 }
