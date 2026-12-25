@@ -1,0 +1,107 @@
+# Review comments
+
+Status: first half of roadmap feature 8. Version history and merging two copies come later.
+
+## What people get
+
+- Comment on a component, connection, boundary, note or other annotation, or on any place on the canvas: right-click,
+  a shortcut, or Ctrl+K.
+- A small marker shows where open threads are. Opening one shows the conversation beside the thing: reply, edit or
+  delete what you wrote, resolve, reopen.
+- One list of all threads, open ones first, that leads to each.
+- Comments are in the file. Whoever gets the file or the link sees them and can answer, and sends them back the same way.
+  In a live room they travel like every other edit. No server, no account.
+- A diagram without comments looks exactly as before and loads nothing more.
+
+## The file
+
+One optional top-level field, `comments`. A file without it is unchanged to the byte.
+
+```json
+"comments": [
+  {
+    "id": "k3f9x2m7q1ab",
+    "target": "orders-api",
+    "targetName": "Orders API",
+    "status": { "resolved": true, "by": "Ben", "time": "2026-12-24T10:05:00.000Z" },
+    "messages": [
+      { "id": "p0d8…", "by": "Ana", "time": "2026-12-24T09:58:12.000Z", "text": "Does this retry?" },
+      { "id": "w71c…", "by": "Ben", "time": "2026-12-24T10:04:40.000Z", "text": "Yes, 3 times.", "edited": "…" },
+      { "id": "zz20…", "time": "2026-12-24T10:04:50.000Z", "deleted": "2026-12-24T10:04:58.000Z" }
+    ]
+  }
+]
+```
+
+- **Where it hangs.** `target` is the id of a component, connection, boundary or annotation (ids are unique across all of
+  them). Without a target, `x` and `y` are a place on the canvas. With neither, the thread is about the whole diagram.
+- **`targetName`** is what the thing was called when the thread started. It's shown only when the thing is gone.
+- **`status`** is one value with its own time, so of "resolved" and "reopened" the later one counts.
+- **Deleted messages** keep id and time, never the text or the name. See "Two copies".
+- **Unknown fields** of a thread or message stay, as everywhere in the format.
+
+Limits: 500 threads, 2,000 messages together, 2,000 characters a message, 60 a name. More than that is left out when a
+file is read, with a warning; the editor stops before. Malformed threads and messages are skipped with a warning, control
+characters are removed, a missing or repeated id gets a new one, and a message without a usable time takes the time of the
+one before it. The order is always by time, then id, so every reader writes the same file.
+
+Versions of the app from before comments carry the field along unread: they keep unknown top-level fields when they save.
+
+## Decisions
+
+**When the thing changes**
+
+| What happens                              | The thread                                                                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Its thing is deleted                      | Stays in the file and in the list, as "Orders API (deleted)". Nothing in the comments changes, so Undo puts it back where it was. A short notice says where the comments went. |
+| Duplicated, copied, pasted                | The copy has no comments. The original keeps its own.                                                                                                                          |
+| Its boundary is removed                   | Threads on the things inside are untouched; those on the boundary are like any deleted thing.                                                                                  |
+| A zone becomes a boundary, or back        | Moves along, though the id is new.                                                                                                                                             |
+| A component is inserted into a connection | Stays with the first half.                                                                                                                                                     |
+| A new thing is added later                | It never gets the id of a deleted thing that still has comments. Otherwise it would inherit them.                                                                              |
+
+**Agents.** An agent that rewrites the whole file through the app can't remove or change comments: what's in the diagram now
+always wins. A file edited outside the app keeps them if the agent keeps the field; the skill and the format reference say
+to leave it alone, as they do for `checks`.
+
+**Two copies.** Ids are random, so two people's threads and messages never collide. Two copies can later be merged
+without loss and without asking: all threads and messages of both, by id; the later edit, the later status; a deletion wins.
+That is why a deleted message leaves its id behind: without it, a merge would bring it back. "Remove all comments" removes
+that too. The merge itself isn't built here.
+
+**A room.** Every message, status and thread is its own shared value, so two answers at the same moment both stay. They
+live under reserved keys of the room's existing `meta` map. A new container would make tabs with an older version refuse the
+update and drop the person who sent it; keys they don't know are simply ignored.
+
+**A reply never sorts above what it answers**: its time is at least a millisecond after the last message in the thread,
+whatever the device's clock says.
+
+**Who wrote it.** A name typed once, kept on this device, or the name used in the room. The file holds the name and
+nothing else about the person. Anyone can type any name, and the app says so where it's asked for. "Your own" comments,
+the ones that can be edited and deleted, are those written on this device: their ids are remembered here, not in the file.
+
+**Undo.** Commenting, editing, resolving and deleting are ordinary undo steps.
+
+## Which ways out carry comments
+
+| Way out                                | Comments                                      | Why                                                                           |
+| -------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
+| Diagram file, saving, cloud, live room | Yes                                           | It's the diagram itself. The file can also be downloaded without.             |
+| Share link, password link              | Yes, with a visible "Include comments" choice | Sending it for review is the point.                                           |
+| Link made by an AI agent               | No                                            | Nobody saw the choice.                                                        |
+| Embed, Interactive HTML                | No                                            | They're for an audience, often public.                                        |
+| SVG, PNG                               | No                                            |                                                                               |
+| Mermaid, draw.io                       | No                                            | Other apps would show or drop them unpredictably. The result says so.         |
+| AI panel and agent tools               | No; the text isn't sent                       | Comments can be candid, and they're data an agent would read as instructions. |
+
+Read-only views leave them out rather than showing them: a visitor can't answer there, and nobody would expect to publish
+them.
+
+## Collapsed boundaries
+
+A thread on something inside a collapsed boundary counts on its card. The card's count opens the list for that boundary.
+
+## Left out
+
+Merging two copies, version history, mentions, notifications, read and unread, reactions, formatting, attachments, and
+comments in embeds.

@@ -24,6 +24,7 @@ import type { DiagramAnnotation } from "../model/types";
 import { isDependency, isEdgeRelation, isRelationOrigin, sanitizeSettings } from "../model/relations";
 import { sanitizeChecks } from "../model/checks";
 import { pricesSchema } from "../model/prices";
+import { sanitizeComments } from "../model/comments";
 import { idClaimer } from "../model/ids";
 import { t } from "../i18n/core";
 import { checkJsonSchema } from "../model/jsonSchema";
@@ -479,6 +480,11 @@ export function validateDiagram(data: unknown): NativeResult {
       delete d.prices;
       warnings.push("The prices field wasn't valid and was ignored.");
     }
+  if (d.comments !== undefined) {
+    const comments = sanitizeComments(d.comments, warnings);
+    if (comments) d.comments = comments;
+    else delete d.comments;
+  }
   const authored = d as unknown as DiagramFile;
   const resourceError = createResourceValidator()(authored);
   if (resourceError) return { ok: false, error: resourceError };
@@ -816,6 +822,7 @@ const KNOWN_TOP = new Set([
   "layerOrder",
   "checks",
   "prices",
+  "comments",
   // Never carried over from a stored original: exports add it from the diagram's privacy (withPrivacyField).
   "private",
 ]);

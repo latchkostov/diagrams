@@ -1,8 +1,39 @@
 {
-  "diagram.v1.json": { "sha256": "39f1f9ac27bf6bf5dfd7d3147c4940863dc48b785a7fe9adfacba1ff9d328f95", "bytes": 76221, "properties": ["format", "title", "description", "color", "direction", "nodes", "edges", "groups", "annotations", "simulations", "layerOrder", "private", "checks", "prices"], "defs": ["Checks", "Node", "NodeProps", "Edge", "EdgeProps", "Boundary", "Annotation", "Simulation"] },
+  "diagram.v1.json": {
+    "sha256": "5cd3ee8f4f3941567e4350fb43b4dff3f20c0e03bb7ac0a847c934df98b5fbdb",
+    "bytes": 78649,
+    "properties": [
+      "format",
+      "title",
+      "description",
+      "color",
+      "direction",
+      "nodes",
+      "edges",
+      "groups",
+      "annotations",
+      "simulations",
+      "layerOrder",
+      "private",
+      "checks",
+      "prices",
+      "comments"
+    ],
+    "defs": [
+      "Checks",
+      "CommentThread",
+      "Node",
+      "NodeProps",
+      "Edge",
+      "EdgeProps",
+      "Boundary",
+      "Annotation",
+      "Simulation"
+    ]
+  },
   "diagram.v2.json": {
-    "sha256": "ee4ae2afd9b58b1bfb1ee191ae462405184afe15f4f4572148c76a543db4f566",
-    "bytes": 248597,
+    "sha256": "00d60d685e91c18c843580efd4784eaa9db605a2a978518d130bc8090e13f8bd",
+    "bytes": 251025,
     "properties": [
       "format",
       "planning",
@@ -18,10 +49,12 @@
       "layerOrder",
       "private",
       "checks",
-      "prices"
+      "prices",
+      "comments"
     ],
     "defs": [
       "Checks",
+      "CommentThread",
       "Node",
       "NodeProps",
       "Edge",

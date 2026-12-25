@@ -1,6 +1,7 @@
 import * as Y from "yjs";
 import { structuralText } from "../model/diagramDiff";
 import type { DiagramFile } from "../model/types";
+import { commentEntries, unsetMeta } from "./comments";
 import {
   GEOMETRY,
   hasNestedProps,
@@ -79,6 +80,13 @@ export function commandsFromDiff(before: DiagramFile, after: DiagramFile): Diagr
   const metaAfter: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(b)) if (!RESERVED_META.has(k)) metaBefore[k] = v;
   for (const [k, v] of Object.entries(a)) if (!RESERVED_META.has(k)) metaAfter[k] = v;
+  // Comments change message by message, so two people answering at once both stay (./comments.ts).
+  if (before.comments !== after.comments) {
+    delete metaBefore.comments;
+    delete metaAfter.comments;
+    Object.assign(metaBefore, commentEntries(before.comments));
+    Object.assign(metaAfter, commentEntries(after.comments));
+  }
   const meta = fieldPatch(metaBefore, metaAfter);
   if (meta) out.push({ op: "meta", ...meta });
 
@@ -179,7 +187,7 @@ export function applyCommands(doc: Y.Doc, commands: readonly DiagramCommand[]): 
           if (RESERVED_META.has(k)) throw new CommandError(`"${k}" isn't a top-level field a room shares.`);
           if (v !== undefined) meta.set(k, jsonClone(v));
         }
-        for (const k of c.unset ?? []) if (!RESERVED_META.has(k)) meta.delete(k);
+        for (const k of c.unset ?? []) if (!RESERVED_META.has(k)) unsetMeta(meta, k);
         break;
       }
       default:

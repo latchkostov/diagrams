@@ -35,6 +35,7 @@ const KNOWN_TOP = [
   "annotations",
   "layerOrder",
   "checks",
+  "comments",
   "private",
 ];
 const BROKERS = new Set(["topic", "queue", "stream"]);

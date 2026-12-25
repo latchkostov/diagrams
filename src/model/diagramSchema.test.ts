@@ -156,6 +156,26 @@ const file: Required<DiagramFile> = {
     stencils: { "aws.sqs": { requests: { price: 0.5, per: 1_000_000 } } },
   },
   checks: { off: ["capacity"], ignore: [{ rule: "dead-letter", target: "api", reason: "Retries forever" }] },
+  comments: [
+    {
+      id: "k3f9x2m7q1ab",
+      target: "api",
+      targetName: "API",
+      x: 0,
+      y: 0,
+      status: { resolved: true, by: "Ben", time: "2026-01-05T10:00:00.000Z" },
+      messages: [
+        {
+          id: "p0d8",
+          by: "Ana",
+          time: "2026-01-05T09:00:00.000Z",
+          text: "Does this retry?",
+          edited: "2026-01-05T09:01:00.000Z",
+          deleted: "2026-01-05T09:02:00.000Z",
+        },
+      ],
+    },
+  ],
 };
 
 describe("diagram.v1 schema", () => {
@@ -212,6 +232,15 @@ describe("diagram.v1 schema", () => {
     expect(() => check({ ignore: [{ rule: "capacity", target: "api", by: "agent" }] }, "Checks")).toThrow(
       /unknown field by/,
     );
+  });
+
+  it("describes review comments, bounded", () => {
+    const [thread] = file.comments;
+    expect(() => check(thread, "CommentThread")).not.toThrow();
+    expect(() => check({ ...thread, id: "a:b" }, "CommentThread")).toThrow(/match/);
+    expect(() => check({ ...thread, email: "x" }, "CommentThread")).toThrow(/unknown field email/);
+    const long = { id: "m", time: "2026-01-05T09:00:00.000Z", text: "x".repeat(2_001) };
+    expect(() => check({ ...thread, messages: [long] }, "CommentThread")).toThrow(/text/);
   });
 
   it("is strict enough to notice a field it doesn't describe", () => {

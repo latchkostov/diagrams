@@ -39,7 +39,10 @@ export type ArrangementOperands = readonly string[] | Pick<Selection, "nodeIds" 
 
 /** Diagram-level fields. `simulations` is here so the simulation UI gets undo + autosave for free. */
 export type DiagramMetaPatch = Partial<
-  Pick<DiagramFile, "title" | "description" | "color" | "direction" | "simulations" | "checks" | "planning" | "prices">
+  Pick<
+    DiagramFile,
+    "title" | "description" | "color" | "direction" | "simulations" | "checks" | "planning" | "prices" | "comments"
+  >
 >;
 
 export interface EditOptions {

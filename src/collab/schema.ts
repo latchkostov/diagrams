@@ -1,6 +1,7 @@
 import * as Y from "yjs";
 import { validateDiagram } from "../interop/native";
 import { DIAGRAM_FORMAT, type DiagramFile } from "../model/types";
+import { commentEntries, projectComments } from "./comments";
 import { COLLAB_LIMITS } from "./limits";
 
 // The diagram as shared Yjs state (docs/research/collaboration.md, "Map the Live Diagrams model to shared state").
@@ -9,6 +10,7 @@ import { COLLAB_LIMITS } from "./limits";
 // at once):
 //   meta                 Y.Map: title, description, color, direction, format, planning, checks, layerOrder and any
 //                        unknown top-level field, each one atomic value.
+//                        Comments are the exception: `@c:…` keys, one per thread, status and message (./comments.ts).
 //   nodes, edges, groups, annotations, simulations
 //                        Y.Map<id, Y.Map>: one map of fields per record, keyed by its stable id.
 //   <kind>.order         Y.Array<id>: the file's order of each list (simulation and layer order depend on it).
@@ -89,7 +91,7 @@ const FIELD_ORDER: Record<RecordKind, readonly string[]> = {
   ],
 };
 const META_ORDER = ["format", "planning", "title", "description", "color", "direction"];
-const TAIL_ORDER = ["simulations", "annotations", "layerOrder", "checks", "prices"];
+const TAIL_ORDER = ["simulations", "annotations", "layerOrder", "checks", "prices", "comments"];
 
 export const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" &&
@@ -250,10 +252,12 @@ export function orderedIds(order: readonly unknown[], present: ReadonlySet<strin
 export function projectMeta(meta: Y.Map<unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, v] of meta.entries()) {
-    if (NOT_META.has(key) || key.startsWith("@") || key === "nodes" || key === "edges") continue;
+    if (NOT_META.has(key) || key.startsWith("@") || key === "nodes" || key === "edges" || key === "comments") continue;
     const rv = readValue(v);
     if (rv !== undefined) out[key] = rv;
   }
+  const comments = projectComments(meta, readValue);
+  if (comments) out.comments = comments;
   return out;
 }
 
@@ -324,9 +328,10 @@ export function validateProjection(raw: Record<string, unknown>): Validated {
 export function hydrate(doc: Y.Doc, d: DiagramFile): void {
   const meta = metaOf(doc);
   for (const [k, v] of Object.entries(d)) {
-    if (NOT_META.has(k) || v === undefined) continue;
+    if (NOT_META.has(k) || k === "comments" || v === undefined) continue;
     meta.set(k, jsonClone(v));
   }
+  for (const [k, v] of Object.entries(commentEntries(d.comments))) meta.set(k, jsonClone(v));
   for (const kind of RECORD_KINDS) {
     const list = (d[kind] ?? []) as unknown as Record<string, unknown>[];
     const records = recordsOf(doc, kind);
