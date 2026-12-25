@@ -2,140 +2,93 @@ import { describe, expect, it } from "vitest";
 import en from "../i18n/en";
 import { catalogBucket } from "../../scripts/i18n-plugin";
 import { ADMISSION_PRESETS } from "../model/admissionPresets";
-import { DELIVERY_POLICIES, LESSON_DELIVERY } from "../model/deliveryPolicy";
+import { resourceWorkload } from "../model/autoscaling";
+import { cacheCapable } from "../model/caching";
+import { newPlanningProps } from "../model/planning";
+import { routeTableCapable } from "../model/requestRouting";
+import type { NodeProps, PlanningModel } from "../model/types";
 import { resolveProps } from "../sim/defaults";
-import { DEFAULT_FAILOVER_MS, DEFAULT_MESSAGE_KB, DEVICE_SPECS } from "./netDevices";
+import { createEngine } from "../sim/engine";
+import { DEFAULT_FAILOVER_MS, DEFAULT_MESSAGE_KB, DEVICE_SPECS, deviceSpec, isFirewallStencil } from "./netDevices";
+import { familyOf } from "./profileFamilies";
 import { FALLBACK_STENCIL, getStencil, stencils } from "./registry";
-import {
-  educationIdFor,
-  hasStencilEducation,
-  STENCIL_EDUCATION_EXCEPTIONS,
-  STENCIL_EDUCATION_IDS,
-  type StencilEducationId,
-} from "./educationIds";
-import { STENCIL_EDUCATION_DOES, stencilEducationSummary } from "./educationSummary";
+import { educationIdFor, hasStencilEducation, STENCIL_EDUCATION_IDS, type StencilEducationId } from "./educationIds";
+import { STENCIL_SUMMARIES, stencilEducationSummary } from "./educationSummary";
 import { STENCIL_EDUCATION, stencilEducation } from "./education";
+import { stencilRelation } from "./relations";
+import { stencilRole } from "./roles";
 import { baseStencilId, VENDOR_PARENTS } from "./vendorParents";
 
-const P8_IDS: readonly StencilEducationId[] = [
-  "generic.service",
-  "aws.api-gateway",
-  "f5.bigip",
-  "aws.sqs",
-  "kafka.topic",
-  "postgres",
-  "redis.cache",
-  "aws.lambda",
-  "client.browser",
-  "generic.external-api",
-];
-
+const planning: PlanningModel = { revision: "p4-w2", requestRoutes: [] };
+const FIELDS = ["does", "limits", "fix"] as const;
 const fmtNum = (n: number) => n.toLocaleString("en-US");
 
-describe("stencil education (P8 + P9 catalogue coverage)", () => {
-  const registryIds = new Set(stencils.map((s) => s.id));
+/** What a component just added from the library runs with (`createNodes`), not only the engine's own defaults. */
+const newNode = (id: string, props: NodeProps = {}) => {
+  const s = getStencil(id);
+  return resolveProps(s.simRole, s.label, { ...newPlanningProps(s.simRole, planning, id), ...props }, id, planning);
+};
 
-  it("defines the 10 P8 entries plus at most 45 new canonical entries, all valid base stencils", () => {
-    expect(STENCIL_EDUCATION_IDS.length).toBeLessThanOrEqual(P8_IDS.length + 45);
-    expect(Object.keys(STENCIL_EDUCATION)).toEqual([...STENCIL_EDUCATION_IDS]);
-    expect(Object.keys(STENCIL_EDUCATION_DOES)).toEqual([...STENCIL_EDUCATION_IDS]);
-    for (const id of P8_IDS) expect(STENCIL_EDUCATION_IDS).toContain(id);
+/** Every stencil whose About shows one of these guides: each claim has to hold for all of them. */
+const readersOf = (...ids: StencilEducationId[]) =>
+  stencils.flatMap((s) => {
+    const guide = educationIdFor(s.id);
+    return guide && ids.includes(guide) ? [{ id: s.id, ...STENCIL_EDUCATION[guide] }] : [];
+  });
+
+describe("stencil About guides", () => {
+  it("gives every stencil a guide, and uses every guide", () => {
+    expect(stencils.filter((s) => !hasStencilEducation(s.id)).map((s) => s.id)).toEqual([]);
+    const used = new Set(stencils.map((s) => educationIdFor(s.id)));
+    expect(STENCIL_EDUCATION_IDS.filter((id) => !used.has(id))).toEqual([]);
+    expect(Object.keys(STENCIL_EDUCATION).sort()).toEqual([...STENCIL_EDUCATION_IDS].sort());
     for (const id of STENCIL_EDUCATION_IDS) {
-      expect(registryIds.has(id), `missing from registry: ${id}`).toBe(true);
-      expect(getStencil(id)).not.toBe(FALLBACK_STENCIL);
-      expect(baseStencilId(id), `${id} should be a base stencil id`).toBe(id);
+      expect(getStencil(id), id).not.toBe(FALLBACK_STENCIL);
+      expect(baseStencilId(id), id).toBe(id);
+      expect(educationIdFor(id), id).toBe(id);
     }
   });
 
-  it("covers every stencil in the catalogue (or explains it in STENCIL_EDUCATION_EXCEPTIONS) and leaves no entry unused", () => {
-    const used = new Set<StencilEducationId>();
-    const missing: string[] = [];
-    for (const s of stencils) {
-      const resolved = educationIdFor(s.id);
-      if (resolved) {
-        used.add(resolved);
-        expect(hasStencilEducation(s.id), s.id).toBe(true);
-        expect(stencilEducation(s.id), s.id).toBe(STENCIL_EDUCATION[resolved]);
-        expect(
-          stencilEducationSummary(s, (x) => x.description),
-          s.id,
-        ).toBe(STENCIL_EDUCATION_DOES[resolved].does());
-      } else {
-        const base = baseStencilId(s.id);
-        const reason = STENCIL_EDUCATION_EXCEPTIONS[base];
-        if (!reason?.trim()) missing.push(s.id);
-      }
-    }
-    expect(missing).toEqual([]);
-    const unused = STENCIL_EDUCATION_IDS.filter((id) => !used.has(id));
-    expect(unused).toEqual([]);
+  it("gives a vendor's stencil the guide of the stencil it inherits from", () => {
+    for (const [vendor, parent] of Object.entries(VENDOR_PARENTS))
+      expect(stencilEducation(vendor), vendor).toBe(stencilEducation(parent));
   });
 
-  it("maps does keys to stencils and headings/limits/fix keys to the lazy stencilAbout bucket", () => {
-    expect(catalogBucket("inspector.about")).toBe("core");
-    for (const heading of [
-      "stencil.education.doesHeading",
-      "stencil.education.limitsHeading",
-      "stencil.education.fixHeading",
-    ] as const) {
-      expect(en[heading].trim().length, heading).toBeGreaterThan(0);
-      expect(catalogBucket(heading), heading).toBe("stencilAbout");
-    }
-
-    for (const [id, entry] of Object.entries(STENCIL_EDUCATION)) {
-      for (const [field, key, getter, expectedBucket] of [
-        ["does", entry.doesKey, entry.does, "stencils"],
-        ["limits", entry.limitsKey, entry.limits, "stencilAbout"],
-        ["fix", entry.fixKey, entry.fix, "stencilAbout"],
-      ] as const) {
-        expect(Object.hasOwn(en, key), `${id}.${field} missing in en.ts: ${key}`).toBe(true);
-        expect(en[key].trim().length, `${id}.${field} empty in en.ts`).toBeGreaterThan(0);
-        expect(getter(), `${id}.${field} getter`).toBe(en[key]);
-        expect(catalogBucket(key), `${id}.${field} bucket`).toBe(expectedBucket);
-      }
-    }
-  });
-
-  it("keeps every text within 1.2x of the longest existing P8 entry for its field", () => {
-    const maxP8 = (field: "does" | "limits" | "fix") =>
-      Math.max(...P8_IDS.map((id) => STENCIL_EDUCATION[id][field]().length));
-    const caps = {
-      does: Math.floor(maxP8("does") * 1.2),
-      limits: Math.floor(maxP8("limits") * 1.2),
-      fix: Math.floor(maxP8("fix") * 1.2),
-    };
-    const over: string[] = [];
-    for (const id of STENCIL_EDUCATION_IDS) {
-      for (const field of ["does", "limits", "fix"] as const) {
-        const len = STENCIL_EDUCATION[id][field]().length;
-        if (len > caps[field]) over.push(`${id}.${field}: ${len} > ${caps[field]}`);
-      }
-    }
-    expect(over).toEqual([]);
-  });
-
-  it("routes inherited vendor stencils to their base stencil's education entry", () => {
-    for (const [vendorId, parentId] of Object.entries(VENDOR_PARENTS)) {
-      expect(educationIdFor(vendorId), vendorId).toBe(educationIdFor(parentId));
-      expect(stencilEducation(vendorId), vendorId).toBe(stencilEducation(parentId));
-    }
-  });
-
-  it("returns undefined and falls back for unknown stencil ids", () => {
+  it("has no guide for an unknown stencil", () => {
     expect(hasStencilEducation("generic.unknown")).toBe(false);
     expect(stencilEducation("generic.unknown")).toBeUndefined();
     expect(stencilEducationSummary(FALLBACK_STENCIL, (s) => s.description)).toBe(FALLBACK_STENCIL.description);
   });
 
-  it("keeps every quoted simulation default aligned with src/sim/defaults.ts and presets", () => {
-    const p4w2 = { revision: "p4-w2" as const };
-    const resolve = (id: StencilEducationId, props: Record<string, unknown> = {}) => {
-      const s = getStencil(id);
-      return resolveProps(s.simRole, s.label, props, id, p4w2);
-    };
+  it("shows a stencil's own description on tiles and tooltips unless its guide is about that component", () => {
+    const summary = (id: string) => stencilEducationSummary(getStencil(id), (s) => s.description);
+    expect(summary("postgres")).toBe(en["stencil.education.postgres.does"]);
+    expect(summary("square")).toBe(en["stencil.education.genericExternalApi.does"]);
+    // These read a family's guide in About, and would all look alike on their tiles.
+    for (const id of ["generic.database", "node.service", "mongodb", "vault", "kafka.cluster"])
+      expect(summary(id), id).toBe(getStencil(id).description);
+  });
 
-    // Processor defaults (1 replica × 4 slots / 250 ms = 16/s)
-    for (const id of [
+  it("downloads the guides with About, and only the tile summaries with the library", () => {
+    const summaries = new Set(Object.values(STENCIL_SUMMARIES).map((text) => text()));
+    const shown = new Set(Object.values(STENCIL_EDUCATION).flatMap((entry) => FIELDS.map((field) => entry[field]())));
+    for (const [key, text] of Object.entries(en).filter(([k]) => k.startsWith("stencil.education."))) {
+      expect(catalogBucket(key), key).toBe(summaries.has(text) ? "stencils" : "stencilAbout");
+      if (!key.endsWith("Heading")) expect(shown.has(text), `${key} is not shown anywhere`).toBe(true);
+    }
+  });
+
+  it("keeps every text short enough to read in the inspector", () => {
+    const longest = { does: 132, limits: 304, fix: 238 };
+    for (const id of STENCIL_EDUCATION_IDS)
+      for (const field of FIELDS)
+        expect(STENCIL_EDUCATION[id][field]().length, `${id}.${field}`).toBeLessThanOrEqual(longest[field]);
+  });
+});
+
+describe("what the guides say matches what a new component does, for every stencil that shows them", () => {
+  it("services and jobs: replicas × slots / latency", () => {
+    for (const { id, limits } of readersOf(
       "generic.service",
       "generic.batch-job",
       "generic.rate-limiter",
@@ -143,71 +96,27 @@ describe("stencil education (P8 + P9 catalogue coverage)", () => {
       "generic.saga",
       "flink",
       "k8s.deployment",
-    ] as const) {
-      const r = resolve(id);
-      const rps = Math.round((r.replicas * r.concurrency * 1000) / r.latencyMs);
-      expect(STENCIL_EDUCATION[id].limits(), id).toContain(
-        `default: ${r.replicas} replica × ${r.concurrency} slots / ${r.latencyMs} ms = ${rps}/s`,
+    )) {
+      const r = newNode(id);
+      const rate = Math.round((r.replicas * r.concurrency * 1000) / r.latencyMs);
+      expect(limits(), id).toContain(
+        `default: ${r.replicas} replica × ${r.concurrency} slots / ${r.latencyMs} ms = ${rate}/s`,
       );
     }
+  });
 
-    // AWS API Gateway preset (10,000 req/s, 5,000 burst, 60 ms)
-    {
-      const r = resolve("aws.api-gateway");
-      const q = r.admission?.api.quotas?.[0];
-      expect(STENCIL_EDUCATION["aws.api-gateway"].limits()).toContain(
-        `${fmtNum(q!.amount)} req/s with ${fmtNum(q!.burst!)} burst`,
-      );
-      expect(STENCIL_EDUCATION["aws.api-gateway"].limits()).toContain(`default ${r.latencyMs} ms`);
-    }
-
-    // AWS Lambda preset (1,000 max in-flight, 250 ms)
-    {
-      const r = resolve("aws.lambda");
-      expect(STENCIL_EDUCATION["aws.lambda"].limits()).toContain(
-        `${fmtNum(r.admission!.api.maxInFlight!)} max in-flight`,
-      );
-      expect(STENCIL_EDUCATION["aws.lambda"].limits()).toContain(`default ${r.latencyMs} ms`);
-    }
-
-    // Stripe live & sandbox presets (100 req/s global, 50 max in-flight, 25 req/s endpoint, 250 ms; sandbox 25 req/s)
-    {
-      const r = resolve("stripe", {
-        endpoints: [{ id: "ep-1", method: "POST", path: "/v1/charges" }],
-      });
-      const globalQ = r.admission!.api.quotas![0]!;
-      const epQ = r.admission!.endpoints[0]!.behaviour!.quotas![0]!;
-      const sandboxQ = ADMISSION_PRESETS["stripe-sandbox"].api!.quotas![0]!;
-      const text = STENCIL_EDUCATION.stripe.limits();
-      expect(text).toContain(`${globalQ.amount} req/s global`);
-      expect(text).toContain(`${r.admission!.api.maxInFlight} max in-flight`);
-      expect(text).toContain(`${epQ.amount} req/s per declared endpoint`);
-      expect(text).toContain(`${r.latencyMs} ms latency`);
-      expect(text).toContain(`sandbox: ${sandboxQ.amount} req/s`);
-    }
-
-    // Managed APIs / serverless without preset (default 250 ms)
-    for (const id of ["generic.external-api", "azure.functions", "generic.llm"] as const) {
-      const r = resolve(id);
-      expect(STENCIL_EDUCATION[id].limits(), id).toContain(`default ${r.latencyMs} ms`);
-    }
-
-    // Gateways without device presets (default 60 ms)
-    for (const id of [
-      "kong",
-      "graphql",
+  it("latency of gateways, managed APIs and stores", () => {
+    for (const { id, limits } of readersOf(
+      "generic.external-api",
+      "aws.api-gateway",
+      "aws.lambda",
+      "azure.functions",
+      "generic.llm",
       "generic.cdn",
       "load-balancer",
       "istio",
       "generic.dns",
       "generic.firewall",
-    ] as const) {
-      const r = resolve(id);
-      expect(STENCIL_EDUCATION[id].limits(), id).toContain(`default ${r.latencyMs} ms`);
-    }
-
-    // Stores (default 40 ms)
-    for (const id of [
       "postgres",
       "redis.cache",
       "mongodb",
@@ -216,83 +125,163 @@ describe("stencil education (P8 + P9 catalogue coverage)", () => {
       "generic.search-index",
       "generic.vector-db",
       "generic.warehouse",
-    ] as const) {
-      const r = resolve(id);
-      expect(STENCIL_EDUCATION[id].limits(), id).toContain(`default ${r.latencyMs} ms`);
-    }
+    ))
+      expect(limits(), id).toContain(`default ${newNode(id).latencyMs} ms`);
+    for (const { id, limits } of readersOf("kong", "graphql"))
+      expect(limits(), id).toContain(`${newNode(id).latencyMs} ms on a new node`);
+    for (const { id, limits } of readersOf("looker", "kafka.cluster"))
+      expect(limits(), id).toContain(`(${newNode(id).latencyMs} ms)`);
+  });
 
-    // Sources (default 2 msg/s)
-    for (const id of [
+  it("limits of managed APIs", () => {
+    const gateway = newNode("aws.api-gateway").admission!.api.quotas![0]!;
+    expect(STENCIL_EDUCATION["aws.api-gateway"].limits()).toContain(
+      `${fmtNum(gateway.amount)} req/s with ${fmtNum(gateway.burst!)} burst`,
+    );
+    expect(STENCIL_EDUCATION["aws.lambda"].limits()).toContain(
+      `${fmtNum(newNode("aws.lambda").admission!.api.maxInFlight!)} max in-flight`,
+    );
+
+    const stripe = newNode("stripe", { endpoints: [{ id: "ep-1", method: "POST", path: "/v1/charges" }] });
+    const text = STENCIL_EDUCATION.stripe.limits();
+    expect(text).toContain(`${stripe.admission!.api.quotas![0]!.amount} req/s and`);
+    expect(text).toContain(`${stripe.admission!.api.maxInFlight} concurrent calls`);
+    expect(text).toContain(`${stripe.admission!.endpoints[0]!.behaviour!.quotas![0]!.amount} req/s for each endpoint`);
+    expect(text).toContain(`${stripe.latencyMs} ms by default`);
+    expect(text).toContain(`sandbox allows ${ADMISSION_PRESETS["stripe-sandbox"].api!.quotas![0]!.amount} req/s`);
+
+    // "No vendor limit is filled in".
+    for (const { id } of readersOf("kong", "graphql", "generic.llm")) {
+      expect(newNode(id).admission?.api.quotas ?? [], id).toEqual([]);
+      expect(newNode(id).admission?.api.maxInFlight, id).toBeUndefined();
+    }
+  });
+
+  it("serverless functions reject calls over their limit, also from a queue", () => {
+    for (const { id, limits } of readersOf("azure.functions")) {
+      const slots = newNode(id).concurrency;
+      expect(limits(), id).toContain(`concurrent calls (default ${slots})`);
+      const engine = createEngine({ seed: 7, maxParticles: 0 });
+      const node = (name: string, stencil: string, props?: NodeProps) => ({
+        id: name,
+        stencil,
+        label: name,
+        x: 0,
+        y: 0,
+        props: { ...newPlanningProps(stencilRole(stencil), planning, stencil), ...props },
+      });
+      engine.load({
+        format: "diagrams/v2",
+        title: "Queue in front of a function",
+        planning,
+        nodes: [node("orders", "generic.webhook", { ratePerSec: 100 }), node("queue", "generic.queue"), node("fn", id)],
+        edges: [
+          { id: "in", from: "orders", to: "queue", kind: "async" },
+          { id: "out", from: "queue", to: "fn", kind: "async" },
+        ],
+      });
+      engine.setTraffic(true);
+      for (let ms = 0; ms < 5000; ms += 10) engine.step(10);
+      expect(engine.snapshot().nodes.fn.rejected, id).toBeGreaterThan(100);
+    }
+  });
+
+  it("traffic sources", () => {
+    for (const { id, limits } of readersOf(
       "client.browser",
       "client.mobile",
       "generic.webhook",
       "generic.scheduler",
       "github-actions",
-    ] as const) {
-      const r = resolve(id);
-      expect(STENCIL_EDUCATION[id].limits(), id).toContain(`default ${r.ratePerSec} msg/s`);
+    )) {
+      expect(getStencil(id).simRole, id).toBe("source");
+      expect(limits(), id).toContain(`default ${newNode(id).ratePerSec} msg/s`);
     }
+  });
 
-    // Zero-latency terminal / wrapper nodes
-    for (const id of ["looker", "kafka.cluster"] as const) {
-      const r = resolve(id);
-      expect(STENCIL_EDUCATION[id].limits(), id).toContain(`${r.latencyMs} ms`);
+  it("partitions, deliveries and dead letters of brokers", () => {
+    for (const { id, limits } of readersOf("kafka.topic", "aws.kinesis", "generic.event-store"))
+      expect(limits(), id).toContain(`default ${newNode(id).partitions}`);
+
+    for (const { id, limits } of readersOf(
+      "aws.kinesis",
+      "generic.event-store",
+      "generic.topic",
+      "azure.service-bus.topic",
+      "rabbitmq.exchange",
+      "generic.queue",
+      "azure.service-bus.queue",
+      "azure.storage-queue",
+      "rabbitmq.queue",
+    )) {
+      const r = newNode(id);
+      expect(limits(), id).toContain(`up to ${r.maxDeliveryCount} deliveries`);
+      // Where the text says a failing message is kept without a dead-letter route, the broker keeps it itself.
+      expect(limits().includes("not lost"), id).toBe(r.deadLetter === "built-in");
     }
+    expect(STENCIL_EDUCATION["gcp.pubsub"].limits()).toContain(
+      `${newNode("gcp.pubsub").maxDeliveryCount} deliveries by default`,
+    );
+    expect(STENCIL_EDUCATION["kafka.topic"].limits()).toContain(
+      `default ${newNode("kafka.topic").maxDeliveryCount} deliveries`,
+    );
+    const sqs = newNode("aws.sqs");
+    expect(STENCIL_EDUCATION["aws.sqs"].limits()).toContain(`default ${sqs.redeliveryMs! / 1000} s`);
+    expect(STENCIL_EDUCATION["aws.sqs"].limits()).toContain(`${sqs.maxDeliveryCount} deliveries`);
+  });
 
-    // Partitioned logs (default 3 partitions/shards)
-    for (const id of ["kafka.topic", "aws.kinesis", "generic.event-store"] as const) {
-      const r = resolve(id);
-      expect(STENCIL_EDUCATION[id].limits(), id).toContain(`default ${r.partitions}`);
+  it("network devices", () => {
+    for (const { id, limits } of readersOf("generic.adc", "generic.ngfw", "generic.router")) {
+      const r = newNode(id);
+      expect(r.device, id).toMatchObject({ messageKB: DEFAULT_MESSAGE_KB, failoverMs: DEFAULT_FAILOVER_MS });
+      expect(limits(), id).toContain(`${DEFAULT_MESSAGE_KB} kB`);
+      expect(limits(), id).toContain(`default ${DEFAULT_FAILOVER_MS / 1000} s`);
     }
-
-    // Broker delivery policies (vendor defaults & lesson default)
-    {
-      const sqs = resolve("aws.sqs");
-      expect(STENCIL_EDUCATION["aws.sqs"].limits()).toContain(`default ${sqs.redeliveryMs! / 1000} s`);
-      expect(STENCIL_EDUCATION["aws.sqs"].limits()).toContain(`${sqs.maxDeliveryCount} deliveries`);
-
-      const kafka = resolve("kafka.topic");
-      expect(STENCIL_EDUCATION["kafka.topic"].limits()).toContain(`default ${kafka.maxDeliveryCount} deliveries`);
-
-      const pubsub = resolve("gcp.pubsub");
-      expect(STENCIL_EDUCATION["gcp.pubsub"].limits()).toContain(`${pubsub.maxDeliveryCount} deliveries`);
-
-      for (const id of ["azure.service-bus.topic", "azure.service-bus.queue"] as const) {
-        const sb = resolve(id);
-        expect(sb.deadLetter).toBe(DELIVERY_POLICIES[id].policy.deadLetter);
-        expect(STENCIL_EDUCATION[id].limits(), id).toContain(`${sb.maxDeliveryCount} times`);
-      }
-
-      const storageQ = resolve("azure.storage-queue");
-      expect(STENCIL_EDUCATION["azure.storage-queue"].limits()).toContain(`${storageQ.maxDeliveryCount} times`);
-
-      const rabbitQ = resolve("rabbitmq.queue");
-      expect(STENCIL_EDUCATION["rabbitmq.queue"].limits()).toContain(`${rabbitQ.maxDeliveryCount} times`);
-
-      for (const id of ["aws.kinesis", "generic.event-store", "generic.topic", "generic.queue"] as const) {
-        const b = resolve(id);
-        expect(b.maxDeliveryCount).toBe(LESSON_DELIVERY.maxDeliveryCount);
-        expect(STENCIL_EDUCATION[id].limits(), id).toContain(`${b.maxDeliveryCount} times`);
-      }
-      expect(STENCIL_EDUCATION["generic.event-store"].limits()).toContain(`${LESSON_DELIVERY.redeliveryMs} ms delay`);
-      expect(STENCIL_EDUCATION["rabbitmq.exchange"].limits()).toContain(
-        `${LESSON_DELIVERY.maxDeliveryCount} immediate retries`,
-      );
-    }
-
-    // Network device presets (64 kB, 3 s failover, transit latency)
     for (const id of ["generic.adc", "generic.ngfw", "generic.router"] as const) {
-      const r = resolve(id);
       const spec = DEVICE_SPECS[id];
-      const preset = spec.presets[spec.size]!;
-      const text = STENCIL_EDUCATION[id].limits();
-      expect(text, id).toContain(`${DEFAULT_MESSAGE_KB} kB`);
-      expect(text, id).toContain(`default ${DEFAULT_FAILOVER_MS / 1000} s`);
-      expect(text, id).toContain(`default ${preset.latencyMs} ms`);
-      expect(r.device?.messageKB).toBe(DEFAULT_MESSAGE_KB);
-      expect(r.device?.failoverMs).toBe(DEFAULT_FAILOVER_MS);
-      expect(r.latencyMs).toBe(preset.latencyMs);
+      expect(STENCIL_EDUCATION[id].limits(), id).toContain(`default ${spec.presets[spec.size]!.latencyMs} ms`);
     }
-    expect(STENCIL_EDUCATION["generic.router"].fix()).toContain(`${DEFAULT_MESSAGE_KB} kB`);
+  });
+
+  it("connections that carry no messages by default", () => {
+    for (const [guide, end, relation, name] of [
+      ["datadog", "in", "telemetry", "Telemetry"],
+      ["generic.secret-store", "in", "secret", "Secret"],
+      ["generic.config-store", "in", "config", "Config"],
+      ["generic.identity-provider", "in", "identity", "Identity"],
+      ["github-actions", "out", "deploy", "Deploys"],
+    ] as const)
+      for (const { id, limits } of readersOf(guide)) {
+        expect(stencilRelation(id)[end], id).toBe(relation);
+        expect(limits(), id).toContain(`start as ${name} connections`);
+      }
+    // "Plain DNS stencils take Depends on connections. Route 53 and Traffic Manager take Requests."
+    const requests = readersOf("generic.dns").filter(({ id }) => stencilRelation(id).in !== "depends");
+    expect(requests.map(({ id }) => id).sort()).toEqual(["aws.route53", "azure.traffic-manager"]);
+  });
+
+  it("controls the advice points to", () => {
+    for (const { id } of readersOf("kong")) expect(routeTableCapable(id, getStencil(id).simRole), id).toBe(true);
+    for (const { id } of readersOf("generic.cdn")) expect(cacheCapable(id, getStencil(id).simRole), id).toBe(true);
+    for (const { id } of readersOf("generic.firewall", "generic.ngfw")) expect(isFirewallStencil(id), id).toBe(true);
+    for (const { id } of readersOf("generic.adc")) expect(deviceSpec(id)?.kind, id).toBe("adc");
+    // "Only the Kubernetes Deployment stencil supports autoscaling."
+    const scales = readersOf("k8s.deployment").filter(({ id }) => resourceWorkload(id, familyOf(id), "a2"));
+    expect(scales.map(({ id }) => id)).toEqual(["k8s.deployment"]);
+  });
+
+  it("stencils the advice points to, by the name in the library", () => {
+    for (const [id, name] of [
+      ["generic.adc", "ADC"],
+      ["generic.ngfw", "Firewall (NGFW)"],
+      ["generic.external-api", "External API"],
+      ["opentelemetry", "OpenTelemetry Collector"],
+      ["kafka.topic", "Kafka Topic"],
+      ["k8s.deployment", "Kubernetes Deployment"],
+    ] as const) {
+      expect(getStencil(id).label).toBe(name);
+      const named = Object.values(STENCIL_EDUCATION).some((entry) => `${entry.limits()} ${entry.fix()}`.includes(name));
+      expect(named, name).toBe(true);
+    }
   });
 });
