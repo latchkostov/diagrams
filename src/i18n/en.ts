@@ -4744,6 +4744,9 @@ const en = {
   "whatBreaks.playHint": "Opens Live and plays it. Nothing is added to the diagram.",
   "whatBreaks.playStale": "The diagram changed: run again first",
   "whatBreaks.playUnavailable": "Live isn't available here.",
+  // A component in the ranking, with the boundary it's in: "PSP router, in Payments". Shown when the boundary is
+  // collapsed, or when another component has the same name.
+  "whatBreaks.inBoundary": "{name}, in {boundary}",
   "whatBreaks.simulation": "{name} down for {seconds, number} s",
   "whatBreaks.select": "Select it",
   // {count} more of a list: of outages in the ranking, or of components.
@@ -7029,6 +7032,9 @@ const en = {
   "checksCard.moreSimulations": "and {count, plural, one {{count} more simulation} other {{count} more simulations}}",
   // A label before the names of the nodes and connections a finding is about.
   "checksCard.involves": "Involves",
+  // Said by screen readers for the count on a collapsed boundary's card: what Checks found on anything inside it.
+  // {name} is the boundary's.
+  "checksCard.inside": "{count, plural, one {# finding} other {# findings}} in {name}",
   "checksCard.selectName": "Select {name}",
   "checksCard.checkingChange": "Checking your change…",
   "checksCard.more": "More: ignore, turn off, about",

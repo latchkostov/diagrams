@@ -29,6 +29,11 @@ export const sharedDefs = {
     type: "string",
     enum: ["azure", "aws", "gcp", "k8s", "onprem", "neutral"],
   },
+  Collapsed: {
+    type: "boolean",
+    description:
+      "Boundaries only: true shows it as one card with its connections rolled up, false opens it. It's how this person sees the diagram, not a change to it: no undo step, and nobody else in the room sees it.",
+  },
   PropsPatch: simPropsPatchSchema,
   Side: { type: "string", enum: ["top", "right", "bottom", "left"] },
 };
@@ -287,6 +292,9 @@ export const edit_diagramSchema: JsonSchema = {
                 tone: {
                   $ref: "#/$defs/Tone",
                 },
+                collapsed: {
+                  $ref: "#/$defs/Collapsed",
+                },
                 fromSide: {
                   anyOf: [{ $ref: "#/$defs/Side" }, { type: "null" }],
                   description: "Connections only: source side; null restores automatic side selection.",
@@ -342,6 +350,9 @@ export const edit_diagramSchema: JsonSchema = {
                 },
                 tone: {
                   $ref: "#/$defs/Tone",
+                },
+                collapsed: {
+                  $ref: "#/$defs/Collapsed",
                 },
                 key: {
                   type: "string",
@@ -634,13 +645,13 @@ export const toolSchemas = {
 };
 export const toolDescriptions = {
   describe_diagram:
-    "Read the current diagram as compact text: nodes with ids, kinds, labels and arriving message types, carried types per connection, waiting callers' threads, hold time including retries and backoff, and ceiling; p3-w2 Request resilience policies/amplification and processor queue limits; connections, boundaries and simulations. Call before editing an existing diagram.",
+    "Read the current diagram as compact text: nodes with ids, kinds, labels and arriving message types, carried types per connection, waiting callers' threads, hold time including retries and backoff, and ceiling; p3-w2 Request resilience policies/amplification and processor queue limits; connections, boundaries (marked when the person has them collapsed to one card) and simulations. Call before editing an existing diagram.",
   check_diagram:
     "Find likely design problems in the current diagram (failed messages that are dropped, topics nobody reads, message types forwarded around a processor loop, requests that go round in a circle or chain too deep, a service using another's database, a client going around the gateway, a service that can't keep up or that every request goes through, threads exhausted by calls, CPU scaling blind to waits, outside/model API calls with no timeout, retry safety and amplification, missing breakers, unbounded queues, or retry storms under a bounded slowdown probe), each naming its elements and, where one exists, a fix as edit_diagram ops. Read-only: apply a fix by sending its ops to edit_diagram. Findings the person ignored aren't listed; only the person can ignore one. With simulations: true it also plays the saved simulations and counts the messages they lose: what happened and where, never a fix (slower: seconds on a large diagram).",
   find_stencils:
     "Search the stencil catalog (Kafka, Azure, AWS, GCP, databases, services…). Use when edit_diagram reported low confidence for a kind.",
   edit_diagram:
-    "Add, connect, change or remove diagram elements in one atomic step (one undo). Describe kinds in plain words ('.NET consumer', 'Kafka topic'); the app picks the icon and position. Put a whole request in one call.",
+    "Add, connect, change or remove diagram elements in one atomic step (one undo). Describe kinds in plain words ('.NET consumer', 'Kafka topic'); the app picks the icon and position. Put a whole request in one call. Collapsed boundaries can be edited like any other: one you change something in opens, so the person sees it, unless the same call sets collapsed: true on it. To give an overview of a big diagram, collapse its boundaries.",
   set_simulation:
     "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, dependency-outage (take a node down, then restore it with another step), slow-dependency, error-spike or cold-cache. Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary or a node, slow a node, inject failures or cut a flow between boundaries; use another fault step to restore it.",
   new_diagram: "Start a new, empty diagram. The current one stays in the library.",

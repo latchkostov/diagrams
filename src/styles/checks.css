@@ -844,6 +844,15 @@ div.check-row-head {
 .check-count-ink svg {
   color: var(--tag-line);
 }
+/* Suggestions only: nothing here is a warning. */
+.check-count[data-severity="suggestion"] .check-count-ink {
+  box-shadow:
+    inset 0 0 0 1.5px var(--info),
+    0 0 0 2px var(--board);
+}
+.check-count-ink .check-dot {
+  background: var(--info);
+}
 
 .check-marker-group {
   gap: 8px;

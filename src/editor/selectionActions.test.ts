@@ -180,7 +180,7 @@ it("offers what's drawn while boundaries are collapsed: cards, and nothing that'
   const tools = (inCard: string[]) => {
     const summary: Partial<SummaryControl> = {
       collapsed: new Set(inCard.length ? ["core"] : []),
-      hides: (id) => inCard.includes(id),
+      cardOf: (id) => (inCard.includes(id) ? "card" : undefined),
     };
     vi.spyOn(editor, "summary", "get").mockReturnValue(summary as SummaryControl);
     const menu = row(

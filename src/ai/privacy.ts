@@ -1,4 +1,5 @@
 import type { EditorApi } from "../editor/types";
+import { asSeen } from "./collapsed";
 import { describeDiagram } from "./describe";
 import { isLocalOnly, privacyOf, type CanvasPrivacyState } from "../lib/localOnly";
 import type { CanvasHost } from "../palette/host";
@@ -22,6 +23,6 @@ export function describeForAi(
   canvasState: Pick<CanvasHost, "localOnly" | "private" | "editor"> | null,
 ): string {
   if (isLocalOnly(canvasState)) return aiOffMessage(canvasState);
-  const d = editor.getDiagram();
+  const d = asSeen(editor);
   return d.nodes.length || d.annotations?.length ? describeDiagram(d) : "";
 }

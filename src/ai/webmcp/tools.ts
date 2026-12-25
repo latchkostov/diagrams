@@ -17,11 +17,12 @@ import {
   type LayoutMode,
   type SimulationSpec,
 } from "../index";
+import { asSeen, changedOnScreen, showAsked } from "../collapsed";
 import { checkSchema } from "../validation";
 import { PRIVATE_MESSAGE } from "../privacy";
 import type { ToolDef } from "./adapter";
 import { EDIT_TOOLS } from "./toolList";
-import { choicesFrom, type StencilChoice } from "../ui/apply";
+import { choicesFrom, recollapses, type StencilChoice } from "../ui/apply";
 import { turnId } from "../ui/thread";
 import { scenarioPlanner } from "../../lib/scenarioPlanner";
 import { awaitRequestChecks, requestChecksNeeded } from "../../lib/requestCheckCache";
@@ -40,7 +41,7 @@ export interface AgentChange {
   /** Ids added or changed (highlighted while the turn is hovered). */
   changed: string[];
   editor: EditorApi;
-  /** The history step the call made (its applyDiagram tag); none for a new diagram. */
+  /** The history step the call made (its applyDiagram tag); none for a new diagram, or boundaries only collapsed. */
   historyKey?: string;
   choices?: StencilChoice[];
   warnings?: string[];
@@ -187,7 +188,7 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       const diagram = needEditor(host).getDiagram();
       // The description reads sizing only where it analyses the graph (up to 200 nodes and 500 connections).
       await sizingReady(host, diagram, diagram.nodes.length <= 200 && diagram.edges.length <= 500, signal);
-      return describeDiagram(needEditor(host).getDiagram(), input as DescribeOptions);
+      return describeDiagram(asSeen(needEditor(host)), input as DescribeOptions);
     },
 
     async check_diagram(input, signal) {
@@ -249,7 +250,7 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
     edit_diagram(input) {
       const editor = needEditor(host);
       const { ops, layout, dryRun } = input as { ops: DiagramOp[]; layout?: LayoutMode; dryRun?: boolean };
-      const before = editor.getDiagram();
+      const before = asSeen(editor);
       const result = applyOps(before, ops ?? [], { ...(layout ? { layout } : {}), ...(dryRun ? { dryRun } : {}) });
       if (!result.ok) {
         const e = result.errors[0] ?? { i: -1, error: "The ops couldn't be applied." };
@@ -266,8 +267,13 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       // Its own history tag: the AI panel offers Undo this change while this step is next.
       const historyKey = `ai:${turnId()}`;
       const diff = editor.applyDiagram(result.diagram, { merge: historyKey });
+      const { collapsed } = result;
+      showAsked(editor, collapsed);
       // Already as asked: no undo step, so no turn (a retry can't crowd real changes out of the thread).
-      if (!diff.hasChanges) return { ok: true, summary: "No change: the diagram already matched.", changed: false };
+      if (!diff.hasChanges && !recollapses(before, collapsed))
+        return result.warnings.length
+          ? { ok: true, summary: "Nothing changed: see the warnings.", changed: false, warnings: result.warnings }
+          : { ok: true, summary: "No change: the diagram already matched.", changed: false };
       changedBy("ai", host.documentId?.(), before, editor.getDiagram());
       const choices = choicesFrom(result.results, ops ?? []).map((c) => ({
         ...c,
@@ -277,16 +283,17 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
         tool: "edit_diagram",
         note: noteOf(input),
         summary,
-        changed: [...diff.added.ids, ...diff.updated.ids],
+        changed: changedOnScreen([...diff.added.ids, ...diff.updated.ids], collapsed),
         editor,
-        historyKey,
+        // Only collapsed or expanded: that's no change to undo.
+        ...(diff.hasChanges ? { historyKey } : {}),
         ...(choices.length ? { choices } : {}),
         ...(result.warnings.length ? { warnings: result.warnings } : {}),
       });
       return compact({
         ok: true,
         summary,
-        undo: "One undo step reverts this call.",
+        ...(diff.hasChanges ? { undo: "One undo step reverts this call." } : {}),
         results: result.results,
         ...(result.warnings.length ? { warnings: result.warnings } : {}),
       });
@@ -346,9 +353,7 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
     },
 
     async get_share_link() {
-      const editor = needEditor(host);
-      const d = editor.getDiagram();
-      return host.shareLink(editor.summary?.saved(d) ?? d);
+      return host.shareLink(asSeen(needEditor(host)));
     },
   };
 

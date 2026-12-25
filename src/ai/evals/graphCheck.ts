@@ -44,6 +44,12 @@ export function checkGraph(
       )
       .join(", ")}`;
 
+  if (expected.collapsed) {
+    const shut = (diagram.groups ?? []).filter((g) => g.collapsed).map((g) => g.label);
+    if (shut.sort().join("\n") !== [...expected.collapsed].sort().join("\n"))
+      return `collapsed boundaries are ${shut.join(", ") || "none"}, not ${expected.collapsed.join(", ") || "none"}`;
+  }
+
   const index = new Map(expected.nodes.map((n, i) => [n.label, i]));
   const edges = expected.edges.map(([from, to]) => {
     const f = index.get(from);
