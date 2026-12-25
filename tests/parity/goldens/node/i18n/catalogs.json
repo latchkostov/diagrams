@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 5910,
-    "fallback": 1724,
+    "messages": 5980,
+    "fallback": 1792,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "f2f5f181573f",
@@ -60,7 +60,7 @@
       "node": "9eca3accc47f",
       "password": "068dd9151563",
       "passwordLink": "7a16c68a40ac",
-      "planning": "ba710ab961f5",
+      "planning": "74e0117c6f27",
       "present": "3d5f0eb4f358",
       "privacy": "31e1025258a5",
       "privateDialog": "a0d98567a0a1",
@@ -92,6 +92,7 @@
       "view": "0b0a8aef1752",
       "viewerForge": "a36ee4fc2fef",
       "waitChecks": "60157056f935",
+      "whatBreaks": "0b180780bed1",
       "workbench": "3be29aff6e16",
       "workspaceChecks": "80f3c1aab4cb",
       "workspaceInspector": "2ad21235d5fb",
@@ -101,8 +102,8 @@
     }
   },
   "bg": {
-    "messages": 5910,
-    "fallback": 1831,
+    "messages": 5980,
+    "fallback": 1899,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "42616771013c",
@@ -161,7 +162,7 @@
       "node": "233fa230107d",
       "password": "c167420b91fa",
       "passwordLink": "3e4f69507811",
-      "planning": "c97e43b103d2",
+      "planning": "c399248c016e",
       "present": "544556a1c227",
       "privacy": "96741a27de41",
       "privateDialog": "765a680c8f16",
@@ -193,6 +194,7 @@
       "view": "f3b4daf8ce97",
       "viewerForge": "3d7124eac157",
       "waitChecks": "38d4b2d71682",
+      "whatBreaks": "f3470b637a00",
       "workbench": "c90fda2fed0f",
       "workspaceChecks": "bff5a1ac2b6a",
       "workspaceInspector": "080e4d0c87d3",
@@ -202,8 +204,8 @@
     }
   },
   "cs": {
-    "messages": 5910,
-    "fallback": 1834,
+    "messages": 5980,
+    "fallback": 1902,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "f6f42df2657b",
@@ -262,7 +264,7 @@
       "node": "51b61f730f3c",
       "password": "b849761b6600",
       "passwordLink": "6899e7bf0fd2",
-      "planning": "f7938fc6a4df",
+      "planning": "2774104ae1f5",
       "present": "d4645533b38b",
       "privacy": "defa668a760c",
       "privateDialog": "66645342ed17",
@@ -294,6 +296,7 @@
       "view": "467c8746f98a",
       "viewerForge": "ff15a9071235",
       "waitChecks": "164beb6eef39",
+      "whatBreaks": "f41d249ad2ba",
       "workbench": "204484671d15",
       "workspaceChecks": "43f7c83df61c",
       "workspaceInspector": "a0b7e9e0138f",
@@ -303,8 +306,8 @@
     }
   },
   "da": {
-    "messages": 5910,
-    "fallback": 1815,
+    "messages": 5980,
+    "fallback": 1883,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "d3c169ea2a33",
@@ -363,7 +366,7 @@
       "node": "8d6eaee9d126",
       "password": "4ad326260710",
       "passwordLink": "a5a9983179f7",
-      "planning": "329516270802",
+      "planning": "344fcf7f6adc",
       "present": "f6ac8576a457",
       "privacy": "5e7dd5bd708a",
       "privateDialog": "6d7417d25da5",
@@ -395,6 +398,7 @@
       "view": "a0e1c906f40e",
       "viewerForge": "9d62614ea647",
       "waitChecks": "968775cea1ef",
+      "whatBreaks": "836f8d73a953",
       "workbench": "7b81c422b282",
       "workspaceChecks": "8cb043977dbf",
       "workspaceInspector": "73ce3361da0f",
@@ -404,8 +408,8 @@
     }
   },
   "de": {
-    "messages": 5910,
-    "fallback": 1827,
+    "messages": 5980,
+    "fallback": 1895,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "17dea63c3122",
@@ -464,7 +468,7 @@
       "node": "45c68d3e715d",
       "password": "e418740edc3a",
       "passwordLink": "e10d63f0ae91",
-      "planning": "476234c4e198",
+      "planning": "91d4ee3834a9",
       "present": "55522005b9b8",
       "privacy": "4b5a68920132",
       "privateDialog": "8fd96bedffcd",
@@ -496,6 +500,7 @@
       "view": "bbe6676d8413",
       "viewerForge": "201ba888ed52",
       "waitChecks": "e1726d44cbd0",
+      "whatBreaks": "a3d818341f07",
       "workbench": "79eec9448cbe",
       "workspaceChecks": "9c0042acb54c",
       "workspaceInspector": "9187ad11faf5",
@@ -505,8 +510,8 @@
     }
   },
   "el": {
-    "messages": 5910,
-    "fallback": 1831,
+    "messages": 5980,
+    "fallback": 1899,
     "areas": {
       "admission": "d975afc7c2bd",
       "ai": "48432a11fbda",
@@ -565,7 +570,7 @@
       "node": "e780d39c3b7a",
       "password": "37357f79c7f6",
       "passwordLink": "0bdc0e51194e",
-      "planning": "e089dcd8b861",
+      "planning": "d96489fb4584",
       "present": "f553fe8c9964",
       "privacy": "71954363b5b2",
       "privateDialog": "0331c95b30df",
@@ -597,6 +602,7 @@
       "view": "c2c7d8ed52d6",
       "viewerForge": "229452005393",
       "waitChecks": "75ba196291b1",
+      "whatBreaks": "4b619633f7ae",
       "workbench": "560ad329bd9c",
       "workspaceChecks": "83c556af0d0e",
       "workspaceInspector": "50c9ac17127c",
@@ -606,7 +612,7 @@
     }
   },
   "en-XA": {
-    "messages": 5910,
+    "messages": 5980,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -666,7 +672,7 @@
       "node": "8560dfe50e97",
       "password": "cc3c5124075e",
       "passwordLink": "780dcb0379ea",
-      "planning": "a6fc43481380",
+      "planning": "40e4a0bd976a",
       "present": "a91094915c79",
       "privacy": "2a4114f3f519",
       "privateDialog": "afd4833caf48",
@@ -698,6 +704,7 @@
       "view": "eccc23b82727",
       "viewerForge": "f56a57a050b2",
       "waitChecks": "04abb63af9c0",
+      "whatBreaks": "449f3040e0bf",
       "workbench": "1ce3b32df6bf",
       "workspaceChecks": "c2725d284b6c",
       "workspaceInspector": "cccdd5b245b6",
@@ -707,8 +714,8 @@
     }
   },
   "es": {
-    "messages": 5910,
-    "fallback": 1842,
+    "messages": 5980,
+    "fallback": 1910,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "67089419e5c8",
@@ -767,7 +774,7 @@
       "node": "b83975822dba",
       "password": "1d358016f1f7",
       "passwordLink": "3c963f2e46ef",
-      "planning": "8584956f7800",
+      "planning": "6a71bf7deaa5",
       "present": "dd3f7841729b",
       "privacy": "c892b2d48b3d",
       "privateDialog": "d40318dca761",
@@ -799,6 +806,7 @@
       "view": "97e964db94c8",
       "viewerForge": "10d9e0393297",
       "waitChecks": "c198fd37c964",
+      "whatBreaks": "520ca90eb4e8",
       "workbench": "102a7e53ac92",
       "workspaceChecks": "ac5a5e79cc01",
       "workspaceInspector": "92fb707d7560",
@@ -808,8 +816,8 @@
     }
   },
   "et": {
-    "messages": 5910,
-    "fallback": 1834,
+    "messages": 5980,
+    "fallback": 1902,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "dbcf358d54ac",
@@ -868,7 +876,7 @@
       "node": "315a97a725d7",
       "password": "b2805beb684d",
       "passwordLink": "52228f068d17",
-      "planning": "7f30fd1d3e57",
+      "planning": "195392fefa96",
       "present": "c23d74a1751a",
       "privacy": "08f5c5b935c6",
       "privateDialog": "782ac252575b",
@@ -900,6 +908,7 @@
       "view": "a1e460268ae0",
       "viewerForge": "b959ef278ec4",
       "waitChecks": "e726f4e16b86",
+      "whatBreaks": "076b887336e1",
       "workbench": "dd799dcd369f",
       "workspaceChecks": "cd7607aa4692",
       "workspaceInspector": "2dec967ae7fe",
@@ -909,8 +918,8 @@
     }
   },
   "fi": {
-    "messages": 5910,
-    "fallback": 1837,
+    "messages": 5980,
+    "fallback": 1905,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "440de29249d0",
@@ -969,7 +978,7 @@
       "node": "a696cceb7248",
       "password": "beac63b06262",
       "passwordLink": "885f75a73be4",
-      "planning": "2d8325c1952d",
+      "planning": "00d485f3980e",
       "present": "c9eaa999ef7f",
       "privacy": "91dc496e1be8",
       "privateDialog": "c2b541055603",
@@ -1001,6 +1010,7 @@
       "view": "b14cc7fab5ca",
       "viewerForge": "954e1b5b893e",
       "waitChecks": "34a45f12010d",
+      "whatBreaks": "e90b7d3b9529",
       "workbench": "3e7d82cc84cf",
       "workspaceChecks": "f13150b76cb1",
       "workspaceInspector": "f888dd0f45c8",
@@ -1010,8 +1020,8 @@
     }
   },
   "fr": {
-    "messages": 5910,
-    "fallback": 1837,
+    "messages": 5980,
+    "fallback": 1905,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "6c992fc7dac5",
@@ -1070,7 +1080,7 @@
       "node": "bcc8915da064",
       "password": "e3a447b52d29",
       "passwordLink": "cba85cd41614",
-      "planning": "1b889fa41d63",
+      "planning": "016b68c81d1b",
       "present": "40a3ea0e3a59",
       "privacy": "4ed64debdbb8",
       "privateDialog": "892a96ae5d8d",
@@ -1102,6 +1112,7 @@
       "view": "224b15c2daf4",
       "viewerForge": "cd73679ddaeb",
       "waitChecks": "0a4609eb6eb9",
+      "whatBreaks": "d6ad440c0a7c",
       "workbench": "679b780de071",
       "workspaceChecks": "d1db2acb384f",
       "workspaceInspector": "d8da4cf08d2d",
@@ -1111,8 +1122,8 @@
     }
   },
   "he": {
-    "messages": 5910,
-    "fallback": 1840,
+    "messages": 5980,
+    "fallback": 1908,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "5407e05dfc8b",
@@ -1171,7 +1182,7 @@
       "node": "dfd00144f44f",
       "password": "8d66eebe81fd",
       "passwordLink": "d4212b38c115",
-      "planning": "1d970201e249",
+      "planning": "22e60340bb2f",
       "present": "07a77d721a50",
       "privacy": "0f024ce126b0",
       "privateDialog": "f0525e4ad705",
@@ -1203,6 +1214,7 @@
       "view": "8186adbf0d8c",
       "viewerForge": "a3bc10f2f63e",
       "waitChecks": "d95eb8431f06",
+      "whatBreaks": "442e16efd1ed",
       "workbench": "b0ba1cc251c8",
       "workspaceChecks": "d617a39995f2",
       "workspaceInspector": "ad04e777a961",
@@ -1212,8 +1224,8 @@
     }
   },
   "hi": {
-    "messages": 5910,
-    "fallback": 1832,
+    "messages": 5980,
+    "fallback": 1900,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "caf95c45382d",
@@ -1272,7 +1284,7 @@
       "node": "78918e957c0c",
       "password": "ad7fb73b2176",
       "passwordLink": "145ac4c807d9",
-      "planning": "49cf08d801d5",
+      "planning": "a770e56bf919",
       "present": "aa4e833f6074",
       "privacy": "03d63e7c1f7d",
       "privateDialog": "1d49be5e1e74",
@@ -1304,6 +1316,7 @@
       "view": "f8b9fff59344",
       "viewerForge": "df92e15feea5",
       "waitChecks": "580710b6cdce",
+      "whatBreaks": "8d7f5222920c",
       "workbench": "124560a3cc5d",
       "workspaceChecks": "6ff103c10704",
       "workspaceInspector": "331c6858b5ec",
@@ -1313,8 +1326,8 @@
     }
   },
   "hr": {
-    "messages": 5910,
-    "fallback": 1822,
+    "messages": 5980,
+    "fallback": 1890,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "d9fc928f4ae7",
@@ -1373,7 +1386,7 @@
       "node": "b9c4824fa12a",
       "password": "8bbb50989302",
       "passwordLink": "d64009bc5994",
-      "planning": "752c3f7ab1c2",
+      "planning": "8b7616889300",
       "present": "a4350e696e70",
       "privacy": "15d5252cb2b7",
       "privateDialog": "9bdc5f172070",
@@ -1405,6 +1418,7 @@
       "view": "c181bf538115",
       "viewerForge": "2cd253fbd172",
       "waitChecks": "e9f866cad881",
+      "whatBreaks": "704e3ed1cf81",
       "workbench": "6d40c60590c2",
       "workspaceChecks": "89da028c3b0a",
       "workspaceInspector": "1054fa558459",
@@ -1414,8 +1428,8 @@
     }
   },
   "hu": {
-    "messages": 5910,
-    "fallback": 1816,
+    "messages": 5980,
+    "fallback": 1884,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "6119fd80d556",
@@ -1474,7 +1488,7 @@
       "node": "5fb8017f81bd",
       "password": "57b783c44e84",
       "passwordLink": "f7f900f3ef41",
-      "planning": "c915360d9e41",
+      "planning": "ffe938ced04a",
       "present": "d44e109ac827",
       "privacy": "11e14be93683",
       "privateDialog": "1583c2764b38",
@@ -1506,6 +1520,7 @@
       "view": "69d2e97ad620",
       "viewerForge": "b4fb44a5c5a0",
       "waitChecks": "df095b51eb8a",
+      "whatBreaks": "53315b250bca",
       "workbench": "f93fa22a7ae3",
       "workspaceChecks": "01584730975b",
       "workspaceInspector": "d77a8c6c187e",
@@ -1515,8 +1530,8 @@
     }
   },
   "id": {
-    "messages": 5910,
-    "fallback": 1834,
+    "messages": 5980,
+    "fallback": 1902,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "51d187d8cf32",
@@ -1575,7 +1590,7 @@
       "node": "297628a78807",
       "password": "7be7d8d12d91",
       "passwordLink": "2e84978c1362",
-      "planning": "98c3ab7ee4e9",
+      "planning": "fa917eab2ae2",
       "present": "7b560d5f5ddb",
       "privacy": "c2368c2b933b",
       "privateDialog": "9834b93348a4",
@@ -1607,6 +1622,7 @@
       "view": "3477fbdf4064",
       "viewerForge": "829596079f00",
       "waitChecks": "f9464a59df9c",
+      "whatBreaks": "94dcfe2de3d9",
       "workbench": "1aa294f140d4",
       "workspaceChecks": "12b82dc600d3",
       "workspaceInspector": "859f89f8c37f",
@@ -1616,8 +1632,8 @@
     }
   },
   "it": {
-    "messages": 5910,
-    "fallback": 1823,
+    "messages": 5980,
+    "fallback": 1891,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "4f7859d17c22",
@@ -1676,7 +1692,7 @@
       "node": "61f3da7c984d",
       "password": "42e7b5c45c22",
       "passwordLink": "94d0fae3cbf6",
-      "planning": "cee193a3bbe9",
+      "planning": "a5219551d580",
       "present": "f39106250f1f",
       "privacy": "62b1d2551919",
       "privateDialog": "e2a28450e3ba",
@@ -1708,6 +1724,7 @@
       "view": "5681a0045a1d",
       "viewerForge": "9afe7421f13b",
       "waitChecks": "11ae6c1de4b6",
+      "whatBreaks": "0948ec241198",
       "workbench": "af23b30b303c",
       "workspaceChecks": "7cae8ff6507c",
       "workspaceInspector": "981e15bce179",
@@ -1717,8 +1734,8 @@
     }
   },
   "ja": {
-    "messages": 5910,
-    "fallback": 1819,
+    "messages": 5980,
+    "fallback": 1887,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "adec02015016",
@@ -1777,7 +1794,7 @@
       "node": "4483de24b437",
       "password": "910aecfba9d5",
       "passwordLink": "8f1568188ab8",
-      "planning": "17c2a605ee16",
+      "planning": "2d202c1f1eaa",
       "present": "defa59ea7528",
       "privacy": "00e7d81ed14d",
       "privateDialog": "8aa3a33f6046",
@@ -1809,6 +1826,7 @@
       "view": "4c2845acbc44",
       "viewerForge": "ce6ea76c01b7",
       "waitChecks": "77259cdfbe32",
+      "whatBreaks": "11c8b713ca6a",
       "workbench": "e1bf8266bf21",
       "workspaceChecks": "cf0a89197c9e",
       "workspaceInspector": "c92a5879cecb",
@@ -1818,8 +1836,8 @@
     }
   },
   "ko": {
-    "messages": 5910,
-    "fallback": 1804,
+    "messages": 5980,
+    "fallback": 1872,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "b701c9dc5cfd",
@@ -1878,7 +1896,7 @@
       "node": "43ba5881a71c",
       "password": "0e0a822642c1",
       "passwordLink": "f718fed55e2d",
-      "planning": "9fa24d34ed4d",
+      "planning": "4df92e8e52ab",
       "present": "496f68e2ebd0",
       "privacy": "d8963ae5d21d",
       "privateDialog": "fad117a7be0a",
@@ -1910,6 +1928,7 @@
       "view": "2a5ea5a428bf",
       "viewerForge": "04dd9e3cdc05",
       "waitChecks": "4278fd57b1ff",
+      "whatBreaks": "d9cab25ef3b8",
       "workbench": "a95245dd9884",
       "workspaceChecks": "f40c1b82167c",
       "workspaceInspector": "da12e1e3d59b",
@@ -1919,8 +1938,8 @@
     }
   },
   "lt": {
-    "messages": 5910,
-    "fallback": 1849,
+    "messages": 5980,
+    "fallback": 1917,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "3f4d8498d6b2",
@@ -1979,7 +1998,7 @@
       "node": "74573a36dad9",
       "password": "d2e7e5649f0c",
       "passwordLink": "0b78b4ebc27c",
-      "planning": "51dd13b99e6d",
+      "planning": "0ba9b6fb812c",
       "present": "1032852d442c",
       "privacy": "71829f00228f",
       "privateDialog": "3c0173846935",
@@ -2011,6 +2030,7 @@
       "view": "cfdb59d7b836",
       "viewerForge": "55da5fba1421",
       "waitChecks": "9eaebf8247b4",
+      "whatBreaks": "f8e24191db76",
       "workbench": "182c425b5642",
       "workspaceChecks": "ff60027b4066",
       "workspaceInspector": "22a9be5e6820",
@@ -2020,8 +2040,8 @@
     }
   },
   "lv": {
-    "messages": 5910,
-    "fallback": 1844,
+    "messages": 5980,
+    "fallback": 1912,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "f1b74efe4ce0",
@@ -2080,7 +2100,7 @@
       "node": "235cf5896234",
       "password": "81b56cb33299",
       "passwordLink": "e7fadc4335e8",
-      "planning": "972980bb0288",
+      "planning": "67dbdc2c3b58",
       "present": "0117ef0c11e9",
       "privacy": "efa3745e02bb",
       "privateDialog": "5393d396d08b",
@@ -2112,6 +2132,7 @@
       "view": "ec9c192dca30",
       "viewerForge": "073b272435ff",
       "waitChecks": "2942a9675020",
+      "whatBreaks": "e784ff5e2068",
       "workbench": "961ae536ca35",
       "workspaceChecks": "cf1e5f8d0e74",
       "workspaceInspector": "0fe0276d1b33",
@@ -2121,8 +2142,8 @@
     }
   },
   "nb": {
-    "messages": 5910,
-    "fallback": 1825,
+    "messages": 5980,
+    "fallback": 1893,
     "areas": {
       "admission": "372ad7583632",
       "ai": "056680e1aaf9",
@@ -2181,7 +2202,7 @@
       "node": "32e305f191b0",
       "password": "847a9acdfafe",
       "passwordLink": "e235b104c1e4",
-      "planning": "4ecea40b03ca",
+      "planning": "79c5781d76ea",
       "present": "d5bfadb280b9",
       "privacy": "4e362cc5d623",
       "privateDialog": "f4c964b7d536",
@@ -2213,6 +2234,7 @@
       "view": "150e7374692b",
       "viewerForge": "3b5fcc526668",
       "waitChecks": "857ba306876e",
+      "whatBreaks": "366b5d686eb9",
       "workbench": "d476152c89fc",
       "workspaceChecks": "422e0a88b6dc",
       "workspaceInspector": "f2614151e516",
@@ -2222,8 +2244,8 @@
     }
   },
   "nl": {
-    "messages": 5910,
-    "fallback": 1827,
+    "messages": 5980,
+    "fallback": 1895,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "dea81d185790",
@@ -2282,7 +2304,7 @@
       "node": "48332e08ad02",
       "password": "8a1090246e6f",
       "passwordLink": "abbfb72454ea",
-      "planning": "1fa00e186673",
+      "planning": "41aa7230513b",
       "present": "063d9f1e2222",
       "privacy": "c15528cf26d0",
       "privateDialog": "746422cd4f71",
@@ -2314,6 +2336,7 @@
       "view": "ef2def14e2e2",
       "viewerForge": "7efb14b504d5",
       "waitChecks": "76173f2a9d6e",
+      "whatBreaks": "4738fdee4456",
       "workbench": "d3417bb76e9b",
       "workspaceChecks": "38ab1564df54",
       "workspaceInspector": "ade49eab8d90",
@@ -2323,8 +2346,8 @@
     }
   },
   "pl": {
-    "messages": 5910,
-    "fallback": 1841,
+    "messages": 5980,
+    "fallback": 1909,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "3bfa537503ac",
@@ -2383,7 +2406,7 @@
       "node": "2f5bd5b77d48",
       "password": "5986a2d6c1d1",
       "passwordLink": "30e875857416",
-      "planning": "408107a529a9",
+      "planning": "2839f4162864",
       "present": "f6342cdc83e9",
       "privacy": "9b2d5b7492e8",
       "privateDialog": "8205bbf8774a",
@@ -2415,6 +2438,7 @@
       "view": "8204232aedcf",
       "viewerForge": "5c4b8ba1d277",
       "waitChecks": "66b0ccae9e68",
+      "whatBreaks": "7f9cbd8bad86",
       "workbench": "8b127521cd2f",
       "workspaceChecks": "9378988aac14",
       "workspaceInspector": "5f7c0ff5c717",
@@ -2424,8 +2448,8 @@
     }
   },
   "pt-BR": {
-    "messages": 5910,
-    "fallback": 1839,
+    "messages": 5980,
+    "fallback": 1907,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "5192a3781a99",
@@ -2484,7 +2508,7 @@
       "node": "e1c773bbcaac",
       "password": "61aecd4041d5",
       "passwordLink": "8d86c4bdc125",
-      "planning": "a9a71ae38812",
+      "planning": "520eac2b59dd",
       "present": "bcf5d7e1beb8",
       "privacy": "a7707ed47408",
       "privateDialog": "7140a0411411",
@@ -2516,6 +2540,7 @@
       "view": "3b5b33c0252c",
       "viewerForge": "5c29fcdb6d5c",
       "waitChecks": "ce76df14ef1a",
+      "whatBreaks": "98a5dfe16e2b",
       "workbench": "5073a2673539",
       "workspaceChecks": "8df5a3de5e7f",
       "workspaceInspector": "a37823f1921d",
@@ -2525,8 +2550,8 @@
     }
   },
   "pt-PT": {
-    "messages": 5910,
-    "fallback": 1839,
+    "messages": 5980,
+    "fallback": 1907,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "adae9e22f441",
@@ -2585,7 +2610,7 @@
       "node": "e1c773bbcaac",
       "password": "25db25c7064c",
       "passwordLink": "cd6c79d875f9",
-      "planning": "e63dccdaf352",
+      "planning": "1d8518775b60",
       "present": "b3c14faad34f",
       "privacy": "b5a0f1e5f722",
       "privateDialog": "807ced27a39f",
@@ -2617,6 +2642,7 @@
       "view": "427ec9afcb64",
       "viewerForge": "f35544790dec",
       "waitChecks": "7f6471efdb94",
+      "whatBreaks": "98a5dfe16e2b",
       "workbench": "2b482bd48743",
       "workspaceChecks": "d59cd0d41216",
       "workspaceInspector": "018620d7f67b",
@@ -2626,8 +2652,8 @@
     }
   },
   "ro": {
-    "messages": 5910,
-    "fallback": 1820,
+    "messages": 5980,
+    "fallback": 1888,
     "areas": {
       "admission": "814853f645fb",
       "ai": "899d12bf818f",
@@ -2686,7 +2712,7 @@
       "node": "8b9e43c996bf",
       "password": "47ae5bcf82b4",
       "passwordLink": "273ed7a7c3b9",
-      "planning": "3a26f52c35b2",
+      "planning": "4f8535575b30",
       "present": "a18adf928e26",
       "privacy": "5764a710f480",
       "privateDialog": "98afeef7c9bb",
@@ -2718,6 +2744,7 @@
       "view": "b8253bfdcbca",
       "viewerForge": "0c5f61ad7f1a",
       "waitChecks": "71680a76fc32",
+      "whatBreaks": "6f2b7ccd7a22",
       "workbench": "3f070fe01d18",
       "workspaceChecks": "5f8ef579e47a",
       "workspaceInspector": "f68ff5aecf00",
@@ -2727,8 +2754,8 @@
     }
   },
   "ru": {
-    "messages": 5910,
-    "fallback": 1850,
+    "messages": 5980,
+    "fallback": 1918,
     "areas": {
       "admission": "be7b004e3743",
       "ai": "1da77c8f19bf",
@@ -2787,7 +2814,7 @@
       "node": "a398926d679d",
       "password": "d939a3de018c",
       "passwordLink": "8d124f7f48f3",
-      "planning": "e020a079b8cb",
+      "planning": "ae48410c2106",
       "present": "c81d849bf6f6",
       "privacy": "5e42a1dc03e0",
       "privateDialog": "c231593539bf",
@@ -2819,6 +2846,7 @@
       "view": "aa8c25717a87",
       "viewerForge": "d435b806f42c",
       "waitChecks": "33298174c4f6",
+      "whatBreaks": "e43578ff735e",
       "workbench": "d2e0de82223c",
       "workspaceChecks": "d0e0af2c092c",
       "workspaceInspector": "da8c159987ba",
@@ -2828,8 +2856,8 @@
     }
   },
   "sk": {
-    "messages": 5910,
-    "fallback": 1841,
+    "messages": 5980,
+    "fallback": 1909,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "91b3e4f3d665",
@@ -2888,7 +2916,7 @@
       "node": "29f770b9d995",
       "password": "11c3f6efc298",
       "passwordLink": "3f189ee69c53",
-      "planning": "1482d9e72d8d",
+      "planning": "1a8ea44f14a0",
       "present": "c6db20ca92e6",
       "privacy": "032b7eb8ce99",
       "privateDialog": "5b3a0ad9b570",
@@ -2920,6 +2948,7 @@
       "view": "d6c98f48e395",
       "viewerForge": "0ccd9c582787",
       "waitChecks": "bec09341c0ed",
+      "whatBreaks": "a6e3395c5d4d",
       "workbench": "71904642a744",
       "workspaceChecks": "44b8bd8693bf",
       "workspaceInspector": "7ddbe4a3b992",
@@ -2929,8 +2958,8 @@
     }
   },
   "sl": {
-    "messages": 5910,
-    "fallback": 1826,
+    "messages": 5980,
+    "fallback": 1894,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "29a228f5d7c8",
@@ -2989,7 +3018,7 @@
       "node": "fa7719833766",
       "password": "1f2e5f224727",
       "passwordLink": "918968cfcf96",
-      "planning": "b947aa0cf10b",
+      "planning": "5b7a409610f4",
       "present": "d883786dccfe",
       "privacy": "aae411a6393a",
       "privateDialog": "a6f5d93c2dee",
@@ -3021,6 +3050,7 @@
       "view": "ef1d798f9ca5",
       "viewerForge": "c1449508948f",
       "waitChecks": "6892cbdf07b4",
+      "whatBreaks": "2fe7e037833e",
       "workbench": "e0f38c99dbef",
       "workspaceChecks": "1875a12834e5",
       "workspaceInspector": "38d74f3643e2",
@@ -3030,8 +3060,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 5910,
-    "fallback": 1834,
+    "messages": 5980,
+    "fallback": 1902,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "0d4779e6dfb7",
@@ -3090,7 +3120,7 @@
       "node": "b9c4824fa12a",
       "password": "65f49f1e24b0",
       "passwordLink": "52487f141009",
-      "planning": "3d58636f78a0",
+      "planning": "438e3b609801",
       "present": "1acdd49d9ce7",
       "privacy": "ac7caca224ad",
       "privateDialog": "c20fe3f96bf2",
@@ -3122,6 +3152,7 @@
       "view": "da7f8f1a1038",
       "viewerForge": "02ee36797c99",
       "waitChecks": "06c734b8f230",
+      "whatBreaks": "e5e6348a18bb",
       "workbench": "daf8ba2ca3bc",
       "workspaceChecks": "c7c17784fad9",
       "workspaceInspector": "7180cb7cf56e",
@@ -3131,8 +3162,8 @@
     }
   },
   "sv": {
-    "messages": 5910,
-    "fallback": 1823,
+    "messages": 5980,
+    "fallback": 1891,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "df3836d05bfe",
@@ -3191,7 +3222,7 @@
       "node": "f6da93aa1378",
       "password": "2e504506109f",
       "passwordLink": "9ee139832cf1",
-      "planning": "ec23575c8455",
+      "planning": "0fc4ef26eb99",
       "present": "e292105cbbe5",
       "privacy": "212012b3d147",
       "privateDialog": "2c11225bfaf2",
@@ -3223,6 +3254,7 @@
       "view": "2ca7cdef7fa0",
       "viewerForge": "503b0c124c4e",
       "waitChecks": "585d41c4c5a3",
+      "whatBreaks": "ee262e065b80",
       "workbench": "4300ae0f8253",
       "workspaceChecks": "220894cb5e71",
       "workspaceInspector": "911a5be94be1",
@@ -3232,8 +3264,8 @@
     }
   },
   "th": {
-    "messages": 5910,
-    "fallback": 1846,
+    "messages": 5980,
+    "fallback": 1914,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "14b5715d1ad0",
@@ -3292,7 +3324,7 @@
       "node": "a6fc40d0360d",
       "password": "c600675635cb",
       "passwordLink": "6802a7b659d3",
-      "planning": "765008a3ae9d",
+      "planning": "4619772c334a",
       "present": "82a1a2b6638d",
       "privacy": "68c15f4cebd2",
       "privateDialog": "9d3fee36e3f5",
@@ -3324,6 +3356,7 @@
       "view": "8e698f01196e",
       "viewerForge": "349adf126a6a",
       "waitChecks": "4870f1afb0a3",
+      "whatBreaks": "f454881f7d66",
       "workbench": "2f9ff54a67da",
       "workspaceChecks": "969a4aa16f5f",
       "workspaceInspector": "1d8b70369439",
@@ -3333,8 +3366,8 @@
     }
   },
   "tr": {
-    "messages": 5910,
-    "fallback": 1843,
+    "messages": 5980,
+    "fallback": 1911,
     "areas": {
       "admission": "98f66806864d",
       "ai": "ac322ae49ec9",
@@ -3393,7 +3426,7 @@
       "node": "75b66c035299",
       "password": "a1f09ed56422",
       "passwordLink": "0281b6359818",
-      "planning": "82a824847b5f",
+      "planning": "d9531a5bc4ef",
       "present": "5281441fac56",
       "privacy": "c41f2e7cfaa7",
       "privateDialog": "6bceb4d2542a",
@@ -3425,6 +3458,7 @@
       "view": "1805fe42585c",
       "viewerForge": "65d72603d8db",
       "waitChecks": "eb37e4d4ad40",
+      "whatBreaks": "77439229fc73",
       "workbench": "37764e33a8f0",
       "workspaceChecks": "9fa3f244bea1",
       "workspaceInspector": "d9b609fea083",
@@ -3434,8 +3468,8 @@
     }
   },
   "uk": {
-    "messages": 5910,
-    "fallback": 1834,
+    "messages": 5980,
+    "fallback": 1902,
     "areas": {
       "admission": "4e7b706c22a1",
       "ai": "1877e698ebe4",
@@ -3494,7 +3528,7 @@
       "node": "72fbadce2d83",
       "password": "b44ecfd13347",
       "passwordLink": "ec7a7876aa26",
-      "planning": "5c4cf28c607a",
+      "planning": "6fdcd088b32d",
       "present": "2c41d84317c3",
       "privacy": "8f47427c927a",
       "privateDialog": "41d5d1755b63",
@@ -3526,6 +3560,7 @@
       "view": "cc75b6dd627b",
       "viewerForge": "08c0deeaa53f",
       "waitChecks": "63d3407fa1a7",
+      "whatBreaks": "bea880b5875a",
       "workbench": "c400215f9f3d",
       "workspaceChecks": "3cbebc3c5c18",
       "workspaceInspector": "ea508d736286",
@@ -3535,8 +3570,8 @@
     }
   },
   "vi": {
-    "messages": 5910,
-    "fallback": 1837,
+    "messages": 5980,
+    "fallback": 1905,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "f797d0b6bc3f",
@@ -3595,7 +3630,7 @@
       "node": "2c2d884ded5e",
       "password": "fe8920876aa0",
       "passwordLink": "39a1cc073ce0",
-      "planning": "4312bfc2a69f",
+      "planning": "841a2ee394e5",
       "present": "e4641b28dbbc",
       "privacy": "b7dfca8d5bcb",
       "privateDialog": "e583a12d5828",
@@ -3627,6 +3662,7 @@
       "view": "9fbda7278141",
       "viewerForge": "60bc11612379",
       "waitChecks": "86d779fbf887",
+      "whatBreaks": "02b184db3d19",
       "workbench": "b39091d39b89",
       "workspaceChecks": "c5041335d406",
       "workspaceInspector": "96147050c4b5",
@@ -3636,8 +3672,8 @@
     }
   },
   "zh-CN": {
-    "messages": 5910,
-    "fallback": 1832,
+    "messages": 5980,
+    "fallback": 1900,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "800bd40260b7",
@@ -3696,7 +3732,7 @@
       "node": "a11ec5b1d504",
       "password": "06740846db7d",
       "passwordLink": "ec956b40dbc9",
-      "planning": "2bfc851776b6",
+      "planning": "6b0b701e04e3",
       "present": "fc5929be1d64",
       "privacy": "3869fbe7355c",
       "privateDialog": "3ea3ef3da3e0",
@@ -3728,6 +3764,7 @@
       "view": "4eb0e47bfd25",
       "viewerForge": "e200498cb114",
       "waitChecks": "17db39629b96",
+      "whatBreaks": "30141eac0789",
       "workbench": "c4a3b7b1f0e4",
       "workspaceChecks": "13e0970d6038",
       "workspaceInspector": "777318436773",
@@ -3737,8 +3774,8 @@
     }
   },
   "zh-TW": {
-    "messages": 5910,
-    "fallback": 1833,
+    "messages": 5980,
+    "fallback": 1901,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "bd8d5c018196",
@@ -3797,7 +3834,7 @@
       "node": "47768319403e",
       "password": "b1bc7c16a08a",
       "passwordLink": "52fefa6894b7",
-      "planning": "58f176de3367",
+      "planning": "0ad73bcfba3a",
       "present": "eb20a3dd7b2a",
       "privacy": "56d33c920781",
       "privateDialog": "b495d627fd6b",
@@ -3829,6 +3866,7 @@
       "view": "9d11d4a7691d",
       "viewerForge": "a449f775407e",
       "waitChecks": "063172a170e1",
+      "whatBreaks": "8ebca34b0a6a",
       "workbench": "9d1eda90c00f",
       "workspaceChecks": "ffaa3bb1fb17",
       "workspaceInspector": "0a643c4e3455",

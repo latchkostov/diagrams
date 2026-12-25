@@ -1250,6 +1250,11 @@ const en = {
   "planning.upgrade": "Upgrade and pin defaults",
   "planning.legacyPreview": "Preview legacy export",
   "planning.losses": "Legacy export removes: {fields}. Pinned numeric values remain; P1 playback is preserved.",
+  // These three stand in the list in planning.losses, among the names of the fields that go.
+  "planning.lostWaits": "requests hold caller threads",
+  "planning.lostResilience": "retries, circuit breakers and queue limits stop running",
+  "planning.lostDelivery":
+    "brokers drop failed messages after their last delivery instead of following their vendor's policy",
   "planning.downloadLegacy": "Download legacy file",
   "planning.loading": "Loading throughput explanation…",
   "planning.loadFailed": "The explanation could not be downloaded.",

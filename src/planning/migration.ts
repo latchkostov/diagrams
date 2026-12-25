@@ -261,15 +261,20 @@ export function resilienceUpgradeCalls(d: DiagramFile) {
   );
 }
 
+/** What an older file can't do, beside the fields it loses: plain English in the data, said by PlanningUpgrade.tsx. */
+export const LEGACY_LOSSES = {
+  waits: "requests hold caller threads",
+  resilience: "retries, circuit breakers and queue limits stop running",
+  delivery: "brokers drop failed messages after their last delivery instead of following their vendor's policy",
+} as const;
+
 /** The same traversal strips metadata and records losses, including saved setup and timeline props. */
 export function legacyExport(d: DiagramFile): { diagram: DiagramFile; losses: string[] } {
   const diagram = normalizePersistence(d);
   const losses: string[] = [];
-  if (revisionAtLeast(d.planning?.revision, "p3-w1")) losses.push("requests hold caller threads");
-  if (revisionAtLeast(d.planning?.revision, "p3-w2"))
-    losses.push("retries, circuit breakers and queue limits stop running");
-  if (deliveryPolicyEnabled(d.planning))
-    losses.push("brokers drop failed messages after their last delivery instead of following their vendor's policy");
+  if (revisionAtLeast(d.planning?.revision, "p3-w1")) losses.push(LEGACY_LOSSES.waits);
+  if (revisionAtLeast(d.planning?.revision, "p3-w2")) losses.push(LEGACY_LOSSES.resilience);
+  if (deliveryPolicyEnabled(d.planning)) losses.push(LEGACY_LOSSES.delivery);
   if (diagram.planning) losses.push("planning.revision");
   // Request routing has no older equivalent: its routes, mixes, tables and caller addresses are listed and dropped.
   if (diagram.planning?.requestRoutes) losses.push("planning.requestRoutes");
