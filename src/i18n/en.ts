@@ -1638,7 +1638,6 @@ const en = {
   // A submenu: the open diagram's earlier versions, kept in this browser.
   "file.versions": "Versions",
   "file.versionHistory": "Version history…",
-  "file.versionHistoryDesc": "Look at an earlier version, or restore it",
   "file.versionHistoryTitle": "Version history",
   "file.saveVersion": "Save a version…",
   // Opens a full-screen view of what differs between the open diagram and another version of it.
@@ -8228,7 +8227,6 @@ const en = {
   "compare.expectationNumber": "Expectation {number, number}",
   // File ▸ Versions ▸ Version history…: earlier versions of the open diagram, kept in this browser. "Version" is always
   // an earlier state of the person's own diagram, never of the app.
-  "versions.title": "Version history",
   // The one sentence that explains when versions are kept.
   "versions.rule":
     "A version is kept when you come back to a diagram after a break, every 15 minutes while you work, and before AI, a large deletion or a restore changes it.",

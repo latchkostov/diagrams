@@ -244,7 +244,6 @@ export function FileMenu({
                   type: "item" as const,
                   testId: "file-version-history",
                   title: t("file.versionHistory"),
-                  desc: t("file.versionHistoryDesc"),
                   onSelect: () => api.openCompare("list"),
                 },
                 {

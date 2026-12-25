@@ -74,11 +74,13 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
    [what is left](backlog/2026-12-24-traces-import.md)).
 6. **Your own traffic** (new). Drop in a CSV of time and requests per second, and a source plays that day at a chosen
    speed. Traffic already supports ramps in stages, so the curve becomes ordinary, editable stages.
-7. **Compare two versions**. **Done:** **File ▸ Compare versions…** ([how it works](research/compare-versions.md)) shows
+7. **Compare two versions**. **Done:** **File ▸ Versions ▸ Compare versions…** ([how it works](research/compare-versions.md)) shows
    what was added, removed or changed, on the canvas and as a list, with settings included. For design reviews, and for
    checking what an agent did. Still to do: [follow-ups](backlog/2026-12-24-compare-versions-followups.md).
-8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. History uses
-   the comparison from item 7.
+8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. **Version
+   history is done:** **File ▸ Versions ▸ Version history…** ([how it works](research/version-history.md)) keeps earlier
+   versions on this device, shows how each differs from now with the comparison from item 7, and restores one as a single
+   Undo step. Still to do: [follow-ups](backlog/2026-12-25-version-history-followups.md).
 9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
    it with the real editor, saved expectations decide whether it holds, and a link shares it. It reuses the tutorial
    runner and the cost hints.

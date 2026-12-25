@@ -76,7 +76,7 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [renaming, setRenaming] = useState<number>();
-  const [open, setOpen] = useState<{ row: VersionRow; version: DiagramFile; pair: VersionPair }>();
+  const [open, setOpen] = useState<{ row: VersionRow; version: DiagramFile; pair: VersionPair; same: boolean }>();
   /** Back from a comparison: the keyboard returns to its row. */
   const [last, setLast] = useState<number>();
   const [refused, setRefused] = useState(false);
@@ -162,13 +162,15 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
 
   const look = async (row: VersionRow) => {
     const version = await readVersion(row);
-    if (!version) return say(t("versions.unreadable"), true);
+    const difference = await differenceOf(row);
+    if (!version || difference === "unreadable") return say(t("versions.unreadable"), true);
     setMessage(undefined);
     setRefused(false);
     setLast(row.id);
     setOpen({
       row,
       version,
+      same: difference.same,
       pair: {
         older: {
           diagram: version,
@@ -180,11 +182,12 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
   };
 
   if (open) {
-    const { pair, version, row } = open;
+    const { pair, version, row, same } = open;
     const restore = () => {
-      if (!restoreVersion(version)) return setRefused(true);
+      const done = restoreVersion(version);
+      if (done === "refused") return setRefused(true);
       onClose();
-      sayRestored(formatWhen(row.at));
+      if (done === "restored") sayRestored(formatWhen(row.at));
     };
     const copy = () => {
       try {
@@ -212,9 +215,11 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
             <button type="button" className="btn" onClick={copy} data-testid="versions-copy">
               {t("versions.openCopy")}
             </button>
-            <button type="button" className="btn btn-primary" onClick={restore} data-testid="versions-restore">
-              {t("versions.restore")}
-            </button>
+            {!same && (
+              <button type="button" className="btn btn-primary" onClick={restore} data-testid="versions-restore">
+                {t("versions.restore")}
+              </button>
+            )}
           </>
         }
         onClose={onClose}
@@ -225,7 +230,7 @@ export function VersionsDialog({ diagram, slug, save, onClose }: Props) {
   const list = Array.isArray(rows) ? rows : [];
   return (
     <Dialog
-      title={t("versions.title")}
+      title={t("file.versionHistoryTitle")}
       subtitle={none ? undefined : t("versions.rule")}
       icon={<Glyph name="stack" />}
       onClose={onClose}

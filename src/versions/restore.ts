@@ -21,17 +21,17 @@ export function asRestored(now: DiagramFile, version: DiagramFile): DiagramFile 
 
 /**
  * Puts a version on the open canvas as one undoable edit. What it replaces is kept as a version of its own (the save
- * that follows does that). False when the canvas didn't take it: in a room where this person may only view.
+ * that follows does that). Refused in a room where this person may only view, or that has no room for it.
  */
-export function restoreVersion(version: DiagramFile): boolean {
+export function restoreVersion(version: DiagramFile): "restored" | "same" | "refused" {
   const canvas = paletteHost.get().canvas;
-  if (!canvas) return false;
+  if (!canvas) return "refused";
   const before = canvas.editor.getDiagram();
   const diff = canvas.editor.applyDiagram(asRestored(before, version), { merge: `restore:${++sequence}` });
-  if (!diff.hasChanges) return true;
-  if (!diagramDiff(before, canvas.editor.getDiagram()).hasChanges) return false;
+  if (!diff.hasChanges) return "same";
+  if (!diagramDiff(before, canvas.editor.getDiagram()).hasChanges) return "refused";
   changedBy("restore", canvas.documentId, before);
-  return true;
+  return "restored";
 }
 
 /** Once the dialog has closed, so that Undo is on the page, where the change is. */

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { shopBefore } from "../../src/lab/compareFixture";
-import { callTool, installFakeModelContext, MOD } from "./ai-helpers";
+import { callTool, installFakeModelContext, MOD, must } from "./ai-helpers";
 import {
   currentDiagram,
   expect,
@@ -56,7 +56,7 @@ const everythingStored = (page: Page) =>
     const found = Object.entries(localStorage).map(([k, v]) => `${k}=${v}`);
     for (const { name } of await indexedDB.databases()) {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(name!);
+        const request = indexedDB.open(String(name));
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
@@ -277,13 +277,13 @@ test.describe("on a phone", () => {
     await page.getByTestId("versions-save").click();
     await expect(row(page, "saved")).toHaveCount(1);
     for (const id of [/^version-open-/, /^version-name-/, /^version-delete-/, "versions-save"]) {
-      const box = (await page.getByTestId(id).first().boundingBox())!;
+      const box = must(await page.getByTestId(id).first().boundingBox(), "its place");
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
     }
     await openVersion(page, "saved");
-    const restore = (await page.getByTestId("versions-restore").boundingBox())!;
+    const restore = must(await page.getByTestId("versions-copy").boundingBox(), "its place");
     expect(restore.x).toBeGreaterThanOrEqual(0);
     expect(restore.x + restore.width).toBeLessThanOrEqual(390);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
