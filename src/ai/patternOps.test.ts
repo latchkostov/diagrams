@@ -109,7 +109,7 @@ describe("add_pattern", () => {
       ...{ op: "add_pattern", pattern: "cache-aside", from: "Web shop", to: "Billing", key: "cache" },
     });
     clear(diagram);
-    expect(results[0].added).toEqual([{ id: results[0].id, label: "Product cache" }]);
+    expect(results[0].added).toEqual([{ id: results[0].id, label: "Cache" }]);
     const lookup = diagram.edges.find((e) => e.to === results[0].id)!;
     expect(diagram.edges.find((e) => e.id === "call")!.props).toEqual({
       caller: { deadlineMs: 700, onMiss: lookup.id },

@@ -268,7 +268,7 @@ export const PATTERNS = {
       },
       cache: {
         stencil: "generic.cache",
-        label: "Product cache",
+        label: "Cache",
         at: [2, 0],
         props: {
           latencyMs: 2,

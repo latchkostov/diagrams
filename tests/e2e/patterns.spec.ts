@@ -160,7 +160,7 @@ test("a cache goes beside the database of the service that has one", async ({ pa
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("toast-pattern-undo")).toBeVisible();
   const d = await savedCurrentDiagram(page);
-  expect(d.nodes.map((n) => n.label)).toEqual(["Checkout", "Orders database", "Product cache"]);
+  expect(d.nodes.map((n) => n.label)).toEqual(["Checkout", "Orders database", "Cache"]);
   expect(d.edges).toHaveLength(2);
   expect(d.edges[0]).toMatchObject({ ...call, props: { caller: { onMiss: d.edges[1].id } } });
   await expect(page.getByTestId(`node-${d.nodes[2].id}`)).toBeInViewport({ ratio: 0.99 });
