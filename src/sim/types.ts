@@ -663,6 +663,8 @@ export interface EngineOptions {
   onHandled?: (handled: HandledMessage) => void;
   /** Off by default: decisions come from the run's own streams, and targets take turns. Needs LUCK (luck.ts). */
   luck?: MessageLuck;
+  /** Follows real calls to say where their time went (callPath.ts). Needs LUCK (luck.ts). */
+  paths?: import("./callPath").CallPaths;
   /** Optional per-step diagnostic; excluded from ordinary playback. */
   /** Test-only verify hooks (Vitest only; folded out of shipped builds with __TEST_ORACLES__). */
   verifyResources?: (state: import("./resourceInvariants").ResourceState) => void;

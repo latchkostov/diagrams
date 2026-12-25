@@ -3279,14 +3279,9 @@ details[open] > summary .lv-disclosure-chevron {
 }
 .canvas-view.is-live .insp-body {
   mask-image: linear-gradient(to top, transparent, #000 10px);
-  scroll-snap-type: y proximity;
   scroll-padding-bottom: 10px;
 }
-.canvas-view.is-live .insp-body :is(.hover-vitals, .hover-rail > button, .inspector-live-outcomes > div) {
-  scroll-snap-align: end;
-}
 .canvas-view.is-live .insp-body .insp-section > h3 {
-  scroll-snap-align: start;
   scroll-margin-block-start: 57px;
 }
 .lv-bar.is-slim > :not(.lv-clock, .lv-clock-total, .lv-timeline) {
@@ -3371,7 +3366,6 @@ details[open] > summary .lv-disclosure-chevron {
   padding: 10px 14px;
   background: var(--panel);
   border-block-end: 1px solid var(--line);
-  scroll-snap-align: start;
 }
 .dock-identity-tile {
   display: grid;
@@ -3496,7 +3490,6 @@ details[open] > summary .lv-disclosure-chevron {
 /* Whole-run observations share the transport's time scale. */
 .run-chart {
   padding-block: 16px;
-  scroll-snap-align: end;
 }
 .run-chart-head {
   display: flex;
@@ -3755,10 +3748,6 @@ details[open] > summary .lv-disclosure-chevron {
   }
 }
 
-/* The editing disclosure must be its own snap target after a tall run chart. */
-.canvas-view.is-live .insp-body .dock-edit-properties {
-  scroll-snap-align: end;
-}
 .workbench-view-controls.react-flow__controls {
   position: absolute;
   inset: auto 16px 16px auto;

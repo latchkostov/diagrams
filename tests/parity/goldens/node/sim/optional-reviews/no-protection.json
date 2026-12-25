@@ -17,6 +17,7 @@
       { "atMs": 10000, "kind": "note", "label": "No thread is free, so visitors queue. A fallback alone would not help: nothing has failed yet, so there is nothing to answer." },
       { "atMs": 15000, "kind": "fault", "label": "Slow down: Reviews" },
       { "atMs": 16000, "kind": "note", "label": "Reviews is fast again, but the page still has its queue to work through." },
+      { "atMs": 21000, "kind": "note", "label": "The budget is missed: 95% of pages should arrive within a second, and p95 ends at 6.2 s. Reviews itself takes 2 of those seconds. The other 4 are pages waiting for a thread, because calls to Reviews hold all 40. See Where the time went when the run ends." },
       { "atMs": 25000, "kind": "traffic", "label": "views ends" }
     ]
   },
@@ -105,7 +106,8 @@
     { "atMs": 1000, "text": "Each page asks Catalogue and Reviews before it answers. At 5 s, Reviews becomes ten times slower.", "focus": ["page", "reviews"] },
     { "atMs": 6000, "text": "Every page now waits two seconds for its reviews. Watch the 40 threads fill.", "focus": ["page", "reviews"] },
     { "atMs": 10000, "text": "No thread is free, so visitors queue. A fallback alone would not help: nothing has failed yet, so there is nothing to answer.", "focus": ["visitors", "page"] },
-    { "atMs": 16000, "text": "Reviews is fast again, but the page still has its queue to work through.", "focus": ["page"] }
+    { "atMs": 16000, "text": "Reviews is fast again, but the page still has its queue to work through.", "focus": ["page"] },
+    { "atMs": 21000, "text": "The budget is missed: 95% of pages should arrive within a second, and p95 ends at 6.2 s. Reviews itself takes 2 of those seconds. The other 4 are pages waiting for a thread, because calls to Reviews hold all 40. See Where the time went when the run ends.", "focus": ["page", "reviews"] }
   ],
   "latency": {
     "journeys": { "done": 782, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },

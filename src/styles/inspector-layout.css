@@ -13,7 +13,8 @@
   container: inspector / inline-size;
 }
 .inspector .insp-body {
-  padding-block-end: 0;
+  /* keepPlace.ts: while a field keeps its place in content that would fit without scrolling. */
+  padding-block-end: var(--keep-room, 0);
 }
 .inspector .insp-section {
   min-inline-size: 0;
@@ -321,10 +322,6 @@
 .inspector .insp-body > .insp-section.insp-disclosure {
   padding: 0;
   gap: 0;
-}
-/* Closing a card tooltip on blur can snap the Inspector between press and release. */
-.inspector .insp-body:active {
-  scroll-snap-type: none;
 }
 .inspector .insp-body > .insp-disclosure > h3 {
   margin: 0;

@@ -1,6 +1,6 @@
 import type { DiagramFile, Simulation } from "../model/types";
 import { createSimulationRun } from "./simulation";
-import type { SimulationRun } from "./types";
+import type { EngineOptions, SimulationRun } from "./types";
 import {
   applyDue,
   dispatchReplayControl,
@@ -140,8 +140,9 @@ export function createHeadlessRun(
   sim: Simulation,
   messageBudget: { remaining: number },
   context?: VerificationContext,
+  paths?: EngineOptions["paths"],
 ): SimulationRun {
-  const run = createSimulationRun(d, sim, { messageBudget });
+  const run = createSimulationRun(d, sim, { messageBudget, paths });
   run.setTraceActions(false);
   run.engine.setTraffic(context?.origin.initialTraffic ?? false);
   if (context?.controls.length)

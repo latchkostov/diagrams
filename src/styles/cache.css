@@ -8,10 +8,6 @@
   margin: 0;
   min-width: 0;
 }
-/* Native focus must not snap the long rules section under a held pointer. */
-.inspector .insp-body:has(.cache-fields:focus-within) {
-  scroll-snap-type: none;
-}
 .cache-row {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) 55px 64px;

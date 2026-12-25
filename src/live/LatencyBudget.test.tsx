@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import type { ReactNode } from "react";
-import { LatencyBudget } from "./LatencyBudget";
+import { LatencyBudget, type EndedRun } from "./LatencyBudget";
 import { latencyBudgetRows } from "./latencyBudgetWords";
 import {
   latencyBudgetDiagram,
   latencyBudgetExpectations,
   latencyBudgetNodes,
+  latencyBudgetReports,
   latencyBudgetResults,
 } from "../lab/latencyBudgetReportFixture";
 
@@ -70,6 +71,49 @@ describe("LatencyBudget", () => {
     expect(rows).toHaveLength(1);
     expect(plain(rows[0].summary)).toBe("Checkout p95 350 ms, budget 200 ms · over budget");
     expect(rows[0].hop).toBeUndefined();
+  });
+
+  it("says where the time of the calls near the percentile went, with parts that add up", async () => {
+    const host = render(
+      <LatencyBudget
+        expectations={latencyBudgetExpectations}
+        results={latencyBudgetResults}
+        diagram={latencyBudgetDiagram}
+        nodes={latencyBudgetNodes}
+        reports={latencyBudgetReports}
+      />,
+    );
+    await vi.waitFor(() => expect(byTestId(host, "live-latency-budget-1-calls")).toBeTruthy());
+    expect(byTestId(host, "live-latency-budget-0-hop")).toBeNull();
+    expect(plain(byTestId(host, "live-latency-budget-0-calls")?.textContent)).toBe(
+      "Most of the time: Waiting for a turn at Pricing worker (263 of 497 ms). " +
+        "From 3 messages near p95, which took 480–510 ms.",
+    );
+    const cells = [...byTestId(host, "live-latency-budget-0-where")!.querySelectorAll("td")];
+    const [total, ...parts] = cells.map((cell) => parseInt(plain(cell.textContent)!)).reverse();
+    expect(total).toBe(497);
+    expect(parts.reduce((sum, n) => sum + n, 0)).toBe(total);
+  });
+
+  it("says that it follows the calls, and falls back to the averages when the run can't be played again", async () => {
+    // Without workers (this test) the run can't be.
+    vi.stubGlobal("Worker", undefined);
+    const run = { verificationRevision: 1, busy: false, verificationContext: () => ({}) } as unknown as EndedRun;
+    const host = render(
+      <LatencyBudget
+        expectations={latencyBudgetExpectations}
+        results={latencyBudgetResults}
+        diagram={latencyBudgetDiagram}
+        nodes={latencyBudgetNodes}
+        run={run}
+      />,
+    );
+    expect(byTestId(host, "live-latency-budget-0-hop")).toBeNull();
+    await vi.waitFor(() => expect(byTestId(host, "live-latency-budget-0-hop")).toBeTruthy());
+    expect(byTestId(host, "live-latency-budget-0-not-followed")?.textContent).toBe(
+      "Single calls couldn't be followed in this run.",
+    );
+    vi.unstubAllGlobals();
   });
 
   it("renders nothing when there are no latency budget expectations", () => {
