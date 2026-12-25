@@ -65,7 +65,8 @@
     },
     "load balancer": {
       "use": "로드 밸런서",
-      "match": ["로드 밸런서"]
+      "match": ["로드 밸런서"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "게이트웨이",
@@ -98,7 +99,12 @@
     },
     "retry": {
       "use": "다시 시도",
-      "match": ["다시 시도", "재시도"]
+      "match": ["다시 시도", "재시도"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "다이어그램",
@@ -137,7 +143,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary \"edge\" is a boundary's border (가장자리), not a connection."
     },
@@ -160,7 +185,8 @@
     },
     "present": {
       "use": "프레젠테이션",
-      "match": ["프레젠테이션"]
+      "match": ["프레젠테이션"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "임베드",
@@ -194,7 +220,13 @@
     },
     "checks": {
       "use": "검사",
-      "match": ["검사"]
+      "match": ["검사"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "주석",
@@ -208,7 +240,8 @@
     "binding": {
       "use": "바인딩",
       "match": ["바인딩"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "방화벽"
