@@ -179,6 +179,16 @@ export async function importMany(
       throw err;
     }
   }
+  if (format === "traces") {
+    try {
+      const outcome = (await import("../traces/import")).importTraces(group);
+      if (outcome.ok === true && outcome.report) outcome.report.unread.push(...restLines);
+      return outcome;
+    } catch (err) {
+      if (err instanceof ImportError) return { ok: false, error: err.message };
+      throw err;
+    }
+  }
   const outcome = await importOne(group[0].text, group[0].name);
   const others = files.length - 1;
   if (outcome.ok === true && others)

@@ -63,6 +63,7 @@ import {
 import type { ImportGraph, ImportReport } from "./infra/graph";
 import { clearUrlFragment, decodeShare, sharePayloadFromHash, sharePayloadFromInput } from "./share";
 import { wasLaidOutOnOpen } from "./openNative";
+import { sniffInfra } from "./sniff";
 import {
   BadEncryptedLinkError,
   encryptedPayloadFromHash,
@@ -774,7 +775,12 @@ export function useInterop({
         const size = files.reduce((sum, f) => sum + f.size, 0);
         if (size > LIMITS.maxTextChars) {
           const words = await loadFileMessages(valid);
-          if (words) toast.error(words.importTooLarge(name, size));
+          // Traces are often big: say how to get a smaller file. Only the start is read, to tell what it is.
+          const head = await files[0]
+            .slice(0, 4_000)
+            .text()
+            .catch(() => "");
+          if (words && valid()) toast.error(words.importTooLarge(name, size, sniffInfra(head) === "traces"));
           return { status: valid() ? "failure" : "cancelled" };
         }
         let read: { name: string; text: string }[];

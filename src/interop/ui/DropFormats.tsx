@@ -26,6 +26,9 @@ export const DropFormats = () => (
       <span>
         <Glyph name="file" size={14} /> {t("fileType.terraformPlan")}
       </span>
+      <span>
+        <Glyph name="file" size={14} /> {t("fileType.traces")}
+      </span>
     </span>
     <span className="ix-drop-hint">{t("fileDialog.dropHint")}</span>
   </>

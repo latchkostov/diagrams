@@ -1,0 +1,181 @@
+{
+  "data": [
+    {
+      "traceID": "3c7a5f2e9b1d4086",
+      "spans": [
+        {
+          "traceID": "3c7a5f2e9b1d4086",
+          "spanID": "1000000000000001",
+          "operationName": "GET /products/{sku}",
+          "references": [],
+          "startTime": 1790000000000000,
+          "duration": 60000,
+          "tags": [
+            {
+              "key": "span.kind",
+              "type": "string",
+              "value": "server"
+            },
+            {
+              "key": "http.request.method",
+              "type": "string",
+              "value": "GET"
+            },
+            {
+              "key": "http.route",
+              "type": "string",
+              "value": "/products/{sku}"
+            },
+            {
+              "key": "sampler.type",
+              "type": "string",
+              "value": "const"
+            },
+            {
+              "key": "sampler.param",
+              "type": "bool",
+              "value": true
+            }
+          ],
+          "logs": [],
+          "processID": "p1",
+          "warnings": null
+        },
+        {
+          "traceID": "3c7a5f2e9b1d4086",
+          "spanID": "1000000000000002",
+          "operationName": "GET",
+          "references": [
+            {
+              "refType": "CHILD_OF",
+              "traceID": "3c7a5f2e9b1d4086",
+              "spanID": "1000000000000001"
+            }
+          ],
+          "startTime": 1790000000005000,
+          "duration": 50000,
+          "tags": [
+            {
+              "key": "span.kind",
+              "type": "string",
+              "value": "client"
+            },
+            {
+              "key": "peer.service",
+              "type": "string",
+              "value": "stock"
+            }
+          ],
+          "logs": [],
+          "processID": "p1",
+          "warnings": null
+        },
+        {
+          "traceID": "3c7a5f2e9b1d4086",
+          "spanID": "2000000000000001",
+          "operationName": "GET /stock/{sku}",
+          "references": [
+            {
+              "refType": "CHILD_OF",
+              "traceID": "3c7a5f2e9b1d4086",
+              "spanID": "1000000000000002"
+            }
+          ],
+          "startTime": 1790000000008000,
+          "duration": 44000,
+          "tags": [
+            {
+              "key": "span.kind",
+              "type": "string",
+              "value": "server"
+            },
+            {
+              "key": "http.route",
+              "type": "string",
+              "value": "/stock/{sku}"
+            },
+            {
+              "key": "error",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "key": "otel.status_code",
+              "type": "string",
+              "value": "ERROR"
+            }
+          ],
+          "logs": [],
+          "processID": "p2",
+          "warnings": null
+        },
+        {
+          "traceID": "3c7a5f2e9b1d4086",
+          "spanID": "2000000000000002",
+          "operationName": "SELECT",
+          "references": [
+            {
+              "refType": "CHILD_OF",
+              "traceID": "3c7a5f2e9b1d4086",
+              "spanID": "2000000000000001"
+            }
+          ],
+          "startTime": 1790000000010000,
+          "duration": 20000,
+          "tags": [
+            {
+              "key": "span.kind",
+              "type": "string",
+              "value": "client"
+            },
+            {
+              "key": "db.system",
+              "type": "string",
+              "value": "mysql"
+            },
+            {
+              "key": "db.name",
+              "type": "string",
+              "value": "stock"
+            }
+          ],
+          "logs": [],
+          "processID": "p2",
+          "warnings": null
+        }
+      ],
+      "processes": {
+        "p1": {
+          "serviceName": "storefront",
+          "tags": [
+            {
+              "key": "telemetry.sdk.language",
+              "type": "string",
+              "value": "nodejs"
+            }
+          ]
+        },
+        "p2": {
+          "serviceName": "stock",
+          "tags": [
+            {
+              "key": "telemetry.sdk.language",
+              "type": "string",
+              "value": "go"
+            },
+            {
+              "key": "hostname",
+              "type": "string",
+              "value": "stock-7d9f"
+            }
+          ]
+        }
+      },
+      "warnings": null
+    }
+  ],
+  "total": 0,
+  "limit": 0,
+  "offset": 0,
+  "errors": null
+}

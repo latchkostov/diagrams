@@ -179,7 +179,7 @@ const en = {
   "tutorials.importAndReview.importDone":
     "The real Compose parser created the practice diagram without acquiring ownership.",
   "tutorials.importAndReview.importHint":
-    "Ctrl+O opens the device file picker. Use tutorial-status-compose.yaml, not a file from your own infrastructure. Native diagrams, Mermaid, draw.io, Compose, AsyncAPI, Kubernetes and Terraform are supported by Open.",
+    "Ctrl+O opens the device file picker. Use tutorial-status-compose.yaml, not a file from your own infrastructure. Native diagrams, Mermaid, draw.io, Compose, AsyncAPI, Kubernetes, Terraform and traces are supported by Open.",
   "tutorials.importAndReview.importGoal":
     "Download the practice YAML, then File → Open it. It contains an invented API, worker and Redis. Import goes into this disposable practice, never Your diagrams.",
   "tutorials.importAndReview.importTitle": "Open the public practice file",
@@ -871,6 +871,71 @@ const en = {
   "importReport.unlisted":
     "{count, plural, one {# more connections like these aren't listed} other {# more connections like these aren't listed}}",
   "importReport.watchTraffic": "Go live and pick “{title}” to watch messages flow",
+  // The Import report for exported traces. A trace is the record of one request on its way through the services; it is
+  // made of spans, one per step. Notes in the report get their full stop added, so they have none here.
+  // {minutes} is 0 when the time covered is short, and {seconds} is shown instead. {calls} counts calls between services
+  // and to databases, queues and outside services.
+  "importReport.tracesRead":
+    "Read {traces, plural, one {# trace} other {# traces}} ({spans, plural, one {# span} other {# spans}}): {services, plural, one {# service} other {# services}} and {calls, plural, one {# call} other {# calls}} in {minutes, plural, =0 {{seconds, plural, one {# second} other {# seconds}}} one {# minute} other {# minutes}}",
+  // {requests} is how many requests entered the system in the file; {enough} is the number needed, 50.
+  "importReport.tracesThin":
+    "The numbers are thin: {requests, plural, one {# request} other {# requests}} from outside, and a rate needs at least {enough, number} over 10 seconds or more. The rates in Live are stand-ins, not measured. Only their proportions come from the file",
+  // About sampling: many systems keep only some of their traces.
+  "importReport.tracesAllKept": "The rates are measured: the traces say every request was kept",
+  "importReport.tracesScaled":
+    "The rates are scaled up to all traffic, because the traces say what share of requests was kept",
+  "importReport.tracesMixed":
+    "The rates count only the traces in this file. Some of them say they are a sample, so real traffic is higher",
+  "importReport.tracesUnknownSampling":
+    "The rates count only the traces in this file. If your system keeps a sample of its traces, or the export stopped at a limit, real traffic is higher",
+  // About the Measured section and the numbers set on each service.
+  "importReport.tracesOwn":
+    "Times and errors are each service's own: time spent waiting for another service, and failures it passed on, count there",
+  // {caller} and {callee} are names from the diagram, {times} a number such as 4.2 (calls per request). {more} counts
+  // other connections like it.
+  "importReport.tracesManyCalls":
+    "{caller} calls {callee} {times} times per request. Live plays one call per connection, so {callee} gets less traffic there than was measured{more, plural, =0 {} one { (and # more connection like it)} other { (and # more connections like it)}}",
+  "importReport.tracesRoom":
+    "Traces don't say how many requests a service can handle at once. Live assumes twice what the measured traffic needs; set Concurrency if you know it",
+  // {times} is a whole number: how much faster than measured the saved simulation "Imported traffic" runs.
+  "importReport.tracesFaster":
+    "Requests are rare in this file, so “Imported traffic” sends them {times, plural, one {# time} other {# times}} as fast",
+  // A section of the report: each service with its measured numbers.
+  "importReport.measured": "Measured",
+  // Rows of that section, joined with a dot: "20/s · 12 ms on average · 95% within 40 ms · 1.3% errors".
+  // {count} is shown instead of a rate when there were too few to measure one.
+  "importReport.measuredCalls": "{count, plural, one {# request, no rate} other {# requests, no rate}}",
+  "importReport.measuredAverage": "{time} on average",
+  "importReport.measuredP95": "95% within {time}",
+  "importReport.measuredErrors": "{percent} errors",
+  // "Not drawn" and "Couldn't read" rows: what it is, then the reason beside it.
+  // Health checks: small automatic requests that only ask whether a service is running.
+  "importDetail.tracesHealthChecks": "{count, plural, one {# health check} other {# health checks}}",
+  "importDetail.tracesHealthChecksWhy": "not real traffic",
+  "importDetail.tracesUnknownCalls": "{count, plural, one {# outgoing call} other {# outgoing calls}}",
+  "importDetail.tracesUnknownCallsWhy": "the trace doesn't name what was called",
+  "importDetail.tracesLostCallers": "{count, plural, one {# caller} other {# callers}}",
+  "importDetail.tracesLostCallersWhy": "their part of the trace isn't in the file",
+  // Stands in for a service that has no name in the file.
+  "importDetail.tracesUnnamed": "Unnamed service",
+  "importDetail.tracesSelfCalls": "{count, plural, one {called itself # time} other {called itself # times}}",
+  "importDetail.tracesDuplicates": "{count, plural, one {# span} other {# spans}}",
+  "importDetail.tracesDuplicatesWhy": "in the file more than once, counted once",
+  // OpenTelemetry's other two kinds of data, which may share a file with traces.
+  "importDetail.tracesOther": "Metrics and logs",
+  "importDetail.tracesOtherWhy": "only traces are read",
+  // Beside a file's name.
+  "importDetail.tracesBadParts":
+    "{count, plural, one {# part isn't valid JSON (cut off?)} other {# parts aren't valid JSON (cut off?)}}",
+  "importDetail.tracesNoneInFile": "no traces in it",
+  "importDetail.tracesBroken": "{count, plural, one {# span} other {# spans}}",
+  "importDetail.tracesBrokenWhy": "no id or no times",
+  // Errors, after "Couldn't import {file}:".
+  "importDetail.tracesNoUsableSpans": "Its spans have no ids or no times, so there's nothing to draw.",
+  "importDetail.tracesOnlyMetricsOrLogs": "It holds metrics or logs, but no traces. Export the traces.",
+  "importDetail.tracesNotJson": "It isn't valid JSON. Export the traces again as JSON.",
+  "importDetail.tracesNoSpans": "It has no spans to draw. Export traces that hold at least one request.",
+  "importDetail.tracesOnlyHealthChecks": "It holds only health checks, so there's nothing to draw.",
   "importReport.more": "{count, plural, one {# more} other {# more}}",
   "embedDialog.webComponent": "Web component",
   "library.storageAlmostFullPercentDeleteOrExport":
@@ -882,13 +947,25 @@ const en = {
   "library.duplicateTitle": "Duplicate {title}",
   "library.deleteTitle": "Delete {title}",
   "fileType.native": "Live Diagrams file",
-  "fileType.open": "Live Diagrams, draw.io, Mermaid, docker-compose, Kubernetes, AsyncAPI and Terraform JSON files",
+  "fileType.open":
+    "Live Diagrams, draw.io, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON and trace files",
   "fileType.drawioDiagram": "draw.io diagram",
   "fileType.mermaidFlowchart": "Mermaid flowchart",
   "fileType.dockercomposeFile": "docker-compose file",
   "fileType.asyncAPIDocument": "AsyncAPI document",
   "fileType.kubernetesManifests": "Kubernetes manifests",
   "fileType.terraformPlanOrState": "Terraform plan or state",
+  // Exported traces: records of how requests moved between services (OpenTelemetry, Jaeger). Shown in the list of files
+  // that can be dropped on the canvas.
+  "fileType.traces": "Exported traces",
+  // What a diagram was imported from, inside importReport.summary. {source} is a product name: OpenTelemetry, Jaeger,
+  // Tempo or Zipkin.
+  "fileType.tracesFrom": "{source} traces",
+  // The toast for a trace file over the size limit. {size} and {limit} are written out ("12.4 MB", "8 MB").
+  "fileToast.tracesTooLarge":
+    "{name} is too large to open ({size}; the limit is {limit}). Export fewer traces or a shorter time. A file with one export per line can also be cut into parts by lines.",
+  // The same for pasted traces, after "Couldn't import pasted text:".
+  "fileToast.tracesTooLargeWhy": "it's over 8 MB. Export fewer traces or a shorter time.",
   "password.useAtLeastCountPluralOneCharacter": "Use at least {count, plural, one {# character} other {# characters}}.",
   "exportToast.drawio":
     "Exported a .drawio file. {private, select, yes {This diagram is private: keep it where your team controls access.} other {Open it at app.diagrams.net or in draw.io Desktop.}}",
@@ -1092,7 +1169,7 @@ const en = {
   "fileDialog.staticDiagram": "Static diagram",
   "fileDialog.pasteADiagram": "Paste a diagram",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid":
-    "Live Diagrams JSON, draw.io XML, a Mermaid flowchart, a docker-compose file, Kubernetes manifests, an AsyncAPI document or a Terraform plan (terraform show -json). The format is detected for you.",
+    "Live Diagrams JSON, draw.io XML, a Mermaid flowchart, a docker-compose file, Kubernetes manifests, an AsyncAPI document, a Terraform plan (terraform show -json) or a file of traces (OpenTelemetry or Jaeger JSON). The format is detected for you.",
   "fileDialog.readClipboard": "Read clipboard",
   "fileDialog.import": "Import",
   "fileDialog.diagramText": "Diagram text",
@@ -1594,7 +1671,7 @@ const en = {
   "start.all": "{count, plural, other {All #}}",
   "start.examples": "Examples",
   "start.featured": "Featured examples",
-  "start.importHint": "Drop a docker-compose, Kubernetes, AsyncAPI or Terraform plan here.",
+  "start.importHint": "Drop a docker-compose, Kubernetes, AsyncAPI, Terraform plan or traces file here.",
   "start.blank": "Start blank",
   "start.open": "Open a file…",
   "start.opens":

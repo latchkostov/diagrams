@@ -37,13 +37,20 @@ export function looksLikeMermaid(text: string): boolean {
  * Infrastructure and spec files (docs/research/imports.md): cheap checks on the first 4,000 characters, so
  * recognising one never loads the YAML reader.
  */
-export type InfraSniff = "helm" | "asyncapi" | "kubernetes" | "compose" | "terraform" | "hcl";
+export type InfraSniff = "helm" | "asyncapi" | "kubernetes" | "compose" | "terraform" | "traces" | "hcl";
 
 export function sniffInfra(text: string): InfraSniff | undefined {
   const head = text.slice(0, 4000);
   // JSON first: a diagram file (or anything else in JSON) that mentions Helm or AsyncAPI in its text stays itself.
-  if (/^\s*\{/.test(head)) {
+  if (/^\s*[[{]/.test(head)) {
     if (/"format"\s*:\s*"diagrams\//.test(head)) return undefined;
+    // Exported traces: OpenTelemetry (its metrics and logs too, which may share the file), Tempo, Jaeger, Zipkin.
+    if (
+      /"(?:resource(?:Spans|Metrics|Logs)|batches)"\s*:\s*\[/.test(head) ||
+      (/"traceID"\s*:/.test(head) && /"spans"\s*:/.test(head)) ||
+      (/"traceId"\s*:/.test(head) && /"(?:localEndpoint|parentId|timestamp)"\s*:/.test(head))
+    )
+      return "traces";
     if (/^\s*\{\s*"asyncapi"\s*:\s*"[23]\./.test(head)) return "asyncapi";
     // Terraform and Kubernetes JSON: their keys in any order, anywhere in the text (linear scans). A plan that
     // manages Kubernetes objects mentions apiVersion and kind too; its root_module says it's Terraform.
