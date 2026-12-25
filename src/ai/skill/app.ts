@@ -5,7 +5,10 @@
 
 export { validateDiagram, simulationProblem, LIMITS } from "../../interop/native";
 export { annotationGeometryError, isColorValue } from "../../model/annotations";
+export { edgeSimPropsSchema, nodeSimPropsSchema } from "../../model/simProps";
 export { layoutDiagram } from "./layout";
+/** Every stencil's id, name and role, for "Did you mean": the build leaves out the rest (scripts/stencil-table.ts). */
+export { catalog as stencils } from "../../stencils/catalog";
 // The Interactive HTML viewer's own check of its payload (export-html.mjs refuses a file the viewer wouldn't show).
 export { parsePayload, PAYLOAD_LIMITS } from "../../export/viewer/payload";
 // Password-protected HTML (export-html.mjs --password): the app's own encryption, with password links' parameters.

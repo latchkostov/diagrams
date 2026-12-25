@@ -6,7 +6,9 @@ import react from "@vitejs/plugin-react";
 import { catalog } from "../src/stencils/catalog";
 import { PAYLOAD_BLOCK, STENCIL_ICONS_OPEN, viewerCsp } from "../src/export/inject";
 import { deploymentDefines } from "./deployment-env";
+import { eagerImports } from "./eager-imports";
 import { i18n } from "./i18n-plugin";
+import { stencilTablePlugin, type StencilField } from "./stencil-table";
 
 /**
  * The Interactive HTML export's template (File ▸ Export as ▸ Interactive HTML…, docs/INTEROP.md): the viewer
@@ -27,6 +29,9 @@ import { i18n } from "./i18n-plugin";
  *  - Fonts: Mona Sans and Geist Mono, Latin only (what the app's text needs; other scripts fall back to the
  *    system's fonts), inlined: font-src data:.
  */
+
+/** What a file reads of a stencil (scripts/stencil-table.ts). */
+export const VIEWER_STENCIL_FIELDS: readonly StencilField[] = ["label", "icon", "accent", "simRole"];
 
 export const VIEWER_ENTRY = "src/export/viewerEntry.tsx";
 const VIRTUAL = "virtual:interactive-viewer";
@@ -690,6 +695,14 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     stub: () =>
       'const EMPTY = {}; export const PRIVACY_REQUEST = "diagrams:privacy-request"; export const usePrivacyFlags = () => EMPTY;',
   },
+  // It listens to the whole window from the start, for the app's image export. A file saves pictures of sequences
+  // only (svgToPng, in the same module as that export), which holds nothing.
+  {
+    name: "holding input during an image export",
+    path: "/src/lib/inputHold.ts",
+    stub: () =>
+      'export const holdInput = () => { throw new Error("An exported file cannot hold the page\'s input."); }; export const inputHeld = () => false; export const subscribeInputHold = () => () => {};',
+  },
   // Editing zoom controls and minimap sit behind !hideChrome; viewers keep ZoomVar and DotGrid.
   {
     name: "editing zoom toolbar and minimap",
@@ -954,7 +967,14 @@ async function buildTemplate(root: string, plugins: PluginOption[]): Promise<{ h
     // output stays fixed.
     envPrefix: "LIVE_DIAGRAMS_VIEWER_NEVER_",
     // The viewer stays English: its code calls t() like the app's, with no catalogs to switch to.
-    plugins: [viewerSwaps(root), i18n({ catalogs: false }), react(), ...plugins],
+    plugins: [
+      viewerSwaps(root),
+      stencilTablePlugin(VIEWER_STENCIL_FIELDS),
+      i18n({ catalogs: false }),
+      react(),
+      eagerImports(),
+      ...plugins,
+    ],
     define: {
       // A production build whatever the process says (the e2e build, Vitest), so the output never varies.
       "process.env.NODE_ENV": JSON.stringify("production"),
@@ -1003,8 +1023,9 @@ async function buildTemplate(root: string, plugins: PluginOption[]): Promise<{ h
       `interactive viewer: files the page would have to fetch: ${others.map((a) => a.fileName).join(", ")}`,
     );
   const css = assets.map((a) => String(a.source)).join("");
+  // A style sheet leaves no code in the script, so it counts whenever it's part of the build.
   const modules = Object.entries(chunks[0].modules)
-    .filter(([, m]) => m.renderedLength > 0)
+    .filter(([id, m]) => m.renderedLength > 0 || id.endsWith(".css"))
     .map(([id]) => id.replaceAll("\\", "/"));
   return { html: assembleTemplate(chunks[0].code.trim(), fontFaces(root) + css.trim()), modules };
 }
