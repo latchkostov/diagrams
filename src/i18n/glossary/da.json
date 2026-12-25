@@ -65,7 +65,8 @@
     "load balancer": {
       "use": "load balancer",
       "keepEnglish": true,
-      "match": ["load balancer", "loadbalancer"]
+      "match": ["load balancer", "loadbalancer"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "gateway",
@@ -103,7 +104,12 @@
     "retry": {
       "use": "nyt forsøg",
       "match": ["prøv igen", "forsøg"],
-      "note": "The Retry button: Prøv igen"
+      "note": "The Retry button: Prøv igen",
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagram",
@@ -143,7 +149,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "note": "In shortcuts.mouse.boundary 'edge' is the boundary's kant"
     },
@@ -172,7 +197,8 @@
     "present": {
       "use": "præsentere",
       "match": ["præsent"],
-      "note": "Præsenter (button), præsentation (the mode)"
+      "note": "Præsenter (button), præsentation (the mode)",
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "indlejre",
@@ -208,7 +234,13 @@
     "checks": {
       "use": "kontroller",
       "match": ["kontrol"],
-      "avoid": ["fejl", "problemer"]
+      "avoid": ["fejl", "problemer"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "annotering",
@@ -222,7 +254,8 @@
     "binding": {
       "use": "Binding",
       "match": ["Bindinger", "Binding"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "firewall"
