@@ -4,7 +4,6 @@ import { tools } from "../canvas/chrome/tools";
 import { boundsOf } from "../canvas/placement";
 import type { EditorApi } from "../editor/types";
 import { t } from "../i18n";
-import { surfaceCatalogs } from "../i18n/surfaces";
 import { notify } from "../interop/ui/toast";
 import { paletteHost } from "../palette/host";
 import { PATTERNS, type PatternId } from "./catalog";
@@ -55,14 +54,9 @@ function done(way: JoinWay, from: string, to: string, pattern: string): string {
 }
 
 /** Adds a pattern and says where it went, with Undo. Put there by hand, not being joined is worth saying too. */
-export async function insertPattern(
-  editor: EditorApi,
-  id: string,
-  to: PatternTarget = selectedTarget(editor),
-): Promise<void> {
+export function insertPattern(editor: EditorApi, id: string, to: PatternTarget = selectedTarget(editor)): void {
   if (!isPattern(id)) return;
   const dropped = !!to.at;
-  await surfaceCatalogs(["stencils"]);
   const pattern = patternTitle(id);
   if (!playsHere(editor, id)) {
     notify(t("pattern.modelNeeded", { pattern }), {

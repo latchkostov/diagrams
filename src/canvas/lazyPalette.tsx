@@ -3,6 +3,7 @@ import { defineLazySurface } from "../lib/lazySurface";
 import { rememberCanvas, takePendingStencils } from "../lib/canvasBridge";
 import type { Palette as PaletteComponent } from "./Palette";
 import { useInteraction } from "./interaction";
+import { stopAdding } from "./placement/addPattern";
 import { t, useLocale } from "../i18n";
 import { Icon } from "../components/Icon";
 
@@ -34,6 +35,8 @@ export const Palette = memo(function Palette(props: Props) {
     }, 260);
     return () => clearTimeout(timer);
   }, []);
+  // It's here as long as something can be added to this canvas.
+  useEffect(() => stopAdding, []);
   const state = useSyncExternalStore(Contents.subscribe, Contents.getSnapshot);
   // Once downloaded, keep the instance across folding so its query and family survive.
   return !props.collapsed || state.value === "loaded" ? (

@@ -14,9 +14,12 @@ const List = lazyComponent(
   (_props, { failed, retry }) => (
     <p className="palette-empty" role="status" data-testid="patterns-loading">
       {failed ? (
-        <button type="button" className="link-btn" onClick={retry} data-testid="patterns-retry">
-          {t("common.retry")}
-        </button>
+        <>
+          {t("ai.loadFailed")}{" "}
+          <button type="button" className="link-btn" onClick={retry} data-testid="patterns-retry">
+            {t("common.retry")}
+          </button>
+        </>
       ) : (
         t("pattern.loading")
       )}

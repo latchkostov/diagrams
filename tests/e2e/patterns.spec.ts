@@ -11,6 +11,7 @@ import {
   test,
   waitForCameraIdle,
 } from "./fixtures";
+import { chunk, holdChunk } from "./chunk";
 
 // Patterns (src/patterns): small, working pieces of architecture from the stencil drawer and Ctrl+K, joined to what is
 // already drawn. What each one does in Live is played in src/patterns/patterns.play.test.ts.
@@ -176,6 +177,70 @@ test("an older diagram is told what a pattern needs, and stays as it is", async 
   await page.getByTestId("toast-pattern-model").click();
   await expect(page.getByTestId("planning-model")).toBeVisible();
   expectNoErrors(consoleErrors);
+});
+
+test("while presenting, Ctrl+K finds what shows the diagram and nothing that changes it", async ({
+  page,
+  consoleErrors,
+}) => {
+  await open(page, shop());
+  const search = async (query: string) => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByTestId("command-input").fill(query);
+  };
+  await search("outbox");
+  await expect(page.getByTestId("command-item-pattern:outbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("present-toggle").click();
+  await expect(page.getByTestId("canvas-view")).toHaveClass(/is-presenting/);
+  await search("fit view");
+  await expect(page.getByTestId("command-item-action:canvas.fit")).toBeVisible();
+  for (const [query, id] of [
+    ["outbox", "pattern:outbox"],
+    ["add rate limiter", "stencil:generic.rate-limiter"],
+    ["add shape", "action:canvas.add-shape"],
+    ["auto-layout", "action:canvas.auto-layout"],
+  ]) {
+    await page.getByTestId("command-input").fill(query);
+    await expect(page.getByTestId(`command-item-${id}`)).toHaveCount(0);
+  }
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("canvas-view")).not.toHaveClass(/is-presenting/);
+  // The same searches find them again.
+  for (const [query, id] of [
+    ["add rate limiter", "stencil:generic.rate-limiter"],
+    ["add shape", "action:canvas.add-shape"],
+    ["auto-layout", "action:canvas.auto-layout"],
+  ]) {
+    await search(query);
+    await expect(page.getByTestId(`command-item-${id}`)).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  expect((await savedCurrentDiagram(page)).nodes).toHaveLength(2);
+  expectNoErrors(consoleErrors);
+});
+
+test("a download that fails says so, and its Retry goes with the canvas it was for", async ({ page }) => {
+  const list = await holdChunk(page, chunk("PatternList", "src/patterns/PatternList.tsx"));
+  const insert = await holdChunk(page, chunk("insert", "src/patterns/insert.ts"));
+  list.fail = true;
+  insert.fail = true;
+  list.release();
+  insert.release();
+  await open(page, shop());
+  await openLibrary(page);
+  await page.getByTestId("palette-section-patterns").click();
+  await expect(page.getByTestId("patterns-loading")).toContainText("couldn't be downloaded");
+  list.fail = false;
+  await page.getByTestId("patterns-retry").click();
+  await page.getByTestId("pattern-add-outbox").click();
+  await expect(page.getByTestId("lazy-load-retry")).toBeVisible();
+  await page.getByTestId("present-toggle").click();
+  await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("canvas-view")).not.toHaveClass(/is-presenting/);
+  expect((await savedCurrentDiagram(page)).nodes).toHaveLength(2);
 });
 
 test.describe("by touch, on a phone", () => {
