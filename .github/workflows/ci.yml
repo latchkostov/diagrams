@@ -289,7 +289,8 @@ jobs:
     container:
       image: ${{ needs.e2e-build.outputs.playwright-image }}
       options: --ipc=host
-    timeout-minutes: 22
+    # About twice an even share: runners differ by several minutes, and a cancelled shard loses its report.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
