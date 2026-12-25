@@ -18,6 +18,7 @@ import { getStencil } from "../stencils/registry";
 import type { DiagramFile } from "../model/types";
 import { isolate } from "../live/bidi";
 import { fromTo } from "./fromTo";
+import { own, str } from "./own";
 
 // What every setting in a file is called, and how its value reads: the inspector's own labels and units, by path.
 // `[]` stands for an item of a list and `*` for a key of a record. settingWords.test.ts walks the settings' schemas
@@ -104,14 +105,14 @@ export function apart(before: unknown, after: unknown): [string, string] {
     `${from ? "…" : ""}${s.slice(from, from + LONGEST)}${s.length > from + LONGEST ? "…" : ""}`;
   return [cut(a), cut(b)];
 }
-const oneOf = (names: Record<string, () => string>) => (v: unknown) => names[String(v)]?.() ?? plain(v);
+const oneOf = (names: Record<string, () => string>) => (v: unknown) => own(names, v)?.() ?? plain(v);
 const list = (one: (v: unknown) => string) => (v: unknown) =>
   Array.isArray(v) ? (v.length ? formatList(v.map(one)) : t("inspector.none")) : plain(v);
 const text = (label: () => string, layout?: true): Words => ({ label, value: plain, ...(layout ? { layout } : {}) });
 const of = (label: Words["label"], value: Words["value"] = number): Words => ({ label, value });
 const heading = (label: Words["label"]): Words => ({ label });
 
-const colour = (v: unknown) => colorLabel[v as keyof typeof colorLabel] ?? plain(v);
+const colour = (v: unknown) => own(colorLabel, v) ?? plain(v);
 const match = (v: unknown) => matchText(v as RouteMatch);
 const unitName = oneOf({
   requests: () => t("cost.requests"),
@@ -127,7 +128,7 @@ const unitName = oneOf({
 const under = (at: string, words: Record<string, Words>): Record<string, Words> =>
   Object.fromEntries(Object.entries(words).map(([path, w]) => [path ? `${at}.${path}` : at, w]));
 
-const isLocalRate = (quota: Record<string, unknown>) => /^local-rate(-\d+)?$/.test(String(quota.id));
+const isLocalRate = (quota: Record<string, unknown>) => /^local-rate(-\d+)?$/.test(str(quota.id));
 const quotas = (at: string): Record<string, Words> => ({
   [at]: {
     label: () => t("inspector.rateLimit"),
@@ -164,7 +165,12 @@ const cachePolicy = (at: string): Record<string, Words> =>
     keys: of(() => t("cache.items")),
     popularity: of(
       () => t("cache.popularity"),
-      (v) => popularityLabel(v as "even") ?? plain(v),
+      oneOf({
+        even: () => popularityLabel("even"),
+        gentle: () => popularityLabel("gentle"),
+        typical: () => popularityLabel("typical"),
+        steep: () => popularityLabel("steep"),
+      }),
     ),
     coalesce: of(() => t("cache.coalescingAction", { mode: "perItem" }), yesNo),
     staleWhileRevalidateMs: of(() => t("cache.staleWindow"), ms),
@@ -173,21 +179,21 @@ const routeAction = (at: string): Record<string, Words> => ({
   [`${at}.targets`]: {
     label: () => t("routing.sendTo"),
     id: "edgeId",
-    item: (target, _n, { names }) => names.edge(String(target.edgeId)),
+    item: (target, _n, { names }) => names.edge(str(target.edgeId)),
   },
   [`${at}.targets[].weight`]: of(() => t("compare.weight")),
   ...quotas(`${at}.quotas`),
 });
 const ruleItem = (rule: Record<string, unknown>, n: number) =>
   rule.label
-    ? t("routing.ruleNamed", { n, name: isolate(String(rule.label)) })
+    ? t("routing.ruleNamed", { n, name: isolate(str(rule.label)) })
     : t("compare.ruleMatching", { number: n, match: isolate(match(rule.match)) });
 const rules = (label: () => string): Words => ({
   label,
   id: "id",
   item: ruleItem,
   says: (rule) => [rule.label ? "label" : "match"],
-  ordered: (rule) => (rule.label ? String(rule.label) : match(rule.match)),
+  ordered: (rule) => (rule.label ? str(rule.label) : match(rule.match)),
 });
 
 const metricName = oneOf({
@@ -200,13 +206,7 @@ const metricName = oneOf({
 });
 /** The operators as the clouds spell them, as signs. */
 const operator = (v: unknown) =>
-  /^GreaterThanOrEqual/.test(String(v))
-    ? "≥"
-    : /^Greater/.test(String(v))
-      ? ">"
-      : /OrEqual/.test(String(v))
-        ? "≤"
-        : "<";
+  /^GreaterThanOrEqual/.test(str(v)) ? "≥" : /^Greater/.test(str(v)) ? ">" : /OrEqual/.test(str(v)) ? "≤" : "<";
 const count = (v: unknown) => ({
   unit: v === "ecs" ? "tasks" : v === "cloudRun" || v === "appService" ? "instances" : "other",
 });
@@ -218,9 +218,9 @@ const adjustment = oneOf({
   ExactCapacity: () => t("compare.changeTo"),
   ExactCount: () => t("compare.changeTo"),
 });
-const nodeName = (v: unknown, { names }: At) => names.node(String(v));
+const nodeName = (v: unknown, { names }: At) => names.node(str(v));
 /** A consumer group without a name of its own is called by what it leads to, or by its connection. */
-const groupName = (v: unknown, { names }: At) => names.consumers(String(v));
+const groupName = (v: unknown, { names }: At) => names.consumers(str(v));
 const scaleDirection = (at: string, label: () => string, window: () => string) =>
   under(at, {
     "": heading(label),
@@ -315,7 +315,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
   endpoints: {
     label: () => t("compare.endpoints"),
     id: "id",
-    item: (e) => t("compare.endpoint", { address: isolate(`${String(e.method)} ${String(e.path)}`) }),
+    item: (e) => t("compare.endpoint", { address: isolate(`${str(e.method)} ${str(e.path)}`) }),
     says: () => ["method", "path"],
   },
   "endpoints[].method": text(() => t("routing.method")),
@@ -341,7 +341,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
   "trafficMix.entries": {
     label: () => t("routing.mixHeading"),
     id: "routeId",
-    item: (e, _n, { names }) => names.route(String(e.routeId)),
+    item: (e, _n, { names }) => names.route(str(e.routeId)),
   },
   "trafficMix.entries[].share": of(() => t("routing.shares"), share),
   "trafficMix.entries[].ratePerSec": of(() => t("routing.rates"), rate),
@@ -376,17 +376,16 @@ export const NODE_SETTINGS: Record<string, Words> = {
     prices: heading(() => t("compare.ownPrices")),
     "prices.for": of(
       () => t("compare.pricesFor"),
-      (v) => stencilLabel(getStencil(String(v))),
+      (v) => stencilLabel(getStencil(str(v))),
     ),
     "prices.currency": text(() => t("cost.currency")),
     "prices.asOf": of(
       () => t("cost.typedOn"),
-      (v) => formatDay(String(v)),
+      (v) => formatDay(str(v)),
     ),
     "prices.drivers.*": {
-      label: ({ keys, root }) =>
-        driver(String((root as { costInputs?: { prices?: { for?: string } } }).costInputs?.prices?.for), keys.at(-1)!),
-      value: (v, { root }) => price(v, (root as { costInputs: { prices: { currency: string } } }).costInputs.prices),
+      label: (at) => driver(str(above(at, 2)?.for), at.keys.at(-1)!),
+      value: (v, at) => price(v, above(at, 2)),
     },
   }),
 
@@ -425,7 +424,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
     presetRevision: text(() => t("compare.presetVersion")),
     provider: text(() => t("compare.scaledBy")),
     reason: text(() => t("compare.notSimulatedWhy")),
-    controllers: { label: () => t("compare.scaledBy"), item: (c) => String(c.kind), says: () => ["kind"] },
+    controllers: { label: () => t("compare.scaledBy"), item: (c) => str(c.kind), says: () => ["kind"] },
     "controllers[].kind": text(() => t("compare.scaledBy")),
     "controllers[].minReplicas": of(() => t("autoscaling.min")),
     "controllers[].maxReplicas": of(() => t("autoscaling.max")),
@@ -436,14 +435,17 @@ export const NODE_SETTINGS: Record<string, Words> = {
       () => t("compare.scaledBy"),
       // Product names.
       (v) =>
-        ({
-          hpa: "Kubernetes HPA",
-          keda: "KEDA",
-          ecs: "Amazon ECS",
-          aca: "Azure Container Apps",
-          appService: "Azure App Service",
-          cloudRun: "Cloud Run",
-        })[String(v)] ?? plain(v),
+        own(
+          {
+            hpa: "Kubernetes HPA",
+            keda: "KEDA",
+            ecs: "Amazon ECS",
+            aca: "Azure Container Apps",
+            appService: "Azure App Service",
+            cloudRun: "Cloud Run",
+          },
+          v,
+        ) ?? plain(v),
     ),
     minReplicas: of(({ parent }) => t("autoscaling.minCount", count(parent.kind))),
     maxReplicas: of(({ parent }) => t("autoscaling.maxCount", count(parent.kind))),
@@ -489,7 +491,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
     "settings.metrics[].metricDelayMs": of(() => t("compare.metricDelay"), ms),
     triggers: {
       label: () => t("autoscaling.source"),
-      item: ({ source }, _n, { names }) => names.node(String((source as { node?: string } | undefined)?.node ?? "")),
+      item: ({ source }, _n, { names }) => names.node(str((source as { node?: string } | undefined)?.node ?? "")),
       says: () => ["source.node"],
     },
     "triggers[].type": text(() => t("compare.triggerType")),
@@ -607,14 +609,14 @@ export const EDGE_SETTINGS: Record<string, Words> = {
       sheddable: () => t("resilience.sheddable"),
     }),
   ),
-  endpointId: { label: () => t("admission.targetEndpoint"), value: (v, { names }) => names.endpoint(String(v)) },
-  requestRouteId: { label: () => t("routing.callsRoute"), value: (v, { names }) => names.route(String(v)) },
+  endpointId: { label: () => t("admission.targetEndpoint"), value: (v, { names }) => names.endpoint(str(v)) },
+  requestRouteId: { label: () => t("routing.callsRoute"), value: (v, { names }) => names.route(str(v)) },
   requestFilter: of(() => t("routing.match"), match),
   ...under("caller", {
     onMiss: {
       label: () => t("cache.when"),
       value: (v, { names }) =>
-        v === null ? t("cache.everyRequest") : t("cache.onlyMisses", { cache: isolate(names.edge(String(v))) }),
+        v === null ? t("cache.everyRequest") : t("cache.onlyMisses", { cache: isolate(names.edge(str(v))) }),
     },
     wait: of(
       () => t("threads.whileWaiting"),
@@ -676,12 +678,21 @@ export const EDGE_SETTINGS: Record<string, Words> = {
 
 const driver = (stencil: string, id: string) => {
   const rule = costRule(stencil);
-  return rule && id in rule.drivers ? driverName(id as DriverId, rule.kind) : id;
+  return rule && Object.hasOwn(rule.drivers, id) ? driverName(id as DriverId, rule.kind) : id;
 };
-const price = (v: unknown, { currency }: { currency: string }) => {
+const price = (v: unknown, prices: { currency?: unknown } | undefined) => {
   const p = v as { price: number; per: number };
-  return typeof p?.price === "number" && typeof p.per === "number" ? priceText(p, currency) : plain(v);
+  // Any three letters are a currency to the formatter; anything else throws.
+  const currency = typeof prices?.currency === "string" && /^[a-z]{3}$/i.test(prices.currency) && prices.currency;
+  return currency && typeof p?.price === "number" && typeof p.per === "number" ? priceText(p, currency) : plain(v);
 };
+
+/** What holds this setting, so many steps up: the prices a price is one of, wherever they are kept. */
+function above({ root, keys }: At, steps: number) {
+  let v: unknown = root;
+  for (const key of keys.slice(0, -steps)) v = v && typeof v === "object" ? own(v as Record<string, unknown>, key) : v;
+  return v as Record<string, unknown> | undefined;
+}
 
 /** What belongs to the diagram as a whole. */
 export const DIAGRAM_SETTINGS: Record<string, Words> = {
@@ -696,11 +707,11 @@ export const DIAGRAM_SETTINGS: Record<string, Words> = {
   "checks.ignore": {
     label: () => t("compare.checksIgnored"),
     item: (i, _n, { names }) =>
-      t("compare.checkIgnored", { check: String(i.rule), name: isolate(names.any(String(i.target))) }),
+      t("compare.checkIgnored", { check: str(i.rule), name: isolate(names.any(str(i.target))) }),
     says: () => ["rule", "target"],
   },
   "checks.ignore[].rule": text(() => t("compare.check")),
-  "checks.ignore[].target": { label: () => t("simPanel.target"), value: (v, { names }) => names.any(String(v)) },
+  "checks.ignore[].target": { label: () => t("simPanel.target"), value: (v, { names }) => names.any(str(v)) },
   "checks.ignore[].reason": text(() => t("compare.reason")),
   "planning.revision": text(() => t("planning.model")),
   "planning.requestRoutes": {
@@ -730,7 +741,7 @@ export const DIAGRAM_SETTINGS: Record<string, Words> = {
   "planning.sharedQuotas": {
     label: () => t("compare.sharedLimits"),
     id: "id",
-    item: (q) => t("compare.sharedLimit", { name: isolate(String(q.id)) }),
+    item: (q) => t("compare.sharedLimit", { name: isolate(str(q.id)) }),
   },
   ...Object.fromEntries(
     Object.entries(quotas("planning.sharedQuotas")).filter(([path]) => path !== "planning.sharedQuotas"),
@@ -738,20 +749,20 @@ export const DIAGRAM_SETTINGS: Record<string, Words> = {
   "planning.sharedAllocations": {
     label: () => t("compare.sharedLimits"),
     id: "id",
-    item: (q) => t("compare.sharedLimit", { name: isolate(String(q.id)) }),
+    item: (q) => t("compare.sharedLimit", { name: isolate(str(q.id)) }),
   },
   "planning.sharedAllocations[].maxInFlight": of(() => admissionFieldLabel("concurrency")),
   prices: heading(() => t("compare.prices")),
   "prices.currency": text(() => t("cost.currency")),
   "prices.asOf": of(
     () => t("cost.typedOn"),
-    (v) => formatDay(String(v)),
+    (v) => formatDay(str(v)),
   ),
   "prices.note": text(() => t("fault.note")),
   "prices.stencils.*": heading(({ keys }) => stencilLabel(getStencil(keys.at(-1)!))),
   "prices.stencils.*.*": {
     label: ({ keys }) => driver(keys.at(-2)!, keys.at(-1)!),
-    value: (v, { root }) => price(v, (root as unknown as DiagramFile).prices!),
+    value: (v, at) => price(v, above(at, 3)),
   },
 };
 const pairs = (v: unknown) =>
@@ -765,14 +776,14 @@ const PLACE: Record<string, Words> = {
   width: { label: () => t("inspector.width"), value: number, layout: true },
   height: { label: () => t("inspector.height"), value: number, layout: true },
 };
-const boundary: Words = { label: () => t("inspector.boundary"), value: (v, { names }) => names.group(String(v)) };
+const boundary: Words = { label: () => t("inspector.boundary"), value: (v, { names }) => names.group(str(v)) };
 
 export const NODE_FIELDS: Record<string, Words> = {
   label: text(() => t("inspector.label")),
   sublabel: text(() => t("inspector.subtitle")),
   stencil: of(
     () => t("inspector.stencil"),
-    (v) => stencilLabel(getStencil(String(v))),
+    (v) => stencilLabel(getStencil(str(v))),
   ),
   description: text(() => t("inspector.description")),
   group: boundary,
@@ -782,7 +793,7 @@ export const GROUP_FIELDS: Record<string, Words> = {
   label: text(() => t("inspector.label")),
   tone: of(
     () => t("inspector.colour"),
-    (v) => toneLabel[v as keyof typeof toneLabel] ?? colour(v),
+    (v) => own(toneLabel, v) ?? colour(v),
   ),
   borderRadius: of(() => t("inspector.borderRadius")),
   group: boundary,
@@ -801,12 +812,12 @@ export const ANNOTATION_FIELDS: Record<string, Words> = {
   ),
   shape: of(
     () => t("inspector.shape"),
-    (v) => shapeLabel[v as keyof typeof shapeLabel] ?? plain(v),
+    (v) => own(shapeLabel, v) ?? plain(v),
   ),
   color: of(() => t("inspector.colour"), colour),
   textSize: of(
     () => t("inspector.textSize"),
-    (v) => textSizeLabel[v as keyof typeof textSizeLabel] ?? plain(v),
+    (v) => own(textSizeLabel, v) ?? plain(v),
   ),
   borderRadius: of(() => t("inspector.borderRadius")),
   group: boundary,
@@ -820,11 +831,7 @@ export const EDGE_FIELDS: Record<string, Words> = {
   relation: of(
     () => t("inspector.relationship"),
     (v) =>
-      v === "sync"
-        ? t("chrome.request")
-        : v === "async"
-          ? t("chrome.message")
-          : (relationLabel[v as keyof typeof relationLabel] ?? plain(v)),
+      v === "sync" ? t("chrome.request") : v === "async" ? t("chrome.message") : (own(relationLabel, v) ?? plain(v)),
   ),
   relationOrigin: chosenBy(() => t("compare.relationChosenBy")),
   sourceSide: { label: () => t("inspector.fromSide"), value: (v) => sideLabel(v as "top"), layout: true },

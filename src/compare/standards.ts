@@ -1,11 +1,12 @@
 import { defaultColor } from "../canvas/annotations";
 import { BOUNDARY_RADIUS, ZONE_RADIUS } from "../model/borderRadius";
-import type { AnnotationKind, DiagramEdge, DiagramNode } from "../model/types";
+import type { DiagramEdge, DiagramNode } from "../model/types";
 import { BREAKER_DEFAULTS } from "../sim/breaker";
 import { callPolicy } from "../sim/callPolicy";
 import { resolveNodeProps } from "../sim/defaults";
 import { DEFAULT_TRAVEL_MS } from "../sim/topology";
 import { resolveMultiplier } from "../sim/units";
+import { own } from "./own";
 import type { At } from "./settingWords";
 
 // What a setting is when a file leaves it out: written out, it's no difference. The values come from the code that
@@ -32,10 +33,11 @@ export const DIAGRAM_STANDARDS: Standards = {
 };
 export const GROUP_STANDARDS: Standards = { borderRadius: () => BOUNDARY_RADIUS };
 export const ANNOTATION_STANDARDS: Standards = {
-  shape: () => BY_HAND.shape,
+  // On another kind they change nothing that is drawn, so there is no usual.
+  shape: ({ root }) => (root.kind === "shape" ? BY_HAND.shape : undefined),
   textSize: () => BY_HAND.textSize,
-  color: ({ root }) => defaultColor[root.kind as AnnotationKind],
-  borderRadius: () => ZONE_RADIUS,
+  color: ({ root }) => own(defaultColor, root.kind),
+  borderRadius: ({ root }) => (root.kind === "zone" ? ZONE_RADIUS : undefined),
 };
 export const EDGE_STANDARDS: Standards = { waypoints: () => [] };
 
@@ -55,22 +57,22 @@ export const SIMULATION_STANDARDS: Standards = {
 export const nodeStandards =
   (node: (at: At) => DiagramNode | undefined) =>
   (path: string, at: At): unknown => {
-    const own = node(at);
-    if (path.includes(".") || !own) return undefined;
-    const resolved = resolveNodeProps(at.names.diagram, own) as unknown as Record<string, unknown>;
-    const value = resolved[path] ?? (resolved.device as Record<string, unknown> | undefined)?.[path];
+    const n = node(at);
+    if (path.includes(".") || !n) return undefined;
+    const resolved = resolveNodeProps(at.names.diagram, n) as unknown as Record<string, unknown>;
+    const value = own(resolved, path) ?? own((resolved.device ?? {}) as Record<string, unknown>, path);
     return typeof value === "object" ? undefined : value;
   };
 
 export const edgeStandards =
   (edge: (at: At) => DiagramEdge | undefined) =>
   (path: string, at: At): unknown => {
-    const own = edge(at);
-    if (!own) return undefined;
-    if (path === "travelMs") return DEFAULT_TRAVEL_MS[own.kind === "sync" ? "sync" : "async"];
+    const e = edge(at);
+    if (!e) return undefined;
+    if (path === "travelMs") return DEFAULT_TRAVEL_MS[e.kind === "sync" ? "sync" : "async"];
     if (path === "caller.replyMs") {
-      const from = at.names.diagram.nodes.find((n) => n.id === own.from);
-      return callPolicy(from?.stencil ?? "", { wait: "non-blocking" }).replyMs;
+      const from = at.names.diagram.nodes.find((n) => n.id === e.from);
+      return callPolicy(from?.stencil ?? "", { ...(e.props?.caller as object), replyMs: undefined }).replyMs;
     }
     const breaker = /^caller\.breaker\.(\w+)$/.exec(path)?.[1];
     return breaker && Object.hasOwn(BREAKER_DEFAULTS, breaker)
