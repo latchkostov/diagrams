@@ -10,6 +10,7 @@ import {
 } from "react";
 import { checksPanel } from "../../canvas/checks/checksPanel";
 import { Segmented } from "../../canvas/inspector/fields";
+import { GROUP_PREFIX } from "../../canvas/types";
 import { t, useLocale } from "../../i18n";
 import { formatNumber } from "../../i18n/number";
 import { notify } from "../../interop/ui/toast";
@@ -29,7 +30,7 @@ import {
   type OutageOutcome,
   type OutageTarget,
 } from "../outagePlan";
-import { outageRunsOf, type OutageFocus, type OutageView } from "../outageRuns";
+import { outageRunsOf, sendsTraffic, type OutageFocus, type OutageView } from "../outageRuns";
 import {
   endedEarly,
   NAMES,
@@ -42,7 +43,6 @@ import {
   outageShare,
   outageShareShort,
   outageWords,
-  sendsTraffic,
 } from "../outageWords";
 import { readingRank } from "../readingRank";
 import type { RowHost, RowState } from "./FindingRow";
@@ -93,7 +93,7 @@ export interface WhatBreaksViewProps {
   /** What a component is called, or a boundary or connection. */
   name(id: string, kind?: OutageKind): string;
   /** The boundary to name with it in the ranking, when that helps to tell or find it. */
-  within?(id: string): string | undefined;
+  within?(id: string, kind: OutageKind): string | undefined;
   rank(id: string): number;
   /** Which ranking shows, and which of its rows is open. Without it, the view keeps that itself. */
   focus?: OutageFocus;
@@ -279,7 +279,7 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
               >
                 <span className="checks-breaks-number">{formatNumber(i + 1)}</span>
                 <strong>
-                  <bdi>{outageHead(p.name(o.node, kind), kind === "component" ? p.within?.(o.node) : undefined)}</bdi>
+                  <bdi>{outageHead(p.name(o.node, kind), p.within?.(o.node, kind))}</bdi>
                 </strong>
                 {/* On its own a percentage says nothing: a screen reader hears the sentence. */}
                 <span className="checks-breaks-share" aria-hidden="true" data-testid={`checks-breaks-share-${o.node}`}>
@@ -510,9 +510,7 @@ export function WhatBreaks({
       onFocus={runs.focusOn}
       onRun={() => run()}
       onStop={() => runs.stop()}
-      onSelect={(id, kind) =>
-        kind === "boundary" ? editor.select({ nodeIds: [], edgeIds: [], groupIds: [id] }) : reveal([id])
-      }
+      onSelect={(id, kind) => reveal([kind === "boundary" ? GROUP_PREFIX + id : id])}
       onPlay={(o) => {
         const now = editor.getDiagram();
         if (view.status !== "done" || runs.isStale(now)) return runs.lookNow(() => now);

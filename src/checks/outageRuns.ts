@@ -1,5 +1,7 @@
 import type { DiagramFile } from "../model/types";
+import { resolveNodeProps } from "../sim/defaults";
 import { simulationContent } from "../sim/simulationContent";
+import { stencilRole } from "../stencils/roles";
 import {
   outagesTried,
   targetKey,
@@ -248,6 +250,12 @@ export class OutageRuns {
     for (const listener of this.listeners) listener();
   }
 }
+
+/** Whether a source on the diagram sends anything by itself: then its own rates are the traffic to start from. */
+export const sendsTraffic = (diagram: DiagramFile) =>
+  diagram.nodes.some(
+    (n) => stencilRole(n.stencil) === "source" && (resolveNodeProps(diagram, n, {}).ratePerSec ?? 0) > 0,
+  );
 
 /** Picked on purpose, so a diagram whose sources send nothing doesn't fall back to a simulation. */
 const OWN = "\0own";

@@ -1,8 +1,9 @@
 import { useStore, ViewportPortal, type ReactFlowState } from "@xyflow/react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useOutageMarks, type OutageMark, type OutageMarks } from "../../checks/outageMarks";
 import { formatNumber } from "../../i18n/number";
 import { useLocale } from "../../i18n";
+import { useFrameRoute } from "../edges/frameRoute";
 import { useAllRoutes, useRoutingOptions } from "../edges/useEdgeRoute";
 import { pointAlong } from "../geometry/path";
 import type { EdgeRoute } from "../geometry/router";
@@ -14,8 +15,9 @@ import { GROUP_PREFIX } from "../types";
 // percentage from the list. What did no harm has nothing. Drawn behind the diagram, apart from the tags, and never in
 // the way of the pointer. A screen reader has the list, which says all of it in words.
 
-/** Below this zoom a tag has its number only: components are hardly wider than the tag. */
+/** Below this zoom components are chips hardly wider than a tag: the worst have one, beside them, with a number only. */
 const FAR = 0.4;
+const FEW = 10;
 
 /** A thing on the canvas, and the worst of what the list has for it. */
 interface Item extends OutageMark {
@@ -31,7 +33,7 @@ interface Placed extends Item {
   w?: number;
   h?: number;
   shape: "node" | "boundary" | "card" | "line";
-  path?: string;
+  route?: EdgeRoute;
 }
 
 /** One for each thing drawn: a collapsed boundary has the worst of what's in it, and the open one while it's in there. */
@@ -59,9 +61,7 @@ function place(s: ReactFlowState, routes: ReadonlyMap<string, EdgeRoute>, items:
     }
     const route = routes.get(item.at);
     if (!route?.points.length) return [];
-    // Above the drawn midpoint: its label is there, and findings are below it.
-    const { x, y } = pointAlong(route.points, 0.5).point;
-    return [{ ...item, x, y: y - (route.label?.height ?? 0) / 2, shape: "line", path: route.path }];
+    return [{ ...item, x: 0, y: 0, shape: "line", route }];
   });
 }
 
@@ -69,7 +69,7 @@ const samePlaces = (a: readonly Placed[], b: readonly Placed[]) =>
   a.length === b.length &&
   a.every((m, i) => {
     const o = b[i];
-    return m.at === o.at && m.x === o.x && m.y === o.y && m.w === o.w && m.h === o.h && m.path === o.path;
+    return m.at === o.at && m.x === o.x && m.y === o.y && m.w === o.w && m.h === o.h && m.route === o.route;
   });
 
 /** The one thing that's selected, as the canvas draws it. */
@@ -86,6 +86,32 @@ const onlySelected = (s: ReactFlowState): string | null => {
 const isFar = (s: ReactFlowState) => s.transform[2] < FAR;
 const itself = (id: string) => id;
 
+const NONE: ReadonlySet<string> = new Set();
+/** What a close-up leaves out (FrameDetail marks it): a band there would be around nothing. */
+function useLeftOut(): ReadonlySet<string> {
+  const canvas = useStore((s: ReactFlowState) => s.domNode);
+  const [out, setOut] = useState(NONE);
+  useEffect(() => {
+    if (!canvas) return;
+    const look = () => {
+      const now = [...canvas.querySelectorAll<HTMLElement>("[data-id][data-detail-hidden]")].map(
+        (el) => el.dataset.id!,
+      );
+      setOut((was) => (was.size === now.length && now.every((id) => was.has(id)) ? was : new Set(now)));
+    };
+    look();
+    const observer = new MutationObserver(look);
+    observer.observe(canvas, { subtree: true, attributeFilter: ["data-detail-hidden"] });
+    return () => observer.disconnect();
+  }, [canvas]);
+  return out;
+}
+
+/** A connection as it's drawn: a close-up leads it to the name of an end that's out of view. */
+function Line(p: { at: string; route: EdgeRoute; children: (drawn: EdgeRoute) => ReactNode }) {
+  return p.children(useFrameRoute(p.at, p.route) ?? p.route);
+}
+
 export function OutageMarkers({ summary }: { summary?: Pick<Summary, "drawnFor"> }) {
   const shown = useOutageMarks();
   return shown?.marks.length ? <Drawn shown={shown} summary={summary} /> : null;
@@ -95,7 +121,8 @@ function Drawn({ shown, summary }: { shown: OutageMarks; summary?: Pick<Summary,
   useLocale();
   const routes = useAllRoutes(useRoutingOptions());
   const items = useMemo(() => outageItems(shown, summary?.drawnFor ?? itself), [shown, summary]);
-  const places = useStore((s: ReactFlowState) => place(s, routes, items), samePlaces);
+  const leftOut = useLeftOut();
+  const places = useStore((s: ReactFlowState) => place(s, routes, items), samePlaces).filter((m) => !leftOut.has(m.at));
   const byAt = new Map(items.map((item) => [item.at, item]));
   const far = useStore(isFar);
 
@@ -124,9 +151,13 @@ function Drawn({ shown, summary }: { shown: OutageMarks; summary?: Pick<Summary,
           const m = { ...placed, ...byAt.get(placed.at) };
           const about = { "data-level": m.level, "data-open": m.open || undefined };
           return m.shape === "line" ? (
-            <svg key={m.at} className="outage-band" data-testid={`outage-band-${m.at}`} {...about}>
-              <path d={m.path} />
-            </svg>
+            <Line key={m.at} at={m.at} route={m.route!}>
+              {({ path }) => (
+                <svg className="outage-band" data-testid={`outage-band-${m.at}`} {...about}>
+                  <path d={path} />
+                </svg>
+              )}
+            </Line>
           ) : (
             <div
               key={m.at}
@@ -140,9 +171,10 @@ function Drawn({ shown, summary }: { shown: OutageMarks; summary?: Pick<Summary,
         })}
         {places.map((placed) => {
           const m = { ...placed, ...byAt.get(placed.at) };
+          if (far && !m.open && m.number > FEW) return null;
           // A card has its findings at the top: this goes to its lower corner.
-          const y = m.shape === "card" ? m.y + m.h! : m.y;
-          return (
+          const top = m.shape === "card" ? m.y + m.h! : far && m.shape === "node" ? m.y + m.h! / 2 : m.y;
+          const tag = (x: number, y: number) => (
             <div
               key={m.at}
               className="outage-tag"
@@ -151,13 +183,23 @@ function Drawn({ shown, summary }: { shown: OutageMarks; summary?: Pick<Summary,
               data-level={m.level}
               data-open={m.open || undefined}
               style={{
-                transform: `translate(${m.x}px, ${y}px) scale(calc(1 / var(--rf-zoom, 1))) translate(var(--tag-x), var(--tag-y))`,
+                transform: `translate(${x}px, ${y}px) scale(calc(1 / var(--rf-zoom, 1))) translate(var(--tag-x), var(--tag-y))`,
               }}
             >
               <b>{formatNumber(m.number)}</b>
               {m.share && <span>{m.share}</span>}
               {m.of > 1 && <span className="outage-more">+{formatNumber(m.of - 1)}</span>}
             </div>
+          );
+          if (m.shape !== "line") return tag(m.x, top);
+          return (
+            <Line key={m.at} at={m.at} route={m.route!}>
+              {({ points, label }) => {
+                // Above the drawn midpoint: its label is there, and findings are below it.
+                const { x, y } = pointAlong(points, 0.5).point;
+                return tag(x, y - (label?.height ?? 0) / 2);
+              }}
+            </Line>
           );
         })}
       </div>

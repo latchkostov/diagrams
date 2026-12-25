@@ -3,8 +3,6 @@ import { formatList } from "../i18n/list";
 import { formatNumber } from "../i18n/number";
 import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
-import { resolveNodeProps } from "../sim/defaults";
-import { stencilRole } from "../stencils/roles";
 import {
   OUTAGE_MS,
   outagesTried,
@@ -27,17 +25,33 @@ const percent = (whole: number) => isolate(formatNumber(whole / 100, { style: "p
 const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
 
 /**
- * The boundary to name with a component in the ranking: where it is, when it can't be seen on the canvas (`cardOf`: the
- * collapsed boundary it's in) or its name alone doesn't say which one it is.
+ * The boundary to name with a row of the ranking: where it is, when it can't be seen on the canvas (`cardOf`: the
+ * collapsed boundary it's in) or its name alone doesn't say which one it is. A connection is where it starts.
  */
 export function outageBoundary(diagram: DiagramFile, cardOf: (id: string) => string | undefined) {
+  const names = outageNames(diagram);
+  const edges = new Map(diagram.edges.map((e) => [e.id, e]));
+  const called = new Map<string, number>();
+  for (const id of edges.keys()) called.set(names(id, "connection"), (called.get(names(id, "connection")) ?? 0) + 1);
   const boundaries = new Map(diagram.groups?.map((g) => [g.id, g.label.trim()]));
   const nodes = new Map(diagram.nodes.map((n) => [n.id, { label: n.label.trim() || n.id, group: n.group }]));
   const times = new Map<string, number>();
   for (const { label } of nodes.values()) times.set(label, (times.get(label) ?? 0) + 1);
-  return (id: string): string | undefined => {
+  const parents = new Map(diagram.groups?.map((g) => [g.id, g.group]));
+  const same = (id: string) => [...boundaries.values()].filter((name) => name === boundaries.get(id)).length > 1;
+  const where = (id: string, kind: OutageKind) => {
+    if (kind === "boundary") return same(id) ? parents.get(id) : undefined;
+    const e = kind === "connection" ? edges.get(id) : undefined;
+    if (e) {
+      const card = cardOf(e.from);
+      if (card !== undefined && card === cardOf(e.to)) return card;
+      return called.get(names(id, kind))! > 1 ? nodes.get(e.from)?.group : undefined;
+    }
     const node = nodes.get(id);
-    const at = cardOf(id) ?? (node && times.get(node.label)! > 1 ? node.group : undefined);
+    return cardOf(id) ?? (node && times.get(node.label)! > 1 ? node.group : undefined);
+  };
+  return (id: string, kind: OutageKind = "component"): string | undefined => {
+    const at = where(id, kind);
     const name = at === undefined ? undefined : boundaries.get(at);
     return name === "" ? t("chrome.untitledBoundary") : name;
   };
@@ -86,8 +100,17 @@ export const outageShareShort = (o: OutageOutcome) =>
 /** The outcome's sentences, most important first. */
 export function outageWords(o: OutageOutcome, name: (id: string) => string): { key: string; text: string }[] {
   const some = (ids: readonly string[]) => {
-    const names = ids.slice(0, NAMES).map((id) => isolate(name(id)));
-    return ids.length > NAMES ? [...names, t("whatBreaks.callersRest", { count: ids.length - NAMES })] : names;
+    // The same part in each of several zones has the same name: said once, with how many there are.
+    const times = new Map<string, number>();
+    for (const id of ids) times.set(name(id), (times.get(name(id)) ?? 0) + 1);
+    const names = [...times].slice(0, NAMES);
+    const rest = ids.length - names.reduce((sum, [, count]) => sum + count, 0);
+    return [
+      ...names.map(([name, count]) =>
+        count > 1 ? t("whatBreaks.severalNamed", { name: isolate(name), count }) : isolate(name),
+      ),
+      ...(rest ? [t("whatBreaks.callersRest", { count: rest })] : []),
+    ];
   };
   const callers = some(o.callers);
   // So few that it's back to normal: they are only on their way.
@@ -181,9 +204,3 @@ export const outageAssumption = (plan: OutagePlan, title: string | null) =>
         start: seconds(plan.startMs),
         simulation: isolate(title),
       });
-
-/** Whether a source on the diagram sends anything by itself: then its own rates are the traffic to start from. */
-export const sendsTraffic = (diagram: DiagramFile) =>
-  diagram.nodes.some(
-    (n) => stencilRole(n.stencil) === "source" && (resolveNodeProps(diagram, n, {}).ratePerSec ?? 0) > 0,
-  );

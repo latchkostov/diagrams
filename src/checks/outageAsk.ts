@@ -2,8 +2,7 @@ import { resolveRef } from "../ai/refs";
 import type { DiagramFile } from "../model/types";
 import type { OutageTarget } from "./outagePlan";
 import { findSimulation, outageReport, sendsOnly, type AgentRanking } from "./outageReport";
-import { OutageRuns, type NoResult } from "./outageRuns";
-import { sendsTraffic } from "./outageWords";
+import { OutageRuns, sendsTraffic, type NoResult } from "./outageRuns";
 
 // rank_outages (src/ai/webmcp/tools.ts): the Checks card's sweep, with its workers, its limits and its traffic when
 // none is asked for, for one call of an agent. The card's own result isn't touched.

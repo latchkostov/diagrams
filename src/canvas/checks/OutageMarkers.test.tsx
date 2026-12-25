@@ -6,13 +6,22 @@ import { outageLevel, showOutageMarks, type OutageMark, type OutageMarks } from 
 import type { DiagramFile } from "../../model/types";
 import { toFlow } from "../convert";
 import { createProjection } from "../summary/project";
+import { frameRoutesOf } from "../edges/frameRoute";
 import { OutageMarkers } from "./OutageMarkers";
 
-const flow = vi.hoisted(() => ({ state: {} as Record<string, unknown>, listeners: new Set<() => void>() }));
+const flow = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const flow = { state: {} as Record<string, unknown>, listeners, api: { getState: () => flow.state } };
+  return flow;
+});
+const payRoute = vi.hoisted(() => ({
+  ...{ path: "M0 0L100 0", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], label: null }, // prettier-ignore
+}));
 vi.mock("@xyflow/react", async (real) => {
   const { useSyncExternalStore, useRef } = await import("react");
   return {
     ...(await real<object>()),
+    useStoreApi: () => flow.api,
     ViewportPortal: ({ children }: { children: ReactNode }) => children,
     useStore: (select: (s: unknown) => unknown, same: (a: never, b: never) => boolean = Object.is) => {
       const last = useRef<unknown>(undefined);
@@ -29,8 +38,7 @@ vi.mock("@xyflow/react", async (real) => {
   };
 });
 vi.mock("../edges/useEdgeRoute", () => {
-  const route = { path: "M0 0L100 0", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], label: null }; // prettier-ignore
-  const routes = new Map([["pay", route]]);
+  const routes = new Map([["pay", payRoute]]);
   return { useAllRoutes: () => routes, useRoutingOptions: () => ({}) };
 });
 
@@ -144,6 +152,47 @@ it("what's selected on the canvas opens its row, once, and not over the one that
   await show(marks, { open: "stock" });
   await draw(project(["core"]), "group:core");
   expect(pick).toHaveBeenCalledTimes(1);
+});
+
+it("far out, only the ten worst and the open one have a number", async () => {
+  await draw();
+  const many = Array.from({ length: 10 }, (_, i) => mark(`other-${i}`, i + 1));
+  await show([...many, mark("orders", 11), mark("stock", 12)], { open: "stock" });
+  expect(at("tag-orders")).not.toBeNull();
+  await act(() => {
+    flow.state = { ...flow.state, transform: [0, 0, 0.2] };
+    flow.listeners.forEach((listener) => listener());
+  });
+  expect(at("tag-orders")).toBeNull();
+  expect(at("band-orders")).not.toBeNull();
+  expect(at("tag-stock")).not.toBeNull();
+});
+
+it("a close-up: nothing around what it leaves out, and a connection is marked where it's drawn", async () => {
+  const pane = container.appendChild(document.createElement("div"));
+  pane.innerHTML = `<div data-id="orders"></div>`;
+  await draw();
+  await act(() => {
+    flow.state = { ...flow.state, domNode: pane };
+    flow.listeners.forEach((listener) => listener());
+  });
+  await show([mark("orders", 1), mark("stock", 2)]);
+  expect(at("band-orders")).not.toBeNull();
+  await act(async () => {
+    pane.firstElementChild!.toggleAttribute("data-detail-hidden", true);
+    await new Promise((done) => setTimeout(done));
+  });
+  expect([at("band-orders"), at("tag-orders")]).toEqual([null, null]);
+  expect(at("band-stock")).not.toBeNull();
+
+  await show([mark("pay", 1)], { kind: "connection" });
+  const displayed = { ...payRoute, path: "M0 9L50 9", points: [{ x: 0, y: 9 }, { x: 50, y: 9 }] }; // prettier-ignore
+  await act(() =>
+    frameRoutesOf(flow.api as never).publish(new Map([["pay", { natural: payRoute, displayed }]]) as never),
+  );
+  expect(at("band-pay")!.querySelector("path")!.getAttribute("d")).toBe("M0 9L50 9");
+  expect(at("tag-pay")!.style.transform).toContain("translate(25px, 9px)");
+  await act(() => frameRoutesOf(flow.api as never).publish(undefined));
 });
 
 it("has four strengths, by quarters", () => {

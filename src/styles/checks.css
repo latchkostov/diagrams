@@ -565,6 +565,19 @@ div.check-row-head {
   list-style: none;
 }
 
+/* A long language wraps inside its third, and never widens the card. */
+.checks-breaks .segmented button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  height: auto;
+  min-height: 28px;
+  padding: 3px 6px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* Says what the percentages are, over their column. */
 .checks-breaks-column {
   text-align: end;
@@ -873,22 +886,22 @@ div.check-row-head {
 /* ---- what breaks first, on the canvas (src/canvas/checks/OutageMarkers.tsx) ---- */
 
 .outage-marks {
-  --band: 4px;
-  --shade: 45%;
+  --band: 3px;
+  --shade: 40%;
   direction: ltr;
   pointer-events: none;
 }
 .outage-marks [data-level="2"] {
-  --band: 7px;
-  --shade: 60%;
+  --band: 5px;
+  --shade: 55%;
 }
 .outage-marks [data-level="3"] {
-  --band: 10px;
-  --shade: 78%;
+  --band: 7px;
+  --shade: 70%;
 }
 .outage-marks [data-level="4"] {
-  --band: 13px;
-  --shade: 95%;
+  --band: 10px;
+  --shade: 85%;
 }
 /* Behind everything on the canvas: the band shows around a thing, never over its words. */
 .outage-band {
@@ -952,8 +965,16 @@ svg.outage-band {
   background: color-mix(in oklab, var(--danger) 16%, var(--surface));
   font-weight: 700;
 }
+.outage-tag:is([data-level="3"], [data-level="4"]) b {
+  background: var(--danger);
+  color: var(--surface);
+}
 .outage-tag[data-shape="card"] {
   --tag-y: -28%;
+}
+/* Inside the frame's corner: the boundary's name is on the frame or above it. */
+.outage-tag[data-shape="boundary"] {
+  --tag-y: 12px;
 }
 .outage-tag[data-shape="line"] {
   --tag-x: -50%;
@@ -971,6 +992,10 @@ svg.outage-band {
 }
 .outage-more {
   opacity: 0.8;
+}
+.is-far .outage-tag[data-shape="node"] {
+  --tag-x: calc(-100% + 2px);
+  --tag-y: -50%;
 }
 .is-far .outage-tag:not([data-open]) {
   padding-right: 3px;

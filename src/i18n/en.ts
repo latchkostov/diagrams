@@ -5008,6 +5008,8 @@ const en = {
   "whatBreaks.callers": "Callers hit: {names}",
   // {count} more callers, at the end of the list in whatBreaks.callers.
   "whatBreaks.callersRest": "{count, number} more",
+  // In a list of names: {count} components are called {name}.
+  "whatBreaks.severalNamed": "{name} (×{count, number})",
   "whatBreaks.noCallers": "No callers hit",
   "whatBreaks.recoveredAtOnce": "Back to normal as soon as it came back",
   "whatBreaks.recovered": "Back to normal {seconds} s after it came back",
