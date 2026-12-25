@@ -9,11 +9,13 @@ import {
   TUTORIAL_SLUG,
 } from "../lib/diagramIO";
 import { safeStorage } from "../lib/storage";
+import { sameStructure } from "../model/diagramDiff";
 import type { DiagramFile } from "../model/types";
 import { isOff } from "./db";
 import { forgetting, saves, type Save } from "./hook";
 import { BREAK, WORK, type Cause } from "./plan";
 import {
+  bare,
   keep,
   mustForget,
   mayKeep,
@@ -65,6 +67,13 @@ export function changedBy(
   changes.set(documentId, [...waiting, { cause, before }]);
 }
 
+/** Reasons for a version that a save passed on: it changed only what no version has, so it replaced nothing. */
+const passed = new Map<string, Pick<Offer, "cause" | "soon" | "at">>();
+
+/** Whether two states of a diagram are one version: only its review comments, or what's collapsed, differ. */
+const sameVersion = (a: Offer["content"] | null, b: DiagramFile | null) =>
+  !!a && !!b && sameStructure(bare(a), bare(b));
+
 interface Entry {
   createdAt?: number;
   updatedAt?: number;
@@ -96,6 +105,8 @@ function watch({ slug, documentId, next, stored, cleared, was }: Save): void {
   const keepOne = (o: Omit<Offer, "slug" | "content">, content: Offer["content"] | null) =>
     content && offer({ slug, content, ...o });
 
+  const owed = passed.get(slug);
+  passed.delete(slug);
   if (mine && !cleared) {
     if (known?.elsewhere) keepOne({ cause: "tab", at }, overwritten());
     // A run of AI changes that already has its version needs no other.
@@ -120,12 +131,18 @@ function watch({ slug, documentId, next, stored, cleared, was }: Save): void {
     // after this page was opened: then this save overwrites it.
     soon = !known && !(entry.updatedAt! > performance.timeOrigin && entry.updatedAt !== entry.createdAt);
   }
+  if (!cleared && (cause || owed || known?.ai) && sameVersion(overwritten(), next)) {
+    const due = owed ?? (cause && { cause, soon, at });
+    if (due) passed.set(slug, due);
+    return;
+  }
+  const why = owed && (!cause || cause === "work") ? owed : cause && { cause, soon, at };
   diagrams.set(slug, {
-    offered: cause || !known ? now : known.offered,
+    offered: why || !known ? now : known.offered,
     ai: false,
     elsewhere: false,
   });
-  if (cause) keepOne({ cause, soon, at }, overwritten());
+  if (why) keepOne(why, overwritten());
 }
 
 // ---------------------------------------------------------------- handing it to storage
@@ -187,7 +204,13 @@ function putAside(): void {
   for (const slug of new Set(waiting.map((o) => o.slug))) {
     const key = ASIDE + slug;
     if (!mayKeep(slug) || safeStorage.getItem(key) !== null) continue;
-    const text = JSON.stringify(waiting.filter((o) => o.slug === slug));
+    // As it would be kept: what no version has isn't written here either.
+    const text = JSON.stringify(
+      waiting.flatMap((o) => {
+        const content = o.slug === slug && bare(o.content);
+        return content ? { ...o, content } : [];
+      }),
+    );
     if (storageUsage().used + text.length < NEARLY_FULL * STORAGE_BUDGET) safeStorage.setItem(key, text);
   }
 }

@@ -27,7 +27,7 @@ import { pieces } from "./links";
 import { commentName, draftKey, draftStore, mine, useLocalComments } from "./local";
 import { besidePlace, coveredBy, markPlace, type MarkItem } from "./marks";
 import { isolate } from "./names";
-import type { ThreadPlace } from "./threads";
+import { whatIsSaid, type ThreadPlace } from "./threads";
 
 export interface PopoverProps {
   spot: CommentSpot;
@@ -89,6 +89,59 @@ const useAuthor = (alias: string | undefined) => {
   return cleanName(alias, COMMENT_LIMITS.name) || commentName.get();
 };
 
+/** For something typed that can't be sent from here: take it along, or throw it away. */
+function DraftWays({ documentId, draft, onDiscard }: { documentId: string; draft: string; onDiscard(): void }) {
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() => {
+          void copyText(draftStore.get(documentId, draft) ?? "").then((ok) =>
+            notify(ok ? t("comments.copied") : t("comments.copyFailed"), ok ? undefined : { kind: "error" }),
+          );
+        }}
+        data-testid="comment-copy"
+      >
+        {t("comments.copy")}
+      </button>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() => {
+          onDiscard();
+          draftStore.drop(documentId, draft);
+        }}
+        data-testid="comment-discard"
+      >
+        {t("comments.discard")}
+      </button>
+    </>
+  );
+}
+
+/** What someone was writing when they could no longer edit here: still to be read, copied or thrown away. */
+function Unsent(props: { documentId: string; draft: string; onDiscard(): void }) {
+  const text = draftStore.get(props.documentId, props.draft);
+  if (!text || !whatIsSaid(text)) return null;
+  return (
+    <div className="comment-composer" data-testid="comment-unsent">
+      <p className="comment-note">{t("comments.viewOnly")}</p>
+      <textarea
+        readOnly
+        rows={2}
+        value={text}
+        dir="auto"
+        aria-label={t("comments.draft")}
+        data-testid="comment-unsent-text"
+      />
+      <div className="comment-actions">
+        <DraftWays {...props} />
+      </div>
+    </div>
+  );
+}
+
 /** A box to write in. What's typed is kept as a draft at every key, so closing loses nothing. */
 function Composer({
   documentId,
@@ -139,7 +192,7 @@ function Composer({
   const editing = start !== undefined;
   const asks = !editing && !alias && naming;
   const send = () => {
-    if (!text.trim()) return;
+    if (!whatIsSaid(text)) return;
     const author = asks ? cleanName(name, COMMENT_LIMITS.name) : by;
     if (!author && !editing) {
       setMissing(true);
@@ -229,7 +282,7 @@ function Composer({
         )}
         <button
           className="btn btn-primary"
-          disabled={!text.trim()}
+          disabled={!whatIsSaid(text)}
           title={formatCombo("Mod+Enter")}
           data-testid="comment-send"
         >
@@ -262,6 +315,7 @@ function Composer({
 function Message({
   message: m,
   thread,
+  write,
   own,
   desk,
   documentId,
@@ -269,6 +323,7 @@ function Message({
 }: {
   message: CommentMessage;
   thread: string;
+  write: boolean;
   /** Written here, and still to be changed. */
   own: boolean;
   desk: Desk;
@@ -333,7 +388,7 @@ function Message({
             start={m.text}
             onCancel={done}
             onSend={(text) => {
-              if (text.trim() !== m.text && !changeText(desk, thread, m.id, text)) return false;
+              if (whatIsSaid(text) !== m.text && !changeText(desk, thread, m.id, text)) return false;
               done();
               return true;
             }}
@@ -342,6 +397,7 @@ function Message({
       ) : (
         <CommentText text={m.text!} />
       )}
+      {!write && <Unsent documentId={documentId} draft={draft} onDiscard={onGone} />}
     </li>
   );
 }
@@ -517,33 +573,7 @@ export function ThreadPopover(props: PopoverProps) {
         return true;
       }}
     >
-      {gone && (
-        <>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              void copyText(draftStore.get(documentId, key) ?? "").then((ok) =>
-                notify(ok ? t("comments.copied") : t("comments.copyFailed"), ok ? undefined : { kind: "error" }),
-              );
-            }}
-            data-testid="comment-copy"
-          >
-            {t("comments.copy")}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              draftStore.drop(documentId, key);
-              close();
-            }}
-            data-testid="comment-discard"
-          >
-            {t("comments.discard")}
-          </button>
-        </>
-      )}
+      {gone && <DraftWays documentId={documentId} draft={key} onDiscard={close} />}
     </Composer>
   );
 
@@ -601,6 +631,7 @@ export function ThreadPopover(props: PopoverProps) {
                     key={m.id}
                     message={m}
                     thread={th.id}
+                    write={write}
                     own={write && own.has(m.id)}
                     desk={desk}
                     documentId={documentId}
@@ -609,7 +640,7 @@ export function ThreadPopover(props: PopoverProps) {
                 ))}
               </ol>
             </div>
-            {write && (
+            {write ? (
               <Answer
                 thread={th}
                 alone={threads.length === 1}
@@ -624,15 +655,20 @@ export function ThreadPopover(props: PopoverProps) {
                   else toPanel();
                 }}
               />
+            ) : (
+              <Unsent documentId={documentId} draft={draftKey({ thread: th.id })} onDiscard={toPanel} />
             )}
           </section>
         ))}
-        {gone && (
+        {gone && write && (
           <p className="comment-note comment-lost" data-testid="comment-lost">
             {t("comments.lost")}
           </p>
         )}
         {write && place && (fresh || another) && (another ? <Focused>{composer(place)}</Focused> : composer(place))}
+        {!write && !("thread" in spot && threads.length) && (
+          <Unsent documentId={documentId} draft={key} onDiscard={fresh ? close : toPanel} />
+        )}
         {(write && more) || resolved.length > 0 ? (
           <div className="comment-more">
             {write && more && (

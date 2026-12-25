@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import type { DiagramFile } from "../model/types";
-import { isCommentKey, projectComments } from "./comments";
+import { isCommentKey, projectComments, writeComments } from "./comments";
 import { applyCommands, splitComments, type DiagramCommand } from "./commands";
 import {
   checkCommands,
@@ -259,6 +259,21 @@ export class CollabDoc {
     if (comments.length) this.ydoc.transact(() => applyCommands(this.ydoc, comments), COMMENTS);
     this.roomBytes += check.bytes;
     return { ok: true };
+  }
+
+  /**
+   * Takes out what's left of comments that two people changed at once (./comments.ts): who resolved one that the other
+   * deleted, say. Whether there was anything. Several may do it at the same moment: all write the same. Only with the
+   * whole document here (a part of it can look like a thread nobody wrote in), and never for someone who may only view.
+   */
+  tidyComments(): boolean {
+    this.project();
+    const { leftovers } = this.comments;
+    if (!leftovers) return false;
+    const { set, unset } = leftovers;
+    this.ydoc.transact(() => writeComments(metaOf(this.ydoc), set, unset, readValue), COMMENTS);
+    this.measureRoom();
+    return true;
   }
 
   /** Applies a peer's update after the guard's state-independent checks. */

@@ -26,9 +26,12 @@ export const commentId = () =>
 /** Now, or just after `last` when this device's clock is behind the one that wrote it. */
 const after = (last: string | undefined, now: number) => commentTime(last ? Math.max(now, Date.parse(last) + 1) : now);
 
+/** What a comment says of what was typed: "" when there's nothing in it anyone could see, and so nothing to send. */
+export const whatIsSaid = (typed: string) => cleanCommentText(typed, COMMENT_LIMITS.text);
+
 const written = (text: string, by: string, time: string): CommentMessage => {
   const name = cleanName(by, COMMENT_LIMITS.name);
-  return { id: commentId(), ...(name ? { by: name } : {}), time, text: cleanCommentText(text, COMMENT_LIMITS.text) };
+  return { id: commentId(), ...(name ? { by: name } : {}), time, text: whatIsSaid(text) };
 };
 
 /** Whether the diagram has room for another message (in a new thread, with `thread`). */
@@ -72,7 +75,7 @@ export function reply(all: Threads, thread: string, text: string, by: string, no
 export const editMessage = (all: Threads, thread: string, id: string, text: string, now = Date.now()) =>
   changeMessage(all, thread, id, (m) => ({
     ...m,
-    text: cleanCommentText(text, COMMENT_LIMITS.text),
+    text: whatIsSaid(text),
     edited: after(m.edited ?? m.time, now),
   }));
 

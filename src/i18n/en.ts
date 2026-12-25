@@ -8449,6 +8449,8 @@ const en = {
   // Above a comment someone was still typing when the component it's about was deleted. The buttons under it: send it
   // as a comment on the whole diagram, copy its text, or throw it away.
   "comments.lost": "What this was about was deleted. You haven't sent your comment yet.",
+  // Above what someone was typing when the host took their right to edit away. Under it: Copy and Discard comment.
+  "comments.viewOnly": "You can only view this diagram now, so this can't be sent. Copy it to keep it.",
   "comments.sendWhole": "Comment on the diagram",
   "comments.copy": "Copy",
   "comments.discard": "Discard comment",
@@ -8461,6 +8463,9 @@ const en = {
   // A marker's tooltip, and what screen readers say for it. {name} is the thing it's on.
   "comments.marker": "{name}: {count, plural, one {# open comment} other {# open comments}}",
   "comments.markerSeveral": "{count, plural, one {# open comment here} other {# open comments here}}",
+  // Both at one marker: {count} open comments of anyone, and {drafts} you typed and didn't send.
+  "comments.markerMixed":
+    "{count, plural, one {# open comment here} other {# open comments here}}, {drafts, plural, one {# you haven't sent} other {# you haven't sent}}",
   "comments.markerDraft": "{name}: a comment you haven't sent",
   "comments.markerDrafts": "{count, plural, one {# comment you haven't sent} other {# comments you haven't sent}}",
   "comments.messages": "This conversation",

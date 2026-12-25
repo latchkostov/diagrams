@@ -85,7 +85,7 @@ export function commandsFromDiff(before: DiagramFile, after: DiagramFile): Diagr
     delete metaBefore.comments;
     delete metaAfter.comments;
     Object.assign(metaBefore, commentEntries(before.comments));
-    Object.assign(metaAfter, commentEntries(after.comments));
+    Object.assign(metaAfter, commentEntries(after.comments, before.comments));
   }
   const meta = fieldPatch(metaBefore, metaAfter);
   if (meta) out.push({ op: "meta", ...meta });

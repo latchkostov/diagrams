@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CommentThread, DiagramFile } from "../model/types";
 import { commandsFromDiff } from "./commands";
 import { parseNative, serializeNative } from "../interop/native";
 import { COMMENT_LIMITS, ROOM_COMMENT_LIMITS } from "../model/comments";
+import { deleteMessage, setResolved } from "../comments/threads";
+import { FakeClock } from "./clock";
 import { projectComments } from "./comments";
 import { CollabDoc } from "./doc";
 import { metaOf } from "./schema";
+import { newIdentity } from "./signing";
+import { openClient, roomFor } from "./transport/conformance";
+import { MemoryNetwork } from "./transport/memory";
 
 const T = (s: number) => new Date(Date.UTC(2026, 0, 5, 9, 0, s)).toISOString();
 const say = (id: string, s: number, text = id) => ({ id, by: "Ana", time: T(s), text });
@@ -95,6 +100,22 @@ describe("comments in a room", () => {
     sync(a, b);
     expect(now(a)).toEqual(now(b));
     expect(now(a).comments![0].messages).toEqual([{ id: "m1", time: T(1), deleted: T(3) }, say("b2", 2)]);
+  });
+
+  it("an answer to a thread someone else empties at that moment stays on its component, or its place", () => {
+    const placed = { id: "t2", x: 5, y: 6, messages: [say("p1", 5)] };
+    const [a, b] = pair(shop([{ ...first(), targetName: "Orders" }, placed]));
+    edit(a, (all) => all.map((t, i) => deleteMessage([t], t.id, i ? "p1" : "m1")[0]));
+    edit(b, (all) => all.map((t) => ({ ...t, messages: [...t.messages, say(`${t.id}-b`, 8)] })));
+    // Nothing of it is in the diagram while there's nothing to read, so in no file.
+    for (const t of now(a).comments!) expect(Object.keys(t)).toEqual(["id", "messages"]);
+    sync(a, b);
+    expect(now(a)).toEqual(now(b));
+    expect(now(a).comments).toMatchObject([{ target: "orders" }, { x: 5, y: 6 }]);
+    expect(now(a).comments!.map((t) => t.messages.at(-1)!.text)).toEqual(["t1-b", "t2-b"]);
+    expect(now(a).comments![0]).not.toHaveProperty("targetName");
+    // And there's nothing to tidy: somebody can read it.
+    expect([a.tidyComments(), b.tidyComments()]).toEqual([false, false]);
   });
 
   it("removing all comments leaves nothing behind", () => {
@@ -279,6 +300,105 @@ describe("what a room keeps of a deleted comment", () => {
     expect(now(b)).toEqual(shop());
   });
 
+  const kept = (doc: CollabDoc) => [...metaOf(doc.ydoc)].filter(([k, v]) => k.startsWith("@c") && v !== null);
+  const resolved = (all: CommentThread[]) => setResolved(all, "s1", true, "RESOLVER");
+  const open = () => ({ ...secret(), status: undefined, messages: [secret().messages[0]] });
+  const names = (doc: CollabDoc) =>
+    ["RESOLVER", NAME, "TARGET-NAME", WORDS].filter((w) =>
+      new TextDecoder("latin1").decode(doc.encodeDiff()).includes(w),
+    );
+
+  describe.each([
+    ["", (a: CollabDoc) => a.hydrate(shop([open()]))],
+    [
+      " in a room started by a version that knows no comments",
+      (a: CollabDoc) => {
+        a.hydrate(shop());
+        a.ydoc.transact(() => metaOf(a.ydoc).set("comments", [open()]));
+      },
+    ],
+  ])("two people at the same moment%s", (_where, start) => {
+    const both = () => {
+      const [a, b] = [new CollabDoc(), new CollabDoc()];
+      start(a);
+      sync(a, b);
+      return [a, b] as const;
+    };
+    const clean = (...docs: CollabDoc[]) => {
+      for (const doc of docs) expect(names(doc)).toEqual([]);
+      expect(kept(docs[0]).sort()).toEqual(kept(docs[1]).sort());
+      expect(now(docs[0])).toEqual(now(docs[1]));
+      for (const doc of docs) expect(doc.tidyComments()).toBe(false);
+    };
+
+    it("resolving and deleting leaves no name, whoever tidies up", () => {
+      const [a, b] = both();
+      edit(a, resolved);
+      edit(b, gone);
+      sync(a, b);
+      const before = now(a);
+      // Both at once.
+      expect([a.tidyComments(), b.tidyComments()]).toEqual([true, true]);
+      sync(a, b);
+      clean(a, b);
+      expect(now(a)).toEqual(before);
+      expect([a.canUndo(), b.canUndo()]).toEqual([false, false]);
+    });
+
+    it("only one of them tidying up is enough", () => {
+      const [a, b] = both();
+      edit(a, resolved);
+      edit(b, gone);
+      sync(a, b);
+      b.tidyComments();
+      sync(a, b);
+      clean(a, b);
+    });
+
+    it("each deleting one of the last two messages leaves neither the component's name nor who resolved it", () => {
+      const [a, b] = both();
+      edit(a, (all) => {
+        all[0].messages.push({ id: "x2", by: NAME, time: T(5), text: "two" });
+        return resolved(all);
+      });
+      sync(a, b);
+      edit(a, (all) => deleteMessage(all, "s1", "x1"));
+      edit(b, (all) => deleteMessage(all, "s1", "x2"));
+      sync(a, b);
+      expect(names(a)).not.toEqual([]);
+      expect([a.tidyComments(), b.tidyComments()]).toEqual([true, true]);
+      sync(a, b);
+      clean(a, b);
+    });
+
+    it("removing all comments and resolving leaves nothing at all", () => {
+      const [a, b] = both();
+      edit(a, resolved);
+      edit(b, () => undefined);
+      sync(a, b);
+      a.tidyComments();
+      sync(a, b);
+      clean(a, b);
+      expect(kept(a)).toEqual([]);
+    });
+  });
+
+  it("tidying up takes nothing from a thread with something in it this version can't read", () => {
+    const [a, b] = pair();
+    a.ydoc.transact(() => {
+      const meta = metaOf(a.ydoc);
+      meta.set("@c:n1", { target: "orders", targetName: "Orders" });
+      meta.set("@cs:n1", { resolved: true, by: "Ana", time: T(3) });
+      meta.set("@cm:n1:m1", { time: T(2), drawing: [1, 2] });
+      meta.set("@cm:n1:m2", { time: T(2), deleted: T(3) });
+      meta.set("@c", { target: "orders" });
+      meta.set("@cs", { resolved: true, by: "Ana", time: T(3) });
+    });
+    sync(a, b);
+    expect([a.tidyComments(), b.tidyComments()]).toEqual([false, false]);
+    expect(now(b).comments!.map((t) => t.id)).toEqual(["t1", "n1"]);
+  });
+
   it("the words come back when the person who deleted them says so", () => {
     const [a, b] = pair();
     edit(a, (all) => [...all, secret()]);
@@ -286,5 +406,47 @@ describe("what a room keeps of a deleted comment", () => {
     edit(a, (all) => all.map((t) => (t.id === "s1" ? secret() : t)));
     sync(a, b);
     expect(now(b).comments![1]).toEqual(secret());
+  });
+});
+
+describe("who tidies up", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A host and a guest who may only view, with a name left in a thread nobody can read anything in. */
+  async function room() {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto), subtle: crypto.subtle });
+    const [net, clock, host] = [new MemoryNetwork(), new FakeClock(), await newIdentity()];
+    const link = { ...roomFor(78), hostKey: host.key };
+    const a = await openClient("a", net.connect(), link, clock, 1, {
+      initial: shop([{ id: "t1", messages: [{ id: "m1", time: T(1), deleted: T(2) }] }]),
+      signed: { identity: host },
+    });
+    const settle = (...all: (typeof a)[]) =>
+      net.settle(async () => void (await Promise.all(all.map((x) => x.session.idle()))));
+    expect(await a.session.appendRoster("policy", { viewOnly: true })).toBe(true);
+    const b = await openClient("b", net.connect(), link, clock, 2, { signed: { identity: await newIdentity() } });
+    await settle(a, b);
+    onTestFinished(async () => void (await Promise.all([a.session.leave(), b.session.leave()])));
+    expect([a.session.canEdit, b.session.canEdit]).toEqual([true, false]);
+    const leave = async () => {
+      a.session.doc.apply([{ op: "meta", set: { "@cs:t1": { resolved: true, by: "RESOLVER", time: T(3) } } }]);
+      await settle(a, b);
+    };
+    const has = (c: typeof a) => metaOf(c.session.doc.ydoc).has("@cs:t1");
+    return { a, b, leave, has };
+  }
+
+  it("somebody who may edit", async () => {
+    const { a, b, leave, has } = await room();
+    await leave();
+    expect([has(a), has(b)]).toEqual([false, false]);
+  });
+
+  it("never somebody who may only view", async () => {
+    const { a, b, leave, has } = await room();
+    vi.spyOn(a.session.doc, "tidyComments").mockReturnValue(false);
+    await leave();
+    expect([has(a), has(b)]).toEqual([true, true]);
+    expect(b.session.doc.stateVector()).toEqual(a.session.doc.stateVector());
   });
 });

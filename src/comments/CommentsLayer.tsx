@@ -16,6 +16,7 @@ import { draftKey, draftStore, useLocalComments } from "./local";
 import { DOTS_BELOW, markPlace, marks, type Mark, type MarkItem } from "./marks";
 import { isolate, sameThings, thingsOf, type Thing } from "./names";
 import { ThreadPopover } from "./ThreadPopover";
+import { whatIsSaid } from "./threads";
 
 type Routes = ReadonlyMap<string, EdgeRoute>;
 const NO_ROUTES: Routes = new Map();
@@ -131,7 +132,9 @@ export function CommentsLayer({ comments, nodes, edges, editor, documentId, room
   const about = target === undefined ? [] : threads.filter((th) => th.target === target);
   // Then there's nothing to show, but for what someone was writing.
   const shut =
-    !!open && ((gone && !waiting.some((d) => d.key === draftKey(open))) || (!write && !thread && !about.length));
+    !!open &&
+    (gone || (!write && !thread && !about.length)) &&
+    !waiting.some((d) => d.key === draftKey(open) && whatIsSaid(d.text));
   useEffect(() => {
     if (shut) commentsPanel.closeThread();
   }, [shut]);
@@ -234,11 +237,14 @@ const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.
 export const CommentMarker = memo(
   function CommentMarker({ mark: m, name }: { mark: Mark; name?: string }) {
     const count = m.threads.length;
+    const drafts = m.drafts.length;
     const label =
       name === undefined
         ? count
-          ? t("comments.markerSeveral", { count })
-          : t("comments.markerDrafts", { count: m.drafts.length })
+          ? drafts
+            ? t("comments.markerMixed", { count, drafts })
+            : t("comments.markerSeveral", { count })
+          : t("comments.markerDrafts", { count: drafts })
         : count
           ? t("comments.marker", { name: isolate(name), count })
           : t("comments.markerDraft", { name: isolate(name) });
@@ -261,7 +267,7 @@ export const CommentMarker = memo(
         }}
       >
         <span className="comment-marker-ink">
-          {count + m.drafts.length > 1 ? count || m.drafts.length : <Icon name="comment" size={13} />}
+          {(count || drafts) > 1 ? count || drafts : <Icon name="comment" size={13} />}
         </span>
       </button>
     );

@@ -5,12 +5,14 @@ import { describeDiagram } from "../ai/describe";
 import { planTurn } from "../ai/ui/apply";
 import { layoutDiagram } from "../ai/skill/layout";
 import { buildPayload, STENCIL_ICONS_OPEN } from "../export/inject";
+import { COMMENT_LIMITS } from "../model/comments";
 import type { CommentThread, DiagramFile } from "../model/types";
+import { bytesToText, inflateRaw } from "./codec";
 import { diagramToDrawio } from "./drawio/write";
 import { importText } from "./formats";
 import { diagramToMermaid } from "./mermaid/write";
 import { parseNative, preserveUnknown, serializeNative, validateDiagram } from "./native";
-import { decodeShare, encodeShare } from "./share";
+import { compressDiagram, decodeShare, encodeShare } from "./share";
 
 // Which ways in and out keep a diagram's review comments, and which never carry them.
 
@@ -43,6 +45,15 @@ describe("ways out that keep comments", () => {
     expect(await decodeShare(await encodeShare(diagram))).toEqual(diagram);
     const flow = toFlow(diagram);
     expect(fromFlow(flow.meta, flow.nodes, flow.edges).comments).toEqual(comments);
+  });
+
+  it("a link from a room with more comments than a file may hold has as many as a file", async () => {
+    const many = Array.from({ length: COMMENT_LIMITS.threads + 40 }, (_, i) => ({
+      id: `t${String(i).padStart(4, "0")}`,
+      messages: [{ id: "m", time, text: "x" }],
+    }));
+    const json = bytesToText(await inflateRaw(await compressDiagram({ ...plain, comments: many }), 1e7));
+    expect((JSON.parse(json) as DiagramFile).comments).toEqual(many.slice(0, COMMENT_LIMITS.threads));
   });
 
   it("a file without comments is the same to the byte", () => {

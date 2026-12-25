@@ -7,7 +7,17 @@ import { pieces } from "./links";
 import { commentName, draftKey, draftStore, mine } from "./local";
 import { APART, besidePlace, coveredBy, marks, type MarkItem } from "./marks";
 import { sameThings, thingsOf } from "./names";
-import { commentId, deleteMessage, editMessage, hasRoom, putBack, reply, setResolved, startThread } from "./threads";
+import {
+  commentId,
+  deleteMessage,
+  editMessage,
+  hasRoom,
+  putBack,
+  reply,
+  setResolved,
+  startThread,
+  whatIsSaid,
+} from "./threads";
 
 const NOW = Date.UTC(2026, 10, 3, 9);
 const started = () => startThread(undefined, { target: "orders", targetName: "Orders" }, "  Retry? ", " Mira ", NOW);
@@ -24,6 +34,11 @@ describe("writing comments", () => {
       ["Mira", "Retry?"],
       ["Jonas", "Yes."],
     ]);
+  });
+
+  it("knows when there is nothing to say: only characters nobody sees", () => {
+    for (const text of ["", " \n", "\u200b", "\u202e", "\u2800", " \u2060\ufeff "]) expect(whatIsSaid(text)).toBe("");
+    expect(whatIsSaid(" \u202eYes ")).toBe("Yes");
   });
 
   it("gives every thread and message an id nobody else makes", () => {

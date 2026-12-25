@@ -1,5 +1,6 @@
 import { expect, it, vi, onTestFinished } from "vitest";
 import * as Y from "yjs";
+import type { DiagramFile } from "../model/types";
 import { COLLAB_LIMITS } from "./limits";
 import { CollabDoc } from "./doc";
 import { deriveEpochKeys, deriveRoomKeys, newEpochSecret, newRoom } from "./keys";
@@ -1407,6 +1408,57 @@ it.each(["append", "checkpoint"])("keeps saved false until the latest %s is dura
   for (const d of [doc, between, restored]) d.destroy();
 });
 
+/** Everything stored, decrypted: the checkpoint and each update appended to it. */
+async function storedText(store: Store, recovery: RoomRecovery, key: CryptoKey) {
+  const all: string[] = [];
+  for (const r of store.records.values())
+    for (const { iv, ciphertext } of [r, ...(r.updates ?? [])] as RecoveryChunk[]) {
+      const aad = (recovery as unknown as { aad: Uint8Array }).aad;
+      const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: iv as BufferSource, additionalData: aad as BufferSource },
+        key,
+        ciphertext as BufferSource,
+      );
+      all.push(new TextDecoder("latin1").decode(plain));
+    }
+  return all.join();
+}
+
+it("resolving a comment while somebody else deletes it leaves no name in the room or in either stored copy", async () => {
+  const net = new MemoryNetwork();
+  const clock = new FakeClock();
+  const stores = [new Store(), new Store()];
+  const open = (i: number, initial?: DiagramFile) =>
+    CollabSession.open({
+      room: roomFor(132),
+      transport: net.connect(),
+      privacy: {},
+      initial,
+      clock,
+      recovery: stores[i],
+    });
+  const time = "2026-01-05T09:00:00.000Z";
+  const thread = { id: "t1", target: "api", targetName: "TARGET-NAME", messages: [{ id: "m1", time, text: "Hello" }] };
+  const a = await open(0, { ...demoDiagram(), comments: [thread] });
+  const b = await open(1);
+  const settle = () => net.settle(async () => void (await Promise.all([a.idle(), b.idle()])));
+  await settle();
+  // Neither has heard of the other's step.
+  a.doc.apply([{ op: "meta", set: { "@cs:t1": { resolved: true, by: "Rosalind", time } } }]);
+  b.doc.apply([{ op: "meta", set: { "@c:t1": { target: "api" }, "@cm:t1:m1": { time, deleted: time } } }]);
+  await settle();
+  const { storage } = await deriveRoomKeys(roomFor(132));
+  for (const [i, s] of [a, b].entries()) {
+    expect(s.roomStatus).toBe("synced");
+    expect(new TextDecoder("latin1").decode(s.doc.encodeDiff())).not.toMatch(/Rosalind|TARGET-NAME/);
+    await s.recovery!.flush(s.doc);
+    expect(await storedText(stores[i], s.recovery!, storage)).not.toMatch(/Rosalind|TARGET-NAME/);
+  }
+  expect(a.doc.project().diagram).toEqual(b.doc.project().diagram);
+  await Promise.all([a.leave(), b.leave()]);
+  for (const s of [a, b]) s.doc.destroy();
+});
+
 it("the stored copy holds no words of a deleted comment, not even in its journal", async () => {
   const store = new Store(),
     keys = await deriveRoomKeys(roomFor(131));
@@ -1415,21 +1467,7 @@ it("the stored copy holds no words of a deleted comment, not even in its journal
   const recovery = new RoomRecovery(store, keys);
   recovery.watch(doc);
   await recovery.flush(doc);
-  // Everything stored, decrypted: the checkpoint and each update appended to it.
-  const stored = async () => {
-    const all: string[] = [];
-    for (const r of store.records.values())
-      for (const { iv, ciphertext } of [r, ...(r.updates ?? [])] as RecoveryChunk[]) {
-        const aad = (recovery as unknown as { aad: Uint8Array }).aad;
-        const plain = await crypto.subtle.decrypt(
-          { name: "AES-GCM", iv: iv as BufferSource, additionalData: aad as BufferSource },
-          keys.storage,
-          ciphertext as BufferSource,
-        );
-        all.push(new TextDecoder("latin1").decode(plain));
-      }
-    return all.join();
-  };
+  const stored = () => storedText(store, recovery, keys.storage);
   const said = { by: "Rosalind", time: "2026-01-05T09:00:00.000Z", text: "SECRET-WORDS" };
   doc.apply([{ op: "meta", set: { "@c:t1": {}, "@cm:t1:m1": said } }]);
   await recovery.flush(doc);

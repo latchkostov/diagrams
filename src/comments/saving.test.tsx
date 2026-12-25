@@ -84,6 +84,17 @@ const did = <T,>(run: () => T): T => {
 };
 
 describe("on one's own", () => {
+  it.each(["\u200b", "\u202e", "\u2800"])("writes nothing for a text nobody can see (%j)", (text) => {
+    const on = render();
+    const before = shown();
+    expect(did(() => addThread(on, { target: "orders" }, text, "Ade"))).toBeUndefined();
+    expect(did(() => addReply(on, "t-size", text, "Ade"))).toBe(false);
+    expect(did(() => changeText(on, "t-size", "m-3", text))).toBe(false);
+    expect(shown()).toEqual(before);
+    expect(last.api.canUndo(false)).toBe(false);
+    expect(mine.ids().size).toBe(0);
+  });
+
   it("a comment never shares an undo step with the edit just before or after it", () => {
     const on = render();
     const before = stockAt();

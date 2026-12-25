@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { safeStorage } from "../lib/storage";
 import { cleanName, COMMENT_LIMITS } from "../model/comments";
 import { commentsPanel, drafts, type CommentSpot } from "../canvas/comments/panel";
+import { whatIsSaid } from "./threads";
 
 // What this device keeps about comments: the name to write under, which messages were written here (so only those can
 // be edited and deleted), and what was typed and not sent yet. None of it goes into a file. The name isn't proof of who
@@ -63,7 +64,7 @@ export const draftStore = {
   get: (documentId: string, key: string) => drafts.get(at(documentId, key))?.text,
   /** Without `spot` (editing), an emptied text is kept too: it isn't the same as nothing typed. */
   set(documentId: string, key: string, text: string, spot?: CommentSpot, name?: string) {
-    if (text.trim() || !spot) drafts.set(at(documentId, key), { text, spot, name });
+    if (whatIsSaid(text) || !spot) drafts.set(at(documentId, key), { text, spot, name });
     else if (text) drafts.set(at(documentId, key), { text });
     else drafts.delete(at(documentId, key));
     draftsChanged();

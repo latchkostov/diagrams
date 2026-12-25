@@ -12,6 +12,7 @@ import {
   reply,
   setResolved,
   startThread,
+  whatIsSaid,
   type ThreadPlace,
 } from "./threads";
 
@@ -58,16 +59,17 @@ const writeBack = (on: Desk, gone: readonly CommentThread[]) => save(on, putBack
 
 /** Starts a thread; its id, or undefined when it couldn't be saved (what was typed is kept). */
 export function addThread(on: Desk, place: ThreadPlace, text: string, by: string): string | undefined {
-  if (full(on, true)) return undefined;
+  if (!whatIsSaid(text) || full(on, true)) return undefined;
   const next = startThread(now(on), place, text, by);
   return sent(on, next.comments, next.thread, next.message) ? next.thread : undefined;
 }
 export function addReply(on: Desk, thread: string, text: string, by: string): boolean {
-  if (full(on)) return false;
+  if (!whatIsSaid(text) || full(on)) return false;
   const next = reply(now(on), thread, text, by);
   return sent(on, next.comments, thread, next.message);
 }
 export function changeText(on: Desk, thread: string, id: string, text: string): boolean {
+  if (!whatIsSaid(text)) return false;
   const next = editMessage(now(on), thread, id, text);
   const { edited } = find(next, thread, id) ?? {};
   return save(on, next, (all) => !!edited && find(all, thread, id)?.edited === edited);

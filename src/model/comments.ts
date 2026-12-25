@@ -151,25 +151,32 @@ export function sanitizeComments(
   }
   if (clean.has(raw)) return raw as CommentThread[];
   let skipped = 0;
-  // How much is looked at, valid or not. What's malformed doesn't count against the limits.
+  // How much is kept to choose the oldest from. What's malformed uses none of it up, however much there is.
   let left = limits.messages * 5;
-  let truncated = raw.length > limits.threads * 5;
+  let truncated = false;
   const threadIds = new Set<string>();
   const threads: CommentThread[] = [];
-  for (const t of raw.slice(0, limits.threads * 5) as unknown[]) {
+  for (const t of raw as unknown[]) {
     if (!isObj(t) || !Array.isArray(t.messages)) {
       skipped++;
       continue;
     }
-    if (t.messages.length > left) truncated = true;
+    if (!left || threads.length >= limits.threads * 5) {
+      truncated = true;
+      break;
+    }
     const ids = new Set<string>();
     const messages: CommentMessage[] = [];
-    for (const m of t.messages.slice(0, left) as unknown[]) {
+    for (const m of t.messages as unknown[]) {
+      if (messages.length >= left) {
+        truncated = true;
+        break;
+      }
       const ok = message(m, ids, messages.at(-1)?.time);
       if (ok) messages.push(ok);
       else skipped++;
     }
-    left -= Math.min(left, t.messages.length);
+    left -= messages.length;
     if (!messages.length) continue;
     const { id: _id, target, targetName, x, y, status, messages: _messages, ...rest } = t;
     const on = typeof target === "string" && target && target.length <= COMMENT_LIMITS.target ? target : undefined;

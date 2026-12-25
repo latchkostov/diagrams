@@ -219,8 +219,9 @@ describe("reading comments", () => {
     expect(out.map((t) => t.id)).toEqual(["zz", "00"]);
     expect(out[1].messages).toHaveLength(COMMENT_LIMITS.messages - 1);
     // What's malformed doesn't use up the room for what isn't.
-    const junk = { id: "junk", messages: Array.from({ length: COMMENT_LIMITS.messages }, () => null) };
-    expect(read([junk, old]).threads).toEqual([old]);
+    const junk = { id: "junk", messages: Array.from({ length: COMMENT_LIMITS.messages * 5 }, () => null) };
+    expect(read([junk, junk, junk, old]).threads).toEqual([old]);
+    expect(read([...junk.messages, old]).threads).toEqual([old]);
   });
 
   it("a room's larger number is written to a file within the limits", () => {
