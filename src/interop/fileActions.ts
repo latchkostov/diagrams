@@ -45,17 +45,23 @@ export function fileActions(get: () => InteropApi): Action[] {
       when: () => !!get().importReport,
       run: () => get().openImportReport(),
     },
-    {
-      // Ctrl+K only: the File menu's Compare versions… is the visible way in.
-      id: "file.compare",
+    // Ctrl+K only: the File menu's Versions is the visible way in.
+    ...(
+      [
+        ["file.versions", msg("file.versionHistory"), "list"],
+        ["file.save-version", msg("file.saveVersion"), "save"],
+        ["file.compare", msg("file.compare"), undefined],
+      ] as const
+    ).map(([id, label, versions]): Action => ({
+      id,
       modes: ["edit", "live"],
       section: "file",
       targets: ["canvas"],
       paletteOnly: true,
-      label: msg("file.compare"),
+      label,
       icon: "layout",
-      run: () => get().openCompare(),
-    },
+      run: () => get().openCompare(versions),
+    })),
     {
       // Replaces the editor's built-in JSON-only Export submenu.
       id: "canvas.export",

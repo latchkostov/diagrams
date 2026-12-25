@@ -11,6 +11,7 @@ import { newDiagramsPrivate } from "./privacyPrefs";
 import { AI_THREAD_PREFIX } from "./aiThreadKey";
 import { exampleIdentity, readConversation, withoutConversationSnapshots } from "./exampleConversations";
 import { TUTORIAL_SLUG } from "../tutorials/sandbox";
+import { loadRecorder, saves } from "../versions/hook";
 
 // Where diagrams live in the browser.
 //
@@ -41,13 +42,13 @@ const SHARED_KEY = "diagrams.shared.v1";
 export const LIBRARY_KEY = "diagrams.library.v1";
 // Each diagram owns one index record. Publishing it is a single atomic storage write;
 // tabs never overwrite a shared snapshot containing other diagrams' entries.
-const ENTRY_PREFIX = "diagrams.library-entry.v1:";
+export const ENTRY_PREFIX = "diagrams.library-entry.v1:";
 const entryKey = (slug: string) => ENTRY_PREFIX + slug;
 // A separate deletion marker wins over a metadata write already in flight in another tab.
 // Only Undo clears it, after restoring the backing content and index record.
 const DELETED_PREFIX = "diagrams.library-deleted.v1:";
 const deletedKey = (slug: string) => DELETED_PREFIX + slug;
-const isDeleted = (slug: string) => safeStorage.getItem(deletedKey(slug)) !== null;
+export const isDeletedDiagram = (slug: string) => safeStorage.getItem(deletedKey(slug)) !== null;
 const DOC_PREFIX = "diagrams.doc.v1:";
 const LIBRARY_FORMAT = "diagrams/library/v1";
 export const UNTITLED = "Untitled diagram";
@@ -398,6 +399,9 @@ export function getCurrent(slug: string): DiagramFile | undefined {
   return edits ? preserveUnknown(edits, original) : original;
 }
 
+const storedParts = (slug: string) => (part: 0 | 1 | 2) =>
+  safeStorage.getItem([AUTOSAVE_PREFIX + slug, slotKey(slug)!, entryKey(slug)][part]);
+
 let autosaveWarned = false;
 
 /**
@@ -427,8 +431,10 @@ export function writeAutosave(
   }
   if (slug === TUTORIAL_SLUG) return true;
   if (identity !== undefined && getDiagramIdentity(slug) !== identity) return false;
-  if (isLibrarySlug(slug) && isDeleted(slug)) return false;
+  if (isLibrarySlug(slug) && isDeletedDiagram(slug)) return false;
   const key = AUTOSAVE_PREFIX + slug;
+  // What this overwrites may be worth keeping as an earlier version.
+  if (isLibrarySlug(slug)) saves.watch({ slug, next: d, stored: storedParts(slug), cleared: !d && !identity });
   const ok = d
     ? safeStorage.setItem(
         key,
@@ -481,7 +487,9 @@ export const DIAGRAMS_CHANGED = "diagrams:changed";
 export const OPEN_LIBRARY = "diagrams:open-library";
 
 function changed(pickerChanged = true) {
-  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(DIAGRAMS_CHANGED, { detail: pickerChanged }));
+  if (typeof window === "undefined") return;
+  loadRecorder();
+  window.dispatchEvent(new CustomEvent(DIAGRAMS_CHANGED, { detail: pickerChanged }));
 }
 
 // useLibrary subscribes to DIAGRAMS_CHANGED. Bridge per-entry storage events in other tabs.
@@ -563,7 +571,7 @@ function readIndex(): StoredEntry[] {
     if (validEntry(record) && record.slug === slug) entries.set(slug, record);
     else if ((record as { deleted?: unknown } | null)?.deleted === true) entries.delete(slug);
   }
-  return [...entries.values()].filter((entry) => !isDeleted(entry.slug));
+  return [...entries.values()].filter((entry) => !isDeletedDiagram(entry.slug));
 }
 
 /**
@@ -577,10 +585,10 @@ function retireLegacyIndex(): void {
   const rows = readLegacyIndex();
   if (!rows.length) return;
   for (const e of rows) {
-    if (isDeleted(e.slug) || safeStorage.getItem(entryKey(e.slug)) !== null) continue;
+    if (isDeletedDiagram(e.slug) || safeStorage.getItem(entryKey(e.slug)) !== null) continue;
     writeEntry(e);
     // Deleted in another tab meanwhile (its marker is written first): take the record back out.
-    if (isDeleted(e.slug)) safeStorage.removeItem(entryKey(e.slug));
+    if (isDeletedDiagram(e.slug)) safeStorage.removeItem(entryKey(e.slug));
   }
   writeIndex([]);
 }
@@ -642,7 +650,7 @@ export function getPrivacyFlags(slug: string): PrivacyFlags {
   if (resolved === DRAFT_SLUG) return { ...draftPrivacy };
   if (examples.some((e) => e.slug === resolved && e.localOnly)) return { localOnly: true };
   if (resolved === SHARED_SLUG) return getShared()?.private === true ? { private: true } : {};
-  if (!isLibrarySlug(resolved) || isDeleted(resolved)) return {};
+  if (!isLibrarySlug(resolved) || isDeletedDiagram(resolved)) return {};
   // Cheap: the entry's own record (asked by every menu, gate and render), the whole index only for an
   // entry that predates per-entry records.
   const own = read<unknown>(entryKey(resolved));
@@ -683,7 +691,7 @@ export function setOnDeviceAllowed(slug: string, on: boolean): boolean {
 }
 
 function updateFlags(slug: string, next: (f: PrivacyFlags) => PrivacyFlags): boolean {
-  if (!isLibrarySlug(slug) || isDeleted(slug)) return false;
+  if (!isLibrarySlug(slug) || isDeletedDiagram(slug)) return false;
   const entry = readIndex().find((e) => e.slug === slug);
   const current = getCurrent(slug);
   if (!entry || !current) return false;
@@ -702,7 +710,7 @@ export function withPrivacyField(d: DiagramFile, isPrivate: boolean): DiagramFil
 
 /** Keeps an entry's title, node count, thumbnail and time in step with its latest content. Best effort. */
 function touchEntry(slug: string, d: DiagramFile | undefined) {
-  if (!d || isDeleted(slug)) return;
+  if (!d || isDeletedDiagram(slug)) return;
   const entries = readIndex();
   const i = entries.findIndex((e) => e.slug === slug);
   const now = Date.now();
@@ -841,6 +849,8 @@ export function copyEditedExample(
       },
     },
   );
+  // The copy's first earlier version is the example itself.
+  saves.watch({ slug: copy, next: edited, stored: (part) => (part === 1 ? JSON.stringify(source) : null) });
   warnIfNearlyFull();
   releaseExampleSaveTarget(slug);
   return { slug: copy, title };
@@ -1055,7 +1065,7 @@ function adoptRetired(exclusive: boolean, language?: Promise<unknown>): string[]
     if (raw === null || !edited) continue;
     const copy = retiredCopySlug(slug, raw);
     // You deleted this copy: it isn't recreated, and the edits stay where they were.
-    if (isDeleted(copy)) continue;
+    if (isDeletedDiagram(copy)) continue;
     if (!ensureAdopted(copy, edited)) {
       failed.push(edited);
       continue;

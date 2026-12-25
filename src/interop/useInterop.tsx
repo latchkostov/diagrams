@@ -166,8 +166,11 @@ type DialogState =
   | { kind: "privacy"; source: string }
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
   | { kind: "clear-device" }
-  /** File ▸ Compare versions…: `source` as it was when the dialog opened, or two versions already chosen. */
-  | { kind: "compare"; diagram: DiagramFile; source: string; pair?: VersionPair }
+  /**
+   * File ▸ Versions: `diagram` as it was when the dialog opened; with two versions already chosen, or the version
+   * history.
+   */
+  | { kind: "compare"; diagram: DiagramFile; source: string; pair?: VersionPair; versions?: "list" | "save" }
   | { kind: "paste" }
   /** The Import report of the diagram open now (an infrastructure import, this tab). */
   | { kind: "report" }
@@ -1108,8 +1111,9 @@ export function useInterop({
     return () => window.removeEventListener(DIAGRAMS_CHANGED, check);
   }, [linkDialogSource, linkDialogKind, privacyState]);
 
-  /** File ▸ Compare versions…: the open diagram as it is now. It never changes it, whatever happens in there. */
-  const openCompare = () => attempt("open", () => setDialog({ kind: "compare", diagram: current(), source: slug }));
+  /** File ▸ Versions: the open diagram as it is now, to compare or with its version history. */
+  const openCompare = (versions?: "list" | "save") =>
+    attempt("open", () => setDialog({ kind: "compare", diagram: current(), source: slug, versions }));
   // The AI panel's See what changed: both versions are given.
   useEffect(() => {
     const onRequest = (e: Event) => {
@@ -1143,7 +1147,7 @@ export function useInterop({
     openImageOptions: () => setDialog({ kind: "image" }),
     openHtmlExport,
     openShareChooser,
-    openCompare: () => void openCompare(),
+    openCompare: (versions?: "list" | "save") => void openCompare(versions),
     exportDrawio,
     copyMermaid,
     downloadMermaid,
@@ -1377,6 +1381,7 @@ export function useInterop({
           slug={dialog.source}
           target={target}
           pair={dialog.pair}
+          versions={dialog.versions}
           onClose={() => setDialog(null)}
         />
       )}

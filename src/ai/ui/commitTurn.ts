@@ -6,6 +6,8 @@ import type { EditorApi } from "../../editor/types";
 import type { TurnPlan } from "./apply";
 import { showApplied } from "./feedback";
 import { turnId, type ThreadTurn } from "./thread";
+import { currentObservationSource } from "../../palette/observationSource";
+import { changedBy } from "../../versions/recorder";
 
 export type TurnRecord = Omit<ThreadTurn, "id" | "at">;
 
@@ -17,6 +19,7 @@ export function commitPlan(
   const historyKey = `ai:${turnId()}`;
   const before = editor.getDiagram();
   editor.applyDiagram(plan.next, { merge: historyKey });
+  changedBy("ai", currentObservationSource()?.documentId, before);
   showApplied(plan.summary, plan.changed, editor, { turnUndo: true, reveal: true });
   return {
     kind: "change",

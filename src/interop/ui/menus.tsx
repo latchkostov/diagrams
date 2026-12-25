@@ -231,11 +231,37 @@ export function FileMenu({
       { type: "separator" },
       {
         type: "item",
-        testId: "file-compare",
+        testId: "file-versions",
+        submenuTestId: "file-versions-menu",
         icon: <Glyph name="stack" />,
-        title: t("file.compare"),
-        desc: t("file.compareDesc"),
-        onSelect: api.openCompare,
+        title: t("file.versions"),
+        submenu: () => [
+          // A tutorial or challenge isn't one of your diagrams: it has no history.
+          ...(tutorial
+            ? []
+            : [
+                {
+                  type: "item" as const,
+                  testId: "file-version-history",
+                  title: t("file.versionHistory"),
+                  desc: t("file.versionHistoryDesc"),
+                  onSelect: () => api.openCompare("list"),
+                },
+                {
+                  type: "item" as const,
+                  testId: "file-save-version",
+                  title: t("file.saveVersion"),
+                  onSelect: () => api.openCompare("save"),
+                },
+              ]),
+          {
+            type: "item",
+            testId: "file-compare",
+            title: t("file.compare"),
+            desc: t("file.compareDesc"),
+            onSelect: () => api.openCompare(),
+          },
+        ],
       },
     );
     return out;

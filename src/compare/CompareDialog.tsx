@@ -17,6 +17,7 @@ import { Glyph } from "../interop/ui/glyphs";
 import { LIMITS } from "../interop/native";
 import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
+import { VersionsDialog } from "../versions/VersionsDialog";
 import { threads } from "../ai/ui/threadStore";
 import { compareVersions } from "./compare";
 import { CompareView } from "./CompareView";
@@ -30,11 +31,21 @@ export interface CompareDialogProps {
   target?: SaveTarget;
   /** Two versions already chosen (one change of the AI panel). */
   pair?: VersionPair;
+  /** The version history of the open diagram instead: its list, or the list with the field to save one. */
+  versions?: "list" | "save";
   onClose(): void;
 }
 
-/** File ▸ Compare versions…: what to compare the open diagram with, then the comparison. */
-export function CompareDialog({ pair: given, onClose, ...open }: CompareDialogProps) {
+/** File ▸ Versions: what to compare the open diagram with, then the comparison; or its version history. */
+export function CompareDialog({ versions, ...props }: CompareDialogProps) {
+  return versions ? (
+    <VersionsDialog diagram={props.diagram} slug={props.slug} save={versions === "save"} onClose={props.onClose} />
+  ) : (
+    <Compare {...props} />
+  );
+}
+
+function Compare({ pair: given, onClose, ...open }: CompareDialogProps) {
   const [pair, setPair] = useState(given);
   if (pair)
     return (

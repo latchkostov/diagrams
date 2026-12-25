@@ -23,16 +23,16 @@ What is kept is always _the state that is about to be replaced_, never the state
 (the autosave, 300 ms after an edit), so there is no timer, nothing runs while nobody edits, moving the view keeps
 nothing, and the list never holds a copy of now.
 
-| Moment                                                                       | Why the version is kept  |
-| ---------------------------------------------------------------------------- | ------------------------ |
-| First edit after 10 minutes without one, also after days, a reload, elsewhere | You came back            |
-| 15 minutes of work since the last one                                        | While you worked         |
-| Before the first of a run of changes by AI or an agent                       | Before an AI change      |
-| Before a save with at least 5 components and half of all fewer               | Before a large deletion  |
-| Before a restore                                                             | Before a restore         |
-| First edit of an example or an opened file                                   | As it was opened         |
-| Before a tab writes over what another tab saved                              | From another tab         |
-| Before "Clear saved edits" on a diagram that won't open                      | Before edits were cleared |
+| Moment                                                                        | Why the version is kept   |
+| ----------------------------------------------------------------------------- | ------------------------- |
+| First edit after 10 minutes without one, also after days, a reload, elsewhere | You came back             |
+| 15 minutes of work since the last one                                         | While you worked          |
+| Before the first of a run of changes by AI or an agent                        | Before an AI change       |
+| Before a save with at least 5 components and half of all fewer                | Before a large deletion   |
+| Before a restore                                                              | Before a restore          |
+| First edit of an example or an opened file                                    | As it was opened          |
+| Before a tab writes over what another tab saved                               | From another tab          |
+| Before "Clear saved edits" on a diagram that won't open                       | Before edits were cleared |
 
 An agent works in many small calls. Its run gives one version, not twenty: the next one comes after a person's edit or a
 break. An import never replaces a diagram (it always opens as a new one), so there is nothing to keep before it.
@@ -46,14 +46,14 @@ room for about 5 MB: a history there would crowd out the diagrams.
 
 A history hangs on **the entry in Your diagrams** (its `my-…` id), which never changes while the diagram exists:
 
-| What happens                 | The history                                                                        |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| Renamed, saved to a file     | Stays                                                                              |
-| Duplicated, opened as a copy | The copy starts its own                                                            |
-| The file is opened again     | That is a new entry, so it starts its own. The file has none in it                 |
-| Opened from a link           | None, until **Save a copy** makes it one of your diagrams                          |
-| Shared in a room             | Everyone's own copy has its own history on their own device                        |
-| Two tabs                     | One history. The same state offered by both is kept once, in one transaction       |
+| What happens                 | The history                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| Renamed, saved to a file     | Stays                                                                        |
+| Duplicated, opened as a copy | The copy starts its own                                                      |
+| The file is opened again     | That is a new entry, so it starts its own. The file has none in it           |
+| Opened from a link           | None, until **Save a copy** makes it one of your diagrams                    |
+| Shared in a room             | Everyone's own copy has its own history on their own device                  |
+| Two tabs                     | One history. The same state offered by both is kept once, in one transaction |
 
 ### 3. How much
 
@@ -104,17 +104,17 @@ plenty of room) and is picked up on the next edit.
 
 ## Edge cases
 
-| Case                                          | What happens                                                                       |
-| --------------------------------------------- | ---------------------------------------------------------------------------------- |
-| A damaged version, or one from a newer app    | Its row says it can't be read. It can be deleted, nothing else is affected         |
-| A version from before a format change         | Read like an old file, with the same upgrades                                      |
-| A stencil that no longer exists               | As in any file: the component stays, drawn as unknown                              |
-| The clock was set back, or ahead              | Order is the order of keeping. A date in the future counts as today                |
-| Hundreds of versions                          | 40 at a time                                                                       |
-| A name being typed while restoring            | The dialog takes the focus, so the edit is finished first                          |
-| Examples never edited, blank diagrams         | The dialog says when a history starts                                              |
-| Tutorials, challenges, the Lab, embeds, Watch | No history: they don't save to Your diagrams, and the menu entry isn't there       |
-| IndexedDB blocked                             | The dialog says so; nothing else changes                                           |
+| Case                                          | What happens                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| A damaged version, or one from a newer app    | Its row says it can't be read. It can be deleted, nothing else is affected   |
+| A version from before a format change         | Read like an old file, with the same upgrades                                |
+| A stencil that no longer exists               | As in any file: the component stays, drawn as unknown                        |
+| The clock was set back, or ahead              | Order is the order of keeping. A date in the future counts as today          |
+| Hundreds of versions                          | 40 at a time                                                                 |
+| A name being typed while restoring            | The dialog takes the focus, so the edit is finished first                    |
+| Examples never edited, blank diagrams         | The dialog says when a history starts                                        |
+| Tutorials, challenges, the Lab, embeds, Watch | No history: they don't save to Your diagrams, and the menu entry isn't there |
+| IndexedDB blocked                             | The dialog says so; nothing else changes                                     |
 
 ## Left out
 
