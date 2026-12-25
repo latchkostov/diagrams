@@ -45,6 +45,7 @@ const DATABASES: Record<string, string> = {
   snowflake: "snowflake",
   bigquery: "gcp.bigquery",
 };
+const CACHES = new Set(["redis", "valkey", "memcached"]);
 /** messaging.system.name and the older messaging.system → stencil. */
 const BROKERS: Record<string, string> = {
   kafka: "kafka.topic",
@@ -281,6 +282,9 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
     }
   for (const [key, { target, w }] of targets) {
     const c = componentFor(key, target);
+    // A service and its database often share a name. Two boxes called "orders" can't be told apart in a message.
+    // Persisted diagram content, not UI copy.
+    if (target.kind === "db" && named.has(c.label)) c.label += CACHES.has(target.system) ? " cache" : " database";
     const role = getStencil(stencilOf(c)).simRole;
     const mean = w.weight ? w.ms / w.weight : 0;
     const enough = w.n >= ENOUGH;
@@ -304,11 +308,6 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
   // ------------------------------------------------ connections
   const links: ImportLink[] = [];
   const many: { from: string; to: string; times: number }[] = [];
-  // A service and its database often share a name: "orders", "orders (PostgreSQL)".
-  const labels = new Map<string, number>();
-  for (const c of components.values()) labels.set(c.label, (labels.get(c.label) ?? 0) + 1);
-  const nameOf = (c: ImportComponent) =>
-    c.sublabel && labels.get(c.label)! > 1 ? `${c.label} (${c.sublabel})` : c.label;
   const handled = new Map(drawn.map((s) => [keyOf({ kind: "service", service: s.i }), s.work.weight]));
   const link = (from: string, to: string, async: boolean, props: Record<string, unknown>, label?: string) =>
     links.push({
@@ -329,8 +328,8 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
     const share = Math.max(0.001, Math.round(per * 1000) / 1000);
     if (per >= MANY_CALLS)
       many.push({
-        from: nameOf(components.get(from)!),
-        to: nameOf(components.get(to)!),
+        from: components.get(from)!.label,
+        to: components.get(to)!.label,
         times: Number(per.toPrecision(2)),
       });
     link(
@@ -584,7 +583,8 @@ function titleOf(files: readonly SourceFile[], drawn: Measured["services"]): str
     .replace(/(\.\w{1,6})+$/, "")
     .replace(/[-_]+/g, " ")
     .trim();
-  const plain = files.length === 1 && /^[\p{L}][\p{L} ]{2,60}$/u.test(file);
+  const plain =
+    files.length === 1 && files[0].name !== tr("fileToast.pastedText") && /^[\p{L}][\p{L} ]{2,60}$/u.test(file);
   if (
     plain &&
     !/^(?:(?:exported|sample|my|all)? ?(?:traces?|spans?|otel|otlp|jaeger|tempo|zipkin|export|data|download|untitled|pasted text)(?: |$))+$/i.test(

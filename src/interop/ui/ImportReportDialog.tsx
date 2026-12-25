@@ -44,7 +44,8 @@ function measuredLine(m: NonNullable<ImportReport["measured"]>[number]): string 
       : tr("format.rate", { rate: formatNumber(m.ratePerSec, { maximumSignificantDigits: 3 }) }),
     ...(m.ms === undefined ? [] : [tr("importReport.measuredAverage", { time: formatDuration(m.ms) })]),
     ...(m.p95 === undefined ? [] : [tr("importReport.measuredP95", { time: formatDuration(m.p95) })]),
-    ...(m.errorRate === undefined
+    // None failed: nothing to say, and the row stays on one line.
+    ...(!m.errorRate
       ? []
       : [tr("importReport.measuredErrors", { percent: formatPercent(m.errorRate, m.errorRate < 0.1 ? 1 : 0) })]),
   ].join(" · ");

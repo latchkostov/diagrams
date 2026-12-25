@@ -85,7 +85,7 @@ describe("formats", () => {
     const { diagram, report } = imported(fixture("shop.otlp.json"), "shop.otlp.json");
     expect(report.format).toBe("OpenTelemetry traces");
     expect(lines(diagram)).toEqual([
-      "catalog -> catalog-2",
+      "catalog -> catalog-database",
       "orders ~> orders.placed",
       "orders.placed ~> mailer",
       "storefront -> catalog [GET /items/{sku}]",
@@ -98,7 +98,7 @@ describe("formats", () => {
         ["catalog", "service.go"],
         ["orders", "service.java"],
         ["mailer", "service.python"],
-        ["catalog-2", "postgres"],
+        ["catalog-database", "postgres"],
         ["orders.placed", "kafka.topic"],
         ["users", "client.user"],
       ]),
@@ -141,13 +141,13 @@ describe("formats", () => {
     const { diagram, report } = imported(fixture("shop.jaeger.json"));
     expect(report.format).toBe("Jaeger traces");
     expect(lines(diagram)).toEqual([
-      "stock -> stock-2",
+      "stock -> stock-database",
       "storefront -> stock [GET /stock/{sku}]",
       "users -> storefront",
     ]);
     expect(ownMs(diagram, "storefront")).toBe(10);
     expect(ownMs(diagram, "stock")).toBe(24);
-    expect(node(diagram, "stock-2")?.stencil).toBe("mysql");
+    expect(node(diagram, "stock-database")?.stencil).toBe("mysql");
   });
 
   it("Zipkin: the two halves of a call share an id", () => {
@@ -167,8 +167,11 @@ describe("formats", () => {
     expect(sniffInfra(readFileSync("tests/fixtures/imports/terraform/aws-plan.json", "utf8"))).toBe("terraform");
     expect(sniffInfra('{"apiVersion":"v1","kind":"List","items":[]}')).toBe("kubernetes");
     expect(sniffInfra('{"format":"diagrams/v1","title":"traceId","nodes":[],"edges":[]}')).not.toBe("traces");
-    const pasted = await importText(fixture("shop.jaeger.json"));
-    expect(pasted.ok).toBe(true);
+    // Pasted text has no file name to take a title from.
+    expect(await importText(fixture("shop.jaeger.json"))).toMatchObject({
+      ok: true,
+      diagram: { title: "storefront and 1 more service" },
+    });
     const both = await importFiles([
       { name: "a.json", text: fixture("shop.jaeger.json") },
       { name: "b.json", text: fixture("shop.zipkin.json") },
@@ -444,14 +447,14 @@ describe("measured numbers", () => {
     expect(rate(diagram, "users")).toBe(10);
     const measured = Object.fromEntries(report.measured!.map((m) => [m.nodeId, m]));
     expect(measured.catalog).toMatchObject({ calls: 420, ratePerSec: 7, ms: 20 });
-    expect(measured["orders-2"]).toMatchObject({ calls: 540, ratePerSec: 9, ms: 5 });
+    expect(measured["orders-database"]).toMatchObject({ calls: 540, ratePerSec: 9, ms: 5 });
     expect(node(diagram, "api.stripe.com")?.props?.api).toMatchObject({ errorRate: 0.0167 });
     expect(diagram.edges.find((e) => e.to === "orders")?.props?.share).toBe(0.3);
     expect(notes(report)).toEqual([
       "Read 777 traces (3,774 spans): 5 services and 2,394 calls in 60 seconds",
       "The rates count only the traces in this file. If your system keeps a sample of its traces, or the export stopped at a limit, real traffic is higher",
       "Times and errors are each service's own: time spent waiting for another service, and failures it passed on, count there",
-      "orders calls orders (PostgreSQL) 3 times per request. Live plays one call per connection, so orders (PostgreSQL) gets less traffic there than was measured",
+      "orders calls orders database 3 times per request. Live plays one call per connection, so orders database gets less traffic there than was measured",
     ]);
   });
 
