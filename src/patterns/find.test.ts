@@ -29,13 +29,19 @@ const asked = {
 } as const;
 
 const addPattern = vi.fn();
-const commands = () => {
+const commands = (host: object = {}) => {
   const editor = {
     getDiagram: () => ({ nodes: [], edges: [] }),
     getSelection: () => ({ nodeIds: [], edgeIds: [], groupIds: [] }),
   } as unknown as EditorApi;
+  const registry = new ActionRegistry(builtinSections);
+  const action = { section: "edit", targets: ["canvas"] as const, run() {} };
+  registry.register([
+    { ...action, id: "canvas.fit", label: "Fit view", modes: ["edit", "live"] },
+    { ...action, id: "canvas.auto-layout", label: "Auto-layout" },
+  ]);
   return collectCommands({
-    ...{ registry: new ActionRegistry(builtinSections), canvas: { editor, mode: "edit", live: false }, live: null },
+    ...{ registry, canvas: { editor, mode: "edit", live: false, openPicker() {}, ...host }, live: null },
     ...{ view: "canvas", stencils: catalog, recentStencils: [], diagrams: [], addPattern },
   } as unknown as SourceInput);
 };
@@ -57,6 +63,25 @@ describe("finding a pattern", () => {
     expect(found).toContain("pattern:outbox");
     all.find((c) => c.id === "pattern:outbox")!.run!();
     expect(addPattern).toHaveBeenCalledWith("outbox");
+  });
+
+  it("gives a stencil's exact name to that stencil, also when the patterns were all added just now", () => {
+    const all = commands();
+    const recent = all.filter((c) => c.group === "patterns").map((c) => c.id);
+    for (const { label } of catalog)
+      for (const typed of [label, `+${label}`, `add ${label}`, label.toUpperCase()]) {
+        const first = flatten(rank(all, typed)).at(0);
+        expect(first?.label, typed).toBe(`Add ${label}`);
+        expect(first?.group, typed).toBe("stencils");
+        const found = flatten(rank(all, typed, recent)).filter((c) => c.group === "stencils" || c.group === "patterns");
+        expect(found[0].label, `${typed}, recent patterns`).toBe(`Add ${label}`);
+      }
+  });
+
+  it.each([{ presenting: true }, { live: true }, { live: true, presenting: true }])("adds nothing while %o", (host) => {
+    const ids = commands(host).map((c) => c.id);
+    expect(ids.filter((id) => /^(stencil|pattern):|add-shape|layout/.test(id))).toEqual([]);
+    expect(ids).toContain("action:canvas.fit");
   });
 
   it("says something about every one, with a source on https", () => {

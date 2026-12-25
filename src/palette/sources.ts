@@ -228,6 +228,8 @@ export function collectCommands(input: SourceInput): Command[] {
   const out: Command[] = [];
   const onCanvas = view === "canvas" && !!canvas;
   const editor = canvas?.editor;
+  // Presenting shows the diagram as live view does: what changes it waits until the presentation is over.
+  const editing = onCanvas && !canvas.live && !canvas.presenting;
   const diagram = onCanvas ? editor!.getDiagram() : undefined;
 
   // Live first: it's the canvas's headline verb.
@@ -253,10 +255,8 @@ export function collectCommands(input: SourceInput): Command[] {
       run: input.present,
     });
   if (onCanvas)
-    out.push(
-      ...actionCommands(input.registry, contextsFor(editor!, canvas.live ? "live" : "edit", canvas.focusPlaced)),
-    );
-  if (onCanvas && !canvas.live && canvas.openPicker)
+    out.push(...actionCommands(input.registry, contextsFor(editor!, editing ? "edit" : "live", canvas.focusPlaced)));
+  if (editing && canvas.openPicker)
     out.push({
       id: "action:canvas.add-shape",
       group: "actions",
@@ -365,8 +365,8 @@ export function collectCommands(input: SourceInput): Command[] {
     }
   }
 
-  // Stencils: on the editable canvas (not mid-run), or from the gallery into the last diagram.
-  if ((onCanvas && !canvas.live) || view === "gallery") {
+  // Stencils: on the editable canvas (not mid-run or while presenting), or from the gallery into the last diagram.
+  if (editing || view === "gallery") {
     const sel = onCanvas ? editor!.getSelection() : EMPTY;
     const from = sel.nodeIds.length === 1 && !sel.edgeIds.length ? editor!.getNode(sel.nodeIds[0]) : undefined;
     const recent = new Set(input.recentStencils);
@@ -394,7 +394,7 @@ export function collectCommands(input: SourceInput): Command[] {
   }
 
   // Patterns go into the open diagram only: joined to the one thing selected, as in the stencil drawer.
-  if (onCanvas && !canvas.live) {
+  if (editing) {
     // Asked once per pattern for the same query.
     let asked = { q: "", words: "", stencil: false };
     const patternScore = (p: (typeof patternMetadata)[number], q: string) => {

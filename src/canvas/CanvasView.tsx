@@ -822,6 +822,7 @@ function CanvasInner({
   const canRedo = editor.canRedo(history.canRedo);
   useCanvasHost(editor, {
     live,
+    presenting,
     canUndo,
     canRedo,
     enabled: !readOnly,

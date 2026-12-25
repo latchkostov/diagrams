@@ -31,6 +31,8 @@ export interface CanvasHost {
   documentId?: string;
   /** The canvas is in live view. */
   live: boolean;
+  /** The canvas is being presented: nothing is edited or added, in live view or not. */
+  presenting?: boolean;
   /** Selects a node and centres the viewport on it. */
   focusNode(id: string): void;
   /** Centres the viewport on a node, leaving the selection and focus as they are (a tutorial's Show me). */
