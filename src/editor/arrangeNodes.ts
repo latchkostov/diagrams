@@ -4,7 +4,7 @@
 // out a new layout (Tidy up, Auto-layout) in layouts.ts, which loads after the canvas.
 
 import { isObstacle } from "../canvas/annotations";
-import { nudgeOnGrid } from "../canvas/guides";
+import { nudgeOnGrid } from "../canvas/grid";
 import { memberBoxes } from "../canvas/memberBoxes";
 import type { Rect } from "../canvas/membership";
 import { overlaps, placeFree } from "../canvas/placement";

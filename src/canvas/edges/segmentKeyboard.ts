@@ -1,7 +1,7 @@
 import type { EdgeRoute } from "../geometry/router";
 import type { RouteSegment } from "./segments";
 import { dragSegment, normalizeWaypoints, routeSegments } from "./segments";
-import { nudgeOnGrid } from "../guides";
+import { nudgeOnGrid } from "../grid";
 
 /** Prefer the label's segment, then the longest inner leg, then an end. */
 export function startSegment(
