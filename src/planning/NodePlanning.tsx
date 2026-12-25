@@ -14,6 +14,7 @@ import { NodeCostSection } from "../cost/NodeCostSection";
 import { LiveDetails } from "./LiveDetails";
 import { formatRate } from "../i18n/format";
 
+import { inChallenge } from "../challenges/route";
 import { observationPorts } from "../lib/observations";
 import { currentObservationSource } from "../palette/observationSource";
 import type { Explanation } from "./explanation";
@@ -155,6 +156,7 @@ export function NodePlanning({
   if (!node) return null;
   const x = explanation && {
     ...explanation,
+    ...(inChallenge() && { changes: undefined, addConsumer: undefined, targetReplicas: undefined }),
     ...(observed && hover
       ? {
           observed: {

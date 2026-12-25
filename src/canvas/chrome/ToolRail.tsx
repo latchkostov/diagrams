@@ -10,7 +10,6 @@ import { aiPanelTitle, openAiPanel } from "../../ai/ui/events";
 import { railLabel, useUnseen } from "../../ai/ui/unseen";
 import { paletteHost } from "../../palette/host";
 import { tools, useToolHost, useToolSurface } from "./tools";
-import "../../styles/canvas/tool-rail.css";
 
 const noSubscribe = () => () => {};
 const zero = () => 0;

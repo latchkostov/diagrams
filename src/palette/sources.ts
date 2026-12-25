@@ -56,6 +56,8 @@ export interface SourceInput {
   /** The Tutorials view, where there is one. */
   openTutorials?(): void;
   tutorials?: readonly { id: string; title: string }[];
+  /** Broken systems to fix (src/challenges): they open as a tutorial does. */
+  challenges?: readonly { id: string; title: string }[];
   startTutorial?(id: string): void;
 }
 
@@ -290,6 +292,16 @@ export function collectCommands(input: SourceInput): Command[] {
         label: t("tutorials.command", { title: tutorial.title }),
         keywords: "tutorial learn help guide lesson",
         run: () => input.startTutorial?.(tutorial.id),
+      });
+  if (input.startTutorial)
+    for (const challenge of input.challenges ?? [])
+      out.push({
+        id: `tutorial:${challenge.id}`,
+        group: "actions",
+        icon: "checklist",
+        label: t("challenge.palette.title", { title: challenge.title }),
+        keywords: "challenge puzzle problem fix tutorial learn",
+        run: () => input.startTutorial?.(challenge.id),
       });
   if (input.language)
     out.push({

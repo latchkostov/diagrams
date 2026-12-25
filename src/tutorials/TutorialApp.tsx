@@ -15,7 +15,6 @@ import {
   withPrivacyField,
 } from "../lib/diagramIO";
 import { diagramOpenActions } from "../lib/openDiagram";
-import { showDiagram } from "../lib/urlState";
 import { Icon } from "../components/Icon";
 import { Dialog } from "../interop/ui/Dialog";
 import { loadingDialog } from "../interop/ui/lazyDialogs";
@@ -45,6 +44,7 @@ import { useCoachHelp } from "./coachHelp";
 import { useTutorialLayout } from "./useTutorialLayout";
 import { inStep, targetsShown, type RunnerEvent } from "./machine";
 import { createTutorialRunner, type RunnerSnapshot } from "./runner";
+import { startFresh } from "./liveKeys";
 import { tutorialRoute } from "./route";
 import type { Tutorial } from "./types";
 import { solutionNow, type ResolvedUiStep } from "./solution";
@@ -57,16 +57,6 @@ import "./tutorials.css";
 
 // Fold this before chunking: a second static AiMount consumer can retain its lazy panel in AI-off builds.
 declare const __DEPLOYMENT_AI_TOOLS__: boolean;
-
-/** Live's address keys belong to the diagram that set them: a tutorial starts in editing, on its own diagram. */
-const LIVE_KEYS = ["live", "sim", "speed", "paused", "traffic"];
-function startFresh() {
-  showDiagram(null);
-  const query = new URLSearchParams(window.location.search);
-  if (!LIVE_KEYS.some((k) => query.has(k))) return;
-  for (const k of LIVE_KEYS) query.delete(k);
-  window.history.replaceState(window.history.state, "", `${window.location.pathname}?${query}${window.location.hash}`);
-}
 
 const noop = () => {};
 const NO_DIAGRAMS: never[] = [];

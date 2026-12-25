@@ -11,6 +11,8 @@ import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/gallery.css";
 import "./styles/canvas.css";
+// Here, and last, not in ToolRail.tsx: shared with lazy views, the bundler may move it ahead of what it overrides.
+import "./styles/canvas/tool-rail.css";
 import { SettingsProvider } from "./harness/SettingsProvider";
 import { App } from "./App";
 import { startStorageLifecycle } from "./lib/storage";
