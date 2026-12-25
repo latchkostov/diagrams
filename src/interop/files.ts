@@ -82,9 +82,10 @@ const OPEN_TYPES: PickerType[] = [
       return t("fileType.open");
     },
     accept: {
-      "application/json": [".json"],
+      "application/json": [".json", ".jsonl", ".ndjson"],
       "application/xml": [".drawio", ".xml", ".svg"],
       "text/plain": [".mmd", ".mermaid", ".env", ".tf"],
+      "text/csv": [".csv", ".tsv"],
       "application/yaml": [".yaml", ".yml"],
     },
   },

@@ -55,6 +55,7 @@ const AWAITING = new Set([
   "canvas.lineRate",
   "canvas.cardDeleted",
   "canvas.cardsDeleted",
+  "menu.csvTraffic",
 ]);
 
 it.each(Object.keys(catalogs).filter((code) => code !== "en-XA"))(

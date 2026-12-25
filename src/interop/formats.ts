@@ -14,6 +14,7 @@ import { loadOnce } from "../lib/lazyLoad";
 const drawioReader = loadOnce(() => import("./drawio/import"));
 const mermaidReader = loadOnce(() => import("./mermaid/import"));
 const infraReader = loadOnce(() => import("./infra/pipeline"));
+const tracesReader = loadOnce(() => import("./traces/import"));
 export const drawioWriter = loadOnce(() => import("./drawio/write"));
 export const mermaidWriter = loadOnce(() => import("./mermaid/write"));
 
@@ -23,7 +24,7 @@ export function preloadFormats() {
     void load().catch(() => {});
 }
 
-export type FormatId = "native" | "drawio" | "mermaid" | "compose" | "asyncapi" | "kubernetes" | "terraform";
+export type FormatId = "native" | "drawio" | "mermaid" | "compose" | "asyncapi" | "kubernetes" | "terraform" | "traces";
 
 export const FORMAT_LABEL: Record<FormatId, string> = {
   get native() {
@@ -47,17 +48,27 @@ export const FORMAT_LABEL: Record<FormatId, string> = {
   get terraform() {
     return t("fileType.terraformPlanOrState");
   },
+  get traces() {
+    return t("fileType.traces");
+  },
 };
 
 /** File-picker accept list. */
 export const OPEN_ACCEPT =
-  ".json,.diagram.json,.drawio,.xml,.mmd,.mermaid,.svg,.yaml,.yml,.env,.tf,application/json,application/xml,text/xml,text/plain,application/yaml,text/yaml";
+  ".json,.jsonl,.ndjson,.diagram.json,.drawio,.xml,.mmd,.mermaid,.svg,.yaml,.yml,.env,.tf,.csv,.tsv,application/json,application/xml,text/xml,text/plain,application/yaml,text/yaml";
 
 export function detectFormat(text: string, fileName = ""): FormatId | undefined {
   const name = fileName.toLowerCase();
   const head = text.replace(/^\uFEFF/, "").trimStart();
   const infra = sniffInfra(head);
-  if (infra === "compose" || infra === "asyncapi" || infra === "kubernetes" || infra === "terraform") return infra;
+  if (
+    infra === "traces" ||
+    infra === "compose" ||
+    infra === "asyncapi" ||
+    infra === "kubernetes" ||
+    infra === "terraform"
+  )
+    return infra;
   if (head.startsWith("{")) return infra ? undefined : "native";
   if (looksLikeDrawio(head)) return "drawio";
   if (looksLikeMermaid(head)) return "mermaid";
@@ -97,7 +108,14 @@ export type ImportOutcome =
 /** Parses text in any supported format. Never throws. */
 export async function importText(text: string, fileName = ""): Promise<ImportOutcome> {
   if (!text.trim()) return { ok: false, error: "There's nothing to import: the text is empty." };
-  if (text.length > LIMITS.maxTextChars) return { ok: false, error: tooLargeMessage(text.length) };
+  if (text.length > LIMITS.maxTextChars)
+    return {
+      ok: false,
+      error:
+        sniffInfra(text.slice(0, 65_536)) === "traces"
+          ? t("fileToast.tracesTooLargeWhy", { limit: LIMITS.maxTextChars / 1_000_000 })
+          : tooLargeMessage(text.length),
+    };
   const format = detectFormat(text, fileName);
   /** Recognised, but not imported (a Helm template, Terraform source): the infrastructure reader says what to do. */
   const later = format ? undefined : (sniffInfra(text) ?? (/\.tf$/i.test(fileName) ? "hcl" : undefined));
@@ -128,6 +146,11 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
       readerErrors = [reader.MermaidError];
       return reader.mermaidOutcome(text, fallbackTitle);
     }
+    if (format === "traces") {
+      const reader = await tracesReader();
+      readerErrors = [(await infraReader()).ImportError];
+      return reader.importTraces([{ name: fileName || t("fileToast.pastedText"), text }]);
+    }
     if (format === "compose" || format === "asyncapi" || format === "kubernetes" || format === "terraform" || later) {
       const reader = await infraReader();
       readerErrors = [reader.ImportError];
@@ -135,14 +158,20 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
     }
   } catch (err) {
     if (readerErrors.some((type) => err instanceof type)) return { ok: false, error: (err as Error).message };
-    return { ok: false, error: `Something went wrong reading it: ${err instanceof Error ? err.message : String(err)}` };
+    return unexpected(err);
   }
   return {
     ok: false,
     error:
-      "That doesn't look like a diagram we can read. Supported: Live Diagrams files (.diagram.json), draw.io (.drawio / .xml), Mermaid flowcharts (.mmd), docker-compose files, Kubernetes manifests, AsyncAPI documents and Terraform plans (terraform show -json).",
+      "That doesn't look like a diagram we can read. Supported: Live Diagrams files (.diagram.json), draw.io (.drawio / .xml), Mermaid flowcharts (.mmd), docker-compose files, Kubernetes manifests, AsyncAPI documents, Terraform plans (terraform show -json) and exported traces (OpenTelemetry, Jaeger, Tempo or Zipkin JSON).",
   };
 }
+
+/** An error no reader meant to show: a mistake of ours, or a file odder than any we've seen. */
+const unexpected = (err: unknown): ImportOutcome => ({
+  ok: false,
+  error: `Something went wrong reading it: ${err instanceof Error ? err.message : String(err)}`,
+});
 
 export interface ImportFile {
   name: string;
@@ -155,5 +184,10 @@ export interface ImportFile {
  */
 export async function importFiles(files: readonly ImportFile[]): Promise<ImportOutcome> {
   if (files.length < 2) return importText(files[0]?.text ?? "", files[0]?.name);
-  return (await infraReader()).importMany(files, detectFormat, importText);
+  const reader = await infraReader();
+  try {
+    return await reader.importMany(files, detectFormat, importText);
+  } catch (err) {
+    return unexpected(err);
+  }
 }

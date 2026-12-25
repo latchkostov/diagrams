@@ -1,6 +1,7 @@
 import { surfaceCatalogs } from "../../i18n/surfaces";
 import { formatImportMessage } from "./importMessages";
-import { formatNumber, formatImportTraffic } from "../../i18n/format";
+import { measuredLine } from "./measuredLine";
+import { formatImportTraffic, formatNumber } from "../../i18n/format";
 import { t as tr, useLocale } from "../../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog";
@@ -242,6 +243,27 @@ export function ImportReportDialog({
                 onSwap={swap}
               />
             ))}
+          </Section>
+        )}
+        {report.measured && (
+          // What the traces measured, beside the name it was set on. A row with too few requests says so.
+          <Section
+            title={tr("importReport.measured")}
+            count={report.measured.length + (report.measuredMore ?? 0)}
+            testId="import-report-measured"
+          >
+            {report.measured.map((m, i) => (
+              <li key={m.nodeId} className="ix-report-row" data-testid={`import-report-measured-${i}`}>
+                <span className="ix-report-what">{name(m.nodeId, m.label, `import-report-measured-name-${i}`)}</span>
+                <span className="ix-report-why">{measuredLine(m)}</span>
+              </li>
+            ))}
+            {!!report.measuredMore && (
+              <li className="ix-report-row" data-testid="import-report-measured-more">
+                <span className="ix-report-what">{tr("importReport.more", { count: report.measuredMore })}</span>
+                <span className="ix-report-why">{tr("importDetail.notListed")}</span>
+              </li>
+            )}
           </Section>
         )}
         {report.traffic && report.traffic.length > 0 && (

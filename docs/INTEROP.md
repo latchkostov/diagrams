@@ -59,13 +59,13 @@ View, File and Present become icon-only, so the bar fits at 1024px without scrol
 | File menu               | Notes                                                                                                                                                                                                                                                                                                          |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Save** (Ctrl+S)       | Goes back to wherever the diagram came from or was last saved: the same device file (File System Access) or the same file in Google Drive, OneDrive or Dropbox. Otherwise it asks where to save (or downloads, in browsers without the API). Ctrl+Shift+S is "Save as".                                        |
-| **Open…** (Ctrl+O)      | `.diagram.json`, `.drawio`, `.xml`, `.drawio.svg`, `.mmd`, docker-compose, Kubernetes and AsyncAPI `.yml` / `.yaml` / `.json`, Terraform plan or state JSON (`terraform show -json`), several files at once. A draw.io file with several pages asks which page to open.                                        |
+| **Open…** (Ctrl+O)      | `.diagram.json`, `.drawio`, `.xml`, `.drawio.svg`, `.mmd`, docker-compose, Kubernetes and AsyncAPI `.yml` / `.yaml` / `.json`, Terraform plan or state JSON (`terraform show -json`), exported traces (`.json`, `.jsonl`), several files at once. A draw.io file with several pages asks which page to open.   |
 | Open from ▸ / Save to ▸ | Only when at least one cloud provider is configured (see "Storage providers" below); otherwise hidden completely, and **Save as…** stays a plain row. Each lists **This device** first, then the configured providers. Save to ▸ always makes a new file.                                                      |
 | **Share…**              | Every way out, each saying who can open what it makes, safest first (`src/interop/ui/ShareChooser.tsx`, loaded on use): Interactive HTML… · Diagram file · Embed in your app… · Link with password… · then, folded behind **Public link or embed**: Share link… · Embed on a public page…. See "Share…" below. |
 | Privacy ▸               | Private diagram (this one) · New diagrams are private · Clear everything on this device…                                                                                                                                                                                                                       |
 | **Export PNG**          | 2×, whole diagram, independent of pan and zoom.                                                                                                                                                                                                                                                                |
 | Export as ▸             | Diagram file (`.diagram.json`, lossless, simulations included) · Image… (PNG or SVG; scale and transparent background behind **Options**) · **Interactive HTML…** (one self-contained file, below) · draw.io · Mermaid file (`.mmd`) · Copy as Mermaid                                                         |
-| Import from ▸           | Paste text… (JSON, draw.io XML, Mermaid, docker-compose, Kubernetes, AsyncAPI or Terraform JSON, auto-detected) · Share link…                                                                                                                                                                                  |
+| Import from ▸           | Paste text… (JSON, draw.io XML, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON or traces, auto-detected) · Share link…                                                                                                                                                                          |
 
 You can also drop files anywhere on the page to open them (several at once: a compose file with its overrides).
 
@@ -83,7 +83,7 @@ turns private while Share… is open loses its link rows at once (and a link dia
 **Interactive HTML…** in its toast). Agents keep `get_share_link` (WebMCP), unchanged.
 
 **Ask about Private when it matters.** The first Import report of an infrastructure file (docker-compose, Kubernetes,
-AsyncAPI, Terraform) shows **New diagrams are private** as a checkbox under its **Make it private**, unticked, while
+AsyncAPI, Terraform, traces) shows **New diagrams are private** as a checkbox under its **Make it private**, unticked, while
 that setting is off. It's asked once: the report that shows it sets `diagrams.newDiagramsPrivateOffered.v1`, so no
 later report asks again, and Clear everything on this device forgets it with every other key. It never turns the
 setting on by itself: a Private diagram blocks the AI tools.
@@ -133,7 +133,7 @@ Batch 1 of the plan in `docs/research/imports.md` (which has the full mapping ta
   Kubernetes, AsyncAPI, Terraform JSON and Helm templates. Compose goes to the lazy `infra/pipeline.ts` chunk with
   the `yaml` package: reader (`compose.ts`) → `ImportGraph` (`graph.ts`: components, links with their
   evidence, groups, report lines) → stencils and relationships (`map.ts`, `stencils.ts`) → the three-step layout
-  (`layout.ts`) → `validateDiagram`. Kubernetes, AsyncAPI and Terraform have their own readers on the same chunk;
+  (`layout.ts`) → `validateDiagram`. Kubernetes, AsyncAPI and Terraform have their own readers on the same chunk, and exported traces one of their own;
   a Helm template says to run `helm template`, and Terraform source (`.tf`) says to run `terraform show -json`.
 - **Several files.** Open… (`multiple`), a drop and the file input take every file. Files are grouped by format and
   the largest group imports: compose files merge the way Compose merges (base first, then `*.override.yml`);
@@ -200,8 +200,8 @@ Batch 1 of the plan in `docs/research/imports.md` (which has the full mapping ta
   implies (a KafkaUser ACL) joins the route between the same ends: one with no consumer group takes the new one's,
   one that names its own keeps it, and only ends with no route get a new one (`Links.flowOrEnrich`).
 - **Copy.** The drop overlay lists `docker-compose.yml`, Kubernetes, AsyncAPI and Terraform plan, the paste dialog
-  names all four, and the start card has one line, "Drop a docker-compose, Kubernetes, AsyncAPI or Terraform plan
-  here."
+  names them all (exported traces too), and the start card has one line, "Drop a Compose, Kubernetes, AsyncAPI,
+  Terraform or trace file here."
 
 ### Infrastructure imports: AsyncAPI 2.x and 3.x (`src/interop/infra/asyncapi.ts`)
 
@@ -425,6 +425,26 @@ and the entry grows by about 240 B (the key-order-independent sniff, the format 
   Lab's "Imported: Terraform (AWS plan)" and "(Azure state)" overlap
   audits. `bundleSplit.build.test.ts` names the Terraform reader. Fixtures: `tests/fixtures/imports/terraform/`
   (`aws-plan.json`, `azure-state.json`, self-written).
+
+### Exported traces: OpenTelemetry, Jaeger, Tempo and Zipkin (`src/interop/traces/`)
+
+The plan, the mapping tables and the reasons are in [research/trace-import.md](research/trace-import.md). One more
+reader for the same pipeline, in a lazy chunk of its own.
+
+- **Steps.** `spans.ts` reads every format into one small `Span`, taking only the attributes in its list; `names.ts`
+  cuts ids, addresses and e-mails out of every name; `measure.ts` finds who called whom and each service's own time,
+  rate and errors; `graph.ts` builds the `ImportGraph`.
+- **Recognising it.** `resourceSpans`, `resourceMetrics`, `resourceLogs` or `batches` with spans (OTLP, Tempo), `traceID`
+  with `spans` (Jaeger), or a list with an `id` beside each `traceId` (Zipkin), anywhere in the text. AsyncAPI, Terraform
+  and Kubernetes go first.
+- **Report.** A **Measured** section lists each component's rate, average, p95 and errors. A note says whether the
+  rates allow for sampling, and that they are stand-ins when the file holds under 50 requests or 10 seconds.
+- **Live.** The diagram uses `p4-w2`, so callers wait for the services they call. Rates are on the sources, own time
+  on the services.
+- **Privacy.** Nothing from an attribute outside the list is read, and errors never quote the file. A test plants
+  personal values in every format and looks for them in everything that comes out.
+- **Tests.** `traces/traces.test.ts`, `traces/tracesNumbers.test.ts` (with Live), `traces/tracesPrivacy.test.ts`, `tests/e2e/imports-traces.spec.ts`, the `traces-*` parity goldens and the Lab's
+  "Imported: traces". Fixtures: `tests/fixtures/imports/traces/` and the generator `src/lab/shopTraces.ts`, both made up.
 
 ### draw.io (`src/interop/drawio/`)
 

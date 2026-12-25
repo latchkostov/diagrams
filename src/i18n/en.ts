@@ -179,7 +179,7 @@ const en = {
   "tutorials.importAndReview.importDone":
     "The real Compose parser created the practice diagram without acquiring ownership.",
   "tutorials.importAndReview.importHint":
-    "Ctrl+O opens the device file picker. Use tutorial-status-compose.yaml, not a file from your own infrastructure. Native diagrams, Mermaid, draw.io, Compose, AsyncAPI, Kubernetes and Terraform are supported by Open.",
+    "Ctrl+O opens the device file picker. Use tutorial-status-compose.yaml, not a file from your own infrastructure. Native diagrams, Mermaid, draw.io, Compose, AsyncAPI, Kubernetes, Terraform and traces are supported by Open.",
   "tutorials.importAndReview.importGoal":
     "Download the practice YAML, then File → Open it. It contains an invented API, worker and Redis. Import goes into this disposable practice, never Your diagrams.",
   "tutorials.importAndReview.importTitle": "Open the public practice file",
@@ -871,6 +871,77 @@ const en = {
   "importReport.unlisted":
     "{count, plural, one {# more connections like these aren't listed} other {# more connections like these aren't listed}}",
   "importReport.watchTraffic": "Go live and pick “{title}” to watch messages flow",
+  // The Import report for exported traces. A trace is the record of one request on its way through the services; it is
+  // made of spans, one per step. Notes in the report get their full stop added, so they have none here.
+  // {minutes} is 0 when the time covered is short, and {seconds} is shown instead. {calls} counts calls between services
+  // and to databases, queues and outside services.
+  "importReport.tracesRead":
+    "Read {traces, plural, one {# trace} other {# traces}} ({spans, plural, one {# span} other {# spans}}): {services, plural, one {# service} other {# services}} and {calls, plural, one {# call} other {# calls}} in {minutes, plural, =0 {{seconds, plural, one {# second} other {# seconds}}} one {# minute} other {# minutes}}",
+  // {requests} is how many requests entered the system in the file; {enough} is the number needed, 50.
+  "importReport.tracesThin":
+    "The numbers are thin: {requests, plural, one {# request} other {# requests}} from outside, and a rate needs at least {enough, number} over 10 seconds or more. The rates in Live are stand-ins, not measured. Only their proportions come from the file",
+  // About sampling: many systems keep only some of their traces.
+  "importReport.tracesAllKept": "The rates are measured: the traces say every request was kept",
+  "importReport.tracesScaled":
+    "The rates are scaled up to all traffic, because the traces say what share of requests was kept",
+  "importReport.tracesMixed":
+    "The rates count only the traces in this file. Some of them say they are a sample, so real traffic is higher",
+  "importReport.tracesUnknownSampling":
+    "The rates count only the traces in this file. If your system keeps a sample of its traces, or the export stopped at a limit, real traffic is higher",
+  // The file holds traces from {count} separate times, for example two exports made hours apart. The time between them,
+  // from which there are no traces, isn't used to work out the rates.
+  "importReport.tracesStretches":
+    "{count, plural, one {The requests come from # stretch of time} other {The requests come from # separate stretches of time}}. The rates are for the time they cover, without the gaps between them",
+  // About the Measured section and the numbers set on each service.
+  "importReport.tracesOwn":
+    "Times and errors are each service's own: time spent waiting for another service, and failures it passed on, count there",
+  // {caller} and {callee} are names from the diagram, {times} a number such as 4.2 (calls per request). {more} counts
+  // other connections like it.
+  "importReport.tracesManyCalls":
+    "{caller} calls {callee} {times, number} times per request. Live plays one call per connection, so {callee} gets less traffic there than was measured{more, plural, =0 {} one { (and # more connection like it)} other { (and # more connections like it)}}",
+  "importReport.tracesRoom":
+    "Traces don't say how many requests a service can handle at once. Live assumes twice what the measured traffic needs; set Concurrency if you know it",
+  // {times} is a whole number: how much faster than measured the saved simulation "Imported traffic" runs.
+  "importReport.tracesFaster":
+    "Requests are rare in this file, so “Imported traffic” sends them {times, plural, one {# time} other {# times}} as fast",
+  // A section of the report: each service with its measured numbers.
+  "importReport.measured": "Measured",
+  // Rows of that section, joined with a dot: "20/s · 12 ms on average · 95% within 40 ms · 1.3% errors".
+  // {count} is shown instead of a rate when there were too few to measure one.
+  "importReport.measuredCalls": "{count, plural, one {# request, no rate} other {# requests, no rate}}",
+  "importReport.measuredAverage": "{time} on average",
+  "importReport.measuredP95": "95% within {time}",
+  "importReport.measuredErrors": "{percent} errors",
+  // Used as {percent} above for a share too small to write out: "<0.1% errors".
+  "importReport.lessThan": "<{value}",
+  // "Not drawn" and "Couldn't read" rows: what it is, then the reason beside it.
+  // Health checks: small automatic requests that only ask whether a service is running.
+  "importDetail.tracesHealthChecks": "{count, plural, one {# health check} other {# health checks}}",
+  "importDetail.tracesHealthChecksWhy": "not real traffic",
+  "importDetail.tracesUnknownCalls": "{count, plural, one {# outgoing call} other {# outgoing calls}}",
+  "importDetail.tracesUnknownCallsWhy": "the trace doesn't name what was called",
+  "importDetail.tracesLostCallers": "{count, plural, one {# caller} other {# callers}}",
+  "importDetail.tracesLostCallersWhy": "their part of the trace isn't in the file",
+  // Stands in for a service that has no name in the file.
+  "importDetail.tracesUnnamed": "Unnamed service",
+  "importDetail.tracesSelfCalls": "{count, plural, one {called itself # time} other {called itself # times}}",
+  "importDetail.tracesDuplicates": "{count, plural, one {# span} other {# spans}}",
+  "importDetail.tracesDuplicatesWhy": "in the file more than once, counted once",
+  // OpenTelemetry's other two kinds of data, which may share a file with traces.
+  "importDetail.tracesOther": "Metrics and logs",
+  "importDetail.tracesOtherWhy": "only traces are read",
+  // Beside a file's name.
+  "importDetail.tracesBadParts":
+    "{count, plural, one {# part isn't valid JSON (cut off?)} other {# parts aren't valid JSON (cut off?)}}",
+  "importDetail.tracesNoneInFile": "no traces in it",
+  "importDetail.tracesBroken": "{count, plural, one {# span} other {# spans}}",
+  "importDetail.tracesBrokenWhy": "no id or no times",
+  // Errors, after "Couldn't import {file}:".
+  "importDetail.tracesNoUsableSpans": "Its spans have no ids or no times, so there's nothing to draw.",
+  "importDetail.tracesOnlyMetricsOrLogs": "It holds metrics or logs, but no traces. Export the traces.",
+  "importDetail.tracesNotJson": "It isn't valid JSON. Export the traces again as JSON.",
+  "importDetail.tracesNoSpans": "It has no spans to draw. Export traces that hold at least one request.",
+  "importDetail.tracesOnlyHealthChecks": "It holds only health checks, so there's nothing to draw.",
   "importReport.more": "{count, plural, one {# more} other {# more}}",
   "embedDialog.webComponent": "Web component",
   "library.storageAlmostFullPercentDeleteOrExport":
@@ -882,13 +953,25 @@ const en = {
   "library.duplicateTitle": "Duplicate {title}",
   "library.deleteTitle": "Delete {title}",
   "fileType.native": "Live Diagrams file",
-  "fileType.open": "Live Diagrams, draw.io, Mermaid, docker-compose, Kubernetes, AsyncAPI and Terraform JSON files",
+  "fileType.open":
+    "Live Diagrams, draw.io, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON and trace files",
   "fileType.drawioDiagram": "draw.io diagram",
   "fileType.mermaidFlowchart": "Mermaid flowchart",
   "fileType.dockercomposeFile": "docker-compose file",
   "fileType.asyncAPIDocument": "AsyncAPI document",
   "fileType.kubernetesManifests": "Kubernetes manifests",
   "fileType.terraformPlanOrState": "Terraform plan or state",
+  // Exported traces: records of how requests moved between services (OpenTelemetry, Jaeger). Shown in the list of files
+  // that can be dropped on the canvas.
+  "fileType.traces": "Exported traces",
+  // What a diagram was imported from, inside importReport.summary. {source} is a product name: OpenTelemetry, Jaeger,
+  // Tempo or Zipkin.
+  "fileType.tracesFrom": "{source} traces",
+  // The toast for a trace file over the size limit. {size} and {limit} are written out ("12.4 MB", "8 MB").
+  "fileToast.tracesTooLarge":
+    "{name} is too large to open ({size}; the limit is {limit}). Export fewer traces or a shorter time. A file with one export per line can also be cut into parts by lines.",
+  // The same for pasted traces, after "Couldn't import pasted text:". {limit} is a number of megabytes, 8.
+  "fileToast.tracesTooLargeWhy": "it's over {limit, number} MB. Export fewer traces or a shorter time.",
   "password.useAtLeastCountPluralOneCharacter": "Use at least {count, plural, one {# character} other {# characters}}.",
   "exportToast.drawio":
     "Exported a .drawio file. {private, select, yes {This diagram is private: keep it where your team controls access.} other {Open it at app.diagrams.net or in draw.io Desktop.}}",
@@ -1092,7 +1175,7 @@ const en = {
   "fileDialog.staticDiagram": "Static diagram",
   "fileDialog.pasteADiagram": "Paste a diagram",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid":
-    "Live Diagrams JSON, draw.io XML, a Mermaid flowchart, a docker-compose file, Kubernetes manifests, an AsyncAPI document or a Terraform plan (terraform show -json). The format is detected for you.",
+    "Live Diagrams JSON, draw.io XML, a Mermaid flowchart, a docker-compose file, Kubernetes manifests, an AsyncAPI document, a Terraform plan (terraform show -json) or a file of traces (OpenTelemetry or Jaeger JSON). The format is detected for you.",
   "fileDialog.readClipboard": "Read clipboard",
   "fileDialog.import": "Import",
   "fileDialog.diagramText": "Diagram text",
@@ -1594,7 +1677,7 @@ const en = {
   "start.all": "{count, plural, other {All #}}",
   "start.examples": "Examples",
   "start.featured": "Featured examples",
-  "start.importHint": "Drop a docker-compose, Kubernetes, AsyncAPI or Terraform plan here.",
+  "start.importHint": "Drop a Compose, Kubernetes, AsyncAPI, Terraform or trace file here.",
   "start.blank": "Start blank",
   "start.open": "Open a file…",
   "start.opens":
@@ -1986,6 +2069,8 @@ const en = {
   "menu.fitView": "Fit view",
   "menu.selectSomethingFirst": "Select something first",
   "menu.capacity": "Capacity",
+  // Opens a dialog that turns a file of times and requests into the traffic of a simulation.
+  "menu.csvTraffic": "Traffic from a CSV file…",
   // Commands: play the diagram's saved simulations for Checks, and why there's nothing to check on an empty canvas.
   "menu.runSimulations": "Run simulations",
   "menu.stopSimulations": "Stop simulations",
@@ -7047,6 +7132,154 @@ const en = {
   "checksCard.noShared": "No shared destination to compare.",
   "checksCard.firstEight": "Only the first eight eligible destinations per run are compared.",
 
+  // Traffic from a CSV file (src/traffic): someone's own requests over time become the traffic stages of a simulation.
+  // A "stage" is one straight stretch of the traffic curve, as in the simulation editor. {rate} is like "312/s", {time}
+  // and {from} a date or a clock time, {length} and {play} a duration ("24 hours"), {total} a short number ("8.6M").
+  "trafficImport.title": "Traffic from a CSV file",
+  "trafficImport.choose": "Choose a CSV file",
+  "trafficImport.dropHint":
+    "Or drop one here. It needs a column with times and a column with requests, like the exports of Grafana, CloudWatch, Datadog, Prometheus tools and spreadsheets.",
+  "trafficImport.onDevice": "The file is read on this device and isn't kept. Only the stages are saved.",
+  "trafficImport.reading": "Reading {name}…",
+  "trafficImport.another": "Choose another file",
+  "trafficImport.rows": "{count, plural, one {{count, number} row} other {{count, number} rows}}",
+  // From the first time in the file to the last.
+  "trafficImport.range": "{from} to {to}",
+  "trafficImport.noDiagram": "Open a diagram with a source first, then drop the file on it.",
+  // Why a file can't be used.
+  "trafficImport.tooBig": "This file is too large. The limit is {size}.",
+  "trafficImport.unreadable": "Couldn't read this file.",
+  "trafficImport.empty": "This file is empty.",
+  "trafficImport.oneColumn": "This file has only one column. It needs a column with times and a column with requests.",
+  "trafficImport.noTimes": "No column in this file holds times.",
+  "trafficImport.noNumbers": "No column in this file holds numbers beside a time.",
+  "trafficImport.oneRow": "There's only one time with a number. A curve needs at least two.",
+  "trafficImport.sameTime": "Every number in this file has the same time. Is another column the time?",
+  "trafficImport.tooLong":
+    "The times are too far apart for their number. Is one of them wrong, or another column the time?",
+  "trafficImport.manySeries": "This file has a different text in almost every row, so it can't be split into series.",
+  // The file has one row for each series, with the times as the columns' names.
+  "trafficImport.sideways":
+    "This file has its times beside each other in one row. It needs a row for each time, with a column for the times and a column for the requests. A spreadsheet can swap rows and columns.",
+  "trafficImport.allZero": "Every number is zero, so there's nothing to play. Is another column the requests?",
+  // Labels of the choices, each before a menu of the file's columns.
+  "trafficImport.time": "Time",
+  "trafficImport.timeFormat": "Times are",
+  "trafficImport.dayFirst": "Day first (30/05/2024)",
+  "trafficImport.monthFirst": "Month first (05/30/2024)",
+  "trafficImport.sinceEpoch":
+    "{unit, select, ms {Milliseconds since 1970} us {Microseconds since 1970} ns {Nanoseconds since 1970} other {Seconds since 1970}}",
+  // How a spreadsheet stores a date: the number of days since 1900.
+  "trafficImport.sheetDays": "A spreadsheet's day numbers",
+  "trafficImport.fromStart": "Seconds from the start",
+  "trafficImport.minutesFromStart": "Minutes from the start",
+  "trafficImport.msFromStart": "Milliseconds from the start",
+  "trafficImport.hoursFromStart": "Hours from the start",
+  "trafficImport.daysFromStart": "Days from the start",
+  "trafficImport.timeOfDay": "Times of day",
+  "trafficImport.compactDates": "Dates without separators (20240530)",
+  // Questions, each above its possible answers. {example} is copied from the file.
+  "trafficImport.whichDate": "Which date is it?",
+  // {example} is a date as the file writes it, 12/01/2026; the two others are that date in words: December 1, January 12.
+  "trafficImport.mayBeDate": "{example} may be {monthFirst} or {dayFirst}.",
+  "trafficImport.whichUnit": "What do the times count?",
+  "trafficImport.mayBeUnit": "The file doesn't say what “{example}” is in its times.",
+  "trafficImport.requests": "Requests",
+  // In the menu of columns: none of them holds the requests.
+  "trafficImport.noColumn": "No column",
+  // A column without a name, by its letter in a spreadsheet; and one whose name another column has too.
+  "trafficImport.column": "Column {letter}",
+  "trafficImport.sameName": "{name} (column {letter})",
+  "trafficImport.allColumns": "All {count, number} columns added up",
+  // For a file with several rows per time, one for each series (a region, a server).
+  "trafficImport.series": "Series",
+  "trafficImport.allSeries": "All {count, number} added up",
+  // {example} is a number as the file writes it, "1,234": the two answers are 1,234 and 1.234.
+  "trafficImport.decimal": "“{example}” means",
+  "trafficImport.mayBeDecimal": "Nothing else in this column says which, and the two are 1,000 times apart.",
+  "trafficImport.counts": "What do the numbers count?",
+  // {sign} is copied from the file, a unit or a column's name: "req/s".
+  "trafficImport.sign": "The file says “{sign}”.",
+  // {example} is the column's highest number, as the file writes it.
+  "trafficImport.unsure":
+    "The file doesn't say what “{example}” counts, and the wrong choice can be off by 60 times or more. Which peak looks like your traffic?",
+  "trafficImport.whichRequests": "What is one request?",
+  "trafficImport.noRequests":
+    "No column looks like a number of requests. In an access log or a list of orders, each row is one.",
+  "trafficImport.perSecond": "Requests per second",
+  "trafficImport.perMinute": "Requests per minute",
+  "trafficImport.perHour": "Requests per hour",
+  "trafficImport.perWindow": "Requests per {time}",
+  "trafficImport.perRow": "Requests in each row ({time})",
+  // A counter that is never set back: each row holds all requests so far.
+  "trafficImport.running": "A running total that only grows",
+  // {time}: the rows are counted in steps this long, "30 seconds".
+  "trafficImport.eachRow": "Each row is one request (counted every {time})",
+  // What the choice above would mean, beside each.
+  "trafficImport.result": "Peak {rate}, {total} in all",
+  "trafficImport.gaps":
+    "{count, plural, one {{count, number} gap, {time} long.} other {{count, number} gaps, the longest {time}.}}",
+  "trafficImport.gapsAre": "Gaps are",
+  "trafficImport.gapLine": "A straight line",
+  "trafficImport.gapZero": "No traffic",
+  "trafficImport.skipped":
+    "{count, plural, one {{count, number} row without a time was skipped.} other {{count, number} rows without a time were skipped.}}",
+  "trafficImport.negative":
+    "{count, plural, one {{count, number} number below zero was read as zero.} other {{count, number} numbers below zero were read as zero.}}",
+  // The first or last row of an export often counts only the minutes until it was made.
+  "trafficImport.leftOut":
+    "{count, plural, one {{count, number} row at the start or end covers less time than the others, and the file doesn't say how much. It was left out.} other {{count, number} rows at the start and end cover less time than the others, and the file doesn't say how much. They were left out.}}",
+  // Daylight saving time starts or ends in the file.
+  "trafficImport.clockChange":
+    "The clocks change in this file. The hour that comes twice or not at all is counted as it was.",
+  // The rate is above what a simulation can have, so it can't be played.
+  "trafficImport.tooFast":
+    "The highest rate is {rate}, and a simulation can play {limit} at most. Do the numbers count something else?",
+  // Read out by a screen reader after a choice changes the result. {play} is a length: "2 minutes".
+  "trafficImport.summary":
+    "Ready to play in {play}. The highest rate is {rate}, and on average the stages are {percent} off your file.",
+  // The chart: the file's curve and the stages drawn over it.
+  "trafficImport.file": "Your file",
+  "trafficImport.stages": "Stages",
+  "trafficImport.chart":
+    "{count, plural, one {Your file and the {count, number} stage it becomes. The highest rate is {rate}, at {time}.} other {Your file and the {count, number} stages it becomes. The highest rate is {rate}, at {time}.}}",
+  "trafficImport.point": "{time}: file {rate}, stages {stages}",
+  // How well the stages match, under the chart. The average rate is kept however short the run is.
+  "trafficImport.fit":
+    "On average the stages are {percent} off your file. Its highest rate and its average rate are kept.",
+  "trafficImport.fitPeakLost":
+    "On average the stages are {percent} off your file. Its average rate is kept, but its highest, {rate}, is too short to show in this run: the stages reach {stages}.",
+  "trafficImport.playIn": "Play it in",
+  "trafficImport.shorter": "{play}, {times} times shorter",
+  "trafficImport.realLength": "{play}, its real length",
+  "trafficImport.busiest": "The busiest {play}, at real length",
+  // One plain sentence: what the chosen length means for the result.
+  "trafficImport.shorterMeans":
+    "The rates stay real, but {length} pass in {play}: a backlog has far less time to build up, while autoscaling, cooldowns and timeouts keep their normal length. For those, play the busiest part at real length.",
+  "trafficImport.shorterFileMeans":
+    "The rates stay real, but {length} pass in {play}: a backlog has less time to build up, while autoscaling, cooldowns and timeouts keep their normal length.",
+  "trafficImport.realMeans":
+    "Rates and times are both real, so backlogs, autoscaling and timeouts have the time they'd really have.",
+  "trafficImport.busiestMeans":
+    "From {from}. Rates and times are both real, so backlogs, autoscaling and timeouts have the time they'd really have. The run starts with empty queues.",
+  "trafficImport.startsAt": "Starts at",
+  "trafficImport.play": "Play it",
+  "trafficImport.use": "Use these stages",
+  // Saved in the diagram: the new simulation's title, its traffic, its description and the notes it shows while it plays.
+  "trafficImport.simulationTitle": "Traffic at {name}",
+  // The same source has one already: its number, from 2.
+  "trafficImport.simulationTitleAgain": "Traffic at {name} {number, number}",
+  "trafficImport.trafficLabel": "From a CSV file",
+  "trafficImport.aboutShorter":
+    "{length} from a CSV file, from {from}, played in {play}: {times} times shorter, at the same rates. Backlogs have less time to build up than they really would.",
+  "trafficImport.aboutReal": "{length} from a CSV file, from {from}, at its real length.",
+  "trafficImport.aboutBusiest": "The busiest {play} of {length} from a CSV file, from {from}, at real length.",
+  "trafficImport.noteShorter":
+    "{length} of traffic in {play}. The rates are real, but a backlog has {times} times less time to build up.",
+  "trafficImport.noteReal": "{play} of traffic from {from}, at its real length.",
+  "trafficImport.notePeak": "The busiest moment: {rate} at {time}.",
+  "trafficImport.added": "Added “{name}”.",
+
   // Live: the simulation editor (src/live/SimPanel.tsx). A simulation is saved traffic, a timeline and expectations.
   // Field labels with "(s)" are in seconds, "(/s)" in messages per second.
   "simPanel.title": "Simulations",
@@ -7060,6 +7293,8 @@ const en = {
   "simPanel.name": "Name this simulation",
   "simPanel.traffic": "Traffic",
   "simPanel.addTraffic": "Add traffic",
+  // Under a traffic entry's shape: its stages from a file of times and requests.
+  "simPanel.fromCsv": "From a CSV file…",
   "simPanel.timeline": "Timeline",
   "simPanel.timelineHint": "Notes, outages and changes over time",
   "simPanel.expectations": "Expectations",
