@@ -131,6 +131,21 @@ it("saves a simulation that is still being written, and a new one beside a colle
   expect(second.saveSimulation.mock.calls[0]![0].id).toBe("latency-budget-2");
 });
 
+it("keeps the one that is still being written when another one was deleted meanwhile", () => {
+  const draft = { ...diagram.simulations![0]!, id: "draft", title: "Draft" };
+  const { saveSimulation, doc } = open({ simulation: draft, p95: 230 });
+  set("simulation", diagram.simulations![0]!.id);
+  doc.now = { ...diagram, simulations: diagram.simulations!.slice(1) };
+  save();
+  expect(saveSimulation).not.toHaveBeenCalled();
+  const others = [...input("simulation").querySelectorAll("option")].map((o) => o.value);
+  expect(others).toEqual(expect.arrayContaining([...diagram.simulations!.slice(1).map((s) => s.id), "draft"]));
+  expect(others).not.toContain(diagram.simulations![0]!.id);
+  set("simulation", "draft");
+  save();
+  expect(saveSimulation.mock.calls[0]![0].id).toBe("draft");
+});
+
 it("takes no limit under 1 ms, as the field says", () => {
   open({ p95: 230 });
   set("value", "0.5");

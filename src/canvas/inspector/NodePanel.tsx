@@ -30,11 +30,19 @@ export function NodePanel({
   useLocale();
   useEffect(() => {
     // Its own small download, so that the names keep their place while the settings are still on their way.
-    const keep = import("./keepPlace").then(
-      (m) => m.keepInspectorPlace(),
+    let gone = false;
+    let stop: (() => void) | undefined;
+    import("./keepPlace").then(
+      (m) => {
+        // Another component's panel may be here by now, whose place this must not touch.
+        if (!gone) stop = m.keepInspectorPlace();
+      },
       () => {},
     );
-    return () => void keep.then((stop) => stop?.());
+    return () => {
+      gone = true;
+      stop?.();
+    };
   }, []);
   const liveMode = useSyncExternalStore(planningHost.subscribe, () => !!planningHost.get());
   const warnings = useSyncExternalStore(

@@ -533,32 +533,23 @@ describe("production bundle split", () => {
     expect(others.map((asset) => asset.fileName).sort()).toEqual(workers.map((asset) => asset.fileName).sort());
   });
   it("gives every worker that plays runs what plays caches, scaling and deployments", () => {
-    const { chunks, assets } = plain();
-    const scripts = new Map(
-      assets.filter((asset) => asset.fileName.endsWith(".js")).map((asset) => [asset.fileName, String(asset.source)]),
-    );
-    // Every worker anything starts, a worker included.
-    const started = [...chunks.map((chunk) => chunk.code), ...scripts.values()].flatMap((code) =>
-      [...code.matchAll(/new Worker\(new URL\([^;]*?[`"']([\w-]+\.js)[`"']/g)].map(([, name]) => `assets/${name}`),
-    );
-    const workers = [...new Set(started)].sort();
-    expect(workers.length).toBeGreaterThanOrEqual(7);
     const plays: string[] = [];
-    for (const name of workers) {
-      const code = scripts.get(name);
-      expect(code, `${name} is built`).toBeDefined();
+    // A worker is an asset of its own, whatever its name and however it's started.
+    for (const { fileName, source } of plain().assets) {
+      const code = String(source);
       // engine.ts's own words, which no build renames.
-      if (!code!.includes("continuous traffic budget reached")) continue;
-      plays.push(name.replace(/^assets\/|-[\w-]{8}\.js$/g, ""));
+      if (!/^assets\/.*\.js$/.test(fileName) || !code.includes("continuous traffic budget reached")) continue;
+      plays.push(fileName.replace(/^assets\/|-[\w-]{8}\.js$/g, ""));
       for (const runtime of ["Cache", "Scaling"]) {
-        // The guard throws while its variable is empty: something in this worker has to fill it (installCacheRuntime).
+        // The guard throws while its variable is empty. What fills it (installCacheRuntime) is only there if something
+        // in this worker calls it: to look for any assignment would also find a local variable of the same short name.
         const guard = new RegExp(`!([\\w$]+)\\)throw\\s*(?:new )?Error\\([\`"']${runtime} runtime must be loaded`);
-        const holds = guard.exec(code!)?.[1];
-        expect(holds, `${name}: the ${runtime} guard`).toBeDefined();
-        const filled = code!
-          .split(`${holds}=`)
-          .some((_, i, all) => i > 0 && !all[i].startsWith("=") && !/[\w$.]$/.test(all[i - 1]));
-        expect(filled, `${name} loads the ${runtime} runtime`).toBe(true);
+        const holds = guard.exec(code)?.[1];
+        expect(holds, `${fileName}: the ${runtime} guard`).toBeDefined();
+        const fills = new RegExp(`function ([\\w$]+)\\(([\\w$]+)\\)\\{${holds!.replaceAll("$", "\\$")}=\\2\\}`);
+        const install = fills.exec(code)?.[1];
+        const calls = install ? code.split(`${install}(`).length - 2 : 0;
+        expect(calls, `${fileName} loads the ${runtime} runtime`).toBeGreaterThan(0);
       }
     }
     // Simulation evidence, following calls, What breaks first?, and the checks.
