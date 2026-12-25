@@ -122,6 +122,11 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   node is made and closes with Enter or Esc, or when focus leaves its name fields. The same holds for a node added
   from the rail or Ctrl+K and named with Enter straight after. An edit in between (a nudge, another node) closes it,
   and the name is then a step of its own.
+- **Pattern** (never "template" or "snippet"): a small, working piece of architecture to add to a diagram (the stencil
+  drawer's **Patterns**, Ctrl+K). It's added as a stencil is: by itself, to the one component selected, or on a
+  connection. What is yours takes the part it can play, only what's missing is added, and no setting of yours is lost or
+  changed; one Undo step. The row says what a click will do with what's selected, the message what it did. Once added
+  it's ordinary components. An **example** is a whole diagram to open.
 - **The next node**: a single selected node shows one **"+"** on its downstream side (right, or below in a
   top-to-bottom diagram; another side when a neighbour or a label is there). Never a "+" on every node, never
   on hover. **Alt+→ / Alt+↓** add downstream (the new node is fed by the selected one), **Alt+← / Alt+↑**
@@ -476,6 +481,7 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   The moment anything else undoes or redoes (Ctrl+Z, the canvas's Undo), the toast goes: its button would reverse
   a different change.
 - **Present** is the top bar's button and Ctrl+K's "Present". Presenting puts keyboard focus on the canvas.
+  Ctrl+K then offers what live view does: nothing that adds a component or a shape, or moves one.
   Presenting, **Full screen** (an icon button beside Exit presentation, or **F**) fills the screen and **Exit full
   screen** (F or Esc) comes back; it follows the browser's own Esc and F11. It isn't shown where the browser can't go
   full screen (an iframe without `allow="fullscreen"`, iOS Safari). Leaving the presentation leaves full screen too.

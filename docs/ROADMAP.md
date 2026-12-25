@@ -59,9 +59,10 @@ against the real one.
    sends the same bad messages through several brokers side by side. Being built.
 2. **Latency budgets, second round** (P11). Set a budget where you see the time, and see where a request's time goes, there
    and back. Being built.
-3. **Patterns** (new). Insert a small working piece, such as an outbox, a queue with a dead-letter queue or a cache-aside,
-   and join it to what is selected. It answers gap 5 of the [comparison with other tools](research/competitive-landscape.md).
-   Being built.
+3. **Patterns** (new). **Done:** insert one of twelve small working pieces, such as an outbox, a queue with a dead-letter
+   queue or a cache-aside, and join it to what is selected ([how it works](research/patterns.md),
+   [what is left](backlog/2026-12-25-patterns-followups.md)). It answers gap 5 of the
+   [comparison with other tools](research/competitive-landscape.md).
 4. **Load test** (new). **Done:** a saved simulation becomes a k6 script with the same traffic and thresholds, and its
    results open beside what was planned ([how it works](research/load-test.md),
    [what is left](backlog/2026-12-25-load-test-followups.md)).

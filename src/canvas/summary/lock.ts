@@ -17,6 +17,7 @@ const REFUSED = {
   addNamed: () => null,
   addAnnotation: () => null,
   addStencil: () => null,
+  addPiece: () => false,
   nextSpot: () => null,
   createConnected: () => null,
   insertNode: () => null,

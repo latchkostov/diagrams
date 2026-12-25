@@ -8,9 +8,18 @@ const PAD = 6;
  * cards with their stencil accent. Pure SVG, so it's crisp at any size and costs no rasterising.
  * Decorative: the title next to it names the diagram.
  */
-export const DiagramThumbnail = memo(function DiagramThumbnail({ thumb, testId }: { thumb: Thumb; testId?: string }) {
+export const DiagramThumbnail = memo(function DiagramThumbnail({
+  thumb,
+  testId,
+  minRatio = 0.45,
+}: {
+  thumb: Thumb;
+  testId?: string;
+  /** Its height is at least this share of its width, however flat the diagram. */
+  minRatio?: number;
+}) {
   const w = thumb.w + PAD * 2;
-  const h = Math.max(thumb.h, thumb.w * 0.45) + PAD * 2;
+  const h = Math.max(thumb.h, thumb.w * minRatio) + PAD * 2;
   const dy = (h - PAD * 2 - thumb.h) / 2;
   const centre = (i: number) => {
     const n = thumb.nodes[i];

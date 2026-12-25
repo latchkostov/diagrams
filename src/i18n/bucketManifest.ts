@@ -6,7 +6,10 @@ export const catalogBuckets = {
   tutorialTitles: [],
   // The challenges on the Tutorials page. Their titles are with the lessons' titles (scripts/i18n-plugin.ts).
   challenges: ["challenge"],
-  stencils: ["stencil"],
+  // The patterns are listed with the stencils, and found by the same searches.
+  stencils: ["stencil", "pattern"],
+  // What the patterns are for and cost: the list of them, in the stencil drawer.
+  patterns: ["patternAbout"],
   // Full "About" education text (headings, limits, fixes): loads only when About or a stencil drawer opens.
   stencilAbout: [],
   // Settings and readouts shared by the inspector, Live, planning and Checks.
