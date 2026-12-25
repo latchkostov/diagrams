@@ -9,7 +9,7 @@ How it works and why: [the plan](../research/review-comments.md). This is the UX
   count of open ones. It's blue, not the amber of Checks: a comment is not a warning.
 - **M**, because C already colours by capacity. M comments on the one selected thing; with none or several selected, on
   the place under the pointer.
-- **Menus stay within 12 rows**, the canvas's menu exactly: the next row there has to take another's place. The row reads "2 comments" when there are some to read.
+- **Menus stay within 12 rows**, the canvas's menu exactly: the next row there has to take another's place. The row reads "2 comments" when there are some to read. A cache's menu was full too, so **Edit subtitle** left the component menu: Rename opens the name with the subtitle one Tab further, and Ctrl+K still finds it.
 
 ### On the canvas
 

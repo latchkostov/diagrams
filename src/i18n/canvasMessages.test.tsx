@@ -231,7 +231,12 @@ it.each(["de", "ja"])("%s: translated bare action labels never acquire English n
   ] as const) {
     const registry = new ActionRegistry();
     registry.register(actions.filter((a) => a.id === id));
-    const context = { target, editor, selection: { nodeIds: ["a", "b", "c"], edgeIds: [], groupIds: [] } };
+    const context = {
+      target,
+      surface: "palette" as const,
+      editor,
+      selection: { nodeIds: ["a", "b", "c"], edgeIds: [], groupIds: [] },
+    };
     const item = registry.build(context)[0] as MenuItem;
     expect(actionCommands(registry, [context])[0].label).toBe(item.label);
   }

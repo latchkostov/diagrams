@@ -715,7 +715,9 @@ export function builtinActions(): Action[] {
       run: (ctx) => ctx.editor.startEditing({ kind: "node", id: ctx.nodeId!, field: "label" }),
     },
     {
+      // Rename opens the name with the subtitle one Tab further, so the menu needs no line of its own for it.
       id: "node.edit-sublabel",
+      paletteOnly: true,
       section: "edit",
       targets: ["node"],
       get label() {
