@@ -13,8 +13,8 @@ const ChecksMarkers = defineLazySurface({
   export: "skip",
   retryToast: true,
 });
-import { useChecksState, useHotFinding, type ChecksStore } from "./useChecks";
-import { findingOrder, selectedFinding } from "./findingOrder";
+import type { Summary } from "../summary/project";
+import { useChecksState, type ChecksStore } from "./useChecks";
 
 // What shows the checks on the canvas, each subscribed to the canvas's ChecksStore on its own, so a new result or
 // a hovered row re-renders only these, never the canvas. The card and the inspector's row are a lazy chunk.
@@ -83,7 +83,12 @@ export function ChecksCardView({
       applied={store.markStale}
       result={state.result}
       state={state}
-      selection={{ ...selection, select: store.selection.select, filter: store.selection.filter }}
+      selection={{
+        ...selection,
+        inside: store.inside(),
+        select: store.selection.select,
+        filter: store.selection.filter,
+      }}
       top={top}
       placement={placement}
       onMount={() => {
@@ -98,28 +103,8 @@ export function ChecksCardView({
   );
 }
 
-export function ChecksMarkersView({ store }: { store: ChecksStore }) {
-  const { result, byElement } = useChecksState(store);
-  const hot = useHotFinding(store);
-  const selection = useSyncExternalStore(store.selection.subscribe, store.selection.get);
-  const ordered = findingOrder(result?.findings ?? []);
-  const selected = selectedFinding(ordered, selection.finding, selection.element);
-  return result ? (
-    <ChecksMarkers
-      byElement={byElement}
-      hot={hot}
-      selected={selected?.id ?? null}
-      numbers={new Map(ordered.map((finding, index) => [finding.id, index + 1]))}
-      onSelect={(id) => {
-        checksPanel.open();
-        store.selection.select(id);
-      }}
-      onFilter={(id) => {
-        checksPanel.open();
-        store.selection.filter(id);
-      }}
-    />
-  ) : null;
+export function ChecksMarkersView(props: { store: ChecksStore; summary?: Summary }) {
+  return useChecksState(props.store).result && <ChecksMarkers {...props} />;
 }
 
 /** A single selected node's or connection's findings, at the top of its inspector. */

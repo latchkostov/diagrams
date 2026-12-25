@@ -194,7 +194,7 @@ export function CallWaitFields({
               hint: t("threads.poolHint"),
             }}
             value={caller?.poolConnections}
-            onChange={(v) => set({ poolConnections: typeof v === "number" ? Math.floor(v) : undefined })}
+            onChange={(v) => set({ poolConnections: typeof v === "number" ? Math.round(v) : undefined })}
           />
           {origin("poolConnections")}
           {!policy.blocking && stencilRole(stencil) === "processor" && (

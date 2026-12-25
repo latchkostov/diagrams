@@ -208,8 +208,9 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
         (!!cost && Math.max(cost.components.length, cost.notCounted.length) > limit),
     });
   }
+  const shut = groups.filter((g) => g.collapsed).length;
   const lines = [
-    `Diagram ${quote(d.title)} · direction ${d.direction ?? "LR"} · ${nodes.length} nodes, ${edges.length} connections, ${groups.length} boundaries, ${sims.length} simulations`,
+    `Diagram ${quote(d.title)} · direction ${d.direction ?? "LR"} · ${nodes.length} nodes, ${edges.length} connections, ${groups.length} boundaries${shut ? ` (${shut} collapsed)` : ""}, ${sims.length} simulations`,
   ];
   if (d.description) lines.push(`description: ${quote(d.description)}`);
   if (!types.complete) lines.push("Message type propagation incomplete: work budget reached.");
@@ -266,7 +267,7 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
   for (const g of groups)
     add(
       () =>
-        `boundary ${quote(g.id)} ${quote(g.label)} (${g.tone ?? "neutral"}): ${nodes
+        `boundary ${quote(g.id)} ${quote(g.label)} (${g.tone ?? "neutral"}${g.collapsed ? ", collapsed" : ""}): ${nodes
           .filter((n) => n.group === g.id)
           .map((n) => quote(n.id))
           .join(", ")}`,

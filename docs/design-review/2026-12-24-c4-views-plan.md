@@ -92,9 +92,9 @@ anything read-only, it lasts for the visit: it must not count as the first edit,
 | Mermaid                   | Whole diagram, field dropped, as other boundary styling is. An export of the summary can come later                                                                                                                    |
 | SVG and PNG               | What's on screen: they copy the live canvas (`src/interop/image.ts`)                                                                                                                                                   |
 | Interactive HTML, embeds  | Same canvas component. Opens collapsed, can be expanded; nothing saved                                                                                                                                                 |
-| Skill viewer              | Shows it expanded until PR 4 (the zip has a cap of its own)                                                                                                                                                            |
-| Agents                    | PR 1: `describe_diagram` still describes everything. PR 4: it marks collapsed boundaries, and boundary updates accept `collapsed` (`src/ai/ops.ts`). Not `set_meta`: this belongs to one boundary                      |
-| Skill's validator         | Accepts it already: unknown boundary fields aren't checked (`skills/livediagrams-full/scripts/lib/check.mjs:306-319`). Its format reference is generated from the schema                                               |
+| Skill viewer              | Opens collapsed, and expands, as in Interactive HTML                                                                                                                                                                   |
+| Agents                    | `describe_diagram` still describes everything. It marks collapsed boundaries, and boundary updates accept `collapsed` (`src/ai/ops.ts`). Not `set_meta`: this belongs to one boundary                                  |
+| Skill's validator         | Checks that it's true or false (`skills/livediagrams-full/scripts/lib/check.mjs`). Its format reference is generated from the schema                                                                                   |
 | Checks                    | Not read. A finding never appears or disappears because something is collapsed                                                                                                                                         |
 | Comparison                | Ignored, next to position and size (`src/model/diagramDiff.ts:102-111`). Otherwise collapsing shows as "1 boundary updated"                                                                                            |
 
@@ -209,7 +209,7 @@ or the document's nodes. `useEditor` and the engine stay as they are.
    "a drag changes nothing"; both themes; an example isn't copied to the library; a room partner sees no change.
 3. **Live on a summary.** _Built._ Messages and rates on lines, trouble on cards. Tests: the same seed gives the same run, collapsed or
    not; particles stay on drawn lines; collapsing mid-run doesn't restart.
-4. **Everywhere else.** Checks counts, names in What breaks first?, agents, the skill viewer. Tests per surface and the
+4. **Everywhere else.** _Built._ Checks counts, names in What breaks first?, agents, the skill viewer. Tests per surface and the
    size of the zip.
 
 Each can be the last one. After them, by demand: moving cards, a Mermaid C4 export of the summary, named views.

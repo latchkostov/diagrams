@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../components/Icon";
@@ -34,11 +35,15 @@ export interface CompareViewProps {
   onSwap(): void;
   /** Back to choosing what to compare with (missing when it was opened for two given versions). */
   onAnother?: () => void;
+  anotherLabel?: string;
+  /** What can be done with the older version (the version history's Restore), and why it wasn't. */
+  actions?: ReactNode;
+  problem?: string;
   onClose(): void;
 }
 
 /** Two versions of a diagram, over the whole window: drawn together, and as a list. Nothing in it can edit. */
-export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewProps) {
+export function CompareView({ pair, onSwap, onAnother, anotherLabel, actions, problem, onClose }: CompareViewProps) {
   useLocale();
   const panel = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
@@ -193,9 +198,10 @@ export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewPro
           </div>
           {onAnother && (
             <button type="button" className="btn cmp-another" onClick={onAnother} data-testid="compare-another">
-              {t("compare.another")}
+              {anotherLabel ?? t("compare.another")}
             </button>
           )}
+          {actions && <div className="cmp-actions">{actions}</div>}
           <button
             type="button"
             className="icon-btn"
@@ -207,6 +213,11 @@ export function CompareView({ pair, onSwap, onAnother, onClose }: CompareViewPro
             <Icon name="close" size={14} />
           </button>
         </header>
+        {problem && (
+          <p className="cmp-error" role="alert" data-testid="compare-problem">
+            {problem}
+          </p>
+        )}
         <div className="cmp-body">
           <section className="cmp-stage" aria-label={t("compare.canvas")}>
             <CompareStage

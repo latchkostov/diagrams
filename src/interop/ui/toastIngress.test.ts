@@ -63,6 +63,24 @@ it("gives an action found before download to its notification, and none to one a
   toast.dismiss();
 });
 
+it("keeps a patient notification and the others apart before download, in any order", async () => {
+  const { toast, notify } = await import("./toast");
+  const { openModalLayer } = await import("../../lib/modalLayers");
+  notify("Its versions were removed", { patient: true });
+  const task = toast.busy("Export", { blocking: true });
+  const undo = toast.info("Deleted", { action: { label: "Undo", run() {} } });
+  const second = notify("No room", { patient: true });
+  openModalLayer({} as HTMLElement, { feedback: {} as HTMLElement })();
+  const { toast: interaction } = await import("./toastRuntime");
+  const order: number[] = [];
+  while (interaction.current) {
+    order.push(interaction.current.id);
+    toast.dismiss(interaction.current.id);
+  }
+  // Of two that wait, the latest is said, as always.
+  expect(order).toEqual([task, undo, second]);
+});
+
 it("keeps what waits for the renderer compact: invalidation runs and progress, replayed with the same effect", async () => {
   const { toast, installToastRuntime, HISTORY_PENDING } = await import("./toast");
   const bound = {};

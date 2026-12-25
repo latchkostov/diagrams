@@ -22,6 +22,7 @@ import { registerScenarioPlanner } from "./lib/scenarioPlanner";
 import { registerEditorRequestChecks } from "./lib/registerEditorRequestChecks";
 import { redirectRetiredExample } from "./examples/retired";
 import { adoptRetiredExampleEdits } from "./lib/diagramIO";
+import { forgetting } from "./versions/hook";
 
 // A retired example’s address opens its replacement before anything reads the URL (src/examples/retired.ts).
 const redirected = redirectRetiredExample(window.location.href);
@@ -38,6 +39,8 @@ const language = startI18n();
 // Inside the storage lifecycle, so a device clear in another tab can't be undone by a late recovery: edits saved
 // under a retired example's slug become one of your diagrams.
 void adoptRetiredExampleEdits(language);
+// Earlier versions that the last visit had no time to delete.
+forgetting.finish();
 
 const render = () =>
   createRoot(document.getElementById("root")!).render(

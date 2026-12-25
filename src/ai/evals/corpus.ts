@@ -7,6 +7,8 @@ export interface ExpectedGraph {
    */
   nodes: { label: string; stencil: string; accept?: string[] }[];
   edges: [string, string][];
+  /** The labels of the boundaries shown as one card. */
+  collapsed?: string[];
 }
 export interface EvalTurn {
   ops: DiagramOp[];
@@ -266,6 +268,52 @@ diagramEvals.push({
           ["Orders", "Billing"],
           ["Orders", "Shipping"],
         ],
+      },
+    },
+  ],
+});
+const checkout: ExpectedGraph = {
+  nodes: [
+    { label: "Web", stencil: "client.browser" },
+    { label: "API", stencil: "service.node" },
+    { label: "Orders", stencil: "postgres" },
+  ],
+  edges: [
+    ["Web", "API"],
+    ["API", "Orders"],
+  ],
+};
+diagramEvals.push({
+  description:
+    "Put the API and its database in a Checkout boundary, collapse it, then rename the API and show the detail",
+  turns: [
+    {
+      ops: [
+        { op: "add_node", kind: "browser", label: "Web", key: "web" },
+        { op: "add_node", kind: "Node.js", label: "API", key: "api" },
+        { op: "add_node", kind: "pg", label: "Orders", key: "db" },
+        { op: "connect", from: "web", to: "api", kind: "sync" },
+        { op: "connect", from: "api", to: "db", kind: "sync" },
+        { op: "add_boundary", label: "Checkout", members: ["api", "db"] },
+      ],
+      expected: { ...checkout, collapsed: [] },
+    },
+    {
+      ops: [{ op: "update", target: "Checkout", collapsed: true }],
+      expected: { ...checkout, collapsed: ["Checkout"] },
+    },
+    {
+      ops: [
+        { op: "update", target: "API", label: "Checkout API" },
+        { op: "update", target: "Checkout", collapsed: false },
+      ],
+      expected: {
+        nodes: checkout.nodes.map((n) => (n.label === "API" ? { ...n, label: "Checkout API" } : n)),
+        edges: [
+          ["Web", "Checkout API"],
+          ["Checkout API", "Orders"],
+        ],
+        collapsed: [],
       },
     },
   ],
