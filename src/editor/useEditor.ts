@@ -6,7 +6,7 @@ import { changeNodeStencil } from "../model/changeNodeStencil";
 import { t } from "../i18n";
 import { kindLabel, relationNoun } from "../i18n/chrome";
 import { annotationGeometryMessage, relationChangeMessage } from "./editMessages";
-import { useLayoutEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useReactFlow, type ReactFlowInstance } from "@xyflow/react";
 import { flushSync } from "react-dom";
 import { edgeToFlow, toFlow, type DiagramMeta } from "../canvas/convert";
@@ -65,7 +65,6 @@ import {
   movedSince,
   placeNodes,
   placeTidied,
-  planTidy,
   positionDeltas,
   refitsOf,
   resized,
@@ -101,7 +100,8 @@ import { expandSelection } from "./expandSelection";
 import { makePayload, mergeRoutes, parsePayload, remapPayload, type ClipboardPayload } from "./clipboard";
 import { hasEdgeRouting, hasNodeRouting } from "../model/requestRouting";
 import { stencilIdBase, uniqueId } from "./ids";
-import { layeredLayout } from "./layout";
+import { layoutCode, loadLayoutCode } from "./layoutCode";
+import { whenIdle } from "../lib/lazyLoad";
 import type { HistoryApi } from "./useHistory";
 import type { ArrangementOperands, EditorApi, EditorPrefs, NewNode, Selection, XY } from "./types";
 import { diagramDiff } from "./diagramDiff";
@@ -222,6 +222,8 @@ export function useEditor(deps: EditorDeps & EditorState): EditorApi {
     editor.updateDeps(rf, deps, deps);
     return editor.close;
   });
+  // Tidy up and Auto-layout are ready before anyone gets to them.
+  useEffect(() => whenIdle(() => void loadLayoutCode().catch(() => {})), []);
   return editor.api;
 }
 
@@ -858,11 +860,16 @@ export function createEditor(
       movePositions(spreadOverlaps(boxes, distribute(boxes, axis), axis));
     },
     tidy: (ids) => {
+      const code = layoutCode();
+      if (!code) {
+        layoutWhenMeasured(() => api.tidy(ids));
+        return false;
+      }
       const set = new Set(ids);
       const ns = rf.getNodes();
       const picked = ns.filter((n): n is DiagramFlowNode => set.has(n.id) && isDiagram(n));
       if (picked.length < 2) return false;
-      const plan = planTidy(ns, picked, rf.getEdges(), latest().meta.direction, latest().nodeSize);
+      const plan = code.planTidy(ns, picked, rf.getEdges(), latest().meta.direction, latest().nodeSize);
       if (!plan) {
         notify(t("chrome.couldnTFindRoomNothingMoved"));
         return false;
@@ -1135,7 +1142,7 @@ export function createEditor(
     openInspector: (field) => deps().openInspector(field),
     showShortcuts: () => deps().showShortcuts(),
     autoLayout: () =>
-      layoutWhenMeasured(() => {
+      layoutWhenMeasured(({ layeredLayout }) => {
         const d = getDiagram();
         const pos = layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction });
         const resetCount = movePositions(pos, true);

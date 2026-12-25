@@ -3,10 +3,11 @@ import type { DiagramFile } from "../../model/types";
 import type { CheckResult, Finding } from "../../checks/types";
 import type { WithEvidence } from "../../checks/evidenceMerge";
 import { createCheckScheduler, type CheckScheduler } from "./scheduler";
-import { runChecksOffThread } from "./runner";
 import { NO_EVIDENCE, SimulationRuns, type EvidenceSink, type EvidenceView, type SimContent } from "./simulationRuns";
 import { setEditingRuns } from "./editingRuns";
 import { FindingSelection } from "./findingSelection";
+import { checksPanel } from "./checksPanel";
+import { loadFailed, loadRecovered } from "../../lib/lazyLoad";
 import {
   beginObservedWork,
   sameObservationSource,
@@ -342,7 +343,7 @@ export class CheckRuns {
 
   constructor(
     deliver: (result: CheckResult, diagram: DiagramFile) => void,
-    run: (d: DiagramFile) => Promise<CheckResult> = runChecksOffThread,
+    run?: (d: DiagramFile) => Promise<CheckResult>,
     scheduler?: (task: () => Promise<void>) => CheckScheduler,
   ) {
     const task = async () => {
@@ -364,7 +365,7 @@ export class CheckRuns {
       // An empty diagram has nothing to check: that's a finished check, not one still running.
       let next: CheckResult;
       try {
-        next = diagram.nodes.length ? await run(diagram) : NOTHING_TO_CHECK;
+        next = diagram.nodes.length ? await (run ?? (await this.runner()))(diagram) : NOTHING_TO_CHECK;
         this.failed = false;
       } catch (error) {
         if (current()) report?.("failed", undefined, origin);
@@ -384,6 +385,22 @@ export class CheckRuns {
     };
     this.scheduler = scheduler ? scheduler(task) : createCheckScheduler(task);
   }
+
+  /**
+   * What runs the checks, a download of its own that comes with the first run. Opening the Checks card tries a failed one
+   * again; with the card open, a toast offers Retry.
+   */
+  private async runner() {
+    try {
+      const { runChecksOffThread } = await import("./runner");
+      loadRecovered(this.retry);
+      return runChecksOffThread;
+    } catch (error) {
+      if (checksPanel.isOpen()) loadFailed(this.retry, undefined, true);
+      throw error;
+    }
+  }
+  private readonly retry = () => this.retryFailed();
 
   setRead(read: () => DiagramFile) {
     this.read = read;

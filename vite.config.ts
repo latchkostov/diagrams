@@ -256,6 +256,19 @@ export default defineConfig({
   },
   worker: { plugins: () => [messageLuckInWorkers()] },
   build: {
+    modulePreload: {
+      // What the importing chunk loaded with (the entry's chunks, and the canvas's own for what the canvas imports) is
+      // here already: naming it again for every lazy import only makes the importing chunk larger.
+      resolveDependencies: (_file, deps, { hostId, hostType }) =>
+        hostType === "html"
+          ? deps
+          : deps.filter(
+              (dep) =>
+                !/(?:^|\/)(?:rolldown-runtime|shell-runtime|preload-helper|native|examples|index)-[^/]+\.js$/.test(
+                  dep,
+                ) && !(/(?:^|\/)CanvasView-/.test(hostId) && /(?:^|\/)canvas-shared-/.test(dep)),
+            ),
+    },
     // Icons are many small SVGs; serving them as cached files keeps them out of the main JS chunk.
     assetsInlineLimit: 0,
     rolldownOptions: {

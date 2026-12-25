@@ -22,6 +22,7 @@ import en from "../../../src/i18n/en";
 import { parse, type Part } from "../../../src/i18n/icu";
 import { expectGolden } from "../lib/golden";
 import { sha256 } from "../lib/hash";
+import { stencilText } from "../../../scripts/i18n-plugin";
 
 function render(): Record<string, unknown> {
   const counts = (fn: (n: number) => string) => Object.fromEntries([0, 1, 2, 5, 21, 1000].map((n) => [n, fn(n)]));
@@ -146,7 +147,8 @@ it("every message in every language", async () => {
       const english = parts.every((p) => p.type === "text")
         ? parts.map((p) => (p.type === "text" ? p.value : "")).join("")
         : undefined;
-      const entry = catalog[i] ?? (english !== undefined ? catalog[english] : undefined);
+      const lookup = english !== undefined && stencilText(key) ? `@${english}` : english;
+      const entry = catalog[i] ?? (lookup !== undefined ? catalog[lookup] : undefined);
       const route = key.startsWith("route.");
       if (entry === undefined) {
         if (route) shapedFallback++;

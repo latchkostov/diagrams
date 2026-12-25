@@ -282,7 +282,14 @@ ${early.join("\n")}`);
 ${formatViolations(violations)}`);
 }
 
-const byText = (key: Key, numbered: Set<Key>) => plain(key) && !numbered.has(key);
+/**
+ * Stencil names and subtitles, under their English marked with "@": src/i18n/stencils.ts has a stencil, not a message key.
+ * Marked, a product's name that stays as it is ("Square") never picks up another message with the same English.
+ */
+export const stencilText = (key: string) => /^stencil\.(?:subtitle\w+|\w+Name)$/.test(key);
+const stencilEntry = (key: Key) => JSON.stringify(`@${en[key]}`);
+
+const byText = (key: Key, numbered: Set<Key>) => plain(key) && !numbered.has(key) && !stencilText(key);
 
 /** The languages with a catalog in src/i18n/locales (`de.json`; not the `.meta.json` beside it). */
 export function catalogLocales(dir = LOCALES_DIR): string[] {
@@ -308,7 +315,7 @@ export function readCatalog(code: string, dir = LOCALES_DIR): Partial<Record<Key
  */
 export function numberedKeys(catalogs: Partial<Record<Key, string>>[]): Set<Key> {
   const byEnglish = new Map<string, Key[]>();
-  for (const k of keys) if (plain(k)) byEnglish.set(en[k], [...(byEnglish.get(en[k]) ?? []), k]);
+  for (const k of keys) if (plain(k) && !stencilText(k)) byEnglish.set(en[k], [...(byEnglish.get(en[k]) ?? []), k]);
   // This action is shared by the core menu and the lazy cache editor. A numeric lookup avoids
   // repeating its English label in every core locale while both callers keep the same translation.
   const out = new Set<Key>(["cache.addRules"]);
@@ -371,7 +378,13 @@ export function compileCatalog(
     }
     const textKey = byText(key, numbered);
     // A plain English message stays plain in every language (the validator checks); if not, number it.
-    entries.push(`${textKey && compiled.startsWith('"') ? JSON.stringify(en[key]) : ids.get(key)}:${compiled}`);
+    const entry =
+      textKey && compiled.startsWith('"')
+        ? JSON.stringify(en[key])
+        : stencilText(key)
+          ? stencilEntry(key)
+          : ids.get(key);
+    entries.push(`${entry}:${compiled}`);
   }
   return [
     `import { helpersFor } from ${JSON.stringify(HELPERS)};`,
@@ -555,7 +568,7 @@ export function rewriteCalls(
         return;
       }
       const k = first.value as Key;
-      const n = ids.get(k);
+      const n = stencilText(k) && ids.has(k) ? stencilEntry(k) : ids.get(k);
       if (n === undefined) {
         onError(`Unknown message "${first.value}" (add it to src/i18n/en.ts)`);
         return;

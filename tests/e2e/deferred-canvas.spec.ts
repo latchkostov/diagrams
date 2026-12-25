@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, gotoCanvas, savedDiagram, STORAGE_KEYS, waitForSelectionSettled } from "./fixtures";
+import { chunk, holdChunk } from "./chunk";
+import { command } from "./keyboard-tutorial-driver";
 
 const slug = "kafka-order-pipeline";
 async function seed(page: Page, diagram: object) {
@@ -272,5 +274,105 @@ test("cancelling a stalled geometry download releases the canvas and permits ret
     expect(await page.evaluate(() => document.documentElement.dataset.retrySvg)).toContain("Still editable");
   } finally {
     held.resolve(undefined);
+  }
+});
+
+/** Three connected cards on top of each other's rows: any layout moves them. */
+const messy = {
+  nodes: ["a", "b", "c"].map((id, i) => ({ id, stencil: "service.go", label: id, x: i * 260, y: 400 - i * 160 })),
+  edges: [
+    { id: "ab", from: "a", to: "b" },
+    { id: "bc", from: "b", to: "c" },
+  ],
+};
+const layouts = chunk("layouts", "src/editor/layouts.ts");
+const places = async (page: Page) => (await savedDiagram(page)).nodes.map((n) => [n.x, n.y]);
+const inOneRow = (at: number[][]) => new Set(at.map(([, y]) => y)).size === 1;
+async function press(page: Page, action: "Tidy up" | "Auto-layout") {
+  if (action === "Tidy up") {
+    // The Inspector opens on the right: the card nearest to it first.
+    await page.getByTestId("node-c").click();
+    for (const id of ["b", "a"]) await page.getByTestId(`node-${id}`).click({ modifiers: ["ControlOrMeta"] });
+    await page.getByTestId("inspector-tidy").click();
+    return;
+  }
+  await command(page, "action:canvas.auto-layout", "Auto-layout");
+}
+
+test("the layouts' code arrives by itself once the canvas is idle", async ({ page }) => {
+  const arrived = page.waitForResponse((response) => layouts.test(response.url()));
+  await seed(page, messy);
+  await gotoCanvas(page, slug);
+  expect((await arrived).ok()).toBe(true);
+});
+
+for (const action of ["Tidy up", "Auto-layout"] as const)
+  test(`${action} pressed before its code is here runs when it arrives, and Retry recovers it`, async ({ page }) => {
+    const held = await holdChunk(page, layouts);
+    try {
+      await seed(page, messy);
+      await gotoCanvas(page, slug);
+      await expect.poll(held.requested).toBe(true);
+      await press(page, action);
+      const before = messy.nodes.map((n) => [n.x, n.y]);
+      expect(await places(page)).toEqual(before);
+      // The quiet download may fail unseen; the one someone waits for says so.
+      held.fail = true;
+      held.release();
+      await expect(page.getByTestId("lazy-load-retry")).toBeVisible();
+      expect(await places(page)).toEqual(before);
+      held.fail = false;
+      await page.getByTestId("lazy-load-retry").click();
+      await expect.poll(async () => inOneRow(await places(page))).toBe(true);
+      await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+      // One step: a single Undo puts the cards back.
+      await page.getByTestId("undo-button").click();
+      await expect.poll(() => places(page)).toEqual(before);
+    } finally {
+      held.release();
+    }
+  });
+
+test("Undo drops a layout still waiting for its code", async ({ page }) => {
+  const held = await holdChunk(page, layouts);
+  try {
+    await seed(page, messy);
+    await gotoCanvas(page, slug);
+    await press(page, "Auto-layout");
+    await page.getByTestId("undo-button").click();
+    await expect(page.getByTestId("undo-button")).toBeDisabled();
+    const arrived = page.waitForResponse((response) => layouts.test(response.url()));
+    held.release();
+    await (await arrived).finished();
+    // A layout pressed now is the only one that runs.
+    await press(page, "Auto-layout");
+    await expect.poll(async () => inOneRow(await places(page))).toBe(true);
+    await page.getByTestId("undo-button").click();
+    await expect.poll(() => places(page)).toEqual(messy.nodes.map((n) => [n.x, n.y]));
+    await expect(page.getByTestId("undo-button")).toBeDisabled();
+  } finally {
+    held.release();
+  }
+});
+
+test("Checks opened while its runner is held says it is checking, and Retry recovers a failed download", async ({
+  page,
+}) => {
+  const held = await holdChunk(page, chunk("runner", "src/canvas/checks/runner.ts"));
+  try {
+    await gotoCanvas(page, "slow-payment-provider");
+    await command(page, "action:canvas.check-diagram", "Check diagram");
+    await expect(page.getByTestId("checks-running")).toBeVisible();
+    await expect.poll(held.requested).toBe(true);
+    held.fail = true;
+    held.release();
+    await expect(page.getByTestId("lazy-load-retry")).toBeVisible();
+    held.fail = false;
+    await page.getByTestId("lazy-load-retry").click();
+    await expect(page.getByTestId("checks-summary")).toBeVisible();
+    await expect(page.getByTestId("checks-running")).toHaveCount(0);
+    await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);
+  } finally {
+    held.release();
   }
 });

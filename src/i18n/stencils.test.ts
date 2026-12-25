@@ -19,6 +19,7 @@ import * as searchCore from "../lib/stencilSearchCore";
 import { categoryLabel } from "./chrome";
 import { stencilLabel, stencilSubtitle, vendorLabel } from "./stencils";
 import { stencilDescription } from "./stencilDescriptions";
+import { readCatalog, stencilText } from "../../scripts/i18n-plugin";
 
 afterEach(() => {
   state.l = "en";
@@ -34,6 +35,26 @@ describe("stencil display text", () => {
       expect(vendorLabel(s.vendor), s.id).toBe(s.vendor);
     }
   });
+
+  it.each(Object.keys(catalogs).filter((code) => code !== "en-XA"))(
+    "%s shows its own translation of every name and subtitle",
+    async (code) => {
+      const messages = readCatalog(code);
+      const keys = (Object.keys(en) as (keyof typeof en)[]).filter(stencilText);
+      const translation = new Map(keys.map((key) => [en[key] as string, messages[key] ?? en[key]]));
+      state.l = code;
+      state.c = (await catalogs[code]()).default as Catalog;
+      for (const s of [...catalog, FALLBACK_STENCIL])
+        for (const [english, shown] of [
+          [s.label, stencilLabel(s)],
+          [s.defaultSublabel, stencilSubtitle(s)],
+        ]) {
+          if (!english) continue;
+          // A product's name stays as it is, whatever another message with that English says.
+          expect(shown, `${s.id}: ${english}`).toBe(translation.get(english) ?? english);
+        }
+    },
+  );
 
   it("pseudo-locale localizes every translatable stencil field", async () => {
     state.l = "en-XA";

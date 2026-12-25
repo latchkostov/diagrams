@@ -804,7 +804,7 @@ describe("the downloadable skill", () => {
   it("replaces document authoring commands with the viewer's read-only port", async () => {
     const { modules } = await buildViewer(root);
     expect(modules.some((id) => id.endsWith("/src/export/viewer/readOnlyEditor.ts"))).toBe(true);
-    expect(modules.filter((id) => /\/src\/editor\/(?:useEditor|arrange|layout)\.ts$/.test(id))).toEqual([]);
+    expect(modules.filter((id) => /\/src\/editor\/(?:useEditor|arrange|layouts?|layoutCode|tidy)\.ts$/.test(id))).toEqual([]);
   }, 30_000);
   it("keeps authoring history and clipboard out while retaining the viewer's Live keyboard navigation", async () => {
     const { modules } = await buildViewer(root);
