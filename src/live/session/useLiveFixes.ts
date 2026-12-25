@@ -3,10 +3,10 @@ import { t, useLocale } from "../../i18n";
 import { effectiveCallerPolicy } from "../../editor/callerPolicy";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { loadFailed, loadOnce } from "../../lib/lazyLoad";
 import { capacitySaveCandidate, capacitySaveError } from "../capacityPersistence";
 import type { Trouble, TroubleAction } from "../observedTrouble";
 import { troubleLeads } from "../troubleLeads";
+import { forgetAdding, withAdding } from "./adding";
 import { useObservedTrouble } from "../useObservedTrouble";
 
 import type { Dispatch, SetStateAction } from "react";
@@ -19,29 +19,6 @@ import type { TraceSpotlight } from "./useTraceSpotlight";
 import { useInteraction } from "../../canvas/interaction";
 import type { ApplyThreadFix } from "../threadFixes";
 export { useLiveDiagramChanges } from "./useLiveDiagramChanges";
-
-/** What adds a consumer or a dead-letter queue downloads when someone first asks for one. */
-const adding = loadOnce(() => import("../addConsumer"));
-type Adding = (m: typeof import("../addConsumer")) => void;
-/** What the download is for: the last press only, so pressing twice adds one. */
-let wanted: Adding | undefined;
-function withAdding(add: Adding): void {
-  const loading = wanted;
-  wanted = add;
-  if (loading) return;
-  const take = () => {
-    const last = wanted;
-    wanted = undefined;
-    return last;
-  };
-  adding().then(
-    (m) => take()?.(m),
-    () => {
-      const last = take();
-      if (last) loadFailed(() => withAdding(last), undefined, true);
-    },
-  );
-}
 
 export function useLiveFixes({
   session,
@@ -75,18 +52,15 @@ export function useLiveFixes({
     [camera, capacityOpen],
   );
 
-  /** Off once Live is left: a download that ends after that, or its Retry, adds nothing. */
-  const here = useRef(false);
-  useEffect(() => {
-    here.current = true;
-    return () => void (here.current = false);
-  }, []);
+  useEffect(() => forgetAdding, []);
+  /** Slow motion can have started while the download ran: the run it shows must not change. */
+  const locked = () => !!slowRef.current?.session.active;
 
   /** "Nobody reads X" › Add a consumer: a service reading it, one undoable edit (the run restarts with it). */
   const addReader = useCallback(
     (brokerId: string) => {
       withAdding((m) => {
-        if (slowRef.current?.session.active || !editor || !here.current) return;
+        if (locked() || !editor) return;
         // Rendered now, as in the click before the download: the toast's Undo names the newest rendered step.
         if (!flushSync(() => m.addConsumer(editor, brokerId))) return;
         m.sayConsumerAdded(editor, brokerId);
@@ -131,7 +105,7 @@ export function useLiveFixes({
       } else if (action.kind === "add-consumer") addReader(action.node);
       else if (action.kind === "add-dlq") {
         withAdding((m) => {
-          if (editor && here.current && flushSync(() => m.addDeadLetterQueue(editor, action.node))) {
+          if (editor && !locked() && flushSync(() => m.addDeadLetterQueue(editor, action.node))) {
             flash(t("liveSession.addedDeadLetter"));
             revealAdded();
           }

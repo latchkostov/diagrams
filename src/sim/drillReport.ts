@@ -1,6 +1,7 @@
 import { faultTarget, type DrillPreset, type Fault } from "../model/faults";
 import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
+import { revisionAtLeast } from "../model/revisions";
 import { follow } from "./rollout";
 import type { EdgeSimProps, SimEngine } from "./types";
 
@@ -50,9 +51,9 @@ export interface DeployOutcome {
   replaced?: true;
   /**
    * Messages lost meanwhile that those failures don't explain, by component, most first: real units. A request that
-   * fails also counts as lost for each caller waiting for it, so of a caller's losses only what is over them is here.
+   * fails also counts as lost for each caller waiting for it (`waits`), so of its losses only what is over them is here.
    */
-  elsewhere?: { node: string; lost: number }[];
+  elsewhere?: { node: string; lost: number; waits?: true }[];
 }
 
 /** Losses that pause this long after a restore count as stopped. */
@@ -153,13 +154,15 @@ export function createDrillRecorder(
     const before = scratch!.lost;
     if (fault.kind !== "deploy" || !deploy || !before) return;
     scratch!.lost = undefined;
-    // Everything that waits for the component, however far up.
+    // Everything that waits for the component's answer, however far up. Before p3-w1 no caller waits.
     const waiting = new Set([fault.node]);
-    for (const id of waiting) for (const e of flow) if (e.to === id) waiting.add(e.from);
+    if (revisionAtLeast(diagram.planning?.revision, "p3-w1"))
+      for (const id of waiting) for (const e of flow) if (e.to === id && e.kind === "sync") waiting.add(e.from);
     const more = diagram.nodes
       .map(({ id }) => ({
         node: id,
         lost: real(engine.lostTotal(id) - before.get(id)!) - (waiting.has(id) ? deploy.failedAll : 0),
+        ...(waiting.has(id) && id !== fault.node && { waits: true as const }),
       }))
       .filter(({ lost }) => lost >= 0.5)
       .sort((a, b) => b.lost - a.lost);
@@ -209,6 +212,13 @@ export function createDrillRecorder(
       // Rolling back by hand ends a deployment's window once the old version has everything again (follow).
       if (fault.kind === "purge" || (fault.kind === "deploy" && !faultActive(fault))) return;
       const key = `${fault.kind}:${faultTarget(fault)}`;
+      // What is lost from here on is this fault's: a deployment that is over is done losing, or nobody can tell.
+      if (faultActive(fault))
+        for (const over of state.open)
+          if (over.scratch && over.window.deploy && over.window.endMs !== undefined) {
+            settle(over, now, engine.lostTotal(), true);
+            over.window.recoveredMs ??= undefined;
+          }
       const held = state.open.find((o) => o.key === key && o.window.endMs === undefined);
       if (faultActive(fault)) {
         if (held) {

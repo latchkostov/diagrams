@@ -68,13 +68,26 @@ export function drillWindowWords(window: DrillWindow, diagram: DiagramFile) {
  * at the component, never again for each caller that waited for them.
  */
 export function deployResult(windows: readonly DrillWindow[] = [], most: number, diagram: DiagramFile) {
-  let found: { window: DrillWindow; at: string; count: number } | undefined;
+  let found: { window: DrillWindow; at: string; count: number; own: boolean } | undefined;
   for (const window of windows) {
-    if (window.fault.kind !== "deploy" || !window.deploy || window.deploy.replaced) continue;
-    const { failedAll, elsewhere } = window.deploy;
-    const { node: at, lost: count } =
-      Math.round(failedAll) || !elsewhere ? { node: window.fault.node, lost: failedAll } : elsewhere[0];
-    if (count >= Math.max(1, most / 2) && count > (found?.count ?? 0)) found = { window, at, count };
+    const { fault, deploy } = window;
+    if (fault.kind !== "deploy" || !deploy || deploy.replaced) continue;
+    const slow = (fault.factor ?? 1) > 1;
+    // What it is to blame for: its own failures if it is bad, and those while nothing ran. A version that is as good
+    // as the old one fails requests only because something else does.
+    let count = slow
+      ? deploy.failedAll
+      : (fault.rate ? deploy.failed : 0) + (fault.strategy === "all-at-once" ? deploy.failedAll - deploy.failed : 0);
+    let at = fault.node;
+    // Callers can give up on a slow version before it fails anything.
+    const caller = slow && deploy.elsewhere?.find((e) => e.waits);
+    if (caller && caller.lost > count) {
+      at = caller.node;
+      count += caller.lost;
+    }
+    if (count < Math.max(1, most / 2)) continue;
+    const own = slow || (!!fault.rate && deploy.failed > 0);
+    if (!found || (own === found.own ? count > found.count : own)) found = { window, at, count, own };
   }
   if (!found || found.window.fault.kind !== "deploy") return;
   const { fault, startMs, deploy } = found.window;
