@@ -10,6 +10,7 @@ import { modalLayers } from "../lib/modalLayers";
 import { useStore } from "@xyflow/react";
 import { useInteraction } from "../canvas/interaction";
 import type { LiveState } from "./controller";
+import type { SummaryStore } from "../canvas/summary/live";
 import { useLive } from "./context";
 import { formatClock } from "./format";
 import { LiveIcon } from "./icons";
@@ -50,6 +51,7 @@ export function NoteCallout({
   const paneWidth = useStore((s) => s.width);
   const height = useStore((s) => s.height);
   const lookup = useStore((s) => s.nodeLookup);
+  const drawn = useStore((s) => (s as unknown as SummaryStore).ldSummary);
   const pane = useStore((s) => s.domNode);
   const ref = useRef<HTMLDivElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
@@ -113,12 +115,13 @@ export function NoteCallout({
 
   // Screen-space boxes of every node, and the bounding box of the focused ones.
   const [tx, ty, zoom] = transform;
-  const focusIds = new Set(note.focus);
+  // What stands for them on screen: their boundary's card, when it's collapsed.
+  const focusIds = new Set(drawn ? drawn.at(note.focus) : note.focus);
   const others: Box[] = [];
   const focused: Box[] = [];
   let box: Box | null = null;
   for (const n of lookup.values()) {
-    if (n.type !== "diagram" || n.hidden) continue;
+    if (!["diagram", "card"].includes(n.type!) || n.hidden) continue;
     const l = n.internals.positionAbsolute.x * zoom + tx;
     const t = n.internals.positionAbsolute.y * zoom + ty;
     const rect = { l, t, r: l + (n.measured.width ?? 0) * zoom, b: t + (n.measured.height ?? 0) * zoom };
@@ -184,7 +187,7 @@ export function NoteCallout({
   const holes = hudBox
     ? [
         ...(pane?.parentElement?.querySelectorAll<HTMLElement>(
-          ".react-flow__node-diagram:not([data-live-dim]):not([data-detail-hidden])",
+          ":is(.react-flow__node-diagram, .react-flow__node-card):not([data-live-dim]):not([data-detail-hidden])",
         ) ?? []),
       ].map((el) => {
         const r = el.getBoundingClientRect();

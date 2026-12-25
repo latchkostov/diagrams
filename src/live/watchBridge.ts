@@ -39,6 +39,8 @@ export interface CameraStore {
     transform: [number, number, number];
     width: number;
     height: number;
+    /** Set while boundaries are collapsed here: a place on screen is then no place in the diagram. */
+    ldSummary?: object;
   };
   subscribe(listener: () => void): () => void;
 }

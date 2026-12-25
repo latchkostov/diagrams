@@ -446,7 +446,7 @@ export class LiveScene {
     const base = root.getBoundingClientRect();
     const hard: Rect[] = [],
       soft: Rect[] = [];
-    const solid = `.react-flow__node-diagram, .lv-strip, .lv-hud > *, .lv-panel, ${OVERLAY_SELECTOR}`;
+    const solid = `.react-flow__node-diagram, .react-flow__node-card, .lv-strip, .lv-hud > *, .lv-panel, ${OVERLAY_SELECTOR}`;
     for (const el of root.querySelectorAll<HTMLElement>(`${solid}, .fe-label, .react-flow__node-annotation`)) {
       const r = el.getBoundingClientRect();
       if (r.width && r.height)

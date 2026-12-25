@@ -1,10 +1,21 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { useStoreApi } from "@xyflow/react";
+import { t } from "../../i18n";
 import type { EditorApi } from "../../editor/types";
-import { isGroupNode, type DiagramFlowEdge, type FlowNode } from "../types";
+import { GROUP_PREFIX, isGroupNode, type DiagramFlowEdge, type FlowNode } from "../types";
 import type { SummaryControl } from "../../editor/types";
 import { lockEditor, sayLocked } from "./lock";
-import { reveal, selectCards, type SummaryHost } from "./commands";
+import { reveal, type SummaryHost } from "./commands";
+import { drawnKey, liveSummary, SummaryRun, type SummaryStore } from "./live";
 import type { Summary } from "./project";
 
 /** How far a press moves before it's a drag, in screen pixels. */
@@ -22,6 +33,8 @@ interface Props {
   /** With an editor: absent in a file or an embed, where nothing can be edited anyway. */
   editor?: EditorApi;
   wrapper: RefObject<HTMLDivElement | null>;
+  /** Live is on. */
+  live: boolean;
 }
 
 /** Runs while something is collapsed: holds the editor to what's drawn, and opens what someone goes to. */
@@ -58,13 +71,9 @@ export function SummaryLayer(props: Props) {
         .map((e) => e.id),
     });
   }, [covered, opening]);
-  /** Until the selection this started with is dealt with. */
-  const starting = useRef(true);
   useEffect(() => {
-    if (!opening) return void (starting.current = false);
-    const { nodes, edges, uncover, host, summary } = now.current;
-    // Back from Live, which shows everything: the view is the one that was left, so it's the card that is selected.
-    if (starting.current) return selectCards(host.editor, summary, edges);
+    if (!opening) return;
+    const { nodes, edges, uncover, host } = now.current;
     const wanted = [
       ...nodes.flatMap((n) => (n.selected ? [n.id] : [])),
       ...edges.flatMap((e) => (e.selected ? [e.source, e.target] : [])),
@@ -88,8 +97,42 @@ export function SummaryLayer(props: Props) {
     [editor],
   );
 
-  // A drag on something: nothing moves, and it says why.
+  // For Live, while it runs (./live.ts).
   const store = useStoreApi();
+  const [run] = useState(() => new SummaryRun());
+  const key = drawnKey(summary);
+  const drawn = useMemo(
+    () =>
+      liveSummary(
+        summary,
+        () => now.current.nodes,
+        () => now.current.edges,
+        run,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is all it reads of the summary
+    [key, run],
+  );
+  useLayoutEffect(() => {
+    const put = (ldSummary?: typeof drawn) => store.setState({ ldSummary } as Partial<SummaryStore> as object);
+    put(drawn);
+    return () => put();
+  }, [store, drawn]);
+  const { live } = props;
+  useEffect(() => (live ? () => run.clear() : undefined), [live, run]);
+  // The simulation editor asks for a component, and this one is in here: its boundary opens, to pick it from.
+  useEffect(() => {
+    const root = store.getState().domNode;
+    const pick = (e: MouseEvent) => {
+      const card = root?.dataset.livePicking && e.target instanceof Element && e.target.closest(".react-flow__node-card");
+      if (!card) return;
+      e.stopPropagation();
+      now.current.control.run("expand", card.getAttribute("data-id")!.slice(GROUP_PREFIX.length));
+    };
+    root?.addEventListener("click", pick, true);
+    return () => root?.removeEventListener("click", pick, true);
+  }, [store]);
+
+  // A drag on something: nothing moves, and it says why.
   useEffect(() => {
     const root = wrapper.current;
     if (!root || !editor) return;
@@ -119,7 +162,7 @@ export function SummaryLayer(props: Props) {
       root.removeEventListener("pointermove", move);
     };
   }, [editor, wrapper, store]);
-  return <LineTip wrapper={wrapper} edges={summary.edges} />;
+  return <LineTip wrapper={wrapper} edges={summary.edges} run={run} rate={live ? drawn.rate : undefined} />;
 }
 
 const onPane = (e: Event) => e.target instanceof Element && e.target.classList.contains("react-flow__pane");
@@ -141,7 +184,18 @@ function lineAt(root: Element, x: number, y: number): string | undefined {
 }
 
 /** What such a line stands for, once the pointer rests on it. */
-function LineTip({ wrapper, edges }: { wrapper: Props["wrapper"]; edges: readonly DiagramFlowEdge[] }) {
+function LineTip({
+  wrapper,
+  edges,
+  run,
+  rate,
+}: {
+  wrapper: Props["wrapper"];
+  edges: readonly DiagramFlowEdge[];
+  run: SummaryRun;
+  /** In Live: messages a second on a line. */
+  rate?(line: string): number | undefined;
+}) {
   const [tip, setTip] = useState<{ id: string; style: CSSProperties }>();
   useEffect(() => {
     const root = wrapper.current;
@@ -178,11 +232,22 @@ function LineTip({ wrapper, edges }: { wrapper: Props["wrapper"]; edges: readonl
       for (const type of gone) root.removeEventListener(type, hide);
     };
   }, [wrapper]);
-  const names = tip && edges.find((e) => e.id === tip.id)?.data?.names;
+  const id = tip?.id;
+  const line = id ? edges.find((e) => e.id === id)?.data : undefined;
+  // Dependencies carry no messages.
+  const perSecond = useSyncExternalStore(run.subscribe, () =>
+    id && !line?.relation ? rate?.(id) : undefined,
+  );
+  const names = line?.names;
   // The line's accessible name says the same to a screen reader.
-  return names ? (
+  return tip && names ? (
     <div className="node-tip sum-tip" style={tip.style} aria-hidden data-testid="summary-line-tip">
       {names}
+      {perSecond !== undefined && (
+        <div className="sum-rate" data-testid="summary-line-rate">
+          {t("canvas.lineRate", { rate: perSecond < 10 ? Math.round(perSecond * 10) / 10 : Math.round(perSecond) })}
+        </div>
+      )}
     </div>
   ) : null;
 }

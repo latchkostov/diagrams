@@ -123,3 +123,81 @@
 [data-summary] .react-flow__edge.is-rolled:focus .fe .fe-path.react-flow__edge-path {
   stroke: var(--accent);
 }
+/* In Live, what's wrong inside. The border says how bad; the mark and the words say it without a colour. */
+.sum-card[data-trouble] {
+  --bad: var(--status-paused);
+  border-color: var(--bad);
+  border-width: max(2.5px, calc(1.5px / var(--rf-zoom-exact, 1)));
+  background: color-mix(in oklab, var(--bad) 10%, var(--surface));
+}
+.sum-card[data-trouble="bad"] {
+  --bad: var(--status-down);
+}
+.sum-card[data-trouble] .sum-name {
+  -webkit-line-clamp: 2;
+  flex: none;
+}
+.sum-trouble {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  font-size: max(17px, var(--sum-floor));
+  font-weight: 600;
+  line-height: 1.15;
+}
+.sum-says {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* On the corner, and the same size at every zoom, like the way in: the last thing to go. */
+.sum-mark {
+  --sum-px: calc(1px / min(1, var(--rf-zoom-exact, 1)));
+  position: absolute;
+  inset-block-start: calc(-9 * var(--sum-px));
+  inset-inline-start: calc(-9 * var(--sum-px));
+  width: calc(18 * var(--sum-px));
+  height: calc(18 * var(--sum-px));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bad);
+  color: var(--surface);
+  font-size: calc(14 * var(--sum-px));
+  font-weight: 800;
+  line-height: 1;
+}
+.sum-card[data-trouble="warn"] .sum-mark {
+  color: #221500;
+}
+/* A summary is mostly seen whole, so its messages move at that size too. */
+[data-summary][data-low-zoom] .lv-canvas {
+  visibility: visible !important;
+}
+/* Narration and a traced message: the cards that aren't meant step back, as components do. */
+.react-flow[data-live-spotlight] .react-flow__node-card[data-live-dim] .sum-card:not([data-trouble]) {
+  border-color: var(--dim-stroke);
+  background: color-mix(in oklab, var(--surface) 55%, var(--board));
+  box-shadow: none;
+}
+.react-flow[data-live-spotlight] .react-flow__node-card[data-live-dim] .sum-name {
+  color: var(--text-2);
+}
+.react-flow[data-live-spotlight] .react-flow__node-card:not([data-live-dim]) .sum-card {
+  outline: calc(2px / min(1, var(--rf-zoom-exact, 1))) solid var(--accent);
+  outline-offset: 2px;
+}
+.react-flow[data-live-picking] .react-flow__node-card {
+  cursor: pointer;
+}
+[data-lv-recording] .sum-expand {
+  display: none;
+}
+.sum-rate {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}

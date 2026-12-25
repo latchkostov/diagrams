@@ -48,7 +48,11 @@ const AWAITING = new Set([
   "canvas.expandedAll",
   "canvas.expandToMove",
   "canvas.collapseNeedsBoundaries",
-  "canvas.liveShowsAll",
+  "canvas.troubleFailing",
+  "canvas.troubleRefusing",
+  "canvas.troublePaused",
+  "canvas.troubleRecovering",
+  "canvas.lineRate",
   "canvas.cardDeleted",
   "canvas.cardsDeleted",
 ]);

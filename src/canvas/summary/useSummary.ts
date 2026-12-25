@@ -13,13 +13,11 @@ import type { NodeProps, OnNodesChange } from "@xyflow/react";
 import { flushSync } from "react-dom";
 import type { SummaryControl } from "../../editor/types";
 import { withCollapsed } from "../../model/collapsed";
-import { t } from "../../i18n";
-import { notify } from "../../interop/ui/toast";
 import { loadFailed, loadOnce, whenIdle } from "../../lib/lazyLoad";
 import { isGroupNode, type DiagramFlowEdge, type FlowNode, type SummaryCardNode } from "../types";
 import type { Anchor, Summary } from "./project";
 import type { SummaryHost, SummaryNow } from "./code";
-import { canCollapse, filled } from "./members";
+import { canCollapse } from "./members";
 
 // The canvas's side of collapsing boundaries: which ones are collapsed, and the drawn graph while any are. That state
 // is this person's, like the view: beside the document, so it's never an Undo step and never sent to a room. All that
@@ -43,12 +41,10 @@ export function useSummary(
   edges: DiagramFlowEdge[],
   start: ReadonlySet<string>,
   direction: "LR" | "TB",
-  /** Live draws the whole diagram. */
-  whole: boolean,
   locale: string,
 ) {
   const [state, setState] = useState<SummaryState>({ ids: start });
-  const on = state.ids.size && !whole ? code : undefined;
+  const on = state.ids.size ? code : undefined;
   const project = useMemo(() => on?.createProjection(), [on]);
   const summary: Summary | undefined = useMemo(
     () => project?.(nodes, edges, state.ids, direction, state.anchor),
@@ -87,11 +83,6 @@ export function useSummary(
       !!code && flushSync(() => code!.openAround(ids, groups, { ...now.current, setState, direction })),
     [direction],
   );
-  // Messages need every component to travel between, so Live opens everything. Said, as that is a surprise.
-  const shownWhole = whole && [...state.ids].some((id) => filled(nodes).has(id));
-  useEffect(() => {
-    if (shownWhole) notify(t("canvas.liveShowsAll"), { kind: "info" });
-  }, [shownWhole]);
   /** What React Flow says about what's drawn, as changes to the document. */
   const measuring = useCallback(
     (change: OnNodesChange<FlowNode>): OnNodesChange<FlowNode> =>

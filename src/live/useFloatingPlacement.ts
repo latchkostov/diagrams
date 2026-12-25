@@ -50,7 +50,7 @@ export function useFloatingPlacement(box: RefObject<HTMLElement | null>, floatin
       const rect = (r: DOMRect): Rect => ({ x: r.left - p.left, y: r.top - p.top, width: r.width, height: r.height });
       const obstacles = [
         ...(wrap?.querySelectorAll<HTMLElement>(
-          '.react-flow__node-diagram, [data-canvas-overlay], [data-testid="live-controls"], [data-testid="canvas-controls"], [data-testid="canvas-minimap"]',
+          '.react-flow__node-diagram, .react-flow__node-card, [data-canvas-overlay], [data-testid="live-controls"], [data-testid="canvas-controls"], [data-testid="canvas-minimap"]',
         ) ?? []),
       ]
         .filter((item) => item !== el && !item.contains(el) && !el.contains(item))

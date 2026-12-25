@@ -13,6 +13,7 @@ import { suggestedMessageType } from "../storm";
 import { roomUnderCard } from "../traceCardLayout";
 
 import type { CameraController } from "../../canvas/camera";
+import type { SummaryStore } from "../../canvas/summary/live";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import type { LiveSessionState } from "./useLiveSessionState";
 
@@ -64,9 +65,11 @@ export function useTraceSpotlight({ session, camera }: { session: LiveSessionSta
   // story moves on. The side panel and the trace card cover the right of the pane: a fitted view refits into
   // what they leave (a narrated one to the note's focus), a view moved by hand stays put.
   const reducedMotion = useReducedMotion();
+  // While boundaries are collapsed, their cards stand for what's in them.
+  const drawn = useStore((s) => (s as unknown as SummaryStore).ldSummary);
   useEffect(() => {
-    camera.dispatch({ type: "narration", focus: noteFocus });
-  }, [camera, noteKey, noteFocus]);
+    camera.dispatch({ type: "narration", focus: drawn?.at(noteFocus) ?? noteFocus });
+  }, [camera, noteKey, noteFocus, drawn]);
   useEffect(() => {
     if (panel.open && panel.kind === "sims") return; // SimPanelFrame owns its mount, including Loading.
     camera.dispatch({ type: "live.panel", open: panel.open });
@@ -76,7 +79,7 @@ export function useTraceSpotlight({ session, camera }: { session: LiveSessionSta
     camera.dispatch({ type: "live.card", open: cardOpen });
   }, [camera, cardOpen]);
 
-  return { slowRef, slowPath, setSlowPath, spotlightRef, reducedMotion };
+  return { slowRef, slowPath, setSlowPath, spotlightRef, reducedMotion, drawn };
 }
 
 export function useTraceActions({
