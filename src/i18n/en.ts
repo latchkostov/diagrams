@@ -5695,7 +5695,8 @@ const en = {
   "tutorials.ratesAndInputs.scaleTitle": "Separate dots from traffic",
   "tutorials.ratesAndInputs.scaleGoal":
     "In the still-open Inputs panel set Messages per dot to 2. Each dot represents two requests; leave Traffic × at 3.",
-  "tutorials.ratesAndInputs.scaleDone": "Messages per dot changes representation; Traffic × still controls the offered workload.",
+  "tutorials.ratesAndInputs.scaleDone":
+    "Messages per dot changes representation; Traffic × still controls the offered workload.",
   "tutorials.readANode.summaryV2":
     "Read selected-node vitals and distinguish waiting from work, then find a completion event. First try Rates and Inputs; about three minutes.",
   "tutorials.readANode.readoutGoalV2":
