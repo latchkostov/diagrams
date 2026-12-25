@@ -10,6 +10,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { bundleModule, INJECT, injectModule } from "./skill-viewer";
+import { stencilTablePlugin } from "./stencil-table";
 import type { DiagramFile } from "../src/model/types";
 import { BROKERS } from "../src/model/brokers";
 import { baseStencilId } from "../src/stencils/vendorParents";
@@ -143,7 +144,10 @@ export function publicExamples(root: string): Example[] {
 
 const props = (s: JsonSchema) => (s.properties ?? {}) as Record<string, JsonSchema>;
 
-/** Data the skill's scripts check against (scripts/lib/spec.json). Limits come from the bundled app code. */
+/**
+ * Data the skill's scripts check against (scripts/lib/spec.json). Limits, property schemas and the stencils' names and
+ * roles come from the bundled app code (scripts/lib/app.mjs).
+ */
 export function spec() {
   return {
     $comment: NOTICE,
@@ -166,16 +170,13 @@ export function spec() {
       op: ["<", "<=", "==", ">=", ">"],
       when: ["always", "eventually", "end", "at"],
     },
-    nodeProps: props(nodeSimPropsSchema),
-    edgeProps: props(edgeSimPropsSchema),
-    stencils: catalog.map((s) => ({
-      id: s.id,
-      label: s.label,
-      vendor: s.vendor,
-      role: s.simRole,
-      ...(BROKERS[baseStencilId(s.id)] ? { broker: BROKERS[baseStencilId(s.id)] } : {}),
-      ...(STENCIL_ALIASES[s.id]?.length ? { aliases: [...STENCIL_ALIASES[s.id]] } : {}),
-    })),
+    /** By stencil id: other names people use for it, and how a broker divides its messages. */
+    aliases: Object.fromEntries(
+      catalog.filter((s) => STENCIL_ALIASES[s.id]?.length).map((s) => [s.id, STENCIL_ALIASES[s.id]]),
+    ),
+    brokers: Object.fromEntries(
+      catalog.filter((s) => BROKERS[baseStencilId(s.id)]).map((s) => [s.id, BROKERS[baseStencilId(s.id)]]),
+    ),
   };
 }
 
@@ -286,10 +287,12 @@ export const REGION_FILES = ["reference/format.md", "reference/simulation.md"];
 
 /** The app's validator and layout (src/ai/skill/app.ts and what it imports) as one plain ES module. */
 export const bundleApp = (root: string) =>
-  bundleModule(root, "src/ai/skill/app.ts", [
-    NOTICE,
-    "The app's own validator and layout (src/ai/skill/app.ts), bundled so the skill runs on plain Node.",
-  ]);
+  bundleModule(
+    root,
+    "src/ai/skill/app.ts",
+    [NOTICE, "The app's own validator and layout (src/ai/skill/app.ts), bundled so the skill runs on plain Node."],
+    [stencilTablePlugin(["label", "simRole"])],
+  );
 
 /** Machine-read JSON: compact layout preserves every value while keeping the install ZIP within budget. */
 export const specJson = (value: unknown): string => JSON.stringify(value) + "\n";

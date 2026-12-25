@@ -995,11 +995,11 @@ describe("export-html.mjs", () => {
       JSON.parse(/<script type="application\/json" id="diagram">([\s\S]*?)<\/script>/.exec(html)![1]).diagram,
     ).toEqual(diagram);
     const spec = read(path.join(skill, "scripts/lib/spec.json"));
-    expect(spec.stencils.find((s: { id: string }) => s.id === "aws.sns").broker).toMatchObject({
+    expect(spec.brokers["aws.sns"]).toMatchObject({
       partitioned: false,
       assignment: "subscriptions",
     });
-    expect(spec.stencils.find((s: { id: string }) => s.id === "aws.kinesis").broker).toMatchObject({
+    expect(spec.brokers["aws.kinesis"]).toMatchObject({
       partitioned: true,
       assignment: "shards",
     });

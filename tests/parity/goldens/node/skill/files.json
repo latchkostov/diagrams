@@ -4,5 +4,5 @@
   "reference/outputs.md": { "sha256": "7a3848fc0f4e1dfe12a9bb44134bfb9aef7bf0238c912001b57871dccfd996fe", "bytes": 6030 },
   "reference/simulation.md": { "sha256": "6a8422d0567c0519738a360dbd06c94b0da5f12d0f629c6a713aad20d6772860", "bytes": 12726 },
   "reference/stencils.md": { "sha256": "19f9d6f4bf68e3be68096d46ea4bbce63ff7b8c36e8a1435b1d6127707a7a124", "bytes": 22391 },
-  "scripts/lib/spec.json": { "sha256": "6ccd5f73ecb7623753abcfe86e6b3099f144552e82b884df85725ceee350ee37", "bytes": 81521 }
+  "scripts/lib/spec.json": { "sha256": "74a3990c1fc48bf9000a72e3a71e113cae9d9b3fc6d294d95de781fa8714aee8", "bytes": 22730 }
 }
