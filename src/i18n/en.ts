@@ -7015,10 +7015,10 @@ const en = {
     "{left, plural, one {failing over to the standby ({left} of {total} units left)} other {failing over to the standby ({left} of {total} units left)}}",
   // {wait} is a number of milliseconds. {reason} is a status code such as 503, or "timed out".
   "liveView.logCallRetry": "{name}: attempt {attempt}/{max} after {wait} ms, {reason}",
-  // Why a call to the node {name} failed, so that its caller answered from a fallback. "A call it made": one that {name}
+  // Why a call to the node {name} failed, so that its caller answered from a fallback. "An outgoing call": one that {name}
   // made itself. "Shed": turned away, as too many were waiting.
   "liveView.logFallbackCause":
-    "{cause, select, down {{name}: down} upstream {{name}: a call it made timed out} shed {{name}: request shed} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
+    "{cause, select, down {{name}: down} upstream {{name}: an outgoing call timed out} shed {{name}: request shed} quota {{name}: throttled} timeout {{name}: timed out} breaker {{name}: breaker open} other {{name}: failed}}",
   // The circuit breaker on the calls to the node {to}; the line starts with the caller: "Orders: breaker to Payments
   // opened". Testing: it lets a few calls through to see whether they succeed.
   "liveView.logBreakerOpened": "breaker to {to} opened",
@@ -7350,7 +7350,7 @@ const en = {
   "capacityPanel.checkOutage": "Down or paused",
   "capacityPanel.checkNoConsumer": "No consumer",
   "capacityPanel.checkZero": "No capacity",
-  "capacityPanel.checkAdmission": "Its limit lets nothing through",
+  "capacityPanel.checkAdmission": "The limit lets nothing through",
   "capacityPanel.checkRouting": "Requests rejected by routing",
   // {traffic} and {start} are multipliers of today's traffic, like "5×".
   "capacityPanel.checkFine": "No modelled overload at {traffic}",
