@@ -350,11 +350,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Web shop sends PlaceOrder",
+        "caption": "Web shop · sent PlaceOrder",
         "rowKey": "0",
         "i": 0,
         "color": "#e09a26",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent PlaceOrder"
       },
       { "kind": "travel", "msg": 1, "type": "PlaceOrder", "edge": "client-to-apigw", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "PlaceOrder", "tone": "plain", "i": 1, "color": "#e09a26", "rowKey": "3" },
       {

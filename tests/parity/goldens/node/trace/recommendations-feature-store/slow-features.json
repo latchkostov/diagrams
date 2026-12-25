@@ -322,11 +322,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "TVs and web sends TVs and web",
+        "caption": "TVs and web · sent TVs and web",
         "rowKey": "0",
         "i": 0,
         "color": "#E69F00",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent TVs and web"
       },
       { "kind": "travel", "msg": 1, "type": "TVs and web", "edge": "tv--gateway", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "TVs and web", "tone": "plain", "i": 1, "color": "#E69F00", "rowKey": "3" },
       {

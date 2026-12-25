@@ -89,11 +89,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Upload clients sends Upload clients",
+        "caption": "Upload clients · sent Upload clients",
         "rowKey": "0",
         "i": 0,
         "color": "#e85d75",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Upload clients"
       },
       { "kind": "travel", "msg": 1, "type": "Upload clients", "edge": "upload", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 10, "caption": "Upload clients", "tone": "plain", "i": 1, "color": "#e85d75", "rowKey": "3" },
       {

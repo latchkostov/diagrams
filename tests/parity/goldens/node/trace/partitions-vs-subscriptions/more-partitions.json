@@ -109,11 +109,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Northwind events sends OrderPlaced",
+        "caption": "Northwind events · sent OrderPlaced",
         "rowKey": "0",
         "i": 0,
         "color": "#309bd5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent OrderPlaced"
       },
       {
         "kind": "split",

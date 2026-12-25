@@ -93,11 +93,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Visitors sends Checkout",
+        "caption": "Visitors · sent Checkout",
         "rowKey": "0",
         "i": 0,
         "color": "#8b6cef",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Checkout"
       },
       { "kind": "travel", "msg": 1, "type": "Checkout", "edge": "visitors-entry", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 20, "caption": "Checkout", "tone": "plain", "i": 1, "color": "#8b6cef", "rowKey": "3" },
       {

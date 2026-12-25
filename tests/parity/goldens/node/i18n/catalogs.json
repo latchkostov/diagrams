@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 5980,
-    "fallback": 1792,
+    "messages": 5978,
+    "fallback": 1791,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "f2f5f181573f",
@@ -11,7 +11,7 @@
       "cacheChecks": "b224d0ff4bb7",
       "camera": "e95c812e9279",
       "canvas": "c2e61f2a7c90",
-      "capacityPanel": "02adb1b29dcf",
+      "capacityPanel": "136cae024f3c",
       "capacityView": "7fec9f648a8b",
       "checksCard": "900d27cf3dfc",
       "chrome": "63ba78dcb958",
@@ -45,7 +45,7 @@
       "importKind": "6202ba6eb95d",
       "importReason": "a6b4bacce1f6",
       "importReport": "f15296fe911b",
-      "inspector": "6a139b67b618",
+      "inspector": "5787537dd3e7",
       "keys": "ff6e7f133e97",
       "language": "362b2582a8f0",
       "latency": "03e598b767b5",
@@ -102,8 +102,8 @@
     }
   },
   "bg": {
-    "messages": 5980,
-    "fallback": 1899,
+    "messages": 5978,
+    "fallback": 1898,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "42616771013c",
@@ -113,7 +113,7 @@
       "cacheChecks": "ba0ff66ac856",
       "camera": "43de9c45d1a1",
       "canvas": "14132ddb0902",
-      "capacityPanel": "41361971892a",
+      "capacityPanel": "49480f87dfcb",
       "capacityView": "ab7b718ae001",
       "checksCard": "e8bac51485d7",
       "chrome": "e00fe788d1a8",
@@ -147,7 +147,7 @@
       "importKind": "c812fca6cef4",
       "importReason": "6be2d8579b3d",
       "importReport": "c310258abbc9",
-      "inspector": "f1a44440ccdd",
+      "inspector": "f0afb4dff45a",
       "keys": "38a3cea839ac",
       "language": "2c2b795a53fa",
       "latency": "3eba3dcc3a61",
@@ -204,8 +204,8 @@
     }
   },
   "cs": {
-    "messages": 5980,
-    "fallback": 1902,
+    "messages": 5978,
+    "fallback": 1901,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "f6f42df2657b",
@@ -215,7 +215,7 @@
       "cacheChecks": "822c2406eccf",
       "camera": "402a9595acc4",
       "canvas": "c22c5941f799",
-      "capacityPanel": "0e6e48a6f179",
+      "capacityPanel": "e797d768f0a8",
       "capacityView": "a4c58eefcb50",
       "checksCard": "71a8b6208fdd",
       "chrome": "8052996e445b",
@@ -249,7 +249,7 @@
       "importKind": "c2ead3060ede",
       "importReason": "c8048b426916",
       "importReport": "a105683b4a39",
-      "inspector": "103fb2a03fe5",
+      "inspector": "d0f7683dc260",
       "keys": "871387d1747e",
       "language": "5f5e97c9ffee",
       "latency": "b875f24d6c3e",
@@ -306,8 +306,8 @@
     }
   },
   "da": {
-    "messages": 5980,
-    "fallback": 1883,
+    "messages": 5978,
+    "fallback": 1882,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "d3c169ea2a33",
@@ -317,7 +317,7 @@
       "cacheChecks": "fcea066404a4",
       "camera": "12e4e058cb08",
       "canvas": "12eea2903578",
-      "capacityPanel": "ad3355e49b50",
+      "capacityPanel": "9952bdcb1b93",
       "capacityView": "2077db23f122",
       "checksCard": "8814f6e1b3ad",
       "chrome": "745c5d50590f",
@@ -351,7 +351,7 @@
       "importKind": "20e1c5397872",
       "importReason": "58e7a9ad0905",
       "importReport": "6a273331a782",
-      "inspector": "61f0b364053d",
+      "inspector": "230bed91a2b6",
       "keys": "7d24ef932439",
       "language": "fee416cd2a5e",
       "latency": "6cd874865dd3",
@@ -408,8 +408,8 @@
     }
   },
   "de": {
-    "messages": 5980,
-    "fallback": 1895,
+    "messages": 5978,
+    "fallback": 1894,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "17dea63c3122",
@@ -419,7 +419,7 @@
       "cacheChecks": "cb423d5b575d",
       "camera": "f0cafe4e6168",
       "canvas": "fcdc6454e083",
-      "capacityPanel": "bd9ca402dab7",
+      "capacityPanel": "e03251e7a0f6",
       "capacityView": "3be364c26055",
       "checksCard": "9d8e0f5e6245",
       "chrome": "4d182578ee38",
@@ -453,7 +453,7 @@
       "importKind": "dfb5e987e202",
       "importReason": "723ea6978997",
       "importReport": "c863e0504929",
-      "inspector": "14ff0677ed3f",
+      "inspector": "6861f735c130",
       "keys": "a38acef08ab8",
       "language": "0005fc23b80d",
       "latency": "9def54f7ca59",
@@ -510,8 +510,8 @@
     }
   },
   "el": {
-    "messages": 5980,
-    "fallback": 1899,
+    "messages": 5978,
+    "fallback": 1898,
     "areas": {
       "admission": "d975afc7c2bd",
       "ai": "48432a11fbda",
@@ -521,7 +521,7 @@
       "cacheChecks": "74e6bf95752c",
       "camera": "f90ddb1ff67c",
       "canvas": "119bf9dc673b",
-      "capacityPanel": "2cadccd5bad0",
+      "capacityPanel": "b3a70f27437d",
       "capacityView": "cf992d82f7b8",
       "checksCard": "2f2b731d42ab",
       "chrome": "a229a48245cf",
@@ -555,7 +555,7 @@
       "importKind": "21283de33cd7",
       "importReason": "f6c508f8e583",
       "importReport": "ff589f7d7bb8",
-      "inspector": "50528c5cd15b",
+      "inspector": "ad781fdd86c0",
       "keys": "e83765c40c72",
       "language": "fc569ff1b260",
       "latency": "e019955ae392",
@@ -612,7 +612,7 @@
     }
   },
   "en-XA": {
-    "messages": 5980,
+    "messages": 5978,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -623,8 +623,8 @@
       "cacheChecks": "20a3bb7a963d",
       "camera": "9616a642b96f",
       "canvas": "f499ed753a7d",
-      "capacityPanel": "9ecc73a44f97",
-      "capacityView": "4a1155b0e273",
+      "capacityPanel": "909afc593f72",
+      "capacityView": "1f084c2f4a1c",
       "checksCard": "df45a30a4cc7",
       "chrome": "4d677b253308",
       "clear": "59b65d650ed0",
@@ -632,21 +632,21 @@
       "collab": "f62e59c64b1e",
       "command": "bd91d128902d",
       "common": "8e640cc0b65f",
-      "dependencyCard": "ff3792f7b8b8",
+      "dependencyCard": "7f13dee91df6",
       "edge": "a46531ad0e37",
       "edit": "de323261d54a",
-      "embed": "119eb21b5fa4",
+      "embed": "a70149b913ef",
       "embedDialog": "bbb623ced8f1",
       "examples": "796a5ead9cb0",
       "export": "7dcec77ae0ab",
       "exportToast": "eab39d317988",
-      "fallback": "9753fbd88058",
+      "fallback": "d93f4a65da27",
       "fault": "1343ab977972",
       "file": "1fac7f851853",
       "fileDialog": "8c82c3f448aa",
       "fileToast": "bbe140ef437d",
       "fileType": "f9d7c98144dd",
-      "findings": "17bc2ed1a4cd",
+      "findings": "e0bdd73827e0",
       "format": "10ab751cdde6",
       "gallery": "b59c7517441a",
       "health": "addd39238930",
@@ -657,7 +657,7 @@
       "importKind": "619367915da2",
       "importReason": "35ec39315f96",
       "importReport": "23f5eacf9e99",
-      "inspector": "59e59301d0be",
+      "inspector": "3cfae59b07dc",
       "keys": "89f0ecfc86ff",
       "language": "ef372da04b34",
       "latency": "cb6bb583bdf1",
@@ -665,19 +665,19 @@
       "live": "8779ced57c60",
       "liveMenu": "0e6bbdb27e67",
       "liveSession": "0d66e16a4f46",
-      "liveView": "5324c440cc56",
+      "liveView": "cc06801d6df9",
       "menu": "7c2ad3e1c52f",
       "messageLoop": "07a81c470187",
       "messageTypes": "465b2b70bce7",
       "node": "8560dfe50e97",
       "password": "cc3c5124075e",
       "passwordLink": "780dcb0379ea",
-      "planning": "40e4a0bd976a",
+      "planning": "85915e5fe0ac",
       "present": "a91094915c79",
       "privacy": "2a4114f3f519",
       "privateDialog": "afd4833caf48",
       "rail": "9f674ef11d04",
-      "recorder": "08c61ff8a488",
+      "recorder": "81aa92c1f510",
       "resilience": "13716396f467",
       "resilienceChecks": "c6a1ad251601",
       "routing": "4c7fb57d0faf",
@@ -687,7 +687,7 @@
       "share": "4abd7dfd35a9",
       "shared": "71516a11e69b",
       "shortcuts": "549c394050cf",
-      "simPanel": "e716c6ea4f8d",
+      "simPanel": "303eca260d7f",
       "start": "e5c43e5e12e4",
       "staticAuth": "be646f11a8af",
       "staticSkill": "e674576f114f",
@@ -714,8 +714,8 @@
     }
   },
   "es": {
-    "messages": 5980,
-    "fallback": 1910,
+    "messages": 5978,
+    "fallback": 1909,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "67089419e5c8",
@@ -725,7 +725,7 @@
       "cacheChecks": "6db8d2a8ac63",
       "camera": "88a4f0d96f9a",
       "canvas": "e961505ccdb8",
-      "capacityPanel": "41e024550149",
+      "capacityPanel": "809a015f98b6",
       "capacityView": "3ad34b487e1b",
       "checksCard": "7ef469348f03",
       "chrome": "6ef64ee9473b",
@@ -759,7 +759,7 @@
       "importKind": "7eae162f6698",
       "importReason": "e3073bb52b22",
       "importReport": "805bd31e7e40",
-      "inspector": "3873601ed011",
+      "inspector": "b6a4473fc259",
       "keys": "0ee5bd37fe8a",
       "language": "552f2c696ee3",
       "latency": "f19cfd23070c",
@@ -816,8 +816,8 @@
     }
   },
   "et": {
-    "messages": 5980,
-    "fallback": 1902,
+    "messages": 5978,
+    "fallback": 1901,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "dbcf358d54ac",
@@ -827,7 +827,7 @@
       "cacheChecks": "7fdac24a339b",
       "camera": "85d80169db68",
       "canvas": "0d1fd5b99bcd",
-      "capacityPanel": "454a26697edd",
+      "capacityPanel": "2a7a886e97fe",
       "capacityView": "7f8f72c2df27",
       "checksCard": "6ce740b10511",
       "chrome": "690d99efbf89",
@@ -861,7 +861,7 @@
       "importKind": "b06da0464bc3",
       "importReason": "6482b9dfa198",
       "importReport": "313371252618",
-      "inspector": "e08b3c792f91",
+      "inspector": "7a2b4694a25c",
       "keys": "208f1af3a986",
       "language": "fa29f5cc492e",
       "latency": "2102455fd667",
@@ -918,8 +918,8 @@
     }
   },
   "fi": {
-    "messages": 5980,
-    "fallback": 1905,
+    "messages": 5978,
+    "fallback": 1904,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "440de29249d0",
@@ -929,7 +929,7 @@
       "cacheChecks": "694da7ddd8be",
       "camera": "aa0ae60afbfd",
       "canvas": "f7bd4a05f0b7",
-      "capacityPanel": "b04e020dd817",
+      "capacityPanel": "ddc49688b5cd",
       "capacityView": "732d35d13d3b",
       "checksCard": "821aa0d71098",
       "chrome": "da8d858bf1dc",
@@ -963,7 +963,7 @@
       "importKind": "809e0c705083",
       "importReason": "d09ecb63b59d",
       "importReport": "3c90c2b75123",
-      "inspector": "65675e4ced37",
+      "inspector": "960cf5f936bb",
       "keys": "926e4388a131",
       "language": "db0d5db48332",
       "latency": "ebeed8162445",
@@ -1020,8 +1020,8 @@
     }
   },
   "fr": {
-    "messages": 5980,
-    "fallback": 1905,
+    "messages": 5978,
+    "fallback": 1904,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "6c992fc7dac5",
@@ -1031,7 +1031,7 @@
       "cacheChecks": "203b9ef0a6df",
       "camera": "834aafacd337",
       "canvas": "de61e13a2e9f",
-      "capacityPanel": "08c0cdb46ed6",
+      "capacityPanel": "59d283f4f458",
       "capacityView": "d39a47c6ac8f",
       "checksCard": "a32b3da911f2",
       "chrome": "11bbe8954912",
@@ -1065,7 +1065,7 @@
       "importKind": "08498b6ef527",
       "importReason": "37a5c22c1973",
       "importReport": "64ad0d7762f3",
-      "inspector": "c23495052039",
+      "inspector": "ccde7162b11c",
       "keys": "db597daf86e0",
       "language": "106cd400c2b9",
       "latency": "cfa5bbefbf7d",
@@ -1122,8 +1122,8 @@
     }
   },
   "he": {
-    "messages": 5980,
-    "fallback": 1908,
+    "messages": 5978,
+    "fallback": 1907,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "5407e05dfc8b",
@@ -1133,7 +1133,7 @@
       "cacheChecks": "b24a43c454b4",
       "camera": "0cf2e7f85c3a",
       "canvas": "ca687e61a2cd",
-      "capacityPanel": "9d40c8e26d3e",
+      "capacityPanel": "b79a2a956299",
       "capacityView": "1ea35ba656f9",
       "checksCard": "959ec9abcf9d",
       "chrome": "69f7b6a74d87",
@@ -1167,7 +1167,7 @@
       "importKind": "42bae4a04a4f",
       "importReason": "4749476122b7",
       "importReport": "67154e4cc665",
-      "inspector": "49170010c563",
+      "inspector": "339c51b136e3",
       "keys": "525ffd141600",
       "language": "1c3879fcec2d",
       "latency": "9e09d08372e7",
@@ -1224,8 +1224,8 @@
     }
   },
   "hi": {
-    "messages": 5980,
-    "fallback": 1900,
+    "messages": 5978,
+    "fallback": 1899,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "caf95c45382d",
@@ -1235,7 +1235,7 @@
       "cacheChecks": "77b8b0e7725e",
       "camera": "bb39cc0960ac",
       "canvas": "711f5ba05083",
-      "capacityPanel": "591284818e2a",
+      "capacityPanel": "904da04dcf01",
       "capacityView": "8a63f98eb1d8",
       "checksCard": "184bae3dea39",
       "chrome": "6aee2269976b",
@@ -1269,7 +1269,7 @@
       "importKind": "7449e44e43aa",
       "importReason": "a18f706dc6d8",
       "importReport": "ea10ffb43378",
-      "inspector": "80003b56ff3b",
+      "inspector": "6841017ed337",
       "keys": "81ca74db2460",
       "language": "b049fecd436d",
       "latency": "ff2726c7fe5b",
@@ -1326,8 +1326,8 @@
     }
   },
   "hr": {
-    "messages": 5980,
-    "fallback": 1890,
+    "messages": 5978,
+    "fallback": 1889,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "d9fc928f4ae7",
@@ -1337,7 +1337,7 @@
       "cacheChecks": "1d743a577730",
       "camera": "cadd5d6be220",
       "canvas": "255177945828",
-      "capacityPanel": "567fa72acb8a",
+      "capacityPanel": "ea1207abdede",
       "capacityView": "73896fa6208a",
       "checksCard": "ab9e35dfce53",
       "chrome": "b4f5714b9361",
@@ -1371,7 +1371,7 @@
       "importKind": "04d4744ca291",
       "importReason": "2e232804f55a",
       "importReport": "5bd9fa80b861",
-      "inspector": "4704bf7dd3eb",
+      "inspector": "63307889c1c3",
       "keys": "b9e214889691",
       "language": "b24482152b77",
       "latency": "c64b58e1a2b4",
@@ -1428,8 +1428,8 @@
     }
   },
   "hu": {
-    "messages": 5980,
-    "fallback": 1884,
+    "messages": 5978,
+    "fallback": 1883,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "6119fd80d556",
@@ -1439,7 +1439,7 @@
       "cacheChecks": "1f1e7ff2224e",
       "camera": "1ef77cf9d098",
       "canvas": "fe7d4086fcde",
-      "capacityPanel": "e9b060af9d96",
+      "capacityPanel": "933a2fbb7db2",
       "capacityView": "a08b1b55e164",
       "checksCard": "d87fa2d8ac74",
       "chrome": "ee2124a2548d",
@@ -1473,7 +1473,7 @@
       "importKind": "2cbd395bc107",
       "importReason": "f16691c62f05",
       "importReport": "fca1e54221fe",
-      "inspector": "f0e3ab6a1f7a",
+      "inspector": "408e00bec312",
       "keys": "20058d3f50b8",
       "language": "fe3cb3031080",
       "latency": "8420a8a45f99",
@@ -1530,8 +1530,8 @@
     }
   },
   "id": {
-    "messages": 5980,
-    "fallback": 1902,
+    "messages": 5978,
+    "fallback": 1901,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "51d187d8cf32",
@@ -1541,7 +1541,7 @@
       "cacheChecks": "617152f6413c",
       "camera": "32dc4b778791",
       "canvas": "8c5cd1bdacc7",
-      "capacityPanel": "5d1feae9a218",
+      "capacityPanel": "64b566f8dcbf",
       "capacityView": "6e5910eb0bd3",
       "checksCard": "917bbe35ad40",
       "chrome": "ec7bbc5b1b33",
@@ -1575,7 +1575,7 @@
       "importKind": "39c8f84cc3e1",
       "importReason": "267d002b08c4",
       "importReport": "200cf31b135c",
-      "inspector": "cc5bd83104fe",
+      "inspector": "0b84f92f4c96",
       "keys": "84264b0700b3",
       "language": "b289e5312980",
       "latency": "b1105ed4cafd",
@@ -1632,8 +1632,8 @@
     }
   },
   "it": {
-    "messages": 5980,
-    "fallback": 1891,
+    "messages": 5978,
+    "fallback": 1890,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "4f7859d17c22",
@@ -1643,7 +1643,7 @@
       "cacheChecks": "92a95044cf2b",
       "camera": "bfd19f5cc2e8",
       "canvas": "05d15b5b1b97",
-      "capacityPanel": "40272f1281bf",
+      "capacityPanel": "31dacfcadaaf",
       "capacityView": "fee7537b7e9b",
       "checksCard": "3fa4a8b3997a",
       "chrome": "aa97fd93b096",
@@ -1677,7 +1677,7 @@
       "importKind": "920bbf436277",
       "importReason": "1ded9f8750e5",
       "importReport": "eaf716f68189",
-      "inspector": "4c205d12192f",
+      "inspector": "e11fabb287b0",
       "keys": "c5f61ac4422e",
       "language": "563ebaf18327",
       "latency": "693e10dabaa7",
@@ -1734,8 +1734,8 @@
     }
   },
   "ja": {
-    "messages": 5980,
-    "fallback": 1887,
+    "messages": 5978,
+    "fallback": 1886,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "adec02015016",
@@ -1745,7 +1745,7 @@
       "cacheChecks": "80eb4922f4ab",
       "camera": "0f341a5f7e3c",
       "canvas": "2063f10cf723",
-      "capacityPanel": "09cac47bc27d",
+      "capacityPanel": "935bbe31358f",
       "capacityView": "e072da92feaf",
       "checksCard": "fa477baede3e",
       "chrome": "b24ef0d1bdcd",
@@ -1779,7 +1779,7 @@
       "importKind": "b69adb725b21",
       "importReason": "64b9828ca503",
       "importReport": "41714ee8b3e1",
-      "inspector": "93b5111871b4",
+      "inspector": "564afb0c503b",
       "keys": "07de05207c93",
       "language": "3eb9b936faaf",
       "latency": "439fd9141b15",
@@ -1836,8 +1836,8 @@
     }
   },
   "ko": {
-    "messages": 5980,
-    "fallback": 1872,
+    "messages": 5978,
+    "fallback": 1871,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "b701c9dc5cfd",
@@ -1847,7 +1847,7 @@
       "cacheChecks": "bd70196e7565",
       "camera": "bc9b963d472b",
       "canvas": "c317457cbb03",
-      "capacityPanel": "1071a8659e55",
+      "capacityPanel": "64832fbd8d0c",
       "capacityView": "3d5882f47889",
       "checksCard": "a9197cf49f87",
       "chrome": "f10cb6f58536",
@@ -1881,7 +1881,7 @@
       "importKind": "bb34cdaf5f60",
       "importReason": "f33a3750947a",
       "importReport": "186647ba2346",
-      "inspector": "0131ada1d3e8",
+      "inspector": "cd9d9cbca198",
       "keys": "7d676b779fed",
       "language": "144763da7443",
       "latency": "d7fe32675498",
@@ -1938,8 +1938,8 @@
     }
   },
   "lt": {
-    "messages": 5980,
-    "fallback": 1917,
+    "messages": 5978,
+    "fallback": 1916,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "3f4d8498d6b2",
@@ -1949,7 +1949,7 @@
       "cacheChecks": "eec10e67dc7d",
       "camera": "68cbe4ab602f",
       "canvas": "838e282dfc3a",
-      "capacityPanel": "44a9a016363c",
+      "capacityPanel": "444adde0861a",
       "capacityView": "2153d9c44de9",
       "checksCard": "b46eddadf1e9",
       "chrome": "e1e5b7b8c29c",
@@ -1983,7 +1983,7 @@
       "importKind": "799cb26ccf8b",
       "importReason": "af0d614ae059",
       "importReport": "1ced628a1956",
-      "inspector": "caf375b40ef7",
+      "inspector": "dbba014ffaf3",
       "keys": "25f01070644a",
       "language": "47b5005d8d0d",
       "latency": "cc48b0518308",
@@ -2040,8 +2040,8 @@
     }
   },
   "lv": {
-    "messages": 5980,
-    "fallback": 1912,
+    "messages": 5978,
+    "fallback": 1911,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "f1b74efe4ce0",
@@ -2051,7 +2051,7 @@
       "cacheChecks": "b84e72eab5a1",
       "camera": "0df8f61417ae",
       "canvas": "ca709d7f1830",
-      "capacityPanel": "55f8f2f9c9b6",
+      "capacityPanel": "01402a2627c2",
       "capacityView": "1e8257e8396f",
       "checksCard": "905ab42a797b",
       "chrome": "a6d3bed6c657",
@@ -2085,7 +2085,7 @@
       "importKind": "b6bc7b4771b4",
       "importReason": "e11069a971ba",
       "importReport": "240ee5b90f7b",
-      "inspector": "d85656841f9d",
+      "inspector": "fd9dfde969be",
       "keys": "6eb761a6f5ab",
       "language": "afec9e38d8a0",
       "latency": "4e9f0565b2b4",
@@ -2142,8 +2142,8 @@
     }
   },
   "nb": {
-    "messages": 5980,
-    "fallback": 1893,
+    "messages": 5978,
+    "fallback": 1892,
     "areas": {
       "admission": "372ad7583632",
       "ai": "056680e1aaf9",
@@ -2153,7 +2153,7 @@
       "cacheChecks": "244a1f62d150",
       "camera": "aa6244f729e8",
       "canvas": "310f917e9da9",
-      "capacityPanel": "780474fd8b44",
+      "capacityPanel": "9800a027db89",
       "capacityView": "dc3eb35a3cb6",
       "checksCard": "ed23c2560798",
       "chrome": "029661d3dbe2",
@@ -2187,7 +2187,7 @@
       "importKind": "e3401e6f88db",
       "importReason": "dad15f59008a",
       "importReport": "f58c337a3ce5",
-      "inspector": "457480589855",
+      "inspector": "b3bc6eeccb0f",
       "keys": "df6f6e06924f",
       "language": "8bc8d54f69d4",
       "latency": "4fcc711cc297",
@@ -2244,8 +2244,8 @@
     }
   },
   "nl": {
-    "messages": 5980,
-    "fallback": 1895,
+    "messages": 5978,
+    "fallback": 1894,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "dea81d185790",
@@ -2255,7 +2255,7 @@
       "cacheChecks": "267b22ac0add",
       "camera": "ce614b4f0ec2",
       "canvas": "e841123597c0",
-      "capacityPanel": "05d0f477c002",
+      "capacityPanel": "587a23156590",
       "capacityView": "78e8e5581b31",
       "checksCard": "99a01792c0d2",
       "chrome": "11dcf56e630f",
@@ -2289,7 +2289,7 @@
       "importKind": "52689ad623e6",
       "importReason": "375bd0376346",
       "importReport": "2219e702eecd",
-      "inspector": "308fb911aceb",
+      "inspector": "9a55d859f216",
       "keys": "ef1cd2ebadfb",
       "language": "7302fe174fd7",
       "latency": "2ffd8c521af4",
@@ -2346,8 +2346,8 @@
     }
   },
   "pl": {
-    "messages": 5980,
-    "fallback": 1909,
+    "messages": 5978,
+    "fallback": 1908,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "3bfa537503ac",
@@ -2357,7 +2357,7 @@
       "cacheChecks": "292108921d18",
       "camera": "5d4f7822dbb5",
       "canvas": "c3d65c2b938e",
-      "capacityPanel": "d6ff840bf889",
+      "capacityPanel": "b0c768954b2b",
       "capacityView": "d8586dce29cb",
       "checksCard": "0b8fea116fd7",
       "chrome": "9988f7f677cb",
@@ -2391,7 +2391,7 @@
       "importKind": "727a7e7c7517",
       "importReason": "28e474e6573e",
       "importReport": "a659277dc0ef",
-      "inspector": "77837ee650d3",
+      "inspector": "ece517ca8042",
       "keys": "c1a475df02c9",
       "language": "f552f6c4ceed",
       "latency": "2bab5009c73d",
@@ -2448,8 +2448,8 @@
     }
   },
   "pt-BR": {
-    "messages": 5980,
-    "fallback": 1907,
+    "messages": 5978,
+    "fallback": 1906,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "5192a3781a99",
@@ -2459,7 +2459,7 @@
       "cacheChecks": "a3ae69faf445",
       "camera": "779aee982a06",
       "canvas": "b2a9991defe3",
-      "capacityPanel": "b989018990f5",
+      "capacityPanel": "9075e9fa47b2",
       "capacityView": "62c1dde0d569",
       "checksCard": "0f9c8cf78e1d",
       "chrome": "43b5c918cae4",
@@ -2493,7 +2493,7 @@
       "importKind": "ef4d44046f36",
       "importReason": "2274f7a8beb5",
       "importReport": "5b5a8f01d54e",
-      "inspector": "296f4fbcfa04",
+      "inspector": "9f9604d8c3fe",
       "keys": "7218e0177d2f",
       "language": "e45cb13a2553",
       "latency": "f97ec72489f4",
@@ -2550,8 +2550,8 @@
     }
   },
   "pt-PT": {
-    "messages": 5980,
-    "fallback": 1907,
+    "messages": 5978,
+    "fallback": 1906,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "adae9e22f441",
@@ -2561,7 +2561,7 @@
       "cacheChecks": "6b923d4aabab",
       "camera": "fa1aa4adba58",
       "canvas": "436fcf7be830",
-      "capacityPanel": "1b73cfc75f59",
+      "capacityPanel": "d488d1b8b48c",
       "capacityView": "5568dc930e8f",
       "checksCard": "0f9c8cf78e1d",
       "chrome": "12190a6f1b17",
@@ -2595,7 +2595,7 @@
       "importKind": "586846bed5e9",
       "importReason": "1189aa3c2fdc",
       "importReport": "60eab0e2c866",
-      "inspector": "b1f6e92bdf55",
+      "inspector": "84ea35f3c18f",
       "keys": "f9352e69191b",
       "language": "d4459dad0bcc",
       "latency": "937a201bdfd4",
@@ -2652,8 +2652,8 @@
     }
   },
   "ro": {
-    "messages": 5980,
-    "fallback": 1888,
+    "messages": 5978,
+    "fallback": 1887,
     "areas": {
       "admission": "814853f645fb",
       "ai": "899d12bf818f",
@@ -2663,7 +2663,7 @@
       "cacheChecks": "4114423809c4",
       "camera": "4909497c2f70",
       "canvas": "5275a6e6b0da",
-      "capacityPanel": "61a9e4acedd0",
+      "capacityPanel": "fb4b6430c2d4",
       "capacityView": "ae2f0d580df2",
       "checksCard": "b8435d24271e",
       "chrome": "f324b4b1f792",
@@ -2697,7 +2697,7 @@
       "importKind": "6b1922138bcc",
       "importReason": "7c8b5fe39c6b",
       "importReport": "3e577a54e536",
-      "inspector": "892ad0271a03",
+      "inspector": "0386fd4a57be",
       "keys": "cdcfb5ceb551",
       "language": "fa1df566128d",
       "latency": "928acfaf12c5",
@@ -2754,8 +2754,8 @@
     }
   },
   "ru": {
-    "messages": 5980,
-    "fallback": 1918,
+    "messages": 5978,
+    "fallback": 1917,
     "areas": {
       "admission": "be7b004e3743",
       "ai": "1da77c8f19bf",
@@ -2765,7 +2765,7 @@
       "cacheChecks": "dd7b4e8044f9",
       "camera": "006b88e53ab6",
       "canvas": "ba8fc9f5ebbb",
-      "capacityPanel": "fc952e0d4c8a",
+      "capacityPanel": "2fc918eb7945",
       "capacityView": "228266be8172",
       "checksCard": "952ccdc6923d",
       "chrome": "5dd8ade9e563",
@@ -2799,7 +2799,7 @@
       "importKind": "19b9542e97ea",
       "importReason": "a8b787c379ad",
       "importReport": "dd41ba2a4a9e",
-      "inspector": "7b59baa33c8c",
+      "inspector": "3f7fddbf1cee",
       "keys": "32b679a1b446",
       "language": "6ef2c227aaa4",
       "latency": "0df3f6d604bf",
@@ -2856,8 +2856,8 @@
     }
   },
   "sk": {
-    "messages": 5980,
-    "fallback": 1909,
+    "messages": 5978,
+    "fallback": 1908,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "91b3e4f3d665",
@@ -2867,7 +2867,7 @@
       "cacheChecks": "4870b076e8f4",
       "camera": "ce71fe5faf7f",
       "canvas": "f86b5374363b",
-      "capacityPanel": "7632544d4121",
+      "capacityPanel": "7fe33b0c6ef6",
       "capacityView": "9fac47d0dcc5",
       "checksCard": "65c1a998984a",
       "chrome": "b86249e9ed4a",
@@ -2901,7 +2901,7 @@
       "importKind": "82a580592d1d",
       "importReason": "a9f9bea5f2c4",
       "importReport": "66652a68bf27",
-      "inspector": "ef4c16b430d1",
+      "inspector": "a4352b93463b",
       "keys": "39cd5b77337f",
       "language": "74843c58443c",
       "latency": "9d087bc40c80",
@@ -2958,8 +2958,8 @@
     }
   },
   "sl": {
-    "messages": 5980,
-    "fallback": 1894,
+    "messages": 5978,
+    "fallback": 1893,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "29a228f5d7c8",
@@ -2969,7 +2969,7 @@
       "cacheChecks": "512a74dae379",
       "camera": "5f542df8054e",
       "canvas": "3b4748f3c49d",
-      "capacityPanel": "2a6629348f3b",
+      "capacityPanel": "a4b6a01c9672",
       "capacityView": "922c1095321f",
       "checksCard": "e74a5472e2a7",
       "chrome": "61079405c1a0",
@@ -3003,7 +3003,7 @@
       "importKind": "c986d273d4bf",
       "importReason": "77a286526ee9",
       "importReport": "88bae3a28243",
-      "inspector": "b6ccc241596e",
+      "inspector": "5581309a21c4",
       "keys": "54e6e5227543",
       "language": "3b642ac3fe6e",
       "latency": "a2bb8cc74ced",
@@ -3060,8 +3060,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 5980,
-    "fallback": 1902,
+    "messages": 5978,
+    "fallback": 1901,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "0d4779e6dfb7",
@@ -3071,7 +3071,7 @@
       "cacheChecks": "7335e746a7d7",
       "camera": "0e0d786904e7",
       "canvas": "88a0db3c95b9",
-      "capacityPanel": "567fa72acb8a",
+      "capacityPanel": "ea1207abdede",
       "capacityView": "95c92805c988",
       "checksCard": "a8d53dd7dffb",
       "chrome": "3953a89bb75f",
@@ -3105,7 +3105,7 @@
       "importKind": "ced04963ec93",
       "importReason": "ca645c293877",
       "importReport": "826e05d60089",
-      "inspector": "8d92194377fa",
+      "inspector": "a682228b085d",
       "keys": "350d526df207",
       "language": "fb1fe0d64661",
       "latency": "1617ab3d92be",
@@ -3162,8 +3162,8 @@
     }
   },
   "sv": {
-    "messages": 5980,
-    "fallback": 1891,
+    "messages": 5978,
+    "fallback": 1890,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "df3836d05bfe",
@@ -3173,7 +3173,7 @@
       "cacheChecks": "06ed7a1e28e9",
       "camera": "45d856dfe3de",
       "canvas": "ae4967ae234f",
-      "capacityPanel": "8798ef92d401",
+      "capacityPanel": "e357755cac15",
       "capacityView": "c5a2b155f3de",
       "checksCard": "fcbf951d42e2",
       "chrome": "d4608f2b076b",
@@ -3207,7 +3207,7 @@
       "importKind": "90d71e263b48",
       "importReason": "4d44a9f8f0fe",
       "importReport": "23c7cbb29240",
-      "inspector": "3a0530f18678",
+      "inspector": "0aacf6962f80",
       "keys": "1d6bf10b0eb2",
       "language": "f8738a650ac3",
       "latency": "bf67e26746ae",
@@ -3264,8 +3264,8 @@
     }
   },
   "th": {
-    "messages": 5980,
-    "fallback": 1914,
+    "messages": 5978,
+    "fallback": 1913,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "14b5715d1ad0",
@@ -3275,7 +3275,7 @@
       "cacheChecks": "584136b5ebe2",
       "camera": "b7980d45746a",
       "canvas": "ed8f4cc8ba7e",
-      "capacityPanel": "436d3af3a585",
+      "capacityPanel": "1ceb1151d7f0",
       "capacityView": "d4f278cbbedf",
       "checksCard": "8183bd5b6c89",
       "chrome": "c67495bd349f",
@@ -3309,7 +3309,7 @@
       "importKind": "2187d11b67aa",
       "importReason": "22fd933dd414",
       "importReport": "96b39e05b700",
-      "inspector": "0c768dae96f6",
+      "inspector": "325068e5aa3a",
       "keys": "e4342a9f2b32",
       "language": "f38c0cf806f9",
       "latency": "ae90d8cc83df",
@@ -3366,8 +3366,8 @@
     }
   },
   "tr": {
-    "messages": 5980,
-    "fallback": 1911,
+    "messages": 5978,
+    "fallback": 1910,
     "areas": {
       "admission": "98f66806864d",
       "ai": "ac322ae49ec9",
@@ -3377,7 +3377,7 @@
       "cacheChecks": "514f69254c00",
       "camera": "ff1c519a8291",
       "canvas": "93bc6a452d7b",
-      "capacityPanel": "80d303e5cfc8",
+      "capacityPanel": "3382ccf6ecf9",
       "capacityView": "07407e09e4b5",
       "checksCard": "d5862584ded1",
       "chrome": "876ab6828303",
@@ -3411,7 +3411,7 @@
       "importKind": "96a35df90fab",
       "importReason": "be151e260740",
       "importReport": "0cca9dbbf706",
-      "inspector": "501f49eb1a98",
+      "inspector": "75ea6e7a9039",
       "keys": "692667f46543",
       "language": "afe4ccec85ab",
       "latency": "dc8756cde2b4",
@@ -3468,8 +3468,8 @@
     }
   },
   "uk": {
-    "messages": 5980,
-    "fallback": 1902,
+    "messages": 5978,
+    "fallback": 1901,
     "areas": {
       "admission": "4e7b706c22a1",
       "ai": "1877e698ebe4",
@@ -3479,7 +3479,7 @@
       "cacheChecks": "dfc20bac17a5",
       "camera": "3a52a51bc37b",
       "canvas": "ce9d51ae3933",
-      "capacityPanel": "fbbccb9339df",
+      "capacityPanel": "3d7fa07c5cc3",
       "capacityView": "64e3d6aa931d",
       "checksCard": "9a02b80af526",
       "chrome": "b2589006d1ef",
@@ -3513,7 +3513,7 @@
       "importKind": "1be3975b99da",
       "importReason": "c24b1709bd45",
       "importReport": "5b05054bf90b",
-      "inspector": "39ffd3d7e66d",
+      "inspector": "32f5c5a8cb34",
       "keys": "ec1a1d263431",
       "language": "52bdb9be0348",
       "latency": "fcfeb7cb15c4",
@@ -3570,8 +3570,8 @@
     }
   },
   "vi": {
-    "messages": 5980,
-    "fallback": 1905,
+    "messages": 5978,
+    "fallback": 1904,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "f797d0b6bc3f",
@@ -3581,7 +3581,7 @@
       "cacheChecks": "17aae1950cb5",
       "camera": "99841e967feb",
       "canvas": "050dc3794d69",
-      "capacityPanel": "2af7b07be305",
+      "capacityPanel": "3723bcae546a",
       "capacityView": "9078dc58c107",
       "checksCard": "d16204be2a91",
       "chrome": "4abcf85f7f6f",
@@ -3615,7 +3615,7 @@
       "importKind": "cdc59515f568",
       "importReason": "614a0d6ddda8",
       "importReport": "9ab61b52e22c",
-      "inspector": "9a9e5cefeccb",
+      "inspector": "56ec345fd197",
       "keys": "d3458b454538",
       "language": "68f661659799",
       "latency": "3c18602d3813",
@@ -3672,8 +3672,8 @@
     }
   },
   "zh-CN": {
-    "messages": 5980,
-    "fallback": 1900,
+    "messages": 5978,
+    "fallback": 1899,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "800bd40260b7",
@@ -3683,7 +3683,7 @@
       "cacheChecks": "dff055f34765",
       "camera": "908bc40968d1",
       "canvas": "34feb612f555",
-      "capacityPanel": "09ab69e06ba3",
+      "capacityPanel": "f9646c0228c2",
       "capacityView": "b46f291b0cd5",
       "checksCard": "df0657a4a3bb",
       "chrome": "4a788d1aa256",
@@ -3717,7 +3717,7 @@
       "importKind": "367f3ce21f25",
       "importReason": "4eb6306852d2",
       "importReport": "2dd5e658ef72",
-      "inspector": "a2e9c0acbea3",
+      "inspector": "fc935d058e30",
       "keys": "2f4746415f0c",
       "language": "ffd2ad28868c",
       "latency": "6e6e00453569",
@@ -3774,8 +3774,8 @@
     }
   },
   "zh-TW": {
-    "messages": 5980,
-    "fallback": 1901,
+    "messages": 5978,
+    "fallback": 1900,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "bd8d5c018196",
@@ -3785,7 +3785,7 @@
       "cacheChecks": "f31912a09e1f",
       "camera": "22553d9cfced",
       "canvas": "3e62a5b49a69",
-      "capacityPanel": "3e2b162d83c0",
+      "capacityPanel": "1e1b3b92425c",
       "capacityView": "f39e64e62797",
       "checksCard": "b2ef3100e8f9",
       "chrome": "893a15869823",
@@ -3819,7 +3819,7 @@
       "importKind": "44c162aae303",
       "importReason": "8a5bf1af1f6c",
       "importReport": "26399af84a8a",
-      "inspector": "ee4b3e2aa2da",
+      "inspector": "f39b8ee3bb37",
       "keys": "c7ac3748040d",
       "language": "b956cdbfac11",
       "latency": "c3a2a1598692",

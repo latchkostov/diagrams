@@ -83,11 +83,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "App database sends AppTableBatch",
+        "caption": "App database · sent AppTableBatch",
         "rowKey": "0",
         "i": 0,
         "color": "#e09a26",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent AppTableBatch"
       },
       { "kind": "travel", "msg": 4, "type": "AppTableBatch", "edge": "app-db-to-airbyte", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 300, "caption": "AppTableBatch", "tone": "plain", "i": 1, "color": "#e09a26", "rowKey": "3" },
       {
