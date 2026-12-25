@@ -199,3 +199,14 @@ it("shows prices and the working without an editor, and offers nothing to type o
   const controls = [...box.querySelectorAll<HTMLElement>("button, input, select")].map((el) => el.dataset.testid!);
   expect(controls.filter((id) => !id.startsWith("cost-how-")).sort()).toEqual(["cost-compare", "cost-copy"]);
 });
+
+it("doesn't ask for prices or settings where there's no way to type them", () => {
+  const bare = withProps({ ...example, prices: undefined }, "status", { costInputs: undefined });
+  panel(bare, long);
+  expect(at("cost-no-prices")!.textContent).toContain("Add a price");
+  expect(at("cost-need-memoryMB")!.textContent).toBe("Set memory");
+  act(() => root.render(<MonthlyUse key="file" diagram={bare} simulation={long} />));
+  expect(at("cost-no-prices")!.textContent).toBe("No prices are saved with this diagram.");
+  expect(at("cost-unknown")!.textContent).toBe("Memory not set");
+  expect(box.textContent).not.toMatch(/\b(add|set|type) (a|your|memory|their)\b/i);
+});

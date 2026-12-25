@@ -42,8 +42,9 @@ const props: Record<string, Answer> = {
   ...api("api"),
   endpoints: "counted",
   "endpoints[].id": "counted",
-  "endpoints[].method": "no effect",
-  "endpoints[].path": "no effect",
+  // Two of Stripe's endpoints with the same method and path share its quota for one (src/sim/defaults.ts).
+  "endpoints[].method": LIMIT,
+  "endpoints[].path": LIMIT,
   ...api("endpoints[].behaviour"),
   scaling: LIMIT,
   maxConcurrency: LIMIT,
@@ -58,7 +59,8 @@ const props: Record<string, Answer> = {
   latencyMs: "counted",
   concurrency: LIMIT,
   replicas: LIMIT,
-  // Work goes by its average. Only a timeout can tell a slow answer from a quick one.
+  // Work goes by its average. Where the average isn't enough, the row says so: a timeout that some answers miss, a
+  // breaker's limit for slow calls ("breaker"), and the slowest of several calls or a least billed time ("time").
   jitter: "timeout",
   failureRate: "counted",
   retry: "counted",

@@ -329,6 +329,10 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
           { kind: "memory", value: inputs.memoryMB! / 1024 },
         ];
         const least = rule.leastMs ?? 0;
+        // Work varies: the short runs are billed the minimum and the long ones in full, which is more than either says.
+        const spread = workMs * resolved.jitter;
+        const across = spread - Math.abs(ms - least);
+        if (least && across > 0 && across ** 2 > 0.2 * spread * Math.max(ms, least)) notes.add("time");
         /** A run takes as long as all its messages, and the minimum is a run's. */
         const run = (size: number) => billed(Math.max(size * ms, least));
         const direct = without(

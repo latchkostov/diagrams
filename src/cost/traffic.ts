@@ -114,8 +114,8 @@ function steady(diagram: DiagramFile, sim: Simulation): Simulation {
   };
 }
 
-type Message = Parameters<NonNullable<CapacityOptions["onArrival"]>>[1];
-const classKey = (id: string, m: Message) => `${id}\0${m.type}\0${m.route?.id ?? ""}\0${m.sync ? 1 : ""}`;
+export type Message = Parameters<NonNullable<CapacityOptions["onArrival"]>>[1];
+export const classKey = (id: string, m: Message) => `${id}\0${m.type}\0${m.route?.id ?? ""}\0${m.sync ? 1 : ""}`;
 const share = (n: number) => Math.min(1, Math.max(0, n));
 
 /** The diagram as the simulation sets it up: what stays the same however much traffic there is. */
@@ -333,7 +333,7 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
       const workMs = usual + (all ? (work - calls * usual + kept) / all : 0);
       return { workMs, ms: workMs + (wait ? wait.memoryResidenceMs - wait.workMs : 0) };
     },
-    unsure: unsure(design, chances, asked, new Set([...full, ...stuck]), busy),
+    unsure: unsure(design, chances, brokers, asked, new Set([...full, ...stuck]), busy, (id) => tried.get(id)!),
     endless: brokers.endless(),
     sent: sim.traffic.some((p) => steadyRate(p.shape) > 0),
   };
@@ -433,7 +433,15 @@ function chancesOf(design: Design, plans: CallPlans, asked: Asked) {
   }
   /** The share of a message a connection carries, by its filters. */
   const carries = (edge: CompiledEdge, m: Message, routed = false) =>
-    forwardingShare(roles.get(edge.from)!, edge, m.type, routed ? "routed" : "output", filters.get(edge.id), m.route);
+    forwardingShare(
+      roles.get(edge.from)!,
+      edge,
+      m.type,
+      routed ? "routed" : "output",
+      filters.get(edge.id),
+      m.route,
+      caches.has(edge.from),
+    );
   const isCall = (edge: CompiledEdge) => waits && callEligible(roles.get(edge.from)!, edge, caches.has(edge.from));
   const callerRoute = (edge: CompiledEdge, m: Message): Message => {
     const id = inputs.get(edge.id)?.requestRouteId;
@@ -520,13 +528,10 @@ function chancesOf(design: Design, plans: CallPlans, asked: Asked) {
     return share(failed + refused);
   };
 
+  const replyMs = (id: string, endpoint?: string, networkMs = 0) =>
+    requestResponseMs(props[id], plan.get(id), endpoint, networkMs);
   const response = (edge: CompiledEdge) =>
-    requestResponseMs(
-      props[edge.to],
-      plan.get(edge.to),
-      edge.endpointId,
-      Number(inputs.get(edge.id)?.networkDelayMs ?? 0),
-    );
+    replyMs(edge.to, edge.endpointId, Number(inputs.get(edge.id)?.networkDelayMs ?? 0));
   const deadline = (edge: CompiledEdge) =>
     callPolicy(stencils.get(edge.from)!, callerOf(design, edge)).deadlineMs ?? Infinity;
   /** One attempt at a call, by what arrives at the other end. */
@@ -613,9 +618,20 @@ function chancesOf(design: Design, plans: CallPlans, asked: Asked) {
     }
     return all;
   }
-  return { design, own, fails, carries, isCall, attempt, attempts, response, deadline, plans: plansOf };
+  /** Where a message goes on to from here, and as what. Failed ones go their own way. */
+  function sends(id: string, m: Message): { edge: CompiledEdge; m: Message }[] {
+    const role = roles.get(id)!;
+    const out = { ...m, type: outputType(role, props[id].emits, m.type) };
+    const taken =
+      role === "gateway"
+        ? turns(id, out).taken.map(({ edge }) => edge)
+        : (topology.outgoing.get(id) ?? []).filter((edge) => !edge.dlq && carries(edge, callerRoute(edge, out)) > 0);
+    return taken.flatMap((edge) => (edge.deny ? [] : [{ edge, m: along(edge, callerRoute(edge, out)) }]));
+  }
+  return { design, own, fails, carries, sends, isCall, attempt, attempts, replyMs, deadline, plans: plansOf };
 }
 export type Chances = ReturnType<typeof chancesOf>;
+export type Brokers = ReturnType<typeof handOver>;
 
 /**
  * Whether what a component has no room for is refused, rather than left with whoever sent it. A stream waits for the
@@ -770,6 +786,8 @@ function handOver(chances: Chances, called: (edge: CompiledEdge, m: Message) => 
     onShare,
     onDelivery,
     onPass,
+    /** What a component is sent, one of each kind. */
+    arriving: (id: string) => [...(arrivals.get(id)?.values() ?? [])].flatMap(({ m, rate }) => (rate > 0 ? [m] : [])),
     /** The share of a component's attempts that fail, each time a message is tried again included. */
     failing(id: string): number {
       let sum = 0;

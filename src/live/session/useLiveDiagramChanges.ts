@@ -11,7 +11,8 @@ export function useLiveDiagramChanges({
   editor,
   privateDiagram,
   prices,
-}: Pick<SessionProps, "editor" | "privateDiagram" | "prices"> & { session: LiveSessionState }) {
+  planning,
+}: Pick<SessionProps, "editor" | "privateDiagram" | "prices" | "planning"> & { session: LiveSessionState }) {
   const { sync, getDiagram, flash, draftRef, simulations, state, draft } = session;
   // ---------------------------------------------------------------- diagram edits while live
 
@@ -24,7 +25,8 @@ export function useLiveDiagramChanges({
   useEffect(() => {
     if (!editor) return;
     return sync.diagram(getDiagram, () => flash(t("liveSession.restarted")), 200);
-  }, [nodes, edges, prices, editor, sync, getDiagram, flash]);
+    // All of the document that Live reads: the panels take it from the run's diagram.
+  }, [nodes, edges, prices, planning, simulations, editor, sync, getDiagram, flash]);
 
   // A saved simulation edited elsewhere (undo, the panel's Save) replays with the new definition; removed, free play.
   useEffect(() => {

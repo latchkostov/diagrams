@@ -386,6 +386,11 @@ describe("LiveController", () => {
     expect(c.snapshot()).toEqual(before);
     expect(c.updateDiagram({ ...sized, title: "Renamed" })).toBe("none");
     expect(published).toBe(2);
+    const compared = { ...sized, simulations: [{ id: "busy", title: "Busy", traffic: [] }] };
+    expect(c.updateDiagram(compared)).toBe("none");
+    expect(published).toBe(3);
+    expect(c.currentDiagram.simulations).toBe(compared.simulations);
+    expect(c.snapshot()).toEqual(before);
   });
 
   it("injects at entry points", () => {

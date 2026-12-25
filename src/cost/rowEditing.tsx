@@ -8,7 +8,7 @@ import { getStencil } from "../stencils/registry";
 import { stencilRole } from "../stencils/roles";
 import { setInput, setKindPrice, setOwnPrice, today, withoutOwnPrices } from "./edit";
 import { AmountForm, CurrencyField } from "./fields";
-import { perUnits, priceText, unknownText } from "./format";
+import { perUnits, priceText } from "./format";
 import { costRule, unitOf, type DriverId } from "./rules";
 import type { CostLine, CostRow, Need } from "./usage";
 import "../styles/cost-editing.css";
@@ -42,6 +42,20 @@ const settingName = (s: Setting): string => {
       return t("cost.messageSize");
     case "ingestUnits":
       return t("cost.throughputUnits");
+  }
+};
+
+const needText = (need: Need): string => {
+  switch (need) {
+    case "memoryMB":
+      return t("cost.needMemory");
+    case "messageKB":
+      return t("cost.needSize");
+    case "inputTokens":
+    case "outputTokens":
+      return t("cost.needTokens");
+    case "ingestUnits":
+      return t("cost.needUnits");
   }
 };
 
@@ -187,7 +201,7 @@ export function useRowEditing({
           data-testid={`cost-need-${need}`}
           onClick={() => setEditing({ setting: need })}
         >
-          {unknownText(need)}
+          {needText(need)}
         </button>
       );
     },

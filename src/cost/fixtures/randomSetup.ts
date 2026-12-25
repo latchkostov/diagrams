@@ -60,7 +60,7 @@ export function randomSetup(seed: number): Setup {
       label: labels.get(id) ?? id,
       x: nodes.length * 200,
       y: 0,
-      props: { jitter: 0, ...props },
+      props,
     });
     return id;
   };
@@ -379,6 +379,25 @@ export function randomSetup(seed: number): Setup {
       : []),
   ];
   if (scenes.length) pick(scenes)();
+  // Work that takes longer now and then, and breakers whose limit for a slow call is near what a call takes.
+  const vary = mulberry32(seed + 1_000_000);
+  const one = <T>(list: readonly T[]) => list[Math.floor(vary() * list.length)];
+  if (retries && vary() < 0.5) {
+    const id = service();
+    link(source(), id, "sync");
+    link(id, add("aws.dynamodb", { latencyMs: one([100, 190]) }), "sync", { caller: { breaker: {} } });
+  }
+  for (const n of nodes) n.props!.jitter = one([0, 0, 0.2, 0.5, 1]);
+  for (const e of edges) {
+    const { breaker } = (e.props!.caller ?? {}) as { breaker?: object };
+    const { latencyMs } = nodes.find((n) => n.id === e.to)!.props as { latencyMs: number };
+    if (breaker && vary() < 0.7)
+      Object.assign(breaker, {
+        slowCallMs: Math.round(latencyMs * one([0.7, 1, 1.2, 1.4])),
+        slowPercent: one([10, 25, 50, 80]),
+        minimumCalls: 10,
+      });
+  }
   // Not a flow, so nothing travels along it.
   if (workers.length > 1 && chance(0.2)) {
     link(workers[0], workers[1], "async");

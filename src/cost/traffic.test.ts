@@ -279,6 +279,130 @@ describe("what isn't counted", () => {
     expect(notes(d(0), "slow")).not.toContain("breaker");
   });
 
+  it.each([
+    // Playback sends 1.5/s and 2.1/s of the 40/s once it's open: 37% and 39% of the answers are too slow.
+    [{ latencyMs: 190 }, { slowCallMs: 200, slowPercent: 25 }, true],
+    [{ latencyMs: 180, jitter: 0.5 }, { slowCallMs: 200, slowPercent: 30 }, true],
+    [{ latencyMs: 190 }, { slowCallMs: 200, slowPercent: 90 }, false],
+    [{ latencyMs: 160 }, { slowCallMs: 200, slowPercent: 25 }, false],
+    [{ latencyMs: 190, jitter: 0 }, { slowCallMs: 200, slowPercent: 25 }, false],
+    // Late answers are failures too.
+    [{ latencyMs: 190 }, { failurePercent: 25 }, true],
+    [{ latencyMs: 190 }, { failurePercent: 90 }, false],
+  ])("is a breaker that some answers are too slow for: %j, %j", (api, policy, opens) => {
+    const { jitter = 0.2, latencyMs } = api as { jitter?: number; latencyMs: number };
+    const breaker = { minimumCalls: 10, windowMs: 10_000, ...policy };
+    const d = plan(
+      "p4-w2",
+      [browser(40), ["fn", "aws.lambda", fast], ["api", "aws.lambda", { ...fast, latencyMs, jitter }]],
+      [["app", "fn"], ["fn", "api", "sync", { caller: { breaker, ...("failurePercent" in policy ? { deadlineMs: 200 } : {}) } }]], // prettier-ignore
+    );
+    for (const id of ["fn", "api"]) expect(notes(d, id).includes("breaker")).toBe(opens);
+  });
+
+  it.each([
+    // Playback answers in whole steps of 10 ms, and one step later where no limit of its own lets a request in.
+    ["service.node", 190, 200, true],
+    ["service.node", 190, 201, false],
+    ["aws.lambda", 190, 200, false],
+    ["aws.lambda", 191, 200, true],
+  ])(
+    "is a breaker that %s's answers in %i ms are too slow for at %i ms: %s",
+    (stencil, latencyMs, slowCallMs, opens) => {
+      const breaker = { slowCallMs, slowPercent: 10, minimumCalls: 10 };
+      const d = plan(
+        "p4-w2",
+        [browser(40), ["fn", "aws.lambda", fast], ["api", stencil, { ...fast, latencyMs }]],
+        [
+          ["app", "fn"],
+          ["fn", "api", "sync", { caller: { breaker } }],
+        ],
+      );
+      expect(notes(d, "fn").includes("breaker")).toBe(opens);
+    },
+  );
+
+  it("is a breaker whose slow answers come before another call fails, and not after", () => {
+    const d = (latencyMs: number) =>
+      plan(
+        "p4-w2",
+        [
+          browser(40),
+          ["fn", "aws.lambda", fast],
+          ["store", "aws.s3", { latencyMs: 20 }],
+          ["bad", "aws.dynamodb", { latencyMs, api: { errorRate: 1 } }],
+        ],
+        [
+          ["app", "fn"],
+          ["fn", "store", "sync", { caller: { breaker: { slowCallMs: 20, slowPercent: 10, minimumCalls: 10 } } }],
+          ["fn", "bad"],
+        ],
+      );
+    expect(notes(d(200), "store")).toContain("breaker");
+    expect(notes(d(1), "store")).not.toContain("breaker");
+  });
+
+  it("is a full reader, for its own group and the messages it passes on, and no one else", () => {
+    const d = (filter?: string[]) =>
+      plan(
+        "p4-w2",
+        [
+          browser(40, { messageType: "order" }),
+          ["topic", "generic.topic"],
+          ["slow", "service.node", { ...fast, latencyMs: 500, concurrency: 1, emits: "done" }],
+          ["other", "aws.lambda", fast],
+          ["after", "aws.dynamodb"],
+          ["beside", "aws.dynamodb"],
+        ],
+        [
+          ["app", "topic", "async"],
+          ["topic", "slow", "async", { filter: ["order"] }],
+          ["topic", "other", "async", filter ? { filter } : {}],
+          ["slow", "after", "async"],
+          ["slow", "topic", "async"],
+          ["other", "beside", "async"],
+        ],
+      );
+    const apart = d(["order"]);
+    expect(notes(apart, "topic")).toContain("readersBehind");
+    expect(notes(apart, "after")).toContain("behind");
+    expect(notes(apart, "other")).toEqual([]);
+    expect(notes(apart, "beside")).toEqual([]);
+    // It also gets what the full reader sends back.
+    expect(notes(d(), "other")).toContain("behind");
+    expect(notes(d(), "beside")).toContain("behind");
+  });
+
+  it("is a run that waits for the slowest of several calls that vary", () => {
+    const d = (jitter: number, calls: number) => {
+      const ids = Array.from({ length: calls }, (_, i) => `db${i}`);
+      return plan(
+        "p4-w2",
+        [
+          browser(20),
+          ["fn", "aws.lambda", { ...fast, costInputs: { memoryMB: 512 } }],
+          ...ids.map((id): N => [id, "aws.dynamodb", { latencyMs: 200, jitter }]),
+        ],
+        [["app", "fn"], ...ids.map((id): E => ["fn", id])],
+      );
+    };
+    expect(notes(d(0.5, 3), "fn")).toContain("time");
+    expect(notes(d(0.5, 1), "fn")).not.toContain("time");
+    expect(notes(d(0, 3), "fn")).not.toContain("time");
+  });
+
+  it("is work that varies around the least time that's billed", () => {
+    const d = (jitter: number, latencyMs = 100) =>
+      plan(
+        "p4-w2",
+        [browser(20), ["fn", "azure.functions", { ...fast, latencyMs, jitter, costInputs: { memoryMB: 512 } }]],
+        [["app", "fn"]],
+      );
+    expect(notes(d(0.5), "fn")).toContain("time");
+    expect(notes(d(0), "fn")).not.toContain("time");
+    expect(notes(d(0.5, 400), "fn")).not.toContain("time");
+  });
+
   // One setting each from ./counted.ts that the numbers don't follow, and the note where it matters.
   const call = (props: Record<string, unknown>, more: { rate?: number; caller?: object; planning?: object } = {}) =>
     plan(
@@ -321,6 +445,31 @@ describe("what isn't counted", () => {
         return d;
       },
       "overloaded",
+    ],
+    [
+      "Stripe's quota for an endpoint, which two with the same method and path share",
+      (r) => {
+        const endpoint = (id: string, path: string) => ({ id, method: "POST", path });
+        const endpoints = [endpoint("a", "/a"), endpoint("b", r === "none" ? "/a" : "/b")];
+        const twice = { caller: retry(3, ["throttled"]) };
+        return plan(
+          "p4-w2",
+          [
+            browser(20),
+            ["web", "client.browser", { ratePerSec: 20 }],
+            ["fn", "aws.lambda", fast],
+            ["fn2", "aws.lambda", fast],
+            ["api", "stripe", { latencyMs: 50, endpoints }],
+          ],
+          [
+            ["app", "fn"],
+            ["web", "fn2"],
+            ["fn", "api", "sync", { endpointId: "a", ...twice }],
+            ["fn2", "api", "sync", { endpointId: "b", ...twice }],
+          ],
+        );
+      },
+      "behind",
     ],
     ["concurrency", (r) => call({ latencyMs: 500, maxConcurrency: r === "none" ? 5 : 900 }), "overloaded"],
     ["a gateway's quota", (r) => store("aws.api-gateway", { api: quota(r === "none" ? 10 : 1000) }), "overloaded"],

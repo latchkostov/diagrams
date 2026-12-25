@@ -54,18 +54,21 @@ Playback does more than this counts. Every setting a file can have is in the tab
 three answers: it's counted, it isn't and a row whose number it changes says so, or it has no effect on how many messages
 go where or how long a component works. A test fails when the file format gets a setting the table doesn't have.
 
-| The row says                                       | When                                                                                                                         |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **More arrives than it can handle** (always shown) | More comes than its quotas, requests at a time, concurrency, instances, stream partitions or throughput allow                |
-| **… than its readers can take** (always shown)     | The same, for a queue, topic or stream                                                                                       |
-| **Something on the way gets more…** (always shown) | A component before or behind it is full, or has no room left once it waits for its calls (which Show capacity doesn't count) |
-| **A circuit breaker would open** (always shown)    | The failures and timeouts counted would open a breaker. The callee then gets far fewer calls, and the caller returns sooner  |
-| **It's down or paused…** (always shown)            | A simulation starts with it down                                                                                             |
-| Close to its limit                                 | It would turn some away at busy moments, though not on average                                                               |
-| Calls take about as long as their timeout          | Some answer in time and others don't: work varies (`jitter`), or a call further on is made only some of the time             |
-| Some runs are shorter                              | A run that fails early or skips a call isn't billed for the wait. Shown where GB-seconds are counted                         |
-| When one of several calls fails                    | In playback the first call to fail for good ends the retries of the others                                                   |
-| How much the cache answers is an estimate          | It is, or gets its traffic through, a cache                                                                                  |
+| The row says                                       | When                                                                                                                                                                                                                                     |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **More arrives than it can handle** (always shown) | More comes than its quotas, requests at a time, concurrency, instances, stream partitions or throughput allow                                                                                                                            |
+| **… than its readers can take** (always shown)     | The same, for a queue, topic or stream                                                                                                                                                                                                   |
+| **Something on the way gets more…** (always shown) | A component before or behind it is full, or has no room left once it waits for its calls (which Show capacity doesn't count). A full reader affects its own consumer group and what it passes on, not the other groups                   |
+| **A circuit breaker would open** (always shown)    | The failures, timeouts and slow answers counted would open a breaker. The callee then gets far fewer calls, and the caller returns sooner. Slow means the share of answers past `slowCallMs`, not the average                            |
+| **It's down or paused…** (always shown)            | A simulation starts with it down                                                                                                                                                                                                         |
+| Close to its limit                                 | It would turn some away at busy moments, though not on average                                                                                                                                                                           |
+| Calls take about as long as their timeout          | Some answer in time and others don't: work varies (`jitter`), or a call further on is made only some of the time                                                                                                                         |
+| Runs differ in length                              | A run that fails early or skips a call is shorter, and one that waits for the slowest of several calls is longer than their averages say. Also when work varies around the least time a vendor bills. Shown where GB-seconds are counted |
+| When one of several calls fails                    | In playback the first call to fail for good ends the retries of the others                                                                                                                                                               |
+| How much the cache answers is an estimate          | It is, or gets its traffic through, a cache                                                                                                                                                                                              |
+
+Whether answers are too slow, and how much runs differ, comes from 1,000 drawn reply times per component, with the same
+`jitter`, retries and 10 ms clock as playback. The draws are fixed, so the same diagram always gives the same notes.
 
 Outages, changes and load spikes on a simulation's timeline aren't counted either. The panel says that once, at the top.
 

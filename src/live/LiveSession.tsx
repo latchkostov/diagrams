@@ -175,6 +175,7 @@ export function RunningLiveSession({
   editor,
   presenting,
   prices,
+  planning,
   simulations: simsProp,
   diagram,
   params,
@@ -226,7 +227,7 @@ export function RunningLiveSession({
     setInject,
   } = session;
 
-  useLiveDiagramChanges({ session, editor, privateDiagram, prices });
+  useLiveDiagramChanges({ session, editor, privateDiagram, prices, planning });
 
   const spotlight = useTraceSpotlight({ session, camera });
   const { slowRef, spotlightRef, reducedMotion } = spotlight;

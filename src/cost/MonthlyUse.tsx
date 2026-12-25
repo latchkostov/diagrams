@@ -8,7 +8,7 @@ import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import type { DiagramFile, Simulation } from "../model/types";
 import { CostRowView } from "./CostRowView";
 import { formatDay, formatMoney, kindName } from "./format";
-import { PriceList } from "./PriceList";
+import { NoPrices, PriceList } from "./PriceList";
 import { costTable } from "./table";
 import { costReport, type CostReport, type CostRow } from "./usage";
 import "../styles/cost.css";
@@ -56,7 +56,15 @@ export function MonthlyUse({ diagram, simulation, editor }: Props) {
         {t("cost.lead")} {report.shaped && <span data-testid="cost-steady">{t("cost.steady")}</span>}{" "}
         {report.events && <span data-testid="cost-timed">{t("cost.timed")}</span>}
       </p>
-      <Total report={report} before={before} prices={diagram.prices} />
+      {report.total !== undefined ? (
+        <Total report={report} before={before} prices={diagram.prices} />
+      ) : editor ? (
+        <NoPrices />
+      ) : (
+        <p className="cost-lead" data-testid="cost-no-prices">
+          {t("cost.noPricesHere")}
+        </p>
+      )}
       <div className="cost-compare">
         <label>
           <span>{t("cost.compareWith")}</span>
@@ -149,12 +157,7 @@ function arrange(report: CostReport): { title: string; rows: CostRow[] }[] {
 
 function Total({ report, before, prices }: { report: CostReport; before: CostReport; prices: DiagramFile["prices"] }) {
   const { total, currency, asOf } = report;
-  if (total === undefined || !currency)
-    return (
-      <p className="cost-lead" data-testid="cost-no-prices">
-        {t("cost.noPrices")}
-      </p>
-    );
+  if (total === undefined || !currency) return null;
   const change = before.total === undefined || before.currency !== currency ? 0 : total - before.total;
   const changed = Math.abs(change) > Math.max(total, before.total ?? 0) * 0.0005;
   return (

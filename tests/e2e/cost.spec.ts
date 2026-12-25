@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 import {
   test,
   expect,
@@ -20,6 +20,10 @@ const UNPRICED = "aws-serverless-orders";
 
 async function openMonthlyUse(page: Page, slug: string, sim = "") {
   await gotoLive(page, `./?view=canvas&example=${slug}&live=1${sim && `&sim=${sim}`}&paused=1`);
+  await openPanel(page);
+}
+
+async function openPanel(page: Page) {
   if (!(await page.getByTestId("live-capacity").isVisible())) await page.getByTestId("live-more").click();
   await page.getByTestId("live-capacity").click();
   await page.getByTestId("cost-section-toggle").click();
@@ -95,6 +99,27 @@ test("the panel follows a what-if and says how much it changed", async ({ page }
   await expect(page.getByTestId("cost-total-change")).toContainText("more (25%)");
 });
 
+test("a compared simulation that changes while Live is paused changes the comparison", async ({ page }) => {
+  await gotoLive(page, `./?view=canvas&example=${EXAMPLE}&live=1&sim=long-polling&paused=1`);
+  if (!(await page.getByTestId("live-edit-sims").isVisible())) await page.getByTestId("live-more").click();
+  await page.getByTestId("live-edit-sims").click();
+  await page.getByTestId("sim-panel-back").click();
+  await page.getByTestId("sim-panel-edit-short-polling").click();
+  const rate = page.getByTestId("sim-panel-traffic-0-rate");
+  await rate.fill("4000");
+  await rate.press("Tab");
+  await page.getByTestId("sim-panel-save").click();
+  await expect.poll(async () => JSON.stringify((await savedDiagram(page)).simulations?.[0].traffic)).toContain("4000");
+  // Saving runs it: run the other one, and compare.
+  await page.getByTestId("live-sim-picker").selectOption("long-polling");
+  await openPanel(page);
+  await page.getByTestId("cost-compare").selectOption("short-polling");
+  await expect(page.getByTestId("cost-total-change")).toContainText("less");
+  // Another one than the simulation that runs, and nothing runs: only the document says it changed.
+  await page.getByTestId("undo-button").click();
+  await expect(page.getByTestId("cost-total-change")).toHaveText("$2,130 more (62%)");
+});
+
 test("one component's month is under its capacity in the inspector", async ({ page }) => {
   await gotoCanvas(page, EXAMPLE);
   await goToNode(page, "status");
@@ -143,8 +168,9 @@ test("a missing value is typed in its closed row, and the keyboard stays there",
   await expect(page.getByTestId(`cost-how-${id}`)).toHaveAttribute("aria-expanded", "false");
 });
 
-test("an exported file shows the month and its prices, with nothing to type", async ({ page, context }, info) => {
-  await gotoCanvas(page, EXAMPLE);
+/** Monthly use in the example's downloaded file. */
+async function exported(page: Page, context: BrowserContext, info: TestInfo, slug: string) {
+  await gotoCanvas(page, slug);
   await openHtmlExport(page);
   await waitForHtmlTemplate(page);
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByTestId("html-export-download").click()]);
@@ -157,11 +183,25 @@ test("an exported file shows the month and its prices, with nothing to type", as
   if (!(await viewer.page.getByTestId("live-capacity").isVisible())) await viewer.page.getByTestId("live-more").click();
   await viewer.page.getByTestId("live-capacity").click();
   await viewer.page.getByTestId("cost-section-toggle").click();
+  return viewer;
+}
+
+test("an exported file shows the month and its prices, with nothing to type", async ({ page, context }, info) => {
+  const viewer = await exported(page, context, info, EXAMPLE);
   await expect(viewer.page.getByTestId("cost-total-amount")).toContainText("$");
   await viewer.page.getByTestId("cost-how-status").click();
   await expect(viewer.page.getByTestId("cost-steps-gbSeconds")).toBeVisible();
   for (const id of ["cost-prices-toggle", "cost-own", "cost-setting-memoryMB", "cost-select-status"])
     await expect(viewer.page.getByTestId(id)).toHaveCount(0);
+  expect(viewer.errors).toEqual([]);
+  await viewer.page.close();
+});
+
+test("an exported file without prices doesn't ask for them", async ({ page, context }, info) => {
+  const viewer = await exported(page, context, info, UNPRICED);
+  await expect(viewer.page.getByTestId("cost-no-prices")).toHaveText("No prices are saved with this diagram.");
+  await expect(viewer.page.getByTestId("cost-unknown").first()).toHaveText(/ not set$/);
+  await expect(viewer.page.locator("[data-testid^='cost-need-']")).toHaveCount(0);
   expect(viewer.errors).toEqual([]);
   await viewer.page.close();
 });

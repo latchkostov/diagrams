@@ -192,6 +192,7 @@ export function kindName(kind: CostKind): string {
 export const perUnits = (per: number): string =>
   per === 1 ? t("cost.each") : t("cost.per", { count: formatNumber(per) });
 
+/** Why there's no number. Where a setting can be typed, a button asks for it instead (./rowEditing.tsx). */
 export function unknownText(unknown: Unknown): string {
   switch (unknown) {
     case "noTraffic":
@@ -201,14 +202,14 @@ export function unknownText(unknown: Unknown): string {
     case "neverSettles":
       return t("cost.neverSettles");
     case "memoryMB":
-      return t("cost.needMemory");
+      return t("cost.unsetMemory");
     case "messageKB":
-      return t("cost.needSize");
+      return t("cost.unsetSize");
     case "inputTokens":
     case "outputTokens":
-      return t("cost.needTokens");
+      return t("cost.unsetTokens");
     case "ingestUnits":
-      return t("cost.needUnits");
+      return t("cost.unsetUnits");
   }
 }
 

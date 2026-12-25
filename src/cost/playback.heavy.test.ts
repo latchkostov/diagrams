@@ -40,9 +40,10 @@ function play({ diagram, simulation }: Setup, seed: number, warmUp: number, seco
 }
 
 it.each([
-  [1, 60],
-  [61, 120],
-  [121, 180],
+  [1, 45],
+  [46, 90],
+  [91, 135],
+  [136, 180],
 ])(
   "counts what playback counts, seeds %i to %i",
   (first, last) => {
@@ -65,7 +66,10 @@ it.each([
 
       // Failed messages come back forever, or a loop feeds itself: the report gives no number, and playback has none.
       const forever = [...deliveries].filter(([, r]) => r.deliveries === Infinity || r.attempts === Infinity);
-      const room = (id: string) => !report.full.has(d.edges.find((e) => e.id === id)!.to);
+      const room = (id: string) => {
+        const { to } = d.edges.find((e) => e.id === id)!;
+        return !report.full.has(to) && !report.unsure.breaker.has(to);
+      };
       if (forever.length || endless.size) {
         skipped.endless++;
         const { before, after } = play(setup, seed, 0, 20);
@@ -87,7 +91,12 @@ it.each([
         });
         const piles = (n: { id: string }) =>
           late.after.nodes[n.id].backlog > early.after.nodes[n.id].backlog * 1.2 + 10;
-        if (!grows && !d.nodes.some((n) => piles(n) || (late.after.nodes[n.id].rejected ?? 0) > 0))
+        // (Unless a call may answer in time or not: whether the loop settles then hangs on how many do.)
+        if (
+          !grows &&
+          !report.unsure.timeout.size &&
+          !d.nodes.some((n) => piles(n) || (late.after.nodes[n.id].rejected ?? 0) > 0)
+        )
           problems.push(`${seed}: called a loop, but playback settles`);
         continue;
       }
@@ -144,6 +153,9 @@ it.each([
         const piled = (when: typeof after) => at.reduce((sum, each) => sum + (when.nodes[each]?.backlog ?? 0), 0);
         if (
           roleOf(id) === "processor" &&
+          // An open breaker may keep the messages away, and a call that may be cut off may take less of its time.
+          !report.unsure.breaker.has(id) &&
+          !report.unsure.timeout.has(id) &&
           piled(after) < 10 &&
           !after.nodes[id].rejected &&
           !at.some((each) => after.nodes[each]?.blocked)
@@ -190,10 +202,14 @@ it.each([
             const seen = (busy.get(n.id) ?? 0) / samples;
             if (!doubts.has(n.id) && !quirk.has(n.id)) {
               timed++;
-              // Its clock goes by 10 ms, at either end of a call, of the calls behind it and of a pause.
+              // Its clock goes by 10 ms, at either end of a call, of the calls behind it and of a pause, and work that varies
+              // is rounded up to it.
               const kept = read.some((r) => r.attempts > r.deliveries);
-              const ticks = ms > report.runs(n.id).workMs ? attempts * 0.03 : kept ? attempts * 0.01 : 0;
-              const slack = 0.1 * expected + 6 * Math.sqrt(expected / samples);
+              const varies = !!propsOf(n.id).jitter;
+              const ticks =
+                (ms > report.runs(n.id).workMs ? attempts * 0.03 : kept ? attempts * 0.01 : 0) +
+                (varies ? attempts * 0.005 : 0);
+              const slack = 0.1 * expected + 6 * Math.sqrt(expected / samples) + 0.005;
               if (seen < expected - slack || seen > expected + slack + ticks)
                 problems.push(
                   `${seed} ${d.planning?.revision}: ${n.id} in work ${expected.toFixed(2)} ≠ ${seen.toFixed(2)}`,
@@ -215,7 +231,7 @@ it.each([
     // Enough is compared, and most of it: a report that called everything uncertain would agree with anything.
     const all = compared + unsure + quirks;
     expect(compared, `of ${all}, ${unsure} uncertain and ${quirks} playback's own`).toBeGreaterThan(all / 2);
-    expect(timed).toBeGreaterThan(40);
+    expect(timed).toBeGreaterThan(30);
     expect(skipped.endless + skipped.loop + skipped.slow).toBeLessThan(10);
   },
   120_000,

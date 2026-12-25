@@ -7,6 +7,13 @@ import { CurrencyField } from "./fields";
 import { formatDay } from "./format";
 import "../styles/cost-editing.css";
 
+/** Before the first price. */
+export const NoPrices = () => (
+  <p className="cost-lead" data-testid="cost-no-prices">
+    {t("cost.noPrices")}
+  </p>
+);
+
 /** The whole price list's currency and day. Changing the currency never converts anything, and says so. */
 export function PriceList({ diagram, editor }: { diagram: DiagramFile; editor: EditorApi }) {
   const prices = diagram.prices!;

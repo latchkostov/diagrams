@@ -268,7 +268,7 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
   {
     name: "the price list's settings",
     path: "/src/cost/PriceList.tsx",
-    stub: () => "export const PriceList = () => null;",
+    stub: () => "export const PriceList = () => null; export const NoPrices = PriceList;",
   },
   {
     name: "the inspector's Monthly use",
@@ -768,6 +768,25 @@ export function viewerSwaps(root: string): Plugin {
         const end = code.indexOf("  const card = tooltip.open;", start);
         if (start < 0 || end < start) this.error("interactive viewer: edge tooltip activation changed");
         return `${code.slice(0, start)}${code.slice(end)}`;
+      }
+      if (own(id, "/src/editor/shortcuts.ts")) {
+        // A file has Tab and the zoom keys. Nothing in it edits, copies or extends a selection by keyboard.
+        for (const [from, to] of [
+          ['  { id: "undo", keys', '  { id: "select-next", keys'],
+          ['  {\n    id: "select-toward"', '  {\n    id: "escape"'],
+        ]) {
+          const start = code.indexOf(from);
+          const end = code.indexOf(to, start);
+          if (start < 0 || end < start) this.error("interactive viewer: the shortcut table changed");
+          code = code.slice(0, start) + code.slice(end);
+        }
+        return code;
+      }
+      if (own(id, "/src/live/storm.ts")) {
+        // Starting a storm is in the editor's node menu, and making a simulation in its panel.
+        const start = code.indexOf("export function createStormSimulation(");
+        if (start < 0) this.error("interactive viewer: the storm generator changed");
+        return `${code.slice(0, start)}export const createStormSimulation = () => null;`;
       }
       // The run-end drill report and latency budgets stay in the app: the skill download keeps its size budget.
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";

@@ -686,6 +686,21 @@ describe("Watch together: the host's ops through the controller", () => {
     driver.dispose();
   });
 
+  it("what a component costs is the document's: a guest who catches up doesn't get it as it was at the start", () => {
+    const { room, host, driver } = hostAndGuest();
+    const costs = (memoryMB: number) => withNodeProps(room.doc, "payments", { costInputs: { memoryMB } });
+    room.doc = costs(256);
+    host.updateDiagram(room.doc);
+    host.restart();
+    room.doc = costs(512);
+    host.updateDiagram(room.doc);
+    const late = watcher(room, "late");
+    framesUntil(host, [late], () => late.follower.phase === "following");
+    const seen = late.controller.currentDiagram.nodes.find((n) => n.id === "payments")!.props;
+    expect(seen?.costInputs).toEqual({ memoryMB: 512 });
+    driver.dispose();
+  });
+
   it("the host editing, then removing, the saved simulation while followed: the follower stays on", () => {
     const { host, driver, w } = hostAndGuest();
     const hostSync = new LiveSync(host);
