@@ -788,8 +788,9 @@ export class ParticleRenderer {
       const bad = n.failed + n.deadLettered + n.dropped;
       const before = this.#failed.get(id);
       this.#failed.set(id, bad);
+      if (before === undefined || bad <= before || this.#opts.reducedMotion) continue;
       // Zoomed out, a tile isn't the size of its component, and its own colour says it.
-      if (before === undefined || bad <= before || this.#opts.reducedMotion || this.#env.transform()[2] < 0.6) continue;
+      if (this.#opts.summary && this.#env.transform()[2] < 0.6) continue;
       const last = this.#lastPulseAt.get(`node:${id}`) ?? -Infinity;
       if (now - last < 260) continue;
       const r = this.#env.nodeRect(id);

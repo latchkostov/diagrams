@@ -179,6 +179,13 @@ function lineAt(root: Element, x: number, y: number): string | undefined {
   return undefined;
 }
 
+const RATE = "summary-line-rate";
+/** By this point of the screen, towards the middle, where there's room. */
+const beside = (x: number, y: number): CSSProperties => ({
+  ...(x < innerWidth / 2 ? { left: x + 12 } : { right: innerWidth - x + 12 }),
+  ...(y < innerHeight / 2 ? { top: y + 12 } : { bottom: innerHeight - y + 12 }),
+});
+
 /** What such a line stands for, once the pointer rests on it. */
 function LineTip({
   wrapper,
@@ -192,7 +199,11 @@ function LineTip({
   /** In Live: messages a second on a line. */
   rate?(line: string): number | undefined;
 }) {
-  const [tip, setTip] = useState<{ id: string; style: CSSProperties }>();
+  const [tip, setTip] = useState<{
+    id: string;
+    style: CSSProperties;
+    /** With the keyboard on it. */ line?: Element;
+  }>();
   useEffect(() => {
     const root = wrapper.current;
     if (!root) return;
@@ -210,22 +221,31 @@ function LineTip({
       over = id;
       if (!id) return;
       clearTimeout(timer);
-      // Shown, it stays put while the pointer follows the line. It opens towards the middle, where there's room.
-      timer = setTimeout(() => {
-        const style: CSSProperties = {
-          ...(x < innerWidth / 2 ? { left: x + 12 } : { right: innerWidth - x + 12 }),
-          ...(y < innerHeight / 2 ? { top: y + 12 } : { bottom: innerHeight - y + 12 }),
-        };
-        setTip((now) => now ?? { id, style });
-      }, REST);
+      // Shown, it stays put while the pointer follows the line.
+      timer = setTimeout(() => setTip((now) => now ?? { id, style: beside(x, y) }), REST);
     };
-    const gone = ["pointerdown", "pointerleave", "wheel", "keydown"] as const;
+    // The keyboard's way to the same: on the line it goes to, and gone when it leaves. These lines never take the pointer.
+    const focus = (e: FocusEvent) => {
+      const line = e.target instanceof Element ? e.target.closest(".is-rolled") : null;
+      const stroke = line?.querySelector<SVGGeometryElement>(".react-flow__edge-interaction");
+      const toScreen = stroke?.getScreenCTM();
+      if (!line || !stroke || !toScreen) return;
+      const { x, y } = stroke.getPointAtLength(stroke.getTotalLength() / 2).matrixTransform(toScreen);
+      hide();
+      setTip({ id: line.getAttribute("data-id")!, style: beside(x, y), line });
+    };
+    const gone = ["pointerdown", "pointerleave", "wheel", "focusout"] as const;
     root.addEventListener("pointermove", move);
+    root.addEventListener("focusin", focus);
     for (const type of gone) root.addEventListener(type, hide, { passive: true });
+    // Any key, before what it does: that may be to go to a line.
+    window.addEventListener("keydown", hide, true);
     return () => {
       clearTimeout(timer);
       root.removeEventListener("pointermove", move);
+      root.removeEventListener("focusin", focus);
       for (const type of gone) root.removeEventListener(type, hide);
+      window.removeEventListener("keydown", hide, true);
     };
   }, [wrapper]);
   const id = tip?.id;
@@ -233,12 +253,20 @@ function LineTip({
   // Dependencies carry no messages.
   const perSecond = useSyncExternalStore(run.subscribe, () => (id && !line?.relation ? rate?.(id) : undefined));
   const names = line?.names;
-  // The line's accessible name says the same to a screen reader.
+  const counted = perSecond !== undefined;
+  const at = tip?.line;
+  useEffect(() => {
+    if (!at || !counted) return;
+    const before = at.getAttribute("aria-describedby");
+    at.setAttribute("aria-describedby", [RATE, before].filter(Boolean).join(" "));
+    return () => (before ? at.setAttribute("aria-describedby", before) : at.removeAttribute("aria-describedby"));
+  }, [at, counted]);
+  // The line's accessible name says the same to a screen reader, and the rate describes it.
   return tip && names ? (
     <div className="node-tip sum-tip" style={tip.style} aria-hidden data-testid="summary-line-tip">
       {names}
       {perSecond !== undefined && (
-        <div className="sum-rate" data-testid="summary-line-rate">
+        <div className="sum-rate" id={RATE} data-testid="summary-line-rate">
           {t("canvas.lineRate", { rate: perSecond < 10 ? Math.round(perSecond * 10) / 10 : Math.round(perSecond) })}
         </div>
       )}

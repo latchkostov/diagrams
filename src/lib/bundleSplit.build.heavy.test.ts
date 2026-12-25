@@ -464,6 +464,8 @@ describe("production bundle split", () => {
       found(bundled(closure([live!], b)), [
         ["capacity panel helpers", /[/\\]src[/\\]live[/\\]capacityModel\.ts$/],
         ["recording formats and messages", /[/\\]src[/\\]live[/\\]record[/\\]recordModel\.ts$/],
+        // With no boundary collapsed, Live downloads nothing of theirs.
+        ["what draws a run on collapsed boundaries", /[/\\]src[/\\]canvas[/\\]summary[/\\]/],
       ]),
     ).toEqual([]);
     expect(
