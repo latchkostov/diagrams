@@ -1,4 +1,4 @@
-import { surfaceCatalogs, withCatalogs } from "../i18n/surfaces";
+import { surfaceCatalogs } from "../i18n/surfaces";
 import { stencilLabel, stencilSubtitle, vendorLabel } from "../i18n/stencils";
 import { stencilDescription } from "../i18n/stencilDescriptions";
 import { stencilEducationSummary } from "../stencils/educationSummary";
@@ -39,18 +39,7 @@ import { addToCurrentDiagram, nodeJson, openNewDiagramWith, STENCIL_DND_MIME } f
 import type { MenuNode } from "../editor/actions";
 import { ContextMenu } from "../components/ContextMenu";
 import { Icon } from "../components/Icon";
-import { lazyComponent } from "../lib/lazyLoad";
-import type { StencilDrawerProps } from "./StencilDrawer";
-
-const LazyStencilDrawer = lazyComponent<StencilDrawerProps>(
-  () =>
-    withCatalogs(
-      ["stencilAbout"],
-      import("./StencilDrawer").then((m) => m.StencilDrawer),
-    ),
-  () => null,
-  true,
-);
+import { StencilDrawer } from "./StencilDrawer";
 
 const slugify = (s: string) =>
   s
@@ -636,7 +625,7 @@ export function GalleryView() {
             aria-label={t("gallery.closeStencilDetails")}
             data-testid="drawer-scrim"
           />
-          <LazyStencilDrawer
+          <StencilDrawer
             key="drawer"
             stencil={detailStencil}
             index={Math.max(0, detailIndex)}

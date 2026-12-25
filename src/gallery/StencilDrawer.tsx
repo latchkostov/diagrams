@@ -9,7 +9,7 @@ import {} from "../lib/categories";
 import { galleryRoleMeta as simRoleMeta } from "../i18n/galleryRoles";
 import { familyOf, getFamily } from "../lib/vendorFamilies";
 import { Icon } from "../components/Icon";
-import { StencilAbout } from "../components/StencilAbout";
+import { LazyStencilAbout } from "../components/lazyStencilAbout";
 import { StencilIcon } from "../components/StencilIcon";
 import { hasStencilEducation } from "../stencils/educationIds";
 import { iconSource, roleExplained } from "./stencilInfo";
@@ -20,7 +20,7 @@ const variantLabel: Record<NodeVariantId, () => string> = {
   iconOnly: () => t("view.node.iconOnly"),
 };
 
-export interface StencilDrawerProps {
+interface Props {
   stencil: Stencil;
   /** Position in the current results, for the "3 of 12" stepper. */
   index: number;
@@ -44,7 +44,7 @@ export function StencilDrawer({
   onNewDiagram,
   onCopy,
   onCopyJson,
-}: StencilDrawerProps) {
+}: Props) {
   useLocale();
   const root = useRef<HTMLDivElement>(null);
   const role = simRoleMeta[s.simRole] ?? simRoleMeta.none;
@@ -158,7 +158,7 @@ export function StencilDrawer({
         {hasStencilEducation(s.id) && (
           <section className="drawer-section" data-testid="drawer-about">
             <h3>{t("inspector.about")}</h3>
-            <StencilAbout stencilId={s.id} testIdPrefix="drawer" />
+            <LazyStencilAbout stencilId={s.id} testIdPrefix="drawer" />
           </section>
         )}
 

@@ -5,12 +5,10 @@ import { baseStencilId } from "./vendorParents";
 import type { FamilyId } from "./profiles";
 
 /**
- * Canonical base stencil ids that ship with built-in education entries (10 P8 + 45 P9 = 55).
- * Kept small and free of i18n prose so surfaces like the inspector can decide whether to
- * render a collapsed About section without downloading education text upfront.
+ * The stencils that have their own About guide; `educationIdFor` finds the one that fits any other stencil.
+ * Free of text, so the inspector can offer About without downloading it.
  */
 export const STENCIL_EDUCATION_IDS = [
-  // P8 first ten
   "generic.service",
   "aws.api-gateway",
   "f5.bigip",
@@ -21,7 +19,6 @@ export const STENCIL_EDUCATION_IDS = [
   "aws.lambda",
   "client.browser",
   "generic.external-api",
-  // P9 families and product overrides (45)
   "generic.batch-job",
   "generic.rate-limiter",
   "opentelemetry",
@@ -70,9 +67,6 @@ export const STENCIL_EDUCATION_IDS = [
 ] as const;
 
 export type StencilEducationId = (typeof STENCIL_EDUCATION_IDS)[number];
-
-/** Stencils intentionally excluded from education (currently empty: full catalogue covered). */
-export const STENCIL_EDUCATION_EXCEPTIONS: Readonly<Record<string, string>> = {};
 
 const EDUCATION_ID_SET: ReadonlySet<string> = new Set(STENCIL_EDUCATION_IDS);
 
@@ -125,10 +119,9 @@ const FAMILY_EDUCATION: Readonly<Partial<Record<FamilyId, StencilEducationId>>> 
   client: "client.mobile",
 };
 
-/** Resolve `stencilId` to its canonical education entry id, or undefined for unknown/excluded stencils. */
+/** Resolve `stencilId` to its canonical education entry id, or undefined for an unknown stencil. */
 export function educationIdFor(stencilId: string): StencilEducationId | undefined {
   const base = baseStencilId(stencilId);
-  if (Object.hasOwn(STENCIL_EDUCATION_EXCEPTIONS, base)) return undefined;
   if (EDUCATION_ID_SET.has(base)) return base as StencilEducationId;
   if (Object.hasOwn(EDUCATION_OVERRIDES, base)) return EDUCATION_OVERRIDES[base];
   const device = deviceSpec(base);

@@ -87,7 +87,7 @@ it.each([
   ["src/interop/ui/lazyDialogs.tsx", "src/interop/ui/passwordDialogs.tsx", "exports"],
   ["src/canvas/CanvasView.tsx", "src/components/ShortcutsDialog.tsx", "shortcuts"],
   ["src/App.tsx", "src/collab/room/index.ts", "collab"],
-  ["src/gallery/GalleryView.tsx", "src/gallery/StencilDrawer.tsx", "stencilAbout"],
+  ["src/components/lazyStencilAbout.tsx", "src/components/StencilAbout.tsx", "stencilAbout"],
 ])("fails when %s loads %s without the %s catalog", (loader, surface, bucket) => {
   const modules = new Map(sources);
   const m = modules.get(loader)!;

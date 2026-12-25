@@ -54,6 +54,7 @@ it.each([
   ["routing.shortcutReorder", "shortcuts"],
   ["stencil.education.postgres.does", "stencils"],
   ["stencil.education.postgres.limits", "stencilAbout"],
+  ["stencil.education.messageQueue.does", "stencilAbout"],
   ["stencil.education.doesHeading", "stencilAbout"],
 ])("%s loads with %s", (key, bucket) => {
   expect(catalogBucket(key)).toBe(bucket);

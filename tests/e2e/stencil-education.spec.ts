@@ -1,8 +1,7 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import en from "../../src/i18n/en";
-import { STENCIL_EDUCATION_IDS } from "../../src/stencils/educationIds";
 import { catalogRequest as catalog } from "../../scripts/e2e-catalog";
 import { holdChunk } from "./chunk";
 import {
@@ -24,7 +23,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: join(SHOTS_DIR, `${name}.png`), fullPage: false, animations: "disabled" });
 };
 
-/** Twelve diverse P9 family & product stencils checked across every education surface. */
+/** Twelve different stencils, with the guide each one shows. */
 const DOZEN = [
   { id: "aws.kinesis", key: "awsKinesis", label: "Kinesis" },
   { id: "gcp.pubsub", key: "gcpPubsub", label: "Pub/Sub" },
@@ -57,6 +56,13 @@ const dozenDiagram: DiagramFile = {
 const msg = (key: string, field: "does" | "limits" | "fix") =>
   en[`stencil.education.${key}.${field}` as keyof typeof en];
 
+/** A stencil's own description, which its tile, tooltip and hover card keep. */
+const description = (id: string) =>
+  en[`stencil.${id.replace(/[.-](\w)/g, (_, c: string) => c.toUpperCase())}Description` as keyof typeof en];
+
+/** Translated text of a guide that has its translations. */
+const german = JSON.parse(readFileSync("src/i18n/locales/de.json", "utf8")) as Record<string, string>;
+
 test("stencilAbout catalog loads only when About or a stencil drawer is opened", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("diagrams.locale", "de");
@@ -82,32 +88,53 @@ test("stencilAbout catalog loads only when About or a stencil drawer is opened",
     await expect.poll(about.requested).toBe(true);
     about.release();
     await expect(page.getByTestId("inspector-about-content")).toBeVisible();
-    await expect(page.getByTestId("inspector-about-limits")).toContainText("Replikate");
+    await expect(page.getByTestId("inspector-about-limits")).toContainText(
+      german["stencil.education.genericService.limits"],
+    );
   } finally {
     about.release();
   }
 });
 
-test("gallery grid leaves stencilAbout deferred until a stencil drawer opens", async ({ page }) => {
+test("the library drawer opens at once, and only its About section waits for the download", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("diagrams.locale", "de"));
   const about = await holdChunk(page, catalog("de", "stencilAbout"));
   try {
     await page.goto("./?view=gallery");
-    await page.getByTestId("gallery-search").fill("aws.kinesis");
-    await expect(page.getByTestId("stencil-tile-aws.kinesis")).toBeVisible();
+    await page.getByTestId("gallery-search").fill("aws.sqs");
+    await expect(page.getByTestId("stencil-tile-aws.sqs")).toBeVisible();
     expect(about.requested()).toBe(false);
 
-    await page.getByTestId("stencil-tile-aws.kinesis").click();
+    await page.getByTestId("stencil-tile-aws.sqs").click();
+    await expect(page.getByTestId("stencil-drawer")).toBeFocused();
+    await expect(page.getByTestId("drawer-copy-id")).toBeVisible();
+    await expect(page.getByTestId("drawer-about-loading")).toHaveAttribute("aria-busy", "true");
     await expect.poll(about.requested).toBe(true);
     about.release();
-    await expect(page.getByTestId("drawer-about-content")).toBeVisible();
-    await expect(page.getByTestId("drawer-about-limits")).toContainText(msg("awsKinesis", "limits"));
+    await expect(page.getByTestId("drawer-about-limits")).toContainText(german["stencil.education.awsSqs.limits"]);
   } finally {
     about.release();
   }
 });
 
-test("dozen family and product entries render across inspector About, hover card, palette tooltip and drawer in light and dark themes", async ({
+test("a failed About download leaves the rest of the drawer working, and Retry brings the guide", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagrams.locale", "de"));
+  const about = await holdChunk(page, catalog("de", "stencilAbout"));
+  about.fail = true;
+  await page.goto("./?view=gallery");
+  await page.getByTestId("gallery-search").fill("aws.sqs");
+  await page.getByTestId("stencil-tile-aws.sqs").click();
+  await expect(page.getByTestId("drawer-about-loading")).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByTestId("drawer-about-loading")).toHaveText(german["fileDialog.loadFailed"]);
+  await expect(page.getByTestId("drawer-add")).toBeEnabled();
+
+  about.fail = false;
+  about.release();
+  await page.getByTestId("lazy-load-retry").click();
+  await expect(page.getByTestId("drawer-about-limits")).toContainText(german["stencil.education.awsSqs.limits"]);
+});
+
+test("the inspector and the drawer show a stencil's guide; tiles, tooltips and hover cards keep its own description", async ({
   page,
 }) => {
   await page.addInitScript(
@@ -140,21 +167,18 @@ test("dozen family and product entries render across inspector About, hover card
     }
   }
 
-  // 2. Edit-mode hover card shows the one-line `does` summary.
+  // 2. Edit-mode hover card.
   await page.getByTestId("node-n-7").hover();
-  await expect(page.getByTestId("node-tooltip")).toContainText(msg("stripeApi", "does"));
+  await expect(page.getByTestId("node-tooltip")).toContainText(description("stripe"));
   await shot(page, "hover-card-light-stripe");
 
-  // 3. Palette tooltip shows the one-line `does` summary.
+  // 3. Palette tooltip.
   await openLibrary(page);
   for (const item of [DOZEN[0], DOZEN[4], DOZEN[6], DOZEN[10]]) {
     await page.getByTestId("palette-search").fill(item.id);
     const btn = page.getByTestId(`palette-item-${item.id}`);
     await expect(btn).toBeVisible();
-    await expect(btn).toHaveAttribute(
-      "title",
-      new RegExp(msg(item.key, "does").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
-    );
+    expect(await btn.getAttribute("title")).toContain(description(item.id));
   }
   await shot(page, "palette-light-vault");
 
@@ -171,7 +195,7 @@ test("dozen family and product entries render across inspector About, hover card
   for (const item of [DOZEN[1], DOZEN[5], DOZEN[8], DOZEN[11]]) {
     await page.getByTestId("gallery-search").fill(item.id);
     const tile = page.getByTestId(`stencil-tile-${item.id}`);
-    await expect(tile).toContainText(msg(item.key, "does"));
+    await expect(tile).toContainText(description(item.id));
     await tile.click();
     await expect(page.getByTestId("drawer-about-does")).toContainText(msg(item.key, "does"));
     await expect(page.getByTestId("drawer-about-limits")).toContainText(msg(item.key, "limits"));
@@ -193,9 +217,6 @@ test("dozen family and product entries render across inspector About, hover card
   await expect(page.getByTestId("drawer-about-content")).toBeVisible();
   await page.getByTestId("drawer-about-content").scrollIntoViewIfNeeded();
   await shot(page, "drawer-light-vector-db");
-
-  // Ensure Lab showcase lists all canonical entries.
-  expect(STENCIL_EDUCATION_IDS.length).toBe(55);
 });
 
 test("inspector About and library drawer read cleanly on a phone viewport", async ({ page }) => {

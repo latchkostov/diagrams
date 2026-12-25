@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import type { ReactNode } from "react";
@@ -58,7 +58,7 @@ describe("StencilAbout", () => {
     }
   });
 
-  it("renders the About section inside StencilDrawer only when education exists", () => {
+  it("renders the About section inside StencilDrawer only when education exists", async () => {
     const noop = () => {};
     const covered = render(
       <StencilDrawer
@@ -75,6 +75,10 @@ describe("StencilAbout", () => {
     );
     try {
       expect(byTestId(covered.host, "drawer-about")?.querySelector("h3")?.textContent).toBe("About");
+      // The rest of the drawer doesn't wait for the guide's download.
+      expect(byTestId(covered.host, "drawer-about-loading")?.getAttribute("role")).toBe("status");
+      expect(byTestId(covered.host, "drawer-copy-id")).toBeTruthy();
+      await vi.waitFor(() => expect(byTestId(covered.host, "drawer-about-content")).toBeTruthy(), 10_000);
       expect(byTestId(covered.host, "drawer-about-limits")?.querySelector("dd")?.textContent).toBe(
         STENCIL_EDUCATION["aws.sqs"].limits(),
       );
