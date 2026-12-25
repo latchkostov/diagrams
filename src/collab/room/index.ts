@@ -17,6 +17,7 @@ import { memberId } from "./roomRoster";
 import { sessionTabRoom } from "./tabRoom";
 import { watchNotices } from "./watchNotices";
 import { bindWatch } from "./watch";
+import { saves } from "../../versions/hook";
 
 // Rooms in the app (Edit together): the one lifecycle this page has, wired to the real things. App.tsx loads this
 // module only when the page has a room to open or the person asks for one (src/lib/roomEntry.ts), so local
@@ -80,6 +81,8 @@ export const room = new RoomLifecycle({
     },
   },
 });
+
+saves.viewing = (slug) => room.viewing(slug);
 
 // For end-to-end tests and diagnostics: the room's lifecycle (its session's state, what it refused and why it waits).
 if (import.meta.env.VITE_E2E === "1") (window as unknown as { __room?: RoomLifecycle }).__room = room;

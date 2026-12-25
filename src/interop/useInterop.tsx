@@ -135,6 +135,8 @@ interface Options {
   isPublicExample: (slug: string) => boolean;
   /** Explicit practice destination. Normal Open retains its ownership, handle and provenance behavior. */
   importDestination?: Options["openDiagram"];
+  /** What a download is called, without its ending. Otherwise the diagram's title or address says. */
+  fileName?: string;
   /** Temporary documents supply provenance and privacy changes without acquiring ownership. */
   temporaryPrivacy?: { get(): CanvasPrivacyState; setPrivate(on: boolean): void; readonly sticky?: boolean };
 }
@@ -169,8 +171,11 @@ type DialogState =
   | { kind: "privacy"; source: string }
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
   | { kind: "clear-device" }
-  /** File ▸ Compare versions…: `source` as it was when the dialog opened, or two versions already chosen. */
-  | { kind: "compare"; diagram: DiagramFile; source: string; pair?: VersionPair }
+  /**
+   * File ▸ Versions: `diagram` as it was when the dialog opened; with two versions already chosen, or the version
+   * history.
+   */
+  | { kind: "compare"; diagram: DiagramFile; source: string; pair?: VersionPair; versions?: "list" | "save" }
   | { kind: "paste" }
   /** A CSV of times and requests, for the traffic of a simulation that starts at `node`. */
   | { kind: "traffic"; file?: File; node?: string }
@@ -239,6 +244,7 @@ export function useInterop({
   isPublicExample,
   importDestination,
   temporaryPrivacy,
+  fileName,
 }: Options) {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   // Dialog imports belong to the dialog that submitted them, including while operation messages download.
@@ -369,7 +375,10 @@ export function useInterop({
     return withPrivacyField(preserveUnknown(d, getOriginal(slug)), isLocalOnly(privacyState()));
   }, [canvasRef, slug, privacyState]);
 
-  const baseName = useCallback((d: DiagramFile) => (isOwnSlug(slug) ? slugify(d.title) : slug), [slug]);
+  const baseName = useCallback(
+    (d: DiagramFile) => fileName ?? (isOwnSlug(slug) ? slugify(d.title) : slug),
+    [slug, fileName],
+  );
 
   /** Runs an action, turning any failure into a friendly toast. Called from handlers, never during render. */
   const attempt = async (
@@ -1119,8 +1128,9 @@ export function useInterop({
     return () => window.removeEventListener(DIAGRAMS_CHANGED, check);
   }, [linkDialogSource, linkDialogKind, privacyState]);
 
-  /** File ▸ Compare versions…: the open diagram as it is now. It never changes it, whatever happens in there. */
-  const openCompare = () => attempt("open", () => setDialog({ kind: "compare", diagram: current(), source: slug }));
+  /** File ▸ Versions: the open diagram as it is now, to compare or with its version history. */
+  const openCompare = (versions?: "list" | "save") =>
+    attempt("open", () => setDialog({ kind: "compare", diagram: current(), source: slug, versions }));
   // The AI panel's See what changed: both versions are given.
   useEffect(() => {
     const onRequest = (e: Event) => {
@@ -1154,7 +1164,7 @@ export function useInterop({
     openImageOptions: () => setDialog({ kind: "image" }),
     openHtmlExport,
     openShareChooser,
-    openCompare: () => void openCompare(),
+    openCompare: (versions?: "list" | "save") => void openCompare(versions),
     exportDrawio,
     copyMermaid,
     downloadMermaid,
@@ -1303,7 +1313,8 @@ export function useInterop({
           onPasswordLink={() => void copyPasswordLink()}
           onShareLink={() => void openShare()}
           onEditTogether={
-            ROOMS
+            // A sandbox isn't one of your diagrams: a room would share it, and it's gone when you leave.
+            ROOMS && !temporaryPrivacy
               ? () => {
                   setDialog(null);
                   window.dispatchEvent(new Event(EDIT_TOGETHER));
@@ -1395,6 +1406,7 @@ export function useInterop({
           slug={dialog.source}
           target={target}
           pair={dialog.pair}
+          versions={dialog.versions}
           onClose={() => setDialog(null)}
         />
       )}
@@ -1422,7 +1434,8 @@ export function useInterop({
 }
 
 export type Interop = ReturnType<typeof useInterop>;
-export type InteropApi = Omit<Interop, "layer">;
+/** `tutorial`: a lesson's practice diagram, which is saved nowhere. */
+export type InteropApi = Omit<Interop, "layer"> & { tutorial?: true };
 
 /** Registers built-ins before extensions when an editable canvas attaches, without importing its rendering module. */
 export function useInteropCanvasActions(canvasRef: RefObject<CanvasHandle | null>, api: InteropApi) {

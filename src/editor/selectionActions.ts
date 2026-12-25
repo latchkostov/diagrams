@@ -42,7 +42,7 @@ function selectionItems(ctx: ActionContext): MenuNode[] {
   ]);
   // What a card holds isn't on screen to go to; the card is.
   const { summary } = ctx.editor;
-  const drawn = summary?.collapsed.size ? d.nodes.filter((n) => !summary.hides(n.id)) : d.nodes;
+  const drawn = summary?.collapsed.size ? d.nodes.filter((n) => !summary.cardOf(n.id)) : d.nodes;
   const reachable = [
     ...drawn,
     ...(d.groups ?? [])

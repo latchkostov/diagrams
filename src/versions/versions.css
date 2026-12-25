@@ -1,0 +1,141 @@
+/* The version history (VersionsDialog.tsx), loaded with it. */
+
+.ver-save {
+  display: flex;
+  gap: 8px;
+}
+
+.ver-save .ix-input {
+  flex: 1;
+}
+
+.ver-save .btn {
+  flex: none;
+  block-size: auto;
+}
+
+.ver-note {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ix-dialog-foot .ver-note {
+  flex: 1;
+  margin: 0;
+}
+
+.ver-message {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.ver-none {
+  margin: 20px 0 8px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.ver-none:focus {
+  outline: none;
+}
+
+.ver-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ver-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-block-start: 1px solid var(--line);
+}
+
+.ver-row > .ix-input {
+  margin: 10px 0;
+}
+
+.ver-row > .icon-btn {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.ver-open {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ver-open:disabled {
+  cursor: default;
+}
+
+.ver-open:hover:not(:disabled),
+.ver-open:focus-visible {
+  background: var(--accent-soft);
+}
+
+.ver-open svg {
+  flex: none;
+  color: var(--text-3);
+}
+[dir="rtl"] .ver-open svg {
+  transform: scaleX(-1);
+}
+
+.ver-text {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.ver-text b {
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ver-text small {
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.ver-text small > span + span::before {
+  content: " · ";
+}
+
+.ver-more {
+  flex: none;
+  min-block-size: 36px;
+  margin-block-start: 12px;
+  inline-size: 100%;
+  justify-content: center;
+}
+
+@media (pointer: coarse) {
+  .ver-row > .icon-btn,
+  .ver-save .btn,
+  .ver-more,
+  .ver-note + .btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

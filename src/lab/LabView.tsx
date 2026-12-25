@@ -575,6 +575,7 @@ export async function labWhenReady() {
   await surfaceCatalogs([
     "tutorialTitles",
     "tutorials",
+    "challenges",
     "stencils",
     "stencilAbout",
     "simulation",

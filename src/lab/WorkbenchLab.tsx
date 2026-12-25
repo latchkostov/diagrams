@@ -88,9 +88,11 @@ export function WorkbenchTagsLab() {
           x: 160,
           y: 60,
           severity: "warning",
+          rest: "warning",
           title,
           hot: false,
           count: 3,
+          total: selected ? 4 : 3,
           selected: selected ? { id: "lab-finding", number: 1, title } : undefined,
         }}
         onSelect={() => setSelected(true)}

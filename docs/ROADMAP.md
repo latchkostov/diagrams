@@ -44,8 +44,8 @@ The October plan below this section is out of date. This table records where eac
 | Refactoring round             | Partial. Inspector (#154), LiveSession (#161) and CanvasView (#155) were split, and all 5 engine splits landed (#349, #353, #361, #515, #519). `useEditor.ts` is split too (4 of 4, now 1,146 lines). `sim/engine.ts` (3,957 lines) is still large, and there is no derived-state layer yet.                                                                                                  |
 | P10, capacity and growth      | Shipped: before and after (#486), traffic limits (#489), growth (#498), compare runs (#492, #499), expectations (#488) and Sale day (#501).                                                                                                                                                                                                                                                   |
 | P5, P8–P9, P11, P12           | P5 is partial (58 vendor stencils in #251, five admission presets). P11 v1 is done: p50/p95/p99 are measured (#171), comparable (#499), and p50/p95 budgets report at run end with hop attribution and Checks evidence. P8 and P9 stencil education are done (55 canonical entries covering all 278 stencils in inspector About and the library drawer, loaded on open). P12 has not started. |
-| C4 multi-level views          | Two steps shipped: collapse a boundary into one card (#541), and Live on the cards. Next: Checks and agents ([plan](design-review/2026-12-24-c4-views-plan.md)).                                                                                                                                                                                                                              |
-| Languages                     | Shipped for the app and tutorials. 6,132 of 6,633 strings are translated per language: the whole app (editor, Live view, slow motion, traces, Checks and cost hints) plus all 1,609 tutorial strings, reviewed against the current UI labels. Newer feature strings (about 500) still fall back to English.                                                                                   |
+| C4 multi-level views          | Shipped: collapse a boundary into one card (#541), Live on the cards (#547), then Checks, What breaks first? and agents on them ([plan](design-review/2026-12-24-c4-views-plan.md)). Left: [small follow-ups](backlog/2026-12-24-collapse-boundaries.md).                                                                                                                                     |
+| Languages                     | Shipped for the app and every tutorial in all 37 languages, reviewed against the labels the app shows. The texts of the features added since 2026-12-24 still show in English until the next round.                                                                                                                                                                                           |
 | Integrations                  | Shipped: the Claude plugin, published in the directory (#220, #441, #443, #452); the Confluence Forge app, on the Atlassian Marketplace (#214–#223, #449); the Data Center macro (#184); the embeddable viewer (#188); self-hosting (S1–S5).                                                                                                                                                  |
 
 Also shipped and never on this roadmap: caching (#427–#445, #467), the tutorial curriculum (#398–#438), the workbench shell (#358, #359), connection shaping (#248–#283), message types (#247–#312), sampling accuracy (#226–#238), and security hardening (#244, #274, #440, #448).
@@ -75,14 +75,17 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 6. **Your own traffic.** Done: drop in a CSV of time and requests per second, and a source plays that day at a chosen
    speed. The curve becomes ordinary, editable stages ([how it works](research/traffic-csv.md),
    [what is left](backlog/2026-12-24-traffic-from-a-csv.md)).
-7. **Compare two versions**. **Done:** **File ▸ Compare versions…** ([how it works](research/compare-versions.md)) shows
+7. **Compare two versions**. **Done:** **File ▸ Versions ▸ Compare versions…** ([how it works](research/compare-versions.md)) shows
    what was added, removed or changed, on the canvas and as a list, with settings included. For design reviews, and for
    checking what an agent did. Still to do: [follow-ups](backlog/2026-12-24-compare-versions-followups.md).
-8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. History uses
-   the comparison from item 7.
+8. **Review comments, then version history** (item 10 below). Comments live in the file and need no server. **Version
+   history is done:** **File ▸ Versions ▸ Version history…** ([how it works](research/version-history.md)) keeps earlier
+   versions on this device, shows how each differs from now with the comparison from item 7, and restores one as a single
+   Undo step. Still to do: [follow-ups](backlog/2026-12-25-version-history-followups.md).
 9. **Challenges** (new). A system with a problem and a goal: survive the sale, lose nothing, stay under a budget. You fix
-   it with the real editor, saved expectations decide whether it holds, and a link shares it. It reuses the tutorial
-   runner and the cost hints.
+   it with the real editor, saved expectations decide whether it holds, and a link shares it. **Done:** six challenges in
+   Tutorials ([plan](research/challenges.md), [follow-ups](backlog/2026-12-24-challenges-follow-ups.md)). The budget
+   counts replicas, not money.
 
 ## Next, in order · 2026-12-23
 

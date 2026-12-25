@@ -11,6 +11,8 @@ import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/gallery.css";
 import "./styles/canvas.css";
+// Here, and last, not in ToolRail.tsx: shared with lazy views, the bundler may move it ahead of what it overrides.
+import "./styles/canvas/tool-rail.css";
 import { SettingsProvider } from "./harness/SettingsProvider";
 import { App } from "./App";
 import { startStorageLifecycle } from "./lib/storage";
@@ -20,6 +22,7 @@ import { registerScenarioPlanner } from "./lib/scenarioPlanner";
 import { registerEditorRequestChecks } from "./lib/registerEditorRequestChecks";
 import { redirectRetiredExample } from "./examples/retired";
 import { adoptRetiredExampleEdits } from "./lib/diagramIO";
+import { forgetting } from "./versions/hook";
 
 // A retired example’s address opens its replacement before anything reads the URL (src/examples/retired.ts).
 const redirected = redirectRetiredExample(window.location.href);
@@ -36,6 +39,8 @@ const language = startI18n();
 // Inside the storage lifecycle, so a device clear in another tab can't be undone by a late recovery: edits saved
 // under a retired example's slug become one of your diagrams.
 void adoptRetiredExampleEdits(language);
+// Earlier versions that the last visit had no time to delete.
+forgetting.finish();
 
 const render = () =>
   createRoot(document.getElementById("root")!).render(

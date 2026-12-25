@@ -4,6 +4,7 @@ import { placeNextTo } from "../../canvas/placement";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import { t, useLocale } from "../../i18n";
 import type { NodeStatus } from "../../sim/types";
+import { inChallenge } from "../../challenges/route";
 import { stencilRole } from "../../stencils/roles";
 import { freePlaySimulation, inputsWithoutFix, withFix } from "../playbackInputs";
 import type { CapacityFix } from "../capacityModel";
@@ -67,7 +68,11 @@ export function useCapacityInputs({
     () => [planDiagram, plan, runStatus, readyReplicas] as const,
     [planDiagram, plan, runStatus, readyReplicas],
   );
-  const capacity = useCapacityAnalysis(showCapacity || capacityOpen, workload, locale);
+  const analysis = useCapacityAnalysis(showCapacity || capacityOpen, workload, locale);
+  const capacity = useMemo(
+    () => (analysis && inChallenge() ? { ...analysis, fix: null, addConsumer: undefined } : analysis),
+    [analysis],
+  );
 
   // The panel shows the heat map for this session only; leaving live view restores the preference.
   useEffect(() => () => capacityOverlay.endSession(), []);

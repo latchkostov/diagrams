@@ -344,7 +344,8 @@ export function analyzeCapacity(
     for (const edge of compiled.edges) {
       const ref = onMiss(edgeInputs.get(edge.id)!);
       const lookup = ref ? compiledEdges.get(ref) : undefined;
-      if (!lookup || lookup.from !== edge.from || !cacheConfig.tables.has(lookup.to)) continue;
+      if (!lookup || lookup.from !== edge.from || !lookup.sync || lookup.dlq) continue;
+      if (onMiss(edgeInputs.get(lookup.id)!) || !cacheConfig.tables.has(lookup.to)) continue;
       aside.set(edge.id, lookup.id);
       let origins = asideCompiledOrigins.get(lookup.to);
       if (!origins) asideCompiledOrigins.set(lookup.to, (origins = []));
