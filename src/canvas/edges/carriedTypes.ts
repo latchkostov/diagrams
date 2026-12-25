@@ -122,6 +122,7 @@ export function messageTip(
 export function MessageTip({
   id,
   meta,
+  graph,
   focused,
   hovered,
   x,
@@ -130,6 +131,8 @@ export function MessageTip({
 }: {
   id: string;
   meta?: Pick<DiagramFile, "simulations" | "planning">;
+  /** Read instead of what's drawn, where that's a summary. */
+  graph?: { nodes: readonly FlowNode[]; edges: readonly DiagramFlowEdge[] };
   focused: boolean;
   hovered: boolean;
   x: number;
@@ -139,8 +142,11 @@ export function MessageTip({
   const locale = useLocale();
   const tip = useStore(
     useCallback(
-      (s: ReactFlowState) => messageTip(s.nodes as FlowNode[], s.edges as DiagramFlowEdge[], meta, id, locale),
-      [id, meta, locale],
+      (s: ReactFlowState) => {
+        const { nodes, edges } = graph ?? (s as unknown as { nodes: FlowNode[]; edges: DiagramFlowEdge[] });
+        return messageTip(nodes, edges, meta, id, locale);
+      },
+      [id, meta, graph, locale],
     ),
   );
   useEffect(() => onTip(tip), [tip, onTip]);

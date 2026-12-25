@@ -5,6 +5,7 @@
   pointer-events: none !important;
 }
 [data-detail-view] [data-detail-no-arrow] .fe-path {
+  marker-start: none;
   marker-end: none;
 }
 [data-detail-view] .react-flow__node:not([data-detail-expanded]):not(.selected) .nb-sub,

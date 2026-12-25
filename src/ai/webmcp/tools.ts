@@ -342,7 +342,9 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
     },
 
     async get_share_link() {
-      return host.shareLink(needEditor(host).getDiagram());
+      const editor = needEditor(host);
+      const d = editor.getDiagram();
+      return host.shareLink(editor.summary?.saved(d) ?? d);
     },
   };
 

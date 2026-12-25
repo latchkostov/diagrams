@@ -87,6 +87,7 @@ const group: Required<DiagramGroup> = {
   height: 400,
   group: "region",
   borderRadius: 20,
+  collapsed: true,
 };
 const annotation: Required<DiagramAnnotation> = {
   id: "shape",

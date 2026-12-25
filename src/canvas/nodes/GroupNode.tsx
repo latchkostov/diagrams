@@ -2,14 +2,19 @@ import { borderRadius } from "../../model/borderRadius";
 import { memo, type CSSProperties } from "react";
 import { NodeResizeControl, ResizeControlVariant, type NodeProps } from "@xyflow/react";
 import { useDiagram } from "../DiagramContext";
-import type { GroupFlowNode } from "../types";
+import type { FlowNode, GroupFlowNode } from "../types";
+import { canCollapse } from "../summary/members";
+import { useGraphStore } from "../useGraphStore";
 
 import { isHexColor } from "../../model/colors";
 import { resolveGroupTone } from "../groupTones";
+import { Icon } from "../../components/Icon";
+import { t } from "../../i18n";
 
 /** Boundary box (cloud, cluster, network) drawn behind nodes. Dragged by its label; a double-click names it. */
 function GroupNodeImpl({ data, selected }: NodeProps<GroupFlowNode>) {
-  const { rename, boundaryResized } = useDiagram();
+  const { rename, collapse, fixed, boundaryResized } = useDiagram();
+  const closes = useGraphStore((s) => !!selected && !!collapse && canCollapse(s.nodes as FlowNode[], data.groupId));
   const radius = borderRadius(data.borderRadius) ?? 20;
   return (
     <div
@@ -27,6 +32,7 @@ function GroupNodeImpl({ data, selected }: NodeProps<GroupFlowNode>) {
         <rect width="100%" height="100%" rx={radius} fill="none" stroke="transparent" strokeWidth={8} />
       </svg>
       {selected &&
+        !fixed &&
         (["top", "right", "bottom", "left", "top-left", "top-right", "bottom-left", "bottom-right"] as const).map(
           (position) => {
             const line = !position.includes("-");
@@ -49,6 +55,23 @@ function GroupNodeImpl({ data, selected }: NodeProps<GroupFlowNode>) {
         <span className="grp-swatch" />
         {data.label}
       </div>
+      {closes && collapse && (
+        <button
+          type="button"
+          className="grp-collapse nodrag nopan"
+          title={t("menu.collapse")}
+          aria-label={t("canvas.collapseNamed", { name: data.label })}
+          tabIndex={-1}
+          data-testid={`group-collapse-${data.groupId}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            collapse(data.groupId);
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <Icon name="boundary" size={13} />
+        </button>
+      )}
     </div>
   );
 }

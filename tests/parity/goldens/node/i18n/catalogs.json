@@ -1,7 +1,7 @@
 {
   "ar": {
-    "messages": 6122,
-    "fallback": 850,
+    "messages": 6142,
+    "fallback": 870,
     "areas": {
       "admission": "d98f3c221216",
       "ai": "f2f5f181573f",
@@ -10,7 +10,7 @@
       "cache": "5e4b6b25db4c",
       "cacheChecks": "b224d0ff4bb7",
       "camera": "e95c812e9279",
-      "canvas": "d9b71d98a07c",
+      "canvas": "59ab932b6df4",
       "capacityPanel": "5c8f01cff1e2",
       "capacityView": "2183550905e8",
       "checksCard": "213c66611289",
@@ -55,7 +55,7 @@
       "liveMenu": "5f7bd52f71ce",
       "liveSession": "a9a3c3d69fdd",
       "liveView": "f519556dc65e",
-      "menu": "3f23c1dc20e8",
+      "menu": "498ada7f6aec",
       "messageLoop": "b4108c55ccbd",
       "messageTypes": "a4a0bf8adf97",
       "node": "887e151bf5e5",
@@ -103,8 +103,8 @@
     }
   },
   "bg": {
-    "messages": 6122,
-    "fallback": 957,
+    "messages": 6142,
+    "fallback": 977,
     "areas": {
       "admission": "399f498b5ee2",
       "ai": "42616771013c",
@@ -113,7 +113,7 @@
       "cache": "94a8c6a99b3f",
       "cacheChecks": "ba0ff66ac856",
       "camera": "43de9c45d1a1",
-      "canvas": "4948801ef663",
+      "canvas": "b3e92ba232e9",
       "capacityPanel": "c912964774e1",
       "capacityView": "edfe803cf751",
       "checksCard": "c5cda133af56",
@@ -158,7 +158,7 @@
       "liveMenu": "1f99ea3cbfba",
       "liveSession": "7a3ed8f37fd1",
       "liveView": "c2e9ffe717eb",
-      "menu": "6ff642a5fe54",
+      "menu": "09148f56246b",
       "messageLoop": "e340f476aef5",
       "messageTypes": "72cd9da27ca9",
       "node": "22542baa7a50",
@@ -206,8 +206,8 @@
     }
   },
   "cs": {
-    "messages": 6122,
-    "fallback": 960,
+    "messages": 6142,
+    "fallback": 980,
     "areas": {
       "admission": "a90ef2da5042",
       "ai": "f6f42df2657b",
@@ -216,7 +216,7 @@
       "cache": "bc7d6c8415f2",
       "cacheChecks": "822c2406eccf",
       "camera": "402a9595acc4",
-      "canvas": "0f635ea1f062",
+      "canvas": "eaefab10d0b7",
       "capacityPanel": "4cd9f25e2cac",
       "capacityView": "575a5497fbe4",
       "checksCard": "b7c8d6e14280",
@@ -261,7 +261,7 @@
       "liveMenu": "8891b4ba7822",
       "liveSession": "b99c6f321c4c",
       "liveView": "898b665d45eb",
-      "menu": "b91f99415ac0",
+      "menu": "c143ddd33369",
       "messageLoop": "11cd90156610",
       "messageTypes": "492931c8c248",
       "node": "2abde45e791c",
@@ -309,8 +309,8 @@
     }
   },
   "da": {
-    "messages": 6122,
-    "fallback": 941,
+    "messages": 6142,
+    "fallback": 961,
     "areas": {
       "admission": "53124642fbd7",
       "ai": "03d8b0965a8d",
@@ -319,7 +319,7 @@
       "cache": "2bf9e748faed",
       "cacheChecks": "fcea066404a4",
       "camera": "12e4e058cb08",
-      "canvas": "af73507757b6",
+      "canvas": "cc3c43cbdfe5",
       "capacityPanel": "e3220b8e9225",
       "capacityView": "a0d02e1af278",
       "checksCard": "3510c00f2485",
@@ -364,7 +364,7 @@
       "liveMenu": "ce028d64ccd1",
       "liveSession": "e5513a8c03e4",
       "liveView": "3f315cac8179",
-      "menu": "b10c61a732bb",
+      "menu": "000a625340f1",
       "messageLoop": "79be28dfb89f",
       "messageTypes": "32a64c22dac4",
       "node": "e218d7e59d6b",
@@ -412,8 +412,8 @@
     }
   },
   "de": {
-    "messages": 6122,
-    "fallback": 953,
+    "messages": 6142,
+    "fallback": 973,
     "areas": {
       "admission": "5e167dcdbc21",
       "ai": "17dea63c3122",
@@ -422,7 +422,7 @@
       "cache": "47c7ef1efea3",
       "cacheChecks": "cb423d5b575d",
       "camera": "f0cafe4e6168",
-      "canvas": "0ea21bdb6633",
+      "canvas": "46cfa46ce160",
       "capacityPanel": "197b8074c855",
       "capacityView": "0d1553ffb7ef",
       "checksCard": "67e1d8c2978d",
@@ -467,7 +467,7 @@
       "liveMenu": "0723039d305e",
       "liveSession": "a10deec8b3b2",
       "liveView": "6d939a071a7d",
-      "menu": "57538195a85a",
+      "menu": "81ea8beb0c12",
       "messageLoop": "8ec58e34fe4e",
       "messageTypes": "b16352232103",
       "node": "efee886cf376",
@@ -515,8 +515,8 @@
     }
   },
   "el": {
-    "messages": 6122,
-    "fallback": 957,
+    "messages": 6142,
+    "fallback": 977,
     "areas": {
       "admission": "59b2fbc9b913",
       "ai": "48432a11fbda",
@@ -525,7 +525,7 @@
       "cache": "e6fd08b55281",
       "cacheChecks": "74e6bf95752c",
       "camera": "f90ddb1ff67c",
-      "canvas": "bc5887e2dc20",
+      "canvas": "a71010ce1c06",
       "capacityPanel": "c6b7c6e92a71",
       "capacityView": "321af3900180",
       "checksCard": "e3adf98dda9e",
@@ -570,7 +570,7 @@
       "liveMenu": "8c6477c77541",
       "liveSession": "31993a79a0e2",
       "liveView": "411309b91f09",
-      "menu": "da00fab61108",
+      "menu": "cf8984992b30",
       "messageLoop": "a1597fdf4908",
       "messageTypes": "67b2ae280f11",
       "node": "b2144e50c5d8",
@@ -618,7 +618,7 @@
     }
   },
   "en-XA": {
-    "messages": 6122,
+    "messages": 6142,
     "fallback": 0,
     "areas": {
       "admission": "9617c8b1a590",
@@ -628,7 +628,7 @@
       "cache": "44dff557032a",
       "cacheChecks": "20a3bb7a963d",
       "camera": "9616a642b96f",
-      "canvas": "f499ed753a7d",
+      "canvas": "b91311168a88",
       "capacityPanel": "6fb9f7feaaef",
       "capacityView": "1f084c2f4a1c",
       "checksCard": "0bea6ec51610",
@@ -673,7 +673,7 @@
       "liveMenu": "0e6bbdb27e67",
       "liveSession": "0d66e16a4f46",
       "liveView": "5d0e7c56c991",
-      "menu": "7c2ad3e1c52f",
+      "menu": "41b4dfdbafac",
       "messageLoop": "07a81c470187",
       "messageTypes": "465b2b70bce7",
       "node": "8560dfe50e97",
@@ -721,8 +721,8 @@
     }
   },
   "es": {
-    "messages": 6122,
-    "fallback": 968,
+    "messages": 6142,
+    "fallback": 988,
     "areas": {
       "admission": "483143a01d4d",
       "ai": "67089419e5c8",
@@ -731,7 +731,7 @@
       "cache": "f0aee3a6ee68",
       "cacheChecks": "6db8d2a8ac63",
       "camera": "88a4f0d96f9a",
-      "canvas": "28d8ab71bcc4",
+      "canvas": "cd5f2910c23b",
       "capacityPanel": "ddcbb0a79dfb",
       "capacityView": "a132d3533009",
       "checksCard": "81d3c2b42619",
@@ -776,7 +776,7 @@
       "liveMenu": "f158f7b439a7",
       "liveSession": "d7b7a17fd411",
       "liveView": "662ee23b34e9",
-      "menu": "5bb1ad48e89a",
+      "menu": "9d50dc42ebdf",
       "messageLoop": "fe77c6654ed7",
       "messageTypes": "a4bf8a6614ef",
       "node": "ab768ee73078",
@@ -824,8 +824,8 @@
     }
   },
   "et": {
-    "messages": 6122,
-    "fallback": 960,
+    "messages": 6142,
+    "fallback": 980,
     "areas": {
       "admission": "2a91d424f308",
       "ai": "dbcf358d54ac",
@@ -834,7 +834,7 @@
       "cache": "bda26da32afc",
       "cacheChecks": "7fdac24a339b",
       "camera": "85d80169db68",
-      "canvas": "f9a75371bf47",
+      "canvas": "704cf76b81e2",
       "capacityPanel": "328ea410894a",
       "capacityView": "15b2aaa26762",
       "checksCard": "329710efac0e",
@@ -879,7 +879,7 @@
       "liveMenu": "0a1cc95fe61b",
       "liveSession": "62f89aee3953",
       "liveView": "df71ff393e41",
-      "menu": "e3da2e97300b",
+      "menu": "aec4fe8b5391",
       "messageLoop": "fe499b8338b0",
       "messageTypes": "1e20ca5c0d3d",
       "node": "f732e3c40089",
@@ -927,8 +927,8 @@
     }
   },
   "fi": {
-    "messages": 6122,
-    "fallback": 963,
+    "messages": 6142,
+    "fallback": 983,
     "areas": {
       "admission": "0b40aace3497",
       "ai": "440de29249d0",
@@ -937,7 +937,7 @@
       "cache": "079c2f718e2d",
       "cacheChecks": "694da7ddd8be",
       "camera": "aa0ae60afbfd",
-      "canvas": "499f9b2d9804",
+      "canvas": "936e67fc9470",
       "capacityPanel": "b9a174e97000",
       "capacityView": "f82c37ff475b",
       "checksCard": "b3ce0af714d3",
@@ -982,7 +982,7 @@
       "liveMenu": "7286dc2d47bd",
       "liveSession": "418b0181a35d",
       "liveView": "e9cfaf02defc",
-      "menu": "f00e0fcee747",
+      "menu": "971e5b411e09",
       "messageLoop": "514135e72b3f",
       "messageTypes": "9408156e4ca0",
       "node": "5e36981a3d66",
@@ -1030,8 +1030,8 @@
     }
   },
   "fr": {
-    "messages": 6122,
-    "fallback": 963,
+    "messages": 6142,
+    "fallback": 983,
     "areas": {
       "admission": "9e4792ec836f",
       "ai": "6c992fc7dac5",
@@ -1040,7 +1040,7 @@
       "cache": "4896df7f7aa6",
       "cacheChecks": "203b9ef0a6df",
       "camera": "834aafacd337",
-      "canvas": "65ebd5b0a6f5",
+      "canvas": "858467da2698",
       "capacityPanel": "0a030e51d3d8",
       "capacityView": "4f744be26a02",
       "checksCard": "fa744edf52c4",
@@ -1085,7 +1085,7 @@
       "liveMenu": "b632c8c9020c",
       "liveSession": "057092a15d4f",
       "liveView": "6e0b7352cfd4",
-      "menu": "46080d1cdf88",
+      "menu": "79b82f510804",
       "messageLoop": "dd73adbff457",
       "messageTypes": "6fc5e8f4092e",
       "node": "777c18750fe0",
@@ -1133,8 +1133,8 @@
     }
   },
   "he": {
-    "messages": 6122,
-    "fallback": 966,
+    "messages": 6142,
+    "fallback": 986,
     "areas": {
       "admission": "30f9506aee89",
       "ai": "db0f346ec9e9",
@@ -1143,7 +1143,7 @@
       "cache": "9b6e62cd57f3",
       "cacheChecks": "b24a43c454b4",
       "camera": "0cf2e7f85c3a",
-      "canvas": "339eabb0408c",
+      "canvas": "9d6c38fad0d5",
       "capacityPanel": "2b25dfb6806f",
       "capacityView": "e91755e971e2",
       "checksCard": "5fb6b7b63172",
@@ -1188,7 +1188,7 @@
       "liveMenu": "69181881bf30",
       "liveSession": "fb1020d3fb43",
       "liveView": "86a43d063150",
-      "menu": "69690e321c1e",
+      "menu": "be019c6faf3b",
       "messageLoop": "85354070db06",
       "messageTypes": "e41aff005466",
       "node": "6a595e57524d",
@@ -1236,8 +1236,8 @@
     }
   },
   "hi": {
-    "messages": 6122,
-    "fallback": 958,
+    "messages": 6142,
+    "fallback": 978,
     "areas": {
       "admission": "f0b1dc484bd8",
       "ai": "caf95c45382d",
@@ -1246,7 +1246,7 @@
       "cache": "64a651d16ac3",
       "cacheChecks": "77b8b0e7725e",
       "camera": "bb39cc0960ac",
-      "canvas": "b5d3dcc66e1c",
+      "canvas": "6a195a4f8570",
       "capacityPanel": "371ec1f83028",
       "capacityView": "c849e013ade2",
       "checksCard": "59049f5cd517",
@@ -1291,7 +1291,7 @@
       "liveMenu": "1955add09374",
       "liveSession": "08a03fa67784",
       "liveView": "3e97143d09ec",
-      "menu": "faf69ac2d57a",
+      "menu": "110fe916a3b1",
       "messageLoop": "8f1aa87b3d13",
       "messageTypes": "c297dffd7086",
       "node": "c002355f6b1d",
@@ -1339,8 +1339,8 @@
     }
   },
   "hr": {
-    "messages": 6122,
-    "fallback": 948,
+    "messages": 6142,
+    "fallback": 968,
     "areas": {
       "admission": "ef34e8a6a6f5",
       "ai": "d9fc928f4ae7",
@@ -1349,7 +1349,7 @@
       "cache": "b982efb14241",
       "cacheChecks": "1d743a577730",
       "camera": "cadd5d6be220",
-      "canvas": "58747a76a269",
+      "canvas": "739c7fdb7a66",
       "capacityPanel": "619e8b5f4bab",
       "capacityView": "0e4c9e79d918",
       "checksCard": "16956f134104",
@@ -1394,7 +1394,7 @@
       "liveMenu": "fd595b81a4ed",
       "liveSession": "940f26b182b8",
       "liveView": "89d59c8f52a2",
-      "menu": "abf9f1c3cb3e",
+      "menu": "f104949adb8d",
       "messageLoop": "69eeb30e7cfd",
       "messageTypes": "256b9744dc22",
       "node": "9c6bbf9ece38",
@@ -1442,8 +1442,8 @@
     }
   },
   "hu": {
-    "messages": 6122,
-    "fallback": 942,
+    "messages": 6142,
+    "fallback": 962,
     "areas": {
       "admission": "fbdd009a5cc5",
       "ai": "6119fd80d556",
@@ -1452,7 +1452,7 @@
       "cache": "85cd213d53c4",
       "cacheChecks": "1f1e7ff2224e",
       "camera": "1ef77cf9d098",
-      "canvas": "70b822d6c120",
+      "canvas": "da58de0b4a64",
       "capacityPanel": "76a7ac48b337",
       "capacityView": "95d3c16194d1",
       "checksCard": "e607ae36ab82",
@@ -1497,7 +1497,7 @@
       "liveMenu": "722bc792d634",
       "liveSession": "575a5e7ce717",
       "liveView": "d768a3230ad1",
-      "menu": "fb1460a720f4",
+      "menu": "04b49d6d8c6a",
       "messageLoop": "7bc49b5600f9",
       "messageTypes": "ad4b7ed9cce5",
       "node": "d0025b26bf6f",
@@ -1545,8 +1545,8 @@
     }
   },
   "id": {
-    "messages": 6122,
-    "fallback": 960,
+    "messages": 6142,
+    "fallback": 980,
     "areas": {
       "admission": "31576ef7b4a5",
       "ai": "51d187d8cf32",
@@ -1555,7 +1555,7 @@
       "cache": "194439e84253",
       "cacheChecks": "617152f6413c",
       "camera": "32dc4b778791",
-      "canvas": "ec581851ea16",
+      "canvas": "8bb5e8a81541",
       "capacityPanel": "fb76f0e83357",
       "capacityView": "aef82c9911c1",
       "checksCard": "618e59bc05b1",
@@ -1600,7 +1600,7 @@
       "liveMenu": "a3c9076dbbe3",
       "liveSession": "8351a3491d61",
       "liveView": "d8252121aecf",
-      "menu": "7120165ac489",
+      "menu": "4788f9d20a50",
       "messageLoop": "3990445b2cfc",
       "messageTypes": "f63404267141",
       "node": "f1bcd034dfb4",
@@ -1648,8 +1648,8 @@
     }
   },
   "it": {
-    "messages": 6122,
-    "fallback": 949,
+    "messages": 6142,
+    "fallback": 969,
     "areas": {
       "admission": "c17bbcc9ff41",
       "ai": "4f7859d17c22",
@@ -1658,7 +1658,7 @@
       "cache": "8f919fb29922",
       "cacheChecks": "fb7aa9a44600",
       "camera": "bfd19f5cc2e8",
-      "canvas": "dfe2f46f474d",
+      "canvas": "547eb6d55cfa",
       "capacityPanel": "8e2f1bae54a4",
       "capacityView": "2c47ca757d7c",
       "checksCard": "a13f778bc01b",
@@ -1703,7 +1703,7 @@
       "liveMenu": "8c3fb927c2ca",
       "liveSession": "8bb2a33640c5",
       "liveView": "64aba8d72256",
-      "menu": "53924fa70423",
+      "menu": "757047284f8d",
       "messageLoop": "1160648d0b5b",
       "messageTypes": "fae1ac834765",
       "node": "61a3058bc276",
@@ -1751,8 +1751,8 @@
     }
   },
   "ja": {
-    "messages": 6122,
-    "fallback": 945,
+    "messages": 6142,
+    "fallback": 965,
     "areas": {
       "admission": "967a9a4f9144",
       "ai": "adec02015016",
@@ -1761,7 +1761,7 @@
       "cache": "1967e9633d05",
       "cacheChecks": "80eb4922f4ab",
       "camera": "0f341a5f7e3c",
-      "canvas": "4e6d8f06a517",
+      "canvas": "19c1b914c5e5",
       "capacityPanel": "e9b31c0e1adb",
       "capacityView": "470acbb30f6f",
       "checksCard": "199c92c1b983",
@@ -1806,7 +1806,7 @@
       "liveMenu": "09e6a70fd2da",
       "liveSession": "e97ad2a194fb",
       "liveView": "bebdea6dfecd",
-      "menu": "95219c0861b1",
+      "menu": "155ea0b5f588",
       "messageLoop": "66916442c915",
       "messageTypes": "fbefc9825da7",
       "node": "b07e0435aca3",
@@ -1854,8 +1854,8 @@
     }
   },
   "ko": {
-    "messages": 6122,
-    "fallback": 930,
+    "messages": 6142,
+    "fallback": 950,
     "areas": {
       "admission": "5a9c51d06b22",
       "ai": "b701c9dc5cfd",
@@ -1864,7 +1864,7 @@
       "cache": "30ff44a4f296",
       "cacheChecks": "bd70196e7565",
       "camera": "bc9b963d472b",
-      "canvas": "340c09aca896",
+      "canvas": "9ae345c30488",
       "capacityPanel": "387c1365ba69",
       "capacityView": "394c3947dc03",
       "checksCard": "3bf933ac6270",
@@ -1909,7 +1909,7 @@
       "liveMenu": "7de4b0791601",
       "liveSession": "9f35208d2a70",
       "liveView": "66c004bc8339",
-      "menu": "83fc8b3c9893",
+      "menu": "bb1465f0ef08",
       "messageLoop": "38b605c62a39",
       "messageTypes": "0765cbb3db72",
       "node": "f211f5ca543e",
@@ -1957,8 +1957,8 @@
     }
   },
   "lt": {
-    "messages": 6122,
-    "fallback": 975,
+    "messages": 6142,
+    "fallback": 995,
     "areas": {
       "admission": "b0d65ece7521",
       "ai": "3f4d8498d6b2",
@@ -1967,7 +1967,7 @@
       "cache": "637e3ea5386c",
       "cacheChecks": "eec10e67dc7d",
       "camera": "68cbe4ab602f",
-      "canvas": "4ce9ec1aad64",
+      "canvas": "316fff8a64a8",
       "capacityPanel": "09b0445684aa",
       "capacityView": "1b4f1fd76cc2",
       "checksCard": "523263110e41",
@@ -2012,7 +2012,7 @@
       "liveMenu": "32ce0209a5bd",
       "liveSession": "f8c91aab2313",
       "liveView": "f4764364f854",
-      "menu": "cf7f1395e51d",
+      "menu": "b1c7b236eded",
       "messageLoop": "4f83cb112ee7",
       "messageTypes": "ebc8ddb0c8bd",
       "node": "ba0920dedb88",
@@ -2060,8 +2060,8 @@
     }
   },
   "lv": {
-    "messages": 6122,
-    "fallback": 970,
+    "messages": 6142,
+    "fallback": 990,
     "areas": {
       "admission": "30a035ae7a7b",
       "ai": "dc11839cb24c",
@@ -2070,7 +2070,7 @@
       "cache": "eb83976bd250",
       "cacheChecks": "b3dc7e1dcc73",
       "camera": "0df8f61417ae",
-      "canvas": "91fc14f090cc",
+      "canvas": "766699b51323",
       "capacityPanel": "fc2b466b6c72",
       "capacityView": "e28f28062e79",
       "checksCard": "61c961d80d18",
@@ -2115,7 +2115,7 @@
       "liveMenu": "6ab2199f4e7e",
       "liveSession": "d8b554a362ea",
       "liveView": "c3c0455faee5",
-      "menu": "8b5c70408ad7",
+      "menu": "b31c657bdc85",
       "messageLoop": "3107182a528b",
       "messageTypes": "bbc2419d72f2",
       "node": "78b649ca83b3",
@@ -2163,8 +2163,8 @@
     }
   },
   "nb": {
-    "messages": 6122,
-    "fallback": 951,
+    "messages": 6142,
+    "fallback": 971,
     "areas": {
       "admission": "372ad7583632",
       "ai": "056680e1aaf9",
@@ -2173,7 +2173,7 @@
       "cache": "d855adbd94f0",
       "cacheChecks": "244a1f62d150",
       "camera": "aa6244f729e8",
-      "canvas": "1339b435cbb1",
+      "canvas": "22d7e18b73e4",
       "capacityPanel": "859bfb584ca7",
       "capacityView": "38f3abc2f42b",
       "checksCard": "4def6c87a4bb",
@@ -2218,7 +2218,7 @@
       "liveMenu": "e51e63a580e4",
       "liveSession": "f3f3c6ffe266",
       "liveView": "c253b7d267aa",
-      "menu": "23ac3b838004",
+      "menu": "5efe1446ffc8",
       "messageLoop": "fb7fb3997e84",
       "messageTypes": "8f4877aa530b",
       "node": "9060a9138f27",
@@ -2266,8 +2266,8 @@
     }
   },
   "nl": {
-    "messages": 6122,
-    "fallback": 953,
+    "messages": 6142,
+    "fallback": 973,
     "areas": {
       "admission": "e178dbd47fc1",
       "ai": "dea81d185790",
@@ -2276,7 +2276,7 @@
       "cache": "4c6df322f537",
       "cacheChecks": "267b22ac0add",
       "camera": "ce614b4f0ec2",
-      "canvas": "9ee9108cf227",
+      "canvas": "c71901ae9bce",
       "capacityPanel": "588c3ed15c03",
       "capacityView": "f84a49537e73",
       "checksCard": "ef80950d802a",
@@ -2321,7 +2321,7 @@
       "liveMenu": "29b2beb7d6a2",
       "liveSession": "48087f55c31f",
       "liveView": "a8ebacea5750",
-      "menu": "f4c26da08d7a",
+      "menu": "03825b5c3971",
       "messageLoop": "575d3cfbbfe2",
       "messageTypes": "899725c4e8cc",
       "node": "128a298150a0",
@@ -2369,8 +2369,8 @@
     }
   },
   "pl": {
-    "messages": 6122,
-    "fallback": 967,
+    "messages": 6142,
+    "fallback": 987,
     "areas": {
       "admission": "836c0641a7f7",
       "ai": "3bfa537503ac",
@@ -2379,7 +2379,7 @@
       "cache": "8e6f721d1507",
       "cacheChecks": "292108921d18",
       "camera": "5d4f7822dbb5",
-      "canvas": "e13eec542bfe",
+      "canvas": "9ddcf24b53ac",
       "capacityPanel": "f4d844f9671b",
       "capacityView": "89faff3089d2",
       "checksCard": "227e78a50c84",
@@ -2424,7 +2424,7 @@
       "liveMenu": "41bb5355afa5",
       "liveSession": "2d435dc8327a",
       "liveView": "6b619112cbdd",
-      "menu": "ca377813016f",
+      "menu": "50f5a4b62c9d",
       "messageLoop": "fb3fd347e537",
       "messageTypes": "b692ffb7dcef",
       "node": "ac8f8e3369e7",
@@ -2472,8 +2472,8 @@
     }
   },
   "pt-BR": {
-    "messages": 6122,
-    "fallback": 965,
+    "messages": 6142,
+    "fallback": 985,
     "areas": {
       "admission": "ac441540c5f3",
       "ai": "5192a3781a99",
@@ -2482,7 +2482,7 @@
       "cache": "c4be30a72b44",
       "cacheChecks": "a3ae69faf445",
       "camera": "779aee982a06",
-      "canvas": "b1298934df77",
+      "canvas": "2ccb058b9c22",
       "capacityPanel": "919fa7695730",
       "capacityView": "dc890c49be0c",
       "checksCard": "f8fcd3de978c",
@@ -2527,7 +2527,7 @@
       "liveMenu": "0c79b8eb2d66",
       "liveSession": "175b291a61c6",
       "liveView": "54636fbffd6d",
-      "menu": "bc672b901614",
+      "menu": "ae3161733a49",
       "messageLoop": "e3ac3edb2e4d",
       "messageTypes": "09859276f316",
       "node": "4cbcc2e72772",
@@ -2575,8 +2575,8 @@
     }
   },
   "pt-PT": {
-    "messages": 6122,
-    "fallback": 965,
+    "messages": 6142,
+    "fallback": 985,
     "areas": {
       "admission": "b6a470fd5fd4",
       "ai": "adae9e22f441",
@@ -2585,7 +2585,7 @@
       "cache": "8d0335032c68",
       "cacheChecks": "6b923d4aabab",
       "camera": "fa1aa4adba58",
-      "canvas": "c78a5c551dd3",
+      "canvas": "84d73ec46747",
       "capacityPanel": "430d50092892",
       "capacityView": "32b2cbef3cd2",
       "checksCard": "ad238ae0dd74",
@@ -2630,7 +2630,7 @@
       "liveMenu": "7b39fb451eef",
       "liveSession": "59881ebb32b9",
       "liveView": "54af55fc04c3",
-      "menu": "a8422dd4bbb4",
+      "menu": "7ece11d9b231",
       "messageLoop": "25a992c4f4c8",
       "messageTypes": "ec4f12d5de03",
       "node": "54cfc3c908a0",
@@ -2678,8 +2678,8 @@
     }
   },
   "ro": {
-    "messages": 6122,
-    "fallback": 946,
+    "messages": 6142,
+    "fallback": 966,
     "areas": {
       "admission": "814853f645fb",
       "ai": "899d12bf818f",
@@ -2688,7 +2688,7 @@
       "cache": "04e8cf58693a",
       "cacheChecks": "4114423809c4",
       "camera": "4909497c2f70",
-      "canvas": "29d4568419c2",
+      "canvas": "b4e8d194e5b0",
       "capacityPanel": "e29f0a31df9a",
       "capacityView": "1ef2333b6dd1",
       "checksCard": "c32d4966d1c2",
@@ -2733,7 +2733,7 @@
       "liveMenu": "3fd6ca051740",
       "liveSession": "6cb5fe9f93f4",
       "liveView": "848e6944ea6a",
-      "menu": "ffcd0aff766c",
+      "menu": "e60b6f1a3b78",
       "messageLoop": "2133d241a989",
       "messageTypes": "71820d9668a9",
       "node": "1a6b69135ca0",
@@ -2781,8 +2781,8 @@
     }
   },
   "ru": {
-    "messages": 6122,
-    "fallback": 976,
+    "messages": 6142,
+    "fallback": 996,
     "areas": {
       "admission": "63f3caf225f6",
       "ai": "1da77c8f19bf",
@@ -2791,7 +2791,7 @@
       "cache": "82bc93828be5",
       "cacheChecks": "dd7b4e8044f9",
       "camera": "006b88e53ab6",
-      "canvas": "b5f1d9b0d49e",
+      "canvas": "9e0440f5c93a",
       "capacityPanel": "1859fc2d7933",
       "capacityView": "37ddfa77ce43",
       "checksCard": "227a8afce76b",
@@ -2836,7 +2836,7 @@
       "liveMenu": "5aa201b7ba24",
       "liveSession": "902d99adbe22",
       "liveView": "a7f0897fe4de",
-      "menu": "d0e5c234e4ab",
+      "menu": "046356e3833e",
       "messageLoop": "2d86ac5de8c5",
       "messageTypes": "1ca29d41cac0",
       "node": "e9fc3b0ee275",
@@ -2884,8 +2884,8 @@
     }
   },
   "sk": {
-    "messages": 6122,
-    "fallback": 967,
+    "messages": 6142,
+    "fallback": 987,
     "areas": {
       "admission": "5cd87397ca52",
       "ai": "91b3e4f3d665",
@@ -2894,7 +2894,7 @@
       "cache": "59fac27df8fc",
       "cacheChecks": "cc4292b9e17f",
       "camera": "ce71fe5faf7f",
-      "canvas": "a92799860d98",
+      "canvas": "0a9fec7294f6",
       "capacityPanel": "b7a129f91d69",
       "capacityView": "4a58efb47381",
       "checksCard": "e0190ab57e4d",
@@ -2939,7 +2939,7 @@
       "liveMenu": "bb13e8bdecba",
       "liveSession": "12cda19485c9",
       "liveView": "500f6c0aea0e",
-      "menu": "015ea3f79d38",
+      "menu": "d3da28ae3e98",
       "messageLoop": "90f42091e0d8",
       "messageTypes": "408a9840d9a5",
       "node": "20371e49e231",
@@ -2987,8 +2987,8 @@
     }
   },
   "sl": {
-    "messages": 6122,
-    "fallback": 952,
+    "messages": 6142,
+    "fallback": 972,
     "areas": {
       "admission": "576da31ccee8",
       "ai": "29a228f5d7c8",
@@ -2997,7 +2997,7 @@
       "cache": "b5618d90f818",
       "cacheChecks": "512a74dae379",
       "camera": "5f542df8054e",
-      "canvas": "dbe1bad8ba3e",
+      "canvas": "a5a457b25883",
       "capacityPanel": "25e95ff4e57f",
       "capacityView": "85b966f98356",
       "checksCard": "6aef0dee5b64",
@@ -3042,7 +3042,7 @@
       "liveMenu": "29d803ec53e4",
       "liveSession": "09c59e653e9f",
       "liveView": "8e067196cb5c",
-      "menu": "9b2af6689b81",
+      "menu": "84da641ad3d5",
       "messageLoop": "1a04e4d854e9",
       "messageTypes": "7cc73130ddfd",
       "node": "a8544d4a6f5d",
@@ -3090,8 +3090,8 @@
     }
   },
   "sr-Latn": {
-    "messages": 6122,
-    "fallback": 960,
+    "messages": 6142,
+    "fallback": 980,
     "areas": {
       "admission": "3d6efac38023",
       "ai": "fe50910b040c",
@@ -3100,7 +3100,7 @@
       "cache": "f49c93640d92",
       "cacheChecks": "7335e746a7d7",
       "camera": "0e0d786904e7",
-      "canvas": "d3cfc2963e26",
+      "canvas": "9ef288a5b2d5",
       "capacityPanel": "ad44eb44b220",
       "capacityView": "0ec305923332",
       "checksCard": "1dc48ea33950",
@@ -3145,7 +3145,7 @@
       "liveMenu": "fd595b81a4ed",
       "liveSession": "57b947c3d7b0",
       "liveView": "34dbc148c64b",
-      "menu": "898ccc595138",
+      "menu": "09bf62e5d1c1",
       "messageLoop": "962d5b06b26c",
       "messageTypes": "7f0077cb22d6",
       "node": "ae19830af000",
@@ -3193,8 +3193,8 @@
     }
   },
   "sv": {
-    "messages": 6122,
-    "fallback": 949,
+    "messages": 6142,
+    "fallback": 969,
     "areas": {
       "admission": "f7e1e5729f1f",
       "ai": "df3836d05bfe",
@@ -3203,7 +3203,7 @@
       "cache": "10ef758f3a29",
       "cacheChecks": "06ed7a1e28e9",
       "camera": "45d856dfe3de",
-      "canvas": "bc8fa4001b43",
+      "canvas": "52c86877ba2b",
       "capacityPanel": "a189f2279605",
       "capacityView": "b9311933e124",
       "checksCard": "80d0977d6255",
@@ -3248,7 +3248,7 @@
       "liveMenu": "ac4af9a15b5b",
       "liveSession": "350e0e5246a9",
       "liveView": "0ef36ea502c8",
-      "menu": "b387be19acda",
+      "menu": "d53a33815085",
       "messageLoop": "dc307e7cf817",
       "messageTypes": "3e720803ad59",
       "node": "323cb96cf567",
@@ -3296,8 +3296,8 @@
     }
   },
   "th": {
-    "messages": 6122,
-    "fallback": 972,
+    "messages": 6142,
+    "fallback": 992,
     "areas": {
       "admission": "3be280b9be1c",
       "ai": "14b5715d1ad0",
@@ -3306,7 +3306,7 @@
       "cache": "446cadfae57e",
       "cacheChecks": "584136b5ebe2",
       "camera": "b7980d45746a",
-      "canvas": "7c557ac6a801",
+      "canvas": "4772926d0e27",
       "capacityPanel": "f48793ec2edb",
       "capacityView": "8032689b781e",
       "checksCard": "47a77bf98236",
@@ -3351,7 +3351,7 @@
       "liveMenu": "5bf5d4034156",
       "liveSession": "54d608b18435",
       "liveView": "6f18de38f980",
-      "menu": "e313ceb91bee",
+      "menu": "821f195e81ba",
       "messageLoop": "4e57ece40fbe",
       "messageTypes": "7c628598e2e6",
       "node": "0ddfb434df9c",
@@ -3399,8 +3399,8 @@
     }
   },
   "tr": {
-    "messages": 6122,
-    "fallback": 969,
+    "messages": 6142,
+    "fallback": 989,
     "areas": {
       "admission": "98f66806864d",
       "ai": "ac322ae49ec9",
@@ -3409,7 +3409,7 @@
       "cache": "8065c69b4988",
       "cacheChecks": "514f69254c00",
       "camera": "ff1c519a8291",
-      "canvas": "704b95223f58",
+      "canvas": "1859fa51113b",
       "capacityPanel": "0ae712d556fa",
       "capacityView": "213ba22d180c",
       "checksCard": "034cce7ce6de",
@@ -3454,7 +3454,7 @@
       "liveMenu": "e93974d41cea",
       "liveSession": "fad18a0d5e89",
       "liveView": "6dbf81f49723",
-      "menu": "0e237cb4ed1b",
+      "menu": "fd61d6f64c57",
       "messageLoop": "99e095b4dd7a",
       "messageTypes": "2ef0119fd062",
       "node": "1894f55e3e02",
@@ -3502,8 +3502,8 @@
     }
   },
   "uk": {
-    "messages": 6122,
-    "fallback": 960,
+    "messages": 6142,
+    "fallback": 980,
     "areas": {
       "admission": "11ff783d9d8f",
       "ai": "1877e698ebe4",
@@ -3512,7 +3512,7 @@
       "cache": "ff239704faa0",
       "cacheChecks": "dfc20bac17a5",
       "camera": "3a52a51bc37b",
-      "canvas": "2ac625b58113",
+      "canvas": "7772947db0f1",
       "capacityPanel": "e5d93a45faae",
       "capacityView": "93339c569d52",
       "checksCard": "3d06d1a99da7",
@@ -3557,7 +3557,7 @@
       "liveMenu": "cb6e879848bc",
       "liveSession": "a16ca0a72a31",
       "liveView": "2343c0de1d96",
-      "menu": "456cc1da0db7",
+      "menu": "da3598834b8d",
       "messageLoop": "2dea0df0f306",
       "messageTypes": "8be0b3337a1e",
       "node": "96f821e70af4",
@@ -3605,8 +3605,8 @@
     }
   },
   "vi": {
-    "messages": 6122,
-    "fallback": 963,
+    "messages": 6142,
+    "fallback": 983,
     "areas": {
       "admission": "64550a8878cd",
       "ai": "f797d0b6bc3f",
@@ -3615,7 +3615,7 @@
       "cache": "1db1a58ea9dc",
       "cacheChecks": "17aae1950cb5",
       "camera": "99841e967feb",
-      "canvas": "516a1675d396",
+      "canvas": "d7e778556019",
       "capacityPanel": "0a047ef2af47",
       "capacityView": "a2bd1f0b1e59",
       "checksCard": "b326407bf6f8",
@@ -3660,7 +3660,7 @@
       "liveMenu": "847571936867",
       "liveSession": "c478b33d7b14",
       "liveView": "464d709c5d63",
-      "menu": "176de7129d8b",
+      "menu": "fc2328625877",
       "messageLoop": "218d5c0629d3",
       "messageTypes": "dc89251bb099",
       "node": "a32b1bec8e25",
@@ -3708,8 +3708,8 @@
     }
   },
   "zh-CN": {
-    "messages": 6122,
-    "fallback": 958,
+    "messages": 6142,
+    "fallback": 978,
     "areas": {
       "admission": "2719f3b80fb0",
       "ai": "800bd40260b7",
@@ -3718,7 +3718,7 @@
       "cache": "cbdcbf648477",
       "cacheChecks": "dff055f34765",
       "camera": "908bc40968d1",
-      "canvas": "c1461cef1713",
+      "canvas": "095aabed1289",
       "capacityPanel": "49958739f126",
       "capacityView": "16735b94c248",
       "checksCard": "80f3c4368476",
@@ -3763,7 +3763,7 @@
       "liveMenu": "ff9b0640ab47",
       "liveSession": "bd73d630a8e8",
       "liveView": "a6f019ef4b16",
-      "menu": "119c9209aed9",
+      "menu": "233845bd1d19",
       "messageLoop": "86012bb89113",
       "messageTypes": "461d3eca5cb4",
       "node": "b2460b6b2238",
@@ -3811,8 +3811,8 @@
     }
   },
   "zh-TW": {
-    "messages": 6122,
-    "fallback": 959,
+    "messages": 6142,
+    "fallback": 979,
     "areas": {
       "admission": "5e72c603b0ee",
       "ai": "bd8d5c018196",
@@ -3821,7 +3821,7 @@
       "cache": "33b6fbb80616",
       "cacheChecks": "f31912a09e1f",
       "camera": "22553d9cfced",
-      "canvas": "1f367e8ed6bc",
+      "canvas": "2c4b810464b3",
       "capacityPanel": "d39bfd1a0861",
       "capacityView": "4fbed34fe1bf",
       "checksCard": "5ff4b735b52c",
@@ -3866,7 +3866,7 @@
       "liveMenu": "e4b17cfa0e08",
       "liveSession": "9742a9085fc5",
       "liveView": "0ffbce84815e",
-      "menu": "01fbbc4e6ab9",
+      "menu": "6ba213c0b9ce",
       "messageLoop": "cbc2846d7295",
       "messageTypes": "4fe1131a9ab0",
       "node": "aa22933fbbb7",

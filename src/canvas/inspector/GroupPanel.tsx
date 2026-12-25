@@ -14,7 +14,7 @@ import { type InspectorProps } from "./types";
 import { useNameFields } from "./useNameFields";
 import { useEditTransaction } from "./useEditTransaction";
 
-export function GroupPanel({ group, editor, groups }: InspectorProps & { group: GroupFlowNode }) {
+export function GroupPanel({ group, editor, groups, cards }: InspectorProps & { group: GroupFlowNode }) {
   const { controller } = useInteractionOrLocal();
   // A focus request made while this panel downloads can now find its field.
   useLayoutEffect(() => controller.rendered());
@@ -32,6 +32,8 @@ export function GroupPanel({ group, editor, groups }: InspectorProps & { group: 
       ),
     [id, groups],
   );
+
+  const collapsed = !!cards?.has(id);
 
   return (
     <Section>
@@ -98,37 +100,42 @@ export function GroupPanel({ group, editor, groups }: InspectorProps & { group: 
           onClose={() => setPickerAnchor(null)}
         />
       )}
-      <Field label={t("inspector.size")} group>
-        <div className="insp-size">
-          <SizeInput
-            label={t("inspector.width")}
-            value={group.width ?? group.measured?.width ?? 0}
-            min={160}
-            testId="inspector-field-width"
-            onCommit={(width) => editor.updateGroup(id, { width }, { adopt: true })}
-          />
-          <span aria-hidden>{"×"}</span>
-          <SizeInput
-            label={t("inspector.height")}
-            value={group.height ?? group.measured?.height ?? 0}
-            min={100}
-            testId="inspector-field-height"
-            onCommit={(height) => editor.updateGroup(id, { height }, { adopt: true })}
-          />
-        </div>
-      </Field>
-      <Field label={t("inspector.borderRadius")} group>
-        <Slider
-          label={t("inspector.borderRadius")}
-          value={group.data.borderRadius ?? 20}
-          min={0}
-          max={40}
-          testId="inspector-field-border-radius"
-          onEditStart={radiusEdit.begin}
-          onEditEnd={radiusEdit.end}
-          onChange={(borderRadius) => editor.updateGroup(id, { borderRadius }, radiusEdit.options())}
-        />
-      </Field>
+      {/* A card has a size and corners of its own; these are the boundary's. */}
+      {!collapsed && (
+        <>
+          <Field label={t("inspector.size")} group>
+            <div className="insp-size">
+              <SizeInput
+                label={t("inspector.width")}
+                value={group.width ?? group.measured?.width ?? 0}
+                min={160}
+                testId="inspector-field-width"
+                onCommit={(width) => editor.updateGroup(id, { width }, { adopt: true })}
+              />
+              <span aria-hidden>{"×"}</span>
+              <SizeInput
+                label={t("inspector.height")}
+                value={group.height ?? group.measured?.height ?? 0}
+                min={100}
+                testId="inspector-field-height"
+                onCommit={(height) => editor.updateGroup(id, { height }, { adopt: true })}
+              />
+            </div>
+          </Field>
+          <Field label={t("inspector.borderRadius")} group>
+            <Slider
+              label={t("inspector.borderRadius")}
+              value={group.data.borderRadius ?? 20}
+              min={0}
+              max={40}
+              testId="inspector-field-border-radius"
+              onEditStart={radiusEdit.begin}
+              onEditEnd={radiusEdit.end}
+              onChange={(borderRadius) => editor.updateGroup(id, { borderRadius }, radiusEdit.options())}
+            />
+          </Field>
+        </>
+      )}
       <Field label={t("inspector.boundary")}>
         <select
           className="insp-input"
@@ -148,9 +155,21 @@ export function GroupPanel({ group, editor, groups }: InspectorProps & { group: 
         </select>
       </Field>
       <div className="insp-actions">
-        <button className="btn" onClick={() => editor.fitGroupToContents(id)} data-testid="inspector-group-fit">
-          <Icon name="fit" size={14} /> {t("inspector.fitToContents")}
-        </button>
+        {(collapsed || editor.summary?.canCollapse(id)) && (
+          <button
+            className="btn"
+            onClick={() => editor.summary?.run(collapsed ? "expand" : "collapse", id)}
+            data-testid="inspector-group-collapse"
+          >
+            <Icon name={collapsed ? "plus" : "boundary"} size={14} />{" "}
+            {collapsed ? t("menu.expand") : t("menu.collapse")}
+          </button>
+        )}
+        {!collapsed && (
+          <button className="btn" onClick={() => editor.fitGroupToContents(id)} data-testid="inspector-group-fit">
+            <Icon name="fit" size={14} /> {t("inspector.fitToContents")}
+          </button>
+        )}
         <button className="btn" onClick={() => editor.convertGroupToZone(id)} data-testid="inspector-group-convert">
           <Icon name="zone" size={14} /> {t("inspector.convertToZone")}
         </button>

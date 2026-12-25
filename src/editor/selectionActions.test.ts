@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { ActionRegistry, builtinSections, type ActionContext, type MenuItem, type MenuNode } from "./actions";
 import { selectionActions } from "./selectionActions";
 import { builtinActions } from "./builtinActions";
+import type { SummaryControl } from "./types";
 import { surfaceCatalogs } from "../i18n/surfaces";
 import { editorHarness } from "../test/editorHarness";
 import type { DiagramFile } from "../model/types";
@@ -157,4 +158,47 @@ it("reads the document once per menu opening and rechecks it when a command runs
   const reopened = registry.build(context);
   expect(reopened.some((item) => item.type === "item" && item.id === "selection.tidy")).toBe(false);
   expect.soft(read).toHaveBeenCalledTimes(2);
+});
+
+it("offers what's drawn while boundaries are collapsed: cards, and nothing that's inside one", async () => {
+  await surfaceCatalogs(["selection"]);
+  const editor = editorHarness({
+    format: "diagrams/v1",
+    title: "Cards",
+    groups: [
+      { id: "core", label: "Core", x: 0, y: 0, width: 600, height: 300 },
+      { id: "open", label: "Open", x: 900, y: 0, width: 600, height: 300 },
+    ],
+    nodes: [
+      { id: "a", label: "A", stencil: "service.node", x: 40, y: 40, group: "core" },
+      { id: "b", label: "B", stencil: "service.node", x: 940, y: 40, group: "open" },
+    ],
+    edges: [],
+  }).api;
+  const registry = new ActionRegistry(builtinSections);
+  registry.register(selectionActions());
+  const tools = (inCard: string[]) => {
+    const summary: Partial<SummaryControl> = {
+      collapsed: new Set(inCard.length ? ["core"] : []),
+      hides: (id) => inCard.includes(id),
+    };
+    vi.spyOn(editor, "summary", "get").mockReturnValue(summary as SummaryControl);
+    const menu = row(
+      registry.build({
+        target: "canvas",
+        surface: "palette",
+        editor,
+        selection: { nodeIds: [], edgeIds: [], groupIds: [] },
+      }),
+      "selection.select",
+    ).children!;
+    const listed = row(menu, "selection.extend").children!.flatMap((i) =>
+      i.type === "item" && i.id.startsWith("extend:node:") ? [i.label] : [],
+    );
+    return { listed, area: !row(menu, "selection.area").disabled };
+  };
+  expect(tools([])).toEqual({ listed: ["A", "B"], area: true });
+  expect(tools(["a"])).toEqual({ listed: ["B", "Core"], area: true });
+  // Nothing on screen to span an area between.
+  expect(tools(["a", "b"])).toEqual({ listed: ["Core"], area: false });
 });

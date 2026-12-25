@@ -242,7 +242,7 @@ describe("preserveUnknown", () => {
       theme: "neon",
       nodes: [{ ...base.nodes[0], owner: "team-a" }],
       edges: [],
-      groups: [{ id: "g", label: "G", x: 0, y: 0, width: 1, height: 1, collapsed: true }],
+      groups: [{ id: "g", label: "G", x: 0, y: 0, width: 1, height: 1, owner: "team-b" }],
     } as unknown as DiagramFile;
     const current: DiagramFile = {
       format: "diagrams/v1",
@@ -264,7 +264,7 @@ describe("preserveUnknown", () => {
     expect(out.title).toBe("Edited");
     expect(out.nodes[0]).toMatchObject({ label: "A2", owner: "team-a" });
     expect(out.nodes[1].owner).toBeUndefined();
-    expect(out.groups[0].collapsed).toBe(true);
+    expect(out.groups[0].owner).toBe("team-b");
     expect(preserveUnknown(current, undefined)).toBe(current);
   });
 });

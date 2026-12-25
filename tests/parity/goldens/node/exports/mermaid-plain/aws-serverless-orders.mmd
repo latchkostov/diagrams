@@ -3,25 +3,35 @@ title: AWS serverless orders
 ---
 flowchart LR
   subgraph g_aws ["AWS · us-east-1"]
+    bus["commerce-bus<br/>Rules by detail-type"]
+    sfn["Payment workflow<br/>Charge · update status"]
+  end
+  subgraph g_ordering ["Ordering"]
     apigw["Orders API<br/>REST · Cognito authorizer"]
     create_order["CreateOrder<br/>Validate · PutItem"]
     orders_table[("Orders table<br/>Streams: NEW_IMAGE")]
     stream_fn["Stream publisher<br/>Batch 100 · PutEvents"]
-    bus["commerce-bus<br/>Rules by detail-type"]
-    sfn["Payment workflow<br/>Charge · update status"]
+    cognito["Cognito user pool<br/>Shopper sign-in"]
+  end
+  subgraph g_reconciliation ["Reconciliation"]
+    schedule["Reconcile schedule<br/>rate(15 minutes)"]
+    reconcile["Reconcile orders<br/>Find stuck PLACED orders"]
+  end
+  subgraph g_fulfilment ["Fulfilment"]
     dlq["fulfillment-dlq<br/>Redrive when 3PL recovers"]
     fulfillment_q["fulfillment-queue<br/>maxReceiveCount: 3"]
     fulfillment_fn["RequestShipment<br/>Batch 10 · partial failures"]
+  end
+  subgraph g_updates ["Customer updates"]
     sns["order-updates<br/>Customer notifications"]
     email(["Email receipt<br/>Amazon SES"])
     sms(["SMS update<br/>End User Messaging"])
-    cognito["Cognito user pool<br/>Shopper sign-in"]
+  end
+  subgraph g_archive ["Order archive"]
     archive_q["order-archive<br/>Batch 100 · retention 14 days"]
     archive_dlq["order-archive-dlq<br/>Redrive after 5 receives"]
     archive_fn["Archive orders<br/>Batch 100 · JSONL"]
     archive_s3[("Order archive<br/>s3://orders/year/month/")]
-    schedule["Reconcile schedule<br/>rate(15 minutes)"]
-    reconcile["Reconcile orders<br/>Find stuck PLACED orders"]
   end
   client(["Web shop<br/>Signed-in customers"])
   stripe(["Stripe<br/>Payment intents"])

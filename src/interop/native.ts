@@ -1,5 +1,6 @@
 import { MAX_INPUT_DEPTH } from "./inputBudget";
 import { borderRadius } from "../model/borderRadius";
+import { expanded, readCollapsed } from "../model/collapsed";
 import { validWaypoints } from "../model/edgeRoute";
 import { revisionAtLeast } from "../model/revisions";
 import { DRILL_PRESETS, faultProblem, faultTarget, type Fault } from "../model/faults";
@@ -254,7 +255,11 @@ export function validateDiagram(data: unknown): NativeResult {
           );
           return;
         }
-        const out: Record<string, unknown> = { ...g, borderRadius: borderRadius(g.borderRadius) };
+        const out: Record<string, unknown> = {
+          ...expanded(g),
+          ...readCollapsed(g.collapsed),
+          borderRadius: borderRadius(g.borderRadius),
+        };
         if (typeof out.label !== "string") out.label = typeof out.label === "number" ? String(out.label) : "";
         if (out.tone !== undefined && !TONES.has(out.tone as string) && !isHexColor(out.tone)) delete out.tone;
         if (out.group !== undefined && (typeof out.group !== "string" || !out.group.trim())) delete out.group;
@@ -823,7 +828,7 @@ const KNOWN_EDGE = new Set([
   "waypoints",
   "props",
 ]);
-const KNOWN_GROUP = new Set(["id", "label", "tone", "x", "y", "width", "height", "group"]);
+const KNOWN_GROUP = new Set(["id", "label", "tone", "x", "y", "width", "height", "group", "borderRadius", "collapsed"]);
 const KNOWN_ANNOTATION = new Set([
   "id",
   "kind",
@@ -836,6 +841,7 @@ const KNOWN_ANNOTATION = new Set([
   "color",
   "textSize",
   "group",
+  "borderRadius",
 ]);
 
 function extras(obj: object, known: Set<string>): [string, unknown][] {

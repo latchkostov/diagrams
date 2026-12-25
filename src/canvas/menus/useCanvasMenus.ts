@@ -16,7 +16,7 @@ import type { InteractionController } from "../interaction";
 import type { ConnectedMenuAnchor } from "../geometry/connectedMenuPlacement";
 import type { InlineEdit } from "../DiagramContext";
 import { menuTargets } from "./menuTargets";
-import { isAnnotationNode, isGroupNode, type DiagramFlowEdge, type FlowNode } from "../types";
+import { GROUP_PREFIX, isAnnotationNode, type DiagramFlowEdge, type FlowNode } from "../types";
 import type { CatalogStatus } from "../../i18n/useSurfaceCatalogs";
 
 const EMPTY: Selection = { nodeIds: [], edgeIds: [], groupIds: [] };
@@ -38,6 +38,32 @@ export type MenuState = {
   /** The items a node, connection or selection menu acts on (flow ids): a peer deleting one closes it (`remote`). */
   targets?: readonly string[];
 };
+/** Collapse all and Expand all, each only where it does something. */
+const summaryItems = (summary: EditorApi["summary"]): MenuNode[] => [
+  ...(summary?.canCollapseAll()
+    ? [
+        {
+          type: "item" as const,
+          id: "toolbar-view:collapse-all",
+          label: tr("menu.collapseAll"),
+          icon: "boundary" as const,
+          run: () => summary.run("collapse-all"),
+        },
+      ]
+    : []),
+  ...(summary?.collapsed.size
+    ? [
+        {
+          type: "item" as const,
+          id: "toolbar-view:expand-all",
+          label: tr("menu.expandAll"),
+          icon: "plus" as const,
+          run: () => summary.run("expand-all"),
+        },
+      ]
+    : []),
+];
+
 /** The toolbar uses the same menu and camera command paths as the canvas and keyboard. */
 export function toolbarViewMenu(editor: EditorApi): Omit<MenuState, "x" | "y"> {
   return {
@@ -67,6 +93,7 @@ export function toolbarViewMenu(editor: EditorApi): Omit<MenuState, "x" | "y"> {
           title: hasSelection ? undefined : tr("menu.selectSomethingFirst"),
           run: () => void editor.zoomToSelection(),
         },
+        ...summaryItems(editor.summary),
       ];
     },
   };
@@ -173,10 +200,12 @@ export function useCanvasContextMenus(
         editor.select({ nodeIds: [node.id] });
         return openMenu(e, { target: "annotation", nodeId: node.id, selection: { ...EMPTY, nodeIds: [node.id] } });
       }
-      if (isGroupNode(node)) {
-        const groupIds = [node.data.groupId];
+      // A boundary, or its card.
+      if (node.id.startsWith(GROUP_PREFIX)) {
+        const groupId = node.id.slice(GROUP_PREFIX.length);
+        const groupIds = [groupId];
         editor.select({ groupIds });
-        return openMenu(e, { target: "group", groupId: node.data.groupId, selection: { ...EMPTY, groupIds } });
+        return openMenu(e, { target: "group", groupId, selection: { ...EMPTY, groupIds } });
       }
       editor.select({ nodeIds: [node.id] });
       openMenu(e, { target: "node", nodeId: node.id, selection: { ...EMPTY, nodeIds: [node.id] } });
@@ -186,6 +215,8 @@ export function useCanvasContextMenus(
 
   const openEdgeMenu = useCallback(
     (e: ReactMouseEvent | MouseEvent, edgeId: string) => {
+      // A line that stands for several connections has no settings of its own.
+      if (!editor.getEdge(edgeId)) return e.preventDefault();
       menus.selecting("click");
       editor.select({ edgeIds: [edgeId] });
       openMenu(e, { target: "edge", edgeId, selection: { ...EMPTY, edgeIds: [edgeId] } });

@@ -24,14 +24,19 @@ export function useCanvasHost(
     allowOnDevice?: (on: boolean) => void;
     documentId?: string;
     revision?: unknown;
-    /** The canvas camera's go-to: the node centred at a readable zoom (the view is the user's after it). */
-    goTo?: (id: string) => void;
+    /**
+     * The canvas camera's go-to: the node centred at a readable zoom (the view is the user's after it). `opened` just
+     * now, it's gone to once it's measured.
+     */
+    goTo?: (id: string, opened: boolean) => void;
     /**
      * The canvas's focus controller: focus goes to the node the palette went to (now), or added (once it's drawn:
      * React Flow shows a card once it's measured, and a hidden one can't take focus).
      */
     focus?: (id: string, placed: boolean) => void;
     openPicker?: CanvasHost["openPicker"];
+    /** Stable: opens the collapsed boundaries these are in, drawn when it returns. True when there were any. */
+    uncover?: (ids: readonly string[]) => boolean;
   },
 ) {
   const instanceId = useId();
@@ -54,6 +59,7 @@ export function useCanvasHost(
     goTo,
     focus,
     openPicker,
+    uncover,
   } = opts;
   useEffect(() => {
     if (!enabled) return;
@@ -80,13 +86,17 @@ export function useCanvasHost(
       documentId,
       openPicker,
       focusPlaced: (id) => focus?.(id, true),
-      revealNode: (id) => boxOf(id) && goTo?.(id),
+      revealNode(id) {
+        const opened = !!uncover?.([id]);
+        if (boxOf(id)) goTo?.(id, opened);
+      },
       focusNode(id) {
+        const opened = !!uncover?.([id]);
         const box = boxOf(id);
         editor.select({ nodeIds: [id] });
         if (!box) return;
-        goTo?.(id);
-        focus?.(id, false);
+        goTo?.(id, opened);
+        focus?.(id, opened);
       },
       // With one node selected the stencil goes after it, connected (the rail does the same). Keyboard first:
       // the new node takes focus once drawn, so Enter names it and Alt+arrow grows the flow from it.
@@ -114,5 +124,6 @@ export function useCanvasHost(
     goTo,
     focus,
     openPicker,
+    uncover,
   ]);
 }

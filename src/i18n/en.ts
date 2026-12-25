@@ -2019,6 +2019,12 @@ const en = {
   "menu.addBoundary": "Add boundary",
   "menu.colour": "Colour",
   "menu.fitToContents": "Fit to contents",
+  // Commands. Collapse: a boundary (a box drawn around parts of a system) shows as one small card, and what's in it is
+  // hidden. Expand: it opens again. Nothing is deleted or moved. The same words as a folder's in a file list.
+  "menu.collapse": "Collapse",
+  "menu.expand": "Expand",
+  "menu.collapseAll": "Collapse all",
+  "menu.expandAll": "Expand all",
   "menu.convertToZone": "Convert to zone",
   "menu.convertToBoundary": "Convert to boundary",
   "menu.removeBoundary": "Remove boundary",
@@ -2330,6 +2336,39 @@ const en = {
   "chrome.yourDiagram": "Your diagram",
   // Said by screen readers when the arrow keys find no connection, or nothing on that side, to go to.
   "canvas.noEdges": "{name} has no {side, select, out {outgoing} other {incoming}} edges.",
+  // Said by screen readers for a collapsed boundary (shown as one card): its name and how many components it holds.
+  "canvas.collapsedBoundary": "{name}, collapsed boundary, {count, plural, one {# component} other {# components}}",
+  // On a collapsed boundary's card, under its name. Components: services, queues, databases.
+  "canvas.componentCount": "{count, plural, one {# component} other {# components}}",
+  // The label of one line drawn for several connections between two collapsed boundaries. {count} is at least 2.
+  "canvas.rolledConnections": "{count, plural, one {# connection} other {# connections}}",
+  // Hover text of such a line lists its connections, one per line, by label or as "A → B". This is the last line when
+  // there are more than fit: how many aren't listed. {count} is at least 2.
+  "canvas.andMore": "{count, plural, one {and # more} other {and # more}}",
+  // Hover text and screen-reader name of one line with an arrowhead at both ends: some things in boundary {a} depend on
+  // things in boundary {b}, and the other way round. Both are the boundaries' own names, quoted because a name can have
+  // an "and" of its own.
+  "canvas.dependMutually": "“{a}” and “{b}” depend on each other",
+  // The button on a collapsed boundary's card, for screen readers. {name} is the boundary's.
+  "canvas.expandNamed": "Expand {name}",
+  "canvas.collapseNamed": "Collapse {name}",
+  // Said by screen readers right after collapsing or expanding.
+  "canvas.boundaryCollapsed": "{name} collapsed: one card for {count, plural, one {# component} other {# components}}",
+  "canvas.boundaryExpanded": "{name} expanded",
+  "canvas.collapsedTo": "{count, plural, one {Collapsed to # card} other {Collapsed to # cards}}",
+  "canvas.expandedAll": "Everything expanded",
+  // A message, with the button "Expand all" (menu.expandAll): someone tried to move, add or connect something while
+  // some boundaries are collapsed.
+  "canvas.expandToMove": "Expand all to move, add or connect things",
+  // A message, when Collapse all was chosen but the diagram has no boundaries around its parts. Ctrl+G adds one.
+  "canvas.collapseNeedsBoundaries":
+    "First draw a boundary around each part of the diagram: select its components and press Ctrl+G",
+  // A message, once, on going Live with something collapsed. Live is the view where messages move.
+  "canvas.liveShowsAll": "Live shows the whole diagram. Your collapsed view comes back when you leave Live.",
+  // Messages, with Undo, after deleting collapsed boundaries: everything inside is deleted too.
+  "canvas.cardDeleted": "Deleted {name} and {count, plural, one {its # component} other {its # components}}",
+  "canvas.cardsDeleted":
+    "Deleted {cards, plural, one {# boundary} other {# boundaries}} and {count, plural, one {# component} other {# components}}",
   "canvas.nothingThere": "Nothing {side, select, right {to the right} left {to the left} up {above} other {below}}.",
   "canvas.addAConnectedNode": "Add a connected node",
   "canvas.addANode": "Add a node…",

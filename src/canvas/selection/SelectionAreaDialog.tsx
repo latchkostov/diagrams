@@ -100,7 +100,9 @@ export function SelectionAreaDialog({ editor, direction, onClose }: SelectionAre
     nodes: [...selection.nodeIds, ...selection.groupIds.map((id) => GROUP_PREFIX + id)],
     edges: selection.edgeIds,
   };
-  const edges = state.edges.filter((e) => dependencyVisibility.get() || !isDependency(e.data));
+  const edges = state.edges.filter(
+    (e) => e.selectable !== false && (dependencyVisibility.get() || !isDependency(e.data)),
+  );
   const preview = pickArea(items, edges, ends.from, ends.to, contain, add ? base : undefined);
   const count = preview ? pickCount(preview.pick) : 0;
   const cancel = () => {

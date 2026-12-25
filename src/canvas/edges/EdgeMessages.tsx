@@ -2,6 +2,7 @@ import { defineLazySurface } from "../../lib/lazySurface";
 import { EdgeLabelRenderer, useStore } from "@xyflow/react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { DiagramFile } from "../../model/types";
+import type { DiagramFlowEdge, FlowNode } from "../types";
 import { pointAlong } from "../geometry/path";
 import { useEdgeRoute, useRoutingOptions } from "./useEdgeRoute";
 
@@ -17,6 +18,8 @@ const MessageTip = defineLazySurface({
 });
 
 type Meta = Pick<DiagramFile, "simulations" | "planning">;
+/** The document's graph, where the canvas draws a summary of it: messages come through what a card hides. */
+type Graph = { nodes: readonly FlowNode[]; edges: readonly DiagramFlowEdge[] };
 
 /** A flow edge's id from its line (the React Flow wrapper or anything in it) or its text label; else undefined. */
 function flowEdgeAt(root: HTMLElement, target: EventTarget | null): string | undefined {
@@ -25,8 +28,9 @@ function flowEdgeAt(root: HTMLElement, target: EventTarget | null): string | und
   const label = target.closest<HTMLElement>(".fe-label[data-edge]");
   if (label) return label.dataset.dependency ? undefined : label.dataset.edge;
   const wrapper = target.closest(".react-flow__edge");
-  // Dependencies (data-relation) open their own settings card, and carry no messages.
-  return wrapper?.querySelector(":scope > g.fe:not([data-relation])")
+  // Dependencies (data-relation) open their own settings card, and carry no messages. A line for several connections
+  // names those instead (canvas/summary).
+  return wrapper?.matches(":not(.is-rolled):has(> g.fe:not([data-relation]))")
     ? (wrapper.getAttribute("data-id") ?? undefined)
     : undefined;
 }
@@ -42,7 +46,7 @@ const focusedEdge = (root: HTMLElement) => {
  * the first view. While a flow edge is hovered (a short leave delay bridges its line and label) or focused, its
  * reader shows the types in the line's and label's titles, and in a readable card while it has keyboard focus.
  */
-export function EdgeMessages({ meta }: { meta: Meta }) {
+export function EdgeMessages({ meta, graph }: { meta: Meta; graph?: Graph }) {
   const root = useStore((state) => state.domNode);
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
@@ -79,7 +83,7 @@ export function EdgeMessages({ meta }: { meta: Meta }) {
   return [...new Set([hovered, focused])].map(
     (id) =>
       id &&
-      root && <EdgeReader key={id} root={root} id={id} meta={meta} hovered={id === hovered} focused={id === focused} />,
+      root && <EdgeReader key={id} {...{ root, id, meta, graph }} hovered={id === hovered} focused={id === focused} />,
   );
 }
 
@@ -87,12 +91,14 @@ function EdgeReader({
   root,
   id,
   meta,
+  graph,
   hovered,
   focused,
 }: {
   root: HTMLElement;
   id: string;
   meta: Meta;
+  graph?: Graph;
   hovered: boolean;
   focused: boolean;
 }) {
@@ -125,7 +131,16 @@ function EdgeReader({
   const mid = route.label ?? pointAlong(route.points, 0.5).point;
   return (
     <EdgeLabelRenderer>
-      <MessageTip id={id} meta={meta} focused={focused} hovered={hovered} x={mid.x} y={mid.y} onTip={setTip} />
+      <MessageTip
+        id={id}
+        meta={meta}
+        graph={graph}
+        focused={focused}
+        hovered={hovered}
+        x={mid.x}
+        y={mid.y}
+        onTip={setTip}
+      />
     </EdgeLabelRenderer>
   );
 }
