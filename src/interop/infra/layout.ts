@@ -1,6 +1,7 @@
 import type { DiagramFile, DiagramNode } from "../../model/types";
-import { layeredLayout } from "../../editor/layout";
+import { compactColumns, layeredLayout } from "../../editor/layout";
 import { boundaryAround } from "../../editor/arrange";
+import { allOrders, fewestCrossings, ROUTED_ONCE } from "../../editor/fewestCrossings";
 import { estimateCardSize } from "../../canvas/nodes/size";
 import { boundsOf, findFree, isClear, placeToward, type Box } from "../../canvas/placement";
 import { relationOf } from "../../model/relations";
@@ -19,39 +20,10 @@ const boxOf = (n: DiagramNode): Box => ({ x: n.x, y: n.y, ...sizeOf(n) });
 
 /** More units than this with no flows at all go in a grid below the flows, not one tall column. */
 const PACK_OVER = 6;
-/** Room between two units in a column, as the layered layout leaves between cards. */
-const ROW_GAP = 48;
 /** Packed supporting resources share one gutter, including their dependency targets. */
 const GRID_GAP = 40;
 
 type Unit = Box & { id: string; label?: string; sublabel?: string };
-
-/**
- * The layered layout spaces every row by its tallest unit, so one boundary block 450 px tall spreads every column
- * of single cards 500 px apart. Each column is restacked by its own units' heights, in the same order, and centred
- * on one line, so a chain still reads straight across.
- */
-export function compactColumns(units: Unit[], at: Map<string, { x: number; y: number }>): void {
-  const columns = new Map<number, Unit[]>();
-  for (const u of units) {
-    const p = at.get(u.id);
-    if (!p) continue;
-    const col = columns.get(p.x);
-    if (col) col.push(u);
-    else columns.set(p.x, [u]);
-  }
-  const height = (col: Unit[]) => col.reduce((h, u) => h + u.height, 0) + ROW_GAP * (col.length - 1);
-  const tallest = Math.max(0, ...[...columns.values()].map(height));
-  const top = Math.min(...units.filter((u) => at.has(u.id)).map((u) => at.get(u.id)!.y));
-  for (const col of columns.values()) {
-    col.sort((a, b) => at.get(a.id)!.y - at.get(b.id)!.y);
-    let y = top + (tallest - height(col)) / 2;
-    for (const u of col) {
-      at.set(u.id, { x: at.get(u.id)!.x, y: Math.round(y / 10) * 10 });
-      y += u.height + ROW_GAP;
-    }
-  }
-}
 
 /**
  * The layered layout for one level (a boundary's members, or the blocks and loose nodes), compacted. Units with no
@@ -63,11 +35,12 @@ function laneLayout(
   units: Unit[],
   edges: { from: string; to: string }[],
   linked: (id: string) => boolean,
+  order: number,
 ): Map<string, { x: number; y: number }> {
   const isolated = units.filter((u) => !linked(u.id));
   const pack = isolated.length > PACK_OVER;
   const lane = pack ? units.filter((u) => linked(u.id)) : units;
-  const at = lane.length ? layeredLayout({ nodes: lane, edges, direction: "LR" }) : new Map();
+  const at = lane.length ? layeredLayout({ nodes: lane, edges, direction: "LR", order }) : new Map();
   compactColumns(lane, at);
   if (!pack) return at;
   const placed = lane.map((u) => ({ ...u, ...at.get(u.id)! }));
@@ -98,7 +71,18 @@ function laneLayout(
   return at;
 }
 
+/** The order in every column that makes the fewest lines cross in the whole drawing, dependencies included. */
 export function layoutImport(diagram: DiagramFile): DiagramFile {
+  const lines = diagram.edges.length;
+  return fewestCrossings(
+    allOrders(lines).map((order) => () => layoutWith(diagram, order)),
+    (d) => ({ ...d, nodes: d.nodes.map((n) => ({ id: n.id, ...boxOf(n) })) }),
+    lines,
+    ROUTED_ONCE,
+  )!;
+}
+
+function layoutWith(diagram: DiagramFile, order: number): DiagramFile {
   const nodes = diagram.nodes.map((n) => ({ ...n }));
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const flows = diagram.edges.filter((e) => relationOf(e) === "flow");
@@ -120,6 +104,7 @@ export function layoutImport(diagram: DiagramFile): DiagramFile {
       lane.map((n) => ({ ...boxOf(n), id: n.id, label: n.label, sublabel: n.sublabel })),
       flows,
       (id) => inFlow.has(id),
+      order,
     );
     for (const n of lane) Object.assign(n, pos.get(n.id));
     const placed = lane.map(boxOf);
@@ -175,7 +160,7 @@ export function layoutImport(diagram: DiagramFile): DiagramFile {
     ...unitEdges.flatMap((e) => [e.from, e.to]),
     ...[...blocks.keys()].filter((g) => nodes.some((n) => n.group === g && inFlow.has(n.id))).map((g) => `${g}`),
   ]);
-  const at = laneLayout(units, unitEdges, (id) => linked.has(id));
+  const at = laneLayout(units, unitEdges, (id) => linked.has(id), order);
   for (const n of loose) Object.assign(n, at.get(n.id));
   const out: DiagramFile = { ...diagram, nodes };
   out.groups = groups.map((g) => {
