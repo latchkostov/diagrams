@@ -103,7 +103,7 @@ export function ChecksMarkersView({ store }: { store: ChecksStore }) {
   const hot = useHotFinding(store);
   const selection = useSyncExternalStore(store.selection.subscribe, store.selection.get);
   const ordered = findingOrder(result?.findings ?? []);
-  const selected = selectedFinding(ordered, selection.finding, selection.element);
+  const selected = selectedFinding(ordered, selection.finding, selection.element, selection.inside);
   return result ? (
     <ChecksMarkers
       byElement={byElement}
@@ -114,9 +114,9 @@ export function ChecksMarkersView({ store }: { store: ChecksStore }) {
         checksPanel.open();
         store.selection.select(id);
       }}
-      onFilter={(id) => {
+      onFilter={(id, inside) => {
         checksPanel.open();
-        store.selection.filter(id);
+        store.selection.filter(id, inside);
       }}
     />
   ) : null;

@@ -10,7 +10,8 @@ import { WhatBreaks, type SweepSlot } from "./WhatBreaks";
 import { presentFinding, presentRule } from "../presentation";
 import { t, useLocale } from "../../i18n";
 import { useFallbackOnUnmount, useSurvivingCheckFocus } from "./survivingFocus";
-import { findingOrder, selectedFinding } from "../../canvas/checks/findingOrder";
+import { filteredFindings, findingOrder, selectedFinding } from "../../canvas/checks/findingOrder";
+import type { FilterInside } from "../../canvas/checks/findingSelection";
 import type { DiagramFile } from "../../model/types";
 import { awaitRequestChecks, REQUEST_RULES } from "../../lib/requestCheckCache";
 import { findingOrder as orderFindings } from "../run";
@@ -39,6 +40,8 @@ export interface ChecksCardProps extends RowHost {
   selection?: {
     finding: string | null;
     element: string | null;
+    /** The filter is a collapsed boundary, or a line for several connections. */
+    inside?: FilterInside;
     select(id: string): void;
     filter(id: string | null): void;
   };
@@ -129,8 +132,9 @@ export function ChecksCard(p: ChecksCardProps) {
   const ordered = findingOrder(r?.findings ?? []);
   const numbers = new Map(ordered.map((f, index) => [f.id, index + 1]));
   const filter = p.selection?.element ?? null;
-  const selected = selectedFinding(ordered, p.selection?.finding ?? picked, filter)?.id;
-  const filtered = filter ? ordered.filter((f) => f.elements.includes(filter)) : ordered;
+  const inside = p.selection?.inside;
+  const selected = selectedFinding(ordered, p.selection?.finding ?? picked, filter, inside)?.id;
+  const filtered = filteredFindings(ordered, filter, inside);
   // The reasons for what's ignored, read once when that list is open.
   const reasons = new Map(
     foot === "ignored"
@@ -240,7 +244,7 @@ export function ChecksCard(p: ChecksCardProps) {
       )}
       {filter && (
         <div className="checks-filter" data-testid="checks-filter">
-          <strong>{p.state.name(filter) ?? filter}</strong>
+          <strong>{inside?.name ?? p.state.name(filter) ?? filter}</strong>
           <button
             type="button"
             className="link-btn"

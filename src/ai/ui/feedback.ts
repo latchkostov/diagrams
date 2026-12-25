@@ -99,6 +99,8 @@ function announce(text: string): void {
 }
 
 export interface AppliedFeedback {
+  /** False: boundaries were only collapsed or expanded, which is no step to undo. */
+  undo?: boolean;
   /** A turn in the thread offers Undo for exactly this step: with the panel open, no toast then. */
   turnUndo: boolean;
   /** Bring changed elements that are off screen into view: the person's own applies, never an agent's. */
@@ -113,15 +115,17 @@ export function showApplied(
   summary: string,
   changed: readonly string[],
   editor: EditorApi,
-  { turnUndo, reveal }: AppliedFeedback,
+  { undo = true, turnUndo, reveal }: AppliedFeedback,
 ): void {
   if (typeof document === "undefined") return;
   const tell = () => {
-    if (turnUndo && panelShown()) announce(t("ai.appliedSummary", { summary }));
+    if ((turnUndo || !undo) && panelShown()) announce(t("ai.appliedSummary", { summary }));
     else {
       const id = notify(t("ai.appliedSummary", { summary }), {
         kind: "success",
-        action: { label: t("ai.undo"), run: () => editor.undo(), testId: "ai-toast-undo", undoes: true },
+        ...(undo && {
+          action: { label: t("ai.undo"), run: () => editor.undo(), testId: "ai-toast-undo", undoes: true },
+        }),
       });
       appliedToast = turnUndo ? id : undefined;
     }

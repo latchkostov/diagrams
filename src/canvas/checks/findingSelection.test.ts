@@ -1,7 +1,8 @@
-import { ChecksStore } from "./useChecks";
-import { expect, it, vi } from "vitest";
+import { onSummary } from "./onSummary";
+import { ChecksStore, summarizeResult } from "./useChecks";
+import { describe, expect, it, vi } from "vitest";
 import { FindingSelection } from "./findingSelection";
-import { findingOrder, findingTag, selectedFinding, firstSentence } from "./findingOrder";
+import { filteredFindings, findingOrder, findingTag, selectedFinding, firstSentence } from "./findingOrder";
 import type { Finding } from "../../checks/types";
 
 const finding = (id: string, elements: string[], severity: Finding["severity"] = "warning"): Finding => ({
@@ -56,4 +57,48 @@ it("clears an element filter when a fix removes its last finding", () => {
   store.selection.filter("checkout");
   store.set({ findings: [], ignored: [], off: [], ran: [] });
   expect(store.selection.get()).toEqual({ finding: null, element: null });
+});
+
+it("filters by what a card stands for, and forgets it when nothing in there is left", () => {
+  const store = new ChecksStore();
+  const [jobs, both, out] = [finding("jobs", ["jobs"]), finding("both", ["web", "worker"]), finding("out", ["web"])];
+  const show = (...findings: Finding[]) => store.set({ findings, ignored: [], off: [], ran: [] });
+  show(jobs, both, out);
+  const inside = { name: "Orders", ids: new Set(["jobs", "worker"]) };
+  store.selection.filter("group:orders", inside);
+  expect(filteredFindings([jobs, both, out], "group:orders", inside)).toEqual([jobs, both]);
+  expect(selectedFinding([out, both, jobs], null, "group:orders", inside)).toBe(both);
+  store.selection.select("jobs");
+  expect(store.selection.get()).toEqual({ finding: "jobs", element: "group:orders", inside });
+  show(both, out);
+  expect(store.selection.get().inside).toBe(inside);
+  show(out);
+  expect(store.selection.get()).toEqual({ finding: null, element: null });
+});
+
+describe("while boundaries are collapsed", () => {
+  // Orders holds jobs and worker, and two connections share the line to Mail.
+  const at: Record<string, string> = { jobs: "group:orders", worker: "group:orders", inner: "group:orders" };
+  for (const id of ["a-s", "a-l"]) at[id] = "rolled:orders>mail";
+  const drawnFor = (id: string) => at[id] ?? id;
+  const by = (findings: Finding[]) => summarizeResult({ findings, ignored: [], off: [], ran: [] }).byElement;
+
+  it("counts each finding once on a card and on a line, warnings first, and leaves none out", () => {
+    const findings = [
+      finding("hint", ["jobs"], "suggestion"),
+      finding("jobs", ["jobs", "worker", "inner"]),
+      finding("across", ["worker", "web"]),
+      finding("line", ["a-s", "a-l"]),
+    ];
+    const { byDrawn, inside } = onSummary(by(findings), drawnFor);
+    const ids = Object.fromEntries([...byDrawn].map(([id, list]) => [id, list.map((f) => f.id)]));
+    expect(ids).toEqual({
+      "group:orders": ["jobs", "across", "hint"],
+      web: ["across"],
+      "rolled:orders>mail": ["line"],
+    });
+    expect([...inside.get("group:orders")!]).toEqual(["jobs", "worker", "inner"]);
+    expect(inside.has("web")).toBe(false);
+    expect(new Set([...byDrawn.values()].flat())).toEqual(new Set(findings));
+  });
 });

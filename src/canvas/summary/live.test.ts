@@ -247,3 +247,13 @@ describe("a line's rate", () => {
     expect(live.rate(LINE)! / sinceStart).toBeLessThan(1.3);
   });
 });
+
+describe("what is drawn for something, for Checks", () => {
+  it("is its card, its line or itself, also for a connection inside a card", () => {
+    const { live } = summarize(shop, ["orders", "mail"]);
+    expect(["web", "bank", "sender", "w-a", "a-s", "b-l", "b-b", "gone"].map(live.drawnFor)).toEqual([
+      ...["web", "group:orders", "group:mail"],
+      ...["w-a", LINE, LINE, "group:orders", "gone"],
+    ]);
+  });
+});

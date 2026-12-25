@@ -63,7 +63,7 @@ export function useSummary(
     () => ({
       collapsed: summary?.cards ?? NONE,
       canCollapse: (id) => canCollapse(now.current.nodes, id),
-      hides: (id) => !!summary?.cardOf.has(id),
+      cardOf: (id) => summary?.cardOf.get(id),
       saved: (d) => withCollapsed(d, now.current.ids),
       canCollapseAll: () => (code ? !!code.collapseAll(now.current.nodes).length : true),
       run(command, ...groups) {

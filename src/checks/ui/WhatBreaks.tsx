@@ -41,6 +41,8 @@ export interface WhatBreaksViewProps {
   /** The traffic the result used. */
   used: string | null;
   name(id: string): string;
+  /** The boundary to name with it in the ranking, when that helps to tell or find it. */
+  within?(id: string): string | undefined;
   rank(id: string): number;
   onTraffic(id: string | null): void;
   onRun(): void;
@@ -102,6 +104,13 @@ function words(o: OutageOutcome, name: (id: string) => string): { key: string; t
     })),
   ];
 }
+
+const headed = ({ name, within }: Pick<WhatBreaksViewProps, "name" | "within">, id: string) => {
+  const boundary = within?.(id);
+  return boundary === undefined
+    ? name(id)
+    : t("whatBreaks.inBoundary", { name: isolate(name(id)), boundary: isolate(boundary) });
+};
 
 const recovery = (o: OutageOutcome, afterMs: number) =>
   o.recoveredMs === null
@@ -273,7 +282,7 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
               >
                 <span className="checks-breaks-number">{formatNumber(i + 1)}</span>
                 <strong>
-                  <bdi>{p.name(o.node)}</bdi>
+                  <bdi>{headed(p, o.node)}</bdi>
                 </strong>
                 {/* On its own a percentage says nothing: a screen reader hears the sentence. */}
                 <span className="checks-breaks-share" aria-hidden="true" data-testid={`checks-breaks-share-${o.node}`}>
@@ -415,6 +424,17 @@ export function WhatBreaks({
   const diagram = useMemo(() => editor.getDiagram(), [editor, state]);
   const rank = readingRank(diagram);
   const labels = useMemo(() => new Map(diagram.nodes.map((n) => [n.id, n.label.trim() || n.id])), [diagram]);
+  const within = useMemo(() => {
+    const boundaries = new Map(diagram.groups?.map((g) => [g.id, g.label.trim() || t("chrome.untitledBoundary")]));
+    const own = new Map(diagram.nodes.map((n) => [n.id, n.group]));
+    const times = new Map<string, number>();
+    for (const label of labels.values()) times.set(label, (times.get(label) ?? 0) + 1);
+    // Where it is, when it can't be seen on the canvas or its name alone doesn't say which one it is.
+    return (id: string) => {
+      const at = editor.summary?.cardOf(id) ?? (times.get(labels.get(id) ?? "")! > 1 ? own.get(id) : undefined);
+      return at === undefined ? undefined : boundaries.get(at);
+    };
+  }, [diagram, labels, editor]);
   useEffect(() => {
     // It may have changed while the card was closed.
     runs.lookNow(editor.getDiagram);
@@ -436,6 +456,7 @@ export function WhatBreaks({
       traffic={runs.traffic(diagram, sends(diagram))}
       used={runs.usedTraffic()}
       name={name}
+      within={within}
       rank={rank}
       onTraffic={(id) => runs.pick(id)}
       onRun={() => {
