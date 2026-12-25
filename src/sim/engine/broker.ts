@@ -175,10 +175,12 @@ export function createBroker(
       group.limit = Infinity;
       return;
     }
-    group.spare = group.members.filter((id) => !group.allocations.get(id));
+    group.spare = [];
     group.limit = group.members.reduce((sum, id) => {
-      const target = nodes.get(id)!;
-      const units = (group.allocations.get(id) ?? 0) * laneWidth(target.role, target.props);
+      const target = nodes.get(id)!,
+        assigned = group.allocations.get(id);
+      if (!assigned) group.spare.push(id);
+      const units = (assigned ?? 0) * laneWidth(target.role, target.props);
       return sum + outstanding(units, target, group.travelTo.get(id) ?? 0);
     }, 0);
   }
