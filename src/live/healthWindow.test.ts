@@ -213,3 +213,18 @@ it("the controller observes a recovered breaker through playback and seeking", (
     c.dispose();
   }
 });
+
+it("counts what a component finished over the same ten seconds as its failures", () => {
+  const window = new HealthWindow();
+  const at = (time: number, processed: number, failed: number) => {
+    const api = node({ processed, failed, throughput: 0 });
+    window.observe({ time, nodes: { api }, edges: {} }, "run");
+    return currentHealth(api);
+  };
+  at(0, 0, 0);
+  for (let s = 1; s <= 5; s++) at(s * 1000, s * 100, s);
+  // Traffic stopped at 500: both are still there, whatever the speed says now.
+  expect(at(8_000, 500, 5)).toMatchObject({ processed: 500, failed: 5 });
+  for (let s = 9; s <= 14; s++) at(s * 1000, 500, 5);
+  expect(at(16_000, 500, 5)).toMatchObject({ processed: 0, failed: 0 });
+});

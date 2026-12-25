@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,7 +16,8 @@ import { GROUP_PREFIX, isGroupNode, type DiagramFlowEdge, type FlowNode } from "
 import type { SummaryControl } from "../../editor/types";
 import { lockEditor, sayLocked } from "./lock";
 import { reveal, type SummaryHost } from "./commands";
-import { drawnKey, liveSummary, SummaryRun, type SummaryStore } from "./live";
+import { describe } from "./describe";
+import { drawnKey, liveSummary, summaryRun, type SummaryRun, type SummaryStore } from "./live";
 import type { Summary } from "./project";
 
 /** How far a press moves before it's a drag, in screen pixels. */
@@ -99,12 +101,13 @@ export function SummaryLayer(props: Props) {
 
   // For Live, while it runs (./live.ts).
   const store = useStoreApi();
-  const [run] = useState(() => new SummaryRun());
+  const run = summaryRun(store);
+  const { live } = props;
   const key = drawnKey(summary);
   const drawn = useMemo(
-    () => liveSummary(summary, run),
+    () => (live ? liveSummary(summary, run) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is all it reads of the summary
-    [key, run],
+    [key, run, live],
   );
   useLayoutEffect(() => run.show(nodes, edges), [run, nodes, edges]);
   useLayoutEffect(() => {
@@ -112,8 +115,10 @@ export function SummaryLayer(props: Props) {
     put(drawn);
     return () => put();
   }, [store, drawn]);
-  const { live } = props;
-  useEffect(() => (live ? () => run.clear() : undefined), [live, run]);
+  // Live ended, maybe while nothing was collapsed.
+  useLayoutEffect(() => {
+    if (!live) run.clear();
+  }, [live, run]);
   // The simulation editor asks for a component, and this one is in here: its boundary opens, to pick it from.
   useEffect(() => {
     const root = store.getState().domNode;
@@ -158,7 +163,7 @@ export function SummaryLayer(props: Props) {
       root.removeEventListener("pointermove", move);
     };
   }, [editor, wrapper, store]);
-  return <LineTip wrapper={wrapper} edges={summary.edges} run={run} rate={live ? drawn.rate : undefined} />;
+  return <LineTip wrapper={wrapper} edges={summary.edges} run={run} rate={drawn?.rate} />;
 }
 
 const onPane = (e: Event) => e.target instanceof Element && e.target.classList.contains("react-flow__pane");
@@ -179,7 +184,6 @@ function lineAt(root: Element, x: number, y: number): string | undefined {
   return undefined;
 }
 
-const RATE = "summary-line-rate";
 /** By this point of the screen, towards the middle, where there's room. */
 const beside = (x: number, y: number): CSSProperties => ({
   ...(x < innerWidth / 2 ? { left: x + 12 } : { right: innerWidth - x + 12 }),
@@ -255,18 +259,14 @@ function LineTip({
   const names = line?.names;
   const counted = perSecond !== undefined;
   const at = tip?.line;
-  useEffect(() => {
-    if (!at || !counted) return;
-    const before = at.getAttribute("aria-describedby");
-    at.setAttribute("aria-describedby", [RATE, before].filter(Boolean).join(" "));
-    return () => (before ? at.setAttribute("aria-describedby", before) : at.removeAttribute("aria-describedby"));
-  }, [at, counted]);
+  const says = useId();
+  useEffect(() => (at && counted ? describe(at, says) : undefined), [at, counted, says]);
   // The line's accessible name says the same to a screen reader, and the rate describes it.
   return tip && names ? (
     <div className="node-tip sum-tip" style={tip.style} aria-hidden data-testid="summary-line-tip">
       {names}
       {perSecond !== undefined && (
-        <div className="sum-rate" id={RATE} data-testid="summary-line-rate">
+        <div className="sum-rate" id={says} data-testid="summary-line-rate">
           {t("canvas.lineRate", { rate: perSecond < 10 ? Math.round(perSecond * 10) / 10 : Math.round(perSecond) })}
         </div>
       )}

@@ -1105,7 +1105,7 @@ function CanvasInner({
       reshape: placing ? editor.updateEdge : undefined,
       fixed: !!summary,
       expand: (id) => summaryControl.run("expand", id),
-      collapse: editGestures ? (id) => summaryControl.run("collapse", id) : undefined,
+      collapse: canOpenInspector ? (id) => summaryControl.run("collapse", id) : undefined,
       announce: (text) => setAnnouncement((a) => ({ text, seq: a.seq + 1 })),
       boundaryResized: placing ? boundaryResized : undefined,
     }),

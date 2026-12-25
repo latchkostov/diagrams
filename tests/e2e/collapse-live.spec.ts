@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   cameraJournalMark,
   cameraMoves,
+  clickFitView,
   expect,
   expectNoErrors,
   gotoLive,
@@ -122,6 +123,8 @@ test("the run goes on through collapsing and expanding, playing and paused", asy
 test("a card says what is in trouble inside, in words and to a screen reader, and stops once it's well", async ({
   page,
 }) => {
+  // Wide enough for the whole shop with its boundary's name to click.
+  await page.setViewportSize({ width: 2400, height: 1000 });
   await watch(page);
   await expect(trouble(page, "orders")).toHaveCount(0);
   await expect(card(page, "orders")).not.toHaveAttribute("data-trouble", /.*/);
@@ -133,6 +136,16 @@ test("a card says what is in trouble inside, in words and to a screen reader, an
   await expect(trouble(page, "mail")).toHaveCount(0);
   await fault(page, "orders");
   await expect(card(page, "orders")).toHaveAttribute("data-trouble", "warn");
+  await expect(trouble(page, "orders")).toContainText("Orders is recovering");
+  // A look inside and back doesn't forget the outage: what it lost isn't being lost now. Both ways are on the canvas.
+  await expect(page.getByTestId("summary-expand-orders")).toHaveAttribute("tabindex", "-1");
+  await page.getByTestId("summary-expand-orders").click();
+  await expect(page.getByTestId("node-worker")).toBeVisible();
+  await waitForCameraIdle(page);
+  await clickFitView(page);
+  await waitForCameraIdle(page);
+  await page.getByTestId("group-label-orders").click();
+  await page.getByTestId("group-collapse-orders").click();
   await expect(trouble(page, "orders")).toContainText("Orders is recovering");
   await expect(trouble(page, "orders")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId("summary-name-orders")).toHaveText("Orders");
@@ -239,6 +252,45 @@ test("following one message in slow motion goes through the cards without openin
   await expect(cards(page)).toHaveCount(2);
 });
 
+test("a message can be clicked to follow it, zoomed out too", async ({ page }) => {
+  await watch(page);
+  await reaches(page, 2500);
+  await pause(page);
+  const wrap = page.getByTestId("canvas-wrap");
+  await page.mouse.move(600, 600);
+  await page.keyboard.down("Control");
+  await expect(async () => {
+    await page.mouse.wheel(0, 100);
+    await expect(wrap).toHaveAttribute("data-low-zoom", /.*/, { timeout: 300 });
+  }).toPass();
+  await page.keyboard.up("Control");
+  await waitForCameraIdle(page);
+  // Any drawn message, clear of the cards.
+  const dots = await page.evaluate(async () => {
+    const canvas = document.querySelector('[data-testid="live-canvas"]');
+    if (!canvas || !window.__liveProbe) throw new Error("Live isn't on");
+    const { x, y, width, height } = canvas.getBoundingClientRect();
+    const { data } = await window.__liveProbe("base", { x, y, width, height });
+    const taken = [...document.querySelectorAll(".react-flow__node")].map((n) => n.getBoundingClientRect());
+    const out: { x: number; y: number }[] = [];
+    for (let i = 0; i < data.length / 4; i += 3) {
+      const at = { x: x + (i % Math.round(width)), y: y + Math.floor(i / Math.round(width)) };
+      const clear = taken.every(
+        (r) => at.x < r.left - 4 || at.x > r.right + 4 || at.y < r.top - 4 || at.y > r.bottom + 4,
+      );
+      if (data[i * 4 + 3] > 200 && clear) out.push(at);
+    }
+    return out;
+  });
+  expect(dots.length).toBeGreaterThan(0);
+  const at = dots[Math.floor(dots.length / 2)];
+  await page.mouse.move(at.x, at.y);
+  await expect(wrap.locator("[data-live-particle]")).toHaveCount(1);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("trace-card")).toBeVisible();
+  await expect(cards(page)).toHaveCount(2);
+});
+
 test("the simulation editor picks a component from inside a card by opening it", async ({ page }) => {
   await watch(page, "&paused=1");
   await page.getByTestId("live-more").click();
@@ -254,11 +306,16 @@ test("the simulation editor picks a component from inside a card by opening it",
 test("presenting and embeds run on the cards, and a card opens there", async ({ page }) => {
   await watch(page);
   await page.getByTestId("present-toggle").click();
-  await fault(page, "orders").catch(() => {});
   await expect(cards(page)).toHaveCount(2);
+  await expect.poll(() => livePaint(page, "base")).toBeGreaterThan(50);
+  // With no menu and no Properties here, the button is the keyboard's way in.
+  await page.getByTestId("summary-expand-orders").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("node-worker")).toBeVisible();
+  await expect(cards(page)).toHaveCount(1);
   await page.goto(`./?embed=1&live=1&sim=busy#d=${await encodeShare(shop)}`);
   await expect(cards(page)).toHaveCount(2);
-  await expect(page.getByTestId("live-canvas")).toBeAttached();
+  await expect.poll(() => livePaint(page, "base")).toBeGreaterThan(50);
   await page.getByTestId("summary-expand-orders").click();
   await expect(page.getByTestId("node-worker")).toBeVisible();
 });

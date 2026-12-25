@@ -15,10 +15,13 @@ restarting, and compares every number, event and note.
   Between equals, the diagram's own order, so nothing swaps places.
 - One sentence, then "+2". A column of badges would repeat what opening the card shows.
 - It uses the rolling ten seconds that Live's badges use, so a card never claims what the open boundary doesn't. Failing
-  and refusing are said from 10% of attempts: below that, retries are doing their job.
-- Getting worse shows at once. Getting better waits two seconds, so words don't flicker.
+  and refusing are said from 10% of attempts: below that, retries are doing their job. The attempts are counted over the same
+  ten seconds, so traffic that stops never looks like a failure.
+- Getting worse shows at once, and so does what a person does: pausing, taking down, restoring. Getting better waits two
+  seconds, so words don't flicker.
 - **Recovering** is a state of its own, amber, for twelve seconds after something was down. Without it the card said
-  "losing messages" right after a restore, because the outage was still in the ten seconds.
+  "losing messages" right after a restore, because the outage was still in the ten seconds. Opening the boundary and closing
+  it again doesn't forget it.
 - A boundary taken down says "Fulfilment is down" where its name was, in the name's size. It names the card already.
 - The border's colour is never alone: a × or ! on the corner, and words. A screen reader hears the words as the card's
   description. They aren't announced as they change; Live's own callout already does that.

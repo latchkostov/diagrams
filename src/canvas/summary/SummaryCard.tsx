@@ -1,5 +1,5 @@
 import "./summary.css";
-import { memo, useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
+import { memo, useEffect, useId, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import { Handle, useStore, type NodeProps } from "@xyflow/react";
 import { Icon } from "../../components/Icon";
 import { StencilIcon } from "../../components/StencilIcon";
@@ -10,6 +10,7 @@ import { useDiagram } from "../DiagramContext";
 import { SIDES, sidePosition } from "../edges/routing";
 import { resolveGroupTone } from "../groupTones";
 import type { SummaryCardNode } from "../types";
+import { describe } from "./describe";
 import type { SummaryStore } from "./live";
 
 const never = () => () => {};
@@ -25,15 +26,12 @@ export const SummaryCard = memo(function SummaryCard({ data, selected }: NodePro
   /** Too small for a sentence: the tile counts, as a boundary's own label does there. */
   const far = useStore((s) => s.transform[2] < 0.42);
   const box = useRef<HTMLDivElement>(null);
-  const says = `trouble-${data.groupId}`;
+  const says = useId();
   const troubled = !!trouble;
   useEffect(() => {
     // React Flow owns the element a screen reader stops at, and keeps its other descriptions.
     const node = troubled && box.current?.closest(".react-flow__node");
-    if (!node) return;
-    const before = node.getAttribute("aria-describedby");
-    node.setAttribute("aria-describedby", [says, before].filter(Boolean).join(" "));
-    return () => (before ? node.setAttribute("aria-describedby", before) : node.removeAttribute("aria-describedby"));
+    return node ? describe(node, says) : undefined;
   }, [troubled, says]);
   const card = (
     <div
@@ -81,8 +79,8 @@ export const SummaryCard = memo(function SummaryCard({ data, selected }: NodePro
           className="sum-expand nodrag nopan"
           title={t("menu.expand")}
           aria-label={t("canvas.expandNamed", { name })}
-          // While editing, the canvas is one Tab stop: a card's actions are in its menu and in Properties. Where nothing
-          // is edited there are neither, and this is the keyboard's way in.
+          // In Edit and Live the canvas is one Tab stop: a card's actions are in its menu and in Properties. Elsewhere
+          // there are neither, and this is the keyboard's way in.
           tabIndex={collapse ? -1 : 0}
           data-testid={`summary-expand-${data.groupId}`}
           onClick={(e) => {

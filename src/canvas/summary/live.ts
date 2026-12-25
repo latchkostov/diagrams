@@ -41,14 +41,23 @@ export type SummaryStore = ChipState & { ldSummary?: LiveSummary };
 const RATE_WINDOW = 10_000;
 const RATE_SAMPLE = 1_000;
 
+const runs = new WeakMap<object, SummaryRun>();
+/** A canvas's own (by its store): opening the last card and closing it again doesn't forget an outage either. */
+export function summaryRun(store: object): SummaryRun {
+  let run = runs.get(store);
+  if (!run) runs.set(store, (run = new SummaryRun()));
+  return run;
+}
+
 /** What a run has shown so far. It outlives one summary: collapsing another boundary doesn't forget an outage. */
 export class SummaryRun {
   #inside = new TroubleInside();
-  #real?: RealSimSnapshot;
+  /** What was read, and for which cards: a boundary closed while Live is paused is read from the same snapshot. */
+  #read = new WeakMap<RealSimSnapshot, ReturnType<typeof insides>>();
   #run: unknown;
-  #samples: { time: number; edges: SimSnapshot["edges"] }[] = [];
+  /** Deliveries only: a whole snapshot would stay in memory with each. */
+  #samples: { time: number; delivered: Map<string, number> }[] = [];
   #listeners = new Set<() => void>();
-  #known = "";
   trouble = new Map<string, CardTrouble>();
   nodes: readonly FlowNode[] = [];
   edges: readonly DiagramFlowEdge[] = [];
@@ -60,36 +69,43 @@ export class SummaryRun {
   }
 
   observe(real: RealSimSnapshot, health: typeof currentHealth, run: unknown, inside: () => ReturnType<typeof insides>) {
-    if (real === this.#real) return;
-    this.#real = real;
-    if (run !== this.#run) this.#samples = [];
+    const inner = inside();
+    if (this.#read.get(real) === inner) return;
+    this.#read.set(real, inner);
+    if (run !== this.#run || real.time < (this.#samples.at(-1)?.time ?? 0)) this.#samples = [];
     this.#run = run;
     const last = this.#samples.at(-1);
-    if (!last || real.time - last.time >= RATE_SAMPLE) {
-      this.#samples.push(real);
+    let news = !last || real.time - last.time >= RATE_SAMPLE;
+    if (news) {
+      const delivered = new Map(Object.entries(real.edges).map(([id, e]) => [id, e.delivered]));
+      this.#samples.push({ time: real.time, delivered });
       while (this.#samples.length > 2 && this.#samples[1].time <= real.time - RATE_WINDOW) this.#samples.shift();
-      this.#tell();
     }
-    this.trouble = this.#inside.read(real, inside(), health, run);
-    const now = JSON.stringify([...this.trouble]);
-    if (now === this.#known) return;
-    this.#known = now;
-    this.#tell();
+    const before = this.trouble;
+    this.trouble = this.#inside.read(real, inner, health, run);
+    news ||= before.size !== this.trouble.size;
+    // A card whose trouble reads the same keeps it, and isn't drawn again.
+    for (const [card, now] of this.trouble) {
+      const was = before.get(card);
+      if (was && (Object.keys(now) as (keyof CardTrouble)[]).every((k) => was[k] === now[k]))
+        this.trouble.set(card, was);
+      else news = true;
+    }
+    if (news) this.#tell();
   }
 
   rate(own: readonly string[]): number | undefined {
     const [from, to] = [this.#samples[0], this.#samples.at(-1)];
     if (!from || !to || from === to) return undefined;
-    const sum = (s: typeof from) => own.reduce((n, id) => n + (s.edges[id]?.delivered ?? 0), 0);
+    const sum = (s: typeof from) => own.reduce((n, id) => n + (s.delivered.get(id) ?? 0), 0);
     return (Math.max(0, sum(to) - sum(from)) * 1000) / (to.time - from.time);
   }
 
   /** Live ended. */
   clear() {
-    this.#real = undefined;
+    this.#read = new WeakMap();
     this.#samples = [];
     this.trouble = new Map();
-    this.#known = "";
     this.#inside = new TroubleInside();
     this.#tell();
   }
@@ -143,12 +159,15 @@ export function liveSummary({ drawnAs, cardOf }: Pick<Summary, "drawnAs" | "card
     return out;
   };
   const onCards = (snapshot: SimSnapshot) => {
-    // What's inside a card stays in the list: nothing is drawn for it, and when its boundary opens Live has seen its
-    // counts, so old failures don't flash as new ones.
-    const out = { ...snapshot.nodes };
-    for (const [id, card] of cardOf) {
+    // Every frame reads this: nothing is said of what's inside a card but what the card has of it.
+    const out: SimSnapshot["nodes"] = {};
+    for (const id in snapshot.nodes) {
       const n = snapshot.nodes[id];
-      if (!n) continue;
+      const card = cardOf.get(id);
+      if (card === undefined) {
+        out[id] = n;
+        continue;
+      }
       const own = (out[GROUP_PREFIX + card] ??= {
         ...{ id: GROUP_PREFIX + card, role: "none", status: "up", backlog: 0, lag: {}, inFlight: 0, processed: 0 },
         ...{ failed: 0, deadLettered: 0, dropped: 0, throughput: 0 },
@@ -181,7 +200,7 @@ export function liveSummary({ drawnAs, cardOf }: Pick<Summary, "drawnAs" | "card
       if (edgeId === p.edgeId) particles.push(p);
       else if (edgeId !== undefined) particles.push({ ...p, edgeId });
     }
-    // Counts are added up when they're read: the frames between Live's updates only move particles.
+    // Counts are added up when they're read, once a frame.
     let perLine: SimSnapshot["edges"] | undefined;
     let perCard: SimSnapshot["nodes"] | undefined;
     return {

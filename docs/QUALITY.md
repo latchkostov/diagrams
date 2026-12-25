@@ -350,7 +350,7 @@ node scripts/e2e-shard.mjs --plan 6   # each shard's files and projected seconds
 Every shard's duration summary includes the timing profile's source dates, observed/baseline ratios,
 missing weights and retained weights without fresh samples. Updates exclude interrupted checkpoints
 and failed first attempts; those cannot establish a complete file cost. Keep Dev and native profiles
-separate from Linux Build measurements. Nightly Build uses sixteen shards with three repetitions and
+separate from Linux Build measurements. Nightly Build uses twenty shards with three repetitions and
 three workers; its workflow test reserves twenty percent of the unchanged thirty-minute action deadline,
 allowing twenty percent cost variation plus three minutes for setup and the worker tail.
 
@@ -411,7 +411,7 @@ workflow). It covers what pull requests skip for speed, with no retries:
 - **Dev server 1/8 … 8/8:** the whole suite with `E2E_TARGET=dev`: the `chromium` and `dev` projects on
   the Vite dev server, and `subpath` on the production build. Checks of the e2e build itself skip
   (`E2E_TARGET` in `tests/e2e/fixtures.ts`).
-- **Build ×3 1/16 … 16/16:** the production-build suite, as on pull requests, with `--repeat-each=3`. A test
+- **Build ×3 1/20 … 20/20:** the production-build suite, as on pull requests, with `--repeat-each=3`. A test
   that fails once in three runs is a flake.
 
 Linux browser shards download the four served profiles from one same-run build job, including dev-server

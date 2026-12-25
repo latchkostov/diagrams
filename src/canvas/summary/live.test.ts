@@ -10,8 +10,10 @@ import { isDependency } from "../../model/relations";
 import type { SimSnapshot } from "../../sim/types";
 import { realSnapshot } from "../../sim/units";
 import { toFlow } from "../convert";
-import { drawnKey, liveSummary, SummaryRun } from "./live";
+import { describe as describeBy } from "./describe";
+import { drawnKey, liveSummary, summaryRun, SummaryRun } from "./live";
 import { collapseAll, createProjection } from "./project";
+import { insides } from "./trouble";
 
 const example = (id: string) => JSON.parse(readFileSync(`src/examples/${id}.json`, "utf8")) as DiagramFile;
 const EXAMPLES = ["black-friday-commerce", "payments-ledger", "delivery-dispatch", "aws-serverless-orders"];
@@ -102,9 +104,10 @@ describe("the run as drawn", () => {
     expect(drawn.edges[LINE].delivered).toBeGreaterThan(0);
     expect(Object.keys(drawn.edges).sort()).toEqual([LINE, "w-a"].sort());
     expect(drawn.edges["w-a"]).toBe(snap.edges["w-a"]);
-    // The card has its parts' losses, and they keep their own.
+    // The card has its parts' losses. They aren't drawn, so they aren't in what is drawn.
     expect(drawn.nodes["group:orders"].failed).toBe(snap.nodes.api.failed + snap.nodes.bank.failed);
-    expect(drawn.nodes.api).toBe(snap.nodes.api);
+    expect(Object.keys(drawn.nodes).sort()).toEqual(["group:mail", "group:orders", "web"]);
+    expect(drawn.nodes.web).toBe(snap.nodes.web);
     expect(JSON.stringify(snap)).toBe(before);
     expect(draw(live, snap)).toBe(drawn);
   });
@@ -211,10 +214,69 @@ describe("the run as drawn", () => {
   });
 });
 
+describe("what a run has shown", () => {
+  const at = (time: number, bank: object = {}) =>
+    ({
+      ...{ units: "real", time, edges: {} },
+      nodes: Object.fromEntries(shop.nodes.map((n) => [n.id, { status: "up", ...(n.id === "bank" ? bank : {}) }])),
+    }) as never;
+  const down = { status: "down" };
+  const inside = (d: ReturnType<typeof summarize>) => insides(d.nodes, d.summary);
+
+  it("gives a card the same trouble while it reads the same, so it isn't drawn again", () => {
+    const shown = summarize(shop, ["orders", "mail"]);
+    const cards = inside(shown);
+    const { seen } = shown;
+    const heard = vi.fn();
+    seen.subscribe(heard);
+    seen.observe(at(100, down), currentHealth, "run", () => cards);
+    const first = seen.trouble.get("orders");
+    expect(first?.text).toBe("Bank is down");
+    seen.observe(at(200, down), currentHealth, "run", () => cards);
+    expect(seen.trouble.get("orders")).toBe(first);
+    expect(heard).toHaveBeenCalledOnce();
+    seen.observe(at(300), currentHealth, "run", () => cards);
+    expect(seen.trouble.get("orders")?.text).toBe("Bank is recovering");
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads a paused run again for a boundary that is collapsed now", () => {
+    const [mail, both] = [summarize(shop, ["mail"]), summarize(shop, ["orders", "mail"])].map(inside);
+    const seen = new SummaryRun();
+    const paused = at(100, down);
+    seen.observe(paused, currentHealth, "run", () => mail);
+    expect(seen.trouble.size).toBe(0);
+    seen.observe(paused, currentHealth, "run", () => both);
+    expect(seen.trouble.get("orders")?.text).toBe("Bank is down");
+  });
+
+  it("belongs to its canvas, so opening the last card doesn't forget an outage", () => {
+    const [one, two] = [{}, {}];
+    expect(summaryRun(one)).toBe(summaryRun(one));
+    expect(summaryRun(one)).not.toBe(summaryRun(two));
+  });
+});
+
+it("describes an element next to what others say of it", () => {
+  const el = document.createElement("div");
+  el.setAttribute("aria-describedby", "flow");
+  const quiet = describeBy(el, "trouble");
+  expect(el.getAttribute("aria-describedby")).toBe("trouble flow");
+  // Someone else's comes while ours is there, and stays when ours goes.
+  el.setAttribute("aria-describedby", "trouble flow tip");
+  quiet();
+  expect(el.getAttribute("aria-describedby")).toBe("flow tip");
+  const again = describeBy(el, "trouble");
+  el.setAttribute("aria-describedby", "trouble");
+  again();
+  expect(el.hasAttribute("aria-describedby")).toBe(false);
+});
+
 describe("a line's rate", () => {
   it("counts every attempt on its connections over the last ten seconds, in real messages", () => {
     const { seen } = summarize(shop, ["orders", "mail"]);
-    const inside = () => ({ parts: [], names: new Map(), within: () => false });
+    const none = { parts: [], names: new Map(), within: () => false };
+    const inside = () => none;
     const at = (time: number, a: number, b: number) =>
       seen.observe(
         { units: "real", time, nodes: {}, edges: { "a-s": { delivered: a }, "b-l": { delivered: b } } } as never,

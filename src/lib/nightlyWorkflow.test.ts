@@ -88,10 +88,10 @@ it("balances Linux E2E shards without dropping repetitions, and retains reports 
     shard: number;
     total: number;
   }[];
-  expect(entries).toHaveLength(24);
+  expect(entries).toHaveLength(28);
   for (const [suite, target, repeat, total] of [
     ["dev", "dev", 1, 8],
-    ["repeat", "build", 3, 16],
+    ["repeat", "build", 3, 20],
   ] as const) {
     expect(entries.filter((entry) => entry.suite === suite)).toEqual(
       Array.from({ length: total }, (_, i) => ({

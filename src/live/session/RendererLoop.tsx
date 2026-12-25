@@ -173,9 +173,11 @@ export function RendererLoop({
     let down: { x: number; y: number } | null = null;
     const hit = (e: MouseEvent) => {
       const target = e.target as Element | null;
-      // Below 60% (data-low-zoom) the particle layer is hidden and holds no current dots.
+      // Below 60% (data-low-zoom) the particle layer is hidden and holds no current dots, except on a summary.
       if (
-        target?.closest("[data-low-zoom], .react-flow__node, .fe-label, [data-editor-overlay], button, input, select")
+        target?.closest(
+          "[data-low-zoom]:not([data-summary]), .react-flow__node, .fe-label, [data-editor-overlay], button, input, select",
+        )
       )
         return undefined;
       const r = root.getBoundingClientRect();

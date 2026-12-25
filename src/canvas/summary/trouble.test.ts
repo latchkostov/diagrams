@@ -27,19 +27,27 @@ const { nodes } = toFlow(shop);
 const inside = insides(nodes, createProjection()(nodes, [], new Set(["orders", "mail"]))!);
 
 type Now = Partial<NodeSimState> &
-  Partial<Record<"failed10" | "dropped10" | "rejected10", number>> & { growing?: true };
+  Partial<Record<"processed10" | "failed10" | "dropped10" | "rejected10", number>> & { growing?: true };
 /** One look at the run: what's given is about these components, the rest are fine and do 10 messages a second. */
-const look = (seen: TroubleInside, time: number, now: Record<string, Now> = {}, faults: Fault[] = [], run = "run") => {
+const look = (
+  seen: TroubleInside,
+  time: number,
+  now: Record<string, Now> = {},
+  faults: Fault[] = [],
+  run = "run",
+  cards = inside,
+) => {
   const nodes = Object.fromEntries(
     shop.nodes.map((n) => [n.id, { status: "up", role: "processor", throughput: 10, ...now[n.id] } as NodeSimState]),
   );
   const health = ((n: Now) => ({
+    processed: n.processed10 ?? 100,
     failed: n.failed10 ?? 0,
     dropped: n.dropped10 ?? 0,
     rejected: n.rejected10 ?? 0,
     growing: !!n.growing,
   })) as unknown as typeof currentHealth;
-  return seen.read({ time, nodes, faults }, inside, health, run);
+  return seen.read({ time, nodes, faults }, cards, health, run);
 };
 const said = (all: ReturnType<typeof look>, card = "orders") => {
   const trouble = all.get(card);
@@ -99,6 +107,26 @@ describe("trouble inside a card", () => {
     expect(said(look(seen, 19_200))).toBeUndefined();
   });
 
+  it("stops recovering when its time is up, not two seconds later", () => {
+    const seen = new TroubleInside();
+    look(seen, 5_000, { bank: down });
+    expect(said(look(seen, 16_900))).toBe("Bank is recovering");
+    expect(said(look(seen, 17_000))).toBeUndefined();
+  });
+
+  it("remembers an outage from before its boundary was collapsed", () => {
+    const seen = new TroubleInside();
+    const open = insides(nodes, createProjection()(nodes, [], new Set(["mail"]))!);
+    const pay: Fault = { kind: "boundary", boundary: "pay", down: true };
+    look(seen, 5_000, { bank: down, books: down, api: down }, [pay], "run", open);
+    const after = { bank: { dropped10: 40 }, books: { dropped10: 2 } };
+    expect(look(seen, 6_000, after, [], "run", open).size).toBe(0);
+    expect(look(seen, 7_000, after).get("orders")).toMatchObject({
+      bad: false,
+      all: "API is recovering\nPayments is recovering",
+    });
+  });
+
   it("doesn't flicker: worse shows at once, better waits two seconds", () => {
     const seen = new TroubleInside();
     const words = [0, 100, 200, 300, 400, 500].map((ms, i) =>
@@ -116,6 +144,9 @@ describe("trouble inside a card", () => {
     expect(said(look(seen, 1_000))).toBeUndefined();
     expect(said(look(seen, 1_000, { api: down }))).toBe("API is down");
     expect(said(look(seen, 1_000))).toBe("API is recovering");
+    // Also over something worse that was just there.
+    expect(said(look(seen, 30_000, { api: { dropped10: 1 } }))).toBe("API is losing messages");
+    expect(said(look(seen, 30_000, { api: { dropped10: 1, status: "paused" } }))).toBe("API is paused");
   });
 
   it("leaves out the failures that retries are there for, and says when they're too many", () => {
@@ -125,6 +156,9 @@ describe("trouble inside a card", () => {
     expect(at({ failed10: 12 })).toBe("API is failing");
     expect(at({ rejected10: 5 })).toBeUndefined();
     expect(at({ rejected10: 12 })).toBe("API is turning requests away");
+    // What was done in the same ten seconds counts, not how fast it goes now: traffic that stops is no failure.
+    expect(at({ failed10: 5, throughput: 0 })).toBeUndefined();
+    expect(at({ failed10: 5, processed10: 20, throughput: 500 })).toBe("API is failing");
     // One loss is one too many.
     expect(at({ dropped10: 1 })).toBe("API is losing messages");
   });

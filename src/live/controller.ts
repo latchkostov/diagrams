@@ -1695,7 +1695,7 @@ export class LiveController {
       this.#health.observe(this.realSnapshot(), this.#generation);
     } else {
       const scale = this.#state?.scale ?? 1;
-      const measure = (node: string, field: "failed" | "dropped" | "rejected" | "backlog") =>
+      const measure = (node: string, field: "processed" | "failed" | "dropped" | "rejected" | "backlog") =>
         (this.engine.measure({ node, field }) ?? 0) * scale;
       this.#health.observe(
         {
@@ -1705,6 +1705,7 @@ export class LiveController {
             this.#diagram.nodes.map(({ id }) => [
               id,
               {
+                processed: measure(id, "processed"),
                 failed: measure(id, "failed"),
                 dropped: measure(id, "dropped"),
                 rejected: measure(id, "rejected"),
