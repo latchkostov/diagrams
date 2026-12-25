@@ -94,7 +94,7 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
   const displayedMid = displayed?.label ?? pointAlong((displayed ?? route).points, 0.5).point;
   // A firewall rule that denies: a "no entry" glyph just after the source, so it's never colour alone.
   const deny = denied ? Details?.denyPoint((displayed ?? route).points) : undefined;
-  const tip = relation ? Details?.dependencyTip(relation, dep, sourceStencil) : undefined;
+  const tip = data?.names ?? (relation ? Details?.dependencyTip(relation, dep, sourceStencil) : undefined);
   const marker = selected
     ? relation
       ? "df-arrow-dep-selected"

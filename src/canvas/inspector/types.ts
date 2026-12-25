@@ -18,6 +18,8 @@ export interface InspectorProps {
   /** Selected texts, notes, zones and shapes. */
   selectedAnnotations?: AnnotationFlowNode[];
   groups: GroupFlowNode[];
+  /** The boundaries drawn as one card. */
+  cards?: ReadonlySet<string>;
   nodeLabel: (id: string) => string;
   counts: { nodes: number; edges: number; groups: number };
   collapsed: boolean;

@@ -16,6 +16,7 @@ import { getStencil } from "../stencils/registry";
 import { annotationAriaLabel, annotationTitle, isConnectable } from "./annotations";
 import {
   GROUP_PREFIX,
+  isSummaryCard,
   type AnnotationFlowNode,
   type DiagramFlowEdge,
   type DiagramFlowNode,
@@ -66,6 +67,7 @@ const nodeAriaCopies = new WeakMap<object, FlowNode>();
 export function withNodeAria(nodes: FlowNode[]): FlowNode[] {
   let changed = false;
   const out = nodes.map((n) => {
+    if (isSummaryCard(n)) return n;
     const want =
       n.type === "boundary"
         ? groupAriaLabel(n.data.label)

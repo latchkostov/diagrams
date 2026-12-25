@@ -44,6 +44,9 @@ export type AnnotationNodeData = {
   borderRadius?: number;
 };
 
+/** A collapsed boundary as it's drawn (src/canvas/summary): never among the document's nodes. */
+export type SummaryCardNode = Node<GroupNodeData & { count: number; kinds: string[] }, "card">;
+
 export type DiagramFlowNode = Node<DiagramNodeData, "diagram">;
 export type GroupFlowNode = Node<GroupNodeData, "boundary">;
 export type AnnotationFlowNode = Node<AnnotationNodeData, "annotation">;
@@ -61,6 +64,8 @@ export type FlowEdgeData = {
   /** Inner corners in canvas pixels; omitted = automatic routing. */
   waypoints?: Point[];
   props?: Record<string, unknown>;
+  /** A line that stands for several connections (src/canvas/summary): their labels, one per line. */
+  names?: string;
 };
 export type DiagramFlowEdge = Edge<FlowEdgeData, "flow">;
 
@@ -69,3 +74,5 @@ export const GROUP_PREFIX = "group:";
 export const isDiagramNode = (n: FlowNode): n is DiagramFlowNode => n.type === "diagram";
 export const isGroupNode = (n: FlowNode): n is GroupFlowNode => n.type === "boundary";
 export const isAnnotationNode = (n: FlowNode): n is AnnotationFlowNode => n.type === "annotation";
+/** Drawn, but not the document's: see SummaryCardNode. */
+export const isSummaryCard = (n: { type?: string }) => n.type === "card";

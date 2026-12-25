@@ -27,6 +27,7 @@ import {
   useAnnotateFromPalette,
 } from "./placement/useCanvasEditCommands";
 
+import { summaryNeeded, useSummary, useSummaryHost } from "./summary/useSummary";
 import { useBoxSelection } from "./selection/useBoxSelection";
 import { useCanvasNavigation, useSelectionSummary, usePanKeys } from "./selection/useCanvasNavigation";
 import { useSettledSelection } from "./selection/useSettledSelection";
@@ -44,6 +45,7 @@ import { ConnectedQuickAddMenu } from "./ConnectedQuickAddMenu";
 
 import { edgeMarks } from "./edgeMarks";
 import {
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -311,10 +313,18 @@ function CanvasInner({
   /** The node under the pointer (Shift+2 with nothing selected zooms to it). */
   const hovered = useRef<string | undefined>(undefined);
 
-  const { original, flow, originalJson, loadedJson, identity } = useDocumentLoad(initial, slug);
+  const {
+    original,
+    flow,
+    originalJson,
+    loadedJson,
+    collapsed: opensCollapsed,
+    identity,
+  } = useDocumentLoad(initial, slug);
+  // A file that opens collapsed is drawn so from its first paint: its whole diagram never flashes by.
+  use(summaryNeeded(opensCollapsed));
   const [meta, setMeta] = useState<DiagramMeta>(flow.meta);
   const [nodes, setNodes, applyNodesChange] = useNodesState<FlowNode>(flow.nodes);
-  const onNodesChange = useShapeResize(applyNodesChange);
   useEffect(() => {
     if (
       flow.nodes.some(
@@ -326,7 +336,6 @@ function CanvasInner({
     )
       preloadMarkdown();
   }, [flow.nodes]);
-  useCaptionContrast(wrapper, nodes, theme, meta.color);
   const [edges, setEdges, onEdgesChange] = useEdgesState<DiagramFlowEdge>(flow.edges);
   const [modified, setModified] = useState(loadedJson !== originalJson);
   const [bootstrapFit] = useState(() => flow.nodes.some((n) => !n.hidden));
@@ -335,6 +344,14 @@ function CanvasInner({
   // Live mode and narrow windows fold the side panels away by default; opening one by hand wins.
   const [live, setLive] = useState(false);
   const [livePanelOpen, setLivePanelOpen] = useState(false);
+  // `nodes` and `edges` are the document. What's drawn is a summary of it while boundaries are collapsed: React Flow,
+  // the camera, the keyboard and the pointer work with `drawn`; commands, history and saving never do.
+  const drawn = useSummary(nodes, edges, opensCollapsed, meta.direction ?? "LR", live, locale);
+  const { summary } = drawn;
+  const onNodesChange = useShapeResize(
+    useMemo(() => drawn.measuring(applyNodesChange), [drawn.measuring, applyNodesChange]),
+  );
+  useCaptionContrast(wrapper, drawn.nodes, theme, meta.color);
   const canOpenInspector = !readOnly && !presenting && !viewer;
   const liveHandle = useRef<LiveHandle | null>(null);
   const onViewerLive = viewer?.onLive;
@@ -445,7 +462,7 @@ function CanvasInner({
     controller: interaction,
     state: interactionState,
     setOrder,
-  } = useInteractionCore<CanvasSurface>(wrapper, store, nodes, edges);
+  } = useInteractionCore<CanvasSurface>(wrapper, store, drawn.nodes, drawn.edges);
   const surface = interactionState.menu;
   const menu =
     surface && surface.kind !== "dialog" && surface.payload && "items" in surface.payload ? surface.payload : null;
@@ -539,12 +556,14 @@ function CanvasInner({
   );
   const { beginGesture, endGesture } = history;
 
+  const saveRevision = [history.stateKey, ...drawn.ids].join("\n");
   const { latest, exampleCopyFailed, flushSave } = useDocumentSave({
     meta,
     nodes,
     edges,
+    collapsed: drawn.ids,
     slug,
-    saveRevision: history.stateKey,
+    saveRevision,
     loadedJson,
     originalJson,
     onExampleCopy,
@@ -556,7 +575,6 @@ function CanvasInner({
     setMeta,
   });
   const firstExampleEdit = onExampleCopy !== undefined;
-  const saveRevision = history.stateKey;
 
   const {
     whenReady,
@@ -569,7 +587,7 @@ function CanvasInner({
     zoomToSelection,
     zoomedByButton,
     dragStarted,
-  } = useCameraCore(wrapper, nodes, edges, `${theme}:${nodeVariant}:${locale}`, {
+  } = useCameraCore(wrapper, drawn.nodes, drawn.edges, `${theme}:${nodeVariant}:${locale}`, {
     style: edgeStyle,
     direction: meta.direction ?? "LR",
   });
@@ -672,6 +690,7 @@ function CanvasInner({
       if (editGestures) interaction.openMenu("dialog", { area: true });
     },
     nameNew: (make, fallback) => nameNew.current(make, fallback),
+    summary: readOnly ? undefined : drawn.control,
     flushSave: (diagram) => {
       const mod = flushSave(diagram);
       if (mod !== undefined) setModified(mod);
@@ -826,7 +845,19 @@ function CanvasInner({
     setModified,
   });
 
-  useDocumentHandle({ ref, meta, nodes, edges, flushSave, editor, room, privacy, setModified, onTitleChange });
+  useDocumentHandle({
+    ref,
+    meta,
+    nodes,
+    edges,
+    collapsed: drawn.ids,
+    flushSave,
+    editor,
+    room,
+    privacy,
+    setModified,
+    onTitleChange,
+  });
 
   useEffect(() => {
     // Dialog teardown first restores its opener; move to the destination after that cleanup (C1).
@@ -857,15 +888,20 @@ function CanvasInner({
   // Editing gestures (D4, D5): a drag on empty canvas draws the selection box, the wheel pans, and
   // Space+drag or the middle button pan. Live view, presentation and embeds keep drag-to-pan.
   const editGestures = !readOnly && !live && !presenting;
+  /** Positions in a summary are computed: nothing is dragged, connected or added there (summary/lock.ts). */
+  const placing = editGestures && !summary;
   useLayoutEffect(() => {
     if (!editGestures && selectionAreaOpen) interaction.closeMenu("unmount", surface?.seq);
   }, [editGestures, selectionAreaOpen, interaction, surface?.seq]);
 
   // Live's property sheet remains editable; its other gesture gates stay separate.
 
+  const summaryControl = drawn.control;
+
   const isValidConnection: IsValidConnection<DiagramFlowEdge> = useCallback((c) => c.source !== c.target, []);
 
   const { revealSelection } = useRevealSelection(controller);
+  const summaryHost = useSummaryHost(drawn, editor, controller, interaction, setAnnouncement);
 
   const [renameIn, pickNamed, nameNew] = useCanvasNaming(
     canOpenInspector,
@@ -1016,7 +1052,7 @@ function CanvasInner({
   );
 
   const [onRailDragOver, endRailDrop, onDrop] = useRailPlacement(
-    editGestures,
+    placing,
     insertHover,
     annotationKindOf,
     screenToFlowPosition,
@@ -1058,11 +1094,14 @@ function CanvasInner({
         : undefined,
       openEdgeMenu,
       settleText: editGestures ? settleText : undefined,
-      grow: editGestures ? growFromChip : undefined,
-      reconnect: editGestures ? editor.reconnectEdge : undefined,
-      reshape: editGestures ? editor.updateEdge : undefined,
+      grow: placing ? growFromChip : undefined,
+      reconnect: placing ? editor.reconnectEdge : undefined,
+      reshape: placing ? editor.updateEdge : undefined,
+      fixed: !!summary,
+      expand: live ? undefined : (id) => summaryControl.run("expand", id),
+      collapse: editGestures ? (id) => summaryControl.run("collapse", id) : undefined,
       announce: (text) => setAnnouncement((a) => ({ text, seq: a.seq + 1 })),
-      boundaryResized: editGestures ? boundaryResized : undefined,
+      boundaryResized: placing ? boundaryResized : undefined,
     }),
     [
       theme,
@@ -1073,6 +1112,10 @@ function CanvasInner({
       openEdgeMenu,
       settleText,
       editGestures,
+      placing,
+      summary,
+      live,
+      summaryControl,
       canOpenInspector,
       growFromChip,
       editor,
@@ -1152,8 +1195,8 @@ function CanvasInner({
     livePanelOpen,
     narrow,
     cramped,
-    nodes,
-    edges,
+    nodes: drawn.nodes,
+    edges: drawn.edges,
     inspectorRequest,
     nothingSelected,
     live,
@@ -1170,6 +1213,8 @@ function CanvasInner({
   const sendCursor = useCallback(
     (at: { x: number; y: number } | null) => {
       if (!presence) return;
+      // A place in a summary is no place in the diagram the others see.
+      if (summary) at = null;
       cursorScreen.current = at;
       if (!at) {
         window.clearTimeout(cursorTimer.current);
@@ -1183,7 +1228,7 @@ function CanvasInner({
         if (latest) presence.setCursor(screenToFlowPosition(latest, { snapToGrid: false }));
       }, COLLAB_CURSOR_MS);
     },
-    [presence, screenToFlowPosition],
+    [presence, summary, screenToFlowPosition],
   );
   useEffect(() => () => window.clearTimeout(cursorTimer.current), []);
   // A peer's presence never moves the view: the camera hears it and decides nothing (C1).
@@ -1276,12 +1321,13 @@ function CanvasInner({
       new Map([
         ...annotationNodes.map((n): [string, string] => [n.id, annotationTitle(n.data)]),
         ...diagramNodes.map((n): [string, string] => [n.id, n.data.label || n.id]),
+        ...groupNodes.map((n): [string, string] => [n.id, n.data.label]),
       ]),
-    [diagramNodes, annotationNodes],
+    [diagramNodes, annotationNodes, groupNodes],
   );
   const { ariaNodes, ariaEdges } = useCanvasNavigation({
-    nodes,
-    edges,
+    nodes: drawn.nodes,
+    edges: drawn.edges,
     labels,
     tabNavigation: !readOnly || live,
     direction,
@@ -1404,7 +1450,7 @@ function CanvasInner({
         {viewer?.controls && <CanvasFitContext.Provider value={fit}>{viewer.controls}</CanvasFitContext.Provider>}
         {checksOn && checksCard && <ChecksMarkersView store={checks} />}
         <EdgeMessages meta={meta} />
-        {presence && <PresenceLayer presence={presence} onChange={presenceChanged} />}
+        {presence && <PresenceLayer presence={presence} onChange={presenceChanged} cardOf={summary?.cardOf} />}
       </>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Refresh translated descendants when the locale changes.
@@ -1446,6 +1492,7 @@ function CanvasInner({
       checksCard,
       checks,
       presence,
+      summary,
       presenceChanged,
     ],
   );
@@ -1567,9 +1614,9 @@ function CanvasInner({
         snapGrid={SNAP_GRID}
         elevateNodesOnSelect={false}
         // Viewing modes and Space pan from nodes without starting editing gestures.
-        nodesDraggable={editGestures && !spaceHeld}
-        nodesConnectable={editGestures && !spaceHeld}
-        connectOnClick={editGestures}
+        nodesDraggable={placing && !spaceHeld}
+        nodesConnectable={placing && !spaceHeld}
+        connectOnClick={placing}
         elementsSelectable={!readOnly}
         // The wheel and a two-finger swipe pan (Shift+wheel sideways); Ctrl/Cmd+wheel and pinch zoom
         // at the pointer. Embedded in a page, the wheel scrolls the page (pinch / Ctrl+wheel zoom).
@@ -1627,6 +1674,7 @@ function CanvasInner({
       viewer,
       prefs.snap,
       spaceHeld,
+      placing,
       editGestures,
       edgeStyle,
       flowChildren,
@@ -1747,6 +1795,17 @@ function CanvasInner({
                 {!hideChrome && copyNotice && <CopyNotice text={copyNotice} />}
                 {flowView}
                 <FlowGraph nodes={ariaNodes} edges={ariaEdges} />
+                {summary && drawn.Layer && (
+                  <drawn.Layer
+                    summary={summary}
+                    control={summaryControl}
+                    nodes={nodes}
+                    edges={edges}
+                    host={summaryHost}
+                    editor={readOnly ? undefined : editor}
+                    wrapper={wrapper}
+                  />
+                )}
 
                 {overlays}
               </div>
@@ -1781,6 +1840,7 @@ function CanvasInner({
                 selectedEdges={selectedEdges}
                 selectedAnnotations={selectedAnnotations}
                 groups={groupNodes}
+                cards={summary?.cards}
                 nodeLabel={nodeLabel}
                 counts={inspectorCounts}
                 collapsed={inspectorHidden}

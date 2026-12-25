@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import type { useStoreApi } from "@xyflow/react";
-import type { DiagramFlowEdge, FlowNode } from "./types";
+import { isSummaryCard, type DiagramFlowEdge, type FlowNode } from "./types";
 import { chipMeasurer, layoutChips } from "./chipLayout";
 import { ChipNode, chipEdge } from "./nodes/ChipNode";
 import { chipEdges } from "./chipEdges";
@@ -85,7 +85,7 @@ export function mountChips(
       ];
     });
     const obstacles = visible
-      .filter((n) => n.type === "annotation" && "kind" in n.data && n.data.kind !== "zone")
+      .filter((n) => isSummaryCard(n) || (n.type === "annotation" && "kind" in n.data && n.data.kind !== "zone"))
       .map((n) => ({
         ...n.internals.positionAbsolute,
         width: n.measured!.width!,

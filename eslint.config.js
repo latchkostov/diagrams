@@ -84,6 +84,8 @@ const FOCUS_LOCAL = [
   "src/canvas/inspector/DockTabs.tsx",
   "src/canvas/inspector/fields.tsx",
   "src/canvas/SheetResizeHandle.tsx",
+  // Notices a drag that a summary does not allow, to say why; it owns no gesture.
+  "src/canvas/summary/SummaryLayer.tsx",
   "src/live/TraceCard.tsx",
   "src/live/BottleneckCallout.tsx",
 ];
@@ -97,6 +99,8 @@ const POINTER_LOCAL = [
   "src/canvas/useSmartGuides.ts",
   "src/canvas/selection/useSettledSelection.ts",
   "src/canvas/SheetResizeHandle.tsx",
+  // Notices a drag that a summary does not allow, to say why; it owns no gesture.
+  "src/canvas/summary/SummaryLayer.tsx",
 ];
 const POINTER_RULE = {
   selector: 'CallExpression[callee.property.name="addEventListener"][arguments.0.value=/^pointer(move|up|cancel)$/]',

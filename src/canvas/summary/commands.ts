@@ -1,0 +1,89 @@
+import type { Dispatch, SetStateAction } from "react";
+import type { EditorApi, SummaryCommand } from "../../editor/types";
+import { notify } from "../../interop/ui/toast";
+import { t } from "../../i18n";
+import type { CameraController } from "../camera";
+import type { FocusApi } from "../interaction";
+import { GROUP_PREFIX, isGroupNode, type DiagramFlowEdge, type FlowNode, type SummaryCardNode } from "../types";
+import { collapseAll, createProjection, type Summary } from "./project";
+import type { SummaryState } from "./useSummary";
+
+/** What the canvas lends the summary's commands. Read-only canvases have no document commands. */
+export interface SummaryHost {
+  editor: Pick<EditorApi, "select" | "getSelection">;
+  controller: CameraController;
+  interaction: FocusApi;
+  announce(text: string): void;
+}
+
+export interface SummaryNow {
+  nodes: FlowNode[];
+  edges: DiagramFlowEdge[];
+  ids: ReadonlySet<string>;
+  summary?: Summary;
+  setState: Dispatch<SetStateAction<SummaryState>>;
+  direction: "LR" | "TB";
+  host?: SummaryHost;
+}
+
+const nameOf = (nodes: readonly FlowNode[], id: string) =>
+  nodes.filter(isGroupNode).find((n) => n.data.groupId === id)?.data.label || t("chrome.untitledBoundary");
+
+/** Collapses or expands. The selection follows into a card that just closed over it. */
+export function runSummary(command: SummaryCommand, groups: readonly string[], now: SummaryNow) {
+  const { nodes, edges, summary, host } = now;
+  const ids = new Set(command === "expand-all" ? [] : now.ids);
+  if (command === "collapse-all") {
+    const all = collapseAll(nodes);
+    if (!all.length) return void notify(t("canvas.collapseNeedsBoundaries"), { kind: "info", duration: 8000 });
+    for (const g of all) ids.add(g);
+  } else
+    for (const id of groups) {
+      if (command === "collapse") ids.add(id);
+      else ids.delete(id);
+    }
+  const [id] = groups;
+  const flowId = groups.length === 1 ? GROUP_PREFIX + id : undefined;
+  const at = (summary?.nodes ?? nodes).find((n) => n.id === flowId)?.position;
+  const next = createProjection()(nodes, edges, ids, now.direction);
+  if (host && next) {
+    const sel = host.editor.getSelection();
+    const picked = [...sel.nodeIds, ...sel.groupIds.map((g) => GROUP_PREFIX + g)];
+    const into = new Set(picked.flatMap((n) => next.cardOf.get(n) ?? []));
+    const gone = sel.edgeIds.filter((e) => next.drawnAs.get(e) !== e);
+    if (into.size || gone.length)
+      host.editor.select({
+        nodeIds: sel.nodeIds.filter((n) => !next.cardOf.has(n)),
+        groupIds: [...new Set([...sel.groupIds.filter((g) => !next.cardOf.has(GROUP_PREFIX + g)), ...into])],
+        edgeIds: sel.edgeIds.filter((e) => !gone.includes(e)),
+      });
+  }
+  now.setState({ ids: next ? ids : new Set(), anchor: flowId && at && next ? { id: flowId, ...at } : undefined });
+  if (!host) return;
+  const { controller, interaction, announce } = host;
+  if (flowId) {
+    const name = nameOf(nodes, id);
+    const shown = next?.nodes.find((n) => n.id === flowId) as unknown as SummaryCardNode | undefined;
+    announce(
+      command === "collapse"
+        ? t("canvas.boundaryCollapsed", { name, count: shown?.data.count ?? 0 })
+        : t("canvas.boundaryExpanded", { name }),
+    );
+    interaction.dispatch({
+      type: "selection.changed",
+      cause: "palette",
+      target: { kind: "node", id: flowId },
+      placed: false,
+    });
+    reveal(controller, [flowId]);
+  } else if (!groups.length) {
+    announce(next ? t("canvas.collapsedTo", { count: next.cards.size }) : t("canvas.expandedAll"));
+    controller.dispatch({ type: "fit", reason: "command" });
+  }
+}
+
+/** Brings what was just opened into view, moving no further than it must. */
+export const reveal = (controller: CameraController, ids: string[]) =>
+  void controller.whenSelectionMeasured(() =>
+    controller.dispatch({ type: "reveal.requested", cause: "palette", scope: { kind: "nodes", ids } }),
+  );

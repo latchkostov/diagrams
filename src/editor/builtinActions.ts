@@ -502,6 +502,36 @@ export function builtinActions(): Action[] {
       },
       run: (ctx) => void ctx.editor.zoomToSelection(),
     },
+    // Boundaries as cards (src/canvas/summary). C4 calls it zooming out from containers to systems: found by those words.
+    // The View menu offers both where they're of use; the palette's list for browsing is full.
+    {
+      id: "view.collapse-all",
+      paletteOnly: true,
+      paletteSearchOnly: true,
+      section: "view",
+      targets: ["canvas"],
+      get label() {
+        return t("menu.collapseAll");
+      },
+      icon: "boundary",
+      keywords: "c4 system container context level summary boundaries fold group overview",
+      when: (ctx) => !!ctx.editor.summary,
+      run: (ctx) => ctx.editor.summary?.run("collapse-all"),
+    },
+    {
+      id: "view.expand-all",
+      paletteOnly: true,
+      paletteSearchOnly: true,
+      section: "view",
+      targets: ["canvas"],
+      get label() {
+        return t("menu.expandAll");
+      },
+      icon: "plus",
+      keywords: "c4 system container component level boundaries unfold open",
+      when: (ctx) => !!ctx.editor.summary?.collapsed.size,
+      run: (ctx) => ctx.editor.summary?.run("expand-all"),
+    },
     {
       id: "canvas.view-options",
       modes: ["edit", "live"],
@@ -1343,6 +1373,34 @@ export function builtinActions(): Action[] {
       run: (ctx) => ctx.editor.startEditing({ kind: "group", id: ctx.groupId! }),
     },
     {
+      id: "group.collapse",
+      section: "edit",
+      targets: ["group"],
+      get label() {
+        return t("menu.collapse");
+      },
+      icon: "boundary",
+      keywords: "c4 system container summary fold card",
+      // Nothing in it: nothing to sum up.
+      when: (ctx) =>
+        !!ctx.editor.summary &&
+        !ctx.editor.summary.collapsed.has(ctx.groupId!) &&
+        [...menuDiagram(ctx).nodes, ...(menuDiagram(ctx).groups ?? [])].some((x) => x.group === ctx.groupId),
+      run: (ctx) => ctx.editor.summary?.run("collapse", ctx.groupId!),
+    },
+    {
+      id: "group.expand",
+      section: "edit",
+      targets: ["group"],
+      get label() {
+        return t("menu.expand");
+      },
+      icon: "plus",
+      keywords: "c4 system container open unfold",
+      when: (ctx) => !!ctx.editor.summary?.collapsed.has(ctx.groupId!),
+      run: (ctx) => ctx.editor.summary?.run("expand", ctx.groupId!),
+    },
+    {
       id: "group.tone",
       section: "edit",
       targets: ["group"],
@@ -1365,6 +1423,7 @@ export function builtinActions(): Action[] {
         return t("menu.fitToContents");
       },
       icon: "fit",
+      when: (ctx) => !ctx.editor.summary?.collapsed.has(ctx.groupId!),
       run: (ctx) => ctx.editor.fitGroupToContents(ctx.groupId!),
     },
     {

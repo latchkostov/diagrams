@@ -16,12 +16,13 @@ interface Box {
   h: number;
 }
 
-function boxes(s: ReactFlowState, peers: readonly RoomPeer[]): Map<string, Box> {
+function boxes(s: ReactFlowState, peers: readonly RoomPeer[], cardOf?: ReadonlyMap<string, string>): Map<string, Box> {
   const out = new Map<string, Box>();
   for (const p of peers)
     for (const id of p.selection) {
       if (out.has(id)) continue;
-      const n = s.nodeLookup.get(id);
+      const card = cardOf?.get(id);
+      const n = s.nodeLookup.get(card ? `group:${card}` : id);
       if (!n || n.hidden) continue;
       const w = n.measured?.width ?? n.width ?? 0;
       const h = n.measured?.height ?? n.height ?? 0;
@@ -37,7 +38,17 @@ const sameBoxes = (a: Map<string, Box>, b: Map<string, Box>) =>
     return !!y && y.x === x.x && y.y === x.y && y.w === x.w && y.h === x.h;
   });
 
-export function PresenceLayer({ presence, onChange }: { presence: RoomPresence; onChange: () => void }) {
+export function PresenceLayer({
+  presence,
+  onChange,
+  cardOf,
+}: {
+  presence: RoomPresence;
+  onChange: () => void;
+  /** While boundaries are collapsed here: which card each hidden thing is in. A selection in it rings the card, and
+   *  pointers aren't drawn: they are places in the whole diagram, which this isn't. */
+  cardOf?: ReadonlyMap<string, string>;
+}) {
   const revision = useSyncExternalStore(presence.subscribe, presence.revision);
   // The camera hears of it, and decides nothing (C1).
   useEffect(() => onChange(), [revision, onChange]);
@@ -50,7 +61,7 @@ export function PresenceLayer({ presence, onChange }: { presence: RoomPresence; 
     const id = setTimeout(() => tick((n) => n + 1), nextHide + 1);
     return () => clearTimeout(id);
   }, [nextHide, revision]);
-  const placed = useStore((s: ReactFlowState) => boxes(s, peers), sameBoxes);
+  const placed = useStore((s: ReactFlowState) => boxes(s, peers, cardOf), sameBoxes);
   const zoom = useStore((s: ReactFlowState) => s.transform[2]);
   if (!peers.length) return null;
   // Who selected each item, and each person's first drawn item (their name goes there): one pass, not one per item.
@@ -102,6 +113,7 @@ export function PresenceLayer({ presence, onChange }: { presence: RoomPresence; 
         })}
         {peers.map(
           (p) =>
+            !cardOf &&
             p.cursor &&
             p.cursorHideIn > 0 && (
               <div

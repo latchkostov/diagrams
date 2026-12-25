@@ -59,6 +59,20 @@ export interface EditorPrefs {
   inspector: boolean;
 }
 
+export type SummaryCommand = "collapse" | "expand" | "collapse-all" | "expand-all";
+
+/**
+ * Boundaries shown as one card each (src/canvas/summary). How this person looks at the diagram, not a part of it:
+ * never an Undo step, and never sent to a room. A file keeps it when it's saved.
+ */
+export interface SummaryControl {
+  /** The boundaries drawn as a card now. */
+  readonly collapsed: ReadonlySet<string>;
+  /** Whether Collapse all would leave more than one card in place of nearly everything. */
+  canCollapseAll(): boolean;
+  run(command: SummaryCommand, ...groupIds: string[]): void;
+}
+
 /**
  * Everything menus, shortcuts and the inspector can do to the diagram. Mutations go through the
  * canvas state, so they are recorded by undo history and autosaved automatically.
@@ -270,6 +284,8 @@ export interface EditorApi {
   zoomTo100(): void;
   /** Fits the selection (or, with none, the node under the pointer) in view. False: nothing to zoom to. */
   zoomToSelection(): boolean;
+  /** Absent where nothing can be collapsed. */
+  readonly summary?: SummaryControl;
   prefs: EditorPrefs;
   setPref<K extends keyof EditorPrefs>(key: K, value: EditorPrefs[K]): void;
   /** F2, Enter, "Rename": an annotation's text in place; a node, connection or boundary in the inspector's Label. */

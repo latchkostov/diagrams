@@ -16,3 +16,16 @@ export function expanded<T extends { collapsed?: unknown }>(group: T): Omit<T, "
 /** The diagram whatever it opens as: two files that differ only in what's collapsed are the same diagram. */
 export const withoutCollapsed = (d: DiagramFile): DiagramFile =>
   d.groups?.some((g) => "collapsed" in g) ? { ...d, groups: d.groups.map(expanded) } : d;
+
+/** The boundaries this file opens collapsed. */
+export const collapsedIds = (d: DiagramFile): ReadonlySet<string> =>
+  new Set(d.groups?.flatMap((g) => (g.collapsed === true ? [g.id] : [])));
+
+/** The diagram, opening with exactly these boundaries collapsed. Ids it doesn't have are left out. */
+export const withCollapsed = (d: DiagramFile, ids: ReadonlySet<string>): DiagramFile =>
+  ids.size && d.groups
+    ? {
+        ...d,
+        groups: d.groups.map((g) => (ids.has(g.id) ? { ...expanded(g), collapsed: true as const } : expanded(g))),
+      }
+    : withoutCollapsed(d);

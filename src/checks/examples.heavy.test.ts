@@ -84,6 +84,10 @@ const EXPECTED: Record<string, string[]> = {
 // Every finding a public example ignores, with the reason the file gives: an ignore explains a finding, it
 // never hides one silently.
 const IGNORED: Record<string, string[]> = {
+  "aws-serverless-orders": [
+    "shared-database:sfn-to-orders-table: The payment workflow only sets the order's status, in the same team as Ordering",
+    "shared-database:reconcile-to-orders-table: Reconciliation reads the table directly on purpose: it looks for orders whose events were lost",
+  ],
   "azure-service-bus-integration": [
     "no-reader:dlq: Poison PostInvoice commands are replayed by hand, by an operator, once the cause is fixed",
   ],

@@ -49,6 +49,12 @@ export interface DiagramUi {
   reconnect?: (edgeId: string, end: EdgeEnd, nodeId: string, side?: Side) => boolean;
   reshape?: EditorApi["updateEdge"];
   announce?: (text: string) => void;
+  /** Opens a collapsed boundary's card; also where nothing can be edited (a file, an embed, presenting). */
+  expand?: (groupId: string) => void;
+  /** Boundaries are collapsed, so positions are computed and nothing resizes. */
+  fixed?: boolean;
+  /** Editing only: a boundary becomes one card. */
+  collapse?: (groupId: string) => void;
   /** Editing only: a boundary resized by hand adopts the nodes now inside it and releases those outside (D12). */
   boundaryResized?: (groupId: string) => void;
 }

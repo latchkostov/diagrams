@@ -828,8 +828,7 @@ const KNOWN_EDGE = new Set([
   "waypoints",
   "props",
 ]);
-// Not `collapsed`: the canvas doesn't carry it yet, so saving must keep the file's own.
-const KNOWN_GROUP = new Set(["id", "label", "tone", "x", "y", "width", "height", "group", "borderRadius"]);
+const KNOWN_GROUP = new Set(["id", "label", "tone", "x", "y", "width", "height", "group", "borderRadius", "collapsed"]);
 const KNOWN_ANNOTATION = new Set([
   "id",
   "kind",

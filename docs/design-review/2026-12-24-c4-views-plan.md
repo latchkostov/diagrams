@@ -12,7 +12,8 @@ Its [simulation rules](../research/c4-views.md#4-simulation-across-levels) and i
 One thing changed since it was written: **boundaries can now sit inside each other** (`group` on a boundary,
 `src/model/groupHierarchy.ts`). The hierarchy the research wanted from a new format is already in today's files.
 
-The prototype is on the branch `c4-plan` (`?view=lab&preset=c4-views`). What it showed is [below](#what-the-prototype-showed).
+PRs 1 and 2 are built. What building them changed is in the [UX review](2026-12-24-collapse-boundaries.md); the Lab shows
+the real thing (`?view=lab&preset=collapsed-boundaries`). What the prototype showed first is [below](#7-what-the-prototype-showed).
 
 ## 1. What people do with it
 
@@ -36,11 +37,11 @@ The steps in A:
 3. Share it, export a PNG or present. All of them show what's on screen.
 4. Click **Expand** on a card when someone asks. The rest stays collapsed.
 
-With no boundaries, Collapse all isn't in the menu; Ctrl+K finds it and says "Add a boundary first (Ctrl+G)".
+With no parts to collapse, Collapse all isn't in the menu; Ctrl+K finds it and says how to make them (Ctrl+G).
 
 **While something is collapsed, nothing can be moved, connected or added on the canvas.** The summary's positions are
 computed, so a drag has no honest place to be saved. Selecting, Properties, renaming and deleting a component still
-work. A drag says "Expand all to move things", with that button.
+work. A drag says "Expand all to move, add or connect things", with that button.
 
 ## 2. The file
 
@@ -163,7 +164,7 @@ React Flow in one place (`src/canvas/CanvasView.tsx:1745`). The summary is a sec
 
 | Module                                                                | Change                                                                                 |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| New `src/model/rollup.ts`                                             | Pure: diagram + collapsed ids → cards, lines, positions and the alias map              |
+| New `src/canvas/summary/project.ts`                                   | Pure: diagram + collapsed ids → cards, lines, positions and the alias map              |
 | New `src/canvas/summary/`, loaded on demand (`defineLazySurface`)     | The card, its CSS, the projection                                                      |
 | `CanvasView`, `useCanvasNavigation`                                   | Use the projection when anything is collapsed; turn off dragging and connecting        |
 | `src/editor/`                                                         | The collapsed set (beside the document, not in `useEditor`'s history) and four actions |

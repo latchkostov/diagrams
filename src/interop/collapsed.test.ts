@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromFlow, toFlow } from "../canvas/convert";
 import { makePayload, parsePayload, remapPayload } from "../editor/clipboard";
+import { collapsedIds, withCollapsed } from "../model/collapsed";
 import { diagramDiff } from "../model/diagramDiff";
 import type { DiagramFile } from "../model/types";
 import { drawioPageToDiagram, readDrawio } from "./drawio/read";
@@ -24,9 +25,9 @@ const read = (d: DiagramFile) => {
   return r.diagram;
 };
 /** What the canvas saves: what it carries, plus what the file had that it doesn't. */
-const saved = (d: DiagramFile, edit = (_: DiagramFile) => {}) => {
+const saved = (d: DiagramFile, edit = (_: DiagramFile) => {}, collapsed = collapsedIds(d)) => {
   const flow = toFlow(d);
-  const now = fromFlow(flow.meta, flow.nodes, flow.edges);
+  const now = withCollapsed(fromFlow(flow.meta, flow.nodes, flow.edges), collapsed);
   edit(now);
   // As it's stored: JSON leaves undefined fields out.
   return preserveUnknown(JSON.parse(JSON.stringify(now)) as DiagramFile, d);
@@ -42,6 +43,14 @@ describe("a boundary's collapsed field", () => {
       label: "Ordering",
       collapsed: true,
     });
+  });
+
+  it("follows what the person has collapsed, not what the file said", () => {
+    expect(saved(file(), undefined, new Set()).groups![0]).not.toHaveProperty("collapsed");
+    expect(saved(file(), undefined, new Set(["edge", "gone"])).groups!.map((g) => g.collapsed)).toEqual([
+      undefined,
+      true,
+    ]);
   });
 
   it.each([false, null, 1, "true", {}])("reads %j as expanded and doesn't write it back", (collapsed) => {

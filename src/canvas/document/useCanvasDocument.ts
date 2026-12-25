@@ -25,6 +25,7 @@ import {
 import type { DiagramFile } from "../../model/types";
 import { notify } from "../../interop/ui/toast";
 import { t as tr } from "../../i18n";
+import { collapsedIds, withCollapsed, withoutCollapsed } from "../../model/collapsed";
 import { fromFlow, toFlow, type DiagramMeta } from "../convert";
 import type { DiagramFlowEdge, FlowNode } from "../types";
 
@@ -38,7 +39,13 @@ export interface CanvasHandle {
   setTitle: (title: string) => void;
 }
 
-type DocumentState = { meta: DiagramMeta; nodes: FlowNode[]; edges: DiagramFlowEdge[] };
+type DocumentState = {
+  meta: DiagramMeta;
+  nodes: FlowNode[];
+  edges: DiagramFlowEdge[];
+  /** The boundaries this person has collapsed: saved with the diagram, never one of its edits. */
+  collapsed: ReadonlySet<string>;
+};
 type LatestDocument = DocumentState & { slug: string; revision: string };
 type FlushSave = (override?: DiagramFile) => boolean | undefined;
 type SetModified = Dispatch<SetStateAction<boolean>>;
@@ -58,12 +65,15 @@ const normalize = (d: DiagramFile) => {
 export function useDocumentLoad(initial: DiagramFile | undefined, slug: string) {
   const [loaded] = useState(() => {
     const original = initial ?? getOriginal(slug) ?? emptyDiagram();
-    const flow = toFlow((initial ? undefined : getAutosave(slug)) ?? original);
+    const current = (initial ? undefined : getAutosave(slug)) ?? original;
+    const flow = toFlow(current);
+    const collapsed = collapsedIds(current);
     return {
       original,
       flow,
       originalJson: normalize(original),
-      loadedJson: JSON.stringify(fromFlow(flow.meta, flow.nodes, flow.edges)),
+      collapsed,
+      loadedJson: JSON.stringify(withCollapsed(fromFlow(flow.meta, flow.nodes, flow.edges), collapsed)),
       // The document this canvas loaded: late writes (an unmount flush) never land on a replacement.
       identity: initial ? undefined : getDiagramIdentity(slug),
     };
@@ -76,6 +86,7 @@ export function useDocumentSave({
   meta,
   nodes,
   edges,
+  collapsed,
   slug,
   saveRevision,
   loadedJson,
@@ -100,9 +111,9 @@ export function useDocumentSave({
   original: DiagramFile;
   setMeta: Dispatch<SetStateAction<DiagramMeta>>;
 }) {
-  const latest = useRef({ meta, nodes, edges, slug, revision: saveRevision });
+  const latest = useRef({ meta, nodes, edges, collapsed, slug, revision: saveRevision });
   useLayoutEffect(() => {
-    latest.current = { meta, nodes, edges, slug, revision: saveRevision };
+    latest.current = { meta, nodes, edges, collapsed, slug, revision: saveRevision };
   });
   const lastSaved = useRef(loadedJson);
   const saveBaseline = useRef(originalJson);
@@ -115,8 +126,8 @@ export function useDocumentSave({
   useLayoutEffect(() => {
     if (!(import.meta.env.DEV || import.meta.env.VITE_E2E === "1")) return;
     const probe = () => {
-      const { meta, nodes, edges } = latest.current;
-      return { saved: JSON.stringify(fromFlow(meta, nodes, edges)) === lastSaved.current };
+      const { meta, nodes, edges, collapsed } = latest.current;
+      return { saved: JSON.stringify(withCollapsed(fromFlow(meta, nodes, edges), collapsed)) === lastSaved.current };
     };
     window.__documentProbe = probe;
     return () => {
@@ -130,11 +141,16 @@ export function useDocumentSave({
       // Measurements, selection and viewport changes are not document edits. In particular,
       // opening a previously edited example must not promote it before a new edit occurs.
       if (!override && latest.current.revision === lastSaved.current) return undefined;
-      const { meta, nodes, edges, slug } = latest.current;
-      let d = override ?? fromFlow(meta, nodes, edges);
+      const { meta, nodes, edges, collapsed, slug } = latest.current;
+      const plain = override ?? fromFlow(meta, nodes, edges);
+      let d = withCollapsed(plain, collapsed);
       let json = JSON.stringify(d);
       if (json === lastSaved.current) return undefined;
-      const mod = json !== saveBaseline.current;
+      // Collapsing isn't an edit: an example stays the example, and only its copy remembers it.
+      const example = copyCallback.current && !copiedExample.current;
+      if (example && JSON.stringify(plain) === JSON.stringify(withoutCollapsed(JSON.parse(lastSaved.current))))
+        return undefined;
+      const mod = (example ? JSON.stringify(plain) : json) !== saveBaseline.current;
       // Only the editable app promotes examples; embeds and exported viewers never save.
       if (mod && identity && copyCallback.current && !copiedExample.current) {
         try {
@@ -235,6 +251,7 @@ export function useDocumentHandle({
   meta,
   nodes,
   edges,
+  collapsed,
   flushSave,
   editor,
   room,
@@ -253,7 +270,10 @@ export function useDocumentHandle({
   useImperativeHandle(
     ref,
     () => ({
-      getDiagram: () => ({ ...fromFlow(meta, nodes, edges), ...(room && privacy !== null ? { private: true } : {}) }),
+      getDiagram: () => ({
+        ...withCollapsed(fromFlow(meta, nodes, edges), collapsed),
+        ...(room && privacy !== null ? { private: true } : {}),
+      }),
       flush: () => {
         const mod = flushSave();
         if (mod !== undefined) setModified(mod);
@@ -262,7 +282,7 @@ export function useDocumentHandle({
       getDocumentVersion: editor.getDocumentVersion,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setModified is CanvasView's stable state setter; preserve the original dependencies
-    [meta, nodes, edges, flushSave, editor, room, privacy],
+    [meta, nodes, edges, collapsed, flushSave, editor, room, privacy],
   );
 
   useEffect(() => onTitleChange?.(meta.title), [meta.title, onTitleChange]);

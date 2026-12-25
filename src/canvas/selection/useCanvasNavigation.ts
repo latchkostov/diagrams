@@ -23,7 +23,7 @@ import { dependencyVisibility, projectDependencies, useShowDependencies } from "
 import { pipsByNode } from "../nodes/dependencyRows";
 import { nearestInDirection, readingOrder, stepInOrder, tabOrder, type NavBox } from "../keyboardNav";
 import { annotationAriaLabel, annotationTitle } from "../annotations";
-import { isAnnotationNode, isDiagramNode, isGroupNode } from "../types";
+import { isAnnotationNode, isDiagramNode, isGroupNode, isSummaryCard } from "../types";
 import { GROUP_PREFIX, type DiagramFlowEdge, type FlowNode, type GroupFlowNode } from "../types";
 import { useRevealFocused, type useRevealSelection, type CameraController } from "../camera";
 import type { FocusApi } from "../interaction";
@@ -251,7 +251,7 @@ export function useCanvasNavigation({
         if (!n) return false;
         const added = extend && !currentPick().nodes.includes(id);
         if (extend) applyPick(extendPick(currentPick(), { kind: "node", id }));
-        else if (isGroupNode(n)) editor.select({ groupIds: [n.data.groupId] });
+        else if (id.startsWith(GROUP_PREFIX)) editor.select({ groupIds: [id.slice(GROUP_PREFIX.length)] });
         else editor.select({ nodeIds: [id] });
         const say = (text: string) =>
           announce(
@@ -263,9 +263,10 @@ export function useCanvasNavigation({
         interaction.dispatch({ type: "selection.changed", cause: "keyboard", target: { kind: "node", id } });
         revealSelection(undefined, 0, "navigation", undefined, extend ? { kind: "node", id, frame: [id] } : undefined);
         const at = `${order.indexOf(id) + 1} of ${order.length}`;
-        if (isDiagramNode(n)) {
-          const outs = es.filter((e) => e.source === id).length;
-          const ins = es.filter((e) => e.target === id).length;
+        const outs = es.filter((e) => e.source === id).length;
+        const ins = es.filter((e) => e.target === id).length;
+        if (isSummaryCard(n)) say(`${n.ariaLabel}. ${at}. ${outs} out, ${ins} in.`);
+        else if (isDiagramNode(n)) {
           const inGroup = n.data.group ? editor.getGroup(n.data.group)?.label : undefined;
           const edges = outs + ins ? `${outs} out, ${ins} in` : "no connections";
           // Hidden dependencies show as pips, whose list opens on the focused node: say it too.
@@ -276,9 +277,7 @@ export function useCanvasNavigation({
           say(`${nodeAriaLabel(n.data)}${inGroup ? `, in ${inGroup}` : ""}. ${at}. ${edges}.${deps}`);
         } else if (isAnnotationNode(n)) say(`${annotationAriaLabel(n.data)}. ${at}.`);
         else {
-          const members = ns.filter(
-            (m) => (isDiagramNode(m) || isAnnotationNode(m)) && m.data.group === (n as GroupFlowNode).data.groupId,
-          );
+          const members = ns.filter((m) => !isGroupNode(m) && m.data.group === (n as GroupFlowNode).data.groupId);
           say(`${labelOf(id)}, boundary, ${members.length === 1 ? "1 node" : `${members.length} nodes`}. ${at}.`);
         }
         return true;
@@ -366,13 +365,14 @@ export function useCanvasNavigation({
         const edge = focusedEdge ? es.find((e) => e.id === focusedEdge) : undefined;
         const out = step === "edge-out";
         const anchor = edge ? (out ? edge.source : edge.target) : current;
-        if (!anchor || anchor.startsWith(GROUP_PREFIX)) return false;
+        const base = ns.find((n) => n.id === anchor);
+        if (!base || isGroupNode(base)) return false;
         const pos = new Map(order.map((id, i) => [id, i]));
         const list = es
-          .filter((e) => (out ? e.source : e.target) === anchor)
+          .filter((e) => (out ? e.source : e.target) === base.id)
           .sort((a, b) => (pos.get(out ? a.target : a.source) ?? 0) - (pos.get(out ? b.target : b.source) ?? 0));
         if (!list.length) {
-          announce(tr("canvas.noEdges", { name: labelOf(anchor), side: out ? "out" : "in" }));
+          announce(tr("canvas.noEdges", { name: labelOf(base.id), side: out ? "out" : "in" }));
           return false;
         }
         const i = edge ? list.findIndex((e) => e.id === edge.id) : -1;

@@ -282,6 +282,9 @@ const EDITING_ONLY = [
   "edge-end",
   "edge-seg",
   "landing-outline",
+  // The way into a collapsed boundary, and the way to collapse one.
+  "sum-expand",
+  "grp-collapse",
   // The Checks card's markers: a review aid, and their tooltips carry the findings' words.
   "check-markers",
   // Others in a room (their outlines, pointers and names): ephemeral, and theirs, never in a picture.
