@@ -1870,6 +1870,8 @@ const en = {
   "export.html": "Interactive HTML…",
   // A document for a design review, made of what the app found out about the diagram.
   "export.report": "Review report…",
+  // Turns a saved simulation into a script for k6, a load testing tool. "k6" is its name.
+  "export.loadTest": "Load test with k6…",
   "export.mermaidFile": "Mermaid file",
   "export.copyMermaid": "Copy as Mermaid",
   "present.exit": "Exit presentation",
@@ -9104,5 +9106,236 @@ const en = {
     "This device is out of space, so earlier versions aren't kept for now. The diagram itself is saved.",
   "versions.removedPrivate":
     "{count, plural, one {Its earlier version was removed} other {Its # earlier versions were removed}}: private diagrams keep none. Making it not private again before you close this page brings them back.",
+
+  // File ▸ Export as ▸ Load test with k6…: a saved simulation becomes a script that sends the same traffic to the real
+  // system, and the results of that test are compared with the simulation. k6 is the load testing tool that runs the
+  // script. "Planned" is what the simulation showed, "measured" is what the test found: neither is called right or wrong.
+  // Several of these lines are also written into the script as comments. {from}, {to}, {node}, {source} and {target} are
+  // names of components.
+  "loadTest.title": "Load test with k6",
+  "loadTest.subtitle": "Send a simulation's traffic to the real system, then compare",
+  "loadTest.simulation": "Simulation",
+  // The two parts of the dialog.
+  "loadTest.view": "What to show",
+  "loadTest.viewScript": "The script",
+  "loadTest.viewResults": "The results",
+  // {time} is a duration, {rate} is like "40/s".
+  "loadTest.size": "{count, plural, one {One request} other {# requests}} in {time}, at most {rate}.",
+  "loadTest.permission": "Only test systems you own or have permission to test.",
+  "loadTest.noSimulations":
+    "This diagram has no saved simulation yet. Go live, open Simulations and save one: its traffic becomes the test.",
+  "loadTest.nothing": "There's nothing to export from this simulation.",
+  "loadTest.nothingHelp":
+    "k6 sends requests from outside. A script needs traffic that starts at a client, such as a browser or an app, and goes over a request (a solid line) to a service. For messages, use the test tools of your broker.",
+  "loadTest.included": "What it sends",
+  // One stream of traffic: from a client to a service.
+  "loadTest.flow": "{from} → {to}: {count, plural, one {one request} other {# requests}}, at most {rate}",
+  "loadTest.checked": "What it checks",
+  "loadTest.toCheck": "Check before you run it",
+  "loadTest.leftOut": "Not in the script",
+  "loadTest.howToRun": "How to run it",
+  // {file} is a file name.
+  "loadTest.runHelp":
+    "Save the script, install k6 and run this with your own address. k6 then writes {file}: open it here under The results.",
+  "loadTest.preview": "Preview of the script",
+  "loadTest.copy": "Copy the script",
+  "loadTest.save": "Save the script",
+  "loadTest.copied": "Script copied",
+  "loadTest.copyFailed": "The browser blocked the clipboard. Use Save the script.",
+  "loadTest.saved": "Saved {name}",
+  // An item in a list: the name of an expectation, and why it isn't checked.
+  "loadTest.pair": "{name}: {value}",
+
+  // What the script can't do, or needs. Each is a sentence of its own.
+  "loadTest.note.startsInside":
+    "Traffic that starts at {node}. That's inside the system, and this test comes from outside.",
+  "loadTest.note.noConnection": "Traffic from {node}, which isn't connected to anything.",
+  "loadTest.note.message":
+    "{from} → {to}: these are messages. If {from} waits for an answer, change the connection to a request.",
+  "loadTest.note.store": "{from} → {to}: a database has its own protocol, not HTTP.",
+  "loadTest.note.denied": "{from} → {to}: a rule blocks this connection.",
+  "loadTest.note.retries": "{from} → {to}: the client's own retries. The script sends each request once.",
+  // {what} is something that happens in the simulation, such as "Payments goes down".
+  "loadTest.note.step": "After {time}: {what}. k6 can't do that to the real system.",
+  "loadTest.step.down": "{node} goes down",
+  "loadTest.step.up": "{node} comes back",
+  "loadTest.step.paused": "{node} is paused",
+  "loadTest.step.props": "the settings of {node} change",
+  "loadTest.note.request":
+    "{from} → {to}: a request whose method or path isn't valid, leaves the given address or has a secret in it.",
+  // {name} is the name of a header or a query value.
+  "loadTest.note.field": "{from} → {to}: “{name}”. The script can't send it as the diagram has it.",
+  "loadTest.note.tooFew": "{from} → {to}: less than one request in all this time.",
+  "loadTest.note.tooMany": "{from} → {to}: far more requests than one computer can send.",
+  "loadTest.note.unreadable": "Something in this simulation or its diagram can't be read.",
+  "loadTest.note.noAddress": "{to}: the diagram doesn't say what is asked of it, so the script asks for /.",
+  // A parameter in the address of a request, such as the id in /orders/id.
+  "loadTest.note.parameter":
+    "{count, plural, one {A path has a parameter. The script uses 1: put in a value that exists.} other {# paths have a parameter. The script uses 1: put in values that exist.}}",
+  "loadTest.note.body":
+    "{count, plural, one {A request sends an empty body. Fill in what your API expects.} other {# requests send an empty body. Fill in what your API expects.}}",
+  "loadTest.note.host": "{to}: the diagram names the host {host}. The script goes to the address you give it instead.",
+  "loadTest.note.outside": "{to} looks like somebody else's service. Ask them first, or use their test environment.",
+  "loadTest.note.highRate":
+    "{rate} is a lot for one computer. If k6 reports dropped iterations, the test didn't reach it.",
+  "loadTest.note.manyUsers":
+    "At this rate many requests are on their way at once. The script reserves 2,000 virtual users for each stream: raise that if k6 runs out.",
+  "loadTest.note.burst": "k6 can't send a burst all at once. The script spreads it over a tenth of a second.",
+  // Why a client can't check an expectation. Each comes after the expectation's name and a colon.
+  "loadTest.unseen.inside": "only visible inside the system",
+  "loadTest.unseen.others": "other components call it too",
+  "loadTest.unseen.partly": "part of this traffic isn't in the script",
+  "loadTest.unseen.unclear": "what it asks for can't be read",
+  "loadTest.unseen.notSent": "none of this traffic goes there directly",
+  "loadTest.unseen.moment": "it's about single moments, and k6 looks at the whole test",
+  "loadTest.unseen.changing": "the rate changes during the test",
+  "loadTest.unseen.file": "not in this results file",
+
+  // Comments in the script.
+  "loadTest.script.about": "Load test for “{diagram}”, from the simulation “{simulation}”. Made with Live Diagrams.",
+  "loadTest.script.run": "Run it with k6 1.0 or later:",
+  // {name} is the name of an environment variable.
+  "loadTest.script.address": "{name}: the address of {target}",
+  "loadTest.script.token": "Add -e {name}=... if {target} needs a token (sent as Authorization: Bearer).",
+  "loadTest.script.after":
+    "Afterwards, open {file} in Live Diagrams (File, Export as, Load test with k6) to compare it with the simulation.",
+  "loadTest.script.check": "Check before you run it:",
+  "loadTest.script.leftOut": "Not in this script:",
+  "loadTest.script.unseen": "Expectations k6 can't check from outside:",
+  "loadTest.script.targets": "Where the requests go. The script has no addresses or secrets of its own.",
+  "loadTest.script.requests": "What each request asks for.",
+  "loadTest.script.body": "The diagram has no sample data: fill in what your API expects.",
+  "loadTest.script.shares": "Which requests each scenario sends, and in what proportions.",
+  "loadTest.script.redirects": "Redirects aren't followed, so the test never leaves the addresses above.",
+  "loadTest.script.scenarios": "The simulation's traffic. Requests start on time, however slow the answers are.",
+  "loadTest.script.scenario": "{from} → {to}, {count, plural, one {one request} other {# requests}}",
+  // {name} is what a person called this traffic.
+  "loadTest.script.scenarioNamed": "{name}: {from} → {to}, {count, plural, one {one request} other {# requests}}",
+  "loadTest.script.users": "Raise this if k6 reports dropped iterations.",
+  "loadTest.script.expectations":
+    "The simulation's expectations. k6 checks them over the whole test; its times include the network.",
+  // {rate} is a number of requests a second.
+  "loadTest.script.rate": "{expectation} ({rate} a second for {time})",
+  "loadTest.script.counters":
+    "How each request ended. refused: 429 or 503. not_accepted: any other 4xx. lost: all but answered.",
+  "loadTest.script.parts": "k6 reports a part of the test only if a threshold names it. These always pass.",
+  "loadTest.script.pick": "Picks requests in their proportions, evenly mixed and the same in every run.",
+  "loadTest.script.summary": "Writes the results file, and a short summary on the screen.",
+
+  // The results of a test.
+  "loadTest.choose": "Choose a results file",
+  "loadTest.another": "Choose another file…",
+  "loadTest.dropHint": "Or drop it here. It's the file k6 wrote when the script finished: {file}",
+  "loadTest.otherFiles":
+    "Results of your own k6 script work too, from handleSummary or --summary-export. They have totals only, so nothing is said about each request.",
+  "loadTest.onDevice": "The file is read on this device and isn't kept.",
+  "loadTest.reading": "Reading the file…",
+  "loadTest.problem.tooBig": "This file is larger than {size}. A summary from k6 is much smaller.",
+  "loadTest.problem.unreadable": "The browser couldn't read this file.",
+  "loadTest.problem.notJson": "This isn't a results file: it isn't JSON.",
+  "loadTest.problem.stream":
+    "This is k6's list of every single measurement. Open the summary instead: the file the script wrote at the end.",
+  "loadTest.problem.notK6": "This JSON file isn't a summary from k6.",
+  "loadTest.problem.noRequests": "This k6 summary has no requests in it. Did the test start?",
+  "loadTest.otherSimulation": "These results belong to the simulation “{title}”, which isn't in this diagram.",
+  "loadTest.anotherSimulation": "These results belong to the simulation “{title}”. Choose it above to compare them.",
+  "loadTest.otherDiagram":
+    "These results are from another diagram, or from before this one changed a lot: its clients or components aren't the ones tested.",
+  // Followed by loadTest.noSimulations.
+  "loadTest.nothingToCompare": "There's nothing to compare these results with.",
+  "loadTest.changed":
+    "The simulation or the diagram changed since this script was made. The planned numbers are today's.",
+  "loadTest.unknownFile": "This file doesn't say which simulation it belongs to. Make sure the right one is chosen.",
+  "loadTest.totalsOnly":
+    "This file only has totals, and this simulation has several clients, so the numbers can't be told apart. Use the script from here.",
+  "loadTest.playing": "Playing the simulation to compare with…",
+  "loadTest.playFailed": "The simulation couldn't be played, so there's nothing to compare with.",
+  "loadTest.tryAgain": "Try again",
+  // A checkbox. The simulation breaks something at set times; normally that is left out of the comparison.
+  "loadTest.faultsToo": "The simulation's faults happened in the test too",
+  "loadTest.planned": "Planned",
+  "loadTest.measured": "Measured",
+  "loadTest.difference": "Difference",
+  "loadTest.measure": "Measurement",
+  "loadTest.rate": "Requests a second",
+  "loadTest.p50": "Half answered within",
+  "loadTest.p95": "95% answered within",
+  "loadTest.errors": "Without a proper answer",
+  "loadTest.same": "About the same",
+  // {points} is a signed number, like "+3.5": a share rose from 1% to 4.5%.
+  "loadTest.points": "{points} points",
+  "loadTest.byRequest": "Each request",
+  "loadTest.request": "Request",
+  "loadTest.expectations": "Expectations",
+  "loadTest.expectation": "Expectation",
+  "loadTest.passed": "Passed",
+  "loadTest.missed": "Missed",
+  // {result} is "Passed" or "Missed", {value} what was measured.
+  "loadTest.resultValue": "{result} ({value})",
+  "loadTest.notDecided": "Not decided",
+  "loadTest.explains": "What usually explains this",
+  // For a screen reader, when the comparison is ready. Each number counts expectations.
+  "loadTest.ready":
+    "The comparison is ready. {total, plural, =0 {There are no expectations a client can check.} one {The test met {passed, number} of 1 expectation.} other {The test met {passed, number} of # expectations.}}",
+
+  // Each is a full sentence or two: what differs, then what usually explains it. They never judge who is right.
+  "loadTest.finding.cutShort":
+    "The test ran for {ran}, and the simulation's traffic takes {planned}. Compare the rates and counts with that in mind.",
+  "loadTest.finding.notSent":
+    "{count, plural, one {k6 couldn't send one request} other {k6 couldn't send # requests}} because it had no virtual user free. Answers took longer than expected, or this computer couldn't keep up. Raise preAllocatedVUs or use a stronger computer.",
+  "loadTest.finding.fewer": "{source} sent fewer requests than planned. Usually the test was changed or stopped early.",
+  "loadTest.finding.slower":
+    "{source} waited longer than planned. Usually the diagram's processing times are too short, or it leaves out something slow: the network, a cold cache, a database shared with others.",
+  "loadTest.finding.tail":
+    "{source}: most answers took as long as planned, but the slowest took much longer. Usually something waits when it's busy: a connection pool, a lock, too few workers, or garbage collection.",
+  "loadTest.finding.faster":
+    "{source} waited less than planned. Usually the diagram's processing times are too long, or the test asked for the same few things and a cache answered.",
+  "loadTest.finding.quickErrors":
+    "{source} waited less than planned, but many answers were errors, and errors are often quick. Don't read these times as faster work.",
+  "loadTest.finding.moreErrors": "{source} got more errors than planned. The logs of what it called usually say why.",
+  "loadTest.finding.fewerErrors":
+    "{source} got fewer errors than planned. The real system may take more than the diagram says, or the test didn't reach the part that fails.",
+  "loadTest.finding.notAccepted":
+    "{count, plural, one {One request wasn't accepted} other {# requests weren't accepted}} (4xx). Usually the script's sample values or the token aren't real: check paths, bodies and AUTH_TOKEN first.",
+  "loadTest.finding.refused":
+    "{count, plural, one {One request was refused} other {# requests were refused}} (429 or 503). Usually a rate limit or an overloaded service: compare it with the limits in the diagram.",
+  "loadTest.finding.failed":
+    "{count, plural, one {One request failed} other {# requests failed}}: a server error, or no connection. Usually something behind the service is down or full, or the address is wrong.",
+  "loadTest.finding.timedOut":
+    "{count, plural, one {One request got no answer in time.} other {# requests got no answer in time.}} Usually something is saturated, or the client's deadline is shorter than the work.",
+  "loadTest.finding.fewAnswers":
+    "{source} got fewer than 50 answers. The slowest 5% is then only a request or two: run the test longer before you trust it.",
+  "loadTest.finding.partly":
+    "{source} also calls something that isn't in the script. The planned times and errors would include it, so they aren't compared.",
+  // "Planning model" is the heading in the diagram's settings: use the words of planning.model.
+  "loadTest.finding.noTimes":
+    "This diagram has an older planning model, which doesn't record how long clients wait. That's why there are no planned times. Upgrade it under Planning model in the diagram's settings, then compare again.",
+  "loadTest.finding.same": "Planned and measured are about the same.",
+
+  // Taking measured values over into the diagram.
+  "loadTest.adopt": "Use what was measured",
+  "loadTest.adoptHelp":
+    "Nothing in the diagram is behind these components, so the time a client waited was theirs. It includes the network between k6 and the system.",
+  // Under a component's name: a setting and its values. {from} and {to} are like "50 ms".
+  "loadTest.change": "{setting}: {from} → {to}",
+  "loadTest.changeNew": "{setting}: {to}",
+  "loadTest.latency": "Processing time",
+  "loadTest.jitter": "Variation",
+  "loadTest.failureRate": "Failure rate",
+  "loadTest.adoptApply": "{count, plural, one {Change this setting} other {Change these # settings}}",
+  "loadTest.adopted":
+    "{count, plural, one {Changed a setting. Undo brings the old one back.} other {Changed # settings. Undo brings the old ones back.}}",
+  // {names} is a list of components.
+  "loadTest.notAdopted.behind":
+    "{names}: other components do part of the work, and from outside nobody can tell which one takes the time. Export traces from your tracing tool and open them with File ▸ Open: they show it.",
+  "loadTest.notAdopted.settings":
+    "{names}: its times are set in another way than one processing time, so nothing is offered here.",
+  "loadTest.notAdopted.few": "{names}: fewer than 50 answers are too few to change a setting.",
+  "loadTest.notAdopted.waits":
+    "{names}: requests may have waited there, or many failed, so these times aren't its processing time. Test again at a lower rate.",
+  "loadTest.notAdopted.mixed": "{names}: the test's times are mixed with those of other components.",
+  "loadTest.notAdopted.changed":
+    "{names}: the diagram or the simulation changed since this test. Save the script again and repeat the test.",
+  "loadTest.notAdopted.file": "{names}: this file doesn't say how long it took, or its numbers don't add up.",
 } as const;
 export default en;

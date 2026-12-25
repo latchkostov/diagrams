@@ -28,6 +28,7 @@ const NOT_AT_STARTUP: [string, RegExp][] = [
     /[/\\]src[/\\]interop[/\\]ui[/\\](?:Toaster\.tsx|toastRuntime\.ts|toastEngagement\.ts|toastFeedback\.ts)$/,
   ],
   ["the review report", /[/\\]src[/\\]report[/\\](?!lazyReportDialog\.tsx$)/],
+  ["the k6 load test", /[/\\]src[/\\]loadtest[/\\](?!lazyLoadTestDialog\.tsx$)/],
   ["monthly use and its billing rules", /[/\\]src[/\\]cost[/\\]/],
   ["full trace journey construction", /[/\\]src[/\\]trace[/\\]journey\.ts$/],
   ["tutorial lesson data", /[/\\]src[/\\]tutorials[/\\]catalog[/\\]/],
