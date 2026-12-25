@@ -95,7 +95,7 @@ svg width=2056 height=865 viewBox=0 0 2056 865
               path #connection-halo-appcfg-to-kv .fe-halo d=M1080,596 L1300,596 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
               path #connection-stroke-appcfg-to-kv .fe-path.react-flow__edge-path d=M1080,596 L1300,596 fill:none stroke:rgb(166, 114, 12) stroke-width:1.25px stroke-dasharray:0.5px, 4px
               path #connection-hit-appcfg-to-kv .react-flow__edge-interaction d=M1080,596 L1300,596 fill:none stroke-width:22px
-              title "Secret · reads secrets Read at startup and refreshed, not on every request, so no messages flow over it. Each app resolves these with its own identity; App Configuration never calls Key Vault."
+              title "Secret · reads secrets Read at startup and refreshed, not on every request, so no messages flow over it. Each app looks these up with its own identity; App Configuration never calls Key Vault."
 == edge-fd-to-api
             g #edge-fd-to-api .fe.fe-sync
               path #connection-halo-fd-to-api .fe-halo d=M660,336 L860,336 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
