@@ -505,14 +505,16 @@ describe("production bundle split", () => {
     const others = assets.filter((asset) => /\.js$/.test(asset.fileName) && lucky.test(String(asset.source)));
     expect(others.map((asset) => asset.fileName)).toEqual([worker!.fileName]);
   });
-  it("loads the cache runtime separately from Live and keeps it below 5 KiB gzip", () => {
+  it("loads the cache runtime separately from Live and keeps it below 6.25 KiB gzip", () => {
     const b = plain();
     const cache = b.chunks.find((chunk) =>
       Object.keys(chunk.modules).some((id) => /[/\\]src[/\\]sim[/\\]cache[/\\]cacheRuntime\.ts$/.test(id)),
     );
     expect(cache).toBeDefined();
     expect(closure([liveChunk(b)!], b).has(cache!)).toBe(false);
-    expect(gzipSync(cache!.code, { level: 9 }).length).toBeLessThanOrEqual(5 * 1024);
+    // 4.6 KiB of its own, and 1.3 KiB every Live session used to load: shared fetches and packed checkpoints, which
+    // only a diagram with cache rules runs.
+    expect(gzipSync(cache!.code, { level: 9 }).length).toBeLessThanOrEqual(6.25 * 1024);
   });
   it("keeps cache playback out of the prefetched AI panel", () => {
     const b = plain();
