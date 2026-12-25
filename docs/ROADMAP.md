@@ -89,12 +89,9 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 10. **Simulate a deployment** (new). Done: roll a new version out over a component (rolling, canary, blue-green or all at
     once), good or bad, with a rollback on errors, and compare the strategies on the same run
     ([how it works](research/deployments.md), [what is left](backlog/2026-12-25-deployments.md)).
-<<<<<<< HEAD
 11. **Review report** (new). Done: File ▸ Export as makes one document of the picture, components, capacity, saved
     simulations with their expectations, outages, checks and monthly use, as HTML, PDF or Markdown
     ([how it works](research/review-report.md), [what is left](backlog/2026-12-25-review-report-followups.md)).
-=======
->>>>>>> train-room
 
 ## Next, in order · 2026-12-23
 
