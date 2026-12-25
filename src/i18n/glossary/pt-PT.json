@@ -53,7 +53,8 @@
     },
     "load balancer": {
       "use": "balanceador de carga",
-      "match": ["balanceador"]
+      "match": ["balanceador"],
+      "except": ["tutorials.healthChecks.protectionGoal"]
     },
     "gateway": {
       "use": "gateway",
@@ -85,7 +86,12 @@
     },
     "retry": {
       "use": "tentar novamente",
-      "match": ["tentar novamente", "tentativa"]
+      "match": ["tentar novamente", "tentativa"],
+      "except": [
+        "tutorials.backoffBudget.runBudgetGoal",
+        "tutorials.outbox.declineGoalVerified",
+        "tutorials.retryStorm.runGoal"
+      ]
     },
     "diagram": {
       "use": "diagrama",
@@ -123,7 +129,26 @@
         "stencil.juniperMxDescription",
         "stencil.clientIotDescription",
         "examples.blackFridaySummary",
-        "cache.originLine"
+        "cache.originLine",
+        "tutorials.cacheLatency.cachedGoal",
+        "tutorials.cacheLatency.noStoreGoal",
+        "tutorials.cacheLatency.summary",
+        "tutorials.cacheStampede.summary",
+        "tutorials.caching.editHint",
+        "tutorials.caching.menuHint",
+        "tutorials.caching.selectEdge",
+        "tutorials.cdnCache.introGoal",
+        "tutorials.cdnCache.offloadGoal",
+        "tutorials.cdnCache.offloadHint",
+        "tutorials.cdnCache.ruleGoal",
+        "tutorials.cdnCache.title",
+        "tutorials.coldCache.authorDone",
+        "tutorials.coldCache.authorGoal",
+        "tutorials.coldCache.resultGoal",
+        "tutorials.derivedHitRatio.summary",
+        "tutorials.derivedHitRatio.ttlGoal",
+        "tutorials.staleRefresh.expiryGoal",
+        "tutorials.staleRefresh.windowGoal"
       ],
       "avoid": ["conexão", "conexões"],
       "note": "The boundary's 'edge' in shortcuts.mouse.boundary is its border (margem)."
@@ -147,7 +172,8 @@
     },
     "present": {
       "use": "Apresentar",
-      "match": ["apresent"]
+      "match": ["apresent"],
+      "except": ["tutorials.readANode.eventsDoneV2"]
     },
     "embed": {
       "use": "incorporar",
@@ -180,7 +206,13 @@
     },
     "checks": {
       "use": "verificações",
-      "match": ["verifica"]
+      "match": ["verifica"],
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.studyRag.samplingGoalV2"
+      ]
     },
     "annotation": {
       "use": "anotação",
@@ -194,7 +226,8 @@
     "binding": {
       "use": "Associação",
       "match": ["Associações", "Associação"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "firewall",
