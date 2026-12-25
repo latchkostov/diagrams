@@ -1677,7 +1677,7 @@ const en = {
   "start.all": "{count, plural, other {All #}}",
   "start.examples": "Examples",
   "start.featured": "Featured examples",
-  "start.importHint": "Drop a docker-compose, Kubernetes, AsyncAPI, Terraform plan or traces file here.",
+  "start.importHint": "Drop a Compose, Kubernetes, AsyncAPI, Terraform or trace file here.",
   "start.blank": "Start blank",
   "start.open": "Open a file…",
   "start.opens":

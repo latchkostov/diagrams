@@ -200,8 +200,8 @@ Batch 1 of the plan in `docs/research/imports.md` (which has the full mapping ta
   implies (a KafkaUser ACL) joins the route between the same ends: one with no consumer group takes the new one's,
   one that names its own keeps it, and only ends with no route get a new one (`Links.flowOrEnrich`).
 - **Copy.** The drop overlay lists `docker-compose.yml`, Kubernetes, AsyncAPI and Terraform plan, the paste dialog
-  names them all (exported traces too), and the start card has one line, "Drop a docker-compose, Kubernetes, AsyncAPI,
-  Terraform plan or traces file here."
+  names them all (exported traces too), and the start card has one line, "Drop a Compose, Kubernetes, AsyncAPI,
+  Terraform or trace file here."
 
 ### Infrastructure imports: AsyncAPI 2.x and 3.x (`src/interop/infra/asyncapi.ts`)
 
