@@ -38,7 +38,9 @@ test("a day dropped on a source plays in Live, and one undo takes it out", async
   await expect(dialog(page)).toHaveCount(0);
   await waitForLiveSession(page);
   await expect(page.getByTestId("live-sim-picker")).toHaveValue(/^traffic-/);
-  await expect(page.getByTestId("live-controls")).toBeVisible();
+  // It plays: the clock moves, over the two minutes the day was given and the ten seconds queues get to empty.
+  await expect(page.getByTestId("live-clock")).toHaveAttribute("data-ms", /^[1-9]\d{3}/);
+  await expect(page.getByTestId("live-clock-total")).toContainText("130 s");
   await page.getByTestId("live-toggle").click();
   await expect(page.getByTestId("live-controls")).toHaveCount(0);
   await expect(page.getByTestId("undo-button")).toBeEnabled();
@@ -60,4 +62,29 @@ test("numbers without a unit are asked about, and another file can be dropped on
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.getByTestId("undo-button")).toBeDisabled();
+});
+
+test("the simulation editor takes a file's stages for one traffic entry", async ({ page }) => {
+  await gotoCanvas(page, SLUG);
+  await page.getByTestId("live-toggle").click();
+  await waitForLiveSession(page);
+  await page.getByTestId("live-more").click();
+  await page.getByTestId("live-edit-sims").click();
+  await page.getByTestId("sim-panel-new").click();
+  await page.getByTestId("sim-panel-add-traffic").click();
+  await page.getByTestId("sim-panel-traffic-0-label").fill("A real day");
+  await page.getByTestId("sim-panel-traffic-0-advanced-toggle").click();
+  await page.getByTestId("sim-panel-traffic-0-csv").click();
+  await expect(page.getByTestId("traffic-choose")).toBeFocused({ timeout: pageLoadTimeout() });
+  await page
+    .getByTestId("traffic-file")
+    .setInputFiles({ name: "shop.csv", mimeType: "text/csv", buffer: Buffer.from(samples.grafana()) });
+  await expect(page.getByTestId("traffic-chart")).toBeVisible();
+  // The editor knows where this traffic starts.
+  await expect(page.getByTestId("traffic-node")).toHaveCount(0);
+  await page.getByTestId("traffic-apply").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByTestId("sim-panel-traffic-0-kind-ramp")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("sim-panel-traffic-0-stage-0-rate")).toBeVisible();
+  await expect(page.getByTestId("sim-panel-traffic-0-label")).toHaveValue("A real day");
 });

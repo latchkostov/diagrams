@@ -121,7 +121,7 @@ export function TrafficDialog({ file: first, node, target, onClose }: Props) {
       icon={<Glyph name="upload" size={17} />}
       onClose={onClose}
       testId="traffic-dialog"
-      width={620}
+      width={680}
       footer={footer}
     >
       {picker}
@@ -352,7 +352,7 @@ function Ready({
     if (problem) return setError(problem);
     canvas.editor.updateMeta({ simulations });
     onClose();
-    if (!playSaved(simulation.id)) notify(t("trafficImport.added", { name: simulation.title }));
+    if (!playSaved(simulation)) notify(t("trafficImport.added", { name: simulation.title }));
   };
 
   const column = (i: number) => columnWords(layout.columns[i], layout.columns);
@@ -433,7 +433,13 @@ function Ready({
       )}
       {list && !silent && rows && typeof rows === "object" && (
         <>
-          <Notes rows={rows} curve={curve ?? list[0].curve} moment={moment} onGaps={(gaps) => change({ gaps })} />
+          <Notes
+            range={!plan}
+            rows={rows}
+            curve={curve ?? list[0].curve}
+            moment={moment}
+            onGaps={(gaps) => change({ gaps })}
+          />
           <fieldset className="ti-readings" data-testid="traffic-readings">
             <legend>{t("trafficImport.counts")}</legend>
             <p className="ti-text" data-testid="traffic-sign">
@@ -464,9 +470,9 @@ function Ready({
             moment={(s) => moment(curve.start + plan.span.from + s * (plan.span.to - plan.span.from))}
           />
           <p className="ti-text" data-testid="traffic-fit">
-            {fitWords(plan.fit, moment(curve.start + plan.fit.peakAt))}
+            {fitWords(plan.fit)}
           </p>
-          <div className="ti-fields">
+          <div className="ti-fields ti-plan">
             <Choice
               label={t("trafficImport.playIn")}
               testId="traffic-play-in"
@@ -529,15 +535,11 @@ function playWords(p: Play, length: number) {
 }
 
 /** How far the stages are off the file, and what was kept. */
-function fitWords(fit: Fit, time: string) {
-  const words = {
-    percent: formatNumber(fit.off, { style: "percent", maximumSignificantDigits: 2 }),
-    rate: rateWords(fit.peak),
-    time,
-  };
+function fitWords(fit: Fit) {
+  const percent = formatNumber(fit.off, { style: "percent", maximumSignificantDigits: 2 });
   return fit.stagesPeak < fit.peak * 0.99
-    ? t("trafficImport.fitPeakLost", { ...words, stages: rateWords(fit.stagesPeak) })
-    : t("trafficImport.fit", words);
+    ? t("trafficImport.fitPeakLost", { percent, rate: rateWords(fit.peak), stages: rateWords(fit.stagesPeak) })
+    : t("trafficImport.fit", { percent });
 }
 
 /** The one sentence about what the chosen length does to the result. */
@@ -551,11 +553,14 @@ function meaning(p: Play, length: number, from: string) {
 }
 
 function Notes({
+  range,
   rows,
   curve,
   moment,
   onGaps,
 }: {
+  /** The chart shows from when to when, once there is one. */
+  range: boolean;
   rows: Rows;
   curve: Curve;
   moment: (sec: number) => string;
@@ -564,11 +569,13 @@ function Notes({
   return (
     <>
       <ul className="ti-text ti-notes" data-testid="traffic-notes">
-        <li>
-          {t("trafficImport.rows", { count: rows.rows })}
-          {" · "}
-          {t("trafficImport.range", { from: moment(curve.start), to: moment(curve.start + lengthOf(curve)) })}
-        </li>
+        {range && (
+          <li>
+            {t("trafficImport.rows", { count: rows.rows })}
+            {" · "}
+            {t("trafficImport.range", { from: moment(curve.start), to: moment(curve.start + lengthOf(curve)) })}
+          </li>
+        )}
         {rows.skipped > 0 && <li>{t("trafficImport.skipped", { count: rows.skipped })}</li>}
         {rows.negative > 0 && <li>{t("trafficImport.negative", { count: rows.negative })}</li>}
         {curve.gaps > 0 && (
@@ -620,19 +627,26 @@ function Choice({
   );
 }
 
+/** How long the copy an example's first edit makes can take (it is one write to this browser's storage). */
+const COPY_MS = 5000;
+
 /**
- * Goes live and plays a simulation that was just saved. The first edit of an example saves an owned copy, so the open
- * document can get another id a moment later: the run then follows it.
+ * Goes live and plays a simulation that was just saved. The first edit of an example saves an owned copy: the same
+ * canvas then shows another document, and the app drops a run meant for the old one, so it is asked for again.
  */
-function playSaved(id: string): boolean {
-  const before = paletteHost.get().canvas;
-  if (!paletteHost.runSimulation(id)) return false;
+function playSaved(simulation: Simulation): boolean {
+  const { canvas } = paletteHost.get();
+  if (!paletteHost.runSimulation(simulation.id, canvas?.documentId, simulation)) return false;
   const off = paletteHost.subscribe(() => {
-    const { canvas, pendingRun } = paletteHost.get();
-    if (pendingRun?.simulationId !== id) return off();
-    if (!canvas || canvas.documentId === pendingRun.documentId) return;
-    off();
-    if (canvas.instanceId === before?.instanceId) paletteHost.runSimulation(id);
+    const now = paletteHost.get().canvas;
+    if (!now || now.documentId === canvas?.documentId) return;
+    stop();
+    if (now.instanceId === canvas?.instanceId) paletteHost.runSimulation(simulation.id, now.documentId, simulation);
   });
+  const timer = setTimeout(off, COPY_MS);
+  const stop = () => {
+    clearTimeout(timer);
+    off();
+  };
   return true;
 }

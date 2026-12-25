@@ -7118,10 +7118,11 @@ const en = {
   "trafficImport.chart":
     "{count, plural, one {Your file and the {count, number} stage it becomes. The highest rate is {rate}, at {time}.} other {Your file and the {count, number} stages it becomes. The highest rate is {rate}, at {time}.}}",
   "trafficImport.point": "{time}: file {rate}, stages {stages}",
+  // How well the stages match, under the chart. The average rate is kept however short the run is.
   "trafficImport.fit":
-    "On average the stages are {percent} off your file. The highest rate ({rate} at {time}) and the total are kept.",
+    "On average the stages are {percent} off your file. Its highest rate and its average rate are kept.",
   "trafficImport.fitPeakLost":
-    "On average the stages are {percent} off your file, and the total is kept. The highest rate ({rate} at {time}) is too short to show in this run: the stages reach {stages}.",
+    "On average the stages are {percent} off your file. Its average rate is kept, but its highest, {rate}, is too short to show in this run: the stages reach {stages}.",
   "trafficImport.playIn": "Play it in",
   "trafficImport.shorter": "{play}, {times} times shorter",
   "trafficImport.realLength": "{play}, its real length",

@@ -34,7 +34,8 @@ row above them as the header. Names are only hints, always shown and always chan
    A counter that only grows (`http_requests_total`) is offered as a running total and turned into differences.
 2. **Stages.** The rows become at most 480 equal steps; the best set of corner points for each number of stages is found
    exactly (dynamic programming), then the heights are fitted. The highest rate and its time are fixed, and the other
-   heights are corrected so the total is the file's. The fewest stages within 5% of the curve are chosen, 16 at most;
+   heights are corrected so the total is the file's, as if played at its full length: at any speed the average rate is
+   kept, and the dialog says that. The fewest stages within 5% of the curve are chosen, 16 at most;
    a person can ask for 2 to 40. The difference shown is measured on the stages that will be saved, after rounding.
 3. **A compressed day, or the busiest ten minutes at real length.** See below.
 4. **Saved, not a draft.** Someone who brings a file wants to keep the result. One Undo removes it.

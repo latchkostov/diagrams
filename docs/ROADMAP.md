@@ -71,7 +71,7 @@ the items it names, and its small follow-ups (P4c, latency budgets, stencil educ
 5. **Draw it from real traces** (new). Open an exported OpenTelemetry or Jaeger JSON file and get a diagram of the
    services that really called each other, with measured rates, durations and error rates filled in. The file is read on
    this device and never uploaded, like the other imports.
-6. **Your own traffic** (new). Drop in a CSV of time and requests per second, and a source plays that day at a chosen
+6. **Your own traffic** (new). Done ([how it works](research/traffic-csv.md)). Drop in a CSV of time and requests per second, and a source plays that day at a chosen
    speed. Traffic already supports ramps in stages, so the curve becomes ordinary, editable stages.
 7. **Compare two versions** (new). Open two versions of a diagram and see what was added, removed or changed, on the
    canvas and as a list, with settings included. For design reviews, and for checking what an agent did.

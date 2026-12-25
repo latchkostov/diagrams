@@ -10,7 +10,7 @@ const diagram: DiagramFile = {
   format: "diagrams/v1",
   title: "Shop",
   nodes: [
-    { id: "web", stencil: "client.web", label: "Web\nshop", x: 0, y: 0 },
+    { id: "web", stencil: "client.browser", label: "Web\nshop", x: 0, y: 0 },
     { id: "api", stencil: "service.node", label: "Shop API", x: 300, y: 0 },
   ],
   edges: [{ id: "e", from: "web", to: "api", kind: "sync" }],
