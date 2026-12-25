@@ -10,7 +10,7 @@ import { createEditor, type EditorDeps } from "../editor/useEditor";
 import type { CanvasSnapshot } from "../editor/useHistory";
 import { createEngine } from "../sim/engine";
 import { validateDiagram } from "../interop/native";
-import type { DiagramFile, DiagramNode } from "../model/types";
+import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
 import { PATTERNS, patternDiagram, type PatternId, type PatternShape } from "./catalog";
 import { placePattern, type PatternTarget } from "./place";
 
@@ -298,9 +298,46 @@ describe("what it doesn't join", () => {
     }
     expect(open(d).add("publish-subscribe", { into: "tell" }).join).toBeDefined();
   });
+
+  it("a queue's way out for what it gave up on, known only by the other one's name", () => {
+    const d = pair();
+    d.nodes[0].stencil = d.nodes[1].stencil = "generic.queue";
+    expect(open(d).add("publish-subscribe", { into: "tell" }).join).toBeDefined();
+    d.nodes[1].label = "Dead-letter queue";
+    expect(open(d).add("publish-subscribe", { into: "tell" }).join).toBeUndefined();
+    d.edges[0].props = { dlq: false };
+    expect(open(d).add("publish-subscribe", { into: "tell" }).join).toBeDefined();
+  });
 });
 
 describe("the connection it goes into", () => {
+  const routeTable = { rules: [], default: { targets: [{ edgeId: "tell", weight: 100 }] } };
+  const saved = (over: Partial<Simulation>): Partial<DiagramFile> => ({
+    simulations: [{ id: "s1", title: "Busy", traffic: [], ...over }],
+  });
+  it.each<[string, Partial<DiagramFile>]>([
+    ["the component", { nodes: [{ ...card("checkout", 0, 0), props: { routeTable } }, card("billing", 400, 0)] }],
+    ["a simulation's setup", saved({ setup: { props: { checkout: { routeTable } } } })],
+    [
+      "a simulation's timeline",
+      saved({ timeline: [{ atMs: 1000, action: { do: "props", node: "checkout", props: { routeTable } } }] }),
+    ],
+  ])("still leaves the one whose route table sends to it, in %s", (_, over) => {
+    for (const id of IDS) {
+      const e = open({ ...pair(), ...over });
+      const before = e.file();
+      const { ok, join } = e.add(id, { into: "tell" });
+      expect(ok, id).toBe(true);
+      const after = e.file();
+      expectSound(id, before, after, "tell");
+      expect(after.simulations).toEqual(before.simulations);
+      expect(after.edges.find((x) => x.id === "tell")?.from, id).toBe("checkout");
+      // What B hears is still called what you called it.
+      if (join) expect(after.edges.filter((x) => x.label === "Order placed").length, id).toBe(1);
+      if (id === "outbox") expect(after.edges.find((x) => x.label === "Order placed")?.to).toBe("billing");
+    }
+  });
+
   it("keeps what the caller says about it", () => {
     const d = pair();
     d.nodes[0].stencil = "generic.topic";

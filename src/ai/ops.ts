@@ -34,7 +34,7 @@ import { nextAppearance } from "../model/routingAppearance";
 import { stencilRole } from "../stencils/roles";
 import { cacheCapable } from "../model/caching";
 import { PATTERNS, type PatternShape } from "../patterns/catalog";
-import { firstPart, freshPattern, joined, joinOf } from "../patterns/join";
+import { firstPart, freshPattern, isRouted, joined, joinOf } from "../patterns/join";
 
 function cachingProps(diagram: DiagramFile, node: DiagramNode): void {
   if (!node.props?.cache) return;
@@ -393,7 +393,8 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
           const edge = op.from && op.to ? connection(op.from, op.to) : undefined;
           const start = op.from ? (edge ? next.nodes.find((n) => n.id === edge.from)! : node(op.from)) : undefined;
           const end = edge && next.nodes.find((n) => n.id === edge.to)!;
-          const ends = start && { start, end, edge };
+          const routed = edge && isRouted(start!, edge.id, next.simulations);
+          const ends = start && { start, end, edge, routed };
           const join = ends && joinOf(op.pattern, ends);
           if (join?.way === "there") throw new Error(`That connection has the ${op.pattern} settings already.`);
           if (ends && !join)

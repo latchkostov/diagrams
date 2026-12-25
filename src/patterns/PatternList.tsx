@@ -31,10 +31,13 @@ interface ListProps {
 
 /**
  * Patterns to click or drag onto the canvas, each with what it's for and, one step further, what it costs. With
- * something selected there, also what a click does with it.
+ * something selected there, also what a click does with it: in live view, where it joins nothing, there's nothing to say.
  */
 export function PatternList(props: ListProps) {
-  const editor = useSyncExternalStore(paletteHost.subscribe, () => paletteHost.get().canvas?.editor);
+  const editor = useSyncExternalStore(paletteHost.subscribe, () => {
+    const { canvas } = paletteHost.get();
+    return canvas?.live ? undefined : canvas?.editor;
+  });
   return editor ? <JoiningList {...props} editor={editor} /> : <Cards {...props} />;
 }
 

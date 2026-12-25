@@ -127,6 +127,17 @@ describe("add_pattern", () => {
     expect(diagram.edges.filter((e) => e.from === "web").map((e) => e.to)).toEqual([results[0].id]);
   });
 
+  it("an outbox after a service that routes by a table: the table still sends to its own connection", () => {
+    const d = shop();
+    d.planning = { ...d.planning!, requestRoutes: [] };
+    const routeTable = { rules: [], default: { targets: [{ edgeId: "call", weight: 100 }] } };
+    d.nodes[0].props = { routeTable };
+    const { diagram, results } = run(d, { op: "add_pattern", pattern: "outbox", from: "Web shop", to: "Billing" });
+    expect(diagram.nodes[0].props).toEqual({ routeTable });
+    expect(diagram.edges.find((e) => e.id === "call")).toMatchObject({ from: "web", to: results[0].id });
+    expect(diagram.edges.find((e) => e.to === "bill")).toMatchObject({ kind: "async", label: "Order placed" });
+  });
+
   it("stays out of a boundary that would have to grow over its neighbour, as on the canvas", () => {
     const walled = (gap: number): DiagramFile => {
       const d = shop();

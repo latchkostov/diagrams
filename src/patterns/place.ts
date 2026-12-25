@@ -18,7 +18,7 @@ import { deselect } from "../editor/elementPatches";
 import type { Piece, PieceCanvas, XY } from "../editor/types";
 import type { DiagramNode } from "../model/types";
 import { PATTERNS, spot as slot, type PatternId, type PatternShape } from "./catalog";
-import { firstPart, freshPattern, joined, joinOf, type Ends, type Join } from "./join";
+import { firstPart, freshPattern, isRouted, joined, joinOf, type Ends, type Join } from "./join";
 import { locate, type Spot } from "./spot";
 
 /** Where to add it: after a component, into a connection, or at a point. Nothing: a free place in the view. */
@@ -34,7 +34,7 @@ const cardOf = (nodes: readonly FlowNode[], id: string | undefined) =>
 /** What of yours the pattern joins, and how: the component before it or, on a connection, the two at its ends. */
 export function patternJoin(
   id: PatternId,
-  { nodes, edges }: Pick<PieceCanvas, "nodes" | "edges">,
+  { nodes, edges, meta }: Pick<PieceCanvas, "nodes" | "edges" | "meta">,
   to: PatternTarget,
 ): PatternJoin | undefined {
   const edge = edges.find((e) => e.id === to.into);
@@ -43,12 +43,17 @@ export function patternJoin(
   if (!start || (edge && !end)) return undefined;
   const ends = {
     start: endOf(start),
-    ...(end && edge ? { end: endOf(end), edge: edgeFromFlow(edge) } : {}),
+    ...(end && edge
+      ? {
+          ...{ end: endOf(end), edge: edgeFromFlow(edge) },
+          routed: isRouted({ id: start.id, props: start.data.props }, edge.id, meta.simulations),
+        }
+      : {}),
   };
   const how = joinOf(id, ends);
   return how && { start, end, edge, ends, how };
 }
-const endOf = (n: DiagramFlowNode) => ({ id: n.id, stencil: n.data.stencil });
+const endOf = ({ id, data: { stencil, label, sublabel } }: DiagramFlowNode) => ({ id, stencil, label, sublabel });
 export interface PatternJoin {
   start: DiagramFlowNode;
   end?: DiagramFlowNode;

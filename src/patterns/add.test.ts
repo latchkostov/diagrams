@@ -50,6 +50,20 @@ it("adds it once it's here: to what's selected, where it was dropped, or by itse
   ]);
 });
 
+it("connects nothing when the live view was started while it was downloading", async () => {
+  addPattern(editor, "outbox");
+  show({ live: true });
+  await settle();
+  show();
+  addPattern(editor, "saga", { into: "charge", at: { x: 1, y: 2 } });
+  show({ live: true });
+  await settle();
+  expect(insertPattern.mock.calls).toEqual([
+    [editor, "outbox", {}],
+    [editor, "saga", { at: { x: 1, y: 2 } }],
+  ]);
+});
+
 const ends: [string, () => void][] = [
   ["closed", () => close()],
   ["replaced by another diagram's", () => show({ editor: {} as EditorApi })],

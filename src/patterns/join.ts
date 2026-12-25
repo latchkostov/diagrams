@@ -3,20 +3,43 @@
 // share it.
 
 import { uniqueId } from "../editor/ids";
+import { isDlqEdge } from "../model/brokerRoutes";
 import { cacheCapable } from "../model/caching";
 import { connectionDefaults } from "../model/connectionDefaults";
-import type { DiagramEdge, DiagramNode, PlanningModel } from "../model/types";
+import type { RouteTable } from "../model/requestRouting";
+import type { DiagramEdge, DiagramFile, DiagramNode, PlanningModel } from "../model/types";
 import type { EdgeSimProps } from "../sim/types";
 import { inferRelation } from "../stencils/relations";
 import { stencilRole } from "../stencils/roles";
 import { PATTERNS, patternDiagram, type PatternId, type PatternLink, type PatternShape } from "./catalog";
 
-type End = Pick<DiagramNode, "id" | "stencil">;
+type End = Pick<DiagramNode, "id" | "stencil"> & Partial<Pick<DiagramNode, "label" | "sublabel">>;
 /** What of yours it joins: one component or, when it goes on a connection, the two at its ends. */
 export interface Ends {
   start: End;
   end?: End;
   edge?: DiagramEdge;
+  /** A route table of the first one names the connection (`isRouted`), so what leaves it keeps the id. */
+  routed?: boolean;
+}
+
+/** Whether a route table of this component, on the canvas or in a saved simulation, sends to this connection. */
+export function isRouted(
+  router: Pick<DiagramNode, "id" | "props">,
+  edgeId: string,
+  simulations: DiagramFile["simulations"],
+): boolean {
+  const patches = (simulations ?? []).flatMap((sim) => [
+    sim.setup?.props?.[router.id],
+    ...(sim.timeline ?? []).map(({ action }) =>
+      action.do === "props" && action.node === router.id ? action.props : undefined,
+    ),
+  ]);
+  return [router.props, ...patches].some((props) => {
+    const table = props?.routeTable as RouteTable | undefined;
+    const actions = [...(table?.rules ?? []), ...(table?.default ? [table.default] : [])];
+    return actions.some((action) => action.targets.some((target) => target.edgeId === edgeId));
+  });
 }
 
 /** What joining does, from least to most of the pattern being yours. */
@@ -56,8 +79,11 @@ const isCache = (stencil: string) => {
   const role = stencilRole(stencil);
   return role === "store" && cacheCapable(stencil, role);
 };
-/** Only a flow between two components carries what a pattern handles. */
-const isFlow = (e: DiagramEdge) => (e.relation ?? "flow") === "flow" && !e.props?.dlq && !e.props?.deny;
+/** Only a flow between two components carries what a pattern handles, and what a broker gives up on isn't one. */
+const isFlow = (e: DiagramEdge, start: End, { stencil, label = "", sublabel }: End) =>
+  (e.relation ?? "flow") === "flow" &&
+  !e.props?.deny &&
+  !isDlqEdge(e, stencilRole(start.stencil), { label, sublabel }, stencilRole(stencil));
 const flows = (from: string, to: string) => inferRelation(from, to) === "flow";
 const linksInto = (shape: PatternShape, part: string) => Object.entries(shape.links).filter(([, l]) => l.to === part);
 const linksFrom = (shape: PatternShape, part: string) => Object.entries(shape.links).filter(([, l]) => l.from === part);
@@ -106,7 +132,7 @@ function hosted(shape: PatternShape, { start, end, edge }: Ends): Join | undefin
 export function joinOf(id: PatternId, ends: Ends): Join | undefined {
   const shape: PatternShape = PATTERNS[id];
   const { start, end, edge } = ends;
-  if (edge && (!end || end.id === start.id || !isFlow(edge))) return undefined;
+  if (edge && (!end || end.id === start.id || !isFlow(edge, start, end))) return undefined;
   const { host, starter, ender } = shape;
   if (
     host &&
@@ -122,6 +148,9 @@ export function joinOf(id: PatternId, ends: Ends): Join | undefined {
   if (!flows(start.stencil, shape.parts[to].stencil)) return undefined;
   if (!edge) return { way: "after", as: { [starter]: start.id }, without: [] };
   if (!ender || !canEnd(shape, end!.stencil)) return undefined;
+  // Nobody waits for a message, so it has no use for a breaker or a cache, whoever sends it.
+  const calls = linksInto(shape, ender).every(([, l]) => l.kind === "sync");
+  if (host && calls && edge.kind === "async" && !isBroker(start.stencil)) return undefined;
   // A call that only follows a miss has to stay a call, and the lookup before it one into a cache.
   if ((callerOf(edge).onMiss != null && kind !== "sync") || (edge.kind === "sync" && isCache(end!.stencil)))
     return undefined;
@@ -208,7 +237,10 @@ export function joined(
   if (old && own) {
     if (way === "into") {
       const share = links.get(shape.host?.share ?? "");
-      handOver([...links.values()], old, own, { end: ends.end!.id, share, stencil: (of) => stencils.get(of) });
+      handOver([...links.values()], old, own, {
+        ...{ end: ends.end!.id, share, routed: ends.routed },
+        stencil: (of) => stencils.get(of),
+      });
     } else links.set(join.link!, kept(own, old, way));
   }
   return { nodes: nodes.filter((n) => !gone.has(n.id)), edges: [...links.values()] };
@@ -218,13 +250,19 @@ export function joined(
  * A → B is cut in two, with the pattern in between, and nothing you said about it is lost: each setting goes to the
  * connection where it still means the same. What A does when it sends stays with A. What B is asked, and how it takes
  * it, goes to who comes before B now; so does how to wait for B, when A no longer does. What has no meaning any more
- * stays on the one that keeps the id, as it does when a request is made a message. Only the drawn route goes.
+ * stays on the one with your label, as it does when a request is made a message. That one keeps the id too, unless A's
+ * route table sends to it: then it's A's own that does. Only the drawn route goes.
  */
 function handOver(
   links: DiagramEdge[],
   old: DiagramEdge,
   own: DiagramEdge,
-  { end, share: shared, stencil }: { end: string; share?: DiagramEdge; stencil: (id: string) => string | undefined },
+  {
+    end,
+    share: shared,
+    routed,
+    stencil,
+  }: { end: string; share?: DiagramEdge; routed?: boolean; stencil: (id: string) => string | undefined },
 ) {
   const start = old.from;
   const { caller, group, groupOrigin, priority, endpointId, requestRouteId, share, ...rest } = (old.props ??
@@ -252,7 +290,8 @@ function handOver(
     own.props = groupOrigin === "inferred" ? { ...props, group: own.to, groupOrigin } : { ...props, group };
   }
 
-  own.id = old.id;
+  const named = routed ? links.find((e) => e.from === start) : undefined;
+  (named ?? own).id = old.id;
   if (old.label !== undefined) own.label = old.label;
   if (old.relation) own.relation = old.relation;
   if (old.relationOrigin) own.relationOrigin = old.relationOrigin;
