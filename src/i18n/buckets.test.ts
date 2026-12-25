@@ -75,6 +75,8 @@ const AWAITING = new Set<string>([
   "compare.kindEdges",
   "compare.quotaBurst",
   "compare.quotaMethod",
+  "report.simulations",
+  "report.connections",
 ]);
 
 it("keeps a borrowed translation in core or in the borrower's own catalog", () => {

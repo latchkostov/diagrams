@@ -68,7 +68,7 @@ export function nodeSettings(d: DiagramFile, node: DiagramNode): { text: string;
     const ttl = own.cache.rules?.length ? undefined : own.cache.default?.ttlMs;
     out.push({
       name: t("report.cache"),
-      value: ttl ? formatDuration(ttl) : t("report.cacheRules", { count: own.cache.rules?.length ?? 1 }),
+      value: ttl ? formatDuration(ttl) : t("planning.routeCount", { count: own.cache.rules?.length ?? 1 }),
       assumed: false,
     });
   }

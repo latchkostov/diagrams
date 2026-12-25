@@ -114,7 +114,8 @@ table {
 }
 th,
 td {
-  padding: 6px 10px 6px 0;
+  padding-block: 6px;
+  padding-inline: 0 10px;
   border-bottom: 1px solid var(--line);
   text-align: start;
   vertical-align: top;
@@ -192,6 +193,7 @@ td:last-child {
   h2,
   h3,
   h2 + p,
+  p:has(+ ul, + .table),
   .lead {
     break-after: avoid;
   }

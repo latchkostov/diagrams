@@ -163,7 +163,7 @@ function components(s: ReportSource): { blocks: Block[]; assumed: number } {
       {
         kind: "table",
         label: t("report.components"),
-        columns: [{ title: t("report.component") }, { title: t("report.kind") }, { title: t("report.settings") }],
+        columns: [{ title: t("cost.colComponent") }, { title: t("report.kind") }, { title: t("inspector.settings") }],
         rows: shown.map((n) => {
           const stencil = getStencil(n.stencil);
           const kind = stencilLabel(stencil);
@@ -281,7 +281,7 @@ function capacity(s: ReportSource): Block[] {
             kind: "table",
             label: t("report.capacity"),
             columns: [
-              { title: t("report.component") },
+              { title: t("cost.colComponent") },
               { title: t("report.demand"), number },
               { title: t("report.limit"), number },
               { title: t("report.used"), number },
@@ -351,7 +351,10 @@ function result(e: Expectation, r: ExpectationResult): Inline[][] {
   return [
     [
       onTheWay
-        ? t("report.measuredAt", { value: measured(r.value), time: formatDuration(r.atMs ?? 0) })
+        ? t("report.measuredAt", {
+            value: isolate(measured(r.value)),
+            time: isolate(formatDuration(r.atMs ?? 0)),
+          })
         : measured(r.value),
     ],
     r.status === "pass" ? [t("report.passed")] : [{ bold: [t("report.failedResult")] }],
@@ -429,6 +432,11 @@ function simulations(s: ReportSource): Block[] {
   const name = naming(s.diagram);
   const played = new Map(evidence.played.map((x) => [x.id, x]));
   const shown = saved.filter((sim) => played.has(sim.id));
+  // As with expectations: the ones that fail come first when there are too many to list.
+  const fails = new Set(
+    (evidence.expectationSummaries ?? []).filter((x) => x.complete && x.failed > 0).map((x) => x.id),
+  );
+  if (shown.length > CAPS.simulations) shown.sort((a, b) => Number(fails.has(b.id)) - Number(fails.has(a.id)));
   const missed = [
     evidence.tooBig.length > 0 && t("report.tooBig", { names: nameList(evidence.tooBig) }),
     evidence.unplayed.length > 0 && t("report.unplayed", { names: nameList(evidence.unplayed) }),
@@ -801,7 +809,7 @@ function glance(s: ReportSource): Block[] {
   if (found?.result.ran.length) add(t("report.checks"), checkCounts(found.result));
   if (has("cost")) {
     const { total, currency } = s.cost();
-    if (total !== undefined && currency) add(t("report.cost"), t("cost.total", { cost: formatMoney(total, currency) }));
+    if (total !== undefined && currency) add(t("cost.title"), t("cost.total", { cost: formatMoney(total, currency) }));
   }
   return [{ kind: "list", items }];
 }
@@ -821,7 +829,7 @@ export const sectionTitle = (id: OptionalSection | "limits"): string => {
     case "checks":
       return t("report.checks");
     case "cost":
-      return t("report.cost");
+      return t("cost.title");
     case "limits":
       return t("report.limits");
   }

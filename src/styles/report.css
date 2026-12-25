@@ -107,6 +107,9 @@
     justify-content: center;
     white-space: normal;
   }
+  .report-actions .btn > svg {
+    display: none;
+  }
   .report-actions > :is(.report-close, .ix-grow) {
     display: none;
   }

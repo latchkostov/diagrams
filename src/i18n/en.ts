@@ -1301,7 +1301,6 @@ const en = {
   "report.simulations": "Saved simulations",
   "report.outages": "What breaks first",
   "report.checks": "Checks",
-  "report.cost": "Monthly use",
   "report.limits": "What these numbers rest on",
   "report.worstOutage": "Worst outage",
   // In place of a section that isn't ready.
@@ -1317,9 +1316,7 @@ const en = {
   "report.noMermaid":
     "The diagram is too large to draw in Markdown. Attach a picture of it, or save the report as HTML.",
   // Column headings.
-  "report.component": "Component",
   "report.kind": "Kind",
-  "report.settings": "Settings",
   "report.from": "From",
   "report.to": "To",
   // Request, message, or what one reads from the other.
@@ -1337,7 +1334,6 @@ const en = {
   "report.instances": "{min, number} to {max, number} instances",
   "report.gbps": "{value} Gbps",
   "report.cache": "Cache",
-  "report.cacheRules": "{count, plural, one {# rule} other {# rules}}",
   // {types} are message types: "OrderPlaced, OrderPaid".
   "report.onlyTypes": "Only {types}",
   // Which traffic a section's numbers assume.
@@ -1346,7 +1342,7 @@ const en = {
   // Columns of the capacity table: messages arriving, the most it can handle, and one as a share of the other.
   "report.demand": "Arrives",
   "report.limit": "Can handle",
-  "report.used": "Used",
+  "report.used": "Share used",
   "report.noLimit": "No limit is modelled for {names}.",
   // {change} is a change to the diagram: "Payments 2 → 5 replicas".
   "report.wouldFix": "Suggested change: {change}",
@@ -1375,7 +1371,7 @@ const en = {
   "report.at": "at {time}",
   // A value and the moment it was read: "132 at 8.2 s".
   "report.measuredAt": "{value} at {time}",
-  "report.latencyBudgets": "Where the time goes",
+  "report.latencyBudgets": "Slowest steps",
   "report.faults": "Faults it plays",
   "report.outage": "Taken down",
   "report.whatHappens": "What happens",
