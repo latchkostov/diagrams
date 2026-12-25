@@ -6,7 +6,6 @@ import {
   Background,
   BackgroundVariant,
   ConnectionMode,
-  Controls,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
@@ -23,6 +22,7 @@ import { toFlow } from "../canvas/convert";
 import { DiagramContext } from "../canvas/DiagramContext";
 import { canvasNodeTypes } from "../canvas/nodes/nodeTypes";
 import { EdgeMarkers, FlowEdge } from "../canvas/edges/FlowEdge";
+import { LabControls } from "./LabControls";
 import {
   lastRoutingMs,
   routeInputFromStore,
@@ -105,7 +105,7 @@ function Stage({ diagram }: { diagram: DiagramFile }) {
           attributionPosition="bottom-center"
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--dot)" />
-          <Controls showInteractive={false} position="bottom-left" />
+          <LabControls />
           <AuditLayer opts={opts} />
         </ReactFlow>
       </div>

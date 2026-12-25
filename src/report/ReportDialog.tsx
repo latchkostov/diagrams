@@ -15,11 +15,11 @@ import { emptyInputs, freePlaySimulation } from "../live/capacityModel";
 import { capacityView } from "../live/capacityView";
 import type { Workload } from "../live/trafficCheckWords";
 import type { DiagramFile } from "../model/types";
-import { cleanDiagram } from "./clean";
+import { cleanText, withCleanLabels } from "./clean";
 import { SECTIONS, type OptionalSection } from "./document";
 import { toHtml } from "./html";
 import { toMarkdown } from "./markdown";
-import { buildReport, sectionTitle, type Outcome } from "./sections";
+import { buildReport, contents, inMermaid, sectionTitle, type Outcome } from "./sections";
 import { jobOf, ReportWork, type Job, type Workers } from "./work";
 import { reportWorkers } from "./workers";
 import "../styles/report.css";
@@ -43,9 +43,15 @@ export interface ReportDialogProps {
   now?: Date;
 }
 
+const nothingIn = (d: DiagramFile) => !Object.values(contents(d)).some(Boolean);
+
 /** Why a section has nothing to show whatever is worked out, or undefined. "": the dialog says so for all of them. */
 function unavailable(id: OptionalSection, d: DiagramFile): string | undefined {
-  if (!d.nodes.length) return "";
+  if (nothingIn(d)) return "";
+  if (!d.nodes.length) {
+    const has = contents(d);
+    return (id === "picture" || id === "components") && has[id] ? undefined : t("report.noComponents");
+  }
   return id === "simulations" && !d.simulations?.length ? t("report.noneSaved") : undefined;
 }
 
@@ -57,9 +63,9 @@ const outcomeOf = <T,>(job: Job<T>): Outcome<T> =>
       : undefined;
 
 function mermaidOf(d: DiagramFile): string | undefined {
-  if (d.edges.length > MERMAID.edges) return undefined;
+  if (d.edges.length > MERMAID.edges || !inMermaid(d)) return undefined;
   // The report has the title already, and Mermaid would draw it again.
-  const text = diagramToMermaid({ ...d, title: "" }, { metadata: false });
+  const text = diagramToMermaid({ ...withCleanLabels(d), title: "" }, { metadata: false });
   return text.length > MERMAID.characters ? undefined : text;
 }
 
@@ -67,9 +73,8 @@ function mermaidOf(d: DiagramFile): string | undefined {
  * File ▸ Export as ▸ Review report…: what the panels know about this diagram, as one document. The work starts with
  * the dialog, because its preview is what one opens it for; it runs in the workers those panels use.
  */
-export function ReportDialog({ diagram: given, baseName, unchanged, onClose, workers, now }: ReportDialogProps) {
+export function ReportDialog({ diagram, baseName, unchanged, onClose, workers, now }: ReportDialogProps) {
   useLocale();
-  const diagram = useMemo(() => cleanDiagram(given), [given]);
   const saved = diagram.simulations ?? [];
   const [opened] = useState(() => now ?? new Date());
   const [chosen, setChosen] = useState<ReadonlySet<OptionalSection>>(() => new Set(OPTIONAL));
@@ -107,7 +112,7 @@ export function ReportDialog({ diagram: given, baseName, unchanged, onClose, wor
     };
   }, [diagram, simulation]);
   const mermaid = useMemo(() => mermaidOf(diagram), [diagram]);
-  const empty = !diagram.nodes.length;
+  const empty = nothingIn(diagram);
   const document = buildReport({
     diagram,
     private: !!diagram.private,
@@ -220,6 +225,7 @@ export function ReportDialog({ diagram: given, baseName, unchanged, onClose, wor
                 <SectionRow
                   key={id}
                   id={id}
+                  title={sectionTitle(id, diagram)}
                   none={none}
                   checked={none === undefined && chosen.has(id)}
                   job={include.has(id) && job ? jobs[job] : undefined}
@@ -236,7 +242,7 @@ export function ReportDialog({ diagram: given, baseName, unchanged, onClose, wor
               );
             })}
           </fieldset>
-          {saved.length > 0 && !empty && (
+          {saved.length > 0 && diagram.nodes.length > 0 && (
             <label className="report-traffic">
               <span>{t("report.assumedTraffic")}</span>
               <select
@@ -248,7 +254,7 @@ export function ReportDialog({ diagram: given, baseName, unchanged, onClose, wor
                 <option value="">{t("whatBreaks.ownRates")}</option>
                 {saved.map((s) => (
                   <option key={s.id} value={`sim:${s.id}`} dir="auto">
-                    {s.title}
+                    {cleanText(s.title)}
                   </option>
                 ))}
               </select>
@@ -274,6 +280,7 @@ export function ReportDialog({ diagram: given, baseName, unchanged, onClose, wor
 
 function SectionRow({
   id,
+  title,
   none,
   checked,
   job,
@@ -281,6 +288,7 @@ function SectionRow({
   onRetry,
 }: {
   id: OptionalSection;
+  title: string;
   none?: string;
   checked: boolean;
   job?: Job<unknown>;
@@ -300,7 +308,7 @@ function SectionRow({
           onChange={(e) => onChange(e.currentTarget.checked)}
           data-testid={`report-include-${id}`}
         />
-        {sectionTitle(id)}
+        {title}
       </label>
       {state && (
         <span id={about} className={job?.status === "failed" ? "is-failed" : undefined}>

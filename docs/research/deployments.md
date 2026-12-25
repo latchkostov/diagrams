@@ -85,8 +85,11 @@ so there the share is by instance.
 12. **A failed request counts once.** The simulation's "lost" adds up every component, so one failed order counts at
     Checkout and again at Shoppers. The headline, the story and the table count requests the component itself failed. Other
     losses appear only when those requests don't explain them, with the component that had them.
-13. **The headline is the deployment's** ("Rolled back after 8 s: 15 requests failed at Checkout") when its component is
-    where the run lost most. If another part of the system lost more than twice as much, that comes first as before.
+13. **The headline is the deployment's** ("Rolled back after 8 s: 15 requests failed at Checkout") when it is to blame for
+    at least half of what the run lost at its worst place. It is to blame for what a slow or failing version failed, for
+    callers that gave up on a slow one, and for what failed while an all-at-once version left nothing running. A version
+    as good as the old one is never blamed for another fault that happens meanwhile. Of two deployments, the one that
+    failed requests itself comes first.
 14. **While an all-at-once version starts**, the Fault menu has no **Restore**: the component comes back by itself, and
     **Roll back** is the way out.
 

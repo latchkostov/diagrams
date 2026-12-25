@@ -1,37 +1,67 @@
 import { flushSync } from "react-dom";
 
+/** What steps aside for a picture and comes back after it. Pictures can overlap: the last one puts it all back. */
+interface Aside {
+  surfaces: Map<() => () => void, (() => void) | undefined>;
+  depth: number;
+}
 /** Camera detail is temporary screen geometry. Image capture reads the complete authored drawing. */
-type Capture = { surfaces: Map<() => () => void, (() => void) | undefined>; depth: number; zoom?: string };
+type Capture = Aside & { zoom?: string };
+const aside = (): Aside => ({ surfaces: new Map(), depth: 0 });
 const captures = new WeakMap<Element, Capture>();
-const entry = (viewport: Element) => {
-  let capture = captures.get(viewport);
-  if (!capture) {
-    capture = { surfaces: new Map(), depth: 0 };
-    captures.set(viewport, capture);
-  }
-  return capture;
-};
+/** What Live shows on the diagram, for a picture of the diagram alone. The run goes on meanwhile. */
+const liveMarks = new WeakMap<Element, Aside>();
+function of<T extends Aside>(all: WeakMap<Element, T>, viewport: Element): T {
+  let own = all.get(viewport);
+  if (!own) all.set(viewport, (own = aside() as T));
+  return own;
+}
 const styleOf = (viewport: Element) => (viewport as Partial<HTMLElement>).style;
 
-export function registerFrameCapture(viewport: Element, suspend: () => () => void) {
-  const capture = entry(viewport);
-  capture.surfaces.set(suspend, capture.depth ? suspend() : undefined);
+function register(own: Aside, suspend: () => () => void) {
+  own.surfaces.set(suspend, own.depth ? suspend() : undefined);
   return () => {
-    capture.surfaces.get(suspend)?.();
-    capture.surfaces.delete(suspend);
+    own.surfaces.get(suspend)?.();
+    own.surfaces.delete(suspend);
   };
 }
 
-const liveMarks = new WeakMap<Element, () => () => void>();
-
-/** `takeOff` takes what Live shows on the diagram off it, and returns what puts it back. */
-export function registerLiveMarks(viewport: Element, takeOff: () => () => void) {
-  liveMarks.set(viewport, takeOff);
-  return () => void liveMarks.delete(viewport);
+function suspendAll(own: Aside, before?: () => void, after?: () => void): () => void {
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (--own.depth) return;
+    after?.();
+    for (const [suspend, resume] of own.surfaces) {
+      resume?.();
+      own.surfaces.set(suspend, undefined);
+    }
+  };
+  if (!own.depth++)
+    try {
+      before?.();
+      // Capture starts outside React. Flush existing surfaces here; one registering later
+      // can be in a mounting effect and must leave its updates to that React commit.
+      flushSync(() => {
+        for (const suspend of own.surfaces.keys()) own.surfaces.set(suspend, suspend());
+      });
+    } catch (error) {
+      // Nobody gets the release: what has stepped aside comes back now.
+      release();
+      throw error;
+    }
+  return release;
 }
 
-/** For a picture of the diagram alone. The run goes on meanwhile. */
-export const takeOffLiveMarks = (viewport: Element): (() => void) | undefined => liveMarks.get(viewport)?.();
+export const registerFrameCapture = (viewport: Element, suspend: () => () => void) =>
+  register(of(captures, viewport), suspend);
+
+/** `takeOff` takes Live's marks off the diagram, and returns what puts them back. */
+export const registerLiveMarks = (viewport: Element, takeOff: () => () => void) =>
+  register(of(liveMarks, viewport), takeOff);
+
+export const takeOffLiveMarks = (viewport: Element): (() => void) => suspendAll(of(liveMarks, viewport));
 
 /**
  * Capture replaces the viewport transform with scale(1), so the identity ink that counter-scales with
@@ -39,33 +69,19 @@ export const takeOffLiveMarks = (viewport: Element): (() => void) | undefined =>
  * natural size never waits for, or depends on, a lazily loaded canvas surface.
  */
 export function suspendFrameCapture(viewport: Element): () => void {
-  const capture = entry(viewport);
-  if (!capture.depth++) {
-    const style = styleOf(viewport);
-    if (style) {
+  const capture = of(captures, viewport);
+  const style = styleOf(viewport);
+  return suspendAll(
+    capture,
+    () => {
+      if (!style) return;
       capture.zoom = style.getPropertyValue("--rf-zoom-exact");
       style.setProperty("--rf-zoom-exact", "1");
-    }
-    // Capture starts outside React. Flush existing surfaces here; one registering later
-    // can be in a mounting effect and must leave its updates to that React commit.
-    flushSync(() => {
-      for (const suspend of capture.surfaces.keys()) capture.surfaces.set(suspend, suspend());
-    });
-  }
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    if (!--capture.depth) {
-      const style = styleOf(viewport);
-      if (style) {
-        if (capture.zoom) style.setProperty("--rf-zoom-exact", capture.zoom);
-        else style.removeProperty("--rf-zoom-exact");
-      }
-      for (const [suspend, resume] of capture.surfaces) {
-        resume?.();
-        capture.surfaces.set(suspend, undefined);
-      }
-    }
-  };
+    },
+    () => {
+      if (!style) return;
+      if (capture.zoom) style.setProperty("--rf-zoom-exact", capture.zoom);
+      else style.removeProperty("--rf-zoom-exact");
+    },
+  );
 }

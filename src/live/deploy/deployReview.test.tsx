@@ -9,9 +9,11 @@ import type { EditorApi } from "../../editor/types";
 import en from "../../i18n/en";
 import { setLocale } from "../../i18n/load";
 import { formatNumber } from "../../i18n/number";
-import type { DeployFault } from "../../model/faults";
+import { validateDiagram } from "../../interop/native";
+import type { DeployFault, Fault } from "../../model/faults";
 import type { DiagramFile } from "../../model/types";
 import type { DrillWindow } from "../../sim/drillReport";
+import type { VerificationContext } from "../../sim/headless";
 import type { RolloutReadout } from "../../sim/rollout";
 import { loadScaling } from "../../sim/scalingBridge";
 import { LiveController } from "../controller";
@@ -123,8 +125,8 @@ describe("the warning about lost messages", () => {
     };
     return explainTrouble(trouble, null, controller.currentDiagram, controller.getState())!.action;
   };
-  const run = (change: (c: LiveController) => void) => {
-    const controller = new LiveController(chain());
+  const run = (change: (c: LiveController) => void, d = chain()) => {
+    const controller = new LiveController(d);
     mounted.push(() => controller.dispose());
     controller.setTraffic(true);
     controller.step(2000);
@@ -138,6 +140,46 @@ describe("the warning about lost messages", () => {
     );
     for (const from of ["users", "gateway", "bff", "orders"])
       expect(warning(controller, from), from).toEqual({ kind: "clear-fault", node: "orders", version: "Orders" });
+  });
+  it("follows no connection that carries nothing, and no message its sender doesn't wait for", () => {
+    for (const edge of [{ relation: "telemetry" }, { kind: "async" }]) {
+      const d = chain();
+      Object.assign(
+        d.edges.find((e) => e.id === "3")!,
+        { kind: undefined, ...edge },
+      );
+      d.nodes.push({ id: "own", stencil: "client.browser", label: "App", x: 0, y: 200, props: { ratePerSec: 40 } });
+      d.edges.push({ id: "5", from: "own", to: "orders", kind: "sync" });
+      const controller = run((c) => {
+        c.setFault({ kind: "deploy", node: "orders", strategy: "canary", rate: 1, share: 50 });
+      }, d);
+      expect(controller.snapshot().nodes.orders.failed).toBeGreaterThan(0);
+      expect(warning(controller, "bff").kind, JSON.stringify(edge)).toBe("events");
+      expect(warning(controller, "own")).toMatchObject({ kind: "clear-fault", node: "orders" });
+    }
+  });
+  it("offers Roll back in a gap, also on a component that is slow or failing", () => {
+    for (const other of [
+      { kind: "slow", node: "orders", factor: 5 },
+      { kind: "fail", node: "orders", rate: 0.5 },
+    ] as const) {
+      const controller = new LiveController(chain());
+      mounted.push(() => controller.dispose());
+      controller.setTraffic(true);
+      controller.setFault(other);
+      controller.setFault({ kind: "deploy", node: "orders", strategy: "all-at-once", startMs: 60_000 });
+      controller.step(2000);
+      expect(controller.snapshot().nodes.orders.status).toBe("down");
+      const down: Trouble = {
+        ...{ key: "down:orders", kind: "down", node: "orders", headline: "", announce: "", detail: "" },
+        action: { kind: "revive", node: "orders" },
+      };
+      expect(explainTrouble(down, null, controller.currentDiagram, controller.getState())!.action).toEqual({
+        kind: "clear-fault",
+        node: "orders",
+        version: "Orders",
+      });
+    }
   });
   it("blames no deployment when something else failed them", () => {
     const controller = run((c) => {
@@ -201,6 +243,75 @@ describe("the report's numbers", () => {
     );
     expect(plain(runEndResult(played("canary", d).getState(), d))).toMatch(/^Lost /);
   });
+  describe("with two systems side by side", () => {
+    const healthy = { kind: "deploy", node: "orders", strategy: "rolling", rollbackAt: 5, watchMs: 4000 } as const;
+    const result = (faults: [number, Fault][], billing: Record<string, unknown> = {}) => {
+      const d = {
+        format: "diagrams/v2",
+        title: "Two systems",
+        planning: { revision: "p3-w2" },
+        nodes: [
+          { id: "a", stencil: "client.browser", label: "Users A", x: 0, y: 0, props: { ratePerSec: 10 } },
+          { id: "b", stencil: "client.browser", label: "Users B", x: 0, y: 200, props: { ratePerSec: 10 } },
+          { id: "orders", stencil: "generic.service", label: "Orders", x: 300, y: 0, props: { replicas: 4 } },
+          { id: "billing", stencil: "generic.service", label: "Billing", x: 300, y: 200, props: { replicas: 4 } },
+        ],
+        edges: [
+          { id: "ao", from: "a", to: "orders", kind: "sync" },
+          { id: "bb", from: "b", to: "billing", kind: "sync", ...billing },
+        ],
+        simulations: [
+          {
+            id: "s",
+            title: "Both",
+            durationMs: 25_000,
+            traffic: ["a", "b"].map((node) => ({
+              id: node,
+              node,
+              shape: { kind: "constant", ratePerSec: 10, durationMs: 25_000 },
+            })),
+            timeline: faults.map(([atMs, fault]) => ({ atMs, action: { do: "fault", fault } })),
+          },
+        ],
+      } as unknown as DiagramFile;
+      expect(validateDiagram(d).ok).toBe(true);
+      const state = played("s", d).getState();
+      expect(state.run!.done).toBe(true);
+      return plain(runEndResult(state, d));
+    };
+    const outage: [number, Fault][] = [
+      [5000, { kind: "node", node: "billing", down: true }],
+      [11_000, { kind: "node", node: "billing", down: false }],
+    ];
+    const canary: Fault = {
+      ...{ kind: "deploy", node: "billing", strategy: "canary", rate: 0.9, rollbackAt: 5 },
+      ...{ share: 50, startMs: 1000, watchMs: 3000 },
+    };
+
+    it("never blames a version that went well for an outage beside it", () => {
+      expect(result([[4000, healthy], ...outage])).toMatch(/^Lost \d+ messages at (Users B|Billing)$/);
+      // Nor one that is bad, for what nothing that waits for it lost.
+      expect(result([[4000, { ...healthy, factor: 2 }], ...outage])).toMatch(/^Lost /);
+    });
+    it("names the deployment that failed requests, whichever comes first", () => {
+      for (const at of [3000, 6000])
+        expect(
+          result([
+            [at, healthy],
+            [4000, canary],
+          ]),
+        ).toMatch(/^Rolled back after 4 s: \d+ requests? failed at Billing$/);
+    });
+    it("doesn't blame a version that went well for what the component it calls failed", () => {
+      const shared = result([[4000, healthy], ...outage], { from: "orders" });
+      expect(shared).toMatch(/^Lost /);
+    });
+    it("blames a slow version for the callers that gave up on it", () => {
+      const slow = { kind: "deploy", node: "billing", strategy: "all-at-once", factor: 10, startMs: 0 } as const;
+      const patience = { props: { caller: { wait: "blocking", deadlineMs: 200 } } };
+      expect(result([[4000, slow]], patience)).toMatch(/^The new version stayed: \d+ requests failed at Users B$/);
+    });
+  });
   it("says never rolled back only of a version that is fully out", () => {
     const base: DrillWindow = {
       fault: { kind: "deploy", node: "checkout", strategy: "rolling", rate: 0 },
@@ -251,6 +362,37 @@ it("moves the keyboard to the comparison and says it is there", async () => {
   );
   expect(document.activeElement).toBe(get("live-deploy-report-0-table"));
   expect(get("live-deploy-report-0-status")!.textContent).not.toBe("");
+});
+
+describe("a comparison that can't be shown", () => {
+  afterEach(() => {
+    vi.doUnmock("./compare");
+    vi.resetModules();
+  });
+  const pressed = async (factory: () => object) => {
+    vi.doMock("./compare", factory);
+    const [window] = played("canary").getState().run!.drills!;
+    const { get } = render(
+      <DeployReport window={window} index={0} diagram={diagram} context={() => ({}) as VerificationContext} />,
+    );
+    act(() => get("live-deploy-report-0-compare")!.click());
+    const status = () => get("live-deploy-report-0-status")!.textContent;
+    await vi.waitFor(async () => {
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+      expect(status()).not.toMatch(/^Playing/);
+    });
+    // It can be asked for again.
+    expect(get("live-deploy-report-0-compare")!.getAttribute("aria-disabled")).toBe("false");
+    return status();
+  };
+  it("says whether its download failed or the run is too big", async () => {
+    expect(
+      await pressed(() => {
+        throw new Error("offline");
+      }),
+    ).toMatch(/download/);
+    expect(await pressed(() => ({ compareStrategies: () => Promise.resolve(undefined) }))).toMatch(/too big/);
+  });
 });
 
 describe("a deployment's number fields", () => {
