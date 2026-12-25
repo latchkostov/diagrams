@@ -389,6 +389,9 @@ describe("production bundle split", () => {
       expect(sharedNames).not.toContain("LiveSession");
       const dialogs = build.chunks.find((chunk) => chunk.name === "dialogs")!;
       expect([...closure([dialogs], build)].map((chunk) => chunk.name)).not.toContain("live-shared");
+      // An image can be exported while Live's download is held.
+      const image = build.chunks.find((chunk) => chunk.name === "image")!;
+      expect([...closure([image], build)].map((chunk) => chunk.name)).not.toContain("live-shared");
     }
   });
   it("opens Edit settings without downloading the LiveSession implementation", () => {

@@ -166,10 +166,12 @@ function canvasChunks() {
       for (const id of liveOwn)
         // File dialogs need their formatters even while a Live download is held.
         if (!/[/\\]src[/\\]i18n[/\\]/.test(id) && (/[/\\]src[/\\].*\.tsx?$/.test(id) || id.endsWith("?url")))
-          // Edit's inspector and rooms also need these without the Live implementation.
+          // Edit's inspector, rooms and image exports also need these without the Live implementation.
           groups.set(
             id,
-            /[/\\]src[/\\](?:live[/\\](?:format|scalingWait)|sim[/\\]scalingBridge)\.ts$/.test(id)
+            /[/\\]src[/\\](?:live[/\\](?:format|scalingWait)|sim[/\\]scalingBridge|canvas[/\\]camera[/\\]frameCapture)\.ts$/.test(
+              id,
+            )
               ? "live-helpers"
               : shared.has(id)
                 ? "live-shared"
