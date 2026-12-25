@@ -147,6 +147,13 @@
   --layer-color-picker: 1000;
 }
 
+/* Here, not in tool-rail.css: which of the two files loads first is the bundler's choice. */
+@media (max-width: 1099px) {
+  :root {
+    --frame-rail-w: 56px;
+  }
+}
+
 [data-theme="dark"] {
   --dim-stroke: #848b99;
   --control-line: #6b7280;
