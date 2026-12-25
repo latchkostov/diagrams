@@ -229,7 +229,7 @@
     },
     "shard": {
       "use": "Sharduri",
-      "match": ["Sharduri"],
+      "match": ["Sharduri", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
