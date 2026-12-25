@@ -3,6 +3,8 @@ import { boundaryActions, boundaryMenu } from "./boundaryActions";
 import { selectionActions, selectSimilarAction } from "./selectionActions";
 import { effectiveCallerPolicy } from "./callerPolicy";
 import { cacheOriginMenu } from "./cacheOriginBridge";
+import { openLatencyBudget } from "../live/openLatencyBudget";
+import { planningHost } from "../live/planningHost";
 import { routeTableCapable, trafficMixCapable } from "../model/requestRouting";
 import { cacheCapable } from "../model/caching";
 import { withCacheRules } from "../model/cacheEdits";
@@ -47,6 +49,21 @@ import type { EdgeEnd } from "./edgeEdits";
 // Built-in context-menu actions. Each reads the target from ctx and mutates through ctx.editor.
 
 const TONES = Object.keys(toneColor) as GroupTone[];
+/** The component whose time a latency budget for the menu's target is about: a connection's is where it leads. */
+const budgetNode = (ctx: ActionContext) => {
+  const { nodes, edges, planning } = menuDiagram(ctx);
+  const id = ctx.nodeId ?? edges.find((e) => e.id === ctx.edgeId)?.to;
+  const node = nodes.find((n) => n.id === id);
+  if (!node || planningHost.get()?.canEdit === false) return false;
+  const role = getStencil(node.stencil).simRole;
+  // A sender is measured by its calls, in revisions where it waits for them. What holds messages isn't.
+  return role === "source"
+    ? revisionAtLeast(planning?.revision, "p3-w1") && edges.some((e) => e.from === id && e.kind === "sync")
+    : !/^(topic|queue|stream|none)$/.test(role ?? "none");
+};
+const setBudget = (ctx: ActionContext) => {
+  void openLatencyBudget(ctx.editor, ctx);
+};
 const simulationMenu = {
   id: "node.simulation",
   get label() {
@@ -826,6 +843,19 @@ export function builtinActions(): Action[] {
         ctx.editor.openInspector("cache-add-rule");
       },
     },
+    {
+      id: "node.latency-budget",
+      menuGroup: simulationMenu,
+      section: "edit",
+      targets: ["node"],
+      modes: ["edit", "live"],
+      label: () => t("latency.budgetTitle"),
+      icon: "sliders",
+      keywords: "p95 p50 percentile expectation slow limit",
+      order: 212,
+      when: budgetNode,
+      run: setBudget,
+    },
     selectSimilarAction(),
     {
       id: "item.duplicate",
@@ -961,6 +991,7 @@ export function builtinActions(): Action[] {
       when: (ctx) =>
         isFlowEdgeTarget(ctx) &&
         (ctx.mode !== "live" ||
+          budgetNode(ctx) ||
           (ctx.editor.getEdge(ctx.edgeId!)?.kind === "sync" &&
             revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w1") &&
             !!menuCallerPolicy(ctx)?.editable)),
@@ -988,6 +1019,13 @@ export function builtinActions(): Action[] {
             run: () => effective.set({ breaker: effective.caller.breaker ? null : {} }),
           });
         }
+        if (budgetNode(ctx))
+          waiting.push({
+            type: "item",
+            id: "edge.latency-budget",
+            label: t("latency.budgetTitle"),
+            run: () => setBudget(ctx),
+          });
         return ctx.mode === "live"
           ? [...waiting, ...cacheOriginMenu(ctx)]
           : [

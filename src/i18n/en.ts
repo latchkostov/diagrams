@@ -4059,8 +4059,7 @@ const en = {
   // Under a latency budget at the end of a run: real calls of that run are followed to see where their time went.
   "latencyBudget.following": "Following the calls near {metric}…",
   // {metric} is p50 or p95. {range} is how long these calls took, such as "812–905" or "812".
-  "latencyBudget.calls":
-    "From {count, plural, one {# call} other {# calls}} near {metric}, which took {range} ms.",
+  "latencyBudget.calls": "From {count, plural, one {# call} other {# calls}} near {metric}, which took {range} ms.",
   "latencyBudget.messages":
     "From {count, plural, one {# message} other {# messages}} near {metric}, which took {range} ms.",
   // {part} is one of the lines below, such as "Waiting for a turn at Orders".
@@ -4085,6 +4084,32 @@ const en = {
   // Time that nothing in the design causes.
   "latencyBudget.partStep": "Not from your design: the simulation moves in steps of 10 ms",
   "latencyBudget.partPaused": "Not from your design: a component was paused",
+
+  // The dialog that sets a latency budget: "p95 must stay under … ms", saved as an expectation of a simulation.
+  "latencyBudget.set": "Set a latency budget…",
+  "latencyBudget.title": "Latency budget for {node}",
+  // The dialog was opened from a connection. {node} is the component the connection leads to.
+  "latencyBudget.connection": "Measured at {node}, where this connection leads",
+  "latencyBudget.percentile": "What must stay under it",
+  "latencyBudget.p95": "p95: 95 of 100 are faster",
+  "latencyBudget.p50": "p50: half are faster",
+  "latencyBudget.limit": "Limit (ms)",
+  // {metric} is p50 or p95.
+  "latencyBudget.measured": "Measured now: {metric} {ms} ms. The suggestion leaves some room above it.",
+  "latencyBudget.unmeasured": "Nothing is measured here yet. Live shows how long it takes.",
+  // {label} is the expectation's own name.
+  "latencyBudget.exists": "This simulation has this budget already: “{label}”. Saving changes its limit.",
+  "latencyBudget.checkedIn": "Checked when this simulation ends",
+  "latencyBudget.newSimulation": "A new one, with the diagram's own traffic",
+  "latencyBudget.makesOne": "Saving also makes the simulation: 30 s of the diagram's own traffic.",
+  "latencyBudget.noTraffic": "Nothing sends traffic, so there would be nothing to measure. Give a sender a rate first.",
+  "latencyBudget.save": "Save budget",
+  // {name} is the simulation's title.
+  "latencyBudget.saved": "Budget saved in “{name}” (undo with Ctrl+Z).",
+  // The new simulation's title, saved in the diagram.
+  "latencyBudget.simulation": "Latency budget",
+  // The expectation's name, saved in the diagram, such as "Orders stays within its p95 budget".
+  "latencyBudget.label": "{node} stays within its {metric} budget",
   "liveMenu.faultHint":
     "Right-click any node to inject messages, add a fault or trace one. Click a moving message to trace it.",
   "fault.menu": "Fault",

@@ -794,6 +794,7 @@ export function viewerSwaps(root: string): Plugin {
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";
       if (own(id, "/src/sim/drillReport.ts")) return "export const createDrillRecorder = () => undefined;";
       if (own(id, "/src/live/LatencyBudget.tsx")) return "export const LatencyBudget = () => null;";
+      if (own(id, "/src/live/openLatencyBudget.ts")) return "export const openLatencyBudget = () => {};";
       if (own(id, "/src/sim/latencyHops.ts")) return "export const latencyHops = () => undefined;";
       const drillHooks: Record<string, [string, string]> = {
         "/src/sim/simulation.ts": [

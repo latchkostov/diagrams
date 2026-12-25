@@ -512,15 +512,17 @@ describe("production bundle split", () => {
     // The worker draws the exact same implementation, already delivered in its own asset.
     expect(assets.some((asset) => /particleWorker-.*\.js$/.test(asset.fileName))).toBe(true);
   });
-  it("gives messages luck of their own in What breaks first's worker, and leaves the code for it out of Live", () => {
-    const worker = assets.find((asset) => /outageWorker-.*\.js$/.test(asset.fileName));
-    expect(String(worker?.source)).toContain(".whereabouts=");
-    const lucky = /\bwhereabouts\b|\.luck\b/;
+  it("gives messages luck and paths of their own only in the workers that follow them, not in Live", () => {
+    const named = /(outageWorker|followCallsWorker)-.*\.js$/;
+    const workers = assets.filter((asset) => named.test(asset.fileName));
+    expect(workers).toHaveLength(2);
+    for (const worker of workers) expect(String(worker.source)).toContain(".whereabouts=");
+    const lucky = /\bwhereabouts\b|\.luck\b|\.paths\?\./;
     const all = plain().chunks.filter((chunk) => lucky.test(chunk.code));
     expect(all.map((chunk) => chunk.fileName)).toEqual([]);
-    // Nor does any other worker carry it, though one of them plays runs too.
+    // Nor does any other worker carry it, though some of them play runs too.
     const others = assets.filter((asset) => /\.js$/.test(asset.fileName) && lucky.test(String(asset.source)));
-    expect(others.map((asset) => asset.fileName)).toEqual([worker!.fileName]);
+    expect(others.map((asset) => asset.fileName).sort()).toEqual(workers.map((asset) => asset.fileName).sort());
   });
   it("loads the cache runtime separately from Live and keeps it below 6.25 KiB gzip", () => {
     const b = plain();
