@@ -144,6 +144,8 @@
   direction: ltr;
 }
 .ti-plot svg {
+  /* A line along the top keeps its whole width. */
+  overflow: visible;
   display: block;
   width: 100%;
   height: 108px;
