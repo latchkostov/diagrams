@@ -46,10 +46,10 @@ what others lose (in a cascade, or because they come by a second time) is added,
 So a branch that takes 60% of the traffic reads 60%, whether the way there takes 10 ms or 20 s and whether the traffic is
 steady, climbs or comes in a burst. A kind is a source, type and route, and whatever a share, a weight or a rule decided
 about the message. Which of several equal targets a load balancer picked isn't part of it: one of three equal servers is
-a third of its kind, also when one is much slower: how many messages get to a component is worked out by the time since
-each was sent, out of those sent early enough to tell, so the ones a slow server still has at the end aren't missed. A
-message that never comes is **held up** only if a copy still on its way can get there; otherwise
-it's lost.
+a third of its kind, also when one is much slower. A message has got to a component as soon as it is inside, and no
+longer can when no copy is left on the way there; at the end some still might, so the parts are worked out by the time
+since each message was sent, out of those sent early enough to tell. A message that never comes is **held up** only if a
+copy still on its way can get there; otherwise it's lost.
 
 A gateway that fails over needs no rule of its own: the message still arrived. A component whose messages aren't on the
 way to any end (a dead-letter queue, a side topic) has no honest percentage: its row says **no share** and why, and
@@ -80,11 +80,12 @@ limit can rank differently in each, and the card says so under **How it's worked
 
 Three things are left, and none is luck:
 
-- **One second.** A message less than a second later than normal is on time.
-- **The end of the run.** Some messages are still on their way that normally had just arrived. In a queue that has caught
-  up they're a few milliseconds from arriving, and are on time. In one that hasn't they are held up, down to the last:
-  that is where some have been due for more than a tenth of a second, and more of them wait than got through since. So
-  what's shown as held up is what is still in the queue, less what is there normally.
+- **Held up at the end** is what waits then and normally had arrived, less what normally waits and now had arrived, by
+  kind and by where it's going. There is no threshold: two messages that changed places cancel out, one more waiting
+  counts as one, and the share moves as smoothly as the traffic does.
+- **Back to normal** is a yes or no, and does have a tolerance, which changes neither the share nor the count. While the
+  run goes on, a message less than a second later than normal is on time. At the end, fewer held up than 1% of the
+  messages sent in those 10 s, none of them a second late, is back to normal, and the row doesn't mention them.
 - **One in the place of another.** Where the normal run already loses, turns away or holds up messages, an outage also
   changes _which_ get through. Messages of a kind are the same to whoever sent them, so one that normally doesn't get
   through and now does makes up for one of its kind that no longer does, once. One that is only sooner makes up only for
@@ -93,10 +94,10 @@ Three things are left, and none is luck:
 
 Lost, dead-lettered and turned-away messages are counted per component, over its own normal run.
 
-**Checked against ordinary runs.** `src/checks/outageSweep.heavy.test.ts` plays seven small diagrams 100 times with
-nothing down and 100 times per outage, each time with other luck and only counting what arrives. The sweep's shares must
-be what these runs lose on average, to within 1.5 points and four standard errors. All 21 of its outages come within
-two points.
+**Checked against ordinary runs.** `src/checks/outageSweep.heavy.test.ts` plays twelve small diagrams at least 60 times
+with nothing down and as often per outage, each time with other luck and only counting what arrives. The sweep's shares
+must be what these runs lose on average, to within 1.5 points and four standard errors. It also raises the traffic from
+50% to 115% of a worker's capacity by one per cent at a time: the share never moves by more than the added messages.
 
 Rejected:
 
@@ -198,9 +199,9 @@ result then says so.
 - Shares still move a little with the seed, as the traffic itself does: over 10 seeds, 5 points or less for 229 of the
   235 components measured in 27 public examples, and up to 11 for three more. Where the normal run collapses by itself,
   the moment it does decides the numbers: in **Cache stampede** all three components move by 49 to 75 points.
-- Where the normal run falls ever further behind, a message counts for what it would deliver in the end, not for what
-  this run has time for. An overloaded service that gets through two thirds of its messages reads 50% where 40% of what
-  arrives in the run is missing.
+- Where the normal run falls ever further behind, shares can be far off what is missing in this run, both ways: a message
+  counts for what it would deliver in the end, and the outage meets only the few that got there in time. In
+  **Serverless burst buffer**, where each outage costs 16 to 22 of the 110 arrivals, they read from 27% to 77%.
 - What doesn't get to the end of a very long path within the run can't be seen missing: a store 20 s behind the
   component that feeds it may read 0%, while that component reads its real share.
 - Counts are messages, copies and retries, so more can be lost than were sent.

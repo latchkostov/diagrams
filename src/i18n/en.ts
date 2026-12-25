@@ -4371,7 +4371,7 @@ const en = {
     "Ordered by the share that hadn't arrived when the run ended, then by messages lost, then by the slower recovery.",
   "whatBreaks.aboutLost": "Every copy and every retry counts as a message, so more can be lost than were sent.",
   "whatBreaks.aboutBaseline":
-    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. A message less than a second late is on time. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
+    "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. While the run goes on, a message less than a second late is on time. When it ends, whatever is still on its way and normally had arrived counts as held up. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
   "whatBreaks.aboutBaselineLoses":
     "Where messages are lost or held up even with nothing down, an outage also changes which ones get through. One that gets through in the place of another like it isn't counted as missing.",
   "whatBreaks.aboutLeftOut": "Sources, clients and monitoring aren't taken down.",

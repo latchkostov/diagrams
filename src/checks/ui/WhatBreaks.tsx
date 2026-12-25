@@ -69,14 +69,16 @@ const shareShort = (o: OutageOutcome) =>
 function words(o: OutageOutcome, name: (id: string) => string): { key: string; text: string }[] {
   const callers = o.callers.slice(0, NAMES).map((id) => isolate(name(id)));
   if (o.callers.length > NAMES) callers.push(t("whatBreaks.callersRest", { count: o.callers.length - NAMES }));
+  // So few that it's back to normal: they are only on their way.
+  const waiting = o.recoveredMs === null ? o.waiting : 0;
   return [
-    ...(o.missing !== 0 || o.lost || o.waiting || o.deadLettered || o.refused
+    ...(o.missing !== 0 || o.lost || waiting || o.deadLettered || o.refused
       ? [{ key: "missing", text: share(o) }]
       : []),
     { key: "lost", text: t("whatBreaks.lost", { count: o.lost }) },
     ...(o.deadLettered ? [{ key: "dead", text: t("whatBreaks.deadLettered", { count: o.deadLettered }) }] : []),
     ...(o.refused ? [{ key: "refused", text: t("whatBreaks.refused", { count: o.refused }) }] : []),
-    ...(o.waiting ? [{ key: "waiting", text: t("whatBreaks.waiting", { count: o.waiting }) }] : []),
+    ...(waiting ? [{ key: "waiting", text: t("whatBreaks.waiting", { count: waiting }) }] : []),
     {
       key: "callers",
       text: callers.length ? t("whatBreaks.callers", { names: formatList(callers) }) : t("whatBreaks.noCallers"),

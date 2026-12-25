@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { damage, MEETS, SAMPLE_MS, type Account } from "./outageDamage";
+import { damage, SAMPLE_MS, type Account } from "./outageDamage";
 
 // Down from 5 s to 15 s, and 15 s to recover: what each message's two stories add up to.
 const plan = { startMs: 5000, simulation: { id: "s", title: "", traffic: [], durationMs: 30_000 } };
@@ -20,6 +20,11 @@ interface Story {
   /** Where it is at the end, if it isn't done: in the queue before every end, unless said. */
   still?: string[];
 }
+/** When each message was at a component. */
+const seen = (at: (number | undefined)[], stories: Story[] = []) => {
+  const first = Uint16Array.from(at, (ms) => (ms === undefined ? 0 : Math.max(1, Math.ceil(ms / SAMPLE_MS))));
+  return { first, last: first, met: Uint8Array.from(stories, ({ meets = true }) => (meets ? 1 : 0)) };
+};
 const account = (stories: Story[]): Account => ({
   messages: stories.map(({ kind = "orders", choices = [], born = 8000 }) => ({ kind, choices, bornAt: born })),
   arrived: stories.map(({ arrived }) =>
@@ -31,13 +36,14 @@ const account = (stories: Story[]): Account => ({
   lost: stories.map(({ lost }) => lost?.map((at) => ({ at, node: "db", dots: 1 }))),
   done: stories.map(({ done }) => done),
   still: stories.map(({ done, still = ["queue"] }) => (done === undefined ? new Set(still) : undefined)),
-  visitors: new Map([
+  visits: new Map([
     // They all go through the queue.
-    ["queue", Uint8Array.from(stories, () => 1)],
+    ["queue", seen(stories.map(({ born = 8000 }) => born))],
     [
       "x",
-      Uint8Array.from(stories, ({ meets = true, born = 8000, visits }) =>
-        visits !== undefined || meets ? Math.ceil((visits ?? born) / SAMPLE_MS) + (meets ? MEETS : 0) : 0,
+      seen(
+        stories.map(({ meets = true, born = 8000, visits = meets ? born : undefined }) => visits),
+        stories,
       ),
     ],
   ]),
@@ -65,10 +71,9 @@ describe("one message against itself", () => {
     expect(against([at(8000), { done: 8000 }])).toEqual({ ...nothing, missing: 10 });
   });
 
-  it("is on time up to a second late, and at the end of the run", () => {
+  it("is on time up to a second late", () => {
     expect(against([at(20_000), at(20_900)])).toEqual(nothing);
     expect(against([at(20_000), at(22_000)])).toEqual({ ...nothing, recoveredMs: 6500 });
-    expect(against([at(29_500), {}])).toEqual(nothing);
   });
 
   it("is held up for as long as it's behind, and back to normal is when none is", () => {
@@ -76,37 +81,36 @@ describe("one message against itself", () => {
     expect(against([at(8000), {}])).toEqual({ missing: 10, waiting: 1, recoveredMs: null });
   });
 
-  it("is held up at the end in a queue that is behind, however shortly it's been due itself", () => {
-    const ago = (ms: number) => at(30_000 - ms);
-    const waits = (...due: number[]) => due.map((ms): [Story, Story] => [ago(ms), {}]);
-    expect(against(...waits(600, 500, 50))).toEqual({ missing: expect.closeTo(30), waiting: 3, recoveredMs: null });
-    // They could all be a few milliseconds from arriving, or one is slow by itself.
-    expect(against(...waits(90, 60, 50))).toEqual(nothing);
-    expect(against(...waits(600, 50))).toEqual(nothing);
-    // As many got through since as wait.
-    const through = [550, 450].map((ms): [Story, Story] => [ago(ms), ago(ms)]);
-    expect(against(...waits(600, 500, 50), ...through)).toEqual(nothing);
-    // Then the queue got stuck.
-    expect(against(...waits(400, 300, 200, 50), ...through)).toMatchObject({ waiting: 4 });
-    // The last one is somewhere else.
-    expect(against(...waits(600, 500), [ago(50), { still: ["db"] }])).toMatchObject({ waiting: 2 });
+  it("is held up at the end if it normally had arrived, however shortly before", () => {
+    expect(against([at(29_990), {}])).toEqual({ missing: 10, waiting: 1, recoveredMs: null });
+    expect(against([{}, {}])).toEqual(nothing);
     // Lost is lost.
-    expect(against([ago(50), { done: 30_000 }])).toMatchObject({ missing: 10, waiting: 0 });
+    expect(against([at(29_990), { done: 30_000 }])).toMatchObject({ missing: 10, waiting: 0 });
   });
 
-  it("is held up only if it's more than normally is", () => {
-    const late = at(29_400);
-    const last = at(29_950);
-    const swapped: [Story, Story][] = [
-      [late, {}],
-      [late, {}],
-      [last, {}],
-      [{}, late],
-      [{}, late],
-      [{}, last],
-    ];
-    expect(against(...swapped)).toMatchObject({ missing: 0, waiting: 0 });
-    expect(against(...swapped.slice(0, 5))).toMatchObject({ waiting: 1 });
+  it("is held up only if more are than normally", () => {
+    const now = at(29_990);
+    expect(against([now, {}], [{}, now])).toEqual(nothing);
+    expect(against([now, {}], [now, {}], [{}, now])).toMatchObject({ missing: expect.closeTo(100 / 9), waiting: 1 });
+    // On its way somewhere else: that doesn't make up for it.
+    const log: Story = { arrived: [[29_990, "log"]], done: 30_000 };
+    expect(against([now, {}], [{}, log])).toMatchObject({ waiting: 1 });
+    expect(against([now, {}], [{}, log]).missing).toBeGreaterThan(9);
+  });
+
+  it("can be one of a few that don't keep the rest from being back to normal", () => {
+    const many = (waiting: number, due: number) => {
+      const normal = Array.from({ length: 200 }, (_, i) => (i < waiting ? at(due) : at(10_000)));
+      return harm(
+        normal,
+        normal.map((s, i) => (i < waiting ? {} : s)),
+      );
+    };
+    // The share and the count don't round them off.
+    expect(many(2, 29_500)).toEqual({ missing: expect.closeTo(1), waiting: 2, recoveredMs: 0 });
+    expect(many(3, 29_500)).toEqual({ missing: expect.closeTo(1.5), waiting: 3, recoveredMs: null });
+    // Late is late.
+    expect(many(1, 28_000)).toEqual({ missing: expect.closeTo(0.5), waiting: 1, recoveredMs: null });
   });
 
   it("is held up too where it doesn't end anywhere", () => {
@@ -235,26 +239,22 @@ describe("the share", () => {
   });
 
   it("is the same for equal targets however slow one is, and however many are still there at the end", () => {
-    for (const [slowMs, still] of [
-      [2000, "slow"],
-      [10_000, "slow"],
-      [20_000, "slow"],
-      // The end comes before the first of them is done.
-      [40_000, "slow"],
-    ] as const) {
+    // With the last, the end comes before the first of them is done.
+    for (const slowMs of [2000, 10_000, 20_000, 40_000]) {
       const sent = Array.from({ length: 300 }, (_, i): { slow: boolean; story: Story } => {
         const slow = i % 2 > 0;
         const born = i * 100;
         const end = born + (slow ? slowMs : 50);
-        return { slow, story: end <= 30_000 ? { ...at(end), born } : { born, still: [still] } };
+        // The last two haven't got to either.
+        const still = [i < 298 ? "slow" : "queue"];
+        return { slow, story: end <= 30_000 && i < 298 ? { ...at(end), born } : { born, still } };
       });
       const share = (down: "slow" | "quick") => {
         const normal = sent.map(({ slow, story }): Story => {
-          const { born = 0, done } = story;
-          const mine = slow === (down === "slow");
-          const visits = mine && done ? done : undefined;
+          const { born = 0, done = Infinity, still } = story;
+          const mine = slow === (down === "slow") && !still?.includes("queue");
           // In it at some time from 5 s to 15 s.
-          return { ...story, visits, meets: visits !== undefined && done! >= 5000 && born < 15_000 };
+          return { ...story, visits: mine ? born : undefined, meets: mine && done >= 5000 && born < 15_000 };
         });
         const now = normal.map((s) => (s.meets ? { ...s, arrived: undefined } : s));
         return harm(normal, now).missing!;

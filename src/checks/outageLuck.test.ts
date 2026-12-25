@@ -350,7 +350,7 @@ describe("however a run ends", () => {
       const { harm, plan } = accounts(seeded({ format: "diagrams/v1", title: "Targets", nodes, edges }, seed), "s");
       expect(plan.candidates.filter((id) => id.startsWith("target"))).toHaveLength(targets);
       for (let i = 0; i < targets; i++)
-        // A second of traffic, over ten, is what a block of turns can be out by.
+        // By chance: a block of turns is even, but ends anywhere.
         expect(Math.abs(harm(`target${i}`).missing! - 100 / targets), `${seed}: target${i}`).toBeLessThan(2.5);
     }
   }, 30_000);
@@ -371,11 +371,21 @@ describe("however a run ends", () => {
             title: "Queue",
             nodes: [
               node("web", "client.browser", { ratePerSec }),
+              node("front", "service.node", { latencyMs: 10, concurrency: 1000 }),
+              node("side", "service.node", { latencyMs: 2000 * next(), concurrency: 1000 }),
+              node("log", "postgres"),
               node("jobs", "azure.service-bus.queue"),
               node("worker", "service.node", { latencyMs, concurrency, jitter: 0.5 * next() }),
               node("db", "postgres"),
             ],
-            edges: [edge("web", "jobs", "async"), edge("jobs", "worker", "async"), edge("worker", "db")],
+            edges: [
+              edge("web", "front"),
+              edge("front", "jobs", "async"),
+              edge("front", "side", "async"),
+              edge("jobs", "worker", "async"),
+              edge("worker", "db"),
+              edge("side", "log"),
+            ],
           },
           seed,
         ),
@@ -383,13 +393,13 @@ describe("however a run ends", () => {
       );
       const now = play("worker");
       const { waiting, missing } = harm("worker", now);
-      const left = (of: typeof normal) => of.messages.length - of.arrived.filter((list) => list?.length).length;
+      const left = (of: typeof normal) =>
+        of.messages.length - of.arrived.filter((list) => list?.some((e) => e.node === "db")).length;
       const more = left(now) - left(normal);
-      // A queue less than a tenth of a second behind has caught up.
-      expect(Math.abs(waiting - more), `${seed}: ${waiting} of ${more}`).toBeLessThanOrEqual(1 + ratePerSec / 10);
+      expect(waiting, `${seed}`).toBe(Math.max(0, more));
       if (more > 5) {
         behind++;
-        expect(Math.abs(missing! - (100 * more) / (10 * ratePerSec))).toBeLessThan(5);
+        expect(Math.abs(missing! - (50 * more) / (10 * ratePerSec))).toBeLessThan(5);
       } else caughtUp++;
     }
     expect(behind).toBeGreaterThan(8);
@@ -416,4 +426,59 @@ describe("however a run ends", () => {
     );
     expect(harm("worker")).toMatchObject({ missing: 41, waiting: 82 });
   });
+});
+
+it("counts a message as there when it is, not from a try that failed long before to the next", () => {
+  // Handed out again 14.5 s later: after the outage, for those that failed just before it.
+  const { normal, plan } = accounts(
+    seeded(
+      {
+        format: "diagrams/v1",
+        title: "Retried",
+        nodes: [
+          node("web", "client.browser", { ratePerSec: 20 }),
+          node("jobs", "azure.service-bus.queue", { redeliveryMs: 14_500 }),
+          node("worker", "service.node", { latencyMs: 20, concurrency: 100, failureRate: 0.5 }),
+          node("db", "postgres"),
+        ],
+        edges: [edge("web", "jobs", "async"), edge("jobs", "worker", "async"), edge("worker", "db")],
+        planning: { revision: "p4" } as DiagramFile["planning"],
+      },
+      1,
+    ),
+    "s",
+  );
+  expect(plan.startMs).toBe(5000);
+  const { met } = normal.visits.get("worker")!;
+  const sent = (from: number, to: number) =>
+    normal.messages.flatMap(({ bornAt }, i) => (bornAt >= from && bornAt < to ? [i] : []));
+  const between = sent(1000, 4000);
+  expect(between.filter((i) => (normal.arrived[i]?.[0]?.at ?? 0) > 15_000).length).toBeGreaterThan(10);
+  expect(between.filter((i) => met[i] === 1)).toEqual([]);
+  expect(sent(5000, 14_000).filter((i) => met[i] !== 1)).toEqual([]);
+});
+
+it("doesn't count a message that comes by a second time as one that first got there then", () => {
+  const { normal } = accounts(
+    seeded(
+      {
+        format: "diagrams/v1",
+        title: "Twice",
+        nodes: [
+          node("web", "client.browser", { ratePerSec: 20 }),
+          node("api", "service.node", { latencyMs: 10, concurrency: 1000 }),
+          node("slow", "service.node", { latencyMs: 4000, concurrency: 1000 }),
+        ],
+        edges: [edge("web", "api"), edge("api", "slow", "async", { share: 0.5 }), edge("slow", "api", "async")],
+      },
+      1,
+    ),
+    "s",
+  );
+  const { first, last, met } = normal.visits.get("api")!;
+  const again = normal.messages.flatMap(({ bornAt }, i) =>
+    bornAt > 1000 && bornAt < 4000 && last[i] > first[i] + 6 ? [i] : [],
+  );
+  expect(again.length).toBeGreaterThan(20);
+  expect(again.filter((i) => met[i] === 1)).toEqual([]);
 });
