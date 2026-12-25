@@ -39,7 +39,7 @@ export type ArrangementOperands = readonly string[] | Pick<Selection, "nodeIds" 
 
 /** Diagram-level fields. `simulations` is here so the simulation UI gets undo + autosave for free. */
 export type DiagramMetaPatch = Partial<
-  Pick<DiagramFile, "title" | "description" | "color" | "direction" | "simulations" | "checks" | "planning">
+  Pick<DiagramFile, "title" | "description" | "color" | "direction" | "simulations" | "checks" | "planning" | "prices">
 >;
 
 export interface EditOptions {
@@ -93,13 +93,19 @@ export interface EditorApi {
    * it's untagged, there's nothing to undo, or an edit is still pending.
    */
   undoTarget(): string | undefined;
-  /** Adds a node centred on `at` (flow coords; default = view centre). Returns its id. */
-  addNode(stencilId: string, at?: XY): string;
+  /**
+   * Runs several edits that are one command (a card, its name and its connection). If the document refuses the
+   * first and the person accepts the repair it offers, all of them run again. So stop when an edit returns nothing:
+   * once a later one went through, only the refused edit runs again.
+   */
+  asOne<T>(run: () => T): T;
+  /** Adds a node centred on `at` (flow coords; default = view centre). Returns its id; null when it was refused. */
+  addNode(stencilId: string, at?: XY): string | null;
   /**
    * Quick-add on empty canvas: adds a node centred on `at`, tagged so naming it joins the add's undo step (as
    * createConnected's node is).
    */
-  addNamed(stencilId: string, at: XY): NewNode;
+  addNamed(stencilId: string, at: XY): NewNode | null;
   updateNode(id: string, patch: Partial<Omit<DiagramNode, "id">>, opts?: EditOptions): void;
   /** Shallow-merges node props; `undefined` values delete keys. */
   setNodeProps(id: string, patch: Record<string, unknown>, opts?: EditOptions): void;
@@ -167,7 +173,7 @@ export interface EditorApi {
    * The stencil rail and Ctrl+K: with exactly one node selected (one that takes edges), the stencil goes
    * after it, connected; otherwise it goes to the free place nearest the view's centre. Returns its id.
    */
-  addStencil(stencilId: string): string;
+  addStencil(stencilId: string): string | null;
   /** The single selected node a new stencil would follow (rail and Ctrl+K), if any. */
   stencilAnchor(): string | undefined;
   /** Moves one end of an edge onto another node, keeping its label, relationship and settings. */
@@ -194,7 +200,8 @@ export interface EditorApi {
    * Tidy up (D15): the layered layout on just these nodes and the edges between them, inside their bounding
    * box where it fits (its top-left kept), clear of everything else, members kept in their boundaries (which
    * grow to hold them). Nothing else moves; one undo step. When no such place is within reach, nothing moves
-   * and a toast says so: false.
+   * and a toast says so: false. Also false while its code is still on its way: it runs then, unless Undo or an edit
+   * comes first.
    */
   tidy(nodeIds: string[]): boolean;
   /**

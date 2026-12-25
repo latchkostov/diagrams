@@ -113,11 +113,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Storefront sends PlaceOrder",
+        "caption": "Storefront · sent PlaceOrder",
         "rowKey": "0",
         "i": 0,
         "color": "#e09a26",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent PlaceOrder"
       },
       { "kind": "travel", "msg": 1, "type": "PlaceOrder", "edge": "web-to-fd", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "PlaceOrder", "tone": "plain", "i": 1, "color": "#e09a26", "rowKey": "3" },
       {

@@ -1585,7 +1585,7 @@
 /* Sits above the control bar (bottom 18px + about 50px tall), never over play / pause. */
 .lv-events {
   position: absolute;
-  left: 16px;
+  left: 16px; /* in every language: the trace card is on the right */
   bottom: 80px;
   width: 380px;
   max-width: calc(100% - 32px);
@@ -1601,11 +1601,17 @@
   z-index: 1;
 }
 
+/* The canvas under it is left to right in every language. */
+[dir="rtl"] .lv-events {
+  direction: rtl;
+}
+
 .lv-events header {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px 8px 12px;
+  padding-block: 8px;
+  padding-inline: 12px 8px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1614,7 +1620,7 @@
 }
 
 .lv-events-filter {
-  margin-left: auto;
+  margin-inline-start: auto;
   max-width: 200px;
 }
 
@@ -1648,7 +1654,7 @@
 
 .lv-ev-time {
   color: var(--text-3);
-  text-align: right;
+  text-align: end;
 }
 
 .lv-ev-kind {
@@ -1656,10 +1662,9 @@
   text-align: center;
 }
 
+/* A long line wraps: its end says why, and a tooltip would keep that from the keyboard and touch. */
 .lv-ev-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .lv-events li.ev-fail .lv-ev-kind,
@@ -1922,12 +1927,21 @@
 }
 
 .lv-seg {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* Two pairs side by side while the words fit, else one under the other. */
+  display: flex;
+  flex-wrap: wrap;
   padding: 3px;
   gap: 2px;
   border-radius: 9px;
   background: var(--surface-3);
+}
+
+.lv-seg > div {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
+  gap: 2px;
+  min-width: min-content;
 }
 
 .lv-seg button {
@@ -1938,6 +1952,7 @@
   color: var(--text-2);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .lv-seg button.is-on {

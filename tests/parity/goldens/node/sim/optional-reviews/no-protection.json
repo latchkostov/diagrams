@@ -1,0 +1,124 @@
+{
+  "run": {
+    "time": 25000,
+    "totalMs": 25000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "answered", "label": "Every visitor gets a page", "status": "pass", "value": 0 },
+      { "id": "quick", "label": "95% of pages arrive within a second", "status": "fail", "value": 6200 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "views" },
+      { "atMs": 1000, "kind": "note", "label": "Each page asks Catalogue and Reviews before it answers. At 5 s, Reviews becomes ten times slower." },
+      { "atMs": 5000, "kind": "fault", "label": "Slow dependency: Reviews" },
+      { "atMs": 6000, "kind": "note", "label": "Every page now waits two seconds for its reviews. Watch the 40 threads fill." },
+      { "atMs": 10000, "kind": "note", "label": "No thread is free, so visitors queue. A fallback alone would not help: nothing has failed yet, so there is nothing to answer." },
+      { "atMs": 15000, "kind": "fault", "label": "Slow down: Reviews" },
+      { "atMs": 16000, "kind": "note", "label": "Reviews is fast again, but the page still has its queue to work through." },
+      { "atMs": 25000, "kind": "traffic", "label": "views ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "visitors": { "replicas": [1, 1, 0] },
+        "page": { "replicas": [1, 1, 0] },
+        "catalog": { "replicas": [1, 1, 0] },
+        "reviews": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 288,
+      "nodes": {
+        "visitors": { "processed": 276, "throughput": 28.033662920313333, "replicas": [1, 1, 0] },
+        "page": { "processed": 276, "backlog": 83, "inFlight": 40, "throughput": 28.033662920313333, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 314, "inFlight": 1, "throughput": 27.835067535694275, "replicas": [1, 1, 0] },
+        "reviews": { "processed": 276, "inFlight": 39, "throughput": 28.033662920313333, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 28,
+      "nodes": {
+        "visitors": { "processed": 790, "throughput": 48.92117464601238, "replicas": [1, 1, 0] },
+        "page": { "processed": 790, "inFlight": 9, "throughput": 48.92117464601238, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 798, "throughput": 47.347924504331274, "replicas": [1, 1, 0] },
+        "reviews": { "processed": 790, "inFlight": 8, "throughput": 48.92117464601238, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 25000,
+    "inSystem": 28,
+    "real": {
+      "visitors": { "processed": 990, "throughput": 40.05812398045947, "replicas": [1, 1, 0] },
+      "page": { "processed": 990, "inFlight": 9, "throughput": 40.05812398045947, "replicas": [1, 1, 0] },
+      "catalog": { "processed": 998, "throughput": 40.44680152416173, "replicas": [1, 1, 0] },
+      "reviews": { "processed": 990, "inFlight": 8, "throughput": 40.05812398045947, "replicas": [1, 1, 0] }
+    },
+    "edges": { "views": 999, "read-catalog": 998, "read-reviews": 998 }
+  },
+  "events": {
+    "total": 7963,
+    "byKind": { "inject": 1000, "deliver": 2995, "process": 3968 },
+    "byNode": {
+      "visitors": { "inject": 1000, "process": 990 },
+      "page": { "deliver": 999, "process": 990 },
+      "catalog": { "deliver": 998, "process": 998 },
+      "reviews": { "deliver": 998, "process": 990 }
+    },
+    "perSecond": [
+      "6594baf652d9",
+      "dffff9d7801e",
+      "2d70975b9a88",
+      "88924c7f1eeb",
+      "bbc1eda320d4",
+      "d76aae715318",
+      "764fd1e020a9",
+      "d247212ea422",
+      "f70d1a463f02",
+      "8d69a02f3929",
+      "0056011ae13e",
+      "79788c57d416",
+      "7b6248caf347",
+      "6011cc61d368",
+      "1df71255b4db",
+      "fd4608f82f4c",
+      "05c37ff49dd5",
+      "e7ae7421e7e1",
+      "bdacdf7deb91",
+      "2ab1b86fd059",
+      "67e9496abeef",
+      "6af08dee8496",
+      "2a17de8b13d4",
+      "342f9dae5dd4",
+      "307bd3ae0628",
+      "501373fb9258"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "Each page asks Catalogue and Reviews before it answers. At 5 s, Reviews becomes ten times slower.", "focus": ["page", "reviews"] },
+    { "atMs": 6000, "text": "Every page now waits two seconds for its reviews. Watch the 40 threads fill.", "focus": ["page", "reviews"] },
+    { "atMs": 10000, "text": "No thread is free, so visitors queue. A fallback alone would not help: nothing has failed yet, so there is nothing to answer.", "focus": ["visitors", "page"] },
+    { "atMs": 16000, "text": "Reviews is fast again, but the page still has its queue to work through.", "focus": ["page"] }
+  ],
+  "latency": {
+    "journeys": { "done": 782, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 782, "min": 240, "mean": 1189.2199488491049, "p50": 240, "p90": 4240, "max": 5440 },
+    "waitMs": {
+      "page": { "count": 782, "min": 0, "mean": 765.076726342711, "p50": 0, "p90": 4000, "max": 5200 },
+      "catalog": { "count": 782, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "reviews": { "count": 782, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "page": { "count": 782, "min": 230, "mean": 414.14322250639384, "p50": 230, "p90": 2030, "max": 2030 },
+      "catalog": { "count": 782, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "reviews": { "count": 782, "min": 200, "mean": 384.14322250639384, "p50": 200, "p90": 2000, "max": 2000 }
+    }
+  }
+}

@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Authored public test diagrams. */
 import { afterEach, expect, it, vi } from "vitest";
 import { toFlow } from "../canvas/convert";
 import type { CanvasSnapshot } from "../editor/useHistory";

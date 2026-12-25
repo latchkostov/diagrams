@@ -36,6 +36,29 @@ when the shop goes from 8 to 24 orders a second? Start with the original diagram
    still targets the same endpoint. Return to Edit and Undo. Replay with four
    slots to see all 400 orders finish again.
 
+## An outage and a fallback
+
+**A page without its reviews** (`optional-reviews`) plays one ten-second outage three times, with the same seed and the
+same two expectations: every visitor gets a page, and 95% of pages arrive within a second. No protection fails the
+second (p95 reaches 6.2 s), a timeout and breaker fail the first (467 views lost), and adding a fallback passes both,
+with 467 pages sent without reviews. Reviews slows down rather than going down: a component that is down refuses at
+once, which would leave the timeout nothing to do. Its Checks findings for lost views come from the second run.
+
+## Long polling
+
+Open **Browse examples → Cloud apps → Long polling: fewer requests, bigger bill**. Phones ask whether an order has
+changed. Does asking a tenth as often cost less?
+
+1. In Live, choose **Ask every few seconds** and open **Inputs & capacity → Monthly use**. 400 requests a second come
+   to about $3,440 a month at the example's prices. The API is the biggest cost.
+2. Choose **Hold each question for ten seconds**. Requests fall to 40 a second and the API's cost falls with them. The
+   total rises to about $5,570. Set **Compare with** to the first run: $2,130 more.
+3. Open the arrow beside **Order status**. Each call now lasts ten seconds, and a function is billed for the time it
+   waits: 40/s × 2.628 million seconds × 10 sec × 0.5 GB.
+4. Click any price and type your own. The prices in the file are round example numbers, not any vendor's.
+
+The example assumes one read of the table per question. A real long poll may read more often while it waits.
+
 ## Caching examples
 
 **A cache stampede** shows an expiry herd within ten seconds. Its five same-seed runs compare TTL only,
@@ -63,7 +86,7 @@ Keep the feature vocabulary small. Stable IDs are translated by `src/examples/ga
 | `rateLimits`     | Rate limits        | A rate-limiter stencil or explicit API quota models a rate limit.      |
 | `networkDevices` | Network devices    | A router, switch, firewall or ADC from the supported network families. |
 | `autoscaling`    | Autoscaling        | An explicit p3-a1 resource workload with an executable policy on.      |
-| `resilience`     | Retries & breakers | An executable retry, breaker or queue limit on a `p3-w2` diagram.      |
+| `resilience`     | Retries & breakers | An executable retry or breaker on a `p3-w2` diagram.                   |
 
 `scripts/example-shows.ts` computes these tags from actual diagram settings. Do not infer autoscaling
 from the presence of a serverless vendor icon: the example must demonstrate the feature. Add a tag

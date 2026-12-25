@@ -1,10 +1,12 @@
-import { t } from "../i18n";
+import { t as tr } from "../i18n";
+import { lossWords } from "./lossWords";
 // A finished trace (the whole fan-out tree from its root) as a sequence diagram: participants are the
 // nodes in path order, each message is an arrow (async open, sync solid, replies dashed), failures,
 // retries and dead letters are notes, and long quiet stretches become "gap" rows that say where the
 // time went. Pure data; `toMermaid` and `toSvg` render it.
 
 import type { MessageTrace, TraceStep } from "../sim/types";
+import { fallbackReason } from "./fallbackWords";
 import { buildJourney, edgeIndex, formatDuration, type DiagramLike, type Journey } from "./journey";
 
 export interface Participant {
@@ -76,6 +78,7 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
   const t0 = trace.startedAt;
   const items: (SequenceArrow | SequenceNote)[] = [];
   const failed = new Map<number, number>();
+  const drops = new Map<number, SequenceNote>();
   let streak: { note: SequenceNote; id: number; first: number } | undefined;
 
   trace.steps.forEach((step: TraceStep) => {
@@ -88,11 +91,11 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
       const style: ArrowStyle = via === "message" ? (edge.kind === "sync" ? "sync" : "async") : (via as ArrowStyle);
       const label =
         via === "reply"
-          ? "reply"
+          ? tr("traceCard.seqReply")
           : via === "retry"
-            ? `back to the broker after attempt ${failed.get(step.id) ?? 1}`
+            ? tr("traceCard.seqBack", { count: failed.get(step.id) ?? 1 })
             : via === "dlq"
-              ? `${step.type} (dead letter)`
+              ? tr("traceCard.seqDeadLetter", { type: step.type })
               : step.type;
       items.push({
         kind: "arrow",
@@ -112,14 +115,14 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
       // Back-to-back failures of one message at one node (in-place retries) read as one note.
       const prev = items.at(-1);
       if (prev && prev === streak?.note && streak.id === step.id && prev.over === step.node) {
-        prev.text = `✕ attempts ${streak.first}–${attempt} failed`;
+        prev.text = tr("traceCard.seqAttempts", { first: streak.first, last: attempt });
         return;
       }
       const note: SequenceNote = {
         kind: "note",
         t,
         over: step.node!,
-        text: `✕ attempt ${attempt} failed`,
+        text: tr("traceCard.seqAttempt", { count: attempt }),
         tone: "warn",
       };
       streak = { note, id: step.id, first: attempt };
@@ -129,15 +132,28 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
         kind: "note",
         t,
         over: step.node!,
-        text: `Dead-lettered after ${step.attempt ?? "?"} deliveries`,
+        text:
+          step.attempt === undefined
+            ? tr("traceCard.seqDeadLetteredUnknown")
+            : tr("traceCard.seqDeadLettered", { count: step.attempt }),
         tone: "danger",
       });
     } else if (step.kind === "drop") {
-      items.push({ kind: "note", t, over: step.node!, text: `Dropped: ${step.reason ?? "lost"}`, tone: "danger" });
+      const text = tr("traceCard.seqDropped", { reason: lossWords(step.reason) });
+      const note: SequenceNote = { kind: "note", t, over: step.node!, text, tone: "danger" };
+      drops.set(step.id, note);
+      items.push(note);
+    } else if (step.kind === "recover") {
+      // A caller above answered for it: what happened here stays, without the alarm.
+      const note = drops.get(step.id);
+      if (note) note.tone = "neutral";
     } else if (step.kind === "reject") {
-      items.push({ kind: "note", t, over: step.node!, text: tRejected(), tone: "neutral" });
+      items.push({ kind: "note", t, over: step.node!, text: tr("admission.rejected"), tone: "neutral" });
     } else if (step.kind === "block") {
-      items.push({ kind: "note", t, over: step.node!, text: "Blocked by a deny rule", tone: "neutral" });
+      items.push({ kind: "note", t, over: step.node!, text: tr("hover.blocked"), tone: "neutral" });
+    } else if (step.kind === "fallback") {
+      const text = tr("fallback.note", { reason: fallbackReason(step.edge, step.reason, diagram) });
+      items.push({ kind: "note", t, over: step.node!, text, tone: "neutral" });
     }
   });
 
@@ -173,13 +189,15 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
     } else if (item.kind === "note") add(item.over);
   }
 
+  const total = formatDuration(journey.totalMs);
   const facts = [
-    `${formatDuration(journey.totalMs)} end to end${journey.done ? "" : " so far"}`,
-    journey.copies ? `${journey.copies} ${journey.copies === 1 ? "copy" : "copies"}` : "",
-    journey.retries ? `${journey.retries} ${journey.retries === 1 ? "retry" : "retries"}` : "",
-    journey.deadLettered ? "dead-lettered" : "",
-    journey.dropped ? `${journey.dropped} dropped` : "",
-    journey.blocked ? `${journey.blocked} blocked by a deny rule` : "",
+    journey.done ? tr("traceCard.seqTotal", { time: total }) : tr("traceCard.seqTotalSoFar", { time: total }),
+    journey.copies ? tr("liveView.copies", { count: journey.copies }) : "",
+    journey.retries ? tr("traceCard.retries", { count: journey.retries }) : "",
+    journey.deadLettered ? tr("traceCard.seqWasDeadLettered") : "",
+    journey.dropped ? tr("traceCard.seqWasDropped", { count: journey.dropped }) : "",
+    journey.fallbacks ? tr("fallback.answered") : "",
+    journey.blocked ? tr("traceCard.seqWasBlocked", { count: journey.blocked }) : "",
   ].filter(Boolean);
 
   return {
@@ -200,23 +218,21 @@ function explainGap(journey: Journey, next: SequenceItem, from: number, labels: 
   const time = formatDuration(ms);
   const node = next.kind === "arrow" ? next.from : next.kind === "note" ? next.over : undefined;
   const name = node ? (labels.get(node) ?? node) : "";
-  if (!node) return `${time} later`;
+  if (!node) return tr("traceCard.gapLater", { time });
   const id = next.kind === "arrow" ? next.id : undefined;
   const retrying = journey.rows.some(
     (r) =>
       r.kind === "fail" && r.node === node && (id === undefined || r.id === id) && r.t >= from - 1e-6 && r.t <= next.t,
   );
-  if (retrying || (next.kind === "arrow" && next.style === "retry")) return `${time} at ${name}: failing and retrying`;
+  if (retrying || (next.kind === "arrow" && next.style === "retry")) return tr("traceCard.gapRetrying", { time, name });
   const visit = [...journey.visits]
     .reverse()
     .find((v) => v.node === node && (id === undefined || v.id === id) && v.at <= next.t + 1e-6);
-  if (!visit) return `${time} at ${name}`;
+  if (!visit) return tr("traceCard.gapAt", { time, name });
   const processing = visit.start !== undefined && visit.done !== undefined ? visit.done - visit.start : 0;
   const waited = Math.max(0, (visit.start ?? next.t) - visit.at);
   if (processing > 0 && waited >= processing)
-    return `${time} at ${name}: waited ${formatDuration(waited)} for a worker`;
-  if (processing > 0) return `${time} at ${name}: processing`;
-  return `${time} waiting in ${name}`;
+    return tr("traceCard.gapWaited", { time, name, waited: formatDuration(waited) });
+  if (processing > 0) return tr("traceCard.gapProcessing", { time, name });
+  return tr("traceCard.gapWaiting", { time, name });
 }
-
-const tRejected = () => t("admission.rejected");

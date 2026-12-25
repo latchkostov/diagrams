@@ -29,12 +29,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** New in English, and not translated yet: take a key out once every language has it. */
+const AWAITING = new Set<string>([]);
+
 it.each(Object.keys(catalogs).filter((code) => code !== "en-XA"))(
   "%s: every canvas-chrome message is present without translation transport artifacts",
   (code) => {
     const messages = JSON.parse(readFileSync(`src/i18n/locales/${code}.json`, "utf8")) as Record<string, string>;
-    for (const key of Object.keys(en).filter((key) =>
-      /^(menu|command|chrome|gallery|edit|canvas|library)\./.test(key),
+    for (const key of Object.keys(en).filter(
+      (key) => /^(menu|command|chrome|gallery|edit|canvas|library)\./.test(key) && !AWAITING.has(key),
     )) {
       expect(messages[key], `${code}: ${key}`).toBeTypeOf("string");
       expect(messages[key], `${code}: ${key}`).not.toMatch(/ZXQ|QXZ|\[\d{4}\]|\n/);

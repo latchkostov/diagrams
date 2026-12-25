@@ -3,11 +3,13 @@ import type { LiveController } from "./controller";
 import { TroubleWatcher, pickTrouble, type Trouble, type TroubleMemory } from "./observedTrouble";
 import { simulationEdges } from "../sim/topology";
 import { state as language } from "../i18n";
-import { threadFixOffThread, warmChecksWorker } from "../canvas/checks/runner";
 import { revisionAtLeast } from "../model/revisions";
 import type { ThreadFixRequest } from "./threadFixPlan";
 import type { TroubleAction } from "./observedTrouble";
 import type { LiveState } from "./controller";
+
+// The checks' code is a download of its own (the canvas loads it with its first check).
+const checks = () => import("../canvas/checks/runner");
 
 /** Confirms a thread-exhaustion fix with a same-seed replay (off the UI thread); undefined: none confirmed. */
 export type VerifyThreadFix = (request: ThreadFixRequest) => Promise<TroubleAction | undefined>;
@@ -39,9 +41,17 @@ export class TroubleTracker {
 
   constructor(
     private readonly controller: LiveController,
-    private readonly verify: VerifyThreadFix = threadFixOffThread,
+    private readonly verify: VerifyThreadFix = (request) =>
+      checks().then(
+        (m) => m.threadFixOffThread(request),
+        () => undefined,
+      ),
     /** Readies the verifier before its first request, so a confirmed fix replaces Events sooner. */
-    private readonly warm: () => void = warmChecksWorker,
+    private readonly warm: () => void = () =>
+      void checks().then(
+        (m) => m.warmChecksWorker(),
+        () => {},
+      ),
   ) {
     this.observe();
   }
@@ -94,7 +104,7 @@ export class TroubleTracker {
       edges: Object.fromEntries(
         Object.entries(st.snapshot.edges).map(([id, edge]) => [
           id,
-          { ...edge, recentTimedOut: currentHealth(edge.calls).timedOut },
+          { ...edge, recentTimedOut: currentHealth(edge.calls).unansweredTimeouts },
         ]),
       ),
       expectedTimeouts: new Set(

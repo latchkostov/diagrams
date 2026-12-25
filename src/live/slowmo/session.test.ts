@@ -37,6 +37,31 @@ function setup(opts: { traffic: boolean; play?: number; sim?: string; replayDela
   return { c, slow, engine };
 }
 
+it("in another language, keeps a script whose beats can't be told again one for one", () => {
+  const { c } = setup({ traffic: true });
+  let fewer = false;
+  const asked: (boolean | undefined)[] = [];
+  const slow = new SlowMotion(c, {
+    code,
+    build: (trace, waiting, said) => {
+      asked.push(said?.reduced);
+      const script = buildScript({ trace, diagram: kafka, roleOf, waiting });
+      return fewer ? { ...script, beats: script.beats.slice(1) } : script;
+    },
+    schedule: now,
+  });
+  slow.start({ kind: "next", node: "payments" });
+  const { script } = slow.getState();
+  slow.reword();
+  // The view builds it as it was first built, even if the device now asks for less motion.
+  expect(asked).toEqual([undefined, script!.reduced]);
+  expect(slow.getState().script?.beats).toEqual(script!.beats);
+  fewer = true;
+  const before = slow.getState().script;
+  expect(() => slow.reword()).not.toThrow();
+  expect(slow.getState().script).toBe(before);
+});
+
 /** The engine's whole visible state, to compare before and after. */
 const fingerprint = (engine: SimEngine) => {
   const s = engine.snapshot();

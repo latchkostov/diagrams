@@ -1,4 +1,3 @@
-import { explanationRate } from "../planning/format";
 import { t } from "../i18n/core";
 import { formatNumber } from "../i18n/number";
 import { formatList } from "../i18n/format";
@@ -8,6 +7,7 @@ import { planFixLabel, planSentence } from "../planning/scalingPlanText";
 import type { CheckFix, CheckRule } from "./types";
 import { presentResilienceFinding, presentResilienceRule } from "./resiliencePresentation";
 import { presentCacheFinding, presentCacheRule } from "./cachePresentation";
+import { presentFindingWords, presentFix, presentRuleWords } from "./rulePresentation";
 
 export function presentRule(rule: CheckRule): CheckRule {
   if (rule.id === "message-loop") return { ...rule, name: t("messageLoop.name"), about: t("messageLoop.about") };
@@ -17,7 +17,7 @@ export function presentRule(rule: CheckRule): CheckRule {
     return { ...rule, name: t("waitChecks.blindName"), about: t("waitChecks.blindAbout") };
   if (rule.id === "call-timeout")
     return { ...rule, name: t("waitChecks.timeoutName"), about: t("waitChecks.timeoutAbout") };
-  return presentCacheRule(presentResilienceRule(rule));
+  return presentRuleWords(presentCacheRule(presentResilienceRule(rule)));
 }
 
 function requestLabel(label: NonNullable<CheckFix["requestLabel"]>): string {
@@ -95,13 +95,13 @@ export function presentFinding(finding: Finding): Finding {
       ...(finding.fix
         ? {
             fix: {
-              ...finding.fix,
+              ...presentFix(finding.fix),
               label: finding.fix.planLabel
                 ? (planFixLabel(finding.fix.planLabel) ?? finding.fix.label)
                 : finding.fix.requestLabel
                   ? requestLabel(finding.fix.requestLabel)
                   : finding.fix.label,
-              options: finding.fix.options?.map((o) => {
+              options: presentFix(finding.fix).options?.map((o) => {
                 // Sizing that also adds partitions names each broker change beside the replicas, in label and chip.
                 const words = o.requestLabel
                   ? formatList([
@@ -111,7 +111,7 @@ export function presentFinding(finding: Finding): Finding {
                       ),
                     ])
                   : undefined;
-                return { ...o, label: words ?? o.label, short: words ?? o.short };
+                return words ? { ...o, label: words, short: words } : o;
               }),
             },
           }
@@ -158,40 +158,7 @@ export function presentFinding(finding: Finding): Finding {
                     : t("autoscaling.checkMax", { needed: resource.needed, max: resource.max }),
       rationale: t("autoscaling.checkWhy"),
     };
-  const note = finding.brokerAssignment;
-  const fix = finding.fix;
-  const rejection = finding.admissionRejection;
-  const message = finding.threadDeadlock
-    ? finding.message.replace(
-        " Every thread can wait on the loop: deadlocked until a timeout breaks it.",
-        ` ${t("waitChecks.deadlock")}`,
-      )
-    : rejection
-      ? finding.message.replace(
-          rejection.text,
-          t("admission.rejectEstimate", { rate: explanationRate(rejection.rate, "req/s") }),
-        )
-      : finding.message;
-  return {
-    ...finding,
-    rationale: finding.brokerRationale === "no-reader" ? t("broker.noReader") : finding.rationale,
-    message: note
-      ? message.replace(
-          note.text,
-          `${t("broker.assigned", { active: note.active, configured: note.configured })} · ${assignmentLabel(note.spec)}.`,
-        )
-      : message,
-    ...(fix
-      ? {
-          fix: {
-            ...fix,
-            label: (fix.brokerChanges ?? []).reduce(
-              (text, c) =>
-                text.replace(c.text, t("broker.fix", { name: c.name, kind: assignmentLabel(c.spec), count: c.count })),
-              fix.label,
-            ),
-          },
-        }
-      : {}),
-  };
+  return finding.words
+    ? presentFindingWords(finding, finding.words)
+    : { ...finding, ...(finding.fix ? { fix: presentFix(finding.fix) } : {}) };
 }

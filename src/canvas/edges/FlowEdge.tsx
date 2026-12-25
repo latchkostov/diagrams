@@ -25,6 +25,7 @@ import { requireEdgeModules } from "./readiness";
 import { routeGeometry } from "../geometry/shapedRuntime";
 import { defineLazySurface } from "../../lib/lazySurface";
 import { useChip } from "../lowZoom";
+import { t, useLocale } from "../../i18n";
 const EdgeControls = defineLazySurface({
   id: "edge.shaping",
   load: () => import("./EdgeRouteHandles").then((m) => m.EdgeRouteHandles),
@@ -57,6 +58,7 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
     requireEdgeModules(custom, dependency);
   }, [custom, dependency]);
   const detailsSnapshot = useCallback(() => (dependency ? edgeDetailsSnapshot() : undefined), [dependency]);
+  useLocale(); // the tooltip
   const Details = useSyncExternalStore(subscribeEdgeDetails, detailsSnapshot, detailsSnapshot);
   const route = useEdgeRoute(id, useRoutingOptions());
   const dep = useGraphStore(
@@ -174,7 +176,7 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
               tabIndex: -1,
               role: "button",
               "aria-describedby": card ? `edge-settings-${id}` : undefined,
-              "aria-label": `${label.text}: show settings`,
+              "aria-label": t("edge.showSettings", { label: label.text }),
             }
           : {})}
         {...labelEvents}
@@ -246,7 +248,7 @@ function FlowEdgeImpl(props: EdgeProps<DiagramFlowEdge>) {
         strokeOpacity={0}
         strokeWidth={22}
       />
-      {title(deny ? Details?.denyTip : tip)}
+      {title(deny ? Details?.denyTip() : tip)}
       {denyMarker}
       {controls}
       {body && (

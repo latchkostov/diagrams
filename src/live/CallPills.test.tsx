@@ -154,3 +154,49 @@ it("colours the retry glyph independently from the pale annotation words", () =>
   expect(html).toContain('class="lv-pill-glyph is-retry"');
   expect(html).toContain(">↻</span>");
 });
+
+it("the pill says how much the fallback answers, while calls fail and while the breaker is open", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"),
+    root = createRoot(host);
+  const plain = () => host.textContent?.replace(/[\u2066-\u2069]/g, "");
+  const render = (call: object) =>
+    act(() =>
+      root.render(
+        <CallPills
+          calls={[{ id: "call", from: "Page", to: "Reviews", held: 2, inFlight: 2, windowSucceeded: 62, ...call }]}
+        />,
+      ),
+    );
+  try {
+    await render({});
+    expect(plain()).not.toContain("fallback");
+    // Only the fallback's count changes: the memoized pill must still notice.
+    await render({ windowFallback: 38 });
+    expect(plain()).toContain("· fallback 38%");
+    // Rounding never hides a few answers, or claims every call was answered while one succeeded.
+    await render({ windowFallback: 0.1 });
+    expect(plain()).toContain("fallback 1%");
+    await render({ windowFallback: 1000, windowSucceeded: 1 });
+    expect(plain()).toContain("fallback 99%");
+    const breaker = { state: "open", remainingMs: 2400, probes: 3, probesSettled: 0 };
+    await render({ windowFallback: 5, windowSucceeded: 0, breaker });
+    expect(plain()).toContain("● Open · fallback 100% · 3 s");
+    const alarm = () => host.querySelector(".lv-pill-glyph.is-loss") !== null;
+    expect(alarm()).toBe(true);
+    // Nothing is left unanswered, so an open breaker is no alarm.
+    await render({ windowFallback: 5, windowSucceeded: 0, breaker, unanswered: 0 });
+    expect(plain()).toContain("● Open · fallback 100% · 3 s");
+    expect(alarm()).toBe(false);
+    // After the outage only the share is left to say.
+    await render({ windowFallback: 5, windowSucceeded: 0, held: 0, inFlight: 0, unanswered: 0 });
+    expect(plain()).toBe("↗ Fallback 100%");
+    await render({ windowFallback: 5, windowSucceeded: 0, breaker });
+    expect(host.querySelector('[data-testid="call-pill-call"]')?.getAttribute("aria-label")).toMatch(
+      /answered 5 calls from a fallback/,
+    );
+  } finally {
+    await act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

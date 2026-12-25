@@ -1,0 +1,127 @@
+{
+  "run": {
+    "time": 30000,
+    "totalMs": 30000,
+    "done": true,
+    "scale": 10,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "answered", "label": "Order status answers over 380 a second", "status": "pass", "value": 399.9800010332315 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "Status checks" },
+      { "atMs": 30000, "kind": "traffic", "label": "Status checks ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "phones": { "replicas": [1, 1, 0] },
+        "api": { "replicas": [1, 1, 0] },
+        "status": { "replicas": [1, 1, 0] },
+        "orders": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 12,
+      "nodes": {
+        "phones": { "processed": 396, "throughput": 39.995993216389216, "replicas": [1, 1, 0] },
+        "api": { "processed": 396, "throughput": 39.995993216389216, "replicas": [1, 1, 0] },
+        "status": { "processed": 396, "inFlight": 3, "throughput": 39.995993216389216, "replicas": [1, 1, 0] },
+        "orders": { "processed": 396, "backlog": 1, "throughput": 39.995993216389216, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 12,
+      "nodes": {
+        "phones": { "processed": 796, "throughput": 39.99800001221475, "replicas": [1, 1, 0] },
+        "api": { "processed": 796, "throughput": 39.99800001221475, "replicas": [1, 1, 0] },
+        "status": { "processed": 796, "inFlight": 3, "throughput": 39.99800001221475, "replicas": [1, 1, 0] },
+        "orders": { "processed": 796, "backlog": 1, "throughput": 39.99800001221475, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 12,
+      "nodes": {
+        "phones": { "processed": 1196, "throughput": 39.99800010332315, "replicas": [1, 1, 0] },
+        "api": { "processed": 1196, "throughput": 39.99800010332315, "replicas": [1, 1, 0] },
+        "status": { "processed": 1196, "inFlight": 3, "throughput": 39.99800010332315, "replicas": [1, 1, 0] },
+        "orders": { "processed": 1196, "backlog": 1, "throughput": 39.99800010332315, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 30000,
+    "inSystem": 12,
+    "real": {
+      "phones": { "processed": 11960, "throughput": 399.9800010332315, "replicas": [1, 1, 0] },
+      "api": { "processed": 11960, "throughput": 399.9800010332315, "replicas": [1, 1, 0] },
+      "status": { "processed": 11960, "inFlight": 30, "throughput": 399.9800010332315, "replicas": [1, 1, 0] },
+      "orders": { "processed": 11960, "backlog": 10, "throughput": 399.9800010332315, "replicas": [1, 1, 0] }
+    },
+    "edges": { "ask": 1199, "invoke": 1199, "read": 1197 }
+  },
+  "events": {
+    "total": 9579,
+    "byKind": { "inject": 1200, "deliver": 3595, "process": 4784 },
+    "byNode": {
+      "phones": { "inject": 1200, "process": 1196 },
+      "api": { "deliver": 1199, "process": 1196 },
+      "status": { "deliver": 1199, "process": 1196 },
+      "orders": { "deliver": 1197, "process": 1196 }
+    },
+    "perSecond": [
+      "5a846f6632d6",
+      "171f8748be3f",
+      "068e4d035d1b",
+      "a20792da4c9b",
+      "2f80f66b2d17",
+      "ebbbd922c435",
+      "e3540acbdf4c",
+      "0afdded31ea4",
+      "8fb43df185e1",
+      "995a03ef7273",
+      "d7a2b1de316f",
+      "02bb1ea95826",
+      "72ada76f4011",
+      "8f7b5928c355",
+      "5355cd738eec",
+      "a9bce71fd222",
+      "e03fe2bac21f",
+      "daf1715f56aa",
+      "c2f186616eee",
+      "4518e44649f3",
+      "fd94ff51bf4f",
+      "01eb752a8c76",
+      "c3c53b87d671",
+      "fda6c956b8bb",
+      "df01a4ba3def",
+      "e5feb562586e",
+      "8c1fe4f04d61",
+      "da54ad3f4829",
+      "5a57f5cd3bb7",
+      "3cb93ba5b22b",
+      "fdfb66b30c63"
+    ]
+  },
+  "notes": [],
+  "latency": {
+    "journeys": { "done": 1196, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 1196, "min": 90, "mean": 90, "p50": 90, "p90": 90, "max": 90 },
+    "waitMs": {
+      "api": { "count": 1196, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "status": { "count": 1196, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "orders": { "count": 1196, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "api": { "count": 1196, "min": 80, "mean": 80, "p50": 80, "p90": 80, "max": 80 },
+      "status": { "count": 1196, "min": 70, "mean": 70, "p50": 70, "p90": 70, "max": 70 },
+      "orders": { "count": 1196, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    }
+  }
+}

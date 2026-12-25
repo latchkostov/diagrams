@@ -5,6 +5,7 @@ import type { DiagramOp } from "../ai";
 import type { CheckRuleId } from "../model/checks";
 import type { CheckContext } from "./context";
 import type { BrokerSpec } from "../model/brokers";
+import type { FindingWords, FixWords } from "./words";
 
 export type { CheckRuleId } from "../model/checks";
 
@@ -12,6 +13,8 @@ export type { CheckRuleId } from "../model/checks";
 export type CheckSeverity = "warning" | "suggestion";
 
 export interface CheckFix {
+  /** The label and choice as data, worded in the person's language by the UI (src/checks/rulePresentation.ts). */
+  words?: FixWords;
   cacheLabel?: { kind: "coalesce" | "stale" | "ttl" | "method" | "replicas"; value?: number; method?: string };
   resilienceLabel?: { kind: string; value?: number; name?: string };
   messageLabel?: { kind: "filter" | "rename"; types: string[] };
@@ -23,7 +26,7 @@ export interface CheckFix {
   label: string;
   /** The change as edit_diagram ops: one applyOps call, one undo step. Absent when it needs a choice. */
   ops?: DiagramOp[];
-  /** What has to be chosen first, when there are no ops ("Pick what reads orders.dlq…"). */
+  /** What has to be chosen first, when there are no ops ("Pick a component to read from orders.dlq…"). */
   choice?: string;
   /**
    * Other ways to make the same change, one click each (a gateway of another kind): shown as chips beside the
@@ -33,6 +36,7 @@ export interface CheckFix {
 }
 
 export interface CheckFixOption {
+  words?: FixWords;
   cacheLabel?: CheckFix["cacheLabel"];
   resilienceLabel?: CheckFix["resilienceLabel"];
   messageLabel?: CheckFix["messageLabel"];
@@ -49,6 +53,8 @@ export interface CheckFixOption {
 }
 
 export interface Finding {
+  /** Title, message and rationale as data, worded in the person's language by the UI. */
+  words?: FindingWords;
   cacheFinding?: {
     kind: "cache-stampede" | "cache-cold-start" | "cache-ttl-short" | "cache-method";
     node: string;

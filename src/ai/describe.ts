@@ -11,6 +11,7 @@ import { analyzeCapacity } from "../sim/capacity";
 import { compileTopology, deadLetterRoutes } from "../sim/topology";
 import { scenarioPlans } from "../sim/scalingPlanner";
 import { planMessage } from "../checks/scalingFindings";
+import { costFacts, costLines } from "../cost/describe";
 import { messageTypesAt } from "../model/messageTypes";
 import { describeResilience } from "./resilience";
 import { cacheEnabled, cacheCapable, type CachePolicy } from "../model/caching";
@@ -148,6 +149,11 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
     const { shown, omitted } = typeList(types);
     return ` ${field}=${JSON.stringify(shown)}${omitted ? ` ${field}Omitted=${omitted}` : ""}`;
   };
+  const priced = d.simulations?.find((s) => s.id === options.cost || s.title === options.cost);
+  if (typeof options.cost === "string" && !priced)
+    throw new Error(`No saved simulation ${quote(options.cost)}. Use true for the diagram's own rates.`);
+  // The same analysis again, at a steady rate: only when asked, and only where the analysis above runs.
+  const cost = options.cost && analysis ? costFacts(d, priced, focus && new Set(nodes.map((n) => n.id))) : undefined;
   if (options.format === "json") {
     let remaining = limit;
     const take = <T>(items: T[]) => {
@@ -188,7 +194,18 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
           }
         : {}),
       ...(analysis?.routeDemand ? { routeDemand: analysis.routeDemand } : {}),
-      truncated: nodes.length + edges.length + groups.length + notes.length + sims.length > limit,
+      ...(cost
+        ? {
+            monthlyUse: {
+              ...cost,
+              components: cost.components.slice(0, limit),
+              notCounted: cost.notCounted.slice(0, limit),
+            },
+          }
+        : {}),
+      truncated:
+        nodes.length + edges.length + groups.length + notes.length + sims.length > limit ||
+        (!!cost && Math.max(cost.components.length, cost.notCounted.length) > limit),
     });
   }
   const lines = [
@@ -196,6 +213,14 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
   ];
   if (d.description) lines.push(`description: ${quote(d.description)}`);
   if (!types.complete) lines.push("Message type propagation incomplete: work budget reached.");
+  // Asked for by name, so it comes first, in at most half the lines.
+  if (cost) {
+    const facts = [...costLines(cost, limit)];
+    const shown = facts.slice(0, Math.ceil(limit / 2));
+    lines.push(...shown);
+    if (shown.length < facts.length) lines.push(`  … ${facts.length - shown.length} more; use focus for one component`);
+  } else if (options.cost)
+    lines.push("monthly use: this diagram is too large to analyse (over 200 nodes or 500 connections).");
   lines.push("nodes:");
   const shownNodes = nodes.slice(0, Math.max(0, limit - lines.length - 1));
   for (const n of shownNodes) {

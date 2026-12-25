@@ -268,11 +268,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Shoppers sends Request",
+        "caption": "Shoppers · sent Request",
         "rowKey": "0",
         "i": 0,
         "color": "#18a6b5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Request"
       },
       { "kind": "travel", "msg": 1, "type": "Request", "edge": "shoppers--ingress", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "Request", "tone": "plain", "i": 1, "color": "#18a6b5", "rowKey": "3" },
       {

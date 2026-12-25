@@ -7,6 +7,7 @@ export const stencils: readonly Stencil[] = catalog;
 
 export const FALLBACK_STENCIL: Stencil = {
   id: "generic.unknown",
+  // eslint-disable-next-line local/no-literal-ui-text -- stencilLabel says it for people
   label: "Unknown",
   category: "generic",
   vendor: "Generic",

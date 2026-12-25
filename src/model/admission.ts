@@ -52,3 +52,8 @@ export interface BreakerPolicy {
   openMs?: number;
   halfOpenCalls?: number;
 }
+
+/** What a caller answers with once a call has finally failed: a cached value, a default, a page without that part. */
+export interface FallbackPolicy {
+  latencyMs?: number;
+}

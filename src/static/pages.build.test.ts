@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { build, type Rollup } from "vite";
-import { catalogLocales, i18n, numberedKeys, readCatalog } from "../../scripts/i18n-plugin";
+import { catalogLocales, i18n, numberedKeys, readCatalog, stencilText } from "../../scripts/i18n-plugin";
 import en from "../i18n/en";
 import { argsOf, parse, tagsOf } from "../i18n/icu";
 import { buildStaticScript } from "../../scripts/static-pages";
@@ -38,9 +38,11 @@ describe("standalone page builds", () => {
         // The two pages here, and the Confluence app's own bundle.
         .filter((key) => !/^(?:staticAuth|staticSkill|viewerForge)\./.test(key) && key in messages)
         .map((key) =>
-          argsOf(parse(en[key])).size === 0 && tagsOf(parse(en[key])).size === 0 && !numbered.has(key)
-            ? en[key]
-            : String(keys.indexOf(key)),
+          stencilText(key)
+            ? `@${en[key]}`
+            : argsOf(parse(en[key])).size === 0 && tagsOf(parse(en[key])).size === 0 && !numbered.has(key)
+              ? en[key]
+              : String(keys.indexOf(key)),
         ),
     );
     expect(Object.keys(catalog).sort()).toEqual([...expected].sort());

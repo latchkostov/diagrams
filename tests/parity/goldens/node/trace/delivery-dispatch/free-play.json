@@ -93,11 +93,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Diner app sends Diner app",
+        "caption": "Diner app · sent Diner app",
         "rowKey": "0",
         "i": 0,
         "color": "#56B4E9",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Diner app"
       },
       { "kind": "travel", "msg": 1, "type": "Diner app", "edge": "diners--glb", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "Diner app", "tone": "plain", "i": 1, "color": "#56B4E9", "rowKey": "3" },
       {

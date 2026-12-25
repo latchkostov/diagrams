@@ -215,7 +215,7 @@
       "expectations": [
         {
           "id": "goodput",
-          "label": "Shop goodput â‰¥ 270/s at the end",
+          "label": "Shop goodput ≥ 270/s at the end",
           "metric": {
             "node": "shop",
             "field": "goodput"
@@ -363,7 +363,7 @@
       "expectations": [
         {
           "id": "goodput",
-          "label": "Shop goodput â‰¥ 270/s at the end",
+          "label": "Shop goodput ≥ 270/s at the end",
           "metric": {
             "node": "shop",
             "field": "goodput"
@@ -515,7 +515,7 @@
       "expectations": [
         {
           "id": "goodput",
-          "label": "Shop goodput â‰¥ 270/s at the end",
+          "label": "Shop goodput ≥ 270/s at the end",
           "metric": {
             "node": "shop",
             "field": "goodput"
@@ -668,7 +668,7 @@
       "expectations": [
         {
           "id": "goodput",
-          "label": "Shop goodput â‰¥ 270/s at the end",
+          "label": "Shop goodput ≥ 270/s at the end",
           "metric": {
             "node": "shop",
             "field": "goodput"
@@ -811,7 +811,7 @@
       "expectations": [
         {
           "id": "goodput",
-          "label": "Shop goodput â‰¥ 270/s at the end",
+          "label": "Shop goodput ≥ 270/s at the end",
           "metric": {
             "node": "shop",
             "field": "goodput"

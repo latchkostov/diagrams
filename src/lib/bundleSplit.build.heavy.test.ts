@@ -7,6 +7,7 @@ import { APPROVED_STUN, APPROVED_TRACKERS } from "../../scripts/deployment-env";
 import { selfHostHeaderManifest } from "../../scripts/self-host-headers";
 import { productionBuild } from "../test/productionBuild";
 import { checkLocaleSizes } from "../../scripts/locale-budget.mjs";
+import { UNUSED_SELECTION_METHODS } from "../../scripts/pan-zoom-transitions";
 
 // What the production build loads up front, checked on the real build: the code that only some sessions
 // use stays out of the startup JavaScript (the entry and the chunks it preloads), and out of the canvas's
@@ -16,10 +17,14 @@ import { checkLocaleSizes } from "../../scripts/locale-budget.mjs";
 
 /** Never in the startup JavaScript. */
 const NOT_AT_STARTUP: [string, RegExp][] = [
+  ["the layouts of Tidy up and Auto-layout", /[/\\]src[/\\]editor[/\\](?:layouts?|tidy)\.ts$/],
+  ["what runs the checks", /[/\\]src[/\\]canvas[/\\]checks[/\\]runner\.ts$/],
+  ["D3 colours", /[/\\]d3-color[/\\]/],
   [
     "toast renderer and interaction store",
     /[/\\]src[/\\]interop[/\\]ui[/\\](?:Toaster\.tsx|toastRuntime\.ts|toastEngagement\.ts|toastFeedback\.ts)$/,
   ],
+  ["monthly use and its billing rules", /[/\\]src[/\\]cost[/\\]/],
   ["full trace journey construction", /[/\\]src[/\\]trace[/\\]journey\.ts$/],
   ["tutorial lesson data", /[/\\]src[/\\]tutorials[/\\]catalog[/\\]/],
   ["tutorial runtime", /[/\\]src[/\\]tutorials[/\\](?:runner|machine|checks|TutorialApp|TutorialsView)\.tsx?$/],
@@ -148,6 +153,12 @@ const NOT_WITH_CANVAS = NOT_AT_STARTUP.filter(
       "annotation editing",
     ].includes(what),
 );
+
+/**
+ * Neither can read a constant too early: Live's implementation with Rolldown's re-export of it for import(), and
+ * the entry, whose own code is only the preload polyfill, with the shell. Don't add one that holds our modules.
+ */
+const HARMLESS_CYCLES = ["LiveSession + LiveSession", "index + shell-runtime"];
 
 interface Build {
   chunks: Rollup.OutputChunk[];
@@ -305,7 +316,29 @@ const liveChunk = (b: Build = plain()) => {
   return live;
 };
 
+/** Chunks that import each other statically, by name: one of them runs before what it reads from the other exists. */
+function cycles(b: Build): string[] {
+  const reach = new Map(
+    b.chunks.map((c) => [
+      c,
+      closure(
+        c.imports.map((name) => chunkIn(b, name)),
+        b,
+      ),
+    ]),
+  );
+  const found = b.chunks
+    .filter((c) => reach.get(c)!.has(c))
+    .map((c) => [...reach.get(c)!].filter((other) => reach.get(other)!.has(c)).map((other) => other.name));
+  return [...new Set(found.map((names) => names.sort().join(" + ")))].sort();
+}
+
 describe("production bundle split", () => {
+  it("has no chunks that import each other", () => {
+    // A module that several chunk groups need, and that no group names, lands in whichever chunk Rolldown picks. When
+    // that one also imports from the group, a constant is read before it's set, and only the built app crashes.
+    for (const build of [plain(), rooms]) expect(cycles(build)).toEqual(HARMLESS_CYCLES);
+  });
   it("keeps viewport transitions without unused DOM transition helpers", () => {
     for (const build of [plain(), rooms]) {
       const modules = bundled(closure([canvasChunk(build)], build)).map((id) => id.replaceAll("\\", "/"));
@@ -322,6 +355,12 @@ describe("production bundle split", () => {
           name,
         ).toBe(true);
       expect(modules.some((id) => id.endsWith("/d3-interpolate/src/zoom.js"))).toBe(true);
+      // Selections of the one element React Flow pans, zooms or drags.
+      expect(
+        modules.filter((id) =>
+          UNUSED_SELECTION_METHODS.some((name) => id.endsWith(`/d3-selection/src/selection/${name}.js`)),
+        ),
+      ).toEqual([]);
     }
   });
   it("compresses Live's existing static graph together without coupling independent consumers to its UI", () => {
@@ -399,7 +438,9 @@ describe("production bundle split", () => {
         NOT_AT_STARTUP.filter(([what]) => what === "production badge attributes"),
       ),
     ).toEqual(["production badge attributes"]);
-    expect(gzip(canvas)).toBeLessThanOrEqual(383_000 - 8_192 - 4_096);
+    // 359.8 kB, 1 kB to spare, and 2.8 kB for what the next features draw on the canvas itself: levels of detail,
+    // comments, comparing versions, a diagram from traces. The rest of a feature loads when used.
+    expect(gzip(canvas)).toBeLessThanOrEqual(363_600);
     expect(
       [...canvas].flatMap((c) =>
         Object.entries(c.modules)
@@ -409,7 +450,7 @@ describe("production bundle split", () => {
     ).not.toContain("matchAnnotate");
     // The app bezel owns history; the fallback strip is only for the development/E2E Lab.
     expect(canvasChunk(b).code.includes("bezel-history")).toBe(false);
-    expect(gzip(extra)).toBeLessThanOrEqual(135_000 - 6_144);
+    expect(gzip(extra)).toBeLessThanOrEqual(126_300);
     expect(live!.code).not.toContain("live-ai-panel");
     expect(
       found(bundled(canvas), [
@@ -452,6 +493,16 @@ describe("production bundle split", () => {
     expect(found(bundled(closure([fallback!], b)), modules)).toEqual(modules.map(([name]) => name));
     // The worker draws the exact same implementation, already delivered in its own asset.
     expect(assets.some((asset) => /particleWorker-.*\.js$/.test(asset.fileName))).toBe(true);
+  });
+  it("gives messages luck of their own in What breaks first's worker, and leaves the code for it out of Live", () => {
+    const worker = assets.find((asset) => /outageWorker-.*\.js$/.test(asset.fileName));
+    expect(String(worker?.source)).toContain(".whereabouts=");
+    const lucky = /\bwhereabouts\b|\.luck\b/;
+    const all = plain().chunks.filter((chunk) => lucky.test(chunk.code));
+    expect(all.map((chunk) => chunk.fileName)).toEqual([]);
+    // Nor does any other worker carry it, though one of them plays runs too.
+    const others = assets.filter((asset) => /\.js$/.test(asset.fileName) && lucky.test(String(asset.source)));
+    expect(others.map((asset) => asset.fileName)).toEqual([worker!.fileName]);
   });
   it("loads the cache runtime separately from Live and keeps it below 5 KiB gzip", () => {
     const b = plain();
@@ -566,6 +617,8 @@ describe("production bundle split", () => {
         "capacity analysis",
         /[/\\]src[/\\](?:live[/\\]capacityView|sim[/\\](?:capacity|capacityPlanning|waitingPlan|admissionPlanning|resourcePlanning))\.ts$/,
       ],
+      // Only a diagram that scales plays with these; the fleet they decide for stays in the engine.
+      ["scaling policies", /[/\\]src[/\\]sim[/\\](?:scalingRuntime|cloudScalers|keda|hpa)\.ts$/],
       ["Live overflow items", /[/\\]src[/\\]live[/\\]LiveMoreItems\.tsx$/],
       ["edit-mode capacity", /[/\\]src[/\\]live[/\\]session[/\\]EditCapacity\.tsx$/],
     ];

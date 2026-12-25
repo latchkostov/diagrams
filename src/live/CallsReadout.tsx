@@ -6,7 +6,7 @@ import { callFailureRate } from "./callFailureRate";
 import { isolate } from "./bidi";
 import { BreakerReadout } from "./BreakerReadout";
 import { ReadoutFacts } from "./ReadoutFacts";
-import { formatRate } from "./format";
+import { formatCount, formatRate } from "./format";
 
 export function CallsReadout({
   diagram,
@@ -66,6 +66,11 @@ export function CallsReadout({
               </p>
             )}
             <p>{docked ? t("workspaceLive.retryPolicy", retryValues) : t("resilience.policy", retryValues)}</p>
+            {calls.fallback !== undefined && (
+              <p data-testid={`calls-fallback-${e.id}`}>
+                {t("fallback.answered")}: {formatCount(calls.fallback)}
+              </p>
+            )}
             {breaker && <BreakerReadout id={e.id} breaker={breaker} calls={calls} testId={`calls-breaker-${e.id}`} />}
             {!!calls.ambiguous &&
               retryIdempotency((e.props?.caller as EdgeSimProps["caller"])?.retry, request?.address.method) !==

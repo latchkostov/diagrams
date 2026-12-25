@@ -2,6 +2,7 @@ import { createWork } from "./engine/model";
 import { cacheEnabled } from "../model/caching";
 import { requireCacheRuntime, type CacheRuntime } from "./cache/cacheBridge";
 import { prepareAside, finishAside, type AsideFetch } from "./cache/cacheAside";
+import { joinCover, shareCovers } from "./covers";
 import { createResources } from "./engine/resources";
 import { createBroker } from "./engine/broker";
 import { createExecutionReservations } from "./executionReservations";
@@ -14,7 +15,7 @@ import { validateAllocationActions } from "./allocation";
 import { t } from "../i18n/core";
 import { createFleet, configureConcurrency, fleetReadout, resourceReadout } from "./autoscaling";
 import { controllerSyncMs, replicaRange } from "../model/resourceRuntime";
-import { shiftCloud } from "./cloudScalers";
+import { assertScaling, requireScalingRuntime } from "./scalingBridge";
 import type { DiagramFile } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import { messageColor } from "./colors";
@@ -28,6 +29,7 @@ import { queueGrant } from "./admission";
 import { Deque } from "./deque";
 import { createLineage } from "./lineage";
 import { createLatencyBudget, createLatencyRecorder, recordLatency, latencyMetrics } from "./latency";
+import { LUCK } from "./luck";
 import { mulberry32 } from "./rng";
 import { forwardingShare, forwardingTargets, outputType, compileTopology, type CompiledTopology } from "./topology";
 import { resolveScale, resolveMultiplier, representedOf, unitsOf, roundDots, roundCounts, roundRoute } from "./units";
@@ -71,6 +73,7 @@ import { STEP } from "./timing";
 import type {
   RouteCounts,
   EngineOptions,
+  LuckKind,
   NodeSimProps,
   NodeStatus,
   ParticleKind,
@@ -84,6 +87,7 @@ import type {
 import { createCheckpoints } from "./engine/checkpoint";
 import { createAccounting } from "./engine/accounting";
 import { createGraph } from "./engine/graph";
+import { createFallbacks } from "./engine/fallbacks";
 import { createReadouts, queueBacklog, responseLatency } from "./engine/readouts";
 import {
   isBroker,
@@ -147,6 +151,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   const maxParticles = Number.isFinite(opts.maxParticles) ? Math.max(0, Math.floor(opts.maxParticles!)) : 1500;
   let randomState = mulberry32(seed);
   let randomCalls = 0;
+  /** For onHandled: the connections the last message sent on (forward) took. */
+  let took: readonly Edge[] = [];
   const random = () => {
     randomCalls++;
     return randomState();
@@ -416,6 +422,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     gone,
     drop,
     block,
+    endCover,
     finishTickMetrics,
     accountingSnapshot,
   ] = createAccounting(
@@ -489,6 +496,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   ): void {
     if (waits() && !edge.sync)
       message = { ...message, returnCall: undefined, callDepth: undefined, callAttempt: undefined };
+    // Copies of one message get luck of their own. Which of its equal targets a gateway picks changes nothing.
+    if (LUCK && opts.luck && edge.from.role !== "gateway") message.lane = opts.luck.lane(message.lane, edge.id);
     if (edge.deny) {
       block(message, edge, extra);
       if (waits() && message.returnCall !== undefined)
@@ -539,6 +548,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       message.request,
       !!edge.from.cache,
     );
+    if (LUCK && opts.luck && share > 0 && share < 1) {
+      const takes = opts.luck.draw(message, edge.id, "share") < share;
+      opts.luck.chose(message, edge.id, takes);
+      return takes;
+    }
     return share >= 1 || (share > 0 && random() < share);
   }
 
@@ -562,11 +576,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         for (const busy of f.busy.values()) if (busy.drainAt !== undefined) busy.drainAt += duration;
         for (const work of nodeWork(node, groupsByConsumer)) shiftWorkDeadlines(work, duration);
         f.pausedAt = undefined;
-        if (f.keda) {
-          f.keda.createdAt += duration;
-          if (f.keda.lastActive !== undefined) f.keda.lastActive += duration;
-        }
-        shiftCloud(f, duration);
+        if (f.keda ?? f.cloud) requireScalingRuntime().shift(f, duration);
         scheduleController(node);
       }
       f.paused = status === "paused";
@@ -579,6 +589,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     if (status === "up")
       for (const call of [...node.calls.values()]) {
+        resumeFallbacks(call);
         if (call.attempt.outcome) settleAttempt(call);
         else if (call.held && !call.blockingRemaining && call.outstanding.size) detachCallThread(call);
         else if (node.fleet) {
@@ -646,9 +657,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     drop(edge.to, message, "link cut", edge);
   }
 
-  function latency(node: Node): number {
+  function latency(node: Node, message: Message): number {
     if (!node.props.latencyMs) return 0;
-    return node.props.latencyMs * (1 + (node.props.jitter ? (random() * 2 - 1) * node.props.jitter : 0));
+    return (
+      node.props.latencyMs *
+      (1 +
+        (node.props.jitter
+          ? ((LUCK && opts.luck ? opts.luck.draw(message, node.id, "time") : random()) * 2 - 1) * node.props.jitter
+          : 0))
+    );
   }
 
   function slots(node: Node): number {
@@ -767,6 +784,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
 
   function setNodePropsBatch(patches: Record<string, NodeSimProps>, multiplier?: number): void {
+    assertScaling({ nodes: Object.values(patches).map((props) => ({ props })) });
     const next = resolveMultiplier(multiplier, capacityMultiplier);
     const multiplierChanged = next !== capacityMultiplier;
     if (revisionAtLeast(planning?.revision, "p3-a1"))
@@ -1083,6 +1101,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           represented: work.message.represented,
         };
         if (work.cache?.aside) response.cacheReply = { cache: work.cacheOwner!, lookup: work.cache };
+        if (ok && work.attempt?.degraded) response.degraded = work.attempt.degraded;
         scheduleLogical(response);
       }
       const visible = drawn < maxParticles;
@@ -1260,8 +1279,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       work.cache.rule?.policy.coalesce
     ) {
       const cache = work.cacheOwner!;
-      (cache.leases ??= new Map()).set(work.cacheFlight.key, { owner: call, waiting: 0, waiters: new Map() });
-      const fetch: AsideFetch = { cache, lookup: work.cache, size: sizeOf(work.message), key: work.cacheFlight.key };
+      const covers = shareCovers(requests, readerCover(work, requests));
+      (cache.leases ??= new Map()).set(work.cacheFlight.key, { owner: call, waiting: 0, waiters: new Map(), covers });
+      const { key } = work.cacheFlight;
+      const fetch: AsideFetch = { cache, lookup: work.cache, size: sizeOf(work.message), key, covers };
       if (requests.length > 1) {
         fetch.edges = requests;
         fetch.pending = requests.length;
@@ -1295,6 +1316,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           sizeOf(message),
           time,
           cacheRuntime!,
+          undefined,
+          readerCover(work, [edge]),
         );
       else startCallBranch(call, edge, message, admissibleActive);
     return true;
@@ -1306,13 +1329,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     logicalBranch.expiresAt = time + (edge.policy?.deadlineMs ?? Infinity);
     if (edge.retry) logicalBranch.countedAt = time;
     if (edge.breaker) logicalBranch.attemptStartedAt = time;
-    if (call.held && edge.policy?.blocking) {
-      edge.calls.held += call.heldDots ??= dotsOf(message);
-      node.waitingOn.set(
-        edge.id,
-        (node.waitingOn.get(edge.id) ?? 0) + (ledger.get<Group>(work.thread)?.weight ?? sizeOf(message)),
-      );
-    }
+    holdCallEdge(call, edge, message);
     const request = copy(node, message);
     if (logicalBranch.represented !== undefined) request.represented = logicalBranch.represented;
     const branch = {
@@ -1321,6 +1338,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       width: ledger.get(work.thread)?.weight ?? message.width,
       returnCall: call.id,
       callDepth: depth,
+      cover: call.aside?.get(edge.id)?.covers?.get(edge.id) ?? coverOf(work, !!edge.fallback),
       ...(edge.retry ? { callAttempt: 1 } : {}),
     };
     if (edge.retry) {
@@ -1343,6 +1361,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     dispatchCalls(edge);
   }
 
+  function holdCallEdge(call: Call, edge: Edge, message = call.work.message): void {
+    if (!call.held || !edge.policy?.blocking) return;
+    const { node, work } = call;
+    const held = { dots: dotsOf(message), weight: ledger.get<Group>(work.thread)?.weight ?? sizeOf(message) };
+    call.branches.get(edge.id)!.held = held;
+    edge.calls.held += held.dots;
+    node.waitingOn.set(edge.id, (node.waitingOn.get(edge.id) ?? 0) + held.weight);
+  }
+
   function queuedBranch(edge: Edge): LogicalBranch {
     const branch: LogicalBranch = { state: "queued", expiresAt: time + (edge.policy?.deadlineMs ?? Infinity) };
     if (edge.retry) branch.attempt = 1;
@@ -1361,18 +1388,42 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     call.attempt.call!.blockingRemaining = call.blockingRemaining;
   }
 
-  function settleAside(call: Call, edge: Edge, ok: boolean, cause: OutcomeKind): void {
-    if (!cacheRuntime || !call.aside?.has(edge.id)) return;
-    for (const waiter of finishAside(call, edge, ok, time, cacheRuntime)) {
+  /** `degraded` is the reply's share answered by a fallback further down. A fallback's answer is never stored. */
+  function settleAside(call: Call, edge: Edge, ok: boolean, cause: OutcomeKind, degraded = 0): void {
+    const fetch = call.aside?.get(edge.id);
+    if (!cacheRuntime || !fetch) return;
+    if (degraded) fetch.degraded = Math.max(fetch.degraded ?? 0, degraded);
+    const real = ok && degraded < 1 && !fetch.causes?.has(edge.id);
+    const waiters = finishAside(call, edge, real, time, cacheRuntime);
+    // Every reader is known now: what dropped below the shared fetch is theirs to answer for.
+    if (!(fetch.pending! > 0)) {
+      const flight = call.work.cacheFlight;
+      fetch.covers?.forEach((cover) => {
+        // A failed refresh that nobody waited for was no reader itself.
+        if (flight && !flight.waiters.length && fetch.failed) cover.up.shift();
+        endCover(cover, false);
+      });
+    }
+    for (const waiter of waiters) {
       if (waiter.call.attempt.outcome) continue;
       const origins = waiter.call.aside!.get(waiter.edge.id)!.edges ?? [waiter.edge];
+      let failure: OutcomeKind | undefined;
       for (const origin of origins) {
-        finishAside(waiter.call, origin, ok, time, cacheRuntime);
+        finishAside(waiter.call, origin, real, time, cacheRuntime);
+        // The fetching caller's fallback answered only that caller: each reader answers from its own, or fails.
+        const failed = ok
+          ? waiter.edge.from === call.node
+            ? fetch.causes?.get(origin.id)
+            : fetch.causes?.values().next().value
+          : cause;
+        if (failed && startFallback(waiter.call, origin, failed)) continue;
+        failure ??= failed;
         skipAside(waiter.call, origin);
       }
+      if (fetch.degraded) waiter.call.attempt.degraded = Math.max(waiter.call.attempt.degraded ?? 0, fetch.degraded);
       waiter.call.work.failureCode = call.work.failureCode;
       waiter.call.work.timeoutOrigin = call.work.timeoutOrigin;
-      if (!ok || !waiter.call.outstanding.size) settleAttempt(waiter.call, cause);
+      if (failure || !waiter.call.outstanding.size) settleAttempt(waiter.call, failure ?? "success");
     }
   }
 
@@ -1389,7 +1440,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const matching = asideOrigins(call, edge.id);
     call.deferred =
       pending.length === 1 && pending[0].lookup === edge.id ? undefined : pending.filter((e) => e.lookup !== edge.id);
-    const hit = event.cacheReply?.lookup.outcome === "hit" || event.cacheReply?.lookup.outcome === "stale";
+    // A lookup answered by its fallback has its value, as a hit does.
+    const hit =
+      !!event.fallback || event.cacheReply?.lookup.outcome === "hit" || event.cacheReply?.lookup.outcome === "stale";
     if (!hit)
       for (const item of matching) {
         call.branches.set(item.edge.id, queuedBranch(item.edge));
@@ -1405,8 +1458,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             time,
             cacheRuntime!,
             matching.length > 1 ? matching.map((item) => item.edge) : undefined,
+            readerCover(
+              call.work,
+              matching.map((item) => item.edge),
+            ),
           )
-        : "send";
+        : event.fallback
+          ? "skip"
+          : "send";
     for (const { edge: origin } of matching) {
       if (action === "skip") skipAside(call, origin);
       else if (action === "send") startCallBranch(call, origin, call.work.outputMessage!, call.node.activeMs);
@@ -1454,7 +1513,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
    * cohort fails fast at this instant, as scale 1 short-circuits the rest of a burst. The probe reaches the
    * callee and the breaker at its real size at any scale. The caller's dot still takes one outcome, the probe's.
    */
-  function narrowProbe(edge: Edge, branch: LogicalBranch, message: Message, admitted: number): void {
+  function narrowProbe(call: Call, edge: Edge, message: Message, admitted: number): void {
+    const branch = call.branches.get(edge.id)!;
     // The refused part ends off the request route; the admitted part completes it once for the whole cohort.
     creditRoute(message, message);
     const refused: Message = {
@@ -1472,6 +1532,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     shortCircuited(edge, branch, refused);
     // A whole short circuit counts here when its logical failure drains; this part never settles the call.
     edge.calls.failed += dotsOf(refused);
+    refusedPart(call, edge, refused, "breaker-open");
     gone(edge.from, refused, "end", "breaker open");
   }
 
@@ -1492,7 +1553,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     branch.attemptStartedAt ??= time;
     logBreaker(edge, previous);
     if (branch.breakerPermit) {
-      if (size - branch.breakerPermit.units > 1e-9) narrowProbe(edge, branch, message, branch.breakerPermit.units);
+      if (size - branch.breakerPermit.units > 1e-9) narrowProbe(call, edge, message, branch.breakerPermit.units);
       return true;
     }
     shortCircuited(edge, branch, message);
@@ -1623,7 +1684,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (policy.jitter) {
       const draw = drawStream(retry.stream ?? streamSeed(seed, edge.id, "retry"));
       retry.stream = draw.state;
-      u = draw.value;
+      u = LUCK && opts.luck ? opts.luck.draw(message, edge.id, "time") : draw.value;
     }
     const delay = backoffDelay(policy, branch.attempt!, u);
     if (event.timeout && branch.state === "sent") edge.calls.ambiguous! += dotsOf(sized);
@@ -1675,6 +1736,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       width: ledger.get(call.work.thread)?.weight ?? call.work.message.width,
       returnCall: call.id,
       callDepth: call.depth,
+      cover: call.aside?.get(edge.id)?.covers?.get(edge.id) ?? coverOf(call.work, !!edge.fallback),
       callAttempt: timing.attempt,
     };
     // A narrowed branch's retry still completes its caller's whole cohort's route.
@@ -1739,11 +1801,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
 
   function releaseCallEdge(call: Call, edge: Edge): void {
-    if (!call.held || !edge.policy?.blocking) return;
-    const message = call.work.message;
-    edge.calls.held = settled(edge.calls.held - (call.heldDots ?? 1));
-    const count =
-      (call.node.waitingOn.get(edge.id) ?? 0) - (ledger.get<Group>(call.work.thread)?.weight ?? sizeOf(message));
+    const branch = call.branches.get(edge.id)!;
+    const held = branch.held;
+    if (!held) return;
+    branch.held = undefined;
+    edge.calls.held = settled(edge.calls.held - held.dots);
+    const count = settled((call.node.waitingOn.get(edge.id) ?? 0) - held.weight);
     if (count) call.node.waitingOn.set(edge.id, count);
     else call.node.waitingOn.delete(edge.id);
   }
@@ -1780,6 +1843,32 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     release(work);
   }
 
+  const [
+    startFallback,
+    answerFallback,
+    refusedPart,
+    degradedReply,
+    cancelFallback,
+    pauseFallback,
+    resumeFallbacks,
+    settleParts,
+    coverOf,
+    readerCover,
+  ] = createFallbacks(
+    getTime,
+    () => logical,
+    () => logicalIndices,
+    () => nextLogical++,
+    scheduleLogical,
+    dotsOf,
+    sizeOf,
+    cancelPending,
+    holdCallEdge,
+    settleAside,
+    log,
+    step,
+  );
+
   /** A decided attempt's cause; pre-w2 (and w2 without retry policies) records none, only `ok`. */
   function settledCause(a: Attempt<Message>): OutcomeKind {
     return a.outcome!.cause ?? (a.outcome!.ok ? "success" : "error");
@@ -1799,6 +1888,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       finishBreaker(call, edge, "call-limit");
       cancelDeadline(call, edge);
       cancelRetry(call, edge);
+      cancelFallback(call, edge);
       cancelPending(edge, call.id);
       if (!a.outcome!.ok && hasDeadline) retirePool(edge, call.id, a.outcome!.at - call.startedAt);
     }
@@ -1811,7 +1901,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (call.aside)
       for (const id of [...call.aside.keys()]) settleAside(call, faultEdges.get(id)!, false, settledCause(a));
     if (work.cacheOwner && work.cache)
-      cacheRuntime!.settle(work.cacheOwner, work.cache, time, sizeOf(work.message), ok);
+      cacheRuntime!.settle(work.cacheOwner, work.cache, time, sizeOf(work.message), ok && a.degraded !== 1);
     const retry =
       !ok || ((call.replies ?? 0) > 0 && (node.status === "down" || releaseNow))
         ? retryFor(node, work, !releaseNow)
@@ -1862,6 +1952,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         ok,
         cpuMs: replyCpuMs(node.props.resources?.cpuMsPerMessage ?? 0, call.replies!),
         cause: settledCause(a),
+        ...(ok && a.degraded ? { degraded: a.degraded } : {}),
       };
       work.cpuPerRequest = work.continuation.cpuMs;
       const continuationCpu = work.continuation.cpuMs * executionCohort(work);
@@ -1899,6 +1990,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       commitAttempt(attempt(node, work), ended(node));
       ok = false;
     }
+    settleParts(call, ok);
     wakeDelivery(work);
     if (retry !== "inplace") {
       // Direct expiry precedes admission; a propagated 504 can arrive after a
@@ -1931,6 +2023,26 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     } else releaseCall(call);
   }
 
+  /** One branch's final answer, a reply's or its fallback's: it leaves the join, which settles on a failure or its last. */
+  function settleBranch(call: Call, edge: Edge, event: Logical, cause: OutcomeKind): void {
+    const branch = call.branches.get(edge.id)!;
+    call.outstanding.delete(edge.id);
+    if (event.degraded) degradedReply(call, edge, event.degraded);
+    if (event.ok && call.deferred?.length) continueAside(call, edge, event);
+    if (call.aside) settleAside(call, edge, !!event.ok, cause, event.degraded);
+    if (event.ok && edge.retry && !event.fallback) retryCount(edge, "succeeded", branchSized(call, edge));
+    releaseCallEdge(call, edge);
+    if (!event.fallback) branch.state = event.timeout ? "timedOut" : event.ok ? "replied" : "failed";
+    if (edge.policy?.blocking) call.blockingRemaining--;
+    call.attempt.call!.blockingRemaining = call.blockingRemaining;
+    if (call.held && call.outstanding.size && call.blockingRemaining === 0) detachCallThread(call);
+    call.work.message.visualAt = Math.max(call.work.message.visualAt ?? 0, event.visualAt ?? time);
+    if (call.work.outputMessage)
+      call.work.outputMessage.visualAt = Math.max(call.work.outputMessage.visualAt ?? 0, event.visualAt ?? time);
+    if (event.timeout) decide(call.attempt, cause, 504, branch.expiresAt);
+    if (!event.ok || !call.outstanding.size) settleAttempt(call, cause);
+  }
+
   /** Idle work is O(1): only due arrivals, replies and drain expiries visit call records. */
   function drainLogical(): void {
     while (logical.length && logical[0].end <= time) {
@@ -1957,13 +2069,22 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           if (call && !call.attempt.outcome) retryCall(call, edge!);
           continue;
         }
+        if (event.fallback) {
+          if (call && call.node.status === "paused") pauseFallback(event);
+          else if (call && !call.attempt.outcome) {
+            answerFallback(call, edge!, event.fallback);
+            settleBranch(call, edge!, event, "success");
+          }
+          continue;
+        }
         // A late reply belongs to its old attempt, never to the current pool
         // lease or deadline. Attempt identity is separate from broker delivery.
         if (edge?.retry && call && event.callAttempt !== call.branches.get(edge.id)!.attempt) {
           edge.calls.late += dotsOf(event);
           continue;
         }
-        if (edge?.retry && call?.branches.get(edge.id)?.state === "backoff") {
+        const waiting = edge?.retry && call?.branches.get(edge.id)?.state;
+        if (edge && (waiting === "backoff" || waiting === "fallback")) {
           edge.calls.late += dotsOf(event);
           continue;
         }
@@ -2002,34 +2123,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         if (event.backoffMs !== undefined)
           call.work.message.backoffMs = Math.max(call.work.message.backoffMs ?? 0, event.backoffMs);
         if (event.timeout) edge!.calls.timedOut += dotsOf(event);
+        // The join's cause is this branch's: its own deadline, or the reply's classification (a child's outcome).
+        const cause: OutcomeKind = event.ok ? "success" : event.timeout ? "deadline" : (event.outcome?.kind ?? "error");
         if (!event.ok) {
           edge!.calls.failed += dotsOf(event);
-          if (maybeRetry(call, edge!, event)) continue;
+          if (maybeRetry(call, edge!, event) || startFallback(call, edge!, cause, dotsOf(event))) continue;
           call.work.failureCode = event.code;
           call.work.timeoutOrigin = event.timeout ? edge!.id : event.timeoutOrigin;
         }
-        call.outstanding.delete(edge!.id);
-        if (event.ok && call.deferred?.length) continueAside(call, edge!, event);
-        if (call.aside)
-          settleAside(
-            call,
-            edge!,
-            !!event.ok,
-            event.ok ? "success" : event.timeout ? "deadline" : (event.outcome?.kind ?? "error"),
-          );
-        if (event.ok && edge!.retry) retryCount(edge!, "succeeded", branchSized(call, edge!));
-        releaseCallEdge(call, edge!);
-        call.branches.get(edge!.id)!.state = event.timeout ? "timedOut" : event.ok ? "replied" : "failed";
-        if (edge!.policy?.blocking) call.blockingRemaining--;
-        call.attempt.call!.blockingRemaining = call.blockingRemaining;
-        if (call.held && call.outstanding.size && call.blockingRemaining === 0) detachCallThread(call);
-        call.work.message.visualAt = Math.max(call.work.message.visualAt ?? 0, event.visualAt ?? time);
-        if (call.work.outputMessage)
-          call.work.outputMessage.visualAt = Math.max(call.work.outputMessage.visualAt ?? 0, event.visualAt ?? time);
-        // The join's cause is this branch's: its own deadline, or the reply's classification (a child's outcome).
-        const cause: OutcomeKind = event.ok ? "success" : event.timeout ? "deadline" : (event.outcome?.kind ?? "error");
-        if (event.timeout) decide(call.attempt, cause, 504, call.branches.get(edge!.id)!.expiresAt);
-        if (!event.ok || !call.outstanding.size) settleAttempt(call, cause);
+        settleBranch(call, edge!, event, cause);
       } else if (edge && event.message) {
         arrived(edge.to, event.message);
         if (cut(edge)) {
@@ -2039,7 +2141,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         edge.delivered += dotsOf(event.message);
         log("deliver", edge.to, event.message);
         lineage.arrived(event.message, edge.to.id, edge.id);
-        arrive(edge.to, createWork(event.message, latency(edge.to), edge));
+        arrive(edge.to, createWork(event.message, latency(edge.to, event.message), edge));
       }
     }
   }
@@ -2055,6 +2157,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         rule: decision.rule,
         weight: decision.weight,
       });
+      if (LUCK && opts.onHandled) took = [decision.edge];
       return;
     }
     if (!selected) message = rename(message, outputType(node.role, node.props.emits, message.type));
@@ -2062,6 +2165,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     // A node with nowhere to send (e.g. a final worker) is a terminal consumer, not a drop.
     if (!outgoing.length) {
       gone(node, message, "end", "consumed");
+      if (LUCK) took = outgoing;
       return;
     }
     if (!selected && node.role === "gateway") {
@@ -2072,6 +2176,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         deliver(edge, !selected && edge.requestRoute ? addressed(copies[i], edge.requestRoute) : copies[i], "message"),
       );
     }
+    if (LUCK) took = outgoing;
   }
 
   /** Draw ordinary fan-out once, or choose one healthy gateway target in stable round-robin order. */
@@ -2084,6 +2189,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       ? outgoing.filter((edge) => edge.to.status !== "down" && !cut(edge))
       : outgoing;
     const pool = healthy.length ? healthy : outgoing;
+    if (LUCK && opts.luck) {
+      // Its own turn, whoever came before; only when that target is out does it take another.
+      const { draw } = opts.luck;
+      const pick = (from: Edge[], what: LuckKind) =>
+        from[Math.floor(draw(message, node.id, what, undefined, from.length) * from.length)];
+      const own = pick(outgoing, "turn");
+      return [pool.includes(own) ? own : pick(pool, "route")];
+    }
     return [pool[node.cursor++ % pool.length]];
   }
 
@@ -2112,6 +2225,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   function fail(node: Node, work: Work, retry: RetryDisposition): void {
     if (retry !== "inplace") finishResident(node, work);
+    endWork(work, false);
     // A queued retained attempt can fail again while down. Retention belongs only to this attempt.
     work.retained = false;
     node.failed += dotsOf(work.message);
@@ -2131,7 +2245,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         );
         work.failureCode = undefined;
         work.timeoutOrigin = undefined;
-        work.remaining = backoffMs + latency(node);
+        work.remaining = backoffMs + latency(node, work.message);
         work.waitRemaining = backoffMs;
         if (node.props.resources) {
           node.cpuTail.delete(work);
@@ -2192,9 +2306,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   function finishCacheFlight(node: Node, work: Work, cause: OutcomeKind): void {
     const flight = work.cacheFlight!;
     cacheRuntime!.forgetFlight(work);
+    endWork(work, cause === "success");
+    // What dropped below the shared fetch is its readers' to answer for.
+    endCover(work.message.cover, false);
     for (const waiter of flight.waiters) {
       waiter.failureCode = work.failureCode;
       waiter.timeoutOrigin = work.timeoutOrigin;
+      if (cause === "success" && work.attempt?.degraded) attempt(node, waiter).degraded = work.attempt.degraded;
       settleWork(node, waiter, cause, false);
     }
     gone(node, work.message, cause === "success" ? "end" : "drop", "cache fetch");
@@ -2225,6 +2343,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       wakeDelivery(work);
       // A continuation replies with its join's cause, unless an outage ends it first.
       const cause = node.status === "down" ? "callee-down" : work.continuation.cause;
+      if (work.continuation.degraded) attempt(node, work).degraded = work.continuation.degraded;
       work.continuation = undefined;
       settleWork(node, work, cause);
       return;
@@ -2240,7 +2359,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     if (
       (node.role === "processor" || node.props.admission || node.faultRate !== undefined) &&
-      random() < (node.faultRate ?? work.errorRate ?? node.props.failureRate)
+      (LUCK && opts.luck ? opts.luck.draw(work.message, node.id, "failure") : random()) <
+        (node.faultRate ?? work.errorRate ?? node.props.failureRate)
     ) {
       settleWork(node, work, "error");
       return;
@@ -2258,6 +2378,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       ) {
         spend();
         const fetch = cacheRuntime!.flight(work, time, nextMessage++, true);
+        // Nobody waits for a refresh yet: only readers that join it can answer for it.
+        fetch.message.cover = edges.some((edge) => edge.fallback) ? { up: [], losses: [] } : undefined;
+        if (LUCK) ownLuck(node, work, fetch);
         if (work.cache.aside) {
           const message = caller!.work.outputMessage!;
           fetch.cacheFlight!.origins = origins;
@@ -2313,11 +2436,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (!fetch) {
         spend();
         fetch = cacheRuntime!.flight(work, time, nextMessage++);
+        fetch.message.cover &&= { up: [], losses: [] };
+        if (LUCK) ownLuck(node, work, fetch);
         inSystem++;
       }
       work.cache.outcome = "coalesced";
       if (work.message.family.trace) step(work.message, "cache", node.id, { cache: cacheTrace(node, work) });
       fetch.cacheFlight!.waiters.push(work);
+      if (fetch.message.cover) joinCover(fetch.message.cover, work.message.cover);
       fetch.cacheFlight!.waiting += sizeOf(work.message);
       cacheRuntime!.invalidateSummary(cache);
       if (fetch.waitingCall === undefined && !beginCall(node, fetch)) {
@@ -2329,6 +2455,19 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     if (waits() && beginCall(node, work)) return;
     settleWork(node, work, "success");
+  }
+
+  /**
+   * A cache's shared fetch has luck of its own, that no other fetch changes: by the item and the second, whoever
+   * asked first, or by who started it where items aren't told apart.
+   */
+  function ownLuck(node: Node, { cache, message }: Work, fetch: Work): void {
+    const { rule, item } = cache!;
+    if (opts.luck)
+      fetch.message.lane =
+        item < 0
+          ? opts.luck.lane(message.lane, JSON.stringify([node.id, rule!.id, message.family.origin]))
+          : opts.luck.lane(undefined, JSON.stringify([node.id, rule!.id, item, Math.floor(time / 1000)]));
   }
 
   function cacheTrace(node: Node, work: Work): import("./types").CacheTrace {
@@ -2351,7 +2490,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     };
   }
 
+  /** The work's attempt is over: its fallbacks answered for what dropped below it only if it completed. */
+  function endWork(work: Work, done: boolean): void {
+    const cover = work.cover;
+    work.cover = undefined;
+    endCover(cover, done);
+  }
+
   function complete(node: Node, work: Work): void {
+    endWork(work, true);
     if (!node.cache && work.responseAt !== undefined)
       recordLatency(
         (node.responseLatency ??= createLatencyRecorder()),
@@ -2389,22 +2536,32 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     acknowledge(node, work);
     answer(work, true);
+    // Its caller has its answer. What goes on from here (published, fanned out, dead-lettered later) is nobody's wait.
+    if (work.message.cover) work.message.cover = (work.outputMessage ?? work.message).cover = undefined;
     if (isBroker(node)) {
+      if (LUCK) handled(node, work);
       publish(node, work.message);
       return;
     }
     processed(node, work.message, work.cache ? cacheTrace(node, work) : undefined);
+    if (work.attempt?.degraded) node.degraded = (node.degraded ?? 0) + dotsOf(work.message) * work.attempt.degraded;
     if (work.cache?.outcome === "hit" || work.cache?.outcome === "stale" || work.cache?.outcome === "coalesced") {
       gone(node, work.message, "end", "cached");
+      if (LUCK) handled(node, work);
       return;
     }
-    if (work.injected && (node.role === "sink" || node.role === "store")) forward(node, work.message);
-    else if (node.role === "sink") gone(node, work.message, "end", "received");
-    else if (node.role === "store") {
+    if (work.injected && (node.role === "sink" || node.role === "store")) {
+      forward(node, work.message);
+      if (LUCK) handled(node, work, took);
+    } else if (node.role === "sink") {
+      gone(node, work.message, "end", "received");
+      if (LUCK) handled(node, work);
+    } else if (node.role === "store") {
       // Outgoing async edges from a store model change feeds / CDC: each gets a copy.
       const feeds = node.outgoing.filter(
         (edge) => (!node.cache || !edge.sync) && accepts(edge, work.message, true, false),
       );
+      if (LUCK) handled(node, work, feeds);
       if (!feeds.length) {
         gone(node, work.message, "end", "stored");
         return;
@@ -2428,7 +2585,26 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         work.route,
         work.outputs,
       );
+      if (LUCK) handled(node, work, took);
     }
+  }
+
+  function handled(node: Node, { message, attempt }: Work, to: readonly Edge[] = []): void {
+    if (!opts.onHandled) return;
+    const answers = message.returnCall !== undefined;
+    let job: Message | undefined = message;
+    while (job?.returnCall !== undefined) job = calls.get(job.returnCall)?.work.message;
+    opts.onHandled({
+      node: node.id,
+      to: to.map((edge) => edge.id),
+      id: message.id,
+      answers,
+      job: job?.id,
+      dots: dotsOf(message),
+      at: time,
+      origin: message.family.origin,
+      degraded: attempt?.degraded ?? 0,
+    });
   }
 
   /** A dot this node's admission refused: counted rejected, acknowledged and answered, and its journey ends. */
@@ -2440,6 +2616,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       return;
     }
     if (waits() && !commitAttempt(attempt(node, work), kind)) return;
+    endWork(work, false);
     const units = dotsOf(work.message);
     node.rejected += units;
     node.rejectionReasons[reason] = (node.rejectionReasons[reason] ?? 0) + units;
@@ -2454,7 +2631,13 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     node.shed += dots;
     if (work.message.returnCall === undefined && !work.via?.sync) {
       node.shedLost += dots;
-      opts.onLoss?.({ node: node.id, connection: work.via?.id, reason, dots });
+      opts.onLoss?.({
+        node: node.id,
+        connection: work.via?.id,
+        reason,
+        dots,
+        ...(LUCK && opts.luck && { origin: work.message.family.origin, at: time }),
+      });
     }
     refuse(node, work, reason, "shed", 503);
   }
@@ -2575,6 +2758,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         const deadline = branch.deadlineEvent === undefined ? undefined : logicalIndices.get(branch.deadlineEvent);
         if (deadline !== undefined) logical[deadline].represented = kept;
         work.via.calls.failed += dotsOf(sibling);
+        refusedPart(call, work.via, sibling, "shed");
         if (branch.breakerPermit && work.via.breaker) {
           const permit = { ...branch.breakerPermit, units: sizeOf(sibling) };
           breakerRecord(
@@ -2679,12 +2863,17 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     work.errorRate = outcome.errorRate;
     if (outcome.latencyMs !== undefined)
-      work.remaining = outcome.latencyMs * (node.slowFactor ?? 1) * (1 + (random() * 2 - 1) * node.props.jitter);
+      work.remaining =
+        outcome.latencyMs *
+        (node.slowFactor ?? 1) *
+        (1 +
+          ((LUCK && opts.luck ? opts.luck.draw(work.message, node.id, "time") : random()) * 2 - 1) * node.props.jitter);
     if (ledger.get<Group>(work.thread)) work.workSegment = true;
     return true;
   }
 
   function arrive(node: Node, work: Work): void {
+    if (LUCK) opts.luck?.arrived(work.message, node.id, time);
     if (waits() && work.via?.sync) work.responseAt ??= time;
     work.admissibleActive = node.activeMs;
     // Pushed requests (not broker deliveries) for request-rate scalers; real units.
@@ -2717,6 +2906,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         !!work.via?.sync,
         time,
         sizeOf(work.message),
+        ...(LUCK && opts.luck
+          ? [(what: LuckKind, rule: string) => opts.luck!.draw(work.message, JSON.stringify([node.id, rule]), what)]
+          : []),
       );
       if (work.via?.asideLookup) work.cache.aside = true;
       if (work.message.family.trace) step(work.message, "cache", node.id, { cache: cacheTrace(node, work) });
@@ -2791,7 +2983,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const state = node.streams.get(action.key) ?? streamSeed(seed, node.id, action.key);
       const draw = drawStream(state);
       node.streams.set(action.key, draw.state);
-      index = pickWeighted(weights, draw.value);
+      index = pickWeighted(weights, LUCK && opts.luck ? opts.luck.draw(message, node.id, "route") : draw.value);
+      if (LUCK) opts.luck?.chose(message, eligible[index].id, true);
     }
     const edge = eligible[index];
     work.route = { edge, rule, weight: weights[index] / total, quotas: node.quotas.get(action.key) ?? [] };
@@ -2875,9 +3068,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       countRoute(route).sent += dotsOf(message);
     }
     inSystem++;
+    if (LUCK && opts.luck) message.family.origin = opts.luck.born(message.family, node.id, type, time, route?.id);
     lineage.born(message.family, type, node.id, route?.id);
     if (injected) log("inject", node, message);
-    arrive(node, createWork(message, latency(node), undefined, undefined, injected));
+    arrive(node, createWork(message, latency(node, message), undefined, undefined, injected));
   }
   function admitPending(node: Node): void {
     if (!node.pending.length && !node.resume.length && !node.takeovers.length) return;
@@ -3094,7 +3288,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         }
         log("deliver", trip.edge.to, trip.message);
         lineage.arrived(trip.message, trip.edge.to.id, trip.edge.id);
-        arrive(trip.edge.to, createWork(trip.message, latency(trip.edge.to), trip.edge, trip.delivery));
+        arrive(trip.edge.to, createWork(trip.message, latency(trip.edge.to, trip.message), trip.edge, trip.delivery));
       }
     }
   }
@@ -3204,7 +3398,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
               work.waitRemaining = 0;
               work.workedAt = time;
               work.retained = false;
-              work.remaining = latency(node);
+              work.remaining = latency(node, work.message);
               if (!reserveAdmission(node, work)) {
                 endResources(node, work);
                 work.slotted = false;
@@ -3335,6 +3529,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           })),
         calls: calls.values(),
         logical,
+        nodes: nodes.values(),
         budgetDecisions,
         breakerDispatches,
       });
@@ -3456,6 +3651,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     deliver,
     drop,
     travel,
+    ...(LUCK ? [opts.luck] : []),
   );
   const [
     initializeFleet,
@@ -3654,6 +3850,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       (configuration ??= Object.fromEntries([...nodes].map(([id, node]) => [id, structuredClone(node.rawProps)]))),
     metrics: () => ({ time, inSystem, pendingInjections: injections.length }),
     load(diagram: DiagramFile, startingCacheRates): void {
+      assertScaling(diagram);
       if (resourceBudgetExceeded(diagram)) throw new Error(t("autoscaling.budget", { limit: MAX_LIFECYCLE_REPLICAS }));
       faultIndex = faultTopology(diagram);
       faults = new Map();
@@ -3759,6 +3956,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           dropped: roundDots(node.dropped),
           ...(node.outageDropped ? { outageDropped: roundDots(node.outageDropped) } : {}),
           ...(node.blocked ? { blocked: roundDots(node.blocked) } : {}),
+          ...(node.degraded ? { degraded: roundDots(node.degraded) } : {}),
           ...(node.props.queue || node.shed
             ? {
                 shed: roundDots(node.shed),
@@ -3953,5 +4151,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     seed = value;
   });
   drawCounters.set(engine, () => randomCalls);
+  if (LUCK)
+    engine.whereabouts = (see) => {
+      for (const { message, edge, kind, echo } of trips)
+        if (!echo && kind !== "reply") see(message.family.origin, (kind === "retry" ? edge.from : edge.to).id);
+      for (const { message, edge } of logical) if (message) see(message.family.origin, edge!.to.id);
+      for (const node of nodes.values()) {
+        for (const { message } of liveWork(node, groupsByConsumer)) see(message.family.origin, node.id);
+        for (const group of node.groups) for (const { family } of group.pending) see(family.origin, node.id);
+      }
+    };
   return engine;
 }

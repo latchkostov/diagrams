@@ -39,7 +39,8 @@ export function editorHarness(diagram: DiagramFile) {
     nodes: () => nodes,
     edges: () => edges,
     setNodes,
-    commit: () => editor.updateDeps(rf, deps),
+    setEdges,
+    commit: () => editor.updateDeps(rf, { ...deps }),
     deps,
   };
 }

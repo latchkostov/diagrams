@@ -2,6 +2,7 @@ import {
   test,
   expect,
   gotoCanvas,
+  inPageLanguage,
   gotoLive,
   savedDiagram,
   STORAGE_KEYS,
@@ -137,7 +138,7 @@ test("worker fallback keeps the displayed timeout actionable", async ({ page }) 
   );
   await gotoCanvas(page, "slow-payment-provider");
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByTestId("command-input").fill("Check diagram");
+  await page.getByTestId("command-input").fill(await inPageLanguage(page, "workbench.checkDiagram"));
   await page.getByTestId("command-input").press("Enter");
   const fix = page.getByTestId("check-fix-call-timeout:pay");
   await expect(fix).toBeEnabled();
@@ -165,7 +166,7 @@ test("the timeout Check leaves a slow selected endpoint time to reply", async ({
   });
   await gotoCanvas(page, "blocking-call");
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByTestId("command-input").fill("Check diagram");
+  await page.getByTestId("command-input").fill(await inPageLanguage(page, "workbench.checkDiagram"));
   await page.getByTestId("command-input").press("Enter");
   const fix = page.getByTestId("check-fix-call-timeout:call");
   await expect(fix).toContainText("8,000 ms");
@@ -282,7 +283,7 @@ for (const locale of ["en", "ar", "en-XA"]) {
     await gotoCanvas(page, "slow-payment-provider");
     // Suggestions have no warning count; open Checks through its registered palette action.
     await page.keyboard.press("ControlOrMeta+k");
-    await page.getByTestId("command-input").fill("Check diagram");
+    await page.getByTestId("command-input").fill(await inPageLanguage(page, "workbench.checkDiagram"));
     await page.getByTestId("command-input").press("Enter");
     const fix = page.getByTestId("check-fix-call-timeout:pay");
     await expect(fix).toBeEnabled();

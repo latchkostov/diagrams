@@ -140,10 +140,11 @@ describe("sync-chain", () => {
       elements: ["s0", "s1", "s2", "s3", "s4", "s0-s1", "s1-s2", "s2-s3", "s3-s4"],
     });
     expect(finding.message).toBe(
-      "Service 0 → Service 1 → Service 2 → Service 3 → Service 4: each waits for the next, so all 5 must be up, and their latencies add up. Making the last call a message means Service 0 no longer waits for Service 4.",
+      "Service 0 → Service 1 → Service 2 → Service 3 → Service 4: each service waits for the next, so all 5 must be up, and their latencies add up. Making the last call a message means Service 0 no longer waits for Service 4.",
     );
     expect(finding.fix).toEqual({
       label: "Make Service 3 → Service 4 a message",
+      words: { kind: "message", name: "Service 3 → Service 4" },
       ops: [{ op: "update", target: "s3-s4", kind: "async" }],
     });
     expect(ids(fixed(chain(5), "sync-chain"), "sync-chain")).toEqual([]);
@@ -229,6 +230,7 @@ describe("shared-database", () => {
     );
     expect(finding.fix).toEqual({
       label: "Ask Order service instead",
+      words: { kind: "ask", name: "Order service" },
       ops: [
         { op: "connect", from: "billing", to: "orders", kind: "sync", key: "ask-orders-1", label: "Read order totals" },
         { op: "remove", targets: ["billing-db"] },
@@ -357,7 +359,7 @@ describe("entry-gateway", () => {
       elements: ["orders", "mobile", "mobile-orders"],
     });
     expect(finding.message).toBe(
-      "Traffic from outside comes in through Commerce gateway, but Mobile app reaches Order service around it: nothing in front of Order service filters attacks or limits the rate.",
+      "Traffic from outside comes in through Commerce gateway, but Mobile app reaches Order service without going through it: nothing in front of Order service filters attacks or limits the rate.",
     );
     expect(finding.fix?.label).toBe("Go through Commerce gateway");
     // One connection to the gateway for each direct one, with its label; the gateway's own route stays as it is.

@@ -2,12 +2,14 @@ import type { Page } from "@playwright/test";
 import { lazySurfaces, type LazySurfaceId } from "../../src/lib/lazySurfaces";
 import { lazySurfacesFixture } from "../../src/lab/lazySurfacesFixture";
 import { cacheFixture } from "../../src/lab/cacheFixture";
+import { autoscalingFixture } from "../../src/lab/autoscalingFixture";
 import { existsSync, readFileSync } from "node:fs";
 import { chunk } from "./chunk";
 import type { DiagramFile } from "../../src/model/types";
 import {
   gotoCanvas,
   gotoLive,
+  inPageLanguage,
   pauseClock,
   waitForStableViewport,
   waitForInteractionIdle,
@@ -37,7 +39,12 @@ export function surfaceChunk(id: LazySurfaceId) {
 
 /** Real entry points, rather than test-only component replacements. Every registration must supply one. */
 export async function openSurface(page: Page, id: LazySurfaceId) {
-  const d = id === "live.cache" || id === "inspector.cache" ? cacheFixture() : lazySurfacesFixture();
+  const d =
+    id === "live.cache" || id === "inspector.cache"
+      ? cacheFixture()
+      : id === "live.scaling"
+        ? autoscalingFixture()
+        : lazySurfacesFixture();
   await page.addInitScript(
     ({ diagrams, prefix }) => {
       for (const [slug, diagram] of diagrams) localStorage.setItem(prefix + slug, JSON.stringify(diagram));
@@ -92,7 +99,7 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
     await gotoCanvas(page, SLUG);
     await page.getByTestId("canvas-wrap").focus();
     await page.keyboard.press("ControlOrMeta+k");
-    await page.getByTestId("command-input").fill("Check diagram");
+    await page.getByTestId("command-input").fill(await inPageLanguage(page, "workbench.checkDiagram"));
     await page.getByTestId("command-item-action:canvas.check-diagram").click();
     return;
   }
@@ -167,6 +174,7 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
       return;
     case "live.session":
     case "live.cache":
+    case "live.scaling":
       await page.goto(`./?view=canvas&example=${SLUG}&live=1&paused=1`);
       await expect(page.getByTestId("canvas-view")).toBeVisible();
       return;
@@ -228,10 +236,12 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
       await page.getByTestId("capacity-overlay-toggle").click();
       return;
     case "live.more":
+    case "live.recorder":
     case "live.events":
     case "live.simulations":
     case "live.trace":
       await page.getByTestId("live-more").click();
+      if (id === "live.recorder") await page.getByTestId("live-record").click();
       if (id === "live.events") await page.getByTestId("live-events-toggle").click();
       if (id === "live.simulations") await page.getByTestId("live-edit-sims").click();
       if (id === "live.trace") {

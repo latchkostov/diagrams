@@ -89,7 +89,7 @@
     "type": "Shop",
     "origin": "shop",
     "beats": [
-      { "kind": "establish", "msg": 1, "type": "Shop", "node": "shop", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Shop sends Shop", "rowKey": "0", "i": 0, "color": "#d65cbe", "tone": "plain" },
+      { "kind": "establish", "msg": 1, "type": "Shop", "node": "shop", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Shop · sent Shop", "rowKey": "0", "i": 0, "color": "#d65cbe", "tone": "plain", "short": "sent Shop" },
       { "kind": "travel", "msg": 2, "type": "Shop", "edge": "checkouts", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 0, "caption": "Shop", "tone": "plain", "i": 1, "color": "#D55E00", "rowKey": "3" },
       { "kind": "travel", "msg": 3, "type": "Shop", "edge": "pay", "reverse": false, "start": 1800, "duration": 1000, "realFrom": 20, "realTo": 20, "caption": "Shop", "tone": "plain", "i": 2, "color": "#D55E00", "rowKey": "7" },
       {

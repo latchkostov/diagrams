@@ -1,0 +1,92 @@
+import type { OutageOutcome, OutagePlan } from "../checks/outagePlan";
+import type { OutageView } from "../checks/outageRuns";
+
+/** A small shop, fixed numbers: each state of the ranking, and each kind of harm a row can say. */
+export const whatBreaksNames: Record<string, string> = {
+  relay: "Outbox relay",
+  orders: "Orders database",
+  payments: "Payment service",
+  email: "Email provider",
+  saga: "Checkout saga",
+  stock: "Inventory service",
+  reviews: "Reviews",
+  events: "Order events",
+  replay: "Replay tool",
+  archive: "Archive job",
+  ...Object.fromEntries(
+    ["Web", "App", "Kiosk", "Partner API", "Call centre", "Batch import", "Admin", "Support"].map((n) => [n, n]),
+  ),
+};
+
+const outcome = (node: string, o: Partial<OutageOutcome> = {}): OutageOutcome => ({
+  node,
+  missing: 0,
+  lost: 0,
+  deadLettered: 0,
+  refused: 0,
+  waiting: 0,
+  callers: [],
+  fallback: [],
+  recoveredMs: 0,
+  failed: [],
+  ...o,
+});
+
+export const whatBreaksOutcomes: OutageOutcome[] = [
+  outcome("orders", { missing: 100, lost: 720, callers: ["saga"] }),
+  outcome("relay", { missing: 100, lost: 710, callers: ["orders"], failed: ["Every order is confirmed"] }),
+  outcome("payments", { missing: 40, waiting: 180, recoveredMs: null, fallback: [{ node: "saga", requests: 60 }] }),
+  outcome("events", {
+    missing: null,
+    lost: 90,
+    callers: ["Web", "App", "Kiosk", "Partner API", "Call centre", "Batch import", "Admin", "Support"],
+  }),
+  outcome("email", { missing: 0.4, deadLettered: 12, refused: 7, recoveredMs: 2500 }),
+  outcome("saga", { recoveredMs: 5000 }),
+  outcome("stock", { recoveredMs: 4000 }),
+  outcome("reviews", { fallback: [{ node: "Web", requests: 400 }] }),
+];
+
+const plan: OutagePlan = {
+  simulation: { id: "own-rates", title: "", durationMs: 30_000, traffic: [] },
+  startMs: 5000,
+  cut: false,
+  candidates: whatBreaksOutcomes.map((o) => o.node),
+  idle: ["replay"],
+  rare: ["archive"],
+  baselineLoses: false,
+  baselinePilesUp: false,
+};
+
+export const whatBreaksViews: { id: string; view: OutageView; stale?: boolean }[] = [
+  { id: "running", view: { status: "running", done: 3, total: 7 } },
+  { id: "complete", view: { status: "done", plan, outcomes: whatBreaksOutcomes } },
+  { id: "stopped", view: { status: "done", plan, outcomes: whatBreaksOutcomes.slice(0, 3), early: "stop" } },
+  {
+    id: "too-big",
+    view: {
+      status: "done",
+      plan: { ...plan, baselineLoses: true },
+      outcomes: whatBreaksOutcomes.slice(0, 1),
+      early: "tooBig",
+    },
+  },
+  {
+    id: "piles-up",
+    view: {
+      status: "done",
+      plan: { ...plan, baselineLoses: true, baselinePilesUp: true },
+      outcomes: whatBreaksOutcomes.slice(0, 3),
+    },
+  },
+  { id: "stale", view: { status: "done", plan, outcomes: whatBreaksOutcomes.slice(0, 2), early: "time" }, stale: true },
+  {
+    id: "nothing",
+    view: {
+      status: "done",
+      plan: { ...plan, candidates: ["saga", "stock"], idle: [], rare: [] },
+      outcomes: whatBreaksOutcomes.slice(5, 7),
+    },
+  },
+  { id: "no-traffic", view: { status: "none", why: "traffic" } },
+];

@@ -28,7 +28,8 @@ export const LIMITS = {
   injectCount: 100_000,
   nodes: 5_000,
   keys: 100,
-  depth: 6,
+  /** Nesting in a node's props: scaling settings take 7 (a policy's steps, a metric's source). */
+  depth: 8,
   entriesPerMessage: 500,
   id: 256,
 };

@@ -4,6 +4,7 @@ import { requestRoutesSchema } from "../model/requestRouting";
 // JSON Schema draft 2020-12. Shared by paste, WebMCP and static schema generation.
 import { aiNodePropsSchema, simPropsPatchSchema } from "../model/aiSimProps";
 import { CHECK_RULES } from "../model/checks";
+import { pricesSchema } from "../model/prices";
 import { EDGE_RELATIONS } from "../model/relations";
 export type { JsonSchema } from "../model/jsonSchema";
 import type { JsonSchema } from "../model/jsonSchema";
@@ -55,6 +56,11 @@ export const describe_diagramSchema: JsonSchema = {
         default: 150,
         description: "Max lines.",
       },
+      cost: {
+        type: ["boolean", "string"],
+        description:
+          "Adds what each component uses in a month (requests, GB-seconds, instance hours, operations, tokens): true for the diagram's own rates, or a saved simulation's id or title. Money appears only where the person typed prices.",
+      },
     },
   },
   $defs: sharedDefs,
@@ -81,6 +87,12 @@ export const check_diagramSchema: JsonSchema = {
         default: false,
         description:
           "Also play the diagram's saved simulations (each at most 60 s of simulated time, all within about 15 s) and report the messages they lose: counts on findings, and dropped findings. Losses a simulation causes on purpose aren't findings.",
+      },
+      drills: {
+        type: "boolean",
+        default: false,
+        description:
+          "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery), to compare runs.",
       },
     },
   },
@@ -388,6 +400,11 @@ export const edit_diagramSchema: JsonSchema = {
                   ...requestRoutesSchema,
                   description:
                     "Request routing (current planning model): the diagram's complete list of request routes, each an id and a method/path address. Replaces the list; mixes (props.trafficMix), caller addresses (connection props.requestRouteId) and route tables (props.routeTable on an HTTP router) refer to these ids.",
+                },
+                prices: {
+                  anyOf: [pricesSchema, { type: "null" }],
+                  description:
+                    "Prices for the monthly cost hints, replacing the whole set (null removes it): 'price' for every 'per' units, by stencil id and cost driver (describe_diagram's cost names the drivers), with their currency and the day they're from. Write only prices the person gave you: never remembered or estimated ones.",
                 },
               },
             },

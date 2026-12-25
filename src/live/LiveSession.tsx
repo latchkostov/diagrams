@@ -6,13 +6,14 @@ import { activateDock } from "../canvas/inspector/dockActions";
 import { workbenchDock } from "../canvas/inspector/dockState";
 import { boundaryRestoreHint } from "../model/faultWords";
 import { ViewportPortal, useStoreApi } from "@xyflow/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useCameraController } from "../canvas/camera";
 import { InteractionContext, useInteractionOrLocal } from "../canvas/interaction";
 import type { DiagramFlowEdge, FlowNode } from "../canvas/types";
 import { actionRegistry } from "../editor/actions";
 import { useSettings } from "../harness/settings";
 import { t, useLocale } from "../i18n";
+import { withCatalogs } from "../i18n/surfaces";
 import { planningHost } from "../planning/host";
 import { BottleneckCallout } from "./lazyBottleneckCallout";
 // A failed download's notice and Retry are part of this chunk: recovering never waits for another download.
@@ -42,7 +43,11 @@ const EventLog = defineLazySurface({
 import { InjectLoading } from "./InjectLoading";
 const InjectDialog = defineLazySurface({
   id: "live.inject",
-  load: () => import("./InjectDialog").then((m) => m.InjectDialog),
+  load: () =>
+    withCatalogs(
+      ["inspector"],
+      import("./InjectDialog").then((m) => m.InjectDialog),
+    ),
   placeholder: {
     render: (props, status) => <InjectLoading {...props} status={status} />,
   },
@@ -63,7 +68,11 @@ import { SimPanelFrame } from "./SimPanelFrame";
 import { SimPanel } from "./lazySimPanel";
 const TraceCard = defineLazySurface({
   id: "live.trace",
-  load: () => import("./TraceCard").then((m) => m.TraceCard),
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./TraceCard").then((m) => m.TraceCard),
+    ),
   placeholder: {},
   focus: {},
   export: "skip",
@@ -82,21 +91,41 @@ import { useLiveKeyboard } from "./session/useLiveKeyboard";
 import { useLivePanelLayout, useLiveSessionBridge, useLiveSessionState } from "./session/useLiveSessionState";
 import { useSlowTraceCard, useTraceActions, useTraceSlowMotion, useTraceSpotlight } from "./session/useTraceSpotlight";
 import { SlowCaption } from "./slowmo/SlowBar";
-import { SequenceLoading } from "./SequenceLoading";
+import { RecorderLoading, SequenceLoading } from "./SequenceLoading";
 // The modal frame owns focus, Escape and Retry while the sequence writer loads.
 const SequenceDialog = defineLazySurface({
   id: "live.sequence",
-  load: () => import("./SequenceDialog").then((m) => m.SequenceDialog),
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./SequenceDialog").then((m) => m.SequenceDialog),
+    ),
   placeholder: { render: (props, status) => <SequenceLoading {...props} status={status} /> },
   focus: {},
   export: "skip",
   retryToast: false,
 });
-// Record video's code (its dialogs, capture and WebM fix-up) loads just after the session is up, not with it.
-type RecorderView = typeof import("./record/Recorder").Recorder;
+// Record video's code (its dialogs, capture and WebM fix-up) loads just after the session is up, not with it. Asked for
+// before it's in, or after its download failed, it shows the modal frame above, with Retry.
+const Recorder = defineLazySurface({
+  id: "live.recorder",
+  load: () =>
+    withCatalogs(
+      ["livePanels"],
+      import("./record/Recorder").then((m) => m.Recorder),
+    ),
+  placeholder: {
+    render: ({ dispatch }, status) => <RecorderLoading onClose={() => dispatch({ type: "close" })} status={status} />,
+  },
+  focus: {},
+  export: "skip",
+  retryToast: false,
+});
 
 import type { LiveSessionHandle, LiveViewProps } from "./LiveView";
 import type { Simulation } from "../model/types";
+// Last: an exported file has the policies in its one script, which compresses best with them beside the engine.
+import { loadScaling, needsScaling } from "../sim/scalingBridge";
 
 // The live session: the simulation, its renderers and panels, slow motion and recording. It loads when live
 // view first turns on (or earlier, once the canvas is idle; see LiveView), never with the first view.
@@ -121,9 +150,22 @@ const CacheSession = defineLazySurface<SessionProps>({
   retryToast: true,
 });
 
+/** The scaling policies come before the session's controller, as the cache's runtime does (which brings them too). */
+const ScalingSession = defineLazySurface<SessionProps>({
+  id: "live.scaling",
+  load: () => loadScaling().then(() => RunningLiveSession),
+  placeholder: {},
+  focus: {},
+  export: "await",
+  retryToast: true,
+});
+
 export function LiveSession(props: SessionProps) {
   const diagram = props.editor?.getDiagram() ?? props.diagram;
-  return diagram && hasCacheRules(diagram) ? <CacheSession {...props} /> : <RunningLiveSession {...props} />;
+  // Asked once: scaling turned on in a running session waits in LiveSync, without restarting the session.
+  const [scaling] = useState(() => !!diagram && needsScaling(diagram, props.simulations));
+  if (diagram && hasCacheRules(diagram)) return <CacheSession {...props} />;
+  return scaling ? <ScalingSession {...props} /> : <RunningLiveSession {...props} />;
 }
 
 export function RunningLiveSession({
@@ -132,6 +174,8 @@ export function RunningLiveSession({
   transport,
   editor,
   presenting,
+  prices,
+  planning,
   simulations: simsProp,
   diagram,
   params,
@@ -183,7 +227,7 @@ export function RunningLiveSession({
     setInject,
   } = session;
 
-  useLiveDiagramChanges({ session, editor, privateDiagram });
+  useLiveDiagramChanges({ session, editor, privateDiagram, prices, planning });
 
   const spotlight = useTraceSpotlight({ session, camera });
   const { slowRef, spotlightRef, reducedMotion } = spotlight;
@@ -228,14 +272,9 @@ export function RunningLiveSession({
   );
 
   const { rec, dispatchRec, capturing } = useLiveRecordingState();
-  const [Recorder, setRecorder] = useState<RecorderView | null>(null);
-  useEffect(() => {
-    let mounted = true;
-    void import("./record/Recorder").then((m) => mounted && setRecorder(() => m.Recorder));
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  // Once in, it stays mounted: it holds the take, whose phases come and go.
+  const recorderReady = useSyncExternalStore(Recorder.subscribe, () => Recorder.getSnapshot().value === "loaded");
+  useEffect(() => Recorder.preload(), []);
 
   const motion = useTraceSlowMotion({ session, spotlight, store, camera, presenting, capturing });
   const { slow, slowMotionTrace } = motion;
@@ -427,7 +466,7 @@ export function RunningLiveSession({
       >
         {trace && (
           <div className="lv-trace-chip" data-testid="live-trace">
-            <LiveIcon name="target" size={13} /> Highlighting everything downstream of this edge
+            <LiveIcon name="target" size={13} /> {t("liveView.downstream")}
             <button
               onClick={() => setTrace(null)}
               data-testid="live-trace-clear"
@@ -541,6 +580,7 @@ export function RunningLiveSession({
           view={capacity}
           workload={capacityInputs.workload}
           onClose={closeCapacity}
+          editor={presenting ? undefined : editor}
           onApplyFix={applyFix}
           onAddConsumer={editor && !presenting ? addReader : undefined}
           onSave={editor ? saveInputs : undefined}
@@ -572,7 +612,7 @@ export function RunningLiveSession({
           onClose={() => setSequence(null)}
         />
       )}
-      {Recorder && (
+      {(recorderReady || rec.phase !== "idle") && (
         <Recorder
           rec={rec}
           dispatch={dispatchRec}
@@ -590,8 +630,14 @@ export function RunningLiveSession({
   return local ? <InteractionContext.Provider value={interaction}>{view}</InteractionContext.Provider> : view;
 }
 
+/** The scaling policies in the background: for a diagram that scales, and in an editor, where any diagram may next. */
+// eslint-disable-next-line react-refresh/only-export-components -- the session's own preparation, never rendered
+export const preloadRuns = async ({ editor, diagram, simulations }: LiveViewProps) => {
+  if (editor || (diagram && needsScaling(diagram, simulations))) await loadScaling();
+};
+
 // eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
 export async function liveWhenReady() {
-  await import("../i18n/surfaces").then((m) => m.surfaceCatalogs(["simulation"]));
+  await import("../i18n/surfaces").then((m) => m.surfaceCatalogs(["simulation", "liveView"]));
   return LiveSession;
 }

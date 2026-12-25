@@ -1,3 +1,4 @@
+import { t, useLocale } from "../../i18n";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MarkdownView } from "./MarkdownView";
 import { handleMarkdownKeyDown } from "./markdownKeys";
@@ -32,6 +33,7 @@ export function MarkdownEditor({
   onFocus,
   onBlur,
 }: MarkdownEditorProps) {
+  useLocale();
   const [isEditing, setIsEditing] = useState(false);
   const [explicitPreview, setExplicitPreview] = useState(false);
   const previewRef = useRef<HTMLButtonElement>(null);
@@ -100,7 +102,7 @@ export function MarkdownEditor({
             onClick={switchToPreview}
             data-testid={testId ? `${testId}-tab-preview` : undefined}
           >
-            Preview
+            {t("inspector.markdownPreview")}
           </button>
           <button
             type="button"
@@ -110,11 +112,11 @@ export function MarkdownEditor({
             onClick={switchToEdit}
             data-testid={testId ? `${testId}-tab-edit` : undefined}
           >
-            Edit
+            {t("inspector.markdownEdit")}
           </button>
         </div>
         <span className="md-editor-shortcut-hint">
-          {!showPreview ? "Ctrl+B bold · Ctrl+I italic · Ctrl+K link" : "Click to edit"}
+          {!showPreview ? t("inspector.markdownKeys") : t("inspector.markdownClick")}
         </span>
       </div>
 
@@ -166,7 +168,7 @@ export function MarkdownEditor({
             {hasContent ? (
               <MarkdownView text={value} />
             ) : (
-              <span className="md-editor-placeholder">{placeholder || "Click to edit…"}</span>
+              <span className="md-editor-placeholder">{placeholder || t("inspector.markdownEmpty")}</span>
             )}
           </div>
         )}

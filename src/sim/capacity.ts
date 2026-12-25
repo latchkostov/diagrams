@@ -2,10 +2,10 @@ import { compileCacheConfiguration } from "./cache/cacheAnalysis";
 import { onMiss } from "../model/cacheAside";
 import { cacheHitShare, cacheFetchShare } from "./cache/cacheMath";
 import { cacheTrackingEligible } from "./cache/tracking";
-import { CACHE_LIMITS } from "../model/caching";
+import { CACHE_LIMITS, type CachePolicy } from "../model/caching";
 import { expectedRetries } from "./retryPolicy";
 import { revisionAtLeast } from "../model/revisions";
-import { compileWaitingPlan, waitingPlan, type WaitCapacity } from "./waitingPlan";
+import { compileWaitingPlan, waitingPlan as planWaiting, type CallPlans, type WaitCapacity } from "./waitingPlan";
 import { simulationEdges } from "./topology";
 import { callPolicy, replyCpuMs } from "./callPolicy";
 import { resolvedTiming } from "./timing";
@@ -75,22 +75,18 @@ export interface NodeCapacity {
   /** A network device: its throughput ceiling sets the capacity (a gateway's otherwise isn't modeled). */
   device?: boolean;
 }
+interface CacheDemand {
+  rate: number;
+  fetchMs: number;
+  hitRatio: number;
+  fetchShare?: number;
+  /** Cold demand each origin receives with this cache cold, as propagation dispatches it (cache-aside: by each
+   * caller's own conditional call); shared by Checks and planning. */
+  origins?: Record<string, { rate: number; fetchMs: number; edge: string }>;
+}
 export interface CapacityAnalysis {
-  cacheDemand?: Record<
-    string,
-    Record<
-      string,
-      {
-        rate: number;
-        fetchMs: number;
-        hitRatio: number;
-        fetchShare?: number;
-        /** Cold demand each origin receives with this cache cold, as propagation dispatches it (cache-aside: by each
-         * caller's own conditional call); shared by Checks and planning. */
-        origins?: Record<string, { rate: number; fetchMs: number; edge: string }>;
-      }
-    >
-  >;
+  /** By node, then by rule. */
+  cacheDemand?: Record<string, Record<string, CacheDemand>>;
   /** Per-connection configured demand in real msg/s, computed by the same routing pass. */
   connections: Record<string, number>;
   /** The very same resolver metadata playback uses. */
@@ -126,7 +122,7 @@ interface ConsumerGroup {
   edges: CompiledEdge[];
   allocations: Map<string, number>;
 }
-type Rates = Map<string, Map<string, number>>;
+export type Rates = Map<string, Map<string, number>>;
 const RATE_CAP = 1e12;
 const BROKER_PLAN_CELL_CAP = 16_384;
 const serviceRate = (entry: Entry, replicas = entry.active, endpointId?: string): number =>
@@ -246,6 +242,55 @@ export interface CapacityOptions {
   topology?: import("./topology").CompiledTopology;
   /** Current eligible fleet, only for resource-enabled live nodes. Omitted means configured initial capacity. */
   readyReplicas?: Readonly<Record<string, number>>;
+  /**
+   * Told what a broker hands to a group of readers (`rates`, out of `all`; a deny rule stops the rest), it can `send`
+   * more: Monthly use's dead letters (src/cost/traffic.ts).
+   */
+  onDelivery?: (
+    edges: readonly CompiledEdge[],
+    message: { type: string; route?: CompiledRoute },
+    rates: readonly number[],
+    all: number,
+    send: (edge: CompiledEdge, type: string, rate: number, route?: CompiledRoute) => void,
+  ) => void;
+  /** How a group's readers share `rate`, from what each has room for; undefined leaves it to their room. */
+  onShare?: (
+    edges: readonly CompiledEdge[],
+    message: { type: string; route?: CompiledRoute },
+    rate: number,
+    room: readonly number[],
+  ) => number[] | undefined;
+  /** Told every class that arrives at a component, on every pass. */
+  onArrival?: (
+    id: string,
+    message: { type: string; route?: CompiledRoute; sync?: boolean },
+    rate: number,
+    injected: boolean,
+  ) => void;
+  /**
+   * Work through the components in this order, each on what the ones before it send, so that one pass settles all but
+   * what comes `back` to an earlier one. `settle` says what to try next for that and how far off it was; nothing
+   * when it doesn't settle.
+   */
+  order?: ReadonlyMap<string, number>;
+  settle?: (back: Rates, sent: Rates) => { back: Rates; error: number } | undefined;
+  /** What to try first. */
+  back?: Rates;
+  /** How calls end and how often they're made, where that isn't up to the callee's own failure rate alone. */
+  calls?: CallPlans;
+  /** Attempts per message of a class that a connection carries, in place of its retry policy's own estimate. */
+  onCall?: (
+    edge: CompiledEdge,
+    message: { type: string; route?: CompiledRoute; sync?: boolean },
+    rate: number,
+  ) => number;
+  /** The share of a class arriving at a component that goes on along `edge`; all of it without this. */
+  onPass?: (
+    edge: CompiledEdge,
+    message: { type: string; route?: CompiledRoute },
+    rate: number,
+    injected: boolean,
+  ) => number;
   /** Node statuses right now (a live run's chaos), overriding the setup's and the diagram's. */
   status?: Readonly<Record<string, NodeStatus | undefined>>;
 }
@@ -331,16 +376,18 @@ export function analyzeCapacity(
     }
   }
   let cacheDemand: NonNullable<CapacityAnalysis["cacheDemand"]> = {};
-  const hitMemo = new WeakMap<import("../model/caching").CachePolicy, { rate: number; fetchMs: number; hit: number }>();
-  const fetchMemo = new WeakMap<
-    import("../model/caching").CachePolicy,
-    { rate: number; fetchMs: number; tracked: number; fetch: number }
-  >();
+  const hitMemo = new WeakMap<CachePolicy, { rate: number; fetchMs: number; hit: number }>();
+  const fetchMemo = new WeakMap<CachePolicy, { rate: number; fetchMs: number; tracked: number; fetch: number }>();
   let asideMissShares: Record<string, number> = {};
   let asideFetchShares: Record<string, number> = {};
   const waitProps = Object.fromEntries([...entries].map(([id, e]) => [id, e.props]));
   const waitGraph = compileWaitingPlan(diagram, compiled, cacheConfig);
-  let waiting = waitingPlan(diagram, waitProps, {}, waitGraph);
+  const waitingPlan = (
+    requests: Record<string, number>,
+    miss?: Record<string, number>,
+    fetch?: Record<string, number>,
+  ) => planWaiting(diagram, waitProps, requests, waitGraph, miss, fetch, options.calls);
+  let waiting = waitingPlan({});
   const asideWaitSensitive = [...aside.keys()].some((id) => {
     const edge = edgeInputs.get(id)!;
     const source = entries.get(edge.from);
@@ -388,12 +435,14 @@ export function analyzeCapacity(
   );
   // A budget's per-second floor depends on aggregate logical demand on the
   // connection, shared by every traffic class. Allow its next-pass feedback.
-  const hasRetryBudget = [...waiting.amplification.values()].some((r) => r.policy.budget);
+  const hasRetryBudget = !options.onCall && [...waiting.amplification.values()].some((r) => r.policy.budget);
+  const { order, settle } = options;
   const iterationCap = Math.min(
     256,
     options.maxIterations ?? 256,
-    hasCaches ? 256 : hasRetryBudget ? baseIterationCap * 2 : baseIterationCap,
+    hasCaches || order ? 256 : hasRetryBudget ? baseIterationCap * 2 : baseIterationCap,
   );
+  const change = (a = 0, b = 0) => Math.abs(a - b) / (order ? Math.max(a, b) || 1 : 1);
   const outgoing = compiled.outgoing;
   // Request routing on connections, compiled as playback compiles it: a caller's address on its Request, a filter.
   const callerRoute = new Map<string, CompiledRoute>();
@@ -562,24 +611,27 @@ export function analyzeCapacity(
     if (compiled.restricted.has(id)) entry.active = Math.min(entry.replicas, assigned.get(id)?.count ?? 0);
   }
   const external: Rates = new Map();
+  let rates = external;
   let capped = false;
   let connections: Record<string, number> = Object.create(null);
   let retryRequests: Record<string, number> = Object.create(null);
   let priorRetryRequests: Record<string, number> = Object.create(null);
-  function add(rates: Rates, id: string, type: string, value: number, edge?: CompiledEdge): void {
+  function add(into: Rates, id: string, type: string, value: number, edge?: CompiledEdge): void {
     if (!(value > 0)) return;
-    const retry = edge && waiting.amplification.get(edge.id);
-    if (retry) {
+    const retry = edge && !options.onCall && waiting.amplification.get(edge.id);
+    if (edge && options.onCall) value *= options.onCall(edge, classOf(type), value);
+    else if (retry) {
       retryRequests[edge!.id] = (retryRequests[edge!.id] ?? 0) + value;
       value *= expectedRetries(retry.policy, retry.probability, priorRetryRequests[edge!.id] ?? Infinity).attempts;
     }
-    const types = rates.get(id) ?? new Map<string, number>();
+    if (edge && order && order.get(id)! > order.get(edge.from)!) into = rates;
+    const types = into.get(id) ?? new Map<string, number>();
     const sum = (types.get(type) ?? 0) + value;
     if (sum > RATE_CAP) capped = true;
     types.set(type, Math.min(RATE_CAP, sum));
-    rates.set(id, types);
+    into.set(id, types);
     if (edge) connections[edge.id] = (connections[edge.id] ?? 0) + value;
-    if (edge && rates !== external) {
+    if (edge && into !== external) {
       const target = entries.get(id)!;
       if (target.table && target.role === "gateway" && target.props.admission) {
         let byEdge = arrivals.get(id);
@@ -628,8 +680,11 @@ export function analyzeCapacity(
     edges: CompiledEdge[];
     multiplicity: Map<string, number>;
     destinations: string[];
+    traffic: TrafficClass;
     version: number;
     shares: number[];
+    /** What each can take a second. */
+    room: number[];
   }
   type ActiveGroups = Map<ConsumerGroup, BrokerPlan>;
   const brokerPlans = new Map<string, Map<string, ActiveGroups>>();
@@ -652,11 +707,34 @@ export function analyzeCapacity(
     return match && { accepted, edges: match.edges, multiplicity: match.multiplicity };
   }
 
+  /** A reader's room goes to every class it is handed, by how much there is of each. */
+  function roomFor(group: ConsumerGroup, { edges, room }: BrokerPlan, rate: number): number[] {
+    const classes = rates.get(edges[0].from);
+    if (edges.length === 1 || !classes || classes.size === 1) return room;
+    const handed = new Map<string, number>();
+    for (const [key, each] of classes)
+      for (const edge of matchGroup(group, classOf(key))?.edges ?? [])
+        handed.set(edge.id, (handed.get(edge.id) ?? 0) + each);
+    return room.map((most, i) => most * Math.min(1, rate / (handed.get(edges[i].id) || rate)));
+  }
+
   function sendGroup(next: Rates, group: ConsumerGroup, plan: BrokerPlan, rate: number) {
     const { edges, accepted, multiplicity, destinations } = plan;
     const blocked = accepted !== edges.length;
     if (plan.version !== waitingVersion) {
       const weights = edges.map((edge) => groupRate(group, edge) / multiplicity.get(edge.to)!);
+      plan.room = edges.map((edge, i) => {
+        const { admission, concurrency } = entries.get(edge.to)!.props;
+        if (!options.onShare || !admission || !entries.get(edge.from)!.props.broker?.partitioned) return weights[i];
+        // A stream hands each of its parts to one reader at a time, whatever that reader's own limits allow.
+        const { threadHoldMs } = resolvedTiming(
+          entries.get(edge.to)!.props,
+          entries.get(edge.to)!.wait?.callMs,
+          edge.endpointId,
+        );
+        const lanes = ((group.allocations.get(edge.to) ?? 0) * concurrency * 1000) / Math.max(1, threadHoldMs);
+        return Math.min(weights[i], lanes / multiplicity.get(edge.to)!);
+      });
       if (!blocked) {
         const infinite = weights.filter((weight) => weight === Infinity).length;
         const sum = weights.reduce((value, weight) => value + (Number.isFinite(weight) ? weight : 0), 0);
@@ -673,12 +751,15 @@ export function analyzeCapacity(
       plan.shares = weights;
       plan.version = waitingVersion;
     }
+    // Show capacity shares by what readers can take. Monthly use gives them turns, as playback does.
+    const turns = !blocked && options.onShare?.(edges, plan.traffic, rate, roomFor(group, plan, rate));
     // A deny rule always has room. Each allowed edge can take at most its
     // round-robin share, capped by its service rate. The rest is blocked.
-    for (let i = 0; i < edges.length; i++) {
-      const value = blocked ? Math.min(rate / accepted, plan.shares[i]) : rate * plan.shares[i];
-      add(next, edges[i].to, destinations[i], value, edges[i]);
-    }
+    const values = edges.map((_, i) =>
+      turns ? turns[i] : blocked ? Math.min(rate / accepted, plan.shares[i]) : rate * plan.shares[i],
+    );
+    for (let i = 0; i < edges.length; i++) add(next, edges[i].to, destinations[i], values[i], edges[i]);
+    options.onDelivery?.(edges, plan.traffic, values, rate, send.bind(null, next));
   }
 
   function propagateBroker(next: Rates, id: string, key: string, rate: number) {
@@ -703,8 +784,10 @@ export function analyzeCapacity(
       const plan: BrokerPlan = {
         ...match,
         destinations: match.edges.map((edge) => along(edge, edge.emits ?? traffic.type, traffic.route)),
+        traffic,
         version: -1,
         shares: [],
+        room: [],
       };
       sendGroup(next, group, plan, rate);
       cells += 1 + match.edges.length;
@@ -724,7 +807,7 @@ export function analyzeCapacity(
     id: string,
     c: TrafficClass,
     value: number,
-    rule: { id: string; policy: import("../model/caching").CachePolicy } | undefined,
+    rule: { id: string; policy: CachePolicy } | undefined,
     admitted = 1,
   ): number {
     if (!rule) return value;
@@ -791,8 +874,12 @@ export function analyzeCapacity(
     const c = classOf(key);
     let type = c.type;
     const route = c.route;
+    const arrived = rate;
+    const passes = (edge: CompiledEdge) => options.onPass?.(edge, c, arrived, injected) ?? 1;
+    options.onArrival?.(id, c, rate, injected);
     if (routes) routeDemandAt(id, route).offered += rate;
-    const rule = hasCaches ? cacheMatchers.get(id)?.(c.type, route, !!c.sync) : undefined;
+    const matcher = hasCaches ? cacheMatchers.get(id) : undefined;
+    const rule = typeof matcher === "function" ? matcher(c.type, route, !!c.sync) : undefined;
     type = outputType(entry.role, entry.props.emits, type);
     if (entry.table && entry.role === "gateway") {
       const decision = decide(id, entry.table, key, type, route, !!c.sync);
@@ -824,7 +911,7 @@ export function analyzeCapacity(
         if (c.aside) return;
         decision.eligible.forEach((edge, i) => {
           // A deny rule's share is blocked at this router and goes no further.
-          send(next, edge, type, (forwarded * decision.weights[i]) / decision.sum, route);
+          send(next, edge, type, ((forwarded * decision.weights[i]) / decision.sum) * passes(edge), route);
           if (rule) recordCold(id, rule.id, edge, (rate * decision.weights[i]) / decision.sum);
           recordAsideCold(edge, type, route, (forwarded * decision.weights[i]) / decision.sum);
         });
@@ -846,7 +933,7 @@ export function analyzeCapacity(
       const healthy = entry.props.healthChecks ? routesOut.filter((edge) => !entries.get(edge.to)!.down) : routesOut;
       const pool = healthy.length ? healthy : routesOut;
       for (const edge of pool) {
-        send(next, edge, type, rate / pool.length, route);
+        send(next, edge, type, (rate / pool.length) * passes(edge), route);
         if (rule) recordCold(id, rule.id, edge, offered / pool.length);
         recordAsideCold(edge, type, route, rate / pool.length);
       }
@@ -867,7 +954,7 @@ export function analyzeCapacity(
           // With that cache cold every lookup misses: this caller's own conditional call is that cache's cold demand.
           if (asideRule) recordCold(lookup.to, asideRule.id, edge, rate * share * lookupShare);
         }
-        send(next, edge, type, rate * share * missShare, branchRoute(edge, route));
+        send(next, edge, type, rate * share * missShare * passes(edge), branchRoute(edge, route));
         if (rule) recordCold(id, rule.id, edge, offered * share * missShare);
       }
     }
@@ -876,7 +963,14 @@ export function analyzeCapacity(
   function branchRoute(edge: CompiledEdge, route: CompiledRoute | undefined): CompiledRoute | undefined {
     return callerRoute.get(edge.id) ?? route;
   }
-  let rates = external,
+  // Another run named these classes, and this one may not have come across them yet.
+  if (options.back && (routes || hasCaches))
+    for (const types of options.back.values())
+      for (const key of types.keys()) {
+        const [type, route, sync, isAside] = JSON.parse(key) as [string, string | null, boolean, boolean?];
+        classKey(type, route === null ? undefined : routes?.get(route), sync, isAside);
+      }
+  let back: Rates = options.back ?? new Map(),
     converged = false,
     iterations = 0;
   for (; iterations < iterationCap; iterations++) {
@@ -888,9 +982,11 @@ export function analyzeCapacity(
     if (hasCaches) {
       coldFetches = new Map();
       cacheDemand = Object.create(null);
+      // Rules that share one fetch per item: what each saves depends on the tracking budget, known after every rule.
+      const coalesced: { node: string; rule: string; policy: CachePolicy; item: CacheDemand }[] = [];
       for (const [id, matcher] of cacheMatchers) {
-        const byRule: NonNullable<CapacityAnalysis["cacheDemand"]>[string] = Object.create(null);
-        const policies = new Map<string, import("../model/caching").CachePolicy>();
+        const byRule: Record<string, CacheDemand> = Object.create(null);
+        const demands = new Map<string, { policy: CachePolicy; item: CacheDemand }>();
         for (const [key, rate] of rates.get(id) ?? []) {
           const c = classOf(key),
             rule = matcher(c.type, c.route, !!c.sync);
@@ -929,10 +1025,9 @@ export function analyzeCapacity(
           });
           item.rate += rate * admitted;
           item.fetchMs += rate * admitted * fetchMs;
-          policies.set(rule.id, rule.policy);
+          demands.set(rule.id, { policy: rule.policy, item });
         }
-        for (const [ruleId, policy] of policies) {
-          const item = byRule[ruleId];
+        for (const [rule, { policy, item }] of demands) {
           item.fetchMs /= item.rate;
           const prior = hitMemo.get(policy);
           if (prior?.rate === item.rate && prior.fetchMs === item.fetchMs) item.hitRatio = prior.hit;
@@ -940,26 +1035,20 @@ export function analyzeCapacity(
             item.hitRatio = cacheHitShare(policy, item.rate, item.fetchMs);
             hitMemo.set(policy, { rate: item.rate, fetchMs: item.fetchMs, hit: item.hitRatio });
           }
+          if (policy.coalesce && !policy.noStore) coalesced.push({ node: id, rule, policy, item });
         }
         cacheDemand[id] = byRule;
       }
       // Allocate the shared budget after every rule's demand is known, as Live does.
       updateCacheTracking();
-      for (const node of diagram.nodes) {
-        const table = cacheConfig.tables.get(node.id);
-        if (!table) continue;
-        for (const rule of [...table.rules, ...(table.default ? [{ id: "", policy: table.default }] : [])]) {
-          const item = cacheDemand[node.id]?.[rule.id];
-          if (item && rule.policy.coalesce && !rule.policy.noStore) {
-            const tracked = cacheTracking.get(node.id)?.get(rule.id) ?? 0;
-            const prior = fetchMemo.get(rule.policy);
-            if (prior?.rate === item.rate && prior.fetchMs === item.fetchMs && prior.tracked === tracked)
-              item.fetchShare = prior.fetch;
-            else {
-              item.fetchShare = cacheFetchShare(rule.policy, item.rate, item.fetchMs, tracked);
-              fetchMemo.set(rule.policy, { rate: item.rate, fetchMs: item.fetchMs, tracked, fetch: item.fetchShare });
-            }
-          }
+      for (const { node, rule, policy, item } of coalesced) {
+        const tracked = cacheTracking.get(node)?.get(rule) ?? 0;
+        const prior = fetchMemo.get(policy);
+        if (prior?.rate === item.rate && prior.fetchMs === item.fetchMs && prior.tracked === tracked)
+          item.fetchShare = prior.fetch;
+        else {
+          item.fetchShare = cacheFetchShare(policy, item.rate, item.fetchMs, tracked);
+          fetchMemo.set(policy, { rate: item.rate, fetchMs: item.fetchMs, tracked, fetch: item.fetchShare });
         }
       }
     }
@@ -1013,8 +1102,16 @@ export function analyzeCapacity(
       asideMissShares = shares;
       asideFetchShares = fetchShares;
     }
-    const next: Rates = new Map([...external].map(([id, types]) => [id, new Map(types)]));
-    for (const [id, types] of rates) {
+    let next: Rates = new Map([...external].map(([id, types]) => [id, new Map(types)]));
+    const prior = rates;
+    if (order) {
+      rates = next;
+      next = new Map();
+      for (const [id, types] of back) for (const [key, rate] of types) add(rates, id, key, rate);
+    }
+    for (const id of order?.keys() ?? rates.keys()) {
+      const types = rates.get(id);
+      if (!types) continue;
       const entry = entries.get(id)!;
       for (const [key, rate] of types) {
         const injection = external.get(id)?.get(key) ?? 0;
@@ -1039,24 +1136,28 @@ export function analyzeCapacity(
       }
     }
     let error = 0;
-    for (const id of new Set([...rates.keys(), ...next.keys()])) {
-      for (const type of new Set([...(rates.get(id)?.keys() ?? []), ...(next.get(id)?.keys() ?? [])]))
-        error = Math.max(error, Math.abs((next.get(id)?.get(type) ?? 0) - (rates.get(id)?.get(type) ?? 0)));
+    if (order) {
+      const settled = settle?.(back, next);
+      if (settled) ({ back, error } = settled);
+      else if (next.size) break;
+    } else rates = next;
+    for (const id of new Set([...prior.keys(), ...rates.keys()])) {
+      for (const type of new Set([...(prior.get(id)?.keys() ?? []), ...(rates.get(id)?.keys() ?? [])]))
+        error = Math.max(error, change(rates.get(id)?.get(type), prior.get(id)?.get(type)));
     }
-    rates = next;
     if (asideWaitSensitive && asideWaitChanged) {
-      waiting = waitingPlan(diagram, waitProps, retryRequests, waitGraph, asideMissShares, asideFetchShares);
+      waiting = waitingPlan(retryRequests, asideMissShares, asideFetchShares);
       applyAsideWaiting();
       waitingVersion++;
     }
     if (hasRetryBudget) {
       let retryError = 0;
       for (const id of waiting.amplification.keys())
-        retryError = Math.max(retryError, Math.abs((retryRequests[id] ?? 0) - (priorRetryRequests[id] ?? 0)));
+        retryError = Math.max(retryError, change(retryRequests[id], priorRetryRequests[id]));
       error = Math.max(error, retryError);
       if (retryError) {
         priorRetryRequests = retryRequests;
-        waiting = waitingPlan(diagram, waitProps, retryRequests, waitGraph, asideMissShares, asideFetchShares);
+        waiting = waitingPlan(retryRequests, asideMissShares, asideFetchShares);
         for (const [id, wait] of waiting.nodes)
           if (entries.get(id)?.role === "processor" || wait.poolCeiling !== undefined) entries.get(id)!.wait = wait;
         if (aside.size) applyAsideWaiting();
@@ -1072,12 +1173,12 @@ export function analyzeCapacity(
   if (aside.size && !asideWaitSensitive) {
     // Zero-cost calls cannot change demand or response times. Resolve their reply
     // counts once after rates settle instead of re-walking the graph every pass.
-    waiting = waitingPlan(diagram, waitProps, retryRequests, waitGraph, asideMissShares, asideFetchShares);
+    waiting = waitingPlan(retryRequests, asideMissShares, asideFetchShares);
     applyAsideWaiting();
   }
   const incoming = new Map<string, CompiledEdge[]>();
   for (const edge of compiled.edges) {
-    if (edge.deny || edge.dlq) continue;
+    if (edge.deny || (edge.dlq && !options.onDelivery)) continue;
     const list = incoming.get(edge.to) ?? [];
     list.push(edge);
     incoming.set(edge.to, list);

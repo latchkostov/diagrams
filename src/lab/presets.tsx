@@ -1,3 +1,5 @@
+import { MonthlyUseLab } from "./MonthlyUseLab";
+import { MONTHLY_USE_STATES } from "./monthlyUseStates";
 import { endpointFixture } from "./endpointFixture";
 import { cachingPractice, coldCachePractice } from "./cachingPractice";
 import { keyboardSelectionFixture, keyboardBoundaryFarFixture } from "./keyboardSelectionFixture";
@@ -36,6 +38,7 @@ import { annotationShapesFixture } from "./annotationShapesFixture";
 import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
+import { WhatBreaksLab } from "./WhatBreaksLab";
 import { LatencyBudgetLab } from "./LatencyBudgetLab";
 import { StencilEducationLab } from "./StencilEducationLab";
 import { kedaFixture } from "./kedaFixture";
@@ -89,6 +92,7 @@ import { exampleDiagram } from "./exampleDiagram";
 import { stencils } from "../stencils/registry";
 import { CATEGORY_ORDER, categoryLabel } from "../lib/categories";
 import { nodeVariants, type NodeVariantId } from "../harness/nodeVariants";
+import { LOOK_NAMES } from "./look";
 import {
   backEdgeDiagram,
   cycleDiagram,
@@ -106,6 +110,8 @@ import { AllStencils, NodeMatrix, NodePlayground } from "./NodeShowcase";
 import { NODE_STATES } from "./nodeStates";
 import type { ControlDef, Preset } from "./types";
 import { LiveLabStage } from "../live/LiveLabStage";
+import { FallbackLab } from "./FallbackLab";
+import { FALLBACK_MOMENTS } from "./fallbackFixture";
 import { badgeStatesDiagram, noteStatesDiagram, particleStressDiagram, type NoteState } from "../live/labDiagrams";
 import { OverlapAudit } from "./OverlapAudit";
 import {
@@ -118,7 +124,7 @@ import {
 import { annotationCourseDiagram, obstacleCourseDiagram } from "./routingDiagrams";
 import { TraceCardInteraction, TraceCardStates, TraceSequencePreview, type TraceFlow } from "../live/TraceLab";
 
-const variantOptions = Object.entries(nodeVariants).map(([value, v]) => ({ value, label: v.label }));
+const variantOptions = Object.keys(nodeVariants).map((value) => ({ value, label: LOOK_NAMES[value] }));
 const variantsOf = (v: unknown): NodeVariantId[] =>
   v === "all" ? (Object.keys(nodeVariants) as NodeVariantId[]) : [v as NodeVariantId];
 
@@ -746,6 +752,15 @@ const playgroundPresets: Preset[] = [
   },
   {
     kind: "render",
+    id: "what-breaks-first",
+    title: "What breaks first",
+    group: "Simulation",
+    description:
+      "The Checks card's outage ranking: running, complete, stopped early, out of date, nothing breaks and no traffic. For the real thing, open the Outbox and saga checkout example, then Checks → What breaks first?",
+    render: () => <WhatBreaksLab />,
+  },
+  {
+    kind: "render",
     id: "latency-budget",
     title: "Latency budgets",
     group: "Simulation",
@@ -1087,6 +1102,23 @@ const livePresets: Preset[] = [
   },
   {
     kind: "render",
+    id: "caller-fallback",
+    title: "Live: caller fallback",
+    group: "Simulation",
+    description: "The Inspector's fallback switch, and the call pill before, during and after an outage.",
+    controls: [
+      {
+        type: "select",
+        key: "moment",
+        label: "Moment",
+        default: "open",
+        options: Object.keys(FALLBACK_MOMENTS).map((value) => ({ value, label: value })),
+      },
+    ],
+    render: (v) => <FallbackLab moment={v.moment as keyof typeof FALLBACK_MOMENTS} />,
+  },
+  {
+    kind: "render",
     id: "hover-cards",
     get title() {
       return t("hover.labTitle");
@@ -1318,6 +1350,28 @@ const capacityPresets: Preset[] = [
         />
       );
     },
+  },
+  {
+    kind: "render",
+    id: "monthly-use",
+    title: "Monthly use",
+    group: "Simulation",
+    description:
+      "What a diagram would use in a month, and what that costs once prices are typed. Prices can be typed here; nothing is saved.",
+    controls: [
+      {
+        type: "select",
+        key: "state",
+        label: "State",
+        default: "quantities",
+        options: Object.entries(MONTHLY_USE_STATES).map(([value, label]) => ({ value, label })),
+      },
+      { type: "boolean", key: "rtl", label: "Right to left", default: false },
+      { type: "boolean", key: "readonly", label: "Read only", default: false },
+    ],
+    render: (v) => (
+      <MonthlyUseLab key={String(v.state)} state={String(v.state)} rtl={!!v.rtl} readOnly={!!v.readonly} />
+    ),
   },
 ];
 

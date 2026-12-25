@@ -109,6 +109,7 @@ describe("dead-letter", () => {
     expect(none.message).toContain("orders's dead-letter route doesn't take “OrderPlaced”");
     expect(none.fix).toEqual({
       label: "Send every failed message to orders DLQ",
+      words: { kind: "take-all", name: "orders DLQ" },
       ops: [{ op: "update", target: "q-dlq", props: { filter: null } }],
     });
     expect(ids(typed(["Other*"]), "dead-letter")).toEqual(["warning:q"]);
@@ -210,7 +211,7 @@ describe("no-reader", () => {
       fix: { label: "Add a consumer…" },
     });
     expect(finding.fix?.ops).toBeUndefined();
-    expect(finding.fix?.choice).toMatch(/Pick what reads refunds/);
+    expect(finding.fix?.choice).toMatch(/Pick a component to read from refunds/);
   });
 
   it("a dead-letter queue nobody reads is a suggestion", () => {
@@ -267,6 +268,7 @@ describe("sync-cycle", () => {
     expect(finding.elements).toEqual(["orders", "pricing", "orders-pricing", "pricing-orders"]);
     expect(finding.fix).toEqual({
       label: "Make Pricing → Order service a message",
+      words: { kind: "message", name: "Pricing → Order service" },
       ops: [{ op: "update", target: "pricing-orders", kind: "async" }],
     });
   });
@@ -326,6 +328,7 @@ describe("capacity", () => {
     expect(finding.message).toContain("it gets 100/s and handles 20/s (500%)");
     expect(finding.fix).toEqual({
       label: "Set replicas to 19",
+      words: { kind: "sizing", changes: [{ replicas: 19 }] },
       ops: [{ op: "update", target: "w", props: { replicas: 19 } }],
     });
   });

@@ -44,6 +44,8 @@ export type DiagramOp =
       direction?: "LR" | "TB";
       /** Request routing: the diagram's complete request routes (a replacement, validated against the whole batch). */
       requestRoutes?: import("../model/requestRouting").RequestRoute[];
+      /** Prices the person gave, for the monthly cost hints; null removes them all. */
+      prices?: import("../model/prices").DiagramPrices | null;
     };
 export interface ApplyOpsOptions {
   layout?: LayoutMode;
@@ -96,6 +98,8 @@ export interface DescribeOptions {
   format?: "text" | "json";
   focus?: Ref[];
   limit?: number;
+  /** Monthly quantities for the bill (src/cost/): at the diagram's own rates, or a saved simulation's. */
+  cost?: boolean | Ref;
 }
 export interface SimulationSpec {
   title: string;

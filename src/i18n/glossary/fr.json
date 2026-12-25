@@ -224,14 +224,14 @@
     },
     "shard": {
       "use": "Shards",
-      "match": ["Shards"],
+      "match": ["Shards", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
       "use": "Liaison",
       "match": ["Liaison", "Liaisons"],
-      "except": ["tutorials.resourceHeadroom.ceilingTitle"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "pare-feu",

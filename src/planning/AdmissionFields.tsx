@@ -95,6 +95,7 @@ export function AdmissionFields({
         >
           {presets.map((id) => (
             <option key={id} value={id}>
+              {/* eslint-disable local/no-literal-ui-text -- product names, each with its limit */}
               {id === "managed-measured"
                 ? t("admission.measured")
                 : id === "lambda-account"
@@ -102,6 +103,7 @@ export function AdmissionFields({
                   : id === "api-gateway-account"
                     ? `API Gateway · ${explanationRate(10000, "req/s")}`
                     : `Stripe · ${explanationRate(id === "stripe-live" ? 100 : 25, "req/s")}`}
+              {/* eslint-enable local/no-literal-ui-text */}
             </option>
           ))}
         </select>

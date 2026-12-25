@@ -1,8 +1,9 @@
 ## Translate the tutorials and review their older steps
 
 The first language batches (#88, #96, #99, #100 and #103) translated many strings without their context. Each is a real
-word, so `pnpm i18n check` passes, but it is often the wrong one. All app text is now corrected in every language: the
-labels, the stencils and the longer sentences. The tutorials are left:
+word, so `pnpm i18n check` passes, but it is often the wrong one. The app text is now corrected in every language: the
+labels, the stencils and the longer sentences. The Live view, slow motion, traces and Checks came later, translated in
+context. The tutorials are left:
 
 - **About 960 strings per language are still English.**
 - **About 650 older ones need a review.** Known examples: Hungarian `tutorials.kafkaTopic.producerName` says "sequence

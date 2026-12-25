@@ -1,7 +1,14 @@
 import { t, useLocale } from "../../i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { lazyComponent } from "../../lib/lazyLoad";
 import { Glyph } from "./glyphs";
+
+/** What can be dropped: read only while a file hangs over the page, so it loads then. The target itself never waits. */
+const DropFormats = lazyComponent(
+  () => import("./DropFormats").then((m) => m.DropFormats),
+  () => null,
+);
 
 const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
 
@@ -43,16 +50,13 @@ export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
       const files = [...(e.dataTransfer?.files ?? [])];
       if (files.length) onFilesRef.current(files);
     };
-    window.addEventListener("dragenter", enter);
-    window.addEventListener("dragover", over);
-    window.addEventListener("dragleave", leave);
-    window.addEventListener("drop", drop);
-    return () => {
-      window.removeEventListener("dragenter", enter);
-      window.removeEventListener("dragover", over);
-      window.removeEventListener("dragleave", leave);
-      window.removeEventListener("drop", drop);
-    };
+    const listening = new AbortController();
+    const { signal } = listening;
+    window.addEventListener("dragenter", enter, { signal });
+    window.addEventListener("dragover", over, { signal });
+    window.addEventListener("dragleave", leave, { signal });
+    window.addEventListener("drop", drop, { signal });
+    return () => listening.abort();
   }, []);
 
   if (!active) return null;
@@ -63,30 +67,7 @@ export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
           <Glyph name="upload" size={26} />
         </span>
         <strong>{t("fileDialog.dropToOpen")}</strong>
-        <span className="ix-drop-formats">
-          <span>
-            <Glyph name="json" size={14} /> {".diagram.json"}
-          </span>
-          <span>
-            <Glyph name="drawio" size={14} /> {".drawio · .xml"}
-          </span>
-          <span>
-            <Glyph name="mermaid" size={14} /> {".mmd"}
-          </span>
-          <span>
-            <Glyph name="file" size={14} /> {"docker-compose.yml"}
-          </span>
-          <span>
-            <Glyph name="file" size={14} /> {"Kubernetes"}
-          </span>
-          <span>
-            <Glyph name="file" size={14} /> {"AsyncAPI"}
-          </span>
-          <span>
-            <Glyph name="file" size={14} /> {t("fileType.terraformPlan")}
-          </span>
-        </span>
-        <span className="ix-drop-hint">{t("fileDialog.dropHint")}</span>
+        <DropFormats />
       </div>
     </div>,
     document.body,

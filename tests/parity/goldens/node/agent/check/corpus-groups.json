@@ -10,7 +10,7 @@
           "title": "Nobody reads neutral topic",
           "message": "neutral service publishes to neutral topic, but nothing consumes it: it keeps every message, unread.",
           "targets": ["neutral-2", "neutral-1"],
-          "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads neutral topic, then add it and connect neutral-2 to it." }
+          "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from neutral topic, then add it and connect neutral-2 to it." }
         }
       ],
       "summary": "1 warning, 0 suggestions."
@@ -27,7 +27,7 @@
           "title": "Nobody reads neutral topic",
           "message": "neutral service publishes to neutral topic, but nothing consumes it: it keeps every message, unread.",
           "targets": ["neutral-2", "neutral-1"],
-          "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads neutral topic, then add it and connect neutral-2 to it." }
+          "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from neutral topic, then add it and connect neutral-2 to it." }
         }
       ],
       "summary": "1 warning, 0 suggestions."

@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Diagram labels in these fixtures are test inputs, not UI copy. */
 import { describe, expect, it } from "vitest";
 import { LiveController } from "../live/controller";
 import { initialEditorMode } from "../canvas/interaction/mode";

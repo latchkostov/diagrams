@@ -8777,6 +8777,50 @@ exports[`public examples route cleanly (estimated card sizes) > kafka-order-pipe
 ]
 `;
 
+exports[`public examples route cleanly (estimated card sizes) > long-polling-cost.json 1`] = `
+[
+  {
+    "id": "ask",
+    "points": [
+      {
+        "x": 220,
+        "y": 216,
+      },
+      {
+        "x": 320,
+        "y": 216,
+      },
+    ],
+  },
+  {
+    "id": "invoke",
+    "points": [
+      {
+        "x": 540,
+        "y": 216,
+      },
+      {
+        "x": 640,
+        "y": 216,
+      },
+    ],
+  },
+  {
+    "id": "read",
+    "points": [
+      {
+        "x": 860,
+        "y": 216,
+      },
+      {
+        "x": 960,
+        "y": 216,
+      },
+    ],
+  },
+]
+`;
+
 exports[`public examples route cleanly (estimated card sizes) > measured-order-capacity.json 1`] = `
 [
   {
@@ -10437,6 +10481,66 @@ exports[`public examples route cleanly (estimated card sizes) > observability-pi
       {
         "x": 4268,
         "y": 376,
+      },
+    ],
+  },
+]
+`;
+
+exports[`public examples route cleanly (estimated card sizes) > optional-reviews.json 1`] = `
+[
+  {
+    "id": "views",
+    "points": [
+      {
+        "x": 220,
+        "y": 196,
+      },
+      {
+        "x": 340,
+        "y": 196,
+      },
+    ],
+  },
+  {
+    "id": "read-catalog",
+    "points": [
+      {
+        "x": 560,
+        "y": 189,
+      },
+      {
+        "x": 650,
+        "y": 189,
+      },
+      {
+        "x": 650,
+        "y": 56,
+      },
+      {
+        "x": 740,
+        "y": 56,
+      },
+    ],
+  },
+  {
+    "id": "read-reviews",
+    "points": [
+      {
+        "x": 560,
+        "y": 203,
+      },
+      {
+        "x": 650,
+        "y": 203,
+      },
+      {
+        "x": 650,
+        "y": 336,
+      },
+      {
+        "x": 740,
+        "y": 336,
       },
     ],
   },

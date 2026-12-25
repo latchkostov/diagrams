@@ -824,7 +824,7 @@ describe("the rail and Ctrl+K (decision 4)", () => {
       t.api.select(sel);
       t.commit();
       expect(t.api.stencilAnchor()).toBeUndefined();
-      const id = t.api.addStencil("redis.cache");
+      const id = t.api.addStencil("redis.cache")!;
       t.commit();
       expect(t.edges()).toHaveLength(1);
       expect(t.overlapsAny(id)).toBe(false);

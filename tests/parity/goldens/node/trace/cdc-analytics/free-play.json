@@ -83,11 +83,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Retail SQL Server sends Retail SQL Server",
+        "caption": "Retail SQL Server · sent Retail SQL Server",
         "rowKey": "0",
         "i": 0,
         "color": "#d65cbe",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent Retail SQL Server"
       },
       {
         "kind": "write",

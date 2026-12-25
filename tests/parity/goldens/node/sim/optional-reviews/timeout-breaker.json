@@ -1,0 +1,122 @@
+{
+  "run": {
+    "time": 25000,
+    "totalMs": 25000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "answered", "label": "Every visitor gets a page", "status": "fail", "value": 467 },
+      { "id": "quick", "label": "95% of pages arrive within a second", "status": "pass", "value": 240 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "views" },
+      { "atMs": 1000, "kind": "note", "label": "The same outage at 5 s. This time the page waits at most 500 ms, and a circuit breaker watches the calls." },
+      { "atMs": 5000, "kind": "fault", "label": "Slow dependency: Reviews" },
+      { "atMs": 8000, "kind": "note", "label": "The breaker is open: calls to Reviews fail at once and no thread waits. Visitors get errors instead of a page." },
+      { "atMs": 15000, "kind": "fault", "label": "Slow down: Reviews" },
+      { "atMs": 16000, "kind": "note", "label": "Reviews is healthy again. The breaker lets a few calls through to check, then closes." },
+      { "atMs": 25000, "kind": "traffic", "label": "views ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "visitors": { "replicas": [1, 1, 0] },
+        "page": { "replicas": [1, 1, 0] },
+        "catalog": { "replicas": [1, 1, 0] },
+        "reviews": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 9,
+      "nodes": {
+        "visitors": { "processed": 198, "failed": 200, "dropped": 200, "throughput": 0.326841753351138, "replicas": [1, 1, 0] },
+        "page": { "processed": 198, "failed": 200, "dropped": 200, "inFlight": 1, "throughput": 0.326841753351138, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 398, "throughput": 40.39805849162263, "replicas": [1, 1, 0] },
+        "reviews": { "processed": 265, "inFlight": 5, "throughput": 8.967709831679759, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 28,
+      "nodes": {
+        "visitors": { "processed": 323, "failed": 467, "dropped": 467, "throughput": 38.198119681579804, "replicas": [1, 1, 0] },
+        "page": { "processed": 323, "failed": 467, "dropped": 467, "inFlight": 9, "throughput": 38.198119681579804, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 798, "throughput": 40.39998659985833, "replicas": [1, 1, 0] },
+        "reviews": { "processed": 405, "inFlight": 8, "throughput": 38.29141826717273, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 25000,
+    "inSystem": 28,
+    "real": {
+      "visitors": { "processed": 523, "failed": 467, "dropped": 467, "throughput": 39.98587260444083, "replicas": [1, 1, 0] },
+      "page": { "processed": 523, "failed": 467, "dropped": 467, "inFlight": 9, "throughput": 39.98587260444083, "replicas": [1, 1, 0] },
+      "catalog": { "processed": 998, "throughput": 40.399986686808425, "replicas": [1, 1, 0] },
+      "reviews": { "processed": 605, "inFlight": 8, "throughput": 39.986501245365666, "replicas": [1, 1, 0] }
+    },
+    "edges": { "views": 999, "read-catalog": 998, "read-reviews": 613 }
+  },
+  "events": {
+    "total": 8136,
+    "byKind": { "inject": 1000, "deliver": 2610, "process": 2649, "fail": 934, "drop": 934, "status": 9 },
+    "byNode": {
+      "visitors": { "inject": 1000, "process": 523, "fail": 467, "drop": 467 },
+      "page": { "deliver": 999, "process": 523, "fail": 467, "drop": 467, "status": 9 },
+      "catalog": { "deliver": 998, "process": 998 },
+      "reviews": { "deliver": 613, "process": 605 }
+    },
+    "perSecond": [
+      "6594baf652d9",
+      "dffff9d7801e",
+      "2d70975b9a88",
+      "88924c7f1eeb",
+      "bbc1eda320d4",
+      "daf3536d8c15",
+      "e9974ba28893",
+      "2ca1bc9cccbf",
+      "7b647a1b1dcd",
+      "a78da7bc6ad2",
+      "a4413478656d",
+      "6643c911ce7d",
+      "5a151b722c65",
+      "9aefa55863c1",
+      "fea3f31aff1a",
+      "b4149d33889a",
+      "d00ebc726c17",
+      "bc2ab73bf277",
+      "bdacdf7deb91",
+      "2ab1b86fd059",
+      "67e9496abeef",
+      "6af08dee8496",
+      "2a17de8b13d4",
+      "342f9dae5dd4",
+      "307bd3ae0628",
+      "501373fb9258"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "The same outage at 5 s. This time the page waits at most 500 ms, and a circuit breaker watches the calls.", "focus": ["page", "reviews"] },
+    { "atMs": 8000, "text": "The breaker is open: calls to Reviews fail at once and no thread waits. Visitors get errors instead of a page.", "focus": ["page", "reviews"] },
+    { "atMs": 16000, "text": "Reviews is healthy again. The breaker lets a few calls through to check, then closes.", "focus": ["page", "reviews"] }
+  ],
+  "latency": {
+    "journeys": { "done": 990, "retried": 0, "deadLettered": 0, "dropped": 467, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 990, "min": 50, "mean": 315.2020202020202, "p50": 240, "p90": 240, "max": 2040 },
+    "waitMs": {
+      "page": { "count": 990, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "catalog": { "count": 990, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "reviews": { "count": 605, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "page": { "count": 523, "min": 230, "mean": 230, "p50": 230, "p90": 230, "max": 230 },
+      "catalog": { "count": 990, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "reviews": { "count": 605, "min": 200, "mean": 443.9669421487603, "p50": 200, "p90": 2000, "max": 2000 }
+    }
+  }
+}

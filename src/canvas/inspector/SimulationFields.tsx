@@ -32,10 +32,10 @@ import {
   type DeviceSpec,
 } from "../../stencils/netDevices";
 import { getStencil } from "../../stencils/registry";
-import { inertNodeProps, nodeSimFields } from "../simFieldRules";
+import { nodeSimFields } from "../simFieldRules";
 import { InertNote, Field } from "./fields";
 import { Disclosure } from "./Disclosure";
-import { formatInert } from "./inertValues";
+import { formatInert, inertNodeProps } from "./inertValues";
 import { SIM_FIELDS, showSim, type SimField } from "./simFields";
 import { type InspectorProps } from "./types";
 import { formatCount } from "../../live/format";
@@ -306,14 +306,13 @@ export function NodeSimulation({
           onRemove={() => editor.setNodeProps(nodeId, { trafficMix: undefined })}
         />
       )}
-      {(managed ? [] : inertNodeProps(role, props)).map(({ key, why }) => (
+      {(managed ? [] : inertNodeProps(role, props)).map(({ key, words }) => (
         <InertNote
           key={key}
           name={key}
-          text={t("inspector.inertValue", {
+          text={words({
             field: SIM_FIELDS[key]?.label ?? key,
             value: formatInert(props[key], SIM_FIELDS[key]?.unit),
-            why,
           })}
           onRemove={() => editor.setNodeProps(nodeId, { [key]: undefined })}
         />

@@ -164,10 +164,10 @@ function canvasChunks() {
       for (const id of liveOwn)
         // File dialogs need their formatters even while a Live download is held.
         if (!/[/\\]src[/\\]i18n[/\\]/.test(id) && (/[/\\]src[/\\].*\.tsx?$/.test(id) || id.endsWith("?url")))
-          // Edit's inspector also needs these formatters without the Live implementation.
+          // Edit's inspector and rooms also need these without the Live implementation.
           groups.set(
             id,
-            /[/\\]src[/\\]live[/\\]format\.ts$/.test(id)
+            /[/\\]src[/\\](?:live[/\\](?:format|scalingWait)|sim[/\\]scalingBridge)\.ts$/.test(id)
               ? "live-helpers"
               : shared.has(id)
                 ? "live-shared"
@@ -182,6 +182,32 @@ function canvasChunks() {
     group: { name: (id: string) => groups.get(id) ?? null, includeDependenciesRecursively: false },
   };
 }
+/**
+ * Message luck (src/sim/luck.ts): only What breaks first plays with it, in its own worker, so the engine Live downloads
+ * leaves it out. In dev and tests one engine serves both.
+ */
+const messageLuck = (on: (command: "build" | "serve") => boolean): Plugin => ({
+  name: "message-luck",
+  enforce: "pre",
+  config: (_config, { command }) => ({ define: { __MESSAGE_LUCK__: JSON.stringify(on(command)) } }),
+});
+/** Workers take the app's `define`. The one that plays with luck has it replaced, in the one module that reads it. */
+const messageLuckInWorkers = (): Plugin => {
+  let plays = false;
+  return {
+    name: "message-luck-in-workers",
+    enforce: "pre",
+    // Each worker is a build of its own, with this plugin made anew.
+    buildStart({ input }) {
+      plays = Object.values(input).some((id) => /[/\\]src[/\\]checks[/\\]outageWorker\.ts$/.test(id));
+    },
+    transform(code, id) {
+      if (plays && /[/\\]src[/\\]sim[/\\]luck\.ts$/.test(id))
+        return code.replace(/= typeof __MESSAGE_LUCK__.*;/, "= true;");
+    },
+  };
+};
+
 const canvas = canvasChunks();
 // The Interactive HTML export's template: its own single-file build, emitted beside the app.
 const viewer = interactiveViewer(() => [noPrivateExamples()]);
@@ -207,6 +233,7 @@ export default defineConfig({
     ...(process.env.VITEST ? [] : [lazySurfaceHmr()]),
     react(),
     panZoomTransitions(),
+    messageLuck((command) => command !== "build"),
     noPrivateExamples(),
     noTestHooks(),
     // The agent skill's /skill/ folder and zip, with the current viewer template.
@@ -235,7 +262,21 @@ export default defineConfig({
     // Source names only serve Node-side generated surface tests, not the browser's runtime policies.
     __LAZY_SURFACE_METADATA__: JSON.stringify(!!process.env.VITEST),
   },
+  worker: { plugins: () => [messageLuckInWorkers()] },
   build: {
+    modulePreload: {
+      // What the importing chunk loaded with (the entry's chunks, and the canvas's own for what the canvas imports) is
+      // here already: naming it again for every lazy import only makes the importing chunk larger.
+      resolveDependencies: (_file, deps, { hostId, hostType }) =>
+        hostType === "html"
+          ? deps
+          : deps.filter(
+              (dep) =>
+                !/(?:^|\/)(?:rolldown-runtime|shell-runtime|preload-helper|native|examples|index)-[^/]+\.js$/.test(
+                  dep,
+                ) && !(/(?:^|\/)CanvasView-/.test(hostId) && /(?:^|\/)canvas-shared-/.test(dep)),
+            ),
+    },
     // Icons are many small SVGs; serving them as cached files keeps them out of the main JS chunk.
     assetsInlineLimit: 0,
     rolldownOptions: {
@@ -250,10 +291,12 @@ export default defineConfig({
             canvas.group,
             // The file-format catalogue, role lookup, grammar and validators already load together.
             // Keep their initialization in one model chunk; splitting the schema constants
-            // across manual groups creates a dependency cycle and wastes compression headroom.
+            // across manual groups creates a dependency cycle and wastes compression headroom. A schema missing
+            // here lands in the shell's chunk, which runs after this one: only the built app crashes
+            // (bundleSplit.build.heavy.test.ts checks). i18n/core is the one shell module the validators use.
             {
               name: "native",
-              test: /[/\\]src[/\\](?:interop[/\\](?:native|codec)|lib[/\\]thumbnail|canvas[/\\](?:membership|nodes[/\\]size)|stencils[/\\](?:roles|catalog|vendorCatalog|vendorParents)|model[/\\](?:annotations|borderRadius|colors|groupHierarchy|requestRouting|quotaSchema|simLimits|edgeRoute|types|kedaBindings|resourceBudget|autoscalingSchema|autoscaling|faults|brokerRoutes|checks|admissionSchema|admission|ids|relations|revisions|jsonSchema|simProps|caching|cacheValidation|cacheAside|routingValidation|resourceValidation))\.ts$/,
+              test: /[/\\]src[/\\](?:interop[/\\](?:native|codec)|i18n[/\\]core|lib[/\\]thumbnail|canvas[/\\](?:membership|nodes[/\\]size)|stencils[/\\](?:roles|catalog|vendorCatalog|vendorParents)|model[/\\](?:annotations|borderRadius|colors|groupHierarchy|requestRouting|quotaSchema|simLimits|edgeRoute|types|kedaBindings|resourceBudget|autoscalingSchema|autoscaling|faults|brokerRoutes|checks|admissionSchema|admission|ids|relations|revisions|jsonSchema|prices|simProps|caching|cacheValidation|cacheAside|routingValidation|resourceValidation))\.ts$/,
               includeDependenciesRecursively: false,
             },
             // Pure playback grammar/resolution helpers: shared by Live, checks and planning. Keep the engine

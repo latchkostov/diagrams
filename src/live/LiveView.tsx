@@ -1,5 +1,6 @@
+import { t, useLocale } from "../i18n";
 import { defineLazySurface } from "../lib/lazySurface";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useNodesInitialized, useStore } from "@xyflow/react";
 import "../styles/live.css";
 import "../styles/capacity.css";
@@ -65,6 +66,8 @@ export interface LiveViewProps {
   diagram?: DiagramFile;
   /** Revisions can change without changing the graph's nodes or edges. */
   planning?: DiagramFile["planning"];
+  /** Prices change without touching the graph too, and Monthly use shows them at once. */
+  prices?: DiagramFile["prices"];
   /** Start options. Default: read from the URL (`live`, `sim`, `speed`, `paused`, `traffic`). */
   initial?: Partial<LiveParams> & {
     traffic?: boolean;
@@ -103,6 +106,7 @@ export interface LiveViewProps {
 }
 
 export function LiveView(props: LiveViewProps) {
+  useLocale();
   const enabled = !props.readOnly || !!props.initial || new URLSearchParams(window.location.search).get("live") === "1";
   const [params] = useState(() => ({
     ...(props.alwaysOn || (props.readOnly && props.initial)
@@ -169,10 +173,15 @@ export function LiveView(props: LiveViewProps) {
 
   // The session's code: as soon as live view is asked for, else once the canvas is idle, so the toggle (or L)
   // starts it at once.
+  const preload = useEffectEvent(() => {
+    LiveSession.preload();
+    // And what runs may also need, so nothing waits for it.
+    void import("./LiveSession").then((m) => m.preloadRuns(props)).catch(() => {});
+  });
   useEffect(() => {
     if (!enabled) return;
-    if (!live) return whenIdle(LiveSession.preload);
-    LiveSession.preload();
+    if (live) LiveSession.preload();
+    return whenIdle(() => preload());
   }, [enabled, live]);
 
   // "Show capacity" on the canvas right-click lives under Show ▸ (builtinActions), with Grid and Minimap.
@@ -200,16 +209,16 @@ export function LiveView(props: LiveViewProps) {
           aria-keyshortcuts="L"
           title={
             live
-              ? "Back to editing (L or Esc)"
+              ? t("live.toggleBack")
               : props.simulations?.length
-                ? `Go live: watch messages flow, or replay ${props.simulations.length === 1 ? "the saved simulation" : `${props.simulations.length} saved simulations`} (L)`
-                : "Go live: watch messages flow through this diagram (L)"
+                ? t("live.toggleReplay", { count: props.simulations.length })
+                : t("live.toggleWatch")
           }
           data-testid="live-toggle"
           data-canvas-overlay
         >
           <span className="lv-toggle-dot" aria-hidden />
-          Live
+          {t("live.toggle")}
           {/* The key is aria-keyshortcuts: the toggle's name is "Live" (pressed while live), not "Live L". */}
           <kbd aria-hidden>L</kbd>
         </button>

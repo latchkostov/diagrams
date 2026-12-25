@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Invented fixture labels are test input. */
 import { expect, it, vi } from "vitest";
 import { createPracticeImport, createPracticePrivacy, tutorialFilePolicy } from "./filePolicy";
 import type { DiagramFile } from "../model/types";

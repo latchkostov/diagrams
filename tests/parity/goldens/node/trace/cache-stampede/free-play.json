@@ -103,7 +103,7 @@
     "type": "Shoppers",
     "origin": "shoppers",
     "beats": [
-      { "kind": "establish", "msg": 1, "type": "Shoppers", "node": "shoppers", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Shoppers sends Shoppers", "rowKey": "0", "i": 0, "color": "#0072B2", "tone": "plain" },
+      { "kind": "establish", "msg": 1, "type": "Shoppers", "node": "shoppers", "start": 0, "duration": 800, "realFrom": 0, "realTo": 0, "caption": "Shoppers · sent Shoppers", "rowKey": "0", "i": 0, "color": "#0072B2", "tone": "plain", "short": "sent Shoppers" },
       { "kind": "travel", "msg": 2, "type": "Shoppers", "edge": "requests", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 15, "caption": "Shoppers", "tone": "plain", "i": 1, "color": "#0072B2", "rowKey": "3" },
       {
         "kind": "process",

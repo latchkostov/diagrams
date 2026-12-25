@@ -1,0 +1,13 @@
+{
+  "viewport": "translate(84px, 179px) scale(1.25)",
+  "nodes": {
+    "visitors": { "kind": "node", "box": "translate(0px, 160px) 220×72", "text": "Visitors 40 pages / s" },
+    "page": { "kind": "node", "box": "translate(340px, 160px) 220×72", "text": "Product page 40 threads" },
+    "catalog": { "kind": "node", "box": "translate(740px, 20px) 220×72", "text": "Catalogue Every page needs it" },
+    "reviews": { "kind": "node", "box": "translate(740px, 300px) 220×72", "text": "Reviews A page can go without it" }
+  },
+  "edges": { "views": "M220,196 L340,196", "read-catalog": "M560,189 L640,189 Q650,189 650,179 L650,66 Q650,56 660,56 L740,56", "read-reviews": "M560,203 L640,203 Q650,203 650,213 L650,326 Q650,336 660,336 L740,336" },
+  "labels": {
+    "views": { "style": "transform: translate(-50%, -50%) translate(274px, 196px); --fe-w: 98.67999999999999px; --fe-h: 22px;", "text": "View a product" }
+  }
+}

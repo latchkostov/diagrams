@@ -10,7 +10,7 @@
           "title": "Nobody reads Node 3.1",
           "message": "Node 0.1 sends to Node 3.1, but nothing consumes it: messages pile up.",
           "targets": ["n3-1", "n0-1"],
-          "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads Node 3.1, then add it and connect n3-1 to it." }
+          "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from Node 3.1, then add it and connect n3-1 to it." }
         },
         {
           "id": "dead-letter:n2-2",
@@ -44,7 +44,7 @@
           "title": "Nobody reads Node 3.1",
           "message": "Node 0.1 sends to Node 3.1, but nothing consumes it: messages pile up.",
           "targets": ["n3-1", "n0-1"],
-          "fix": { "label": "Add a consumer…", "needsChoice": "Pick what reads Node 3.1, then add it and connect n3-1 to it." }
+          "fix": { "label": "Add a consumer…", "needsChoice": "Pick a component to read from Node 3.1, then add it and connect n3-1 to it." }
         }
       ],
       "summary": "1 warning, 1 suggestion."

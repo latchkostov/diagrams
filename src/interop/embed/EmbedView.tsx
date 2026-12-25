@@ -5,16 +5,19 @@ import { LazyCanvasView as CanvasView, preloadCanvasView } from "../../canvas/lo
 import { decodeShare, sharePayloadFromHash } from "../share";
 import { wasLaidOutOnOpen } from "../openNative";
 import { t } from "../../i18n/core";
+import { withCatalogs } from "../../i18n/surfaces";
 import { encryptedPayloadFromHash, parseEncrypted } from "../passwordLink";
 import { UnlockDialog } from "../ui/lazyDialogs";
 import { Glyph } from "../ui/glyphs";
 import { notify } from "../ui/toast";
 import { lazyComponent } from "../../lib/lazyLoad";
-import { BRAND_NAME, LINK_OPEN, LINK_OPEN_OFF_MESSAGE } from "../../lib/deployment";
+import { BRAND_NAME, LINK_OPEN } from "../../lib/deployment";
 
 /** `?embed=1&host=1`: the page that embeds the viewer supplies the diagram (./HostEmbedView, its own chunk). */
 const HOST = new URLSearchParams(window.location.search).get("host") === "1";
-const HostEmbedView = lazyComponent(() => import("./HostEmbedView").then((m) => m.HostEmbedView));
+const HostEmbedView = lazyComponent(() =>
+  withCatalogs(["exports"], import("./HostEmbedView")).then((m) => m.HostEmbedView),
+);
 if (HOST) HostEmbedView.preload();
 
 // ?embed=1 — a clean, read-only viewer for <iframe> embeds: no top bar, fitted to the frame, pan and
@@ -35,10 +38,8 @@ type State =
  * A diagram marked private never shows in a link embed: no app makes such a link (Private diagrams get none), so one
  * was made by hand or before the diagram turned private, and an embed puts it in someone's page for anyone to see.
  */
-const PRIVATE_EMBED_MESSAGE =
-  "This diagram is private, so it can't be shown in an embed. Ask its owner for an Interactive HTML file instead.";
 const embeddable = (diagram: DiagramFile, ready: State): State =>
-  diagram.private ? { status: "error", message: PRIVATE_EMBED_MESSAGE } : ready;
+  diagram.private ? { status: "error", message: t("embed.private") } : ready;
 
 function resolve(): Promise<State> {
   const params = new URLSearchParams(window.location.search);
@@ -46,7 +47,7 @@ function resolve(): Promise<State> {
   const token = encryptedPayloadFromHash(window.location.hash);
   // A copy deployed without opening links (src/lib/deployment.ts) shows examples only.
   if (!LINK_OPEN && (token || sharePayloadFromHash(window.location.hash)))
-    return Promise.resolve({ status: "error", message: LINK_OPEN_OFF_MESSAGE });
+    return Promise.resolve({ status: "error", message: t("fileToast.linkOpenOff") });
   if (token) {
     try {
       parseEncrypted(token);
@@ -80,15 +81,13 @@ function resolve(): Promise<State> {
       }),
       (): State => ({
         status: "error",
-        message: "Couldn't load that example. Check your connection and reload.",
+        message: t("embed.exampleFailed"),
         toast: true,
       }),
     );
   return Promise.resolve({
     status: "error",
-    message: slug
-      ? `There's no example called “${slug}”.`
-      : "This embed doesn't say which diagram to show. Copy the embed code again from File ▸ Share….",
+    message: slug ? t("embed.noExample", { name: slug }) : t("embed.noDiagram"),
   });
 }
 
@@ -131,7 +130,7 @@ function UrlEmbedView() {
     <div className="ix-embed" data-testid="embed-view">
       {state.status === "ready" ? (
         <>
-          <Suspense fallback={<div className="ix-embed-msg">Loading…</div>}>
+          <Suspense fallback={<div className="ix-embed-msg">{t("common.loading")}</div>}>
             <CanvasView
               key={state.key}
               slug="embed"
@@ -147,7 +146,7 @@ function UrlEmbedView() {
             target="_blank"
             rel="noopener"
             data-testid="embed-open-in-app"
-            title={`Open an editable copy in ${BRAND_NAME}`}
+            title={t("embed.openCopy", { app: BRAND_NAME })}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
               <rect x="1.5" y="3" width="8" height="6" rx="2" fill="currentColor" opacity=".55" />
@@ -160,20 +159,20 @@ function UrlEmbedView() {
                 strokeLinecap="round"
               />
             </svg>
-            Open in {BRAND_NAME}
+            {t("fileToast.openInValue0", { value0: BRAND_NAME })}
             <Glyph name="external" size={12} />
           </a>
         </>
       ) : state.status === "locked" ? (
         <div className="ix-embed-msg" data-testid="embed-locked">
           <div className="ix-embed-locked">
-            <span>This diagram is password-protected.</span>
+            <span>{t("embed.locked")}</span>
             <button
               className="btn btn-primary"
               onClick={() => setState({ ...state, asking: true, session: ++unlockSession.current })}
               data-testid="embed-unlock"
             >
-              <Glyph name="lock" size={14} /> Enter password
+              <Glyph name="lock" size={14} /> {t("embed.enterPassword")}
             </button>
           </div>
           {state.asking && (
@@ -210,7 +209,7 @@ function UrlEmbedView() {
           role={state.status === "error" ? "alert" : "status"}
           data-testid={state.status === "error" ? "embed-error" : "embed-loading"}
         >
-          {state.status === "error" ? state.message : "Loading…"}
+          {state.status === "error" ? state.message : t("common.loading")}
         </div>
       )}
     </div>

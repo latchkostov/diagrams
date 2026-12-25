@@ -905,7 +905,7 @@ export function createTutorialRunner(
           ed.clearSelection();
           // A rail action may still see React's previous selection after clearSelection.
           // An independent demo must use the editor's unconnected creation operation.
-          id = ed.addNode(demo.stencil);
+          id = ed.addNode(demo.stencil) ?? undefined;
         }
         if (id) {
           demoBindings.set(demo.subject, id);

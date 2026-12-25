@@ -155,11 +155,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Retail SQL Server sends OrderRowChanged",
+        "caption": "Retail SQL Server · sent OrderRowChanged",
         "rowKey": "0",
         "i": 0,
         "color": "#ca6578",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent OrderRowChanged"
       },
       {
         "kind": "write",

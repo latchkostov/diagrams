@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Deliberate near misses and synthetic display labels. */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { LiveController } from "../live/controller";

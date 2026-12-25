@@ -1,0 +1,19 @@
+{
+  "warnings": [],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "A page without its reviews",
+    "direction": "LR",
+    "nodes": [
+      { "id": "visitors", "stencil": "generic.service", "label": "Visitors", "sublabel": "40 pages / s", "x": 40, "y": 100 },
+      { "id": "page", "stencil": "generic.service", "label": "Product page", "sublabel": "40 threads", "x": 406.68, "y": 100 },
+      { "id": "catalog", "stencil": "generic.database", "label": "Catalogue", "sublabel": "Every page needs it", "x": 766.6800000000001, "y": 40 },
+      { "id": "reviews", "stencil": "generic.service", "label": "Reviews", "sublabel": "A page can go without it", "x": 766.6800000000001, "y": 160 }
+    ],
+    "edges": [
+      { "id": "e1-visitors-page", "from": "visitors", "to": "page", "label": "View a product", "kind": "sync" },
+      { "id": "e2-page-catalog", "from": "page", "to": "catalog", "kind": "sync" },
+      { "id": "e3-page-reviews", "from": "page", "to": "reviews", "kind": "sync" }
+    ]
+  }
+}

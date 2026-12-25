@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
+import { t, useLocale } from "../i18n";
 import type { CapacityFix, CapacityView } from "./capacityModel";
+import { changeWords } from "./capacityWords";
 import { LiveIcon } from "./icons";
 import { useFloatingPlacement } from "./useFloatingPlacement";
 
@@ -17,6 +19,7 @@ interface CalloutProps {
 
 /** The top bottleneck in plain language, with a one-click fix when it maps to replicas or partitions. */
 export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabledHint, onAddConsumer }: CalloutProps) {
+  useLocale();
   // Nobody reads the broker in the headline: a consumer is the one action, not resizing something else.
   const reader = view.addConsumer && onAddConsumer ? view.addConsumer : undefined;
   const fix = reader ? null : view.fix;
@@ -54,9 +57,9 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
           <span
             className="cap-callout-fix"
             data-testid="bottleneck-fix"
-            title={fix.changes.map((c) => `${c.label} ${c.from} → ${c.to} ${c.key}`).join(", ")}
+            title={fix.changes.map(changeWords).join(", ")}
           >
-            Fix: {fix.label}
+            {t("capacityView.fix", { fix: fix.label })}
           </span>
         )}
       </div>
@@ -69,9 +72,9 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
           }}
           data-testid="bottleneck-add-consumer"
           disabled={!!disabledHint}
-          title={disabledHint ?? "Add a service that reads it (undo with Ctrl+Z)"}
+          title={disabledHint ?? t("capacityView.addConsumerHint")}
         >
-          <LiveIcon name="plus" size={13} /> <span data-testid="trouble-add-consumer">Add a consumer</span>
+          <LiveIcon name="plus" size={13} /> <span data-testid="trouble-add-consumer">{t("trouble.addConsumer")}</span>
         </button>
       ) : fix && onApply ? (
         <button
@@ -82,14 +85,14 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
           }}
           data-testid="bottleneck-apply"
           disabled={!!disabledHint}
-          title={disabledHint ?? "Apply the fix (undo with Ctrl+Z)"}
+          title={disabledHint ?? t("capacityView.applyHint")}
         >
-          <LiveIcon name="check" size={13} /> Apply fix
+          <LiveIcon name="check" size={13} /> {t("capacityView.apply")}
         </button>
       ) : (
         onOpenPanel && (
           <button className="btn cap-callout-apply" onClick={onOpenPanel} data-testid="bottleneck-open-panel">
-            Inputs…
+            {t("trouble.inputs")}
           </button>
         )
       )}

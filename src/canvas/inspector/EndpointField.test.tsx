@@ -21,6 +21,7 @@ it("uses the current render after saving a Live draft and locks again during slo
     ({
       controller: {
         getState: () => ({ simulation: current }),
+        documentWaits: () => false,
         subscribe: (listener: () => void) => {
           listeners.add(listener);
           return () => listeners.delete(listener);

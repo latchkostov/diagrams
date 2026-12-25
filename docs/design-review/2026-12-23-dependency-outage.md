@@ -32,6 +32,6 @@ replays.
 - Callers see the outage through what's already modelled: `callee-down`
   outcomes, timeouts, retries, breakers and health-checked routing. There is no
   fallback response, so a caller with no alternative can only fail or time out
-  ([backlog](../backlog/2026-12-23-caller-fallbacks.md)).
+  ([added since](2026-12-24-caller-fallbacks.md)).
 - Next: the run-end drill report, which summarises each fault window: losses,
   caller failures, latency before, during and after, and recovery time.

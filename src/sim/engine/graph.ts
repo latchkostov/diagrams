@@ -15,8 +15,9 @@ import { callEligible, deadLetterRoutes, type CompiledTopology } from "../topolo
 import type { EdgeSimProps, EngineOptions, QueuePriority, SimEventKind } from "../types";
 import type { Edge, Message, Node, Work } from "./model";
 
-function emptyRetryCounts() {
+function emptyRetryCounts(edge: Edge) {
   return {
+    ...(edge.fallback ? { fallback: 0 } : {}),
     requests: 0,
     attempts: 0,
     retried: 0,
@@ -45,7 +46,7 @@ export function createGraph(
   seed: () => number,
   waits: () => boolean,
   retries: () => boolean,
-  /** A call here retries or trips a breaker: attempts are classified from now on. */
+  /** A call here retries, trips a breaker or has a fallback: attempts are classified from now on. */
   classify: () => void,
   loadCacheRuntime: () => CacheRuntime,
   travelByConsumer: (routes: CompiledTopology["edges"]) => Map<string, number>,
@@ -109,15 +110,16 @@ export function createGraph(
     if (!waits() || !callEligible(edge.from.role, edge, cache)) return;
     edge.from.waits = true;
     if (edge.to.role === "processor") edge.to.callTarget = true;
-    const { retry, breaker } = callSettings.get(edge.id) ?? {};
-    if (retries() && (retry || breaker) && !edge.retry) {
+    const { retry, breaker, fallback } = callSettings.get(edge.id) ?? {};
+    if (retries() && (retry || breaker || fallback) && !edge.retry) {
       classify();
       edge.retry = {
         policy: structuredClone(retry ?? { maxAttempts: 1, backoffMs: 0, strategy: "fixed", retryOn: [] }),
         window: createRetryWindow(),
       };
       if (breaker) edge.breaker = { policy: structuredClone(breaker), state: createBreaker() };
-      Object.assign(edge.calls, emptyRetryCounts());
+      if (fallback) edge.fallback = fallback;
+      Object.assign(edge.calls, emptyRetryCounts(edge));
     }
   }
 
@@ -356,6 +358,9 @@ export function createGraph(
       node.outageDropped = 0;
       node.timeoutLosses.clear();
       node.blocked = 0;
+      if (node.degraded) node.degraded = 0;
+      if (node.fallbacks) node.fallbacks = 0;
+      node.undecided = undefined;
       node.shedLost = 0;
       node.shed = 0;
       node.rejected = 0;
@@ -381,7 +386,14 @@ export function createGraph(
 
   function resetEdges(): void {
     for (const edge of edges) {
-      edge.calls = { inFlight: 0, held: 0, timedOut: 0, failed: 0, late: 0, ...(edge.retry ? emptyRetryCounts() : {}) };
+      edge.calls = {
+        inFlight: 0,
+        held: 0,
+        timedOut: 0,
+        failed: 0,
+        late: 0,
+        ...(edge.retry ? emptyRetryCounts(edge) : {}),
+      };
       if (edge.breaker) edge.breaker.state = createBreaker();
       if (edge.retry) {
         edge.retry.window = createRetryWindow();

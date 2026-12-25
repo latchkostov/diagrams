@@ -24,6 +24,9 @@ export interface LossProvenance {
   intentional?: "down" | "fails";
   /** Sampled dots this loss counts in `dropped`: 1 for a whole dot, a partial dot's share of one. */
   dots: number;
+  /** With EngineOptions.luck: which message, and when (simulated ms). */
+  origin?: number;
+  at?: number;
 }
 
 /** Why a particle is travelling along an edge. Drives its colour / style in the UI. */
@@ -92,12 +95,15 @@ export interface NodeSimState {
   failed: number;
   /** Messages this node (as a broker) moved to its dead-letter path. */
   deadLettered: number;
-  /** Messages dropped because they had nowhere to go (node down, no DLQ, etc.). */
+  /** Messages lost here because they had nowhere to go (node down, no DLQ, etc.). Work dropped below a caller that then
+   * completed on its fallback was not lost, and is never counted. */
   dropped: number;
   /** Arrival losses while down, separately from exhausted broker deliveries. */
   outageDropped?: number;
   /** Messages a deny rule on one of this node's outgoing connections stopped. On purpose: not a loss. */
   blocked?: number;
+  /** Requests completed with a fallback's answer, from this node's own calls or further down. Not lost, not healthy. */
+  degraded?: number;
   /** Admission refusals (including throttling), separate from processing failures and losses. */
   /** Cumulative queue refusals; current attention belongs to the shared Live health window. */
   shed?: number;
@@ -157,6 +163,13 @@ export interface RetryCallCounts {
   windowAttempts: number;
   windowRetried: number;
   windowSucceeded: number;
+  /** Calls the caller's fallback answered; only on a connection that has one. */
+  fallback: number;
+  /** Final failures its fallback didn't answer: nothing it covers, or the caller ended first. Absent until the first. */
+  unanswered?: number;
+  /** Those of them that were this connection's own timeouts. */
+  unansweredTimeouts?: number;
+  windowFallback: number;
 }
 
 export interface EdgeSimState {
@@ -170,7 +183,17 @@ export interface EdgeSimState {
 }
 
 export type SimEventKind =
-  "inject" | "deliver" | "process" | "fail" | "retry" | "deadletter" | "drop" | "block" | "reject" | "status";
+  | "inject"
+  | "deliver"
+  | "process"
+  | "fail"
+  | "retry"
+  | "fallback"
+  | "deadletter"
+  | "drop"
+  | "block"
+  | "reject"
+  | "status";
 
 export interface SimEvent {
   cache?: CacheTrace;
@@ -230,6 +253,8 @@ export interface RouteCounts {
 
 /** Per-node tunables. Read from DiagramNode.props on load; can be changed live via setNodeProps. */
 export interface NodeSimProps {
+  /** What the monthly cost hints can't read off the diagram (src/cost/). Playback ignores it. */
+  costInputs?: import("../model/prices").CostInputs;
   cache?: import("../model/caching").CacheTable;
   queue?: QueuePolicy;
   resources?: import("../model/autoscaling").ComputeResources;
@@ -316,6 +341,8 @@ export interface EdgeSimProps {
     retry?: import("../model/admission").RetryPolicy;
     /** null explicitly disables an inherited diagram breaker in a saved simulation. */
     breaker?: import("../model/admission").BreakerPolicy | null;
+    /** From p3-w2: answers a call that finally failed. null disables an inherited one in a saved simulation. */
+    fallback?: import("../model/admission").FallbackPolicy | null;
     poolConnections?: number;
   };
   /** Log consumer group, pub/sub subscription or exchange binding name. Each name receives a copy; readers sharing a name compete. Queues always compete; DLQ routes never subscribe. Default = edge id. */
@@ -367,8 +394,10 @@ export type TraceStepKind =
   | "done" // `node` finished it (a broker appended it to its log)
   | "fail" // `node` failed attempt `attempt`
   | "retry" // broker `node` will redeliver it (delivery `attempt` failed)
+  | "fallback" // caller `node` answered a failed call from its fallback; `reason` is the call's outcome kind
   | "deadletter" // broker `node` gave up after `attempt` deliveries and sent it to its DLQ edge
   | "drop" // lost at `node` (down, no route); `reason` says why
+  | "recover" // not lost after all: a caller above completed on its fallback, so an earlier drop or reject at `node` cost no request
   | "block" // stopped at `node` by a deny rule on its way out: on purpose, never a loss
   | "reject" // refused admission: no processing attempt, retry or caller cascade
   | "park" // kept at `node`: a broker with no consumers (a dead-letter queue)
@@ -493,10 +522,14 @@ export interface SimEngine {
    * patch), read without changing playback or its snapshot format; undefined when autoscaling is off.
    */
   replicaBounds(nodeId: string): { min: number; max: number; multiplier: number } | undefined;
+  /** Sampled calls this node answered from its own fallbacks. */
+  fallbackCalls(nodeId: string): number;
   /** Sampled terminal losses caused by the named timeout edges, including propagated failures. */
   timeoutLosses(edges: ReadonlySet<string>): Record<string, number>;
   /** Message lineage: follow one message and its copies hop by hop. Its state is part of checkpoints. */
   readonly tracer: MessageTracer;
+  /** Where each copy still on its way is, or gets to next, by its message's number. Needs LUCK (luck.ts). */
+  whereabouts?: (see: (origin: number | undefined, node: string) => void) => void;
   replicaPage(nodeId: string, page?: number): import("./autoscaling").ReplicaRow[];
   /** A resource-enabled node's fleet counts and latest decision, without copying other state. */
   fleet(nodeId: string): import("./autoscaling").FleetReadout | undefined;
@@ -512,7 +545,8 @@ export interface SimEngine {
   metrics(): { time: number; inSystem: number; pendingInjections: number };
   /** Read a sampled metric without copying node or rendering state. Runner expectations convert it. */
   measure(metric: Expectation["metric"]): number | undefined;
-  /** Messages lost anywhere so far, sampled units: drops plus shed asynchronous work (as the run result counts). */
+  /** Messages lost anywhere so far, sampled units: every node's `dropped` plus shed asynchronous work, as the run
+   * result counts. */
   lostTotal(): number;
   /** Bounded real-unit read of one tracked item, independent of display herd selection. */
   observeCacheItem(
@@ -555,8 +589,71 @@ export interface SimEngine {
   reset(): void;
 }
 
+/** One message a component handled successfully. */
+export interface HandledMessage {
+  node: string;
+  /** The connections it goes on along; none where its path ends (a cached answer included), nor from a broker. */
+  to: readonly string[];
+  id: number;
+  /** It was a call: its caller waits for the answer, and goes on (or ends) when it has it. */
+  answers: boolean;
+  /** For such a call: the id of the message its caller is handling, or the caller's caller while that one waits too. */
+  job?: number;
+  /** Sampled messages, as every counter. */
+  dots: number;
+  /** Simulated ms. */
+  at: number;
+  /** Which message it descends from, with `luck`. */
+  origin?: number;
+  /** The share of it a fallback answered, here or further down. */
+  degraded: number;
+}
+
+/**
+ * What a number decides: whether a message takes a connection, fails, how long it takes, which way it goes, which of
+ * several equal targets has its turn (spread evenly, as taking turns is), or which cached item it asks for.
+ */
+export type LuckKind = "share" | "failure" | "time" | "route" | "turn" | "item";
+
+/** Who has the luck: a message its source sent (none for a cache's shared fetch), and which of its copies. */
+export interface Lucky {
+  family: { readonly origin?: number };
+  lane?: number;
+}
+
+/**
+ * Common random numbers: every random decision about a message comes from the message itself and the place, not from
+ * a stream, a cursor or a credit it shares, so the same message has the same luck in two runs whatever happens to the
+ * others. It is told, too, what the decisions were and where messages are.
+ */
+export interface MessageLuck {
+  /** A message starts at a source: its number, the same in every run of the same traffic. */
+  born(
+    family: { readonly alive: number; readonly parked: number },
+    node: string,
+    type: string,
+    at: number,
+    route?: string,
+  ): number;
+  /**
+   * 0 up to 1. `visit` is how often this was decided before; without one, every call counts as the next. `targets` is
+   * how many take turns.
+   */
+  draw(who: Lucky, place: string, what: LuckKind, visit?: number, targets?: number): number;
+  /** The luck of its own that a copy taking the way `name` gets. */
+  lane(from: number | undefined, name: string): number;
+  /** What a share or a weight decided: whether this message takes that connection. */
+  chose(who: Lucky, connection: string, takes: boolean): void;
+  /** A copy got to a component. */
+  arrived(who: Lucky, node: string, at: number): void;
+}
+
 export interface EngineOptions {
   onLoss?: (loss: LossProvenance) => void;
+  /** Told of each message a component finishes handling, and where it goes next. Needs LUCK (luck.ts). */
+  onHandled?: (handled: HandledMessage) => void;
+  /** Off by default: decisions come from the run's own streams, and targets take turns. Needs LUCK (luck.ts). */
+  luck?: MessageLuck;
   /** Optional per-step diagnostic; excluded from ordinary playback. */
   /** Test-only verify hooks (Vitest only; folded out of shipped builds with __TEST_ORACLES__). */
   verifyResources?: (state: import("./resourceInvariants").ResourceState) => void;
@@ -616,7 +713,7 @@ export interface SimulationRunState {
   /** The latest note reached (stays visible until the next note or 6 s pass). */
   note?: { text: string; focus: string[]; atMs: number };
   expectations: ExpectationState[];
-  /** Static markers for drawing the timeline (computed once per load). */
+  /** Static markers for drawing the timeline (computed once per load; a copy keeps today's words). */
   markers: TimelineMarker[];
   scale?: number;
   multipliers?: { traffic: number; capacity: number };

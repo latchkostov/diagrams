@@ -1,11 +1,15 @@
 import { opGrowth } from "../test/opCounter";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { editorHarness } from "../test/editorHarness";
 import { notify } from "../interop/ui/toast";
 vi.mock("../interop/ui/toast", () => ({ notify: vi.fn() }));
 import { fitAxis, scaleAcross, tidyLayout, TIDY_GAP, type TidyBox } from "./tidy";
 import { spreadOverlaps } from "./arrange";
 import { GROWTH_FACTOR, LINEAR_LIMIT, QUADRATIC_LIMIT } from "../test/complexity";
+import { loadLayoutCode } from "./layoutCode";
+
+// The layouts are here, as on an idle canvas; layoutCode.test.ts has them on their way.
+beforeAll(loadLayoutCode);
 
 const card = (id: string, x: number, y: number, label?: string): TidyBox => ({
   id,

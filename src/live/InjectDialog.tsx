@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { t, useLocale } from "../i18n";
+import { tRich } from "../i18n/rich";
 import { InjectFrame } from "./InjectFrame";
 import { useLive } from "./context";
 import { knownMessageTypes, suggestedMessageType } from "./storm";
@@ -13,6 +15,7 @@ export interface InjectRequest {
 
 /** "Inject ▸ Custom…": count, message type and spread for one node. */
 export function InjectDialog({ request, onClose }: { request: InjectRequest; onClose: () => void }) {
+  useLocale();
   const ui = useLive();
   const d = ui.diagram();
   const node = d.nodes.find((n) => n.id === request.nodeId);
@@ -35,18 +38,22 @@ export function InjectDialog({ request, onClose }: { request: InjectRequest; onC
       first={first}
       actions={
         <button type="submit" className="btn btn-primary" data-testid="live-inject-submit">
-          Inject
+          {t("liveView.inject")}
         </button>
       }
       title={
         <>
-          <LiveIcon name="bolt" size={14} /> Inject at <strong>{node?.label ?? request.nodeId}</strong>
+          <LiveIcon name="bolt" size={14} />{" "}
+          {tRich("liveView.injectAt", {
+            name: node?.label ?? request.nodeId,
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </>
       }
     >
       <>
         <label>
-          <span>Messages</span>
+          <span>{t("messageTypes.messages")}</span>
           <input
             ref={first}
             type="number"
@@ -59,7 +66,7 @@ export function InjectDialog({ request, onClose }: { request: InjectRequest; onC
           />
         </label>
         <label>
-          <span>Message type</span>
+          <span>{t("inspector.messageType")}</span>
           <input
             list="lv-known-types"
             value={type}
@@ -69,13 +76,13 @@ export function InjectDialog({ request, onClose }: { request: InjectRequest; onC
             name="inject-type"
           />
           <datalist id="lv-known-types">
-            {knownMessageTypes(d).map((t) => (
-              <option key={t} value={t} />
+            {knownMessageTypes(d).map((known) => (
+              <option key={known} value={known} />
             ))}
           </datalist>
         </label>
         <label>
-          <span>Spread over (s)</span>
+          <span>{t("liveView.spreadOver")}</span>
           <input
             type="number"
             min={0}

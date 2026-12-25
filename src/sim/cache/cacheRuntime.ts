@@ -1,3 +1,6 @@
+// Whatever plays runs outside Live (the workers, headless runs) installs both through this module. In Live a diagram
+// with caches gets them in the same round trip, as two files.
+import "../scalingRuntime";
 import { checkCache, CACHE_LIMITS, type CacheTable } from "../../model/caching";
 import { compileMatch, drawStream, streamSeed } from "../routeMatching";
 import { firstCacheRule } from "./selectRule";
@@ -9,6 +12,7 @@ import { cachePlan } from "./planning";
 import { cacheScale } from "./cacheScale";
 import { analyzeCapacity } from "../capacity";
 import { cacheTrackingEligible } from "./tracking";
+import { LUCK } from "../luck";
 import { latencyMetrics } from "../latency";
 import type { NodeCache } from "./cacheState";
 
@@ -338,7 +342,7 @@ export const cacheRuntime: CacheRuntime = {
     }
     cache.expected = total ? expected / total : 0;
   },
-  lookup(cache, type, request, sync, now, size) {
+  lookup(cache, type, request, sync, now, size, own) {
     observeCold(cache, now);
     const rule = firstCacheRule(cache.rules, type, request);
     if (rule && Object.isFrozen(rule.counts)) rule.counts = counts();
@@ -355,7 +359,7 @@ export const cacheRuntime: CacheRuntime = {
     }
     const currentRate = rate(rule, now, size),
       bands = rule.popularity!.bands;
-    const pick = draw(rule);
+    const pick = LUCK && own ? own("item", rule.id) : draw(rule);
     let low = 0,
       high = bands.length - 1;
     while (low < high) {
@@ -391,11 +395,12 @@ export const cacheRuntime: CacheRuntime = {
     // Carry at most one dot of credit; availability still gates every hit.
     const stratified = !cacheTrackingEligible(rule.rate.planned, rule.policy.ttlMs!);
     if (item < 0 && stratified) rule.statisticalCredit += share * size;
-    const sample = item < 0 ? draw(rule) : 0;
+    // With luck of its own, a request's turn is even over the requests without a credit they'd share.
+    const sample = item < 0 ? (LUCK && own ? own(stratified ? "turn" : "item", rule.id) : draw(rule)) : 0;
     const hit =
       item >= 0
         ? now < rule.freshUntil[item]
-        : available && (stratified ? rule.statisticalCredit >= size : sample < share);
+        : available && (stratified && !(LUCK && own) ? rule.statisticalCredit >= size : sample < share);
     if (item < 0 && stratified) rule.statisticalCredit = Math.min(size, rule.statisticalCredit - (hit ? size : 0));
     const stale =
       staleMs > 0 &&
@@ -410,7 +415,8 @@ export const cacheRuntime: CacheRuntime = {
       // rates add linearly, so one remainder retains all expected refresh work
       // without allocating hundreds of per-band doubles at the 256-rule limit.
       const credit =
-        (rule.revalidationCredit ?? 0) + (size * q) / (1 + (itemRate * (mean + rule.policy.ttlMs!)) / 1000);
+        (LUCK && own ? own("item", rule.id) : (rule.revalidationCredit ?? 0)) +
+        (size * q) / (1 + (itemRate * (mean + rule.policy.ttlMs!)) / 1000);
       revalidate = Math.floor(credit);
       rule.revalidationCredit = credit - revalidate;
     }

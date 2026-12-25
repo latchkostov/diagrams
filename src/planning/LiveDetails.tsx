@@ -170,12 +170,17 @@ export function LiveDetails({
             total={Math.max(state.run?.totalMs ?? 12000, time)}
             markers={state.run?.markers ?? []}
             vitals={summary.vitals}
+            nodeName={(id) => d.nodes.find((n) => n.id === id)?.label}
           />
         }
         identity={(control) => <DockIdentity node={node} status={control} live />}
         broker={s.role === "topic" || s.role === "queue" || s.role === "stream"}
         summary={summary}
-        healthy={t("hover.healthyVerdict", { rate: formatRate(s.throughput) })}
+        healthy={
+          s.degraded
+            ? t("fallback.verdict", { rate: formatRate(s.throughput), count: Math.round(s.degraded) })
+            : t("hover.healthyVerdict", { rate: formatRate(s.throughput) })
+        }
         time={time}
         value={s.throughput}
       >

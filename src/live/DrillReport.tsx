@@ -30,6 +30,7 @@ export function DrillReport({ windows, diagram }: { windows: readonly DrillWindo
               </span>
               <span data-testid={`live-drill-window-${i}-lost`}>{words.lost}</span>
               <span data-testid={`live-drill-window-${i}-callers`}>{words.callers}</span>
+              {words.fallback && <span data-testid={`live-drill-window-${i}-fallback`}>{words.fallback}</span>}
               {words.latency && <span data-testid={`live-drill-window-${i}-latency`}>{words.latency}</span>}
               {words.recovery && <span data-testid={`live-drill-window-${i}-recovery`}>{words.recovery}</span>}
             </li>

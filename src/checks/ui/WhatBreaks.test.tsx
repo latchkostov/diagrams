@@ -1,0 +1,349 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { whatBreaksNames, whatBreaksOutcomes, whatBreaksViews } from "../../lab/whatBreaksFixture";
+import type { DiagramFile } from "../../model/types";
+import { paletteHost } from "../../palette/host";
+import { outageRunsOf, type OutageView } from "../outageRuns";
+import { WhatBreaks, WhatBreaksView, type SweepSlot, type WhatBreaksViewProps } from "./WhatBreaks";
+import type { RowHost } from "./FindingRow";
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+const at = (id: string) => container.querySelector<HTMLElement>(`[data-testid="checks-breaks${id && `-${id}`}"]`)!;
+/** Its text, without the marks that keep names and numbers apart from right-to-left words. */
+const text = (id: string) => at(id).textContent!.replace(/[\u2068\u2069]/g, "");
+/** Async, so what a click starts (a sweep loads first) has settled too. */
+const click = (id: string) => act(async () => at(id).click());
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  paletteHost.reset();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const show = async (id: string | OutageView, over: Partial<WhatBreaksViewProps> = {}) => {
+  const state = typeof id === "string" ? whatBreaksViews.find((v) => v.id === id)! : { view: id };
+  const props: WhatBreaksViewProps = {
+    view: state.view,
+    stale: "stale" in state && !!state.stale,
+    simulations: [],
+    traffic: null,
+    used: null,
+    name: (node) => whatBreaksNames[node],
+    rank: (node) => whatBreaksOutcomes.findIndex((o) => o.node === node),
+    onTraffic: vi.fn(),
+    onRun: vi.fn(),
+    onStop: vi.fn(),
+    onSelect: vi.fn(),
+    onPlay: vi.fn(),
+    ...over,
+  };
+  await act(() => root.render(<WhatBreaksView {...props} />));
+  return props;
+};
+const rows = () =>
+  [...container.querySelectorAll<HTMLElement>("[data-breaks-head]")].map((h) => h.dataset.testid!.split("-").at(-1));
+
+it("offers itself in one quiet link", async () => {
+  const p = await show({ status: "idle" });
+  expect(text("")).toBe("What breaks first?");
+  await click("run");
+  expect(p.onRun).toHaveBeenCalled();
+});
+
+it("says how far it is, with Stop, and shows no ranking yet", async () => {
+  const p = await show("running");
+  expect(text("status")).toBe("Taking components down: 3 of 7 tried…");
+  expect(rows()).toEqual([]);
+  await click("stop");
+  expect(p.onStop).toHaveBeenCalled();
+});
+
+it("lists the worst first, opens the worst, and says each harm in words", async () => {
+  const p = await show("complete");
+  expect(text("status")).toBe("Took down 8 components, one at a time.");
+  expect(text("assumption")).toContain("Each one down for 10 s, at the traffic on the diagram.");
+  expect(rows()).toEqual(["orders", "relay", "payments", "events", "email"]);
+  expect(text("detail-orders")).toContain("100% of the traffic didn't arrive");
+  expect(text("detail-orders")).toContain("720 messages lost");
+  expect(text("detail-orders")).toContain("Callers hit: Checkout saga");
+  expect(text("detail-orders")).toContain("Back to normal as soon as it came back");
+  await click("head-relay");
+  expect(p.onSelect).toHaveBeenCalledWith("relay");
+  expect(at("detail-orders")).toBeNull();
+  expect(text("detail-relay")).toContain("Expectation no longer met: Every order is confirmed");
+  await click("head-payments");
+  expect(text("detail-payments")).toContain("180 messages still held up at the end");
+  expect(text("detail-payments")).toContain("Answered from a fallback: Checkout saga, 60 requests");
+  expect(text("detail-payments")).toContain("Not back to normal 15 s after it came back");
+  await click("head-events");
+  expect(text("share-events")).toBe("no percentage");
+  expect(text("detail-events")).toContain("No percentage: in this diagram, its messages aren't on the way");
+  expect(text("detail-events")).toContain("Batch import, and 2 more");
+  await click("head-email");
+  expect(text("detail-email")).toContain("7 messages turned away by a limit");
+  expect(text("share-email")).toBe("under 1%");
+  expect(text("detail-email")).toContain("Under 1% of the traffic didn't arrive");
+  expect(text("detail-email")).toContain("12 messages went to a dead-letter queue");
+  expect(text("detail-email")).toContain("Back to normal 2.5 s after it came back");
+  await click("play-email");
+  expect(p.onPlay).toHaveBeenCalledWith("email");
+  expect(text("safe")).toBe("Nothing lost, and caught up by the end:Checkout sagaInventory service");
+  expect(text("fallback")).toBe("Nothing lost, but some answers came from a fallback:Reviews");
+  expect(text("idle")).toBe("Not tried, as no messages reach them:Replay tool");
+  expect(text("rare")).toBe("Not tried, as too few messages reach them to show up in this run:Archive job");
+  expect(at("untried")).toBeNull();
+  await click("safe-saga");
+  expect(p.onSelect).toHaveBeenLastCalledWith("saga");
+});
+
+it("says in plain sight when the traffic loses messages by itself", async () => {
+  await show("too-big");
+  const line = at("loses-anyway");
+  expect(line.textContent).toBe(
+    "This traffic loses messages even with nothing down. The outages below are on top of that.",
+  );
+  expect(line.closest("details")).toBeNull();
+  expect(line.compareDocumentPosition(at("rows")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await show("complete");
+  expect(at("loses-anyway")).toBeNull();
+});
+
+it("says that the percentages are rough when messages pile up by themselves, and only that when some are lost too", async () => {
+  await show("piles-up");
+  const line = at("piles-up");
+  expect(line.textContent).toBe(
+    "With nothing down, messages already come in faster than they're handled, so these percentages are rough.",
+  );
+  expect(line.closest("details")).toBeNull();
+  expect(line.compareDocumentPosition(at("rows")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(at("loses-anyway")).toBeNull();
+  // Without a ranking there are no percentages to speak of.
+  const view = whatBreaksViews.find((v) => v.id === "piles-up")!.view as Extract<OutageView, { status: "done" }>;
+  await show({ ...view, outcomes: whatBreaksOutcomes.slice(5, 7) });
+  expect(at("piles-up")).toBeNull();
+  expect(at("loses-anyway")).not.toBeNull();
+  await show("complete");
+  expect(at("piles-up")).toBeNull();
+});
+
+it("says why a row has no percentage, whatever else it has to say", async () => {
+  const view = whatBreaksViews.find((v) => v.id === "complete")!.view as Extract<OutageView, { status: "done" }>;
+  const only = { ...whatBreaksOutcomes[3], lost: 0, failed: ["Every order is confirmed"] };
+  await show({ ...view, outcomes: [only] });
+  expect(text("detail-events")).toContain("No percentage: in this diagram, its messages aren't on the way");
+});
+
+it("says 0% for exactly none, not under 1%", async () => {
+  const view = whatBreaksViews.find((v) => v.id === "complete")!.view as Extract<OutageView, { status: "done" }>;
+  await show({ ...view, outcomes: [{ ...whatBreaksOutcomes[4], missing: 0 }] });
+  expect(text("share-email")).toBe("0%");
+  expect(text("detail-email")).toContain("0% of the traffic didn't arrive");
+});
+
+it("says what a row's percentage is to a screen reader", async () => {
+  await show("complete");
+  const spoken = (id: string) => {
+    const head = at(`head-${id}`).cloneNode(true) as HTMLElement;
+    for (const el of head.querySelectorAll("[aria-hidden=true]")) el.remove();
+    return head.textContent!.replace(/[\u2068\u2069]/g, "").replace(/\s+/g, " ");
+  };
+  expect(spoken("relay")).toBe("2Outbox relay 100% of the traffic didn't arrive");
+  expect(spoken("email")).toBe("5Email provider Under 1% of the traffic didn't arrive");
+});
+
+it("never presents a partial ranking as complete, and names what wasn't tried", async () => {
+  await show("stopped");
+  expect(text("status")).toBe("Stopped after 3 of 8 components: this ranking isn't complete.");
+  expect(text("untried")).toContain("Order eventsEmail providerCheckout sagaInventory service");
+  const view = whatBreaksViews.find((v) => v.id === "stopped")!.view;
+  await show({ ...view, early: "time" } as OutageView);
+  expect(text("status")).toBe("Out of time after 3 of 8 components: this ranking isn't complete.");
+  await show("too-big");
+  expect(text("status")).toBe("This traffic got too big to play after 1 of 8 components: this ranking isn't complete.");
+});
+
+it("marks a result from before an edit, and doesn't play it", async () => {
+  const p = await show("stale");
+  expect(text("status")).toBe("This result is from before your last edit.");
+  expect(at("").dataset.stale).toBe("true");
+  expect((at("play-orders") as HTMLButtonElement).disabled).toBe(true);
+  expect(text("run")).toBe("Run again");
+  await click("run");
+  expect(p.onRun).toHaveBeenCalled();
+});
+
+it("says so when nothing breaks, and when there's nothing to try", async () => {
+  await show("nothing");
+  expect(text("status")).toBe("Took down 2 components, one at a time: nothing was lost, and everything caught up.");
+  expect(at("rows")).toBeNull();
+  await show("no-traffic");
+  expect(text("status")).toContain("Add a source that sends to a component");
+});
+
+it("picks other traffic, and says the result isn't for it", async () => {
+  const simulations = [
+    { id: "s1", title: "Rush" },
+    { id: "s2", title: "Night" },
+  ];
+  const p = await show("complete", { simulations });
+  const select = at("traffic") as HTMLSelectElement;
+  await act(() => {
+    select.value = "sim:s1";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(p.onTraffic).toHaveBeenCalledWith("s1");
+  await show("complete", { simulations, traffic: "s1" });
+  expect(text("status")).toBe("This result isn't for “Rush”. Run again with this traffic.");
+  await show("complete", { simulations, traffic: "s2" });
+  expect(text("status")).toBe("This result isn't for “Night”. Run again with this traffic.");
+  await show("complete", { simulations, traffic: null, used: "s1" });
+  expect(text("status")).toBe("This result isn't for “As on the diagram”. Run again with this traffic.");
+  await show("complete", { simulations, traffic: "s1", used: "s1" });
+  expect(text("status")).toBe("Took down 8 components, one at a time.");
+  expect(text("assumption")).toContain("5 s into “Rush”, without that simulation's own outages");
+});
+
+it("asks for other traffic only until it's picked", async () => {
+  const simulations = [{ id: "s1", title: "Rush" }];
+  await show("no-traffic", { simulations, traffic: "s1", used: "s1" });
+  expect(text("status")).toContain("Pick other traffic.");
+  await show("no-traffic", { simulations, traffic: null, used: "s1" });
+  expect(text("status")).toBe("This result isn't for “As on the diagram”. Run again with this traffic.");
+});
+
+it("moves between rows with the arrow keys, Home and End", async () => {
+  await show("complete");
+  at("head-orders").focus();
+  const press = (key: string) =>
+    act(() => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      return document.activeElement!.getAttribute("data-testid");
+    });
+  expect(await press("ArrowDown")).toBe("checks-breaks-head-relay");
+  expect(await press("End")).toBe("checks-breaks-head-email");
+  expect(await press("ArrowDown")).toBe("checks-breaks-head-email");
+  expect(await press("ArrowUp")).toBe("checks-breaks-head-events");
+  expect(await press("Home")).toBe("checks-breaks-head-orders");
+});
+
+it("shows a long ranking a page at a time", async () => {
+  const outcomes = Array.from({ length: 11 }, (_, i) => ({ ...whatBreaksOutcomes[0], node: `n${i}` }));
+  const complete = whatBreaksViews.find((v) => v.id === "complete")!.view as Extract<OutageView, { status: "done" }>;
+  const view = { ...complete, outcomes, plan: { ...complete.plan, candidates: outcomes.map((o) => o.node) } };
+  await show(view, { name: (id) => id, rank: (id) => Number(id.slice(1)) });
+  expect(rows()).toHaveLength(8);
+  expect(text("more")).toBe("Show 3 more");
+  await click("more");
+  expect(rows()).toHaveLength(11);
+});
+
+it("connected: every edit counts, Undo brings the result back, and Play leaves the file alone", async () => {
+  const original: DiagramFile = {
+    format: "diagrams/v1",
+    title: "D",
+    nodes: [
+      { id: "web", stencil: "client.browser", label: "Web", x: 0, y: 0, props: { ratePerSec: 5 } },
+      { id: "orders", stencil: "service.node", label: "Orders", x: 200, y: 0 },
+    ],
+    edges: [],
+  };
+  const withReplicas = (replicas: number): DiagramFile => ({
+    ...original,
+    nodes: [original.nodes[0], { ...original.nodes[1], props: { replicas } }],
+  });
+  let diagram = original;
+  const editor = { getDiagram: () => diagram } as RowHost["editor"];
+  const sweepRef: SweepSlot = { current: null };
+  const reveal = vi.fn();
+  // The checks' state, as the card has it: the same object until a check of the diagram has finished.
+  const state = { name: () => undefined, stale: false };
+  await act(() => root.render(<WhatBreaks editor={editor} state={state} reveal={reveal} sweepRef={sweepRef} />));
+  vi.useFakeTimers();
+  /** An edit: the canvas says that something changed, and the card isn't rendered again for it. */
+  const edit = (to: DiagramFile) =>
+    act(() => {
+      diagram = to;
+      sweepRef.current!.changed();
+      vi.advanceTimersByTime(200);
+    });
+  const runs = outageRunsOf(editor);
+  const complete = whatBreaksViews.find((v) => v.id === "complete")!.view as Extract<OutageView, { status: "done" }>;
+  let halt = vi.fn();
+  // The sweep itself, without a worker: it's left running, or ended by the test.
+  let end = () => {};
+  Object.assign(runs, {
+    load: () =>
+      Promise.resolve({
+        playOutages: (_d: DiagramFile, on: import("../outageClient").OutageEvents) => {
+          on.plan({ ...complete.plan, candidates: ["orders"] });
+          end = () => {
+            on.outcome(complete.outcomes[0]);
+            on.end("complete");
+          };
+          return (halt = vi.fn());
+        },
+      }),
+  });
+  await click("run");
+  expect(text("status")).toBe("Taking components down: 0 of 1 tried…");
+  await edit(withReplicas(2));
+  expect(halt).toHaveBeenCalled();
+  expect(text("status")).toBe("Stopped: the diagram changed.");
+
+  // Two more edits before the checks have caught up, then Run: it's about the last one, and goes on.
+  await edit(withReplicas(3));
+  await edit(withReplicas(4));
+  await click("run");
+  await act(() => void vi.advanceTimersByTime(1000));
+  expect(text("status")).toBe("Taking components down: 0 of 1 tried…");
+  // An edit during that sweep stops it too.
+  await edit(withReplicas(5));
+  expect(text("status")).toBe("Stopped: the diagram changed.");
+
+  await click("run");
+  await act(() => expect(sweepRef.current!.stop()).toBe(true));
+  expect(sweepRef.current!.stop()).toBe(false);
+  await click("run");
+  await act(() => end());
+  expect(rows()).toEqual(["orders"]);
+  await click("head-orders");
+  expect(reveal).toHaveBeenCalledWith(["orders"]);
+  const edited = diagram;
+  await edit(original);
+  expect(text("status")).toBe("This result is from before your last edit.");
+  await edit(edited);
+  expect(text("status")).toBe("Took down 1 component.");
+
+  const run = vi.spyOn(paletteHost, "runSimulation").mockReturnValue(true);
+  await click("play-orders");
+  const draft = run.mock.calls[0][2]!;
+  expect(run.mock.calls[0][0]).toBe("outage-orders");
+  expect(draft).toMatchObject({ id: "outage-orders", title: "Orders down for 10 s" });
+  expect(draft.timeline).toMatchObject([
+    { atMs: 5000, action: { fault: { node: "orders", down: true } } },
+    { atMs: 15_000, action: { fault: { node: "orders", down: false } } },
+  ]);
+  expect(diagram).toBe(edited);
+  // Kept from Live, it isn't replaced by the next one played.
+  await edit({ ...edited, simulations: [draft] });
+  expect(text("status")).toBe("Took down 1 component.");
+  await click("play-orders");
+  expect(run.mock.calls[1][2]).toMatchObject({ id: "outage-orders-2" });
+
+  // Closing the card stops what plays, by itself.
+  await click("run");
+  await act(() => root.render(null));
+  expect(halt).toHaveBeenCalled();
+  expect(sweepRef.current).toBeNull();
+});

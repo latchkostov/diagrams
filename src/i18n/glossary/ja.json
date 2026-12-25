@@ -116,6 +116,7 @@
         "planning.formatRequired",
         "planning.sequence.title",
         "planning.sequence.copied",
+        "traceCard.seqAlt",
         "tutorials.sequenceEvidence.sequenceGoal",
         "tutorials.sequenceEvidence.exportGoal"
       ],
@@ -251,8 +252,8 @@
     "binding": {
       "use": "バインディング",
       "match": ["バインディング"],
-      "except": ["tutorials.resourceHeadroom.ceilingTitle"],
-      "note": "P2 broker vocabulary; singular and plural forms."
+      "note": "P2 broker vocabulary; singular and plural forms.",
+      "except": ["tutorials.resourceHeadroom.ceilingTitle"]
     },
     "firewall": {
       "use": "ファイアウォール"

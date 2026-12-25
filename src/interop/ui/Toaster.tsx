@@ -291,7 +291,7 @@ function ToastView({
               (back?.isConnected ? back : e.currentTarget.closest<HTMLElement>('[role="dialog"]'))?.focus();
             toast.dismiss(t.id);
           }}
-          aria-label="Dismiss"
+          aria-label={tr("canvas.dismiss")}
           data-testid="toast-dismiss"
         >
           <Glyph name="close" size={14} />

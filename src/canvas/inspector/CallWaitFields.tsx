@@ -2,6 +2,7 @@ import { RequestGroup } from "./RequestGroup";
 import { revisionAtLeast } from "../../model/revisions";
 import { RetryFields } from "./RetryFields";
 import { BreakerFields } from "./BreakerFields";
+import { FallbackFields } from "./FallbackFields";
 import { Disclosure } from "./Disclosure";
 import { Field, Segmented } from "./fields";
 import { SimInput } from "./SimulationFields";
@@ -59,7 +60,7 @@ export function CallWaitFields({
               cache: isolate(choices.find((choice) => choice.id === base)?.label ?? String(base)),
             })
           : t("cache.everyRequest")
-        : key === "breaker"
+        : key === "breaker" || key === "fallback"
           ? base
             ? t("resilience.on")
             : t("resilience.off")
@@ -231,6 +232,9 @@ export function CallWaitFields({
       )}
       {advanced && (
         <BreakerFields breaker={caller.breaker} origin={origin("breaker")} set={(breaker) => set({ breaker })} />
+      )}
+      {advanced && (
+        <FallbackFields fallback={caller.fallback} origin={origin("fallback")} set={(fallback) => set({ fallback })} />
       )}
     </>
   );

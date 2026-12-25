@@ -133,14 +133,16 @@ export function checkRun(runId, { gh = (...args) => execFileSync("gh", args, { e
   const reports = [];
   try {
     for (const artifact of artifacts) {
-      const match = /^(?:unit-results-(\d+)|heavy-results|skill-results|e2e-durations-(\d+))$/.exec(artifact.name);
+      const match = /^(?:unit-results-(\d+)|heavy-results-(\d+)|skill-results|e2e-durations-(\d+))$/.exec(
+        artifact.name,
+      );
       if (!match || artifact.expired) continue;
       const job = match[1]
         ? `Unit coverage ${match[1]}/3`
         : match[2]
-          ? `E2E ${match[2]}/6`
-          : artifact.name === "heavy-results"
-            ? "Heavy tests"
+          ? `Heavy tests ${match[2]}/2`
+          : match[3]
+            ? `E2E ${match[3]}/6`
             : "Build, size, skill ZIP";
       const current = jobs.find((candidate) => candidate.name === job);
       const created = Date.parse(artifact.created_at);

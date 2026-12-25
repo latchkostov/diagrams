@@ -100,6 +100,7 @@ export function setEntryRate(sim: Simulation, nodeId: string, rate: number): voi
   sim.traffic.push({
     id,
     node: nodeId,
+    // eslint-disable-next-line local/no-literal-ui-text -- a traffic profile's label, saved in the diagram
     label: "Entry rate",
     shape: { kind: "constant", ratePerSec: target, fromMs: 0, durationMs: end || sim.durationMs || 10_000 },
   });
@@ -146,6 +147,7 @@ export function freeRate(d: DiagramFile, id: string, inputs: LiveInputs): number
 export function freePlaySimulation(d: DiagramFile, inputs: LiveInputs): Simulation {
   return {
     id: "free-play",
+    // eslint-disable-next-line local/no-literal-ui-text -- internal: never shown
     title: "Free play",
     traffic: sourceTraffic(d, (n) => freeRate(d, n.id, inputs)),
     setup: { props: mergeProps(undefined, inputs.props) },

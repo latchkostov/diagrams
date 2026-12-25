@@ -17,6 +17,7 @@ import { brokerAssignments } from "../sim/brokerAssignments";
 import { resolveMultiplier } from "../sim/units";
 import type { BrokerSpec } from "../model/brokers";
 import { t, useLocale } from "../i18n";
+import { tRich } from "../i18n/rich";
 import {
   memo,
   useEffect,
@@ -35,7 +36,8 @@ import type { DiagramFlowNode, FlowNode } from "../canvas/types";
 import type { LiveState } from "./controller";
 import { useLive } from "./context";
 import { useDiagram } from "../canvas/DiagramContext";
-import { formatCount, formatRate, heatOf, heldWords } from "./format";
+import { formatCount, formatRate, heatOf } from "./format";
+import { heldCount, monoCount } from "./heldCount";
 import { LiveIcon } from "./icons";
 import type { CapacityView, NodeHeat } from "./capacityModel";
 import { CapacityChip, CapacityRing, IdleChip } from "./CapacityLayer";
@@ -157,10 +159,10 @@ export function NodeBadges({
     if (!calls) continue;
     const queued = ui.controller.queuedCalls(e.id);
     const herd = e.kind === "sync" ? cacheHerd(state.snapshot.nodes[e.from] ?? {}, state.snapshot.scale) : undefined;
-    const timedOut = currentHealth(calls).timedOut;
+    const { unanswered, unansweredTimeouts: timedOut } = currentHealth(calls);
     if (
       !(breaker && breaker.state !== "closed") &&
-      !(calls.held || calls.inFlight || timedOut || retryPressure(calls) || queued)
+      !(calls.held || calls.inFlight || timedOut || retryPressure(calls) || queued || calls.windowFallback)
     )
       continue;
     // Pills only read the pool; source wait semantics are already measured by held/inFlight.
@@ -168,6 +170,7 @@ export function NodeBadges({
       id: e.id,
       ...calls,
       timedOut,
+      unanswered,
       breaker,
       herd:
         herd?.edge === e.id
@@ -355,9 +358,8 @@ const NodeBadge = memo(function NodeBadge(
   const capShown = !!cap && cap.level !== "idle";
   const latencyBadge = s.latency && (s.role === "sink" || !!cap);
   const showMetric = s.status !== "down" && active && !latencyBadge && !(capShown && (!broker || s.backlog === 0));
-  const held = broker ? heldWords(s) : null;
   // A topic nobody reads says so with its count; the heat map's chip would only repeat it as a rate.
-  const unread = !!held?.lead;
+  const unread = broker && s.role !== "queue" && !!s.noConsumer;
   const style = {
     transform: `translate(${node.position.x}px, ${node.position.y}px)`,
     width: w,
@@ -374,13 +376,13 @@ const NodeBadge = memo(function NodeBadge(
       {s.status !== "up" && <div className={`lv-ring is-${s.status}`} />}
       {cap && s.status === "up" && <CapacityRing heat={cap} />}
       {s.status === "down" && (
-        <div className="lv-down" title="Down: messages fail or are dropped">
+        <div className="lv-down" title={t("liveView.downHint")}>
           <LiveIcon name="x" size={18} />
         </div>
       )}
       {s.status === "paused" && (
-        <div className="lv-paused" title="Paused: messages wait here">
-          <LiveIcon name="pause" size={9} /> paused
+        <div className="lv-paused" title={t("liveView.pausedHint")}>
+          <LiveIcon name="pause" size={9} /> {t("liveView.paused")}
         </div>
       )}
       {showOutageLoss && s.status === "down" && problems > 0 && (
@@ -442,8 +444,7 @@ const NodeBadge = memo(function NodeBadge(
               <span className="lv-pill-glyph" aria-hidden>
                 ◌
               </span>
-              {held!.lead && `${held!.lead} · `}
-              <b className="mono">{formatCount(s.backlog)}</b> {held!.unit}
+              {heldCount(s, s.backlog)}
             </span>
           ) : (
             <span
@@ -473,11 +474,11 @@ const NodeBadge = memo(function NodeBadge(
           {blocked > 0 && (
             <span
               className="lv-metric is-blocked"
-              title="Blocked by a deny rule: on purpose, not lost"
+              title={t("liveView.blockedHint")}
               data-testid={`node-blocked-${node.id}`}
             >
               <span className="lv-blocked-glyph" aria-hidden />
-              <b className="mono">{formatCount(blocked)}</b> blocked
+              {tRich("liveView.blockedCount", { count: blocked, shown: formatCount(blocked), b: monoCount })}
             </span>
           )}
           {!!s.shed && (
@@ -501,7 +502,7 @@ const NodeBadge = memo(function NodeBadge(
           )}
           {s.failingOver && (
             <span className="lv-metric is-failover" data-testid={`node-failover-${node.id}`}>
-              failing over
+              {t("liveView.failingOver")}
             </span>
           )}
           {s.fleet && (

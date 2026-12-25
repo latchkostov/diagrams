@@ -10,6 +10,7 @@ import {
   flowSummary,
   nodeSummary,
   PROBLEM_PRIORITY,
+  requestHealthy,
   requestSummary,
 } from "./hoverSummary";
 
@@ -268,5 +269,90 @@ it("docked vitals keep backlog distinct from active work and use the topic's kep
     label: "Kept",
     value: "2.1k",
     bad: false,
+  });
+});
+
+it("a caller answering from a fallback says how many, first among its facts, without calling it a problem", () => {
+  const s = node({ throughput: 40, processed: 990, degraded: 467 });
+  const summary = nodeSummary(s, [], false);
+  expect(summary.problems).toEqual([]);
+  expect(summary.facts[0]).toMatchObject({ key: "degraded", value: "467" });
+});
+
+describe("a caller whose calls fail while a fallback answers", () => {
+  type Calls = NonNullable<EdgeSimState["calls"]>;
+  const breaker = { state: "open", remainingMs: 2400 } as EdgeSimState["breaker"];
+  /** Ten seconds of ten failed calls a second, of which the fallback answered `answered`. */
+  const watch = (answered: number, open = false, timeouts = true) => {
+    const health = new HealthWindow();
+    let s = node(),
+      calls = {} as Calls;
+    for (let i = 0; i <= 10; i++) {
+      s = node({ processed: i * answered, degraded: i * answered, throughput: 10 });
+      calls = { held: 0, inFlight: 0, late: 0, failed: i * 10, timedOut: i * 10, retried: 0, succeeded: 0 } as Calls;
+      const unanswered = i * (10 - answered);
+      Object.assign(calls, { fallback: i * answered, windowFallback: i * answered });
+      Object.assign(calls, { unanswered, unansweredTimeouts: timeouts ? unanswered : 0 });
+      const edges = { call: { calls, ...(open ? { breaker } : {}) } };
+      health.observe({ time: i * 1000, nodes: { api: s }, edges }, 1);
+    }
+    return {
+      node: nodeSummary(s, [calls], false),
+      call: requestSummary(calls, open ? breaker : undefined, false, 0),
+      calls,
+    };
+  };
+  const keys = (list: { key: string }[]) => list.map((item) => item.key);
+
+  it("leads with the answers, without an alarm, when it answered them all", () => {
+    for (const open of [false, true]) {
+      const { node, call, calls } = watch(10, open);
+      for (const summary of [node, call]) {
+        expect(summary.problems).toEqual([]);
+        expect(summary.degraded).toBe(true);
+        expect(summary.facts.filter((fact) => fact.bad)).toEqual([]);
+        // An open breaker is still said, as a fact.
+        expect(keys(summary.facts).includes("breaker")).toBe(open);
+      }
+      expect(requestHealthy(calls, open ? breaker : undefined, false)).toMatch(/^100 calls answered from a fallback/);
+    }
+  });
+
+  it("keeps the alarm for the rest when it answered only some", () => {
+    const { node, call } = watch(7);
+    for (const summary of [node, call])
+      expect(summary.problems[0]).toMatchObject({ key: "timeout", severe: true, text: "30 requests timed out." });
+    expect(keys(call.facts)).toContain("answered");
+  });
+
+  it("never calls another failure a timeout because answered calls timed out", () => {
+    const { node, call } = watch(7, false, false);
+    expect(keys(call.problems)).toEqual(["failed"]);
+    expect(keys(node.problems)).not.toContain("timeout");
+  });
+
+  it("counts the answers the call pill counts, whenever the window is read", () => {
+    const health = new HealthWindow();
+    let calls = {} as Calls;
+    for (const [time, fallback, windowFallback] of [
+      [0, 0, 0],
+      [9_500, 67, 67],
+      [10_400, 67, 27],
+    ]) {
+      calls = { held: 0, inFlight: 0, late: 0, failed: fallback, timedOut: 0, fallback, windowFallback } as Calls;
+      health.observe({ time, nodes: {}, edges: { call: { calls } } }, 1);
+    }
+    expect(requestHealthy(calls, undefined, false)).toMatch(/^27 calls answered from a fallback/);
+  });
+
+  it("changes nothing for a connection without a fallback", () => {
+    const health = new HealthWindow();
+    let calls = {} as Calls;
+    for (const n of [0, 5]) {
+      calls = { held: 0, inFlight: 0, late: 0, failed: n, timedOut: n } as Calls;
+      health.observe({ time: n, nodes: {}, edges: { call: { calls } } }, 1);
+    }
+    const [problem] = requestSummary(calls, undefined, false, 0).problems;
+    expect(problem).toMatchObject({ key: "timeout", text: "5 requests timed out." });
   });
 });

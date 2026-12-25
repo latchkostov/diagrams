@@ -71,7 +71,7 @@ it("does no speculative work, cancels between probes and retires a result on a n
     frame();
     draw(initial);
     frame();
-    expect(host.textContent).toContain("First tested overload at 1.25×");
+    expect(host.textContent).toContain("First overload found at 1.25×");
     draw(changed);
     expect(host.textContent).toBe("Check traffic limits");
     press();
@@ -132,7 +132,7 @@ it("projects only higher tested settings and never reruns the planner for growth
     expect(scan).toHaveBeenCalledTimes(5);
     flushSync(() => host.querySelector("details")!.dispatchEvent(new Event("toggle")));
     draw(1, "unavailable", 3);
-    expect(growth()?.textContent).toContain("can’t be projected");
+    expect(growth()?.textContent).toContain("can't be projected");
     const check = () => flushSync(() => host.querySelector("button")!.click());
     check();
     expect(growth()?.textContent).toContain("Check traffic limits again");

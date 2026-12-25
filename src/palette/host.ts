@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { EditorApi } from "../editor/types";
 import type { MenuState } from "../canvas/menus/useCanvasMenus";
 import type { LiveState } from "../live/controller";
+import type { Simulation } from "../model/types";
 import { createRunQueue, type RunRequest } from "../live/runQueue";
 
 /**
@@ -39,7 +40,7 @@ export interface CanvasHost {
    * Adds a stencil as one undoable edit: at the viewport centre, or, when exactly one node is
    * selected, next to it (downstream) and connected from it. Returns the new node id.
    */
-  addStencil(stencilId: string): string;
+  addStencil(stencilId: string): string | null;
   /** Opens a searchable insertion menu at the canvas centre. */
   openPicker?(menu: Pick<MenuState, "label" | "testId" | "searchable" | "items">): void;
 }
@@ -54,8 +55,8 @@ export interface LiveHost {
 export interface SessionHost {
   /** Published slow-motion machine state; observers never infer it from DOM or extra flags. */
   slowmo?: Pick<import("../live/slowmo/session").SlowMotion, "getState" | "subscribe" | "end" | "seek">;
-  /** Replays a saved simulation in the running session. */
-  run(simulationId: string): void;
+  /** Replays a saved simulation, or `draft`, in the running session. */
+  run(simulationId: string, draft?: Simulation): void;
   disabledHint?: string;
   /** What's running now (the AI panel's Explain, in live view). */
   state?(): LiveState;
@@ -88,7 +89,7 @@ function drainRun() {
   const session = state.session;
   runQueue.consume(state.canvas?.documentId);
   state = { ...state, pendingRun: null };
-  if (!session.disabledHint) session.run(request.simulationId);
+  if (!session.disabledHint) session.run(request.simulationId, request.draft);
 }
 
 /** Publishes `value` under `key` and returns the matching unpublish (a no-op if replaced since). */
@@ -105,11 +106,11 @@ export const paletteHost = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  /** Replays a saved simulation, going live first when needed. False when live view isn't available. */
-  runSimulation(id: string, documentId = state.canvas?.documentId): boolean {
+  /** Replays a saved simulation (or `draft`, left out of the document), going live first when needed. False when live view isn't available. */
+  runSimulation(id: string, documentId = state.canvas?.documentId, draft?: Simulation): boolean {
     if (state.canvas?.documentId === documentId && state.session?.disabledHint) return false;
     if (!state.live && documentId === undefined) return false;
-    runQueue.request({ documentId, simulationId: id });
+    runQueue.request({ documentId, simulationId: id, draft });
     set({});
     paletteHost.activateRun();
     return true;
@@ -141,7 +142,7 @@ export function useLiveHost(toggle: () => void, goLive: () => void, enabled: boo
 
 /** Called by the running live session; also starts a simulation the palette asked for before going live. */
 export function useLiveSessionHost(
-  run: (simulationId: string) => void,
+  run: SessionHost["run"],
   enabled: boolean,
   disabledHint?: string,
   getState?: () => LiveState,

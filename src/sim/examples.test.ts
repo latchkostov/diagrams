@@ -14,6 +14,7 @@ const SIMULATIONS: Record<string, number> = {
   "../examples/inline-rate-limit.json": 0,
   "../examples/slow-payment-provider.json": 5,
   "../examples/retry-storm.json": 5,
+  "../examples/optional-reviews.json": 3,
   "../examples/scale-on-busy-threads.json": 3,
   "../examples/sale-day.json": 3,
   "../examples/where-the-time-goes.json": 3,
@@ -88,6 +89,9 @@ describe("saved example simulations with the real stencil registry", () => {
               (path === "../examples/slow-payment-provider.json" &&
                 simulation.id === "no-timeouts" &&
                 e.id === "gateway-timeouts") ||
+              (path === "../examples/optional-reviews.json" &&
+                ((simulation.id === "no-protection" && e.id === "quick") ||
+                  (simulation.id === "timeout-breaker" && e.id === "answered"))) ||
               (path === "../examples/zone-outage-drill.json" &&
                 simulation.id === "no-health-checks" &&
                 e.id === "api-b-loss")

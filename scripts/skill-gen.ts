@@ -10,12 +10,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { bundleModule, INJECT, injectModule } from "./skill-viewer";
+import { stencilTablePlugin } from "./stencil-table";
 import type { DiagramFile } from "../src/model/types";
 import { BROKERS } from "../src/model/brokers";
 import { baseStencilId } from "../src/stencils/vendorParents";
 import { catalog } from "../src/stencils/catalog";
 import { STENCIL_ALIASES } from "../src/lib/stencilSearch";
-import { FAMILIES, familyOf } from "../src/lib/vendorFamilies";
+import { FAMILIES, familyOf, type FamilyId } from "../src/lib/vendorFamilies";
 import { LIMITS } from "../src/interop/native";
 import { SHARE_WARN_LENGTH } from "../src/interop/share";
 import { edgeSimPropsSchema, nodeSimPropsSchema } from "../src/model/simProps";
@@ -58,6 +59,8 @@ const NODE_PROP_NOTES: Record<string, string> = {
     "A1 measured/assumed CPU-ms per real attempt, CPU request/limit in millicores, memory in MiB, startup/grace; optional single container name; resources.modelRevision a2 opts generic Deployments into execution independently of controller mode, while unmarked A1 behavior stays fixed; atomic replacement. Effective fleet <=10000 and authored document lifecycle budget <=100000. Requires planning revision p3-a1.",
   autoscaling:
     "Node-owned HPA (a1) or KEDA 2.18 ScaledObject (a2) on p3-a1. KEDA broker bindings use node IDs plus exact groups; strict activation and separate poll/cooldown control zero, HPA owns 1-N. Kafka caps desired by partitions unless allowIdleConsumers. SQS delayed visibility and ScaledJob execution are unsupported. Per-trigger cache, fallback and rolling HPA behavior; <=16 triggers+metrics, intervals >=1000 ms. Atomic replacement; remap broker IDs on copy. Native serverless remains P3-owned. A3 (modelRevision a3) adds cloud controllers: ecs (target tracking on task CPU/memory % or ALB requests per task per minute bound to an aws.elb node with a sync flow; step scaling with CloudWatch alarm steps), aca (Container Apps HTTP requests/s rule plus KEDA event triggers; HTTP wakes zero on demand), appService (Azure Monitor rules: any out, all in, per-rule cooldowns, flapping deferral) and cloudRun (concurrency = node concurrency, 60% targets, on-demand wake, min 0). Check diagram and describe_diagram report scenario sizing (scalingPlans) from saved simulations, verified by a same-seed rerun.",
+  costInputs:
+    "what the monthly cost hints can't read off the diagram: {memoryMB (functions), batch (messages a reader takes at a time), writePercent (stores, 0..100), inputTokens, outputTokens (per model call), prices: {for: stencil id, currency, asOf, drivers: {<driver>: {price, per}}} for this component only}. Playback ignores it. Write only prices the person gave you.",
   resumeAutoscaling:
     "repeatable command: true resumes HPA after an authored replicas patch enters fixed override; not retained in engine state",
   connections: "store connection ceiling, distinct from active query slots; planning metadata, not enforced in P1",
@@ -100,7 +103,7 @@ const EDGE_PROP_NOTES: Record<string, string> = {
     "p3-w2 incoming flows: critical, normal (default), or sheddable; higher priority serves first and lower-priority waiting work is evicted first. Retries keep their connection priority.",
   endpointId: "Request target endpoint id inside the target API node; dangling references reject rather than fall back",
   caller:
-    "p3-w1: wait, deadlineMs per attempt, replyMs and poolConnections; p3-w2 executes retry: maxAttempts (includes first, capped at 10), backoffMs, strategy, maxBackoffMs, jitter 0..1, retryOn, idempotent, budget {percent, minPerSec?}. A blocking caller holds its thread through backoff. Budget: ten-second whole-dot allowance max(minPerSec*10, percent/100*requests); absent minPerSec defaults to 10. p3-w3 onMiss names the same caller's unconditional Request to a cache: look up first, call only on a miss, fill on success. Earlier revisions keep it dormant.",
+    "p3-w1: wait, deadlineMs per attempt, replyMs and poolConnections; p3-w2 executes retry: maxAttempts (includes first, capped at 10), backoffMs, strategy, maxBackoffMs, jitter 0..1, retryOn, idempotent, budget {percent, minPerSec?}, and fallback {latencyMs?}: the caller answers a finally failed call itself, degraded (null: off). A blocking caller holds its thread through backoff. Budget: ten-second whole-dot allowance max(minPerSec*10, percent/100*requests); absent minPerSec defaults to 10. p3-w3 onMiss names the same caller's unconditional Request to a cache: look up first, call only on a miss, fill on success. Earlier revisions keep it dormant.",
 
   networkDelayMs:
     "physical one-way delay in ms (absent means unknown); metadata only in P1, never added to animation travelMs",
@@ -141,7 +144,10 @@ export function publicExamples(root: string): Example[] {
 
 const props = (s: JsonSchema) => (s.properties ?? {}) as Record<string, JsonSchema>;
 
-/** Data the skill's scripts check against (scripts/lib/spec.json). Limits come from the bundled app code. */
+/**
+ * Data the skill's scripts check against (scripts/lib/spec.json). Limits, property schemas and the stencils' names and
+ * roles come from the bundled app code (scripts/lib/app.mjs).
+ */
 export function spec() {
   return {
     $comment: NOTICE,
@@ -164,20 +170,30 @@ export function spec() {
       op: ["<", "<=", "==", ">=", ">"],
       when: ["always", "eventually", "end", "at"],
     },
-    nodeProps: props(nodeSimPropsSchema),
-    edgeProps: props(edgeSimPropsSchema),
-    stencils: catalog.map((s) => ({
-      id: s.id,
-      label: s.label,
-      vendor: s.vendor,
-      role: s.simRole,
-      ...(BROKERS[baseStencilId(s.id)] ? { broker: BROKERS[baseStencilId(s.id)] } : {}),
-      ...(STENCIL_ALIASES[s.id]?.length ? { aliases: [...STENCIL_ALIASES[s.id]] } : {}),
-    })),
+    /** By stencil id: other names people use for it, and how a broker divides its messages. */
+    aliases: Object.fromEntries(
+      catalog.filter((s) => STENCIL_ALIASES[s.id]?.length).map((s) => [s.id, STENCIL_ALIASES[s.id]]),
+    ),
+    brokers: Object.fromEntries(
+      catalog.filter((s) => BROKERS[baseStencilId(s.id)]).map((s) => [s.id, BROKERS[baseStencilId(s.id)]]),
+    ),
   };
 }
 
 const MOST_USED = 30;
+
+/** Each vendor family's heading in reference/stencils.md: English, like the rest of the skill. */
+const FAMILY_HEADINGS: Record<FamilyId, string> = {
+  azure: "Azure",
+  aws: "AWS",
+  gcp: "Google Cloud",
+  streaming: "Kafka & streaming",
+  oss: "Open source",
+  saas: "SaaS",
+  generic: "Generic & clients",
+  network: "Network vendors",
+  other: "Other",
+};
 
 /** reference/stencils.md: the most used stencils, then every stencil by vendor family. */
 export function stencilsDoc(examples: Example[]): string {
@@ -211,7 +227,7 @@ export function stencilsDoc(examples: Example[]): string {
   for (const family of FAMILIES) {
     const list = catalog.filter((s) => familyOf(s) === family.id);
     if (!list.length) continue;
-    out.push("", `## ${family.label}`, "");
+    out.push("", `## ${FAMILY_HEADINGS[family.id]}`, "");
     const vendors = [...new Set(list.map((s) => s.vendor))];
     for (const v of vendors) for (const s of list.filter((x) => x.vendor === v)) out.push(line(s));
   }
@@ -271,10 +287,12 @@ export const REGION_FILES = ["reference/format.md", "reference/simulation.md"];
 
 /** The app's validator and layout (src/ai/skill/app.ts and what it imports) as one plain ES module. */
 export const bundleApp = (root: string) =>
-  bundleModule(root, "src/ai/skill/app.ts", [
-    NOTICE,
-    "The app's own validator and layout (src/ai/skill/app.ts), bundled so the skill runs on plain Node.",
-  ]);
+  bundleModule(
+    root,
+    "src/ai/skill/app.ts",
+    [NOTICE, "The app's own validator and layout (src/ai/skill/app.ts), bundled so the skill runs on plain Node."],
+    [stencilTablePlugin(["label", "simRole"])],
+  );
 
 /** Machine-read JSON: compact layout preserves every value while keeping the install ZIP within budget. */
 export const specJson = (value: unknown): string => JSON.stringify(value) + "\n";

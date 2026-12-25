@@ -90,7 +90,8 @@ export const syncCycle: CheckRule = {
       )[0];
       const closing = inside.find((e) => e.to === first)!;
       const loop = [...path(first, closing.from, members, out), closing];
-      const names = [ctx.name(first), ...loop.map((e) => ctx.name(e.to))].join(" → ");
+      const round = [ctx.name(first), ...loop.map((e) => ctx.name(e.to))];
+      const names = round.join(" → ");
       const more = component.length > loop.length ? ` (${component.length} services are on loops like this one)` : "";
       const edge = edgeName(ctx, closing);
       const deadlock = component.some((id) => deadlocked.has(id));
@@ -102,10 +103,20 @@ export const syncCycle: CheckRule = {
         target,
         elements: [target, ...component.filter((id) => id !== target), ...inside.map((e) => e.id)],
         title: "Requests go round in a circle",
-        message: `${names}: each waits for the next${more}. A slow call holds all of them, and timeouts and retries multiply around the loop.${deadlock ? " Every thread can wait on the loop: deadlocked until a timeout breaks it." : ""}`,
+        message: `${names}: each service waits for the next${more}. A slow call holds all of them, and timeouts and retries multiply around the loop.${deadlock ? " Every thread can wait on the loop: deadlocked until a timeout breaks it." : ""}`,
+        words: {
+          kind: "sync-cycle",
+          path: round,
+          ...(component.length > loop.length ? { services: component.length } : {}),
+          deadlock,
+        },
         rationale:
           "A loop of synchronous requests is a distributed-monolith trait: none of the services can be deployed, scaled or fail on its own. Making one call a message breaks the loop.",
-        fix: { label: `Make ${edge} a message`, ops: [{ op: "update", target: closing.id, kind: "async" }] },
+        fix: {
+          label: `Make ${edge} a message`,
+          words: { kind: "message", name: edge },
+          ops: [{ op: "update", target: closing.id, kind: "async" }],
+        },
       });
     }
     return findings;

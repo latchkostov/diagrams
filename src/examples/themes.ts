@@ -1,14 +1,14 @@
 /** The themes the example picker and the start card group examples by, in display order. */
 export const EXAMPLE_THEMES = [
-  { id: "systems", label: "Full systems" },
-  { id: "streaming", label: "Event streaming" },
-  { id: "data", label: "Data & AI" },
-  { id: "cloud", label: "Cloud apps" },
-  { id: "integration", label: "Integration" },
-  { id: "reliability", label: "Reliability" },
+  { id: "systems" },
+  { id: "streaming" },
+  { id: "data" },
+  { id: "cloud" },
+  { id: "integration" },
+  { id: "reliability" },
 ] as const;
 
-/** One theme: a stable id (section identity and test IDs) and its display label (copy only). */
+/** One theme: a stable id (section identity and test IDs). Its name is exampleThemeLabel (./gallery.ts). */
 export type ExampleThemeInfo = (typeof EXAMPLE_THEMES)[number];
 export type ExampleTheme = ExampleThemeInfo["id"];
 

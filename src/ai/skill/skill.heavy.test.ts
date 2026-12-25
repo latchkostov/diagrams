@@ -804,7 +804,9 @@ describe("the downloadable skill", () => {
   it("replaces document authoring commands with the viewer's read-only port", async () => {
     const { modules } = await buildViewer(root);
     expect(modules.some((id) => id.endsWith("/src/export/viewer/readOnlyEditor.ts"))).toBe(true);
-    expect(modules.filter((id) => /\/src\/editor\/(?:useEditor|arrange|layout)\.ts$/.test(id))).toEqual([]);
+    expect(
+      modules.filter((id) => /\/src\/editor\/(?:useEditor|arrange|layouts?|layoutCode|tidy)\.ts$/.test(id)),
+    ).toEqual([]);
   }, 30_000);
   it("keeps authoring history and clipboard out while retaining the viewer's Live keyboard navigation", async () => {
     const { modules } = await buildViewer(root);
@@ -995,11 +997,11 @@ describe("export-html.mjs", () => {
       JSON.parse(/<script type="application\/json" id="diagram">([\s\S]*?)<\/script>/.exec(html)![1]).diagram,
     ).toEqual(diagram);
     const spec = read(path.join(skill, "scripts/lib/spec.json"));
-    expect(spec.stencils.find((s: { id: string }) => s.id === "aws.sns").broker).toMatchObject({
+    expect(spec.brokers["aws.sns"]).toMatchObject({
       partitioned: false,
       assignment: "subscriptions",
     });
-    expect(spec.stencils.find((s: { id: string }) => s.id === "aws.kinesis").broker).toMatchObject({
+    expect(spec.brokers["aws.kinesis"]).toMatchObject({
       partitioned: true,
       assignment: "shards",
     });

@@ -25,7 +25,8 @@
             "maxItems": 20,
             "description": "Only these elements and their direct neighbours."
           },
-          "limit": { "type": "integer", "minimum": 10, "maximum": 500, "default": 150, "description": "Max lines." }
+          "limit": { "type": "integer", "minimum": 10, "maximum": 500, "default": 150, "description": "Max lines." },
+          "cost": { "type": ["boolean", "string"], "description": "Adds what each component uses in a month (requests, GB-seconds, instance hours, operations, tokens): true for the diagram's own rates, or a saved simulation's id or title. Money appears only where the person typed prices." }
         },
         "$defs": {
           "Ref": { "type": "string", "minLength": 1, "maxLength": 200, "description": "An element: id from describe_diagram (preferred), a key set earlier in this call, an exact label, 'label (sublabel)', or for a connection 'From -> To'." },
@@ -33,6 +34,37 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "costInputs": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": "object",
                 "additionalProperties": false,
@@ -1597,6 +1629,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -1627,6 +1669,37 @@
               },
               "filter": { "type": ["array", "null"], "items": { "type": "string" } },
               "deny": { "type": ["boolean", "null"] },
+              "costInputs": {
+                "type": ["object", "null"],
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -3067,7 +3140,8 @@
             "description": "Only these checks (default: all): dead-letter (failed messages are dropped), no-reader (nobody reads a topic or queue), sync-cycle (requests go round in a circle), message-loop (a message type is forwarded around a processor cycle; retries and broker redelivery excluded), sync-chain (requests chained too deep), shared-database (a service uses another's database), entry-gateway (a client goes around the gateway), capacity (a service can't keep up at the diagram's rates), blocked-threads (waiting calls exhaust threads), scaling-blind (CPU scaling misses waiting threads), call-timeout (an outside or model API call has no deadline), retry-backoff (retries arrive in waves), retry-budget (unbounded added load), retry-idempotency (unsafe repeated side effects), retry-layers (more than tenfold amplification), call-breaker (failing dependency without a breaker), queue-limit (work outlives the caller), retry-storm (up to three configured-rate slowdown probes; only one replay-proven fix; skipped calls in notChecked.retryStorm), cache-stampede (harmful hot-item expiry; replay-proven policy and options), cache-cold-start (origin overload without recovery within 10 s of purge), cache-ttl-short (low reuse; replay-confirmed longer lifetime), cache-method (non-GET/HEAD requests never store); Cold cache probes: at most three caching nodes, hard purge at 5 s, replay to 20 s at configured rates; skipped caches in notChecked.cache; single-point (every request goes through one replica), secret-identity (services read secrets without an identity), schema-registry (Avro or Protobuf on Kafka without a schema registry), dropped (messages a saved simulation loses that no other check explains; only with simulations: true, and never with a fix)."
           },
           "include": { "type": "string", "enum": ["warnings", "all"], "default": "all", "description": "warnings: likely real problems only; all: suggestions too." },
-          "simulations": { "type": "boolean", "default": false, "description": "Also play the diagram's saved simulations (each at most 60 s of simulated time, all within about 15 s) and report the messages they lose: counts on findings, and dropped findings. Losses a simulation causes on purpose aren't findings." }
+          "simulations": { "type": "boolean", "default": false, "description": "Also play the diagram's saved simulations (each at most 60 s of simulated time, all within about 15 s) and report the messages they lose: counts on findings, and dropped findings. Losses a simulation causes on purpose aren't findings." },
+          "drills": { "type": "boolean", "default": false, "description": "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery), to compare runs." }
         },
         "$defs": {
           "Ref": { "type": "string", "minLength": 1, "maxLength": 200, "description": "An element: id from describe_diagram (preferred), a key set earlier in this call, an exact label, 'label (sublabel)', or for a connection 'From -> To'." },
@@ -3075,6 +3149,37 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "costInputs": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": "object",
                 "additionalProperties": false,
@@ -4639,6 +4744,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -4669,6 +4784,37 @@
               },
               "filter": { "type": ["array", "null"], "items": { "type": "string" } },
               "deny": { "type": ["boolean", "null"] },
+              "costInputs": {
+                "type": ["object", "null"],
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -6083,6 +6229,37 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "costInputs": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": "object",
                 "additionalProperties": false,
@@ -7647,6 +7824,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -7677,6 +7864,37 @@
               },
               "filter": { "type": ["array", "null"], "items": { "type": "string" } },
               "deny": { "type": ["boolean", "null"] },
+              "costInputs": {
+                "type": ["object", "null"],
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -9246,6 +9464,35 @@
                         }
                       },
                       "description": "Request routing (current planning model): the diagram's complete list of request routes, each an id and a method/path address. Replaces the list; mixes (props.trafficMix), caller addresses (connection props.requestRouteId) and route tables (props.routeTable on an HTTP router) refer to these ids."
+                    },
+                    "prices": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": ["currency", "asOf", "stencils"],
+                          "properties": {
+                            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                            "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                            "note": { "type": "string", "maxLength": 200 },
+                            "stencils": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "object",
+                                  "required": ["price", "per"],
+                                  "properties": {
+                                    "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                                    "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        { "type": "null" }
+                      ],
+                      "description": "Prices for the monthly cost hints, replacing the whole set (null removes it): 'price' for every 'per' units, by stencil id and cost driver (describe_diagram's cost names the drivers), with their currency and the day they're from. Write only prices the person gave you: never remembered or estimated ones."
                     }
                   }
                 }
@@ -9262,6 +9509,37 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "costInputs": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": "object",
                 "additionalProperties": false,
@@ -10826,6 +11104,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -10856,6 +11144,37 @@
               },
               "filter": { "type": ["array", "null"], "items": { "type": "string" } },
               "deny": { "type": ["boolean", "null"] },
+              "costInputs": {
+                "type": ["object", "null"],
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -12397,7 +12716,7 @@
               "properties": {
                 "label": { "type": "string" },
                 "node": { "$ref": "#/$defs/Ref", "description": "Omit with metric 'inSystem'." },
-                "metric": { "type": "string", "enum": ["hitRatio", "originOffload", "originFetches", "itemFetches", "p95", "p50", "processed", "backlog", "inFlight", "failed", "timedOut", "retried", "shortCircuited", "shed", "amplification", "goodput", "threadsBusy", "threadsWaiting", "deadLettered", "dropped", "blocked", "rejected", "throughput", "lag", "inSystem"] },
+                "metric": { "type": "string", "enum": ["hitRatio", "originOffload", "originFetches", "itemFetches", "p95", "p50", "processed", "backlog", "inFlight", "failed", "timedOut", "retried", "shortCircuited", "degraded", "shed", "amplification", "goodput", "threadsBusy", "threadsWaiting", "deadLettered", "dropped", "blocked", "rejected", "throughput", "lag", "inSystem"] },
                 "op": { "type": "string", "enum": ["<", "<=", "==", ">=", ">"] },
                 "value": { "type": "number" },
                 "when": { "type": "string", "enum": ["always", "eventually", "end"], "default": "end" }
@@ -12411,6 +12730,37 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "costInputs": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": "object",
                 "additionalProperties": false,
@@ -13975,6 +14325,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -14005,6 +14365,37 @@
               },
               "filter": { "type": ["array", "null"], "items": { "type": "string" } },
               "deny": { "type": ["boolean", "null"] },
+              "costInputs": {
+                "type": ["object", "null"],
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -15418,6 +15809,37 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "costInputs": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": "object",
                 "additionalProperties": false,
@@ -16982,6 +17404,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -17012,6 +17444,37 @@
               },
               "filter": { "type": ["array", "null"], "items": { "type": "string" } },
               "deny": { "type": ["boolean", "null"] },
+              "costInputs": {
+                "type": ["object", "null"],
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -18421,6 +18884,37 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "costInputs": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": "object",
                 "additionalProperties": false,
@@ -19985,6 +20479,16 @@
                       }
                     ]
                   },
+                  "fallback": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "latencyMs": { "type": "number", "minimum": 0, "maximum": 600000 } }
+                      }
+                    ]
+                  },
                   "poolConnections": { "type": "integer", "minimum": 1, "maximum": 10000 }
                 }
               },
@@ -20015,6 +20519,37 @@
               },
               "filter": { "type": ["array", "null"], "items": { "type": "string" } },
               "deny": { "type": ["boolean", "null"] },
+              "costInputs": {
+                "type": ["object", "null"],
+                "required": [],
+                "properties": {
+                  "memoryMB": { "type": "number", "minimum": 1, "maximum": 10000000 },
+                  "batch": { "type": "number", "minimum": 1, "maximum": 10000 },
+                  "writePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "inputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "outputTokens": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                  "prices": {
+                    "type": "object",
+                    "required": ["for", "currency", "asOf", "drivers"],
+                    "properties": {
+                      "for": { "type": "string" },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "asOf": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+                      "drivers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "required": ["price", "per"],
+                          "properties": {
+                            "price": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+                            "per": { "type": "number", "minimum": 1, "maximum": 1000000000000 }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "cache": {
                 "type": ["object", "null"],
                 "additionalProperties": false,

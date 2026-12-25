@@ -271,11 +271,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Partner webhooks sends WebhookEvent",
+        "caption": "Partner webhooks · sent WebhookEvent",
         "rowKey": "0",
         "i": 0,
         "color": "#309bd5",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent WebhookEvent"
       },
       { "kind": "travel", "msg": 1, "type": "WebhookEvent", "edge": "partners-to-edge", "reverse": false, "start": 800, "duration": 1000, "realFrom": 0, "realTo": 200, "caption": "WebhookEvent", "tone": "plain", "i": 1, "color": "#309bd5", "rowKey": "3" },
       {

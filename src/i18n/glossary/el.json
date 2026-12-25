@@ -33,7 +33,10 @@
         "tutorials.partitions.editDone",
         "tutorials.kafkaTopic.title",
         "tutorials.kafkaTopic.emailDone",
-        "tutorials.kafkaTopic.watchDone"
+        "tutorials.kafkaTopic.watchDone",
+        "findings.noReaderTopicWhy",
+        "capacityView.partitionsGroup",
+        "capacityView.partitionsLargest"
       ],
       "note": " The canonical consumer-group label is kept in English."
     },
@@ -221,7 +224,7 @@
     },
     "shard": {
       "use": "Shards",
-      "match": ["Shards"],
+      "match": ["Shards", "shard"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {

@@ -103,6 +103,7 @@ export const secretIdentity: CheckRule = {
       if (list.length) groups.set(cloud, list);
     }
     const n = readers.length;
+    const cloud = groups.size === 1 ? [...groups.keys()][0] : undefined;
     const one = groups.size === 1 ? WORKLOAD_IDENTITY[[...groups.keys()][0]] : undefined;
     const noun = one?.noun ?? "a workload identity";
     const nouns = groups.size === 1 ? PLURAL[[...groups.keys()][0]] : "workload identities";
@@ -119,6 +120,7 @@ export const secretIdentity: CheckRule = {
     const fix: CheckFix | undefined = each
       ? {
           label: `Add ${n === 1 ? noun : nouns}`,
+          words: { kind: "identity", cloud, count: n, shared: false },
           ops: addIdentities(ctx, groups, true),
           // Shared differs only where a cloud has more than one service.
           ...(shared && [...groups.values()].some((r) => r.length > 1)
@@ -127,6 +129,7 @@ export const secretIdentity: CheckRule = {
                   {
                     label: sharedLabel,
                     short: one ? "One shared identity" : "One shared per cloud",
+                    words: { kind: "identity", cloud, count: n, shared: true },
                     ops: addIdentities(ctx, groups, false),
                   },
                 ],
@@ -134,7 +137,11 @@ export const secretIdentity: CheckRule = {
             : {}),
         }
       : shared
-        ? { label: sharedLabel, ops: addIdentities(ctx, groups, false) }
+        ? {
+            label: sharedLabel,
+            words: { kind: "identity", cloud, count: n, shared: true },
+            ops: addIdentities(ctx, groups, false),
+          }
         : undefined;
     const why = !fix
       ? " That's too big a change for one step (an edit batch): add the identity by hand."
@@ -154,6 +161,13 @@ export const secretIdentity: CheckRule = {
         message:
           `${names} read${n === 1 ? "s" : ""} secrets from ${listNames(stores.map(ctx.name))}, but the diagram doesn't say what ${n === 1 ? "it signs" : "they sign"} in as. ` +
           `With ${noun}, ${n === 1 ? "it gets" : "they get"} in with no stored credential to leak or rotate.${why}`,
+        words: {
+          kind: "secret-identity",
+          services: readers.map(ctx.name),
+          stores: stores.map(ctx.name),
+          cloud,
+          ...(!fix ? { limit: "all" } : each ? {} : { limit: "each" }),
+        },
         rationale:
           "A service needs a credential to open a vault, and one stored with the service is just one more secret. A workload identity (an Azure managed identity, an AWS IAM role, a Google Cloud service account) signs it in with nothing to store or rotate, and one per service gives each only the access it needs (least privilege).",
         ...(fix ? { fix } : {}),

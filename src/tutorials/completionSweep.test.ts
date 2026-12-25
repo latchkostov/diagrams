@@ -8,7 +8,6 @@ import { runChecks } from "../checks/run";
 import { importFiles } from "../interop/formats";
 import { importCompose } from "../interop/infra/pipeline";
 import { observationPorts } from "../lib/observations";
-/* eslint-disable local/no-literal-ui-text -- Labels these fake edits write are test input, not UI copy. */
 import { visibilityFixtures } from "./visibility.fixture";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -542,6 +541,7 @@ function sandbox(
           (e) => !edgeIds.includes(e.id) && !nodeIds.includes(e.from) && !nodeIds.includes(e.to),
         ),
       }),
+    asOne: <T>(run: () => T) => run(),
     addNode(stencil: string): string {
       return editor.addStencil(stencil);
     },

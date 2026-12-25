@@ -140,7 +140,7 @@ function DiagramNodeImpl({
       {chip}
       {!fit && !showDeps && <DependencyPips id={id} />}
       {!fit && unknown && (
-        <div className="dn-unknown" title={`Unknown stencil "${data.stencil}"`}>
+        <div className="dn-unknown" title={t("node.unknownStencil", { stencil: data.stencil })}>
           ? {data.stencil}
         </div>
       )}

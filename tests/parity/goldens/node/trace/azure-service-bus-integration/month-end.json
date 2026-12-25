@@ -134,11 +134,12 @@
         "duration": 800,
         "realFrom": 0,
         "realTo": 0,
-        "caption": "Invoice intake sends InvoiceHighValue",
+        "caption": "Invoice intake · sent InvoiceHighValue",
         "rowKey": "0",
         "i": 0,
         "color": "#a777ca",
-        "tone": "plain"
+        "tone": "plain",
+        "short": "sent InvoiceHighValue"
       },
       {
         "kind": "process",

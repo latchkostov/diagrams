@@ -46,13 +46,11 @@ export interface LiveActionsHost {
 
 const CONCURRENCY = [1, 2, 4, 8, 16, 64];
 
-export const EXIT_SLOW_MOTION_HINT = "Exit slow motion (Esc) first";
-
 /** Shared registry availability for every surface that can change the live engine. */
 export function liveMutationGuard(active: () => boolean) {
   return {
     enabled: () => !active(),
-    hint: () => (active() ? EXIT_SLOW_MOTION_HINT : undefined),
+    hint: () => (active() ? t("planning.slowMotion") : undefined),
   };
 }
 
@@ -93,7 +91,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.inject",
       section: "simulation",
       targets: ["node"],
-      label: "Inject",
+      label: t("liveView.inject"),
       icon: "bolt",
       order: 10,
       when: (ctx) => isNode(ctx.nodeId),
@@ -105,13 +103,18 @@ export function liveActions(host: LiveActionsHost): Action[] {
           rows.push({
             type: "item",
             id: `sim.inject:${n}`,
-            label: n === 1 ? "1 message" : `${n} messages`,
+            label: t("liveView.injectMessages", { count: n }),
             run: () => c.inject(id, n, { type, spreadMs: n > 10 ? 1500 : 0 }),
           });
         }
         rows.push(
           { type: "separator" },
-          { type: "item", id: "sim.inject:custom", label: "Custom…", run: () => host.openInject(id, ctx.point) },
+          {
+            type: "item",
+            id: "sim.inject:custom",
+            label: t("liveView.injectCustom"),
+            run: () => host.openInject(id, ctx.point),
+          },
         );
         return protect(rows);
       },
@@ -120,7 +123,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.trace-next",
       section: "simulation",
       targets: ["node"],
-      label: "Trace next message from here",
+      label: t("liveView.traceFromHere"),
       icon: "trace",
       order: 15,
       when: (ctx) => isNode(ctx.nodeId),
@@ -130,7 +133,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.slowmo-from",
       section: "simulation",
       targets: ["node"],
-      label: "Watch one message in slow motion from here",
+      label: t("liveView.slowFromHere"),
       icon: "slowmo",
       order: 16,
       when: (ctx) => isNode(ctx.nodeId),
@@ -140,7 +143,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.storm",
       section: "simulation",
       targets: ["node"],
-      label: "Start a storm here…",
+      label: t("liveView.stormHere"),
       icon: "sparkle",
       order: 20,
       when: (ctx) => isNode(ctx.nodeId),
@@ -326,7 +329,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.behaviour",
       section: "simulation",
       targets: ["node"],
-      label: "Behaviour",
+      label: t("liveView.behaviour"),
       icon: "sliders",
       order: 40,
       when: (ctx) => isNode(ctx.nodeId),
@@ -339,7 +342,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
           rows.push({
             type: "item",
             id: "sim.pause",
-            label: status(id) === "paused" ? "Resume" : "Pause",
+            label: status(id) === "paused" ? t("liveView.resume") : t("liveView.pauseNode"),
             run: () => c.setNodeStatus(id, status(id) === "paused" ? "up" : "paused"),
           });
         }
@@ -351,14 +354,14 @@ export function liveActions(host: LiveActionsHost): Action[] {
             rows.push({
               type: "item",
               id: "sim.fail-unit",
-              label: device.ha === "active-standby" ? "Fail the active unit" : "Fail one unit",
+              label: device.ha === "active-standby" ? t("liveView.failActive") : t("liveView.failOne"),
               run: () => c.setNodeProps(id, { replicas: p.replicas - 1 }),
             });
           if (p.replicas < base)
             rows.push({
               type: "item",
               id: "sim.restore-units",
-              label: `Bring back every unit (${base})`,
+              label: t("liveView.restoreUnits", { count: base }),
               run: () => c.setNodeProps(id, { replicas: base }),
             });
         }
@@ -366,11 +369,11 @@ export function liveActions(host: LiveActionsHost): Action[] {
           rows.push({
             type: "item",
             id: "sim.concurrency",
-            label: "Concurrency",
+            label: t("liveView.concurrency"),
             children: CONCURRENCY.map((n) => ({
               type: "item",
               id: `sim.concurrency:${n}`,
-              label: n === 1 ? "1 worker" : `${n} workers`,
+              label: t("liveView.workers", { count: n }),
               checked: p.concurrency === n,
               run: () => c.setNodeProps(id, { concurrency: n }),
             })),
@@ -378,13 +381,13 @@ export function liveActions(host: LiveActionsHost): Action[] {
         }
         rows.push(
           { type: "separator" },
-          { type: "item", id: "sim.events", label: "Show events for this node", run: () => host.showEvents(id) },
+          { type: "item", id: "sim.events", label: t("liveView.showNodeEvents"), run: () => host.showEvents(id) },
         );
         if (c.getState().tweaks.has(id)) {
           rows.push({
             type: "item",
             id: "sim.save-tweaks",
-            label: "Save live changes to diagram",
+            label: t("liveView.saveTweaks"),
             run: () => host.saveTweaks(id),
           });
         }
@@ -395,7 +398,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.trace",
       section: "simulation",
       targets: ["edge"],
-      label: (ctx) => (host.tracing() === ctx.edgeId ? "Clear highlight" : "Highlight this path"),
+      label: (ctx) => (host.tracing() === ctx.edgeId ? t("liveSession.clearHighlight") : t("liveView.highlightPath")),
       icon: "route",
       order: 10,
       when: (ctx) => !!ctx.edgeId,
@@ -405,7 +408,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.inject-sources",
       section: "simulation",
       targets: ["canvas"],
-      label: "Inject 10 at every entry point",
+      label: t("liveView.injectSources", { count: 10 }),
       icon: "bolt",
       order: 10,
       run: () => c.injectAtSources(10),
@@ -414,7 +417,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.traffic",
       section: "simulation",
       targets: ["canvas"],
-      label: "Continuous traffic",
+      label: t("liveView.continuousTraffic"),
       icon: "traffic",
       order: 20,
       checked: () => c.getState().traffic,
@@ -427,29 +430,29 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.trace-message",
       section: "simulation",
       targets: ["canvas"],
-      label: "Trace a message",
+      label: t("liveView.traceMessage"),
       icon: "trace",
       order: 25,
       children: () => [
         {
           type: "item",
           id: "sim.trace-message:slowmo",
-          label: "Next message, in slow motion",
+          label: t("liveView.traceSlowmo"),
           keywords: "slow motion watch replay step",
           run: () => host.slowMotion(),
         },
-        { type: "item", id: "sim.trace-message:next", label: "Next message", run: () => host.traceNext() },
+        { type: "item", id: "sim.trace-message:next", label: t("liveView.traceNext"), run: () => host.traceNext() },
         {
           type: "item",
           id: "sim.trace-message:slowest",
-          label: "Slowest so far",
+          label: t("liveView.traceSlowest"),
           keywords: "latency longest outage",
           run: () => host.traceSlowest(),
         },
         {
           type: "item",
           id: "sim.trace-message:dead-letter",
-          label: "One that dead-lettered",
+          label: t("liveView.traceDeadLettered"),
           keywords: "dlq dead letter poison failed outage",
           run: () => host.traceDeadLettered(),
         },
@@ -459,7 +462,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.slowmo-trace",
       section: "simulation",
       targets: ["canvas"],
-      label: "Slow motion: replay this trace",
+      label: t("liveView.replayTrace"),
       icon: "slowmo",
       paletteOnly: true,
       when: () => host.canReplayTrace(),
@@ -469,7 +472,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.trace-end",
       section: "simulation",
       targets: ["canvas"],
-      label: "End trace",
+      label: t("liveView.endTrace"),
       icon: "trace",
       paletteOnly: true,
       when: () => host.tracingMessage(),
@@ -479,7 +482,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.clear-trace",
       section: "simulation",
       targets: ["canvas"],
-      label: "Clear highlight",
+      label: t("liveSession.clearHighlight"),
       icon: "route",
       order: 30,
       when: () => host.tracing() !== null,
@@ -489,7 +492,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.record",
       section: "simulation",
       targets: ["canvas"],
-      label: "Record video…",
+      label: t("liveView.recordVideo"),
       icon: "record",
       order: 50,
       run: () => host.openRecord(),
@@ -498,7 +501,7 @@ export function liveActions(host: LiveActionsHost): Action[] {
       id: "sim.reset",
       section: "simulation",
       targets: ["canvas"],
-      label: "Restart",
+      label: t("liveView.restart"),
       icon: "reset",
       order: 40,
       run: () => c.restart(),

@@ -24,11 +24,13 @@ export function droppedFinding(
   const name = ctx.name(id);
   const broker = isBroker(ctx, id);
   if (broker) {
-    const what = deadLetterGap(ctx, id)?.route
-      ? `${name}'s dead-letter route doesn't take them`
-      : isDeadLetterQueue(ctx, id)
-        ? `${name} is itself a dead-letter queue`
-        : `${name} has no dead-letter queue`;
+    const cause = deadLetterGap(ctx, id)?.route ? "route" : isDeadLetterQueue(ctx, id) ? "self" : "none";
+    const what =
+      cause === "route"
+        ? `${name}'s dead-letter route doesn't take them`
+        : cause === "self"
+          ? `${name} is itself a dead-letter queue`
+          : `${name} has no dead-letter queue`;
     return {
       id: `dropped:${id}`,
       rule: "dropped",
@@ -37,6 +39,7 @@ export function droppedFinding(
       elements: [id, ...failing],
       title: `Messages are lost at ${name}`,
       message: `Messages ${failing.length ? `${listNames(failing.map(ctx.name))} kept failing` : "that kept failing"} ran out of deliveries and were lost: ${what}.`,
+      words: { kind: "dropped-broker", broker: name, failing: failing.map(ctx.name), cause },
       rationale: RATIONALE,
       evidence,
     };
@@ -50,6 +53,7 @@ export function droppedFinding(
     elements: [id],
     title: `Failed ${requests ? "requests" : "messages"} to ${name} are lost`,
     message: `${name} fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.`,
+    words: { kind: "dropped-node", name, requests },
     rationale: RATIONALE,
     evidence,
   };

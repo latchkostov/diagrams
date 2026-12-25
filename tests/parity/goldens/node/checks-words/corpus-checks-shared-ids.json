@@ -9,7 +9,7 @@
     },
     "entry-gateway:orders": {
       "title": "Mobile app calls Order service directly",
-      "message": "Traffic from outside comes in through Commerce gateway, but Mobile app reaches Order service around it: nothing in front of Order service filters attacks or limits the rate.",
+      "message": "Traffic from outside comes in through Commerce gateway, but Mobile app reaches Order service without going through it: nothing in front of Order service filters attacks or limits the rate.",
       "rationale": "Traffic from the internet should pass a gateway or web application firewall before it reaches a service: it terminates TLS, filters attacks, checks who's calling and limits the rate, in one place.",
       "fix": {
         "label": "Go through Commerce gateway",
@@ -17,7 +17,8 @@
           { "label": "Put Firewall / WAF in front", "short": "Firewall / WAF" },
           { "label": "Put Kong Gateway in front", "short": "Kong Gateway" }
         ]
-      }
+      },
+      "shownRationale": "Traffic from the internet should pass a gateway or web application firewall before it reaches a service: it terminates TLS, filters attacks, verifies who's calling and limits the rate, in one place."
     }
   },
   "agentReport": {

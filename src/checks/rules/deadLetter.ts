@@ -3,6 +3,7 @@ import type { DiagramNode } from "../../model/types";
 import { acceptsType, type CompiledEdge } from "../../sim/topology";
 import { isBroker, listNames, type CheckContext } from "../context";
 import type { CheckFix, CheckRule, Finding } from "../types";
+import type { RouteGap } from "../words";
 import { deadLetterFor } from "../../stencils/deadLetter";
 import { resolveNodeProps } from "../../sim/defaults";
 
@@ -24,20 +25,30 @@ const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 const formatSeconds = (ms: number) => (ms % 1000 ? `${ms} ms` : `${ms / 1000} s`);
 const positive = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
 
+/** `why` as data, for the UI's words. */
+interface Failure {
+  why: string;
+  rate?: number;
+  simulation?: string;
+}
+
 /**
  * Why consumer `id` can fail messages in this diagram, in words, or undefined when nothing says it can: a
  * failure rate on the node, or one a saved simulation sets (in its setup or on its timeline). A consumer
  * that's down or paused isn't evidence: the broker holds its messages (lag, not loss), in the simulation as
  * on a real broker.
  */
-export function failureEvidence(ctx: CheckContext, id: string): string | undefined {
+export function failureEvidence(ctx: CheckContext, id: string): Failure | undefined {
   const node = ctx.nodes.get(id)!;
-  if (positive(node.props?.failureRate)) return `fails ${pct(node.props!.failureRate as number)} of messages`;
+  if (positive(node.props?.failureRate)) {
+    const rate = node.props!.failureRate as number;
+    return { why: `fails ${pct(rate)} of messages`, rate };
+  }
   for (const sim of ctx.diagram.simulations ?? []) {
     const fails =
       positive(sim.setup?.props?.[id]?.failureRate) ||
       (sim.timeline ?? []).some(({ action: a }) => a.do === "props" && a.node === id && positive(a.props.failureRate));
-    if (fails) return `fails messages in “${sim.title}”`;
+    if (fails) return { why: `fails messages in “${sim.title}”`, simulation: sim.title };
   }
   return undefined;
 }
@@ -58,7 +69,7 @@ export function addDeadLetterQueue(ctx: CheckContext, broker: DiagramNode): Chec
     { op: "connect", from: broker.id, to: node, kind: "async", label: "dead letters", key: route },
     { op: "update", target: route, props: { dlq: true } },
   ];
-  return { label: "Add dead-letter queue", ops };
+  return { label: "Add dead-letter queue", words: { kind: "add-dlq" }, ops };
 }
 
 const DLQ_WORDS = /dlq|dead.?letter/i;
@@ -115,10 +126,24 @@ export const deadLetter: CheckRule = {
       // Built-in keeps whatever a route misses.
       if (policy.deadLetter === "built-in") continue;
       const failing = consumers.flatMap((c) => {
-        const why = failureEvidence(ctx, c);
-        return why ? [{ id: c, why }] : [];
+        const failure = failureEvidence(ctx, c);
+        return failure ? [{ id: c, ...failure }] : [];
       });
       const name = ctx.name(id);
+      const words = (policyKind: "redrive" | "skip" | "drop", missing: RouteGap): Finding["words"] => ({
+        kind: "dead-letter",
+        broker: name,
+        policy: policyKind,
+        failing: {
+          name: ctx.name(failing[0].id),
+          rate: failing[0].rate,
+          simulation: failing[0].simulation,
+          more: failing.length - 1,
+        },
+        gap: missing,
+        deliveries: policy.maxDeliveryCount,
+        ...(policy.redeliveryMs ? { redeliveryMs: policy.redeliveryMs } : {}),
+      });
       const more =
         failing.length > 1 ? ` (and ${failing.length - 1} more consumer${failing.length > 2 ? "s" : ""} can fail)` : "";
       // Redrive without a route never runs out of deliveries: nothing is lost, but a poison message comes back forever.
@@ -134,6 +159,7 @@ export const deadLetter: CheckRule = {
           elements: [id, ...failing.map((f) => f.id)],
           title: "Failed messages come back until they expire",
           message: `${ctx.name(first.id)} ${first.why}${more}, and ${name} has no dead-letter queue: a message that always fails is received again${wait} until the broker's retention ends, taking consumer time on each try.`,
+          words: words("redrive", { route: "none" }),
           rationale:
             "Without a redrive policy the broker keeps redelivering a message its consumers can't handle. A dead-letter queue with a receive limit sets it aside to inspect and replay.",
           fix: addDeadLetterQueue(ctx, broker),
@@ -143,16 +169,22 @@ export const deadLetter: CheckRule = {
       const skipped = policy.deadLetter === "skip";
       const deliveries = policy.maxDeliveryCount;
       const rationale = skipped
-        ? "A log can't take a record back: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay."
+        ? "A failed record can't go back into a log: its consumer retries in place, holding the partition, then publishes the record to a dead-letter topic, or commits past it when there isn't one (or the route's filter doesn't take it). A dead-letter topic keeps it to inspect and replay."
         : "A message that keeps failing is redelivered up to the broker's delivery limit, then goes to the broker's dead-letter route, or is dropped when there isn't one (or its filter doesn't take the message). A dead-letter queue keeps it to inspect and replay.";
       // A route that takes only some types: let it take every failed message (a second route would never be used).
       const route = gap.route;
       const what = route
         ? `${name}'s dead-letter route doesn't take ${gap.missed.length ? listNames(gap.missed.map((t) => `“${t}”`)) : "any message"}`
         : `${name} has no dead-letter queue`;
+      const missing: RouteGap = !route
+        ? { route: "none" }
+        : gap.missed.length
+          ? { route: "some", types: gap.missed }
+          : { route: "any" };
       const fix: CheckFix = route
         ? {
             label: `Send every failed message to ${ctx.name(route.to)}`,
+            words: { kind: "take-all", name: ctx.name(route.to) },
             ops: [{ op: "update", target: route.id, props: { filter: null } }],
           }
         : addDeadLetterQueue(ctx, broker);
@@ -166,6 +198,7 @@ export const deadLetter: CheckRule = {
           elements: [id, ...failing.map((f) => f.id), ...(route ? [route.id] : [])],
           title: skipped ? "Failed records are skipped" : "Failed messages are dropped",
           message: `${ctx.name(first.id)} ${first.why}${more}, and ${what}: ${skipped ? `records that fail ${deliveries === 1 ? "once" : `${deliveries} times`} are skipped and never processed.` : `messages that run out of deliveries (${deliveries}) are lost.`}`,
+          words: words(skipped ? "skip" : "drop", missing),
           rationale,
           fix,
         });
@@ -180,6 +213,14 @@ export const deadLetter: CheckRule = {
             ? `Some failed messages in ${name} are ${skipped ? "skipped" : "dropped"}`
             : `${name} has no dead-letter queue`,
           message: `If ${listNames(consumers.map(ctx.name))} can't handle a message, it's ${skipped ? "skipped" : "dropped"} after ${deliveries} ${deliveries === 1 ? "delivery" : "deliveries"}${route ? `: ${what}` : ""}. A command queue is where losing messages hurts most.`,
+          words: {
+            kind: "dead-letter-queue",
+            broker: name,
+            policy: skipped ? "skip" : "drop",
+            consumers: consumers.map(ctx.name),
+            gap: missing,
+            deliveries,
+          },
           rationale,
           fix,
         });

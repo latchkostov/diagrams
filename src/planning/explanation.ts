@@ -34,6 +34,7 @@ export function cacheExplanation(
     .map((e) => labels.get(e.to) ?? e.to)
     .join(", ")
     .slice(0, 200);
+  // eslint-disable-next-line local/no-literal-ui-text -- the plan's evidence, for agents
   return [...table.rules, ...(table.default ? [{ id: "", label: "Default policy", policy: table.default }] : [])].map(
     (r) => ({
       id: r.id,
@@ -47,6 +48,7 @@ export function cacheExplanation(
 
 export const explanationSimulation = (d: DiagramFile): Simulation => ({
   id: "free-play",
+  // eslint-disable-next-line local/no-literal-ui-text -- internal: never shown
   title: "Free play",
   traffic: sourceTraffic(d),
 });

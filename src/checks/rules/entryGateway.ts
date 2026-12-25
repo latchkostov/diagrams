@@ -168,12 +168,18 @@ export const entryGateway: CheckRule = {
             ...preferred
               .filter(usable)
               .slice(0, MAX_EXISTING)
-              .map((door) => ({ label: `Go through ${ctx.name(door)}`, short: ctx.name(door), ops: through(door) })),
+              .map((door): CheckFixOption => ({
+                label: `Go through ${ctx.name(door)}`,
+                short: ctx.name(door),
+                words: { kind: "through", name: ctx.name(door) },
+                ops: through(door),
+              })),
             ...NEW_GATEWAYS[cloudFor(ctx, service, majority, tones)]
               .filter((stencil) => !doorKinds.has(stencil))
-              .map((stencil) => ({
+              .map((stencil): CheckFixOption => ({
                 label: `Put ${stencilLabel(stencil)} in front`,
                 short: stencilLabel(stencil),
+                words: { kind: "in-front", name: stencilLabel(stencil) },
                 kind: stencil,
                 ops: put(stencil),
               })),
@@ -182,6 +188,7 @@ export const entryGateway: CheckRule = {
       const [primary, ...more] = options;
       const fix: CheckFix | undefined = primary && {
         label: primary.label,
+        words: primary.words,
         ops: primary.ops,
         ...(more.length ? { options: more } : {}),
       };
@@ -196,12 +203,19 @@ export const entryGateway: CheckRule = {
         elements: [service, ...callers, ...edges.map((e) => e.id)],
         title: `${who} call${callers.length === 1 ? "s" : ""} ${name} directly`,
         message:
-          `Traffic from outside comes in through ${door}, but ${who} reach${callers.length === 1 ? "es" : ""} ${name} around it: nothing in front of ${name} filters attacks or limits the rate.` +
+          `Traffic from outside comes in through ${door}, but ${who} reach${callers.length === 1 ? "es" : ""} ${name} without going through it: nothing in front of ${name} filters attacks or limits the rate.` +
           (fix
             ? ""
             : !keeps
               ? " Its direct connections carry settings (a filter, a message type, timing) or mix requests and messages, which a gateway in between would change: put one in front by hand."
               : " Each gateway here also routes elsewhere, so this traffic would be shared out among its routes: put one in front by hand."),
+        words: {
+          kind: "entry-gateway",
+          callers: callers.map(ctx.name),
+          service: name,
+          door,
+          ...(fix ? {} : { manual: keeps ? "shared" : "settings" }),
+        },
         rationale:
           "Traffic from the internet should pass a gateway or web application firewall before it reaches a service: it terminates TLS, filters attacks, checks who's calling and limits the rate, in one place.",
         ...(fix ? { fix } : {}),

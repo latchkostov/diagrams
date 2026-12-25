@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { toFlow } from "../canvas/convert";
 import type { DiagramFlowEdge, DiagramFlowNode, FlowNode } from "../canvas/types";
 import { toast } from "../interop/ui/toastRuntime";
@@ -14,7 +14,6 @@ import {
   movedSince,
   placeNodes,
   placeTidied,
-  planTidy,
   positionDeltas,
   refitsOf,
   resized,
@@ -25,7 +24,12 @@ import {
   toFront,
   withContents,
 } from "./arrangeNodes";
+import { loadLayoutCode } from "./layoutCode";
+import { planTidy } from "./layouts";
 import { createEditor, type EditorDeps } from "./useEditor";
+
+// The layouts are here, as on an idle canvas; layoutCode.test.ts has them on their way.
+beforeAll(loadLayoutCode);
 
 const SIZE = { width: 100, height: 50 };
 /** An outer boundary around an inner one with a card, a free card, and one of each annotation. */
@@ -668,7 +672,7 @@ describe("the editor around them", () => {
       h.start.forEach((n) => (n.selected = n.id === "free"));
       h.api.moveSelection(70, 30);
       h.api.updateNode("free", { label: "Renamed" });
-      const added = h.api.addNode("service.go", { x: 1070, y: 230 });
+      const added = h.api.addNode("service.go", { x: 1070, y: 230 })!;
       expect(await h.api[command](["free", added], "outer")).toBe(true);
       const free = at(h.nodes(), "free");
       expect(free.data).toMatchObject({ label: "Renamed", group: "outer" });

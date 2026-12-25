@@ -1,5 +1,8 @@
 import { RunComparison } from "./RunComparison";
 import type { ReactNode } from "react";
+import { t, useLocale } from "../../i18n";
+import { tRich } from "../../i18n/rich";
+import { plainSeconds } from "../../i18n/plain";
 import type { EvidenceView } from "../../canvas/checks/simulationRuns";
 import type { ExpectationSummary, PlannedLoss } from "../evidence";
 
@@ -17,33 +20,26 @@ export interface SimulationsHost {
   reveal(ids: readonly string[]): void;
 }
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
-
 /** "On purpose: 96 dropped at [Load balancer], which “Region outage” takes down." The node selects it. */
 function planned(p: PlannedLoss, host: SimulationsHost): ReactNode {
-  const n = p.count.toLocaleString("en-US");
-  const node = (
-    <button
-      type="button"
-      className="link-btn checks-sims-node"
-      data-testid={`checks-planned-${p.node}`}
-      title="Select it"
-      onClick={() => host.reveal([p.node])}
-    >
-      {host.name(p.node) ?? p.node}
-    </button>
-  );
-  const why =
-    p.why === "down"
-      ? `which “${p.simulation}” takes down`
-      : p.why === "fails"
-        ? `which “${p.simulation}” makes fail`
-        : `as “${p.simulation}” expects`;
-  return (
-    <>
-      On purpose: {n} {p.what === "dropped" ? "dropped at" : "left unread in"} {node}, {why}.
-    </>
-  );
+  const values = {
+    count: p.count,
+    name: host.name(p.node) ?? p.node,
+    why: p.why,
+    simulation: p.simulation,
+    node: (chunks: ReactNode) => (
+      <button
+        type="button"
+        className="link-btn checks-sims-node"
+        data-testid={`checks-planned-${p.node}`}
+        title={t("checksCard.selectIt")}
+        onClick={() => host.reveal([p.node])}
+      >
+        {chunks}
+      </button>
+    ),
+  };
+  return p.what === "dropped" ? tRich("checksCard.plannedDropped", values) : tRich("checksCard.plannedUnread", values);
 }
 
 const MAX_NOTES = 3;
@@ -62,9 +58,14 @@ function Expectations({ runs }: { runs: ExpectationSummary[] }) {
   return (
     <details className="checks-expectations" data-testid="checks-expectations">
       <summary data-testid="checks-expectations-toggle">
-        Expectations{passed > 0 && ` · ${passed} passed`}
-        {failed > 0 && ` · ${failed} failed`}
-        {unresolved > 0 && ` · ${unresolved} unresolved`}
+        {[
+          t("checksCard.expectations"),
+          passed > 0 && t("checksCard.passed", { count: passed }),
+          failed > 0 && t("checksCard.failed", { count: failed }),
+          unresolved > 0 && t("checksCard.unresolved", { count: unresolved }),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </summary>
       <ul>
         {runs.map((run) => (
@@ -73,22 +74,25 @@ function Expectations({ runs }: { runs: ExpectationSummary[] }) {
               <bdi>{run.title}</bdi>
             </strong>
             {" · "}
-            {run.playedMs / 1000} s{run.scale !== 1 && ` · 1 dot ≈ ${run.scale.toLocaleString("en-US")} messages`}
+            {plainSeconds(run.playedMs)}
+            {run.scale !== 1 && ` · ${t("checksCard.dotScale", { count: run.scale })}`}
             {run.complete ? (
               <>
                 <div>
-                  {run.passed} passed · {run.failed} failed
-                  {run.pending > 0 && ` · ${run.pending} unresolved (no measurement)`}
+                  {t("checksCard.passed", { count: run.passed })} · {t("checksCard.failed", { count: run.failed })}
+                  {run.pending > 0 && ` · ${t("checksCard.unmeasured", { count: run.pending })}`}
                 </div>
                 {run.failedLabels.map((label, i) => (
                   <div key={i} className="checks-failed">
-                    Failed · <bdi>{label}</bdi>
+                    {tRich("checksCard.failedLabel", { label, name: (chunks) => <bdi>{chunks}</bdi> })}
                   </div>
                 ))}
-                {run.failed > run.failedLabels.length && <div>{run.failed - run.failedLabels.length} more failed</div>}
+                {run.failed > run.failedLabels.length && (
+                  <div>{t("checksCard.moreFailed", { count: run.failed - run.failedLabels.length })}</div>
+                )}
               </>
             ) : (
-              <div>Unresolved · Checks stopped before this simulation finished.</div>
+              <div>{t("checksCard.unfinished")}</div>
             )}
           </li>
         ))}
@@ -98,54 +102,65 @@ function Expectations({ runs }: { runs: ExpectationSummary[] }) {
 }
 
 export function SimulationsBar({ host }: { host: SimulationsHost }) {
+  useLocale();
   const v = host.view;
   if (v.status === "none") return null;
   const running = v.status === "running";
   let text: string;
   const notes: { key: string; body: ReactNode }[] = [];
-  if (v.status === "running") text = `Playing ${v.index} of ${v.total}: “${v.title}”…`;
+  if (v.status === "running") text = t("checksCard.playing", { index: v.index, total: v.total, title: v.title });
   else if (v.status === "ready")
     text =
       v.stopped === "edit"
-        ? "Stopped: the diagram changed."
+        ? t("checksCard.stoppedEdit")
         : v.stopped === "failed"
-          ? "Couldn't play the simulations."
+          ? t("checksCard.stoppedFailed")
           : v.stopped === "timeout"
-            ? "Out of time: the simulations are too big to play here."
+            ? t("checksCard.stoppedTimeout")
             : v.stopped === "unsupported"
-              ? "This browser can't play them in the background, and the diagram is too big to play here."
+              ? t("checksCard.stoppedUnsupported")
               : v.stopped === "stop"
-                ? "Stopped."
+                ? t("checksCard.stopped")
                 : "";
-  else if (v.stale) text = "The diagram changed since the simulations played.";
+  else if (v.stale) text = t("checksCard.stale");
   else if (!v.played.length) {
-    const what = v.unplayed.length + v.tooBig.length === 1 ? "simulation is" : "simulations are";
-    text = v.unplayed.length ? `Out of time: the ${what} too big to play here.` : `The ${what} too big to play here.`;
+    const count = v.unplayed.length + v.tooBig.length;
+    text = v.unplayed.length ? t("checksCard.allOutOfTime", { count }) : t("checksCard.allTooBig", { count });
   } else {
     const capped = v.played.filter((p) => p.capped).length;
     text = [
-      `Played ${plural(v.played.length, "simulation")}`,
-      capped ? `${capped === v.played.length && capped > 1 ? "each" : capped} stopped at a minute` : "",
-      v.counted ? `counts on ${plural(v.counted, "finding")}` : v.planned.length ? "" : "no messages lost",
+      t("checksCard.played", { count: v.played.length }),
+      capped === v.played.length && capped > 1
+        ? t("checksCard.allCapped")
+        : capped
+          ? t("checksCard.capped", { count: capped })
+          : "",
+      v.counted ? t("checksCard.counted", { count: v.counted }) : v.planned.length ? "" : t("checksCard.noneLost"),
     ]
       .filter(Boolean)
       .join(" · ");
     for (const [i, p] of v.planned.slice(0, MAX_NOTES).entries())
       notes.push({ key: `planned-${i}`, body: planned(p, host) });
     if (v.planned.length > MAX_NOTES)
-      notes.push({ key: "more", body: `And ${v.planned.length - MAX_NOTES} more on purpose.` });
+      notes.push({ key: "more", body: t("checksCard.morePlanned", { count: v.planned.length - MAX_NOTES }) });
     if (v.tooBig.length)
       notes.push({
         key: "too-big",
-        body: `${v.tooBig.length === 1 ? `“${v.tooBig[0]}” starts` : `${v.tooBig.length} start`} too much traffic to play here: not counted.`,
+        body:
+          v.tooBig.length === 1
+            ? t("checksCard.oneTooBig", { title: v.tooBig[0] })
+            : t("checksCard.manyTooBig", { count: v.tooBig.length }),
       });
     if (v.unplayed.length)
       notes.push({
         key: "unplayed",
-        body: `Out of time before ${v.unplayed.length === 1 ? `“${v.unplayed[0]}”` : `${v.unplayed.length} more`}: not counted.`,
+        body:
+          v.unplayed.length === 1
+            ? t("checksCard.oneUnplayed", { title: v.unplayed[0] })
+            : t("checksCard.manyUnplayed", { count: v.unplayed.length }),
       });
   }
-  const label = running ? "Stop" : v.status === "done" ? "Run again" : "Run simulations";
+  const label = running ? t("checksCard.stop") : v.status === "done" ? t("checksCard.runAgain") : t("checksCard.run");
   return (
     <div className="checks-sims" data-testid="checks-simulations" data-status={v.status}>
       <div className="checks-sims-row">
@@ -159,11 +174,7 @@ export function SimulationsBar({ host }: { host: SimulationsHost }) {
           type="button"
           className="link-btn checks-sims-action"
           data-testid={running ? "checks-stop-simulations" : "checks-run-simulations"}
-          title={
-            running
-              ? "Stop playing (Esc)"
-              : "Play up to a minute of each saved simulation to check expectations and count lost messages"
-          }
+          title={running ? t("checksCard.stopTip") : t("checksCard.runTip")}
           onClick={() => (running ? host.stop() : host.run())}
         >
           {label}

@@ -19,6 +19,11 @@ export function CallOutcomes({ calls }: { calls: EdgeSimState["calls"] }) {
       <p>
         {t("hover.retries")}: {formatCount(calls?.retried ?? 0)}
       </p>
+      {calls?.fallback !== undefined && (
+        <p data-testid="call-outcomes-fallback">
+          {t("fallback.answered")}: {formatCount(calls.fallback)}
+        </p>
+      )}
       <p data-testid="call-outcomes-failure-rate">
         {t("resilience.failureScope")}: {failures.available ? isolate(`${Math.round(100 * failures.rate)}%`) : "—"}
       </p>

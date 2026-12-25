@@ -103,6 +103,9 @@ export const callerSchema: JsonSchema = {
         },
       ],
     },
+    fallback: {
+      anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, properties: { latencyMs: time } }],
+    },
     poolConnections: { type: "integer", minimum: 1, maximum: 10000 },
   },
 };

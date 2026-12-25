@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, waitForCameraIdle, pauseClock } from "./fixtures";
+import { expect, gotoLive, waitForCameraIdle, pauseClock } from "./fixtures";
 import { captureTest as test } from "./capture-browser";
-import { openSurface, surfaceContract } from "./lazy-surface-helpers";
+import { openSurface, surfaceChunk, surfaceContract } from "./lazy-surface-helpers";
 import { chunk, holdChunk } from "./chunk";
 import { installCaptureReady } from "./capture-ready";
 import { activeEncodedChunks, observeRecording } from "./recording-observer";
@@ -139,6 +139,28 @@ test("recording waits before countdown and captures the released narration", asy
   } finally {
     held.release();
   }
+});
+
+test("Record video opens after its early download failed unseen", async ({ page }) => {
+  const held = await holdChunk(page, surfaceChunk("live.recorder"));
+  held.fail = true;
+  await gotoLive(page, "./?view=canvas&example=blocking-call&live=1&paused=1");
+  const state = () => page.evaluate(() => window.__lazySurfaces?.states()["live.recorder"]);
+  // Nobody asked for it yet, so nothing says so.
+  await expect.poll(state).toEqual({ state: "failed", active: false });
+  await expect(page.getByTestId("toast")).toHaveCount(0);
+  const record = async () => {
+    await page.getByTestId("live-more").click();
+    await page.getByTestId("live-record").click();
+  };
+  await record();
+  await expect(page.getByTestId("lazy-dialog-error")).toBeVisible();
+  await page.getByTestId("lazy-dialog-cancel").click();
+  await expect(page.getByTestId("lazy-dialog")).toHaveCount(0);
+  held.fail = false;
+  held.release();
+  await record();
+  await expect(page.getByTestId("record-start")).toBeVisible();
 });
 
 test("Live and recording start while discovery remains held", async ({ page }) => {

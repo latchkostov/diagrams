@@ -8,6 +8,16 @@ import type { ControlDef } from "./types";
  * (src/harness/settings.tsx), so the Lab, Gallery and Canvas all share them.
  * URL: `&theme=dark&nodevariant=compact&edgestyle=bezier`.
  */
+/** The Lab's own names for the node variants and edge styles (developer-only, English). */
+export const LOOK_NAMES: Record<string, string> = {
+  card: "Card",
+  compact: "Compact",
+  iconOnly: "Icon",
+  smoothstep: "Orthogonal",
+  bezier: "Bezier",
+  straight: "Straight",
+};
+
 export const LOOK_CONTROLS = [
   {
     type: "select",
@@ -24,14 +34,14 @@ export const LOOK_CONTROLS = [
     key: "nodevariant",
     label: "Node variant",
     default: "card",
-    options: Object.entries(nodeVariants).map(([value, v]) => ({ value, label: v.label })),
+    options: Object.keys(nodeVariants).map((value) => ({ value, label: LOOK_NAMES[value] })),
   },
   {
     type: "select",
     key: "edgestyle",
     label: "Edge style",
     default: "smoothstep",
-    options: edgeStyles.map((e) => ({ value: e.id, label: e.label })),
+    options: edgeStyles.map((e) => ({ value: e.id, label: LOOK_NAMES[e.id] })),
   },
 ] as const satisfies readonly ControlDef[];
 

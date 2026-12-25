@@ -1353,7 +1353,8 @@ The shared recommended policy is 100 ms exponential backoff, capped at 2 s, full
 These are shortened teaching values based on gRPC A6, AWS standard retry mode and Finagle budgets.
 `caller.breaker: {}` uses shortened resilience4j defaults: 50% failures over 10 s, at least 20 calls,
 open for 5 s, then five half-open test calls. Failures/slow calls count according to the shared outcome
-classifier. Breakers are per connection, shared across replicas, with no fallback.
+classifier. Breakers are per connection, shared across replicas. An open breaker fails the call unless the
+connection also has a [fallback](#fallbacks).
 
 Ordinary processors accept `queue: {limit?, order?, whenFull?, maxWaitMs?}`. Only waiting pushed arrivals
 compete; active work, continuations and broker deliveries are exempt. FIFO/reject-new are defaults. LIFO
@@ -1361,6 +1362,63 @@ serves fresh work first; `maxWaitMs` rejects expired work lazily. Refusals retur
 as rejected and shed. Connections carry critical, normal or sheddable priority. Queue advice rounds the
 caller's deadline minus response time down to the 1/2/3/4/6/8 series, then chooses at least one thread's
 worth of waiting slots at configured capacity. The existing adaptive LIFO teaching preset supplies the values.
+
+### Fallbacks
+
+`caller.fallback: {latencyMs?}` on a Request (`p3-w2`; older revisions keep it dormant) lets the caller answer for
+itself: a cached value, a default, a page without its recommendations. The rules live in `src/sim/fallback.ts` and
+`src/sim/engine/fallbacks.ts`; nothing here runs without the setting, so other diagrams play exactly as before.
+
+- **When.** Only once the call has finally failed: retries used up or not allowed, the budget spent, the breaker open
+  or the deadline passed. It covers errors, a callee that is down, a timeout further down, throttling and shedding, the
+  call's own timeout and an open breaker. A request with no route, one past the call-depth limit and an invalid
+  admission are mistakes in the diagram, so they still fail. There is no per-cause setting.
+- **What it costs.** The answer arrives `latencyMs` after the failure (default 5 ms, rounded up to a 10 ms tick). The
+  time already spent stays spent: a blocking caller holds its thread through every attempt, the timeout and the
+  fallback. That is why a fallback still needs a timeout and a breaker. `waitingPlan` adds `latencyMs` for the share of
+  calls that finally fail, so planned thread holds match playback.
+- **What is counted.** The attempt still counts as failed, timed out or short-circuited, and still feeds the breaker
+  and the retry window. Beside them, the connection counts `calls.fallback` (and `windowFallback` over ten seconds) and
+  each node counts `degraded`: requests it completed with some of the answer from a fallback, its own or one further
+  down. Degraded requests are successes: they count in `processed` and `goodput`, are never errors or losses at the
+  source, and are always shown separately. A caller whose several calls all fell back completes one degraded request.
+- **Sampling.** Degradation travels as a share of the cohort. When a half-open breaker lets three of ten through, or a
+  queue sheds six of ten, the refused part is answered at its real size while the rest goes on.
+- **Caches.** A fallback's answer is never stored. When a shared fetch fails, each waiting reader answers from its own
+  caller's fallback, or fails without one. A shared fetch is one call on the connection however many requests it
+  answers, so its other readers' answers are not in `calls.fallback`: that would put a share of its calls above 100%.
+  They are in the reading node's `degraded`, and in `fallbackCalls()`, which the drill report names callers by. A cache in front of a service doesn't store a reply that was wholly degraded. A failed cache lookup that has
+  a fallback has its answer, so the origin isn't asked. A background refresh has nobody to answer, so it just fails, as does the part of it a
+  full queue or a half-open breaker refuses.
+- **Interruptions.** A reply after the timeout is late, whether the fallback has answered yet or not. A caller that
+  goes down, or a draining replica past its grace period, never gives the answer; a paused one gives it when it
+  resumes, and not at all if it goes down first. The refused part of a sampled cohort waits out a pause too, and is then
+  answered exactly when its caller's work completes, so the connection and the node agree. A final failure left without an answer counts in `calls.unanswered`. Editing the setting rebuilds the run, like the other caller settings.
+- **Losses.** `dropped` is what a node lost, and everything reads that one number: the result line, the drill report,
+  `lostTotal()`, badges, hover cards, Checks and expectations. Work dropped below a request sent under a fallback is
+  lost only if no caller above it answers for it (`src/sim/covers.ts`):
+  - every message below such a request shares a record of the caller's work. When that work completes, by the fallback,
+    a retry or a reply, nothing dropped below it was lost. When it fails, for this call or another, its losses go to
+    the request it was itself working on, and count as lost once no caller is left;
+  - a node that finishes a request has answered its caller, and the record ends there. What goes on from it is nobody's
+    to answer for: messages it sends, a store's change feed, and everything a broker accepted, whether its connections
+    are drawn as requests or not, up to its delivery limit and dead letters;
+  - the record outlives the call, so work dropped after the caller timed out and moved on is decided the same way;
+  - a fetch several readers share is lost unless every one of them was answered, request by request: a drop below one
+    of a miss's origins is answered by a reader whose own request to that origin has a fallback. Another service has
+    other connections, and any of them without a fallback would fail it, so it answers only if all of them have one;
+  - a reader that is itself working for the shared fetch (the origin reads the same item back) has no say in what the
+    fetch lost: it waits for that very fetch. The readers outside it decide, and with none the work is lost;
+  - until a caller has completed or failed, the loss is undecided and in no count, so nothing shows it and takes it
+    back. The event log and the trace still show each drop when it happens; a `recover` step in the trace says when a
+    caller made it good.
+
+Invariants F1–F5 (`resilienceInvariants.ts`) hold one pending answer per waiting branch, shares between 0 and 1,
+degraded no greater than completed, every final failure either answered or counted as unanswered once idle, and no
+undecided loss in an idle system. R7 holds each connection's held gauge to what its open branches hold. A property test
+(`fallback.losses.heavy.test.ts`) decides every loss a second time from the recorded journeys and compares each node.
+No check recommends a fallback: it is right for optional data and wrong for taking a payment, and only the person knows
+which one a call is.
 
 Checks run in the Checks worker and use one static topology and configured capacity analysis per context.
 Six static rules cover backoff/jitter, retry budgets, idempotency, multiplicative retry layers (>10×),
@@ -1379,11 +1437,11 @@ Refused or over-budget candidates prove nothing. The finding explains the policy
 A storm replaces budget/breaker rows for the same call when those rules run together; static safety advice remains.
 
 `describe_diagram` reports Request `resilience` (attempts, backoff, retry classes, idempotency, budget,
-breaker, priority and steady/worst amplification), processor `queue` (including a wait ceiling), and
+breaker, any fallback, priority and steady/worst amplification), processor `queue` (including a wait ceiling), and
 retry-inclusive `requestsWait.holdMs`. Unknown/unbounded values are null. `check_diagram` carries
 `resilienceFinding` plus ordinary update ops and the incomplete-probe count. Agent wording is deterministic
 English; the UI translates descriptors at render time. Authoring/check code stays outside the HTML viewer.
 
-Five node expectation metrics use real units: outgoing `retried`, `shortCircuited`, `amplification`
-(attempts/requests over ten seconds; one when idle), local `shed`, and smoothed successful `goodput`/s.
+Six node expectation metrics use real units: `degraded` (above), outgoing `retried`, `shortCircuited` and
+`amplification` (attempts/requests over ten seconds; one when idle), local `shed`, and smoothed successful `goodput`/s.
 The public **A retry storm** already demonstrates all five policy comparisons within ten seconds.

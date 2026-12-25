@@ -14,7 +14,8 @@ export function InlineInput({
   value: string;
   /** Receives the new text (null: cancelled). */
   onDone: (next: string | null) => void;
-  placeholder?: string;
+  /** Also its accessible name. */
+  placeholder: string;
   testId?: string;
 }) {
   const [v, setV] = useState(value);
@@ -39,7 +40,7 @@ export function InlineInput({
       }}
       onBlur={() => finish(v)}
       placeholder={placeholder}
-      aria-label={placeholder ?? "Label"}
+      aria-label={placeholder}
       name="inline-label"
       data-testid={testId}
       size={Math.max(8, v.length + 1)}

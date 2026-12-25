@@ -512,6 +512,7 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
     ...(meta?.private !== undefined && (meta.private as unknown) !== false ? { private: true } : {}),
     // Validated with the rest of the file (validateDiagram).
     ...(meta?.checks !== undefined ? { checks: meta.checks } : {}),
+    ...(meta?.prices !== undefined ? { prices: meta.prices } : {}),
     direction,
     ...(outGroups.length ? { groups: outGroups } : {}),
     nodes: outNodes,

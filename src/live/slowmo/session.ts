@@ -59,8 +59,15 @@ export interface SlowState {
 }
 
 export interface SlowEnv {
-  /** Builds the script for a recorded journey (it needs the screen's geometry). */
-  build(trace: MessageTrace, waiting?: { lag(nodeId: string): number | undefined }): SlowScript;
+  /**
+   * Builds the script for a recorded journey (it needs the screen's geometry). `said`: the script on screen, built
+   * again only for its words.
+   */
+  build(
+    trace: MessageTrace,
+    waiting?: { lag(nodeId: string): number | undefined },
+    said?: Pick<SlowScript, "reduced">,
+  ): SlowScript;
   /** Yields between look-ahead slices (requestAnimationFrame by default). Returns a cancel. */
   schedule?(work: () => void): () => void;
   /**
@@ -105,6 +112,8 @@ export class SlowMotion {
   #sandbox: LookAhead | null = null;
   #cached: { t: number; script: SlowScript; frame: SlowFrame } | null = null;
   #pendingStart: SlowSource | null = null;
+  /** Where the replayed journey still waited when recording stopped (its last words say so). */
+  #waiting: Parameters<SlowEnv["build"]>[1];
 
   constructor(controller: LiveController, env: SlowEnv = { build: () => missingEnv() }) {
     this.#controller = controller;
@@ -265,8 +274,25 @@ export class SlowMotion {
     }
     // Live keeps following the same message: after slow motion it plays out at real speed.
     tracer.followRoot(trace.rootId);
+    this.#waiting = waiting;
     const script = this.#env.build(trace, waiting);
     this.#send({ type: "captureDone", epoch: this.#machine.state.epoch, script, trace });
+  }
+
+  /** The language changed: the replay goes on where it is, and its captions are said again. */
+  reword(): void {
+    const { script, trace } = this.#state;
+    if (!script || !trace) return;
+    const { beats, summary } = this.#env.build(trace, this.#waiting, script);
+    if (beats.length !== script.beats.length) return; // Another journey's words are worse than the old language's.
+    this.#send({
+      type: "reworded",
+      script: {
+        ...script,
+        summary,
+        beats: script.beats.map((b, i) => ({ ...b, caption: beats[i].caption, short: beats[i].short })),
+      },
+    });
   }
 
   #abortCapture(): void {
@@ -446,7 +472,12 @@ export function unfinishedAt(trace: MessageTrace): string | undefined {
   for (const s of trace.steps) {
     // A copy whose last step is a dead letter stayed in its broker's built-in dead-letter queue (P4).
     const over =
-      s.kind === "end" || s.kind === "drop" || s.kind === "block" || s.kind === "park" || s.kind === "deadletter";
+      s.kind === "end" ||
+      s.kind === "drop" ||
+      s.kind === "recover" ||
+      s.kind === "block" ||
+      s.kind === "park" ||
+      s.kind === "deadletter";
     const prev = last.get(s.id);
     last.set(s.id, { node: s.node ?? prev?.node, over });
   }

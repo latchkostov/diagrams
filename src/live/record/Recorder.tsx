@@ -1,4 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+} from "react";
+import { t, useLocale } from "../../i18n";
+import { tRich } from "../../i18n/rich";
 import { createPortal } from "react-dom";
 import { ensureLazySurfacesLoaded } from "../../lib/lazySurfaces";
 import { Dialog } from "../../interop/ui/Dialog";
@@ -72,6 +83,7 @@ export function Recorder({
   canPresent,
   slowmo,
 }: RecorderProps) {
+  useLocale();
   const [scopeConfirmation, setScopeConfirmation] = useState<(() => void) | null>(null);
   const stoppedDuration = useRef(0);
   const framed = useRef<{ target: Element | null; presented: boolean }>({ target: null, presented: false });
@@ -136,14 +148,14 @@ export function Recorder({
     unframe();
     if (!take || take.recorder.state === "inactive") {
       cancel();
-      dispatch({ type: "failed", message: "Recording failed. Start again and keep this tab open." });
+      dispatch({ type: "failed", message: t("recorder.failed") });
       return;
     }
     try {
       take.recorder.stop();
     } catch {
       cancel();
-      dispatch({ type: "failed", message: "Recording failed. Start again and keep this tab open." });
+      dispatch({ type: "failed", message: t("recorder.failed") });
     }
   }, [dispatch, unframe, cancel, recording]);
   const stopRef = useRef(stop);
@@ -182,11 +194,10 @@ export function Recorder({
           // From here on the session owns the stream. Invalidating this token also stops its tracks.
           stream.current = media;
           const track = media.getVideoTracks()[0];
-          const failure = () =>
-            fail(token, "Recording failed: the browser lost the capture. Start again and keep this tab open.");
-          for (const t of media.getTracks()) {
-            t.addEventListener("error", failure, { once: true });
-            t.addEventListener(
+          const failure = () => fail(token, t("recorder.lost"));
+          for (const each of media.getTracks()) {
+            each.addEventListener("error", failure, { once: true });
+            each.addEventListener(
               "ended",
               () => {
                 if (!valid(token)) return;
@@ -251,9 +262,7 @@ export function Recorder({
                   cancel();
                   dispatch({ type: "finished", result });
                 })
-                .catch(() =>
-                  fail(token, "Recording failed: the video could not be saved. Start again and keep this tab open."),
-                );
+                .catch(() => fail(token, t("recorder.notSaved")));
               if (opts.slowmo) {
                 // The journey's fit is already set, so the video never opens with a camera move.
                 slowmo?.seek(0);
@@ -363,20 +372,20 @@ export function Recorder({
     a.click();
     a.remove();
     dispatch({ type: "close" });
-    notify(`Downloaded ${result.filename}.`, { kind: "success" });
+    notify(t("recorder.downloaded", { file: result.filename }), { kind: "success" });
     window.setTimeout(() => URL.revokeObjectURL(result.url), 60_000);
   };
   const discard = () => {
     if (!result) return;
     dispatch({ type: "close" });
     let restored = false;
-    notify("Discarded the recording.", {
+    notify(t("recorder.discarded"), {
       duration: UNDO_MS,
       onDismiss: () => {
         if (!restored) URL.revokeObjectURL(result.url);
       },
       action: {
-        label: "Undo",
+        label: t("shortcuts.undo"),
         testId: "record-discard-undo",
         run: () => {
           restored = true;
@@ -401,7 +410,7 @@ export function Recorder({
       )}
       {scopeConfirmation && rec.phase === "requesting" && (
         <Dialog
-          title="Record the shared surface?"
+          title={t("recorder.scopeTitle")}
           testId="record-scope"
           onClose={stop}
           width={460}
@@ -409,18 +418,15 @@ export function Recorder({
             <>
               <span className="ix-grow" />
               <button className="btn" data-testid="record-scope-cancel" data-autofocus onClick={stop}>
-                Cancel
+                {t("common.cancel")}
               </button>
               <button className="btn btn-primary" data-testid="record-scope-continue" onClick={scopeConfirmation}>
-                Record shared surface
+                {t("recorder.scopeRecord")}
               </button>
             </>
           }
         >
-          <p>
-            The browser couldn't crop to the diagram. The video will include everything you shared, including content
-            outside the diagram. Cancel to choose a different surface, or continue with this one.
-          </p>
+          <p>{t("recorder.scopeText")}</p>
         </Dialog>
       )}
       {rec.phase === "countdown" &&
@@ -429,9 +435,7 @@ export function Recorder({
             <span key={rec.count} className="lv-rec-count-n" data-count={rec.count}>
               {rec.count}
             </span>
-            <span className="lv-rec-count-hint">
-              Recording starts… <kbd>Esc</kbd> cancels
-            </span>
+            <span className="lv-rec-count-hint">{tRich("recorder.countdown", { kbd })}</span>
           </div>,
           document.body,
         )}
@@ -441,6 +445,8 @@ export function Recorder({
     </>
   );
 }
+
+const kbd = (chunks: ReactNode) => <kbd>{chunks}</kbd>;
 
 function SetupDialog({
   rec,
@@ -469,8 +475,8 @@ function SetupDialog({
   const exact = canFrameToElement();
   return (
     <Dialog
-      title="Record video"
-      subtitle="A video of this live view, to drop into Slack or a deck."
+      title={t("recorder.title")}
+      subtitle={t("recorder.subtitle")}
       icon={<LiveIcon name="record" size={16} />}
       onClose={onClose}
       testId="record-setup"
@@ -484,7 +490,7 @@ function SetupDialog({
             data-testid="record-cancel"
             data-autofocus={reason ? "" : undefined}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             className="btn btn-primary"
@@ -499,7 +505,7 @@ function SetupDialog({
             data-testid="record-start"
             data-autofocus={reason ? undefined : ""}
           >
-            <LiveIcon name="record" size={14} /> {asking ? "Waiting for the browser…" : "Start recording"}
+            <LiveIcon name="record" size={14} /> {asking ? t("recorder.waiting") : t("recorder.start")}
           </button>
         </>
       }
@@ -514,8 +520,8 @@ function SetupDialog({
               data-testid="record-opt-slowmo"
             />
             <span>
-              Record this slow motion
-              <small>It plays from the start and the recording stops at its end.</small>
+              {t("recorder.slow")}
+              <small>{t("recorder.slowHint")}</small>
             </span>
           </label>
         ) : (
@@ -528,8 +534,8 @@ function SetupDialog({
                 data-testid="record-opt-from-start"
               />
               <span>
-                Play “{simulation}” from the start and stop when it ends
-                <small>Pausing notes hold for {NOTE_HOLD_MS / 1000} seconds, then the story continues.</small>
+                {t("recorder.fromStart", { title: simulation })}
+                <small>{t("recorder.fromStartHint", { count: NOTE_HOLD_MS / 1000 })}</small>
               </span>
             </label>
           )
@@ -540,12 +546,15 @@ function SetupDialog({
           </p>
         ) : (
           <p className="ix-muted" data-testid="record-what">
-            Your browser will ask to share this tab: choose it and Allow.{" "}
-            {exact ? "We’ll try to record only the diagram" : "The shared surface is recorded as it looks"}
-            {inPresentation &&
-              (exact ? ", in presentation view (no editing controls, larger text)" : ", in presentation view")}
-            , without sound.{exact && " If cropping fails, you can cancel before recording."} Stop with <kbd>Esc</kbd>{" "}
-            or the Stop button. The video stays on this computer until you download it.
+            {t("recorder.ask")}{" "}
+            {exact
+              ? inPresentation
+                ? t("recorder.exactPresenting")
+                : t("recorder.exact")
+              : inPresentation
+                ? t("recorder.sharedPresenting")
+                : t("recorder.shared")}
+            {exact && ` ${t("recorder.cropFails")}`} {tRich("recorder.stopWith", { kbd })}
           </p>
         )}
         {rec.error && (
@@ -570,12 +579,18 @@ function Indicator({ rec, onStop }: { rec: RecordState; onStop: () => void }) {
   return (
     <div className={`lv-rec${stopping ? " is-stopping" : ""}`} data-testid="record-indicator" role="status">
       <span className="lv-rec-dot" aria-hidden />
-      <span className="sr-only">{stopping ? "Saving the recording" : "Recording"}</span>
+      <span className="sr-only">{stopping ? t("recorder.savingLabel") : t("recorder.recording")}</span>
       <span className="lv-rec-time mono" data-testid="record-elapsed" aria-hidden>
-        {stopping ? "Saving…" : formatDuration(elapsed)}
+        {stopping ? t("recorder.saving") : formatDuration(elapsed)}
       </span>
-      <button className="lv-rec-stop" onClick={onStop} disabled={stopping} data-testid="record-stop" title="Stop (Esc)">
-        <LiveIcon name="stop" size={12} /> Stop
+      <button
+        className="lv-rec-stop"
+        onClick={onStop}
+        disabled={stopping}
+        data-testid="record-stop"
+        title={t("recorder.stopHint")}
+      >
+        <LiveIcon name="stop" size={12} /> {t("recorder.stop")}
       </button>
     </div>
   );
@@ -592,7 +607,7 @@ function ReviewDialog({
 }) {
   return (
     <Dialog
-      title="Your recording"
+      title={t("recorder.yours")}
       subtitle={
         <span data-testid="record-meta">
           {formatDuration(result.durationMs)} · {formatBytes(result.blob.size)} · {result.format}
@@ -609,10 +624,10 @@ function ReviewDialog({
           </span>
           <span className="ix-grow" />
           <button className="btn" onClick={onDiscard} data-testid="record-discard">
-            Discard
+            {t("recorder.discard")}
           </button>
           <button className="btn btn-primary" onClick={onDownload} data-testid="record-download" data-autofocus>
-            <LiveIcon name="save" size={14} /> Download
+            <LiveIcon name="save" size={14} /> {t("recorder.download")}
           </button>
         </>
       }
@@ -628,8 +643,7 @@ function ReviewDialog({
       />
       {result.crop === "none" && (
         <p className="ix-muted" data-testid="record-uncropped">
-          This browser can&apos;t crop to the diagram, so the video shows everything you shared. Trim it in any video
-          editor if you need to.
+          {t("recorder.uncropped")}
         </p>
       )}
     </Dialog>

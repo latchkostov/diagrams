@@ -122,6 +122,11 @@ const publicExamples: PublicExample[] = (
       summary: msg("examples.retryStormSummary"),
     },
     {
+      slug: "optional-reviews",
+      theme: "reliability",
+      summary: msg("examples.fallbackSummary"),
+    },
+    {
       slug: "slow-payment-provider",
       omitShows: ["routing"],
       theme: "reliability",
@@ -215,6 +220,11 @@ const publicExamples: PublicExample[] = (
       slug: "aws-serverless-orders",
       theme: "cloud",
       summary: "Lambda, DynamoDB Streams, EventBridge fan-out",
+    },
+    {
+      slug: "long-polling-cost",
+      theme: "cloud",
+      summary: "A tenth of the requests, and a bigger bill",
     },
     {
       slug: "aks-app-config-key-vault",

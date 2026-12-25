@@ -71,6 +71,7 @@ describe("single-point on a network device", () => {
       expect(finding.message).toContain("It's a single unit");
       expect(finding.fix).toEqual({
         label: "Make it an HA pair",
+        words: { kind: "ha-pair" },
         ops: [{ op: "update", target: "fw", props: { ha: "active-standby", replicas: 2 } }],
       });
       const fixed = applyOps(d, finding.fix!.ops!);
@@ -192,6 +193,7 @@ describe("review round 2", () => {
     expect(view.fix?.changes).toEqual([
       { nodeId: "fw", key: "size", from: "branch", to: "campus", model: "PA-3440", label: "fw" },
     ]);
+    expect(view.fix?.label).toBe("fw → campus size (PA-3440)");
     // A throughput typed over the old size moves to the new size's figure, or the preset wouldn't show.
     const typed = path({ size: "branch", gbps: 1.2 }, 5000);
     const fix = runChecks(typed).findings.find((f) => f.rule === "capacity")!.fix!;

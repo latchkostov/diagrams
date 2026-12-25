@@ -178,7 +178,9 @@ const ExamplesDialog = lazyComponent(
 // Any `embed` parameter (the links say embed=1): the same rule as the CSP that lets other sites frame
 // embeds and nothing else (scripts/security-headers.ts), so no URL gets the app in a frame.
 const EMBED = new URLSearchParams(window.location.search).has("embed");
-const EmbedView = lazyComponent(() => import("./interop/embed/EmbedView").then((m) => m.EmbedView));
+const EmbedView = lazyComponent(() =>
+  withCatalogs(["exports"], import("./interop/embed/EmbedView")).then((m) => m.EmbedView),
+);
 // The viewer always shows a canvas: fetch both at once rather than one after the other.
 if (EMBED) {
   stopStorageWrites();
@@ -267,7 +269,7 @@ function MainApp() {
       () => active && setLoadedSlug(targetSlug),
       () => {
         if (!active) return;
-        notify("Couldn't load that example. Check your connection and try again, or reload the app.", {
+        notify(t("start.exampleFailed"), {
           kind: "error",
         });
         setLoadedSlug(slug);
@@ -319,7 +321,9 @@ function MainApp() {
       ? [
           {
             slug: SHARED_SLUG,
-            title: `${slug === SHARED_SLUG ? liveTitle(library.shared.title) : library.shared.title} (shared)`,
+            title: t("shared.diagramTitle", {
+              title: slug === SHARED_SLUG ? liveTitle(library.shared.title) : library.shared.title,
+            }),
             group: "yours" as const,
           },
         ]
@@ -429,7 +433,7 @@ function MainApp() {
 
   // ---------------------------------------------------------------- Your diagrams (the library)
 
-  const failed = (what: string, err: unknown) => {
+  const failed = (what: string, err?: unknown) => {
     const words = libraryMessages;
     const reason =
       what === "save"
@@ -449,7 +453,7 @@ function MainApp() {
     setLibraryError(null);
     if (target !== slug || !canvasRef.current) return true;
     if (writeAutosave(target, canvasRef.current.getDiagram(), canvasIdentity)) return true;
-    failed("save", new Error("Storage is full or blocked. Save or export this diagram before continuing."));
+    failed("save");
     return false;
   };
   const titleOf = (target: string) => library.entries.find((e) => e.slug === target)?.title ?? UNTITLED;
@@ -503,7 +507,7 @@ function MainApp() {
       }
 
       const restore = () => {
-        if (!undo()) return failed("restore", new Error("The browser's storage is full."));
+        if (!undo()) return failed("restore");
         setLibraryUndo(null);
         setLibraryError(null);
         if (wasOpen) setUrl({ view: "canvas", example: target, present: false });
@@ -521,7 +525,7 @@ function MainApp() {
     try {
       openDiagram(target.diagram);
     } catch (err) {
-      notify(`Couldn't open it. ${err instanceof Error ? err.message : String(err)}`, { kind: "error" });
+      notify(t("start.openFailed", { error: err instanceof Error ? err.message : String(err) }), { kind: "error" });
     }
   };
   const presenting = url.view === "canvas" && url.present;
@@ -671,7 +675,7 @@ function MainApp() {
       <div className="live-transport-mount" data-testid="live-transport-mount" ref={setTransport} />
       <div className="sr-only" role="status" data-testid="example-loading">
         {url.view === "canvas" && waitingForExample
-          ? `Loading ${examples.find((e) => e.slug === targetSlug)?.title ?? "the example"}…`
+          ? t("start.loadingExample", { name: examples.find((e) => e.slug === targetSlug)?.title ?? targetSlug })
           : ""}
       </div>
       {examplesOpen && (
@@ -747,13 +751,6 @@ function ViewLoading({ status }: { status?: LoadStatus } = {}) {
 
 const centered = { position: "absolute", inset: 0, display: "grid", placeItems: "center" } as const;
 
-const viewName: Record<View, string> = {
-  gallery: "the stencil library",
-  canvas: "the diagram",
-  lab: "the Lab",
-  tutorials: "the tutorials",
-};
-
 interface BoundaryProps {
   resetKey: string;
   view: View;
@@ -800,13 +797,13 @@ class ViewBoundary extends Component<BoundaryProps, { error: Error | null; key: 
             gap: 12,
           }}
         >
-          <strong style={{ fontSize: 16, letterSpacing: "-0.01em" }}>Something went wrong in {viewName[view]}.</strong>
+          <strong style={{ fontSize: 16, letterSpacing: "-0.01em" }}>{t("common.crashed", { view })}</strong>
           <p style={{ margin: 0, color: "var(--text-2)" }}>
             {chunkFailed
-              ? "Part of the app couldn't be downloaded. This usually happens after an update: reloading fixes it."
+              ? t("common.crashedDownload")
               : view === "canvas"
-                ? "Your other diagrams are safe. If this one keeps failing, its saved edits may be the cause: clearing them restores the original."
-                : "Try again, or open the stencil library."}
+                ? t("common.crashedDiagram")
+                : t("common.crashedOther")}
           </p>
           <code
             style={{
@@ -823,7 +820,7 @@ class ViewBoundary extends Component<BoundaryProps, { error: Error | null; key: 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {chunkFailed ? (
               <button className="btn btn-primary" onClick={() => window.location.reload()} data-testid="error-reload">
-                <Icon name="reset" size={14} /> Reload
+                <Icon name="reset" size={14} /> {t("common.reload")}
               </button>
             ) : (
               <button
@@ -831,7 +828,7 @@ class ViewBoundary extends Component<BoundaryProps, { error: Error | null; key: 
                 onClick={() => this.setState({ error: null })}
                 data-testid="error-retry"
               >
-                <Icon name="reset" size={14} /> Try again
+                <Icon name="reset" size={14} /> {t("common.tryAgain")}
               </button>
             )}
             {onClearAutosave && !chunkFailed && (
@@ -844,12 +841,12 @@ class ViewBoundary extends Component<BoundaryProps, { error: Error | null; key: 
                 }}
                 data-testid="error-clear-autosave"
               >
-                Clear saved edits for this diagram
+                {t("common.clearSavedEdits")}
               </button>
             )}
             {view !== "gallery" && (
               <button className="btn" onClick={onGoGallery} data-testid="error-go-gallery">
-                <Icon name="grid" size={14} /> Open stencils
+                <Icon name="grid" size={14} /> {t("common.openStencils")}
               </button>
             )}
           </div>

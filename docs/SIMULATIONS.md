@@ -156,7 +156,7 @@ The agent/WebMCP `set_simulation` tool accepts `faults: [{ atSec: 3, fault: { ..
 with node, boundary and connection references resolved like its other inputs. `describe_diagram` includes the saved
 fault timeline. **Zone outage drill** demonstrates loss-free health-check routing and the comparison without it.
 Callers of a node that is down get the `callee-down` outcome, so their timeouts, retries, breakers and health-checked
-routing react to a dependency outage; there is no fallback response yet. A run with timeline fault steps ends with a drill report (`src/sim/drillReport.ts`): per window, the messages lost from the fault until losses stopped, the callers whose calls into it were lost, timed out or short-circuited, the slowest source's p95 before and during, and how long after the restore losses kept going (losses quiet for 2 s count as stopped). The runner samples the engine's counters every 500 ms of simulation time and checkpoints the recorder, so a seek replays the same report.
+routing react to a dependency outage; a `caller.fallback` keeps a caller answering through it. A run with timeline fault steps ends with a drill report (`src/sim/drillReport.ts`): per window, the messages lost from the fault until losses stopped, the callers whose calls into it were lost, timed out or short-circuited, the slowest source's p95 before and during, and how long after the restore losses kept going (losses quiet for 2 s count as stopped). It also names the callers that kept answering from a fallback and how many requests each completed degraded, counted until those answers pause for 2 s too, since a breaker can stay open after the restore. Work a fallback answered isn't lost. The runner samples the engine's counters every 500 ms of simulation time and checkpoints the recorder, so a seek replays the same report. Agents read the same windows as `drills` from `check_diagram` with `drills: true`: compare them across saved simulations that share a seed and an outage window.
 
 ## Inputs & capacity
 
@@ -206,7 +206,8 @@ fast failures; `shed` counts this node's refused waiting requests. `amplificatio
 attempts by original requests over ten seconds (one when idle). `goodput` measures successful
 responses/s with throughput's smoothing. Counts/rates use real units at every sampling scale.
 For example: `metric: {node: "checkout", field: "amplification"}, op: "<", value: 1.5, when: "end"`.
-The expectation picker offers all five. **A retry storm** compares naive retries, jitter, budget,
+`degraded` counts requests a node completed with a fallback's answer, its own or one further down.
+The expectation picker offers all six. **A retry storm** compares naive retries, jitter, budget,
 breaker and queue shedding; **A slow payment provider** includes blocking retry hold time.
 
 Checks' `retry-storm` probe is distinct from Run simulations: a bounded configured-rate Slow dependency
@@ -236,3 +237,13 @@ puts them on the checks' findings. What a simulation loses on purpose (a node it
 own expectations count on) is reported as such, never as a finding: write an expectation of the loss (`dropped > 0`)
 when the loss is the story, and of none (`dropped == 0`) when it shouldn't happen. See
 `docs/research/architecture-checks.md`, "Batch 5: as built".
+
+## Each component down in turn: What breaks first
+
+`src/checks/outageSweep.ts` plays the diagram once with nothing down, then once per component with it down for 10 s, on
+the same seed and traffic, and reports each outage on top of the first run. Every random decision about a message comes
+from the message itself (`EngineOptions.luck`, `src/checks/commonLuck.ts`), so it has the same luck in both runs and is
+compared with itself (`src/checks/outageDamage.ts`). Code for it in `src/sim` stands behind `LUCK` (`src/sim/luck.ts`),
+which keeps it out of what Live downloads; a new cursor, credit or stream there that messages share needs a draw of the
+message's own. The rules (which traffic, when the outage starts, what counts as
+arrived, the order, the limits) are in [the design note](design-review/2026-12-24-what-breaks-first.md).

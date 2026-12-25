@@ -204,22 +204,32 @@ jobs:
           retention-days: 14
 
   heavy:
-    name: Heavy tests
+    name: Heavy tests ${{ matrix.part }}/2
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Two parts of about the same length. The second takes whatever the first doesn't name, so no file falls through.
+        include:
+          - part: 1
+            files: src/ai/ src/checks/ src/lib/
+          - part: 2
+            files: --exclude=src/ai/** --exclude=src/checks/** --exclude=src/lib/**
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
-      # ZIP determinism and W3 no-cache replay belong to the build lane; all other heavy assertions run serially here.
+      # ZIP determinism and W3 no-cache replay belong to the build lane; all other heavy assertions run here, one file
+      # after another in each part.
       - name: Heavy tests
         run: >-
-          pnpm test:heavy --testNamePattern='^(?!.*zips the skill folder)'
+          pnpm test:heavy ${{ matrix.files }} --testNamePattern='^(?!.*zips the skill folder)'
           --exclude=src/sim/caching.noop.heavy.test.ts
           --reporter=default --reporter=./scripts/ci/vitest-json.mjs --outputFile=tests/.output/heavy-results.json
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: heavy-results
+          name: heavy-results-${{ matrix.part }}
           path: tests/.output/heavy-results.json
           retention-days: 14
 
@@ -289,7 +299,8 @@ jobs:
     container:
       image: ${{ needs.e2e-build.outputs.playwright-image }}
       options: --ipc=host
-    timeout-minutes: 22
+    # About twice an even share: runners differ by several minutes, and a cancelled shard loses its report.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

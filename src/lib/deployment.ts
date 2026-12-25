@@ -63,5 +63,3 @@ export const COLLAB = __DEPLOYMENT_COLLAB__;
 
 /** Why a link can't be made, when this copy makes none. */
 export const LINKS_OFF_MESSAGE = "Share links are turned off here. Export Interactive HTML instead.";
-/** Why a link someone sent didn't open, when this copy opens none. */
-export const LINK_OPEN_OFF_MESSAGE = "Opening shared links is turned off here. Ask for the diagram file instead.";

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { DiagramFile } from "../model/types";
+import type { DiagramFile, Simulation } from "../model/types";
 import zone from "../examples/zone-outage-drill.json";
 import serverless from "../examples/aws-serverless-orders.json";
 import { LiveController } from "./controller";
@@ -8,6 +8,7 @@ import busy from "../examples/scale-on-busy-threads.json";
 import payment from "../examples/slow-payment-provider.json";
 import storm from "../examples/retry-storm.json";
 import { cacheFixture } from "../lab/cacheFixture";
+import { fallbackFixture } from "../lab/fallbackFixture";
 
 it("distinguishes traffic-weighted hot recovery from a complete deploy refill", () => {
   const diagram = cacheFixture();
@@ -224,4 +225,66 @@ it("reports unanswered shed messages as lost without adding them to processing d
   } as unknown as import("./controller").LiveState;
   expect(runEndResult(state, d)).toContain("9");
   expect(runEndResult(state, d)).toBe("Lost 9 messages at Worker");
+});
+
+it("a fallback's result agrees with what was lost, and never hides an expectation", () => {
+  const simulation = (node: string): Simulation => ({
+    id: "s",
+    title: "s",
+    seed: 7,
+    durationMs: 3000,
+    traffic: [{ id: "t", node, shape: { kind: "constant", ratePerSec: 20, durationMs: 1500 } }],
+    timeline: [{ atMs: 0, action: { do: "fault", fault: { kind: "node", node: "reviews", down: true } } }],
+  });
+  const finish = (edit: (d: DiagramFile, s: Simulation) => void) => {
+    const diagram = fallbackFixture();
+    const s = simulation("source");
+    edit(diagram, s);
+    diagram.simulations = [s];
+    const controller = new LiveController(diagram);
+    try {
+      controller.selectSimulation(s);
+      controller.seek(30_000);
+      const state = controller.getState();
+      return { result: runEndResult(state, diagram), lost: state.run!.drills![0].lost, state };
+    } finally {
+      controller.dispose();
+    }
+  };
+  expect(finish(() => {})).toMatchObject({ result: "Every request was answered, 30 from a fallback", lost: 0 });
+  // Traffic straight to the service that is down has nobody to answer for it.
+  const direct = finish((d) => {
+    d.nodes.push({ ...structuredClone(d.nodes[0]), id: "robot", label: "Robot" });
+    d.edges.push({ id: "direct", from: "robot", to: "reviews", kind: "sync", props: { travelMs: 10 } });
+    d.simulations = undefined;
+  });
+  expect(direct.lost).toBe(0);
+  const both = finish((d, s) => {
+    d.edges.push({ id: "direct", from: "source", to: "reviews", kind: "sync", props: { travelMs: 10 } });
+    s.id = "both";
+  });
+  expect(both.result).toBe("Lost 30 messages at Visitors");
+  expect(both.lost).toBe(60);
+  // A page fed by a queue: no source node, and nothing lost.
+  const queued = finish((d) => {
+    d.nodes[0].stencil = "generic.queue";
+    d.edges[0] = { id: "visit", from: "source", to: "page", props: { travelMs: 10 } };
+  });
+  expect(queued).toMatchObject({ result: "No messages lost", lost: 0 });
+  // A goal that failed, or was never read, is said before the good news.
+  const goal = (value: number, atMs?: number) =>
+    finish((_, s) => {
+      s.expectations = [
+        {
+          id: "g",
+          label: "g",
+          metric: { node: "page", field: "degraded" },
+          op: "<=",
+          value,
+          ...(atMs ? { at: atMs } : {}),
+        },
+      ] as unknown as Simulation["expectations"];
+    }).result;
+  expect(goal(5)).toBe("No messages lost; other expectations failed");
+  expect(goal(50)).toBe("Every request was answered, 30 from a fallback");
 });

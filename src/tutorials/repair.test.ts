@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Titles and labels in these fixtures are test input, not UI copy. */
 import { describe, expect, it, vi } from "vitest";
 import type { DiagramFile, Simulation } from "../model/types";
 import { createRepairs, repairedRun, type RepairPorts } from "./repair";

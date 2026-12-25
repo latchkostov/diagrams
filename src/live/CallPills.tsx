@@ -19,12 +19,16 @@ export interface ActiveCall {
   retried?: number;
   failed?: number;
   succeeded?: number;
+  windowSucceeded?: number;
+  windowFallback?: number;
   shortCircuited?: number;
   budgetDenied?: number;
   id: string;
   held: number;
   inFlight: number;
   timedOut?: number;
+  /** Recent failures that neither a retry nor a fallback made good. */
+  unanswered?: number;
   queued?: number;
   pool?: number;
   from?: string;
@@ -80,7 +84,20 @@ export const CallPills = memo(
       ]);
     }, [nodes, routes, style, direction, captions, hideDependencies, readoutScale, presenting]);
     const labels = calls.map(
-      ({ id, held, inFlight, timedOut, queued = 0, pool, from = "", to = "", breaker, herd, ...retry }) => {
+      ({
+        id,
+        held,
+        inFlight,
+        timedOut,
+        unanswered = 1,
+        queued = 0,
+        pool,
+        from = "",
+        to = "",
+        breaker,
+        herd,
+        ...retry
+      }) => {
         const amplification = (retry.windowRequests ?? 0) > 0 ? (retry.windowAttempts ?? 0) / retry.windowRequests! : 1;
         const failures = callFailureRate(retry);
         const percent = failures.available ? isolate(`${Math.round(100 * failures.rate)}%`) : "—";
@@ -102,6 +119,25 @@ export const CallPills = memo(
                     ? t("threads.pillHeld", { count: held })
                     : t("threads.pillFlight", { count: inFlight }),
         };
+        const answered = retry.windowFallback ?? 0;
+        const share = answered / Math.max(1e-9, answered + (retry.windowSucceeded ?? 0));
+        // Rounded up to 1% and, while any call still succeeds, down to 99%.
+        const fallback =
+          answered > 0 && isolate(`${share < 1 ? Math.min(99, Math.max(1, Math.round(100 * share))) : 100}%`);
+        const withFallback = <T extends { text: string; title: string }>(pill: T, text = pill.text): T =>
+          fallback
+            ? {
+                ...pill,
+                text:
+                  text !== pill.text
+                    ? text
+                    : // Nothing is on its way any more: the share is all there is to say.
+                      text === label.text && !timedOut && !held && !inFlight && !queued
+                      ? t("fallback.pillOnly", { percent: fallback })
+                      : t("fallback.pill", { calls: text, percent: fallback }),
+                title: t("fallback.pillTitle", { title: pill.title, from, count: answered }),
+              }
+            : pill;
         if (herd)
           return {
             ...label,
@@ -121,34 +157,42 @@ export const CallPills = memo(
             }),
           };
         if (breaker && breaker.state !== "closed")
-          return {
-            ...label,
-            timedOut: breaker.state === "open" ? 1 : 0,
-            text:
-              breaker.state === "open"
-                ? t("resilience.breakerOpen", { seconds: Math.ceil(breaker.remainingMs / 1000) })
-                : t("resilience.breakerTesting", { sent: breaker.probesSettled, probes: breaker.probes }),
-            title: failures.available
-              ? t("resilience.breakerTitle", { from, to, percent, count: failures.total })
-              : t("resilience.breakerTitleUnavailable", { from, to }),
-          };
-        return showRetry
-          ? {
+          return withFallback(
+            {
               ...label,
-              text: t("resilience.pill", {
-                calls: label.text,
-                ratio: amplification.toFixed(1),
-                budget: retry.budgetDenied ? t("resilience.budgetUsed") : "",
-              }),
-              title: t("resilience.pillTitle", {
-                from,
-                attempts: ((retry.windowAttempts ?? 0) / 10).toFixed(1),
-                requests: ((retry.windowRequests ?? 0) / 10).toFixed(1),
-                retried: retry.retried ?? 0,
-                percent,
-              }),
-            }
-          : label;
+              // Open is no alarm while a fallback answers everything it refuses.
+              timedOut: breaker.state === "open" && !(fallback && !unanswered) ? 1 : 0,
+              text:
+                breaker.state === "open"
+                  ? t("resilience.breakerOpen", { seconds: Math.ceil(breaker.remainingMs / 1000) })
+                  : t("resilience.breakerTesting", { sent: breaker.probesSettled, probes: breaker.probes }),
+              title: failures.available
+                ? t("resilience.breakerTitle", { from, to, percent, count: failures.total })
+                : t("resilience.breakerTitleUnavailable", { from, to }),
+            },
+            fallback && breaker.state === "open"
+              ? t("fallback.pillOpen", { percent: fallback, seconds: Math.ceil(breaker.remainingMs / 1000) })
+              : undefined,
+          );
+        return withFallback(
+          showRetry
+            ? {
+                ...label,
+                text: t("resilience.pill", {
+                  calls: label.text,
+                  ratio: amplification.toFixed(1),
+                  budget: retry.budgetDenied ? t("resilience.budgetUsed") : "",
+                }),
+                title: t("resilience.pillTitle", {
+                  from,
+                  attempts: ((retry.windowAttempts ?? 0) / 10).toFixed(1),
+                  requests: ((retry.windowRequests ?? 0) / 10).toFixed(1),
+                  retried: retry.retried ?? 0,
+                  percent,
+                }),
+              }
+            : label,
+        );
       },
     );
     // Count changes of the same text dimensions reuse the entire placement pass.
@@ -217,12 +261,15 @@ export const CallPills = memo(
         c.retried === b.calls[i].retried &&
         c.failed === b.calls[i].failed &&
         c.succeeded === b.calls[i].succeeded &&
+        c.windowFallback === b.calls[i].windowFallback &&
+        (!c.windowFallback || c.windowSucceeded === b.calls[i].windowSucceeded) &&
         c.shortCircuited === b.calls[i].shortCircuited &&
         c.attempts === b.calls[i].attempts &&
         c.id === b.calls[i].id &&
         c.held === b.calls[i].held &&
         c.inFlight === b.calls[i].inFlight &&
         c.timedOut === b.calls[i].timedOut &&
+        (c.unanswered === 0) === (b.calls[i].unanswered === 0) &&
         c.queued === b.calls[i].queued &&
         c.pool === b.calls[i].pool &&
         c.from === b.calls[i].from &&

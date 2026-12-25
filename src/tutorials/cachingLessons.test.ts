@@ -1,4 +1,3 @@
-/* eslint-disable local/no-literal-ui-text -- Public test inputs and deliberately incorrect learner edits. */
 import "../sim/cache/cacheRuntime";
 import { describe, expect, it } from "vitest";
 import { LiveController } from "../live/controller";

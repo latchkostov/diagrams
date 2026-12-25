@@ -17,6 +17,12 @@ const files = import.meta.glob<DiagramFile>("./*.json", { eager: true, import: "
 const publicExamples = examples.filter((e) => !e.localOnly);
 
 describe("example metadata and loading", () => {
+  it("no example has garbled text: UTF-8 characters saved as if they were Windows-1252", () => {
+    const garbled = /[ÂÃâ][\u0080-\u00bf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ].{0,20}/gu;
+    expect("Shop goodput â‰¥ 270/s".match(garbled)).not.toBeNull();
+    for (const [file, diagram] of Object.entries(files))
+      expect(JSON.stringify(diagram).match(garbled) ?? [], file).toEqual([]);
+  });
   it("the run-history showcase develops a queue and narrates it within ten seconds", () => {
     const d = files["./retry-storm.json"];
     expect(exampleMetadata["retry-storm"].shows).toContain("runHistory");

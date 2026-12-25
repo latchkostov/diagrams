@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useLocale } from "../../i18n";
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createSlowMotionView, type SlowMotionOptions, type SlowMotionView } from "./controller";
 export type { SlowMotionView } from "./controller";
 
@@ -9,6 +10,8 @@ export function useSlowMotion(opts: SlowMotionOptions): SlowMotionView {
   useLayoutEffect(() => {
     view.update(opts);
   });
+  const locale = useLocale();
+  useEffect(() => view.session.reword(), [view, locale]);
   const state = useSyncExternalStore(view.session.subscribe, view.session.getState, view.session.getState);
   const script = state.script;
   const path = useMemo(

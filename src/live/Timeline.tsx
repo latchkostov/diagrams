@@ -9,10 +9,12 @@ interface TimelineProps {
   run: SimulationRunState;
   onSeek(ms: number): void;
   disabled?: boolean;
+  /** A node's name by its id. */
+  nodeName?: (id: string) => string | undefined;
   viewControl?: ReactNode;
 }
 export function Timeline(props: TimelineProps) {
-  return <RunStrip run={props.run} onSeek={props.onSeek} disabled={props.disabled} />;
+  return <RunStrip run={props.run} onSeek={props.onSeek} disabled={props.disabled} nodeName={props.nodeName} />;
 }
 export function SimulationTimeline(props: TimelineProps) {
   const expectations = props.run.expectations ?? [];

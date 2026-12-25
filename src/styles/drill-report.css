@@ -48,3 +48,7 @@
   max-block-size: none;
   overflow: visible;
 }
+/* On a phone the result has no header row, so its text makes room for the close button. */
+.lv-note.is-expanded .lv-note-close + .lv-note-text {
+  padding-inline-end: 48px;
+}

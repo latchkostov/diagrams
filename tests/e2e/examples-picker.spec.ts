@@ -184,6 +184,7 @@ const BY_THEME: Record<string, string[]> = {
   cloud: [
     "vendor-edge-storefront",
     "aws-serverless-orders",
+    "long-polling-cost",
     "aks-app-config-key-vault",
     "serverless-burst-buffer",
     "cloud-run-timetable-api",
@@ -193,6 +194,7 @@ const BY_THEME: Record<string, string[]> = {
     "blocking-call",
     "cache-stampede",
     "retry-storm",
+    "optional-reviews",
     "slow-payment-provider",
     "scale-on-busy-threads",
     "outbox-saga-checkout",

@@ -1,10 +1,15 @@
+import fc from "fast-check";
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiagramFile, Simulation } from "../../model/types";
+import type { NodeSimProps } from "../../sim/types";
 import kafka from "../../examples/kafka-order-pipeline.json";
 import { LiveController } from "../../live/controller";
 import { effectiveSimulation, emptyInputs } from "../../live/capacityModel";
 import { capacitySaveCandidate } from "../../live/capacityPersistence";
 import { LiveSync } from "../../live/session/liveSync";
+import { autoscalingFixture } from "../../lab/autoscalingFixture";
+import { hpaLesson } from "../../model/autoscalingLessons";
+import { installScalingRuntime, requireScalingRuntime } from "../../sim/scalingBridge";
 import { snapshotDigest } from "../../sim/digest";
 import type { WatchedSession } from "../../live/watchBridge";
 import type { LogEntry } from "../../live/controlLog";
@@ -27,7 +32,23 @@ import {
   type LiveChannel,
   type LiveMessage,
   type LiveTimers,
+  type RunSnapshot,
 } from "./liveShare";
+
+/** The scaling policies' download: its attempts, and what offers to retry a failed one. */
+const page = vi.hoisted(() => ({
+  attempts: [] as { resolve(): void; reject(error: Error): void }[],
+  failures: new Set<() => void>(),
+}));
+vi.mock("../../sim/scalingBridge", async (original) => ({
+  ...(await original<typeof import("../../sim/scalingBridge")>()),
+  loadScaling: () => new Promise<void>((resolve, reject) => page.attempts.push({ resolve, reject })),
+}));
+vi.mock("../../lib/lazyLoad", async (original) => ({
+  ...(await original<typeof import("../../lib/lazyLoad")>()),
+  loadFailed: (retry: () => void) => void page.failures.add(retry),
+  loadRecovered: (retry: () => void) => void page.failures.delete(retry),
+}));
 
 // Watch together (shared Live P2) between two real live controllers, over an in-memory room channel, frame by
 // frame on fake timers: the follower lands on the host's state at every tick the host digested, live tweaks and
@@ -61,6 +82,8 @@ class Room {
   delivered: { from: string; m: LiveMessage; bytes: number }[] = [];
   /** While false, the host's frames are lost (their connection dropped). */
   hostOnline = true;
+  /** Whoever gets nothing just now. */
+  deaf?: string;
   /** The room's diagram as every editor has it (the document syncs ahead of the run's ops). */
   doc: DiagramFile = diagram;
   channel(sender: string): LiveChannel {
@@ -85,7 +108,7 @@ class Room {
   /** A frame as it arrives, whatever it holds. */
   raw(sender: string, payload: Uint8Array, to?: string) {
     for (const [other, member] of this.members)
-      if (other !== sender && (!to || to === other)) {
+      if (other !== sender && other !== this.deaf && (!to || to === other)) {
         const message = member.decoder.push(sender, payload);
         if (message) member.listener(sender, sender, message);
       }
@@ -128,13 +151,19 @@ interface Watcher {
   local: number;
 }
 
-function watcher(room: Room, name: string, clock: LiveTimers = timers): Watcher {
-  const controller = new LiveController(diagram);
+function watcher(
+  room: Room,
+  name: string,
+  clock: LiveTimers = timers,
+  from: DiagramFile = diagram,
+  driver = "host",
+): Watcher {
+  const controller = new LiveController(from);
   const w: Watcher = { controller, status: [], local: 0, follower: undefined as unknown as LiveFollower };
   w.follower = new LiveFollower(
     room.channel(name),
     session(controller, () => room.doc),
-    "host",
+    driver,
     (s) => w.status.push(s),
     () => w.local++,
     clock,
@@ -659,6 +688,21 @@ describe("Watch together: the host's ops through the controller", () => {
     driver.dispose();
   });
 
+  it("what a component costs is the document's: a guest who catches up doesn't get it as it was at the start", () => {
+    const { room, host, driver } = hostAndGuest();
+    const costs = (memoryMB: number) => withNodeProps(room.doc, "payments", { costInputs: { memoryMB } });
+    room.doc = costs(256);
+    host.updateDiagram(room.doc);
+    host.restart();
+    room.doc = costs(512);
+    host.updateDiagram(room.doc);
+    const late = watcher(room, "late");
+    framesUntil(host, [late], () => late.follower.phase === "following");
+    const seen = late.controller.currentDiagram.nodes.find((n) => n.id === "payments")!.props;
+    expect(seen?.costInputs).toEqual({ memoryMB: 512 });
+    driver.dispose();
+  });
+
   it("the host editing, then removing, the saved simulation while followed: the follower stays on", () => {
     const { host, driver, w } = hostAndGuest();
     const hostSync = new LiveSync(host);
@@ -774,6 +818,323 @@ describe("Watch together: the host's ops through the controller", () => {
     framesUntil(host, [w], () => tickOf(host) >= 150);
     sameAfterPause(host, w);
     driver.dispose();
+  });
+});
+
+describe("Watch together: the scaling policies come late", () => {
+  const policies = requireScalingRuntime();
+  const on = { autoscaling: hpaLesson() };
+  const off = { autoscaling: { mode: "off" } };
+  const plain = withNodeProps(autoscalingFixture(), "worker", off);
+  const sim = (id: string, extra: Partial<Simulation> = {}): Simulation => ({
+    id,
+    title: id,
+    seed: 7,
+    durationMs: 60_000,
+    traffic: [],
+    ...extra,
+  });
+  const setup = (id: string) => sim(id, { setup: { props: { worker: on } } });
+  const later = (id: string) =>
+    sim(id, { timeline: [{ atMs: 900, action: { do: "props", node: "worker", props: on } }] });
+
+  /** Whether the late follower's browser has the policies (host and followers share one copy here: it's put away for
+   *  everything the late one does until then). */
+  let arrived = true;
+  function late<T>(run: () => T): T {
+    if (arrived) return run();
+    installScalingRuntime(undefined);
+    try {
+      return run();
+    } finally {
+      installScalingRuntime(policies);
+    }
+  }
+  const settled = async () => {
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+  };
+  async function arrive() {
+    if (arrived) return;
+    if (!page.attempts.length) for (const retry of [...page.failures]) late(retry);
+    arrived = true;
+    for (const a of page.attempts.splice(0)) a.resolve();
+    await settled();
+  }
+  async function fail() {
+    for (const a of page.attempts.splice(0)) a.reject(new Error("offline"));
+    await settled();
+  }
+  beforeEach(() => {
+    arrived = false;
+    page.attempts.length = 0;
+    page.failures.clear();
+  });
+  afterEach(() => installScalingRuntime(policies));
+
+  /** A host on a diagram that doesn't scale yet, playing with traffic. */
+  function scalingHost(name = "host") {
+    const room = new Room();
+    room.doc = plain;
+    const host = new LiveController(plain, { replayDelayMs: 0 });
+    host.setTraffic(true);
+    const driver = new LiveDriver(
+      room.channel(name),
+      session(host, () => room.doc),
+      () => {},
+      undefined,
+      timers,
+    );
+    host.setPlaying(true);
+    return { room, host, driver };
+  }
+  /** A guest whose every step runs in a browser without the policies, until they arrive. */
+  function lateGuest(
+    room: Room,
+    name = "late",
+    adopt?: RunSnapshot,
+    driver = "host",
+    controller = late(() => new LiveController(plain)),
+  ): Watcher {
+    const w: Watcher = { controller, status: [], local: 0, follower: undefined as unknown as LiveFollower };
+    const channel = room.channel(name);
+    w.follower = late(
+      () =>
+        new LiveFollower(
+          {
+            send: channel.send,
+            onMessage: (listener) => channel.onMessage((...args) => late(() => listener(...args))),
+          },
+          session(controller, () => room.doc),
+          driver,
+          (s) => w.status.push(s),
+          () => w.local++,
+          {
+            now: timers.now,
+            every: (ms, fn) => timers.every(ms, () => late(fn)),
+            soon: (fn) => timers.soon(() => late(fn)),
+          },
+          adopt,
+        ),
+    );
+    return w;
+  }
+  function step(host: LiveController, watchers: Watcher[], guest?: Watcher) {
+    frame(host, watchers);
+    if (guest) late(() => guest.controller.advance(guest.follower.pace(16)));
+  }
+
+  type HostOp =
+    | { do: "props"; props: number }
+    | { do: "base"; sim: number }
+    | { do: "commit"; sim: number }
+    | { do: "run"; sim: number }
+    | { do: "restart" }
+    | { do: "seek"; at: number }
+    | { do: "rates"; rate: number }
+    | { do: "document"; diagram: number }
+    | { do: "play" }
+    | { do: "wait"; frames: number }
+    | { do: "join" }
+    | { do: "fail" }
+    | { do: "arrive" };
+  const PROPS: NodeSimProps[] = [on, { autoscaling: { mode: "off" } }, { replicas: 2 }, { ...on, concurrency: 2 }];
+  const SIMS = [null, sim("a"), setup("a"), later("a"), sim("b", { seed: 9 }), setup("b"), later("b")];
+  const DOCS = [plain, withNodeProps(plain, "worker", on), withNodeProps(plain, "worker", { latencyMs: 300 })];
+
+  function act(room: Room, host: LiveController, o: HostOp) {
+    switch (o.do) {
+      case "props":
+        return host.setNodeProps("worker", PROPS[o.props]);
+      case "base": {
+        const next = SIMS[o.sim];
+        // The canvas's edit of the simulation this run plays.
+        if (next && host.getState().simulation) host.setBase({ ...next, id: host.getState().simulation!.id });
+        return;
+      }
+      case "commit": {
+        const next = SIMS[o.sim];
+        const playing = host.getState().simulation;
+        if (playing) host.commitInputs(next && { ...next, id: playing.id });
+        return;
+      }
+      case "run":
+        host.selectSimulation(SIMS[o.sim]);
+        return host.setPlaying(true);
+      case "restart":
+        return void host.restart();
+      case "seek":
+        return host.seek(Math.round((host.tick * o.at) / 4) * 10);
+      case "rates":
+        return host.setInputs({ ...emptyInputs(), rates: { source: o.rate } });
+      case "document":
+        room.doc = DOCS[o.diagram];
+        return void host.as("sync", () => host.updateDiagram(room.doc));
+      case "play":
+        return host.setPlaying(!host.isPlaying);
+      default:
+        return;
+    }
+  }
+
+  it("whatever the host does meanwhile, a follower ends where one that had them from the start does", async () => {
+    const op: fc.Arbitrary<HostOp> = fc.oneof(
+      fc.record({ do: fc.constant("props" as const), props: fc.nat(PROPS.length - 1) }),
+      fc.record({ do: fc.constant("base" as const), sim: fc.nat(SIMS.length - 1) }),
+      fc.record({ do: fc.constant("commit" as const), sim: fc.nat(SIMS.length - 1) }),
+      { weight: 2, arbitrary: fc.record({ do: fc.constant("run" as const), sim: fc.nat(SIMS.length - 1) }) },
+      fc.record({ do: fc.constant("restart" as const) }),
+      fc.record({ do: fc.constant("seek" as const), at: fc.nat(4) }),
+      fc.record({ do: fc.constant("rates" as const), rate: fc.integer({ min: 20, max: 120 }) }),
+      fc.record({ do: fc.constant("document" as const), diagram: fc.nat(DOCS.length - 1) }),
+      fc.record({ do: fc.constant("play" as const) }),
+      {
+        weight: 4,
+        arbitrary: fc.record({ do: fc.constant("wait" as const), frames: fc.integer({ min: 1, max: 90 }) }),
+      },
+      { weight: 2, arbitrary: fc.record({ do: fc.constantFrom("join", "fail", "arrive") }) },
+    );
+    await fc.assert(
+      fc.asyncProperty(fc.array(op, { minLength: 2, maxLength: 14 }), async (ops) => {
+        arrived = false;
+        page.attempts.length = 0;
+        page.failures.clear();
+        const { room, host, driver } = scalingHost();
+        const early: Watcher[] = [];
+        let guest: Watcher | undefined;
+        const join = () => {
+          if (guest) return;
+          early.push(watcher(room, "early", timers, plain));
+          guest = lateGuest(room);
+        };
+        try {
+          for (const o of ops) {
+            act(room, host, o);
+            if (o.do === "join") join();
+            if (o.do === "fail") await fail();
+            if (o.do === "arrive") await arrive();
+            if (o.do === "wait") for (let i = 0; i < o.frames; i++) step(host, early, guest);
+            if (guest && !arrived) expect(guest.follower.phase).toBe("joining");
+          }
+          join();
+          await arrive();
+          const all = [...early, guest!];
+          const level = () => !host.busy && all.every((w) => w.follower.phase === "following" && !w.controller.busy);
+          // Playing on, then paused with nothing left to replay.
+          host.setPlaying(true);
+          for (let i = 0; i < 60; i++) frame(host, all);
+          framesUntil(host, all, level, 3_000);
+          host.setPlaying(false);
+          for (let i = 0; i < 100; i++) frame(host, all);
+          framesUntil(host, all, level, 3_000);
+          const state = (c: LiveController) => ({ tick: tickOf(c), digest: digestOf(c) });
+          const [first, second] = all.map((w) => state(w.controller));
+          expect(second).toEqual(first);
+          expect(all.map((w) => w.local)).toEqual([0, 0]);
+          expect(page.failures.size).toBe(0);
+        } finally {
+          driver.dispose();
+          for (const w of [...early, ...(guest ? [guest] : [])]) w.follower.dispose();
+        }
+      }),
+      { numRuns: 60, seed: 20261224 },
+    );
+  });
+
+  it("the host turning scaling on during a run, by its setup or a later step, reaches a follower that waited", async () => {
+    for (const next of [setup("a"), later("a")]) {
+      arrived = false;
+      const { host, room, driver } = scalingHost();
+      host.selectSimulation(sim("a"));
+      host.setPlaying(true);
+      const guest = lateGuest(room);
+      for (let i = 0; i < 60; i++) step(host, [], guest);
+      expect(guest.follower.phase).toBe("joining");
+      expect(tickOf(guest.controller)).toBe(0);
+      host.setBase(next);
+      host.commitInputs(next);
+      for (let i = 0; i < 60; i++) step(host, [], guest);
+      expect(guest.follower.phase).toBe("joining");
+      await arrive();
+      framesUntil(host, [guest], () => guest.follower.phase === "following" && tickOf(host) > 300);
+      sameAfterPause(host, guest);
+      expect(guest.status.some((s) => s.phase === "cant-follow")).toBe(false);
+      driver.dispose();
+      guest.follower.dispose();
+    }
+  });
+
+  it("a failed download offers Retry once, and says nothing more once the follower leaves", async () => {
+    const { host, room, driver } = scalingHost();
+    const guest = lateGuest(room);
+    await fail();
+    expect(page.failures.size).toBe(1);
+    // Retry, while its attempt is under way: no notice, and no second attempt.
+    for (const retry of [...page.failures]) late(retry);
+    expect(page.failures.size).toBe(0);
+    expect(page.attempts).toHaveLength(1);
+    await fail();
+    expect(page.failures.size).toBe(1);
+    guest.follower.dispose();
+    expect(page.failures.size).toBe(0);
+    const asked = room.delivered.filter((d) => d.m.t === "hello").length;
+    await arrive();
+    for (let i = 0; i < 60; i++) step(host, [], guest);
+    expect(tickOf(guest.controller)).toBe(0);
+    expect(room.delivered.filter((d) => d.m.t === "hello")).toHaveLength(asked);
+    driver.dispose();
+  });
+
+  it("a former driver that has to wait asks for the run again: what the next driver did meanwhile isn't lost", async () => {
+    const [H, G] = ["00aa00aa", "11bb11bb"];
+    const { host, room, driver } = scalingHost(H);
+    const next = watcher(room, G, timers, plain, H);
+    const at = () => next.follower.levelWith(host.tick, 0);
+    framesUntil(host, [next], () => next.follower.phase === "following" && tickOf(host) > 100);
+    host.setPlaying(false);
+    framesUntil(host, [next], () => !!at());
+    // The host hands the run over and follows: its page hasn't got the policies.
+    const level = at();
+    const snapshot = driver.handoff(G);
+    const former = lateGuest(room, H, snapshot, G, host);
+    next.follower.dispose();
+    const second = new LiveDriver(room.channel(G), session(next.controller), () => {}, undefined, timers, level);
+    next.controller.setNodeProps("worker", { concurrency: 99 });
+    // The next driver stays paused: nothing but beacons, which name no missing op.
+    for (let i = 0; i < 60; i++) step(next.controller, [], former);
+    expect(former.follower.phase).toBe("joining");
+    await arrive();
+    framesUntil(next.controller, [former], () => former.follower.phase === "following", 1_000);
+    for (let i = 0; i < 60; i++) frame(next.controller, [former]);
+    expect(former.controller.effectiveProps("worker").concurrency).toBe(99);
+    expect(tickOf(former.controller)).toBe(tickOf(next.controller));
+    expect(digestOf(former.controller)).toBe(digestOf(next.controller));
+    second.dispose();
+    former.follower.dispose();
+  });
+
+  it("a former driver that has the policies goes on from its own run at once", () => {
+    arrived = true;
+    const { host, room, driver } = scalingHost();
+    for (let i = 0; i < 100; i++) step(host, []);
+    const snapshot = driver.handoff("0123abcd");
+    const former = lateGuest(room, "former", snapshot, "0123abcd", host);
+    expect(former.follower.phase).toBe("following");
+    expect(former.follower.holds(snapshot!.id)).toBe(true);
+    expect(room.delivered.some((d) => d.from === "former")).toBe(false);
+    former.follower.dispose();
+  });
+
+  it("a handoff while it waits: it asks whoever has the run by then", async () => {
+    const { host, room, driver } = scalingHost();
+    const guest = lateGuest(room);
+    for (let i = 0; i < 60; i++) step(host, [], guest);
+    driver.handoff("0123abcd");
+    expect(guest.follower.driver).toBe("0123abcd");
+    await arrive();
+    expect(guest.follower.phase).toBe("joining");
+    expect(room.delivered.at(-1)).toMatchObject({ from: "late", m: { t: "hello" } });
+    guest.follower.dispose();
+    host.setPlaying(false);
   });
 });
 
@@ -1932,6 +2293,45 @@ describe("Hosts and requests: the driver role moves at a tick", () => {
 });
 
 describe("Hosts and requests: the silence of a handoff", () => {
+  it.each([
+    ["before the run's first slice", "none"],
+    ["while it waits for another run than the one it has", "other"],
+  ])("someone still joining follows the next driver: %s", (_when, has) => {
+    const room = new Room();
+    const [H, G, O] = ["00aa00aa", "11bb11bb", "22cc22cc"];
+    const host = new LiveController(diagram);
+    const driver = new LiveDriver(room.channel(H), session(host), () => {}, undefined, timers);
+    host.setPlaying(true);
+    const next = watcher(room, G, timers, diagram, H);
+    framesUntil(host, [next], () => next.follower.phase === "following" && host.tick > 100);
+    let joining: Watcher | undefined;
+    if (has === "other") {
+      joining = watcher(room, O, timers, diagram, H);
+      framesUntil(host, [next, joining], () => joining!.follower.phase === "following");
+    }
+    // Nothing reaches this person for a moment: they've asked, and have no run, or the one before.
+    room.deaf = O;
+    if (has === "other") host.restart();
+    else joining = watcher(room, O, timers, diagram, H);
+    const guest = joining!;
+    host.setPlaying(true);
+    for (let i = 0; i < 60; i++) frame(host, [next, guest]);
+    framesUntil(host, [next], () => next.follower.phase === "following" && host.tick < 5_000);
+    room.deaf = undefined;
+    host.setPlaying(false);
+    let level: ReturnType<LiveFollower["levelWith"]>;
+    const snapshot = driver.handoff(G)!;
+    expect(guest.follower.driver).toBe(G);
+    framesUntil(host, [next], () => !!(level = next.follower.levelWith(host.tick, snapshot.seq)));
+    next.follower.dispose();
+    const second = new LiveDriver(room.channel(G), session(next.controller), () => {}, undefined, timers, level);
+    next.controller.setPlaying(true);
+    const there = () => guest.follower.phase === "following" && guest.follower.holds(second.runId!);
+    framesUntil(next.controller, [guest], there, 1_000);
+    second.dispose();
+    guest.follower.dispose();
+  });
+
   it("until the next driver's first beacon, followers wait as following, not as a dropped connection", () => {
     const room = new Room();
     const [H, G, O] = ["00aa00aa", "11bb11bb", "22cc22cc"];

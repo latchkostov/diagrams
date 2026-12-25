@@ -1,9 +1,8 @@
-## Drill report: agent evidence and a gallery example
+## Drill report: manual faults and failover
 
-The run-end drill report (`src/sim/drillReport.ts`, `src/live/DrillReport.tsx`) is shown in the live view
-only. Follow-ups:
+The run-end drill report (`src/sim/drillReport.ts`, `src/live/DrillReport.tsx`) covers timeline fault steps, and
+agents read it with `check_diagram` and `drills: true`. Follow-ups:
 
-- Carry drill windows into the agent's run report and checks evidence, so an agent can compare drills.
-- A gallery example built around a dependency outage, comparing no breaker, timeout plus breaker, and
-  failover through a health-checked gateway, with drill goldens in parity.
 - Manual faults applied from the node menu during a run are not windows yet; only timeline fault steps are.
+- The gallery's outage example compares a timeout, a breaker and a fallback. Failover through a health-checked
+  gateway isn't part of it; the Zone outage drill shows that on its own.

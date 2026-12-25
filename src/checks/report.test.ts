@@ -5,6 +5,9 @@ import type { DiagramFile } from "../model/types";
 import { GROWTH_FACTOR, LINEAR_LIMIT } from "../test/complexity";
 import { agentReport, OUTPUT_BUDGET } from "./report";
 import { runChecks } from "./run";
+import { collectEvidence } from "./evidence";
+import { withEvidence } from "./evidenceMerge";
+import { fallbackDrillFixture } from "../lab/fallbackFixture";
 
 // check_diagram's reply always fits its budget: one huge finding, many findings, long labels and long ids.
 
@@ -206,5 +209,56 @@ describe("agentReport, batch 3", () => {
     const out = json(bypasses(60, (i) => `${"Very long service name ".repeat(8)}${i}`));
     expect(out.findings.length).toBeGreaterThan(0);
     expect(out.more).toMatch(/more findings omitted/);
+  });
+});
+
+describe("agentReport's drills", () => {
+  const report = (d: DiagramFile) => {
+    const evidence = collectEvidence(d, { drills: true });
+    const { result, planned } = withEvidence(runChecks(d), evidence, d.checks);
+    const text = JSON.stringify(agentReport(result, "all", { evidence, planned }));
+    expect(text.length).toBeLessThanOrEqual(OUTPUT_BUDGET);
+    return JSON.parse(text) as ReturnType<typeof agentReport>;
+  };
+
+  it("compares two runs of one outage: what each lost, and what a fallback answered", () => {
+    const d = fallbackDrillFixture();
+    const [drill] = d.simulations!;
+    d.simulations!.unshift({
+      ...drill,
+      id: "plain",
+      title: "No fallback",
+      setup: { edges: { call: { caller: { fallback: null } } } },
+    });
+    const { drills } = report(d);
+    expect(drills).toMatchObject([
+      { simulation: "No fallback", fault: "node", target: "reviews", fromSec: 2, toSec: 6, callers: ["page"] },
+      { simulation: "Reviews go down", fromSec: 2, toSec: 6, lost: 0, recoveredSec: 0, callers: ["page"] },
+    ]);
+    expect(drills![0].lost).toBeGreaterThan(300);
+    expect(drills![0]).not.toHaveProperty("fallback");
+    expect(drills![1].fallback!.page).toBeGreaterThan(380);
+  });
+
+  it("keeps whole windows in file order and counts the rest", () => {
+    const d = fallbackDrillFixture();
+    const [drill] = d.simulations!;
+    drill.traffic[0].shape = { kind: "constant", ratePerSec: 5, durationMs: 1000 };
+    drill.title = "A long title ".repeat(20);
+    d.simulations = Array.from({ length: 8 }, (_, i) => ({ ...drill, id: `s${i}` }));
+    const { drills, moreDrills } = report(d);
+    expect(drills!.length).toBeGreaterThan(1);
+    expect(drills!.length + moreDrills!).toBe(8);
+  });
+
+  it("leaves every other report as it was: drills are asked for", () => {
+    const evidence = collectEvidence(fallbackDrillFixture());
+    expect([...evidence.outcomeSummaries!.values()][0]).not.toHaveProperty("drills");
+  });
+
+  it("says nothing about drills when no run had a fault", () => {
+    const d = fallbackDrillFixture();
+    delete d.simulations![0].timeline;
+    expect(report(d)).not.toHaveProperty("drills");
   });
 });

@@ -14,6 +14,13 @@ type Recent = {
   rejected: number;
   shed: number;
   succeeded: number;
+  /** Calls: answered from the caller's fallback, and the failures neither that nor a retry made good (every failure
+   * on a connection without a fallback). An answer still on its way is not one yet. */
+  answered: number;
+  unanswered: number;
+  unansweredTimeouts: number;
+  /** Nodes: requests completed with a fallback's answer. */
+  degraded: number;
   growing: boolean;
   breaker: boolean;
   cache?: NodeSimState["cacheDetails"];
@@ -25,6 +32,10 @@ const neutral: Recent = {
   rejected: 0,
   shed: 0,
   succeeded: 0,
+  answered: 0,
+  unanswered: 0,
+  unansweredTimeouts: 0,
+  degraded: 0,
   growing: false,
   breaker: false,
 };
@@ -34,18 +45,34 @@ export const currentHealth = (metrics: object | undefined): Readonly<Recent> =>
 
 export function callsSucceeding(calls: EdgeSimState["calls"]): boolean {
   const recent = currentHealth(calls);
-  return recent.succeeded > 0 && recent.failed === 0 && recent.timedOut === 0;
+  return recent.succeeded > 0 && recent.failed === 0 && recent.timedOut === 0 && recent.answered === 0;
 }
 
 type Frame = {
   time: number;
   scale?: number;
-  nodes: Record<string, Pick<NodeSimState, "failed" | "dropped" | "rejected" | "backlog" | "shed" | "cacheDetails">>;
+  nodes: Record<
+    string,
+    Pick<NodeSimState, "failed" | "dropped" | "rejected" | "backlog" | "shed" | "degraded" | "cacheDetails">
+  >;
   edges: Record<string, Pick<EdgeSimState, "calls" | "breaker">>;
 };
 type Sample = { time: number; nodes: Record<string, number[]>; edges: Record<string, number[]> };
-const nodeCounts = (n: Frame["nodes"][string]) => [n.failed, n.dropped, n.rejected ?? 0, n.backlog, n.shed ?? 0];
-const callCounts = (c: EdgeSimState["calls"]) => [c?.failed ?? 0, c?.timedOut ?? 0, c?.succeeded ?? 0];
+const nodeCounts = (n: Frame["nodes"][string]) => [
+  n.failed,
+  n.dropped,
+  n.rejected ?? 0,
+  n.backlog,
+  n.shed ?? 0,
+  n.degraded ?? 0,
+];
+const callCounts = (c: EdgeSimState["calls"]) => [
+  c?.failed ?? 0,
+  c?.timedOut ?? 0,
+  c?.succeeded ?? 0,
+  c?.unanswered ?? 0,
+  c?.unansweredTimeouts ?? 0,
+];
 
 /** One bounded history per Live controller, shared by cards, badges, Properties and trouble announcements.
  * Rebuilds start a new interval; checkpoints preserve observations while seeking. Unknown history never invents an incident. */
@@ -90,6 +117,7 @@ export class HealthWindow {
         dropped: delta(n.dropped, before?.[1]),
         rejected: delta(n.rejected ?? 0, before?.[2]),
         shed: delta(n.shed ?? 0, before?.[4]),
+        degraded: delta(n.degraded ?? 0, before?.[5]),
         growing,
         ...(n.cacheDetails ? { cache: n.cacheDetails } : {}),
       });
@@ -97,10 +125,17 @@ export class HealthWindow {
     for (const [id, e] of Object.entries(frame.edges)) {
       if (!e.calls) continue;
       const before = oldest?.edges[id];
+      const failed = delta(e.calls.failed, before?.[0]);
+      const timedOut = delta(e.calls.timedOut, before?.[1]);
+      const covered = e.calls.fallback !== undefined;
       readings.set(e.calls, {
         ...neutral,
-        failed: delta(e.calls.failed, before?.[0]),
-        timedOut: delta(e.calls.timedOut, before?.[1]),
+        failed,
+        timedOut,
+        // The call pill's own count, so the two never disagree about the same ten seconds.
+        answered: e.calls.windowFallback ?? 0,
+        unanswered: covered ? delta(e.calls.unanswered ?? 0, before?.[3]) : failed,
+        unansweredTimeouts: covered ? delta(e.calls.unansweredTimeouts ?? 0, before?.[4]) : timedOut,
         succeeded: delta(e.calls.succeeded ?? 0, before?.[2]),
         breaker: !!e.breaker && e.breaker.state !== "closed",
       });

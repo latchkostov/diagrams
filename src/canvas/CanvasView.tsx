@@ -159,8 +159,8 @@ import { surfaceCatalogs, withCatalogs } from "../i18n/surfaces";
 import { useSurfaceCatalogs } from "../i18n/useSurfaceCatalogs";
 import type { SelectionCommand, SelectionTarget } from "../editor/selectionCommands";
 import { lazyComponent } from "../lib/lazyLoad";
-import { loadingDialog } from "../interop/ui/loadingDialog";
 import { CopyNotice } from "./CopyNotice";
+import { loadingDialog } from "../interop/ui/loadingDialog";
 import {
   CameraContext,
   FIT,
@@ -590,6 +590,7 @@ function CanvasInner({
     getNodes: () => nodes,
     getEdges: () => edges,
     slug,
+    editing: !readOnly && !presenting && !live,
     isPrivate: () => privacyNow() !== null,
     documentKey: history.stateKey,
     documentId,
@@ -1385,6 +1386,7 @@ function CanvasInner({
             presenting={presenting}
             simulations={meta.simulations}
             planning={meta.planning}
+            prices={meta.prices}
             privateDiagram={privacy !== null}
             documentId={documentId}
             onLiveChange={onLiveChange}
@@ -1670,6 +1672,8 @@ function CanvasInner({
                 className={`canvas-wrap${diagramColor ? " has-diagram-color" : ""}`}
                 data-testid="canvas-wrap"
                 data-detail-view={!readOnly && !presenting ? controller.state.view : undefined}
+                // Without a history of its own, what Undo would cancel is a layout still waiting.
+                data-layout-pending={editor.canUndo(false) || undefined}
                 data-toast-area
                 tabIndex={-1}
                 ref={wrapper}

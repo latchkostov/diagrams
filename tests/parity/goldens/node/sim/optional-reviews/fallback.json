@@ -1,0 +1,125 @@
+{
+  "run": {
+    "time": 25000,
+    "totalMs": 25000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "answered", "label": "Every visitor gets a page", "status": "pass", "value": 0 },
+      { "id": "quick", "label": "95% of pages arrive within a second", "status": "pass", "value": 240 },
+      { "id": "degraded", "label": "Some pages go out without reviews", "status": "pass", "value": 467 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "views" },
+      { "atMs": 1000, "kind": "note", "label": "The same outage, timeout and breaker. Now a failed call is answered from a fallback: a page with no reviews." },
+      { "atMs": 5000, "kind": "fault", "label": "Slow dependency: Reviews" },
+      { "atMs": 5500, "kind": "note", "label": "Visitors keep getting pages. The timeout still matters: until the breaker opens, each page waits 500 ms before it falls back." },
+      { "atMs": 11000, "kind": "note", "label": "A fallback suits data the page can live without. Never answer a payment from one: the order would look paid." },
+      { "atMs": 15000, "kind": "fault", "label": "Slow down: Reviews" },
+      { "atMs": 16000, "kind": "note", "label": "Reviews is healthy again. Once the breaker closes, pages have their reviews back." },
+      { "atMs": 25000, "kind": "traffic", "label": "views ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "visitors": { "replicas": [1, 1, 0] },
+        "page": { "replicas": [1, 1, 0] },
+        "catalog": { "replicas": [1, 1, 0] },
+        "reviews": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 9,
+      "nodes": {
+        "visitors": { "processed": 398, "throughput": 42.10515185646427, "replicas": [1, 1, 0] },
+        "page": { "processed": 398, "inFlight": 1, "throughput": 42.10515185646427, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 398, "throughput": 40.39805849162263, "replicas": [1, 1, 0] },
+        "reviews": { "processed": 265, "inFlight": 5, "throughput": 8.967709831679759, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 28,
+      "nodes": {
+        "visitors": { "processed": 790, "throughput": 39.69461138730364, "replicas": [1, 1, 0] },
+        "page": { "processed": 790, "inFlight": 9, "throughput": 39.69461138730364, "replicas": [1, 1, 0] },
+        "catalog": { "processed": 798, "throughput": 40.39998659985833, "replicas": [1, 1, 0] },
+        "reviews": { "processed": 405, "inFlight": 8, "throughput": 38.29141826717273, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 25000,
+    "inSystem": 28,
+    "real": {
+      "visitors": { "processed": 990, "throughput": 39.99595588623861, "replicas": [1, 1, 0] },
+      "page": { "processed": 990, "inFlight": 9, "throughput": 39.99595588623861, "replicas": [1, 1, 0] },
+      "catalog": { "processed": 998, "throughput": 40.399986686808425, "replicas": [1, 1, 0] },
+      "reviews": { "processed": 605, "inFlight": 8, "throughput": 39.986501245365666, "replicas": [1, 1, 0] }
+    },
+    "edges": { "views": 999, "read-catalog": 998, "read-reviews": 613 }
+  },
+  "events": {
+    "total": 7669,
+    "byKind": { "inject": 1000, "deliver": 2610, "process": 3583, "fallback": 467, "status": 9 },
+    "byNode": {
+      "visitors": { "inject": 1000, "process": 990 },
+      "page": { "deliver": 999, "process": 990, "fallback": 467, "status": 9 },
+      "catalog": { "deliver": 998, "process": 998 },
+      "reviews": { "deliver": 613, "process": 605 }
+    },
+    "perSecond": [
+      "6594baf652d9",
+      "dffff9d7801e",
+      "2d70975b9a88",
+      "88924c7f1eeb",
+      "bbc1eda320d4",
+      "b858dc226cfa",
+      "e5710f7896ba",
+      "94cd11722f9d",
+      "0802463f6890",
+      "83f74bf72088",
+      "3759ca1d5f1c",
+      "d274c41d2179",
+      "eaed0a64e53e",
+      "28c98dd69bc9",
+      "314427e7c20e",
+      "e729624d354a",
+      "e5d68c384467",
+      "bc2ab73bf277",
+      "bdacdf7deb91",
+      "2ab1b86fd059",
+      "67e9496abeef",
+      "6af08dee8496",
+      "2a17de8b13d4",
+      "342f9dae5dd4",
+      "307bd3ae0628",
+      "501373fb9258"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "The same outage, timeout and breaker. Now a failed call is answered from a fallback: a page with no reviews.", "focus": ["page", "reviews"] },
+    { "atMs": 5500, "text": "Visitors keep getting pages. The timeout still matters: until the breaker opens, each page waits 500 ms before it falls back.", "focus": ["page", "reviews"] },
+    { "atMs": 11000, "text": "A fallback suits data the page can live without. Never answer a payment from one: the order would look paid.", "focus": ["page", "reviews"] },
+    { "atMs": 16000, "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] }
+  ],
+  "latency": {
+    "journeys": { "done": 990, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 990, "min": 50, "mean": 315.2020202020202, "p50": 240, "p90": 240, "max": 2040 },
+    "waitMs": {
+      "page": { "count": 990, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "catalog": { "count": 990, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "reviews": { "count": 605, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "page": { "count": 990, "min": 40, "mean": 180.95959595959596, "p50": 230, "p90": 230, "max": 530 },
+      "catalog": { "count": 990, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "reviews": { "count": 605, "min": 200, "mean": 443.9669421487603, "p50": 200, "p90": 2000, "max": 2000 }
+    }
+  }
+}

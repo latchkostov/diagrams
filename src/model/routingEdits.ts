@@ -12,7 +12,8 @@ import {
 import { addressText, nextAppearance } from "./routingAppearance";
 import { coversPath, pathPattern } from "./routeCoverage";
 import { withRouting } from "./routingTopology";
-export { withRouting, outgoingFlows, firstTable, strippedTables, withRouteTable } from "./routingTopology";
+export { withRouting, outgoingFlows, firstTable, withRouteTable } from "./routingTopology";
+export { strippedTables } from "./strippedTables";
 
 /**
  * Pure edits behind the routing inspector, agents and fixes: every one returns new records and leaves its input

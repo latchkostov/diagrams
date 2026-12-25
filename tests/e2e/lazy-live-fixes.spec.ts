@@ -465,7 +465,7 @@ for (const locale of ["en", "en-XA"]) {
       expect(more.x + more.width).toBeLessThanOrEqual(Math.min(bar.x + bar.width, width) + 0.5);
       // The status stays whole for screen readers, however little of it fits on screen.
       await expect(loading).toHaveAttribute("role", "status");
-      await expect(loading).toContainText("Esc to cancel");
+      await expect(loading).toContainText(locale === "en" ? "Esc to cancel" : "[ÉÉšç ţóó çááñçééļ !]");
     }
     script.release();
   });

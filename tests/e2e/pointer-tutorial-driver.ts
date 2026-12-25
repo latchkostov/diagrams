@@ -41,6 +41,9 @@ export async function openTutorial(page: Page, id: string) {
   }
 }
 
+/** Lessons whose selected request has findings: their list is a download of its own, after the checks. */
+const FINDINGS_ON_REQUEST = new Set(["backoff-budget", "circuit-breaker", "timeouts-pools"]);
+
 export async function play(page: Page, step: ResolvedUiStep) {
   if ("close" in step) {
     const close = page.getByTestId(step.close);
@@ -66,15 +69,13 @@ export async function play(page: Page, step: ResolvedUiStep) {
     const disclosure = page.getByTestId(step.open);
     await expect(disclosure).toBeVisible();
     if (step.open.startsWith("inspector-section-")) {
-      if (
-        step.open === "inspector-section-edge-simulation" &&
-        (await page.getByTestId("tutorial-app").getAttribute("data-tutorial")) === "circuit-breaker"
-      ) {
-        // This lesson's selected request has findings above its fields. Worker completion and
-        // their lazy UI can arrive after the camera is idle, moving the disclosure under a click.
+      // Findings land above the fields once the checks finish, which can be after the camera is idle: a finding that
+      // arrives between a click's press and its release moves the section out from under it. Live holds the checks.
+      if ((await page.getByTestId("live-toggle").getAttribute("aria-pressed")) === "false")
         await waitForBackgroundChecks(page);
+      const lesson = (await page.getByTestId("tutorial-app").getAttribute("data-tutorial")) ?? "";
+      if (step.open === "inspector-section-edge-simulation" && FINDINGS_ON_REQUEST.has(lesson))
         await expect(page.getByTestId("inspector-findings")).toBeVisible();
-      }
       // Navigation publishes the section before its queued focus/reveal can scroll the dock.
       // Nightly's click used y=354; the pending reveal moved the same section to y=734.
       await waitForSelectionSettled(page);
