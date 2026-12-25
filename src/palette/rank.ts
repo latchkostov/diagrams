@@ -118,7 +118,9 @@ export function rank(commands: readonly Command[], raw: string, recent: readonly
     for (const group of GROUP_ORDER) {
       if (group === "recent") continue;
       let items = pool.filter((c) => c.group === group && !shown.has(c.id) && (only ? true : c.idle !== false));
-      const cap = only ? remaining : Math.min(remaining, IDLE_PER_GROUP[group] ?? remaining);
+      // Browsing the actions shows them all: the last ones would be hidden with nothing to say so. Stencils are many.
+      const cap =
+        only === "actions" ? items.length : only ? remaining : Math.min(remaining, IDLE_PER_GROUP[group] ?? remaining);
       items = items.slice(0, cap);
       remaining -= items.length;
       if (items.length) out.push({ group, items });

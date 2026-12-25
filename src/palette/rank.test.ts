@@ -37,6 +37,11 @@ const stencilCommands: Command[] = catalog.map((s) => ({
 const ids = (cs: Command[], q: string, recent: string[] = []) => flatten(rank(cs, q, recent)).map((c) => c.id);
 
 describe("palette ranking", () => {
+  it("shows every action when browsing them, and a first part of the many stencils", () => {
+    const actions = Array.from({ length: MAX_RESULTS + 5 }, (_, i) => action(`a${i}`, `Action ${i}`));
+    expect(ids([...actions, ...stencilCommands], ">")).toHaveLength(actions.length);
+    expect(ids([...actions, ...stencilCommands], "+")).toHaveLength(MAX_RESULTS);
+  });
   it("keeps both shape catalogs collapsed with a shape selected", () => {
     const registry = new ActionRegistry();
     registry.register(builtinActions());
