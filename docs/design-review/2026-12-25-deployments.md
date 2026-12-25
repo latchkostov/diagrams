@@ -11,7 +11,7 @@
   starting. The words beside them say the same, so colour carries nothing alone. Screen readers hear a change of
   phase, not every number.
 - **The warning fits the cause.** Losses during a deployment said "nothing retries them" and offered Show events, and the
-  gap offered a Restore that did nothing. Both now say the component is getting a new version and offer **Roll back**.
+  gap offered a Restore that did nothing. Both now say a new version went out and offer **Roll back**.
 - **One failed order, one count.** The report added a failed order at Checkout to the same order at Shoppers. The story
   and the table now count what the component failed; the diagram-wide number says callers are included.
 - **Compare on request.** It plays the run up to four more times, so it waits for a press, answers in the same place, and

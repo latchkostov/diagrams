@@ -21,9 +21,11 @@ export function RolloutChip({ id, name, rollout: r }: { id: string; name: string
         : t("deploy.chipOut")
     : r.phase === "undoing"
       ? t("deploy.chipUndoing", { fresh: r.fresh })
-      : total + r.starting
+      : total
         ? t("deploy.chipInstances", { fresh: r.fresh, total, share })
-        : t("deploy.chipTraffic", { share });
+        : r.starting
+          ? t("deploy.chipStarting")
+          : t("deploy.chipTraffic", { share });
   const errors =
     r.failed > 0 && t("deploy.chipErrors", { percent: plainPercent(Math.round((r.failed / r.served) * 100)) });
   const status =

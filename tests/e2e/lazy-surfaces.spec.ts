@@ -223,7 +223,7 @@ for (const [id, , , policy] of lazySurfaces) {
           ? "examples-search"
           : framed(id)
             ? "lazy-dialog-close"
-            : id === "live.inject"
+            : id === "live.inject" || id === "live.deploy"
               ? "inject-loading-close"
               : id === "live.simulations"
                 ? "sim-panel-close"

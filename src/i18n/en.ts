@@ -4091,7 +4091,7 @@ const en = {
   "fault.rollBack": "Roll back the new version",
   // The button beside fault.deployCause: a verb.
   "fault.rollBackAction": "Roll back",
-  "fault.deployCause": "{label} is getting a new version. Roll it back to return to the old one.",
+  "fault.deployCause": "A new version of {label} went out. Roll it back to return to the old one.",
   "fault.needsDeployable": "needs a component that runs your code",
   "fault.preset": "Preset: {name}",
   "fault.addStep": "Add step",
@@ -7191,6 +7191,8 @@ const en = {
   // requests, like "10%".
   "deploy.chipInstances": "New {fresh} of {total} · {share}",
   "deploy.chipTraffic": "New version · {share}",
+  // Every old instance has stopped and no new one is ready yet.
+  "deploy.chipStarting": "New version starting",
   "deploy.chipUndoing": "Rolling back · {fresh} still new",
   "deploy.chipOut": "New version is out",
   "deploy.chipBad": "New version stayed",

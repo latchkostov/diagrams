@@ -20,6 +20,7 @@ const chips: Record<string, RolloutReadout> = {
   out: rollout,
   failing: { ...rollout, served: 120, failed: 60 },
   many: { ...rollout, old: 75, fresh: 25, starting: 0 },
+  gap: { ...rollout, strategy: "all-at-once", old: 0, fresh: 0, starting: 4, share: 0 },
   traffic: { ...rollout, strategy: "canary", phase: "canary", old: 0, fresh: 0, starting: 0, share: 0.1 },
   undoing: { ...rollout, phase: "undoing", old: 1, fresh: 3, served: 400, failed: 200 },
   undone: { ...rollout, phase: "undone", old: 4, fresh: 0, starting: 0, share: 0, endedAt: 9000 },

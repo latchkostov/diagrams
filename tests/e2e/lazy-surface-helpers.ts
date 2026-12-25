@@ -21,6 +21,7 @@ import {
 const SLUG = "blocking-call";
 const slowPayment = JSON.parse(readFileSync("src/examples/slow-payment-provider.json", "utf8")) as DiagramFile;
 const kafka = JSON.parse(readFileSync("src/examples/kafka-order-pipeline.json", "utf8")) as DiagramFile;
+const badRelease = JSON.parse(readFileSync("src/examples/bad-release.json", "utf8")) as DiagramFile;
 const PAYMENT = "./?view=canvas&example=slow-payment-provider&live=1&paused=1&sim=no-timeouts";
 
 export function surfaceContract(id: LazySurfaceId) {
@@ -55,6 +56,7 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
         [SLUG, d],
         ["slow-payment-provider", slowPayment],
         ["kafka-order-pipeline", kafka],
+        ["bad-release", badRelease],
       ] as const,
       prefix: STORAGE_KEYS.autosavePrefix,
     },
