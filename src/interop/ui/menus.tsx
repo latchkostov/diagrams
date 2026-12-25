@@ -228,6 +228,15 @@ export function FileMenu({
         title: t("file.exportAs"),
         submenu: () => exportFormats(api),
       },
+      { type: "separator" },
+      {
+        type: "item",
+        testId: "file-compare",
+        icon: <Glyph name="stack" />,
+        title: t("file.compare"),
+        desc: t("file.compareDesc"),
+        onSelect: api.openCompare,
+      },
     );
     return out;
   };

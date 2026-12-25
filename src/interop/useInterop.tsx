@@ -48,6 +48,7 @@ import {
 import { newDiagramsPrivate } from "../lib/privacyPrefs";
 import { LINK_OPEN, SHARE_LINKS } from "../lib/deployment";
 import { PRIVACY_REQUEST } from "../lib/usePrivacy";
+import { COMPARE_REQUEST, type VersionPair } from "../compare/request";
 import { EDIT_TOGETHER } from "../lib/roomEntry";
 import { loadedCanvasActions } from "../canvas/loadCanvasView";
 import { LIMITS, preserveUnknown, serializeNative } from "./native";
@@ -89,6 +90,7 @@ import {
   preloadDialogs,
   PrivacyDialog,
   ClearDeviceDialog,
+  CompareDialog,
   ShareChooserDialog,
   ShareDialog,
   StorageFilesDialog,
@@ -164,6 +166,8 @@ type DialogState =
   | { kind: "privacy"; source: string }
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
   | { kind: "clear-device" }
+  /** File ▸ Compare versions…: `source` as it was when the dialog opened, or two versions already chosen. */
+  | { kind: "compare"; diagram: DiagramFile; source: string; pair?: VersionPair }
   | { kind: "paste" }
   /** The Import report of the diagram open now (an infrastructure import, this tab). */
   | { kind: "report" }
@@ -1070,8 +1074,12 @@ export function useInterop({
 
   // The privacy confirmation is about one document: another one opening (Back, a link, another tab's
   // navigation, even while the dialog's code is still downloading) closes it.
-  // So is Share…: its rows act on the diagram open now.
-  if ((dialog?.kind === "privacy" || dialog?.kind === "chooser") && dialog.source !== slug) setDialog(null);
+  // So are Share… (its rows act on the diagram open now) and a comparison with it.
+  if (
+    (dialog?.kind === "privacy" || dialog?.kind === "chooser" || dialog?.kind === "compare") &&
+    dialog.source !== slug
+  )
+    setDialog(null);
 
   // A share or embed dialog left open closes when its document becomes private (here or in another tab).
   const linkDialogSource =
@@ -1100,6 +1108,21 @@ export function useInterop({
     return () => window.removeEventListener(DIAGRAMS_CHANGED, check);
   }, [linkDialogSource, linkDialogKind, privacyState]);
 
+  /** File ▸ Compare versions…: the open diagram as it is now. It never changes it, whatever happens in there. */
+  const openCompare = () => attempt("open", () => setDialog({ kind: "compare", diagram: current(), source: slug }));
+  // The AI panel's See what changed: both versions are given.
+  useEffect(() => {
+    const onRequest = (e: Event) =>
+      setDialog({
+        kind: "compare",
+        diagram: (e as CustomEvent<VersionPair>).detail.newer.diagram,
+        source: slug,
+        pair: (e as CustomEvent<VersionPair>).detail,
+      });
+    window.addEventListener(COMPARE_REQUEST, onRequest);
+    return () => window.removeEventListener(COMPARE_REQUEST, onRequest);
+  }, [slug]);
+
   // The badge beside the title asks for the dialog: it explains, and turns Private off on confirmation.
   useEffect(() => {
     const onRequest = () => {
@@ -1123,6 +1146,7 @@ export function useInterop({
     openImageOptions: () => setDialog({ kind: "image" }),
     openHtmlExport,
     openShareChooser,
+    openCompare: () => void openCompare(),
     exportDrawio,
     copyMermaid,
     downloadMermaid,
@@ -1347,6 +1371,16 @@ export function useInterop({
               { name: report.source, sourceSlug: slug },
             )
           }
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "compare" && (
+        <CompareDialog
+          diagram={dialog.diagram}
+          slug={dialog.source}
+          documentId={getDiagramIdentity(dialog.source)}
+          file={target?.providerId === DEVICE_PROVIDER ? target : undefined}
+          pair={dialog.pair}
           onClose={() => setDialog(null)}
         />
       )}

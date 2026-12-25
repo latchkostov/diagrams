@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import { formatList } from "../i18n/format";
 import { kindLabel, relationLabel } from "../i18n/chrome";
 import { stencilLabel } from "../i18n/stencils";
@@ -297,6 +297,8 @@ class Settings {
         const inner = [...headings, i === undefined ? name(after, next[j!], j!) : name(before, old[i], i)];
         this.lines.push({ setting: this.setting(inner), item: i === undefined ? "added" : "removed" });
         const own = [...keys, String(i ?? j)];
+        const title = inner.at(-1)!;
+        const from = this.lines.length;
         this.parts(() =>
           this.inside(
             `${path}[]`,
@@ -306,6 +308,12 @@ class Settings {
             parent(after, j === undefined ? undefined : next[j]),
           ),
         );
+        // "Expectation “No order is lost”: added" needs no "Name: No order is lost" below it.
+        const told = this.lines.splice(from).filter((l) => {
+          const only = l.after ?? l.before;
+          return !only || only.length < 3 || !title.includes(only);
+        });
+        this.lines.push(...told);
         continue;
       }
       if (same(old[i], next[j])) continue;
@@ -411,12 +419,11 @@ function typeOf(kind: Kind, item: unknown): string | undefined {
       const r = relationship(item as DiagramEdge);
       return r === "sync" ? t("chrome.request") : r === "async" ? t("chrome.message") : relationLabel[r];
     }
-    case "groups":
-      return t("inspector.boundary");
     case "annotations":
       return kindLabel[(item as DiagramAnnotation).kind];
+    // Their headings in the list say it.
+    case "groups":
     case "simulations":
-      return t("inspector.simulation");
     case "diagram":
       return undefined;
   }
@@ -518,7 +525,7 @@ export function compareVersions(older: DiagramFile, newer: DiagramFile, guess = 
   const before = shifted(matched.before, shift);
   const diff = diagramDiff(before, after);
   const names = { before: namesOf(before), after: namesOf(after) };
-  const collator = new Intl.Collator();
+  const collator = new Intl.Collator(getLocale(), { numeric: true });
   const entries: Entry[] = [];
 
   // What belongs to the diagram itself. Lists of elements have their own entries.

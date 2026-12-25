@@ -1911,6 +1911,11 @@ const en = {
   "ai.undoThisChange": " Undo this change",
   "ai.restoreTheDiagramAsItWasAfter": "Restore the diagram as it was after this change (one undo step)",
   "ai.revertToHere": " Revert to here",
+  // Opens the version comparison for this one change.
+  "ai.seeWhatChanged": " See what changed",
+  // The two versions compared then: the diagram's title, before and after that change.
+  "ai.versionBefore": "{title} (before this change)",
+  "ai.versionAfter": "{title} (after this change)",
   "ai.close": "Close",
   "ai.retry": "Retry",
   "ai.aIPanel": "AI panel",
@@ -7997,7 +8002,6 @@ const en = {
   "compare.chooseSubtitle": "What should “{title}” be compared with?",
   // Choices of what to compare with, each with a line below it that says when that version is from.
   "compare.savedVersion": "The file as last saved",
-  "compare.savedVersionDesc": "{file}",
   "compare.savedVersionAgo": "{file} · {when}",
   "compare.openedVersion": "As first opened",
   "compare.openedVersionDesc": "Before any changes made in this browser",
@@ -8009,6 +8013,8 @@ const en = {
   "compare.noOthers": "You have no other diagrams in this browser.",
   "compare.noDiagram": "That diagram couldn't be read.",
   "compare.notReadable": "{file} couldn't be read: {reason}",
+  "compare.fileUnreadable": "The file couldn't be read. Try again.",
+  "compare.tooLarge": "{file} is too large to compare.",
   "compare.fileGone": "The saved file couldn't be read. It may have moved, or the browser may not have access.",
   // The two versions, in the heading: "Older: Orders (as last saved)".
   "compare.older": "Older",
@@ -8017,9 +8023,6 @@ const en = {
   "compare.versionSaved": "{title} (as last saved)",
   "compare.versionOpened": "{title} (as first opened)",
   "compare.versionBeforeAi": "{title} (before the last AI edit)",
-  // Before and after one change an AI agent made.
-  "compare.versionBeforeChange": "{title} (before this change)",
-  "compare.versionAfterChange": "{title} (after this change)",
   "compare.swap": "Swap older and newer",
   "compare.another": "Compare with another version",
   // How many things differ, beside the sign that marks them on the canvas (+, −, ~).
@@ -8035,31 +8038,33 @@ const en = {
   "compare.showMoves": "{count, plural, one {Show # move} other {Show # moves}}",
   "compare.showMovesHint": "Things that only moved, were resized or whose line bends elsewhere",
   "compare.guess": "{count, plural, one {Match # thing by name} other {Match # things by name}}",
-  "compare.guessHint": "Their ids differ between the versions, so they're paired by name, kind and connections. That's a guess.",
-  "compare.guessOff": "Match by name where ids differ",
+  "compare.guessHint":
+    "Their ids differ between the versions, so they're paired by name, kind and connections. That's a guess.",
   "compare.guessed": "matched by name",
   "compare.same": "No differences",
   "compare.sameDesc": "Both versions hold the same diagram, settings included.",
   "compare.onlyMoves": "Only the layout differs",
-  "compare.onlyMovesDesc": "{count, plural, one {# thing moved. Nothing else changed.} other {# things moved. Nothing else changed.}}",
+  "compare.onlyMovesDesc":
+    "{count, plural, one {# thing moved. Nothing else changed.} other {# things moved. Nothing else changed.}}",
   // The list of differences and its buttons.
   "compare.list": "Differences",
   "compare.canvas": "Both versions, drawn together",
   "compare.previous": "Previous change",
   "compare.next": "Next change",
   "compare.position": "Position",
+  "compare.total": "{count, plural, one {# change} other {# changes}}",
   "compare.ofTotal": "{index, number} of {total, number}",
   "compare.stepped": "{index, number} of {total, number}: {name}, {status}",
   "compare.more": "{count, plural, one {Show # more setting} other {Show # more settings}}",
   "compare.less": "Show fewer settings",
-  "compare.copy": "Copy the list",
-  "compare.copyText": "As text",
-  "compare.copyMarkdown": "As Markdown",
+  "compare.copyText": "Copy as text",
+  "compare.copyMarkdown": "Copy as Markdown",
   "compare.copied": "List of changes copied",
+  "compare.copyFailed": "The list wasn't copied: the browser refused. Try again.",
+  "compare.exportFailed": "The picture couldn't be made. Try again.",
   "compare.fit": "Show everything",
   "compare.zoomIn": "Zoom in",
   "compare.zoomOut": "Zoom out",
-  "compare.working": "Comparing…",
   "compare.kindDiagram": "Diagram",
   "compare.kindNodes": "Components",
   "compare.kindEdges": "Connections",
@@ -8068,16 +8073,20 @@ const en = {
   "compare.kindSimulations": "Simulations",
   // One line of the copied list, and of the list on screen: a setting and how it changed.
   "compare.line": "{setting}: {change}",
+  "compare.lineShown": "{setting}: <b>{change}</b>",
+  // The arrow points from the old value to the new one: "←" where the language reads from right to left.
   "compare.fromTo": "{before} → {after}",
   "compare.notSet": "not set",
-  "compare.lineAdded": "{item}: added",
-  "compare.lineRemoved": "{item}: removed",
+  // After the name of something in a list: "Rule 2: added".
+  "compare.itemAdded": "added",
+  "compare.itemRemoved": "removed",
   // The heading of the copied list.
   "compare.summaryTitle": "Changes from {older} to {newer}",
   "compare.typed": "{name} ({type})",
   "compare.wholeDiagram": "The diagram itself",
   // A boundary without a name.
   "compare.unnamed": "Untitled",
+  // A connection, named by its two ends. The arrow points at the second: "←" in a right-to-left language.
   "compare.edgeName": "{from} → {to}",
   "compare.moved": "moved",
   "compare.movedTogether": "everything moved together",

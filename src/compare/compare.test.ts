@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { compareVersions, countEntries, type Entry, type Line } from "./compare";
-import { shopAfter, shopBefore } from "./fixture";
+import { shopAfter, shopBefore } from "../lab/compareFixture";
 
 const bare = (s: string) => s.replace(/[\u2066-\u2069]/g, "");
 const said = (l: Line) =>
@@ -70,7 +70,6 @@ describe("compareVersions", () => {
         "Peak on Fridays, 18:00 | Text: Peak on Fridays → Peak on Fridays, 18:00",
         "Friday evening | Traffic from Shop website › Rate (/s): 20 → 50",
         "Friday evening | Expectation “No order is lost”: added",
-        "Friday evening | Expectation “No order is lost” › Name: +No order is lost",
         "Friday evening | Expectation “No order is lost” › Metric node: +Paid orders",
         "Friday evening | Expectation “No order is lost” › Metric: +dead-lettered",
         "Friday evening | Expectation “No order is lost” › Comparison: +==",
@@ -177,7 +176,6 @@ describe("compareVersions", () => {
     ]);
     expect(lines(diff(routed([rule("1", "/a")]), routed([rule("1", "/a"), rule("2", "/b")])))).toEqual([
       "Orders | Route table › Rule 2: GET /b: added",
-      "Orders | Route table › Rule 2: GET /b › Match: +GET /b",
       "Orders | Route table › Rule 2: GET /b › Orders → Events: added",
       "Orders | Route table › Rule 2: GET /b › Orders → Events › Weight: +1",
     ]);

@@ -1,0 +1,572 @@
+/* Comparing two versions (CompareView.tsx): the whole window, loaded with it. Colour never tells a change alone:
+   each status has its own sign, and its own outline (solid, dashed, double, dotted). */
+
+.cmp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-dialog);
+  background: var(--bg);
+}
+
+.cmp,
+.cmp-choice {
+  --cmp-added: var(--success);
+  --cmp-removed: var(--danger);
+  --cmp-changed: var(--warning-ink);
+  --cmp-moved: var(--accent);
+}
+
+.cmp {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  color: var(--text);
+  outline: none;
+}
+
+.cmp [data-status="added"] {
+  --cmp: var(--cmp-added);
+}
+.cmp [data-status="removed"] {
+  --cmp: var(--cmp-removed);
+}
+.cmp [data-status="changed"] {
+  --cmp: var(--cmp-changed);
+}
+.cmp [data-status="moved"] {
+  --cmp: var(--cmp-moved);
+}
+
+/* ---------- heading ---------- */
+
+.cmp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 52px;
+  padding: 8px 14px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.cmp-head h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.cmp-versions {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cmp-versions p {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 13px;
+}
+
+.cmp-versions span {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.cmp-versions b {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.cmp-head .icon-btn {
+  flex: none;
+}
+
+/* ---------- canvas ---------- */
+
+.cmp-body {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+}
+
+.cmp-stage {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+}
+
+.cmp-canvas .react-flow__node,
+.cmp-canvas .react-flow__edge {
+  cursor: default;
+}
+
+/* What didn't change steps back, so fifty changes among three hundred components can be found. */
+.cmp-canvas .cmp-plain {
+  opacity: 0.55;
+}
+
+.cmp-canvas .cmp-ghost {
+  opacity: 0.6;
+  filter: grayscale(0.8);
+}
+
+.cmp-canvas .react-flow__edge.cmp-ghost .fe-path.react-flow__edge-path {
+  stroke-dasharray: 7 5;
+}
+
+.cmp-zoom {
+  position: absolute;
+  inset-block-end: 14px;
+  inset-inline-start: 14px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.cmp-zoom .icon-btn {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* ---------- marks: flow coordinates, whatever the page's writing direction ---------- */
+
+.cmp-marks,
+.cmp-mark,
+.cmp-lines,
+.cmp-outline,
+.cmp-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  direction: ltr;
+  pointer-events: none;
+}
+
+.cmp-lines {
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.cmp-line,
+.cmp-moved {
+  fill: none;
+  stroke: var(--cmp);
+}
+
+.cmp-line {
+  stroke-width: 7px;
+  stroke-opacity: 0.35;
+  stroke-linecap: butt;
+}
+[data-status="removed"] > .cmp-line {
+  stroke-dasharray: 9 7;
+}
+[data-status="moved"] > .cmp-line {
+  stroke-dasharray: 2 5;
+}
+.is-current > .cmp-line {
+  stroke-width: 10px;
+  stroke-opacity: 0.6;
+}
+
+.cmp-moved {
+  stroke-width: 1.5px;
+  stroke-dasharray: 2 4;
+}
+
+.cmp-outline {
+  box-sizing: border-box;
+  border-radius: 12px;
+  outline: calc(2.5px / var(--rf-zoom-exact, 1)) solid var(--cmp);
+  outline-offset: calc(4px / var(--rf-zoom-exact, 1));
+}
+[data-status="removed"] > .cmp-outline {
+  outline-style: dashed;
+}
+[data-status="changed"] > .cmp-outline {
+  outline-width: calc(5px / var(--rf-zoom-exact, 1));
+  outline-style: double;
+}
+[data-status="moved"] > .cmp-outline {
+  outline-style: dotted;
+}
+.cmp-mark > .cmp-from {
+  outline-width: calc(1.5px / var(--rf-zoom-exact, 1));
+  outline-offset: 0;
+  opacity: 0.7;
+}
+.cmp-mark.is-current > .cmp-outline:not(.cmp-from) {
+  background: color-mix(in oklab, var(--cmp) 12%, transparent);
+  box-shadow: 0 0 0 calc(13px / var(--rf-zoom-exact, 1)) color-mix(in oklab, var(--cmp) 28%, transparent);
+}
+
+/* Zoomed far out, the signs get a little smaller, and a connection's gives way: its line still shows, and a sign on
+   every end of an added component would hide the component. (By CSS alone, so an exported picture has them all.) */
+.cmp-pin {
+  --pin: clamp(0.7, calc(0.5 + var(--rf-zoom-exact, 1)), 1);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  transform-origin: 0 0;
+  pointer-events: auto;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.cmp-pin.is-line {
+  --pin: clamp(0, calc((var(--rf-zoom-exact, 1) - 0.3) * 20), 1);
+}
+
+.cmp-mark.is-current > .cmp-pin {
+  --pin: 1;
+}
+
+.cmp-pin .cmp-badge {
+  display: grid;
+}
+
+.cmp-mark.is-current > .cmp-pin {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--cmp);
+}
+
+@media (pointer: coarse) {
+  .cmp-pin::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+}
+
+.cmp-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 6px;
+  background: var(--cmp);
+  color: var(--surface);
+}
+
+/* ---------- list ---------- */
+
+.cmp-side {
+  flex: none;
+  inline-size: 372px;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.cmp-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border-block-end: 1px solid var(--line);
+}
+
+.cmp-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.cmp-counts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmp-same h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.cmp-same p {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.cmp-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.cmp-option input {
+  flex: none;
+  margin: 1px 0 0;
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--accent);
+}
+
+.cmp-option small {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.cmp-list {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px 12px;
+}
+
+.cmp-list h3 {
+  margin: 12px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.cmp-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmp-list li {
+  border-radius: 9px;
+  /* 50 changes with all their settings stay quick to scroll. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 44px;
+}
+
+.cmp-list li.is-current {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+[dir="rtl"] .cmp-list li.is-current {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
+.cmp-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cmp-row:hover {
+  background: var(--hover);
+}
+
+.cmp-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cmp-what {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.cmp-name {
+  font-weight: 600;
+}
+
+.cmp-type,
+.cmp-guessed {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.cmp-guessed {
+  padding: 1px 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+}
+
+.cmp-line-text {
+  display: block;
+  margin-block-start: 3px;
+  color: var(--text-2);
+}
+
+.cmp-line-text b {
+  color: var(--text);
+  font-weight: 550;
+}
+
+.cmp-more {
+  margin-inline-start: 30px;
+  margin-block-end: 6px;
+  font-size: 12px;
+}
+
+.cmp-feedback .ix-toast {
+  margin: 8px 12px;
+}
+
+.cmp-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-block-start: 1px solid var(--line);
+}
+
+.cmp-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cmp-step kbd {
+  font: 600 11px var(--font-mono);
+  color: var(--text-2);
+}
+
+.cmp-up {
+  display: inline-flex;
+  transform: scaleY(-1);
+}
+
+.cmp-place {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-out {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.cmp-out .btn {
+  padding-inline: 8px;
+  font-size: 12.5px;
+}
+
+/* ---------- choosing the other version ---------- */
+
+.cmp-choice {
+  inline-size: 100%;
+}
+
+.cmp-choice small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.cmp-choose-from {
+  margin: 6px 0 -4px;
+  font-size: 13px;
+}
+
+.cmp-none {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.cmp-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--danger-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- small windows and touch ---------- */
+
+@media (max-width: 820px) {
+  .cmp-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .cmp-head h2 {
+    flex: 1;
+  }
+  .cmp-versions {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+  .cmp-versions p {
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 0;
+  }
+  .cmp-versions b {
+    max-inline-size: 100%;
+  }
+  .cmp-body {
+    flex-direction: column;
+  }
+  .cmp-side {
+    inline-size: auto;
+    flex: 0 0 52%;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
+  .cmp-summary {
+    padding: 10px 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  .cmp-step kbd {
+    display: none;
+  }
+  .cmp .btn,
+  .cmp .icon-btn,
+  .cmp-option {
+    min-block-size: 44px;
+  }
+  .cmp .icon-btn {
+    min-inline-size: 44px;
+  }
+  .cmp-option {
+    align-items: center;
+  }
+}

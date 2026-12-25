@@ -9,7 +9,7 @@ export const shopBefore: DiagramFile = {
   direction: "LR",
   groups: [{ id: "backend", label: "Backend", x: 300, y: 40, width: 560, height: 420, tone: "azure" }],
   nodes: [
-    { id: "web", stencil: "browser", label: "Shop website", x: 40, y: 200 },
+    { id: "web", stencil: "client.browser", label: "Shop website", x: 40, y: 200 },
     { id: "orders", stencil: "azure.functions", label: "Orders API", x: 340, y: 200, group: "backend" },
     {
       id: "queue",
@@ -43,7 +43,7 @@ export const shopAfter: DiagramFile = {
   ...shopBefore,
   groups: [{ id: "backend", label: "Shop backend", x: 300, y: 40, width: 560, height: 420, tone: "azure" }],
   nodes: [
-    { id: "web", stencil: "browser", label: "Shop website", x: 40, y: 260 },
+    { id: "web", stencil: "client.browser", label: "Shop website", x: 40, y: 260 },
     { id: "orders", stencil: "azure.functions", label: "Orders API", x: 340, y: 200, group: "backend" },
     {
       id: "queue",

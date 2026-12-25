@@ -4,7 +4,7 @@ import { motionMs } from "../../lib/motion";
 import { createCameraOwnership } from "../cameraOwnership";
 import type { DiagramFlowEdge, FlowNode } from "../types";
 import { createCameraController, type CameraPort } from "./controller";
-import { liveFitViewport, noteFitViewport } from "./geometry";
+import { fitNodesViewport, liveFitViewport, noteFitViewport, zoomAboutCentre } from "./geometry";
 import { cameraJournal } from "./journal";
 import { canvasMove, paneSample } from "./useCameraCore";
 
@@ -12,8 +12,11 @@ import { canvasMove, paneSample } from "./useCameraCore";
  * A camera for a React Flow that isn't the canvas (the Lab's live stages): the same controller, with Live's
  * geometry and none of the canvas's (no Inspector, menus, selection reveals or overlay-aware fits). React Flow's
  * own `fitView` prop opens it. Provide it through CameraContext and pass `onMoveStart` to React Flow.
+ *
+ * `room`: this view has buttons of its own (the version comparison), so fits, go-to and zoom steps work too, that
+ * many px clear of the pane's edges. A connection's go-to shows both its ends.
  */
-export function useStandaloneCamera() {
+export function useStandaloneCamera(room?: number) {
   const { setViewport } = useReactFlow<FlowNode, DiagramFlowEdge>();
   const store = useStoreApi<FlowNode, DiagramFlowEdge>();
   const [controller] = useState(() => {
@@ -21,14 +24,27 @@ export function useStandaloneCamera() {
       const [x, y, zoom] = store.getState().transform;
       return { x, y, zoom };
     };
+    const show = (ids: ReadonlySet<string> | null, maxZoom: number) =>
+      room === undefined
+        ? null
+        : fitNodesViewport(store.getState(), ids, { top: room, right: room, bottom: room, left: room }, maxZoom);
     const port: CameraPort = {
       viewport: transform,
       move: (target, o) => canvasMove(store, setViewport, target, o),
-      fitTarget: () => null,
+      fitTarget: () => show(null, 1.25),
       revealTarget: () => null,
       centerTarget: () => null,
-      goToTarget: () => null,
-      zoomTarget: () => null,
+      goToTarget(base, id) {
+        const edge = store.getState().edgeLookup.get(id);
+        // Never closer than it was, beyond a readable size; as far out as a big boundary needs.
+        return show(new Set(edge ? [edge.source, edge.target] : [id]), Math.min(1.25, Math.max(base.zoom, 0.9)));
+      },
+      zoomTarget(base, zoom) {
+        const { domNode, minZoom, maxZoom } = store.getState();
+        return domNode && room !== undefined
+          ? zoomAboutCentre(domNode, base, Math.min(maxZoom, Math.max(minZoom, zoom)))
+          : null;
+      },
       liveFitTarget: (room) => liveFitViewport(store.getState(), room),
       noteFitTarget: (focus, room) => noteFitViewport(store.getState(), focus, room),
       paneSample: () => {
