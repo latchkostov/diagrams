@@ -1,0 +1,33 @@
+---
+title: One bad order, five queues
+---
+flowchart LR
+  shop(["Online shop<br/>Every queue gets each order"])
+  sqs["SQS queue<br/>Waits 30 s, then again"]
+  bus["Service Bus queue<br/>Set aside after 10 tries"]
+  rabbit["RabbitMQ queue<br/>Dropped after 20 tries"]
+  kafka["Kafka topic<br/>Skipped after 10 tries"]
+  pubsub["Pub/Sub topic<br/>Again at once, for days"]
+  sqs_worker["SQS worker<br/>3 workers, one order each"]
+  bus_worker["Service Bus worker<br/>3 workers, one order each"]
+  rabbit_worker["RabbitMQ worker<br/>3 workers, one order each"]
+  kafka_worker["Kafka worker<br/>3 workers, one order each"]
+  pubsub_worker["Pub/Sub worker<br/>3 workers, one order each"]
+  archive["Item archive<br/>Asked about old items only"]
+  shop -.-> sqs
+  shop -.-> bus
+  shop -.-> rabbit
+  shop -.-> kafka
+  shop -.-> pubsub
+  sqs -.-> sqs_worker
+  bus -.-> bus_worker
+  rabbit -.-> rabbit_worker
+  kafka -.-> kafka_worker
+  pubsub -.-> pubsub_worker
+  sqs_worker --> archive
+  bus_worker --> archive
+  rabbit_worker --> archive
+  kafka_worker --> archive
+  pubsub_worker --> archive
+  linkStyle 0,1,2,3,4,5,6,7,8,9 stroke-dasharray: 6 4
+%% diagrams:{"v":1,"description":"The same orders go through SQS, Service Bus, RabbitMQ, Kafka and Pub/Sub. A few name an old item, and packing those fails. Compare what each queue does with an order that always fails, with one that only fails for a while, and what a pause between tries changes. Every queue keeps its product's defaults, with no dead-letter queue of your own.","nodes":{"shop":["shop","client.browser"],"sqs":["sqs","aws.sqs"],"bus":["bus","azure.service-bus.queue"],"rabbit":["rabbit","rabbitmq.queue"],"kafka":["kafka","kafka.topic"],"pubsub":["pubsub","gcp.pubsub"],"sqs_worker":["sqs-worker","generic.service"],"bus_worker":["bus-worker","generic.service"],"rabbit_worker":["rabbit-worker","generic.service"],"kafka_worker":["kafka-worker","generic.service"],"pubsub_worker":["pubsub-worker","generic.service"],"archive":["archive","generic.service"]},"edges":["to-sqs","to-bus","to-rabbit","to-kafka","to-pubsub","sqs-pack","bus-pack","rabbit-pack","kafka-pack","pubsub-pack","sqs-look","bus-look","rabbit-look","kafka-look","pubsub-look"],"relations":{}}

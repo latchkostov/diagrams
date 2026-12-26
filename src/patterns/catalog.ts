@@ -1,3 +1,4 @@
+import { PLANNING_REVISIONS } from "../model/revisions";
 import { autoscaledWorkers } from "./autoscaled";
 import type { DiagramEdge, DiagramFile, PlanningModel } from "../model/types";
 
@@ -556,7 +557,7 @@ export function patternDiagram(id: PatternId, direction: "LR" | "TB" = "LR"): Di
   const { parts, links } = PATTERNS[id] as PatternShape;
   return {
     format: "diagrams/v2",
-    planning: { revision: "p4-w3", requestRoutes: [] },
+    planning: { revision: PLANNING_REVISIONS.at(-1)!, requestRoutes: [] },
     title: id,
     direction,
     nodes: Object.entries(parts).map(([part, { at, ...rest }]) => ({

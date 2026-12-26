@@ -100,6 +100,8 @@ export interface NodeSimState {
   /** Messages lost here because they had nowhere to go (node down, no DLQ, etc.). Work dropped below a caller that then
    * completed on its fallback was not lost, and is never counted. */
   dropped: number;
+  /** Brokers: failed or refused deliveries that are back here and wait out their delay. Not in `backlog` or `lag`. */
+  redelivering?: number;
   /** Arrival losses while down, separately from exhausted broker deliveries. */
   outageDropped?: number;
   /** Messages a deny rule on one of this node's outgoing connections stopped. On purpose: not a loss. */
@@ -425,6 +427,8 @@ export interface TraceStep {
   via?: ParticleKind;
   /** send: when it arrives at the other end. */
   until?: number;
+  /** send, via retry: how long it then waits at its broker before it may be delivered again. */
+  waitMs?: number;
   /** copy: the message it was copied from. */
   parent?: number;
   /** fail / retry / deadletter: the delivery attempt (1-based). */

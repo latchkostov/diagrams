@@ -12,7 +12,7 @@ export type FindingWords =
       kind: "dead-letter";
       broker: string;
       /** redrive: redelivered until retention ends; skip: a log commits past the record; drop: lost. */
-      policy: "redrive" | "skip" | "drop";
+      policy: "redrive" | "blocked" | "skip" | "drop";
       /** The consumer that can fail, and why: its failure rate, or a saved simulation that makes it fail. */
       failing: { name: string; rate?: number; simulation?: string; more: number };
       gap: RouteGap;
@@ -95,6 +95,7 @@ export type FixWords =
   | { kind: "add-dlq" | "add-registry" | "ha-pair" }
   | { kind: "take-all" | "through" | "in-front" | "ask" | "message"; name: string }
   | { kind: "reader"; name: string; id: string; deadLetters: boolean }
+  | { kind: "give-up"; count: number; takeAll?: string }
   | { kind: "replicas"; to: number }
   | { kind: "size"; size: DeviceSize; model: string }
   /** Replicas and partitions, in order; a change with broker vocabulary is the fix's next `brokerChanges` entry. */

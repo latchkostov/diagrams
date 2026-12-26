@@ -1,0 +1,139 @@
+{
+  "evidence": {
+    "played": [
+      { "id": "never-works", "title": "Three orders that can never be packed", "playedMs": 45000, "capped": false },
+      { "id": "short-outage", "title": "The archive is down for 15 seconds", "playedMs": 50000, "capped": false },
+      { "id": "with-a-pause", "title": "The same outage, with a pause between tries", "playedMs": 50000, "capped": false }
+    ],
+    "expectationSummaries": [
+      { "id": "never-works", "title": "Three orders that can never be packed", "playedMs": 45000, "scale": 1, "total": 5, "complete": true, "passed": 2, "failed": 3, "pending": 0, "failedLabels": ["Service Bus sets no order aside", "RabbitMQ loses no order", "Kafka's reader skips no order"] },
+      { "id": "short-outage", "title": "The archive is down for 15 seconds", "playedMs": 50000, "scale": 1, "total": 5, "complete": true, "passed": 3, "failed": 2, "pending": 0, "failedLabels": ["Service Bus sets no order aside", "Kafka's reader skips no order"] },
+      { "id": "with-a-pause", "title": "The same outage, with a pause between tries", "playedMs": 50000, "scale": 1, "total": 5, "complete": true, "passed": 5, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
+    "outcomeSummaries": [
+      [
+        "never-works",
+        { "id": "never-works", "title": "Three orders that can never be packed", "playedMs": 45000, "scale": 1, "dropped": 6, "destinations": [], "moreDestinations": 0 }
+      ],
+      [
+        "short-outage",
+        { "id": "short-outage", "title": "The archive is down for 15 seconds", "playedMs": 50000, "scale": 1, "dropped": 224, "destinations": [], "moreDestinations": 0 }
+      ],
+      [
+        "with-a-pause",
+        { "id": "with-a-pause", "title": "The same outage, with a pause between tries", "playedMs": 50000, "scale": 1, "dropped": 67, "destinations": [], "moreDestinations": 0 }
+      ]
+    ],
+    "unplayed": [],
+    "tooBig": [],
+    "losses": [
+      { "simulation": "Three orders that can never be packed", "node": "rabbit", "broker": true, "what": "dropped", "count": 3, "expects": "none" },
+      { "simulation": "Three orders that can never be packed", "node": "kafka", "broker": true, "what": "dropped", "count": 3, "expects": "none" },
+      { "simulation": "The archive is down for 15 seconds", "node": "kafka", "broker": true, "what": "dropped", "count": 4, "expects": "none" },
+      {
+        "simulation": "The archive is down for 15 seconds",
+        "node": "archive",
+        "broker": false,
+        "what": "dropped",
+        "count": 220,
+        "onPurpose": { "count": 220, "why": "down" }
+      },
+      {
+        "simulation": "The same outage, with a pause between tries",
+        "node": "archive",
+        "broker": false,
+        "what": "dropped",
+        "count": 67,
+        "onPurpose": { "count": 67, "why": "down" }
+      }
+    ],
+    "dropped": [
+      {
+        "id": "dropped:rabbit",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "rabbit",
+        "elements": ["rabbit", "rabbit-worker"],
+        "title": "Messages are lost at RabbitMQ queue",
+        "message": "Messages RabbitMQ worker kept failing ran out of deliveries and were lost: RabbitMQ queue has no dead-letter queue.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      },
+      {
+        "id": "dropped:kafka",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "kafka",
+        "elements": ["kafka", "kafka-worker"],
+        "title": "Messages are lost at Kafka topic",
+        "message": "Messages Kafka worker kept failing ran out of deliveries and were lost: Kafka topic has no dead-letter queue.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      }
+    ]
+  },
+  "planned": [
+    { "node": "archive", "simulation": "The archive is down for 15 seconds", "what": "dropped", "count": 220, "why": "down" },
+    { "node": "archive", "simulation": "The same outage, with a pause between tries", "what": "dropped", "count": 67, "why": "down" }
+  ],
+  "counted": 2,
+  "findings": [
+    {
+      "id": "dead-letter:rabbit",
+      "rule": "dead-letter",
+      "severity": "suggestion",
+      "target": "rabbit",
+      "elements": ["rabbit", "rabbit-worker"],
+      "fix": {
+        "ops": [
+          { "op": "add_node", "kind": "rabbitmq.queue", "label": "RabbitMQ queue.dlq", "sublabel": "dead-letter exchange", "key": "new-dlq" },
+          { "op": "connect", "from": "rabbit", "to": "new-dlq", "kind": "async", "label": "dead letters", "key": "new-dlq-route" },
+          { "op": "update", "target": "new-dlq-route", "props": { "dlq": true } }
+        ],
+        "needsChoice": false
+      },
+      "evidence": [{ "simulation": "Three orders that can never be packed", "what": "dropped", "count": 3 }],
+      "evidenceText": ["3 dropped in “Three orders that can never be packed”"]
+    },
+    {
+      "id": "dropped:kafka",
+      "rule": "dropped",
+      "severity": "suggestion",
+      "target": "kafka",
+      "elements": ["kafka", "kafka-worker"],
+      "evidence": [
+        { "simulation": "Three orders that can never be packed", "what": "dropped", "count": 3 },
+        { "simulation": "The archive is down for 15 seconds", "what": "dropped", "count": 4 }
+      ],
+      "evidenceText": [
+        "3 dropped in “Three orders that can never be packed”",
+        "4 dropped in “The archive is down for 15 seconds”"
+      ]
+    }
+  ],
+  "agentReport": {
+    "findings": [
+      {
+        "id": "dead-letter:rabbit",
+        "rule": "dead-letter",
+        "severity": "suggestion",
+        "title": "RabbitMQ queue has no dead-letter queue",
+        "message": "If RabbitMQ worker can't handle a message, it's dropped after 20 deliveries. A command queue is where losing messages hurts most.",
+        "targets": ["rabbit", "rabbit-worker"],
+        "evidence": ["3 dropped in “Three orders that can never be packed”"],
+        "fix": {
+          "label": "Add dead-letter queue",
+          "ops": [
+            { "op": "add_node", "kind": "rabbitmq.queue", "label": "RabbitMQ queue.dlq", "sublabel": "dead-letter exchange", "key": "new-dlq" },
+            { "op": "connect", "from": "rabbit", "to": "new-dlq", "kind": "async", "label": "dead letters", "key": "new-dlq-route" },
+            { "op": "update", "target": "new-dlq-route", "props": { "dlq": true } }
+          ]
+        }
+      }
+    ],
+    "summary": "0 warnings, 2 suggestions.",
+    "simulations": "Played 3 saved simulations (at most 60 s each). On purpose, not findings: 220 dropped at archive in “The archive is down for 15 seconds”; 67 dropped at archive in “The same outage, with a pause between tries”.",
+    "hint": "To fix one, send its fix.ops to edit_diagram as they are (one undo step). Only the person can ignore a finding.",
+    "more": "1 more finding omitted; call check_diagram with rules to see them."
+  }
+}

@@ -4,6 +4,7 @@ import type { EdgeSimState } from "../sim/types";
 import type { NodeSimState } from "../sim/types";
 import type { DiagramFile } from "../model/types";
 import { compileTopology } from "../sim/topology";
+import { t } from "../i18n";
 import {
   dockedNodeVitals,
   edgeReadoutKind,
@@ -109,6 +110,16 @@ describe("problem-first summaries", () => {
         expect(summary.sections).toHaveLength(3);
       }
     }
+  });
+  it("a broker's messages waiting to be delivered again take the place of its work in flight", () => {
+    const keys = (redelivering?: number) =>
+      nodeSummary(node({ role: "queue", redelivering }), []).vitals.map((vital) => vital.key);
+    expect(keys()).toEqual(["rate", "backlog", "groups", "inFlight"]);
+    expect(keys(4)).toEqual(["rate", "backlog", "groups", "retrying"]);
+    expect(nodeSummary(node({ role: "queue", redelivering: 4 }), []).vitals[3]).toMatchObject({
+      label: t("hover.toRetry"),
+      value: "4",
+    });
   });
   it("does not call retained unread messages lag, or deny-rule refusals losses", () => {
     const summary = nodeSummary(node({ role: "topic", noConsumer: true, backlog: 30, blocked: 4 }), [], true);

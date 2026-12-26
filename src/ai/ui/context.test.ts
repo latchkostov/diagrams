@@ -88,6 +88,22 @@ describe("context", () => {
     expect(text).not.toContain("shopper");
     expect(text).toContain('Failing expectations: "No backlog"');
   });
+
+  it("a queue whose messages wait to be delivered again comes before a node with less to do", () => {
+    const node = (id: string, extra: object) => ({
+      id,
+      status: "up",
+      backlog: 0,
+      inFlight: 0,
+      throughput: 0,
+      ...extra,
+    });
+    const nodes = { api: node("api", { inFlight: 5 }), db: node("db", { redelivering: 40 }) };
+    const state = { playing: true, snapshot: { time: 0, inSystem: 45, nodes } } as unknown as LiveState;
+    const text = liveText(state, diagram(), 1);
+    expect(text).toContain("40 waiting to be delivered again");
+    expect(text).not.toContain('"api"');
+  });
 });
 
 describe("prompts for live view and explain", () => {

@@ -5,7 +5,8 @@ import type { DeliveryPolicy } from "./deliveryPolicy";
  * (and the read-only viewer it ships in) carries the numbers, not the citations.
  */
 export interface DeliveryEvidence {
-  key: keyof DeliveryPolicy;
+  /** A policy's setting, or what a Lambda function that reads the log does (VendorDelivery.lambda). */
+  key: keyof DeliveryPolicy | "lambda";
   evidence: "default" | "assumption";
   note: string;
   url: string;
@@ -24,7 +25,15 @@ const RABBIT_QUORUM = "https://www.rabbitmq.com/docs/quorum-queues";
 const FUNCTIONS_QUEUE = "https://learn.microsoft.com/azure/azure-functions/functions-bindings-storage-queue";
 const PUBSUB_DLT = "https://cloud.google.com/pubsub/docs/dead-letter-topics";
 const PUBSUB_PROPERTIES = "https://cloud.google.com/pubsub/docs/subscription-properties";
+const LAMBDA_KINESIS = "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html";
+const LAMBDA_KAFKA = "https://docs.aws.amazon.com/lambda/latest/dg/kafka-retry-configurations.html";
+const KCL = "https://docs.aws.amazon.com/streams/latest/dev/troubleshooting-consumers.html";
+const FUNCTIONS_EVENT_HUBS =
+  "https://learn.microsoft.com/en-us/azure/azure-functions/functions-reliable-event-processing";
+const EVENT_PROCESSOR = "https://learn.microsoft.com/en-us/azure/event-hubs/event-processor-balance-partition-load";
 const CHECKED = "2026-12-23";
+/** Event Hubs, Kinesis and Lambda's event source mappings (p4-w4). */
+const CHECKED_LOGS = "2026-12-25";
 
 const serviceBus: readonly DeliveryEvidence[] = [
   {
@@ -88,6 +97,13 @@ const kafka: readonly DeliveryEvidence[] = [
     note: "DefaultErrorHandler defaults to FixedBackOff(0, 9): ten deliveries in all.",
     url: SPRING_KAFKA,
     checked: CHECKED,
+  },
+  {
+    key: "lambda",
+    evidence: "default",
+    note: "A Lambda event source mapping for Kafka retries a failed batch without end; with an on-failure destination (provisioned mode) it applies at most 10 retries: eleven deliveries in all.",
+    url: LAMBDA_KAFKA,
+    checked: CHECKED_LOGS,
   },
   {
     key: "redeliveryMs",
@@ -170,6 +186,61 @@ const pubsub: readonly DeliveryEvidence[] = [
   },
 ];
 
+const kinesis: readonly DeliveryEvidence[] = [
+  {
+    key: "deadLetter",
+    evidence: "assumption",
+    note: "A stream has no dead-letter queue. With the Kinesis Client Library an exception from the record processor is absorbed and the batch isn't sent again, so its records are skipped.",
+    url: KCL,
+    checked: CHECKED_LOGS,
+  },
+  {
+    key: "maxDeliveryCount",
+    evidence: "assumption",
+    note: "One delivery with the Kinesis Client Library, which doesn't resend a failed batch to avoid retrying it forever.",
+    url: KCL,
+    checked: CHECKED_LOGS,
+  },
+  {
+    key: "lambda",
+    evidence: "default",
+    note: "A Lambda event source mapping retries a failed batch until its records expire, and the shard waits: up to a week with the default settings. Only then does an on-failure destination get them.",
+    url: LAMBDA_KINESIS,
+    checked: CHECKED_LOGS,
+  },
+  {
+    key: "redeliveryMs",
+    evidence: "assumption",
+    note: "No wait between Lambda's attempts is documented for this case, so the next one starts at once.",
+    url: LAMBDA_KINESIS,
+    checked: CHECKED_LOGS,
+  },
+];
+
+const eventHubs: readonly DeliveryEvidence[] = [
+  {
+    key: "deadLetter",
+    evidence: "assumption",
+    note: "An event hub has no dead-letter queue. Azure Functions, the usual consumer, moves its pointer on whether the function succeeded or not, so a failed event is skipped; other clients decide in their own error handling.",
+    url: FUNCTIONS_EVENT_HUBS,
+    checked: CHECKED_LOGS,
+  },
+  {
+    key: "maxDeliveryCount",
+    evidence: "assumption",
+    note: "One delivery: an Event Hubs trigger retries only with a retry policy, and the event processor leaves retries to your code.",
+    url: EVENT_PROCESSOR,
+    checked: CHECKED_LOGS,
+  },
+  {
+    key: "redeliveryMs",
+    evidence: "assumption",
+    note: "No delay by default; a Functions retry policy sets its own delay between attempts.",
+    url: FUNCTIONS_EVENT_HUBS,
+    checked: CHECKED_LOGS,
+  },
+];
+
 /** Sources by base stencil id: the same keys as DELIVERY_POLICIES. */
 export const DELIVERY_EVIDENCE: Readonly<Record<string, readonly DeliveryEvidence[]>> = {
   "azure.service-bus.queue": serviceBus,
@@ -178,6 +249,8 @@ export const DELIVERY_EVIDENCE: Readonly<Record<string, readonly DeliveryEvidenc
   "kafka.topic": kafka,
   "confluent.cloud": kafka,
   "aws.msk": kafka,
+  "aws.kinesis": kinesis,
+  "azure.event-hubs": eventHubs,
   "rabbitmq.queue": rabbitQueue,
   "azure.storage-queue": storageQueue,
   "gcp.pubsub": pubsub,

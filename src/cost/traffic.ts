@@ -681,11 +681,15 @@ function handOver(chances: Chances, called: (edge: CompiledEdge, m: Message) => 
   function settle(edges: readonly CompiledEdge[], m: Message, rates: readonly number[], all: number) {
     const broker = props[edges[0].from];
     const count = broker.maxDeliveryCount;
-    const limit = deliveryLimit({ props: broker, dlq: graves.get(edges[0].from) });
+    const limitOf = (reader?: string) => deliveryLimit({ props: broker, dlq: graves.get(edges[0].from) }, reader);
+    const log = broker.deadLetter === "skip";
+    const limit = limitOf();
     const readers = edges.map((edge, i) => ({
+      // A log's reader has them all to itself, and a Lambda function may never give up.
+      count: log ? limitOf(design.stencils.get(edge.to)) : count,
       part: all ? rates[i] / all : 0,
       failed: fails(edge.to, { type: edge.emits ?? m.type, route: m.route }, edge.endpointId),
-      keeps: props[edge.to].retry === "inplace" || broker.deadLetter === "skip",
+      keeps: props[edge.to].retry === "inplace" || log,
       deliveries: 0,
       attempts: 0,
       handled: 0,
@@ -696,13 +700,14 @@ function handOver(chances: Chances, called: (edge: CompiledEdge, m: Message) => 
       let next = 0;
       for (const r of readers) {
         const part = now * r.part;
-        const tries = r.keeps ? count - k : 1;
-        const lost = r.failed ** tries;
+        const tries = r.keeps ? r.count - k : 1;
+        // One it never gives up on stays with it, and is neither lost nor handed out again.
+        const lost = tries === Infinity ? +(r.failed === 1) : r.failed ** tries;
         r.deliveries += part;
-        r.attempts += part * (r.failed < 1 ? (1 - lost) / (1 - r.failed) : tries);
+        r.attempts += part && part * (r.failed < 1 ? (1 - lost) / (1 - r.failed) : tries);
         r.handled += part * (1 - lost);
         if (k + tries < count) next += part * lost;
-        else left += part * lost;
+        else if (tries < Infinity) left += part * lost;
       }
       now = next;
     }

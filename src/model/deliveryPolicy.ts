@@ -13,7 +13,7 @@ type Revision = PlanningModel["revision"];
  * - `route`: after the last delivery, a drawn dead-letter connection takes the message, or it is dropped.
  * - `built-in`: the broker keeps it in its own dead-letter (or poison) queue; nothing is lost and no edge is drawn.
  * - `redrive`: without a dead-letter connection the broker redelivers until retention ends; with one, `route`.
- * - `skip`: a log (Kafka). It can't take a message back, so the consumer retries in place and holds its partition;
+ * - `skip`: a log (Kafka, Kinesis, Event Hubs). It can't take a message back, so the consumer retries in place and holds its partition;
  *   after the last delivery a dead-letter topic takes it, or the consumer commits past it (skipped, never processed).
  */
 export type DeadLetterMode = "route" | "built-in" | "redrive" | "skip";
@@ -28,6 +28,11 @@ export interface VendorDelivery {
   /** The first planning revision that runs this policy. */
   since: Revision;
   policy: DeliveryPolicy;
+  /**
+   * p4-w4: a Lambda function reads a failed record again until it expires, unless Max deliveries is set. This many
+   * deliveries before it goes to a drawn dead-letter route instead: Infinity where that waits for the expiry too.
+   */
+  lambda?: number;
 }
 
 export const LESSON_DELIVERY: Readonly<DeliveryPolicy> = { deadLetter: "route", maxDeliveryCount: 3, redeliveryMs: 0 };
@@ -46,7 +51,15 @@ const sqs = {
 const kafka = {
   since: "p4-w2",
   policy: { deadLetter: "skip", maxDeliveryCount: 10, redeliveryMs: 0 },
+  lambda: 11,
 } as const satisfies VendorDelivery;
+
+/** Their usual consumers move on after a failure: the Kinesis Client Library and an Event Hubs trigger. */
+const eventHubs = {
+  since: "p4-w4",
+  policy: { deadLetter: "skip", maxDeliveryCount: 1, redeliveryMs: 0 },
+} as const satisfies VendorDelivery;
+const kinesis = { ...eventHubs, lambda: Infinity } as const satisfies VendorDelivery;
 
 const rabbitQueue = {
   since: "p4-w2",
@@ -71,6 +84,8 @@ export const DELIVERY_POLICIES: Readonly<Record<string, Readonly<VendorDelivery>
   "kafka.topic": kafka,
   "confluent.cloud": kafka,
   "aws.msk": kafka,
+  "aws.kinesis": kinesis,
+  "azure.event-hubs": eventHubs,
   "rabbitmq.queue": rabbitQueue,
   "azure.storage-queue": storageQueue,
   "gcp.pubsub": pubsub,
@@ -85,6 +100,9 @@ export function vendorDelivery(stencil: string | undefined, role: SimRole, plann
   const entry = Object.hasOwn(DELIVERY_POLICIES, id) ? DELIVERY_POLICIES[id] : undefined;
   return entry && revisionAtLeast(planning?.revision, entry.since) ? entry : undefined;
 }
+
+/** Whether `stencil` reads a log as a Lambda function does (VendorDelivery.lambda). */
+export const rereads = (stencil: string | undefined) => !!stencil && baseStencilId(stencil) === "aws.lambda";
 
 /** Whether a document executes authored or vendor delivery policy at all. Older revisions keep the lesson policy. */
 export const deliveryPolicyEnabled = (planning: PlanningModel | undefined) => revisionAtLeast(planning?.revision, "p4");
