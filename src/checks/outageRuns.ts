@@ -101,9 +101,13 @@ export class OutageRuns {
   /** Shows an outage's row, or another of the rankings. */
   readonly focusOn = (focus: OutageFocus) => {
     const { kind, open } = this.focused;
-    if (kind === focus.kind && open === focus.open) return;
+    const view = this.view;
+    if (kind === focus.kind && open === focus.open && !(view.status === "done" && view.nothing)) return;
     this.focused = focus;
-    this.show(this.view);
+    if (view.status === "done" && view.nothing) {
+      const { nothing: _nothing, ...ranking } = view;
+      this.show(ranking);
+    } else this.show(view);
   };
 
   pick(id: string | null) {
@@ -163,7 +167,15 @@ export class OutageRuns {
       this.outcomes = [];
       this.focused = { kind: "component" };
     }
-    if (only) this.focused = { kind: only.kind, open: only.id };
+    if (only) {
+      this.focused = { kind: only.kind, open: only.id };
+      // A running sweep may already have answered the question. Keep one row per target.
+      if (this.plan && this.outcomes.some((outcome) => targetKey(targetOf(outcome)) === targetKey(only))) {
+        this.cancel = null;
+        this.finish();
+        return;
+      }
+    }
     const done = this.outcomes.map((o) => targetKey(targetOf(o)));
     let stopped = false;
     let halt = () => {};

@@ -37,8 +37,18 @@ const shop: DiagramFile = {
 const plain = (text: string) => text.replace(/[\u2068\u2069]/g, "");
 
 describe("the ranking for agents", () => {
+  it("marks the report incomplete when the sweep capped the eligible connections", () => {
+    const whole = viewOf("whole");
+    const plan = { ...whole.plan, beyond: { connections: 1, boundaries: 0 } };
+    const report = outageReport(shop, { ...whole, plan }, null);
+    expect(report.complete).toBe(false);
+    expect(report.note).toContain("Not tried: 1");
+  });
+
   it("lists each kind worst first, with ids to use in other tools", () => {
-    const report = outageReport(shop, viewOf("whole"), null);
+    const whole = viewOf("whole");
+    const plan = { ...whole.plan, beyond: { connections: 0, boundaries: 0 } };
+    const report = outageReport(shop, { ...whole, plan }, null);
     expect(report).toMatchObject({
       complete: true,
       summary: "Took down 8 components, one at a time. Also tried 5 boundaries and connections.",
@@ -68,9 +78,12 @@ describe("the ranking for agents", () => {
     );
     const only = viewOf("only");
     expect(outageReport(shop, only, null)).toMatchObject({ summary: "Only “Zone A” was tried.", complete: false });
+    const extra = ["other", "another"].map((node) => ({ ...only.outcomes[0], node }));
+    expect(plain(endedEarly({ ...only, outcomes: extra }))).toContain("2 of 15 tried");
     const nothing = { ...only, outcomes: [], nothing: { kind: "component", id: "replay" } } as Done;
     const name = () => "Replay tool";
     expect(outageReport(shop, nothing, null).summary).toBe(plain(endedEarly(nothing, name)));
+    expect(endedEarly({ ...nothing, early: undefined }, name)).toBe(endedEarly(nothing, name));
   });
 
   it("is the same whichever worker was first", () => {
@@ -147,6 +160,24 @@ describe("asking for it", () => {
   it("refuses what it can't try before it plays anything", async () => {
     const { runs, play } = setup();
     await expect(askOutages(shop, { target: "Web" }, runs)).rejects.toThrow("isn't taken down");
+    const d: DiagramFile = {
+      ...shop,
+      nodes: [...shop.nodes, { ...at, id: "watcher", label: "Monitor", stencil: "grafana" }],
+      edges: [
+        ...shop.edges,
+        { id: "watch", from: "orders", to: "watcher", relation: "flow" },
+        { id: "config", from: "orders", to: "payments", relation: "config" },
+        { id: "blocked", from: "orders", to: "payments", props: { deny: true } },
+        { id: "dead", from: "orders", to: "payments", props: { dlq: true } },
+      ],
+    };
+    d.annotations = [{ ...box, id: "note", kind: "note", text: "Annotation" }];
+    await expect(askOutages(d, { target: "note" }, runs)).rejects.toThrow("Choose a component");
+    await expect(askOutages(d, { simulation: "Night", signal: AbortSignal.abort() }, runs)).rejects.toThrow(
+      "cancelled",
+    );
+    for (const target of ["watcher", "watch", "config", "blocked", "dead"])
+      await expect(askOutages(d, { target }, runs)).rejects.toThrow("isn't taken down");
     await expect(askOutages(shop, { target: "no such thing" }, runs)).rejects.toThrow("Unknown reference");
     await expect(askOutages(shop, { simulation: "Night" }, runs)).rejects.toThrow('Saved: "rush"');
     expect(play).not.toHaveBeenCalled();

@@ -9,7 +9,8 @@ import { estimateTotalMs, trafficRateAt, trafficWindow } from "../sim/simulation
 import type { CompiledEdge } from "../sim/topology";
 import type { SimulationRun } from "../sim/types";
 import { familyOf } from "../stencils/profileFamilies";
-import { arrivalsOf, isMonitoring, type Arrivals } from "./arrivals";
+import { arrivalsOf, type Arrivals } from "./arrivals";
+import { isMonitoring } from "./outageEligibility";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
@@ -258,7 +259,7 @@ function boundaryMembers(ctx: CheckContext): Map<string, BoundaryMembers> {
   return new Map(
     [...ranges].map(([id, { start, end }]) => {
       const inside = members.slice(start, end).filter((node) => ctx.role(node) !== "none");
-      const own = inside.filter((node) => !sends(ctx, node));
+      const own = inside.filter((node) => !sends(ctx, node) && !isMonitoring(ctx.nodes.get(node)!.stencil));
       const mine = own.filter((node) => !isElsewhere(ctx.nodes.get(node)!.stencil));
       // One that holds only somebody else's services asks what happens when those stop.
       const down = new Set(mine.length ? mine : own);
@@ -398,9 +399,12 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
       .map((n) => n.id)
       .filter((id) => busy(id) > 0)
       .sort((a, b) => busy(b) - busy(a) || ctx.rank(a) - ctx.rank(b));
-    if (!candidates.length) return "traffic";
+    // The automatic ranking orders completed work. A specific question can include work still in flight.
+    if (!candidates.length && !opts.only) return "traffic";
+    const active = new Set(candidates);
+    if (opts.only) for (const { id } of components) if (normal.account.visits.has(id)) active.add(id);
     // Sampled, a trickle may not show at all: too few to try isn't the same as none.
-    const quiet = components.map((n) => n.id).filter((id) => !busy(id));
+    const quiet = components.map((n) => n.id).filter((id) => !active.has(id));
     const reached = reachedBy(ctx, traffic.simulation);
     const members = opts.componentsOnly ? new Map<string, BoundaryMembers>() : boundaryMembers(ctx);
     const place = new Map([...members.keys()].map((id, i) => [id, i]));
@@ -434,13 +438,13 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
     const done = new Set(opts.done);
     /** What to play for a target; nothing when no message reaches it. */
     const outageOf = ({ kind, id }: OutageTarget): Down[] => {
-      if (kind === "component") return candidates.includes(id) ? [{ node: id }] : [];
+      if (kind === "component") return active.has(id) ? [{ node: id }] : [];
       if (kind === "connection") {
         const e = used.find((e) => e.id === id);
         return e ? [{ node: id, connection: { from: e.from, to: e.to } }] : [];
       }
       const boundary = members.get(id);
-      return boundary?.down.some((node) => candidates.includes(node)) ? [{ node: id, boundary }] : [];
+      return boundary?.down.some((node) => active.has(node)) ? [{ node: id, boundary }] : [];
     };
     const targets = only ? [only] : targetsOf(plan).filter((target) => !done.has(targetKey(target)));
     for (const [i, outage] of targets.flatMap(outageOf).entries()) {

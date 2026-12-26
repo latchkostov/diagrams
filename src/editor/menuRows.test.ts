@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
+import { stencilRelation } from "../stencils/relations";
 import { stencils } from "../stencils/registry";
 import { checksPanel } from "../canvas/checks/checksPanel";
 import { commentsPanel } from "../canvas/comments/panel";
@@ -81,7 +82,7 @@ it("has at most twelve rows for every component type, connection and boundary, w
     // What only sends traffic, or has none, isn't taken down.
     const under = items(menuOf(d, "node", "n").find((row) => row.id === "node.simulation")?.children ?? []);
     expect([...node, ...under.map((row) => row.id)].includes("item.what-breaks"), id).toBe(
-      simRole !== "source" && simRole !== "none",
+      simRole !== "source" && simRole !== "none" && stencilRelation(id).in !== "telemetry",
     );
     // Never a submenu with one thing in it.
     if (node.includes("node.simulation")) expect(under.length, id).toBeGreaterThan(1);
@@ -109,6 +110,12 @@ it("offers it only while editing, where checks run, and for a connection that ca
   expect(simulation(d, "edge", "e", { mode: "live" })).not.toContain("edge.what-breaks");
   checksPanel.setAvailable(false);
   expect(rows(d, "node", "n")).not.toContain("item.what-breaks");
+  expect(simulation(d, "edge", "e")).not.toContain("edge.what-breaks");
+});
+
+it("does not offer to cut an explicit monitoring flow", () => {
+  const d = diagram("grafana");
+  d.edges[0].relation = "flow";
   expect(simulation(d, "edge", "e")).not.toContain("edge.what-breaks");
 });
 

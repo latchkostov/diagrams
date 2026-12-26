@@ -42,6 +42,17 @@ function setup() {
 }
 
 describe("the runs behind the card", () => {
+  it("uses an outcome already available during a sweep without trying that target twice", async () => {
+    const s = setup();
+    await s.start();
+    s.on().plan(plan);
+    s.on().outcome(outcome("a"));
+    s.runs.start(diagram(), null, { kind: "component", id: "a" });
+    await Promise.resolve();
+    expect(s.play).toHaveBeenCalledTimes(1);
+    expect(s.runs.get()).toMatchObject({ status: "done", early: "only", outcomes: [{ node: "a" }] });
+  });
+
   it("counts up, then shows the whole result", async () => {
     const s = setup();
     await s.start("s1");
@@ -200,9 +211,21 @@ describe("the runs behind the card", () => {
     s.on().end("complete");
     expect(s.runs.get()).toMatchObject({ early: "only", nothing: { kind: "component", id: "c" } });
     expect(s.runs.get()).toMatchObject({ outcomes: [{ node: "zone" }] });
+    s.runs.focusOn({ kind: "boundary", open: "zone" });
+    expect(s.runs.get()).not.toHaveProperty("nothing");
     // Then the rest.
     await s.start();
     expect(s.play.mock.lastCall![2]).toEqual({ done: ["boundary:zone"] });
+    s.on().plan(more);
+    s.on().outcome(outcome("a"));
+    s.on().outcome(outcome("b"));
+    s.on().end("complete");
+    await ask("c", "component");
+    s.on().end("complete");
+    expect(s.runs.get()).not.toHaveProperty("early");
+    expect(s.runs.get()).toMatchObject({ nothing: { kind: "component", id: "c" } });
+    s.runs.focusOn({ kind: "component", open: "a" });
+    expect(s.runs.get()).not.toHaveProperty("nothing");
   });
 
   it("counts components first, then what comes after them; the report has components only", async () => {

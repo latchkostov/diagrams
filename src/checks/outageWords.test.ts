@@ -37,6 +37,13 @@ it("says where a boundary or a connection is when its name is somebody else's to
   expect(within("in", "connection")).toBeUndefined();
 });
 
+it("names the collapsed parent of a hidden boundary even when its name is unique", () => {
+  const within = outageBoundary({ ...shop, groups: shop.groups!.filter((g) => g.id !== "us-cell") }, (id) =>
+    id === "group:eu-cell" ? "eu" : undefined,
+  );
+  expect(within("eu-cell", "boundary")).toBe("Europe");
+});
+
 it("names the collapsed boundary that both ends of a connection are in", () => {
   const within = outageBoundary(shop, (id) => (id.startsWith("eu-") ? "eu" : undefined));
   expect(within("eu-write", "connection")).toBe("Europe");

@@ -4253,7 +4253,7 @@ const en = {
   "fault.restoreNamed": "Restore {label}",
   "fault.unavailablePreset": "{name}: {reason}",
   "fault.needsBoundary": "needs a boundary",
-  "fault.needsLink": "needs a link that can be cut",
+  "fault.needsLink": "needs a link between two boundaries",
   "fault.needsNode": "needs a node",
   "runResult.loss": "Lost {count, plural, one {# message} other {# messages}} at {label}",
   "runResult.noLoss": "No messages lost",

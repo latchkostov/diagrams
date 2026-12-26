@@ -130,7 +130,8 @@ export function watch(
       seenAt(visits, node, origin, at).met[origin] ||= 2;
       for (const e of into.get(node) ?? []) {
         const way = ways.get(e.id);
-        if (way?.first[origin]) way.met[origin] ||= 2;
+        // A request can cross before the cut, then lose its answer while the connection is down.
+        if (way?.first[origin]) way.met[origin] ||= e.sync && h.answers && isDown(at) ? THERE : 2;
       }
     },
     onLoss({ origin, at = 0, node, dots }) {
@@ -465,8 +466,9 @@ export function damage(
     // At the end some aren't done. Those short of something already count for all that one of their kind delivers.
     const met = visits?.met[origin];
     if (met === 1 || met === THERE) {
-      // Several components can hold as much as gets to them meanwhile, half done: that's no part of what gets to them.
-      const those = met === THERE && parts && parts.length > 1 ? kind.there : kind;
+      // Count requests already waiting for replies separately from new traffic over the cut, just as for
+      // work already inside a boundary. Their lost answers add to the shortfall without diluting the new traffic.
+      const those = met === THERE && parts?.length !== 1 ? kind.there : kind;
       if (isDone) those.met += all;
       else if (all > got + SOME) those.metOpen++;
       those.metShort += Math.max(0, all - got);

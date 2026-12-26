@@ -1,7 +1,8 @@
 import { resolveRef } from "../ai/refs";
 import type { DiagramFile } from "../model/types";
 import type { OutageTarget } from "./outagePlan";
-import { findSimulation, outageReport, sendsOnly, type AgentRanking } from "./outageReport";
+import { canProbeEdge, canProbeNode } from "./outageEligibility";
+import { findSimulation, outageReport, type AgentRanking } from "./outageReport";
 import { OutageRuns, sendsTraffic, type NoResult } from "./outageRuns";
 
 // rank_outages (src/ai/webmcp/tools.ts): the Checks card's sweep, with its workers, its limits and its traffic when
@@ -19,15 +20,19 @@ const NOTHING_HERE = "This traffic sends nothing to a component in its first 45 
 
 function targetFor(diagram: DiagramFile, ref: string): OutageTarget {
   const id = resolveRef(diagram, ref, undefined, undefined, ["node", "edge", "group"]);
-  const kind = diagram.nodes.some((n) => n.id === id)
-    ? "component"
-    : diagram.edges.some((e) => e.id === id)
-      ? "connection"
-      : "boundary";
-  const target = { kind, id } as const;
-  if (sendsOnly(diagram, target))
-    throw new Error("That one sends the traffic, or has none, so it isn't taken down. Ask for one messages reach.");
-  return target;
+  const node = diagram.nodes.find((n) => n.id === id);
+  const edge = diagram.edges.find((e) => e.id === id);
+  if (!node && !edge && !diagram.groups?.some((g) => g.id === id))
+    throw new Error("Choose a component, boundary or traffic connection to try.");
+  if (node && !canProbeNode(node.stencil))
+    throw new Error(
+      "A sender, monitor or non-simulated component isn't taken down. Ask for a component that handles traffic.",
+    );
+  if (edge && !canProbeEdge(edge, diagram.nodes.find((n) => n.id === edge.to)?.stencil))
+    throw new Error(
+      "This connection isn't taken down. Choose a traffic flow other than a denied, dead-letter or monitoring route.",
+    );
+  return { kind: node ? "component" : edge ? "connection" : "boundary", id };
 }
 
 export interface Asked {
@@ -41,6 +46,7 @@ export async function askOutages(
   { simulation, target, signal }: { simulation?: string; target?: string; signal?: AbortSignal },
   runs = new OutageRuns(),
 ): Promise<Asked> {
+  if (signal?.aborted) throw new Error("The call was cancelled.");
   const own = simulation === undefined && sendsTraffic(diagram);
   const saved = simulation === undefined ? diagram.simulations?.[0] : findSimulation(diagram, simulation);
   const traffic = own ? undefined : saved;

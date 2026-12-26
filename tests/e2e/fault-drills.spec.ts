@@ -303,7 +303,7 @@ for (const layout of ["ungrouped", "same-boundary"] as const) {
           fault:
             layout === "ungrouped"
               ? { kind: "boundary", boundary: "missing-zone", down: true }
-              : { kind: "link", edge: "request", cut: true },
+              : { kind: "link", edge: "missing-link", cut: true },
         },
       },
     ];

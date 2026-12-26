@@ -6,8 +6,9 @@ across and nobody is told, so a caller waits until its own time limit. Every row
 
 - **On the canvas.** While the result is open, the diagram shows it: the more an outage stops, the stronger the band, with
   the row's number and percentage. Select a row to see its component, or a component to open its row.
-- **Ask about one.** Right-click a component or a boundary: **What breaks if this goes down?** On a connection it's under
-  **Simulation**: **What breaks if this is cut?** Or type "What breaks" in Ctrl+K.
+- **Ask about one.** Right-click a component or boundary and choose **What breaks if this goes down?** If the component
+  has a **Simulation** submenu, look there. For a connection, choose **Simulation ▸ What breaks if this is cut?**
+  To open the full ranking, type "What breaks" in Ctrl+K.
 - **Try the rest** goes on after a run that was stopped or ran out of time, and keeps what it found.
 - **Fairer numbers.** A call that a limit turned away but the caller's fallback answered no longer counts as harm.
 - **AI agents** have a new read-only tool, `rank_outages`, with the same ranking and the same limits.

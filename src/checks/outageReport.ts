@@ -1,5 +1,4 @@
 import type { DiagramFile, Simulation } from "../model/types";
-import { stencilRole } from "../stencils/roles";
 import {
   MOST,
   OUTAGE_MS,
@@ -11,7 +10,6 @@ import {
   type OutageKind,
   type OutageOutcome,
   type OutagePlan,
-  type OutageTarget,
 } from "./outagePlan";
 import type { OutageView } from "./outageRuns";
 import { readingRank } from "./readingRank";
@@ -56,7 +54,7 @@ export interface AgentOutage {
 
 export interface AgentRanking {
   summary: string;
-  /** False: something wasn't tried, and `summary` says why. */
+  /** When incomplete, the summary or note explains what was left out. */
   complete: boolean;
   assumption: string;
   note?: string;
@@ -177,7 +175,7 @@ export function outageReport(diagram: DiagramFile, view: Done, traffic: string |
       : early === "only" && one
         ? `Only “${called(one.node)}” was tried.`
         : outageSummary({ ...view, outcomes }),
-    complete: !early,
+    complete: !early && !beyond,
     assumption: assumption(plan, traffic),
     ...(notes.length ? { note: notes.join(" ") } : {}),
   };
@@ -217,11 +215,6 @@ export function outageReport(diagram: DiagramFile, view: Done, traffic: string |
   }
   return build();
 }
-
-/** What's asked for is never taken down: it sends the traffic. */
-export const sendsOnly = (diagram: DiagramFile, target: OutageTarget): boolean =>
-  target.kind === "component" &&
-  ["source", "none"].includes(stencilRole(diagram.nodes.find((n) => n.id === target.id)?.stencil ?? ""));
 
 /** A saved simulation by its id, else by its title. */
 export function findSimulation(diagram: DiagramFile, wanted: string): Simulation {

@@ -38,6 +38,7 @@ import { arrangementSelection } from "./arrangementSelection";
 import { shortcutKeys } from "./shortcuts";
 import { checksPanel } from "../canvas/checks/checksPanel";
 import { commentsPanel } from "../canvas/comments/panel";
+import { canProbeEdge, canProbeNode } from "../checks/outageEligibility";
 import { editingRuns } from "../canvas/checks/editingRuns";
 import { capacityOverlay } from "../live/capacityOverlay";
 import { isFlowEdgeTarget, relationshipAction } from "./relationActions";
@@ -51,8 +52,8 @@ import { hasOwnLatency } from "../model/ownLatency";
 const OUTAGE_WORDS = "outage fail blast radius resilience cut";
 /** A connection that messages go over, and that its outage can be asked of. */
 const canAskCut = (ctx: ActionContext) => {
-  const { dlq, deny } = ctx.editor.getEdge(ctx.edgeId!)?.props ?? {};
-  return checksPanel.isAvailable() && isFlowEdgeTarget(ctx) && !dlq && !deny;
+  const edge = ctx.editor.getEdge(ctx.edgeId!);
+  return checksPanel.isAvailable() && canProbeEdge(edge, edge && ctx.editor.getNode(edge.to)?.stencil);
 };
 const askCut = ({ edgeId }: ActionContext) => ({
   label: t("menu.whatBreaksCut"),
@@ -544,8 +545,7 @@ export function builtinActions(): Action[] {
       keywords: OUTAGE_WORDS,
       // What sends the traffic, or has none, isn't taken down.
       when: ({ editor, nodeId }) =>
-        checksPanel.isAvailable() &&
-        !(nodeId && /source|none/.test(getStencil(editor.getNode(nodeId)?.stencil ?? "").simRole ?? "")),
+        checksPanel.isAvailable() && (!nodeId || canProbeNode(editor.getNode(nodeId)?.stencil)),
       run: ({ nodeId, groupId }) =>
         checksPanel.ask(groupId ? { kind: "boundary", id: groupId } : { kind: "component", id: nodeId! }),
     },

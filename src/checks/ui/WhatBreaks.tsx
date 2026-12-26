@@ -153,7 +153,7 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
       case "done": {
         if (stale) return view.early === "edit" ? t("whatBreaks.edited") : t("whatBreaks.stale");
         if (p.traffic !== p.used) return otherTraffic();
-        return view.early ? endedEarly(view, called) : complete(view);
+        return view.nothing || view.early ? endedEarly(view, called) : complete(view);
       }
     }
   })();
@@ -467,12 +467,14 @@ export function WhatBreaks({
     if (!asked) return;
     checksPanel.ask(null);
     const only = asked === "all" ? undefined : asked;
+    if (!only && view.status === "running" && !view.only) return;
     const now = editor.getDiagram();
     const known =
       view.status === "done" && !runs.isStale(now) && runs.traffic(now, sendsTraffic(now)) === runs.usedTraffic();
     if (known && only && view.outcomes.some((o) => targetKey(targetOf(o)) === targetKey(only)))
       runs.focusOn({ kind: only.kind, open: only.id, onCanvas: true });
     else if (only || !known || view.early) run(only);
+    else if (view.nothing) runs.focusOn({ kind: "component" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time it's asked
   }, [asked]);
   const marks = useMemo(() => {

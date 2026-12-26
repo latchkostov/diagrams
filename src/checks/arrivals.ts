@@ -1,6 +1,6 @@
 import type { Simulation } from "../model/types";
 import type { HandledMessage } from "../sim/types";
-import { stencilRelation } from "../stencils/relations";
+import { isMonitoring } from "./outageEligibility";
 import type { CompiledEdge } from "../sim/topology";
 import { isBroker, type CheckContext } from "./context";
 
@@ -9,8 +9,6 @@ import { isBroker, type CheckContext } from "./context";
 // A dead letter hasn't arrived (unless something sends it back to where traffic ends), and a copy for monitoring, or
 // for a topic nobody reads, is beside the way. In a loop messages never leave there's no last component: each time
 // round counts. Only questions about the diagram are answered here; what is counted comes from a run.
-
-export const isMonitoring = (stencil: string) => stencilRelation(stencil).in === "telemetry";
 
 export interface Arrivals {
   /** For one run: how many times a message arrived by a component handling it. */

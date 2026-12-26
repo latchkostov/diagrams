@@ -70,6 +70,15 @@ Tried in the built app at 1280×720 and 390×844, light and dark, in Arabic and 
   (×4)".
 - Asking about a connection from its menu could end at a name under the list, without an answer: it now has its row.
 
+### Follow-up review
+
+- Asking about a slow service uses arrivals even when the baseline ends before its first reply. An idle target gets
+  its own message, which clears when the reader returns to an earlier result.
+- The menu and the agent tool both exclude monitoring components and flows into them. The report marks a ranking
+  incomplete when the limit on boundaries or connections leaves some out.
+- Selecting a collapsed boundary reveals its card. A hidden boundary names the collapsed parent that contains it.
+- A regional connectivity drill still requires a crossing between boundaries. A single cut can be within one boundary.
+
 ### Not done
 
 See [the follow-ups](../backlog/2026-12-24-what-breaks-first-followups.md).

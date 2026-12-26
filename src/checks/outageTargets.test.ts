@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { DiagramFile, DiagramNode } from "../model/types";
 import { edge, fast, node, sweep } from "../test/outages";
 import { MOST, outageSimulation, targetKey, targetOf, targetsOf } from "./outagePlan";
+import { arrivalsOf } from "./arrivals";
+import { buildContext } from "./context";
+import { SAMPLE_MS, watch } from "./outageDamage";
 import type { SweepOptions } from "./outageSweep";
 
 // What breaks first, for whole boundaries and single connections: which are tried, what goes down with them, and that
@@ -93,6 +96,15 @@ describe("what a sweep tries besides components", () => {
     expect(s.by("out").boundary).toEqual({ down: ["psp", "mail"], keeps: [] });
   });
 
+  it("a monitor in a boundary does not protect the only service in it", () => {
+    const d = shop();
+    d.nodes.push(inside("out", node("monitor", "grafana")));
+    d.nodes.find((n) => n.id === "psp")!.group = "out";
+    d.groups!.push(box("out"));
+    const only = { kind: "boundary", id: "out" } as const;
+    expect(all(d, { only }).by("out").boundary).toEqual({ down: ["psp"], keeps: ["monitor"] });
+  });
+
   it("leaves out boundaries that say nothing new", () => {
     const d = shop();
     d.nodes = d.nodes.map((n) =>
@@ -140,6 +152,52 @@ describe("what a sweep tries besides components", () => {
     expect(s.by("orders").recoveredMs).toBe(0);
     expect(s.by("api-orders").recoveredMs).toBeNull();
     expect(s.by("api-orders").waiting).toBeGreaterThan(100);
+  });
+
+  it("counts a request sent before a cut if the answer would cross during it", () => {
+    const d = file({
+      planning: { revision: "p4-w3" },
+      nodes: [
+        node("web", "client.browser"),
+        node("api", "service.node", fast),
+        node("db", "postgres", { latencyMs: 3000, jitter: 0 }),
+      ],
+      edges: [edge("web", "api", "async"), edge("api", "db", "sync")],
+    });
+    const ctx = buildContext(d);
+    const traffic = [{ id: "burst", node: "web", shape: { kind: "burst" as const, count: 1, atMs: 4000 } }];
+    const sim = { id: "s", title: "Before the cut", durationMs: 30000, traffic };
+    const observe = (cut: number) => {
+      const watched = watch(ctx, arrivalsOf(ctx, sim), sim, cut, ctx.topology.edges);
+      for (let ms = SAMPLE_MS; ms <= 10000; ms += SAMPLE_MS) {
+        watched.run.step(SAMPLE_MS);
+        watched.read(ms);
+      }
+      return watched.account().ways.get("api-db")!.met[0];
+    };
+    expect(observe(5000)).toBe(3); // Already waiting for an answer when the cut started.
+    expect(observe(9000)).toBe(2);
+  });
+
+  it("can probe a slow component or its boundary before the first request finishes", () => {
+    const slow = inside("zone", node("db", "postgres", { latencyMs: 45000, jitter: 0 }));
+    const d = file({
+      nodes: [node("web", "client.browser", { ratePerSec: 10 }), slow],
+      groups: [box("zone")],
+      edges: [edge("web", "db", "async")],
+    });
+    for (const only of [
+      { kind: "component", id: "db" },
+      { kind: "boundary", id: "zone" },
+      { kind: "connection", id: "web-db" },
+    ] as const) {
+      const result = all(d, { only });
+      expect(result.end).toBe("complete");
+      expect(result.outcomes.map(targetOf)).toEqual([only]);
+    }
+    d.nodes.push(node("api", "service.node", fast));
+    d.edges = [edge("web", "api", "async"), edge("api", "db", "async")];
+    expect(all(d, { only: { kind: "component", id: "db" } }).outcomes).toMatchObject([{ node: "db" }]);
   });
 
   it("never cuts what carries no message, nor what only feeds monitoring", () => {

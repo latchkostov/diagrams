@@ -1,3 +1,4 @@
+import { GROUP_PREFIX } from "../canvas/types";
 import { t } from "../i18n";
 import { formatList } from "../i18n/list";
 import { formatNumber } from "../i18n/number";
@@ -40,7 +41,7 @@ export function outageBoundary(diagram: DiagramFile, cardOf: (id: string) => str
   const parents = new Map(diagram.groups?.map((g) => [g.id, g.group]));
   const same = (id: string) => [...boundaries.values()].filter((name) => name === boundaries.get(id)).length > 1;
   const where = (id: string, kind: OutageKind) => {
-    if (kind === "boundary") return same(id) ? parents.get(id) : undefined;
+    if (kind === "boundary") return cardOf(GROUP_PREFIX + id) ?? (same(id) ? parents.get(id) : undefined);
     const e = kind === "connection" ? edges.get(id) : undefined;
     if (e) {
       const card = cardOf(e.from);
@@ -177,13 +178,14 @@ export function endedEarly(
   view: Extract<OutageView, { status: "done" }>,
   name: (target: OutageTarget) => string = ({ id }) => id,
 ): string {
+  if (view.nothing) return t("whatBreaks.onlyNothing", { name: isolate(name(view.nothing)) });
   const { more, ...tried } = outagesTried(view.plan, view.outcomes);
   if (view.early === "only") {
     const [one] = view.outcomes;
-    if (view.nothing) return t("whatBreaks.onlyNothing", { name: isolate(name(view.nothing)) });
+    const extra = view.outcomes.length - tried.done - more.done;
     return view.outcomes.length === 1
       ? t("whatBreaks.only", { name: isolate(name(targetOf(one))) })
-      : t("whatBreaks.someTried", { done: tried.done + more.done, total: tried.total + more.total });
+      : t("whatBreaks.someTried", { done: view.outcomes.length, total: tried.total + more.total + extra });
   }
   if (tried.done === tried.total) {
     if (view.early === "time") return t("whatBreaks.moreOutOfTime", more);

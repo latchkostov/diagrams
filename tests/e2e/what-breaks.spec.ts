@@ -303,6 +303,9 @@ test("the canvas shows the open list: a component opens its row, and closing the
   // Collapsed, its card stands for what's in it.
   await command(page, "Collapse all", "view.collapse-all");
   await expect(mark(page, "group:kafka")).toHaveAttribute("data-shape", "card");
+  await part(page, "head-kafka").click();
+  await expect(page.getByTestId("summary-card-kafka")).toHaveClass(/is-selected/);
+  await expect(mark(page, "group:kafka")).toBeInViewport();
   await part(page, "kinds-component").click();
   await expect(mark(page, "group:kafka")).toContainText("+");
 
@@ -320,8 +323,9 @@ test("a component's, a boundary's and a connection's menu asks about that one, a
   await gotoCanvas(page, SLUG);
   const rows = () => page.getByTestId("context-menu").getByTestId(/^context-menu-item-/);
   await page.getByTestId("node-order-api").click({ button: "right" });
-  await expect(menuItem(page, "item.what-breaks")).toHaveText(/What breaks if this goes down\?/);
   expect(await rows().count()).toBeLessThanOrEqual(12);
+  await menuItem(page, "node.simulation").click();
+  await expect(menuItem(page, "item.what-breaks")).toHaveText(/What breaks if this goes down\?/);
   await menuItem(page, "item.what-breaks").click();
   await swept(page);
   await expect(part(page, "status")).toHaveText(/^Only “.*Order service.*” was tried\.$/);
