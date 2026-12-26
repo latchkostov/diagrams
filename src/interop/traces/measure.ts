@@ -34,6 +34,8 @@ export interface Work {
   failed: number;
   /** Weighted milliseconds. */
   ms: number;
+  /** Weighted squares of them, for how far apart they lie. */
+  squares: number;
   operations: Set<string>;
 }
 
@@ -68,6 +70,9 @@ export interface Measured {
   windowMs: number;
   /** From the first span's start to the last one's end, without the gaps between stretches. */
   coveredMs: number;
+  /** When the first span started and the last one ended, in ms since 1970. */
+  from: number;
+  to: number;
   /** Separate stretches of time with nothing for long between them: exports made at different times. */
   stretches: number;
   /** Entry requests and time are enough to call it a rate. */
@@ -88,12 +93,16 @@ export interface Measured {
   attribute: (canFail: (target: Target) => boolean) => void;
 }
 
-const work = (): Work => ({ n: 0, weight: 0, failed: 0, ms: 0, operations: new Set() });
+export const work = (): Work => ({ n: 0, weight: 0, failed: 0, ms: 0, squares: 0, operations: new Set() });
+/** The standard deviation of the times, in ms. */
+export const spreadOf = (w: Work): number =>
+  w.weight ? Math.sqrt(Math.max(0, w.squares / w.weight - (w.ms / w.weight) ** 2)) : 0;
 
 function count(w: Work, weight: number, ms: number, failed: boolean, operation?: string): void {
   w.n++;
   w.weight += weight;
   w.ms += ms * weight;
+  w.squares += ms * ms * weight;
   if (failed) w.failed += weight;
   if (operation && w.operations.size < 20) w.operations.add(operation);
 }
@@ -654,6 +663,8 @@ export function measure(file: TraceFile): Measured {
     traces: traces.size,
     entries: entryTimes.length,
     windowMs,
+    from: first,
+    to: last,
     coveredMs: trimmed ? windowMs : Math.max(0, last - first),
     stretches,
     rateMeasured: entryTimes.length >= ENOUGH && windowMs >= ENOUGH_MS,

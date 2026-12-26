@@ -113,7 +113,7 @@ const pairs = sources.flatMap((d, i) =>
   })),
 );
 
-const OPPOSITE = { added: "removed", removed: "added", changed: "changed", moved: "moved" } as const;
+const OPPOSITE = { added: "removed", removed: "added", changed: "changed", moved: "moved", unseen: "unseen" } as const;
 /** What a comparison says, whichever version it calls things by: `turned` reads it as if it were swapped. */
 function told({ entries }: Comparison, turned: boolean): string[] {
   const line = (l: Line) => {

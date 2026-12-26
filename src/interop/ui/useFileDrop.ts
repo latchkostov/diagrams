@@ -4,9 +4,9 @@ const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types]
 
 /**
  * While a dialog that reads a file is open, a dropped file is for it, wherever it lands: the app's own drop target would
- * open it as a diagram. Returns whether a file is being dragged over the page.
+ * open it as a diagram. Several at once come with the first. Returns whether a file is being dragged over the page.
  */
-export function useFileDrop(onFile: (file: File) => void): boolean {
+export function useFileDrop(onFile: (file: File, all: File[]) => void): boolean {
   const [over, setOver] = useState(false);
   const latest = useRef(onFile);
   useEffect(() => {
@@ -34,8 +34,8 @@ export function useFileDrop(onFile: (file: File) => void): boolean {
       on("drop", (e) => {
         depth = 0;
         setOver(false);
-        const dropped = e.dataTransfer?.files[0];
-        if (dropped) latest.current(dropped);
+        const files = [...(e.dataTransfer?.files ?? [])];
+        if (files.length) latest.current(files[0], files);
       }),
     ];
     return () => off.forEach((f) => f());

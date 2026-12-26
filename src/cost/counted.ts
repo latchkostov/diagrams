@@ -30,6 +30,8 @@ const api = (at: string): Record<string, Answer> => ({
 });
 
 const props: Record<string, Answer> = {
+  // Import history describes a previous measurement. Only the current settings affect the estimate.
+  "traced.**": "no effect",
   "": "counted",
   // What the bill multiplies by, and the prices. They're in the numbers, but not in the traffic.
   "costInputs.**": "no effect",
@@ -183,6 +185,7 @@ export const COUNTED: Readonly<Record<string, Answer>> = {
   "edges[].props.filter": "counted",
   "edges[].props.deny": "counted",
   "edges[].props.settings.**": "no effect",
+  "edges[].props.traced.**": "no effect",
 
   simulations: "counted",
   "simulations[].id": "no effect",

@@ -1813,6 +1813,9 @@ const en = {
   "file.pasteText": "Paste text…",
   "file.pasteTextDesc": "JSON, draw.io XML or Mermaid",
   "file.shareLink": "Share link…",
+  // Brings the open diagram up to date with a newer export of recorded requests ("traces") of the same system.
+  "file.newerTraces": "Newer traces…",
+  "file.newerTracesDesc": "See what changed in this system",
   "file.dropNote": "Or drop a file anywhere on the page.",
   "file.save": "Save",
   "file.saveToDevice": "Save to this device…",
@@ -8611,6 +8614,118 @@ const en = {
   // in, or one is traced.
   "planning.markerStep":
     "{kind, select, status {status} props {setting} inject {inject} trace {trace} other {}}: {node}",
+  // Newer traces: a file of traces opened over a diagram of the same system. First a question (update this diagram, or
+  // draw a new one), then Compare versions' view, where a person ticks what to take over. "Traces" are recorded requests
+  // exported from tools such as OpenTelemetry, Jaeger, Tempo and Zipkin.
+  "tracesUpdate.title": "Newer traces",
+  "tracesUpdate.askTitle": "Is this the same system?",
+  // {count} services are named in the file; {matched} of them are in the open diagram.
+  "tracesUpdate.askText":
+    "{count, plural, one {The one service in {file} is in “{title}”.} other {{matched, number} of the {count, number} services in {file} are in “{title}”.}}",
+  "tracesUpdate.askNone":
+    "{count, plural, one {The one service in {file} isn't in “{title}”.} other {None of the {count, number} services in {file} are in “{title}”.}}",
+  "tracesUpdate.update": "Update this diagram",
+  "tracesUpdate.updateDesc": "See what changed, then choose what to take over",
+  "tracesUpdate.matchByHand": "Match them yourself",
+  "tracesUpdate.matchByHandDesc": "Say which service is which component",
+  "tracesUpdate.new": "New diagram",
+  "tracesUpdate.newDesc": "Draw these traces on their own and leave this diagram as it is",
+  // Choosing the file, when the command was used instead of dropping one.
+  "tracesUpdate.choose": "Choose a trace file",
+  "tracesUpdate.dropHint": "Or drop it here. Exports from OpenTelemetry, Jaeger, Tempo and Zipkin work.",
+  "tracesUpdate.onDevice": "The file is read on this device and isn't kept.",
+  "tracesUpdate.reading": "Reading {name}…",
+  "tracesUpdate.notTraces": "{name} holds no traces that this app can read.",
+  "tracesUpdate.tooLarge": "{name} is too large. Export a shorter time: a few minutes are enough.",
+  "tracesUpdate.unreadable": "The file couldn't be read. Try again.",
+  "tracesUpdate.noDiagram": "Open the diagram of this system first.",
+  // The two sides of the comparison, in its heading: "Diagram: Online shop", "Traces: shop.json".
+  "tracesUpdate.diagram": "Diagram",
+  "tracesUpdate.traces": "Traces",
+  "tracesUpdate.canvas": "The diagram with everything the traces would change",
+  // What the file covers: "24 Dec, 09:00 to 09:15 · 9,000 requests in 9,000 traces".
+  "tracesUpdate.covers":
+    "{period} · {requests, plural, one {# request} other {# requests}} in {traces, plural, one {# trace} other {# traces}}",
+  "tracesUpdate.fewRequests":
+    "That's too few requests to tell a change from chance. Differences are listed with their counts.",
+  "tracesUpdate.tooMany":
+    "{count, plural, one {# new component is} other {# new components are}} too many to add here. Open the file as a new diagram to choose which ones to draw.",
+  // A pair that could be the same: the file's {name} and the diagram's {component}.
+  "tracesUpdate.hint": "Is <b>{name}</b> in the traces your <b>{component}</b>?",
+  "tracesUpdate.same": "Same component",
+  "tracesUpdate.notSame": "Not the same",
+  "tracesUpdate.unsure":
+    "{count, plural, one {# name in the traces fits several components and is left out. Choose one under Matches.} other {# names in the traces fit several components and are left out. Choose for them under Matches.}}",
+  // The two lists beside the drawing: what would change, and which name in the file is which component.
+  "tracesUpdate.lists": "What to show",
+  "tracesUpdate.changes": "Changes",
+  "tracesUpdate.matches": "Matches",
+  // The groups of changes, each with a line that explains it.
+  "tracesUpdate.groupNew": "New in these traces",
+  "tracesUpdate.groupMeasured": "Measurements",
+  "tracesUpdate.groupHand": "Changed by hand",
+  "tracesUpdate.groupHandHint": "Someone set these. Tick one to replace it with what the traces say.",
+  "tracesUpdate.groupUnseen": "Not in these traces",
+  "tracesUpdate.groupUnseenHint":
+    "The file doesn't mention them. They may just have had no traffic. Tick one to remove it from the diagram.",
+  "tracesUpdate.groupClose": "Too close to call",
+  "tracesUpdate.groupCloseHint": "Chance or too few requests can explain these.",
+  "tracesUpdate.takeAll": "Take over all: {group}",
+  "tracesUpdate.removeAll": "Remove all: {group}",
+  // A checkbox beside one change.
+  "tracesUpdate.take": "Take over: {name}",
+  "tracesUpdate.remove": "Remove: {name}",
+  // Below a change: what its numbers rest on.
+  "tracesUpdate.basis": "{count, plural, one {From # request} other {From # requests}}",
+  "tracesUpdate.basisBoth": "{count, plural, one {From # request} other {From # requests}}, {before, number} last time",
+  "tracesUpdate.partial":
+    "The file may hold only part of the traffic, so this rate may be too low. Tick it if the file holds everything.",
+  "tracesUpdate.follows": "Keeps up with the new rate",
+  "tracesUpdate.scales": "Would grow or shrink with the new rate",
+  // Under a component, or a connection, that could be removed. {routers} are the names of one or more components.
+  "tracesUpdate.routed":
+    "{rules, plural, =0 {Also leaves the route table of {routers}.} one {Also leaves the route table of {routers}, with # rule that has nowhere else to send.} other {Also leaves the route table of {routers}, with # rules that have nowhere else to send.}}",
+  // Why something can't be removed now, beside its disabled checkbox. {names} are names of components.
+  "tracesUpdate.keptForScaling": "Can't be removed while the scaling of {names} depends on it.",
+  // The callers look in this cache first, and call their database when it isn't there.
+  "tracesUpdate.keptForLookup": "Can't be removed while calls from {names} look in the cache first.",
+  // {names} are titles of saved simulations.
+  "tracesUpdate.keptForSimulation": "Can't be removed while a saved simulation changes its settings: {names}.",
+  "tracesUpdate.kept": "Can't be removed while something else in the diagram needs it.",
+  // Under a component. {name} is a service's name in the trace file. Ticked, the app will know it by that name.
+  "tracesUpdate.calls": "Called {name} in these traces. Remembered for the next ones.",
+  "tracesUpdate.usedBy": "{count, plural, one {# simulation uses it} other {# simulations use it}}",
+  // The status of something the file doesn't mention, and how many there are.
+  "tracesUpdate.statusUnseen": "Not in these traces",
+  "tracesUpdate.countUnseen": "{count, plural, one {# not in the traces} other {# not in the traces}}",
+  "tracesUpdate.none": "Nothing to take over",
+  "tracesUpdate.noneDesc": "These traces match the diagram.",
+  "tracesUpdate.noReal": "No real changes",
+  "tracesUpdate.noRealDesc": "What differs is within chance.",
+  // The list of matches: a name in the file, then a menu with the diagram's components and these choices.
+  "tracesUpdate.matchesHint": "Each name in the traces, and the component it is in this diagram.",
+  "tracesUpdate.newComponent": "A new component",
+  "tracesUpdate.chooseOne": "Choose…",
+  "tracesUpdate.leaveOut": "Leave it out",
+  "tracesUpdate.components": "Components",
+  // Why a name was matched to its component, or wasn't.
+  "tracesUpdate.byImport": "From an earlier import",
+  "tracesUpdate.byName": "Same name",
+  "tracesUpdate.byConnections": "Same connections",
+  "tracesUpdate.byYou": "Your choice",
+  "tracesUpdate.byNone": "Not in the diagram",
+  "tracesUpdate.bySeveral": "Fits several components: {names}",
+  "tracesUpdate.byCovered": "The diagram has its own callers",
+  "tracesUpdate.apply": "{count, plural, one {Take over # change} other {Take over # changes}}",
+  "tracesUpdate.done":
+    "{count, plural, one {# change taken over from {file}.} other {# changes taken over from {file}.}}",
+  "tracesUpdate.undo": "Undo",
+  "tracesUpdate.refused": "Nothing was changed: this room doesn't take the changes. You may only be able to view it.",
+  // Another diagram is open by now, or none.
+  "tracesUpdate.otherDiagram": "Nothing was changed: the diagram this was for isn't open any more.",
+  "tracesUpdate.stale":
+    "The diagram changed while you were comparing it. Reopen the trace file to review the latest diagram.",
+  "tracesUpdate.failed": "The changes couldn't be taken over. Your diagram is as it was.",
   // Compare versions: a full-screen, read-only view of what differs between two versions of a diagram, on the canvas
   // and as a list. The setting names below fill gaps: most come from the inspector's own words. A line of the list
   // reads "Max deliveries: 3 → 5".

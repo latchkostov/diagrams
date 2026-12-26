@@ -14,7 +14,8 @@ export const SIM_FIELD_KEYS = [
 ] as const;
 
 // The message type and emits are edited with the message-type pickers (several nodes: MultiPanel's MESSAGE_FIELDS).
-export const SIM_KEYS = new Set<string>([...SIM_FIELD_KEYS, "messageType", "emits"]);
+// `traced` is a note, not a setting: what an import from traces measured (src/interop/traces/traced.ts).
+export const SIM_KEYS = new Set<string>([...SIM_FIELD_KEYS, "messageType", "emits", "traced"]);
 
 // A setting leaves Custom properties only where a control for it shows: a device's own section, a firewall's rule.
 // Anywhere else (an nginx with a `gbps`, a service's connection with `deny`) it stays there, to see, change or remove.
@@ -33,6 +34,7 @@ export const EDGE_KEYS = new Set([
   "caller",
   "priority",
   "requestFilter",
+  "traced",
 ]);
 
 export const RULE_KEYS = new Set([...EDGE_KEYS, "deny"]);

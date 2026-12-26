@@ -14,6 +14,7 @@ import type { ImportGraph, ImportReport, ReportConnection, ReportGuess, ReportLi
 import { pickFor, withoutCredentials } from "./stencils";
 import { LIMITS } from "../native";
 import { layoutImport } from "./layout";
+import { idOf as slug, nameTraced } from "../traces/traced";
 import { ImportError } from "./yaml";
 import { idClaimer } from "../../model/ids";
 import { MAX_DRAWN } from "./pick";
@@ -38,13 +39,6 @@ const capped = (lines: ReportLine[]): ReportLine[] =>
 export const TRAFFIC_SECONDS = 120;
 
 export { MAX_DRAWN };
-
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60) || "node";
 
 /** `total`: the whole import's nodes, when this graph is a pick of it ("287 of 1,240 nodes"). */
 export function graphToDiagram(g: ImportGraph, total?: number): { diagram: DiagramFile; report: ImportReport } {
@@ -111,6 +105,7 @@ export function graphToDiagram(g: ImportGraph, total?: number): { diagram: Diagr
     };
   });
   for (const n of nodes) remapScaler(n.props, ids);
+  nameTraced(g.components, nodes);
   const labelOf = new Map(g.components.map((c) => [c.key, rowLabel(c)]));
   const inferred: ReportConnection[] = [];
   /** Inferred connections past MAX_REPORT_LINES: counted in a note, not listed. */

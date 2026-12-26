@@ -190,3 +190,7 @@ Edge `props`:
 <!-- END GENERATED edge-props -->
 
 Other keys in `props` are kept, so you can note facts such as `"replicationFactor": 3`.
+
+`traced` (app-owned, on nodes and edges): the app's note from an import of traces, with the name the traces use and the
+settings as they were measured. The app compares newer traces with it, and playback ignores it. Keep it exactly as it
+is, also when you change a setting it names, and never write one. `describe_diagram` leaves it out.

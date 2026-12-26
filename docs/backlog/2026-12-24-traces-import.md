@@ -11,4 +11,3 @@ From [the plan](../research/trace-import.md), in the order it would help.
   little high and its time a little short.
 - **Two callees with clocks that are off, called side by side without client spans**, are both centred in the caller's
   request and overlap, so the caller's own time is a little long.
-- **Update a diagram from newer traces**, keeping the layout.
