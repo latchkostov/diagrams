@@ -1,0 +1,74 @@
+{
+  "autoLayout": {
+    "viewport": "translate(-5.7971px, 114.064px) scale(0.944928)",
+    "nodes": {
+      "shop": { "kind": "node", "box": "translate(40px, 280px) 236×72", "text": "Online shop Every queue gets each order" },
+      "sqs": { "kind": "node", "box": "translate(433px, 40px) 220×72", "text": "SQS queue Waits 30 s, then again" },
+      "bus": { "kind": "node", "box": "translate(433px, 160px) 220×72", "text": "Service Bus queue Set aside after 10 tries" },
+      "rabbit": { "kind": "node", "box": "translate(433px, 280px) 220×72", "text": "RabbitMQ queue Dropped after 20 tries" },
+      "kafka": { "kind": "node", "box": "translate(433px, 400px) 220×72", "text": "Kafka topic Skipped after 10 tries" },
+      "pubsub": { "kind": "node", "box": "translate(433px, 520px) 220×72", "text": "Pub/Sub topic Again at once, for days" },
+      "sqs-worker": { "kind": "node", "box": "translate(807px, 40px) 221×72", "text": "SQS worker 3 workers, one order each" },
+      "bus-worker": { "kind": "node", "box": "translate(807px, 160px) 221×72", "text": "Service Bus worker 3 workers, one order each" },
+      "rabbit-worker": { "kind": "node", "box": "translate(807px, 280px) 221×72", "text": "RabbitMQ worker 3 workers, one order each" },
+      "kafka-worker": { "kind": "node", "box": "translate(807px, 400px) 221×72", "text": "Kafka worker 3 workers, one order each" },
+      "pubsub-worker": { "kind": "node", "box": "translate(807px, 520px) 221×72", "text": "Pub/Sub worker 3 workers, one order each" },
+      "archive": { "kind": "node", "box": "translate(1188px, 280px) 232×72", "text": "Item archive Asked about old items only" },
+      "defaults": { "kind": "annotation", "box": "translate(360px, 576px) 640×40", "text": "Each queue has the settings its product starts with, and no dead-letter queue of your own." }
+    },
+    "edges": {
+      "to-sqs": "M276,290 L339,290 Q349,290 349,280 L349,86 Q349,76 359,76 L433,76",
+      "to-bus": "M276,303 L350,303 Q360,303 360,293 L360,206 Q360,196 370,196 L433,196",
+      "to-rabbit": "M276,316 L433,316",
+      "to-kafka": "M276,329 L350,329 Q360,329 360,339 L360,426 Q360,436 370,436 L433,436",
+      "to-pubsub": "M276,342 L339,342 Q349,342 349,352 L349,546 Q349,556 359,556 L433,556",
+      "sqs-pack": "M653,76 L807,76",
+      "bus-pack": "M653,196 L807,196",
+      "rabbit-pack": "M653,316 L807,316",
+      "kafka-pack": "M653,436 L807,436",
+      "pubsub-pack": "M653,556 L807,556",
+      "sqs-look": "M1028,76 L1103.5,76 Q1113.5,76 1113.5,86 L1113.5,280 Q1113.5,290 1123.5,290 L1188,290",
+      "bus-look": "M1028,196 L1092.5,196 Q1102.5,196 1102.5,206 L1102.5,293 Q1102.5,303 1112.5,303 L1188,303",
+      "rabbit-look": "M1028,316 L1188,316",
+      "kafka-look": "M1028,436 L1092.5,436 Q1102.5,436 1102.5,426 L1102.5,339 Q1102.5,329 1112.5,329 L1188,329",
+      "pubsub-look": "M1028,556 L1103.5,556 Q1113.5,556 1113.5,546 L1113.5,352 Q1113.5,342 1123.5,342 L1188,342"
+    },
+    "labels": {}
+  },
+  "tidy": {
+    "viewport": "translate(-140.771px, 114.064px) scale(0.944928)",
+    "nodes": {
+      "shop": { "kind": "node", "box": "translate(0px, 230px) 236×72", "text": "Online shop Every queue gets each order" },
+      "sqs": { "kind": "node", "box": "translate(376px, 0px) 220×72", "text": "SQS queue Waits 30 s, then again" },
+      "bus": { "kind": "node", "box": "translate(376px, 120px) 220×72", "text": "Service Bus queue Set aside after 10 tries" },
+      "rabbit": { "kind": "node", "box": "translate(376px, 230px) 220×72", "text": "RabbitMQ queue Dropped after 20 tries" },
+      "kafka": { "kind": "node", "box": "translate(376px, 340px) 220×72", "text": "Kafka topic Skipped after 10 tries" },
+      "pubsub": { "kind": "node", "box": "translate(376px, 450px) 220×72", "text": "Pub/Sub topic Again at once, for days" },
+      "sqs-worker": { "kind": "node", "box": "translate(736px, 0px) 221×72", "text": "SQS worker 3 workers, one order each" },
+      "bus-worker": { "kind": "node", "box": "translate(736px, 120px) 221×72", "text": "Service Bus worker 3 workers, one order each" },
+      "rabbit-worker": { "kind": "node", "box": "translate(736px, 230px) 221×72", "text": "RabbitMQ worker 3 workers, one order each" },
+      "kafka-worker": { "kind": "node", "box": "translate(736px, 340px) 221×72", "text": "Kafka worker 3 workers, one order each" },
+      "pubsub-worker": { "kind": "node", "box": "translate(736px, 450px) 221×72", "text": "Pub/Sub worker 3 workers, one order each" },
+      "archive": { "kind": "node", "box": "translate(1097px, 230px) 232×72", "text": "Item archive Asked about old items only" },
+      "defaults": { "kind": "annotation", "box": "translate(360px, 576px) 640×40", "text": "Each queue has the settings its product starts with, and no dead-letter queue of your own." }
+    },
+    "edges": {
+      "to-sqs": "M236,240 L290.5,240 Q300.5,240 300.5,230 L300.5,46 Q300.5,36 310.5,36 L376,36",
+      "to-bus": "M236,253 L301.5,253 Q311.5,253 311.5,243 L311.5,166 Q311.5,156 321.5,156 L376,156",
+      "to-rabbit": "M236,266 L376,266",
+      "to-kafka": "M236,279 L301.5,279 Q311.5,279 311.5,289 L311.5,366 Q311.5,376 321.5,376 L376,376",
+      "to-pubsub": "M236,292 L290.5,292 Q300.5,292 300.5,302 L300.5,476 Q300.5,486 310.5,486 L376,486",
+      "sqs-pack": "M596,36 L736,36",
+      "bus-pack": "M596,156 L736,156",
+      "rabbit-pack": "M596,266 L736,266",
+      "kafka-pack": "M596,376 L736,376",
+      "pubsub-pack": "M596,486 L736,486",
+      "sqs-look": "M957,36 L1022.5,36 Q1032.5,36 1032.5,46 L1032.5,230 Q1032.5,240 1042.5,240 L1097,240",
+      "bus-look": "M957,156 L1011.5,156 Q1021.5,156 1021.5,166 L1021.5,243 Q1021.5,253 1031.5,253 L1097,253",
+      "rabbit-look": "M957,266 L1097,266",
+      "kafka-look": "M957,376 L1011.5,376 Q1021.5,376 1021.5,366 L1021.5,289 Q1021.5,279 1031.5,279 L1097,279",
+      "pubsub-look": "M957,486 L1022.5,486 Q1032.5,486 1032.5,476 L1032.5,302 Q1032.5,292 1042.5,292 L1097,292"
+    },
+    "labels": {}
+  }
+}
