@@ -152,9 +152,9 @@ for (const presenting of [false, true]) {
 const menuItem = (page: Page, id: string) => page.getByTestId(`context-menu-item-${id}`);
 
 /**
- * Opens a node's menu and chooses `actionId` (or, with `click` false, waits for it to show). A Simulation action
+ * Opens a node's menu and chooses `actionId` (or, with `click` false, waits for it to show). A Live action
  * waits for the live session first: its code loads on first use (seconds on a busy dev server), and a menu opened
- * before it arrives has no Simulation items and doesn't grow them. Then wait for the fit: a moving viewport dismisses menus.
+ * before it arrives has no Live items and doesn't grow them. Then wait for the fit: a moving viewport dismisses menus.
  */
 async function openNodeMenu(page: Page, nodeId: string, actionId?: string, click = true) {
   if (actionId?.startsWith("sim."))
@@ -228,9 +228,11 @@ test.describe("live view", () => {
 
     // Let the exit refit finish: viewport movement closes any open context menu.
     await page.clock.runFor(1000);
-    // The Simulation menu section exists only while live.
-    await openNodeMenu(page, "payments");
-    await expect(page.getByTestId("context-menu")).not.toContainText("Simulation");
+    // Edit keeps the Simulation submenu, but leaving Live removes the playback actions.
+    await openNodeMenu(page, "payments", "node.simulation");
+    await expect(menuItem(page, "node.latency-budget")).toBeVisible();
+    await expect(menuItem(page, "item.what-breaks")).toBeVisible();
+    await expect(page.getByTestId(/^context-menu-item-sim\./)).toHaveCount(0);
     expectNoErrors(consoleErrors);
   });
 
