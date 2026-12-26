@@ -4,7 +4,8 @@ import { lastWeek, thisWeek } from "../../src/lab/newerShop";
 import { SHOP, systemTraces, type Call } from "../../src/lab/systemTraces";
 import { expectNoViolations } from "./a11y-helpers";
 import { MOD, must } from "./ai-helpers";
-import { expect, expectNoErrors, gotoCanvas, publicExamples, savedCurrentDiagram, test } from "./fixtures";
+import { chunk, holdChunk, releaseAndEvaluate } from "./chunk";
+import { expect, expectNoErrors, gotoCanvas, openExample, publicExamples, savedCurrentDiagram, test } from "./fixtures";
 
 // Newer traces on the open diagram (docs/research/traces-update.md): the question, the comparison, taking changes over
 // as one step, and everything a person made staying as it was. Selectors are data-testid only.
@@ -43,6 +44,24 @@ const propsOf = (d: Awaited<ReturnType<typeof savedCurrentDiagram>>, id: string)
   must(d.nodes.find((n) => n.id === id)?.props);
 const places = async (page: Page) =>
   Object.fromEntries((await savedCurrentDiagram(page)).nodes.map((n) => [n.id, [n.x, n.y]]));
+
+test("a delayed trace match cannot offer to update a different diagram", async ({ page }) => {
+  await openShop(page);
+  const matcher = chunk("match", "src/tracesUpdate/match.ts");
+  const held = await holdChunk(page, matcher);
+  try {
+    await openFile(page, "this-week.json", THIS);
+    await expect.poll(held.requested).toBe(true);
+    const other = publicExamples[0];
+    await openExample(page, other.slug);
+    await expect(page.getByTestId("diagram-title")).toHaveText(other.title);
+    await releaseAndEvaluate(page, matcher, held.release);
+    await expect(page.getByTestId("traces-update")).toHaveCount(0);
+    await expect(page.getByTestId("diagram-title")).toHaveText(other.title);
+  } finally {
+    held.release();
+  }
+});
 
 test("a newer file is compared, and what's ticked is taken over as one step", async ({
   page,

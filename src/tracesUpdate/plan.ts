@@ -125,7 +125,7 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
     const name = fullName(p.c);
     const unsaid = named !== name && (named || p.c.namespace || names.get(p.label)! > 1 || !saysName(n.id, p.label));
     // A person's word is kept whatever was measured. Any other match is found again the way it was found now.
-    if (unsaid && m.by === "you")
+    if (named !== name && m.by === "you")
       draft({
         kind: "nodes",
         id: n.id,
@@ -140,7 +140,14 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
       draft(row);
       const rate = differences.find((d) => d.path === "ratePerSec");
       if (rate)
-        rates.set(n.id, { before: rate.before, after: rate.after, row: keyOf(row), group: row.group, part: p.key });
+        rates.set(n.id, {
+          before: rate.before,
+          after: rate.after,
+          row: keyOf(row),
+          group: row.group,
+          on: row.on,
+          part: p.key,
+        });
     }
   }
 
@@ -385,6 +392,7 @@ interface NewRate {
   after: number;
   /** The row that changes it. */
   row: string;
+  on: boolean;
   group: Group;
   part: string;
 }
@@ -401,8 +409,10 @@ function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap
       needs: moved.map((id) => rates.get(id)!.row),
       part: JSON.stringify(moved.map((id) => rates.get(id)!.part)),
     };
-    // Where chance explains the new rate, it explains this too.
-    const close = moved.every((id) => rates.get(id)!.group === "close");
+    // Selecting all measurements must never bring in a hand-edited or uncertain rate as a dependency.
+    const sources = moved.map((id) => rates.get(id)!);
+    const hand = sources.some((rate) => rate.group === "hand");
+    const close = !hand && sources.some((rate) => rate.group === "close");
     const untouched =
       s.id === IMPORTED &&
       s.traffic.every((p) => p.shape.kind === "constant" && p.shape.ratePerSec === rateNow(p.node));
@@ -411,8 +421,8 @@ function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap
     if (untouched)
       out.push({
         ...base,
-        group: close ? "close" : "measured",
-        on: !close && !changesMultiplier,
+        group: hand ? "hand" : close ? "close" : "measured",
+        on: sources.every((rate) => rate.on) && !changesMultiplier,
         change: {
           do: "follow",
           id: s.id,
@@ -542,7 +552,7 @@ function withRows(d: DiagramFile, rows: readonly { change: Change }[]): DiagramF
     const next = c ? withValues(item, c) : item;
     const as = of === "nodes" ? names.get(item.id) : undefined;
     if (as === undefined) return next;
-    const { as: _was, ...noted } = (next.props?.traced ?? {}) as Traced;
+    const { as: _was, ...noted } = tracedOf(next.props) ?? {};
     return { ...next, props: { ...next.props, traced: { as, ...noted } } };
   };
 

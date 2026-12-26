@@ -774,6 +774,7 @@ export function useInterop({
         setDialog({ kind: "pages", fileName: source.name, pages: outcome.pages, pick: outcome.pick, source });
         return { status: "cancelled" };
       }
+      const from = openSlug.current;
       const now = outcome.traces && !importDestination ? canvasRef.current?.getDiagram() : undefined;
       if (now?.nodes.length) {
         // Traces of what's drawn here? Then the open diagram can be brought up to date instead.
@@ -781,11 +782,11 @@ export function useInterop({
           (m) => m.overlap(now, outcome.traces!),
           () => undefined,
         );
-        if (!valid()) return { status: "cancelled" };
+        if (!valid() || openSlug.current !== from) return { status: "cancelled" };
         if (found?.likely) {
           setDialog({
             kind: "traces-update",
-            source: openSlug.current,
+            source: from,
             opened: { outcome, name: source.name, ...found },
           });
           return { status: "cancelled" };

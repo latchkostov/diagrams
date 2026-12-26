@@ -480,6 +480,20 @@ describe("a match a person made", () => {
     expect(keys(compare(after, o).plan)).not.toContain("name:nodes:payments");
   });
 
+  it.each([undefined, "bad", [1]])("remembers a manual match by id with previous note %j", (traced) => {
+    const d = byHand();
+    d.nodes.push({ id: "events", stencil: "kafka.topic", label: "Checkout", x: 2000, y: 0, props: { traced } });
+    const graph = structuredClone(graphOf());
+    graph.components.push({ key: "topic", label: "events", hint: { name: "events" }, stencil: "kafka.topic" });
+    const choices = new Map<string, Choice>([["topic", { node: "events" }]]);
+    const { rows } = planUpdate(d, graph, matchParts(d, graph, choices));
+    const name = rows.find((r) => r.key === "name:nodes:events")!;
+    expect(name).toMatchObject({ on: true });
+    const after = applyRows(d, graph, [name]);
+    expect(node(after, "events").props?.traced).toEqual({ as: "events" });
+    expect(matchParts(after, graph).of.get("topic")).toEqual({ is: "matched", node: "events", by: "import" });
+  });
+
   it("is kept for a queue, which has nothing measured, and says nothing of values set by hand", () => {
     const d = drawn();
     d.nodes.push({ id: "q", stencil: "kafka.topic", label: "Events", x: 2000, y: 0 });
@@ -506,6 +520,27 @@ describe("what a file may hold", () => {
   const thin = { requests: 60, seconds: 300 };
   const valid = (d: DiagramFile) => expect(parseNative(serializeNative(d))).toMatchObject({ ok: true, warnings: [] });
 
+  it("selecting all measurements cannot pull in an edited source through its simulation", () => {
+    const d = imported(text(thin));
+    node(d, "users").props!.ratePerSec = 50;
+    const traffic = d.simulations![0].traffic[0];
+    traffic.shape = { kind: "constant", ratePerSec: 50, durationMs: 60000 };
+    const { plan } = compare(d, { entry: changedShop((_, call) => (call("catalog").ms = 80)) });
+    expect(row(plan, "hand:simulations:imported-traffic")).toMatchObject({ on: false, needs: ["hand:nodes:users"] });
+    const selected = tick(plan.rows, new Set(), keys(plan, "measured"), true);
+    expect(selected.has("measured:nodes:catalog")).toBe(true);
+    expect(selected.has("hand:nodes:users")).toBe(false);
+  });
+
+  it("a simulation following a partially sampled rate also asks first", () => {
+    const d = imported(text(thin));
+    delete node(d, "users").props!.traced;
+    delete d.simulations![0].multipliers;
+    const { plan } = compare(d, { traceState: "" });
+    expect(row(plan, "measured:nodes:users")).toMatchObject({ partial: true, on: false });
+    expect(row(plan, "measured:simulations:imported-traffic")).toMatchObject({ on: false });
+  });
+
   it("a simulation that follows a much higher rate gets more messages to a dot", () => {
     const d = imported(text(thin));
     expect(d.simulations![0].scale).toBeUndefined();
@@ -520,14 +555,15 @@ describe("what a file may hold", () => {
     expect(follow.on).toBe(false);
     expect(usual().simulations).toEqual(d.simulations);
     const picked = tick(plan.rows, picksOf(plan.rows), [follow.key], true);
-    const [s] = applyRows(
+    const applied = applyRows(
       d,
       graph,
       plan.rows.filter((r) => picked.has(r.key)),
-    ).simulations!;
+    );
+    const [s] = applied.simulations!;
     expect(s.traffic[0].shape).toMatchObject({ ratePerSec: 2000 });
     expect(s.scale).toBe(2);
-    valid(usual());
+    valid(applied);
   });
 
   it("keeps an edited traffic multiplier when the base rate still matches", () => {
