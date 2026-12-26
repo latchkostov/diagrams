@@ -16,7 +16,7 @@ describe("the tools' refusal", () => {
       shareLink: vi.fn(async () => ({ url: "", length: 0 })),
     };
     const tools = buildTools(host);
-    for (const name of ["describe_diagram", "check_diagram", "new_diagram"]) {
+    for (const name of ["describe_diagram", "check_diagram", "rank_outages", "new_diagram"]) {
       const tool = tools.find((t) => t.name === name)!;
       await expect(Promise.resolve().then(() => tool.run({}, new AbortController().signal))).rejects.toThrow(
         /^Private diagrams are excluded from AI\./,

@@ -73,7 +73,9 @@ test("live view offers check_diagram too", async ({ page }) => {
   await openMissingDlq(page);
   await expect(page.getByTestId("node-posting-sub")).toBeVisible();
   await page.getByTestId("live-toggle").click();
-  await expect.poll(() => toolNames(page)).toEqual(["check_diagram", "describe_diagram", "get_share_link"]);
+  await expect
+    .poll(() => toolNames(page))
+    .toEqual(["check_diagram", "describe_diagram", "get_share_link", "rank_outages"]);
   expect((await check(page, { rules: ["dead-letter"] })).summary).toBe("1 warning, 1 suggestion.");
 });
 

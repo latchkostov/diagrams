@@ -12,6 +12,7 @@ include request rate, hit ratio, offload, origin rate, hottest-item share, herd 
 unknown values are null. JSON fields and text `cache=JSON` agree. `requestsWait.holdMs` includes
 cache-aside misses. `check_diagram` returns `cacheFinding`, ordinary update operations and options,
 and `notChecked.cache` for skipped probes. Agent/worker wording stays deterministic English.
+`rank_outages` returns What breaks first's ranking, read-only.
 `set_simulation` accepts purge faults and purge events with hard/soft mode, rule and deploy reason.
 `edit_diagram` rejects cache rules on incapable stencils, atomically upgrades W2 cache edits to W3,
 and asks older models to upgrade first. The full and lite skills derive from the same source.

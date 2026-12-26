@@ -67,9 +67,9 @@ against the real one.
 4. **Load test** (new). **Done:** a saved simulation becomes a k6 script with the same traffic and thresholds, and its
    results open beside what was planned ([how it works](research/load-test.md),
    [what is left](backlog/2026-12-25-load-test-followups.md)).
-5. **What breaks first?, second round.** Take down a whole boundary (a zone, a cluster, a system) or one connection, shade
-   the canvas by impact, and give agents the ranking
-   ([follow-ups](backlog/2026-12-24-what-breaks-first-followups.md)).
+5. **What breaks first?, second round.** **Done:** whole boundaries (a zone, a cluster, a system) and cut connections, the
+   impact on the canvas, and the ranking for agents
+   ([review](design-review/2026-12-25-what-breaks-second-round.md), [follow-ups](backlog/2026-12-24-what-breaks-first-followups.md)).
 6. **Newer traces on the same diagram.** **Done:** open a newer trace file on a diagram you already have, see what changed
    and choose what to take over; its layout, names and simulations stay ([plan](research/traces-update.md),
    [follow-ups](backlog/2026-12-25-newer-traces.md)).
@@ -84,7 +84,7 @@ The owner's direction: once the last `useEditor.ts` split lands, refactoring sto
 file further only when a feature needs it. This list sets the order. The numbered list below it keeps the details of
 the items it names, and its small follow-ups (P4c, latency budgets, stencil education) fill the gaps between features.
 
-1. **What breaks first?** (new) **Done**, except shading the canvas. Take each component down in turn, in the background, and rank them by the damage: what
+1. **What breaks first?** (new) **Done.** Take each component down in turn, in the background, and rank them by the damage: what
    stops arriving, how much is lost, how long recovery takes and which saved expectations fail. Shade the canvas by
    impact, and let each row play its outage live. It builds on the node outage fault, the drill report and the worker
    behind **Run simulations**, and it answers a design review's first question without setting anything up.

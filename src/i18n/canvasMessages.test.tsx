@@ -56,6 +56,8 @@ const AWAITING = new Set([
   "canvas.cardDeleted",
   "canvas.cardsDeleted",
   "menu.csvTraffic",
+  "menu.whatBreaksDown",
+  "menu.whatBreaksCut",
   "menu.comment",
   "menu.commentHere",
   "menu.comments",

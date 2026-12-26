@@ -122,7 +122,7 @@ export function reportWorkers(diagram: DiagramFile, unchanged: () => boolean): W
 
     outages: (signal, progress, { traffic }) =>
       new Promise<FinishedOutages>((resolve, reject) => {
-        const runs = new OutageRuns();
+        const runs = new OutageRuns(undefined, true);
         const leave = runs.subscribe(() => {
           const view = runs.get();
           if (view.status === "running") {

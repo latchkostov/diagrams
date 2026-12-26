@@ -119,10 +119,10 @@ Messages carry a `type`. Two small props make flows realistic without code:
 
 ## Faults and saved drills
 
-Live node, boundary and cross-boundary flow context menus have one **Fault** submenu. Boundaries can be
+Live node, boundary and flow context menus have one **Fault** submenu. Boundaries can be
 **Take down** / **Restore**, including nested members. A node a drill took down (a node outage) is restored from
 its menu or the trouble callout, which clears the fault and keeps the node's own status. Nodes offer **Slow down** (2×, 5×, 10×), **Fail**
-(10%, 50%) and clearing the injected slowdown/failures. Edges between distinct boundaries offer **Cut link** /
+(10%, 50%) and clearing the injected slowdown/failures. Any connection that carries messages offers **Cut link** /
 **Restore link**. No toolbar controls are added.
 
 Timeline **Add step** offers named drill presets: **Zone outage**, **Region connectivity**, **Dependency outage**,
@@ -283,5 +283,8 @@ the same seed and traffic, and reports each outage on top of the first run. Ever
 from the message itself (`EngineOptions.luck`, `src/checks/commonLuck.ts`), so it has the same luck in both runs and is
 compared with itself (`src/checks/outageDamage.ts`). Code for it in `src/sim` stands behind `LUCK` (`src/sim/luck.ts`),
 which keeps it out of what Live downloads; a new cursor, credit or stream there that messages share needs a draw of the
-message's own. The rules (which traffic, when the outage starts, what counts as
-arrived, the order, the limits) are in [the design note](design-review/2026-12-24-what-breaks-first.md).
+message's own. After the components it takes down whole boundaries (`boundary` faults, or `node` faults at the same moment
+when something in it keeps going) and cuts connections (`link` faults), at most 12 of each. The rules (which traffic, when
+the outage starts, what counts as arrived, the order, the limits) are in the design notes of the
+[first](design-review/2026-12-24-what-breaks-first.md) and [second round](design-review/2026-12-25-what-breaks-second-round.md).
+Agents get the same ranking from `rank_outages` (`src/checks/outageReport.ts`).

@@ -398,12 +398,13 @@ describe("fault overlays", () => {
     expect(e.snapshot().inSystem).toBe(0);
   });
 
-  it("offers partitions only on flows crossing distinct boundaries", () => {
+  it("offers partitions on every flow, never on a dependency", () => {
     expect(canCutLink(diagram, "ab")).toBe(true);
     expect(canCutLink({ ...diagram, edges: [{ ...diagram.edges[0], relation: "depends" }] }, "ab")).toBe(false);
-    const d = structuredClone(diagram);
-    d.nodes[1].group = "a";
-    expect(canCutLink(d, "ab")).toBe(false);
+    expect(canCutLink({ ...diagram, groups: undefined }, "ab")).toBe(true);
+    expect(canCutLink({ ...diagram, nodes: diagram.nodes.filter((n) => n.id !== diagram.edges[0].to) }, "ab")).toBe(
+      false,
+    );
   });
 
   it.each<Fault>([

@@ -68,6 +68,8 @@ and a breaker. Right for optional data (reviews, recommendations), wrong for tak
 Metric `degraded` counts requests a node completed that way; they also count in `processed` and `goodput`.
 `check_diagram` with `drills: true` returns `drills`: per fault window, lost, callers hit, `fallback` requests,
 p95 and recovery. Compare them across saved simulations with the same seed and window.
+`rank_outages` (browser tool, read-only, up to a minute) answers "what breaks first?": each component down for 10 s, then
+whole boundaries, then cut connections, worst first; `target` tries one. `complete: false` is never the whole ranking.
 
 Node expectations include `retried` (outgoing retry attempts), `amplification` (outgoing attempts /
 requests in the last 10 s, one when idle), `shortCircuited` (outgoing fast failures), `shed` (local
@@ -93,7 +95,7 @@ A saved drill uses timeline `do: "fault"` actions (`purge` is under Caching):
 - `{ "kind": "node", "node": "db", "down": true }`: one node down; restore with false.
 - `{ "kind": "slow", "node": "api", "factor": 2 }`: 2, 5 or 10 times slower new attempts; clear with 1.
 - `{ "kind": "fail", "node": "api", "rate": 0.1 }`: 10% or 50% injected failures; clear with 0.
-- `{ "kind": "link", "edge": "cross-zone", "cut": true }`: a flow crossing two boundaries; restore with false.
+- `{ "kind": "link", "edge": "cross-zone", "cut": true }`: any flow between two nodes; restore with false.
 
 Example: `{ "atMs": 3000, "action": { "do": "fault", "drill": "zone-outage", "fault": { "kind": "boundary", "boundary": "zone-b", "down": true } } }`.
 Optional `drill` names: `zone-outage`, `region-connectivity`, `dependency-outage`, `slow-dependency`, `error-spike`, `cold-cache` (Add step presets; `dependency-outage` adds its restore 10 s later).

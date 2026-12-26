@@ -76,7 +76,7 @@ design hasn't had an independent cryptographic review, so Private diagrams stay 
    locally. Toasts show titles on screen only. No error reporting or analytics of any kind (searched the source,
    `index.html`, `public/`, `vercel.json` and the dependencies).
 5. **AI.** WebMCP tools are registered only while `canUseAiTools` holds, and every call re-checks. Async tools:
-   `check_diagram` (simulations) re-checks the same document after each wait (#76); `get_share_link` re-checks after
+   `check_diagram` (simulations) and `rank_outages` re-check the same document after each wait (#76); `get_share_link` re-checks after
    encoding; plain `check_diagram` re-checks privacy after its chunk loads; `new_diagram` wrote before it checked
    (finding 7). Copy for AI and Advanced's copy, Apply and fix-up prompts check at the click. The on-device model checks
    at send, before inference and before commit, and cancels on a switch; its no-`clone()` fallback shared context

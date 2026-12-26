@@ -8,8 +8,6 @@
   note's height follows its words and is saved, so a larger font would write a new height into the diagram.
 - **Monthly cost per boundary.** Monthly use lists components by price, then by kind of quantity. Subtotals per system
   need a third way to group that list and an answer for components in no boundary, so they are more than a line or two.
-- **What breaks first? for a whole system.** It takes down one component at a time. Boundary faults
-  (`src/model/faults.ts`) could take down a card, which is a different question and a second ranking.
 - **The on-device model** doesn't collapse boundaries: its small set of edits leaves that out.
 - **Mermaid** writes a boundary inside another one beside it, not nested, so AWS serverless orders comes back with its AWS
   boundary around two components. That's how the export has always written nested boundaries; the example now shows it.

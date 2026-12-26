@@ -45,7 +45,7 @@ export function headroomOf(...workload: ReportSource["workload"]): Result {
 }
 
 export function outagesOf(diagram: DiagramFile, simulation?: string): FinishedOutages {
-  const run = sweepOutages(diagram, { simulation });
+  const run = sweepOutages(diagram, { simulation, componentsOnly: true });
   let plan: OutagePlan | undefined;
   const outcomes: OutageOutcome[] = [];
   for (let step = run.next(); ; step = run.next()) {

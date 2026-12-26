@@ -302,8 +302,8 @@ describe("the gates under each switch", () => {
     expect(gates.canUseAiTools({})).toBe(true);
     expect(gates.canSaveToCloud({})).toBe(true);
     expect(tools.EDIT_TOOLS).not.toContain("get_share_link");
-    expect(tools.LIVE_TOOLS).toEqual(["describe_diagram", "check_diagram"]);
-    expect(tools.publishedTools(false)).toHaveLength(6);
+    expect(tools.LIVE_TOOLS).toEqual(["describe_diagram", "check_diagram", "rank_outages"]);
+    expect(tools.publishedTools(false)).toHaveLength(7);
   });
 
   it("server rooms are independent of share links and still refuse Private diagrams", async () => {

@@ -1,6 +1,6 @@
 import "../sim/cache/cacheRuntime";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { sendsTraffic } from "../checks/outageWords";
+import { sendsTraffic } from "../checks/outageRuns";
 import { OutageRuns } from "../checks/outageRuns";
 import { costReport } from "../cost/usage";
 import { t, useLocale } from "../i18n";

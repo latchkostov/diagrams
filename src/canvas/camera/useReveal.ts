@@ -4,7 +4,7 @@ import type { EditorApi } from "../../editor/types";
 import { connectedMenuPlacement, type ConnectedMenuAnchor } from "../geometry/connectedMenuPlacement";
 import { type Viewport } from "../geometry/fit";
 import type { Rect } from "../geometry/rect";
-import type { DiagramFlowEdge, FlowNode } from "../types";
+import { GROUP_PREFIX, type DiagramFlowEdge, type FlowNode, type SummaryCardNode } from "../types";
 import type { RevealScope, CameraController } from "./controller";
 import type { RevealCause } from "./types";
 
@@ -50,8 +50,8 @@ export function panForConnectedMenu(
 }
 
 /**
- * A check's row or chip: selects the nodes and connections it names and brings them into view with the one
- * reveal (revealPan), clear of the Checks card and the other floating chrome.
+ * A check's row or chip: selects the nodes, connections and boundaries (by flow id) it names and brings them into
+ * view with the one reveal (revealPan), clear of the Checks card and the other floating chrome.
  */
 export function useRevealIds(
   controller: CameraController,
@@ -59,7 +59,7 @@ export function useRevealIds(
   /** Opens the collapsed boundaries these are in, drawn when it returns (summary/useSummary.ts). */
   uncover: (ids: readonly string[]) => boolean,
 ) {
-  const store = useStoreApi<FlowNode, DiagramFlowEdge>();
+  const store = useStoreApi<FlowNode | SummaryCardNode, DiagramFlowEdge>();
   return useCallback(
     (ids: readonly string[]) => {
       uncover(ids);
@@ -68,7 +68,11 @@ export function useRevealIds(
       const st = store.getState();
       const nodeIds = ids.filter((id) => st.nodeLookup.get(id)?.type === "diagram");
       const edgeIds = ids.filter((id) => st.edgeLookup.has(id));
-      editor.select({ nodeIds, edgeIds, groupIds: [] });
+      const groups = ids.filter((id) => {
+        const type = st.nodeLookup.get(id)?.type;
+        return type === "boundary" || type === "card";
+      });
+      editor.select({ nodeIds, edgeIds, groupIds: groups.map((id) => id.slice(GROUP_PREFIX.length)) });
       // Once the selection has drawn.
       controller.whenSelectionMeasured(() => {
         const now = store.getState();
@@ -79,7 +83,7 @@ export function useRevealIds(
         controller.dispatch({
           type: "reveal.requested",
           cause: "checks",
-          scope: { kind: "nodes", ids: [...nodeIds, ...ends] },
+          scope: { kind: "nodes", ids: [...nodeIds, ...groups, ...ends] },
         });
       });
     },

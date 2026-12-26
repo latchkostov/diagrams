@@ -120,6 +120,24 @@ export const check_diagramSchema: JsonSchema = {
   },
   $defs: sharedDefs,
 };
+export const rank_outagesSchema: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    simulation: {
+      type: "string",
+      maxLength: 300,
+      description:
+        "The saved simulation whose traffic to use, by id or title, without its own outages. Default: the diagram's own rates, or its first simulation when no source sends anything.",
+    },
+    target: {
+      $ref: "#/$defs/Ref",
+      description:
+        "Try only this component, boundary or connection. Default: every component, then the 12 busiest boundaries and connections.",
+    },
+  },
+  $defs: sharedDefs,
+};
 export const find_stencilsSchema: JsonSchema = {
   ...{
     type: "object",
@@ -558,7 +576,7 @@ export const set_simulationSchema: JsonSchema = {
         type: "array",
         maxItems: 50,
         description:
-          "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cross-boundary flow partitions. Restore with down/cut false, factor 1 or rate 0. Or a new version going out ({kind:'deploy', node, strategy}: rolling, canary, blue-green or all-at-once, on a node that runs the person's own code; factor and rate say how much slower it is and what share of its requests it fails, rollbackAt the error percent that rolls it back after watchMs, absent for never; it ends by itself, and strategy undo rolls it back at a set time). Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
+          "Saved drill timeline: boundary outages, node outages ({kind:'node', node, down}: take a data store or outside API down), node slowdown/failure overlays and cut flows (edge: any flow between two nodes). Restore with down/cut false, factor 1 or rate 0. Or a new version going out ({kind:'deploy', node, strategy}: rolling, canary, blue-green or all-at-once, on a node that runs the person's own code; factor and rate say how much slower it is and what share of its requests it fails, rollbackAt the error percent that rolls it back after watchMs, absent for never; it ends by itself, and strategy undo rolls it back at a set time). Targets are ids or exact labels from describe_diagram. Requests over cut links fail; brokers retain queued messages.",
         items: {
           type: "object",
           required: ["atSec", "fault"],
@@ -680,6 +698,7 @@ export const get_share_linkSchema: JsonSchema = {
 export const toolSchemas = {
   describe_diagram: describe_diagramSchema,
   check_diagram: check_diagramSchema,
+  rank_outages: rank_outagesSchema,
   find_stencils: find_stencilsSchema,
   edit_diagram: edit_diagramSchema,
   set_simulation: set_simulationSchema,
@@ -691,12 +710,14 @@ export const toolDescriptions = {
     "Read the current diagram as compact text: nodes with ids, kinds, labels and arriving message types, carried types per connection, waiting callers' threads, hold time including retries and backoff, and ceiling; p3-w2 Request resilience policies/amplification and processor queue limits; connections, boundaries (marked when the person has them collapsed to one card) and simulations. Call before editing an existing diagram.",
   check_diagram:
     "Find likely design problems in the current diagram (failed messages that are dropped, topics nobody reads, message types forwarded around a processor loop, requests that go round in a circle or chain too deep, a service using another's database, a client going around the gateway, a service that can't keep up or that every request goes through, threads exhausted by calls, CPU scaling blind to waits, outside/model API calls with no timeout, retry safety and amplification, missing breakers, unbounded queues, or retry storms under a bounded slowdown probe), each naming its elements and, where one exists, a fix as edit_diagram ops. Read-only: apply a fix by sending its ops to edit_diagram. Findings the person ignored aren't listed; only the person can ignore one. With simulations: true it also plays the saved simulations and counts the messages they lose: what happened and where, never a fix (slower: seconds on a large diagram).",
+  rank_outages:
+    "What breaks first: takes each component down for 10 s in turn, then whole boundaries, then cuts connections, on simulated traffic, and ranks them worst first. missingPercent is the share of the traffic each one normally meets that hadn't arrived 15 s after it came back (null: no share to give); lost, refused and heldUp are messages on top of what the same run loses with nothing down; recoveredSec is null when it wasn't back to normal by the end. Takes seconds, at most a minute; complete is false when something wasn't tried, and summary says why: never present that as the whole ranking. It simulates the diagram, not the real system. Read-only. To show one to the person, save it with set_simulation (faults: node, boundary or link).",
   find_stencils:
     "Search the stencil catalog (Kafka, Azure, AWS, GCP, databases, services…). Use when edit_diagram reported low confidence for a kind.",
   edit_diagram:
     "Add, connect, change or remove diagram elements in one atomic step (one undo). Describe kinds in plain words ('.NET consumer', 'Kafka topic'); the app picks the icon and position. Put a whole request in one call. Collapsed boundaries can be edited like any other: one you change something in opens, so the person sees it, unless the same call sets collapsed: true on it. To give an overview of a big diagram, collapse its boundaries.",
   set_simulation:
-    "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, dependency-outage (take a node down, then restore it with another step), slow-dependency, error-spike, cold-cache or deployment (a new version going out). Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary or a node, slow a node, inject failures or cut a flow between boundaries; use another fault step to restore it.",
+    "Create or replace a simulation in plain units: who sends how much traffic, what breaks when, and what should hold true. Times are seconds. Use faults for named drills: zone-outage, region-connectivity, dependency-outage (take a node down, then restore it with another step), slow-dependency, error-spike, cold-cache or deployment (a new version going out). Purge a caching node with hard/soft mode, optional rule and deploy reason; events also accept do: purge. Other faults can take down a boundary or a node, slow a node, inject failures or cut any flow between two nodes; use another fault step to restore it.",
   new_diagram: "Start a new, empty diagram. The current one stays in the library.",
   get_share_link:
     "Get a link that opens the current diagram. The diagram is stored in the link itself; nothing is uploaded.",
@@ -734,6 +755,7 @@ export interface ToolAnnotations {
 export const toolAnnotations: Record<keyof typeof toolSchemas, ToolAnnotations> = {
   describe_diagram: { readOnlyHint: true, untrustedContentHint: true },
   check_diagram: { readOnlyHint: true, untrustedContentHint: true },
+  rank_outages: { readOnlyHint: true, untrustedContentHint: true },
   find_stencils: { readOnlyHint: true },
   edit_diagram: { untrustedContentHint: true },
   set_simulation: {},

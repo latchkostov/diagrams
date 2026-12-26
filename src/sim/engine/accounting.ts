@@ -103,7 +103,8 @@ export function createAccounting(
     const traced = message.family.trace;
     if (traced && kind !== "deadletter") step(message, kind, node.id, { reason, ...extra });
     // A refused request is no loss, but its trace still says when a fallback above answered for it.
-    if (traced && kind === "reject" && message.cover) loss = { node, message, dots: 0, claims: 1 };
+    if ((traced || (LUCK && opts.luck)) && kind === "reject" && message.cover)
+      loss = { node, message, dots: 0, claims: 1, ...(LUCK && opts.luck && { refused: dotsOf(message) }) };
     if (loss) claim(loss, message.cover, decide);
     if (traced) lineage.settle(message.family);
   }
@@ -112,8 +113,9 @@ export function createAccounting(
   function decide(loss: Loss, lost: boolean): void {
     const { node, message, dots } = loss;
     if (loss.undecided) node.undecided = (node.undecided ?? 0) - dots;
-    if (lost) lose(node, dots, loss.outage, loss.timeoutOrigin, loss.report);
-    else if (message.family.trace) step(message, "recover", node.id);
+    if (lost) return lose(node, dots, loss.outage, loss.timeoutOrigin, loss.report);
+    if (message.family.trace) step(message, "recover", node.id);
+    if (LUCK && loss.refused) opts.luck?.answered(node.id, loss.refused);
   }
 
   function lose(node: Node, dots: number, outage?: boolean, timeoutOrigin?: string, report?: LossProvenance): void {

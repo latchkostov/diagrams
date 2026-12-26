@@ -123,6 +123,8 @@ const coreMessages = new Set<Key>([
   "resilience.removeBreaker",
   "routing.addMix",
   "routing.addRoutes",
+  // The command palette names the outage ranking before the Checks catalog loads.
+  "whatBreaks.open",
   // The node's name, subtitle and stencil: the field that takes the first key after a pick never waits for a catalog.
   "inspector.addDescription",
   "inspector.auto",

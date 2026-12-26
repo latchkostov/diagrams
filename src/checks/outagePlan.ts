@@ -1,4 +1,4 @@
-import type { Simulation } from "../model/types";
+import type { Simulation, TimelineAction } from "../model/types";
 
 // What breaks first, the parts both sides need: what the worker reports, and the one simulation it plays per component
 // (so Live can play the very same one). No engine import: the Checks card reads this on the main thread.
@@ -16,6 +16,25 @@ export const SWEEP_LIMITS = {
   simulatedMs: 60_000,
 } as const;
 
+/** Boundaries, and connections, a sweep tries at most: the busiest of them. */
+export const MOST = 12;
+
+/** What is taken down: a component, a boundary with what is in it, or the connection between two components. */
+export type OutageKind = "component" | "boundary" | "connection";
+export interface OutageTarget {
+  kind: OutageKind;
+  id: string;
+}
+export const targetKey = ({ kind, id }: OutageTarget) => `${kind}:${id}`;
+
+/** A boundary's components, those in boundaries inside it included. */
+export interface BoundaryMembers {
+  /** Those that go down with it. */
+  down: string[];
+  /** Those that keep going: what sends the traffic, and somebody else's services. */
+  keeps: string[];
+}
+
 /** What the sweep played, and against what. */
 export interface OutagePlan {
   /** The traffic, with nothing down: a saved simulation without its own outages, or the diagram's own rates. */
@@ -30,15 +49,34 @@ export interface OutagePlan {
   idle: string[];
   /** Components so few messages reach that the run with nothing down had none to show. */
   rare: string[];
+  /** Whole boundaries to take down after the components, busiest first. */
+  boundaries: string[];
+  /** Connections to cut after those, busiest first. */
+  connections: string[];
+  /** How many more of each there are than a sweep tries. */
+  beyond: { boundaries: number; connections: number };
   /** The run with nothing down already loses messages; every count here is on top of those. */
   baselineLoses: boolean;
   /** The run with nothing down ends with messages piling up faster than they're handled: the shares are rough. */
   baselinePilesUp: boolean;
 }
 
-/** What one component's outage did, on top of what the same run does with nothing down. Real messages. */
+/** Everything a sweep tries, in its order. */
+export const targetsOf = (plan: Pick<OutagePlan, "candidates" | "boundaries" | "connections">): OutageTarget[] => {
+  const all = (kind: OutageKind, ids: readonly string[]) => ids.map((id) => ({ kind, id }));
+  return [
+    ...all("component", plan.candidates),
+    ...all("boundary", plan.boundaries),
+    ...all("connection", plan.connections),
+  ];
+};
+
+/** What one outage did, on top of what the same run does with nothing down. Real messages. */
 export interface OutageOutcome {
+  /** The component that was down; or the boundary or the connection, which then says more below. */
   node: string;
+  boundary?: BoundaryMembers;
+  connection?: { from: string; to: string };
   /**
    * Percent (whole, or what there is between 0 and 1) of what the traffic this met normally delivers that hadn't
    * arrived when the run ended: that the last component on its way hadn't handled (src/checks/arrivals.ts). Null: in this diagram, what goes by this
@@ -60,6 +98,21 @@ export interface OutageOutcome {
   failed: string[];
 }
 
+export const targetOf = (o: Pick<OutageOutcome, "node" | "boundary" | "connection">): OutageTarget => ({
+  kind: o.boundary ? "boundary" : o.connection ? "connection" : "component",
+  id: o.node,
+});
+
+/** How much of a plan has been tried: the components, then the boundaries and connections. */
+export function outagesTried(plan: OutagePlan, outcomes: readonly OutageOutcome[]) {
+  // One that was asked for by name needn't be among those a sweep tries.
+  const planned = new Set(targetsOf(plan).map(targetKey));
+  const tried = outcomes.map(targetOf).filter((target) => planned.has(targetKey(target)));
+  const done = tried.filter((target) => target.kind === "component").length;
+  const total = plan.candidates.length;
+  return { done, total, more: { done: tried.length - done, total: planned.size - total } };
+}
+
 /** Lasting harm: messages lost, set aside, refused or still held up at the end, or an expectation that fails. */
 export const harmful = (o: OutageOutcome) =>
   o.recoveredMs === null ||
@@ -74,7 +127,7 @@ export const shownShare = (o: OutageOutcome) => (o.missing && o.missing >= SMALL
 
 /**
  * Worst first: the larger missing share, then more messages lost, then the slower recovery, then the diagram's reading
- * order (`rank`). Shares compare as they're shown, so a row never sits above another for a difference nobody can see.
+ * order (`rank`), then by id, whichever finished first. Shares compare as they're shown, so a row never sits above another for a difference nobody can see.
  */
 export function outageOrder(rank: (node: string) => number) {
   const recovery = (o: OutageOutcome) => o.recoveredMs ?? Infinity;
@@ -82,23 +135,75 @@ export function outageOrder(rank: (node: string) => number) {
     shownShare(b) - shownShare(a) ||
     b.lost - a.lost ||
     (recovery(a) === recovery(b) ? 0 : recovery(b) - recovery(a)) ||
-    rank(a.node) - rank(b.node);
+    rank(a.node) - rank(b.node) ||
+    byId(a, b);
+}
+const byId = (a: OutageOutcome, b: OutageOutcome) => (a.node < b.node ? -1 : 1);
+
+/** How a target goes down, or comes back: these faults at the same moment. */
+function faultsOf({ node, boundary, connection }: Down): ((on: boolean) => Extract<TimelineAction, { do: "fault" }>)[] {
+  if (connection) return [(cut) => ({ do: "fault", fault: { kind: "link", edge: node, cut } })];
+  if (!boundary) return [(down) => ({ do: "fault", fault: { kind: "node", node, down }, drill: "dependency-outage" })];
+  // The boundary's own fault takes everything in it down: only right when nothing in it keeps going.
+  if (!boundary.keeps.length)
+    return [(down) => ({ do: "fault", fault: { kind: "boundary", boundary: node, down }, drill: "zone-outage" })];
+  return boundary.down.map((node) => (down) => ({ do: "fault", fault: { kind: "node", node, down } }));
 }
 
-/** The simulation that takes `node` down once: what the sweep plays, and what Play opens in Live. */
+type Down = Pick<OutageOutcome, "node" | "boundary" | "connection">;
+
+/** Points apart, at most, that two shares say about the same. */
+const ABOUT = 5;
+
+/**
+ * The outages of one kind, worst first, and those that do no lasting harm in the diagram's reading order. The one that
+ * was `asked` for by itself is in the ranking whatever else it equals.
+ */
+export function rankOutages(
+  outcomes: readonly OutageOutcome[],
+  kind: OutageKind,
+  rank: (id: string) => number,
+  asked?: string | null,
+): { worst: OutageOutcome[]; safe: OutageOutcome[]; same: OutageOutcome[] } {
+  const own = outcomes.filter((o) => targetOf(o).kind === kind);
+  const components = new Map(outcomes.flatMap((o) => (o.boundary || o.connection ? [] : [[o.node, o]])));
+  /** A cut that costs about what its target's own outage does says nothing the components don't. */
+  const isSame = (o: OutageOutcome) => {
+    const target = o.connection && components.get(o.connection.to);
+    return (
+      !!target &&
+      o.node !== asked &&
+      harmful(target) &&
+      (o.missing === null) === (target.missing === null) &&
+      Math.abs(shownShare(o) - shownShare(target)) <= ABOUT &&
+      (o.recoveredMs === null) === (target.recoveredMs === null) &&
+      o.failed.join("\n") === target.failed.join("\n")
+    );
+  };
+  const worst = own.filter(harmful).sort(outageOrder(rank));
+  return {
+    worst: worst.filter((o) => !isSame(o)),
+    safe: own.filter((o) => !harmful(o)).sort((a, b) => rank(a.node) - rank(b.node) || byId(a, b)),
+    same: worst.filter(isSame),
+  };
+}
+
+/** The simulation with one outage (a component's, by its id alone): what the sweep plays, and what Play opens in Live. */
 export function outageSimulation(
   plan: Pick<OutagePlan, "simulation" | "startMs">,
-  node: string,
+  outage: string | Down,
   { id = "outage", title = "" } = {},
 ): Simulation {
-  const step = (atMs: number, down: boolean) => ({
-    atMs,
-    action: { do: "fault", fault: { kind: "node", node, down }, drill: "dependency-outage" } as const,
-  });
+  const faults = faultsOf(typeof outage === "string" ? { node: outage } : outage);
+  const steps = (atMs: number, on: boolean) => faults.map((fault) => ({ atMs, action: fault(on) }));
   return {
     ...plan.simulation,
     id,
     title,
-    timeline: [...(plan.simulation.timeline ?? []), step(plan.startMs, true), step(plan.startMs + OUTAGE_MS, false)],
+    timeline: [
+      ...(plan.simulation.timeline ?? []),
+      ...steps(plan.startMs, true),
+      ...steps(plan.startMs + OUTAGE_MS, false),
+    ],
   };
 }

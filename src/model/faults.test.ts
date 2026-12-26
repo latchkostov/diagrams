@@ -77,7 +77,7 @@ describe("fault contracts", () => {
     ).toBeTypeOf("string");
   });
 
-  it("resolves node, boundary and connection labels for agent-authored named drills and rejects an in-boundary cut", () => {
+  it("resolves node, boundary and connection labels for agent-authored named drills and rejects a cut dependency", () => {
     const d = faultDrillFixture();
     const sim = buildSimulation(d, {
       title: "Game day",
@@ -95,12 +95,16 @@ describe("fault contracts", () => {
       { do: "fault", fault: { kind: "slow", node: "worker", factor: 5 }, drill: "slow-dependency" },
       { do: "fault", fault: { kind: "fail", node: "worker", rate: 0.5 }, drill: "error-spike" },
     ]);
+    const configured = {
+      ...d,
+      edges: d.edges.map((e) => (e.id === "write" ? { ...e, relation: "config" as const } : e)),
+    };
     expect(() =>
-      buildSimulation(d, {
+      buildSimulation(configured, {
         title: "Invalid cut",
         traffic: [],
         faults: [{ atSec: 0, fault: { kind: "link", edge: "write", cut: true } }],
       }),
-    ).toThrow("between two boundaries");
+    ).toThrow("needs a flow");
   });
 });

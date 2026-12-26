@@ -47,6 +47,7 @@ const account = (stories: Story[]): Account => ({
       ),
     ],
   ]),
+  ways: new Map(),
   answering: new Set(),
   totals: new Map(),
 });

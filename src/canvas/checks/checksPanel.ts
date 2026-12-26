@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { OutageTarget } from "../../checks/outagePlan";
 import { workbenchDock } from "../inspector/dockState";
 
 // Whether the Checks card is open, as one tiny store: the canvas right-click, Ctrl+K, the top bar's View menu
@@ -7,6 +8,8 @@ import { workbenchDock } from "../inspector/dockState";
 
 let open = false;
 let available = false;
+/** What breaks first? asked for in a menu: everything, or one outage. The card answers once it's there. */
+let asked: OutageTarget | "all" | null = null;
 /** What had focus when the card opened: focus goes back there when it closes. */
 let opener: HTMLElement | null = null;
 const listeners = new Set<() => void>();
@@ -24,9 +27,17 @@ export const checksPanel = {
     opener = at instanceof HTMLElement && at !== document.body ? at : null;
     emit();
   },
+  /** Opens the card for What breaks first?; null once the card has taken it. */
+  ask(what: typeof asked) {
+    asked = what;
+    if (what) checksPanel.open();
+    emit();
+  },
+  asked: () => asked,
   /** What had focus when the card opened, while it's still on the page. */
   opener: (): HTMLElement | null => (opener?.isConnected ? opener : null),
   close() {
+    asked = null;
     if (!open) return;
     open = false;
     if (workbenchDock.get().value === "checks") workbenchDock.back();

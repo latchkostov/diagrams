@@ -38,6 +38,7 @@ import { arrangementSelection } from "./arrangementSelection";
 import { shortcutKeys } from "./shortcuts";
 import { checksPanel } from "../canvas/checks/checksPanel";
 import { commentsPanel } from "../canvas/comments/panel";
+import { canProbeEdge, canProbeNode } from "../model/outageEligibility";
 import { editingRuns } from "../canvas/checks/editingRuns";
 import { capacityOverlay } from "../live/capacityOverlay";
 import { isFlowEdgeTarget, relationshipAction } from "./relationActions";
@@ -47,6 +48,18 @@ import { hasOwnLatency } from "../model/ownLatency";
 
 // Built-in context-menu actions. Each reads the target from ctx and mutates through ctx.editor.
 
+/** What What breaks first? is found by in Ctrl+K. */
+const OUTAGE_WORDS = "outage fail blast radius resilience cut";
+/** A connection that messages go over, and that its outage can be asked of. */
+const canAskCut = (ctx: ActionContext) => {
+  const edge = ctx.editor.getEdge(ctx.edgeId!);
+  return checksPanel.isAvailable() && canProbeEdge(edge, edge && ctx.editor.getNode(edge.to)?.stencil);
+};
+const askCut = ({ edgeId }: ActionContext) => ({
+  label: t("menu.whatBreaksCut"),
+  icon: "bolt" as const,
+  run: () => checksPanel.ask({ kind: "connection", id: edgeId! }),
+});
 const TONES = Object.keys(toneColor) as GroupTone[];
 /** Whether a latency budget can be set for the menu's target; a connection's is about the component it leads to. */
 const hasBudget = (ctx: ActionContext) =>
@@ -507,6 +520,34 @@ export function builtinActions(): Action[] {
       enabled: (ctx) => !!menuDiagram(ctx)?.nodes.length,
       hint: (ctx) => (menuDiagram(ctx)?.nodes.length ? undefined : t("menu.nothingToCheck")),
       run: () => checksPanel.open(),
+    },
+    {
+      // Its ranking is in the Checks card, under Run simulations. The right-click has Check diagram for it.
+      id: "canvas.what-breaks",
+      paletteOnly: true,
+      section: "arrange",
+      targets: ["canvas"],
+      label: () => t("whatBreaks.open"),
+      icon: "bolt",
+      keywords: OUTAGE_WORDS,
+      when: checksPanel.isAvailable,
+      run: () => checksPanel.ask("all"),
+    },
+    {
+      // Only this one's outage. A menu that has Simulation ▸ is full: there it's one of those.
+      id: "item.what-breaks",
+      menuGroup: { ...simulationMenu, single: "direct" },
+      section: "edit",
+      order: 215,
+      targets: ["node", "group"],
+      label: () => t("menu.whatBreaksDown"),
+      icon: "bolt",
+      keywords: OUTAGE_WORDS,
+      // What sends the traffic, or has none, isn't taken down.
+      when: ({ editor, nodeId }) =>
+        checksPanel.isAvailable() && (!nodeId || canProbeNode(editor.getNode(nodeId)?.stencil)),
+      run: ({ nodeId, groupId }) =>
+        checksPanel.ask(groupId ? { kind: "boundary", id: groupId } : { kind: "component", id: nodeId! }),
     },
     // The Checks card's Run simulations, while editing a diagram with saved ones: Run opens the card and plays them
     // there; while they play, Stop takes its place. Two actions, each keeping the intent it was shown with: a menu or
@@ -1075,6 +1116,7 @@ export function builtinActions(): Action[] {
                 icon: "users",
                 run: () => ctx.editor.openInspector("group"),
               },
+              ...(canAskCut(ctx) ? [{ type: "item" as const, id: "edge.what-breaks", ...askCut(ctx) }] : []),
             ];
       },
     },
@@ -1173,6 +1215,18 @@ export function builtinActions(): Action[] {
       icon: "users",
       when: isFlowEdgeTarget,
       run: (ctx) => ctx.editor.openInspector("group"),
+    },
+    {
+      // In the menu it's under Simulation, which has room.
+      id: "edge.what-breaks",
+      section: "edge",
+      paletteOnly: true,
+      targets: ["edge"],
+      label: () => t("menu.whatBreaksCut"),
+      icon: "bolt",
+      keywords: OUTAGE_WORDS,
+      when: canAskCut,
+      run: (ctx) => askCut(ctx).run(),
     },
     {
       // Pinning a side is rare (the router picks them): one row, From side ▸ and To side ▸ under it.
@@ -1490,7 +1544,9 @@ export function builtinActions(): Action[] {
       run: (ctx) => ctx.editor.fitGroupToContents(ctx.groupId!),
     },
     {
+      // Rare, and Properties has it: the menu is full without it.
       id: "group.convertToZone",
+      paletteOnly: true,
       section: "arrange",
       targets: ["group"],
       get label() {

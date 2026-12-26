@@ -123,7 +123,7 @@ describe("tools", () => {
     return { host, editor, get: () => d };
   };
 
-  it("has the seven tools with their annotations, and a reduced live set", () => {
+  it("has the eight tools with their annotations, and a reduced live set", () => {
     const tools = buildTools(fakeHost().host);
     expect(tools.map((t) => t.name)).toEqual([...EDIT_TOOLS]);
     const by = Object.fromEntries(tools.map((t) => [t.name, t]));
@@ -139,6 +139,7 @@ describe("tools", () => {
     expect(buildTools(fakeHost().host, LIVE_TOOLS).map((t) => t.name)).toEqual([
       "describe_diagram",
       "check_diagram",
+      "rank_outages",
       "get_share_link",
     ]);
   });

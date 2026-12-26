@@ -80,10 +80,21 @@ function buildTargets(diagram: DiagramFile, kind: Fault["kind"]): { id: string; 
   return diagram.nodes;
 }
 
+/** The flows from one boundary to another: what lost connectivity between regions means. */
+function crossing(diagram: DiagramFile) {
+  const { nodes, links } = faultTopology(diagram);
+  const groups = new Set(diagram.groups?.map((g) => g.id));
+  const group = (id: string) => nodes.get(id)?.group;
+  return faultTargets(diagram, "link").filter(({ id }) => {
+    const { from, to } = links.get(id)!;
+    return group(from) !== group(to) && groups.has(group(from)!) && groups.has(group(to)!);
+  });
+}
+
 export function defaultFault(kind: Fault["kind"], diagram: DiagramFile): Fault {
   const target = faultTargets(diagram, kind);
   if (kind === "boundary") return { kind, boundary: target[0]?.id ?? "", down: true };
-  if (kind === "link") return { kind, edge: target[0]?.id ?? "", cut: true };
+  if (kind === "link") return { kind, edge: (crossing(diagram)[0] ?? target[0])?.id ?? "", cut: true };
   if (kind === "purge") return { kind, node: target[0]?.id ?? "", mode: "hard" };
   const roles = new Map(diagram.nodes.map((node) => [node.id, stencilRole(node.stencil)]));
   const node =
@@ -135,7 +146,11 @@ export function dependencyTargets(diagram: DiagramFile): { id: string; label: st
 
 /** Targets a drill preset can use. */
 export function drillTargets(preset: DrillPreset, diagram: DiagramFile): { id: string; label: string }[] {
-  return preset === "dependency-outage" ? dependencyTargets(diagram) : faultTargets(diagram, drillKind(preset));
+  return preset === "dependency-outage"
+    ? dependencyTargets(diagram)
+    : preset === "region-connectivity"
+      ? crossing(diagram)
+      : faultTargets(diagram, drillKind(preset));
 }
 
 /** How long a dependency outage lasts before its restore step. */

@@ -66,6 +66,7 @@ export interface WebMcpHost {
 const TITLES: Record<ToolName, string> = {
   describe_diagram: "Describe the diagram",
   check_diagram: "Check the diagram",
+  rank_outages: "What breaks first",
   find_stencils: "Find stencils",
   edit_diagram: "Edit the diagram",
   set_simulation: "Set a simulation",
@@ -93,13 +94,13 @@ const CANCELLED = "The call was cancelled.";
  * diagram is still open in the same editor and AI tools may still read it (not made Private or local-only, and the
  * copy still allows them).
  */
-function sameDocument(host: WebMcpHost): () => void {
+function sameDocument(host: WebMcpHost, tool = "check_diagram", what = "simulations"): () => void {
   const editor = needEditor(host);
   const doc = host.documentId?.();
   return () => {
     if (host.canUseAi?.() === false) throw new Error(PRIVATE_MESSAGE);
     if (host.getEditor() !== editor || host.documentId?.() !== doc)
-      throw new Error("Another diagram was opened while its simulations played. Call check_diagram again.");
+      throw new Error(`Another diagram was opened while its ${what} played. Call ${tool} again.`);
   };
 }
 
@@ -239,6 +240,21 @@ export function buildTools(host: WebMcpHost, names: readonly ToolName[] = EDIT_T
       // evidence the full classification attached.
       const asked = rules ? runChecks(diagram, { rules, requests }) : undefined;
       return agentReport(asked ? askedWithEvidence(result, asked, rules) : result, include, { evidence, planned });
+    },
+
+    async rank_outages(input, signal) {
+      checkSchema(input, toolSchemas.rank_outages);
+      needEditor(host);
+      const { simulation, target } = input as { simulation?: string; target?: string };
+      // Its code is a lazy chunk; the runs are in workers, bounded as in the Checks card (a minute in all).
+      const { askOutages } = await import("../../checks/outageAsk");
+      // Read after the load: it may have become private (or another one opened) meanwhile.
+      const still = sameDocument(host, "rank_outages", "outages");
+      const diagram = needEditor(host).getDiagram();
+      const { reply, isStale } = await askOutages(diagram, { simulation, target, signal });
+      still();
+      if (!isStale(needEditor(host).getDiagram())) return reply;
+      return { ...reply, changed: "The diagram changed while this played: this is about it as it was." };
     },
 
     find_stencils(input) {

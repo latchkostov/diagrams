@@ -16,7 +16,13 @@ const diagram = (over: Partial<DiagramFile> = {}): DiagramFile => ({
   ],
   ...over,
 });
-const plan = { candidates: ["a", "b"], idle: [], startMs: 5000 } as unknown as OutagePlan;
+const plan = {
+  candidates: ["a", "b"],
+  boundaries: [],
+  connections: [],
+  idle: [],
+  startMs: 5000,
+} as unknown as OutagePlan;
 const outcome = (node: string) => ({ node }) as OutageOutcome;
 
 function setup() {
@@ -36,6 +42,17 @@ function setup() {
 }
 
 describe("the runs behind the card", () => {
+  it("uses an outcome already available during a sweep without trying that target twice", async () => {
+    const s = setup();
+    await s.start();
+    s.on().plan(plan);
+    s.on().outcome(outcome("a"));
+    s.runs.start(diagram(), null, { kind: "component", id: "a" });
+    await Promise.resolve();
+    expect(s.play).toHaveBeenCalledTimes(1);
+    expect(s.runs.get()).toMatchObject({ status: "done", early: "only", outcomes: [{ node: "a" }] });
+  });
+
   it("counts up, then shows the whole result", async () => {
     const s = setup();
     await s.start("s1");
@@ -137,6 +154,90 @@ describe("the runs behind the card", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("goes on from where it ended, with what it found, and starts afresh for anything else", async () => {
+    const s = setup();
+    await s.start("s1");
+    s.on().plan(plan);
+    s.on().outcome(outcome("a"));
+    s.runs.stop();
+    expect(s.runs.canContinue(diagram(), "s1")).toBe(true);
+    await s.start("s1");
+    expect(s.play.mock.lastCall![2]).toEqual({ simulation: "s1", done: ["component:a"] });
+    // Until the plan is there again, too, what was found counts.
+    expect(s.runs.get()).toEqual({ status: "running", done: 1, total: 2 });
+    s.on().plan(plan);
+    s.on().outcome(outcome("b"));
+    s.on().end("complete");
+    expect(s.runs.get()).toMatchObject({ status: "done", outcomes: [{ node: "a" }, { node: "b" }] });
+    expect(s.runs.get()).not.toHaveProperty("early");
+    // Complete: Run again is a new one.
+    expect(s.runs.canContinue(diagram(), "s1")).toBe(false);
+    await s.start("s1");
+    expect(s.play.mock.lastCall![2]).toEqual({ simulation: "s1" });
+    s.on().plan(plan);
+    s.on().outcome(outcome("a"));
+    s.runs.stop();
+    // Other traffic, or another diagram.
+    expect(s.runs.canContinue(diagram(), null)).toBe(false);
+    expect(s.runs.canContinue(diagram({ nodes: [] }), "s1")).toBe(false);
+    await s.start();
+    expect(s.play.mock.lastCall![2]).toEqual({});
+    s.on().plan(plan);
+    s.on().outcome(outcome("a"));
+    s.on().end("tooBig");
+    expect(s.runs.canContinue(diagram(), null)).toBe(false);
+  });
+
+  it("tries one that's asked for, opens it, and keeps what's known of the same diagram", async () => {
+    const s = setup();
+    const more = { ...plan, boundaries: ["zone"] };
+    const ask = async (id: string, kind: "component" | "boundary") => {
+      s.runs.start(diagram(), null, { kind, id });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(s.play.mock.lastCall![2]).toEqual({ only: { kind, id } });
+      s.on().plan(more);
+      expect(s.runs.get()).toMatchObject({ status: "running", only: { kind, id } });
+    };
+    await ask("zone", "boundary");
+    s.on().outcome({ ...outcome("zone"), boundary: { down: ["a"], keeps: [] } });
+    s.on().end("complete");
+    expect(s.runs.get()).toMatchObject({ status: "done", early: "only", outcomes: [{ node: "zone" }] });
+    expect(s.runs.focus()).toEqual({ kind: "boundary", open: "zone" });
+    // One without a message: the others' results stay.
+    await ask("c", "component");
+    s.on().end("complete");
+    expect(s.runs.get()).toMatchObject({ early: "only", nothing: { kind: "component", id: "c" } });
+    expect(s.runs.get()).toMatchObject({ outcomes: [{ node: "zone" }] });
+    s.runs.focusOn({ kind: "boundary", open: "zone" });
+    expect(s.runs.get()).not.toHaveProperty("nothing");
+    // Then the rest.
+    await s.start();
+    expect(s.play.mock.lastCall![2]).toEqual({ done: ["boundary:zone"] });
+    s.on().plan(more);
+    s.on().outcome(outcome("a"));
+    s.on().outcome(outcome("b"));
+    s.on().end("complete");
+    await ask("c", "component");
+    s.on().end("complete");
+    expect(s.runs.get()).not.toHaveProperty("early");
+    expect(s.runs.get()).toMatchObject({ nothing: { kind: "component", id: "c" } });
+    s.runs.focusOn({ kind: "component", open: "a" });
+    expect(s.runs.get()).not.toHaveProperty("nothing");
+  });
+
+  it("counts components first, then what comes after them; the report has components only", async () => {
+    const s = setup();
+    await s.start();
+    s.on().plan({ ...plan, boundaries: ["zone"], connections: ["e"] });
+    s.on().outcome(outcome("a"));
+    s.on().outcome({ ...outcome("e"), connection: { from: "a", to: "b" } });
+    expect(s.runs.get()).toEqual({ status: "running", done: 1, total: 2, more: { done: 1, total: 2 } });
+    const report = new OutageRuns(() => Promise.resolve({ playOutages: s.play } as never), true);
+    report.start(diagram(), null);
+    await vi.waitFor(() => expect(s.play.mock.lastCall![2]).toEqual({ componentsOnly: true }));
   });
 
   it("uses the diagram's own traffic, else the first simulation, else what was picked", () => {

@@ -40,6 +40,7 @@ describe("public/schema", () => {
     expect(Object.keys(ops.$tools)).toEqual([
       "describe_diagram",
       "check_diagram",
+      "rank_outages",
       "find_stencils",
       "edit_diagram",
       "set_simulation",

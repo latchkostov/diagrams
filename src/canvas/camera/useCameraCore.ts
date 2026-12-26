@@ -155,7 +155,10 @@ function createCanvasCamera(
       const s = store.getState();
       if (scope.kind === "nodes") {
         const want = nodeBoxes(s, scope.ids);
-        return want ? revealPan(el, base, want) : null;
+        // One boundary, too big for the pane: the corner with its name, like useRevealFocused.
+        const corner = !scope.ids[1] &&
+          s.nodeLookup.get(scope.ids[0])?.type === "boundary" && { width: 240, height: 40 };
+        return want ? revealPan(el, base, want, { ...want, ...corner }) : null;
       }
       if (scope.kind === "focus") {
         // The label's screen box converts at the view it was drawn with.

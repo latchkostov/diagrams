@@ -1,10 +1,10 @@
 import type { DiagramFile } from "../model/types";
 import { SWEEP_LIMITS, type OutageOutcome, type OutagePlan } from "./outagePlan";
-import type { SweepEnd } from "./outageSweep";
+import type { SweepEnd, SweepOptions } from "./outageSweep";
 import type { OutageMessage, OutageRequest } from "./outageWorker";
 
 // Plays a sweep in workers: one for a small diagram, up to three for a larger one on a computer with cores to spare,
-// each taking every third component. Stopping terminates them, at once. There's no main-thread version: a sweep is many
+// each taking every third outage. Stopping terminates them, at once. There's no main-thread version: a sweep is many
 // runs, and every browser the app supports has module workers.
 
 export interface OutageEvents {
@@ -26,9 +26,10 @@ export function workerCount(nodes: number, cores = globalThis.navigator?.hardwar
 const createWorker = () =>
   new Worker(new URL("./outageWorker.ts", import.meta.url), { type: "module", name: "what-breaks-first" });
 
-export interface SweepClientOptions {
-  simulation?: string;
-  wallMs?: number;
+export interface SweepClientOptions extends Pick<
+  SweepOptions,
+  "simulation" | "wallMs" | "only" | "done" | "componentsOnly"
+> {
   /** Tests: the workers and how many. */
   create?: () => Worker;
   workers?: number;
@@ -36,7 +37,8 @@ export interface SweepClientOptions {
 
 /** Starts a sweep; the returned function stops it, after which no event arrives. */
 export function playOutages(diagram: DiagramFile, on: OutageEvents, opts: SweepClientOptions = {}): () => void {
-  const of = opts.workers ?? workerCount(diagram.nodes.length);
+  const { create = createWorker, workers: count, ...options } = opts;
+  const of = count ?? (opts.only ? 1 : workerCount(diagram.nodes.length));
   const wallMs = opts.wallMs ?? SWEEP_LIMITS.wallMs;
   const workers: Worker[] = [];
   const ended: SweepEnd[] = [];
@@ -56,7 +58,7 @@ export function playOutages(diagram: DiagramFile, on: OutageEvents, opts: SweepC
   const watchdog = setTimeout(() => finish("time"), wallMs + GRACE_MS);
   try {
     for (let part = 0; part < of; part++) {
-      const worker = (opts.create ?? createWorker)();
+      const worker = create();
       workers.push(worker);
       worker.onmessage = ({ data }: MessageEvent<OutageMessage>) => {
         if (over) return;
@@ -77,7 +79,7 @@ export function playOutages(diagram: DiagramFile, on: OutageEvents, opts: SweepC
         e.preventDefault();
         finish(planned ? "failed" : "unsupported");
       };
-      const request: OutageRequest = { diagram, options: { simulation: opts.simulation, wallMs, part, of } };
+      const request: OutageRequest = { diagram, options: { ...options, wallMs, part, of } };
       worker.postMessage(request);
     }
   } catch {

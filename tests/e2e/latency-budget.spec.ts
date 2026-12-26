@@ -33,7 +33,7 @@ async function toEnd(page: Page) {
 
 test("a component's menu sets a latency budget, opens it again, and one Undo takes it back", async ({ page }) => {
   await gotoCanvas(page, SLUG);
-  await fromMenu(page, "node-page", "node.latency-budget");
+  await fromMenu(page, "node-page", "node.simulation", "node.latency-budget");
   await expect(page.getByTestId("latency-budget-simulation")).toHaveValue("no-protection");
   // Nothing has run, so there is nothing to suggest, and it says so.
   await expect(page.getByTestId("latency-budget-value")).toHaveValue("");
@@ -47,7 +47,7 @@ test("a component's menu sets a latency budget, opens it again, and one Undo tak
     .poll(async () => (await budgets(page, "no-protection"))?.at(-1))
     .toMatchObject({ metric: { node: "page", field: "p95" }, op: "<", value: 250, when: "end" });
 
-  await fromMenu(page, "node-page", "node.latency-budget");
+  await fromMenu(page, "node-page", "node.simulation", "node.latency-budget");
   await expect(page.getByTestId("latency-budget-value")).toHaveValue("250");
   await page.getByTestId("latency-budget-value").fill("300");
   await page.getByTestId("latency-budget-save").click();
