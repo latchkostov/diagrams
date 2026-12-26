@@ -1,5 +1,5 @@
-import { relationOf } from "../model/relations";
-import type { DiagramEdge } from "../model/types";
+import { relationOf } from "./relations";
+import type { DiagramEdge } from "./types";
 import { stencilRelation } from "../stencils/relations";
 import { stencilRole } from "../stencils/roles";
 

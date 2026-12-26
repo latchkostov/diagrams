@@ -38,7 +38,7 @@ import { arrangementSelection } from "./arrangementSelection";
 import { shortcutKeys } from "./shortcuts";
 import { checksPanel } from "../canvas/checks/checksPanel";
 import { commentsPanel } from "../canvas/comments/panel";
-import { canProbeEdge, canProbeNode } from "../checks/outageEligibility";
+import { canProbeEdge, canProbeNode } from "../model/outageEligibility";
 import { editingRuns } from "../canvas/checks/editingRuns";
 import { capacityOverlay } from "../live/capacityOverlay";
 import { isFlowEdgeTarget, relationshipAction } from "./relationActions";

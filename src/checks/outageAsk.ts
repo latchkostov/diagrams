@@ -1,7 +1,7 @@
 import { resolveRef } from "../ai/refs";
 import type { DiagramFile } from "../model/types";
 import type { OutageTarget } from "./outagePlan";
-import { canProbeEdge, canProbeNode } from "./outageEligibility";
+import { canProbeEdge, canProbeNode } from "../model/outageEligibility";
 import { findSimulation, outageReport, type AgentRanking } from "./outageReport";
 import { OutageRuns, sendsTraffic, type NoResult } from "./outageRuns";
 

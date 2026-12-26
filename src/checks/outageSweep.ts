@@ -10,7 +10,7 @@ import type { CompiledEdge } from "../sim/topology";
 import type { SimulationRun } from "../sim/types";
 import { familyOf } from "../stencils/profileFamilies";
 import { arrivalsOf, type Arrivals } from "./arrivals";
-import { isMonitoring } from "./outageEligibility";
+import { isMonitoring } from "../model/outageEligibility";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";

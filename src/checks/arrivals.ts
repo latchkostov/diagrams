@@ -1,6 +1,6 @@
 import type { Simulation } from "../model/types";
 import type { HandledMessage } from "../sim/types";
-import { isMonitoring } from "./outageEligibility";
+import { isMonitoring } from "../model/outageEligibility";
 import type { CompiledEdge } from "../sim/topology";
 import { isBroker, type CheckContext } from "./context";
 
