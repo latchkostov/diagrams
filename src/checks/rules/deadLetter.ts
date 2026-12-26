@@ -89,14 +89,18 @@ export function isDeadLetterQueue(ctx: CheckContext, id: string): boolean {
 
 /** Deliveries for a log that Lambda reads, where its own default is no limit at all. */
 const GIVE_UP_AFTER = 5;
-function giveUp(ctx: CheckContext, broker: DiagramNode, routed: boolean): CheckFix {
+function giveUp(ctx: CheckContext, broker: DiagramNode, gap: ReturnType<typeof deadLetterGap>): CheckFix {
+  const route = gap?.route;
+  const takeAll = route && ctx.name(route.to);
+  const ops: DiagramOp[] = [{ op: "update", target: broker.id, props: { maxDeliveryCount: GIVE_UP_AFTER } }];
+  if (route) ops.push({ op: "update", target: route.id, props: { filter: null } });
+  else if (gap) ops.push(...addDeadLetterQueue(ctx, broker).ops!);
   return {
-    label: `Give up after ${GIVE_UP_AFTER} deliveries, to a dead-letter queue`,
-    words: { kind: "give-up", count: GIVE_UP_AFTER },
-    ops: [
-      { op: "update", target: broker.id, props: { maxDeliveryCount: GIVE_UP_AFTER } },
-      ...(routed ? [] : addDeadLetterQueue(ctx, broker).ops!),
-    ],
+    label:
+      `Give up after ${GIVE_UP_AFTER} deliveries, to a dead-letter queue` +
+      (takeAll ? `. Send every failed message to ${takeAll}` : ""),
+    words: { kind: "give-up", count: GIVE_UP_AFTER, ...(takeAll ? { takeAll } : {}) },
+    ops,
   };
 }
 
@@ -137,10 +141,9 @@ export const deadLetter: CheckRule = {
         ),
       ];
       if (!consumers.length) continue;
-      const gap = deadLetterGap(ctx, id) ?? { missed: [] };
-      const caught = !deadLetterGap(ctx, id);
+      const gap = deadLetterGap(ctx, id);
       const policy = resolveNodeProps(ctx.diagram, broker);
-      if (caught && !policy.lambdaDeliveries) continue;
+      if (!gap && !policy.lambdaDeliveries) continue;
       // Built-in keeps whatever a route misses.
       if (policy.deadLetter === "built-in") continue;
       const failing = consumers.flatMap((c) => {
@@ -151,7 +154,9 @@ export const deadLetter: CheckRule = {
       const dlq = ctx.deadLetterRoute(id);
       const endless = failing.filter(
         (f) =>
-          rereads(ctx.nodes.get(f.id)!.stencil) && deliveryLimit({ props: policy, dlq }, "aws.lambda") === Infinity,
+          policy.lambdaDeliveries &&
+          rereads(ctx.nodes.get(f.id)!.stencil) &&
+          deliveryLimit({ props: policy, dlq }, "aws.lambda") === Infinity,
       );
       let deliveries = policy.maxDeliveryCount;
       const words = (policyKind: "redrive" | "blocked" | "skip" | "drop", missing: RouteGap): Finding["words"] => ({
@@ -184,11 +189,11 @@ export const deadLetter: CheckRule = {
           words: words("blocked", { route: "none" }),
           rationale:
             "By default Lambda retries a failed record from Kinesis or Kafka until the record expires, which can take a week. With a limit on deliveries and a dead-letter queue, one bad record is set aside and the rest go on.",
-          fix: giveUp(ctx, broker, !!dlq),
+          fix: giveUp(ctx, broker, gap),
         });
         continue;
       }
-      if (caught) continue;
+      if (!gap) continue;
       // The consumer the message names may get more of them than the broker's own limit (Lambda and Kafka: 11, not 10).
       if (failing.length)
         deliveries = deliveryLimit({ props: policy, dlq: true }, ctx.nodes.get(failing[0].id)!.stencil);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyOps } from "../ai";
 import { describeDiagram } from "../ai/describe";
 import { runChecks } from "../checks/run";
 import { trafficOf } from "../cost/traffic";
@@ -132,6 +133,25 @@ describe("what the app says about it", () => {
     }
     const props = { maxDeliveryCount: 5 };
     expect(finding(design("aws.kinesis", "aws.lambda", { ...failing, dlq: true, props }))).toBeUndefined();
+  });
+
+  it.each(["aws.sqs", "gcp.pubsub"])("%s with a Lambda consumer redelivers without blocking a partition", (stencil) => {
+    for (const revision of ["p4-w3", "p4-w4"] as const) {
+      const f = finding(design(stencil, "aws.lambda", { ...failing, revision }))!;
+      expect(f.words).toMatchObject({ policy: "redrive" });
+      expect(f.fix?.words).toMatchObject({ kind: "add-dlq" });
+    }
+  });
+
+  it("limiting Lambda deliveries also repairs a dead-letter filter that would skip the failed record", () => {
+    const d = design("aws.kinesis", "aws.lambda", { reads: { failureRate: 1 }, dlq: true });
+    d.nodes[0].props = { messageType: "Broken" };
+    d.edges.find((e) => e.id === "dead")!.props!.filter = ["Refund"];
+    const fix = finding(d)!.fix!;
+    const fixed = applyOps(d, fix.ops!).diagram;
+    expect(finding(fixed)).toBeUndefined();
+    expect(play(fixed)).toMatchObject({ skipped: 0, dead: 10, failed: 50 });
+    expect(fix.label).toContain("Send every failed message to Orders DLQ");
   });
 
   it("the check: an Event Hubs event that fails is skipped", () => {
