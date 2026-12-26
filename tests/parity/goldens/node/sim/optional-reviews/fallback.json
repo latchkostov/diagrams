@@ -18,6 +18,7 @@
       { "atMs": 11000, "kind": "note", "label": "A fallback suits data the page can live without. Never answer a payment from one: the order would look paid." },
       { "atMs": 15000, "kind": "fault", "label": "Slow down: Reviews" },
       { "atMs": 16000, "kind": "note", "label": "Reviews is healthy again. Once the breaker closes, pages have their reviews back." },
+      { "atMs": 21000, "kind": "note", "label": "The budget holds, with p95 at 240 ms, and every visitor got a page. The change that brought it back is on the call to Reviews, not in Reviews: it was just as slow in all three runs." },
       { "atMs": 25000, "kind": "traffic", "label": "views ends" }
     ]
   },
@@ -106,7 +107,8 @@
     { "atMs": 1000, "text": "The same outage, timeout and breaker. Now a failed call is answered from a fallback: a page with no reviews.", "focus": ["page", "reviews"] },
     { "atMs": 5500, "text": "Visitors keep getting pages. The timeout still matters: until the breaker opens, each page waits 500 ms before it falls back.", "focus": ["page", "reviews"] },
     { "atMs": 11000, "text": "A fallback suits data the page can live without. Never answer a payment from one: the order would look paid.", "focus": ["page", "reviews"] },
-    { "atMs": 16000, "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] }
+    { "atMs": 16000, "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] },
+    { "atMs": 21000, "text": "The budget holds, with p95 at 240 ms, and every visitor got a page. The change that brought it back is on the call to Reviews, not in Reviews: it was just as slow in all three runs.", "focus": ["page", "reviews"] }
   ],
   "latency": {
     "journeys": { "done": 990, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },

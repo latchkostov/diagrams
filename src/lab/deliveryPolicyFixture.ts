@@ -79,3 +79,48 @@ export function queueToManagedFixture(): DiagramFile {
   });
   return { format: "diagrams/v2", title: "Queues with a limit behind", planning: { revision: "p4-w3" }, nodes, edges };
 }
+
+/**
+ * P4-W4: a few records that always fail, on two logs. Lambda reads them from Kinesis again until they expire, so one
+ * by one the shards stop. Azure Functions moves on from a failed Event Hubs event, which is lost.
+ */
+export function logReadersFixture(): DiagramFile {
+  const lanes = [
+    { key: "kinesis", stencil: "aws.kinesis", label: "Orders", to: "aws.lambda" },
+    { key: "hubs", stencil: "azure.event-hubs", label: "Orders", to: "azure.functions" },
+  ];
+  const nodes: DiagramNode[] = [
+    {
+      id: "items",
+      stencil: "generic.service",
+      label: "Item lookup",
+      x: 900,
+      y: 90,
+      props: { failureRate: 1, latencyMs: 10 },
+    },
+  ];
+  const edges: DiagramEdge[] = [];
+  lanes.forEach(({ key, stencil, label, to }, i) => {
+    const y = i * 180;
+    nodes.push(
+      { id: `${key}-good`, stencil: "client.browser", label: "Shoppers", x: 0, y, props: { ratePerSec: 8 } },
+      {
+        id: `${key}-bad`,
+        stencil: "client.browser",
+        label: "Old bookmarks",
+        x: 0,
+        y: y + 90,
+        props: { ratePerSec: 0.5, messageType: "OldItem" },
+      },
+      { id: key, stencil, label, x: 300, y },
+      { id: `${key}-reader`, stencil: to, label: "Pack order", x: 600, y, props: { latencyMs: 80, jitter: 0 } },
+    );
+    edges.push(
+      { id: `${key}-publish`, from: `${key}-good`, to: key, kind: "async", props: { travelMs: 120 } },
+      { id: `${key}-publish-bad`, from: `${key}-bad`, to: key, kind: "async", props: { travelMs: 120 } },
+      { id: `${key}-consume`, from: key, to: `${key}-reader`, kind: "async", props: { travelMs: 120 } },
+      { id: `${key}-look`, from: `${key}-reader`, to: "items", kind: "sync", props: { filter: ["OldItem"] } },
+    );
+  });
+  return { format: "diagrams/v2", title: "How logs are read", planning: { revision: "p4-w4" }, nodes, edges };
+}

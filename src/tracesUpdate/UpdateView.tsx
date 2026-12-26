@@ -15,11 +15,11 @@ import { paletteHost } from "../palette/host";
 import { getStencil } from "../stencils/registry";
 import { matchParts, roleOf, type Choice, type Match, type Matching, type Part } from "./match";
 import { goesWith, kindOfRole } from "./names";
-import { applyRows, GROUPS, pickedOf, planUpdate, touch, type Group, type Row, type Touched } from "./plan";
+import { applyComparison, GROUPS, pickedOf, planUpdate, touch, type Group, type Row, type Touched } from "./plan";
 import type { Reason } from "./removal";
 
 export interface UpdateViewProps {
-  /** The open diagram as it was when this opened. The changes go into it as it is by then. */
+  /** The diagram the selection was based on. Reject stale selections before applying them. */
   now: DiagramFile;
   graph: ImportGraph;
   file: string;
@@ -99,7 +99,9 @@ export function UpdateView({ now, graph, file, byHand = false, onNew, onClose }:
     const chosen = rows.filter((r) => picked.has(r.key));
     try {
       const before = canvas.editor.getDiagram();
-      const diff = canvas.editor.applyDiagram(applyRows(before, graph, chosen), { merge: `traces:${++sequence}` });
+      const next = applyComparison(now, before, graph, chosen);
+      if (!next) return setProblem(t("tracesUpdate.stale"));
+      const diff = canvas.editor.applyDiagram(next, { merge: `traces:${++sequence}` });
       if (diff.hasChanges && !diagramDiff(before, canvas.editor.getDiagram()).hasChanges)
         return setProblem(t("tracesUpdate.refused"));
     } catch {

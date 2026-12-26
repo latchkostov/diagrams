@@ -3,6 +3,7 @@ import { emptyInputs, freePlaySimulation } from "../live/capacityModel";
 import { capacityView } from "../live/capacityView";
 import type { DiagramFile, PlanningModel } from "../model/types";
 import { analyzeCapacity } from "../sim/capacity";
+import { resolveNodeProps } from "../sim/defaults";
 import { design, engine, quota, real, type Props } from "../test/waitingDesigns";
 import { runChecks } from "./index";
 
@@ -265,6 +266,40 @@ describe("the analysis, Show capacity, Checks and playback agree about", () => {
     const finding = runChecks(d).findings.find((f) => f.rule === "capacity")!;
     expect(finding.target).toBe(limit);
     expect(finding.message.includes("may be rejected")).toBe(beyond === "refused");
+  });
+});
+
+// "0 queued" beside hundreds that come back looks like a contradiction, so the two counts must keep to their side: what
+// waits for room is queued, and what was refused waits for its next try.
+describe("what waits for its next try is what the analysis says is refused:", () => {
+  it.each(Object.entries(CASES))("%s", (_, { nodes, edges, shared }) => {
+    const d = design(nodes, edges, shared);
+    const analysis = analyzeCapacity(d);
+    const sim = engine(d);
+    sim.setTraffic(true);
+    sim.step(20_000);
+    const before = real(sim);
+    let waiting = 0;
+    for (let i = 0; i < 100; i++) {
+      sim.step(100);
+      for (const [from] of edges.filter(([id]) => id.startsWith("q")))
+        waiting += (real(sim)[from].redelivering ?? 0) / 100;
+    }
+    const after = real(sim);
+    let expected = 0;
+    for (const [from, to] of edges.filter(([id]) => id.startsWith("q"))) {
+      const refused = ((after[to].rejected ?? 0) - (before[to].rejected ?? 0)) / 10;
+      const node = d.nodes.find((n) => n.id === from)!;
+      const { deadLetter, redeliveryMs } = resolveNodeProps(d, node);
+      // Each refusal but a message's last one sends it back to wait out its delay. A log's reader keeps it in hand.
+      if (analysis.nodes[to].queued) expect(refused, `${to} refuses`).toBeLessThan(0.2);
+      if (deadLetter !== "skip") expected += (refused * redeliveryMs!) / 1000;
+    }
+    if (!expected) expect(waiting).toBe(0);
+    else {
+      expect(waiting).toBeGreaterThan(expected * 0.5);
+      expect(waiting).toBeLessThan(expected * 1.1);
+    }
   });
 });
 

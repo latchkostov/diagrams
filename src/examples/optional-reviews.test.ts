@@ -4,6 +4,7 @@ import { validateDiagram } from "../interop/native";
 import { runChecks } from "../checks/run";
 import { LiveController } from "../live/controller";
 import { runEndResult } from "../live/runEndResult";
+import { followCalls } from "../live/followCalls";
 import data from "./optional-reviews.json";
 
 const diagram = data as DiagramFile;
@@ -17,6 +18,17 @@ function finish(id: string) {
   const state = controller.getState();
   const verdict = Object.fromEntries(state.run!.expectations.map((e) => [e.id, e.status]));
   return { state, verdict, visitors: state.snapshot.nodes.visitors, drill: state.run!.drills![0] };
+}
+/** Where the time of the visitors' calls near p95 went, as the end of the run says: each part's share in ms. */
+function slow() {
+  const ms = controller!.measure({ node: "visitors", field: "p95" })!;
+  const [report] = followCalls({
+    context: controller!.verificationContext(),
+    untilMs: controller!.getState().run!.time,
+    budgets: [{ node: "visitors", field: "p95", ms }],
+  });
+  const part = (kind: string, node: string) => report!.parts.find((p) => p.kind === kind && p.node === node)?.ms ?? 0;
+  return { ms, waiting: part("queue", "page"), reviews: part("work", "reviews") };
 }
 
 describe("a page without its reviews", () => {
@@ -36,13 +48,16 @@ describe("a page without its reviews", () => {
     expect(visitors.dropped).toBe(0);
     expect(drill.p95During).toBeGreaterThan(4000);
     expect(drill.fallback).toBeUndefined();
+    // Its last note says 6.2 s: 2 at Reviews, 4 waiting for a thread it holds.
+    expect(slow()).toEqual({ ms: 6200, waiting: 4160, reviews: 2000 });
   });
 
   it("a timeout and a breaker keep it quick, but views fail", () => {
     const { verdict, visitors, drill } = finish("timeout-breaker");
     expect(verdict).toEqual({ answered: "fail", quick: "pass" });
-    expect(visitors.dropped).toBeGreaterThan(400);
+    expect([visitors.dropped, visitors.processed]).toEqual([467, 523]);
     expect(drill.p95During).toBeLessThan(1000);
+    expect(slow()).toEqual({ ms: 240, waiting: 0, reviews: 200 });
   });
 
   it("a fallback answers every view, and the report says how many went out without reviews", () => {
@@ -50,6 +65,7 @@ describe("a page without its reviews", () => {
     expect(verdict).toEqual({ answered: "pass", quick: "pass", degraded: "pass" });
     expect(visitors.dropped).toBe(0);
     expect(drill.lost).toBe(0);
+    expect(slow().ms).toBe(240);
     expect(drill.fallback).toEqual([{ node: "page", requests: visitors.degraded }]);
     expect(runEndResult(state, diagram)).toBe(`Every request was answered, ${visitors.degraded} from a fallback`);
   });

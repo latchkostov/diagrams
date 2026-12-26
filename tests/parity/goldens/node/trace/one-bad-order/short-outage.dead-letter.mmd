@@ -1,0 +1,364 @@
+---
+title: "OldItemOrder #96 · 31.8 s end to end · 55 copies · 49 retries · dead-lettered · 52 dropped"
+---
+sequenceDiagram
+  participant shop as Online shop
+  participant sqs as SQS queue
+  participant bus as Service Bus queue
+  participant rabbit as RabbitMQ queue
+  participant kafka as Kafka topic
+  participant pubsub as Pub/Sub topic
+  participant sqs_worker as SQS worker
+  participant bus_worker as Service Bus worker
+  participant rabbit_worker as RabbitMQ worker
+  participant kafka_worker as Kafka worker
+  participant pubsub_worker as Pub/Sub worker
+  participant archive as Item archive
+  shop-)sqs: OldItemOrder (+0.00 s)
+  shop-)bus: OldItemOrder (+0.00 s)
+  shop-)rabbit: OldItemOrder (+0.00 s)
+  shop-)kafka: OldItemOrder (+0.00 s)
+  shop-)pubsub: OldItemOrder (+0.00 s)
+  sqs-)sqs_worker: OldItemOrder (+0.40 s)
+  bus-)bus_worker: OldItemOrder (+0.40 s)
+  rabbit-)rabbit_worker: OldItemOrder (+0.40 s)
+  kafka-)kafka_worker: OldItemOrder (+0.40 s)
+  pubsub-)pubsub_worker: OldItemOrder (+0.40 s)
+  sqs_worker->>archive: OldItemOrder (+0.90 s)
+  bus_worker->>archive: OldItemOrder (+0.90 s)
+  rabbit_worker->>archive: OldItemOrder (+0.90 s)
+  kafka_worker->>archive: OldItemOrder (+0.90 s)
+  pubsub_worker->>archive: OldItemOrder (+0.90 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>sqs_worker: reply (+0.90 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+0.90 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+0.90 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+0.90 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+0.90 s)
+  Note over archive: Dropped: node down
+  Note over sqs_worker: ✕ attempt 1 failed
+  sqs_worker--)sqs: back to the broker after attempt 1, waits 30.0 s (+0.90 s)
+  Note over bus_worker: ✕ attempt 1 failed
+  bus_worker--)bus: back to the broker after attempt 1 (+0.90 s)
+  Note over rabbit_worker: ✕ attempt 1 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 1 (+0.90 s)
+  Note over kafka_worker: ✕ attempt 1 failed
+  Note over pubsub_worker: ✕ attempt 1 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 1 (+0.90 s)
+  kafka_worker->>archive: OldItemOrder (+1.10 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+1.10 s)
+  Note over archive: Dropped: node down
+  Note over kafka_worker: ✕ attempt 2 failed
+  bus-)bus_worker: OldItemOrder (+1.20 s)
+  rabbit-)rabbit_worker: OldItemOrder (+1.20 s)
+  pubsub-)pubsub_worker: OldItemOrder (+1.20 s)
+  kafka_worker->>archive: OldItemOrder (+1.30 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+1.30 s)
+  Note over archive: Dropped: node down
+  Note over kafka_worker: ✕ attempt 3 failed
+  kafka_worker->>archive: OldItemOrder (+1.50 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+1.50 s)
+  Note over archive: Dropped: node down
+  Note over kafka_worker: ✕ attempt 4 failed
+  bus_worker->>archive: OldItemOrder (+1.70 s)
+  rabbit_worker->>archive: OldItemOrder (+1.70 s)
+  kafka_worker->>archive: OldItemOrder (+1.70 s)
+  pubsub_worker->>archive: OldItemOrder (+1.70 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+1.70 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+1.70 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+1.70 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+1.70 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 2 failed
+  bus_worker--)bus: back to the broker after attempt 2 (+1.70 s)
+  Note over rabbit_worker: ✕ attempt 2 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 2 (+1.70 s)
+  Note over kafka_worker: ✕ attempt 5 failed
+  Note over pubsub_worker: ✕ attempt 2 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 2 (+1.70 s)
+  kafka_worker->>archive: OldItemOrder (+1.90 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+1.90 s)
+  Note over archive: Dropped: node down
+  Note over kafka_worker: ✕ attempt 6 failed
+  bus-)bus_worker: OldItemOrder (+2.00 s)
+  rabbit-)rabbit_worker: OldItemOrder (+2.00 s)
+  pubsub-)pubsub_worker: OldItemOrder (+2.00 s)
+  kafka_worker->>archive: OldItemOrder (+2.10 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+2.10 s)
+  Note over archive: Dropped: node down
+  Note over kafka_worker: ✕ attempt 7 failed
+  kafka_worker->>archive: OldItemOrder (+2.30 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+2.30 s)
+  Note over archive: Dropped: node down
+  Note over kafka_worker: ✕ attempt 8 failed
+  bus_worker->>archive: OldItemOrder (+2.50 s)
+  rabbit_worker->>archive: OldItemOrder (+2.50 s)
+  kafka_worker->>archive: OldItemOrder (+2.50 s)
+  pubsub_worker->>archive: OldItemOrder (+2.50 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+2.50 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+2.50 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+2.50 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+2.50 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 3 failed
+  bus_worker--)bus: back to the broker after attempt 3 (+2.50 s)
+  Note over rabbit_worker: ✕ attempt 3 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 3 (+2.50 s)
+  Note over kafka_worker: ✕ attempt 9 failed
+  Note over pubsub_worker: ✕ attempt 3 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 3 (+2.50 s)
+  kafka_worker->>archive: OldItemOrder (+2.70 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>kafka_worker: reply (+2.70 s)
+  Note over archive: Dropped: node down
+  Note over kafka_worker: ✕ attempt 10 failed
+  kafka_worker--)kafka: back to the broker after attempt 10 (+2.70 s)
+  bus-)bus_worker: OldItemOrder (+2.80 s)
+  rabbit-)rabbit_worker: OldItemOrder (+2.80 s)
+  pubsub-)pubsub_worker: OldItemOrder (+2.80 s)
+  Note over kafka: Dropped: skipped after 10 deliveries#59; offset committed
+  bus_worker->>archive: OldItemOrder (+3.30 s)
+  rabbit_worker->>archive: OldItemOrder (+3.30 s)
+  pubsub_worker->>archive: OldItemOrder (+3.30 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+3.30 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+3.30 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+3.30 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 4 failed
+  bus_worker--)bus: back to the broker after attempt 4 (+3.30 s)
+  Note over rabbit_worker: ✕ attempt 4 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 4 (+3.30 s)
+  Note over pubsub_worker: ✕ attempt 4 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 4 (+3.30 s)
+  bus-)bus_worker: OldItemOrder (+3.60 s)
+  rabbit-)rabbit_worker: OldItemOrder (+3.60 s)
+  pubsub-)pubsub_worker: OldItemOrder (+3.60 s)
+  bus_worker->>archive: OldItemOrder (+4.10 s)
+  rabbit_worker->>archive: OldItemOrder (+4.10 s)
+  pubsub_worker->>archive: OldItemOrder (+4.10 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+4.10 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+4.10 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+4.10 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 5 failed
+  bus_worker--)bus: back to the broker after attempt 5 (+4.10 s)
+  Note over rabbit_worker: ✕ attempt 5 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 5 (+4.10 s)
+  Note over pubsub_worker: ✕ attempt 5 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 5 (+4.10 s)
+  bus-)bus_worker: OldItemOrder (+4.40 s)
+  rabbit-)rabbit_worker: OldItemOrder (+4.40 s)
+  pubsub-)pubsub_worker: OldItemOrder (+4.40 s)
+  bus_worker->>archive: OldItemOrder (+4.90 s)
+  rabbit_worker->>archive: OldItemOrder (+4.90 s)
+  pubsub_worker->>archive: OldItemOrder (+4.90 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+4.90 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+4.90 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+4.90 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 6 failed
+  bus_worker--)bus: back to the broker after attempt 6 (+4.90 s)
+  Note over rabbit_worker: ✕ attempt 6 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 6 (+4.90 s)
+  Note over pubsub_worker: ✕ attempt 6 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 6 (+4.90 s)
+  bus-)bus_worker: OldItemOrder (+5.20 s)
+  rabbit-)rabbit_worker: OldItemOrder (+5.20 s)
+  pubsub-)pubsub_worker: OldItemOrder (+5.20 s)
+  bus_worker->>archive: OldItemOrder (+5.70 s)
+  rabbit_worker->>archive: OldItemOrder (+5.70 s)
+  pubsub_worker->>archive: OldItemOrder (+5.70 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+5.70 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+5.70 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+5.70 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 7 failed
+  bus_worker--)bus: back to the broker after attempt 7 (+5.70 s)
+  Note over rabbit_worker: ✕ attempt 7 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 7 (+5.70 s)
+  Note over pubsub_worker: ✕ attempt 7 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 7 (+5.70 s)
+  bus-)bus_worker: OldItemOrder (+6.00 s)
+  rabbit-)rabbit_worker: OldItemOrder (+6.00 s)
+  pubsub-)pubsub_worker: OldItemOrder (+6.00 s)
+  bus_worker->>archive: OldItemOrder (+6.50 s)
+  rabbit_worker->>archive: OldItemOrder (+6.50 s)
+  pubsub_worker->>archive: OldItemOrder (+6.50 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+6.50 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+6.50 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+6.50 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 8 failed
+  bus_worker--)bus: back to the broker after attempt 8 (+6.50 s)
+  Note over rabbit_worker: ✕ attempt 8 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 8 (+6.50 s)
+  Note over pubsub_worker: ✕ attempt 8 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 8 (+6.50 s)
+  bus-)bus_worker: OldItemOrder (+6.80 s)
+  rabbit-)rabbit_worker: OldItemOrder (+6.80 s)
+  pubsub-)pubsub_worker: OldItemOrder (+6.80 s)
+  bus_worker->>archive: OldItemOrder (+7.30 s)
+  rabbit_worker->>archive: OldItemOrder (+7.30 s)
+  pubsub_worker->>archive: OldItemOrder (+7.30 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+7.30 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+7.30 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+7.30 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 9 failed
+  bus_worker--)bus: back to the broker after attempt 9 (+7.30 s)
+  Note over rabbit_worker: ✕ attempt 9 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 9 (+7.30 s)
+  Note over pubsub_worker: ✕ attempt 9 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 9 (+7.30 s)
+  bus-)bus_worker: OldItemOrder (+7.60 s)
+  rabbit-)rabbit_worker: OldItemOrder (+7.60 s)
+  pubsub-)pubsub_worker: OldItemOrder (+7.60 s)
+  bus_worker->>archive: OldItemOrder (+8.10 s)
+  rabbit_worker->>archive: OldItemOrder (+8.10 s)
+  pubsub_worker->>archive: OldItemOrder (+8.10 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>bus_worker: reply (+8.10 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+8.10 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+8.10 s)
+  Note over archive: Dropped: node down
+  Note over bus_worker: ✕ attempt 10 failed
+  bus_worker--)bus: back to the broker after attempt 10 (+8.10 s)
+  Note over rabbit_worker: ✕ attempt 10 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 10 (+8.10 s)
+  Note over pubsub_worker: ✕ attempt 10 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 10 (+8.10 s)
+  Note over bus: Dead-lettered after 10 deliveries
+  rabbit-)rabbit_worker: OldItemOrder (+8.40 s)
+  pubsub-)pubsub_worker: OldItemOrder (+8.40 s)
+  rabbit_worker->>archive: OldItemOrder (+8.90 s)
+  pubsub_worker->>archive: OldItemOrder (+8.90 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+8.90 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+8.90 s)
+  Note over archive: Dropped: node down
+  Note over rabbit_worker: ✕ attempt 11 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 11 (+8.90 s)
+  Note over pubsub_worker: ✕ attempt 11 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 11 (+8.90 s)
+  rabbit-)rabbit_worker: OldItemOrder (+9.20 s)
+  pubsub-)pubsub_worker: OldItemOrder (+9.20 s)
+  rabbit_worker->>archive: OldItemOrder (+9.70 s)
+  pubsub_worker->>archive: OldItemOrder (+9.70 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+9.70 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+9.70 s)
+  Note over archive: Dropped: node down
+  Note over rabbit_worker: ✕ attempt 12 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 12 (+9.70 s)
+  Note over pubsub_worker: ✕ attempt 12 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 12 (+9.70 s)
+  rabbit-)rabbit_worker: OldItemOrder (+10.00 s)
+  pubsub-)pubsub_worker: OldItemOrder (+10.00 s)
+  rabbit_worker->>archive: OldItemOrder (+10.50 s)
+  pubsub_worker->>archive: OldItemOrder (+10.50 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+10.50 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+10.50 s)
+  Note over archive: Dropped: node down
+  Note over rabbit_worker: ✕ attempt 13 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 13 (+10.50 s)
+  Note over pubsub_worker: ✕ attempt 13 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 13 (+10.50 s)
+  rabbit-)rabbit_worker: OldItemOrder (+10.80 s)
+  pubsub-)pubsub_worker: OldItemOrder (+10.80 s)
+  rabbit_worker->>archive: OldItemOrder (+11.30 s)
+  pubsub_worker->>archive: OldItemOrder (+11.30 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+11.30 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+11.30 s)
+  Note over archive: Dropped: node down
+  Note over rabbit_worker: ✕ attempt 14 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 14 (+11.30 s)
+  Note over pubsub_worker: ✕ attempt 14 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 14 (+11.30 s)
+  rabbit-)rabbit_worker: OldItemOrder (+11.60 s)
+  pubsub-)pubsub_worker: OldItemOrder (+11.60 s)
+  rabbit_worker->>archive: OldItemOrder (+12.10 s)
+  pubsub_worker->>archive: OldItemOrder (+12.10 s)
+  Note over archive: ✕ attempt 1 failed
+  archive-->>rabbit_worker: reply (+12.10 s)
+  Note over archive: Dropped: node down
+  Note over archive: ✕ attempt 1 failed
+  archive-->>pubsub_worker: reply (+12.10 s)
+  Note over archive: Dropped: node down
+  Note over rabbit_worker: ✕ attempt 15 failed
+  rabbit_worker--)rabbit: back to the broker after attempt 15 (+12.10 s)
+  Note over pubsub_worker: ✕ attempt 15 failed
+  pubsub_worker--)pubsub: back to the broker after attempt 15 (+12.10 s)
+  rabbit-)rabbit_worker: OldItemOrder (+12.40 s)
+  pubsub-)pubsub_worker: OldItemOrder (+12.40 s)

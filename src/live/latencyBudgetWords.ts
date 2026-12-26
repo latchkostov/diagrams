@@ -4,6 +4,7 @@ import type { DiagramFile, Expectation } from "../model/types";
 import { latencyHops } from "../sim/latencyHops";
 import type { ExpectationState, NodeSimState } from "../sim/types";
 import { isolate } from "./bidi";
+import type { FollowedBudget } from "./followCalls";
 
 /** Maximum latency budget rows shown under the run-end result. */
 export const LATENCY_BUDGET_ROWS = 2;
@@ -15,6 +16,7 @@ export interface LatencyBudgetRow {
   failed: boolean;
   summary: string;
   hop?: string;
+  budget: FollowedBudget;
 }
 
 const isLatencyBudget = (
@@ -56,7 +58,7 @@ export function latencyBudgetRows(
             mean: ms(attribution.meanMs),
           })
         : undefined;
-    rows.push({ id: exp.id, failed, summary, hop });
+    rows.push({ id: exp.id, failed, summary, hop, budget: { ...exp.metric, ms: state.value } });
   }
 
   rows.sort((a, b) => Number(b.failed) - Number(a.failed));

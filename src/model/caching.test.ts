@@ -68,7 +68,7 @@ it("validates bounds and every persisted setup/timeline context", () => {
   expect(validateCacheDocument(d)).toContain("cache");
 });
 it("new diagrams choose P4 W3 (caching needs W3 or later); upgrades and legacy stripping preserve the original", () => {
-  expect(emptyDiagram().planning?.revision).toBe("p4-w3");
+  expect(emptyDiagram().planning?.revision).toBe("p4-w4");
   const d = cacheFixture();
   d.planning!.revision = "p3-w2";
   const next = upgradeCaching(d);

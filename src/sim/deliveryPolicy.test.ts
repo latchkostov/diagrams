@@ -79,8 +79,10 @@ describe("P4 per-broker delivery policy: resolution", () => {
 
   it("every vendor policy cites a checked source for each field", () => {
     expect(Object.keys(DELIVERY_EVIDENCE).sort()).toEqual(Object.keys(DELIVERY_POLICIES).sort());
-    for (const [id, { policy }] of Object.entries(DELIVERY_POLICIES))
-      expect(DELIVERY_EVIDENCE[id].map((s) => s.key).sort()).toEqual(Object.keys(policy).sort());
+    for (const [id, { policy, lambda }] of Object.entries(DELIVERY_POLICIES))
+      expect(DELIVERY_EVIDENCE[id].map((s) => s.key).sort()).toEqual(
+        [...Object.keys(policy), ...(lambda ? ["lambda"] : [])].sort(),
+      );
   });
 
   it("the file format accepts p4 and the policy keys", () => {
@@ -203,7 +205,7 @@ describe("P4 Lab fixture", () => {
 });
 
 describe("P4 revision plumbing", () => {
-  it("enabling caching never lowers a p4 document; the delivery upgrade raises older documents to p4-w3", async () => {
+  it("enabling caching never lowers a p4 document; the delivery upgrade raises older documents to p4-w4", async () => {
     const { withCacheRules } = await import("../model/cacheEdits");
     const { upgradeDelivery } = await import("../planning/migration");
     const d: DiagramFile = {
@@ -217,7 +219,7 @@ describe("P4 revision plumbing", () => {
     expect(withCacheRules({ ...d, planning: { revision: "p3-w2" } }, "cdn").planning?.revision).toBe("p3-w3");
     const old = broker("aws.sqs", OLD);
     const next = upgradeDelivery(old);
-    expect(next.planning?.revision).toBe("p4-w3");
+    expect(next.planning?.revision).toBe("p4-w4");
     expect(old.planning?.revision).toBe("p3-w3");
     expect(resolved(next)).toMatchObject({ deadLetter: "redrive", redeliveryMs: 30_000 });
   });
@@ -228,7 +230,7 @@ describe("P4 review follow-ups", () => {
     const { upgradeDelivery, legacyExport } = await import("../planning/migration");
     const p3 = broker("azure.service-bus.queue", { revision: "p3" });
     const next = upgradeDelivery(p3);
-    expect(next.planning?.revision).toBe("p4-w3");
+    expect(next.planning?.revision).toBe("p4-w4");
     for (const node of next.nodes) {
       expect(node.props ?? {}).not.toHaveProperty("deadLetter");
       expect(node.props ?? {}).not.toHaveProperty("redeliveryMs");

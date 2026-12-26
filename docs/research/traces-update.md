@@ -99,8 +99,9 @@ connection with a request filter.
 
 ## Taking over
 
-`apply()` works on the diagram as it is at that moment, by id, not on the copy the dialog opened with, so an edit made by
-someone in the same room meanwhile isn't lost.
+Before applying the selection, the dialog checks whether the open diagram still matches the comparison. If someone
+edited it meanwhile, reopen the trace file to compare against the new diagram. This also protects a component added
+in the room with an id the comparison planned to use.
 
 - **New components** go beside what calls them, downstream (or upstream of what they call), in the first free place.
   Nothing moves, and nothing is covered: cards, notes and boundaries. They're never put into a boundary.
@@ -116,7 +117,8 @@ someone in the same room meanwhile isn't lost.
 - **A match a person made** is a row of its own when the diagram doesn't know the name yet, ticked: "Called billing in
   these traces". So it's kept when nothing else differs, and for queues, which have no measurements.
 - **Simulations keep their ids and their own rates.** The one the import made (**Imported traffic**) follows the new rate
-  while nobody changed it. For any other with traffic from a source whose rate moved, a row under **Changed by hand**
+  while nobody changed it. A change to its traffic multiplier always needs a tick, since the previous multiplier may
+  have been set by hand. For any other with traffic from a source whose rate moved, a row under **Changed by hand**
   offers to scale it: constant rates, stages, spikes and bursts by the same factor. Faults, overrides and expectations
   name components by id, and ids never change. When simulations grow past the dots a file may hold, those that grew get
   more messages to a dot.
@@ -133,7 +135,7 @@ One optional setting on components and connections that traces measured:
 
 - `set`: the settings as measured. `calls`: how many requests they rest on. When only some of a component's numbers are
   taken over, it stays the smaller of the two counts, so a later file isn't believed too easily.
-- `as`: the traces' name, only when the id doesn't say it already (a match a person made, a hand-drawn component).
+- `as` records the qualified name when traces supply a namespace, or the service name when the id alone is ambiguous.
 
 It holds nothing the diagram doesn't show already, apart from `as`, which passed the import's [name filter](trace-import.md).
 It isn't a custom property in the inspector, nor a difference in Compare versions. The JSON schema and the agent

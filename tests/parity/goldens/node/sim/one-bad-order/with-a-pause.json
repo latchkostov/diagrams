@@ -1,0 +1,322 @@
+{
+  "run": {
+    "time": 50000,
+    "totalMs": 50000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "sqs-lost", "label": "SQS loses no order", "status": "pass", "value": 0 },
+      { "id": "bus-aside", "label": "Service Bus sets no order aside", "status": "pass", "value": 0 },
+      { "id": "rabbit-lost", "label": "RabbitMQ loses no order", "status": "pass", "value": 0 },
+      { "id": "kafka-lost", "label": "Kafka's reader skips no order", "status": "pass", "value": 0 },
+      { "id": "pubsub-lost", "label": "Pub/Sub loses no order", "status": "pass", "value": 0 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "orders" },
+      { "atMs": 1000, "kind": "note", "label": "The same outage. Now every queue waits before a new try: three seconds, and SQS its usual 30." },
+      { "atMs": 4000, "kind": "fault", "label": "Dependency outage: Item archive" },
+      { "atMs": 5000, "kind": "inject", "label": "inject: shop" },
+      { "atMs": 9000, "kind": "note", "label": "The failed orders wait in their queues. Ten tries now last longer than the outage." },
+      { "atMs": 14000, "kind": "note", "label": "Kafka can't take an order back for later, so its workers wait with one in hand. All three stand still, and new orders pile up." },
+      { "atMs": 19000, "kind": "fault", "label": "Restore: Item archive" },
+      { "atMs": 24000, "kind": "note", "label": "The archive is back. The orders that waited get packed, and Kafka's workers catch up with the rest." },
+      { "atMs": 36500, "kind": "note", "label": "A pause helps when a failure passes. For an order that can never be packed, you still need a dead-letter queue." },
+      { "atMs": 45000, "kind": "traffic", "label": "orders ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "shop": { "replicas": [1, 1, 0] },
+        "sqs": { "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "bus": { "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "rabbit": { "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "kafka": { "lag": { "kafka-pack": 0 }, "replicas": [1, 1, 0] },
+        "pubsub": { "lag": { "pubsub-pack": 0 }, "replicas": [1, 1, 0] },
+        "sqs-worker": { "replicas": [3, 3, 0] },
+        "bus-worker": { "replicas": [3, 3, 0] },
+        "rabbit-worker": { "replicas": [3, 3, 0] },
+        "kafka-worker": { "replicas": [3, 3, 0] },
+        "pubsub-worker": { "replicas": [3, 3, 0] },
+        "archive": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 57,
+      "nodes": {
+        "shop": { "processed": 44, "throughput": 3.565355272771558, "replicas": [1, 1, 0] },
+        "sqs": { "processed": 42, "throughput": 4.1099168741462115, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "bus": { "processed": 42, "throughput": 4.1099168741462115, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "rabbit": { "processed": 42, "throughput": 4.1099168741462115, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "kafka": {
+          "processed": 42,
+          "backlog": 14,
+          "throughput": 4.1099168741462115,
+          "lag": { "kafka-pack": 14 },
+          "replicas": [1, 1, 0]
+        },
+        "pubsub": {
+          "processed": 42,
+          "throughput": 4.1099168741462115,
+          "lag": { "pubsub-pack": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "sqs-worker": { "processed": 36, "failed": 4, "inFlight": 1, "throughput": 4.073565629724907, "replicas": [3, 3, 0] },
+        "bus-worker": { "processed": 36, "failed": 8, "inFlight": 1, "throughput": 4.0826140793086365, "replicas": [3, 3, 0] },
+        "rabbit-worker": { "processed": 36, "failed": 8, "inFlight": 1, "throughput": 4.0826140793086365, "replicas": [3, 3, 0] },
+        "kafka-worker": { "processed": 19, "failed": 6, "backlog": 6, "inFlight": 3, "throughput": 0.057556188196721536, "replicas": [3, 3, 0] },
+        "pubsub-worker": { "processed": 36, "failed": 8, "inFlight": 1, "throughput": 4.0826140793086365, "replicas": [3, 3, 0] },
+        "archive": { "status": "down", "failed": 34, "dropped": 34, "outageDropped": 34, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 97,
+      "nodes": {
+        "shop": { "processed": 84, "throughput": 3.5384757700804594, "replicas": [1, 1, 0] },
+        "sqs": { "processed": 82, "throughput": 4.070216364922343, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "bus": { "processed": 82, "throughput": 4.070216364922343, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "rabbit": { "processed": 82, "throughput": 4.070216364922343, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "kafka": {
+          "processed": 82,
+          "backlog": 54,
+          "throughput": 4.070216364922343,
+          "lag": { "kafka-pack": 54 },
+          "replicas": [1, 1, 0]
+        },
+        "pubsub": {
+          "processed": 82,
+          "throughput": 4.070216364922343,
+          "lag": { "pubsub-pack": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "sqs-worker": { "processed": 76, "failed": 4, "inFlight": 1, "throughput": 4.070214714578397, "replicas": [3, 3, 0] },
+        "bus-worker": { "processed": 76, "failed": 16, "inFlight": 1, "throughput": 4.0703225999196375, "replicas": [3, 3, 0] },
+        "rabbit-worker": { "processed": 76, "failed": 16, "inFlight": 1, "throughput": 4.0703225999196375, "replicas": [3, 3, 0] },
+        "kafka-worker": { "processed": 19, "failed": 15, "backlog": 6, "inFlight": 3, "throughput": 0.0000026130469015276537, "replicas": [3, 3, 0] },
+        "pubsub-worker": { "processed": 76, "failed": 16, "inFlight": 1, "throughput": 4.0703225999196375, "replicas": [3, 3, 0] },
+        "archive": { "failed": 67, "dropped": 67, "outageDropped": 67, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 24,
+      "nodes": {
+        "shop": { "processed": 124, "throughput": 3.5384745497529257, "replicas": [1, 1, 0] },
+        "sqs": { "processed": 122, "throughput": 4.070214562522012, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "bus": { "processed": 122, "throughput": 4.070214562522012, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "rabbit": { "processed": 122, "throughput": 4.070214562522012, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "kafka": {
+          "processed": 122,
+          "throughput": 4.070214562522012,
+          "lag": { "kafka-pack": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "pubsub": {
+          "processed": 122,
+          "throughput": 4.070214562522012,
+          "lag": { "pubsub-pack": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "sqs-worker": { "processed": 116, "failed": 4, "inFlight": 1, "throughput": 4.070214562447085, "replicas": [3, 3, 0] },
+        "bus-worker": { "processed": 120, "failed": 16, "inFlight": 1, "throughput": 4.070868119491957, "replicas": [3, 3, 0] },
+        "rabbit-worker": { "processed": 120, "failed": 16, "inFlight": 1, "throughput": 4.070868119491957, "replicas": [3, 3, 0] },
+        "kafka-worker": { "processed": 120, "failed": 15, "inFlight": 1, "throughput": 5.701857207232414, "replicas": [3, 3, 0] },
+        "pubsub-worker": { "processed": 120, "failed": 16, "inFlight": 1, "throughput": 4.070868119491957, "replicas": [3, 3, 0] },
+        "archive": { "processed": 16, "failed": 67, "dropped": 67, "outageDropped": 67, "throughput": 0.0033249820944381715, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 40000,
+      "inSystem": 20,
+      "nodes": {
+        "shop": { "processed": 164, "throughput": 3.538474549697526, "replicas": [1, 1, 0] },
+        "sqs": { "processed": 162, "throughput": 4.070214562440187, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "bus": { "processed": 162, "throughput": 4.070214562440187, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "rabbit": { "processed": 162, "throughput": 4.070214562440187, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "kafka": {
+          "processed": 162,
+          "throughput": 4.070214562440187,
+          "lag": { "kafka-pack": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "pubsub": {
+          "processed": 162,
+          "throughput": 4.070214562440187,
+          "lag": { "pubsub-pack": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "sqs-worker": { "processed": 160, "failed": 4, "inFlight": 1, "throughput": 4.245009871152708, "replicas": [3, 3, 0] },
+        "bus-worker": { "processed": 160, "failed": 16, "inFlight": 1, "throughput": 4.070214592111623, "replicas": [3, 3, 0] },
+        "rabbit-worker": { "processed": 160, "failed": 16, "inFlight": 1, "throughput": 4.070214592111623, "replicas": [3, 3, 0] },
+        "kafka-worker": { "processed": 160, "failed": 15, "inFlight": 1, "throughput": 4.070288638901651, "replicas": [3, 3, 0] },
+        "pubsub-worker": { "processed": 160, "failed": 16, "inFlight": 1, "throughput": 4.070214592111623, "replicas": [3, 3, 0] },
+        "archive": { "processed": 20, "failed": 67, "dropped": 67, "outageDropped": 67, "throughput": 0.1720236546890652, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 50000,
+      "inSystem": 0,
+      "nodes": {
+        "shop": { "processed": 184, "throughput": 0.0306138032879833, "replicas": [1, 1, 0] },
+        "sqs": { "processed": 184, "throughput": 0.045215999484052555, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "bus": { "processed": 184, "throughput": 0.045215999484052555, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+        "rabbit": {
+          "processed": 184,
+          "throughput": 0.045215999484052555,
+          "lag": { "queue": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "kafka": {
+          "processed": 184,
+          "throughput": 0.045215999484052555,
+          "lag": { "kafka-pack": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "pubsub": {
+          "processed": 184,
+          "throughput": 0.045215999484052555,
+          "lag": { "pubsub-pack": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "sqs-worker": { "processed": 184, "failed": 4, "throughput": 0.07455651582006138, "replicas": [3, 3, 0] },
+        "bus-worker": { "processed": 184, "failed": 16, "throughput": 0.07454858012667019, "replicas": [3, 3, 0] },
+        "rabbit-worker": { "processed": 184, "failed": 16, "throughput": 0.07454858012667019, "replicas": [3, 3, 0] },
+        "kafka-worker": { "processed": 184, "failed": 15, "throughput": 0.07454858348838911, "replicas": [3, 3, 0] },
+        "pubsub-worker": { "processed": 184, "failed": 16, "throughput": 0.07454858012667019, "replicas": [3, 3, 0] },
+        "archive": { "processed": 20, "failed": 67, "dropped": 67, "outageDropped": 67, "throughput": 0.000007809861840369921, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 50000,
+    "inSystem": 0,
+    "real": {
+      "shop": { "processed": 184, "throughput": 0.0306138032879833, "replicas": [1, 1, 0] },
+      "sqs": { "processed": 184, "throughput": 0.045215999484052555, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+      "bus": { "processed": 184, "throughput": 0.045215999484052555, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+      "rabbit": { "processed": 184, "throughput": 0.045215999484052555, "lag": { "queue": 0 }, "replicas": [1, 1, 0] },
+      "kafka": {
+        "processed": 184,
+        "throughput": 0.045215999484052555,
+        "lag": { "kafka-pack": 0 },
+        "replicas": [1, 1, 0]
+      },
+      "pubsub": {
+        "processed": 184,
+        "throughput": 0.045215999484052555,
+        "lag": { "pubsub-pack": 0 },
+        "replicas": [1, 1, 0]
+      },
+      "sqs-worker": { "processed": 184, "failed": 4, "throughput": 0.07455651582006138, "replicas": [3, 3, 0] },
+      "bus-worker": { "processed": 184, "failed": 16, "throughput": 0.07454858012667019, "replicas": [3, 3, 0] },
+      "rabbit-worker": { "processed": 184, "failed": 16, "throughput": 0.07454858012667019, "replicas": [3, 3, 0] },
+      "kafka-worker": { "processed": 184, "failed": 15, "throughput": 0.07454858348838911, "replicas": [3, 3, 0] },
+      "pubsub-worker": { "processed": 184, "failed": 16, "throughput": 0.07454858012667019, "replicas": [3, 3, 0] },
+      "archive": { "processed": 20, "failed": 67, "dropped": 67, "outageDropped": 67, "throughput": 0.000007809861840369921, "replicas": [1, 1, 0] }
+    },
+    "edges": { "to-sqs": 184, "to-bus": 184, "to-rabbit": 184, "to-kafka": 184, "to-pubsub": 184, "sqs-pack": 188, "bus-pack": 200, "rabbit-pack": 200, "kafka-pack": 184, "pubsub-pack": 200, "sqs-look": 8, "bus-look": 20, "rabbit-look": 20, "kafka-look": 19, "pubsub-look": 20 }
+  },
+  "events": {
+    "total": 4477,
+    "byKind": { "inject": 184, "process": 2044, "deliver": 1979, "status": 2, "fail": 134, "drop": 67, "retry": 67 },
+    "byNode": {
+      "shop": { "inject": 184, "process": 184 },
+      "sqs": { "deliver": 184, "process": 184, "retry": 4 },
+      "bus": { "deliver": 184, "process": 184, "retry": 16 },
+      "rabbit": { "deliver": 184, "process": 184, "retry": 16 },
+      "kafka": { "deliver": 184, "process": 184, "retry": 15 },
+      "pubsub": { "deliver": 184, "process": 184, "retry": 16 },
+      "sqs-worker": { "deliver": 188, "process": 184, "fail": 4 },
+      "bus-worker": { "deliver": 200, "process": 184, "fail": 16 },
+      "rabbit-worker": { "deliver": 200, "process": 184, "fail": 16 },
+      "kafka-worker": { "deliver": 184, "process": 184, "fail": 15 },
+      "pubsub-worker": { "deliver": 200, "process": 184, "fail": 16 },
+      "archive": { "status": 2, "deliver": 87, "fail": 67, "drop": 67, "process": 20 }
+    },
+    "perSecond": [
+      "bc1259884503",
+      "831f645ee279",
+      "63a0861c063a",
+      "4213432850e6",
+      "2f38e2ba6db6",
+      "42fd783b2efc",
+      "5b94761a50ef",
+      "bf65e998bf4f",
+      "742b4aaafd8b",
+      "a60fbee8e17e",
+      "eea8d829dfad",
+      "f50721f37c68",
+      "03e249bdd0b7",
+      "61ddefdfc1ca",
+      "75d74e670ce1",
+      "5f781b95e038",
+      "bb6ca2ed32a5",
+      "fa8a9b263dc7",
+      "6091430a44f1",
+      "a9cdc04064ad",
+      "5e0d8ec92fd0",
+      "c0e973886b22",
+      "4a4371018495",
+      "b8899b413dea",
+      "031f6069927b",
+      "f31c13810292",
+      "c432c5dec695",
+      "bd5bf74dd4a5",
+      "6fe0854affd2",
+      "ca2ab39f52bf",
+      "258cfe1d600d",
+      "f953901aa339",
+      "09401a2d1ad5",
+      "be4b7632e51b",
+      "095f1d8d6ea5",
+      "8418d9cf5b00",
+      "2d47928835e5",
+      "ea10da7cbbdf",
+      "431266cbfab5",
+      "2105c08442ea",
+      "06f573ad4b6d",
+      "d6948e906ea4",
+      "b1aa3438b873",
+      "3845d2be1acb",
+      "bffe6319a011",
+      "1eacb890ef48",
+      "-",
+      "-",
+      "-",
+      "-",
+      "-"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "The same outage. Now every queue waits before a new try: three seconds, and SQS its usual 30.", "focus": ["sqs", "bus", "rabbit", "kafka", "pubsub"] },
+    { "atMs": 9000, "text": "The failed orders wait in their queues. Ten tries now last longer than the outage.", "focus": ["bus", "rabbit", "pubsub"] },
+    { "atMs": 14000, "text": "Kafka can't take an order back for later, so its workers wait with one in hand. All three stand still, and new orders pile up.", "focus": ["kafka", "kafka-worker"] },
+    { "atMs": 24000, "text": "The archive is back. The orders that waited get packed, and Kafka's workers catch up with the rest.", "focus": ["kafka", "kafka-worker", "archive"] },
+    { "atMs": 36500, "text": "A pause helps when a failure passes. For an order that can never be packed, you still need a dead-letter queue.", "focus": ["sqs", "bus", "rabbit", "kafka", "pubsub"] }
+  ],
+  "latency": {
+    "journeys": { "done": 184, "retried": 4, "deadLettered": 0, "dropped": 4, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 184, "min": 900, "mean": 5545.434782608696, "p50": 1210, "p90": 14660, "max": 32010 },
+    "waitMs": {
+      "sqs-worker": { "count": 188, "min": 0, "mean": 3.617021276595745, "p50": 0, "p90": 0, "max": 210 },
+      "bus-worker": { "count": 200, "min": 0, "mean": 3.95, "p50": 0, "p90": 0, "max": 210 },
+      "rabbit-worker": { "count": 200, "min": 0, "mean": 3.95, "p50": 0, "p90": 0, "max": 210 },
+      "kafka-worker": { "count": 184, "min": 0, "mean": 566.4673913043479, "p50": 0, "p90": 100, "max": 16260 },
+      "pubsub-worker": { "count": 200, "min": 0, "mean": 3.95, "p50": 0, "p90": 0, "max": 210 },
+      "archive": { "count": 20, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 }
+    },
+    "processMs": {
+      "sqs-worker": { "count": 184, "min": 200, "mean": 201.08695652173913, "p50": 200, "p90": 200, "max": 250 },
+      "bus-worker": { "count": 184, "min": 200, "mean": 201.08695652173913, "p50": 200, "p90": 200, "max": 250 },
+      "rabbit-worker": { "count": 184, "min": 200, "mean": 201.08695652173913, "p50": 200, "p90": 200, "max": 250 },
+      "kafka-worker": { "count": 184, "min": 200, "mean": 461.95652173913044, "p50": 200, "p90": 200, "max": 16250 },
+      "pubsub-worker": { "count": 184, "min": 200, "mean": 201.08695652173913, "p50": 200, "p90": 200, "max": 250 },
+      "archive": { "count": 20, "min": 50, "mean": 50, "p50": 50, "p90": 50, "max": 50 }
+    }
+  }
+}

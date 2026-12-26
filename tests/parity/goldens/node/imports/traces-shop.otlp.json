@@ -65,7 +65,7 @@
         "label": "storefront",
         "x": 400,
         "y": 100,
-        "props": { "latencyMs": 20, "traced": { "calls": 1, "set": { "latencyMs": 20 } } }
+        "props": { "latencyMs": 20, "traced": { "as": "shop/storefront", "calls": 1, "set": { "latencyMs": 20 } } }
       },
       {
         "id": "catalog",
@@ -73,7 +73,7 @@
         "label": "catalog",
         "x": 760,
         "y": 40,
-        "props": { "latencyMs": 10, "traced": { "calls": 1, "set": { "latencyMs": 10 } } }
+        "props": { "latencyMs": 10, "traced": { "as": "shop/catalog", "calls": 1, "set": { "latencyMs": 10 } } }
       },
       {
         "id": "orders",
@@ -81,7 +81,7 @@
         "label": "orders",
         "x": 760,
         "y": 160,
-        "props": { "latencyMs": 40, "traced": { "calls": 1, "set": { "latencyMs": 40 } } }
+        "props": { "latencyMs": 40, "traced": { "as": "shop/orders", "calls": 1, "set": { "latencyMs": 40 } } }
       },
       {
         "id": "mailer",
@@ -89,7 +89,7 @@
         "label": "mailer",
         "x": 1480,
         "y": 100,
-        "props": { "latencyMs": 30, "traced": { "calls": 1, "set": { "latencyMs": 30 } } }
+        "props": { "latencyMs": 30, "traced": { "as": "shop/mailer", "calls": 1, "set": { "latencyMs": 30 } } }
       },
       {
         "id": "orders.placed",

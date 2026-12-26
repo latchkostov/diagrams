@@ -82,7 +82,7 @@ export function nameTraced(components: readonly ImportComponent[], nodes: Diagra
   for (const c of components) times.set(c.label, (times.get(c.label) ?? 0) + 1);
   components.forEach((c, i) => {
     const traced = nodes[i].props?.traced as Traced | undefined;
-    if (traced && (times.get(c.label)! > 1 || !saysName(nodes[i].id, c.label)))
+    if (traced && (c.namespace || times.get(c.label)! > 1 || !saysName(nodes[i].id, c.label)))
       nodes[i].props!.traced = { as: fullName(c), ...traced };
   });
 }

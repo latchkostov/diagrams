@@ -9,7 +9,7 @@ import { SHOP, systemTraces, type Call, type TracedSystem } from "../lab/systemT
 import { prng } from "../lab/generators";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { matchParts, overlap, type Choice } from "./match";
-import { applyRows, pickedOf, picksOf, planUpdate, tick, touch, type Plan, type Row } from "./plan";
+import { applyComparison, applyRows, pickedOf, picksOf, planUpdate, tick, touch, type Plan, type Row } from "./plan";
 
 // Newer traces of made-up systems on diagrams that exist (docs/research/traces-update.md).
 
@@ -200,6 +200,18 @@ describe("a changed system", () => {
     expect([...tick(rows, one, ["new:nodes:reviews"], false)]).toEqual(["new:nodes:reviews-database"]);
   });
 
+  it("refuses stale selections if a collaborator claims a new id or edits a measured value", () => {
+    const original = drawn();
+    const apply = (current: DiagramFile) => applyComparison(original, current, found.graph, found.plan.rows);
+    expect(apply(drawn())).toBeDefined();
+    const collision = drawn();
+    collision.nodes.push({ ...node(collision, "catalog"), id: "reviews", label: "Unrelated" });
+    expect(apply(collision)).toBeUndefined();
+    const revised = drawn();
+    node(revised, "catalog").props!.latencyMs = 432;
+    expect(apply(revised)).toBeUndefined();
+  });
+
   it("applies to the diagram as it is by then", () => {
     const now = drawn();
     now.nodes = now.nodes.filter((n) => n.id !== "catalog");
@@ -227,6 +239,11 @@ describe("whose value it is", () => {
   it("over a rate nobody measured, a file that may hold a part of the traffic asks first", () => {
     const { plan } = compare(byHand(), { traceState: "" });
     expect(row(plan, "measured:nodes:n1")).toMatchObject({ on: false, partial: true });
+    const first = compare(byHand(), { traceState: "" }).usual();
+    expect(first.description).toContain("Updated from");
+    const again = compare(first, { traceState: "" });
+    expect(row(again.plan, "measured:nodes:n1")).toMatchObject({ on: false, partial: true });
+    expect(node(again.usual(), "n1").props?.ratePerSec).toBe(5);
     // One that says nothing was left out doesn't.
     expect(row(compare(byHand()).plan, "measured:nodes:n1")).toMatchObject({ on: true });
   });
@@ -308,7 +325,14 @@ describe("matching a diagram drawn by hand", () => {
     d.nodes.push({ ...node(d, "n4"), id: "n10", y: 750, group: "g2" });
     d.edges = d.edges.filter((e) => e.from !== "n4" && e.to !== "n4");
     expect(matchedTo(matchParts(d, graphOf({ namespaces: { orders: "partners" } })), "orders")).toEqual(["n10"]);
-    expect(matchedTo(matchParts(d, graphOf({ namespaces: { orders: "shop" } })), "orders")).toEqual(["n4"]);
+    const shop = compare(d, { namespaces: { orders: "shop" } });
+    expect(matchedTo(shop.matching, "orders")).toEqual(["n4"]);
+    const updated = shop.usual();
+    expect(node(updated, "n4").props?.traced).toMatchObject({ as: "shop/orders" });
+    const partners = graphOf({ namespaces: { orders: "partners" } });
+    expect(matchedTo(matchParts(updated, partners), "orders")).toEqual(["n10"]);
+    updated.nodes = updated.nodes.filter((n) => n.id !== "n10");
+    expect(matchedTo(matchParts(updated, partners), "orders")).toEqual(["new"]);
   });
 
   it("sees through a gateway the traces don't show", () => {
@@ -486,12 +510,30 @@ describe("what a file may hold", () => {
     const d = imported(text(thin));
     expect(d.simulations![0].scale).toBeUndefined();
     // One in a hundred kept: 2,000 a second.
-    const { plan, usual } = compare(d, { seed: 2, requests: 1200, seconds: 60, traceState: "ot=th:fd70a3d70a3d7" });
-    expect(row(plan, "measured:simulations:imported-traffic").on).toBe(true);
-    const [s] = usual().simulations!;
+    const { plan, usual, graph } = compare(d, {
+      seed: 2,
+      requests: 1200,
+      seconds: 60,
+      traceState: "ot=th:fd70a3d70a3d7",
+    });
+    const follow = row(plan, "measured:simulations:imported-traffic");
+    expect(follow.on).toBe(false);
+    expect(usual().simulations).toEqual(d.simulations);
+    const picked = tick(plan.rows, picksOf(plan.rows), [follow.key], true);
+    const [s] = applyRows(
+      d,
+      graph,
+      plan.rows.filter((r) => picked.has(r.key)),
+    ).simulations!;
     expect(s.traffic[0].shape).toMatchObject({ ratePerSec: 2000 });
     expect(s.scale).toBe(2);
     valid(usual());
+  });
+
+  it("keeps an edited traffic multiplier when the base rate still matches", () => {
+    const d = imported(text(thin));
+    d.simulations![0].multipliers!.traffic = 7;
+    expect(compare(d).usual().simulations).toEqual(d.simulations);
   });
 
   it("so do others that are scaled, and only those", () => {

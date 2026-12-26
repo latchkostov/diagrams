@@ -1,0 +1,70 @@
+{
+  "ran": [
+    "dead-letter",
+    "no-reader",
+    "sync-cycle",
+    "message-loop",
+    "sync-chain",
+    "shared-database",
+    "entry-gateway",
+    "capacity",
+    "blocked-threads",
+    "scaling-blind",
+    "call-timeout",
+    "retry-backoff",
+    "retry-budget",
+    "retry-idempotency",
+    "retry-layers",
+    "call-breaker",
+    "queue-limit",
+    "retry-storm",
+    "cache-stampede",
+    "cache-cold-start",
+    "cache-ttl-short",
+    "cache-method",
+    "single-point",
+    "secret-identity",
+    "schema-registry"
+  ],
+  "off": [],
+  "findings": [
+    {
+      "id": "dead-letter:rabbit",
+      "rule": "dead-letter",
+      "severity": "suggestion",
+      "target": "rabbit",
+      "elements": ["rabbit", "rabbit-worker"],
+      "fix": {
+        "ops": [
+          { "op": "add_node", "kind": "rabbitmq.queue", "label": "RabbitMQ queue.dlq", "sublabel": "dead-letter exchange", "key": "new-dlq" },
+          { "op": "connect", "from": "rabbit", "to": "new-dlq", "kind": "async", "label": "dead letters", "key": "new-dlq-route" },
+          { "op": "update", "target": "new-dlq-route", "props": { "dlq": true } }
+        ],
+        "needsChoice": false
+      }
+    }
+  ],
+  "ignored": [],
+  "fixes": {
+    "dead-letter:rabbit (default)": {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "summary": "+1 node, +1 connection",
+      "results": [
+        {
+          "i": 0,
+          "op": "add_node",
+          "id": "queue-1",
+          "label": "RabbitMQ queue.dlq",
+          "stencil": { "id": "rabbitmq.queue", "label": "RabbitMQ Queue", "confidence": "high", "alternatives": [] }
+        },
+        { "i": 1, "op": "connect", "id": "e-1", "from": "rabbit", "to": "queue-1" },
+        { "i": 2, "op": "update", "id": "e-1" }
+      ],
+      "nodes": 13,
+      "edges": 16,
+      "findingsAfter": ["no-reader:queue-1"]
+    }
+  }
+}

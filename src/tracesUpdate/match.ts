@@ -1,13 +1,13 @@
 import type { ImportComponent, ImportGraph, ImportLink } from "../interop/infra/graph";
 import { stencilOf } from "../interop/traces/graph";
-import { idOf, SCHEDULE, tracedOf, UNTRACED, USERS } from "../interop/traces/traced";
+import { fullName, idOf, SCHEDULE, tracedOf, UNTRACED, USERS } from "../interop/traces/traced";
 import { relationOf } from "../model/relations";
 import type { DiagramEdge, DiagramFile, DiagramNode, SimRole } from "../model/types";
 import { getStencil } from "../stencils/registry";
 import { baseStencilId } from "../stencils/vendorParents";
 import { domainName, goesWith, kindOfRole, looseName, namesOf, plainName, saysMore, wordsOf, type Kind } from "./names";
 
-// Which component of the open diagram each name in a trace file is (docs/research/traces-update.md § Matching). A
+// Which component of the open diagram each name in a trace file is (docs/research/traces-update.md Â§ Matching). A
 // component is taken only when exactly one fits. What a person chose goes first and is never overruled.
 
 /** One name in the file. */
@@ -39,7 +39,7 @@ export type Match =
 export interface Matching {
   parts: Part[];
   of: ReadonlyMap<string, Match>;
-  /** Component id → the part it is. */
+  /** Component id â†’ the part it is. */
   parted: ReadonlyMap<string, string>;
   /** What could be the same, but isn't certain enough. */
   hints: { key: string; node: string }[];
@@ -229,7 +229,13 @@ export function matchParts(
       if (of.has(p.key) || could.has(p.key)) continue;
       const nodes = new Set<string>();
       for (const name of partNames(p))
-        if (name) for (const { n, kind } of index.get(name) ?? []) if (fits(p, n, kind)) nodes.add(n.id);
+        if (name)
+          for (const { n, kind } of index.get(name) ?? []) {
+            // A previous file may have contained just one of two services with the same local name.
+            const as = tracedOf(n.props)?.as;
+            if (p.c.namespace && as?.endsWith(`/${p.label}`) && as !== fullName(p.c)) continue;
+            if (fits(p, n, kind)) nodes.add(n.id);
+          }
       if (nodes.size) could.set(p.key, { nodes: [...nodes], by });
     }
     settle();
@@ -239,8 +245,12 @@ export function matchParts(
   // another id, so without `as` it claims nothing.
   const imported = ALIKE.sentence.test(now.description ?? "");
   // Renamed or not, its kind may have been changed by hand: a store never turned into a service, though.
-  const byNote = (p: Part, n: DiagramNode, kind: Kind | undefined) =>
-    p.madeUp ? kind === "source" : goesWith(p.kind, kind) || (!!tracedOf(n.props) && kind === undefined);
+  const byNote = (p: Part, n: DiagramNode, kind: Kind | undefined) => {
+    const traced = tracedOf(n.props);
+    // Bare ids and legacy notes cannot decide between namespaces. Let the boundary break the tie.
+    if (p.c.namespace && traced?.as !== fullName(p.c)) return false;
+    return p.madeUp ? kind === "source" : goesWith(p.kind, kind) || (!!traced && kind === undefined);
+  };
   tier(
     "import",
     (p) => namesOf(p.c),

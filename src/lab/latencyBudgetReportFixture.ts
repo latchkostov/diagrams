@@ -1,4 +1,5 @@
 import { DIAGRAM_FORMAT, type DiagramFile, type Expectation } from "../model/types";
+import type { PathReport } from "../sim/callPath";
 import type { ExpectationState, NodeSimState } from "../sim/types";
 
 export const latencyBudgetDiagram: DiagramFile = {
@@ -78,4 +79,33 @@ export const latencyBudgetResults: ExpectationState[] = [
   { id: "gw-p50", label: "Gateway stays fast", status: "pass", value: 40 },
   { id: "db-p95", label: "Orders persist within 300 ms", status: "fail", value: 510 },
   { id: "enrich-p95", label: "Pricing within 500 ms", status: "pass", value: 440 },
+];
+
+/** What following the calls near each row's percentile finds: Orders DB's p95, then the gateway's p50. */
+export const latencyBudgetReports: PathReport[] = [
+  {
+    how: "path",
+    calls: 3,
+    fromMs: 480,
+    toMs: 510,
+    meanMs: 497,
+    parts: [
+      { kind: "work", node: "gateway", ms: 24 },
+      { kind: "queue", node: "enrich", ms: 262.4 },
+      { kind: "work", node: "enrich", ms: 118.3 },
+      { kind: "other", reason: "step", ms: 6 },
+      { kind: "work", node: "store", ms: 86.3 },
+    ],
+  },
+  {
+    how: "answer",
+    calls: 21,
+    fromMs: 40,
+    toMs: 40,
+    meanMs: 40,
+    parts: [
+      { kind: "there", edge: "e1", ms: 10 },
+      { kind: "work", node: "gateway", ms: 30 },
+    ],
+  },
 ];

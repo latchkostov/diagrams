@@ -1,3 +1,9 @@
+## Checking a comparison again
+
+A change to the diagram while the comparison is open asks the reader to reopen the file. This protects edits from
+someone else in the room, including a new component with an id the comparison planned to use. An uncertain rate
+and a change to a traffic multiplier still require a tick when the same file is opened again.
+
 ## Newer traces on the same diagram
 
 ### What was decided

@@ -100,6 +100,8 @@ export interface NodeSimState {
   /** Messages lost here because they had nowhere to go (node down, no DLQ, etc.). Work dropped below a caller that then
    * completed on its fallback was not lost, and is never counted. */
   dropped: number;
+  /** Brokers: failed or refused deliveries that are back here and wait out their delay. Not in `backlog` or `lag`. */
+  redelivering?: number;
   /** Arrival losses while down, separately from exhausted broker deliveries. */
   outageDropped?: number;
   /** Messages a deny rule on one of this node's outgoing connections stopped. On purpose: not a loss. */
@@ -425,6 +427,8 @@ export interface TraceStep {
   via?: ParticleKind;
   /** send: when it arrives at the other end. */
   until?: number;
+  /** send, via retry: how long it then waits at its broker before it may be delivered again. */
+  waitMs?: number;
   /** copy: the message it was copied from. */
   parent?: number;
   /** fail / retry / deadletter: the delivery attempt (1-based). */
@@ -663,6 +667,8 @@ export interface EngineOptions {
   onHandled?: (handled: HandledMessage) => void;
   /** Off by default: decisions come from the run's own streams, and targets take turns. Needs LUCK (luck.ts). */
   luck?: MessageLuck;
+  /** Follows real calls to say where their time went (callPath.ts). Needs LUCK (luck.ts). */
+  paths?: import("./callPath").CallPaths;
   /** Optional per-step diagnostic; excluded from ordinary playback. */
   /** Test-only verify hooks (Vitest only; folded out of shipped builds with __TEST_ORACLES__). */
   verifyResources?: (state: import("./resourceInvariants").ResourceState) => void;

@@ -498,6 +498,8 @@ const en = {
   "inspector.failureRate": "Failure rate",
   "inspector.probabilityAMessageFailsProcessing": "Probability a message fails processing",
   "inspector.unlimitedDeliveries": "Unlimited until a dead-letter route",
+  // How often a failed message is delivered: a Lambda function reads it again until the stream deletes it.
+  "inspector.deliveriesUntilExpiry": "Unlimited: Lambda retries until it expires",
   "inspector.afterLastDelivery": "After the last delivery",
   "inspector.afterLastDeliveryHint": "What the broker does with a message its consumers failed on every delivery.",
   "inspector.vendorDefault": "Default: {mode}",
@@ -3863,7 +3865,6 @@ const en = {
   // {name}: a function or an outside API that reads from a queue, topic or stream. Before the arrow: what happens now.
   "planning.deliveryUpgradeRefused":
     "{name}: messages it has no room for are lost → they wait in the queue or are delivered again",
-  "planning.deliveryUpgradeNone": "No broker here changes: they keep their current delivery limit.",
   "planning.deliveryRoute":
     "{count, plural, one {# delivery} other {# deliveries}}, then its dead-letter route or dropped",
   "planning.deliveryBuiltIn":
@@ -3872,6 +3873,8 @@ const en = {
   "planning.deliveryWithDelay": "{policy}, {seconds} s before each redelivery",
   "planning.deliverySkip":
     "{count, plural, one {# attempt} other {# attempts}} in place, then its dead-letter topic or skipped",
+  // A Lambda function that reads a log such as Kinesis or Kafka.
+  "planning.deliveryRereads": "read again by Lambda until it expires, while the rest of its partition waits",
   "planning.deliveryEnable": "Use vendor defaults",
   "planning.deliveryEnabled": "Brokers now follow their vendor's delivery defaults",
   "cache.upgradeHint": "Enable cache rules on {nodes}. Requests answered there will no longer reach {origins}.",
@@ -4269,9 +4272,70 @@ const en = {
     "From {count, plural, one {# finished message} other {# finished messages}} since restart. Animation time not counted.",
   "latency.p50Metric": "latency p50 (ms)",
   "latency.budgetTitle": "Latency budgets",
+  // Menu and button: opens the dialog that sets a limit for a component's latency.
+  "latency.budget": "Latency budget…",
   "latency.budgetWithin": "{node} {metric} {measured} ms, budget {budget} ms · within budget",
   "latency.budgetOver": "{node} {metric} {measured} ms, budget {budget} ms · over budget",
   "latency.budgetHop": "Most of it is added at {hop}: about {added} of {mean} ms on average.",
+
+  // Under a latency budget at the end of a run: real calls of that run are followed to see where their time went.
+  "latencyBudget.following": "Following the calls near {metric}…",
+  // Instead of the breakdown, when the run was too long to be played again in the background.
+  "latencyBudget.notFollowed": "Single calls couldn't be followed in this run.",
+  // {metric} is p50 or p95. {range} is how long these calls took, such as "812–905" or "812".
+  "latencyBudget.calls": "From {count, plural, one {# call} other {# calls}} near {metric}, which took {range} ms.",
+  "latencyBudget.messages":
+    "From {count, plural, one {# message} other {# messages}} near {metric}, which took {range} ms.",
+  // {part} is one of the lines below, such as "Waiting for a turn at Orders".
+  "latencyBudget.most": "Most of the time: {part} ({ms} of {total} ms).",
+  "latencyBudget.largest": "The largest part: {part} ({ms} of {total} ms).",
+  "latencyBudget.where": "Where the time went",
+  "latencyBudget.partMs": "{ms} ms",
+  "latencyBudget.total": "All of it, on average",
+  "latencyBudget.together": "Of calls made at the same time, only the one that answered last counts.",
+  // Parts of a call's time. {node}, {from} and {to} are components' names; the call goes from {from} to {to}.
+  "latencyBudget.partQueue": "Waiting for a turn at {node}",
+  "latencyBudget.partWork": "{node} handling it",
+  "latencyBudget.partConnection": "{from} waiting for a free connection to {to}",
+  "latencyBudget.partThere": "On the way from {from} to {to}",
+  "latencyBudget.partBack": "Reply on its way from {to} to {from}",
+  "latencyBudget.partUnanswered": "No answer to {from} from {to}: the link is cut",
+  "latencyBudget.partTries": "Failed tries from {from} to {to}, with the pauses between",
+  "latencyBudget.partAttempts": "Failed attempts at {node}, with the waits between",
+  "latencyBudget.partFallback": "{from} using its fallback for {to}",
+  "latencyBudget.partBroker": "Waiting in {node}",
+  "latencyBudget.partSmall": "{count, plural, one {# smaller part} other {# smaller parts}}",
+  // Time that nothing in the design causes.
+  "latencyBudget.partStep": "Not from your design: the simulation moves in steps of 10 ms",
+  "latencyBudget.partPaused": "Not from your design: {node} was paused",
+  "latencyBudget.partUnknown": "Not known what this time went to",
+
+  // The dialog that sets a latency budget: "p95 must stay under … ms", saved as an expectation of a simulation.
+  "latencyBudget.title": "Latency budget for {node}",
+  // The dialog was opened from a connection. {node} is the component the connection leads to.
+  "latencyBudget.connection": "Measured at {node}, where this connection leads",
+  "latencyBudget.percentile": "What must stay under it",
+  "latencyBudget.p95": "p95: 95 of 100 are faster",
+  "latencyBudget.p50": "p50: half are faster",
+  "latencyBudget.limit": "Limit (ms)",
+  // {metric} is p50 or p95.
+  "latencyBudget.measured": "Measured now: {metric} {ms} ms. The suggestion leaves some room above it.",
+  "latencyBudget.unmeasured": "Nothing is measured here yet. Live shows how long it takes.",
+  // {label} is the expectation's own name.
+  "latencyBudget.exists": "This simulation has this budget already: “{label}”. Saving changes its limit.",
+  "latencyBudget.checkedIn": "Checked when this simulation ends",
+  "latencyBudget.newSimulation": "A new one, with the diagram's own traffic",
+  "latencyBudget.makesOne": "Saving also makes the simulation: 30 s of the diagram's own traffic.",
+  "latencyBudget.noTraffic": "Nothing sends traffic, so there would be nothing to measure. Give a sender a rate first.",
+  "latencyBudget.save": "Save budget",
+  // Someone else in the room deleted the chosen simulation while the dialog was open. {name} is its title.
+  "latencyBudget.gone": "“{name}” was deleted meanwhile, so nothing was saved. Check which simulation to use now.",
+  // {name} is the simulation's title.
+  "latencyBudget.saved": "Budget saved in “{name}” (undo with Ctrl+Z).",
+  // The new simulation's title, saved in the diagram.
+  "latencyBudget.simulation": "Latency budget",
+  // The expectation's name, saved in the diagram, such as "Orders stays within its p95 budget".
+  "latencyBudget.label": "{node} stays within its {metric} budget",
   "liveMenu.faultHint":
     "Right-click any node to inject messages, add a fault or trace one. Click a moving message to trace it.",
   "fault.menu": "Fault",
@@ -4368,6 +4432,8 @@ const en = {
   "resilience.normal": "Normal",
   "resilience.sheddable": "Sheddable",
   "resilience.priorityHint": "Higher priority runs first. When full, lower-priority waiting requests are shed first.",
+  // At a broker: messages whose delivery failed. They wait there and are then delivered again. Label of a count.
+  "resilience.retryWaiting": "Waiting to retry",
   "resilience.shedCount": "{count, plural, one {# shed} other {# shed}}",
   "resilience.shedDetail": "Shed {count, number} since restart · refused with 503 (queue full or waited too long)",
   "resilience.queueOf": "{count, number} of {limit, number} queued",
@@ -4661,6 +4727,9 @@ const en = {
   "hover.published": "Published",
   "hover.lag": "Max lag",
   "hover.kept": "Kept",
+  // Under a number in a narrow column, so at most about 12 characters: a broker's messages whose delivery failed and
+  // that wait to be delivered again ("Waiting to retry" where there is room).
+  "hover.toRetry": "To retry",
   "hover.groups": "Consumer groups",
   "hover.groupCount": "Groups",
   "hover.groupLag": "Lag by consumer group",
@@ -7094,6 +7163,14 @@ const en = {
     "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {broker} has no dead-letter queue: a message that always fails is received again{waits, select, true { every {wait}} other {}} until the broker's retention ends, taking consumer time on each try.",
   "findings.expireWhy":
     "Without a redrive policy the broker keeps redelivering a message its consumers can't handle. A dead-letter queue with a receive limit sets it aside to inspect and replay.",
+  // A log such as Kinesis or Kafka, read by a Lambda function: a failed record is read again and again.
+  "findings.blockedTitle": "A failed record holds up its partition",
+  "findings.blocked":
+    "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and Lambda reads a failed record from {broker} again until it expires: one that always fails keeps every record after it in its partition waiting.",
+  "findings.blockedWhy":
+    "By default Lambda retries a failed record from Kinesis or Kafka until the record expires, which can take a week. With a limit on deliveries and a dead-letter queue, one bad record is set aside and the rest go on.",
+  "findings.giveUpAfter":
+    "{count, plural, one {Give up after {count} delivery, to a dead-letter queue} other {Give up after {count} deliveries, to a dead-letter queue}}",
   "findings.skippedTitle": "Failed records are skipped",
   "findings.skipped":
     "{name} {why, select, rate {fails {rate} of messages} other {fails messages in “{simulation}”}}{more, plural, =0 {} one { (and {more} more consumer can fail)} other { (and {more} more consumers can fail)}}, and {gap, select, none {{broker} has no dead-letter queue} any {{broker}'s dead-letter route doesn't take any message} other {{broker}'s dead-letter route doesn't take {types}}}: records that fail {deliveries, plural, =1 {once} one {{deliveries} time} other {{deliveries} times}} are skipped and never processed.",
@@ -8009,6 +8086,11 @@ const en = {
   // Badges under a node: how many messages, in very little room. {shown} is {count} as shown, like "1.2k".
   "liveView.blockedCount": "{count, plural, one {<b>{shown}</b> blocked} other {<b>{shown}</b> blocked}}",
   "liveView.queuedCount": "{count, plural, one {<b>{shown}</b> queued} other {<b>{shown}</b> queued}}",
+  // Badge at a broker: its messages whose delivery failed. They wait there, then the broker delivers them again.
+  "liveView.retryCount":
+    "{count, plural, one {<b>{shown}</b> waiting to retry} other {<b>{shown}</b> waiting to retry}}",
+  // Tooltip of the badge "3 waiting to retry" at a broker. "They" are the messages it counts.
+  "liveView.retryHint": "Their delivery failed. After a wait, they are delivered again.",
   "liveView.lagCount": "{count, plural, one {<b>{shown}</b> lag} other {<b>{shown}</b> lag}}",
   "liveView.unreadCount":
     "{count, plural, one {Nobody reads this yet · <b>{shown}</b> kept} other {Nobody reads this yet · <b>{shown}</b> kept}}",
@@ -8036,6 +8118,8 @@ const en = {
   "liveView.beatJoined": "{name} · {type} (joined in flight)",
   "liveView.beatSends": "{name} · sent {type}",
   "liveView.beatWaited": "{name} · waited {time}",
+  // At a queue, after a failed delivery. {time} is like "30.0 s".
+  "liveView.beatRetryWait": "{name} · waits {time}, then it's delivered again",
   "liveView.beatRetried": "{name} · ↺ retried {count}× over {time}",
   "liveView.beatAttemptFailed": "attempt {count} failed",
   // What a node does with a message: saves it, forwards a request ("route POST /orders"), or just works on it.
@@ -8342,6 +8426,8 @@ const en = {
   "traceCard.dropped": "dropped: {reason}",
   "traceCard.denied": "blocked by a deny rule",
   "traceCard.redelivered": "redelivered, attempt {count}",
+  // After a failed attempt: how long the message waits at its queue. {time} is like "30.0 s".
+  "traceCard.retryWait": "waits {time} at {name}",
   "traceCard.deadLetterFrom": "dead letter from {name}",
   // The message changed its type on the way: "from Orders · as OrderPaid".
   "traceCard.renamed": "as {type}",
@@ -8360,6 +8446,7 @@ const en = {
   "traceCard.seqAlt": "Sequence diagram: {title}, {summary}",
   "traceCard.seqReply": "reply",
   "traceCard.seqBack": "back to the broker after attempt {count}",
+  "traceCard.seqBackWait": "back to the broker after attempt {count}, waits {time}",
   "traceCard.seqDeadLetter": "{type} (dead letter)",
   "traceCard.seqAttempt": "✕ attempt {count} failed",
   "traceCard.seqAttempts": "✕ attempts {first}–{last} failed",
@@ -8380,6 +8467,7 @@ const en = {
   "traceCard.gapAt": "{time} at {name}",
   "traceCard.gapWaited": "{time} at {name}: waited {waited} for a worker",
   "traceCard.gapProcessing": "{time} at {name}: processing",
+  "traceCard.gapRetryWait": "{time} at {name}: waiting to be delivered again",
   "traceCard.gapWaiting": "{time} waiting in {name}",
   // One arrow of the sequence diagram read aloud. {time} is like "+0.45 s".
   "traceCard.seqArrow":
@@ -8635,6 +8723,8 @@ const en = {
   "tracesUpdate.refused": "Nothing was changed: this room doesn't take the changes. You may only be able to view it.",
   // Another diagram is open by now, or none.
   "tracesUpdate.otherDiagram": "Nothing was changed: the diagram this was for isn't open any more.",
+  "tracesUpdate.stale":
+    "The diagram changed while you were comparing it. Reopen the trace file to review the latest diagram.",
   "tracesUpdate.failed": "The changes couldn't be taken over. Your diagram is as it was.",
   // Compare versions: a full-screen, read-only view of what differs between two versions of a diagram, on the canvas
   // and as a list. The setting names below fill gaps: most come from the inspector's own words. A line of the list

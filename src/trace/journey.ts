@@ -18,6 +18,8 @@ export interface Visit {
   done?: number;
   /** When it left (its first send from here). */
   left?: number;
+  /** At a broker: back here after a failed delivery, waiting for the next one. */
+  again?: boolean;
 }
 
 export type HopKind =
@@ -51,6 +53,8 @@ export interface JourneyRow {
   renamed?: boolean;
   /** fail / deadletter: the delivery attempt; redeliver: the attempt it starts. */
   attempt?: number;
+  /** fail / rejected: how long the message then waits at its broker before it's delivered again. */
+  retryWait?: { ms: number; node: string | undefined };
   /** fail: the last of several back-to-back failed attempts folded into this row. */
   lastAttempt?: number;
   /** drop / rejected: a caller above answered from a fallback and completed, so no request was lost here. */
@@ -122,6 +126,8 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
   const lastFail = new Map<number, number>();
   const redelivering = new Set<number>();
   const returned = new Map<number, number>();
+  /** Each message's last failed or refused delivery. */
+  const refused = new Map<number, JourneyRow>();
   let retries = 0,
     failures = 0,
     deadLettered = 0,
@@ -171,7 +177,10 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
       case "send": {
         if (step.via === "message" || step.via === "dlq") {
           // Redelivered from its broker: it has been back there since its retry trip ended.
-          if (at.get(step.id)?.node !== step.node) visit(step.id, step.node!, returned.get(step.id) ?? t);
+          if (at.get(step.id)?.node !== step.node) {
+            const v = visit(step.id, step.node!, returned.get(step.id) ?? t);
+            if (redelivering.has(step.id)) v.again = true;
+          }
           sent.set(step.id, step);
           const v = at.get(step.id);
           if (v && v.left === undefined) v.left = t;
@@ -179,6 +188,8 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
         if (step.via === "retry") {
           redelivering.add(step.id);
           returned.set(step.id, rel(step.until ?? step.t));
+          const row = refused.get(step.id);
+          if (row && step.waitMs) row.retryWait = { ms: step.waitMs, node: edges.get(step.edge ?? "")?.from };
         }
         break;
       }
@@ -247,6 +258,7 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
           attempt: step.attempt,
           copy,
         });
+        refused.set(step.id, rows.at(-1)!);
         break;
       }
       case "retry":
@@ -300,6 +312,7 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
           ...(step.route !== undefined ? { route: step.route } : {}),
           ...(step.rule !== undefined ? { rule: step.rule } : {}),
         });
+        if (step.returned) refused.set(step.id, rows.at(-1)!);
         break;
       case "block":
         // A deny rule's block is its own outcome: on purpose, never counted with the losses.

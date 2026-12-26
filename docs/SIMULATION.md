@@ -469,6 +469,18 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   - A function with only `maxConcurrency` (Allocated concurrency) takes that many calls; the default of 4 for
     `concurrency` applies when neither is set.
   - A pushed message or Request is still refused, and earlier revisions keep acknowledging a refused delivery.
+- **Event Hubs, Kinesis and Lambda's reading of logs (`p4-w4`,
+  [research](research/redelivery-at-the-queue.md)).** Event Hubs and Kinesis get `skip` with one delivery: their usual
+  readers (an Azure Functions trigger, the Kinesis Client Library) move on after a failure, and the record is lost. An
+  AWS Lambda function that reads Kinesis, Kafka or MSK reads a failed record again until it expires, which no run
+  reaches, and holds its partition meanwhile. With a DLQ edge, Kafka and MSK give up after 11 deliveries (ten retries);
+  Kinesis doesn't. **Max deliveries** on the stream overrules both. `deliveryLimit` decides from the reader's stencil.
+- **Waiting at the queue** (every revision). A failed or refused delivery with a delay goes back at the connection's own
+  speed. Its dot lands after the travel time, and it waits at the broker until travel plus delay is over; only then is it
+  offered again. `NodeSimState.redelivering` counts what waits, absent when zero. It is not part of `backlog`, so lag,
+  scalers, Checks and expectations don't see it, as a scaler doesn't see messages behind a visibility timeout. A trace's
+  `send` step says when the message is back (`until`) and how long it then waits (`waitMs`). A reader that retries in
+  place hands nothing back, so a log never shows any.
 - `edge.props.dlq: false` always disables label inference. Consumer labels such as "no DLQ" never
   infer a dead-letter route, and nonbroker output never infers one. Explicit routes remain supported.
 - `node.props.retry` defaults to `"requeue"`: return to the back of the original broker group.
@@ -877,6 +889,7 @@ frozen. Code: `src/live/slowmo/` (pure: `script.ts`, `session.ts`, `sampler.ts`,
   | Hop (`send` → `arrive`)       | `clamp(L / 260 px/s, 0.9, 1.8)` s, L = on-screen edge length       | easeInOutCubic, 150 ms lift-off, 250 ms landing ring, 40 px trail; the edge brightens                                                                          |
   | Processing (`start` → `done`) | `clamp(0.55 + 0.22·log2(1 + ms/25), 0.6, 1.6)` s                   | a ring around the node fills linearly; "Payments service · Authorize payment · 150 ms → PaymentCompleted" (node, the incoming edge's words, real ms, a rename) |
   | Waiting (> 20 ms)             | `clamp(0.5 + 0.3·log2(1 + ms/100), 0.5, 2)` s                      | queued dots behind it; "waited 4.2 s"                                                                                                                          |
+  | Waiting to retry (`waitMs`)   | as waiting                                                         | the dot rests at the queue; "Orders · waits 30.0 s, then it's delivered again"                                                                                 |
   | Append (broker)               | 0.45 s                                                             | "appended to orders.created.v1"                                                                                                                                |
   | Split (fan-out)               | 0.4 s                                                              | copies leave together on one shared duration (the longest); more than 4 leaving together: 4 are shown with "×6 OrderPlaced", the card says "+2 more"           |
   | Write (store)                 | processing + 0.3 s sink                                            | the dot shrinks into the store, its top edge flashes in the message colour                                                                                     |
@@ -1370,6 +1383,31 @@ Caching nodes retain their existing completed-response aggregate, including hits
 not-cached replies. At a source, `p95` retains its existing call response-time semantics; async-only
 nodes retain their existing root-to-node latency semantics.
 Public lessons: A blocking call caps throughput, Scale on busy threads, and the merged A slow payment provider.
+
+### Where a call's time went
+
+`CallPaths` (`src/sim/callPath.ts`) follows real simulated calls, never averages. The engine tells it what happens to
+each message and call (`EngineOptions.paths`); that code is compiled only into the worker that asks (`src/sim/luck.ts`).
+When a call ends, it walks back from the end along whatever the call was waiting for at each moment: the call that
+answered last, before that the one this one waited for, down to the start. So calls made at the same time count once,
+along the last to answer, calls made one after another count each, and the parts add up to the measured time.
+
+The calls "near p95" are all those in the percentile's own bucket of the 128-bucket recorder, which are at most 12%
+apart. The report gives their number and range, and the parts are the mean over exactly those calls. A part is one of:
+waiting for a turn at a component, its work, waiting for a free connection, the way there, the way back, a cut link,
+failed tries and the pauses between them, a component's own failed attempts, a fallback, waiting in a queue or topic, or
+time that isn't from the design. The last has a reason: the simulation's 10 ms step (what arrives in one step is often
+taken up in the next), or a component that was paused, named. A pause is cut out of whatever part it falls in, so no
+component is charged for time it stood still. Time with no known reason would be listed as unknown rather than given to
+the nearest component; the tests below find none. A request that waits for a cache entry someone else
+is fetching is charged with that fetch. A timed-out call counts until its deadline, as the caller measures it.
+
+A drill's fault can start the measurement anew (`latencySinceFault`); the followed calls then start anew with it, so both
+are about the same calls. During a deployment the two versions of a component are one part, under the component's name.
+
+`src/sim/callPath.heavy.test.ts` holds the sum to the measured time, within a millionth of a millisecond, on 800
+random designs, 400 of them with pauses, quotas, refused deliveries, instant fallbacks and deployments. No part may be
+negative or unnamed, and none may show more paused time than there was.
 
 ## Retries, breakers and shedding
 

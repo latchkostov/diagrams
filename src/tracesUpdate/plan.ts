@@ -2,6 +2,7 @@ import type { ImportComponent, ImportGraph, ImportLink } from "../interop/infra/
 import { PICK_OVER } from "../interop/infra/pick";
 import { fullName, idOf, readPath, saysName, tracedOf, type Traced, type TracedPath } from "../interop/traces/traced";
 import { LIMITS, simulationVolume } from "../interop/native";
+import { diagramDiff } from "../model/diagramDiff";
 import { idClaimer } from "../model/ids";
 import { relationOf } from "../model/relations";
 import { SIM_LIMITS } from "../model/simLimits";
@@ -82,7 +83,6 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
   const { of, parted } = matching;
   const drafts: Named[] = [];
   const draft = (...some: Draft[]) => drafts.push(...some.map((d) => ({ ...d, key: keyOf(d) })));
-  const measuredBefore = ALIKE.sentence.test(now.description ?? "");
   const taken = new Set([
     ...now.nodes.map((n) => n.id),
     ...now.edges.map((e) => e.id),
@@ -121,10 +121,9 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
     at.set(p.key, m.node);
     const n = flows.nodes.get(m.node)!;
     const differences = nodeDifferences(n, p.c, graph);
-    for (const d of differences) if (measuredBefore) delete d.partial;
     const named = tracedOf(n.props)?.as;
-    const name = names.get(p.label)! > 1 ? fullName(p.c) : p.label;
-    const unsaid = named !== name && (named || names.get(p.label)! > 1 || !saysName(n.id, p.label));
+    const name = fullName(p.c);
+    const unsaid = named !== name && (named || p.c.namespace || names.get(p.label)! > 1 || !saysName(n.id, p.label));
     // A person's word is kept whatever was measured. Any other match is found again the way it was found now.
     if (unsaid && m.by === "you")
       draft({
@@ -278,7 +277,7 @@ export function planUpdate(now: DiagramFile, graph: ImportGraph, matching: Match
 /** A new component's settings, with the note of where they come from. */
 function noted(c: ImportComponent, id: string, shared: boolean): Record<string, unknown> {
   const traced = c.props?.traced as Traced | undefined;
-  if (!traced || (!shared && saysName(id, c.label))) return { ...c.props };
+  if (!traced || (!c.namespace && !shared && saysName(id, c.label))) return { ...c.props };
   return { ...c.props, traced: { as: fullName(c), ...traced } };
 }
 
@@ -407,11 +406,13 @@ function simulationRows(now: DiagramFile, graph: ImportGraph, rates: ReadonlyMap
     const untouched =
       s.id === IMPORTED &&
       s.traffic.every((p) => p.shape.kind === "constant" && p.shape.ratePerSec === rateNow(p.node));
+    // The saved multiplier may be the author's. Ask before replacing it, even if the base rates still match.
+    const changesMultiplier = (s.multipliers?.traffic ?? 1) !== (graph.trafficTimes ?? 1);
     if (untouched)
       out.push({
         ...base,
         group: close ? "close" : "measured",
-        on: !close,
+        on: !close && !changesMultiplier,
         change: {
           do: "follow",
           id: s.id,
@@ -583,6 +584,11 @@ export function describedBy(was: string | undefined, graph: ImportGraph, standsI
   const before = was?.trim();
   if (!before) return sentence;
   return ALIKE.sentence.test(before) ? before.replace(ALIKE.sentence, () => sentence) : `${before}\n\n${sentence}`;
+}
+
+/** A concurrent edit can claim a proposed id or change the very measurement on screen. */
+export function applyComparison(original: DiagramFile, current: DiagramFile, graph: ImportGraph, rows: readonly Row[]) {
+  return diagramDiff(original, current).hasChanges ? undefined : applyRows(current, graph, rows);
 }
 
 /** The diagram with the ticked rows taken over, as it's saved. */

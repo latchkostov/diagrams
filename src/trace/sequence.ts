@@ -93,7 +93,12 @@ export function buildSequence(trace: MessageTrace, diagram: DiagramLike, opts: S
         via === "reply"
           ? tr("traceCard.seqReply")
           : via === "retry"
-            ? tr("traceCard.seqBack", { count: failed.get(step.id) ?? 1 })
+            ? step.waitMs
+              ? tr("traceCard.seqBackWait", {
+                  count: failed.get(step.id) ?? 1,
+                  time: formatDuration(step.waitMs),
+                })
+              : tr("traceCard.seqBack", { count: failed.get(step.id) ?? 1 })
             : via === "dlq"
               ? tr("traceCard.seqDeadLetter", { type: step.type })
               : step.type;
@@ -230,6 +235,7 @@ function explainGap(journey: Journey, next: SequenceItem, from: number, labels: 
     .reverse()
     .find((v) => v.node === node && (id === undefined || v.id === id) && v.at <= next.t + 1e-6);
   if (!visit) return tr("traceCard.gapAt", { time, name });
+  if (visit.again) return tr("traceCard.gapRetryWait", { time, name });
   const processing = visit.start !== undefined && visit.done !== undefined ? visit.done - visit.start : 0;
   const waited = Math.max(0, (visit.start ?? next.t) - visit.at);
   if (processing > 0 && waited >= processing)
