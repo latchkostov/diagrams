@@ -104,7 +104,9 @@ describe("live action availability during slow motion", () => {
 
 it("keeps faults in one short contextual submenu, with guarded boundary and link restoration", () => {
   let held = false;
-  const controller = new LiveController(faultDrillFixture());
+  const drill = faultDrillFixture();
+  drill.edges.push({ id: "dependency", from: "worker", to: "store", relation: "depends" });
+  const controller = new LiveController(drill);
   const host: LiveActionsHost = {
     controller,
     slowMotionActive: () => held,
@@ -162,12 +164,17 @@ it("keeps faults in one short contextual submenu, with guarded boundary and link
   memberRestore.run!();
   items(registry.build(boundary)).find((r) => r.id === "sim.boundary-down")!.run!();
   expect(controller.snapshot().nodes.worker.status).toBe("down");
-  expect(items(registry.build({ ...base, target: "edge", edgeId: "write" })).some((r) => r.id === "sim.fault")).toBe(
-    false,
-  );
-  const link = { ...base, target: "edge" as const, edgeId: "request" };
-  items(registry.build(link)).find((r) => r.id === "sim.cut-link")!.run!();
-  expect(items(registry.build(link)).find((r) => r.id === "sim.cut-link")!.label).toBe("Restore link");
+  const actionsFor = (edgeId: string) => items(registry.build({ ...base, target: "edge", edgeId }));
+  expect(actionsFor("dependency").some((r) => r.id === "sim.fault")).toBe(false);
+  // Both the cross-zone request and the write within Zone b carry traffic.
+  for (const edgeId of ["request", "write"]) {
+    const toggle = () => actionsFor(edgeId).find((r) => r.id === "sim.cut-link")!;
+    expect(toggle().label).toBe("Cut link");
+    toggle().run!();
+    expect(toggle().label).toBe("Restore link");
+    toggle().run!();
+    expect(toggle().label).toBe("Cut link");
+  }
   controller.dispose();
 });
 
