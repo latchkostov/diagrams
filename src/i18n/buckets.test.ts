@@ -46,6 +46,7 @@ it.each([
   ["collab.connecting", "collab"],
   // What stays with the shell, and what follows the surface that renders it.
   ["inspector.inspector", "core"],
+  ["whatBreaks.open", "core"],
   ["shortcuts.undo", "core"],
   ["fileDialog.loadFailed", "core"],
   ["collab.palette", "core"],
@@ -81,7 +82,6 @@ const AWAITING = new Set<string>([
   "challenge.part.checkout",
   "challenge.part.payments",
   "challenge.part.orders",
-  "menu.whatBreaks",
   "whatBreaks.connections",
   "report.simulations",
   "report.connections",

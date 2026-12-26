@@ -527,7 +527,7 @@ export function builtinActions(): Action[] {
       paletteOnly: true,
       section: "arrange",
       targets: ["canvas"],
-      label: () => t("menu.whatBreaks"),
+      label: () => t("whatBreaks.open"),
       icon: "bolt",
       keywords: OUTAGE_WORDS,
       when: checksPanel.isAvailable,

@@ -121,7 +121,7 @@ test("synthetic local example is excluded from tools and copied prompts, includi
     }),
   );
   await gotoCanvas(page, SLUG);
-  await expect.poll(() => toolNames(page)).toHaveLength(7);
+  await expect.poll(() => toolNames(page)).toHaveLength(8);
   await openAdvanced(page);
   await page.evaluate(() => {
     history.pushState({}, "", "?view=canvas&example=synthetic-local");

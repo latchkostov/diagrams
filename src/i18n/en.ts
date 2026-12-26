@@ -2311,7 +2311,6 @@ const en = {
   "menu.nothingToCheck": "Add something to check first",
   // Commands: which outage does the most harm, ranked in Checks; then for one component or boundary, and for one
   // connection (its messages stop getting through). Keep them short: they are menu items.
-  "menu.whatBreaks": "What breaks first?",
   "menu.whatBreaksDown": "What breaks if this goes down?",
   "menu.whatBreaksCut": "What breaks if this is cut?",
   "menu.dependencies": "Dependencies",
