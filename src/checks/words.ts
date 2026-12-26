@@ -95,7 +95,7 @@ export type FixWords =
   | { kind: "add-dlq" | "add-registry" | "ha-pair" }
   | { kind: "take-all" | "through" | "in-front" | "ask" | "message"; name: string }
   | { kind: "reader"; name: string; id: string; deadLetters: boolean }
-  | { kind: "give-up"; count: number }
+  | { kind: "give-up"; count: number; takeAll?: string }
   | { kind: "replicas"; to: number }
   | { kind: "size"; size: DeviceSize; model: string }
   /** Replicas and partitions, in order; a change with broker vocabulary is the fix's next `brokerChanges` entry. */

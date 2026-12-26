@@ -341,7 +341,11 @@ function fixWords(w: FixWords, fix: CheckFix): { label: string; choice?: string;
     case "add-dlq":
       return { label: t("findings.addDeadLetter") };
     case "give-up":
-      return { label: t("findings.giveUpAfter", { count: w.count }) };
+      return {
+        label:
+          t("findings.giveUpAfter", { count: w.count }) +
+          (w.takeAll ? `. ${t("findings.takeAll", { name: w.takeAll })}` : ""),
+      };
     case "add-registry":
       return { label: t("findings.addRegistry") };
     case "ha-pair":
