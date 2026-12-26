@@ -6,7 +6,10 @@ export const catalogBuckets = {
   tutorialTitles: [],
   // The challenges on the Tutorials page. Their titles are with the lessons' titles (scripts/i18n-plugin.ts).
   challenges: ["challenge"],
-  stencils: ["stencil"],
+  // The patterns are listed with the stencils, and found by the same searches.
+  stencils: ["stencil", "pattern"],
+  // What the patterns are for and cost: the list of them, in the stencil drawer.
+  patterns: ["patternAbout"],
   // Full "About" education text (headings, limits, fixes): loads only when About or a stencil drawer opens.
   stencilAbout: [],
   // Settings and readouts shared by the inspector, Live, planning and Checks.
@@ -22,6 +25,7 @@ export const catalogBuckets = {
     "workspaceChecks",
     "resilience",
     "fallback",
+    "latencyBudget",
   ],
   // The inspector's own panels and fields: its shell, tabs and names stay in core.
   inspector: ["inspector", "messageTypes", "workspaceInspector", "routing"],
@@ -46,6 +50,8 @@ export const catalogBuckets = {
     "clear",
     "embed",
   ],
+  // The k6 script of a simulation, and its results beside it.
+  loadTest: ["loadTest"],
   shortcuts: ["shortcuts"],
   // Edit together: the room chip, its panels and prompts.
   collab: ["collab", "workspaceRoom"],
@@ -55,7 +61,7 @@ export const catalogBuckets = {
   comments: ["comments"],
   ai: ["ai"],
   // Comparing two versions of a diagram, and its version history.
-  compare: ["compare", "versions"],
+  compare: ["compare", "versions", "tracesUpdate"],
   // Never in the app's catalogs: pages and apps with their own bundles. The Confluence app is English-only.
   standalone: ["staticAuth", "staticSkill", "viewerForge"],
 } as const;

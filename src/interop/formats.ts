@@ -65,6 +65,8 @@ export type ImportOutcome =
        * (names and connections, never the source text), drawn by the Import report.
        */
       replay?: ImportGraph;
+      /** Exported traces: all that was measured, to bring an open diagram up to date (src/tracesUpdate). In memory only. */
+      traces?: ImportGraph;
     }
   /** A draw.io file with several pages: the caller asks which one, then calls `pick`. */
   | { ok: "pages"; format: "drawio"; pages: { name: string; index: number }[]; pick: (index: number) => ImportOutcome }

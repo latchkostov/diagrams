@@ -28,6 +28,7 @@ const NOT_AT_STARTUP: [string, RegExp][] = [
     /[/\\]src[/\\]interop[/\\]ui[/\\](?:Toaster\.tsx|toastRuntime\.ts|toastEngagement\.ts|toastFeedback\.ts)$/,
   ],
   ["the review report", /[/\\]src[/\\]report[/\\](?!lazyReportDialog\.tsx$)/],
+  ["the k6 load test", /[/\\]src[/\\]loadtest[/\\](?!lazyLoadTestDialog\.tsx$)/],
   ["monthly use and its billing rules", /[/\\]src[/\\]cost[/\\]/],
   ["full trace journey construction", /[/\\]src[/\\]trace[/\\]journey\.ts$/],
   ["tutorial lesson data", /[/\\]src[/\\]tutorials[/\\]catalog[/\\]/],
@@ -519,15 +520,40 @@ describe("production bundle split", () => {
     // The worker draws the exact same implementation, already delivered in its own asset.
     expect(assets.some((asset) => /particleWorker-.*\.js$/.test(asset.fileName))).toBe(true);
   });
-  it("gives messages luck of their own in What breaks first's worker, and leaves the code for it out of Live", () => {
-    const worker = assets.find((asset) => /outageWorker-.*\.js$/.test(asset.fileName));
-    expect(String(worker?.source)).toContain(".whereabouts=");
-    const lucky = /\bwhereabouts\b|\.luck\b/;
+  it("gives messages luck and paths of their own only in the workers that follow them, not in Live", () => {
+    const named = /(outageWorker|followCallsWorker)-.*\.js$/;
+    const workers = assets.filter((asset) => named.test(asset.fileName));
+    expect(workers).toHaveLength(2);
+    for (const worker of workers) expect(String(worker.source)).toContain(".whereabouts=");
+    const lucky = /\bwhereabouts\b|\.luck\b|\.paths\?\./;
     const all = plain().chunks.filter((chunk) => lucky.test(chunk.code));
     expect(all.map((chunk) => chunk.fileName)).toEqual([]);
-    // Nor does any other worker carry it, though one of them plays runs too.
+    // Nor does any other worker carry it, though some of them play runs too.
     const others = assets.filter((asset) => /\.js$/.test(asset.fileName) && lucky.test(String(asset.source)));
-    expect(others.map((asset) => asset.fileName)).toEqual([worker!.fileName]);
+    expect(others.map((asset) => asset.fileName).sort()).toEqual(workers.map((asset) => asset.fileName).sort());
+  });
+  it("gives every worker that plays runs what plays caches, scaling and deployments", () => {
+    const plays: string[] = [];
+    // A worker is an asset of its own, whatever its name and however it's started.
+    for (const { fileName, source } of plain().assets) {
+      const code = String(source);
+      // engine.ts's own words, which no build renames.
+      if (!/^assets\/.*\.js$/.test(fileName) || !code.includes("continuous traffic budget reached")) continue;
+      plays.push(fileName.replace(/^assets\/|-[\w-]{8}\.js$/g, ""));
+      for (const runtime of ["Cache", "Scaling"]) {
+        // The guard throws while its variable is empty. What fills it (installCacheRuntime) is only there if something
+        // in this worker calls it: to look for any assignment would also find a local variable of the same short name.
+        const guard = new RegExp(`!([\\w$]+)\\)throw\\s*(?:new )?Error\\([\`"']${runtime} runtime must be loaded`);
+        const holds = guard.exec(code)?.[1];
+        expect(holds, `${fileName}: the ${runtime} guard`).toBeDefined();
+        const fills = new RegExp(`function ([\\w$]+)\\(([\\w$]+)\\)\\{${holds!.replaceAll("$", "\\$")}=\\2\\}`);
+        const install = fills.exec(code)?.[1];
+        const calls = install ? code.split(`${install}(`).length - 2 : 0;
+        expect(calls, `${fileName} loads the ${runtime} runtime`).toBeGreaterThan(0);
+      }
+    }
+    // Simulation evidence, following calls, What breaks first?, and the checks.
+    expect(plays).toEqual(expect.arrayContaining(["evidenceWorker", "followCallsWorker", "outageWorker", "worker"]));
   });
   it("loads the cache runtime separately from Live and keeps it below 6.25 KiB gzip", () => {
     const b = plain();

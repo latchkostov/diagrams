@@ -25,7 +25,7 @@ import inlineRateLimit from "../examples/inline-rate-limit.json";
 import recommendations from "../examples/recommendations-feature-store.json";
 import { waitingFixture } from "./waitingFixture";
 import { cacheFixture } from "./cacheFixture";
-import { deliveryPolicyFixture, queueToManagedFixture } from "./deliveryPolicyFixture";
+import { deliveryPolicyFixture, logReadersFixture, queueToManagedFixture } from "./deliveryPolicyFixture";
 import { cacheAsideFixture } from "./cacheAsideFixture";
 import { staleCalloutFixture, purgeEditorFixture } from "./cachePurgeFixture";
 import stampede from "../examples/cache-stampede.json";
@@ -40,7 +40,9 @@ import slowPayment from "../examples/slow-payment-provider.json";
 import { faultDrillFixture } from "./faultDrillFixture";
 import { DrillReportLab } from "./DrillReportLab";
 import { DeployLab } from "./DeployLab";
+import { PatternsLab } from "./PatternsLab";
 import { ReportLab } from "./ReportLab";
+import { LoadTestLab } from "./LoadTestLab";
 import { WhatBreaksLab } from "./WhatBreaksLab";
 import { ChallengeLab } from "./ChallengeLab";
 import { TrafficChartLab } from "./TrafficChartLab";
@@ -63,6 +65,7 @@ import {
   sheetRoutingFixture,
 } from "./routingFixture";
 import { CompareLab } from "./CompareLab";
+import { TracesUpdateLab } from "./TracesUpdateLab";
 import { ColourPickerLab } from "./ColourPickerLab";
 import { ToastInteractionLab } from "./ToastInteractionLab";
 import { commentsFixture } from "./commentsFixture";
@@ -465,6 +468,14 @@ const diagramPresets: Preset[] = [
   },
   {
     kind: "diagram",
+    id: "log-readers",
+    title: "How Lambda and Azure Functions read logs",
+    group: "Diagrams",
+    description: "A record that always fails holds up its Kinesis shard under Lambda; Azure Functions skips it.",
+    diagram: logReadersFixture,
+  },
+  {
+    kind: "diagram",
     id: "cache-aside",
     title: "Look up, then fetch",
     group: "Diagrams",
@@ -774,6 +785,14 @@ const playgroundPresets: Preset[] = [
     group: "Simulation",
     description: "A new version on a card, in every phase, and what the drill report says about three deployments.",
     render: () => <DeployLab />,
+  },
+  {
+    kind: "render",
+    id: "patterns",
+    title: "Patterns",
+    group: "Playground",
+    description: "Every pattern as the stencil drawer lists it: its preview, what it's for, what it costs.",
+    render: () => <PatternsLab />,
   },
   {
     kind: "render",
@@ -1960,6 +1979,15 @@ export const presets: readonly Preset[] = [
   },
   {
     kind: "render",
+    id: "newer-traces",
+    get title() {
+      return t("file.newerTraces");
+    },
+    group: "Playground",
+    render: () => <TracesUpdateLab />,
+  },
+  {
+    kind: "render",
     id: "stencil-education",
     title: "Stencil education",
     group: "Playground",
@@ -1975,6 +2003,32 @@ export const presets: readonly Preset[] = [
   ...capacityPresets,
   ...playgroundPresets,
   ...layoutPresets,
+  {
+    kind: "render",
+    id: "load-test",
+    title: "Load test with k6",
+    group: "Simulation",
+    description:
+      "File ▸ Export as ▸ Load test with k6 over a small shop: the script, results that differ or agree, results of a changed simulation, a k6 summary with totals only, and nothing to export.",
+    controls: [
+      {
+        type: "select",
+        key: "state",
+        label: "State",
+        default: "script",
+        options: [
+          { value: "script", label: "The script" },
+          { value: "results", label: "Results that differ" },
+          { value: "same", label: "Results that agree" },
+          { value: "changed", label: "The simulation changed since" },
+          { value: "totals", label: "Totals of another script" },
+          { value: "nothing", label: "Traffic from inside only" },
+          { value: "none", label: "No simulations" },
+        ],
+      },
+    ],
+    render: (v) => <LoadTestLab key={String(v.state)} state={String(v.state)} />,
+  },
 ];
 
 export const DEFAULT_PRESET_ID = "nodes-states";

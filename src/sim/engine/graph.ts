@@ -216,6 +216,7 @@ export function createGraph(
         failed: 0,
         deadLettered: 0,
         dropped: 0,
+        redelivering: 0,
         outageDropped: 0,
         timeoutLosses: new Map(),
         blocked: 0,
@@ -361,6 +362,7 @@ export function createGraph(
       node.failed = 0;
       node.deadLettered = 0;
       node.dropped = 0;
+      node.redelivering = 0;
       node.outageDropped = 0;
       node.timeoutLosses.clear();
       node.blocked = 0;

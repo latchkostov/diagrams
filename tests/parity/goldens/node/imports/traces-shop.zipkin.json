@@ -62,7 +62,7 @@
         "label": "storefront",
         "x": 400,
         "y": 40,
-        "props": { "latencyMs": 10 }
+        "props": { "latencyMs": 10, "traced": { "calls": 1, "set": { "latencyMs": 10 } } }
       },
       {
         "id": "pricing",
@@ -70,7 +70,7 @@
         "label": "pricing",
         "x": 760,
         "y": 40,
-        "props": { "latencyMs": 20 }
+        "props": { "latencyMs": 20, "traced": { "calls": 1, "set": { "latencyMs": 20 } } }
       },
       {
         "id": "prices-db",
@@ -79,7 +79,7 @@
         "sublabel": "PostgreSQL",
         "x": 1120,
         "y": 40,
-        "props": { "latencyMs": 20 }
+        "props": { "latencyMs": 20, "traced": { "calls": 1, "set": { "latencyMs": 20 } } }
       },
       {
         "id": "users",
@@ -87,13 +87,20 @@
         "label": "Users",
         "x": 40,
         "y": 40,
-        "props": { "ratePerSec": 2, "messageType": "GET /products/…" }
+        "props": { "ratePerSec": 2, "messageType": "GET /products/…", "traced": { "set": { "ratePerSec": 2 } } }
       }
     ],
     "edges": [
-      { "id": "e1", "from": "storefront", "to": "pricing", "kind": "sync", "label": "GET /price/…" },
-      { "id": "e2", "from": "pricing", "to": "prices-db", "kind": "sync" },
-      { "id": "e3", "from": "users", "to": "storefront", "kind": "sync" }
+      {
+        "id": "e1",
+        "from": "storefront",
+        "to": "pricing",
+        "kind": "sync",
+        "label": "GET /price/…",
+        "props": { "traced": { "calls": 1 } }
+      },
+      { "id": "e2", "from": "pricing", "to": "prices-db", "kind": "sync", "props": { "traced": { "calls": 1 } } },
+      { "id": "e3", "from": "users", "to": "storefront", "kind": "sync", "props": { "traced": { "calls": 1 } } }
     ]
   }
 }

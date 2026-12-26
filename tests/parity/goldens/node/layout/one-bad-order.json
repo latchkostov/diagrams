@@ -1,0 +1,22 @@
+{
+  "autoLayout": {
+    "LR": { "shop": [40, 280], "sqs": [433, 40], "bus": [433, 160], "rabbit": [433, 280], "kafka": [433, 400], "pubsub": [433, 520], "sqs-worker": [807, 40], "bus-worker": [807, 160], "rabbit-worker": [807, 280], "kafka-worker": [807, 400], "pubsub-worker": [807, 520], "archive": [1188, 280] },
+    "TB": { "shop": [670, 40], "sqs": [40, 200], "bus": [350, 200], "rabbit": [670, 200], "kafka": [980, 200], "pubsub": [1290, 200], "sqs-worker": [40, 360], "bus-worker": [350, 360], "rabbit-worker": [670, 360], "kafka-worker": [980, 360], "pubsub-worker": [1290, 360], "archive": [670, 520] }
+  },
+  "tidy": { "shop": [0, 230], "sqs": [380, 0], "bus": [380, 120], "rabbit": [380, 230], "kafka": [380, 340], "pubsub": [380, 450], "sqs-worker": [750, 0], "bus-worker": [750, 120], "rabbit-worker": [750, 230], "kafka-worker": [750, 340], "pubsub-worker": [750, 450], "archive": [1120, 230] },
+  "arrange": {
+    "alignLeft": { "shop": [0, 208], "sqs": [0, 0], "bus": [0, 104], "rabbit": [0, 208], "kafka": [0, 312], "pubsub": [0, 416], "sqs-worker": [0, 0], "bus-worker": [0, 104], "rabbit-worker": [0, 208], "kafka-worker": [0, 312], "pubsub-worker": [0, 416], "archive": [0, 208] },
+    "alignMiddle": { "shop": [0, 208], "sqs": [360, 208], "bus": [360, 208], "rabbit": [360, 208], "kafka": [360, 208], "pubsub": [360, 208], "sqs-worker": [740, 208], "bus-worker": [740, 208], "rabbit-worker": [740, 208], "kafka-worker": [740, 208], "pubsub-worker": [740, 208], "archive": [1120, 208] },
+    "distributeH": { "shop": [0, 208], "sqs": [120, 0], "bus": [208, 104], "rabbit": [309, 208], "kafka": [398, 312], "pubsub": [487, 416], "sqs-worker": [581, 0], "bus-worker": [689, 104], "rabbit-worker": [797, 208], "kafka-worker": [905, 312], "pubsub-worker": [1012, 416], "archive": [1120, 208] },
+    "distributeV": { "shop": [0, 151], "sqs": [360, 0], "bus": [360, 76], "rabbit": [360, 189], "kafka": [360, 303], "pubsub": [360, 378], "sqs-worker": [740, 38], "bus-worker": [740, 113], "rabbit-worker": [740, 227], "kafka-worker": [740, 340], "pubsub-worker": [740, 416], "archive": [1120, 265] },
+    "spreadH": { "shop": [0, 0], "sqs": [360, 0], "bus": [622, 0], "rabbit": [896, 0], "kafka": [1158, 0], "pubsub": [1420, 0], "sqs-worker": [1688, 0], "bus-worker": [1969, 0], "rabbit-worker": [2250, 0], "kafka-worker": [2531, 0], "pubsub-worker": [2812, 0], "archive": [3093, 0] },
+    "boundaryAround": { "x": -40, "y": -64, "width": 1447, "height": 592 }
+  },
+  "skillLayout": {
+    "laidOut": true,
+    "fitted": [],
+    "placedNotes": [],
+    "nodes": { "shop": [40, 280], "sqs": [433, 40], "bus": [433, 160], "rabbit": [433, 280], "kafka": [433, 400], "pubsub": [433, 520], "sqs-worker": [807, 40], "bus-worker": [807, 160], "rabbit-worker": [807, 280], "kafka-worker": [807, 400], "pubsub-worker": [807, 520], "archive": [1188, 280] },
+    "groups": {}
+  }
+}

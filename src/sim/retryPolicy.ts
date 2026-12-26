@@ -1,4 +1,5 @@
 import type { RetryPolicy } from "../model/admission";
+import { rereads } from "../model/deliveryPolicy";
 import { STEP } from "./timing";
 
 export type RetryClass = RetryPolicy["retryOn"][number];
@@ -144,11 +145,21 @@ export function retryDisposition(state: {
 
 /**
  * The deliveries a broker allows before its dead-letter step (P4). A `redrive` broker (SQS) has no limit until a
- * dead-letter connection is drawn: it keeps redelivering until retention, which outlasts any run.
+ * dead-letter connection is drawn: it keeps redelivering until retention, which outlasts any run. Nor has a log
+ * (Kinesis, Kafka) that a Lambda function reads (`reader`, its stencil), unless Max deliveries is set (p4-w4).
  */
-export function deliveryLimit(broker: {
-  props: { deadLetter?: "route" | "built-in" | "redrive" | "skip"; maxDeliveryCount: number };
-  dlq?: unknown;
-}): number {
-  return broker.props.deadLetter === "redrive" && !broker.dlq ? Infinity : broker.props.maxDeliveryCount;
+export function deliveryLimit(
+  broker: {
+    props: {
+      deadLetter?: "route" | "built-in" | "redrive" | "skip";
+      maxDeliveryCount: number;
+      lambdaDeliveries?: number;
+    };
+    dlq?: unknown;
+  },
+  reader?: string,
+): number {
+  const lambda = rereads(reader) && broker.props.lambdaDeliveries;
+  if (!broker.dlq && (lambda || broker.props.deadLetter === "redrive")) return Infinity;
+  return lambda || broker.props.maxDeliveryCount;
 }

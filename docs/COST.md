@@ -97,8 +97,6 @@ they are:
 - **A call's way there and back.** Playback draws it, for at least 10 ms each way, and holds the caller meanwhile. A
   function that takes one message at a time from each partition and calls something can fall behind there when it has
   little time to spare. The report leaves that time out.
-- **A reader that retries in place without any work of its own** (0 ms) gets stuck in playback
-  ([to fix there](backlog/2026-12-24-in-place-retry-stuck.md)).
 
 ## Prices
 

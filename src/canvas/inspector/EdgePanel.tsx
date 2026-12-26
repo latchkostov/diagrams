@@ -1,3 +1,4 @@
+import { useKeepPlace } from "./keepPlace";
 import { EndpointField } from "./EndpointField";
 import { useEndpointChoice } from "./useEndpointChoice";
 import { EdgePriorityField } from "./PriorityField";
@@ -76,7 +77,15 @@ const RELATION_NOTES: Record<DependencyRelation, () => string> = {
   depends: msg("inspector.relationDepends"),
 };
 
-export function EdgePanel({ edge, editor, nodeLabel, meta, readDiagram }: InspectorProps & { edge: DiagramFlowEdge }) {
+export function EdgePanel({
+  edge,
+  editor,
+  nodeLabel,
+  meta,
+  readDiagram,
+  focus,
+}: InspectorProps & { edge: DiagramFlowEdge }) {
+  useKeepPlace();
   const interaction = useInteraction();
   const override = useCallerOverride(edge.id);
 
@@ -258,7 +267,12 @@ export function EdgePanel({ edge, editor, nodeLabel, meta, readDiagram }: Inspec
       <EdgeLiveDetails key={`live:${edge.id}`} id={edge.id} />
       {relation === "config" && <SettingsEditor key={`settings:${edge.id}`} edge={edge} editor={editor} />}
       {(fanOut || requestWait || (flow && revisionAtLeast(meta.planning?.revision, "p3-w2"))) && (
-        <Disclosure id="edge-simulation" title={t("inspector.simulation")} summary={callSummary}>
+        <Disclosure
+          id="edge-simulation"
+          title={t("inspector.simulation")}
+          summary={callSummary}
+          reveal={focus?.name === "breaker-on" ? focus.seq : undefined}
+        >
           {requestWait && (
             <CallWaitFields
               editor={editor}

@@ -65,16 +65,23 @@
         "label": "storefront",
         "x": 400,
         "y": 100,
-        "props": { "latencyMs": 20 }
+        "props": { "latencyMs": 20, "traced": { "as": "shop/storefront", "calls": 1, "set": { "latencyMs": 20 } } }
       },
-      { "id": "catalog", "stencil": "service.go", "label": "catalog", "x": 760, "y": 40, "props": { "latencyMs": 10 } },
+      {
+        "id": "catalog",
+        "stencil": "service.go",
+        "label": "catalog",
+        "x": 760,
+        "y": 40,
+        "props": { "latencyMs": 10, "traced": { "as": "shop/catalog", "calls": 1, "set": { "latencyMs": 10 } } }
+      },
       {
         "id": "orders",
         "stencil": "service.java",
         "label": "orders",
         "x": 760,
         "y": 160,
-        "props": { "latencyMs": 40 }
+        "props": { "latencyMs": 40, "traced": { "as": "shop/orders", "calls": 1, "set": { "latencyMs": 40 } } }
       },
       {
         "id": "mailer",
@@ -82,9 +89,16 @@
         "label": "mailer",
         "x": 1480,
         "y": 100,
-        "props": { "latencyMs": 30 }
+        "props": { "latencyMs": 30, "traced": { "as": "shop/mailer", "calls": 1, "set": { "latencyMs": 30 } } }
       },
-      { "id": "orders.placed", "stencil": "kafka.topic", "label": "orders.placed", "x": 1120, "y": 160 },
+      {
+        "id": "orders.placed",
+        "stencil": "kafka.topic",
+        "label": "orders.placed",
+        "x": 1120,
+        "y": 160,
+        "props": { "traced": { "calls": 1 } }
+      },
       {
         "id": "catalog-database",
         "stencil": "postgres",
@@ -92,7 +106,7 @@
         "sublabel": "PostgreSQL",
         "x": 1120,
         "y": 40,
-        "props": { "latencyMs": 30 }
+        "props": { "latencyMs": 30, "traced": { "calls": 1, "set": { "latencyMs": 30 } } }
       },
       {
         "id": "users",
@@ -100,16 +114,36 @@
         "label": "Users",
         "x": 40,
         "y": 100,
-        "props": { "ratePerSec": 2, "messageType": "POST /checkout" }
+        "props": { "ratePerSec": 2, "messageType": "POST /checkout", "traced": { "set": { "ratePerSec": 2 } } }
       }
     ],
     "edges": [
-      { "id": "e1", "from": "storefront", "to": "catalog", "kind": "sync", "label": "GET /items/{sku}" },
-      { "id": "e2", "from": "storefront", "to": "orders", "kind": "sync", "label": "POST /orders" },
+      {
+        "id": "e1",
+        "from": "storefront",
+        "to": "catalog",
+        "kind": "sync",
+        "label": "GET /items/{sku}",
+        "props": { "traced": { "calls": 1 } }
+      },
+      {
+        "id": "e2",
+        "from": "storefront",
+        "to": "orders",
+        "kind": "sync",
+        "label": "POST /orders",
+        "props": { "traced": { "calls": 1 } }
+      },
       { "id": "e3", "from": "orders.placed", "to": "mailer", "kind": "async", "props": { "group": "mailer" } },
-      { "id": "e4", "from": "catalog", "to": "catalog-database", "kind": "sync" },
-      { "id": "e5", "from": "orders", "to": "orders.placed", "kind": "async" },
-      { "id": "e6", "from": "users", "to": "storefront", "kind": "sync" }
+      {
+        "id": "e4",
+        "from": "catalog",
+        "to": "catalog-database",
+        "kind": "sync",
+        "props": { "traced": { "calls": 1 } }
+      },
+      { "id": "e5", "from": "orders", "to": "orders.placed", "kind": "async", "props": { "traced": { "calls": 1 } } },
+      { "id": "e6", "from": "users", "to": "storefront", "kind": "sync", "props": { "traced": { "calls": 1 } } }
     ]
   }
 }

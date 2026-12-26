@@ -85,6 +85,8 @@ test("dropping and pasting traces work too", async ({ page, consoleErrors }) => 
   await page.getByTestId("paste-input").fill(JAEGER);
   await expect(page.getByTestId("paste-format")).toContainText("Exported traces");
   await page.getByTestId("paste-submit").click();
+  // Both of its services are in the open diagram: is it the same system (traces-update.spec.ts)?
+  await page.getByTestId("traces-update-new").click();
   await expect(page.getByTestId("diagram-title")).toHaveText("storefront and 1 more service");
   await expect(page.getByTestId("node-stock")).toBeVisible();
   expectNoErrors(consoleErrors);

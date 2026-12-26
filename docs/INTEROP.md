@@ -66,11 +66,14 @@ View, File and Present become icon-only, so the bar fits at 1024px without scrol
 | Privacy ▸               | Private diagram (this one) · New diagrams are private · Clear everything on this device…                                                                                                                                                                                                                       |
 | **Export PNG**          | 2×, whole diagram, independent of pan and zoom.                                                                                                                                                                                                                                                                |
 | Export as ▸             | Diagram file (`.diagram.json`, lossless, simulations included) · Image… (PNG or SVG; scale and transparent background behind **Options**) · **Interactive HTML…** (one self-contained file, below) · draw.io · Mermaid file (`.mmd`) · Copy as Mermaid                                                         |
-| Import from ▸           | Paste text… (JSON, draw.io XML, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON or traces, auto-detected) · Share link…                                                                                                                                                                          |
+| Import from ▸           | Paste text… (JSON, draw.io XML, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON or traces, auto-detected) · Newer traces… (update the open diagram) · Share link…                                                                                                                                |
 
 **Export as ▸ Review report…** makes one document of what the panels know (the picture, components, capacity, saved
 simulations, outages, checks, monthly use) as a self-contained HTML page without scripts, or as Markdown with a Mermaid
 diagram ([how it works](research/review-report.md)). Like the other exports, it's made on the device.
+
+**Export as ▸ Load test with k6…** turns a saved simulation into a k6 script (k6 1.0 or later), and the same dialog reads
+the results: the script's own file, `handleSummary` data or `--summary-export` ([how it works](research/load-test.md)).
 
 You can also drop files anywhere on the page to open them (several at once: a compose file with its overrides).
 
@@ -450,6 +453,12 @@ reader for the same pipeline, in a lazy chunk of its own.
   personal values in every format and looks for them in everything that comes out.
 - **Tests.** `traces/traces.test.ts`, `traces/tracesNumbers.test.ts` (with Live), `traces/tracesPrivacy.test.ts`, `tests/e2e/imports-traces.spec.ts`, the `traces-*` parity goldens and the Lab's
   "Imported: traces". Fixtures: `tests/fixtures/imports/traces/` and the generator `src/lab/shopTraces.ts`, both made up.
+- **Newer traces on the open diagram** (`src/tracesUpdate/`, [plan](research/traces-update.md)). When at least two of the
+  file's services are in the open diagram, opening it asks whether to update that diagram or draw a new one. The import
+  leaves a note of what it measured in `props.traced`, `match.ts` finds which component each name is, `plan.ts` says
+  what would change and applies what is ticked, and the view is Compare versions' own (`CompareFrame.tsx`). Tests:
+  `tracesUpdate.test.ts`, `tests/e2e/traces-update.spec.ts` and the Lab's "Newer traces…", with the generator
+  `src/lab/systemTraces.ts`.
 
 ### draw.io (`src/interop/drawio/`)
 

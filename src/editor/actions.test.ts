@@ -21,6 +21,7 @@ const ctx = (target: ActionContext["target"]): ActionContext => ({
   editor: {
     getDiagram: () => ({ format: "diagrams/v1", title: "Test", nodes: [], edges: [] }),
     getEdge: () => undefined,
+    getNode: () => undefined,
     hasClipboard: () => false,
     canUndo: () => false,
     canRedo: () => false,

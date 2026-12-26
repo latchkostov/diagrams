@@ -1,0 +1,32 @@
+---
+title: One bad order, five queues
+---
+flowchart LR
+  shop(["Online shop<br/>Every queue gets each order"])
+  sqs["SQS queue<br/>Waits 30 s, then again"]
+  bus["Service Bus queue<br/>Set aside after 10 tries"]
+  rabbit["RabbitMQ queue<br/>Dropped after 20 tries"]
+  kafka["Kafka topic<br/>Skipped after 10 tries"]
+  pubsub["Pub/Sub topic<br/>Again at once, for days"]
+  sqs_worker["SQS worker<br/>3 workers, one order each"]
+  bus_worker["Service Bus worker<br/>3 workers, one order each"]
+  rabbit_worker["RabbitMQ worker<br/>3 workers, one order each"]
+  kafka_worker["Kafka worker<br/>3 workers, one order each"]
+  pubsub_worker["Pub/Sub worker<br/>3 workers, one order each"]
+  archive["Item archive<br/>Asked about old items only"]
+  shop -.-> sqs
+  shop -.-> bus
+  shop -.-> rabbit
+  shop -.-> kafka
+  shop -.-> pubsub
+  sqs -.-> sqs_worker
+  bus -.-> bus_worker
+  rabbit -.-> rabbit_worker
+  kafka -.-> kafka_worker
+  pubsub -.-> pubsub_worker
+  sqs_worker --> archive
+  bus_worker --> archive
+  rabbit_worker --> archive
+  kafka_worker --> archive
+  pubsub_worker --> archive
+  linkStyle 0,1,2,3,4,5,6,7,8,9 stroke-dasharray: 6 4

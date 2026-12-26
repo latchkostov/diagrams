@@ -15,7 +15,8 @@ import type { DiagramEdge, DiagramFile, DiagramNode, Simulation, TimelineAction 
 /**
  * The diagram as the canvas would save it: defaults filled, pixels rounded, empty texts and settings left out. Which
  * boundaries it opens collapsed is how someone looks at it: everything is compared and drawn expanded. Review comments
- * are about the diagram and not in it, and a list of changes may be copied to anywhere: they're left out.
+ * are about the diagram and not in it, and a list of changes may be copied to anywhere: they're left out. So is the
+ * note of what traces measured: the settings themselves say what differs.
  */
 export function comparable(file: DiagramFile): DiagramFile {
   const d = withoutComments(withoutCollapsed(file));
@@ -32,11 +33,16 @@ export function comparable(file: DiagramFile): DiagramFile {
           !(key === "props" && !Object.values(v ?? {}).some((x) => x !== undefined)),
       ),
     ) as T;
+  const noted = <T extends { props?: Record<string, unknown> }>(item: T): T => {
+    if (item.props?.traced === undefined) return item;
+    const { traced: _traced, ...props } = item.props;
+    return { ...item, props };
+  };
   return {
     ...tidy(out),
     title: out.title,
-    nodes: out.nodes.map((n) => ({ ...tidy(n), label: n.label })),
-    edges: out.edges.map(tidy),
+    nodes: out.nodes.map((n) => ({ ...tidy(noted(n)), label: n.label })),
+    edges: out.edges.map((e) => tidy(noted(e))),
     ...(out.groups ? { groups: out.groups.map((g) => ({ ...tidy(g), label: g.label })) } : {}),
     ...(out.annotations ? { annotations: out.annotations.map((a) => ({ ...tidy(a), text: a.text })) } : {}),
   };

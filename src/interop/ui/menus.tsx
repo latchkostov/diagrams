@@ -104,6 +104,18 @@ export function FileMenu({
           desc: t("file.pasteTextDesc"),
           onSelect: api.openPaste,
         },
+        ...(canvas && !tutorial
+          ? [
+              {
+                type: "item" as const,
+                testId: "import-newer-traces",
+                icon: <Glyph name="stack" />,
+                title: t("file.newerTraces"),
+                desc: t("file.newerTracesDesc"),
+                onSelect: api.openNewerTraces,
+              },
+            ]
+          : []),
         // A copy deployed without opening links (src/lib/deployment.ts) has no row for it.
         ...(LINK_OPEN
           ? [
@@ -399,6 +411,14 @@ function exportFormats(api: Api): MenuEntry[] {
       title: t("export.report"),
       hint: ".html .md",
       onSelect: () => void api.openReport(),
+    },
+    {
+      type: "item",
+      testId: "export-loadtest",
+      icon: <Glyph name="code" />,
+      title: t("export.loadTest"),
+      hint: ".js",
+      onSelect: () => void api.openLoadTest(),
     },
     {
       type: "item",

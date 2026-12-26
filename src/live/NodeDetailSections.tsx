@@ -10,6 +10,8 @@ import { formatCount, formatRate } from "./format";
 import { NodePlanning } from "../planning/lazy";
 import { useLive } from "./context";
 import { LatencyReadout } from "./LatencyReadout";
+import { hasOwnLatency } from "../model/ownLatency";
+import { simulationEdit } from "../editor/loadSimulationEdits";
 import { ThreadCeiling } from "./ThreadCeiling";
 import type { BadgeProps } from "./NodeBadges";
 import { nodeOutcome } from "./nodeOutcome";
@@ -151,6 +153,18 @@ export function NodeDetailSections({
               compact={!docked}
             />
           )}
+          {docked && live.canEdit && hasOwnLatency(diagram, node.id) && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                simulationEdit((m) => m.setLatencyBudget({ getDiagram: live.diagram }, { nodeId: node.id }))
+              }
+              data-testid={`node-latency-budget-${node.id}`}
+            >
+              {t("latency.budget")}
+            </button>
+          )}
         </>
       )}
       {section === "outcomes" && (
@@ -201,6 +215,13 @@ export function NodeDetailSections({
                 />
               ) : (
                 s.backlog > 0 && <Row label={t("hover.queue")} value={formatCount(s.backlog)} />
+              )}
+              {!!s.redelivering && (
+                <Row
+                  testId="node-retry-total"
+                  label={t("resilience.retryWaiting")}
+                  value={formatCount(s.redelivering)}
+                />
               )}
               {s.role === "processor" && <Row label={t("hover.inFlight")} value={formatCount(s.inFlight)} />}
               {s.role === "processor" && s.replicas !== undefined && (

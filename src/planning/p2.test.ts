@@ -400,13 +400,14 @@ describe("P2 broker assignment", () => {
       .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
       .map((entry) => {
         const d = JSON.parse(readFileSync(`src/examples/${entry.name}`, "utf8")) as DiagramFile;
-        // P2's migration gate covers older models. New P3 showcases pin their own findings.
+        // P2's migration gate covers older models. Newer showcases pin their own findings.
         if (
           d.planning?.revision === "p3" ||
           d.planning?.revision === "p3-a1" ||
           d.planning?.revision === "p3-w1" ||
           d.planning?.revision === "p3-w2" ||
-          d.planning?.revision === "p3-w3"
+          d.planning?.revision === "p3-w3" ||
+          d.planning?.revision === "p4-w4"
         )
           return undefined;
         const p1 = upgradePlanning(d);

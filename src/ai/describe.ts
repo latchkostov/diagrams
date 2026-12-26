@@ -27,6 +27,12 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 /** Type names in one description, in characters: a long name is repeated at every node and connection it reaches. */
 export const DESCRIBE_TYPE_CHARS = 100_000;
 /** A connection's routing settings, in describe's words (absent: nothing). */
+/** Without the app's own note from an import of traces, which no agent has a use for. */
+const unnoted = <T extends { props?: Record<string, unknown> }>(x: T): T => {
+  if (x.props?.traced === undefined) return x;
+  const { traced: _note, ...props } = x.props;
+  return { ...x, props: Object.keys(props).length ? props : undefined };
+};
 const routing = (props: Record<string, unknown> | undefined) =>
   (props?.requestRouteId !== undefined ? ` requestRoute=${JSON.stringify(props.requestRouteId)}` : "") +
   (props?.requestFilter !== undefined ? ` requestFilter=${JSON.stringify(props.requestFilter)}` : "");
@@ -88,10 +94,16 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
     const props = resolveNodeProps(d, node);
     // The same dead-letter routes playback uses, including routes inferred from a target's label.
     dlqRoutes ??= deadLetterRoutes(topology);
-    const limit = deliveryLimit({ props, dlq: dlqRoutes.get(node.id) });
+    const dlq = dlqRoutes.get(node.id);
+    const count = (reader?: string) => {
+      const limit = deliveryLimit({ props, dlq }, reader);
+      return Number.isFinite(limit) ? limit : "unlimited";
+    };
     return {
       deadLetter: props.deadLetter,
-      deliveries: Number.isFinite(limit) ? limit : "unlimited",
+      deliveries: count(),
+      // p4-w4: a Lambda function reads a failed record again until it expires, or its dead-letter route takes it.
+      ...(props.lambdaDeliveries ? { lambdaDeliveries: count("aws.lambda") } : {}),
       redeliveryMs: props.redeliveryMs,
     };
   };
@@ -167,7 +179,7 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
       direction: d.direction ?? "LR",
       planning: d.planning,
       nodes: take(nodes).map((n) => ({
-        ...n,
+        ...unnoted(n),
         ...typeFields("arrivingTypes", types.arriving.get(n.id)),
         capabilities: nodeCapabilities(n),
         explanation: resolved(n.id),
@@ -177,7 +189,7 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
         ...(delivery(n) ? { delivery: delivery(n) } : {}),
       })),
       edges: take(edges).map((edge) => ({
-        ...edge,
+        ...unnoted(edge),
         ...typeFields("carriedTypes", types.carried.get(edge.id)),
         ...(resilience.connection(edge) ? { resilience: resilience.connection(edge) } : {}),
       })),
@@ -225,8 +237,9 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
   lines.push("nodes:");
   const shownNodes = nodes.slice(0, Math.max(0, limit - lines.length - 1));
   for (const n of shownNodes) {
+    const { props } = unnoted(n);
     lines.push(
-      `  ${quote(n.id)} ${quote(n.stencil)} (${quote(catalog.find((s) => s.id === n.stencil)?.label ?? "Unknown")}) ${quote(n.label)}${n.sublabel !== undefined ? ` / ${quote(n.sublabel)}` : ""}${n.props ? ` props=${JSON.stringify(n.props)}` : ""}${n.group ? ` in ${quote(n.group)}` : ""}${typeText("arrivingTypes", types.arriving.get(n.id))} capabilities=${JSON.stringify(nodeCapabilities(n))}${analysis ? ` explanation=${JSON.stringify(resolved(n.id))}` : ""}${threads(n.id) ? ` requestsWait=${JSON.stringify(threads(n.id))}` : ""}`,
+      `  ${quote(n.id)} ${quote(n.stencil)} (${quote(catalog.find((s) => s.id === n.stencil)?.label ?? "Unknown")}) ${quote(n.label)}${n.sublabel !== undefined ? ` / ${quote(n.sublabel)}` : ""}${props ? ` props=${JSON.stringify(props)}` : ""}${n.group ? ` in ${quote(n.group)}` : ""}${typeText("arrivingTypes", types.arriving.get(n.id))} capabilities=${JSON.stringify(nodeCapabilities(n))}${analysis ? ` explanation=${JSON.stringify(resolved(n.id))}` : ""}${threads(n.id) ? ` requestsWait=${JSON.stringify(threads(n.id))}` : ""}`,
     );
     if (resilience.processor(n.id)) lines[lines.length - 1] += ` queue=${JSON.stringify(resilience.processor(n.id))}`;
     if (cache(n)) lines[lines.length - 1] += ` cache=${JSON.stringify(cache(n))}`;

@@ -1,4 +1,13 @@
-import { test, expect, gotoLive, pauseClock, STORAGE_KEYS, openLiveNodeDetails } from "./fixtures";
+import {
+  test,
+  expect,
+  gotoCanvas,
+  gotoLive,
+  pauseClock,
+  STORAGE_KEYS,
+  openLiveNodeDetails,
+  waitForSelectionSettled,
+} from "./fixtures";
 import { cacheFixture } from "../../src/lab/cacheFixture";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -59,4 +68,20 @@ test("Live shows the hit chip, cache hover, split latency and Inputs derivation"
   await expect(page.getByTestId("cache-derivation-cache-pages")).toHaveText(
     "Pages: 40 requests/s, kept 1 s, over 20 items (Even) → 64% hits. 14/s reach Origin.",
   );
+});
+
+test("in the inspector, how the hit ratio is worked out lines up with the sections around it", async ({ page }) => {
+  await page.addInitScript(({ key, diagram }) => localStorage.setItem(key, JSON.stringify(diagram)), {
+    key: STORAGE_KEYS.autosavePrefix + "blocking-call",
+    diagram: cacheFixture(),
+  });
+  await gotoCanvas(page, "blocking-call");
+  await page.getByTestId("node-cache").click();
+  await waitForSelectionSettled(page);
+  const line = page.getByTestId("cache-derivation-cache").locator("p").first();
+  await line.scrollIntoViewIfNeeded();
+  const [panel, text] = [await page.getByTestId("inspector").boundingBox(), await line.boundingBox()];
+  if (!panel || !text) throw new Error("Not on the page");
+  expect(text.x - panel.x).toBeGreaterThanOrEqual(12);
+  expect(panel.x + panel.width - text.x - text.width).toBeGreaterThanOrEqual(12);
 });

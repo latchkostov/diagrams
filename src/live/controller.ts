@@ -694,6 +694,9 @@ export class LiveController {
     return (this.#real ??= realSnapshot(snap));
   }
 
+  /** What an expectation on this metric would read now. */
+  measure: SimEngine["measure"] = (metric) => this.engine.measure(metric);
+
   /** Real messages represented by one sampled dot. */
   get scale(): number {
     return resolveScale(this.snapshot().scale);

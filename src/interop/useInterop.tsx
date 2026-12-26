@@ -50,6 +50,7 @@ import { newDiagramsPrivate } from "../lib/privacyPrefs";
 import { LINK_OPEN, SHARE_LINKS } from "../lib/deployment";
 import { PRIVACY_REQUEST } from "../lib/usePrivacy";
 import { COMPARE_REQUEST, type VersionPair } from "../compare/request";
+import type { OpenedTraces } from "../tracesUpdate/TracesUpdateDialog";
 import { EDIT_TOGETHER } from "../lib/roomEntry";
 import { loadedCanvasActions } from "../canvas/loadCanvasView";
 import { LIMITS, preserveUnknown, serializeNative } from "./native";
@@ -91,12 +92,14 @@ import {
   PrivacyDialog,
   ClearDeviceDialog,
   CompareDialog,
+  TracesUpdateDialog,
   ShareChooserDialog,
   ShareDialog,
   StorageFilesDialog,
   UnlockDialog,
 } from "./ui/lazyDialogs";
 import { ReportDialog } from "../report/lazyReportDialog";
+import { LoadTestDialog } from "../loadtest/lazyLoadTestDialog";
 import { TrafficDialog } from "../traffic/lazyTrafficDialog";
 import type { EmbedScope } from "./ui/ShareChooser";
 import { DropOverlay } from "./ui/DropOverlay";
@@ -170,6 +173,8 @@ type DialogState =
   | { kind: "html"; diagram: DiagramFile }
   /** The review report: about the diagram as it was when the dialog opened. */
   | { kind: "review"; diagram: DiagramFile; name: string; version: unknown; session: number }
+  /** A load test: about the diagram as it was when the dialog opened. `file`: its results, dropped on the app. */
+  | { kind: "loadtest"; diagram: DiagramFile; name: string; file?: File; session: number }
   /** Turning Private off for `source`, the document it was opened for (it closes if another one opens). */
   | { kind: "privacy"; source: string }
   /** File ▸ Privacy ▸ Clear everything on this device…: the one confirmation. */
@@ -182,6 +187,8 @@ type DialogState =
   | { kind: "paste" }
   /** A CSV of times and requests, for the traffic of a simulation that starts at `node`. */
   | { kind: "traffic"; file?: File; node?: string }
+  /** Newer traces for `source`, the open diagram: the file asked about, or none yet. */
+  | { kind: "traces-update"; source: string; opened?: OpenedTraces }
   /** The Import report of the diagram open now (an infrastructure import, this tab). */
   | { kind: "report" }
   | { kind: "link" }
@@ -767,6 +774,24 @@ export function useInterop({
         setDialog({ kind: "pages", fileName: source.name, pages: outcome.pages, pick: outcome.pick, source });
         return { status: "cancelled" };
       }
+      const from = openSlug.current;
+      const now = outcome.traces && !importDestination ? canvasRef.current?.getDiagram() : undefined;
+      if (now?.nodes.length) {
+        // Traces of what's drawn here? Then the open diagram can be brought up to date instead.
+        const found = await import("../tracesUpdate/match").then(
+          (m) => m.overlap(now, outcome.traces!),
+          () => undefined,
+        );
+        if (!valid() || openSlug.current !== from) return { status: "cancelled" };
+        if (found?.likely) {
+          setDialog({
+            kind: "traces-update",
+            source: from,
+            opened: { outcome, name: source.name, ...found },
+          });
+          return { status: "cancelled" };
+        }
+      }
       let created: string | undefined;
       try {
         // Only our own format saves back to where it came from (a .drawio file is converted).
@@ -809,10 +834,19 @@ export function useInterop({
       });
       return { status: "success" };
     },
-    [openDiagram, importDestination],
+    [openDiagram, importDestination, canvasRef],
   );
 
   /** Files from a drop, the file input or Open…: one, or several (a compose file and its overrides). */
+  /** The k6 script of a saved simulation, or the comparison with a results `file` (src/loadtest). */
+  const openLoadTest = useCallback(
+    (file?: File) => {
+      const d = current();
+      setDialog({ kind: "loadtest", diagram: d, name: baseName(d), file, session: Date.now() });
+    },
+    [current, baseName],
+  );
+
   const importFileList = useCallback(
     async (files: readonly File[], target?: SaveTarget, signal?: AbortSignal, node?: string): Promise<ImportResult> => {
       if (!files.length || signal?.aborted) return { status: "cancelled" };
@@ -855,6 +889,11 @@ export function useInterop({
           return { status: valid() ? "failure" : "cancelled" };
         }
         if (!valid()) return { status: "cancelled" };
+        // What the load test's script wrote (src/loadtest/script.ts) is about the open diagram, not one itself.
+        if (canvasRef.current && /^\{\s*"format":\s*"livediagrams-load-test/.test(read[0].text)) {
+          openLoadTest(files[0]);
+          return { status: "success" };
+        }
         return await handleOutcome(
           await importFiles(read),
           { name, target: files.length === 1 ? target : undefined },
@@ -864,7 +903,7 @@ export function useInterop({
         work.finish();
       }
     },
-    [handleOutcome],
+    [handleOutcome, openLoadTest, canvasRef],
   );
 
   /** What a provider borrows while opening: the in-app file list and progress toasts. */
@@ -1136,10 +1175,11 @@ export function useInterop({
 
   // The privacy confirmation is about one document: another one opening (Back, a link, another tab's
   // navigation, even while the dialog's code is still downloading) closes it.
-  // So are Share… (its rows act on the diagram open now) and a comparison with it.
+  // So are Share… (its rows act on the diagram open now), a comparison with it and newer traces for it.
+  const compares = dialog?.kind === "compare" || dialog?.kind === "traces-update";
   if (
-    (dialog?.kind === "privacy" || dialog?.kind === "chooser" || dialog?.kind === "compare") &&
-    (dialog.source !== slug || (dialog.kind === "compare" && view !== "canvas"))
+    (dialog?.kind === "privacy" || dialog?.kind === "chooser" || compares) &&
+    (dialog.source !== slug || (compares && view !== "canvas"))
   )
     setDialog(null);
 
@@ -1209,6 +1249,7 @@ export function useInterop({
     openImageOptions: () => setDialog({ kind: "image" }),
     openHtmlExport,
     openReport,
+    openLoadTest: () => attempt("html", () => openLoadTest()),
     openShareChooser,
     openCompare: (versions?: "list" | "save") => void openCompare(versions),
     exportDrawio,
@@ -1227,6 +1268,7 @@ export function useInterop({
     },
     openFrom,
     openPaste: () => setDialog({ kind: "paste" }),
+    openNewerTraces: () => setDialog({ kind: "traces-update", source: slug }),
     openTraffic: (node?: string) => setDialog({ kind: "traffic", node }),
     /** The open diagram's Import report, when it came from an infrastructure import in this tab. */
     importReport: report,
@@ -1391,6 +1433,15 @@ export function useInterop({
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog?.kind === "loadtest" && (
+        <LoadTestDialog
+          key={dialog.session}
+          diagram={dialog.diagram}
+          baseName={dialog.name}
+          file={dialog.file}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {SHARE_LINKS && dialog?.kind === "share" && (
         <ShareDialog
           diagram={dialog.diagram}
@@ -1472,6 +1523,20 @@ export function useInterop({
           pair={dialog.pair}
           versions={dialog.versions}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "traces-update" && (
+        <TracesUpdateDialog
+          opened={dialog.opened}
+          onNew={({ outcome, name }) => {
+            const session = ++importSession.current;
+            // Asked and answered: without what was measured it's an import like any other.
+            void handleOutcome({ ...outcome, traces: undefined }, { name }, () => session === importSession.current);
+          }}
+          onClose={() => {
+            importSession.current++;
+            setDialog(null);
+          }}
         />
       )}
       {dialog?.kind === "link" && <OpenLinkDialog onOpen={openShareLinkInput} onClose={() => setDialog(null)} />}

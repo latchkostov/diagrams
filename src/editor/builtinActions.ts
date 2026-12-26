@@ -3,10 +3,9 @@ import { boundaryActions, boundaryMenu } from "./boundaryActions";
 import { selectionActions, selectSimilarAction } from "./selectionActions";
 import { effectiveCallerPolicy } from "./callerPolicy";
 import { cacheOriginMenu } from "./cacheOriginBridge";
+import { simulationEdit } from "./loadSimulationEdits";
 import { routeTableCapable, trafficMixCapable } from "../model/requestRouting";
 import { cacheCapable } from "../model/caching";
-import { withCacheRules } from "../model/cacheEdits";
-import { withRouteTable } from "../model/routingTopology";
 import { routingIntent } from "./routingIntent";
 import { stencilLabel, vendorLabel } from "../i18n/stencils";
 import { t } from "../i18n";
@@ -44,6 +43,7 @@ import { capacityOverlay } from "../live/capacityOverlay";
 import { isFlowEdgeTarget, relationshipAction } from "./relationActions";
 import { dependencyVisibility } from "../canvas/dependencyVisibility";
 import type { EdgeEnd } from "./edgeEdits";
+import { hasOwnLatency } from "../model/ownLatency";
 
 // Built-in context-menu actions. Each reads the target from ctx and mutates through ctx.editor.
 
@@ -60,6 +60,9 @@ const askCut = ({ edgeId }: ActionContext) => ({
   run: () => checksPanel.ask({ kind: "connection", id: edgeId! }),
 });
 const TONES = Object.keys(toneColor) as GroupTone[];
+/** Whether a latency budget can be set for the menu's target; a connection's is about the component it leads to. */
+const hasBudget = (ctx: ActionContext) =>
+  hasOwnLatency(menuDiagram(ctx), ctx.nodeId ?? ctx.editor.getEdge(ctx.edgeId!)?.to);
 const simulationMenu = {
   id: "node.simulation",
   get label() {
@@ -185,6 +188,18 @@ const nodeCount = (ctx: ActionContext) => ctx.selection.nodeIds.length;
 const menuCallerPolicy = menuProjection((ctx) =>
   effectiveCallerPolicy(ctx.editor, ctx.edgeId!, undefined, menuDiagram(ctx)),
 );
+const isDlq = (ctx: ActionContext) => ctx.editor.getEdge(ctx.edgeId!)?.props?.dlq === true;
+const toggleDlq = (ctx: ActionContext) => ctx.editor.setEdgeProps(ctx.edgeId!, { dlq: !isDlq(ctx) || undefined });
+/** How the caller of the menu's connection waits for its replies, where that can be changed. */
+const waitPolicy = (ctx: ActionContext) => {
+  if (
+    ctx.editor.getEdge(ctx.edgeId!)?.kind !== "sync" ||
+    !revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w1")
+  )
+    return;
+  const policy = menuCallerPolicy(ctx);
+  return policy?.editable ? policy : undefined;
+};
 const arrangeCount = menuProjection((ctx) => {
   const d = menuDiagram(ctx);
   const operands = arrangementSelection(ctx.selection, d.groups ?? [], [...d.nodes, ...(d.annotations ?? [])]);
@@ -858,16 +873,11 @@ export function builtinActions(): Action[] {
           routeTableCapable(node.stencil, getStencil(node.stencil).simRole)
         );
       },
-      run: (ctx) => {
-        // The same first table as the inspector's button; the inspector opens on its Default row.
-        routingIntent.set(ctx.nodeId!, "default");
-        ctx.editor.applyDiagram(withRouteTable(ctx.editor.getDiagram(), ctx.nodeId!));
-        ctx.editor.select({ nodeIds: [ctx.nodeId!] });
-        ctx.editor.openInspector();
-      },
+      run: (ctx) => simulationEdit((m) => m.addRoutes(ctx)),
     },
     {
       id: "node.add-mix",
+      menuGroup: { ...simulationMenu, single: "direct" },
       section: "edit",
       targets: ["node"],
       get label() {
@@ -912,11 +922,20 @@ export function builtinActions(): Action[] {
           cacheCapable(n.stencil, getStencil(n.stencil).simRole)
         );
       },
-      run: (ctx) => {
-        ctx.editor.applyDiagram(withCacheRules(ctx.editor.getDiagram(), ctx.nodeId!));
-        ctx.editor.select({ nodeIds: [ctx.nodeId!] });
-        ctx.editor.openInspector("cache-add-rule");
-      },
+      run: (ctx) => simulationEdit((m) => m.addCacheRules(ctx)),
+    },
+    {
+      id: "node.latency-budget",
+      menuGroup: { ...simulationMenu, single: "direct" },
+      section: "edit",
+      targets: ["node"],
+      modes: ["edit", "live"],
+      label: () => t("latency.budget"),
+      icon: "sliders",
+      keywords: "budgets p95 p50",
+      order: 212,
+      when: hasBudget,
+      run: (ctx) => simulationEdit((m) => m.setLatencyBudget(ctx.editor, ctx)),
     },
     selectSimilarAction(),
     {
@@ -1050,19 +1069,10 @@ export function builtinActions(): Action[] {
       targets: ["edge"],
       modes: ["edit", "live"],
       label: () => t("threads.simulation"),
-      when: (ctx) =>
-        isFlowEdgeTarget(ctx) &&
-        (ctx.mode !== "live" ||
-          (ctx.editor.getEdge(ctx.edgeId!)?.kind === "sync" &&
-            revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w1") &&
-            !!menuCallerPolicy(ctx)?.editable)),
+      when: (ctx) => isFlowEdgeTarget(ctx) && (ctx.mode !== "live" || hasBudget(ctx) || !!waitPolicy(ctx)),
       children: (ctx) => {
-        const effective =
-          ctx.editor.getEdge(ctx.edgeId!)?.kind === "sync" &&
-          revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w1")
-            ? menuCallerPolicy(ctx)
-            : undefined;
-        const waiting: MenuNode[] = effective?.editable
+        const effective = waitPolicy(ctx);
+        const waiting: MenuNode[] = effective
           ? [
               {
                 type: "item",
@@ -1072,7 +1082,7 @@ export function builtinActions(): Action[] {
               },
             ]
           : [];
-        if (effective?.editable && revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w2")) {
+        if (effective && revisionAtLeast(menuDiagram(ctx).planning?.revision, "p3-w2")) {
           waiting.push({
             type: "item",
             id: "edge.breaker",
@@ -1080,6 +1090,13 @@ export function builtinActions(): Action[] {
             run: () => effective.set({ breaker: effective.caller.breaker ? null : {} }),
           });
         }
+        if (hasBudget(ctx))
+          waiting.push({
+            type: "item",
+            id: "edge.latency-budget",
+            label: t("latency.budget"),
+            run: () => simulationEdit((m) => m.setLatencyBudget(ctx.editor, ctx)),
+          });
         return ctx.mode === "live"
           ? [...waiting, ...cacheOriginMenu(ctx)]
           : [
@@ -1089,11 +1106,8 @@ export function builtinActions(): Action[] {
                 id: "edge.toggle-dlq",
                 label: t("menu.deadLetterPath"),
                 icon: "inbox",
-                checked: ctx.editor.getEdge(ctx.edgeId!)?.props?.dlq === true,
-                run: () =>
-                  ctx.editor.setEdgeProps(ctx.edgeId!, {
-                    dlq: ctx.editor.getEdge(ctx.edgeId!)?.props?.dlq === true ? undefined : true,
-                  }),
+                checked: isDlq(ctx),
+                run: () => toggleDlq(ctx),
               },
               {
                 type: "item",
@@ -1187,11 +1201,8 @@ export function builtinActions(): Action[] {
       },
       icon: "inbox",
       when: isFlowEdgeTarget,
-      checked: (ctx) => ctx.editor.getEdge(ctx.edgeId!)?.props?.dlq === true,
-      run: (ctx) => {
-        const on = ctx.editor.getEdge(ctx.edgeId!)?.props?.dlq === true;
-        ctx.editor.setEdgeProps(ctx.edgeId!, { dlq: on ? undefined : true });
-      },
+      checked: isDlq,
+      run: toggleDlq,
     },
     {
       id: "edge.consumer-group",

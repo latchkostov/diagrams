@@ -12437,6 +12437,19 @@
                 },
                 {
                   "type": "object",
+                  "required": ["op", "pattern"],
+                  "additionalProperties": false,
+                  "description": "Add a small working architecture pattern (3-8 connected nodes with simulation settings). With from: it joins that node; a service takes the part that does the work (keeps the cache, writes to the outbox), anything else the sample caller's. With from and to: it goes on their connection; circuit-breaker only sets it, cache-aside adds a cache beside it. With neither: it stands by itself. The result says which nodes were added (rename them to fit), which part each of yours took, and the connection as it is now.",
+                  "properties": {
+                    "op": { "const": "add_pattern" },
+                    "pattern": { "type": "string", "enum": ["load-levelling", "dead-letter-queue", "outbox", "publish-subscribe", "saga", "cache-aside", "circuit-breaker", "rate-limiter", "autoscaled-workers", "cqrs", "strangler", "failover"] },
+                    "from": { "$ref": "#/$defs/Ref" },
+                    "to": { "$ref": "#/$defs/Ref", "description": "Needs from: the pattern goes on the connection there already is between the two." },
+                    "key": { "type": "string", "maxLength": 50, "description": "Name to refer to the result's id later in the same call: the sample caller, with from the first node added, or the connection when only that was changed." }
+                  }
+                },
+                {
+                  "type": "object",
                   "required": ["op", "target"],
                   "additionalProperties": false,
                   "properties": {

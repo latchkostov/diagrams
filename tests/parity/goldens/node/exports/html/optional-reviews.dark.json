@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "0cdd9661d71675c4868b1301a5330191f8c796c650735eb2547a0b5ab028cd72", "bytes": 14416 },
+  "file": { "sha256": "4ec48b5271b3943266ce287ddd686923540a051da31d99b05a629341034f9c79", "bytes": 14672 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -129,6 +129,10 @@
             {
               "atMs": 16000,
               "action": { "do": "note", "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] }
+            },
+            {
+              "atMs": 21000,
+              "action": { "do": "note", "text": "The budget holds, with p95 at 240 ms, and every visitor got a page. The change that brought it back is on the call to Reviews, not in Reviews: it was just as slow in all three runs.", "focus": ["page", "reviews"] }
             }
           ],
           "expectations": [

@@ -10,7 +10,9 @@ import type {
 } from "../model/types";
 import type { EditTarget } from "../canvas/DiagramContext";
 import type { AlignMode, Axis } from "./arrange";
-import type { GroupTone } from "../canvas/types";
+import type { DiagramFlowEdge, FlowNode, GroupTone } from "../canvas/types";
+import type { DiagramMeta } from "../canvas/convert";
+import type { EdgeMark } from "../canvas/edgeMarks";
 import type { ClipboardPayload } from "./clipboard";
 import type { DiagramDiff } from "./diagramDiff";
 import type { Toward } from "../canvas/placement";
@@ -89,6 +91,21 @@ export interface SummaryControl {
  * Everything menus, shortcuts and the inspector can do to the diagram. Mutations go through the
  * canvas state, so they are recorded by undo history and autosaved automatically.
  */
+/** The canvas as code outside the editor may add to it (`addPiece`). */
+export interface PieceCanvas {
+  nodes: FlowNode[];
+  edges: DiagramFlowEdge[];
+  meta: DiagramMeta;
+  nodeSize: { width: number; height: number };
+  /** Cards, notes, shapes and the drawn connections. */
+  obstacles: EdgeMark[];
+  viewCenter(): XY;
+  /** A room's own ids, or the next free one. */
+  allocateId(base: string, taken: ReadonlySet<string>): string;
+}
+/** Everything on the canvas once the piece is in. */
+export type Piece = Pick<PieceCanvas, "nodes" | "edges"> & { meta?: DiagramMeta };
+
 export interface EditorApi {
   // ---- read ----
   /** Stable between document edits; excludes selection, measurements and live counters. */
@@ -202,6 +219,11 @@ export interface EditorApi {
   addStencil(stencilId: string): string | null;
   /** The single selected node a new stencil would follow (rail and Ctrl+K), if any. */
   stencilAnchor(): string | undefined;
+  /**
+   * Adds what code loaded for it makes of the canvas as it is now (a pattern: src/patterns/place.ts), as one undo
+   * step brought into view. False when the change was refused.
+   */
+  addPiece(make: (canvas: PieceCanvas) => Piece): boolean;
   /** Moves one end of an edge onto another node, keeping its label, relationship and settings. */
   reconnectEdge(edgeId: string, end: EdgeEnd, nodeId: string, side?: Side): boolean;
   /** Splits an edge around a node: A→B becomes A→N→B, both keeping the edge's meaning. */
@@ -294,8 +316,8 @@ export interface EditorApi {
   // ---- view / UI ----
   fitView(): void;
   zoomTo100(): void;
-  /** Fits the selection (or, with none, the node under the pointer) in view. False: nothing to zoom to. */
-  zoomToSelection(): boolean;
+  /** Fits the selection (or, with none, the node under the pointer) in view, with `also`. False: nothing to zoom to. */
+  zoomToSelection(also?: readonly string[]): boolean;
   /** Absent where nothing can be collapsed. */
   readonly summary?: SummaryControl;
   prefs: EditorPrefs;

@@ -14,6 +14,7 @@ export function useCanvasHost(
   editor: EditorApi,
   opts: {
     live: boolean;
+    presenting?: boolean;
     canUndo?: boolean;
     canRedo?: boolean;
     enabled: boolean;
@@ -47,6 +48,7 @@ export function useCanvasHost(
   });
   const {
     live,
+    presenting,
     canUndo,
     canRedo,
     enabled,
@@ -77,6 +79,7 @@ export function useCanvasHost(
       editor,
       instanceId,
       live,
+      presenting,
       canUndo,
       canRedo,
       localOnly,
@@ -112,6 +115,7 @@ export function useCanvasHost(
     editor,
     instanceId,
     live,
+    presenting,
     canUndo,
     canRedo,
     enabled,

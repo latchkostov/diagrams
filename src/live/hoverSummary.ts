@@ -144,7 +144,10 @@ export function nodeSummary(
         rate,
         queue,
         { key: "groups", label: t("hover.groupCount"), value: formatCount(Object.keys(s.lag).length) },
-        { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
+        // There is room for four, and a broker works on nothing itself.
+        s.redelivering
+          ? { key: "retrying", label: t("hover.toRetry"), value: formatCount(s.redelivering) }
+          : { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
       ]
     : [
         rate,

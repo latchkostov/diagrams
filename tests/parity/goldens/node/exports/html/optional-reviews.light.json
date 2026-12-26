@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "d38fd73c2fc86121b1761a43fbfb90e6598d4bece4b59815176e7954c8b7b54f", "bytes": 17477 },
+  "file": { "sha256": "ca0b279220e80e29238f6d116a4cb2616378db5fb8d83c0abc5e566e0a090773", "bytes": 18306 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -120,6 +120,10 @@
             {
               "atMs": 16000,
               "action": { "do": "note", "text": "Reviews is fast again, but the page still has its queue to work through.", "focus": ["page"] }
+            },
+            {
+              "atMs": 21000,
+              "action": { "do": "note", "text": "The budget is missed: 95% of pages should arrive within a second, and p95 ends at 6.2 s. Reviews itself takes 2 of those seconds. The other 4 are pages waiting for a thread, because calls to Reviews hold all 40. See Where the time went when the run ends.", "focus": ["page", "reviews"] }
             }
           ],
           "expectations": [
@@ -177,6 +181,10 @@
             {
               "atMs": 16000,
               "action": { "do": "note", "text": "Reviews is healthy again. The breaker lets a few calls through to check, then closes.", "focus": ["page", "reviews"] }
+            },
+            {
+              "atMs": 21000,
+              "action": { "do": "note", "text": "p95 is 240 ms, well within the budget: no page waits long enough to hold up the others. But 467 views got an error and only 523 a page, so this isn't enough on its own.", "focus": ["visitors", "page"] }
             }
           ],
           "expectations": [
@@ -249,6 +257,10 @@
             {
               "atMs": 16000,
               "action": { "do": "note", "text": "Reviews is healthy again. Once the breaker closes, pages have their reviews back.", "focus": ["page", "reviews"] }
+            },
+            {
+              "atMs": 21000,
+              "action": { "do": "note", "text": "The budget holds, with p95 at 240 ms, and every visitor got a page. The change that brought it back is on the call to Reviews, not in Reviews: it was just as slow in all three runs.", "focus": ["page", "reviews"] }
             }
           ],
           "expectations": [

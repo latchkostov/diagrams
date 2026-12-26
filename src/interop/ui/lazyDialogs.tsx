@@ -144,6 +144,15 @@ export const CompareDialog = lazyComponent(
       status,
     ),
 );
+/** Traces of the system in the open diagram: a new diagram, or what changed in this one (src/tracesUpdate). */
+export const TracesUpdateDialog = lazyComponent(
+  () =>
+    withCatalogs(
+      ["compare", "exports", "inspector", "simulation", "livePanels", "checks"],
+      import("../../tracesUpdate/TracesUpdateDialog").then((m) => m.TracesUpdateDialog),
+    ),
+  loadingDialog(() => t("file.newerTraces")),
+);
 /** Only cloud providers use the in-app file list, so it loads with the first one opened. */
 export const StorageFilesDialog = lazyComponent(
   () =>

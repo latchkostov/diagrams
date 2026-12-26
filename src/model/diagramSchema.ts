@@ -54,6 +54,18 @@ const str = (maxLength: number, description?: string) => ({
   ...(description ? { description } : {}),
 });
 
+/** What an import from traces leaves (src/interop/traces/traced.ts). No tool writes it, and playback ignores it. */
+const tracedSchema: JsonSchema = {
+  type: "object",
+  description:
+    "The app's own note from an import of traces: what they call it and the settings as they were measured, so that newer traces can be compared with it. Playback ignores it. Keep it as it is and never write one.",
+  properties: {
+    as: { type: "string", description: "Its name in the traces, when its id doesn't say so." },
+    calls: { type: "number", description: "The requests its numbers rest on." },
+    set: { type: "object", description: "The settings as they were measured, by path." },
+  },
+};
+
 function diagramSchema(a1 = false) {
   const status = { type: "string", enum: ["up", "paused", "down"] };
   return {
@@ -198,18 +210,21 @@ function diagramSchema(a1 = false) {
           props: { $ref: "#/$defs/NodeProps" },
         } satisfies Fields<DiagramNode>,
       },
-      NodeProps: a1
-        ? nodeSimPropsSchema
-        : {
-            ...nodeSimPropsSchema,
-            properties: {
-              ...(nodeSimPropsSchema.properties as Record<string, JsonSchema>),
-              resources: { enum: [] },
-              autoscaling: { enum: [] },
-              trafficMix: { enum: [] },
-              routeTable: { enum: [] },
-            },
-          },
+      NodeProps: {
+        ...nodeSimPropsSchema,
+        properties: {
+          ...(nodeSimPropsSchema.properties as Record<string, JsonSchema>),
+          ...(a1
+            ? {}
+            : {
+                resources: { enum: [] },
+                autoscaling: { enum: [] },
+                trafficMix: { enum: [] },
+                routeTable: { enum: [] },
+              }),
+          traced: tracedSchema,
+        },
+      },
       Edge: {
         type: "object",
         required: ["id", "from", "to"],
@@ -265,6 +280,7 @@ function diagramSchema(a1 = false) {
               properties: { key: str(MAX_SETTING_KEY), secret: { type: "boolean" } },
             },
           },
+          traced: tracedSchema,
         },
       },
       Boundary: {
@@ -527,7 +543,7 @@ export const diagramV2Schema = {
           properties: {
             planning: {
               additionalProperties: true,
-              properties: { revision: { enum: ["p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3"] } },
+              properties: { revision: { enum: ["p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3", "p4-w4"] } },
             },
           },
         },

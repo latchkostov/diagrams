@@ -1,5 +1,5 @@
-/* Comparing two versions (CompareView.tsx): the whole window, loaded with it. Colour never tells a change alone:
-   each status has its own sign, its own outline (solid, dashed, double, dotted) and its own line pattern. */
+/* Comparing two versions (CompareFrame.tsx): the whole window, loaded with it. Colour never tells a change alone:
+   each status has its own sign, its own outline (solid, dashed, double, dotted, coarsely dotted) and its own line pattern. */
 
 .cmp-backdrop {
   position: fixed;
@@ -14,6 +14,7 @@
   --cmp-removed: var(--danger);
   --cmp-changed: var(--warning-ink);
   --cmp-moved: var(--accent);
+  --cmp-unseen: var(--text-2);
 }
 
 .cmp {
@@ -35,6 +36,9 @@
 }
 .cmp [data-status="moved"] {
   --cmp: var(--cmp-moved);
+}
+.cmp [data-status="unseen"] {
+  --cmp: var(--cmp-unseen);
 }
 
 /* ---------- heading ---------- */
@@ -193,6 +197,9 @@
 [data-status="moved"] > .cmp-line {
   stroke-dasharray: 2 5;
 }
+[data-status="unseen"] > .cmp-line {
+  stroke-dasharray: 3 12;
+}
 .is-current .cmp-line {
   stroke-width: 10px;
   stroke-opacity: 0.6;
@@ -217,6 +224,10 @@
   outline-style: double;
 }
 [data-status="moved"] > .cmp-outline {
+  outline-style: dotted;
+}
+[data-status="unseen"] > .cmp-outline {
+  outline-width: calc(4px / var(--rf-zoom-exact, 1));
   outline-style: dotted;
 }
 .cmp-mark > .cmp-from {
@@ -446,6 +457,63 @@
   font-weight: 550;
 }
 
+.cmp-note {
+  display: block;
+  margin-block-start: 3px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+/* A list whose entries can be ticked: the box beside the entry, the group's beside its heading. */
+.cmp-list li.has-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.cmp-pick {
+  display: grid;
+  place-content: start center;
+  padding: 10px 6px 8px 8px;
+  cursor: pointer;
+}
+.cmp-pick input {
+  margin: 0;
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--accent);
+}
+.cmp-pick:has(:disabled) {
+  cursor: default;
+}
+
+.has-pick .cmp-more {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.cmp-group {
+  display: flex;
+  align-items: flex-start;
+  margin-block-start: 12px;
+}
+.cmp-group .cmp-pick {
+  padding-block-start: 1px;
+}
+.cmp-group h3 {
+  margin: 0;
+  color: var(--text);
+}
+
+.cmp-hint {
+  margin: 2px 8px 4px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.cmp-group .cmp-hint {
+  margin-inline-start: 0;
+}
+
 .cmp-more {
   margin-inline-start: 30px;
   margin-block-end: 6px;
@@ -573,6 +641,10 @@
     border-inline-start: 0;
     border-block-start: 1px solid var(--line);
   }
+  /* There's more to do in a list with boxes than to see beside it. */
+  .cmp.has-picks .cmp-side {
+    flex-basis: 66%;
+  }
   .cmp-summary {
     padding: 10px 14px;
   }
@@ -595,6 +667,16 @@
     min-block-size: 44px;
   }
   .cmp-option {
+    align-items: center;
+  }
+  .cmp-pick {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    place-content: center;
+    align-self: start;
+    padding: 0;
+  }
+  .cmp-group {
     align-items: center;
   }
 }

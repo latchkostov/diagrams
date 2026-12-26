@@ -31,6 +31,8 @@ const EXPECTED: Record<string, string[]> = {
     "warning retry-storm:pay",
   ],
   "optional-reviews": [],
+  // RabbitMQ without a dead-letter exchange is what the example shows.
+  "one-bad-order": ["suggestion dead-letter:rabbit"],
   "bad-release": [],
   "scale-on-busy-threads": [
     "warning blocked-threads:caller",
@@ -151,6 +153,10 @@ it("P3 precision gate adds no findings to the same materialized P2 public exampl
 });
 
 const PLANNED: Record<string, string[]> = {
+  "one-bad-order": [
+    "220 dropped archive in The archive is down for 15 seconds (down)",
+    "67 dropped archive in The same outage, with a pause between tries (down)",
+  ],
   "retry-storm": [
     "21 dropped payments in Three quick retries (fails)",
     "30 dropped payments in Jittered backoff (fails)",
@@ -245,6 +251,14 @@ describe("simulation evidence on the public examples", () => {
         { simulation: "Zone outage: no health checks", what: "dropped", count: 26 },
       ]);
       expect(shown.counted).toBe(1);
+    } else if (slug === "one-bad-order") {
+      // What its first two runs show: RabbitMQ drops, and Kafka's reader skips, what keeps failing.
+      const lost = (simulation: string, count: number) => ({ simulation, what: "dropped", count });
+      const never = lost("Three orders that can never be packed", 3);
+      expect(shown.result.findings.map((f) => [f.id, f.evidence])).toEqual([
+        ["dead-letter:rabbit", [never]],
+        ["dropped:kafka", [never, lost("The archive is down for 15 seconds", 4)]],
+      ]);
     } else if (slug === "optional-reviews") {
       // Only the run without a fallback loses page views; the one that answers from it isn't counted.
       const evidence = [{ simulation: "Timeout and breaker", what: "dropped", count: 467 }];
