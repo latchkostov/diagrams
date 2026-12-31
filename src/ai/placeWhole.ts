@@ -28,8 +28,8 @@ export function placeWhole(
   const nested = (order: Order, shape: Shape) => () =>
     place((nodes) => nestedLayout({ ...diagram, nodes: sized(nodes) }, order, shape));
   const orders = allOrders(edges.length);
-  const others = canNest(diagram) ? SHAPES.flatMap((s) => orders.map((o) => nested(o, s))) : orders.map(flat);
-  return fewestCrossings([() => place(), ...others], (d) => ({
+  const others = canNest(diagram) ? SHAPES.flatMap((s) => orders.map((o) => nested(o, s))) : [];
+  return fewestCrossings([() => place(), ...orders.map(flat), ...others], (d) => ({
     ...d,
     nodes: [...sized(d.nodes), ...(d.annotations ?? []).filter((a) => isObstacle(a.kind))],
   }))!;

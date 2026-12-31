@@ -1,7 +1,7 @@
 // The layered layout one boundary at a time (docs/research/fewer-crossings.md): what belongs together stays together, so
 // lines between parts don't run through other parts.
 import { isObstacle } from "../canvas/annotations";
-import { union } from "../canvas/geometry/rect";
+import { union, type Rect } from "../canvas/geometry/rect";
 import { findClearTranslation } from "../canvas/placement";
 import { sanitizeGroupParents } from "../model/groupHierarchy";
 import type { DiagramFile } from "../model/types";
@@ -22,6 +22,8 @@ export const SHAPES: readonly Shape[] = [{}, { turned: true }, { wrapped: true }
 
 /** A boundary is turned only where that makes it this much shorter: its inside then reads the other way. */
 const TURN = 0.7;
+/** What a boundary's block is called among the components beside it. */
+const BLOCK = "\u0001";
 /** Room between blocks. */
 const BLOCK_GAP = 100;
 /** Room between cards side by side: names are wide, and the overview's chips grow into it. */
@@ -53,7 +55,7 @@ export function nestedLayout(
   const add = (at: string | undefined, unit: Box) => units.set(at, [...(units.get(at) ?? []), unit]);
   for (const n of nodes) add(home.get(n.id), { ...n });
   const links = new Map<string | undefined, { from: string; to: string; label?: string }[]>();
-  const block = (group: string) => `\u0001${group}`;
+  const block = (group: string) => BLOCK + group;
   for (const e of edges) {
     const [from, to] = [chains.get(e.from), chains.get(e.to)];
     if (!from || !to || e.from === e.to) continue;
@@ -72,20 +74,21 @@ export function nestedLayout(
     const own = units.get(at);
     if (!own) continue;
     const between = links.get(at) ?? [];
-    const parts = own.some((u) => offsets.has(u.id.slice(1)));
+    const parts = own.some((u) => u.id.startsWith(BLOCK));
     const lay = (flow: typeof direction) => {
       const placed = layeredLayout({ nodes: own, edges: between, direction: flow, order });
       // Lines between parts run between the blocks.
       compactColumns(own, placed, flow, parts ? BLOCK_GAP : flow === "TB" ? SIDE_GAP : undefined);
       return placed;
     };
-    let placed = lay(direction);
+    let [flow, placed] = [direction, lay(direction)];
     if (turned && !parts && at !== undefined) {
-      const across = lay(direction === "TB" ? "LR" : "TB");
+      const other = direction === "TB" ? "LR" : "TB";
+      const across = lay(other);
       const long = (p: Positions) => union(moveTo(own, p))![direction === "TB" ? "height" : "width"];
-      if (long(across) < long(placed) * TURN) placed = across;
+      if (long(across) < long(placed) * TURN) [flow, placed] = [other, across];
     }
-    if (wrapped) placed = twoRows(own, placed, between, direction);
+    if (wrapped) placed = twoRows(own, placed, between, flow);
     for (const u of own) Object.assign(u, placed.get(u.id));
     if (at === undefined) continue;
     const box = boundaryAround(own);
@@ -116,6 +119,24 @@ export function nestedLayout(
       ),
     ),
   );
+}
+
+/** The order that is already there: every column, or row, as its components and boundaries stand now. */
+export function asPlaced({ groups = [] }: Pick<DiagramFile, "groups">, nodes: Nested["nodes"]): Order {
+  const parents = new Map(sanitizeGroupParents(groups, new Set<string>()).map((g) => [g.id, g.group]));
+  const boxes = new Map<string, Rect>();
+  for (const n of nodes) {
+    boxes.set(n.id, n);
+    for (let g = n.group; g !== undefined && parents.has(g); g = parents.get(g)) {
+      const own = boxes.get(BLOCK + g);
+      boxes.set(BLOCK + g, own ? union([own, n])! : n);
+    }
+  }
+  const before = (a: string, b: string) => {
+    const [p, q] = [boxes.get(a)!, boxes.get(b)!];
+    return p.y < q.y + q.height && q.y < p.y + p.height ? p.x - q.x : p.y - q.y;
+  };
+  return (columns) => columns.forEach((c) => c?.sort(before));
 }
 
 const moveTo = (units: readonly Box[], at: Positions) => units.map((u) => ({ ...u, ...at.get(u.id) }));

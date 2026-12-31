@@ -1,8 +1,8 @@
 // Chooses between a few finished layouts of the same diagram: the one whose lines cross least
 // (docs/research/fewer-crossings.md). Straight lines, which take no time, say which are worth a look; what is chosen
-// was routed as the canvas routes it. The first candidate is the layout as it was before orders were searched, and
-// nothing is chosen that crosses more often than it does or costs more overall. Where that would take too long to
-// check, the first stands.
+// was routed as the canvas routes it. The first candidate is the layout as it was before orders were searched, or one of
+// Auto-layout's own that is on the canvas already. Nothing is chosen that crosses more often than it does or costs more
+// overall. Where that would take too long to check, the first stands.
 
 import { auditLayout, countViolations } from "../canvas/geometry/audit";
 import { countCrossings } from "../canvas/geometry/crossings";
@@ -14,14 +14,22 @@ import { ORDERS } from "./layerOrder";
 export interface Picture {
   nodes: readonly (Rect & { id: string; group?: string })[];
   groups?: readonly (Rect & { id: string; label?: string; group?: string })[];
-  edges: readonly { id?: string; from: string; to: string; sourceSide?: Side; targetSide?: Side }[];
+  edges: readonly {
+    id?: string;
+    from: string;
+    to: string;
+    sourceSide?: Side;
+    targetSide?: Side;
+    /** The bends it keeps in this picture (`keptBends`): the line runs through them, and isn't routed. */
+    waypoints?: readonly Point[];
+  }[];
   direction?: "LR" | "TB";
 }
 
 /** Lines routed to choose one layout, over all candidates. A layout is always compared with at least one other. */
 export const ROUTED = 400;
-/** With more lines than this the layout stays as it was: routing them twice takes too long. */
-export const MOST_LINES = 150;
+/** With more lines, or more components, than this the layout stays as it was: checking another takes too long. */
+export const MOST = 150;
 /** With more lines than this only one order is tried. */
 const ALL_ORDERS = 64;
 /** A crossing, and anything else that counts like one, is worth this much extra line (px): a layout ten times the size isn't easier to follow. */
@@ -52,22 +60,29 @@ export interface Followed {
   unread: number;
 }
 
+/** A line's bends in a new layout: a layout command removes them where either end moves (routeCarry.ts). */
+export const keptBends = <E extends { from: string; to: string; waypoints?: readonly Point[] }>(
+  edges: readonly E[],
+  moved: (id: string) => boolean,
+): E[] => edges.map((e) => (e.waypoints && (moved(e.from) || moved(e.to)) ? { ...e, waypoints: undefined } : e));
+
 /** How easy a picture is to follow, routed or by straight lines from middle to middle. */
 export function follow({ nodes, groups = [], edges, direction }: Picture, routed: boolean): Followed {
   const boxes = nodes.map(({ id, x, y, width, height }) => ({ id, rect: { x, y, width, height } }));
   const headers = groups.map((g) => ({ id: g.id, rect: g, header: groupHeaderRect(g, g.label ?? "") }));
-  const drawn = edges.map((e, i) => ({ ...e, id: e.id ?? `${i}`, source: e.from, target: e.to }));
-  let lines: { id: string; source: string; target: string; points: readonly Point[] }[];
-  if (routed) {
-    const routes = new Router().route({ nodes: boxes, groups: headers, edges: drawn, direction });
-    lines = drawn.flatMap((e) => (routes.has(e.id) ? [{ ...e, points: routes.get(e.id)!.points }] : []));
-  } else {
-    const middle = new Map(nodes.map((n) => [n.id, { x: n.x + n.width / 2, y: n.y + n.height / 2 }]));
-    lines = drawn.flatMap((e) => {
-      const [a, b] = [middle.get(e.from), middle.get(e.to)];
-      return a && b && a !== b ? [{ ...e, points: [a, b] }] : [];
-    });
-  }
+  const middle = new Map(nodes.map((n) => [n.id, { x: n.x + n.width / 2, y: n.y + n.height / 2 }]));
+  const drawn = edges.map((e, i) => ({ id: e.id ?? `${i}`, source: e.from, target: e.to, bends: e.waypoints ?? [] }));
+  // Only what a route depends on: a label takes time to place, and the router leaves out what has bends.
+  const toRoute = edges.flatMap(({ sourceSide, targetSide }, i) =>
+    drawn[i].bends.length ? [] : [{ ...drawn[i], sourceSide, targetSide }],
+  );
+  const routes = routed && new Router().route({ nodes: boxes, groups: headers, edges: toRoute, direction });
+  const lines = drawn.flatMap(({ bends, ...e }) => {
+    const [a, b] = [middle.get(e.source), middle.get(e.target)];
+    if (!a || !b) return [];
+    if (routes && !bends.length) return routes.has(e.id) ? [{ ...e, points: routes.get(e.id)!.points }] : [];
+    return a === b && !bends.length ? [] : [{ ...e, points: [a, ...bends, b] }];
+  });
   const wrong = countViolations(auditLayout({ nodes: boxes, groups: headers, edges: routed ? lines : [] }));
   let length = 0;
   for (const { points } of lines)
@@ -105,7 +120,7 @@ export function fewestCrossings<T>(candidates: readonly (() => T | null)[], pict
   if (first === null) return first;
   const start = picture(first);
   const lines = start.edges.length;
-  if (lines < 2 || lines > MOST_LINES) return first;
+  if (lines < 2 || lines > MOST || start.nodes.length > MOST) return first;
   const plain = follow(start, false);
   const others = candidates.slice(1).flatMap((make) => {
     const layout = make();

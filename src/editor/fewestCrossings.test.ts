@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { fitGroups, placeNew } from "../ai/place";
 import { placeWhole } from "../ai/placeWhole";
 import { layoutChips } from "../canvas/chipLayout";
+import { toFlow } from "../canvas/convert";
 import { union } from "../canvas/geometry/rect";
 import { estimateCardSize } from "../canvas/nodes/size";
+import { isDiagramNode } from "../canvas/types";
 import { prng } from "../lab/generators";
 import type { DiagramFile } from "../model/types";
 import { examples, randomDiagram } from "../test/crossings/samples";
@@ -13,13 +16,14 @@ import {
   fewestCrossings,
   fitZoom,
   follow,
-  MOST_LINES,
+  keptBends,
+  MOST,
   READABLE,
   type Picture,
 } from "./fewestCrossings";
 import { ORDERS } from "./layerOrder";
 import { layeredLayout } from "./layout";
-import { autoLayout, pictureOf } from "./layouts";
+import { autoLayout, isLaidOut, pictureOf, planTidy } from "./layouts";
 import { canNest, nestedLayout, SHAPES } from "./nestedLayout";
 import { tidyLayout } from "./tidy";
 
@@ -63,6 +67,34 @@ describe("Auto-layout", () => {
     expect(is).toBeLessThan(was * 0.9);
   });
 
+  it("bends that go when their ends move don't count", () => {
+    for (const [name, d] of examples) {
+      const bend = { x: 5000, y: -3000 };
+      const bent = { ...d, edges: d.edges.map((e, i) => (i % 2 ? e : { ...e, waypoints: [bend] })) };
+      expect([...autoLayout(bent)], name).toEqual([...autoLayout(d)]);
+    }
+  });
+
+  it("a second time is never worse than the first, and a drawing is always laid out", () => {
+    for (const [name, d] of [...examples, ...random]) {
+      const press = (d: DiagramFile) => {
+        const places = autoLayout(d);
+        return fitGroups({
+          ...d,
+          nodes: d.nodes.map((n) => ({ ...n, ...places.get(n.id) })),
+          edges: d.edges.map(({ waypoints: _, ...e }) => e),
+        });
+      };
+      const cost = (d: DiagramFile) => costOf(judge(d, new Map(d.nodes.map((n) => [n.id, n]))));
+      const once = press(d);
+      expect(isLaidOut(once), name).toBe(true);
+      expect(cost(press(once)), name).toBeLessThanOrEqual(cost(once) + 1);
+      // However good the drawing is: one card out of place, and it's no layout any more.
+      const [first, ...rest] = once.nodes;
+      expect(isLaidOut({ ...once, nodes: [{ ...first, x: first.x + 50 }, ...rest] }), name).toBe(false);
+    }
+  });
+
   it("gives the same places every time", () => {
     for (const [name, d] of diagrams) expect([...autoLayout(structuredClone(d))], name).toEqual([...autoLayout(d)]);
   });
@@ -96,6 +128,40 @@ describe("Tidy up", () => {
   });
 });
 
+const off = (n: { x: number; y: number }, to?: { x: number; y: number }) => !!to && (to.x !== n.x || to.y !== n.y);
+/** Tidy up as the canvas calls it: `picked` move, the rest stays. */
+const tidied = (d: DiagramFile, picked: (id: string) => boolean) => {
+  const { nodes, edges } = toFlow(d);
+  const chosen = nodes.filter(isDiagramNode).filter((n) => picked(n.id));
+  return planTidy(nodes, chosen, edges, d.direction, { width: 220, height: 72 })?.pos;
+};
+
+describe("Tidy up on the canvas", () => {
+  it("bends count only where both ends stay", () => {
+    const bend = { x: 5000, y: -3000 };
+    const bent = (d: DiagramFile, which: (e: DiagramFile["edges"][number]) => boolean) => ({
+      ...d,
+      edges: d.edges.map((e) => (which(e) ? { ...e, waypoints: [bend] } : e)),
+    });
+    let moved = 0;
+    for (const [name, d] of diagrams) {
+      const half = new Set(d.nodes.filter((_, i) => i % 2).map((n) => n.id));
+      for (const picked of [(id: string) => half.has(id), () => true]) {
+        const plain = tidied(d, picked);
+        if (!plain) continue;
+        const went = new Set(d.nodes.filter((n) => off(n, plain.get(n.id))).map((n) => n.id));
+        moved += went.size;
+        const now = tidied(
+          bent(d, (e) => went.has(e.from) || went.has(e.to)),
+          picked,
+        )!;
+        expect([...now], name).toEqual([...plain]);
+      }
+    }
+    expect(moved).toBeGreaterThan(200);
+  });
+});
+
 describe("a whole diagram placed for an agent", () => {
   it("overlaps nothing, keeps members in their boundary, and gives the same places every time", () => {
     for (const [name, d] of diagrams) {
@@ -110,6 +176,21 @@ describe("a whole diagram placed for an agent", () => {
         expect(n.x >= g.x && n.y >= g.y, `${name} ${n.id}`).toBe(true);
         expect(n.x + n.width <= g.x + g.width && n.y + n.height <= g.y + g.height, `${name} ${n.id}`).toBe(true);
       }
+    }
+  });
+
+  it("does at least as well as with boundaries left out of it", () => {
+    // Few enough lines for every layout to be routed.
+    for (const [name, d] of diagrams.filter(([, d]) => canNest(d) && d.edges.length <= 25)) {
+      const ids = d.nodes.map((n) => n.id);
+      const flat = [undefined, ...ORDERS].map(
+        (order) => () => placeNew(d, ids, "full", [], [], [], (nodes) => layeredLayout({ ...d, nodes, order })),
+      );
+      const drawn = (d: DiagramFile) => pictureOf(d)(new Map(d.nodes.map((n) => [n.id, n])));
+      const [a, b] = [fewestCrossings(flat, drawn)!, placeWhole(d, ids, "full")].map((d) =>
+        costOf(follow(drawn(d), true)),
+      );
+      expect(b, name).toBeLessThanOrEqual(a + 1);
     }
   });
 });
@@ -161,6 +242,29 @@ describe("one boundary at a time", () => {
     // The second row starts under the first, and the break is between parts.
     const x = (id: string) => wrapped.get(id)!.x;
     expect(new Set([0, 1, 2, 3, 4].map((g) => x(`${g}-0`))).size).toBeLessThan(5);
+  });
+
+  it("a boundary that is turned and still too long is broken in two as well", () => {
+    const [, turned, , both] = SHAPES.map((s) =>
+      nestedLayout({ ...parts(1, 20), nodes: sized(parts(1, 20)) }, ORDERS[0], s),
+    );
+    expect(fit(parts(1, 20), turned)).toBeLessThan(READABLE);
+    expect(fit(parts(1, 20), both)).toBeGreaterThan(fit(parts(1, 20), turned) * 1.5);
+  });
+
+  it("a component may be called like a boundary", () => {
+    const d = parts(5, 4);
+    // "ng0" is a component of its own part, not the block of part "g0".
+    const called = (id: string) => (id === "3-1" ? "ng0" : id);
+    const same: DiagramFile = {
+      ...d,
+      nodes: d.nodes.map((n) => ({ ...n, id: called(n.id) })),
+      edges: d.edges.map((e) => ({ ...e, from: called(e.from), to: called(e.to) })),
+    };
+    for (const shape of SHAPES) {
+      const [a, b] = [d, same].map((d) => nestedLayout({ ...d, nodes: sized(d) }, ORDERS[0], shape));
+      for (const [id, place] of a) expect(b.get(called(id)), id).toEqual(place);
+    }
   });
 
   it("what can be read in one row stays in one row", () => {
@@ -312,16 +416,49 @@ describe("choosing between layouts", () => {
     expect(allOrders(65)).toEqual([ORDERS[0]]);
   });
 
-  it("leaves a diagram with too many lines to check as it was, without trying anything", () => {
+  it("leaves a diagram with too many lines or components to check as it was, without trying anything", () => {
     const lines = (count: number) => ({
       ...crossed,
       edges: Array.from({ length: count }, (_, i) => crossed.edges[i % 2]),
     });
     const other = vi.fn(() => clear);
-    const many = lines(MOST_LINES + 1);
-    expect(fewestCrossings<Picture>([() => many, other], (p) => p)).toBe(many);
-    expect(other).not.toHaveBeenCalled();
-    fewestCrossings<Picture>([() => lines(MOST_LINES), other], (p) => p);
-    expect(other).toHaveBeenCalled();
+    const cards = (count: number) => ({
+      ...crossed,
+      nodes: Array.from({ length: count }, (_, i) => crossed.nodes[i] ?? card(`${i}`, i * 300, 900)),
+    });
+    for (const many of [lines(MOST + 1), cards(MOST + 1)]) {
+      expect(fewestCrossings<Picture>([() => many, other], (p) => p)).toBe(many);
+      expect(other).not.toHaveBeenCalled();
+    }
+    for (const fine of [lines(MOST), cards(MOST)]) {
+      fewestCrossings<Picture>([() => fine, other], (p) => p);
+      expect(other).toHaveBeenCalled();
+      other.mockClear();
+    }
+  });
+
+  it("a line counts with the bends it keeps, and by its own way without them", () => {
+    const around = [
+      { x: 350, y: 36 },
+      { x: 350, y: 900 },
+      { x: 470, y: 900 },
+      { x: 470, y: 36 },
+    ];
+    // Through the other line, and by a long way round.
+    const bent = (waypoints?: typeof around) => ({
+      ...clear,
+      edges: [{ from: "a", to: "d", waypoints }, clear.edges[1]],
+    });
+    for (const routed of [true, false]) {
+      const [plain, there] = [follow(bent(), routed), follow(bent(around), routed)];
+      expect(plain.crossings).toBe(0);
+      expect(there.crossings).toBeGreaterThan(0);
+      expect(there.length).toBeGreaterThan(plain.length + 1500);
+    }
+    // They go where an end moves, as the layout commands do it.
+    const { edges } = bent(around);
+    expect(keptBends(edges, () => false)).toEqual(edges);
+    for (const id of ["a", "d"]) expect(keptBends(edges, (n) => n === id)[0].waypoints).toBeUndefined();
+    expect(keptBends(edges, (n) => n === "b")[0].waypoints).toBe(around);
   });
 });

@@ -8,9 +8,10 @@ import { isObstacle } from "../canvas/annotations";
 import type { Positions } from "./arrange";
 import { boxOf, isSolid, type NodeSize } from "./arrangeNodes";
 import { groupRects } from "./boundaryEdits";
-import { allOrders, fewestCrossings, type Picture } from "./fewestCrossings";
+import { allOrders, fewestCrossings, keptBends, type Picture } from "./fewestCrossings";
 import { layeredLayout } from "./layout";
-import { canNest, nestedLayout, SHAPES } from "./nestedLayout";
+import { asPlaced, canNest, nestedLayout, SHAPES, type Shape } from "./nestedLayout";
+import type { Order } from "./layerOrder";
 import { planBoundaryRefits } from "./boundaryFit";
 import { estimateCardSize } from "../canvas/nodes/size";
 import type { DiagramFile } from "../model/types";
@@ -20,33 +21,69 @@ import { tidyLayout } from "./tidy";
 export function pictureOf({ nodes, edges, groups = [], annotations = [], direction }: DiagramFile) {
   const sized = nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
   const solid = annotations.filter((a) => isObstacle(a.kind));
+  const now = new Map(nodes.map((n) => [n.id, n]));
   return (at: Positions): Picture => {
     const placed = sized.map((n) => ({ ...n, ...at.get(n.id) }));
     const fitted = planBoundaryRefits(groups, [...placed, ...annotations]);
     return {
       nodes: [...placed, ...solid],
       groups: groups.map((g) => ({ ...g, ...fitted.get(g.id) })),
-      edges,
+      edges: keptBends(edges, moves(now, at)),
       direction,
     };
   };
 }
 
+/** Whether a component gets another place. */
+const moves = (now: ReadonlyMap<string, { x: number; y: number }>, at: Positions) => (id: string) => {
+  const [a, b] = [now.get(id), at.get(id)];
+  return !!a && !!b && (a.x !== b.x || a.y !== b.y);
+};
+
+const sized = ({ nodes }: DiagramFile) => nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
+
 /** Auto-layout: every component in columns along the flow, in the order that makes the fewest lines cross. */
 export function autoLayout(diagram: DiagramFile): Positions {
   const { nodes, edges, direction } = diagram;
-  const sized = nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
   const orders = allOrders(edges.length);
+  const flat = (order?: Order) => () => layeredLayout({ nodes, edges, direction, order });
+  const nested = (order: Order, shape: Shape) => () => {
+    const at = nestedLayout({ ...diagram, nodes: sized(diagram) }, order, shape);
+    // One that wouldn't be known the next time could then be replaced by something worse.
+    return isLaidOut({ ...diagram, nodes: nodes.map((n) => ({ ...n, ...at.get(n.id) })) }) ? at : null;
+  };
+  const now = () => new Map(nodes.map(({ id, x, y }) => [id, { x, y }]));
   return fewestCrossings<Positions>(
     [
-      () => layeredLayout({ nodes, edges, direction }),
-      ...orders.map((order) => () => layeredLayout({ nodes, edges, direction, order })),
-      ...(canNest(diagram)
-        ? SHAPES.flatMap((shape) => orders.map((o) => () => nestedLayout({ ...diagram, nodes: sized }, o, shape)))
-        : []),
+      ...(isLaidOut(diagram) ? [now] : []),
+      flat(),
+      ...orders.map(flat),
+      ...(canNest(diagram) ? SHAPES.flatMap((shape) => orders.map((o) => nested(o, shape))) : []),
     ],
     pictureOf(diagram),
   )!;
+}
+
+/**
+ * Whether Auto-layout could have made this arrangement: laid out again in the order it has, nothing moves. Then it is
+ * the one to beat, so pressing twice never makes a picture worse. Any other drawing is laid out, however good it is.
+ */
+export function isLaidOut(diagram: DiagramFile): boolean {
+  const { nodes, direction } = diagram;
+  const boxes = sized(diagram);
+  const order = asPlaced(diagram, boxes);
+  // A line that closes a loop points backwards. Turned around, it leaves every component in the column it is in.
+  const along = new Map(nodes.map((n) => [n.id, direction === "TB" ? n.y : n.x]));
+  const back = (e: { from: string; to: string }) => along.get(e.from)! > along.get(e.to)!;
+  const edges = diagram.edges.map((e) => (back(e) ? { ...e, from: e.to, to: e.from } : e));
+  const stays = (at: Positions) => {
+    const moves = nodes.map((n) => ({ x: at.get(n.id)!.x - n.x, y: at.get(n.id)!.y - n.y }));
+    return moves.every((m) => Math.abs(m.x - moves[0].x) < 1 && Math.abs(m.y - moves[0].y) < 1);
+  };
+  return (
+    stays(layeredLayout({ nodes, edges, direction, order })) ||
+    (canNest(diagram) && SHAPES.some((shape) => stays(nestedLayout({ ...diagram, nodes: boxes }, order, shape))))
+  );
 }
 
 /**
@@ -71,7 +108,10 @@ export function planTidy(
     );
   const solid = ns.filter((n) => isSolid(n));
   const names = new Map(ns.filter(isGroupNode).map(({ data }) => [data.groupId, data.label]));
-  const touching = edges.filter((e) => moving.has(e.source) || moving.has(e.target));
+  const now = new Map(picked.map((n) => [n.id, n.position]));
+  const touching = edges
+    .filter((e) => moving.has(e.source) || moving.has(e.target))
+    .map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data }));
   const pos = tidyLayout({
     nodes: picked.map((n) => ({ ...boxOf(n, nodeSize), label: n.data.label })),
     edges: edges.map((e) => ({ from: e.source, to: e.target, label: e.data?.label })),
@@ -86,7 +126,7 @@ export function planTidy(
       return {
         nodes: solid.map((n) => ({ ...boxOf(n, nodeSize), ...p.get(n.id), group: n.data.group })),
         groups: groups.map((g) => ({ ...g, ...grown?.get(g.id), label: names.get(g.id) })),
-        edges: touching.map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data })),
+        edges: keptBends(touching, moves(now, p)),
         direction,
       };
     },
