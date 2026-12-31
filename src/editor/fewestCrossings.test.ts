@@ -1,17 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
 import { placeWhole } from "../ai/placeWhole";
+import { layoutChips } from "../canvas/chipLayout";
+import { union } from "../canvas/geometry/rect";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { prng } from "../lab/generators";
 import type { DiagramFile } from "../model/types";
 import { examples, randomDiagram } from "../test/crossings/samples";
 import type { Positions } from "./arrange";
-import { allOrders, costOf, fewestCrossings, follow, MOST_LINES, type Picture } from "./fewestCrossings";
+import {
+  allOrders,
+  costOf,
+  fewestCrossings,
+  fitZoom,
+  follow,
+  MOST_LINES,
+  READABLE,
+  type Picture,
+} from "./fewestCrossings";
 import { ORDERS } from "./layerOrder";
 import { layeredLayout } from "./layout";
-import { autoLayout } from "./layouts";
-import { canNest, nestedLayout } from "./nestedLayout";
+import { autoLayout, pictureOf } from "./layouts";
+import { canNest, nestedLayout, SHAPES } from "./nestedLayout";
 import { tidyLayout } from "./tidy";
-import { planBoundaryRefits } from "./boundaryFit";
 
 const random = [10, 25, 50].flatMap((n) =>
   [1, 2, 3].map((seed): [string, DiagramFile] => [
@@ -24,13 +34,8 @@ const diagrams = [...examples, ...random].filter(([, d]) => d.edges.length <= 60
 
 const sized = (d: DiagramFile) => d.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
 const at = (d: DiagramFile, places: Positions) => sized(d).map((n) => ({ ...n, ...places.get(n.id) }));
-/** The picture of a layout, with the boundaries around their contents. */
-const picture = (d: DiagramFile, places: Positions): Picture => {
-  const nodes = at(d, places);
-  const fitted = planBoundaryRefits(d.groups ?? [], [...nodes, ...(d.annotations ?? [])]);
-  const groups = (d.groups ?? []).map((g) => ({ ...g, ...fitted.get(g.id) }));
-  return { nodes, groups, edges: d.edges, direction: d.direction };
-};
+/** The picture of a layout: the boundaries around their contents, and the notes that lines go around. */
+const picture = (d: DiagramFile, places: Positions): Picture => pictureOf(d)(places);
 /** By the measure it was chosen by. */
 const judge = (d: DiagramFile, places: Positions) => follow(picture(d, places), true);
 const touching = (boxes: ReturnType<typeof at>) =>
@@ -112,12 +117,57 @@ describe("a whole diagram placed for an agent", () => {
 describe("one boundary at a time", () => {
   it("nothing overlaps, and no boundary is around a stranger", () => {
     for (const [name, d] of diagrams.filter(([, d]) => canNest(d))) {
-      const places = nestedLayout({ ...d, nodes: sized(d) }, ORDERS[0]);
-      expect([...places.keys()].sort(), name).toEqual(d.nodes.map((n) => n.id).sort());
-      const drawn = picture(d, places);
-      expect(touching(at(d, places)), name).toEqual([]);
-      expect(follow(drawn, false).strangers, name).toBe(0);
+      for (const shape of SHAPES) {
+        const places = nestedLayout({ ...d, nodes: sized(d) }, ORDERS[0], shape);
+        const what = `${name} ${JSON.stringify(shape)}`;
+        expect([...places.keys()].sort(), what).toEqual(d.nodes.map((n) => n.id).sort());
+        const drawn = picture(d, places);
+        expect(touching(at(d, places)), what).toEqual([]);
+        expect(follow(drawn, false).strangers, what).toBe(0);
+      }
     }
+  });
+
+  const parts = (count: number, size: number): DiagramFile => {
+    const id = (g: number, i: number) => `${g}-${i}`;
+    const each = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+    return {
+      format: "diagrams/v1",
+      title: "Parts in a row",
+      groups: each(count, (g) => ({ id: `g${g}`, label: `Part ${g}`, x: 0, y: 0, width: 100, height: 100 })),
+      nodes: each(count, (g) =>
+        each(size, (i) => ({ id: id(g, i), stencil: "service.node", label: id(g, i), x: 0, y: 0, group: `g${g}` })),
+      ).flat(),
+      edges: each(count * size - 1, (k) => ({
+        id: `e${k}`,
+        from: id(Math.floor(k / size), k % size),
+        to: id(Math.floor((k + 1) / size), (k + 1) % size),
+      })),
+    };
+  };
+  const fit = (d: DiagramFile, places: Positions) => {
+    const { nodes, groups = [] } = picture(d, places);
+    const all = union([...nodes, ...groups])!;
+    return fitZoom(all.width, all.height);
+  };
+
+  it("a long row of parts is turned or broken in two, and Auto-layout takes what can be read", () => {
+    const d = parts(5, 4);
+    const [plain, turned, wrapped] = SHAPES.map((s) => nestedLayout({ ...d, nodes: sized(d) }, ORDERS[0], s));
+    expect(fit(d, plain)).toBeLessThan(READABLE / 1.5);
+    expect(fit(d, turned)).toBeGreaterThan(fit(d, plain) * 1.5);
+    expect(fit(d, wrapped)).toBeGreaterThan(fit(d, plain) * 1.5);
+    expect(fit(d, autoLayout(d))).toBeGreaterThan(fit(d, plain) * 1.5);
+    // The second row starts under the first, and the break is between parts.
+    const x = (id: string) => wrapped.get(id)!.x;
+    expect(new Set([0, 1, 2, 3, 4].map((g) => x(`${g}-0`))).size).toBeLessThan(5);
+  });
+
+  it("what can be read in one row stays in one row", () => {
+    const d = parts(2, 2);
+    const [plain, , wrapped] = SHAPES.map((s) => nestedLayout({ ...d, nodes: sized(d) }, ORDERS[0], s));
+    expect(fit(d, plain)).toBeGreaterThan(READABLE);
+    expect([...wrapped]).toEqual([...plain]);
   });
 });
 
@@ -203,6 +253,43 @@ describe("choosing between layouts", () => {
   it("takes the one that crosses less, but not one that covers a card", () => {
     expect(choose([crossed, clear])).toBe(clear);
     expect(choose([crossed, covered])).toBe(crossed);
+  });
+
+  /** Two rows of cards, joined in pairs, `apart` px from one column to the next. */
+  const spread = (apart: number): Picture => ({
+    nodes: Array.from({ length: 12 }, (_, i) => card(`${i}`, Math.floor(i / 2) * apart, (i % 2) * 120)),
+    edges: Array.from({ length: 10 }, (_, i) => ({ from: `${i}`, to: `${i + 2}` })),
+  });
+
+  it("size costs nothing while every name can be read on a laptop, and more the smaller it gets", () => {
+    const unread = (apart: number) => follow(spread(apart), true).unread;
+    expect([360, 500, 630].map(unread)).toEqual([0, 0, 0]);
+    expect(unread(800)).toBeGreaterThan(0);
+    expect(unread(1600)).toBeGreaterThan(unread(800) * 2);
+  });
+
+  it("a few crossings less aren't worth a picture nobody can read", () => {
+    const wide = (p: Picture): Picture => ({ ...p, nodes: p.nodes.map((n) => ({ ...n, x: n.x * 20 })) });
+    expect(choose([crossed, clear])).toBe(clear);
+    expect(choose([crossed, wide(clear)])).toBe(crossed);
+  });
+
+  it("the overview names every card down to that size, and not much below it", () => {
+    const names = ["Notification router", "fulfillment-queue", "Payment workflow", "RequestShipment"];
+    const cards = names.flatMap((label, r) =>
+      Array.from({ length: 4 }, (_, c) => ({ id: `${r}${c}`, label, x: c * 360, y: r * 120, width: 220, height: 72 })),
+    );
+    const lost = (zoom: number) => {
+      const chips = layoutChips(cards, zoom, (s, px) => s.length * px * 0.57);
+      const drawn = cards.map((c) => {
+        const chip = chips.get(c.id)!;
+        return { id: c.id, x: c.x + chip.x, y: c.y + chip.y, width: chip.width, height: chip.height };
+      });
+      const cut = cards.filter((c) => chips.get(c.id)!.lines.replace("\n", " ") !== c.label).length;
+      return cut + touching(drawn as ReturnType<typeof at>).length;
+    };
+    expect(lost(READABLE)).toBe(0);
+    expect(lost(READABLE - 0.1)).toBeGreaterThan(0);
   });
 
   it("whichever layout comes first, the one chosen is never worse", () => {

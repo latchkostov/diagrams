@@ -10,7 +10,7 @@ import { boxOf, isSolid, type NodeSize } from "./arrangeNodes";
 import { groupRects } from "./boundaryEdits";
 import { allOrders, fewestCrossings, type Picture } from "./fewestCrossings";
 import { layeredLayout } from "./layout";
-import { canNest, nestedLayout } from "./nestedLayout";
+import { canNest, nestedLayout, SHAPES } from "./nestedLayout";
 import { planBoundaryRefits } from "./boundaryFit";
 import { estimateCardSize } from "../canvas/nodes/size";
 import type { DiagramFile } from "../model/types";
@@ -41,7 +41,9 @@ export function autoLayout(diagram: DiagramFile): Positions {
     [
       () => layeredLayout({ nodes, edges, direction }),
       ...orders.map((order) => () => layeredLayout({ nodes, edges, direction, order })),
-      ...(canNest(diagram) ? orders.map((o) => () => nestedLayout({ ...diagram, nodes: sized }, o)) : []),
+      ...(canNest(diagram)
+        ? SHAPES.flatMap((shape) => orders.map((o) => () => nestedLayout({ ...diagram, nodes: sized }, o, shape)))
+        : []),
     ],
     pictureOf(diagram),
   )!;

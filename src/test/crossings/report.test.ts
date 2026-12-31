@@ -5,13 +5,14 @@
 // Tables and how to read them: docs/research/fewer-crossings.md.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { it } from "vitest";
+import { union } from "../../canvas/geometry/rect";
 import { estimateCardSize } from "../../canvas/nodes/size";
 import { fitGroups } from "../../ai/place";
 import { placeWhole } from "../../ai/placeWhole";
 import { toFlow } from "../../canvas/convert";
 import { collapseAll, createProjection } from "../../canvas/summary/project";
 import { autoLayout, pictureOf } from "../../editor/layouts";
-import { costOf, follow } from "../../editor/fewestCrossings";
+import { costOf, fitZoom, follow } from "../../editor/fewestCrossings";
 import { tidyLayout } from "../../editor/tidy";
 import { importFiles, type ImportFile } from "../../interop/formats";
 import { parseMermaid } from "../../interop/mermaid/read";
@@ -20,8 +21,11 @@ import type { DiagramFile } from "../../model/types";
 import { measureDiagram, type Drawn } from "./measure";
 import { composeFile, examples, randomDiagram, SIZES, traceFile } from "./samples";
 
-/** `cost` is what the app itself chooses layouts by, with every line routed. Sides at cards are chosen by crossings only. */
-type Row = Drawn & { cost: number; ms: number };
+/**
+ * `cost` is what the app itself chooses layouts by, with every line routed, and `fit` the zoom at which it is on the
+ * screen whole. Sides at cards are chosen by crossings only.
+ */
+type Row = Drawn & { cost: number; ms: number; strangers: number; unread: number; fit: number };
 type Results = Record<string, Record<string, Row>>;
 const out = process.env.CROSSINGS;
 
@@ -35,7 +39,13 @@ const moved = (d: DiagramFile, at: Map<string, { x: number; y: number }>): Diagr
 
 const drawn = (d: DiagramFile, collapsed?: string[]) => {
   const at = new Map(d.nodes.map((n) => [n.id, { x: n.x, y: n.y }]));
-  return { ...measureDiagram(d, collapsed), cost: collapsed ? 0 : Math.round(costOf(follow(pictureOf(d)(at), true))) };
+  if (collapsed) return { ...measureDiagram(d, collapsed), cost: 0, strangers: 0, unread: 0, fit: 0 };
+  const picture = pictureOf(d)(at);
+  const f = follow(picture, true);
+  const all = union([...picture.nodes, ...(picture.groups ?? [])])!;
+  const [strangers, unread] = [f.strangers, Math.round(f.unread * 10) / 10];
+  const fit = Math.round(Math.min(1.25, fitZoom(all.width, all.height)) * 1000) / 1000;
+  return { ...measureDiagram(d), cost: Math.round(costOf(f)), strangers, unread, fit };
 };
 
 /** The best of three, so a busy machine shows less. */
@@ -109,14 +119,16 @@ const COLUMNS = [
   "throughCards",
   "throughLabels",
   "overlaps",
+  "strangers",
+  "unread",
   "cost",
 ] as const;
 const total = (rows: Record<string, Row>, c: keyof Row) => Object.values(rows).reduce((n, r) => n + r[c], 0);
 
 function table(now: Results, before?: Results): string {
   const lines = [
-    "| View | Diagrams | Crossings | Crowded ends | Bends | Length (px) | Through cards | Through labels | Overlaps | Overall | Slowest (ms) | Better / worse |",
-    "| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |",
+    "| View | Diagrams | Crossings | Crowded ends | Bends | Length (px) | Through cards | Through labels | Overlaps | In a wrong boundary | Names unread | Overall | Slowest (ms) | Better / worse |",
+    "| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |",
   ];
   for (const [view, rows] of Object.entries(now)) {
     const old = before?.[view];
@@ -128,7 +140,7 @@ function table(now: Results, before?: Results): string {
       `| ${[
         view,
         Object.keys(rows).length,
-        ...COLUMNS.map((c) => cell(old && total(old, c), total(rows, c))),
+        ...COLUMNS.map((c) => cell(old && Math.round(total(old, c)), Math.round(total(rows, c)))),
         cell(old && slow(old), slow(rows)),
         old ? `${diff(1)} / ${diff(-1)}` : "",
       ].join(" | ")} |`,

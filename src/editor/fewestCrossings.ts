@@ -6,7 +6,7 @@
 
 import { auditLayout, countViolations } from "../canvas/geometry/audit";
 import { countCrossings } from "../canvas/geometry/crossings";
-import { intersects, type Point, type Rect } from "../canvas/geometry/rect";
+import { intersects, union, type Point, type Rect } from "../canvas/geometry/rect";
 import { groupHeaderRect, Router } from "../canvas/geometry/router";
 import type { Side } from "../model/types";
 import { ORDERS } from "./layerOrder";
@@ -24,8 +24,17 @@ export const ROUTED = 400;
 export const MOST_LINES = 150;
 /** With more lines than this only one order is tried. */
 const ALL_ORDERS = 64;
-/** A crossing is worth this much extra line (px): a layout ten times the size isn't easier to follow. */
+/** A crossing, and anything else that counts like one, is worth this much extra line (px): a layout ten times the size isn't easier to follow. */
 const CROSSING = 1500;
+/**
+ * The zoom above which the overview names every component (canvas/chipLayout.ts). At 0.4 the 360 px from one column to
+ * the next leave a chip 100 px for its name, 16 letters; at 0.35 names get shorter and chips start to overlap.
+ */
+export const READABLE = 0.4;
+
+/** The zoom at which all of it fits an ordinary laptop's canvas, 1440 x 800 less the room `FIT` leaves around it. */
+export const fitZoom = (width: number, height: number) =>
+  Math.min((1440 - 32 - 40) / Math.max(1, width), (800 - 32 - 72) / Math.max(1, height));
 
 export interface Followed {
   crossings: number;
@@ -36,6 +45,11 @@ export interface Followed {
   tangled: number;
   /** Cards that a boundary they aren't in is drawn around: they look like a part of it. */
   strangers: number;
+  /**
+   * About how many names are cut short or covered when all of it is on the screen. Measured over the examples, that is
+   * 6 % of them at 0.35, 40 % at 0.3, 70 % at 0.25 and all at 0.2, which this follows closely enough.
+   */
+  unread: number;
 }
 
 /** How easy a picture is to follow, routed or by straight lines from middle to middle. */
@@ -68,8 +82,10 @@ export function follow({ nodes, groups = [], edges, direction }: Picture, routed
       for (let i = 0; at !== undefined && at !== g.id && i < groups.length; i++) at = parent.get(at);
       if (at !== g.id) strangers++;
     }
+  const all = union([...nodes, ...groups]);
   return {
     strangers,
+    unread: all ? nodes.length * Math.max(0, READABLE / fitZoom(all.width, all.height) - 1) : 0,
     crossings: countCrossings(lines.map((l) => l.points)),
     length,
     covered: wrong["node-node"] + wrong["header-node"],
@@ -77,7 +93,7 @@ export function follow({ nodes, groups = [], edges, direction }: Picture, routed
   };
 }
 
-export const costOf = (f: Followed) => (f.crossings + f.tangled + f.strangers) * CROSSING + f.length;
+export const costOf = (f: Followed) => (f.crossings + f.tangled + f.strangers + f.unread) * CROSSING + f.length;
 
 /**
  * The best of the layouts `candidates` makes, or nothing when there is no room for the first. Straight lines pick the
@@ -90,24 +106,27 @@ export function fewestCrossings<T>(candidates: readonly (() => T | null)[], pict
   const start = picture(first);
   const lines = start.edges.length;
   if (lines < 2 || lines > MOST_LINES) return first;
+  const plain = follow(start, false);
   const others = candidates.slice(1).flatMap((make) => {
     const layout = make();
     if (layout === null) return [];
     const drawn = picture(layout);
-    return [{ layout, drawn, cost: costOf(follow(drawn, false)) }];
+    const straight = follow(drawn, false);
+    // One that crosses more often even with straight lines is hardly ever taken, so it is looked at last.
+    return [{ layout, drawn, more: Number(straight.crossings > plain.crossings), cost: costOf(straight) }];
   });
-  others.sort((a, b) => a.cost - b.cost);
+  others.sort((a, b) => a.more - b.more || a.cost - b.cost);
   const before = follow(start, true);
-  let [best, least] = [first, costOf(before)];
+  let [best, cost] = [first, costOf(before)];
   for (const { layout, drawn } of others.slice(0, Math.max(1, Math.floor(ROUTED / lines) - 1))) {
     const now = follow(drawn, true);
     if (
       now.crossings + now.tangled > before.crossings + before.tangled ||
       now.covered > before.covered ||
-      costOf(now) >= least - 1
+      costOf(now) >= cost - 1
     )
       continue;
-    [best, least] = [layout, costOf(now)];
+    [best, cost] = [layout, costOf(now)];
   }
   return best;
 }

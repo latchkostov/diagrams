@@ -2,7 +2,7 @@ import { estimateCardSize } from "../canvas/nodes/size";
 import { allOrders, fewestCrossings } from "../editor/fewestCrossings";
 import { layeredLayout } from "../editor/layout";
 import type { Order } from "../editor/layerOrder";
-import { canNest, nestedLayout } from "../editor/nestedLayout";
+import { canNest, nestedLayout, SHAPES, type Shape } from "../editor/nestedLayout";
 import { isObstacle } from "../canvas/annotations";
 import type { DiagramFile } from "../model/types";
 import { laysOutAll, placeNew, type Arrange, type PlaceMode } from "./place";
@@ -25,8 +25,11 @@ export function placeWhole(
   const sized = (nodes: DiagramFile["nodes"]) => nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
   const flat = (order: Order) => () => place((nodes) => layeredLayout({ nodes, edges, direction, order }));
   // Each boundary laid out on its own keeps what belongs together close.
-  const nested = (order: Order) => () => place((nodes) => nestedLayout({ ...diagram, nodes: sized(nodes) }, order));
-  return fewestCrossings([() => place(), ...allOrders(edges.length).map(canNest(diagram) ? nested : flat)], (d) => ({
+  const nested = (order: Order, shape: Shape) => () =>
+    place((nodes) => nestedLayout({ ...diagram, nodes: sized(nodes) }, order, shape));
+  const orders = allOrders(edges.length);
+  const others = canNest(diagram) ? SHAPES.flatMap((s) => orders.map((o) => nested(o, s))) : orders.map(flat);
+  return fewestCrossings([() => place(), ...others], (d) => ({
     ...d,
     nodes: [...sized(d.nodes), ...(d.annotations ?? []).filter((a) => isObstacle(a.kind))],
   }))!;
