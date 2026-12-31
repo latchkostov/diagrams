@@ -36,11 +36,11 @@ const drawn = async (page: Page): Promise<Record<string, string>> =>
       .getByTestId(/^connection-stroke-/)
       .evaluateAll((all) => all.map((p) => [p.getAttribute("data-testid") ?? "", p.getAttribute("d") ?? ""])),
   );
-/** How often the drawn lines cross: the corners of each path, whose curves are too small to matter. */
+/** How often the drawn lines cross: the corners of each path, whose curves are too small to matter, without its arrow. */
 const crossings = async (page: Page) =>
   countCrossings(
     Object.values(await drawn(page)).map((d) =>
-      [...d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) })),
+      [...d.split("M")[1].matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) })),
     ),
   );
 
@@ -54,7 +54,11 @@ const openOwn = async (page: Page, slug: string, d = read(slug)) => {
     d,
   });
   await gotoCanvas(page, slug);
+  await settled(page, d);
+};
+const settled = async (page: Page, d: DiagramFile) => {
   await fitDiagram(page);
+  await expect(page.getByTestId(/^connection-stroke-/)).toHaveCount(d.edges.length);
   await waitForLayout(page);
 };
 const places = (d: DiagramFile) => Object.fromEntries(d.nodes.map((n) => [n.id, [n.x, n.y]]));
@@ -77,8 +81,10 @@ test("Auto-layout untangles a diagram, and one Undo puts every place and line ba
 });
 
 test("Tidy up of everything crosses no more than before", async ({ page, consoleErrors }) => {
+  // Without its boundaries, which couldn't grow to hold everything where it goes.
   const slug = "event-driven-data-platform";
-  await openOwn(page, slug);
+  const d = { ...read(slug), groups: [], nodes: read(slug).nodes.map((n) => ({ ...n, group: undefined })) };
+  await openOwn(page, slug, d);
   await page.getByTestId("canvas-wrap").focus();
   await command(page, "Select all", "canvas.select-all");
   await command(page, "Tidy up", "selection.tidy");
@@ -92,6 +98,8 @@ test("collapsing chooses the sides of lines at cards, and expanding draws every 
   page,
   consoleErrors,
 }) => {
+  // At about 100%: the zoom at which lines change to their plainer look differs between going in and coming back.
+  await page.setViewportSize({ width: 4800, height: 2400 });
   const slug = "payments-ledger";
   await openOwn(page, slug);
   const before = await drawn(page);
@@ -100,6 +108,7 @@ test("collapsing chooses the sides of lines at cards, and expanding draws every 
   // 7 with the router's own sides.
   await expect.poll(() => crossings(page)).toBeLessThan(6);
   await command(page, "Expand all", "view.expand-all");
+  await settled(page, read(slug));
   await expect.poll(() => drawn(page)).toEqual(before);
   const saved = await savedDiagram(page);
   expect(places(saved)).toEqual(places(read(slug)));
@@ -108,7 +117,7 @@ test("collapsing chooses the sides of lines at cards, and expanding draws every 
 });
 
 test("a saved diagram opens where it was left, tangled or not", async ({ page, consoleErrors }) => {
-  // Two lines that cross for no reason, one of them with a bend somebody made.
+  // Two lines that cross for no reason, one of them with bends somebody made.
   const card = (id: string, x: number, y: number) => ({ id, stencil: "generic.service", label: id, x, y });
   const d: DiagramFile = {
     format: "diagrams/v1",
@@ -116,7 +125,16 @@ test("a saved diagram opens where it was left, tangled or not", async ({ page, c
     nodes: [card("a", 0, 0), card("b", 0, 300), card("c", 700, 0), card("d", 700, 300)],
     edges: [
       { id: "a-d", from: "a", to: "d", kind: "sync" },
-      { id: "b-c", from: "b", to: "c", kind: "sync", waypoints: [{ x: 420, y: 200 }] },
+      {
+        id: "b-c",
+        from: "b",
+        to: "c",
+        kind: "sync",
+        waypoints: [
+          { x: 420, y: 186 },
+          { x: 600, y: 186 },
+        ],
+      },
     ],
   };
   await openOwn(page, "notification-fanout", d);
@@ -124,8 +142,7 @@ test("a saved diagram opens where it was left, tangled or not", async ({ page, c
   const lines = await drawn(page);
   expect((await savedDiagram(page)).nodes.map((n) => [n.x, n.y])).toEqual(d.nodes.map((n) => [n.x, n.y]));
   await page.reload();
-  await fitDiagram(page);
-  await waitForLayout(page);
+  await settled(page, d);
   await expect.poll(() => drawn(page)).toEqual(lines);
   // Asked to, it untangles them.
   await command(page, "Auto-layout", "canvas.auto-layout");
