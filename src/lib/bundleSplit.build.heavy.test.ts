@@ -571,7 +571,7 @@ describe("production bundle split", () => {
       ["recording a journey for slow motion", /[/\\]src[/\\]live[/\\]slowmo[/\\]record\.ts$/],
       ["slow motion itself", /[/\\]src[/\\]live[/\\]slowmo[/\\](session|machine|controller|card|pacing)\.ts$/],
       ["the live submenus' rows", /[/\\]src[/\\]live[/\\]liveSubmenus\.ts$/],
-      ["edits made from Live", /[/\\]src[/\\]live[/\\](liveEdits|addConsumer|stormSimulation)\.ts$/],
+      ["edits made from Live", /[/\\]src[/\\]live[/\\](liveEdits|addConsumer|capacityFix|stormSimulation)\.ts$/],
       ["drafts for the simulation panel", /[/\\]src[/\\]live[/\\]simDrafts\.ts$/],
       ["cache popularity", /[/\\]src[/\\]sim[/\\]cache[/\\]popularity\.ts$/],
       ["cache limits on automatic scale", /[/\\]src[/\\]sim[/\\]cache[/\\]cacheScale\.ts$/],

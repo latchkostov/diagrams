@@ -8,13 +8,12 @@ import { freePlaySimulation } from "../playbackInputs";
 import type { CapacityFix } from "../capacityModel";
 import { useCapacityAnalysis } from "../lazyCapacityAnalysis";
 import { capacityOverlay, useCapacityOverlay } from "../capacityOverlay";
-import { withEdits } from "./edits";
+import type { AskEdit } from "./edits";
 
 import type { CameraController } from "../../canvas/camera";
 import type { InteractionController } from "../../canvas/interaction";
 import type { SessionProps } from "../LiveSession";
 import type { LiveSessionState } from "./useLiveSessionState";
-import type { TraceSpotlight } from "./useTraceSpotlight";
 
 export function useCapacityError() {
   const [capacityError, setCapacityError] = useState<string | null>(null);
@@ -27,15 +26,14 @@ export function useCapacityInputs({
   session,
   params,
   locale,
-  spotlight,
   editor,
+  askEdit,
 }: Pick<SessionProps, "params" | "editor"> & {
   session: LiveSessionState;
   locale: ReturnType<typeof useLocale>;
-  spotlight: TraceSpotlight;
+  askEdit: AskEdit;
 }) {
   const { controller, state, capacityOpen, setPanel } = session;
-  const { slowRef } = spotlight;
   // ---------------------------------------------------------------- inputs & capacity
 
   const [forcedOverlay] = useState(params.capacity);
@@ -85,13 +83,22 @@ export function useCapacityInputs({
   /** Apply a bottleneck fix as one undoable edit: to the saved simulation, or the diagram in free play. */
   const applyFix = useCallback(
     (fix: CapacityFix) => {
-      withEdits((m) => {
-        if (!slowRef.current?.session.active) m.applyCapacityFix(session, editor, fix);
-      });
+      askEdit(
+        {
+          id: `fix:${fix.label}`,
+          components: fix.changes.map((c) => c.nodeId),
+          // It was worked out from these.
+          state: () => [
+            controller.getState().inputs,
+            fix.changes.map((c) => controller.effectiveProps(c.nodeId)[c.key]),
+          ],
+        },
+        (m) => m.applyCapacityFix(session, editor, fix),
+      );
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [controller, editor, session.flash],
+    [askEdit, controller, editor, session.flash],
   );
 
   return { showCapacity, planDiagram, workload, capacity, openCapacity, closeCapacity, applyFix };
@@ -103,11 +110,13 @@ export function useCapacityEntry({
   session,
   camera,
   interaction,
+  askEdit,
 }: Pick<SessionProps, "editor"> & {
   store: ReturnType<typeof useStoreApi<FlowNode, DiagramFlowEdge>>;
   session: LiveSessionState;
   camera: CameraController;
   interaction: Pick<InteractionController, "dispatch">;
+  askEdit: AskEdit;
 }) {
   const { flash } = session;
   /**
@@ -116,10 +125,10 @@ export function useCapacityEntry({
    */
   const addEntry = useCallback(
     (targetId: string) =>
-      withEdits((m) => {
+      askEdit({ id: `entry:${targetId}`, components: [targetId] }, (m) => {
         if (editor) m.addEntry({ editor, store, flash, camera, interaction }, targetId);
       }),
-    [editor, store, flash, camera, interaction],
+    [askEdit, editor, store, flash, camera, interaction],
   );
 
   return { addEntry };

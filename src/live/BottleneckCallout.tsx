@@ -29,10 +29,11 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
   const callout = useRef<HTMLDivElement>(null);
   const placement = useFloatingPlacement(callout, !!floating);
   const applied = useRef(false);
-  // The action's button goes once it's done (the fix applied, the consumer added): keep focus on the callout.
+  // The action's button goes once it's done (the fix applied, the consumer added): keep focus on the callout, unless
+  // the person has gone elsewhere while it downloaded.
   useLayoutEffect(() => {
     if (applied.current && !fix && !reader) {
-      callout.current?.focus();
+      if (document.activeElement === document.body) callout.current?.focus();
       applied.current = false;
     }
   }, [fix, reader]);

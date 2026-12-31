@@ -1,44 +1,112 @@
 import { loadOnce, retryOffer } from "../../lib/lazyLoad";
+import { notify } from "../../interop/ui/toast";
+import { t } from "../../i18n";
+import type { DiagramFile } from "../../model/types";
+import type { LiveController } from "../controller";
 
 /**
  * What changes the diagram from the live view (a consumer or a dead-letter queue added, a capacity fix applied, inputs
  * saved), and the storm a menu starts, downloads when a panel, callout or menu that offers it opens, or when someone
  * first asks for one.
+ *
+ * So an edit can run some time after it was asked for, or later still, from Retry. One rule for all of them
+ * (`editsFor`): an edit remembers what it was asked for, and runs only while that holds. If not, it is dropped, and
+ * the person is told.
  */
 type Edits = typeof import("../liveEdits");
 let code: Edits | undefined;
 const load = loadOnce(() => import("../liveEdits").then((m) => (code = m)));
-type Edit = (m: Edits) => void;
-/** What the download is for: the last press only, so pressing twice adds one. */
-let wanted: Edit | undefined;
-const offer = retryOffer();
+type Run = (m: Edits) => void;
+/** What waits for the download, by what it does: pressing twice does it once, and different edits all happen. */
+const waiting = new Map<string, Run>();
+/** Those whose download failed, each with its Retry. */
+const offers = new Map<string, ReturnType<typeof retryOffer>>();
 
 /** An edit is on offer. A failure stays silent: asking for the edit says so, with Retry. */
 export const preloadEdits = () => void load().catch(() => {});
 
-/** Runs `edit`, now or once its code is here. A failed download offers Retry, for as long as Live is open. */
-export function withEdits(edit: Edit): void {
-  offer.withdraw();
-  if (code) return edit(code);
-  const loading = wanted;
-  wanted = edit;
-  if (loading) return;
+function whenHere(id: string, run: Run): void {
+  offers.get(id)?.withdraw();
+  offers.delete(id);
+  if (code) return run(code);
+  const asked = waiting.has(id);
+  waiting.set(id, run);
+  if (asked) return;
   const take = () => {
-    const last = wanted;
-    wanted = undefined;
+    const last = waiting.get(id);
+    waiting.delete(id);
     return last;
   };
   load().then(
     (m) => take()?.(m),
     () => {
       const last = take();
-      if (last) offer.make(() => withEdits(last));
+      if (!last) return;
+      const offer = retryOffer();
+      offers.set(id, offer);
+      offer.make(() => whenHere(id, last));
     },
   );
 }
 
+/** Whether an edit still waits for its download. */
+export const editsWaiting = () => waiting.size > 0;
+
 /** Live is left: a download that ends after that changes nothing, and there is nothing to retry. */
 export function forgetEdits(): void {
-  wanted = undefined;
-  offer.withdraw();
+  if (waiting.size) sayDropped();
+  waiting.clear();
+  for (const offer of offers.values()) offer.withdraw();
+  offers.clear();
+}
+
+/** What was asked for is no longer there to do it to. */
+export const sayDropped = () => void notify(t("liveSession.askedChanged"));
+
+export interface EditRequest {
+  /** What it does, and to what: asked again while it waits, it happens once. */
+  id: string;
+  /** The components it is about. */
+  components: readonly string[];
+  /** Whatever else it was asked for: the inputs it saves, the values it changes. */
+  state?(): unknown;
+}
+
+export interface EditHost {
+  document: string | undefined;
+  controller: Pick<LiveController, "getState">;
+  getDiagram(): DiagramFile;
+  /** What the person is doing in Live: an edit asked for before presenting or recording isn't made during it. */
+  view(): unknown;
+  /** Slow motion shows a run that must not change. */
+  locked(): boolean;
+}
+
+/** `holds`: whether it may still happen, for an edit that waits for more; if not, the person is told. */
+export type AskEdit = (request: EditRequest, edit: (m: Edits, holds: () => boolean) => void) => void;
+
+/** The only way to an edit, so that each is held to the rule above. */
+export function editsFor(host: EditHost): AskEdit {
+  return ({ id, components, state }, edit) => {
+    const about = () => {
+      const { nodes } = host.getDiagram();
+      return JSON.stringify([
+        host.document,
+        host.controller.getState().simulation?.id ?? null,
+        host.view(),
+        components.map((c) => nodes.some((n) => n.id === c)),
+        state?.(),
+      ]);
+    };
+    const asked = about();
+    const holds = () => {
+      if (host.locked()) notify(t("planning.slowMotion"));
+      else if (about() !== asked) sayDropped();
+      else return true;
+      return false;
+    };
+    whenHere(id, (m) => {
+      if (holds()) edit(m, holds);
+    });
+  };
 }
