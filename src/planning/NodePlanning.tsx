@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useContext, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import type { EditorApi } from "../editor/types";
 import type { DiagramFile } from "../model/types";
 import type { LiveState } from "../live/controller";
@@ -90,6 +90,9 @@ export function NodePlanning({
   const context = useContext(LiveContext);
   const activeSession = useSyncExternalStore(planningHost.subscribe, planningHost.get);
   const live = context ?? activeSession;
+  // What applies a suggestion in Live is on its way before its button is pressed.
+  const prepareFix = editor && !hover ? live?.prepareFix : undefined;
+  useEffect(() => prepareFix?.(), [prepareFix]);
   const subscribed = useSyncExternalStore(
     live?.controller.subscribe ?? noSubscribe,
     live?.controller.getState ?? noState,

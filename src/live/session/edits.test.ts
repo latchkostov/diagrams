@@ -18,7 +18,7 @@ vi.mock("../../lib/lazyLoad", async (original) => ({
     return {};
   },
 }));
-const { withAdding, forgetAdding } = await import("./adding");
+const { withEdits, forgetEdits } = await import("./edits");
 const { retryFailed } = await import("../../lib/lazyLoad");
 const settle = async () => {
   arrive?.();
@@ -28,12 +28,12 @@ beforeEach(() => {
   fail = true;
   said.mockClear();
 });
-afterEach(forgetAdding);
+afterEach(forgetEdits);
 
 it("adds once however often it is pressed, and once more only when Retry is", async () => {
   const [first, last] = [vi.fn(), vi.fn()];
-  withAdding(first);
-  withAdding(last);
+  withEdits(first);
+  withEdits(last);
   await settle();
   expect(said).toHaveBeenCalledTimes(1);
   fail = false;
@@ -45,14 +45,14 @@ it("adds once however often it is pressed, and once more only when Retry is", as
 
 it("offers no Retry once Live is left, before the download fails or after", async () => {
   const add = vi.fn();
-  withAdding(add);
-  forgetAdding();
+  withEdits(add);
+  forgetEdits();
   await settle();
   expect(said).not.toHaveBeenCalled();
-  withAdding(add);
+  withEdits(add);
   await settle();
   expect(said).toHaveBeenCalledTimes(1);
-  forgetAdding();
+  forgetEdits();
   fail = false;
   retryFailed();
   await settle();

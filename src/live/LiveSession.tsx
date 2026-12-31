@@ -84,6 +84,7 @@ import { LiveIcon } from "./icons";
 import { liveMutationGuard } from "./liveActions";
 import { useWatchBridge } from "./watchBridge";
 import { useCapacityEntry, useCapacityError, useCapacityInputs } from "./session/useCapacityInputs";
+import { preloadEdits } from "./session/edits";
 import { useFrameLoop } from "./session/useFrameLoop";
 import { useLiveCommands, useLiveRecording, useLiveRecordingState } from "./session/useLiveCommands";
 import { useLiveContextMenu } from "./session/useLiveContextMenu";
@@ -369,6 +370,7 @@ export function RunningLiveSession({
       },
       openNodeDetails,
       applyCapacityFix: applyFix,
+      prepareFix: preloadEdits,
       addReader,
       controller,
       presenting,

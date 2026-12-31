@@ -6,7 +6,7 @@ import { notify } from "../../interop/ui/toast";
 import type { Simulation } from "../../model/types";
 import { capacitySaveError } from "../capacityPersistence";
 import { initialRecordState, isCapturing, recordReducer } from "../record/recordState";
-import { createStormSimulation } from "../storm";
+import { withEdits } from "./edits";
 import type { Chosen } from "./liveSync";
 import type { LiveSessionState } from "./useLiveSessionState";
 import type { TraceSpotlight } from "./useTraceSpotlight";
@@ -148,9 +148,12 @@ export function useLiveCommands({
 
   const startStorm = useCallback(
     (nodeId: string) => {
-      const sim = createStormSimulation(getDiagram(), nodeId);
-      setPanel({ open: true, kind: "sims", sim });
-      runDraft(sim);
+      withEdits((m) => {
+        if (slowRef.current?.session.active) return;
+        const sim = m.createStormSimulation(getDiagram(), nodeId);
+        setPanel({ open: true, kind: "sims", sim });
+        runDraft(sim);
+      });
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,10 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import * as toasts from "../../interop/ui/toast";
 import { routingFixture } from "../../lab/routingFixture";
 import { editorHarness } from "../../test/editorHarness";
+import { withEdits } from "./edits";
 import { useCapacityEntry } from "./useCapacityInputs";
+
+// The panel that offers the button has downloaded the edit by the time anyone presses it.
+beforeAll(() => new Promise<void>((done) => withEdits(() => done())));
 
 afterEach(() => vi.restoreAllMocks());
 

@@ -797,7 +797,7 @@ export function viewerSwaps(root: string): Plugin {
         }
         return code;
       }
-      if (own(id, "/src/live/storm.ts")) {
+      if (own(id, "/src/live/stormSimulation.ts")) {
         // Starting a storm is in the editor's node menu, and making a simulation in its panel.
         const start = code.indexOf("export function createStormSimulation(");
         if (start < 0) this.error("interactive viewer: the storm generator changed");

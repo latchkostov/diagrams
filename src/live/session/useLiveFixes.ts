@@ -3,10 +3,9 @@ import { t, useLocale } from "../../i18n";
 import { effectiveCallerPolicy } from "../../editor/callerPolicy";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { capacitySaveCandidate, capacitySaveError } from "../capacityPersistence";
 import type { Trouble, TroubleAction } from "../observedTrouble";
 import { troubleLeads } from "../troubleLeads";
-import { forgetAdding, withAdding } from "./adding";
+import { forgetEdits, withEdits } from "./edits";
 import { useObservedTrouble } from "../useObservedTrouble";
 
 import type { Dispatch, SetStateAction } from "react";
@@ -52,14 +51,14 @@ export function useLiveFixes({
     [camera, capacityOpen],
   );
 
-  useEffect(() => forgetAdding, []);
+  useEffect(() => forgetEdits, []);
   /** Slow motion can have started while the download ran: the run it shows must not change. */
   const locked = () => !!slowRef.current?.session.active;
 
   /** "Nobody reads X" › Add a consumer: a service reading it, one undoable edit (the run restarts with it). */
   const addReader = useCallback(
     (brokerId: string) => {
-      withAdding((m) => {
+      withEdits((m) => {
         if (locked() || !editor) return;
         // Rendered now, as in the click before the download: the toast's Undo names the newest rendered step.
         if (!flushSync(() => m.addConsumer(editor, brokerId))) return;
@@ -104,7 +103,7 @@ export function useLiveFixes({
         else controller.setNodeStatus(action.node, "up");
       } else if (action.kind === "add-consumer") addReader(action.node);
       else if (action.kind === "add-dlq") {
-        withAdding((m) => {
+        withEdits((m) => {
           if (editor && !locked() && flushSync(() => m.addDeadLetterQueue(editor, action.node))) {
             flash(t("liveSession.addedDeadLetter"));
             revealAdded();
@@ -171,29 +170,19 @@ export function useLiveFixes({
         t.action.kind !== "resilience" &&
         t.action.kind !== "add-timeout"));
 
-  /** "Save to simulation" (or "Save to diagram" in free play): one undoable edit, then the inputs reset. */
-  const saveNow = useCallback(() => {
-    if (slowRef.current?.session.active) return;
-    if (!editor) return;
-    const st = controller.getState();
-    const candidate = capacitySaveCandidate(editor.getDiagram(), st.simulation, st.inputs);
-    const error = capacitySaveError(candidate.diagram);
-    setCapacityError(error);
-    if (error) return;
-    controller.flush();
-    if (candidate.saved) {
-      if (saveSimulation(candidate.saved)) controller.commitInputs(candidate.saved, candidate.diagram);
-      return;
-    }
-    const merge = "capacity:save:" + Date.now();
-    for (const [id, props] of Object.entries(candidate.patches)) editor.setNodeProps(id, props, { merge });
-    onSaveDiagram?.(candidate.diagram);
-    controller.commitInputs(null, candidate.diagram);
-    flash(t("liveSession.savedRates"));
+  /** "Save to simulation" (or "Save to diagram" in free play). */
+  const saveInputs = useCallback(
+    () =>
+      withEdits((m) =>
+        sync.save(() => {
+          if (editor && !locked())
+            m.saveInputs({ controller, flash, editor, saveSimulation, onSaveDiagram, setCapacityError });
+        }),
+      ),
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controller, editor, saveSimulation, flash, onSaveDiagram]);
-  const saveInputs = useCallback(() => sync.save(saveNow), [sync, saveNow]);
+    [sync, controller, editor, saveSimulation, flash, onSaveDiagram],
+  );
 
   return {
     addReader,

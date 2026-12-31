@@ -10,6 +10,8 @@ export interface LiveUi {
   openSequence?(): void;
   openNodeDetails?(id: string): void;
   applyCapacityFix?(fix: CapacityFix): void;
+  /** A fix is on offer: downloads what applies it. */
+  prepareFix?(): void;
   addReader?(id: string): void;
   controller: LiveController;
   presenting: boolean;

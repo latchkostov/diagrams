@@ -4,6 +4,7 @@ import { t, useLocale } from "../../i18n";
 import { useStoreApi } from "@xyflow/react";
 import { useEffect } from "react";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
+import { preloadEdits } from "./edits";
 import { actionRegistry, builtinSections } from "../../editor/actions";
 import { preloadSlowMotion } from "../slowmo/door";
 import { forgetLiveSubmenus, lazySubmenus, preloadLiveSubmenus } from "../submenus";
@@ -46,6 +47,7 @@ export function useLiveContextMenu({
         SimPanel.preload();
         preloadSlowMotion();
         preloadLiveSubmenus();
+        preloadEdits();
       }),
     [interaction],
   );

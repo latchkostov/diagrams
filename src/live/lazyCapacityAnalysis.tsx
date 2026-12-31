@@ -2,16 +2,20 @@ import { useMemo, useSyncExternalStore } from "react";
 import { defineLazySurface } from "../lib/lazySurface";
 import type { ElementHandle } from "../canvas/interaction/types";
 import type { capacityView } from "./capacityView";
+import { preloadEdits } from "./session/edits";
 import { LoadingCapacity } from "./LoadingCapacity";
 
 let compute: typeof capacityView | undefined;
 export const CapacityAnalysis = defineLazySurface({
   id: "live.capacity-analysis",
-  load: () =>
-    import("./CapacityAnalysis").then((m) => {
+  load: () => {
+    // What the analysis suggests, its panel and callout offer to do.
+    preloadEdits();
+    return import("./CapacityAnalysis").then((m) => {
       compute = m.CapacityAnalysis.compute;
       return m.CapacityAnalysis;
-    }),
+    });
+  },
   placeholder: {
     render: (props: { panel: boolean; onClose(): void; opener?: ElementHandle | null }, status) =>
       props.panel ? <LoadingCapacity onClose={props.onClose} opener={props.opener} {...status} /> : null,
