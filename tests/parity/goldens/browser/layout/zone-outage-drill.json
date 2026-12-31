@@ -1,27 +1,27 @@
 {
   "autoLayout": {
-    "viewport": "translate(-6.75186px, 303.869px) scale(0.968796)",
+    "viewport": "translate(-5.63348px, 171.856px) scale(0.940837)",
     "nodes": {
-      "group:zone-a": { "kind": "group", "box": "translate(726px, -24px) 660×176", "text": "Zone a" },
-      "group:zone-b": { "kind": "group", "box": "translate(726px, 96px) 660×176", "text": "Zone b" },
-      "visitors": { "kind": "node", "box": "translate(40px, 100px) 220×72", "text": "Visitors 10 checkouts / s" },
-      "entry": { "kind": "node", "box": "translate(400px, 100px) 220×72", "text": "Entry load balancer Two zones · one entry" },
-      "api-a": { "kind": "node", "box": "translate(766px, 40px) 220×72", "text": "Checkout API a Can carry both zones" },
-      "orders-a": { "kind": "node", "box": "translate(1126px, 40px) 220×72", "text": "Orders a Available local copy" },
-      "api-b": { "kind": "node", "box": "translate(766px, 160px) 220×72", "text": "Checkout API b Can carry both zones" },
-      "orders-b": { "kind": "node", "box": "translate(1126px, 160px) 220×72", "text": "Orders b Available local copy" }
+      "group:zone-a": { "kind": "group", "box": "translate(766px, 40px) 660×176", "text": "Zone a" },
+      "group:zone-b": { "kind": "group", "box": "translate(766px, 320px) 660×176", "text": "Zone b" },
+      "visitors": { "kind": "node", "box": "translate(40px, 230px) 220×72", "text": "Visitors 10 checkouts / s" },
+      "entry": { "kind": "node", "box": "translate(400px, 230px) 220×72", "text": "Entry load balancer Two zones · one entry" },
+      "api-a": { "kind": "node", "box": "translate(806px, 104px) 220×72", "text": "Checkout API a Can carry both zones" },
+      "orders-a": { "kind": "node", "box": "translate(1166px, 104px) 220×72", "text": "Orders a Available local copy" },
+      "api-b": { "kind": "node", "box": "translate(806px, 384px) 220×72", "text": "Checkout API b Can carry both zones" },
+      "orders-b": { "kind": "node", "box": "translate(1166px, 384px) 220×72", "text": "Orders b Available local copy" }
     },
-    "edges": { "visitors-entry": "M260,136 L400,136", "entry-api-a": "M620,129 L670,129 Q680,129 680,119 L680,86 Q680,76 690,76 L766,76", "api-orders-a": "M986,76 L1126,76", "entry-api-b": "M620,143 L670,143 Q680,143 680,153 L680,186 Q680,196 690,196 L766,196", "api-orders-b": "M986,196 L1126,196" },
+    "edges": { "visitors-entry": "M260,266 L400,266", "entry-api-a": "M620,259 L690,259 Q700,259 700,249 L700,150 Q700,140 710,140 L806,140", "api-orders-a": "M1026,140 L1166,140", "entry-api-b": "M620,273 L690,273 Q700,273 700,283 L700,410 Q700,420 710,420 L806,420", "api-orders-b": "M1026,420 L1166,420" },
     "labels": {
-      "visitors-entry": { "style": "transform: translate(-50%, -50%) translate(324px, 136px); --fe-w: 70.24px; --fe-h: 22px;", "text": "Checkout" },
-      "entry-api-a": { "style": "transform: translate(-50%, -50%) translate(706px, 76px); --fe-w: 105.31px; --fe-h: 22px;", "text": "Healthy target a" },
-      "api-orders-a": { "style": "transform: translate(-50%, -50%) translate(1050px, 76px); --fe-w: 75.92999999999999px; --fe-h: 22px;", "text": "Local write" },
-      "entry-api-b": { "style": "transform: translate(-50%, -50%) translate(706px, 196px); --fe-w: 105.31px; --fe-h: 22px;", "text": "Healthy target b" },
-      "api-orders-b": { "style": "transform: translate(-50%, -50%) translate(1050px, 196px); --fe-w: 75.92999999999999px; --fe-h: 22px;", "text": "Local write" }
+      "visitors-entry": { "style": "transform: translate(-50%, -50%) translate(324px, 266px); --fe-w: 70.24px; --fe-h: 22px;", "text": "Checkout" },
+      "entry-api-a": { "style": "transform: translate(-50%, -50%) translate(700px, 199.5px); --fe-w: 105.31px; --fe-h: 22px;", "text": "Healthy target a" },
+      "api-orders-a": { "style": "transform: translate(-50%, -50%) translate(1090px, 140px); --fe-w: 75.92999999999999px; --fe-h: 22px;", "text": "Local write" },
+      "entry-api-b": { "style": "transform: translate(-50%, -50%) translate(700px, 346.5px); --fe-w: 105.31px; --fe-h: 22px;", "text": "Healthy target b" },
+      "api-orders-b": { "style": "transform: translate(-50%, -50%) translate(1090px, 420px); --fe-w: 75.92999999999999px; --fe-h: 22px;", "text": "Local write" }
     }
   },
   "tidy": {
-    "viewport": "translate(-180.158px, 201.034px) scale(0.968796)",
+    "viewport": "translate(-160.586px, 171.856px) scale(0.940837)",
     "nodes": {
       "group:zone-a": { "kind": "group", "box": "translate(700px, 80px) 680×170", "text": "Zone a" },
       "group:zone-b": { "kind": "group", "box": "translate(700px, 440px) 680×170", "text": "Zone b" },

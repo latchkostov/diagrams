@@ -20,7 +20,7 @@ import type { DiagramFile } from "../../model/types";
 import { measureDiagram, type Drawn } from "./measure";
 import { composeFile, examples, randomDiagram, SIZES, traceFile } from "./samples";
 
-/** `cost` is what the app itself chooses layouts by, with every line routed. */
+/** `cost` is what the app itself chooses layouts by, with every line routed. Sides at cards are chosen by crossings only. */
 type Row = Drawn & { cost: number; ms: number };
 type Results = Record<string, Record<string, Row>>;
 const out = process.env.CROSSINGS;
@@ -35,7 +35,7 @@ const moved = (d: DiagramFile, at: Map<string, { x: number; y: number }>): Diagr
 
 const drawn = (d: DiagramFile, collapsed?: string[]) => {
   const at = new Map(d.nodes.map((n) => [n.id, { x: n.x, y: n.y }]));
-  return { ...measureDiagram(d, collapsed), cost: Math.round(costOf(follow(pictureOf(d)(at), true))) };
+  return { ...measureDiagram(d, collapsed), cost: collapsed ? 0 : Math.round(costOf(follow(pictureOf(d)(at), true))) };
 };
 
 /** The best of three, so a busy machine shows less. */

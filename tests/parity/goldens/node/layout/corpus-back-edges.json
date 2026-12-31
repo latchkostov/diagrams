@@ -16,7 +16,7 @@
     "laidOut": true,
     "fitted": [],
     "placedNotes": [],
-    "nodes": { "api": [40, 160], "svc": [400, 160], "topic": [760, 40], "retry": [1120, 160], "above": [760, 160], "below": [760, 280] },
+    "nodes": { "api": [40, 160], "svc": [400, 160], "topic": [760, 160], "retry": [1120, 160], "above": [760, 40], "below": [760, 280] },
     "groups": {}
   }
 }
