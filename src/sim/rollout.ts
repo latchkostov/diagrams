@@ -70,7 +70,7 @@ export interface Judged {
   /** Why it was rolled back by itself, when that wasn't its errors, and how much slower it was then. */
   cause?: RolloutCause;
   slower?: Slower;
-  /** It has a limit for being slow, and never had enough requests to be judged by it. */
+  /** It is out, has a limit for being slow, and never had enough requests to be judged by it. */
   unjudged?: true;
 }
 export interface RolloutReadout extends Judged {
@@ -115,7 +115,7 @@ const byInstance = (r: Rollout) => r.phase === "canary" && !r.traffic && !!r.pul
 const judged = (r: Rollout): Judged => ({
   ...(r.cause && { cause: r.cause }),
   ...(r.slower && { slower: r.slower }),
-  ...(r.pace && !r.pace.judged && { unjudged: true as const }),
+  ...(r.phase === "done" && r.pace && !r.pace.judged && { unjudged: true as const }),
 });
 
 /** Starts a deployment on `node`. One already under way ends here: the version that serves more is the old one now. */

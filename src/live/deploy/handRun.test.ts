@@ -90,7 +90,7 @@ describe("a deployment made by hand", () => {
           i * 100,
           (c: LiveController) => {
             if (i === 50) c.setFault({ ...bad, strategy: "rolling" });
-            for (const e of c.engine.snapshot().events) seen.set(`${e.time}:${e.messageId}:${e.text}`, e);
+            for (const e of c["engine"].snapshot().events) seen.set(`${e.time}:${e.messageId}:${e.text}`, e);
           },
         ]),
       ),

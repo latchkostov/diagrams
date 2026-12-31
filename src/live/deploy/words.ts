@@ -70,7 +70,7 @@ export function deployStory({ fault, startMs, endMs, deploy }: DrillWindow, diag
     lines.push(fault.rollbackAt === undefined ? t("deploy.storyNoLimit") : t("deploy.storyNeverNoticed"));
   if (noticedMs === undefined && fault.rollbackSlower !== undefined) {
     if (unjudged) lines.push(t("deploy.storyUnjudged"));
-    else if ((fault.factor ?? 1) > 1) lines.push(t("deploy.storyNeverSlow"));
+    else if (outMs !== undefined && undoneMs === undefined && (fault.factor ?? 1) > 1) lines.push(t("deploy.storyNeverSlow"));
   }
   if (undoneMs !== undefined)
     lines.push(
